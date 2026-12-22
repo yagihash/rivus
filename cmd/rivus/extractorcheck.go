@@ -150,14 +150,14 @@ func (o *analyzeOpts) checkExtractor(lang string) (c report.ExtractorCheck, ok b
 
 // askExtractorVersion runs the extractor for its version. Dart: the executable as it is (it is not isolated). Rust: under the isolation that reads
 // the project (rustExtractorVersionSandboxed), or directly with -unsafe-host-exec (the user chose no isolation); on a system without isolation and
-// without -unsafe-host-exec it is not run (errNoIsolation).
+// without -unsafe-host-exec it is not run (errNoIsolation). The limit of -stop-memory stops the call, as it does the other calls of an extractor.
 func (o *analyzeOpts) askExtractorVersion(lang string, words []string) (string, error) {
 	if lang == langDart {
-		ctx, cancel := context.WithTimeout(context.Background(), dartVersionTimeout)
+		ctx, cancel := context.WithTimeout(o.memStop.context(), dartVersionTimeout)
 		defer cancel()
 		return runExtractorVersion(ctx, append(append([]string(nil), words...), "--version"), nil)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), rustVersionTimeout)
+	ctx, cancel := context.WithTimeout(o.memStop.context(), rustVersionTimeout)
 	defer cancel()
 	if o.hostExec() {
 		return runExtractorVersion(ctx, []string{words[0], "--rivus-version"}, minimalEnv())
@@ -235,6 +235,8 @@ func extractorWarning(c report.ExtractorCheck) string {
 // not a match. A run that could not ask (no isolation) says nothing here: the extraction that follows stops with its own message.
 func (o *analyzeOpts) noteExtractor(lang string) {
 	c, ok := o.checkExtractor(lang)
+	// an extractor that -stop-memory stopped did not fail to answer: the run ends here, with nothing said about it
+	o.memStop.checkpoint()
 	if !ok {
 		return
 	}

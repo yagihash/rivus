@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -78,7 +80,11 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	// analysis of rivus by itself grow past its clock.
 	goir.ResetCallgraphTime()
 	l, err := o.read(patterns, rules, phase)
-	// the places at which -stop-memory ends the run before the analysis (memstage.go); it is also why a read fails
+	// the places at which -stop-memory ends the run before the analysis (memstage.go). It is also why a read can fail, but
+	// not why every read fails: the error is said, or the stop would hide it (context.Canceled is the stop's own)
+	if err != nil && stop.fired() && !errors.Is(err, context.Canceled) {
+		fmt.Fprint(os.Stderr, errorLine(fmt.Errorf("the reading of the code had failed when the run was stopped (the stop itself can be why): %w", err)))
+	}
 	stop.checkpoint()
 	if err != nil {
 		return nil, err
