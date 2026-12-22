@@ -1,7 +1,10 @@
 package taint
 
 import (
+	"slices"
+
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -19,4 +22,31 @@ func interfacePointees(in *sg.Instr, dsts []Loc) []Loc {
 		}
 	}
 	return out
+}
+
+// writesNamedParts reports whether a flow of the rules writes a named part. When none does, no part exists to be left out, and
+// a bare flow is applied as any other: the bare copy of the element of a parameter is an element of its own in a summary, so
+// (error).Error, which is bare, would otherwise grow the summaries of every program that reads the text of an error.
+func writesNamedParts(rules *model.Rules) bool {
+	writes := func(flows []model.Flow) bool {
+		return slices.ContainsFunc(flows, func(fl model.Flow) bool {
+			to, err := model.ParseDest(fl.To)
+			return err == nil && to.Part != ""
+		})
+	}
+	for _, ps := range rules.Propagators {
+		for _, p := range ps {
+			if writes(p.Flows) || writes(p.NumericFlows) {
+				return true
+			}
+		}
+	}
+	for _, ss := range rules.Sanitizers {
+		for _, s := range ss {
+			if writes(s.Flows) {
+				return true
+			}
+		}
+	}
+	return false
 }

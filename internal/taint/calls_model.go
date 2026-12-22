@@ -374,7 +374,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				}
 				fs = kept
 			}
-			if fl.Bare {
+			if fl.Bare && s.eng.namedParts {
 				fs = bareFounds(fs)
 			}
 			if s.order != nil && s.bodilessStaticCall(cc.in) {

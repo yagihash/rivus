@@ -51,6 +51,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		aliasValueCells: rules.AliasValueCells(),
 
 		sharedFields: rules.SharedFields(),
+		namedParts:   writesNamedParts(rules),
 	}
 }
 
