@@ -459,6 +459,9 @@ func (o *analyzeOpts) read(patterns []string, rules *model.Rules, phase func(str
 }
 
 func (o *analyzeOpts) readCode(patterns []string, rules *model.Rules, phase func(string)) (*loaded, error) {
+	if err := o.checkAllowDepsUnder(); err != nil {
+		return nil, err
+	}
 	if o.irFile != "" {
 		if err := o.checkOwnPackages(nil, true); err != nil {
 			return nil, err

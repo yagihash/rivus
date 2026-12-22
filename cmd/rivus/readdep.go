@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -73,6 +74,17 @@ func (c *common) checkOwnPackages(langs []string, irFile bool) error {
 			c.readDepsOf = map[string][]string{}
 		}
 		c.readDepsOf[l] = append(c.readDepsOf[l], n)
+	}
+	return nil
+}
+
+// checkAllowDepsUnder refuses a directory of -allow-deps-under that is not there: it would allow nothing, and the user
+// would take the dependencies under it to have been read. It is for every language, before any code is read.
+func (c *common) checkAllowDepsUnder() error {
+	for _, d := range c.allowDepsUnder {
+		if fi, err := os.Stat(d); err != nil || !fi.IsDir() {
+			return fmt.Errorf("-allow-deps-under %q: there is no directory of that path (a relative one is taken from where rivus runs)", d)
+		}
 	}
 	return nil
 }
