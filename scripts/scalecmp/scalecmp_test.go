@@ -55,7 +55,7 @@ func TestRatiosAndFailures(t *testing.T) {
 
 func TestParseOutput(t *testing.T) {
 	good := `{"stats":{"duration_ms":7,"reanalyses":3,"passes":2},"summary":{"memory_peak_bytes":99}}`
-	r, err := parseOutput([]byte(good), []string{"reanalyses", "passes"})
+	r, err := parseOutput(strings.NewReader(good), []string{"reanalyses", "passes"})
 	if err != nil || r.Work["reanalyses"] != 3 || r.DurationMS != 7 || r.PeakMemoryBytes != 99 {
 		t.Fatalf("%+v %v", r, err)
 	}
@@ -65,7 +65,7 @@ func TestParseOutput(t *testing.T) {
 		"not a number":  `{"stats":{"reanalyses":"x","passes":1}}`,
 		"not json":      `oops`,
 	} {
-		if _, err := parseOutput([]byte(in), []string{"reanalyses", "passes"}); err == nil {
+		if _, err := parseOutput(strings.NewReader(in), []string{"reanalyses", "passes"}); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}
@@ -149,21 +149,21 @@ func TestParseOutputClockLimits(t *testing.T) {
 		"timed_out":      `"timed_out":true`,
 	} {
 		in := `{"stats":{"passes":2,` + st + `}}`
-		if _, err := parseOutput([]byte(in), []string{"passes"}); err == nil || !strings.Contains(err.Error(), "clock") {
+		if _, err := parseOutput(strings.NewReader(in), []string{"passes"}); err == nil || !strings.Contains(err.Error(), "clock") {
 			t.Errorf("%s: want an error, got %v", name, err)
 		}
 	}
-	if _, err := parseOutput([]byte(`{"stats":{"passes":2,"load_dependent":false,"func_timeouts":0}}`), []string{"passes"}); err != nil {
+	if _, err := parseOutput(strings.NewReader(`{"stats":{"passes":2,"load_dependent":false,"func_timeouts":0}}`), []string{"passes"}); err != nil {
 		t.Errorf("no limit reached is not an error: %v", err)
 	}
 }
 
 func TestParseOutputExtractorTimes(t *testing.T) {
-	r, err := parseOutput([]byte(`{"stats":{"passes":2,"extractor_ms":40,"read_ms":0,"ir_bytes":123}}`), []string{"passes", "ir_bytes"})
+	r, err := parseOutput(strings.NewReader(`{"stats":{"passes":2,"extractor_ms":40,"read_ms":0,"ir_bytes":123}}`), []string{"passes", "ir_bytes"})
 	if err != nil || r.ExtractorMS == nil || *r.ExtractorMS != 40 || r.ReadMS == nil || *r.ReadMS != 0 || r.Work["ir_bytes"] != 123 {
 		t.Fatalf("%+v %v", r, err)
 	}
-	r, err = parseOutput([]byte(`{"stats":{"passes":2}}`), []string{"passes"})
+	r, err = parseOutput(strings.NewReader(`{"stats":{"passes":2}}`), []string{"passes"})
 	if err != nil || r.ExtractorMS != nil || r.ReadMS != nil {
 		t.Errorf("a run with no extractor has no times: %+v %v", r, err)
 	}

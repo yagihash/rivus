@@ -4,7 +4,8 @@
 #   sizes: small to large, comma separated: a number is the value of the shape's knob, xK is K times the base of the shape (x1,x2,x4,x8)
 #   timeout: -timeout of rivus for each size (Go duration: 10m, 90s, 1h30m)   memory: -stop-memory of rivus for each size (12GiB, 512MiB, 8GB)
 # It runs scripts/scalecmp in its ladder mode (scripts/scalecmp/ladder.go), which writes measure.json (one result: the work of each size, the time, the peak of
-# the memory, where it stopped and why, how the counts grow) and measure.md into the output directory, and appends measure.md to the job's summary
+# the memory, where it stopped and why, how the counts grow) and measure.md into the output directory (both again after every size; the log has a line
+# before each size and its row after it, which is all that is left when the runner dies), and appends measure.md to the job's summary
 # ($GITHUB_STEP_SUMMARY). A limit that is reached is a result and the script succeeds; a size that fails (not a limit) fails it, after the files are written.
 # The values come from the inputs of a workflow_dispatch, so they are checked here before any of them reaches a command line.
 # The shape is looked up in every configuration of the language in SCALE_DIR (default scripts/scalecmp): shapes*.json for go (shapes.json, shapes-heavy.json, ...),
@@ -51,8 +52,8 @@ if [ "$lang" = dart ] && [ -z "${RIVUS_DART_EXTRACTOR:-}" ]; then
 fi
 status=0
 go run ./scripts/scalecmp -rivus "$work/rivus" -config "$config" -only "$shape" -sizes "$sizes" -timeout "$limit_time" -stop-memory "$limit_mem" \
-  -json "$out/measure.json" >"$out/measure.md" || status=$?
-cat "$out/measure.md" >&2
+  -json "$out/measure.json" -md "$out/measure.md" || status=$?
+[ ! -s "$out/measure.md" ] || cat "$out/measure.md" >&2
 [ -s "$out/measure.json" ] || die "the ladder left no measure.json (exit $status)"
 [ "$(jq '.stages | length' "$out/measure.json")" -gt 0 ] || die "the ladder ran no size"
 [ "$status" -eq 0 ] || die "the ladder failed at a size that is not a limit (exit $status); see the table above"

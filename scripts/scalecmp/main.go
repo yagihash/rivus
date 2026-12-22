@@ -31,7 +31,7 @@ func run() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if *ladderFlags.sizes != "" {
-		code, err := runLadder(ctx, *repo, *rivus, *config, *only, *bench, *ladderFlags.sizes, *ladderFlags.timeout, *ladderFlags.stopMemory, *jsonOut, os.Stdout)
+		code, err := runLadder(ctx, *repo, *rivus, *config, *only, *bench, *ladderFlags.sizes, *ladderFlags.timeout, *ladderFlags.stopMemory, *jsonOut, *ladderFlags.md, os.Stdout)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "scalecmp:", err)
 		}

@@ -28,12 +28,13 @@ import (
 //
 // -sizes is a list, small to large: a plain number is the value of the shape's knob (its `param`), `x4` is four times the `base` of the shape.
 var ladderFlags = struct {
-	sizes, stopMemory *string
-	timeout           *time.Duration
+	sizes, stopMemory, md *string
+	timeout               *time.Duration
 }{
 	sizes:      flag.String("sizes", "", "ladder mode: the sizes to run, small to large, comma separated (a number is the value of the shape's knob, xK is K times its base); needs -only with one shape"),
 	stopMemory: flag.String("stop-memory", "", "ladder mode: -stop-memory of rivus for each size (6GiB, 512MiB, ...)"),
 	timeout:    flag.Duration("timeout", 0, "ladder mode: -timeout of rivus for each size (0: none)"),
+	md:         flag.String("md", "", "ladder mode: write the Markdown to this file, again after every size, in place of the standard output at the end"),
 }
 
 // How a size ended. Only StageOK has the full numbers of a run that finished; every other one is a limit that was reached (or a failure),
@@ -162,28 +163,27 @@ type ladderDoc struct {
 		SummarySizes    *struct {
 			Max int64 `json:"max"`
 		} `json:"summary_sizes"`
-	} `json:"stats"`
-	Summary struct {
-		Peak              int64    `json:"memory_peak_bytes"`
-		IncompleteReasons []string `json:"incomplete_reasons"`
-	} `json:"summary"`
+	}
+	Summary rivusSummary
 }
 
 // readStage fills the numbers of a stage from the JSON that rivus wrote (also when it stopped itself: the result is whole up to there).
-func readStage(st *Stage, out []byte) (*ladderDoc, error) {
-	var doc ladderDoc
-	if err := json.Unmarshal(out, &doc); err != nil {
+func readStage(st *Stage, out io.Reader) (*ladderDoc, error) {
+	stats, summary, err := readOutput(out)
+	if err != nil {
 		return nil, fmt.Errorf("the output of rivus is not JSON: %w", err)
 	}
-	var raw struct {
-		Stats map[string]json.RawMessage `json:"stats"`
-	}
-	if err := json.Unmarshal(out, &raw); err != nil || raw.Stats == nil {
+	var raw map[string]json.RawMessage
+	if stats == nil || json.Unmarshal(stats, &raw) != nil || raw == nil {
 		return nil, errors.New("the output of rivus has no stats")
+	}
+	doc := ladderDoc{Summary: summary}
+	if err := json.Unmarshal(stats, &doc.Stats); err != nil {
+		return nil, fmt.Errorf("the output of rivus is not JSON: %w", err)
 	}
 	st.Work = map[string]int64{}
 	for _, m := range ladderCounts {
-		if v, ok := raw.Stats[m]; ok {
+		if v, ok := raw[m]; ok {
 			var n int64
 			if json.Unmarshal(v, &n) == nil {
 				st.Work[m] = n
@@ -201,16 +201,14 @@ func readStage(st *Stage, out []byte) (*ladderDoc, error) {
 }
 
 // classify says how a run ended from its exit status. guarded is whether the ladder's wall-clock guard (timeout + wallGuard) ended the run. The text of rivus (stderr, the incomplete reasons) is cleaned of control characters before it goes into a reason.
-func classify(st *Stage, runErr error, out []byte, stderr string, guarded bool) error {
+func classify(st *Stage, runErr error, out io.Reader, stderr string, guarded bool) error {
 	exit := func(c int) { st.ExitCode = &c }
 	if runErr == nil {
 		exit(0)
-		doc, err := readStage(st, out)
-		if err != nil {
+		if _, err := readStage(st, out); err != nil {
 			st.Status, st.Reason = StageFailed, err.Error()
 			return err
 		}
-		_ = doc
 		st.Status = StageOK
 		return nil
 	}
@@ -286,8 +284,15 @@ func runStage(ctx context.Context, t *tools, rivus, work string, s *Shape, n int
 	}
 	cmd := exec.CommandContext(runCtx, rivus, withLimits(s.rivusArgs(), timeout, stopMemory)...)
 	cmd.Dir = dir
-	var outb, errb bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &outb, &errb
+	outf, err := os.CreateTemp(work, "out-*.json")
+	if err != nil {
+		st.Status, st.Reason = StageFailed, err.Error()
+		return st, err
+	}
+	defer os.Remove(outf.Name())
+	defer outf.Close()
+	var errb bytes.Buffer
+	cmd.Stdout, cmd.Stderr = outf, &errb
 	t0 := time.Now()
 	runErr := cmd.Run()
 	st.WallMS = time.Since(t0).Milliseconds()
@@ -296,7 +301,11 @@ func runStage(ctx context.Context, t *tools, rivus, work string, s *Shape, n int
 		return st, ctx.Err()
 	}
 	guarded := runCtx.Err() != nil
-	if err := classify(&st, runErr, outb.Bytes(), errb.String(), guarded); err != nil {
+	if _, err := outf.Seek(0, io.SeekStart); err != nil {
+		st.Status, st.Reason = StageFailed, err.Error()
+		return st, err
+	}
+	if err := classify(&st, runErr, outf, errb.String(), guarded); err != nil {
 		return st, err
 	}
 	return st, nil
@@ -357,9 +366,10 @@ func growthKind(slope float64) string {
 // buildToolsFn is buildTools; a test puts a fake generator in its place.
 var buildToolsFn = buildTools
 
-// runLadder climbs the sizes of the one shape. The report is written to jsonOut after every size, so that a job that is cancelled or runs out of time
-// leaves what it had. A size that reached a limit (or was killed) ends the climb with exit code 0; a size that failed ends it with 2.
-func runLadder(ctx context.Context, repo, rivus, config, only, bench, spec string, timeout time.Duration, stopMemory, jsonOut string, mdOut io.Writer) (int, error) {
+// runLadder climbs the sizes of the one shape. Each size is named on the standard error before it starts and its row of the table follows when it ends,
+// and the report is written again to jsonOut and mdPath (without mdPath, the Markdown goes to mdOut at the end): a job that is cancelled keeps the
+// files, and a runner that dies keeps only the log. A size that reached a limit (or was killed) ends the climb with exit code 0; a size that failed ends it with 2.
+func runLadder(ctx context.Context, repo, rivus, config, only, bench, spec string, timeout time.Duration, stopMemory, jsonOut, mdPath string, mdOut io.Writer) (int, error) {
 	all, err := loadShapes(config)
 	if err != nil {
 		return 2, err
@@ -396,16 +406,28 @@ func runLadder(ctx context.Context, repo, rivus, config, only, bench, spec strin
 		Sizes: sizes, StopMemory: stopMemory, TimeoutSecs: int64(timeout / time.Second), Stages: []Stage{}, Growth: []Growth{}}
 	save := func() error {
 		rep.Growth = growthOf(rep.Stages)
-		if jsonOut == "" {
-			return nil
+		if jsonOut != "" {
+			b, _ := json.MarshalIndent(rep, "", "  ")
+			if err := atomicWrite(jsonOut, append(b, '\n')); err != nil {
+				return err
+			}
 		}
-		b, _ := json.MarshalIndent(rep, "", "  ")
-		return atomicWrite(jsonOut, append(b, '\n'))
+		if mdPath != "" {
+			var b bytes.Buffer
+			writeLadderMarkdown(&b, rep)
+			return atomicWrite(mdPath, b.Bytes())
+		}
+		return nil
 	}
+	fmt.Fprint(os.Stderr, ladderTableHead)
 	for i, n := range sizes {
-		fmt.Fprintf(os.Stderr, "scalecmp: ladder %s %s=%d (%d of %d)\n", s.Name, s.Param, n, i+1, len(sizes))
+		fmt.Fprintf(os.Stderr, "scalecmp: ladder %s %s=%d (%d of %d): starting\n", s.Name, s.Param, n, i+1, len(sizes))
 		st, runErr := runStage(ctx, tl, rivusAbs, work, s, n, timeout, stopMemory)
 		rep.Stages = append(rep.Stages, st)
+		fmt.Fprint(os.Stderr, ladderRow(st))
+		if st.Reason != "" {
+			fmt.Fprintf(os.Stderr, "scalecmp: %s=%d: %s\n", s.Param, st.N, st.Reason)
+		}
 		if runErr != nil {
 			rep.Failed = true
 			rep.StoppedAt, rep.StopKind = n, st.Status
@@ -423,7 +445,9 @@ func runLadder(ctx context.Context, repo, rivus, config, only, bench, spec strin
 	if err := save(); err != nil {
 		return 2, err
 	}
-	writeLadderMarkdown(mdOut, rep)
+	if mdPath == "" {
+		writeLadderMarkdown(mdOut, rep)
+	}
 	if rep.Failed {
 		return 2, nil
 	}
@@ -437,6 +461,17 @@ func atomicWrite(path string, b []byte) error {
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+// ladderTableHead and ladderRow are the table of the sizes, in the Markdown and in the log.
+const ladderTableHead = "| size | status | summary_elems | summary_max (one function) | reanalyses | adds_total | adds_max_single_run | cut functions | duration s | wall s | peak memory MiB |\n" +
+	"|--:|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n"
+
+func ladderRow(st Stage) string {
+	return fmt.Sprintf("| %d | %s | %s | %s | %s | %s | %s | %s | %.1f | %.1f | %.0f |\n", st.N, st.Status,
+		countOrDash(st, "summary_elems"), countOrDash(st, "summary_max"), countOrDash(st, "reanalyses"),
+		countOrDash(st, "adds_total"), countOrDash(st, "adds_max_single_run"), countOrDash(st, "cut_functions"),
+		float64(st.DurationMS)/1000, float64(st.WallMS)/1000, float64(st.PeakMemoryBytes)/(1<<20))
 }
 
 func writeLadderMarkdown(w io.Writer, rep *LadderReport) {
@@ -454,16 +489,14 @@ func writeLadderMarkdown(w io.Writer, rep *LadderReport) {
 		fmt.Fprintf(w, "**FAILED at %s=%d** (%s): this is not a limit that was reached.\n\n", rep.Param, rep.StoppedAt, rep.StopKind)
 	case rep.StoppedAt != 0:
 		fmt.Fprintf(w, "**Stopped at %s=%d: %s.** The sizes below it are the result.\n\n", rep.Param, rep.StoppedAt, stopWords(rep.StopKind))
+	case !rep.Done:
+		fmt.Fprintf(w, "**Not finished:** %d of %d sizes ran so far.\n\n", len(rep.Stages), len(rep.Sizes))
 	default:
 		fmt.Fprintf(w, "Every size ran to its end; no limit was reached.\n\n")
 	}
-	fmt.Fprintln(w, "| size | status | summary_elems | summary_max (one function) | reanalyses | adds_total | adds_max_single_run | cut functions | duration s | wall s | peak memory MiB |")
-	fmt.Fprintln(w, "|--:|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|")
+	fmt.Fprint(w, ladderTableHead)
 	for _, st := range rep.Stages {
-		fmt.Fprintf(w, "| %d | %s | %s | %s | %s | %s | %s | %s | %.1f | %.1f | %.0f |\n", st.N, st.Status,
-			countOrDash(st, "summary_elems"), countOrDash(st, "summary_max"), countOrDash(st, "reanalyses"),
-			countOrDash(st, "adds_total"), countOrDash(st, "adds_max_single_run"), countOrDash(st, "cut_functions"),
-			float64(st.DurationMS)/1000, float64(st.WallMS)/1000, float64(st.PeakMemoryBytes)/(1<<20))
+		fmt.Fprint(w, ladderRow(st))
 	}
 	for _, st := range rep.Stages {
 		if st.Reason != "" {

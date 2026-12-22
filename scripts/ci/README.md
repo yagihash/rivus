@@ -7,6 +7,7 @@
 - Each size runs rivus with `-timeout` and `-stop-memory`. The ladder stops at the first size that reaches one of them, and the sizes below it are the result. The job then succeeds; the result names the size where it stopped and why.
 - `stopped_memory` / `stopped_timeout`: rivus stopped itself (a limit that was asked for). `killed`: a signal (the out-of-memory killer, the runner). `failed`: any other exit code, which fails the job.
 - The result is the job summary (a table, with how the work grows: flat, linear, quadratic, cubic or worse) and the artifact `measure-<run id>` (`measure.json`, `measure.md`).
+- When the runner itself dies, there is no summary and no artifact: only the log of the step is left. It says `... <knob>=<n> (i of m): starting` before each size (the last one is where it died) and has the row of the table of every size that ended.
 
 ### Starting a run
 
