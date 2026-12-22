@@ -12,6 +12,7 @@ package taint
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -116,7 +117,7 @@ type originWalk struct {
 	eng   *Engine
 	env   map[int]*originSet
 	on    map[*sg.Value]int // the level each value on the way was met at
-	calls map[string]int    // the same for the returns of a function with what it is given
+	calls map[string]int    // the same for one result of a function with what it is given
 	level int
 	steps *int
 }
@@ -373,6 +374,9 @@ func (w *originWalk) returnsOf(f *sg.Func, args []*sg.Value, captured []*originS
 		}
 		add(len(f.Params)+k, o)
 	}
+	// Which result is asked for is part of the question: a function may return the results of its own call in another order.
+	key.WriteByte('#')
+	key.WriteString(strconv.Itoa(i))
 	if level, ok := w.calls[key.String()]; ok {
 		return nil, level == w.level
 	}

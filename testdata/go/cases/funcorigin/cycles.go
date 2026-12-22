@@ -114,3 +114,43 @@ func mutB(n int) pair {
 func Mutual(n int) {
 	mutA(n)(lib.Source(), "clean") // @source(mutFirst)
 }
+
+func resOther(a, b string) {}
+func resFirst(a, b string) { lib.Sink(a) } // @sink(results)
+
+// A recursive function returns the results of its own call in another order, so one of its results is asked for while
+// another is on the way.
+func swapResults(n int) (pair, pair) {
+	if n <= 0 {
+		return resOther, resFirst
+	}
+	x, y := swapResults(n - 1)
+	return y, x
+}
+
+func Results(n int) {
+	h, _ := swapResults(n)
+	h(lib.Source(), "clean") // @source(results)
+}
+
+func crossOther(a, b string) {}
+func crossFirst(a, b string) { lib.Sink(a) } // @sink(crossed)
+
+// The same through two functions that call each other, one of which changes the order.
+func crossA(n int) (pair, pair) {
+	if n <= 0 {
+		return crossOther, crossFirst
+	}
+	x, y := crossB(n - 1)
+	return y, x
+}
+
+func crossB(n int) (pair, pair) {
+	x, y := crossA(n - 1)
+	return x, y
+}
+
+func Crossed(n int) {
+	h, _ := crossA(n)
+	h(lib.Source(), "clean") // @source(crossed)
+}
