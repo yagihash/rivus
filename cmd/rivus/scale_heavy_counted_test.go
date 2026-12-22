@@ -21,6 +21,9 @@ import (
 //
 // treewalk is treewalk/n12: twelve types of one interface, each passing its children and its parent to a callback, walked in preorder
 // until a part is done. rivus finds every true flow and reports more findings that are not true flows than ones that are.
+//
+// hooks is hooks/n12: twelve closures in one list of a hub, each writing its argument into a deep field of its own object, called by
+// index, after swaps and by a loop over the list. rivus reports nothing: it misses every true flow, in both languages.
 
 // countedCounts are pairs of lines of a source and a sink, except findings: the true flows found in each lane, and the pairs that
 // are no true flow.
@@ -34,6 +37,16 @@ type countedCase struct {
 }
 
 var countedCases = map[string]countedCase{
+	"hooks": {flows: 12, want: map[string]map[string]countedCounts{
+		"go": {
+			"default":        {findings: 0, pairs: 0, foundString: 0, foundInt: 0, extra: 0},
+			"-numeric-taint": {findings: 0, pairs: 0, foundString: 0, foundInt: 0, extra: 0},
+		},
+		"dart": {
+			"default":        {findings: 0, pairs: 0, foundString: 0, foundInt: 0, extra: 0},
+			"-numeric-taint": {findings: 0, pairs: 0, foundString: 0, foundInt: 0, extra: 0},
+		},
+	}},
 	"ctxscc": {flows: 34, want: map[string]map[string]countedCounts{
 		"go": {
 			"default":        {findings: 9, pairs: 9, foundString: 8, foundInt: 0, extra: 1},
@@ -158,3 +171,7 @@ func TestScaleHeavyCtxsccDart(t *testing.T) { checkCountedDart(t, "ctxscc") }
 func TestScaleHeavyTreewalkGo(t *testing.T) { checkCountedGo(t, "treewalk") }
 
 func TestScaleHeavyTreewalkDart(t *testing.T) { checkCountedDart(t, "treewalk") }
+
+func TestScaleHeavyHooksGo(t *testing.T) { checkCountedGo(t, "hooks") }
+
+func TestScaleHeavyHooksDart(t *testing.T) { checkCountedDart(t, "hooks") }

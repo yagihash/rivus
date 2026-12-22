@@ -25,6 +25,22 @@
       "73": {"adds_max_single_run":118,"adds_total":32603,"largest_summary_elems":57,"passes":2,"reanalyses":963,"summary_elems":9199},
       "146": {"adds_max_single_run":118,"adds_total":65477,"largest_summary_elems":57,"passes":2,"reanalyses":1917,"summary_elems":18469}
     },
+    "hooks-n": {
+      "75": {"adds_max_single_run":678,"adds_total":5205,"largest_summary_elems":450,"passes":1,"reanalyses":523,"summary_elems":2008},
+      "150": {"adds_max_single_run":1353,"adds_total":12206,"largest_summary_elems":900,"passes":1,"reanalyses":985,"summary_elems":5918}
+    },
+    "hooks-nest": {
+      "2": {"adds_max_single_run":2703,"adds_total":24235,"largest_summary_elems":1800,"passes":1,"reanalyses":1891,"summary_elems":11789},
+      "4": {"adds_max_single_run":2703,"adds_total":24215,"largest_summary_elems":1800,"passes":1,"reanalyses":1891,"summary_elems":11769}
+    },
+    "hooks-per-func": {
+      "250": {"adds_max_single_run":2703,"adds_total":24155,"largest_summary_elems":1800,"passes":1,"reanalyses":1867,"summary_elems":11745},
+      "500": {"adds_max_single_run":2703,"adds_total":24135,"largest_summary_elems":1800,"passes":1,"reanalyses":1859,"summary_elems":11737}
+    },
+    "hooks-places": {
+      "250": {"adds_max_single_run":2703,"adds_total":24130,"largest_summary_elems":1800,"passes":1,"reanalyses":1857,"summary_elems":11735},
+      "500": {"adds_max_single_run":2703,"adds_total":24140,"largest_summary_elems":1800,"passes":1,"reanalyses":1861,"summary_elems":11739}
+    },
     "recvswap-depth": {
       "4": {"adds_max_single_run":221,"adds_total":673,"largest_summary_elems":102,"passes":2,"reanalyses":28,"summary_elems":149},
       "8": {"adds_max_single_run":221,"adds_total":697,"largest_summary_elems":102,"passes":2,"reanalyses":28,"summary_elems":149}

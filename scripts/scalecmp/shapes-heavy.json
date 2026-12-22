@@ -303,6 +303,44 @@
    "gen_shapes": "treewalk",
    "param": "n",
    "base": 5
+  },
+  {
+   "name": "hooks-n",
+   "gen_shapes": "hooks",
+   "param": "n",
+   "base": 75,
+   "fixed": {
+    "places": 2000
+   }
+  },
+  {
+   "name": "hooks-places",
+   "gen_shapes": "hooks",
+   "param": "places",
+   "base": 250,
+   "fixed": {
+    "n": 300
+   }
+  },
+  {
+   "name": "hooks-per-func",
+   "gen_shapes": "hooks",
+   "param": "per-func",
+   "base": 250,
+   "fixed": {
+    "n": 300,
+    "places": 2000
+   }
+  },
+  {
+   "name": "hooks-nest",
+   "gen_shapes": "hooks",
+   "param": "nest",
+   "base": 2,
+   "fixed": {
+    "n": 300,
+    "places": 2000
+   }
   }
  ]
 }
