@@ -11,13 +11,13 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// Objects held in the fields of other objects (Dart).
+// Objects held in the fields of other objects.
 //
-// A class instance of Dart is a pointer. `Noter(st, out)` stores `st` into a field of the object it makes, and a method of that object
-// writes `this.st.last = msg`: the cell of the field holds a copy of `st`, so the write lands in the copy, and the caller that reads
-// `st.last` does not see it. In one function ptrAlias (ptrcells.go) says where the pointer in a cell came from. The call is another
-// function, so its summary says it as well: AliasOut, which a caller adds to its own ptrAlias (callAliases) before it works out the
-// locations of its values.
+// A class instance of Dart is a pointer, as is a `*T` of Go. `Noter(st, out)` stores `st` into a field of the object it makes, and a
+// method of that object writes `this.st.last = msg` (Go: a setter `b.o = o`, then `b.o.val = v`): the cell of the field holds a copy of
+// `st`, so the write lands in the copy, and the caller that reads `st.last` does not see it. In one function ptrAlias (ptrcells.go) says
+// where the pointer in a cell came from. The call is another function, so its summary says it as well: AliasOut, which a caller adds to
+// its own ptrAlias (callAliases) before it works out the locations of its values.
 
 // AliasOut says that the cell Path of the result (or of the parameter) Index holds a pointer to the object of the parameter Param
 // (below TPath): what is written through the cell is written to that object as well.
@@ -143,9 +143,9 @@ func (s *state) retGlobalAliases() []AliasOut {
 }
 
 // summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
-// pointer to (a part of) a parameter. Dart, where every object is held by pointer, gets them here; Go gets the steps of the closure
-// values that stand for the object of a parameter (capSummaryAliases); Rust gets the references it hands back (retSummaryAliases) and
-// the cells of a result or a parameter that hold a pointer to a parameter (rustSlotAliases).
+// pointer to (a part of) a parameter (slotAliasOuts). Dart, where every object is held by pointer, gets the results that are a
+// parameter too (aliasRet); Go gets the steps of the closure values that stand for the object of a parameter (capSummaryAliases); Rust
+// gets the references it hands back (retSummaryAliases) and reads the cells of a result also through its copies (rustSlotAliases).
 func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	if ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		var out []AliasOut
@@ -153,6 +153,8 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
 		} else {
 			out = s.capSummaryAliases(sum)
+			rets, idx := s.resultLocs(nil)
+			s.slotAliasOuts(rets, idx, func(a AliasOut) { out = append(out, a) })
 		}
 		out = append(out, s.retGlobalAliases()...)
 		return boundAliases(out)
