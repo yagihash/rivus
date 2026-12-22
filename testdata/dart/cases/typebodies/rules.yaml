@@ -1,0 +1,17 @@
+# Rules of the typebodies fixture: the methods of a type of the project are replaced by the models.
+ruleset: rivus/dart-typebodies@1
+
+sources:
+  - symbol: package:typebodies/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:typebodies/lib.dart#sink
+    category: test
+
+propagators:
+  - {symbol: "package:typebodies/lib.dart#Client.kept", pure: true, reads_body: true}
+
+body_replaced_types:
+  - {type: "package:typebodies/lib.dart#Client", own_code: true, reason: "the fixture"}
+  - {type: "package:typebodies/lib.dart#Absent", own_code: true, reason: "the fixture"}

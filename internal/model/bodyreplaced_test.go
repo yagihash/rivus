@@ -32,8 +32,8 @@ func TestReplacedBodyNamesThePackageAndNoOtherUnlessSaid(t *testing.T) {
 	if (*Rules)(nil).ReplacedBody("x") || Merge().ReplacedBody("x") {
 		t.Error("no declaration declares nothing")
 	}
-	if got := r.WithDeclarations(nil); got.ReplacedBody("serde") || !r.ReplacedBody("serde") {
-		t.Error("WithDeclarations(nil) leaves the declarations out, and does not change the rules it was made from")
+	if got := r.WithDeclarations(nil, nil); got.ReplacedBody("serde") || !r.ReplacedBody("serde") {
+		t.Error("WithDeclarations(nil, nil) leaves the declarations out, and does not change the rules it was made from")
 	}
 	// sorted: the order of the files, and of the entries, does not matter
 	b, _ := Parse(strings.NewReader("ruleset: b@1\nbody_replaced_packages:\n  - {package: example.com/m/a, reason: r2}\n"), "b.yaml")

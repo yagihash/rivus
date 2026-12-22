@@ -16,6 +16,8 @@ type BodyReplaced struct {
 	// take `example.com/m/a/b`). With `/...` at the end it names the package and everything under it, as the go
 	// tool does (`example.com/m/a/...`).
 	Package string `yaml:"package" json:"package"`
+	// OwnCode makes the declaration take the code of the project too; without it, only the code of the dependencies.
+	OwnCode bool `yaml:"own_code" json:"own_code,omitempty"`
 	// Reason says why the model can stand for the code: what was checked (it is shown in the summary of the report).
 	Reason string `yaml:"reason" json:"reason"`
 }
@@ -81,6 +83,9 @@ func (rs *RuleSet) validateBodyReplaced() error {
 			return fmt.Errorf("%s: %s is declared twice", what, b.Package)
 		}
 		seen[b.Package] = true
+		if b.OwnCode && !rs.userWritten() {
+			return fmt.Errorf("%s: own_code is for the rule files of the user only, not for the built-in rules and the packs", what)
+		}
 	}
 	return nil
 }
@@ -90,6 +95,8 @@ type Declaration struct {
 	BodyReplaced
 	// Source is the rule set (file, "builtin:..." or the flag) that declares it.
 	Source string
+	// User says that the user wrote it (a rule file or a flag: not a built-in rule or a pack).
+	User bool
 }
 
 // declaredSet answers whether a unit is named by any declaration.
@@ -112,8 +119,8 @@ func indexDeclared(ds []Declaration) *declaredSet {
 	return d
 }
 
-// HasDeclared reports whether any package is declared.
-func (r *Rules) HasDeclared() bool { return r != nil && len(r.Declared) > 0 }
+// HasDeclared reports whether any package or type is declared.
+func (r *Rules) HasDeclared() bool { return r != nil && len(r.Declared)+len(r.DeclaredTypes) > 0 }
 
 // ReplacedBody reports whether the unit is a package whose body the model replaces.
 func (r *Rules) ReplacedBody(unit string) bool {
@@ -133,8 +140,9 @@ func (r *Rules) ReplacedBody(unit string) bool {
 
 // WithDeclarations returns the rules with these declarations in place of the ones the rule sets made (none: the
 // packages are read as they are).
-func (r *Rules) WithDeclarations(ds []Declaration) *Rules {
+func (r *Rules) WithDeclarations(ds []Declaration, types []TypeDeclaration) *Rules {
 	x := *r
+	x.DeclaredTypes = types
 	x.Declared = ds
 	x.declared = indexDeclared(ds)
 	return &x
@@ -146,7 +154,7 @@ func mergeDeclarations(sets []*RuleSet) []Declaration {
 	var out []Declaration
 	for _, rs := range sets {
 		for _, b := range rs.BodyReplaced {
-			out = append(out, Declaration{BodyReplaced: b, Source: rs.Origin})
+			out = append(out, Declaration{BodyReplaced: b, Source: rs.Origin, User: rs.userWritten()})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {

@@ -329,8 +329,8 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		return nil, err
 	}
 	if c.readDeclared {
-		c.declIgnored = len(rules.Declared)
-		rules = rules.WithDeclarations(nil)
+		c.declIgnored = len(rules.Declared) + len(rules.DeclaredTypes)
+		rules = rules.WithDeclarations(nil, nil)
 		rules.ReadAllBodies()
 	}
 	for _, w := range rules.CallWarnings() {
@@ -356,8 +356,8 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 	if rules.HasDeclared() && !c.dropAfterRead {
 		// the extractor does not read what the models stand for: the IR is the one
 		// that dropReplacedBodies would make
-		opts.ReplacedPackage = rules.ReplacedBody
-		opts.ReplacedFunc = func(id string) bool { return rules.ReplacedBody(taint.UnitOf(id)) }
+		opts.ReplacedPackage = rules.SkipsPackage
+		opts.ReplacedFunc = func(id string) bool { return rules.SkipsPackage(taint.UnitOf(id)) }
 	}
 	if c.ownPackagesOnly && opts.Deps {
 		dirs, err := c.allowedDirs()
