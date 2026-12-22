@@ -99,3 +99,21 @@ func TestStopMemoryReleasesTheSoftLimit(t *testing.T) {
 		}
 	}
 }
+
+// The end of the watch waits for a release that has begun: a batch sets the soft limit of the next job right after it, which
+// a late release would take off.
+func TestStopMemorySoftLimitReleaseEndsWithTheWatch(t *testing.T) {
+	// not parallel: the soft limit is of the process
+	const soft = 1 << 40
+	before := debug.SetMemoryLimit(soft)
+	defer debug.SetMemoryLimit(before)
+	for i := range 100 {
+		s := newMemoryStop(1000)
+		end := s.releaseSoftLimit()
+		s.check(1000)
+		end()
+		if got := debug.SetMemoryLimit(soft); got != math.MaxInt64 {
+			t.Fatalf("run %d: the watch ended before the release it had begun (soft limit %d)", i, got)
+		}
+	}
+}
