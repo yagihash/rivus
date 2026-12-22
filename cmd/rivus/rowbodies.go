@@ -42,7 +42,9 @@ func dropRowReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) *r
 		if !met[r] {
 			res.UnmatchedRows = append(res.UnmatchedRows, report.ReplacedRow{Symbol: r.Symbol, File: r.File})
 			if warn != nil {
-				fmt.Fprintf(warn, "rivus: warning: %s: the row of %s stands for a body (replaces_bodies) and met no function of this program\n", r.File, r.Symbol)
+				// both are text of a rule file, and the rule files of the analysed directory are loaded by default
+				fmt.Fprintf(warn, "rivus: warning: %s: the row of %s stands for a body (replaces_bodies) and met no function of this program\n",
+					sanitizeForTerminal([]byte(r.File)), sanitizeForTerminal([]byte(r.Symbol)))
 			}
 		}
 	}

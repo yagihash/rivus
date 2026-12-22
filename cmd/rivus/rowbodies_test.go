@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -170,6 +171,31 @@ func TestRowsStandForTheBodiesOfTheProject(t *testing.T) {
 	kept := rowBodies(t, dir, "ruleset: t@1\nreplaces_bodies: true\n"+strings.Replace(rowBodiesRows, "rb.inside, pure: true", "rb.inside, pure: true, reads_body: true", 1))
 	if !slices.ContainsFunc(kept.sinks(), func(s string) bool { return strings.Contains(s, `r.FormValue("inside")`) }) {
 		t.Errorf("reads_body: %q", kept.sinks())
+	}
+}
+
+// The warning of a row that meets nothing shows the control characters of its symbol, which a rule file of the analysed
+// directory chooses, as text.
+func TestWarningOfAnUnmetRowEscapesControlCharacters(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "go.mod"), "module example.com/rb\n\ngo 1.21\n")
+	write(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
+	write(t, filepath.Join(dir, ".rivus", "rules", "p.yaml"), `ruleset: t@1
+replaces_bodies: true
+propagators:
+  - {symbol: "example.com/rb.\e[31mabsent\u202e", pure: true}
+`)
+	cmd := exec.Command(binary, "analyze", "./...")
+	cmd.Dir = dir
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("%v\n%s", err, stderr.String())
+	}
+	got := stderr.String()
+	if strings.ContainsAny(got, "\x1b\u202e") || !strings.Contains(got, `the row of example.com/rb.\x1b[31mabsent\u202e stands for a body`) {
+		t.Errorf("stderr: %q", got)
 	}
 }
 
