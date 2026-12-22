@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "shapes": {
+    "bigdep-api": {
+      "4": {"adds_max_single_run":35,"adds_total":616,"largest_summary_elems":2,"passes":2,"reanalyses":308,"summary_elems":60},
+      "8": {"adds_max_single_run":53,"adds_total":662,"largest_summary_elems":2,"passes":2,"reanalyses":323,"summary_elems":66}
+    },
+    "bigdep-n": {
+      "100": {"adds_max_single_run":53,"adds_total":402,"largest_summary_elems":2,"passes":2,"reanalyses":190,"summary_elems":42},
+      "200": {"adds_max_single_run":53,"adds_total":662,"largest_summary_elems":2,"passes":2,"reanalyses":323,"summary_elems":66}
+    },
+    "ctxscc-calls": {
+      "1": {"adds_max_single_run":118,"adds_total":57409,"largest_summary_elems":57,"passes":3,"reanalyses":2404,"summary_elems":9199},
+      "2": {"adds_max_single_run":118,"adds_total":32603,"largest_summary_elems":57,"passes":2,"reanalyses":963,"summary_elems":9199}
+    },
+    "ctxscc-closures": {
+      "9": {"adds_max_single_run":1915,"adds_total":329109,"largest_summary_elems":801,"passes":2,"reanalyses":1801,"summary_elems":17384},
+      "18": {"adds_max_single_run":3061,"adds_total":517869,"largest_summary_elems":3060,"passes":2,"reanalyses":2335,"summary_elems":38253}
+    },
+    "ctxscc-n": {
+      "73": {"adds_max_single_run":118,"adds_total":57409,"largest_summary_elems":57,"passes":3,"reanalyses":2404,"summary_elems":9199},
+      "146": {"adds_max_single_run":118,"adds_total":115453,"largest_summary_elems":57,"passes":3,"reanalyses":4806,"summary_elems":18469}
+    },
+    "ctxscc-n-k2": {
+      "73": {"adds_max_single_run":118,"adds_total":32603,"largest_summary_elems":57,"passes":2,"reanalyses":963,"summary_elems":9199},
+      "146": {"adds_max_single_run":118,"adds_total":65477,"largest_summary_elems":57,"passes":2,"reanalyses":1917,"summary_elems":18469}
+    },
+    "recvswap-depth": {
+      "4": {"adds_max_single_run":221,"adds_total":673,"largest_summary_elems":102,"passes":2,"reanalyses":28,"summary_elems":149},
+      "8": {"adds_max_single_run":221,"adds_total":697,"largest_summary_elems":102,"passes":2,"reanalyses":28,"summary_elems":149}
+    },
+    "recvswap-n": {
+      "10": {"adds_max_single_run":71,"adds_total":254,"largest_summary_elems":27,"passes":2,"reanalyses":28,"summary_elems":49},
+      "20": {"adds_max_single_run":119,"adds_total":420,"largest_summary_elems":51,"passes":2,"reanalyses":28,"summary_elems":81}
+    },
+    "wide-copy-fields": {
+      "4": {"adds_max_single_run":77,"adds_total":777,"largest_summary_elems":12,"passes":2,"reanalyses":112,"summary_elems":103},
+      "8": {"adds_max_single_run":121,"adds_total":1017,"largest_summary_elems":24,"passes":2,"reanalyses":160,"summary_elems":187}
+    },
+    "wide-fields": {
+      "4": {"adds_max_single_run":77,"adds_total":345,"largest_summary_elems":3,"passes":2,"reanalyses":108,"summary_elems":79},
+      "8": {"adds_max_single_run":77,"adds_total":477,"largest_summary_elems":3,"passes":2,"reanalyses":156,"summary_elems":139}
+    },
+    "wide-filled": {
+      "1": {"adds_max_single_run":77,"adds_total":1269,"largest_summary_elems":3,"passes":2,"reanalyses":444,"summary_elems":499},
+      "2": {"adds_max_single_run":77,"adds_total":1389,"largest_summary_elems":3,"passes":2,"reanalyses":444,"summary_elems":499}
+    },
+    "wide-hops": {
+      "2": {"adds_max_single_run":77,"adds_total":465,"largest_summary_elems":3,"passes":2,"reanalyses":152,"summary_elems":135},
+      "4": {"adds_max_single_run":77,"adds_total":477,"largest_summary_elems":3,"passes":2,"reanalyses":156,"summary_elems":139}
+    },
+    "wide-n": {
+      "10": {"adds_max_single_run":77,"adds_total":477,"largest_summary_elems":3,"passes":2,"reanalyses":156,"summary_elems":139},
+      "20": {"adds_max_single_run":137,"adds_total":647,"largest_summary_elems":3,"passes":2,"reanalyses":186,"summary_elems":149}
+    },
+    "wide-nest": {
+      "1": {"adds_max_single_run":77,"adds_total":389,"largest_summary_elems":3,"passes":2,"reanalyses":122,"summary_elems":99},
+      "2": {"adds_max_single_run":77,"adds_total":477,"largest_summary_elems":3,"passes":2,"reanalyses":156,"summary_elems":139}
+    },
+    "wide-rebuild": {
+      "1": {"adds_max_single_run":97,"adds_total":735,"largest_summary_elems":24,"passes":2,"reanalyses":158,"summary_elems":163},
+      "2": {"adds_max_single_run":121,"adds_total":857,"largest_summary_elems":24,"passes":2,"reanalyses":160,"summary_elems":187}
+    },
+    "wrap-levels": {
+      "2": {"adds_max_single_run":41,"adds_total":415,"largest_summary_elems":4,"passes":2,"reanalyses":318,"summary_elems":58},
+      "4": {"adds_max_single_run":41,"adds_total":799,"largest_summary_elems":6,"passes":2,"reanalyses":362,"summary_elems":114}
+    },
+    "wrap-n": {
+      "10": {"adds_max_single_run":41,"adds_total":799,"largest_summary_elems":6,"passes":2,"reanalyses":362,"summary_elems":114},
+      "20": {"adds_max_single_run":59,"adds_total":1252,"largest_summary_elems":6,"passes":2,"reanalyses":611,"summary_elems":123}
+    },
+    "wrapwide-copy-fields": {
+      "4": {"adds_max_single_run":61,"adds_total":1631,"largest_summary_elems":12,"passes":2,"reanalyses":433,"summary_elems":209},
+      "8": {"adds_max_single_run":121,"adds_total":2207,"largest_summary_elems":24,"passes":2,"reanalyses":481,"summary_elems":293}
+    },
+    "wrapwide-fields": {
+      "4": {"adds_max_single_run":41,"adds_total":1050,"largest_summary_elems":6,"passes":2,"reanalyses":429,"summary_elems":185},
+      "8": {"adds_max_single_run":41,"adds_total":1182,"largest_summary_elems":6,"passes":2,"reanalyses":477,"summary_elems":245}
+    },
+    "wrapwide-filled": {
+      "1": {"adds_max_single_run":41,"adds_total":1974,"largest_summary_elems":6,"passes":2,"reanalyses":765,"summary_elems":605},
+      "2": {"adds_max_single_run":41,"adds_total":2044,"largest_summary_elems":6,"passes":2,"reanalyses":765,"summary_elems":605}
+    },
+    "wrapwide-hops": {
+      "2": {"adds_max_single_run":41,"adds_total":1170,"largest_summary_elems":6,"passes":2,"reanalyses":473,"summary_elems":241},
+      "4": {"adds_max_single_run":41,"adds_total":1182,"largest_summary_elems":6,"passes":2,"reanalyses":477,"summary_elems":245}
+    },
+    "wrapwide-levels": {
+      "2": {"adds_max_single_run":41,"adds_total":794,"largest_summary_elems":4,"passes":2,"reanalyses":433,"summary_elems":189},
+      "4": {"adds_max_single_run":41,"adds_total":1182,"largest_summary_elems":6,"passes":2,"reanalyses":477,"summary_elems":245}
+    },
+    "wrapwide-n": {
+      "10": {"adds_max_single_run":41,"adds_total":1182,"largest_summary_elems":6,"passes":2,"reanalyses":477,"summary_elems":245},
+      "20": {"adds_max_single_run":59,"adds_total":1721,"largest_summary_elems":6,"passes":2,"reanalyses":730,"summary_elems":258}
+    },
+    "wrapwide-nest": {
+      "1": {"adds_max_single_run":41,"adds_total":1094,"largest_summary_elems":6,"passes":2,"reanalyses":443,"summary_elems":205},
+      "2": {"adds_max_single_run":41,"adds_total":1182,"largest_summary_elems":6,"passes":2,"reanalyses":477,"summary_elems":245}
+    },
+    "wrapwide-rebuild": {
+      "1": {"adds_max_single_run":97,"adds_total":2001,"largest_summary_elems":24,"passes":2,"reanalyses":479,"summary_elems":269},
+      "2": {"adds_max_single_run":121,"adds_total":2123,"largest_summary_elems":24,"passes":2,"reanalyses":481,"summary_elems":293}
+    }
+  }
+}

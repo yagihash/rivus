@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -23,9 +24,20 @@ func run() int {
 	only := flag.String("only", "", "measure only these shapes (comma separated)")
 	repo := flag.String("repo", ".", "the checkout of rivus (goscalegen is built from it)")
 	bench := flag.String("bench", "", "the checkout of rivus-bench for the shapes of gen \"rivus-bench\" (default: scripts/bench/fetch.sh)")
+	steps := flag.Int("steps", 0, "measure this many sizes of each shape (N, 2N, ...), 2 to 6, in place of the steps of the config")
+	baseline := flag.String("baseline", "", "compare the counts of work of every size with this file, and fail when one is above it")
+	update := flag.Bool("write-baseline", false, "write the file of -baseline from this run in place of comparing with it")
 	flag.Parse()
 	if *rivus == "" {
 		fmt.Fprintln(os.Stderr, "scalecmp: -rivus is required")
+		return 2
+	}
+	if *steps != 0 && (*steps < 2 || *steps > 6) {
+		fmt.Fprintln(os.Stderr, "scalecmp: -steps must be 2 to 6")
+		return 2
+	}
+	if *update && *baseline == "" {
+		fmt.Fprintln(os.Stderr, "scalecmp: -write-baseline needs -baseline")
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -37,12 +49,34 @@ func run() int {
 		}
 		return code
 	}
-	rep, err := measureAll(ctx, *repo, *rivus, *config, *only, *bench)
+	// the file is read before anything is measured: a broken one is known at once
+	var base *Baseline
+	if *baseline != "" && !*update {
+		b, err := loadBaseline(*baseline)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "scalecmp:", err)
+			return 2
+		}
+		base = b
+	}
+	rep, err := measureAll(ctx, *repo, *rivus, *config, *only, *bench, watchOptions{steps: *steps, baseline: *baseline != ""})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "scalecmp:", err)
 		return 2
 	}
-	writeMarkdown(os.Stdout, rep)
+	switch {
+	case base != nil:
+		notes := base.compare(rep, *only == "")
+		writeBaselineMarkdown(os.Stdout, rep, notes)
+	case *update:
+		if err := writeBaseline(*baseline, rep, *only == ""); err != nil {
+			fmt.Fprintln(os.Stderr, "scalecmp:", err)
+			return 2
+		}
+		writeBaselineMarkdown(os.Stdout, rep, nil)
+	default:
+		writeMarkdown(os.Stdout, rep)
+	}
 	if *jsonOut != "" {
 		b, _ := json.MarshalIndent(rep, "", "  ")
 		if err := os.WriteFile(*jsonOut, append(b, '\n'), 0o644); err != nil {
@@ -56,7 +90,13 @@ func run() int {
 	return 0
 }
 
-func measureAll(ctx context.Context, repo, rivus, config, only, bench string) (*Report, error) {
+// watchOptions is how a watch differs from the plain one of the configuration.
+type watchOptions struct {
+	steps    int  // sizes of each shape; 0: the steps of the config
+	baseline bool // the counts of baselineCounts are collected too, and rivus index and rivus graph are not timed
+}
+
+func measureAll(ctx context.Context, repo, rivus, config, only, bench string, opt watchOptions) (*Report, error) {
 	all, err := loadShapes(config)
 	if err != nil {
 		return nil, err
@@ -84,6 +124,13 @@ func measureAll(ctx context.Context, repo, rivus, config, only, bench string) (*
 	rep := &Report{Schema: 1, Time: time.Now().UTC().Format(time.RFC3339), GoVersion: runtime.Version(), Workers: 1, OK: true, Failures: []string{}}
 	for i := range shapes {
 		s := &shapes[i]
+		if opt.steps != 0 {
+			s.Steps = opt.steps
+		}
+		if opt.baseline {
+			s.Record = append(slices.Clone(s.Record), baselineCounts...)
+			s.noGraph = true
+		}
 		res := ShapeResult{Name: s.Name, Param: s.Param, Gate: s.Gate, Limit: s.MaxRatio}
 		if s.Lang != "go" {
 			res.Lang = s.Lang
