@@ -37,14 +37,14 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// capSeg is the step, in the cell of a closure value, of the i-th value that the closure fn captured. The ID of the
-// closure is hashed: an ID holds "/", which separates the steps of a path.
-func capSeg(fn string, i int) string { return capBase(fn) + ":" + strconv.Itoa(i) }
+// capSeg is the step, in the cell of a closure value, of the i-th value that the closure fn captured. The name of the
+// closure is hashed: a name holds "/", which separates the steps of a path.
+func capSeg(fn closureName, i int) string { return capBase(fn) + ":" + strconv.Itoa(i) }
 
 // capBase is the step, beside the ones of the captured values, that holds the closure itself (a funcLabel element): the
 // value carries the closure, whether what it captured holds anything or not (a constant), and a call that finds neither
 // is unbound (unboundCaptures).
-func capBase(fn string) string {
+func capBase(fn closureName) string {
 	h := fnv.New64a()
 	h.Write([]byte(fn))
 	return "cap:" + strconv.FormatUint(h.Sum64(), 36)
@@ -88,7 +88,7 @@ func (s *state) capClosure(in *sg.Instr) *sg.Func {
 
 // capSlot is the cell of the closure value that holds the i-th captured value (what a pointer points to, for a variable
 // captured by reference).
-func capSlot(l Loc, fn string, i int) Loc {
+func capSlot(l Loc, fn closureName, i int) Loc {
 	return Loc{l.Root, pathJoin(l.Path, capSeg(fn, i))}
 }
 
@@ -108,12 +108,12 @@ func (s *state) seedCaptures(in *sg.Instr) {
 		return
 	}
 	dst := Loc{own(in.Dsts[0]), ""}
-	s.seedFunc(Loc{dst.Root, pathJoin("", capBase(fn.ID))}, fn.ID, in.Pos, "closure: what it captured")
+	s.seedFunc(Loc{dst.Root, pathJoin("", capBase(nameOfClosure(fn)))}, fn.ID, in.Pos, "closure: what it captured")
 	for i, a := range in.Args {
 		if a == nil {
 			continue
 		}
-		s.copyLocs(s.locs(a), []Loc{capSlot(dst, fn.ID, i)}, "closure capture", in)
+		s.copyLocs(s.locs(a), []Loc{capSlot(dst, nameOfClosure(fn), i)}, "closure capture", in)
 	}
 }
 
@@ -128,7 +128,7 @@ func (s *state) capAliases(add func(seg string, target Loc)) {
 			if a == nil || !pointerLike(fn.FreeVars[i]) {
 				continue
 			}
-			seg := capSeg(fn.ID, i)
+			seg := capSeg(nameOfClosure(fn), i)
 			for _, t := range s.locs(a) {
 				add(seg, t)
 			}
@@ -200,7 +200,7 @@ func (s *state) capBindings(cc *callCtx, fn *sg.Func, called *sg.Value) []*sg.Va
 	for i := range fn.FreeVars {
 		ls := make([]Loc, 0, len(base))
 		for _, l := range base {
-			ls = append(ls, capSlot(l, fn.ID, i))
+			ls = append(ls, capSlot(l, nameOfClosure(fn), i))
 		}
 		v := &sg.Value{Kind: sg.KResult, Func: s.fn, Name: "capture"}
 		if s.capLocs == nil {
@@ -229,7 +229,7 @@ func (s *state) capUnbound(cc *callCtx, fn *sg.Func, bs []*sg.Value) bool {
 		return false
 	}
 	for _, l := range s.locs(cc.in.Args[0]) {
-		if held(Loc{l.Root, pathJoin(l.Path, capBase(fn.ID))}) {
+		if held(Loc{l.Root, pathJoin(l.Path, capBase(nameOfClosure(fn)))}) {
 			return false
 		}
 	}
