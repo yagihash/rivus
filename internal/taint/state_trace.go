@@ -100,6 +100,10 @@ type cachedCollect struct {
 // stepsAfterLead is the steps of the element without its lead, and the lead (the steps of the writer of a global variable, which
 // ran before the call that applies the summary and are shown before it). The steps as they are, and no lead, when the lead is not
 // the first part of them (a summary that was joined with another keeps the steps of the shorter one).
+//
+// The lead is found by its node. It is made as the leftmost part of the steps (traceUncached), and a summary keeps the two
+// together. Ropes that are the same are made one node (rope_share.go), which adds no match: on the way down the left side
+// every node is a part of the one above it, so no two of them have the same content, and the lead matches only where it was.
 func (oe OutElem) stepsAfterLead() (steps, lead *rope) {
 	if rest, ok := oe.Steps.dropLead(oe.Lead); ok {
 		return rest, oe.Lead
