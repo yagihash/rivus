@@ -84,6 +84,15 @@ func pick(recv *sg.Value, args []*sg.Value, sel model.Selector) *sg.Value {
 	return nil
 }
 
+// NoFunctionGiven reports whether the call gives no function at the argument that a row names, for certain: it does not
+// pass the argument, or what it passes is null. v is what the call passes there (nil when it is not found).
+func NoFunctionGiven(args []*sg.Value, sel model.Selector, v *sg.Value) bool {
+	if sel.Kind == model.SelArg && !sel.All && sel.Index >= len(args) {
+		return true
+	}
+	return sg.IsNull(v)
+}
+
 type callRowRef struct {
 	p *model.Propagator
 	i int
@@ -197,6 +206,9 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 	fnv := pick(cc.recv, cc.args, fsel)
 	cs, ok := s.eng.rowCallbacksOf(fnv)
 	if !ok {
+		if NoFunctionGiven(cc.args, fsel, fnv) {
+			return // there is no function to call: nothing is assumed of it, and nothing is unknown
+		}
 		if s.applyBodylessFuncRow(cc, i, row, sg.Unboxed(fnv)) {
 			return
 		}

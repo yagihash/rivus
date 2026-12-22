@@ -1,0 +1,19 @@
+# Rules of the nocallback fixture: the rows of dep name a callback that the caller may leave out.
+ruleset: rivus/rust-nocallback@1
+body_replaced_packages: [{package: "dep", reason: fixture}]
+
+sources:
+  - symbol: nocallback::source
+    labels: [user_input]
+
+sinks:
+  - symbol: nocallback::sink
+    category: test
+
+propagators:
+  - symbol: dep::send
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [{param: 0, from: arg0}]}]
+  - symbol: dep::send_ptr
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [{param: 0, from: arg0}]}]

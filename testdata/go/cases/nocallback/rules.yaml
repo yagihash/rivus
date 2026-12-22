@@ -1,0 +1,14 @@
+# The rows that call a function operand, for the libraries of dep. Send carries nothing through it; Map and Any return
+# what the function makes of what it is given.
+ruleset: rivus/nocallback@1
+
+propagators:
+  - symbol: example.com/cases/cases/nocallback/dep.Send
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [{param: 0, from: none}]}]
+  - symbol: example.com/cases/cases/nocallback/dep.Map
+    flows: []
+    calls: [{fn: arg1, params: 1, with: [arg0], ret: result}]
+  - symbol: example.com/cases/cases/nocallback/dep.Any
+    flows: []
+    calls: [{fn: arg1, params: 1, with: [arg0], ret: result}]
