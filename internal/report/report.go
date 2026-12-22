@@ -275,7 +275,7 @@ type Summary struct {
 	CallsOnUnresolved *UnresolvedSites `json:"calls_on_unresolved,omitempty"`
 	// SinksSuppressedByCondition counts the sinks that a condition of a rule took away from a call (the Content-Type of the
 	// response is a constant that a browser does not run as HTML, and the like): such a call is in no finding and no
-	// uncertainty, so this is where it shows. By language, category and condition (header_set, arg_value, arg_entry).
+	// uncertainty, so this is where it shows. By language, category and condition (header_set, arg_value, arg_entry, fixed_url_host).
 	// Absent when none.
 	SinksSuppressedByCondition []sites.Suppressed `json:"sinks_suppressed_by_condition,omitempty"`
 	// UnmatchedRules are the source, sink and sanitizer rules of the rule files that the user gave (-rules, the rules of the project) that

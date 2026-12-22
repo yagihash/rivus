@@ -1,0 +1,3 @@
+# The rules of the fixedhost fixture: none of its own. The sources (the `Request` of package:shelf), the redirects and the
+# requests of dart:io are built-in rows.
+ruleset: rivus/dart-fixedhost@1
