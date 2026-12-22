@@ -2,12 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +21,9 @@ type stageRun struct {
 	rep    struct {
 		Findings []json.RawMessage `json:"findings"`
 		Summary  struct {
+			MemoryPhases []struct {
+				Phase string `json:"phase"`
+			} `json:"memory_phases"`
 			Incomplete        bool     `json:"incomplete"`
 			Reasons           []string `json:"incomplete_reasons"`
 			LoadDependent     bool     `json:"load_dependent"`
@@ -35,10 +40,18 @@ type stageRun struct {
 // runStage runs rivus in dir; a stage that is not "" is the one at whose start the limit counts as reached.
 func runStage(t *testing.T, dir, stage string, args ...string) stageRun {
 	t.Helper()
-	cmd := exec.Command(binary, args...)
+	return runEnv(t, dir, []string{stopStageEnv + "=" + stage}, 5*time.Minute, args...)
+}
+
+// runEnv runs rivus in dir with env added, and kills it after limit.
+func runEnv(t *testing.T, dir string, env []string, limit time.Duration, args ...string) stageRun {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Stdin = noInput()
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), stopStageEnv+"="+stage)
+	cmd.Env = append(os.Environ(), env...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	r := stageRun{}
@@ -84,6 +97,11 @@ func TestStopMemoryStages(t *testing.T) {
 	base := runStage(t, dir, "", args...)
 	if base.code != 0 || base.rep.Stats.MemoryStopped || base.rep.Stats.Stage != "" || len(base.rep.Findings) == 0 {
 		t.Fatalf("not at the limit: exit %d, %+v\n%s", base.code, base.rep.Stats, base.stderr)
+	}
+	// a run under a limit has the same phases and findings as one without
+	free := runStage(t, dir, "", "analyze", "-workers", "1", "-rules", "rules.yaml", "./...")
+	if len(free.rep.Summary.MemoryPhases) == 0 || !slices.Equal(base.rep.Summary.MemoryPhases, free.rep.Summary.MemoryPhases) || len(base.rep.Findings) != len(free.rep.Findings) {
+		t.Errorf("phases %v and %d findings under a limit, %v and %d without", base.rep.Summary.MemoryPhases, len(base.rep.Findings), free.rep.Summary.MemoryPhases, len(free.rep.Findings))
 	}
 	for _, stage := range []string{stageExtract, stageLoad, stageTaint} {
 		r := runStage(t, dir, stage, args...)
