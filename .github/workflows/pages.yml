@@ -9,8 +9,9 @@ name: pages
 # build fetches it and appends to it.
 # Only a CI run that is a push to main and succeeded publishes. A run that failed or was cancelled does not (the site stays as it is): the numbers of a red main are not published (the page could not
 # say that main was red), and the line of a commit whose CI failed in a job that does not measure is missing from history.jsonl, which the user accepted (a point of the trend is missing).
-# A run whose commit is older than the last line of the published history.jsonl does not publish either (workflow_run runs in the order CI ended, not the order of the commits). CI measures every push to main, but a
-# push that changed nothing the measurement reads (README.md, CHANGELOG.md, renovate.json, LICENSE, the other workflows ...: scripts/ci/pages-paths.sh) is not published: no line in history.jsonl for it.
+# A run whose commit is older than the last line of the published history.jsonl does not publish either (workflow_run runs in the order CI ended, not the order of the commits). CI does not run every push to
+# main (a waiting run is cancelled by a newer push: ci.yml), so a commit between two runs has no line. When nothing changed since the last published commit that the measurement reads (README.md, CHANGELOG.md,
+# renovate.json, LICENSE, the other workflows ...: scripts/ci/pages-paths.sh), nothing is published: no line in history.jsonl for it.
 on:
   workflow_run:
     workflows: [CI]
@@ -26,7 +27,8 @@ defaults:
 permissions: {}
 
 concurrency:
-  group: pages
+  # a run for a CI run that did not succeed publishes nothing, and has a group of its own: in the group `pages` it would replace the run that waits there
+  group: ${{ github.event.workflow_run.conclusion == 'success' && 'pages' || format('pages-skip-{0}', github.event.workflow_run.id) }}
   cancel-in-progress: false
 
 jobs:
@@ -53,13 +55,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 2 # HEAD^ is the commit before it on main, for the check of the history
+          fetch-depth: 0 # the changes since the last published commit (pages-base.sh), and HEAD^ for the check of the history
           persist-credentials: false
       - name: Check the commit, whether it is published, and the artifacts of the CI run
         id: artifacts
         run: |
           [ "$(git rev-parse HEAD)" = "$HEAD_SHA" ] || { echo "error: the checkout is not $HEAD_SHA" >&2; exit 1; }
-          if ! git diff --name-only HEAD^ HEAD | scripts/ci/pages-paths.sh; then
+          # The published history.jsonl is fetched here (the runs of this workflow that publish are one at a time: concurrency). Its last line is the last published commit.
+          mkdir -p "$RUNNER_TEMP/site"
+          code=$(curl -sS -o "$RUNNER_TEMP/site/history.jsonl" -w '%{http_code}' "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/history.jsonl")
+          case "$code" in
+            200) ;;
+            404) : > "$RUNNER_TEMP/site/history.jsonl" ;;
+            *) echo "error: history.jsonl: HTTP $code" >&2; exit 1 ;;
+          esac
+          last=$(tail -n 1 "$RUNNER_TEMP/site/history.jsonl" | jq -r '.rivus // empty' 2>/dev/null || true)
+          # what changed is read since the last published commit: CI cancels the waiting run of a push when a newer one arrives, so HEAD^ is not enough
+          base=HEAD^
+          if [ -x scripts/ci/pages-base.sh ]; then base=$(scripts/ci/pages-base.sh "$last"); fi
+          if ! git diff --name-only "$base" HEAD | scripts/ci/pages-paths.sh; then
             echo "$HEAD_SHA changed nothing the measurement reads (scripts/ci/pages-paths.sh): nothing is published" >&2
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -84,16 +98,8 @@ jobs:
             echo "error: CI run $RUN_ID lacks the artifacts:$missing" >&2
             exit 1
           fi
-          # Order: the published history.jsonl is fetched here (the runs of this workflow are one at a time: concurrency). When its last line is a commit that is ahead of this one on
-          # main, a newer run was published first: publishing this one now would put an older commit after it (and its numbers as the latest).
-          mkdir -p "$RUNNER_TEMP/site"
-          code=$(curl -sS -o "$RUNNER_TEMP/site/history.jsonl" -w '%{http_code}' "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/history.jsonl")
-          case "$code" in
-            200) ;;
-            404) : > "$RUNNER_TEMP/site/history.jsonl" ;;
-            *) echo "error: history.jsonl: HTTP $code" >&2; exit 1 ;;
-          esac
-          last=$(tail -n 1 "$RUNNER_TEMP/site/history.jsonl" | jq -r '.rivus // empty' 2>/dev/null || true)
+          # Order: when the last published commit is ahead of this one on main, a newer run was published first: publishing this one now would put an older commit after it
+          # (and its numbers as the latest).
           if [ -n "$last" ] && [ "${HEAD_SHA#"$last"}" = "$HEAD_SHA" ]; then
             # an answer that is not "publish" (the run is older, or the compare API failed so the order is unknown) publishes nothing: scripts/ci/pages-order.sh says why
             if [ "$(scripts/ci/pages-order.sh "$HEAD_SHA" "$last")" != publish ]; then

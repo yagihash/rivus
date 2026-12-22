@@ -145,7 +145,7 @@ case "${1:?usage: test.sh <step>}" in
         [ "$rsha" != "$sha" ] || continue
         if try_run "$rid"; then
           got=1
-          note="the main run of the base commit $sha has no artifact (still running, or failed): compared with the values of the last successful main run before it, $rid (commit $rsha)."
+          note="the main run of the base commit $sha has no artifact (still running, failed, or cancelled by a newer push): compared with the values of the last successful main run before it, $rid (commit $rsha)."
           export SELF_BASE_SHA=$rsha
           SELF_BASE_AHEAD=$(gh api "repos/${GH_REPO:-}/compare/$rsha...$sha" --jq '.ahead_by' 2>/dev/null || true)
           # gh api prints the error body on stdout for an HTTP error: only a number is a count
