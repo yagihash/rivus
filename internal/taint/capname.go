@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/sg"
@@ -11,11 +12,13 @@ import (
 type closureName string
 
 // nameOfClosure is the ID of the closure without the directory of the project: the ID of a Dart function of the project
-// holds the absolute URI of its file ("file:///dir/lib/a.dart#f$1"), which is replaced by the file of its position,
-// relative to the project ("file:lib/a.dart#f$1"). Any other ID stays as it is.
+// holds an absolute URI ("file:///dir/bin/a.dart#f$1"), which is replaced by the file of its position, relative to the
+// project ("file:bin/a.dart#f$1"). The two need not name the same file: the ID of a closure in a part names the library's
+// file, and a URI is percent-encoded. A part belongs to one library, so the name stays that of one closure. Any other ID,
+// and that of a file outside the project (its position is absolute), stays as it is.
 func nameOfClosure(fn *sg.Func) closureName {
 	uri, frag, ok := strings.Cut(fn.ID, "#")
-	if ok && strings.HasPrefix(uri, "file:") && fn.Pos.File != "" && strings.HasSuffix(uri, "/"+fn.Pos.File) {
+	if ok && strings.HasPrefix(uri, "file:") && fn.Pos.File != "" && !filepath.IsAbs(fn.Pos.File) {
 		return closureName("file:" + fn.Pos.File + "#" + frag)
 	}
 	return closureName(fn.ID)

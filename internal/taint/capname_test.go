@@ -12,11 +12,12 @@ import (
 )
 
 // closureSummaries analyses a Dart program made by hand, with the project in the directory root: main makes a closure that
-// captures its parameter and returns it. It gives the summaries as text, with root taken out of them.
-func closureSummaries(t *testing.T, root string) string {
+// captures its parameter and returns it. idFile is the file as the function IDs name it, under root, and posFile the file of
+// the positions. It gives the summaries as text, with root taken out of them.
+func closureSummaries(t *testing.T, root, idFile, posFile string) string {
 	t.Helper()
-	uri := "file://" + root + "/main.dart"
-	pos := ir.Pos{File: "main.dart", Line: 1}
+	uri := "file://" + root + "/" + idFile
+	pos := ir.Pos{File: posFile, Line: 1}
 	closure := ir.FuncID(uri + "#main$1")
 	prog := &ir.Program{Funcs: []*ir.Func{
 		{ID: ir.FuncID(uri + "#main"), Symbol: "main", Pos: pos, Entry: true, Roots: []ir.BlockID{0},
@@ -58,11 +59,20 @@ func closureSummaries(t *testing.T, root string) string {
 // The summaries do not depend on the directory the project is in: the steps of a closure's cells, whose order decides what
 // the capped expansions reach, are named without it.
 func TestTheDirectoryOfADartProjectDoesNotReachTheSummaries(t *testing.T) {
-	a, b := closureSummaries(t, "/one/app"), closureSummaries(t, "/another/place/app")
-	if !strings.Contains(a, "/cap:") {
-		t.Fatalf("no step of a closure's cell in the summaries: the case does not check anything\n%s", a)
-	}
-	if a != b {
-		t.Errorf("the summaries differ with the directory\n%s\n---\n%s", a, b)
+	for _, c := range []struct{ name, idFile, posFile string }{
+		{"a file", "bin/main.dart", "bin/main.dart"},
+		{"a part", "bin/main.dart", "bin/part.dart"},
+		{"a percent-encoded name", "bin/my%20file.dart", "bin/my file.dart"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a := closureSummaries(t, "/one/app", c.idFile, c.posFile)
+			b := closureSummaries(t, "/another/place/app", c.idFile, c.posFile)
+			if !strings.Contains(a, "/cap:") {
+				t.Fatalf("no step of a closure's cell in the summaries: the case does not check anything\n%s", a)
+			}
+			if a != b {
+				t.Errorf("the summaries differ with the directory\n%s\n---\n%s", a, b)
+			}
+		})
 	}
 }
