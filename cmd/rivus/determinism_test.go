@@ -345,6 +345,8 @@ func TestSelfAnalysisConverges(t *testing.T) {
 		b, err := json.Marshal(map[string]any{
 			"summary_elems": rep.Stats["summary_elems"], "functions": rep.Stats["functions"],
 			"passes": rep.Stats["passes"], "seconds": time.Since(start).Seconds(),
+			// not 0: the clock cut a function, and the numbers depend on the load of the machine
+			"func_timeouts": rep.Stats["func_timeouts"],
 		})
 		if err == nil {
 			err = os.MkdirAll(filepath.Dir(path), 0o755)

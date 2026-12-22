@@ -68,10 +68,37 @@ for want in '## CI measurements' '| go | total | 9/10 (90.0%) | 8/10 (80.0%) |' 
   grep -qF -- "$want" "$t/out" || { cat "$t/out"; die "the block for the body lacks: $want"; }
 done
 grep -q '#### go' "$t/out" && die "the block holds more than the metrics table"
-# a run without the drift says so; a run without the programs metrics fails (the body is never written without them)
+# a run without the drift says so
 cp -r "$t/a1" "$t/a1x"; rm "$t/a1x/bench-flow-go/drift.md"
-run "$t/a1x" || true
+cp -r "$t/bl" "$t/blx"
+run "$t/a1x" || { cat "$t/log"; die "a run without drift.md failed"; }
 grep -q 'not measured in this run' "$t/out" || die "a run without drift.md does not say the drift was not measured"
+# the notes of graphcheck under the table of the drift are in the block
+cp -r "$t/a1" "$t/a1n"; printf '\n- go note: fx: could not read\n' >>"$t/a1n/bench-flow-go/drift.md"
+run "$t/a1n" || { cat "$t/log"; die "a run with a drift note failed"; }
+grep -qxF -- '- go note: fx: could not read' "$t/out" || { cat "$t/out"; die "the note of the drift is not in the block"; }
+# the report of self-check.sh puts the ratio into the block; a function cut by the clock is counted
+cp -r "$t/a1" "$t/a1r"
+printf '{"summary_elems":1100,"functions":40,"func_timeouts":3}\n' >"$t/a1r/self-analysis/self-analysis.json"
+printf '## Self-analysis\n\n| | this PR | base | ratio |\n|---|---|---|---|\n| summary_elems | 1100 | 1000 | 10.0%% |\n' >"$t/a1r/self-analysis/self-check.md"
+run "$t/a1r" || { cat "$t/log"; die "a run with a report of the self-analysis failed"; }
+for want in '| summary_elems | 1100 | 1000 | 10.0% |' 'func_timeouts: 3'; do
+  grep -qF -- "$want" "$t/out" || { cat "$t/out"; die "the block for the body lacks: $want"; }
+done
+grep -q '^## Self' "$t/out" && die "the heading of the report is in the block"
+# a run that kept only the self-analysis writes the block and no baseline
+mkdir -p "$t/a1s"; cp -r "$t/a1/self-analysis" "$t/a1s/"
+env FROM_CI_BASELINES="$t/bl" FROM_CI_BASE_DIR="$t/empty" scripts/bench/from-ci.sh -d "$t/a1s" >"$t/out" 2>"$t/log" || { cat "$t/log"; die "a run with the self-analysis only failed"; }
+grep -q 'per function: 25' "$t/out" && [ "$(grep -c 'not measured in this run' "$t/out")" -ge 3 ] || { cat "$t/out"; die "the block of a run with the self-analysis only is wrong"; }
+diff -r "$t/blx" "$t/bl" >/dev/null || die "these runs changed a baseline"
+# of several languages, each one without a table has a line of its own under the tables of the others (the run fails later, on the artifacts dart lacks, after the block)
+cp -r "$t/a1" "$t/a1l"; mkdir "$t/a1l/bench-flow-dart"
+env FROM_CI_BASELINES="$t/bl" FROM_CI_BASE_DIR="$t/empty" scripts/bench/from-ci.sh -d "$t/a1l" >"$t/out" 2>"$t/log" && die "a run with a bare bench-flow-dart passed"
+grep -qF -- '| go | 3 | 2 | 1 | 0 | 10 | 8 | 1 |' "$t/out" && [ "$(sed -n '/^### drift/,/^### self/p' "$t/out" | grep -cxF -- '- dart: not measured in this run')" = 1 ] || { cat "$t/out"; die "the drift of go and the line for dart are not both in the block"; }
+# a summary.md of the programs that is missing or has no metrics table fails
+cp -r "$t/a1" "$t/a1m"; rm "$t/a1m/bench-programs-go/summary.md"
+run "$t/a1m" && die "programs without summary.md passed"
+grep -q 'bench-programs-go/summary.md is missing' "$t/log" || { cat "$t/log"; die "the failure does not name summary.md"; }
 cp -r "$t/a1" "$t/a1y"; printf 'nothing\n' >"$t/a1y/bench-programs-go/summary.md"
 run "$t/a1y" && die "a summary without the metrics table passed"
 # the same run again: nothing changes
@@ -100,10 +127,18 @@ for n in bench-flow-default-go-rows bench-flow-default-go-nest bench-axes-go ben
   run "$t/a4" "$t/empty" && die "a run without $n passed"
   grep -q "$n" "$t/log" || { cat "$t/log"; die "the failure does not name $n"; }
 done
-# a run of a pull request that did not measure the default flags says so
-rm -rf "$t/a5"; cp -r "$t/a1" "$t/a5"; rm -r "$t"/a5/bench-flow-default-*
-run "$t/a5" "$t/empty" && die "a run with no default-flags artifact passed"
-grep -q 'no bench-flow-default' "$t/log" || { cat "$t/log"; die "the failure does not say the default flags were not measured"; }
+# a run of a pull request that measured neither the default flags nor the combos writes the block and the other baselines, and keeps those two
+rm -rf "$t/a5" "$t/bl5"; artifacts "$t/a5" match; rm -r "$t"/a5/bench-flow-default-* "$t"/a5/bench-combos-*
+cp -r "$t/bl" "$t/bl5"; rm -rf "$t/bl"; cp -r "$t/before" "$t/bl"
+cp -r "$t/a1/bench-programs-go/summary.md" "$t/a5/bench-programs-go/"
+jq '.go.match = 2 | .go.silent_miss = 1' "$t/bl/flow/go.json" >"$t/c.json" && cp "$t/c.json" "$t/bl/flow/go.json"
+cp -r "$t/bl" "$t/kept"
+run "$t/a5" "$t/empty" || { cat "$t/log"; die "a run without the default flags and the combos failed"; }
+grep -q '## CI measurements' "$t/out" || die "no block"
+[ "$(jq '.go.match' "$t/bl/flow/go.json")" = 3 ] || die "flow/go.json was not written"
+diff -r "$t/kept/flow-default" "$t/bl/flow-default" >/dev/null && diff -r "$t/kept/combos" "$t/bl/combos" >/dev/null || die "a baseline that was not measured changed"
+grep -q 'did not measure the default flags' "$t/log" && grep -q 'did not measure the combos' "$t/log" || { cat "$t/log"; die "the log does not say what was kept"; }
+rm -rf "$t/bl"; mv "$t/bl5" "$t/bl"
 # a name with a control character in an artifact does not reach the log
 cp -r "$t/a1" "$t/a3"
 jq '.flow["go"].contexts |= with_entries(.key |= "c\u001b[31mx")' "$t/a3/bench-combos-go-arg/combos.json" >"$t/c.json" && mv "$t/c.json" "$t/a3/bench-combos-go-arg/combos.json"
