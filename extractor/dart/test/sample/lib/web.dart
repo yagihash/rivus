@@ -14,9 +14,10 @@ void path(HttpRequest req) { // @source(web-path)
 }
 
 // A percent-encoded value is not hidden from any sink (Uri.encodeComponent neutralises no category: where it lands decides, ADR-115), so the flow is reported with the label url_encoded.
+// The URL has no scheme: one whose scheme://host/ is a constant is not a sink.
 void encoded(HttpRequest req) { // @source(web-encoded)
   final q = Uri.encodeComponent(req.uri.path);
-  HttpClient().getUrl(Uri.parse('http://example.com/' + q)); // @sink(web-encoded)
+  HttpClient().getUrl(Uri.parse('//example.com/' + q)); // @sink(web-encoded)
 }
 
 void literal() {

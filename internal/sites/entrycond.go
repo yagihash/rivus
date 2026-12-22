@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/irssa"
 	"github.com/yagihash/rivus/internal/model"
 )
 
@@ -29,6 +30,8 @@ type entryEnv struct {
 	writers map[string]bool
 	// lastHeader is the reading of the function that the last unless_header_set was asked about.
 	lastHeader *headerFn
+	// lastForm is the SSA form of the function that the last fixedHostHolds was asked about.
+	lastForm *irssa.Form
 	// suppressed are the calls whose sink a condition took away, once for each call, category and condition.
 	suppressed map[suppressedAt]struct{}
 }
@@ -88,6 +91,8 @@ type globalFact struct {
 	mutated bool       // an entry of the map is written, or the map is changed by a method
 	entries []mapEntry // the literal that the initializer builds
 	litOK   bool       // entries is the whole of the map
+	str     string     // the string that the initializer assigns
+	strOK   bool       // it is a constant
 }
 
 type mapEntry struct {
@@ -101,7 +106,7 @@ func newEntryEnv(irsrc ir.Source, rules *model.Rules) *entryEnv {
 	var e *entryEnv
 	for sym, sinks := range rules.Sinks {
 		for _, s := range sinks {
-			if s.UnlessArgEntry == nil && s.UnlessArgValue == nil && s.UnlessHeaderSet == nil {
+			if s.UnlessArgEntry == nil && s.UnlessArgValue == nil && s.UnlessHeaderSet == nil && !fixedHostCategory(s.Category) {
 				continue
 			}
 			if e == nil {
@@ -235,6 +240,24 @@ func literalEntries(fn *ir.Func, alloc ir.LocalID, isUse func(ir.Instr) bool) ([
 // globalEntries are the entries of the literal that the top-level variable is initialised with, when the variable
 // is never assigned again and no map method or element store changes it.
 func (e *entryEnv) globalEntries(name string) ([]mapEntry, bool) {
+	g := e.assignedOnce(name)
+	if g == nil || g.mutated || !g.litOK {
+		return nil, false
+	}
+	return g.entries, true
+}
+
+// globalString is the constant string of the top-level variable, when the variable is never assigned again.
+func (e *entryEnv) globalString(name string) (string, bool) {
+	g := e.assignedOnce(name)
+	if g == nil || !g.strOK {
+		return "", false
+	}
+	return g.str, true
+}
+
+// assignedOnce is the fact of a top-level variable whose only assignment is its initializer, or nil.
+func (e *entryEnv) assignedOnce(name string) *globalFact {
 	pkg := pkgPrefix(name)
 	facts, ok := e.byPkg[pkg]
 	if !ok {
@@ -242,10 +265,10 @@ func (e *entryEnv) globalEntries(name string) ([]mapEntry, bool) {
 		e.byPkg[pkg] = facts
 	}
 	g := facts[name]
-	if g == nil || g.stores != 1 || g.initFn == "" || g.mutated || !g.litOK {
-		return nil, false
+	if g == nil || g.stores != 1 || g.initFn == "" {
+		return nil
 	}
-	return g.entries, true
+	return g
 }
 
 // pkgPrefix is `package:name/` of a symbol (a global, a function), or the whole text when it has no such prefix.
@@ -292,6 +315,7 @@ func (e *entryEnv) scan(pkg string) map[string]*globalFact {
 					g.stores++
 					if string(fn.ID) == in.Global+"$init" && len(in.Args) == 1 {
 						g.initFn = fn.ID
+						g.str, g.strOK = constString(fn, in.Args[0])
 						if def, ok := soleDef(fn, in.Args[0]); ok && def.Op == ir.OpAlloc {
 							g.entries, g.litOK = literalEntries(fn, def.Dsts[0], func(u ir.Instr) bool {
 								return u.Op == ir.OpGlobalStore && u.Global == in.Global

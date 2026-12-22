@@ -1,7 +1,7 @@
 // Package http_client_get is a cell of the zoo.
 //
 // @cell(F/dart/http-client-get)
-// @shape: a value goes into the URL of (*http.Client).Get: the SSRF sink of the built-in rows. The client has the transport of mark, which makes no connection and records the URL
+// @shape: a value goes into the URL of (*http.Client).Get: the SSRF sink of the built-in rows. The client has the transport of mark, which makes no connection and records the URL. The URL has no scheme: one whose scheme://host/ is a constant is not a sink
 package http_client_get
 
 import (
@@ -21,13 +21,13 @@ func client() *http.Client { return &http.Client{Transport: mark.Transport{}} }
 func vuln() { // @vuln
 	c := client()
 	v := mark.Src("dart-http-client-get-vuln") // @source(dart-http-client-get-vuln)
-	c.Get("http://example.invalid/?q=" + v)    // @sink(dart-http-client-get-vuln)
+	c.Get("//example.invalid/?q=" + v)         // @sink(dart-http-client-get-vuln)
 }
 
 func fixed() { // @fixed
 	c := client()
 	v := mark.CleanURL(mark.CleanPath(mark.CleanHTML(mark.CleanSQL(mark.CleanCmd(mark.Src("dart-http-client-get-fixed"))))))
-	c.Get("http://example.invalid/?q=" + v) // @sink(none)
+	c.Get("//example.invalid/?q=" + v) // @sink(none)
 }
 
 func decoy() { // @decoy

@@ -548,6 +548,10 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 			entries.suppress(fn, at, in, s, "header_set")
 			continue
 		}
+		if entries.fixedHostHolds(fn, in, at, hasRecv, rs) {
+			entries.suppress(fn, at, in, s, "fixed_url_host")
+			continue
+		}
 		out = append(out, rs)
 	}
 	return out

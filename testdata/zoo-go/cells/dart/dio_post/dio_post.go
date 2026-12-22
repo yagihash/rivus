@@ -1,7 +1,7 @@
 // Package dio_post is a cell of the zoo.
 //
 // @cell(F/dart/dio-post)
-// @shape: a value goes into the URL of http.Post (the function of the package, which sends by the default transport): the SSRF sink of the built-in rows. The default transport is replaced by the one of mark, which makes no connection and records the URL
+// @shape: a value goes into the URL of http.Post (the function of the package, which sends by the default transport): the SSRF sink of the built-in rows. The default transport is replaced by the one of mark, which makes no connection and records the URL. The URL has no scheme: one whose scheme://host/ is a constant is not a sink
 package dio_post
 
 import (
@@ -19,13 +19,13 @@ func init() {
 }
 
 func vuln() { // @vuln
-	v := mark.Src("dart-dio-post-vuln")                          // @source(dart-dio-post-vuln)
-	http.Post("http://example.invalid/?q="+v, "text/plain", nil) // @sink(dart-dio-post-vuln)
+	v := mark.Src("dart-dio-post-vuln")                     // @source(dart-dio-post-vuln)
+	http.Post("//example.invalid/?q="+v, "text/plain", nil) // @sink(dart-dio-post-vuln)
 }
 
 func fixed() { // @fixed
 	v := mark.CleanURL(mark.CleanPath(mark.CleanHTML(mark.CleanSQL(mark.CleanCmd(mark.Src("dart-dio-post-fixed"))))))
-	http.Post("http://example.invalid/?q="+v, "text/plain", nil) // @sink(none)
+	http.Post("//example.invalid/?q="+v, "text/plain", nil) // @sink(none)
 }
 
 func decoy() { // @decoy

@@ -85,7 +85,7 @@ type Result struct {
 	// functions of the project, so none is searched for in these.
 	DependencyFunctions int
 	// SuppressedByCondition counts the sinks that a condition of a rule (unless_header_set, unless_arg_value,
-	// unless_arg_entry) took away from a call: they are in no finding and no uncertainty, so this is where they show.
+	// unless_arg_entry) and the constant beginning of a URL (fixedhost.go) took away from a call: they are in no finding and no uncertainty, so this is where they show.
 	// A call and a category are counted once per condition, however many symbols name the same call. Sorted.
 	SuppressedByCondition []Suppressed
 }
@@ -94,7 +94,7 @@ type Result struct {
 type Suppressed struct {
 	Lang     string `json:"lang"`
 	Category string `json:"category"`
-	// Reason is the condition: header_set, arg_value or arg_entry.
+	// Reason is the condition: header_set, arg_value, arg_entry or fixed_url_host.
 	Reason string `json:"reason"`
 	Count  int    `json:"count"`
 }
