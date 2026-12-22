@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"github.com/yagihash/rivus/internal/report"
@@ -401,7 +400,7 @@ func (o *analyzeOpts) runExtractor(lang string) (*ir.Program, error) {
 		return nil, err
 	}
 	t0 := time.Now()
-	prog, err := readExtracted(lang, out)
+	prog, err := readExtracted(lang, out, o.memStop)
 	o.extractMetrics.addRead(time.Since(t0))
 	if err != nil {
 		return nil, o.withExtractorPath(lang, err)
@@ -427,7 +426,7 @@ func (o *analyzeOpts) runExtractorSpill(lang string) (*ir.Program, *irspill.Disk
 	var decode time.Duration
 	go func() {
 		t0 := time.Now()
-		prog, disk, err := readSpill(tr)
+		prog, disk, err := readSpill(o.memStop.reader(tr))
 		decode = time.Since(t0) - tr.waited
 		io.Copy(io.Discard, pr) // the extractor is not left to block on a pipe that nobody reads
 		done <- read{prog, disk, err}
@@ -535,7 +534,7 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 		return nil, err
 	}
 	args = append(args, dir)
-	cmd := exec.Command(words[0], args...)
+	cmd := o.memStop.command(words[0], args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	fmt.Fprintf(os.Stderr, "rivus: extracting %s: %s\n", lang, strings.Join(append([]string{words[0]}, args...), " "))
@@ -553,8 +552,8 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 	return out, nil
 }
 
-func readExtracted(lang string, out []byte) (*ir.Program, error) {
-	prog, err := ir.Read(bufio.NewReaderSize(bytes.NewReader(out), 1<<20))
+func readExtracted(lang string, out []byte, stop *memoryStop) (*ir.Program, error) {
+	prog, err := ir.Read(bufio.NewReaderSize(stop.reader(bytes.NewReader(out)), 1<<20))
 	if err != nil {
 		return nil, fmt.Errorf("the %s extractor: %w%s", lang, err, rebuildHint(lang, err))
 	}
@@ -594,7 +593,7 @@ func (o *analyzeOpts) rawRustIsolated(w io.Writer) ([]byte, error) {
 	args = append(args, own...)
 	args = append(args, dir)
 	// a signal that ends rivus stops the build under the sandbox too (it is in a session of its own: sigctx.go)
-	ctx, stop := notifyContext(context.Background())
+	ctx, stop := notifyContext(o.memStop.context())
 	defer stop()
 	out, err := iso.extractRustSandboxedTo(ctx, dir, args, w)
 	if err == nil {

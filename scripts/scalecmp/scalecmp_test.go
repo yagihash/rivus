@@ -185,6 +185,10 @@ func TestExitKind(t *testing.T) {
 	if got := exitKind(stopped, "rivus: stopped by -stop-memory: ..."); !strings.HasPrefix(got, "STOPPED") {
 		t.Errorf("stopped: %q", got)
 	}
+	early := "rivus: stopped by -stop-memory: the memory in use was 9 MiB, at the line of 9 MiB (95% of 10 MiB), at the extract stage; the analysis did not run, so there are no findings (exit code 4)"
+	if got := exitKind(stopped, early); !strings.HasPrefix(got, "STOPPED") {
+		t.Errorf("stopped before the analysis: %q", got)
+	}
 	if got := exitKind(stopped, "something else"); got != "exited with code 4" {
 		t.Errorf("exit 4 without the line: %q", got)
 	}

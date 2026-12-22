@@ -106,3 +106,12 @@ func unreadKindOf(e ir.LoadError) string {
 
 // KindPackageConfigMissing is the kind of the unread_package reason of a Dart project with no .dart_tool/package_config.json.
 const KindPackageConfigMissing = "package_config_missing"
+
+// MarkMemoryStopped says of the report of an earlier analysis of a run that -stop-memory stopped a later one, at stage,
+// before it could analyse: the run is incomplete and depends on the load of the machine; the findings stand.
+func (r *Report) MarkMemoryStopped(stage string) {
+	r.Stats.MemoryStopped, r.Stats.MemoryStoppedStage, r.Stats.LoadDependent = true, stage, true
+	r.Summary.LoadDependent, r.Summary.LoadDependentNote = true, loadDependentNote(&r.Stats)
+	r.Summary.Incomplete = true
+	r.Summary.IncompleteReasons = append([]string{ReasonMemory}, r.Summary.IncompleteReasons...)
+}
