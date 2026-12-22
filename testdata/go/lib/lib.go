@@ -151,6 +151,9 @@ func PickSecond(args ...string) string      { return "" }
 func JoinAll(args ...string) string         { return "" }
 func FillSecond(src string, dst ...*string) {}
 
+// GetAll requests url and each of more.
+func GetAll(url string, more ...string) {}
+
 // Subscribe calls f with a context and a message (the model has calls, the message is the second position).
 func Subscribe(ctx, msg string, f func(ctx, m string)) { f(ctx, msg) }
 

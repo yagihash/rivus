@@ -84,3 +84,25 @@ func Scan() {
 	lib.Sink(b)                                      // @sink(varargs_scan)
 	lib.Sink(other)
 }
+
+// The error of fmt.Sscanf can quote the string it read.
+func ScanError() {
+	var n int
+	_, err := fmt.Sscanf(lib.Source(), "%d", &n) // @source(varargs_scan_error)
+	lib.Sink(err.Error())                        // @sink(varargs_scan_error)
+}
+
+// A slice that is used twice is not told apart: what is stored in it is still written.
+func ScanSpreadTwice() {
+	var a string
+	p := []any{&a}
+	_, _ = fmt.Sscanf(lib.Source(), "%s", p...) // @source(varargs_scan_spread)
+	_ = append([]any(nil), p...)
+	lib.Sink(a) // @sink(varargs_scan_spread)
+}
+
+// A URL whose host is fixed does not take the sink away when a variadic argument is a sink too.
+func FixedHostAndVariadic() {
+	name := lib.Source()                          // @source(varargs_host)
+	lib.GetAll("https://example.com/"+name, name) // @sink(varargs_host)
+}
