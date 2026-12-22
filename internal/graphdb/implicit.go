@@ -4,13 +4,14 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/taint"
 )
 
 // implicitOf gives what the call of a function without a body calls in its own code (Callee.Implicit), and whether it may call
 // more than that. For a Go function without a body that the extractor has no table entry for (internal/frontend/goir/stdcalls.go),
 // a function value that is given to it may be called by it, and rivus does not know: the call is marked, so that the call graph
 // does not leave it out in silence.
-func implicitOf(rules *model.Rules, dart bool, in *sg.Instr) (ids []ir.FuncID, unknown bool) {
+func implicitOf(rules *model.Rules, on *taint.OnCalls, dart bool, in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	c := in.Callee
 	if c == nil {
 		return nil, false
@@ -26,7 +27,7 @@ func implicitOf(rules *model.Rules, dart bool, in *sg.Instr) (ids []ir.FuncID, u
 		return ids, unknown
 	}
 	if dart {
-		if ids, unknown, ok := dartImplicit(rules, in); ok {
+		if ids, unknown, ok := dartImplicit(rules, on, in); ok {
 			return ids, unknown
 		}
 	}

@@ -42,3 +42,15 @@ func TestCallsOnMethodOfOperandGo(t *testing.T) {
 		t.Errorf("unresolved: %d at %v, want Missing and NoValue", c.Count, at)
 	}
 }
+
+// The call graph has an edge to each method that the analysis calls by a row with on, in the index as in analyze -db.
+func TestDriftGoCallsOn(t *testing.T) {
+	t.Parallel()
+	driftWant(t, driftGo(t, driftAbs(t, "testdata", "go"), "-rules", "rules.yaml", "-rules", "cases/callson/rules.yaml", "./cases/callson"), nil)
+}
+
+// The same for Dart (testdata/dart/cases/callson).
+func TestDriftDartCallsOn(t *testing.T) {
+	t.Parallel()
+	driftWant(t, driftDart(t, "callson"), nil)
+}

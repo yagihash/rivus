@@ -81,6 +81,23 @@ func (e *Engine) onTargets(ci *sg.Instr, sym string, row model.CallRow, recv *sg
 	return t
 }
 
+// OnCalls tells what the rows of calls with on call, for a caller outside the analysis: the call graph has an edge to the
+// functions that the analysis calls.
+type OnCalls struct{ eng Engine }
+
+// NewOnCalls answers for the functions of prog.
+func NewOnCalls(prog *sg.Program) *OnCalls { return &OnCalls{Engine{prog: prog}} }
+
+// Callees are the functions that the row (with on) calls at the call. all is false when the name of a method of the row
+// was not found.
+func (o *OnCalls) Callees(in *sg.Instr, row model.CallRow) (ids []ir.FuncID, all bool) {
+	t := o.eng.onTargets(in, in.Callee.Symbol, row, in.Recv(), in.CallArgs())
+	for _, fn := range t.fns {
+		ids = append(ids, ir.FuncID(fn.ID))
+	}
+	return ids, len(t.missing) == 0
+}
+
 // concreteOperand follows the conversions of v to an interface (Go) to the value that was converted: its type, and
 // whether it is known to be the type the value has.
 func concreteOperand(v *sg.Value) (*sg.Value, string, bool) {
