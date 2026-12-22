@@ -614,37 +614,13 @@ func (s *state) collectUncached(l Loc, lp string, wild bool) []found {
 	}
 	// The enclosing objects, outermost first: an enclosing object that is
 	// tainted as a whole taints this part.
-	lcap := hasCapSeg(l.Path)
 	enclosing := func(p string) {
 		set := cm[p]
 		if set == nil {
 			return
 		}
-		rest := l.Path[len(p):]
-		// a value that a closure captured is below its step (capcells.go): what is on the whole of the value that holds the
-		// closure is not what it captured, only the element of a parameter is (a caller says what is there)
-		capBelow := lcap && hasCapSeg(rest)
 		for _, e := range s.elemsOf(l.Root, p, set) {
-			if capBelow && e.Kind != Param {
-				continue
-			}
-			ext := e
-			isCut := false
-			if e.Kind == Param {
-				// Without the bound a recursive structure would extend
-				// the path in every pass, forever.
-				tp, cut := s.trunc(e.Path()+extendBy(e, rest), s.k())
-				ext = ext.WithPath(tp)
-				isCut = cut
-				if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
-					// the joined path has steps that are not the object's (see elemHeld)
-					if alt, ok := elemHeld(e.Path(), rest); ok {
-						tp2, cut2 := s.trunc(alt, s.k())
-						out = append(out, found{E: e.WithPath(tp2), Cell: Loc{l.Root, p}, Orig: e, Cut: cut2})
-					}
-				}
-			}
-			out = append(out, found{E: ext, Cell: Loc{l.Root, p}, Orig: e, Cut: isCut})
+			out = s.appendEnclosing(out, Loc{l.Root, p}, e, l.Path[len(p):])
 		}
 	}
 	if l.Path != "" {
