@@ -12,10 +12,10 @@ import (
 
 // The fixed cases of the validator packs (internal/packs/files/go-validator.yaml for v10, go-validator-v9.yaml for v9, over two
 // import paths). The library is a stub module that a replace points to, so nothing is fetched. Its Struct has a body that reaches a
-// sink: with the pack, the body is replaced by the rows and the call is pure, so the value given to Struct goes nowhere; read
-// with the body (-rules-exclude), it is a finding. With the pack the error holds the value given as what FieldError.Value
-// reads, and its text does not print it. A function that the program registers is given the value under validation:
-// with the pack its parameter is a source, without it nothing calls the function.
+// sink: with the pack, the body is replaced by the rows, so the value given to Struct does not reach that sink; read with the
+// body (-rules-exclude), it is a finding. With the pack the error holds the value given as what FieldError.Value reads, and
+// its text does not print it. A function that the program registers is given the value under validation: with the pack its
+// parameter is a source, without it nothing calls the function.
 
 type validatorLib struct {
 	name    string // the pack, as summary.packs names it
@@ -129,7 +129,7 @@ func main() { http.HandleFunc("/", h); _ = http.ListenAndServe(":0", nil) }
 				t.Fatalf("loaded %q, want %s:auto", got, l.name)
 			}
 			if withPack.findings != 0 {
-				t.Errorf("with the pack: %d findings, want 0 (Struct is pure, its body is not read)", withPack.findings)
+				t.Errorf("with the pack: %d findings, want 0 (the body of Struct is not read, and nothing reads the error)", withPack.findings)
 			}
 			without := analyzeValidator(t, l, app, "-rules-exclude", "builtin:"+l.name)
 			if without.findings == 0 {

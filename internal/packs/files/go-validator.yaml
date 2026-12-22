@@ -17,8 +17,9 @@
 # whole program ends incomplete; with the rows, a small application is read in full with the same findings.
 #
 # The error of Struct, Var and their forms holds the values that failed: the value given goes to the part `value` of each element
-# of the error (`result[].value`), which FieldError.Value alone reads. Error() of an error is a bare read (go-stdlib.yaml), so
-# err.Error() does not print it.
+# of the error (`result[].value`). FieldError.Value reads it. Error() of an error is a bare read (go-stdlib.yaml), so
+# err.Error() does not carry it; a row that reads the whole error (fmt.Sprintf("%v", err), fmt.Errorf("%w", err)) still does,
+# though the text does not hold the value.
 #
 # What is not carried:
 #   - the text of an error and the names (FieldError.Error, Field, Namespace, ...; ValidationErrors.Error): they are the names
