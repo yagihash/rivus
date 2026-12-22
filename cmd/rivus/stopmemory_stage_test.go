@@ -114,8 +114,27 @@ func TestStopMemoryWritesNoDatabase(t *testing.T) {
 	}
 }
 
-// An extractor that runs when the limit is reached is stopped with the run.
-func TestStopMemoryEndsTheExtractor(t *testing.T) {
+// A program that runs when the limit is reached is killed (the extractors are started this way).
+func TestStopMemoryKillsARunningProgram(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("there is no sleep to run")
+	}
+	s := newMemoryStop(1000)
+	defer s.cancel()
+	cmd := s.command("sleep", "60")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	s.check(1000)
+	if err := cmd.Wait(); err == nil || time.Since(start) > 30*time.Second {
+		t.Errorf("Wait after %v: %v, want an error at once", time.Since(start), err)
+	}
+}
+
+// Once the limit is reached no extraction is started (the extractor may still be asked its --version).
+func TestStopMemoryStartsNoExtraction(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("a shell script stands for the extractor")
@@ -131,14 +150,20 @@ func TestStopMemoryEndsTheExtractor(t *testing.T) {
 		}
 	}
 	script := filepath.Join(t.TempDir(), "extractor")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec sleep 60\n"), 0o755); err != nil {
+	log := script + ".log"
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$1\" >> '"+log+"'\n[ \"$1\" = --version ] || exec sleep 60\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	start := time.Now()
 	r := runStage(t, dir, "", "analyze", "-lang", "dart", "-dart-extractor", script, "-stop-memory", "1MiB")
 	checkStopped(t, r, stageExtract)
-	if d := time.Since(start); d > 30*time.Second {
-		t.Errorf("the run waited %v for the extractor", d)
+	args, err := os.ReadFile(log)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	for _, a := range strings.Fields(string(args)) {
+		if a != "--version" {
+			t.Errorf("the extractor was run with %s", a)
+		}
 	}
 }
 

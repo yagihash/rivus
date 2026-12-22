@@ -212,7 +212,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 			res.Stats.MemoryStoppedStage = stageTaint
 			stop.firedAt.Store(stageTaint)
 		}
-		stop.say()
+		stop.say(false)
 	}
 	o.extractMetrics.fill(&res.Stats)
 	if o.afterRead != nil {
@@ -418,8 +418,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	rep.Target = o.target(o.irFile != "")
 	rep.AddReanalysisReasons(o.earlier)
 	if o.afterRead != nil && o.graphPath != "" {
-		run := graphdb.Run{Incomplete: rep.Summary.Incomplete, IncompleteReasons: rep.Summary.IncompleteReasons, Target: rep.Target, Stats: rep.Stats}
-		if err := graphdb.WriteFindings(o.graphPath, &graphdb.Findings{Findings: rep.Findings, Uncertainties: rep.Uncertainties, Run: run, Flags: o.categories.recorded()}); err != nil {
+		if err := o.writeFindings(rep); err != nil {
 			return nil, err
 		}
 	}
@@ -428,6 +427,12 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		fmt.Fprintf(os.Stderr, "rivus: WARNING: %d function(s) of the project were skipped (the extractor could not read them): flows through them are not seen; see summary.functions_skipped\n", fs.Project)
 	}
 	return rep, nil
+}
+
+// writeFindings puts the findings of rep and the state of its run into the graph file, in place of what it has of them.
+func (o *analyzeOpts) writeFindings(rep *report.Report) error {
+	run := graphdb.Run{Incomplete: rep.Summary.Incomplete, IncompleteReasons: rep.Summary.IncompleteReasons, Target: rep.Target, Stats: rep.Stats}
+	return graphdb.WriteFindings(o.graphPath, &graphdb.Findings{Findings: rep.Findings, Uncertainties: rep.Uncertainties, Run: run, Flags: o.categories.recorded()})
 }
 
 // read loads the code (the Go packages, the IR of an extractor, or a stream of IR) and makes the IR of it, then adds the packs that

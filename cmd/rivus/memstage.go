@@ -103,8 +103,10 @@ func (o *analyzeOpts) endStopped(r any) *report.Report {
 	if !ok {
 		panic(r)
 	}
-	n.s.say()
-	if o.graphPath != "" {
+	stands := len(o.earlier) > 0
+	n.s.say(stands)
+	// with an analysis before this one, the file has that one's result (reanalyze writes it again)
+	if o.graphPath != "" && !stands {
 		fmt.Fprintf(os.Stderr, "rivus: %s was not written\n", o.graphPath)
 	}
 	return o.stoppedReport(n.s)

@@ -74,6 +74,12 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 			// -stop-memory stopped this analysis before it analysed anything: the one before stands, with what it found
 			prev.MarkMemoryStopped(rep.Stats.MemoryStoppedStage)
 			o.adopt(prevOpts, prev, earlier[:len(earlier)-1])
+			if o.afterRead != nil && o.graphPath != "" {
+				// the file says of its run what the report says
+				if err := o.writeFindings(prev); err != nil {
+					return nil, err
+				}
+			}
 			return prev, nil
 		}
 		var next []report.CutFunction
