@@ -163,7 +163,7 @@ func measure(ctx context.Context, t *tools, rivus, work string, s *Shape, n int)
 		return Run{}, err
 	}
 	r.N, r.WallMS = n, wall.Milliseconds()
-	if s.Lang == "dart" || s.Lang == "rust" {
+	if (s.Lang == "dart" || s.Lang == "rust") && !s.noGraph {
 		if err := graphTimes(ctx, rivus, dir, s.Lang, &r); err != nil {
 			return Run{}, err
 		}

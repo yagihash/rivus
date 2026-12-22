@@ -42,6 +42,26 @@ status=0
 SCALE_CONFIG="$t/new.json" scripts/ci/scale-watch.sh "$t/e" >"$t/e.log" 2>&1 || status=$?
 [ "$status" -eq 1 ] || die "a quadratic shape on the new counts: exit $status, want 1"
 jq -e '.failures | map(select(contains("quadratic") and (contains("summary_elems") or contains("summary_steps")))) | length > 0' "$t/e/scale.json" >/dev/null || die "the failure is not on summary_elems or summary_steps: $(jq -c .failures "$t/e/scale.json")"
+# the heavy shapes are compared with a baseline: a count above it fails the gate of the report, and its shapes are not rows of the report
+cat > "$t/heavy.json" <<'J'
+{"defaults": {"steps": 3, "fixed": {"funcs": 10, "pkgs": 2}}, "shapes": [{"name": "heavy-closures", "gen_shapes": "closures", "param": "closures", "base": 10}]}
+J
+go build -o "$t/rivus" ./cmd/rivus
+go run ./scripts/scalecmp -rivus "$t/rivus" -config "$t/heavy.json" -steps 2 -baseline "$t/base.json" -write-baseline >/dev/null 2>&1 || die "the baseline was not written"
+export SCALE_HEAVY_CONFIG="$t/heavy.json" SCALE_HEAVY_BASELINE="$t/base.json"
+SCALE_CONFIG="$t/ok.json" scripts/ci/scale-watch.sh "$t/f" >"$t/f.log" 2>&1 || die "heavy shapes at their baseline failed: $(cat "$t/f.log")"
+[ "$(jq '.ok == true and (.shapes | length) == 2' "$t/f/scale.json")" = true ] || die "the report with heavy shapes: $(jq -c '{ok, failures}' "$t/f/scale.json")"
+[ "$(jq '[.shapes[].runs[]] | length' "$t/f/scale-heavy.json")" = 2 ] || die "not two sizes of the heavy shape"
+jq '.shapes["heavy-closures"]["20"].adds_total -= 1' "$t/base.json" > "$t/low.json"
+status=0
+SCALE_HEAVY_BASELINE="$t/low.json" SCALE_CONFIG="$t/ok.json" scripts/ci/scale-watch.sh "$t/g" >"$t/g.log" 2>&1 || status=$?
+[ "$status" -eq 1 ] || die "a count above the baseline: exit $status, want 1"
+jq -e '.ok == false and (.failures[0] | startswith("heavy-closures closures=20: adds_total "))' "$t/g/scale.json" >/dev/null || die "the failure: $(jq -c '{ok, failures}' "$t/g/scale.json")"
+grep -q 'heavy-closures closures=20: adds_total' "$t/g/scale.md" || die "scale.md does not say what is above the baseline"
+# in CI the failed gate is kept for Pages (bench-scale.sh succeeds), and each failure is an annotation
+out=$(SCALE_HEAVY_BASELINE="$t/low.json" SCALE_CONFIG="$t/ok.json" scripts/ci/bench-scale.sh go "$t/k" 2>/dev/null) || die "bench-scale.sh failed on a failed gate"
+grep -q '^::error title=Scale watch::heavy-closures closures=20: adds_total ' <<<"$out" || die "no annotation: $out"
+unset SCALE_HEAVY_CONFIG SCALE_HEAVY_BASELINE
 # a config with no shape measures nothing: it fails
 echo '{"defaults": {}, "shapes": []}' > "$t/empty.json"
 ! SCALE_CONFIG="$t/empty.json" scripts/ci/scale-watch.sh "$t/d" >/dev/null 2>&1 || die "a config with no shape passed"

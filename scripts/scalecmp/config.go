@@ -30,6 +30,8 @@ type Shape struct {
 	// Limits is the limit of single gated counts of this shape, where the shape grows in its own way (see doc.go): a count
 	// that is not in it has max_ratio. Only the shape's own, never the defaults'.
 	Limits map[string]float64 `json:"limits"`
+
+	noGraph bool // do not time rivus index and rivus graph (see watchOptions)
 }
 
 // flagValue is the value of a fixed flag of a generator: an integer or a string (-wrap-arg of gen-scale) in the JSON.
