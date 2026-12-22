@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -9,10 +10,19 @@ import (
 )
 
 // runsBuildCode says whether the build of the project can run code of the project or of its dependencies that is not rustc: a build
-// script (build.rs, or the file `build` names), a procedural macro, or a `.cargo/config` (it can name `build.rustc`). Only then can a process be left behind in a
-// session of its own, so only then is the user told so. It errs on the side of "yes": a dependency that is not at the place where cargo puts it, and a git
-// dependency (its checkout has no fixed place), count as code that runs.
+// script (build.rs, or the file `build` names), a procedural macro, or a cargo configuration (it can name `build.rustc`) in the project, in a
+// directory above it or in cargoHome, the CARGO_HOME of the build. Only then can a process be left behind in a session of its own, so only
+// then is the user told so. It errs on the side of "yes": a dir that cannot be resolved, a dependency that is not at the place where cargo puts it,
+// and a git dependency (its checkout has no fixed place), count as code that runs.
 func runsBuildCode(dir, cargoHome string) bool {
+	// cargo is run in dir and goes up from its real path; WalkDir does not go into a dir that is itself a link
+	dir, err := filepath.EvalSymlinks(dir)
+	if err == nil {
+		dir, err = filepath.Abs(dir)
+	}
+	if err != nil || hasCargoConfigOutside(dir, cargoHome) {
+		return true
+	}
 	found := false
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || found {
@@ -66,6 +76,24 @@ func runsBuildCode(dir, cargoHome string) bool {
 		}
 		for _, m := range matches {
 			if manifestRunsCode(m) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// hasCargoConfigOutside says whether cargo, run in dir (a real, absolute path), reads a configuration that is not below dir: .cargo/config(.toml) of
+// every directory above it, the root included, and config(.toml) of cargoHome. A place that cannot be looked at counts as one that has it.
+func hasCargoConfigOutside(dir, cargoHome string) bool {
+	places := []string{cargoHome}
+	for d := dir; d != filepath.Dir(d); {
+		d = filepath.Dir(d)
+		places = append(places, filepath.Join(d, ".cargo"))
+	}
+	for _, p := range places {
+		for _, f := range []string{"config.toml", "config"} {
+			if _, err := os.Stat(filepath.Join(p, f)); !errors.Is(err, fs.ErrNotExist) {
 				return true
 			}
 		}
