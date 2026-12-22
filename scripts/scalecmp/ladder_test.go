@@ -76,7 +76,7 @@ const fakeRivus = `#!/bin/sh
 n=$(basename "$PWD" | sed -E 's/^[a-z]+-([0-9]+)-.*/\1/')
 echo "$@" > "$PWD/args"
 at() { case "$LADDER_FAKE" in $1=*) v=${LADDER_FAKE#$1=}; [ "$n" -ge "$v" ] ;; *) false ;; esac; }
-out() { echo '{"stats":{"duration_ms":5,"functions":9,"passes":2,"reanalyses":'$n',"summary_elems":'$((n*n))',"summary_steps":'$n',"budget_exhausted":0,"func_timeouts":0'"$1"',"summary_sizes":{"max":'$n'}},"summary":{"memory_peak_bytes":1048576,"incomplete_reasons":['"$2"']}}'; }
+out() { echo '{"stats":{"duration_ms":5,"functions":9,"passes":2,"reanalyses":'$n',"summary_elems":'$((n*n))',"summary_steps":'$n',"adds_total":'$((n*n*n))',"adds_max_single_run":'$((7*n))',"budget_exhausted":0,"func_timeouts":0'"$1"',"summary_sizes":{"max":'$n'}},"summary":{"memory_peak_bytes":1048576,"incomplete_reasons":['"$2"']}}'; }
 if at kill; then kill -9 $$; fi
 if at fail; then printf 'boom \033[31mred\033]0;title\007 end\n' >&2; exit 3; fi
 if at mem; then out ',"memory_stopped":true' '"memory"'; echo "rivus: stopped by -stop-memory" >&2; exit 4; fi
@@ -128,12 +128,23 @@ func TestLadderRunsEverySize(t *testing.T) {
 	if rep.Stages[2].Work["summary_elems"] != 40*40 || rep.Stages[2].Work["summary_max"] != 40 {
 		t.Errorf("work: %+v", rep.Stages[2].Work)
 	}
-	var quad bool
-	for _, g := range rep.Growth {
-		quad = quad || (g.Metric == "summary_elems" && g.Kind == "quadratic")
+	if w := rep.Stages[2].Work; w["adds_total"] != 40*40*40 || w["adds_max_single_run"] != 7*40 {
+		t.Errorf("adds: %+v", w)
 	}
-	if !quad {
-		t.Errorf("growth: %+v", rep.Growth)
+	kinds := map[string]string{}
+	for _, g := range rep.Growth {
+		kinds[g.Metric] = g.Kind
+	}
+	// adds_total can grow faster than the summaries do, so it has a row of its own
+	for metric, kind := range map[string]string{"summary_elems": "quadratic", "adds_total": "cubic", "adds_max_single_run": "linear"} {
+		if kinds[metric] != kind {
+			t.Errorf("growth of %s: %q, want %q", metric, kinds[metric], kind)
+		}
+	}
+	for _, text := range []string{"| reanalyses | adds_total | adds_max_single_run |", "| 64000 | 280 |", "| adds_total | 3.00 | cubic |", "| adds_max_single_run | 1.00 | linear |"} {
+		if !strings.Contains(md, text) {
+			t.Errorf("markdown has no %q:\n%s", text, md)
+		}
 	}
 	if !strings.Contains(md, "no limit was reached") || !strings.Contains(md, "quadratic") {
 		t.Errorf("markdown:\n%s", md)
