@@ -199,36 +199,93 @@ func TestShippedRustConfig(t *testing.T) {
 	}
 }
 
-// The heavy shapes (shapes-heavy*.json) are read as they are: Go with goscalegen, Dart with dartscalegen, the
-// size flag of each is the one the generator has, and dartscalegen is for Dart only.
+// The heavy shapes (shapes-heavy*.json) are the wide, wrap, stacked (wrap with -wrap-arg wide) and bigdep shapes of gen-scale.
 func TestHeavyShapesConfigs(t *testing.T) {
-	for file, want := range map[string]struct{ gen, lang string }{
-		"shapes-heavy.json":      {genGoscalegen, "go"},
-		"shapes-heavy-dart.json": {genDartscalegen, "dart"},
-	} {
+	for file, lang := range map[string]string{"shapes-heavy.json": "go", "shapes-heavy-dart.json": "dart"} {
 		c, err := loadConfig(file)
 		if err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
-		if len(c.Shapes) == 0 {
-			t.Fatalf("%s: no shape", file)
-		}
+		want := map[string]bool{"wide": true, "wrap": true, "wrap wide": true, "bigdep": true}
 		for _, s := range c.Shapes {
-			if s.Gen != want.gen || s.Lang != want.lang {
+			if s.Gen != genBench || s.Lang != lang {
 				t.Errorf("%s: gen=%s lang=%s", s.Name, s.Gen, s.Lang)
 			}
+			delete(want, strings.TrimSpace(s.GenShapes+" "+string(s.Fixed["wrap-arg"])))
+		}
+		if len(want) > 0 {
+			t.Errorf("%s: shapes missing: %v", file, want)
 		}
 	}
-	c, err := loadConfig(writeConfig(t, `{"defaults":{"gen":"dartscalegen","lang":"dart","steps":3,"param":"wcallers","gate":["adds_total"],"max_ratio":2.5},
-	 "shapes":[{"name":"a","gen_shapes":"widemodel","base":10,"fixed":{"wfields":8}}]}`))
+}
+
+func TestStringFlag(t *testing.T) {
+	c, err := loadConfig(writeConfig(t, `{"defaults":{"gen":"rivus-bench","steps":2,"param":"n"},
+	 "shapes":[{"name":"a","gen_shapes":"wrap","base":10,"fixed":{"wrap-arg":"wide","levels":4}}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(c.Shapes[0].genArgs("d", 20), " "); got != "-out d -shapes widemodel -wcallers 20 -wfields 8" {
+	if got := strings.Join(c.Shapes[0].genArgs("d", 20), " "); got != "gen-scale -lang go -shape wrap -out d -n 20 -levels 4 -wrap-arg wide" {
 		t.Errorf("args %q", got)
 	}
-	if _, err := loadConfig(writeConfig(t, `{"defaults":{"gen":"dartscalegen","lang":"go","steps":3,"param":"wcallers","gate":["adds_total"],"max_ratio":2.5},
-	 "shapes":[{"name":"a","gen_shapes":"widemodel","base":10}]}`)); err == nil {
-		t.Error("dartscalegen with lang go was accepted")
+	for _, v := range []string{`1.5`, `""`, `"-x"`, `true`} {
+		if _, err := loadConfig(writeConfig(t, `{"shapes":[{"name":"a","gen_shapes":"scc","param":"ring","base":10,"steps":2,"fixed":{"k":`+v+`}}]}`)); err == nil {
+			t.Errorf("fixed %s: no error", v)
+		}
+	}
+}
+
+// Only the bigdep shape of Go reads a dependency: its library is a second module.
+func TestBigdepReadsTheLibrary(t *testing.T) {
+	for _, c := range []struct {
+		s    Shape
+		deps string
+	}{
+		{Shape{Gen: genBench, Lang: "go", GenShapes: "bigdep"}, "-dep-dir biglib"},
+		{Shape{Gen: genBench, Lang: "go", GenShapes: "wide"}, "-no-deps"},
+		{Shape{Gen: genBench, Lang: "dart", GenShapes: "bigdep"}, "-no-deps"},
+	} {
+		if got := strings.Join(c.s.rivusArgs(), " "); !strings.Contains(got, c.deps) {
+			t.Errorf("%s %s: %q lacks %q", c.s.Lang, c.s.GenShapes, got, c.deps)
+		}
+	}
+	if !strings.Contains(strings.Join(rivusArgs, " "), "-no-deps") {
+		t.Error("the arguments of the other Go shapes changed")
+	}
+}
+
+// A path package of gen-scale (bigdep) is a dependency of the prepared package, so that its imports resolve.
+func TestPrepareDartBiglib(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "biglib", "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "bench.dart"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareDart(dir); err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]string{"pubspec.yaml": "path: biglib", ".dart_tool/package_config.json": `"rootUri": "../biglib"`} {
+		b, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil || !strings.Contains(string(b), want) {
+			t.Errorf("%s lacks %q (%v): %s", file, want, err, b)
+		}
+	}
+}
+
+func TestPrepareGo(t *testing.T) {
+	dir := t.TempDir()
+	if err := prepareGo(dir); err == nil {
+		t.Error("no go.mod: no error")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module scalebench\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareGo(dir); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "rules.yaml")); err != nil || !strings.Contains(string(b), "symbol: scalebench.sinkString\n") {
+		t.Errorf("rules.yaml (%v): %s", err, b)
 	}
 }

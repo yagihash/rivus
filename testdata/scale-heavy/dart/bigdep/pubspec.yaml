@@ -1,0 +1,6 @@
+name: scalegen
+environment:
+  sdk: ^3.0.0
+dependencies:
+  biglib:
+    path: biglib

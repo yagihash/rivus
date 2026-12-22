@@ -1,9 +1,0 @@
-ruleset: rivus/bench-scale@1
-
-sources:
-  - symbol: scale/lib.Source
-    labels: [user_input]
-
-sinks:
-  - symbol: scale/lib.Sink
-    category: test
