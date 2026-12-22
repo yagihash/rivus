@@ -28,11 +28,7 @@ func dropRowReplacedBodies(src ir.Source, texts ir.Texts, rules *model.Rules, wa
 		if h.Gone || strings.HasSuffix(string(h.ID), "$bound") || strings.HasSuffix(string(h.ID), "$thunk") {
 			continue
 		}
-		name := h.Symbol
-		if name == "" {
-			name = model.ClosureName(string(h.ID))
-		}
-		for _, r := range rules.Replacing(name) {
+		for _, r := range rules.Replacing(ruleName(h)) {
 			met[r] = true
 			drop[h.ID] = true
 		}
@@ -71,6 +67,16 @@ func dropRowReplacedBodies(src ir.Source, texts ir.Texts, rules *model.Rules, wa
 	// the dependencies that only the code that was left out reached are left out too, as for a declared package
 	ir.PruneDepsOf(src)
 	return res
+}
+
+// ruleName is the name a row is matched to the function by: its symbol, or for a closure its ID. It can differ from the
+// name the function is listed by (declaredName): the symbol of a Rust method of a generic impl has no type parameters, that
+// of a Dart setter no `=`, and the closure of a method of a generic Go type keeps the type arguments of its receiver.
+func ruleName(h ir.Head) string {
+	if h.Symbol != "" {
+		return h.Symbol
+	}
+	return model.ClosureName(string(h.ID))
 }
 
 // madeIn reports whether the function of the ID is a closure made, however deep, in one of the functions of ids: Go and

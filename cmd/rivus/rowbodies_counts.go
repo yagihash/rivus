@@ -28,7 +28,13 @@ func countLeftOut(res *report.ReplacedBodies, src ir.Source, texts ir.Texts, rul
 		if !ok {
 			k = len(fs)
 			at[name] = k
-			fs = append(fs, report.ReplacedFunction{Func: name, Package: taint.UnitOf(name), HasModel: rules.HasModel(name)})
+			fs = append(fs, report.ReplacedFunction{Func: name, Package: taint.UnitOf(name)})
+		}
+		// the functions of one entry need not all be matched by one name
+		// a closure of an instance of a generic function is matched by the name cut at the type arguments, which is that of
+		// the function it is made in: that row is not one of its own
+		if by := ruleName(h); h.Symbol != "" || declaredName(by, "") == declaredName(id, "") {
+			fs[k].HasModel = fs[k].HasModel || rules.HasModel(by)
 		}
 		fs[k].Sinks = max(fs[k].Sinks, sinks[h.ID])
 	}

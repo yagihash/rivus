@@ -232,11 +232,12 @@ func TestRowsStandForTheBodiesOfADartProject(t *testing.T) {
 		"package:rowbodies/lib.dart#generic$1 false 1",
 		"package:rowbodies/lib.dart#inside true 1",
 		"package:rowbodies/lib.dart#Box.set true 0",
+		"package:rowbodies/lib.dart#Box.value= true 0",
 		"package:rowbodies/lib.dart#each true 0",
 		"package:rowbodies/lib.dart#generic true 0",
 		"package:rowbodies/lib.dart#ident true 0",
 	}
-	if sum != nil && (!slices.Equal(leftOut(sum.All), leftWant) || sum.Project != 8 || sum.WithModel != 7 || sum.WithoutModel != 1 || sum.Sinks != 4) {
+	if sum != nil && (!slices.Equal(leftOut(sum.All), leftWant) || sum.Project != 9 || sum.WithModel != 8 || sum.WithoutModel != 1 || sum.Sinks != 4) {
 		t.Errorf("left out: %q, %+v", leftOut(sum.All), sum)
 	}
 	if plain.Summary.ReplacedBodies != nil {
@@ -285,16 +286,25 @@ impl S {
     }
 }
 
+struct W<T>(T);
+
+impl<T> W<T> {
+    fn inside(&self) {
+        sink(source());
+    }
+}
+
 fn ident(s: String) -> String {
     s
 }
 
 fn main() {
     S.inside();
+    W(1).inside();
     sink(ident(source()));
 }
 `)
-	rows := "sources:\n  - {kind: call_result, symbol: \"rb::source\", labels: [user_input]}\nsinks:\n  - {symbol: \"rb::sink\", args: [0], category: command}\npropagators:\n  - {symbol: \"rb::S::inside\", pure: true}\n  - {symbol: \"rb::ident\", flows: [{from: arg0, to: result}]}\n"
+	rows := "sources:\n  - {kind: call_result, symbol: \"rb::source\", labels: [user_input]}\nsinks:\n  - {symbol: \"rb::sink\", args: [0], category: command}\npropagators:\n  - {symbol: \"rb::S::inside\", pure: true}\n  - {symbol: \"rb::W::inside\", pure: true}\n  - {symbol: \"rb::ident\", flows: [{from: arg0, to: result}]}\n"
 	sinks := func(rules string) ([]string, *report.ReplacedBodies) {
 		p := filepath.Join(t.TempDir(), "r.yaml")
 		write(t, p, rules)
@@ -316,13 +326,17 @@ fn main() {
 	}
 	plain, _ := sinks("ruleset: t@1\n" + rows)
 	replaced, sum := sinks("ruleset: t@1\nreplaces_bodies: true\n" + rows)
-	if want := []string{"rb::S::inside", "rb::main"}; !slices.Equal(plain, want) {
+	if want := []string{"rb::S::inside", "rb::W::<T>::inside", "rb::main"}; !slices.Equal(plain, want) {
 		t.Errorf("without replaces_bodies: %q, want %q", plain, want)
 	}
 	if want := []string{"rb::main"}; !slices.Equal(replaced, want) {
 		t.Errorf("with replaces_bodies: %q, want %q", replaced, want)
 	}
-	if sum == nil || sum.Functions != 2 || len(sum.UnmatchedRows) != 0 {
-		t.Errorf("replaced_bodies: %+v", sum)
+	if sum == nil || sum.Functions != 3 || len(sum.UnmatchedRows) != 0 {
+		t.Fatalf("replaced_bodies: %+v", sum)
+	}
+	leftWant := []string{"rb::S::inside true 1", "rb::W::<T>::inside true 1", "rb::ident true 0"}
+	if !slices.Equal(leftOut(sum.All), leftWant) || sum.WithModel != 3 || sum.WithoutModel != 0 || sum.Sinks != 2 {
+		t.Errorf("left out: %q, %+v", leftOut(sum.All), sum)
 	}
 }

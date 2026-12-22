@@ -50,6 +50,29 @@ func TestReplacedBodiesCountsWhatWasLeftOutOfTheProject(t *testing.T) {
 	}
 }
 
+// The row of a closure in a method of a generic type is written with the type arguments of the receiver, which the list
+// leaves off the name: the function still has a model row.
+func TestReplacedBodiesFindsTheRowOfAClosureInAGenericMethod(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "go.mod"), "module example.com/rb\n\ngo 1.21\n")
+	write(t, filepath.Join(dir, "main.go"), `package main
+
+type Box[T any] struct{ v T }
+
+func (b *Box[T]) Set(v T) { func() { b.v = v }() }
+
+func main() {
+	var b Box[int]
+	b.Set(1)
+}
+`)
+	sum := rowBodiesSummary(t, dir, "ruleset: t@1\nreplaces_bodies: true\npropagators:\n  - {symbol: \"(*example.com/rb.Box[int]).Set$1\", pure: true}\n")
+	if want := []string{"(*example.com/rb.Box).Set$1 true 0"}; !slices.Equal(leftOut(sum.All), want) || sum.WithModel != 1 || sum.WithoutModel != 0 {
+		t.Errorf("left out: %q, %+v", leftOut(sum.All), sum)
+	}
+}
+
 // The list in the summary has the ten with the most sinks; the whole list has all of them.
 func TestReplacedBodiesListsTheTopTen(t *testing.T) {
 	t.Parallel()
