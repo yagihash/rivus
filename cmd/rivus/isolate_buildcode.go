@@ -16,9 +16,10 @@ import (
 // and a git dependency (its checkout has no fixed place), count as code that runs.
 func runsBuildCode(dir, cargoHome string) bool {
 	// cargo is run in dir and goes up from its real path; WalkDir does not go into a dir that is itself a link
-	dir, err := filepath.EvalSymlinks(dir)
+	// (Abs first: the working directory that a relative dir is joined to can itself be named through a link)
+	dir, err := filepath.Abs(dir)
 	if err == nil {
-		dir, err = filepath.Abs(dir)
+		dir, err = filepath.EvalSymlinks(dir)
 	}
 	if err != nil || hasCargoConfigOutside(dir, cargoHome) {
 		return true

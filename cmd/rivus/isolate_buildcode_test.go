@@ -112,9 +112,9 @@ func TestRunsBuildCodeConfigOutside(t *testing.T) {
 // A project named by a symbolic link is judged as the directory it leads to, with the directories above that one.
 func TestRunsBuildCodeSymlinkProject(t *testing.T) {
 	root, home, links := t.TempDir(), t.TempDir(), t.TempDir()
-	writeCargoTree(t, root, map[string]string{"p/Cargo.toml": pkgToml, "p/Cargo.lock": lockNone})
+	writeCargoTree(t, root, map[string]string{"w/p/Cargo.toml": pkgToml, "w/p/Cargo.lock": lockNone})
 	link := filepath.Join(links, "p")
-	if err := os.Symlink(filepath.Join(root, "p"), link); err != nil {
+	if err := os.Symlink(filepath.Join(root, "w", "p"), link); err != nil {
 		t.Fatal(err)
 	}
 	if runsBuildCode(link, home) {
@@ -126,5 +126,15 @@ func TestRunsBuildCodeSymlinkProject(t *testing.T) {
 	}
 	if !runsBuildCode(filepath.Join(links, "none"), home) {
 		t.Error("a dir that cannot be resolved: want true")
+	}
+
+	// a relative dir in a working directory that is reached through a linked parent: $PWD keeps the link
+	linked := filepath.Join(links, "w")
+	if err := os.Symlink(filepath.Join(root, "w"), linked); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(filepath.Join(linked, "p"))
+	if !runsBuildCode(".", home) {
+		t.Error("relative dir through a linked parent, a configuration above the real one: want true")
 	}
 }
