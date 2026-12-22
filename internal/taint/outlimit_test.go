@@ -102,3 +102,50 @@ func TestWidenedCapElementIsNoted(t *testing.T) {
 		t.Error("an element below the step, which no merge made, has the note")
 	}
 }
+
+// An element that stands for parts it does not name has no shape, and a join with the same element that kept it does not
+// give it back, in either order.
+func TestMergedElementHasNoShape(t *testing.T) {
+	list := parts(maxOutElems + 1)
+	for i := range list {
+		list[i].KeepShape = true
+	}
+	out, merged := widen(list)
+	if !merged || len(out) != 1 || out[0].KeepShape || out[0].Flat != flatWidened {
+		t.Fatalf("widen = %+v (merged %v), want one element without a shape", out, merged)
+	}
+	sum := func(oe OutElem) *Summary {
+		return &Summary{Func: "m.f", Outputs: []Output{{Kind: OutResult, Elems: []OutElem{oe}}}}
+	}
+	kept := out[0]
+	kept.KeepShape, kept.Flat = true, flatNone
+	for _, j := range []*Summary{joinSummaries(sum(out[0]), sum(kept)), joinSummaries(sum(kept), sum(out[0]))} {
+		if len(j.Outputs) != 1 || len(j.Outputs[0].Elems) != 1 || j.Outputs[0].Elems[0].KeepShape {
+			t.Errorf("join = %+v, want one element without a shape", j.Outputs)
+		}
+	}
+}
+
+// The merged element starts as a copy of the first part: a first part that had already lost its shape must not hide that the
+// element is widen's, or a join gives the shape back.
+func TestMergedElementFromFlatFirstPartHasNoShape(t *testing.T) {
+	list := parts(maxOutElems + 1)
+	for i := range list {
+		list[i].KeepShape = true
+	}
+	list[0].KeepShape, list[0].Flat = false, flatModel
+	out, merged := widen(list)
+	if !merged || len(out) != 1 || out[0].Flat != flatWidened {
+		t.Fatalf("widen = %+v (merged %v), want one element marked widened", out, merged)
+	}
+	sum := func(oe OutElem) *Summary {
+		return &Summary{Func: "m.f", Outputs: []Output{{Kind: OutResult, Elems: []OutElem{oe}}}}
+	}
+	kept := out[0]
+	kept.KeepShape, kept.Flat = true, flatNone
+	for _, j := range []*Summary{joinSummaries(sum(out[0]), sum(kept)), joinSummaries(sum(kept), sum(out[0]))} {
+		if len(j.Outputs) != 1 || len(j.Outputs[0].Elems) != 1 || j.Outputs[0].Elems[0].KeepShape {
+			t.Errorf("join = %+v, want one element without a shape", j.Outputs)
+		}
+	}
+}

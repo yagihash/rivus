@@ -6,7 +6,7 @@ import "slices"
 // application of such an element puts what it finds into the whole of the caller's cell (a flat hop), where one that kept it puts
 // it at the same field. The cause is the first hop on the way back to the parameter that flatCauseOf did not take for a plain copy,
 // and a flat hop carries the cause of the hop it read from. It is a diagnostic (stats.flat_outputs, the flat hops of a finding's
-// path): it decides nothing.
+// path) and decides nothing, except flatWidened, which a join reads to keep the shape away (flattenWithMerged).
 type flatCause uint8
 
 const (
@@ -27,10 +27,13 @@ const (
 	flatOperation
 	flatOtherStep
 	flatPathLong
+	// flatWidened: widen merged parts of a parameter into one element, which says "some part" and not which: what is found below
+	// it has no place of its own in the output (flattenMerged).
+	flatWidened
 	flatCauseCount
 )
 
-var flatCauseNames = [flatCauseCount]string{"", "not_param", "no_why", "model", "unmodeled_call", "dynamic_call", "pointer_alias", "closure", "go_only_condition", "other_note", "operation", "other_step", "path_long"}
+var flatCauseNames = [flatCauseCount]string{"", "not_param", "no_why", "model", "unmodeled_call", "dynamic_call", "pointer_alias", "closure", "go_only_condition", "other_note", "operation", "other_step", "path_long", "widened"}
 
 func (c flatCause) String() string { return flatCauseNames[c] }
 
