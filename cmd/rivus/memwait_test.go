@@ -45,10 +45,11 @@ func TestStopMemoryDoesNotWaitForAStalledStep(t *testing.T) {
 	}
 }
 
-// runStalled is runStage for a run whose work also stops for good at that stage; a run that does not end is killed.
+// runStalled is a run whose work stops for good in a step of that stage, where the limit is reached too (a limit reached
+// before would end the run ahead of the step); a run that does not end is killed.
 func runStalled(t *testing.T, dir, stage string, args ...string) stageRun {
 	t.Helper()
-	return runEnv(t, dir, []string{stopStageEnv + "=" + stage, stallStageEnv + "=" + stage}, 2*time.Minute, args...)
+	return runEnv(t, dir, []string{stallStageEnv + "=" + stage}, 2*time.Minute, args...)
 }
 
 func TestAwait(t *testing.T) {

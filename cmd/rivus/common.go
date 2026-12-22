@@ -377,6 +377,21 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 // method (match: implementations) are expanded against it (finishRules).
 // "sites" and "analyze -sites" list the same sites because both come here.
 func (c *common) loadGo(patterns []string, rules *model.Rules) (*loaded, error) {
+	// The Go loader and the call graph do not look at -stop-memory for minutes (memwait.go)
+	var l *loaded
+	err := aside(c, func() (err error) {
+		c.memStop.stall(stageExtract)
+		l, err = readGo(c, patterns, rules)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return l, nil
+}
+
+// readGo is what loadGo does; it only reads the options.
+func readGo(c *common, patterns []string, rules *model.Rules) (*loaded, error) {
 	t0 := time.Now()
 	l, err := c.load(patterns, true, rules)
 	if err != nil {

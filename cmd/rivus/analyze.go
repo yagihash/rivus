@@ -12,11 +12,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yagihash/rivus/internal/frontend/goir"
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/taint"
 )
 
@@ -70,12 +72,70 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 			rep, err = o.endStopped(r), nil
 		}
 	}()
-	in, err := o.beforeAnalysis(stop, patterns, rules, phase)
+	// The stages before the analysis (extract and load). Their steps stay in the body of analyzeOnce, and only the ones that
+	// can take long and do not look at -stop-memory are handed to aside, each by itself (the read does it in loadGo): as
+	// one function that returns what they make, or as one closure around all of them, they make the summaries of the
+	// analysis of rivus by itself grow past its clock.
+	goir.ResetCallgraphTime()
+	l, err := o.read(patterns, rules, phase)
+	// the places at which -stop-memory ends the run before the analysis (memstage.go); it is also why a read fails
+	stop.checkpoint()
 	if err != nil {
 		return nil, err
 	}
-	l, st, graph := in.l, in.sites, in.graph
-	bodies, packages, replaced, unmatched := in.bodies, in.packages, in.replaced, in.unmatched
+	if o.verbose {
+		if d := goir.CallgraphTime(); d > 0 {
+			fmt.Fprintf(os.Stderr, "rivus: ir: callgraph %v (included in the ir phase above)\n", d.Round(time.Millisecond))
+		}
+	}
+	// what the rule files declare is not read: the functions go before the sites and the graph see them, and the
+	// packages that are listed as analysed
+	stop.enter(stageLoad)
+	stop.checkpoint()
+	src := l.source()
+	replaced := dropReplacedBodies(src, rules, os.Stderr)
+	dropped := dropFunctions(src, o.dropFuncs)
+	if len(replaced) > 0 || dropped > 0 {
+		// what only the code that was left out reached is left out too: it is what the extractor that is told not to
+		// read the package makes (the instances of generic functions and the wrappers that the code made, the packages
+		// that only it imports). Nothing the project reaches is lost
+		ir.PruneDepsOf(src)
+	}
+	// the functions are final here: the readers get them from the source
+	// The graph drops the IR as it is built: what was analysed is listed first.
+	packages := l.packages(src)
+	noteNotBuiltin(os.Stderr, src, rules)
+	// The sites read the IR, and the graph drops it as it is built.
+	canonicalizeRules(rules, src)
+	expandSubtypes(rules, src)
+	phase("prep")
+	stop.checkpoint()
+	// Enumerate resolves the calls of function values first; done here, it is its own phase (the second call does nothing)
+	resolveAside(&o.common, src)
+	phase("valuecalls")
+	stop.checkpoint()
+	st := enumerateAside(&o.common, src, l.texts, rules)
+	phase("sites")
+	stop.checkpoint()
+	unmatched := unmatchedRules(src, rules.Sets, o.userRuleSet)
+	noteUnmatchedRules(os.Stderr, unmatched)
+	var bodies map[string]string
+	if o.afterRead != nil {
+		bodies = bodyHashes(l, src)
+	}
+	graph, err := sg.BuildConsumingContext(stop.context(), src)
+	stop.checkpoint()
+	if err != nil {
+		return nil, err
+	}
+	phase("graph")
+	stop.checkpoint()
+	if o.verbose {
+		noteSpill(os.Stderr, l.disk)
+		for _, d := range l.moreDisks {
+			noteSpill(os.Stderr, d)
+		}
+	}
 	opts := taint.DefaultOptions()
 	opts.K = o.k
 	opts.KGiven = o.kSet
