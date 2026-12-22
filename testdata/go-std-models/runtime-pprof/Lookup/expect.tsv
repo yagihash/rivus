@@ -1,0 +1,4 @@
+# target	runtime/pprof.Lookup
+# model	runtime-pprof
+# variant	nomodel	model
+ctrl	1	0

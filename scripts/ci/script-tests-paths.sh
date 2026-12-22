@@ -16,7 +16,7 @@ script_test_paths() {
     # scripts/taint-debt_test.sh checks that every file the list names is matched here.
     scripts/taint-debt_test.sh) echo '!*_test.go !*/README.md !*/doc.go internal/taint/* internal/valuecalls/* internal/graphdb/* internal/runsite/* cmd/rivus/* go.mod go.sum' ;;
     # It builds the real rivus (`go build ./cmd/rivus`) and measures the work it does on generated shapes (internal/testutil/goscalegen): any code of rivus changes the counts.
-    scripts/ci/scale-watch_test.sh) echo '!*_test.go !*/testdata/* !*/README.md !*/doc.go cmd/* internal/* go.mod go.sum' ;;
+    scripts/ci/scale-watch_test.sh | scripts/ci/measure_test.sh) echo '!*_test.go !*/testdata/* !*/README.md !*/doc.go cmd/* internal/* go.mod go.sum' ;;
     # It loops over the directories of testdata/go-deps (each is a module that the script downloads and runs rivus on).
     scripts/ci/bench-deps_test.sh) echo 'testdata/go-deps/*' ;;
     # It reads the file names of internal/sandbox and .github/actions, which the filters of ci.yml have to cover.
@@ -29,7 +29,8 @@ script_test_paths() {
       scripts/ci/dev-setup-pins_test.sh | scripts/ci/history-check_test.sh | scripts/ci/lib-root_test.sh | scripts/ci/pages-artifacts_test.sh | scripts/ci/pages-build_test.sh | \
       scripts/ci/pages-merge_test.sh | scripts/ci/pages-order_test.sh | scripts/ci/pages-paths_test.sh | scripts/ci/pipefail-head_test.sh | scripts/ci/release-pr_test.sh | \
       scripts/ci/script-tests-paths_test.sh | scripts/ci/self-check_test.sh | scripts/ci/test_test.sh | scripts/scalecmp/functime_test.sh | scripts/bench/dart-extractor_test.sh | \
-      scripts/bench/rust-lockfiles_test.sh | scripts/bench/from-ci_test.sh) echo '' ;;
+      scripts/bench/rust-lockfiles_test.sh | scripts/bench/from-ci_test.sh | \
+      scripts/ci/push-base_test.sh | scripts/ci/pages-base_test.sh) echo '' ;;
     *) return 1 ;;
   esac
 }

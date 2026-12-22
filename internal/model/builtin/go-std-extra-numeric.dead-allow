@@ -1,0 +1,17 @@
+# The rows of go-std-extra-numeric.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+(*sync/atomic.Int64).Swap | debt | the standard library: no cell of the zoo calls it yet
+(encoding/binary.littleEndian).PutUint32 | debt | the standard library: no cell of the zoo calls it yet
+(encoding/binary.littleEndian).Uint32 | debt | the standard library: no cell of the zoo calls it yet
+(go/token.Token).String | debt | the standard library: no cell of the zoo calls it yet
+(runtime/metrics.Value).Float64 | debt | the standard library: no cell of the zoo calls it yet
+(runtime/metrics.Value).Uint64 | debt | the standard library: no cell of the zoo calls it yet
+encoding/binary.AppendUvarint | debt | the standard library: no cell of the zoo calls it yet
+encoding/binary.AppendVarint | debt | the standard library: no cell of the zoo calls it yet
+encoding/binary.Uvarint | debt | the standard library: no cell of the zoo calls it yet
+encoding/binary.Varint | debt | the standard library: no cell of the zoo calls it yet
+go/constant.Int64Val | debt | the standard library: no cell of the zoo calls it yet
+go/constant.MakeBool | debt | the standard library: no cell of the zoo calls it yet
+go/constant.MakeInt64 | debt | the standard library: no cell of the zoo calls it yet
+hash/crc32.MakeTable | debt | the standard library: no cell of the zoo calls it yet
+unicode/utf8.DecodeLastRuneInString | debt | the standard library: no cell of the zoo calls it yet
+unicode/utf8.DecodeRune | debt | the standard library: no cell of the zoo calls it yet

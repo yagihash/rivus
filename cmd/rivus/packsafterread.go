@@ -25,7 +25,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		libs, build = o.librariesOf(l)
 		seen = &packsSeen{
 			manifest: packs.ReadManifest(o.dir, build),
-			reading:  packs.Reading{NoDeps: o.noDeps, DepDepth: o.depLimit, BodyReplacedDeclarations: len(rules.Declared)},
+			reading:  packs.Reading{NoDeps: o.noDeps, DepDepth: o.depLimit, BodyReplacedDeclarations: len(rules.Declared), DependenciesNotRead: len(l.depsNotRead())},
 		}
 	}
 	sets, err := o.loadPacks(libs, seen)

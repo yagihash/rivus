@@ -1,0 +1,108 @@
+# Rows of the Go standard library that carry a value only as a number (`numeric_flows`, followed under -numeric-taint only).
+# Every row was read against the source of the standard library (go1.27.5; the place is in the comment above it).
+ruleset: rivus/go/std-extra-numeric@1
+
+propagators:
+  # --- encoding-binary ---
+  # go1.27.5 src/encoding/binary/varint.go AppendUvarint: append(buf, bytes of x...). As strconv.AppendInt.
+  - symbol: encoding/binary.AppendUvarint
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "buf (arg0) with the varint of x (arg1) after it"
+  # go1.27.5 src/encoding/binary/varint.go AppendVarint: AppendUvarint(buf, zigzag of x). As AppendUvarint.
+  - symbol: encoding/binary.AppendVarint
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "buf (arg0) with the varint of x (arg1) after it"
+  # go1.27.5 src/encoding/binary/varint.go Uvarint: the number decoded from buf and the count of bytes read.
+  - symbol: encoding/binary.Uvarint
+    pure: true
+    numeric_flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "a number read out of buf (arg0); result1 is the count of bytes read"
+  # go1.27.5 src/encoding/binary/varint.go Varint: the number decoded from buf and the count of bytes read.
+  - symbol: encoding/binary.Varint
+    pure: true
+    numeric_flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "a number read out of buf (arg0); result1 is the count of bytes read"
+  # go1.27.5 src/encoding/binary/binary.go littleEndian.PutUint32: b[0] = byte(v) ... b[3] = byte(v >> 24).
+  - symbol: (encoding/binary.littleEndian).PutUint32
+    pure: true
+    numeric_flows: [{from: arg1, to: arg0}]
+    origin: human
+    rationale: "the bytes of v (arg1) are written into b (arg0)"
+  # go1.27.5 src/encoding/binary/binary.go littleEndian.Uint32: uint32(b[0]) | ... | uint32(b[3])<<24.
+  - symbol: (encoding/binary.littleEndian).Uint32
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a number read out of b (arg0)"
+  # --- go-constant ---
+  # go1.27.5 src/go/constant/value.go Int64Val: int64(x) of an int64Val, or x.val.Int64() of an intVal.
+  - symbol: go/constant.Int64Val
+    pure: true
+    numeric_flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the number that x (arg0) holds; result1 is a bool"
+  # go1.27.5 src/go/constant/value.go MakeBool: boolVal(b).
+  - symbol: go/constant.MakeBool
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds b (arg0)"
+  # go1.27.5 src/go/constant/value.go MakeInt64: int64Val(x).
+  - symbol: go/constant.MakeInt64
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds x (arg0)"
+  # --- go-token ---
+  # go1.27.5 src/go/token/token.go Token.String: tokens[tok], or "token(" + strconv.Itoa(int(tok)) + ")".
+  - symbol: (go/token.Token).String
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a fixed spelling of the token, or its number in digits"
+  # --- hash-crc32 ---
+  # go1.27.5 src/hash/crc32/crc32.go MakeTable: the table of poly (castagnoliTable, IEEETable or simpleMakeTable(poly)).
+  - symbol: hash/crc32.MakeTable
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a table computed from poly (arg0)"
+  # --- runtime-metrics ---
+  # go1.27.5 src/runtime/metrics/value.go Value.Float64: math.Float64frombits(v.scalar).
+  - symbol: (runtime/metrics.Value).Float64
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number that v (recv) holds"
+  # go1.27.5 src/runtime/metrics/value.go Value.Uint64: v.scalar.
+  - symbol: (runtime/metrics.Value).Uint64
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number that v (recv) holds"
+  # --- sync-atomic ---
+  # go1.27.5 src/sync/atomic/type.go Int64.Swap: SwapInt64(&x.v, new).
+  - symbol: (*sync/atomic.Int64).Swap
+    pure: true
+    numeric_flows: [{from: recv, to: result}, {from: arg0, to: recv}]
+    origin: human
+    rationale: "the old value of x (recv) is returned; new (arg0) is stored into x"
+  # --- unicode-utf8 ---
+  # go1.27.5 src/unicode/utf8/utf8.go DecodeLastRuneInString: as DecodeRuneInString, from the end.
+  - symbol: unicode/utf8.DecodeLastRuneInString
+    pure: true
+    numeric_flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the last character of s (arg0), as a number; result1 is its size"
+  # go1.27.5 src/unicode/utf8/utf8.go DecodeRune: as DecodeRuneInString (the first rune of p and its size).
+  - symbol: unicode/utf8.DecodeRune
+    pure: true
+    numeric_flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the first character of p (arg0), as a number; result1 is its size"

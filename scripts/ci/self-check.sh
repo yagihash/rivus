@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Judges the self-analysis (TestSelfAnalysisConverges: rivus analysing rivus) of a pull request against its base. Usage:
 #   scripts/ci/self-check.sh <this run's stats.json> [<the base's stats.json>]
-# A stats file is what the test writes (RIVUS_SELF_STATS_OUT): {"summary_elems": N, "functions": N, "passes": N, "seconds": S}.
+# A stats file is what the test writes (RIVUS_SELF_STATS_OUT): {"summary_elems": N, "functions": N, "passes": N, "func_timeouts": N, "seconds": S}.
 # The base's file is the artifact `self-analysis` of the main run of the base commit; without it ("no base") only the limit is judged and nothing fails for the ratio.
 # What it says and when it fails:
 #   - summary_elems per function (summary_elems / functions) over SELF_MAX_PER_FUNC (50): fails. Only the user raises it (the number is here).
@@ -13,7 +13,7 @@
 #     as for scripts/bench/loosen.json). An approval covers up to its max_elems. Only the file of this pull request is read; a file whose "pr" differs from its name is invalid and fails.
 #   - the time is written and never judged.
 # When the base is an earlier run than the base commit (SELF_BASE_SHA, SELF_BASE_AHEAD: the commits main took after it), the ratio holds their changes too: the warning and the failure say so.
-# The report goes to stdout (and to $GITHUB_STEP_SUMMARY when it is set), for the `## CI measurements` of the pull request body.
+# The report goes to stdout, to self-check.md beside the stats (and to $GITHUB_STEP_SUMMARY when it is set), for the `## CI measurements` of the pull request body.
 source "$(dirname "$0")/lib.sh"
 
 cur=${1:?usage: self-check.sh <stats.json> [<base stats.json>]}
@@ -92,5 +92,7 @@ fi
 rep+=("")
 [ ${#notes[@]} -eq 0 ] || rep+=("${notes[@]/#/- }")
 printf '%s\n' "${rep[@]}"
+# next to the stats, which the artifact `self-analysis` holds: scripts/bench/from-ci.sh puts the report, with the ratio, into the block of the pull request body
+printf '%s\n' "${rep[@]}" >"$(dirname "$cur")/self-check.md"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "${rep[@]}" >>"$GITHUB_STEP_SUMMARY"; fi
 exit "$status"

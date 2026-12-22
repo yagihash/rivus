@@ -877,3 +877,15 @@ func TestConfigReadsAreModels(t *testing.T) {
 }
 
 func TestIOPipeWriterReachesReader(t *testing.T) { checkCase(t, "iopipe") }
+
+// The function a row of calls calls may be given as any: it is applied at the call, and only there (no assumed_call
+// for a closure that would be applied where it is made).
+func TestCaseCallbacksAny(t *testing.T) {
+	checkCase(t, "callbacksany")
+	res, _ := runCase(t, "callbacksany")
+	for _, u := range res.Uncertainties {
+		if u.Kind == KindAssumedCall || u.Kind == KindUnresolvedCallee {
+			t.Errorf("%s: %s", u.Kind, u.Detail)
+		}
+	}
+}

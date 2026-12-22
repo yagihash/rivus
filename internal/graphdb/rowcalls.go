@@ -55,7 +55,7 @@ func rowCallbacks(rules *model.Rules, on *taint.OnCalls, in *sg.Instr) (ids []ir
 		case sel.Kind == model.SelArg && !sel.All && sel.Index < len(in.CallArgs()):
 			v = in.CallArgs()[sel.Index]
 		}
-		cs, ok := sg.ExactClosures(v)
+		cs, ok := sg.ExactBoxedClosures(v)
 		if !ok || len(cs) == 0 {
 			all = false
 			continue

@@ -18,6 +18,8 @@ import (
 	"encoding/json"
 	"flag"
 	"go/ast"
+	"go/scanner"
+	"go/types"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -271,3 +273,15 @@ func SourceFS() fs.FS { var x fs.FS; return x }
 
 //go:noinline
 func SourceStmt() *sql.Stmt { var x *sql.Stmt; return x }
+
+//go:noinline
+func SourcePipeWriter() *io.PipeWriter { var x *io.PipeWriter; return x }
+
+//go:noinline
+func SourceTypesScope() *types.Scope { var x *types.Scope; return x }
+
+//go:noinline
+func SourceTypesVar() *types.Var { var x *types.Var; return x }
+
+//go:noinline
+func SourceGoScanner() *scanner.Scanner { var x *scanner.Scanner; return x }

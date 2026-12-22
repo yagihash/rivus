@@ -1,0 +1,5 @@
+# target	os.ReadDir
+# model	os
+# variant	nomodel	model
+flow-err	1	1
+ctrl	1	0

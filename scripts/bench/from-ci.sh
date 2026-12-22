@@ -4,7 +4,9 @@
 #        scripts/bench/from-ci.sh -d <directory of artifacts> [lang,...]   (a directory that already holds them, one directory per artifact)
 # The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>-rows and bench-flow-default-<lang>-<dir>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-axes-<lang>, bench-std-<lang> and bench-codegen-<lang>;
 # the list of their names is scripts/ci/pages-artifacts.sh's, and an artifact of it that the download lacks fails the run, never skipped);
-# ci.yml keeps them for a pull request too, except the combos and the default flags, which a pull request measures only when it changes them (the run of main has all). The languages are those that have a bench-flow-<lang> artifact (go, dart, rust) unless they are given.
+# ci.yml keeps them for a pull request too, except the combos and the default flags, which a pull request measures only when it changes them (the run of main has all):
+# a run without any artifact of one of the two keeps its baselines and writes the others. The languages are those that have a bench-flow-<lang> artifact (go, dart, rust)
+# unless they are given.
 #
 # It writes with the same `-update` of benchcmp that `make bench-baseline` and the like use (every field is rewritten from the measured counts; a language that is not
 # measured is kept), into a copy first. The ratchet is not changed: the copy is checked against the baseline of the base of the pull request (the merge base with
@@ -56,13 +58,16 @@ else
   langs=()
   for l in go dart rust; do [ -d "$dl_dir/bench-flow-$l" ] && langs+=("$l"); done
 fi
-[ "${#langs[@]}" -gt 0 ] || die "no bench-flow-<lang> artifact in $dl_dir (the run kept none: it may be older than ci.yml's upload for pull requests)"
+self=$dl_dir/self-analysis/self-analysis.json
+# a run that measured no bench may still hold the self-analysis: its block is written, and nothing else is there to write
+[ "${#langs[@]}" -gt 0 ] || [ -s "$self" ] || die "no bench-flow-<lang> artifact and no self-analysis in $dl_dir (the run kept none: it may be older than ci.yml's upload for pull requests)"
 
 need() { [ -s "$1" ] || die "$1 is missing or empty (the run does not hold every artifact of: ${langs[*]})"; }
 
-# The block for the `## CI measurements` of the pull request body, on stdout (everything else goes to stderr): paste it as it is. A number that the run does not hold fails here,
-# so that a body is never written without it (the precision and recall of the programs and the three drift counts, per language; the self-analysis when the run kept it).
-# The precision and recall are the table of summary.md of bench-programs-<lang>, the drift the table of drift.md of bench-flow-<lang> (both written by the jobs).
+# The block for the `## CI measurements` of the pull request body, on stdout (everything else goes to stderr): paste it as it is. It is written for every run that kept
+# anything to read, and what the run did not measure says "not measured in this run"; a file that is there but cannot be read as what it is fails here.
+# The precision and recall are the table of summary.md of bench-programs-<lang>, the drift the table and the notes of drift.md of bench-flow-<lang> (both written by
+# the jobs), the self-analysis its numbers and the report of scripts/ci/self-check.sh (self-check.md, a pull request only), which holds the ratio to the base.
 table() { # table <awk start regex> <stop regex> <file>...: the lines of the table (header once, then the rows of every file)
   local start=$1 stop=$2 f first=1
   shift 2
@@ -71,21 +76,39 @@ table() { # table <awk start regex> <stop regex> <file>...: the lines of the tab
     first=0
   done
 }
-progs_md=() drift_md=()
-for l in "${langs[@]}"; do
-  need "$dl_dir/bench-programs-$l/summary.md"
-  progs_md+=("$dl_dir/bench-programs-$l/summary.md")
-  # the drift runs in a pull request only when the change touches what it reads (bench_drift of scripts/ci/bench-langs.sh); a run that has it for one language has it for all
-  [ -s "$dl_dir/bench-flow-$l/drift.md" ] && drift_md+=("$dl_dir/bench-flow-$l/drift.md")
+progs_md=() drift_md=() progs_missing=() drift_missing=()
+for l in ${langs[@]+"${langs[@]}"}; do
+  # an artifact that is there was measured: a summary.md it lacks is a failure, not "not measured"
+  if [ -d "$dl_dir/bench-programs-$l" ]; then
+    need "$dl_dir/bench-programs-$l/summary.md"
+    progs_md+=("$dl_dir/bench-programs-$l/summary.md")
+  else
+    progs_missing+=("$l")
+  fi
+  # the drift runs in a pull request only when the change touches what it reads (bench_drift of scripts/ci/bench-langs.sh)
+  if [ -s "$dl_dir/bench-flow-$l/drift.md" ]; then drift_md+=("$dl_dir/bench-flow-$l/drift.md"); else drift_missing+=("$l"); fi
 done
-prog_table=$(table '^### Metrics' '^#### ' "${progs_md[@]}" | clean)
-[ "$(printf '%s\n' "$prog_table" | wc -l)" -ge 3 ] || die "summary.md of bench-programs-* has no table of precision and recall"
-drift_table=""
+prog_table=""
+if [ "${#progs_md[@]}" -gt 0 ]; then
+  prog_table=$(table '^### Metrics' '^#### ' "${progs_md[@]}" | clean)
+  [ "$(printf '%s\n' "$prog_table" | wc -l)" -ge 3 ] || die "summary.md of bench-programs-* has no table of precision and recall"
+fi
+drift_table="" drift_notes=""
 if [ "${#drift_md[@]}" -gt 0 ]; then
-  [ "${#drift_md[@]}" -eq "${#langs[@]}" ] || die "drift.md is in some bench-flow-<lang> artifacts but not all (${langs[*]})"
   drift_table=$(table '^### drift' '' "${drift_md[@]}" | clean)
   [ "$(printf '%s\n' "$drift_table" | wc -l)" -ge 3 ] || die "drift.md of bench-flow-* has no table of the drift counts"
+  # what graphcheck could not read ("- <lang> note: ..." lines under the table)
+  drift_notes=$(cat "${drift_md[@]}" | clean | grep -E '^- [a-z]+ note: ' || true)
 fi
+# section <table> <missing lang>...: the table, then a line for each language without it; a run without any says so once
+section() {
+  local t=$1 l
+  shift
+  if [ -z "$t" ]; then echo "- not measured in this run"; return 0; fi
+  echo "$t"
+  [ "$#" -eq 0 ] || echo
+  for l in "$@"; do echo "- $l: not measured in this run"; done
+}
 {
   echo "## CI measurements"
   echo
@@ -95,42 +118,56 @@ fi
   fi
   echo "### programs: precision and recall (-numeric-taint)"
   echo
-  echo "$prog_table"
+  section "$prog_table" ${progs_missing[@]+"${progs_missing[@]}"}
   echo
   echo "### drift (hop_is_edge, same_calls, traced_in_calls)"
   echo
-  if [ -n "$drift_table" ]; then echo "$drift_table"; else echo "- not measured in this run: the drift check runs in a pull request only when the change touches what it reads (scripts/ci/bench-langs.sh)"; fi
+  section "$drift_table" ${drift_missing[@]+"${drift_missing[@]}"}
+  if [ -n "$drift_notes" ]; then
+    echo
+    echo "$drift_notes"
+  fi
   echo
   echo "### self-analysis"
   echo
-  self=$dl_dir/self-analysis/self-analysis.json
   if [ -s "$self" ]; then
-    jq -r '"- summary_elems: \(.summary_elems), functions: \(.functions // "?"), per function: \(if (.functions // 0) > 0 then (.summary_elems / .functions * 100 | round / 100) else "?" end)"' "$self" | clean
-    echo "- the ratio to the base is in the job summary of the shard that ran TestSelfAnalysisConverges (scripts/ci/self-check.sh)"
+    jq -r '"- summary_elems: \(.summary_elems), functions: \(.functions // "?"), per function: \(if (.functions // 0) > 0 then (.summary_elems / .functions * 100 | round / 100) else "?" end)",
+      (select((.func_timeouts // 0) != 0) | "- func_timeouts: \(.func_timeouts) (functions cut by the clock: the numbers depend on the load of the machine)")' "$self" | clean
+    report=$dl_dir/self-analysis/self-check.md
+    if [ -s "$report" ]; then
+      echo
+      grep -v '^## ' "$report" | sed '/./,$!d' | clean
+    else
+      echo "- the ratio to the base: not measured in this run (only a pull request's CI judges it)"
+    fi
   else
-    echo "- the run kept no self-analysis numbers (TestSelfAnalysisConverges runs only when the change can move them)"
+    echo "- not measured in this run (TestSelfAnalysisConverges runs only when the change can move the numbers)"
   fi
 } | tee "$work/measurements.md"
 
-# A pull request runs the measurement with the default flags only when it changes that measurement (scripts/ci/bench-langs.sh, bench_flow_default); a run without it cannot give
-# baselines/flow-default and the flow_default side of combos, so say that instead of "the artifact is missing".
-if ! compgen -G "$dl_dir/bench-flow-default-*" >/dev/null; then
-  die "the run has no bench-flow-default-* artifact: a pull request does not measure the default flags unless it changes that measurement. Use a run of main or a run by hand (workflow_dispatch)"
+if [ "${#langs[@]}" -eq 0 ]; then
+  echo "from-ci: the run measured no bench; no baseline was touched" >&2
+  exit 0
 fi
 
-# The combos (bench-combos-<lang>-<dir>) run in a pull request only when it changes their baselines or what measures them (bench_combos of scripts/ci/bench-langs.sh); a push to main
-# always measures them. So a pull request that writes baselines/combos has them; a pull request that writes only flow-default does not, and takes the combos from a run of main (or
-# a run by hand), which holds both. Say that instead of "the artifact is missing".
-if ! compgen -G "$dl_dir/bench-combos-*" >/dev/null; then
-  die "the run has no bench-combos-* artifact: a pull request does not measure the combos unless it changes scripts/bench/baselines/combos, scripts/benchcmp, scripts/ci/bench-combos*.sh or scripts/ci/combo-dirs.sh. Use a run of main or a run by hand (workflow_dispatch)"
-fi
+# A pull request measures the default flags and the combos only when it changes them (scripts/ci/bench-langs.sh, bench_flow_default and bench_combos; a push to main always
+# does). A run that has none of the artifacts of one of the two leaves its baselines as they are; a run that has some of them must have all.
+have_dflt=1 have_combos=1
+compgen -G "$dl_dir/bench-flow-default-*" >/dev/null || have_dflt=0
+compgen -G "$dl_dir/bench-combos-*" >/dev/null || have_combos=0
+[ "$have_dflt" = 1 ] || echo "from-ci: the run did not measure the default flags: baselines/flow-default and the flow_default side of combos are kept (a run of main or by hand has them)" >&2
+[ "$have_combos" = 1 ] || echo "from-ci: the run did not measure the combos: the numeric side of baselines/combos is kept (a run of main or by hand has them)" >&2
 
 # every artifact the run keeps for these languages (the list of pages-artifacts.sh; the scale watch is not a baseline) must be there: a name that does not fit fails, it is not skipped
 # (the list is taken first, so that a failure of pages-artifacts.sh itself is seen)
 names=$("$(dirname "$0")/../ci/pages-artifacts.sh" "${langs[@]}") || die "scripts/ci/pages-artifacts.sh failed"
 [ -n "$names" ] || die "scripts/ci/pages-artifacts.sh named no artifact"
 while read -r n; do
-  case "$n" in bench-scale-*) continue ;; esac
+  case "$n" in
+    bench-scale-*) continue ;;
+    bench-flow-default-*) [ "$have_dflt" = 1 ] || continue ;;
+    bench-combos-*) [ "$have_combos" = 1 ] || continue ;;
+  esac
   [ -d "$dl_dir/$n" ] || die "the artifact $n (named by scripts/ci/pages-artifacts.sh) is not in $dl_dir: the run did not keep it (its upload step may have failed: a pull request's CI does not fail the job for that, and the job's annotation says so; run the failed jobs again with gh run rerun --failed, or the whole run, and use that run)"
 done <<<"$names"
 
@@ -151,19 +188,25 @@ combos=() combos_dflt=() progs=() progs_dflt=() axes=() codegen=() std=()
 for l in "${langs[@]}"; do
   need "$dl_dir/bench-flow-$l/rows.tsv"
   need "$dl_dir/bench-flow-$l/calls.json"
-  need "$dl_dir/bench-flow-default-$l-rows/rows.tsv"
   need "$dl_dir/bench-programs-$l/programs.json"
   need "$dl_dir/bench-programs-$l/default/programs.json"
   need "$dl_dir/bench-axes-$l/axes.json"
   need "$dl_dir/bench-codegen-$l/codegen.json"
   "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-$l/rows.tsv" -baseline "$new/flow" >/dev/null
-  "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-default-$l-rows/rows.tsv" -baseline "$new/flow-default" >/dev/null
+  if [ "$have_dflt" = 1 ]; then
+    need "$dl_dir/bench-flow-default-$l-rows/rows.tsv"
+    "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-default-$l-rows/rows.tsv" -baseline "$new/flow-default" >/dev/null
+  fi
   "$benchcmp" calls-ratchet -update -counts "$dl_dir/bench-flow-$l/calls.json" -baseline "$new/calls" >/dev/null
   for d in $(combo_dirs "$l"); do
-    need "$dl_dir/bench-combos-$l-$d/combos.json"
-    combos+=("$dl_dir/bench-combos-$l-$d/combos.json")
-    need "$dl_dir/bench-flow-default-$l-$d/combos.json"
-    combos_dflt+=("$dl_dir/bench-flow-default-$l-$d/combos.json")
+    if [ "$have_combos" = 1 ]; then
+      need "$dl_dir/bench-combos-$l-$d/combos.json"
+      combos+=("$dl_dir/bench-combos-$l-$d/combos.json")
+    fi
+    if [ "$have_dflt" = 1 ]; then
+      need "$dl_dir/bench-flow-default-$l-$d/combos.json"
+      combos_dflt+=("$dl_dir/bench-flow-default-$l-$d/combos.json")
+    fi
   done
   progs+=("$dl_dir/bench-programs-$l/programs.json")
   progs_dflt+=("$dl_dir/bench-programs-$l/default/programs.json")
@@ -172,14 +215,18 @@ for l in "${langs[@]}"; do
   need "$dl_dir/bench-std-$l/std.json"
   std+=("$dl_dir/bench-std-$l/std.json")
 done
-merge_json "${combos[@]}" >"$work/combos.json"
-merge_json "${combos_dflt[@]}" >"$work/combos-default.json"
 merge_json "${progs[@]}" >"$work/programs.json"
 merge_json "${progs_dflt[@]}" >"$work/programs-default.json"
 merge_json "${axes[@]}" >"$work/axes.json"
 merge_json "${codegen[@]}" >"$work/codegen.json"
-"$benchcmp" combos-ratchet -update -counts "$work/combos.json" -baseline "$new/combos" >/dev/null
-"$benchcmp" combos-ratchet -update -default-flags -counts "$work/combos-default.json" -baseline "$new/combos" >/dev/null
+if [ "$have_combos" = 1 ]; then
+  merge_json "${combos[@]}" >"$work/combos.json"
+  "$benchcmp" combos-ratchet -update -counts "$work/combos.json" -baseline "$new/combos" >/dev/null
+fi
+if [ "$have_dflt" = 1 ]; then
+  merge_json "${combos_dflt[@]}" >"$work/combos-default.json"
+  "$benchcmp" combos-ratchet -update -default-flags -counts "$work/combos-default.json" -baseline "$new/combos" >/dev/null
+fi
 "$benchcmp" programs-ratchet -update -counts "$work/programs.json" -baseline "$new/programs" >/dev/null
 "$benchcmp" programs-ratchet -update -default-flags -counts "$work/programs-default.json" -baseline "$new/programs" >/dev/null
 "$benchcmp" axes-ratchet -update -counts "$work/axes.json" -baseline "$new/axes" >/dev/null

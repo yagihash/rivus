@@ -1,8 +1,8 @@
 // The neutral IR as the Go side reads it (internal/ir: JSON Lines,
-// "rivus.ir/4"). Only what the extractor writes is here.
+// "rivus.ir/5"). Only what the extractor writes is here.
 import 'dart:convert';
 
-const schemaVersion = 'rivus.ir/4';
+const schemaVersion = 'rivus.ir/5';
 
 /// A position: a range in a file. The offset counts UTF-16 code units, the
 /// way Dart counts; the core only compares offsets of the same file.
@@ -165,6 +165,9 @@ class StreamOut {
           if (skippedDirNames.isNotEmpty) 'skipped_dir_names': skippedDirNames
         }
       });
+  /// A dependency that was left out by --own-packages-only.
+  void depNotRead(String unit) => _line({'kind': 'dep_not_read', 'dep_not_read': unit});
+
   /// The functions of a package that were left without a body because the models stand for it (--body-replaced).
   void bodyNotRead(String unit, int functions) => _line({
         'kind': 'body_not_read',

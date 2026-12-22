@@ -1,0 +1,352 @@
+# Rows of the Go standard library whose result carries none of the arguments: a number, a bool, nothing, or a value the
+# arguments do not make (`pure`).
+# Every row was read against the source of the standard library (go1.27.5; the place is in the comment above it).
+ruleset: rivus/go/std-extra-pure@1
+
+propagators:
+  # --- debug-elf ---
+  # go1.27.5 src/debug/elf/file.go File.Close: f.closer.Close() (the *os.File of Open).
+  - symbol: (*debug/elf.File).Close
+    pure: true
+    origin: human
+    rationale: "the error of closing the file"
+  # --- debug-macho ---
+  # go1.27.5 src/debug/macho/file.go File.Close: f.closer.Close() (the *os.File of Open).
+  - symbol: (*debug/macho.File).Close
+    pure: true
+    origin: human
+    rationale: "the error of closing the file"
+  # --- go-ast ---
+  # go1.27.5 src/go/ast/ast.go ForStmt.Pos: a token.Pos.
+  - symbol: (*go/ast.ForStmt).Pos
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/ast/ast.go FuncDecl.End: a token.Pos.
+  - symbol: (*go/ast.FuncDecl).End
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/ast/ast.go FuncDecl.Pos: d.Type.Pos() (a Pos).
+  - symbol: (*go/ast.FuncDecl).Pos
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/ast/ast.go IfStmt.Pos: a token.Pos.
+  - symbol: (*go/ast.IfStmt).Pos
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/ast/ast.go RangeStmt.Pos: a token.Pos.
+  - symbol: (*go/ast.RangeStmt).Pos
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/ast/ast.go SelectStmt.Pos: a token.Pos.
+  - symbol: (*go/ast.SelectStmt).Pos
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/ast/ast.go SwitchStmt.Pos: a token.Pos.
+  - symbol: (*go/ast.SwitchStmt).Pos
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/ast/ast.go TypeSwitchStmt.Pos: a token.Pos.
+  - symbol: (*go/ast.TypeSwitchStmt).Pos
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/ast/ast.go ValueSpec.End: a token.Pos.
+  - symbol: (*go/ast.ValueSpec).End
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/ast/ast.go ValueSpec.Pos: a token.Pos.
+  - symbol: (*go/ast.ValueSpec).Pos
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # --- go-constant ---
+  # go1.27.5 src/go/constant/value.go BoolVal: a bool.
+  - symbol: go/constant.BoolVal
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/constant/value.go Compare: a bool.
+  - symbol: go/constant.Compare
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # --- go-token ---
+  # go1.27.5 src/go/token/position.go File.LineCount: len(f.lines).
+  - symbol: (*go/token.File).LineCount
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/token/position.go File.LineStart: a Pos (f.base + f.lines[line-1]).
+  - symbol: (*go/token.File).LineStart
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/token/position.go File.Offset: f.fixOffset(int(p) - f.base).
+  - symbol: (*go/token.File).Offset
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/token/position.go File.Pos: Pos(f.base + f.fixOffset(offset)).
+  - symbol: (*go/token.File).Pos
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/token/position.go File.Size: f.size.
+  - symbol: (*go/token.File).Size
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/token/position.go FileSet.Base: s.base.
+  - symbol: (*go/token.FileSet).Base
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/token/position.go Pos.IsValid: p != NoPos.
+  - symbol: (go/token.Pos).IsValid
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # --- go-types ---
+  # go1.27.5 src/go/types/array.go Array.Len: a.len.
+  - symbol: (*go/types.Array).Len
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/basic.go Basic.Info: b.info (flags).
+  - symbol: (*go/types.Basic).Info
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/basic.go Basic.Kind: b.kind.
+  - symbol: (*go/types.Basic).Kind
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/chan.go Chan.Dir: c.dir.
+  - symbol: (*go/types.Chan).Dir
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/api_predicates.go Identical: a bool.
+  - symbol: go/types.Identical
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/api_predicates.go Implements: a bool.
+  - symbol: go/types.Implements
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/interface.go Interface.NumMethods: t.typeSet().NumMethods().
+  - symbol: (*go/types.Interface).NumMethods
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/predicates.go IsInterface: a bool.
+  - symbol: go/types.IsInterface
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/scope.go Scope.NumChildren: len(s.children).
+  - symbol: (*go/types.Scope).NumChildren
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/struct.go Struct.NumFields: len(s.fields).
+  - symbol: (*go/types.Struct).NumFields
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/tuple.go Tuple.Len: len(t.vars).
+  - symbol: (*go/types.Tuple).Len
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/typelists.go TypeList.Len: len(l.types).
+  - symbol: (*go/types.TypeList).Len
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/object.go TypeName.IsAlias: a bool.
+  - symbol: (*go/types.TypeName).IsAlias
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/typelists.go TypeParamList.Len: len(l.list()).
+  - symbol: (*go/types.TypeParamList).Len
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/go/types/object.go object.Exported: a bool.
+  - symbol: (*go/types.object).Exported
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # --- io ---
+  # go1.27.5 src/io/pipe.go PipeWriter.Close: w.p.closeWrite(nil): nil.
+  - symbol: (*io.PipeWriter).Close
+    pure: true
+    origin: human
+    rationale: "nil"
+  # --- math-big ---
+  # go1.27.5 src/math/big/int.go Int.Cmp: -1, 0 or +1.
+  - symbol: (*math/big.Int).Cmp
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # --- math-bits ---
+  # go1.27.5 src/math/bits/bits.go OnesCount64: a number.
+  - symbol: math/bits.OnesCount64
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # --- math ---
+  # go1.27.5 src/math/floor.go Round: a number, as math.Floor and math.Abs.
+  - symbol: math.Round
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a bool or a number"
+  # --- os ---
+  # go1.27.5 src/os/file.go UserCacheDir: Getenv("XDG_CACHE_HOME") or Getenv("HOME") + "/.cache" (by GOOS). As os.UserConfigDir.
+  - symbol: os.UserCacheDir
+    pure: true
+    origin: human
+    rationale: "an environment variable (as os.Getenv of the builtin: pure); the errors are constants"
+  # go1.27.5 src/os/file.go UserConfigDir: Getenv("XDG_CONFIG_HOME") or Getenv("HOME") + "/.config" (by GOOS); errors.New of fixed text.
+  - symbol: os.UserConfigDir
+    pure: true
+    origin: human
+    rationale: "an environment variable (as os.Getenv of the builtin: pure); the errors are constants"
+  # --- path ---
+  # go1.27.5 src/path/match.go Match: a bool, and ErrBadPattern (a constant).
+  - symbol: path.Match
+    pure: true
+    origin: human
+    rationale: "a bool and a constant error"
+  # --- runtime-debug ---
+  # go1.27.5 src/runtime/debug/garbage.go SetGCPercent: the previous setting.
+  - symbol: runtime/debug.SetGCPercent
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/runtime/debug/garbage.go SetMemoryLimit: the previous limit.
+  - symbol: runtime/debug.SetMemoryLimit
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # --- runtime-metrics ---
+  # go1.27.5 src/runtime/metrics/sample.go Read: runtime_readMetrics fills each m[i].Value with what the runtime measures; the names are only looked up.
+  - symbol: runtime/metrics.Read
+    pure: true
+    origin: human
+    rationale: "the values written into m come from the runtime; the names are only keys"
+  # go1.27.5 src/runtime/metrics/value.go Value.Kind: v.kind.
+  - symbol: (runtime/metrics.Value).Kind
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # --- runtime-pprof ---
+  # go1.27.5 src/runtime/pprof/pprof.go Lookup: profiles.m[name].
+  - symbol: runtime/pprof.Lookup
+    pure: true
+    origin: human
+    rationale: "a profile of the registry; name (arg0) is only a key"
+  # go1.27.5 src/runtime/pprof/pprof.go StartCPUProfile: writes the profile that the runtime measures to w; the errors are constants.
+  - symbol: runtime/pprof.StartCPUProfile
+    pure: true
+    origin: human
+    rationale: "the profile written to w is measured by the runtime; the errors are constants"
+  # go1.27.5 src/runtime/pprof/pprof.go StopCPUProfile: returns nothing.
+  - symbol: runtime/pprof.StopCPUProfile
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # --- runtime ---
+  # go1.27.5 src/runtime/extern.go Callers: fills pc with the program counters of the stack; the count.
+  - symbol: runtime.Callers
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/runtime/mgc.go GC: returns nothing.
+  - symbol: runtime.GC
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # go1.27.5 src/runtime/extern.go GOROOT: the GOROOT environment variable or the default.
+  - symbol: runtime.GOROOT
+    pure: true
+    origin: human
+    rationale: "an environment variable or a constant"
+  # go1.27.5 src/runtime/proc.go LockOSThread: returns nothing.
+  - symbol: runtime.LockOSThread
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # go1.27.5 src/runtime/mstats.go ReadMemStats: fills m with the runtime's numbers.
+  - symbol: runtime.ReadMemStats
+    pure: true
+    origin: human
+    rationale: "fills m with numbers that the runtime measures"
+  # go1.27.5 src/runtime/mprof.go SetBlockProfileRate: returns nothing.
+  - symbol: runtime.SetBlockProfileRate
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # go1.27.5 src/runtime/mfinal.go SetFinalizer: records finalizer for obj; the runtime calls finalizer(obj) later, on another goroutine.
+  - symbol: runtime.SetFinalizer
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+    origin: human
+    rationale: "finalizer (arg1) is called with obj (arg0) when obj is unreachable"
+  # go1.27.5 src/runtime/mprof.go SetMutexProfileFraction: the previous rate.
+  - symbol: runtime.SetMutexProfileFraction
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/runtime/proc.go UnlockOSThread: returns nothing.
+  - symbol: runtime.UnlockOSThread
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # --- strings ---
+  # go1.27.5 src/strings/builder.go Builder.Reset: b.addr = nil; b.buf = nil.
+  - symbol: (*strings.Builder).Reset
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # go1.27.5 src/strings/strings.go LastIndexAny: an index.
+  - symbol: strings.LastIndexAny
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # --- syscall ---
+  # go1.27.5 src/syscall/zsyscall Close: an Errno.
+  - symbol: syscall.Close
+    pure: true
+    origin: human
+    rationale: "an Errno (a number)"
+  # go1.27.5 src/syscall/zsyscall Setsid: a pid and an Errno.
+  - symbol: syscall.Setsid
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/syscall/zsyscall Statfs: the kernel fills stat for path; an Errno.
+  - symbol: syscall.Statfs
+    pure: true
+    origin: human
+    rationale: "stat is filled from the file system; the error is an Errno"
+  # --- testing ---
+  # go1.27.5 src/testing/testing.go Testing: a bool (set by the test binary).
+  - symbol: testing.Testing
+    pure: true
+    origin: human
+    rationale: "a bool"

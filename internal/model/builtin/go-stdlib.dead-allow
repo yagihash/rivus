@@ -58,14 +58,10 @@ net/url.ParseRequestURI | debt | the standard library: no cell of the zoo calls 
 net/url.PathEscape | debt | the standard library: no cell of the zoo calls it yet
 net/url.QueryEscape | debt | the standard library: no cell of the zoo calls it yet
 net/url.QueryUnescape | debt | the standard library: no cell of the zoo calls it yet
-os.Chmod | debt | the standard library: no cell of the zoo calls it yet
 os.Link | debt | the standard library: no cell of the zoo calls it yet
 os.Mkdir | debt | the standard library: no cell of the zoo calls it yet
-os.ReadDir | debt | the standard library: no cell of the zoo calls it yet
-os.Rename | debt | the standard library: no cell of the zoo calls it yet
 os.Symlink | debt | the standard library: no cell of the zoo calls it yet
 os.Truncate | debt | the standard library: no cell of the zoo calls it yet
-os/exec.CommandContext | debt | the standard library: no cell of the zoo calls it yet
 path.Base | debt | the standard library: no cell of the zoo calls it yet
 path.Clean | debt | the standard library: no cell of the zoo calls it yet
 path/filepath.Abs | debt | the standard library: no cell of the zoo calls it yet

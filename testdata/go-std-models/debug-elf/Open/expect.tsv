@@ -1,0 +1,5 @@
+# target	debug/elf.Open
+# model	debug-elf
+# variant	nomodel	model
+flow-err	1	1
+ctrl	1	0
