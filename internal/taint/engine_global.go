@@ -90,13 +90,20 @@ func (e *Engine) commitGlobals() {
 	// writer), so that the writer a path starts at (noteWriter: the first) is the
 	// same on every run. Which writer it is has no meaning.
 	sort.SliceStable(e.pendingGlobals, func(i, j int) bool { return lessGlobalWrite(e.pendingGlobals[i], e.pendingGlobals[j]) })
+	// The readers of a variable are marked at its first new element: the list does not
+	// change while the writes are merged, and one variable can get as many new elements
+	// as it has readers.
+	grown := map[*sg.Value]bool{}
 	for _, w := range e.pendingGlobals {
 		e.globals.noteWriterFn(w.g, w.path, w.e, w.fn)
 		if e.globals.merge(w.g, w.path, w.e) {
 			e.globals.noteWriter(w.g, w.path, w.e, w.steps)
 			e.traceGlobal(w.g, w.path, w.e)
-			for _, other := range e.globals.readers(w.g) {
-				e.dirty[other] = true
+			if !grown[w.g] {
+				grown[w.g] = true
+				for _, other := range e.globals.readers(w.g) {
+					e.dirty[other] = true
+				}
 			}
 		}
 	}
