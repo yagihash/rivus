@@ -97,6 +97,8 @@ type state struct {
 	// keyParams are the parameters that this function uses as the key of a map without knowing the key (Summary.KeyParams)
 	keyParams map[int]bool
 	spec      *specCtx
+	// calledEnv is what the closure that is applied now captured (funcorigin.go)
+	calledEnv []*originSet
 	// charStopped are the parameters whose data stopped here at a character read, and the function (Summary.CharStopped)
 	charStopped map[int]string
 	// numStopped are the parameters whose data stopped here at a number or a bool (a comparison, a parse, a length that a model

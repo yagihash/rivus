@@ -97,10 +97,11 @@ type Summary struct {
 	// no constant given for it (funcspec_const.go): a caller whose argument there is a constant has the function analysed again with it.
 	KeyParams []int
 	// CharStopped are the parameters whose data stopped at a character read (s[i], range s: the IR attribute char_read) in
-	// this function or in one it passes the parameter to, with the function where it stopped (the smallest id, so that the
-	// order of the work does not matter). A caller that passes data of a source there is told (numeric_stop,
-	// char_read_in_callee). Internal, like LimitedParams: in signature(), not in the result or the index. Empty with
-	// -numeric-taint (nothing stops).
+	// this function or in one it passes the parameter to, with a function where it stopped (the smallest id of those the
+	// analysis heard of, so that the order of the work does not matter; in a recursion it need not be the smallest of
+	// the cycle, see signature()). A caller that passes data of a source there is told (numeric_stop,
+	// char_read_in_callee). Internal, like LimitedParams: in signature() (the parameter), not in the result or the index.
+	// Empty with -numeric-taint (nothing stops).
 	CharStopped []CharStop
 	// NumberStopped are the parameters whose data stopped at a number or a bool (a comparison, a parse, a length that a model
 	// gives; a character read too, in a function that carries nothing out, which CharStopped leaves out) in this function or in one it passes
@@ -421,15 +422,15 @@ func (sum *Summary) signature() string {
 		x.Add("keyparam")
 		x.AddInt(i)
 	}
+	// Of a stop, the parameter only: the function only names the place in a note, and the smallest id reaches the others
+	// of a recursion one call at a time, so counting it would take passes in proportion to the length of the cycle.
 	for _, c := range sum.CharStopped {
 		x.Add("charstop")
 		x.AddInt(c.Param)
-		x.Add(c.Func)
 	}
 	for _, c := range sum.NumberStopped {
 		x.Add("numstop")
 		x.AddInt(c.Param)
-		x.Add(c.Func)
 	}
 	if sum.SinkInside {
 		x.Add("sinkinside")
