@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks that the paths filters of the job `changes` in .github/workflows/ci.yml cover the files they are meant for: every file of internal/sandbox is in
 # isolation_common, isolation_darwin or isolation_linux (a *darwin* file in the darwin one, a *linux* file in the linux one), every file of .github/workflows
-# and .github/actions is in `workflows`, and every plain path of `release` exists (a renamed file would otherwise drop out silently).
+# and .github/actions is in `workflows`, a change of the Go code or of the models of rivus is in `self` (a test file, testdata and documents are not), and every plain path of `release` exists (a renamed file would otherwise drop out silently).
 # A file matches a filter when a positive pattern matches it and no `!` pattern does; `*` and `**` match any characters, `/` too. Usage: scripts/ci/ci-paths_test.sh
 source "$(dirname "$0")/lib.sh"
 wf=.github/workflows/ci.yml
@@ -32,7 +32,7 @@ in_filter() {
   return "$hit"
 }
 
-for n in isolation_common isolation_darwin isolation_linux release workflows; do
+for n in isolation_common isolation_darwin isolation_linux release self workflows; do
   [ -n "$(filter_patterns "$n")" ] || die "no patterns read for the filter $n of $wf"
 done
 
@@ -41,6 +41,13 @@ in_filter isolation_darwin internal/sandbox/probe/x.go || die "the matcher does 
 ! in_filter isolation_common internal/sandbox/x_darwin.go || die "the matcher ignores a negative pattern"
 
 bad=
+# the code of rivus is the input of the self-analysis, whether or not it is the analyzer
+for f in cmd/rivus/main.go internal/report/report.go internal/taint/engine.go internal/model/builtin/go-pure.yaml; do
+  in_filter self "$f" || bad+=" $f(not in self)"
+done
+for f in cmd/rivus/main_test.go internal/taint/engine_test.go internal/report/testdata/x.go docs/index.md README.md; do
+  ! in_filter self "$f" || bad+=" $f(in self)"
+done
 while IFS= read -r f; do
   case "$f" in
     internal/sandbox/*darwin*) in_filter isolation_darwin "$f" || bad+=" $f(not in isolation_darwin)" ;;

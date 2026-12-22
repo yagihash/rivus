@@ -141,8 +141,11 @@ jobs:
               - 'scripts/**'
               - 'Makefile'
               - 'make/**'
-            # What moves the amount of summary of the self-analysis (TestSelfAnalysisConverges, which a pull request runs only when one of these changes; its judgement is scripts/ci/self-check.sh)
+            # What moves the amount of summary of the self-analysis (TestSelfAnalysisConverges, which a pull request runs only when one of these changes; its judgement is scripts/ci/self-check.sh).
+            # The Go code of rivus is the input of the analysis, so any of it counts, not only the analyzer; the other rows are for the files that are not Go (the models and packs).
             self:
+              - 'cmd/**/*.go'
+              - 'internal/**/*.go'
               - 'internal/taint/**'
               - 'internal/valuecalls/**'
               - 'internal/sg/**'
