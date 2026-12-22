@@ -197,8 +197,8 @@ func (o *analyzeOpts) flagValues(patterns []string) map[string]string {
 	if len(o.readDep) > 0 {
 		m["read-dep"] = strings.Join(o.readDepNames(), "\n")
 	}
-	if o.readAllDeps {
-		m["read-deps"] = "true"
+	if o.ownPackagesOnly {
+		m["own-packages-only"] = "true"
 	}
 	if len(o.bodyReplaced) > 0 {
 		m["body-replaced"] = strings.Join(sortedUnique(o.bodyReplaced), "\n")

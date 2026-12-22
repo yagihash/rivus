@@ -210,7 +210,7 @@ type Summary struct {
 	// override of a member of a class of the project, and what it did not read. Absent when no call was made so.
 	ClosedWorld *ClosedWorld `json:"closed_world,omitempty"`
 	// DependenciesNotRead are the dependencies (package:name) that the code reaches and that were not read because
-	// -read-dep does not name them (Dart): the names that -read-dep takes to read them.
+	// -own-packages-only leaves them out (Dart): the names that -read-dep takes to read them.
 	DependenciesNotRead []string `json:"dependencies_not_read,omitempty"`
 	// OutsideConfiguration are the files of the project that the build constraints leave out of the configuration this
 	// run stands for (Go: `//go:build ignore`, `_windows.go` on another system): code that is not in the analysis, and is

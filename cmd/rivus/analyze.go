@@ -425,6 +425,9 @@ func (o *analyzeOpts) read(patterns []string, rules *model.Rules, phase func(str
 
 func (o *analyzeOpts) readCode(patterns []string, rules *model.Rules, phase func(string)) (*loaded, error) {
 	if o.irFile != "" {
+		if err := o.checkOwnPackages(nil, true); err != nil {
+			return nil, err
+		}
 		read := readIR
 		if o.irSpill {
 			read = readIRSpill
@@ -438,6 +441,9 @@ func (o *analyzeOpts) readCode(patterns []string, rules *model.Rules, phase func
 	}
 	langs, err := o.languages()
 	if err != nil {
+		return nil, err
+	}
+	if err := o.checkOwnPackages(langs, false); err != nil {
 		return nil, err
 	}
 	if err := o.checkInputPaths(langs, patterns); err != nil {

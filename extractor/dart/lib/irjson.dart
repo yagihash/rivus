@@ -165,7 +165,7 @@ class StreamOut {
           if (skippedDirNames.isNotEmpty) 'skipped_dir_names': skippedDirNames
         }
       });
-  /// A dependency that was left out because --read-dep does not name it.
+  /// A dependency that was left out by --own-packages-only.
   void depNotRead(String unit) => _line({'kind': 'dep_not_read', 'dep_not_read': unit});
 
   /// The functions of a package that were left without a body because the models stand for it (--body-replaced).

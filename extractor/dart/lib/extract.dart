@@ -38,6 +38,7 @@ Future<void> extract(String root, StringSink sink,
     List<String> allowDepsUnder = const [],
     List<String> bodyReplaced = const [],
     List<String> depDirs = const [],
+    bool ownPackagesOnly = false,
     List<String> readDeps = const [],
     Future<void> Function()? drain,
     String? failIn,
@@ -60,7 +61,7 @@ Future<void> extract(String root, StringSink sink,
   }
   final collection = AnalysisContextCollectionImpl(includedPaths: [root], sdkPath: findSdk(), byteStore: byteStore);
 
-  // --read-dep: the dependencies that are read. Empty: all of them.
+  // --read-dep: with --own-packages-only, the dependencies that are read all the same.
   final named = <String>{};
   for (final d in readDeps) {
     final name = d.startsWith('package:') ? d.substring('package:'.length) : '';
@@ -70,7 +71,7 @@ Future<void> extract(String root, StringSink sink,
     if (!known) throw ReadDepError('$d is not in the package_config.json of the project (a name that is wrong, or `dart pub get` was not run)');
     named.add(name);
   }
-  final leftOut = <String>{}; // package:name of the dependencies that were reached and not read because --read-dep does not name them
+  final leftOut = <String>{}; // package:name of the dependencies that were reached and left out by --own-packages-only
 
   final timing = stats ?? ExtractStats();
   // Resolve everything first: the call graph needs all of the classes.
@@ -182,9 +183,9 @@ Future<void> extract(String root, StringSink sink,
       for (final f in lib.fragments) {
         final path = f.source.fullName;
         if (isReplaced) replacedFiles.add(path);
-        // --read-dep is about the dependencies: what is under the project (a --dep-dir apart) and the packages that
+        // --own-packages-only is about the dependencies: what is under the project (a --dep-dir apart) and the packages that
         // --allow-deps-under makes project code are read as without it
-        if (named.isNotEmpty && !isReplaced && name != null && !named.contains(name) &&
+        if (ownPackagesOnly && !isReplaced && name != null && !named.contains(name) &&
             (!p.isWithin(root, path) || inDepDir(path)) && !_isAllowedProjectPath(path, allowDepsUnder)) {
           leftOut.add('package:$name');
           continue;

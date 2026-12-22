@@ -39,7 +39,7 @@ type Reading struct {
 	DepDepth int `json:"dep_depth,omitempty"`
 	// BodyReplacedDeclarations is the number of packages declared as replaced by their models (-body-replaced, a rule file, -dep-depth).
 	BodyReplacedDeclarations int `json:"body_replaced_declarations,omitempty"`
-	// DependenciesNotRead is the number of dependencies that were reached and left out because -read-dep does not name them (Dart).
+	// DependenciesNotRead is the number of dependencies that were reached and left out by -own-packages-only (Dart).
 	DependenciesNotRead int `json:"dependencies_not_read,omitempty"`
 }
 

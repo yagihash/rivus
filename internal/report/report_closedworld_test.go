@@ -46,10 +46,10 @@ func TestClosedWorldOf(t *testing.T) {
 	}
 }
 
-// Dependencies that -read-dep leaves out are dependencies that were not read, though -no-deps was not given.
+// Dependencies that -own-packages-only leaves out are dependencies that were not read, though -no-deps was not given.
 func TestClosedWorldOfDependenciesLeftOut(t *testing.T) {
 	got := ClosedWorldOf(1, 0, nil, nil, false, 0, 2)
-	if !got.DependenciesNotRead || !strings.Contains(got.Note, "2 dependencies that -read-dep does not name") {
+	if !got.DependenciesNotRead || !strings.Contains(got.Note, "2 dependencies that -own-packages-only left out") {
 		t.Errorf("%+v", got)
 	}
 }

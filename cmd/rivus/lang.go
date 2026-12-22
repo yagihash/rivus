@@ -504,6 +504,9 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 		args = append(args, "--no-deps")
 	}
 	if lang == langDart {
+		if o.ownPackagesOnly {
+			args = append(args, "--own-packages-only")
+		}
 		for _, n := range o.readDepNames() {
 			args = append(args, "--read-dep", n)
 		}
@@ -619,9 +622,6 @@ func (o *analyzeOpts) isolation() *isolationOpts {
 // concatenation, and the texts all come from the stream.
 func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.Rules) (*loaded, error) {
 	merged := &ir.Program{}
-	if err := o.checkReadDeps(langs); err != nil {
-		return nil, err
-	}
 	o.extractorBodyReplaced = nil
 	if !o.dropAfterRead {
 		for _, d := range rules.Declared {

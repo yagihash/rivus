@@ -28,7 +28,7 @@ while the key still matches the source it was built from and the Dart SDK that i
 The libraries the code imports (`package:` dependencies and what they import, not the SDK) are
 read too, and their functions are marked `dep`: `rivus analyze` keeps the ones that the code
 reaches, so that a flow is followed through a dependency instead of guessed at. `--no-deps`
-leaves them out, and `--read-dep` reads only the named ones.
+leaves them out, and `--own-packages-only` reads the project's own packages (and the dependencies named with `--read-dep`).
 
 The files that a package's build does not ship are not read: `test/`, `integration_test/`, `benchmark/`,
 `tool/` and `example/` of each package (a directory with a `pubspec.yaml`; a `lib/src/test/` is code of the
@@ -137,11 +137,13 @@ file_content]`, so that the label a sanitizer adds does not make it fire.
   directory, `unread` set, its message starts with `dependency_not_allowed`: rivus reports it in `summary.unread` and on
   the standard error). `--allow-deps-under DIR` (repeatable; `rivus analyze -allow-deps-under DIR`) reads the packages
   under `DIR` too: a monorepo whose packages are siblings of the one that is analysed needs it.
-- `--read-dep package:<name>` (repeatable; `rivus analyze -read-dep`): of the dependencies, only the named ones have
-  their files resolved and lowered. Imports are still followed through the others, so a named package behind one that
-  is not named is found. Each dependency left out is a `dep_not_read` record with its `package:` name; a name that
-  `package_config.json` does not have stops the extractor. The project's files and the packages under
-  `--allow-deps-under` are always read.
+- `--own-packages-only` (`rivus analyze -own-packages-only`): only the project's own packages have their files resolved
+  and lowered: what is under the project, and the packages under `--allow-deps-under`. `--read-dep package:<name>`
+  (repeatable; `rivus analyze -read-dep`) adds a named dependency. Imports are still followed through the others, so a
+  named package behind one that is not named is found. Each dependency left out is a `dep_not_read` record with its
+  `package:` name; a name that `package_config.json` does not have stops the extractor. A flow that went through the body
+  of a dependency disappears unless a model covers it: a protobuf message read through `GeneratedMessage` is followed
+  today only because the body of `package:protobuf` is read.
 - `--body-replaced package:<name>` (repeatable; `rivus analyze` passes the packages that the rule files and
   `-body-replaced` declare): the models stand for the package, so its files are not resolved or
   lowered and the stream has no function of it. The library is still built (the declarations and the types of the

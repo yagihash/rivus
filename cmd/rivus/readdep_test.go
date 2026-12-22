@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// readDepReport is what the tests of -read-dep look at in the output of analyze.
+// readDepReport is what the tests of -own-packages-only and -read-dep look at in the output of analyze.
 type readDepReport struct {
 	Findings []struct {
 		Sink struct {
@@ -130,11 +130,11 @@ func TestDartReadDepReadsTheNamedDependenciesOnly(t *testing.T) {
 		notRead []string
 	}{
 		{"without the flag", nil, nil, nil},
-		{"-read-deps", []string{"-read-deps"}, nil, nil},
+		{"no dependency", []string{"-own-packages-only"}, []int{throughA, throughB, throughC}, []string{"package:a", "package:b", "package:c"}},
 		// what a named dependency imports is not read
-		{"one name", []string{"-read-dep", "package:a"}, []int{throughB, throughC}, []string{"package:b", "package:c"}},
-		{"two names", []string{"-read-dep", "package:b", "-read-dep", "package:a"}, []int{throughC}, []string{"package:c"}},
-		{"-body-replaced wins", []string{"-read-dep", "package:a", "-read-dep", "package:c", "-body-replaced", "package:c"}, []int{throughB, throughC}, []string{"package:b"}},
+		{"one name", []string{"-own-packages-only", "-read-dep", "package:a"}, []int{throughB, throughC}, []string{"package:b", "package:c"}},
+		{"two names", []string{"-own-packages-only", "-read-dep", "package:b", "-read-dep", "package:a"}, []int{throughC}, []string{"package:c"}},
+		{"-body-replaced wins", []string{"-own-packages-only", "-read-dep", "package:a", "-read-dep", "package:c", "-body-replaced", "package:c"}, []int{throughB, throughC}, []string{"package:b"}},
 	} {
 		r, stderr, err := runReadDep(t, env, append(c.args, "-C", app)...)
 		if err != nil {
@@ -171,7 +171,7 @@ func addDependency(t *testing.T, app, name, rootURI string) {
 	writeTestFile(t, path, strings.Replace(string(old), `"packages":[`, `"packages":[`+entry, 1))
 }
 
-// A package under -allow-deps-under is project code: it is read though -read-dep does not name it.
+// A package under -allow-deps-under is project code: it is read under -own-packages-only.
 func TestDartReadDepReadsTheAllowedPackages(t *testing.T) {
 	t.Parallel()
 	app, env := readDepProject(t)
@@ -187,7 +187,7 @@ void handle(HttpRequest r) {
   Process.runSync(passD(v), []);
 }
 `)
-	r, stderr, err := runReadDep(t, env, "-read-dep", "package:a", "-allow-deps-under", other, "-C", app)
+	r, stderr, err := runReadDep(t, env, "-own-packages-only", "-allow-deps-under", other, "-C", app)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, stderr)
 	}
@@ -213,7 +213,7 @@ func TestDartReadDepDevDependencyNotRead(t *testing.T) {
 		name string
 		said bool
 	}{{"package:a", false}, {"package:m", true}} {
-		_, stderr, err := runReadDep(t, env, "-read-dep", c.name, "-C", app)
+		_, stderr, err := runReadDep(t, env, "-own-packages-only", "-read-dep", c.name, "-C", app)
 		if err != nil {
 			t.Fatalf("%s: %v\n%s", c.name, err, stderr)
 		}
@@ -226,43 +226,68 @@ func TestDartReadDepDevDependencyNotRead(t *testing.T) {
 func TestDartReadDepUnknownName(t *testing.T) {
 	t.Parallel()
 	app, env := readDepProject(t)
-	_, stderr, err := runReadDep(t, env, "-read-dep", "package:no_such", "-C", app)
+	_, stderr, err := runReadDep(t, env, "-own-packages-only", "-read-dep", "package:no_such", "-C", app)
 	if err == nil || !strings.Contains(stderr, "package:no_such is not in the package_config.json") {
 		t.Errorf("err %v\n%s", err, stderr)
 	}
 }
 
-// The flags that say two things, and a name that is not one, stop the run before the code is read.
+// The flags that say two things, a name that is not one, and a language that cannot do it stop the run before the code is
+// read.
 func TestReadDepFlagsRefused(t *testing.T) {
 	t.Parallel()
+	named := multiFlag{"package:a"}
 	for _, c := range []struct {
 		langs []string
+		irm   bool
 		c     common
 		want  string
 	}{
-		{[]string{"dart"}, common{noDeps: true, readDep: multiFlag{"package:a"}}, "-no-deps"},
-		{[]string{"dart"}, common{noDeps: true, readAllDeps: true}, "-no-deps"},
-		{[]string{"dart"}, common{readAllDeps: true, readDep: multiFlag{"package:a"}}, "-read-deps"},
-		{[]string{"dart"}, common{readDep: multiFlag{"a"}}, "not the name"},
-		{[]string{"dart"}, common{readDep: multiFlag{"package:a/..."}}, "not the name"},
-		{[]string{"go"}, common{readDep: multiFlag{"package:a"}}, "no Dart code"},
-		{[]string{"go", "dart"}, common{readDep: multiFlag{"package:a"}}, ""},
-		{[]string{"go"}, common{readAllDeps: true}, ""},
+		{[]string{"dart"}, false, common{readDep: named}, "give both"},
+		{[]string{"dart"}, false, common{ownPackagesOnly: true, noDeps: true}, "-no-deps"},
+		{nil, true, common{ownPackagesOnly: true}, "-ir"},
+		{[]string{"dart"}, false, common{ownPackagesOnly: true, readDep: multiFlag{"a"}}, "not the name"},
+		{[]string{"dart"}, false, common{ownPackagesOnly: true, readDep: multiFlag{"package:a/..."}}, "not the name"},
+		{[]string{"go"}, false, common{ownPackagesOnly: true}, "not supported for Go yet"},
+		{[]string{"rust"}, false, common{ownPackagesOnly: true}, "not supported for Rust yet"},
+		{[]string{"go", "dart"}, false, common{ownPackagesOnly: true, readDep: named}, "not supported for Go yet"},
+		{[]string{"dart", "rust"}, false, common{ownPackagesOnly: true}, "not supported for Rust yet"},
+		{[]string{"dart"}, false, common{ownPackagesOnly: true, readDep: named}, ""},
+		{[]string{"go"}, false, common{noDeps: true}, ""},
 	} {
-		err := c.c.checkReadDeps(c.langs)
+		err := c.c.checkOwnPackages(c.langs, c.irm)
 		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%v %v noDeps=%v all=%v: %v, want %q", c.langs, c.c.readDep, c.c.noDeps, c.c.readAllDeps, err, c.want)
+			t.Errorf("%v %v noDeps=%v own=%v: %v, want %q", c.langs, c.c.readDep, c.c.noDeps, c.c.ownPackagesOnly, err, c.want)
 		}
 	}
 }
 
-// An index made with -read-dep is another file than one made with other names, the same one however the names are
+// Go and Rust cannot read their own packages only yet, and say so instead of reading everything. The Rust case needs no
+// toolchain: it stops before the code is read.
+func TestOwnPackagesOnlyRefusedForOtherLanguages(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeTestFile(t, filepath.Join(dir, "go.mod"), "module example.com/m\n\ngo 1.27\n")
+	writeTestFile(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
+	writeTestFile(t, filepath.Join(dir, "Cargo.toml"), "[package]\nname = \"m\"\nversion = \"0.1.0\"\n")
+	for _, c := range []struct{ lang, want string }{{"go", "not supported for Go yet"}, {"rust", "not supported for Rust yet"}} {
+		for _, args := range [][]string{{"-own-packages-only"}, {"-own-packages-only", "-read-dep", "package:a"}} {
+			cmd := exec.Command(binary, append(append([]string{"analyze", "-lang", c.lang, "-C", dir}, args...), "./...")...)
+			out, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(out), c.want) {
+				t.Errorf("-lang %s %v: err %v\n%s", c.lang, args, err, out)
+			}
+		}
+	}
+}
+
+// An index made with -own-packages-only and -read-dep is another file than one made with other names, the same one however the names are
 // ordered, and a question about it reads the code as it was made.
 func TestDartReadDepInTheIndex(t *testing.T) {
 	t.Parallel()
 	app, env := readDepProject(t)
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, env, "index", "-lang", "dart", "-db", db, "-read-dep", "package:b", "-read-dep", "package:a")
+	runIn(t, binary, app, env, "index", "-lang", "dart", "-db", db, "-own-packages-only", "-read-dep", "package:b", "-read-dep", "package:a")
 	fresh := func(args ...string) bool {
 		info := graphInfoOf(t, binary, app, env, append([]string{"-db", db, "-C", app}, args...)...)
 		return info.Snapshot.Fresh != nil && *info.Snapshot.Fresh
@@ -270,10 +295,10 @@ func TestDartReadDepInTheIndex(t *testing.T) {
 	if !fresh() {
 		t.Error("a question without the flag does not take the names of the file")
 	}
-	if !fresh("-read-dep", "package:a", "-read-dep", "package:b", "-read-dep", "package:a") {
+	if !fresh("-own-packages-only", "-read-dep", "package:a", "-read-dep", "package:b", "-read-dep", "package:a") {
 		t.Error("the same names in another order are not the same index")
 	}
-	if fresh("-read-dep", "package:a") || fresh("-read-deps") {
+	if fresh("-own-packages-only", "-read-dep", "package:a") || fresh("-own-packages-only") || fresh("-no-deps") {
 		t.Error("other names are the same index")
 	}
 }

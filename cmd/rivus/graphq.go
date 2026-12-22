@@ -31,7 +31,7 @@ func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 // storedFlagNames are the flags that a graph file records (flagValues) and that a question with -C takes from it. A name that is not
 // here is never taken from a file. Add a name here when flagValues learns one (TestStoredFlagNamesCoverFlagValues fails otherwise).
 var storedFlagNames = map[string]bool{
-	"lang": true, "tests": true, "no-deps": true, "read-dep": true, "read-deps": true, "k": true, "dep-k": true, "scc-coarsen": true, "numeric-taint": true,
+	"lang": true, "tests": true, "no-deps": true, "own-packages-only": true, "read-dep": true, "k": true, "dep-k": true, "scc-coarsen": true, "numeric-taint": true,
 	"max-implementations": true, "no-builtin-rules": true, "no-project-rules": true, "deterministic-only": true,
 	"no-builtin-sources-sinks": true, "char-taint": true, "body-replaced": true, "dep-depth": true, "read-declared-bodies": true, "rules": true, "rules-exclude": true,
 }
@@ -54,9 +54,9 @@ func adoptStoredFlags(fs *flag.FlagSet, stored map[string]string) {
 		}
 	}
 	// the three say together what of the dependencies is read: one that the person gave replaces the record of all of them
-	depsGiven := given["no-deps"] || given["read-dep"] || given["read-deps"]
+	depsGiven := given["no-deps"] || given["own-packages-only"] || given["read-dep"]
 	for name, v := range stored {
-		if depsGiven && (name == "no-deps" || name == "read-dep" || name == "read-deps") {
+		if depsGiven && (name == "no-deps" || name == "own-packages-only" || name == "read-dep") {
 			continue
 		}
 		if name == "patterns" || name == "allow-deps-under" || name == "dep-dir" || given[name] || !storedFlagNames[name] {

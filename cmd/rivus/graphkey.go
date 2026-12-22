@@ -157,8 +157,8 @@ func (k *keyCtx) compute() (*keyResult, error) {
 	if len(o.readDep) > 0 {
 		cfg["flags.read-dep"] = strings.Join(o.readDepNames(), "\n")
 	}
-	if o.readAllDeps {
-		cfg["flags.read-deps"] = "true"
+	if o.ownPackagesOnly {
+		cfg["flags.own-packages-only"] = "true"
 	}
 	if len(o.bodyReplaced) > 0 {
 		// the packages whose body is not read are not in the file: another list is another file. Set only when named, so
