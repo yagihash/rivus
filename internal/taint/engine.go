@@ -404,6 +404,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	took := time.Since(began)
 	// the summary is joined with the one of the earlier visits
 	sum := joinSummaries(e.summaryOf(fn), s.summarize())
+	sum.clip()
 	e.ropes.share(sum)
 	if c := e.coarse[fn]; c != nil {
 		sum.Coarse = c
