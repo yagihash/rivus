@@ -318,7 +318,7 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 			if !isFuncElem(e) {
 				continue
 			}
-			base := capBase(s.closureOfID(strings.TrimPrefix(e.Origin(), funcOrigin)))
+			base := s.capBaseOfOrigin(strings.TrimPrefix(e.Origin(), funcOrigin))
 			if seen[base] {
 				continue
 			}

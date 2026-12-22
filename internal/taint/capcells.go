@@ -50,6 +50,18 @@ func capBase(fn closureName) string {
 	return "cap:" + strconv.FormatUint(h.Sum64(), 36)
 }
 
+// capBaseOfOrigin is capBase of the closure that a function value names by its ID. capCutMirror asks for it for every
+// function value of every cell it looks at, and naming and hashing the closure again each time was a large part of its
+// work, so it is made once for each ID. The name depends on the program alone, so the workers share the engine's map:
+// two that miss at once store the same string.
+func (s *state) capBaseOfOrigin(id string) string {
+	if b, ok := s.eng.capBases.Load(id); ok {
+		return b.(string)
+	}
+	b, _ := s.eng.capBases.LoadOrStore(id, capBase(s.closureOfID(id)))
+	return b.(string)
+}
+
 // capCellsOn says whether the closures made in this function carry what they captured.
 func (s *state) capCellsOn() bool {
 	return !s.eng.prog.HasEnv && (!s.fn.Dep || isGoStdFunc(s.fn.ID))

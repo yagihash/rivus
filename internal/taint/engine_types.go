@@ -112,6 +112,8 @@ type Engine struct {
 	// dispatch caches dispatchGuards by call: what it makes depends on the call
 	// alone, and it is asked at every analysis of the function.
 	dispatch sync.Map // *sg.Instr -> map[*sg.Func][]Guard
+	// capBases caches capBaseOfOrigin: string (a function ID) -> string
+	capBases sync.Map
 	// strongPlaces caches strongPlacesOf by function.
 	strongPlaces sync.Map // *sg.Func -> []strongPlace
 	// ctorKept caches ctorKeepsThis by function.
