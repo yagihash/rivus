@@ -193,10 +193,15 @@ fn main() {
     case!("std::iter::Iterator::for_each", RECV, |r| vec![s("RECV")].into_iter().for_each(|x| {
         r.borrow_mut().see(&[x.clone()]);
     }));
-    case!("std::iter::Iterator::any", RECV, |r| vec![s("RECV")].into_iter().any(|x| {
-        r.borrow_mut().see(&[x.clone()]);
-        false
-    }));
+    // the result of `any`, `all` and `is_some_and` is the closure's `bool`, which cannot carry the marker: a `true` that
+    // comes back is written as "Ж"
+    case!("std::iter::Iterator::any", RECV, |r| vec![s("RECV")]
+        .into_iter()
+        .any(|x| {
+            r.borrow_mut().see(&[x.clone()]);
+            true
+        })
+        .then(|| s("Ж")));
     case!("std::vec::Vec::retain", RECV, |r| {
         let mut v = vec![s("RECV")];
         v.retain(|x| {
@@ -205,10 +210,19 @@ fn main() {
         });
         v
     });
-    case!("std::iter::Iterator::all", RECV, |r| vec![s("RECV")].into_iter().all(|x| {
-        r.borrow_mut().see(&[x.clone()]);
-        true
-    }));
+    case!("std::iter::Iterator::all", RECV, |r| vec![s("RECV")]
+        .into_iter()
+        .all(|x| {
+            r.borrow_mut().see(&[x.clone()]);
+            true
+        })
+        .then(|| s("Ж")));
+    case!("std::option::Option::is_some_and", RECV, |r| Some(s("RECV"))
+        .is_some_and(|x| {
+            r.borrow_mut().see(&[x.clone()]);
+            true
+        })
+        .then(|| s("Ж")));
     case!("std::iter::Iterator::find", RECV, |r| vec![s("RECV")].into_iter().find(|x| {
         r.borrow_mut().see(&[x.clone()]);
         true
