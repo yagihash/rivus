@@ -6,7 +6,6 @@ package vta
 
 import (
 	"go/types"
-	"iter"
 
 	"golang.org/x/tools/go/ssa"
 
@@ -46,6 +45,9 @@ func hasInFlow(n node) bool {
 		return true
 	}
 	if _, ok := n.(recoverReturn); ok {
+		return true
+	}
+	if _, ok := n.(relay); ok {
 		return true
 	}
 
@@ -146,17 +148,6 @@ func sliceArrayElem(t types.Type) types.Type {
 		return sliceArrayElem(ts.Term(0).Type()) // Element types must match.
 	default:
 		panic(t)
-	}
-}
-
-// siteCallees returns an iterator for the callees for call site `c`.
-func siteCallees(c ssa.CallInstruction, callees calleesFunc) iter.Seq[*ssa.Function] {
-	return func(yield func(*ssa.Function) bool) {
-		for _, callee := range callees(c) {
-			if !yield(callee) {
-				return
-			}
-		}
 	}
 }
 

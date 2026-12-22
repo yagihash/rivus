@@ -19,13 +19,16 @@ import (
 // The copy of VTA in internal/callgraph/vta gives every call the callees that
 // the VTA of x/tools gives it, in both runs that BuildGoOn makes.
 func TestCopyOfVTACalleesAsUpstream(t *testing.T) {
-	dir := t.TempDir()
-	for name, text := range map[string]string{"go.mod": "module example.com/shapes\n\ngo 1.27\n", "shapes.go": shapes} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
-			t.Fatal(err)
+	module := func(name, source string) string {
+		dir := t.TempDir()
+		for file, text := range map[string]string{"go.mod": "module example.com/" + name + "\n\ngo 1.27\n", name + ".go": source} {
+			if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
 		}
+		return dir
 	}
-	fixtures := map[string]string{"shapes": dir, "cases": testutil.Testdata()}
+	fixtures := map[string]string{"shapes": module("shapes", shapes), "cases": testutil.Testdata(), "many": module("many", manyShapes(40))}
 	for _, name := range []string{"go-curated", "zoo-go"} {
 		fixtures[name] = filepath.Join(testutil.Testdata(), "..", name)
 	}
