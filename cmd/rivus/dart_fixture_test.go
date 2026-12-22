@@ -20,8 +20,8 @@ type dartFix struct {
 	ir     string // the file the stream was written to
 }
 
-// dartFixture runs the Dart extractor on testdata/dart/cases/[name]. The test is skipped (or fails, see skipOrFail) without RIVUS_DART.
-func dartFixture(t *testing.T, name string) dartFix {
+// dartFixture runs the Dart extractor on testdata/dart/cases/[name], with [extractorFlags] before the directory. The test is skipped (or fails, see skipOrFail) without RIVUS_DART.
+func dartFixture(t *testing.T, name string, extractorFlags ...string) dartFix {
 	t.Helper()
 	dart := os.Getenv("RIVUS_DART")
 	if dart == "" {
@@ -44,11 +44,12 @@ func dartFixture(t *testing.T, name string) dartFix {
 			t.Fatalf("pub get: %v\n%s", err, out)
 		}
 	}
-	cmd := exec.Command(words[0], append(append([]string{}, words[1:]...), "run", "bin/rivus_dart.dart", dir)...)
+	target := append(append([]string{}, extractorFlags...), dir)
+	cmd := exec.Command(words[0], append(append(append([]string{}, words[1:]...), "run", "bin/rivus_dart.dart"), target...)...)
 	cmd.Dir = extractor
 	// a built extractor (the one rivus finds itself) where `dart run` cannot write the pub cache
 	if bw := strings.Fields(os.Getenv("RIVUS_DART_EXTRACTOR")); len(bw) > 0 {
-		cmd = exec.Command(bw[0], append(bw[1:], dir)...)
+		cmd = exec.Command(bw[0], append(bw[1:], target...)...)
 	}
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
