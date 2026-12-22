@@ -8,7 +8,8 @@ import (
 // A variable whose address is handed to other code (`fill(&x)`) is no cell of cellorder.go: whoever holds the address may
 // write it from where this function does not see. A store to the variable by name still overwrites it for as long as no
 // other code runs: in `fill(&x); x = "k"; sink(x)` the read sees "k" only, and after `x = "k"; refill()` it may again see
-// anything. So such a variable is a cell of a narrower kind: an element is left out only of a load of the variable,
+// anything. So such a variable is a cell of a narrower kind: an element is left out only of a load of the variable
+// by name (not through a pointer, which may hold the variable of an earlier iteration of a loop),
 // where every way from the write to the read goes through a store by name, and no way back from the read to that store
 // meets an instruction that runs other code. A variable that a closure captures, and every variable of a function that
 // starts a goroutine, is left as it is: the other code runs beside the function.
@@ -73,7 +74,7 @@ func (s *state) addEscapedCells(cells map[Root]*cellWrites) map[Root]*cellWrites
 // its own has run).
 func (s *state) escapedOverwritten(c *cellWrites, path string, w *elemWriters) bool {
 	r := s.order.readAt
-	if (r.Op != ir.OpLoad && r.Op != ir.OpFieldLoad) || !s.storedSinceOtherCode(c, path, r) {
+	if (r.Op != ir.OpLoad && r.Op != ir.OpFieldLoad) || madeBy(r.Args[0]) != c.escaped || !s.storedSinceOtherCode(c, path, r) {
 		return false
 	}
 	for in := range w.by {

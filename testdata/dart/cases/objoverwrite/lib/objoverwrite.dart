@@ -128,3 +128,36 @@ void plainSubN() {
   clear(o);
   sink(o.v);
 }
+
+// the object was given to a call, and no other code runs between the overwrite and the read
+void keptC() {
+  final o = Box();
+  o.v = source();
+  keep(o);
+  o.v = 'c20';
+  sink(o.v);
+}
+
+// the call after the overwrite may write the object again
+void keptThenCallN() {
+  final o = Box();
+  keep(o);
+  o.v = 'c20';
+  fill(o);
+  sink(o.v);
+}
+
+// prev holds the object of the first iteration, and the read through it is not a read of the object of this one
+void loopPrevN(int n) {
+  Box? prev;
+  for (var i = 0; i < n; i++) {
+    final o = Box();
+    if (i == 0) {
+      o.v = source();
+      prev = o;
+    } else {
+      o.v = 'c20';
+      sink(prev!.v);
+    }
+  }
+}
