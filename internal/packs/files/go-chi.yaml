@@ -1,0 +1,64 @@
+# chi v5 (github.com/go-chi/chi/v5): an HTTP router. Hand written rows (origin: human), checked by reading the published
+# source (context.go, mux.go) and with snippets in a module that requires chi, on v5.5.0 and v5.0.0. The body is small and
+# is read.
+#
+# chi keeps its routing Context in the request's context (ctx.Value(RouteCtxKey)). Read with the body, the builtin
+# (context.Context).Value (recv to result) carries the taint of the request (the builtin *net/http.Request source of a
+# handler) to the whole routing Context: the URL parameters, but also the route patterns and the names of the
+# parameters, which the program wrote (false findings, with or without the body). So RouteContext is cut here (pure), and
+# what comes from the request is said as sources: the value of a URL parameter (URLParam, URLParamFromCtx,
+# Context.URLParam, the field RouteParams.Values) and the path of a sub-router (Context.RoutePath, set from the parameter
+# "*" in mux.go nextRoutePath).
+#
+# Not sources, on purpose: RoutePattern() and the fields RoutePatterns, URLParams.Keys, RouteMethod (the method is checked
+# against the routes; it is a name the program registered or a standard method).
+ruleset: rivus/go/chi@1
+pack:
+  name: chi
+  lang: go
+  dependencies: [github.com/go-chi/chi/v5]
+
+# The lower end of the range: v5.0.0 was checked too; between v5.0.0 and v5.5.0 URLParam and Context.URLParam were
+# rewritten with the same behaviour.
+verified_versions:
+  - package: github.com/go-chi/chi/v5
+    versions: ">=5.0.0 <6.0.0"
+    checked_with: v5.5.0
+    checked: 2026-12-19
+
+sources:
+  # context.go URLParam(r *http.Request, key string) string: URLParamFromCtx(r.Context(), key)
+  - symbol: github.com/go-chi/chi/v5.URLParam
+    labels: [user_input]
+    origin: human
+    rationale: "the value of a URL parameter of the request's path"
+  # context.go URLParamFromCtx(ctx, key) string: RouteContext(ctx).URLParam(key)
+  - symbol: github.com/go-chi/chi/v5.URLParamFromCtx
+    labels: [user_input]
+    origin: human
+    rationale: "the value of a URL parameter of the request's path"
+  # context.go (*Context).URLParam(key) string: x.URLParams.Values[i] for the key
+  - symbol: (*github.com/go-chi/chi/v5.Context).URLParam
+    labels: [user_input]
+    origin: human
+    rationale: "the value of a URL parameter of the request's path"
+  # context.go RouteParams{Keys, Values []string}: Values are the parts of the path (Keys are the names in the patterns)
+  - kind: field
+    field: github.com/go-chi/chi/v5.RouteParams.Values
+    labels: [user_input]
+    origin: human
+    rationale: "the values of the URL parameters"
+  # mux.go nextRoutePath: the path left for a sub-router, "/" + the value of the parameter "*"
+  - kind: field
+    field: github.com/go-chi/chi/v5.Context.RoutePath
+    labels: [user_input]
+    origin: human
+    rationale: "the path of the request that a sub-router routes"
+
+propagators:
+  # context.go RouteContext(ctx) *Context: ctx.Value(RouteCtxKey).(*Context). What of it comes from the request is said by
+  # the sources above; the rest (route patterns, names of the parameters) was written by the program.
+  - symbol: github.com/go-chi/chi/v5.RouteContext
+    pure: true
+    origin: human
+    rationale: "the routing context; its values from the request are the sources of this file"
