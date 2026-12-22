@@ -3,6 +3,7 @@
 # Every test/*_test.dart is listed: test/dart_test_yaml_test.dart fails when one is not (a file left out would not run in CI).
 paths:
   - test/args_test.dart
+  - test/cascade_text_test.dart
   - test/closed_world_test.dart
   - test/constint_test.dart
   - test/dart_test_yaml_test.dart
