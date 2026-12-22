@@ -504,6 +504,12 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 		args = append(args, "--no-deps")
 	}
 	if lang == langDart {
+		if o.ownPackagesOnly {
+			args = append(args, "--own-packages-only")
+		}
+		for _, n := range o.readDepNames() {
+			args = append(args, "--read-dep", n)
+		}
 		for _, d := range o.allowDepsUnder {
 			args = append(args, "--allow-deps-under", d)
 		}
@@ -701,6 +707,7 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 		merged.LoadErrors = append(merged.LoadErrors, p.LoadErrors...)
 		merged.TestsSkipped = merged.TestsSkipped.Add(p.TestsSkipped)
 		merged.BodiesNotRead = append(merged.BodiesNotRead, p.BodiesNotRead...)
+		merged.DepsNotRead = append(merged.DepsNotRead, p.DepsNotRead...)
 		merged.FnSkipped = append(merged.FnSkipped, p.FnSkipped...)
 		merged.FuncTypes = append(merged.FuncTypes, p.FuncTypes...)
 		merged.ClosedWorldCalls += p.ClosedWorldCalls

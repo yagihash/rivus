@@ -24,6 +24,12 @@ import 'names.dart';
 import 'program.dart';
 import 'stats.dart';
 
+/// A --read-dep that cannot be followed: the run stops.
+class ReadDepError implements Exception {
+  ReadDepError(this.message);
+  final String message;
+}
+
 /// Extracts the Dart code under [root] (the files that are not under a hidden
 /// or a build directory) and writes the stream to [sink].
 Future<void> extract(String root, StringSink sink,
@@ -32,6 +38,8 @@ Future<void> extract(String root, StringSink sink,
     List<String> allowDepsUnder = const [],
     List<String> bodyReplaced = const [],
     List<String> depDirs = const [],
+    bool ownPackagesOnly = false,
+    List<String> readDeps = const [],
     Future<void> Function()? drain,
     String? failIn,
     String? cacheDir,
@@ -52,6 +60,18 @@ Future<void> extract(String root, StringSink sink,
     byteStore = FileByteStore(cacheDir);
   }
   final collection = AnalysisContextCollectionImpl(includedPaths: [root], sdkPath: findSdk(), byteStore: byteStore);
+
+  // --read-dep: with --own-packages-only, the dependencies that are read all the same.
+  final named = <String>{};
+  for (final d in readDeps) {
+    final name = d.startsWith('package:') ? d.substring('package:'.length) : '';
+    if (name.isEmpty || name.contains('/')) throw ReadDepError('$d is not the name of a Dart package (package:name)');
+    // a package that no package_config.json of the project names is a mistake of the name, not a dependency to leave out
+    final known = collection.contexts.any((c) => c.currentSession.uriConverter.uriToPath(Uri.parse('package:$name/$name.dart')) != null);
+    if (!known) throw ReadDepError('$d is not in the package_config.json of the project (a name that is wrong, or `dart pub get` was not run)');
+    named.add(name);
+  }
+  final leftOut = <String>{}; // package:name of the dependencies that were reached and left out by --own-packages-only
 
   final timing = stats ?? ExtractStats();
   // Resolve everything first: the call graph needs all of the classes.
@@ -159,9 +179,17 @@ Future<void> extract(String root, StringSink sink,
       final isReplaced = lib.uri.scheme == 'package' && replaced.contains(lib.uri.pathSegments.first) && !p.isWithin(root, lib.firstFragment.source.fullName);
       if (isReplaced) replacedLibs.add(lib);
       if (isReplaced) notRead.update('package:${lib.uri.pathSegments.first}', (n) => n + _declaredFunctions(lib), ifAbsent: () => _declaredFunctions(lib));
+      final name = lib.uri.scheme == 'package' ? lib.uri.pathSegments.first : null;
       for (final f in lib.fragments) {
         final path = f.source.fullName;
         if (isReplaced) replacedFiles.add(path);
+        // --own-packages-only is about the dependencies: what is under the project (a --dep-dir apart) and the packages that
+        // --allow-deps-under makes project code are read as without it
+        if (ownPackagesOnly && !isReplaced && name != null && !named.contains(name) &&
+            (!p.isWithin(root, path) || inDepDir(path)) && !_isAllowedProjectPath(path, allowDepsUnder)) {
+          leftOut.add('package:$name');
+          continue;
+        }
         // a file of the project that was left out above (a hidden directory such as `.dart_tool`,
         // the `build` at the top) is read as a dependency when the code imports it
         if (!p.isWithin(root, path) || _skipped(root, path) || inDepDir(path) || testFiles.contains(path)) {
@@ -245,6 +273,9 @@ Future<void> extract(String root, StringSink sink,
       units.add(UnitInfo(prog, p.isWithin(root, path) ? p.relative(path, from: root) : path, r.unit, r.content, r.lineInfo, dep: !project));
     }
   }
+  for (final n in leftOut.toList()..sort()) {
+    out.depNotRead(n);
+  }
   for (final n in notRead.entries.toList()..sort((a, b) => a.key.compareTo(b.key))) {
     out.bodyNotRead(n.key, n.value);
   }
@@ -259,7 +290,7 @@ Future<void> extract(String root, StringSink sink,
   if (!includeTests) {
     final dev = _devOnlyDependencies(root, out);
     final unread = deps ? dev.where((d) => !readPackages.contains(d)).toList() : <String>[];
-    final used = deps ? (dev.toList()..retainWhere(usedByProduction.contains)) : <String>[];
+    final used = deps ? (dev.toList()..retainWhere((d) => usedByProduction.contains(d) && !leftOut.contains('package:$d'))) : <String>[];
     out.testsSkipped(testFiles.length, unread.length, unread..sort(), [
       if (used.isNotEmpty)
         'the code of the project uses a dependency that is declared for development (${(used..sort()).join(', ')}): it is read, because it is imported'

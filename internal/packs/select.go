@@ -39,10 +39,14 @@ type Reading struct {
 	DepDepth int `json:"dep_depth,omitempty"`
 	// BodyReplacedDeclarations is the number of packages declared as replaced by their models (-body-replaced, a rule file, -dep-depth).
 	BodyReplacedDeclarations int `json:"body_replaced_declarations,omitempty"`
+	// DependenciesNotRead is the number of dependencies that were reached and left out by -own-packages-only (Dart).
+	DependenciesNotRead int `json:"dependencies_not_read,omitempty"`
 }
 
 // Limited says that a body of a dependency may be missing from the program.
-func (r Reading) Limited() bool { return r.NoDeps || r.DepDepth > 0 || r.BodyReplacedDeclarations > 0 }
+func (r Reading) Limited() bool {
+	return r.NoDeps || r.DepDepth > 0 || r.BodyReplacedDeclarations > 0 || r.DependenciesNotRead > 0
+}
 
 // Reasons that a pack was not loaded (NotLoaded.Reason).
 const (

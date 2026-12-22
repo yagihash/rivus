@@ -1,4 +1,4 @@
-{"schema_version":"rivus.ir/4"}
+{"schema_version":"rivus.ir/5"}
 {"func":{"blocks":[{"id":0,"instrs":[{"args":[],"callee":{"func":"lib::inner::source","kind":"static","symbol":"lib::inner::source"},"dsts":[1],"op":"call","pos":{"col":1,"line":2,"offset":2000}},{"args":[1],"callee":{"func":"lib::inner::sink","kind":"static","symbol":"lib::inner::sink"},"dsts":[2],"op":"call","pos":{"col":1,"line":3,"offset":3000}},{"const":{"kind":"nil"},"dsts":[3],"op":"const","pos":{"col":1,"line":4,"offset":4000}},{"args":[3],"dsts":[0],"op":"copy","pos":{"col":1,"line":4,"offset":4000}}],"term":{"kind":"return","values":[0]}}],"exported":true,"file":"src/main.rs","id":"app::main","locals":[{"class":"struct","type":"()"},{"class":"string","type":"String"},{"class":"struct","type":"()"},{"class":"struct","type":"()"}],"pos":{"col":1,"line":1,"offset":1000},"results":["()"],"roots":[0],"symbol":"app::main"},"kind":"func"}
 {"kind":"type_alias","type_alias":{"name":"lib::source","target":"lib::inner::source"}}
 {"kind":"type_alias","type_alias":{"name":"lib::sink","target":"lib::inner::sink"}}

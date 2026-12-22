@@ -153,6 +153,13 @@ func (k *keyCtx) compute() (*keyResult, error) {
 		// something), so that the key of an index made without it is what it was.
 		cfg["flags.char-taint"] = "true"
 	}
+	// which dependencies are read; set only when given, so that the key of an index made without it is what it was
+	if len(o.readDep) > 0 {
+		cfg["flags.read-dep"] = strings.Join(o.readDepNames(), "\n")
+	}
+	if o.ownPackagesOnly {
+		cfg["flags.own-packages-only"] = "true"
+	}
 	if len(o.bodyReplaced) > 0 {
 		// the packages whose body is not read are not in the file: another list is another file. Set only when named, so
 		// that the key of an index made without it is what it was. (The declarations of the rule files are in the key

@@ -19,7 +19,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/4"
+const SchemaVersion = "rivus.ir/5"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -762,6 +762,9 @@ type Program struct {
 	// per unit, how many functions it has that were left without a body. Empty
 	// when the extractor was told no such package.
 	BodiesNotRead []BodyNotRead `json:"bodies_not_read,omitempty"`
+	// DepsNotRead are the dependencies (package:name) that the code reaches and the extractor did not read, because it
+	// was told to read the project's own packages only (-own-packages-only). Empty when it was not told so.
+	DepsNotRead []string `json:"deps_not_read,omitempty"`
 	// FnSkipped are the functions whose body the extractor could not read, one by one (see FnSkipped).
 	FnSkipped []FnSkipped `json:"fn_skipped,omitempty"`
 	// FuncTypes are the types of the functions that the program uses as values (see FuncType).
