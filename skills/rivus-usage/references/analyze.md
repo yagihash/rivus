@@ -27,7 +27,7 @@ rivus analyze -rules rules.yaml -detail summary ./cases/hello
 ## Time and memory
 
 - `-timeout 10m`: stop by time. When it stops, it writes the result up to there and ends with exit code 4. `summary.incomplete` and `summary.incomplete_reasons` give the reason, and the result is to be read as **partial** (`references/output.md`).
-- `-stop-memory 12GiB`: stop by memory. When the memory in use nears it (95%), it stops like `-timeout`: the result up to there, exit code 4, and `memory` in `summary.incomplete_reasons` (`stats.memory_stopped`; the reason is on stderr too). The result is **partial**. `-max-memory`: a soft limit of memory that stops nothing. `-workers N`: the number of functions analysed at the same time (the result does not change).
+- `-stop-memory 12GiB`: stop by memory. When the memory in use nears it (95%), it stops like `-timeout`: the result up to there, exit code 4, and `memory` in `summary.incomplete_reasons` (`stats.memory_stopped`; the reason is on stderr too). It acts at every stage of the run, and `stats.memory_stopped_stage` says which: `extract` (the code is read), `load` (the graph is made) or `taint` (the analysis). A stop at `extract` or `load` has **no findings**, since nothing was analysed (and `-db` writes no file). The result is **partial**, and `load_dependent`. The memory of the extractors (processes of their own) is not counted. `-max-memory`: a soft limit of memory that stops nothing. `-workers N`: the number of functions analysed at the same time (the result does not change).
 - To ask a big project many times, save it once with `rivus index -flow -db FILE` and ask with `query -db FILE` (`references/graph.md`).
 
 ## The range of values that are followed

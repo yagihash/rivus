@@ -296,7 +296,7 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	if len(s.capAlias) == 0 || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return
 	}
-	cm := s.cells[c.Root]
+	cm := s.touchedCells(c.Root)
 	if len(cm) == 0 {
 		return
 	}

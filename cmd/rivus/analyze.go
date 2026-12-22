@@ -26,7 +26,7 @@ import (
 
 // analyzeOnce runs the whole pipeline once. extra rule sets are added to the ones
 // loaded from the flags.
-func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*report.Report, error) {
+func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (rep *report.Report, err error) {
 	if err := enumFlags["pass-stats-sort"].check(o.passStatsSort); err != nil {
 		return nil, err
 	}
@@ -36,7 +36,8 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	}
 	var stop *memoryStop
 	if stopBytes > 0 {
-		stop = &memoryStop{Bytes: stopBytes}
+		stop = newMemoryStop(stopBytes)
+		defer stop.cancel()
 	}
 	ml, err := applyMemoryLimit(softLimitFor(stopBytes, o.maxMemory, os.Getenv("GOMEMLIMIT")))
 	if err != nil {
@@ -64,8 +65,16 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	if err := o.categories.check(rules); err != nil {
 		return nil, err
 	}
+	o.memStop = stop
+	defer func() {
+		if r := recover(); r != nil {
+			rep, err = o.endStopped(r), nil
+		}
+	}()
 	goir.ResetCallgraphTime()
 	l, err := o.read(patterns, rules, phase)
+	// the places at which -stop-memory ends the run before the analysis (memstage.go); it is also why a read fails
+	stop.checkpoint()
 	if err != nil {
 		return nil, err
 	}
@@ -76,6 +85,8 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	}
 	// what the rule files declare is not read: the functions go before the sites and the graph see them, and the
 	// packages that are listed as analysed
+	stop.enter(stageLoad)
+	stop.checkpoint()
 	src := l.source()
 	replaced := dropReplacedBodies(src, rules, os.Stderr)
 	dropped := dropFunctions(src, o.dropFuncs)
@@ -93,22 +104,27 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	canonicalizeRules(rules, src)
 	expandSubtypes(rules, src)
 	phase("prep")
+	stop.checkpoint()
 	// Enumerate resolves the calls of function values first; done here, it is its own phase (the second call does nothing)
 	valuecalls.Resolve(src)
 	phase("valuecalls")
+	stop.checkpoint()
 	st := sites.Enumerate(src, l.texts, rules)
 	phase("sites")
+	stop.checkpoint()
 	unmatched := unmatchedRules(src, rules.Sets, o.userRuleSet)
 	noteUnmatchedRules(os.Stderr, unmatched)
 	var bodies map[string]string
 	if o.afterRead != nil {
 		bodies = bodyHashes(l, src)
 	}
-	graph, err := sg.BuildConsuming(src)
+	graph, err := sg.BuildConsumingContext(stop.context(), src)
+	stop.checkpoint()
 	if err != nil {
 		return nil, err
 	}
 	phase("graph")
+	stop.checkpoint()
 	if o.verbose {
 		noteSpill(os.Stderr, l.disk)
 		for _, d := range l.moreDisks {
@@ -181,6 +197,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 		runtime.SetMutexProfileFraction(5)
 		runtime.SetBlockProfileRate(1000)
 	}
+	stop.enter(stageTaint)
 	eng := taint.New(graph, l.texts, st, rules, opts)
 	eng.SetLoadErrors(l.loadErrors())
 	// Internal, for the measurement of a large component: its summaries after each round (no flag, not in -h)
@@ -189,7 +206,13 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	}
 	res = eng.Run()
 	if res.Stats.MemoryStopped {
-		stop.say()
+		res.Stats.MemoryStoppedStage = stop.firedStage()
+		if res.Stats.MemoryStoppedStage == "" || res.Stats.MemoryStoppedStage == stageLoad {
+			// the limit was reached between the last look of the load stage and the engine's first one
+			res.Stats.MemoryStoppedStage = stageTaint
+			stop.firedAt.Store(stageTaint)
+		}
+		stop.say(false)
 	}
 	o.extractMetrics.fill(&res.Stats)
 	if o.afterRead != nil {
@@ -261,7 +284,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	}
 	var excluded []report.CategoryExcluded
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)
-	rep := report.Build(packages, l.loadErrors(), st, res, rules)
+	rep = report.Build(packages, l.loadErrors(), st, res, rules)
 	rep.FlowStopsMeasured = o.flowStops
 	rep.Summary.CategoriesExcluded = excluded
 	rep.Summary.UnmatchedRules = unmatched
@@ -395,8 +418,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	rep.Target = o.target(o.irFile != "")
 	rep.AddReanalysisReasons(o.earlier)
 	if o.afterRead != nil && o.graphPath != "" {
-		run := graphdb.Run{Incomplete: rep.Summary.Incomplete, IncompleteReasons: rep.Summary.IncompleteReasons, Target: rep.Target, Stats: rep.Stats}
-		if err := graphdb.WriteFindings(o.graphPath, &graphdb.Findings{Findings: rep.Findings, Uncertainties: rep.Uncertainties, Run: run, Flags: o.categories.recorded()}); err != nil {
+		if err := o.writeFindings(rep); err != nil {
 			return nil, err
 		}
 	}
@@ -405,6 +427,12 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 		fmt.Fprintf(os.Stderr, "rivus: WARNING: %d function(s) of the project were skipped (the extractor could not read them): flows through them are not seen; see summary.functions_skipped\n", fs.Project)
 	}
 	return rep, nil
+}
+
+// writeFindings puts the findings of rep and the state of its run into the graph file, in place of what it has of them.
+func (o *analyzeOpts) writeFindings(rep *report.Report) error {
+	run := graphdb.Run{Incomplete: rep.Summary.Incomplete, IncompleteReasons: rep.Summary.IncompleteReasons, Target: rep.Target, Stats: rep.Stats}
+	return graphdb.WriteFindings(o.graphPath, &graphdb.Findings{Findings: rep.Findings, Uncertainties: rep.Uncertainties, Run: run, Flags: o.categories.recorded()})
 }
 
 // read loads the code (the Go packages, the IR of an extractor, or a stream of IR) and makes the IR of it, then adds the packs that
@@ -429,7 +457,7 @@ func (o *analyzeOpts) readCode(patterns []string, rules *model.Rules, phase func
 		if o.irSpill {
 			read = readIRSpill
 		}
-		l, err := read(o.irFile)
+		l, err := read(o.irFile, o.memStop)
 		if err != nil {
 			return nil, err
 		}

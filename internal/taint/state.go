@@ -74,6 +74,9 @@ type state struct {
 	fn        *sg.Func
 
 	cells map[Root]map[string]Set
+	// notCopied are the package variables whose cell has only what this function added: the global state is not copied into
+	// it yet (state_global.go)
+	notCopied map[Root]bool
 	// expBuf is the room that expandBuf cuts the results of one application of a summary from
 	expBuf []expanded
 	// seenMap is the map of the set that expandParam uses for a large expansion, kept to be emptied and used again
@@ -346,27 +349,6 @@ func (s *state) pathsOf(r Root, cm map[string]Set) []string {
 	return paths
 }
 
-func (s *state) cellsOf(r Root) map[string]Set {
-	m := s.cells[r]
-	if m == nil {
-		m = map[string]Set{}
-		s.cells[r] = m
-		if r.V != nil && r.V.Kind == sg.KGlobal {
-			for path, set := range s.eng.globals.cellsOf(r.V) {
-				if !s.anyIdx && hasIdxSeg(path) {
-					s.anyIdx = true
-				}
-				cp := make(Set, len(set))
-				for e := range set {
-					cp[e] = nil
-				}
-				m[path] = cp
-			}
-		}
-	}
-	return m
-}
-
 // target is where `add` puts an element, worked out once: `add`, `plainExists` and `addsNothing` all
 // decide from it, so that a change of what add does (what it leaves out, how it cuts a path, when it
 // widens a cell) is a change of this function and of nothing else.
@@ -408,7 +390,7 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 		s.noteUncut(t.loc, t.e)
 	}
 	if create {
-		cm := s.cellsOf(l.Root)
+		cm := s.writeCells(l.Root)
 		t.set = cm[t.loc.Path]
 		if t.set == nil {
 			if !s.anyIdx && hasIdxSeg(t.loc.Path) {
@@ -495,6 +477,9 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 			}
 		}
 		return
+	}
+	if s.storeHolds(l, e) {
+		return // as above: the element is there, with no reason of this function
 	}
 	if e.Kind == Param && !e.whole {
 		// the cell holds all of what the parameter has below the path already: the same element with its own shape adds nothing, and

@@ -348,7 +348,7 @@ func (e *Engine) Run() *Result {
 	}
 	// What stopped on the clock depends on the load of the machine: the same run on a quieter
 	// one may find more.
-	st.LoadDependent = st.FuncTimeouts > 0 || st.RunTimeouts > 0 || st.TimedOut
+	st.LoadDependent = st.FuncTimeouts > 0 || st.RunTimeouts > 0 || st.TimedOut || st.MemoryStopped
 	st.DurationMilli = time.Since(start).Milliseconds()
 	st.FuncTimeoutOvershootMilli = e.funcOvershoot.Milliseconds()
 	if over := st.DurationMilli - e.opts.Timeout.Milliseconds(); e.opts.Timeout > 0 && over > 0 {
@@ -585,8 +585,8 @@ func keepEarlier(s, prev *state) {
 // noteCellPaths adds the cells of one analysis to the counts of the run: it is called after every analyze().
 func (e *Engine) noteCellPaths(s *state) {
 	n := 0
-	for _, cm := range s.cells {
-		n += len(cm)
+	for r, cm := range s.cells {
+		n += s.cellPaths(r, cm)
 	}
 	e.cellPathsTotal.Add(int64(n))
 	for {

@@ -55,6 +55,9 @@ func runIndex(args []string) error {
 	if err != nil {
 		return err
 	}
+	if counts == nil && rep != nil {
+		return incomplete(rep) // stopped before the file was written (-stop-memory)
+	}
 	if o.irOut != "" && o.irOutUsed == "" {
 		return fmt.Errorf("-ir-out: no extractor ran, so there is no IR to write (only a Dart or Rust run has one)")
 	}

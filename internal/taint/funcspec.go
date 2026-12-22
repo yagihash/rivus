@@ -135,7 +135,7 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 			continue
 		}
 		for _, l := range s.locs(argv[i]) {
-			cm := s.cells[l.Root]
+			cm := s.touchedCells(l.Root)
 			for _, p := range s.pathsOf(l.Root, cm) {
 				// "[]" (any element, what a callback of forEach and map is given) is each "[k]" too (elemidx.go)
 				// and a function that the cell holds above the place (the list, not its element) may be any of its elements

@@ -20,3 +20,18 @@ func TestSummarySaysWhenTheResultDependsOnTheLoad(t *testing.T) {
 		t.Errorf("a clock: %+v", s)
 	}
 }
+
+// A stop by memory makes the result depend on the load too, and the note says so, also for a report that is marked after it
+// was built (an earlier analysis of a run that stands).
+func TestSummarySaysWhenMemoryStoppedTheRun(t *testing.T) {
+	r := &Report{Stats: taint.Stats{MemoryStopped: true, LoadDependent: true}}
+	if s := summarize(r); !s.LoadDependent || !strings.Contains(s.LoadDependentNote, "-stop-memory") || strings.Contains(s.LoadDependentNote, "function(s)") {
+		t.Errorf("memory: %+v", s)
+	}
+	r = &Report{Summary: Summary{Incomplete: true, IncompleteReasons: []string{"timeout"}}, Stats: taint.Stats{TimedOut: true, LoadDependent: true}}
+	r.MarkMemoryStopped("load")
+	if r.Stats.MemoryStoppedStage != "load" || strings.Join(r.Summary.IncompleteReasons, ",") != "memory,timeout" ||
+		!strings.Contains(r.Summary.LoadDependentNote, "-stop-memory") || !strings.Contains(r.Summary.LoadDependentNote, "-timeout") {
+		t.Errorf("marked: %+v %+v", r.Summary, r.Stats)
+	}
+}

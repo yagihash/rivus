@@ -154,8 +154,7 @@ func summarize(r *Report) Summary {
 	}
 	if st := r.Stats; st.LoadDependent {
 		s.LoadDependent = true
-		s.LoadDependentNote = fmt.Sprintf("this result depends on the load of the machine: %d function(s) were stopped by the time limit of one function (-func-timeout), %d by the time limit of the run (-timeout), and the run itself %s; the same run on a quieter machine may find more (the work limit alone, %d function(s), is the same everywhere)",
-			st.FuncTimeouts, st.RunTimeouts, map[bool]string{true: "was stopped", false: "was not"}[st.TimedOut], st.BudgetExhausted)
+		s.LoadDependentNote = loadDependentNote(&st)
 	}
 	s.Unread = unreadOf(r.LoadErrors)
 	if s.Program.Total > 0 {
@@ -163,4 +162,18 @@ func summarize(r *Report) Summary {
 		s.DepthLimitShare = float64(s.Program.ByKind[taint.KindDepthLimit]) / float64(s.Program.Total)
 	}
 	return s
+}
+
+// loadDependentNote says why the result of a run depends on the load of the machine: a clock, the memory, or both.
+func loadDependentNote(st *taint.Stats) string {
+	clock := fmt.Sprintf("this result depends on the load of the machine: %d function(s) were stopped by the time limit of one function (-func-timeout), %d by the time limit of the run (-timeout), and the run itself %s; the same run on a quieter machine may find more (the work limit alone, %d function(s), is the same everywhere)",
+		st.FuncTimeouts, st.RunTimeouts, map[bool]string{true: "was stopped", false: "was not"}[st.TimedOut], st.BudgetExhausted)
+	const memory = "the run was stopped by the memory limit (-stop-memory), and where it stops is not the same twice; a run with more memory may find more"
+	switch {
+	case !st.MemoryStopped:
+		return clock
+	case st.FuncTimeouts > 0 || st.RunTimeouts > 0 || st.TimedOut:
+		return clock + "; " + memory
+	}
+	return "this result depends on the load of the machine: " + memory
 }

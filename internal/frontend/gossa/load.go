@@ -9,6 +9,7 @@
 package gossa
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -69,6 +70,9 @@ type Options struct {
 	// although they belong to the project by the rules of the project (a module that a replace points to by a directory, a
 	// package of the main module). The packages that the patterns name are not left out.
 	DepDirs []string
+	// Context, when set, ends the load once it ended: the programs that the load runs are killed, and Load and the
+	// conversion of the program (goir.Extract) return its error. A package in hand is finished first.
+	Context context.Context
 	// Session shares the load of many directories (see Session); nil loads this one alone.
 	Session *Session
 	// HashParsed records the hash and size of every Go file the load parses (Program.ParsedFiles), for the key of a
@@ -83,6 +87,9 @@ type LoadError = ir.LoadError
 
 // Program is a loaded and built Go program.
 type Program struct {
+	// ctx is Options.Context of the load (nil: none). Not a func field holding a method value: that makes the summaries
+	// of rivus's analysis of itself six times as large.
+	ctx     context.Context
 	Dir     string
 	Fset    *token.FileSet
 	SSA     *ssa.Program
@@ -279,6 +286,8 @@ func loadConfig(absDir string, opts Options) *packages.Config {
 			packages.NeedEmbedFiles | packages.NeedEmbedPatterns,
 		Dir:   absDir,
 		Tests: opts.Tests,
+
+		Context: opts.Context,
 	}
 	if opts.Deps {
 		cfg.Mode |= packages.NeedDeps
@@ -319,11 +328,15 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 			return nil, fmt.Errorf("load packages: %w", err)
 		}
 	}
+	if err := opts.ended(); err != nil {
+		return nil, err
+	}
 	shakePackages(pkgs)
 
 	p := &Program{
 		Dir:     absDir,
 		Initial: pkgs,
+		ctx:     opts.Context,
 		Own:     map[*ssa.Function]bool{},
 		files:   map[string]*ast.File{},
 		sources: map[string][]byte{},
@@ -451,7 +464,9 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		// naive form is: what is taken from it is small, and it is gone
 		// before the other grows.
 		lifted, _ := mk(pkgs, ssa.InstantiateGenerics)
-		buildInOrder([]*ssa.Program{lifted}, skip, nil)
+		if err := buildInOrder(opts, []*ssa.Program{lifted}, skip, nil); err != nil {
+			return nil, err
+		}
 		p.LiftedResult = opts.OnLifted(lifted)
 	}
 	// The syntax and the type information of a dependency are of no use once
@@ -469,11 +484,14 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 			}
 		})
 	}
-	buildInOrder(progs, skip, func(path string) {
+	err = buildInOrder(opts, progs, skip, func(path string) {
 		if pkg := deps[path]; pkg != nil && !shared {
 			pkg.Syntax, pkg.TypesInfo = nil, nil
 		}
 	})
+	if err != nil {
+		return nil, err
+	}
 
 	own := map[*ssa.Package]bool{}
 	for _, sp := range ssaPkgs {
@@ -710,13 +728,16 @@ func (p *Program) FuncByID(id string) *ssa.Function {
 // on demand (the instances of generic functions, the wrappers of methods)
 // then depends on which package got there first: the same code would not give
 // the same IR twice.
-func buildInOrder(progs []*ssa.Program, skip map[string]bool, built func(path string)) {
+func buildInOrder(opts Options, progs []*ssa.Program, skip map[string]bool, built func(path string)) error {
 	pkgs := progs[0].AllPackages()
 	sort.SliceStable(pkgs, func(i, j int) bool { return pkgs[i].Pkg.Path() < pkgs[j].Pkg.Path() })
 	for _, pkg := range pkgs {
 		path := pkg.Pkg.Path()
 		if skip[path] {
 			continue
+		}
+		if err := opts.ended(); err != nil {
+			return err
 		}
 		pkg.Build()
 		for _, prog := range progs[1:] {
@@ -728,6 +749,15 @@ func buildInOrder(progs []*ssa.Program, skip map[string]bool, built func(path st
 			built(path)
 		}
 	}
+	return nil
+}
+
+// ended is the error of Options.Context once it ended (nil without one).
+func (o Options) ended() error {
+	if o.Context == nil {
+		return nil
+	}
+	return o.Context.Err()
 }
 
 // ownerPkg is the package whose code a function is. go/ssa makes the instance of a generic function or
@@ -879,4 +909,12 @@ func allFunctions(prog *ssa.Program) map[*ssa.Function]bool {
 		}
 		n, total = m, t
 	}
+}
+
+// Ended is the error of the Context that the program was loaded with, once it ended.
+func (p *Program) Ended() error {
+	if p.ctx == nil {
+		return nil
+	}
+	return p.ctx.Err()
 }
