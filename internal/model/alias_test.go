@@ -81,7 +81,7 @@ func TestRuleFilesCannotClaimTheBuiltinOrigin(t *testing.T) {
 		}
 	}
 	// what rivus embeds is read under a name that says so, and may say it
-	if _, err := Parse(strings.NewReader("ruleset: t@1\norigin: builtin\nsanitizers:\n  - symbol: f\n    drops: [\"*\"]\n"), "builtin:t.yaml"); err != nil {
+	if _, err := ParseBuiltin(strings.NewReader("ruleset: t@1\norigin: builtin\nsanitizers:\n  - symbol: f\n    drops: [\"*\"]\n"), "t.yaml"); err != nil {
 		t.Errorf("an embedded rule set cannot say builtin: %v", err)
 	}
 }

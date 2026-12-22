@@ -150,6 +150,7 @@ func (s *state) applyModel(cc *callCtx) {
 
 // noteNumericStopOfUncovered is noteNumericStopOfPure for a model that has flows, none of them to a result that is
 // a number or a bool (strconv.Atoi: the input goes to the error only): the number is where the input stops (R-03).
+// A flow to a named part of a result (`result0.value`) does not cover that result: it writes below it.
 func (s *state) noteNumericStopOfUncovered(cc *callCtx, flows []model.Flow) {
 	toResult := false
 	for _, fl := range flows {
@@ -167,7 +168,7 @@ func (s *state) noteNumericStopOfUncovered(cc *callCtx, flows []model.Flow) {
 		}
 		covered := false
 		for _, fl := range flows {
-			if to, err := model.ParseDest(fl.To); err == nil && to.Kind == model.SelResult && (to.All || to.Index == i) {
+			if to, err := model.ParseDest(fl.To); err == nil && to.Kind == model.SelResult && to.Part == "" && (to.All || to.Index == i) {
 				covered = true
 			}
 		}
@@ -261,6 +262,7 @@ func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef
 		if d == nil || d.Class == ir.ClassNumber || d.Class == ir.ClassBool {
 			continue
 		}
+		// an operand that goes to a named part of the result is kept too: applyFlows writes it there, so it is not gone
 		kept := map[*sg.Value]bool{}
 		if !p.Pure {
 			for _, fl := range p.Flows {

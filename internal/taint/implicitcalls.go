@@ -100,7 +100,7 @@ func (s *state) implicitRet(cc *callCtx) []Loc {
 		return nil
 	}
 	to, err := model.ParseDest(t)
-	if err != nil {
+	if err != nil || to.Part != "" { // a part of a position is not where a return value goes (callRowDests)
 		return nil
 	}
 	if to.Kind == model.SelResult {

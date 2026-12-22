@@ -181,6 +181,15 @@ func (r *Rules) ExpandMajors(paths []string) {
 			}
 		}
 	}
+	for key, v := range r.Roles {
+		for _, m := range pick(key) {
+			c := ConcreteMajor(key, m)
+			if _, written := r.Roles[c]; !written { // a symbol has one role: the row written for the major itself stands
+				v.Symbol = c
+				r.Roles[c] = v
+			}
+		}
+	}
 	for _, set := range []map[string]bool{r.Calls, r.ReadImpls, r.SelfFirst, r.ConfigReads, r.RunsRecv, r.GlobalsHoldNothing} {
 		for key := range set {
 			for _, m := range pick(key) {

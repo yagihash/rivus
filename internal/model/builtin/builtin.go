@@ -32,7 +32,7 @@ func Load() ([]*model.RuleSet, error) {
 		if err != nil {
 			return nil, err
 		}
-		rs, err := model.Parse(f, "builtin:"+n)
+		rs, err := model.ParseBuiltin(f, n)
 		f.Close()
 		if err != nil {
 			return nil, fmt.Errorf("built-in rules are invalid: %w", err)

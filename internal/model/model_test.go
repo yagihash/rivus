@@ -138,7 +138,7 @@ func TestOrigins(t *testing.T) {
 	if rs.Sinks[0].Origin != OriginHuman {
 		t.Errorf("a user rule defaults to human, got %q", rs.Sinks[0].Origin)
 	}
-	b, err := Parse(strings.NewReader("sinks:\n  - symbol: a.S\n"), "builtin:x.yaml")
+	b, err := ParseBuiltin(strings.NewReader("sinks:\n  - symbol: a.S\n"), "x.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,10 +14,10 @@ func TestRoleRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := Merge(rs)
-	if row, ok := r.ControllerNew("a#C.new"); !ok || row.SyncArg != "sync" || len(row.OrderArgs) != 1 {
-		t.Errorf("ControllerNew = %+v, %v", row, ok)
+	if row, ok := r.RoleOf("a#C.new"); !ok || row.Role != RoleControllerNew || row.SyncArg != "sync" || len(row.OrderArgs) != 1 {
+		t.Errorf("RoleOf = %+v, %v", row, ok)
 	}
-	if _, ok := r.ControllerNew("a#C.add"); ok || !r.IsRole("a#C.add", RoleControllerAdd) || r.IsRole("a#C.other", RoleControllerAdd) {
+	if r.IsRole("a#C.add", RoleControllerNew) || !r.IsRole("a#C.add", RoleControllerAdd) || r.IsRole("a#C.other", RoleControllerAdd) {
 		t.Error("roles are not told apart")
 	}
 	if r.HasModel("a#C.add") {
@@ -40,5 +40,20 @@ func TestRoleRowIsChecked(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want %q", c.name, err, c.want)
 		}
+	}
+}
+
+// A row written with /v* gives its role to the function of each major the program has; a row written for one major stands.
+func TestRoleRowsExpandMajors(t *testing.T) {
+	rs, err := parseSet(t, "ruleset: t@1\nroles:\n"+
+		"  - {symbol: x.org/m/v*/pkg.Add, role: controller_add}\n"+
+		"  - {symbol: x.org/m/v3/pkg.Add, role: stream_listen}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := Merge(rs)
+	r.ExpandMajors([]string{"x.org/m/v2/pkg", "x.org/m/v3/pkg"})
+	if !r.IsRole("x.org/m/v2/pkg.Add", RoleControllerAdd) || !r.IsRole("x.org/m/v3/pkg.Add", RoleStreamListen) {
+		t.Errorf("Roles = %+v", r.Roles)
 	}
 }

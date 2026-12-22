@@ -193,7 +193,7 @@ type Verified struct {
 // compared with the dependencies of every language.
 func RuleSetLanguage(rs *RuleSet) string {
 	for _, lang := range []string{"go", "dart", "rust"} {
-		if strings.HasPrefix(rs.Origin, "builtin:"+lang+"-") || strings.HasPrefix(rs.Name, "rivus/"+lang+"/") {
+		if (rs.builtin && strings.HasPrefix(rs.Origin, "builtin:"+lang+"-")) || strings.HasPrefix(rs.Name, "rivus/"+lang+"/") {
 			return lang
 		}
 	}

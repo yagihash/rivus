@@ -77,3 +77,29 @@ func TestModelStopsAbsentWithoutAStop(t *testing.T) {
 		t.Errorf("findings=%d model_stops=%+v", len(rep.Findings), rep.Summary.ModelStops)
 	}
 }
+
+// Sites counts a call once for each function that is analysed with it: a call in a generic function counts once for the
+// function itself and once for each of its instances, a call in a closure once, however often they are called.
+func TestModelStopsSitesByAnalysedFunction(t *testing.T) {
+	t.Parallel()
+	rep, _ := runCut(t, "", "", `package main
+
+import "example.com/tmp/lib"
+
+type name string
+
+func clean[T ~string]() { lib.Sink(lib.Sanitize(string(T(lib.Source())))) }
+
+func F() {
+	clean[string]()
+	clean[string]()
+	clean[name]()
+	g := func() { lib.Sink(lib.Sanitize(lib.Source())) }
+	g()
+	g()
+}
+`)
+	if got := rep.Summary.ModelStops; len(got) != 1 || got[0].Sites != 4 {
+		t.Errorf("model_stops = %+v, want 4 sites: clean, clean[string], clean[name] and the closure", got)
+	}
+}
