@@ -161,7 +161,8 @@ type Inputs struct {
 	// the user's hands: the modules of the main program, and the replacements
 	// that are a directory. The module cache (read only) is not one of them.
 	ModuleDirs []string
-	// EmbedRoots are the directories that //go:embed patterns name or match: all of their tree is embedded.
+	// EmbedRoots are the directories that //go:embed patterns name or match, outside the module cache: all of their tree is
+	// embedded, the hidden files only of those that begin with EmbedAll.
 	EmbedRoots []string
 }
 

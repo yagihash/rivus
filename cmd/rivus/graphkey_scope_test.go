@@ -194,3 +194,56 @@ func TestPreHashTakesOnlyFilesUnderItsRoot(t *testing.T) {
 		t.Errorf("have %v, rest %v", have, rest)
 	}
 }
+
+// What "//go:embed dir" does not embed (a name that begins with "." or "_") is not listed, so that it does not change the key; an
+// all: pattern embeds it, in a subdirectory too.
+func TestGoKeyEmbeddedHiddenFiles(t *testing.T) {
+	for _, tc := range []struct {
+		pattern string
+		changes bool
+	}{{"static", false}, {"all:static", true}, {"all:static/sub", true}, {"static/sub", false}} {
+		t.Run(tc.pattern, func(t *testing.T) {
+			dir := t.TempDir()
+			if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+				dir = resolved
+			}
+			for _, f := range []string{"go.mod", "cmd/main.go", "pkg/a.go", "pkg/static/sub/a.txt"} {
+				put(t, dir, f)
+			}
+			src := "package pkg\n\nimport \"embed\"\n\n//go:embed " + tc.pattern + "\nvar FS embed.FS\n"
+			if err := os.WriteFile(filepath.Join(dir, "pkg/a.go"), []byte(src), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/m\n\ngo 1.22\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			// the package that embeds is a dependency: the tree of a package the patterns name is listed whole
+			main := "package main\n\nimport _ \"example.com/m/pkg\"\n\nfunc main() {}\n"
+			if err := os.WriteFile(filepath.Join(dir, "cmd/main.go"), []byte(main), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			manifest := func() string {
+				o := &analyzeOpts{dir: dir, lang: langGo}
+				l, err := o.load([]string{"./cmd"}, true, &model.Rules{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				r, err := (&keyCtx{o: o, dir: dir, patterns: []string{"./cmd"}, l: l}).compute()
+				if err != nil {
+					t.Fatal(err)
+				}
+				return r.Manifest
+			}
+			base := manifest()
+			put(t, dir, "pkg/static/sub/new/.hidden")
+			put(t, dir, "pkg/static/sub/new/_hidden")
+			if got := manifest() != base; got != tc.changes {
+				t.Errorf("new hidden files changed the key: %v, want %v", got, tc.changes)
+			}
+			put(t, dir, "pkg/static/sub/new/seen")
+			if manifest() == base {
+				t.Error("a new embedded file did not change the key")
+			}
+		})
+	}
+}

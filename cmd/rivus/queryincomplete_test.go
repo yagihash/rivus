@@ -156,6 +156,22 @@ func TestCoverageReadsTheDB(t *testing.T) {
 	if _, code := w.runCode("models", "coverage", "-db", idx); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
+	// an old file is refused, as by "query -db"; -stale answers from it and says so, in both forms
+	w.write("main/main.go", wsBase+"\nfunc Added() {}\n")
+	if out, code := w.runCode("models", "coverage", "-db", idx); code != exitStale || len(out) != 0 {
+		t.Errorf("an old file: exit code %d, output %s", code, out)
+	}
+	out, code := w.runCode("models", "coverage", "-db", idx, "-stale")
+	var cov report.Coverage
+	if err := json.Unmarshal(out, &cov); err != nil || code != 0 || !cov.Stale || len(cov.StaleReasons) == 0 {
+		t.Errorf("-stale: exit code %d, output %s", code, out)
+	}
+	if out, _ := w.runCode("models", "coverage", "-db", idx, "-stale", "-yaml"); !strings.Contains(string(out), "# stale: true") {
+		t.Errorf("-stale -yaml: %s", out)
+	}
+	if _, code := w.runCode("models", "coverage", "-stale", "./main"); code != 1 {
+		t.Errorf("-stale without -db: exit code %d, want 1", code)
+	}
 }
 
 // (f) A function that was cut by its own limit is in the answer of query now.

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/graphdb"
 )
 
@@ -40,13 +41,14 @@ func (k *keyCtx) treeScope(langs []string, inputs []graphdb.Entry) []graphdb.Sco
 		}
 	}
 	// an embedded directory is embedded whole, the subdirectories that are new too
-	for _, d := range k.embedRoots() {
-		scope = append(scope, graphdb.Scope{Dir: d, Deep: true})
+	for _, r := range k.embedRoots() {
+		d, all := strings.CutPrefix(r, gossa.EmbedAll)
+		scope = append(scope, graphdb.Scope{Dir: d, Deep: true, SkipHidden: !all})
 	}
 	return scope
 }
 
-// embedRoots are the directories //go:embed names: those of the load, or those the file recorded when the key is checked.
+// embedRoots are the entries of gossa.Inputs.EmbedRoots: those of the load, or those the file recorded when the key is checked.
 func (k *keyCtx) embedRoots() []string {
 	if k.stored != nil {
 		return k.stored.EmbedRoots

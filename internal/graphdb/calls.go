@@ -2,10 +2,10 @@ package graphdb
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
-	"strings"
 )
 
 // CallEdge is one row of the listing of every call: a call site and one function it may reach. A call site that
@@ -50,9 +50,9 @@ type CallEdge struct {
 func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 	q := `SELECT c.id, cf.fid, coalesce(fl.path,''), c.line, c.col, c.kind, coalesce(c.callee,''), c.ncand, c.implicit_unknown, coalesce(e.layer,''), coalesce(e.basis,''),
 		coalesce(tf.fid,''), coalesce(tf.symbol,''), coalesce(tfl.path,''), coalesce(tf.line,0), coalesce(tf.col,0), coalesce(tf.has_body,0),
-		coalesce((SELECT group_concat(coalesce(rf.path,'') || char(31) || r.line || char(31) || r.col, char(30))
+		(SELECT json_group_array(json_object('path', coalesce(rf.path,''), 'line', r.line, 'col', r.col))
 			FROM edge_contexts x JOIN refs r ON r.id = x.ref_id LEFT JOIN files rf ON rf.id = r.file_id
-			WHERE x.edge_id = e.rowid), '')
+			WHERE x.edge_id = e.rowid)
 	FROM callsites c
 	JOIN funcs cf ON cf.id = c.func_id
 	LEFT JOIN files fl ON fl.id = c.file_id
@@ -87,7 +87,9 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 			return fmt.Errorf("read calls: %w", err)
 		}
 		e.ToHasBody = body.Int64 != 0
-		e.MadeAt = sortedMadeAt(madeAt)
+		if e.MadeAt, err = sortedMadeAt(madeAt); err != nil {
+			return fmt.Errorf("read calls: the places of the closures of the call at %s:%d:%d: %w", e.File, e.Line, e.Col, err)
+		}
 		e.Implicit = edgeBasis == BasisModel
 		e.Context = edgeLayer == LayerFlow
 		if pending != nil && pending.CallSite != e.CallSite {
@@ -113,39 +115,33 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 	return flush()
 }
 
-// sortedMadeAt turns the places of the query (path, line and column joined by char(31), the places by char(30): group_concat does
-// not promise the order of its input, so the order is made here) into "file:line:col" in the order of file, line and column.
-func sortedMadeAt(raw string) []string {
-	if raw == "" {
-		return nil
+// sortedMadeAt turns the places of the query (a JSON array of path, line and column: json_group_array does not promise the
+// order of its input, so the order is made here) into "file:line:col" in the order of file, line and column. JSON holds a
+// path with any character in it; a place that cannot be read is an error, never left out.
+func sortedMadeAt(raw string) ([]string, error) {
+	var ps []struct {
+		Path      string
+		Line, Col int
 	}
-	type place struct {
-		path      string
-		line, col int
+	if err := json.Unmarshal([]byte(raw), &ps); err != nil {
+		return nil, err
 	}
-	var ps []place
-	for _, rec := range strings.Split(raw, "\x1e") {
-		f := strings.Split(rec, "\x1f")
-		if len(f) != 3 {
-			continue
-		}
-		line, _ := strconv.Atoi(f[1])
-		col, _ := strconv.Atoi(f[2])
-		ps = append(ps, place{f[0], line, col})
+	if len(ps) == 0 {
+		return nil, nil
 	}
 	sort.Slice(ps, func(i, j int) bool {
 		a, b := ps[i], ps[j]
-		if a.path != b.path {
-			return a.path < b.path
+		if a.Path != b.Path {
+			return a.Path < b.Path
 		}
-		if a.line != b.line {
-			return a.line < b.line
+		if a.Line != b.Line {
+			return a.Line < b.Line
 		}
-		return a.col < b.col
+		return a.Col < b.Col
 	})
 	out := make([]string, len(ps))
 	for i, p := range ps {
-		out[i] = p.path + ":" + strconv.Itoa(p.line) + ":" + strconv.Itoa(p.col)
+		out[i] = p.Path + ":" + strconv.Itoa(p.Line) + ":" + strconv.Itoa(p.Col)
 	}
-	return out
+	return out, nil
 }

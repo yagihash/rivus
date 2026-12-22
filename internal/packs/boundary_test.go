@@ -166,9 +166,33 @@ func TestWorkReplacedTabForms(t *testing.T) {
 	dir := readDirs(t, map[string]string{
 		"go.work": "go 1.21\n\nuse ./app\n\nreplace\texample.com/a => ./a\nreplace\t(\n\texample.com/b v1.0.0 => ../b\n)\nreplace example.com/c v1.2.0 => ./c\n",
 	})
-	got := workReplaced(&Deps{}, dir)
+	got := ReadManifest(dir, nil).Replaced
 	want := []string{"example.com/a", "example.com/b", "example.com/c"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v", got)
+	}
+}
+
+// The go command reads a "(" that follows replace, use or require with no space before it; so does the manifest.
+func TestGoFilesBlockWithoutSpace(t *testing.T) {
+	dir := readDirs(t, map[string]string{
+		"go.work":    "go 1.21\n\nuse(\n\t./app\n)\nreplace(\n\texample.com/a => ./a\n)\n",
+		"app/go.mod": "module example.com/app\n\nrequire(\n\texample.com/b v1.0.0\n)\n",
+	})
+	m := ReadManifest(dir, nil)
+	if want := []string{"example.com/a"}; !reflect.DeepEqual(m.Replaced, want) {
+		t.Errorf("replaced %v, want %v", m.Replaced, want)
+	}
+	if !m.Direct["go"]["example.com/b"] {
+		t.Errorf("direct %v, want example.com/b", m.Direct["go"])
+	}
+}
+
+// A go.work or go.mod that cannot be parsed is noted, not read as naming nothing.
+func TestGoFilesThatCannotBeParsedAreNoted(t *testing.T) {
+	dir := readDirs(t, map[string]string{"go.work": "replace (\n", "go.mod": "require (\n"})
+	want := []Unread{{Lang: "go", File: "go.mod", Reason: reasonInvalid}, {Lang: "go", File: "go.work", Reason: reasonInvalid}}
+	if got := ReadManifest(dir, nil).Unread; !reflect.DeepEqual(got, want) {
+		t.Errorf("unread %+v, want %+v", got, want)
 	}
 }

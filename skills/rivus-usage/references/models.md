@@ -19,7 +19,7 @@ rivus models coverage -rules rules.yaml -top 5 ./cases/uncertain
   - With `-db` it is not measured (`stopped_measured` is `false`): a saved database does not keep it.
 - `no_symbol`: calls with no symbol (a call of a function value and the like). A model cannot be written for them, and they are in none of the lists. `total`: the number of uncertainties that a model can solve.
 - When `incomplete` is `true` (`incomplete_reasons`), it is only what was reached before it stopped.
-- `-top N`: the top N. `-db <file>`: from the findings in a saved database (`rivus index -flow -db`, `rivus analyze -db`). The other flags are the same as `analyze` (`references/analyze.md`).
+- `-top N`: the top N. `-db <file>`: from the findings in a saved database (`rivus index -flow -db`, `rivus analyze -db`). It makes the same check as `query -db` (`references/graph.md`): a database made from an input other than the current one is refused with exit code 6; with `-stale` the output carries `stale: true` and `stale_reasons` (with `-yaml`, as comment lines). `-C` says where the source is (without it, the directory the database recorded). The other flags are the same as `analyze` (`references/analyze.md`).
 
 ```sh example
 rivus models coverage -rules rules.yaml -yaml -top 2 ./cases/uncertain
