@@ -607,6 +607,7 @@ func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, sessi
 	if err != nil {
 		return err
 	}
+	hintShallowerDepth(os.Stderr, rep.Stats, o.k)
 	if !*withSites {
 		rep.Sites = nil
 	}
