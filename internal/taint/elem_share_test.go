@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
@@ -55,6 +56,18 @@ func TestElemTableMakesOneColumnOfEqualColumns(t *testing.T) {
 		"dispatchSpec.ids":  func(o *OutElem) { o.Guards[0].disp.ids = []string{"h"} },
 		"a second element":  nil,
 		"dispatchSpec.fnID": func(o *OutElem) { o.Guards[0].disp.fnID = "h" },
+		"Guard.Func":        func(o *OutElem) { o.Guards[0].Func = "h" },
+		"Guard.Cond":        func(o *OutElem) { o.Guards[0].Cond = "y" },
+		"Guard.fn":          func(o *OutElem) { o.Guards[0].fn = &sg.Func{} },
+		"Guard.pos":         func(o *OutElem) { o.Guards[0].pos.Line = 2 },
+		"Guard.block":       func(o *OutElem) { o.Guards[0].block = 2 },
+		"Guard.cond":        func(o *OutElem) { o.Guards[0].cond = &sg.Value{} },
+		"GuardCall.Caller":  func(o *OutElem) { o.Guards[0].Call.Caller = "h" },
+		"GuardCall.fn":      func(o *OutElem) { o.Guards[0].Call.fn = &sg.Func{} },
+		"GuardCall.instr":   func(o *OutElem) { o.Guards[0].Call.instr = &sg.Instr{} },
+		"GuardCall.pos":     func(o *OutElem) { o.Guards[0].Call.pos.Line = 2 },
+		"dispatchSpec.recv": func(o *OutElem) { o.Guards[0].disp.recv = "V" },
+		"dispatchSpec.env":  func(o *OutElem) { o.Guards[0].disp.env = "e" },
 	}
 	for name, change := range differs {
 		col := column()
@@ -63,13 +76,15 @@ func TestElemTableMakesOneColumnOfEqualColumns(t *testing.T) {
 		} else {
 			change(&col[0])
 		}
-		if got := sharedColumn(&table, col); &got[0] == &first[0] {
+		// The hash of the first column is given, so that the comparison alone keeps them apart, also for a hashed field.
+		if got := table.column(col, hashColumn(first)); &got[0] == &first[0] {
 			t.Errorf("%s: columns that differ are one", name)
 		}
 	}
 }
 
-// Every field of an element and of its guards tells two columns apart, so that a field added later is not merged away.
+// The fields of an element and of its guards are listed, so that a field added later is not merged away unseen. That
+// each one is compared is checked by the rows of differs in TestElemTableMakesOneColumnOfEqualColumns.
 func TestElemTableComparesEveryField(t *testing.T) {
 	for _, c := range []struct {
 		typ    reflect.Type
