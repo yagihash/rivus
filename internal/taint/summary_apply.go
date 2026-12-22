@@ -73,7 +73,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	}
 	s.collectMemo = map[Loc][]found{}
 	s.expandMemo = map[Elem][]expanded{}
-	s.keepMemo = map[Elem][]expanded{}
+	s.keepMemo, s.onceMemo = map[Elem][]expanded{}, map[Elem][]expanded{}
 	s.noteFlowPass(fn, argv)
 	s.resBind = cc.roots
 	s.watchResult(cc, sum)
@@ -86,7 +86,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	}
 	s.panicBind = s.panicBindOf(cc) // what recover() in the callee returns (recover.go)
 	defer func() {
-		s.collectMemo, s.expandMemo, s.keepMemo, s.boxed, s.panicBind, s.resBind = nil, nil, nil, 0, panicNil, nil
+		s.collectMemo, s.expandMemo, s.keepMemo, s.onceMemo, s.boxed, s.panicBind, s.resBind = nil, nil, nil, nil, 0, panicNil, nil
 		clear(s.expBuf)
 		s.expBuf = s.expBuf[:0]
 		s.payloadEmptyNote(cc, fn)
@@ -343,7 +343,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 			selfCopy := o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index) && oe.E.Path() == o.Path
 			var xs []expanded
-			if oe.KeepShape {
+			if oe.KeepShape && !s.guarded && len(extra) == 0 && len(oe.Guards) == 0 {
+				xs = s.expandOnce(oe.E, argv)
+			} else if oe.KeepShape {
 				// the same element in two cells goes to two places of the result: the cells are not merged
 				xs = s.expandKeep(oe.E, argv)
 			} else {
