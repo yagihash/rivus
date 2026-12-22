@@ -88,6 +88,10 @@ for target in linux/amd64 linux/arm64 darwin/arm64; do
   cp LICENSE "${work}/LICENSE"
   cp "${go_license}" "${work}/THIRD_PARTY_LICENSES/go/LICENSE"
   if [ -f "${goroot}/PATENTS" ]; then cp "${goroot}/PATENTS" "${work}/THIRD_PARTY_LICENSES/go/PATENTS"; fi
+  # code copied into the repository keeps its own license
+  vta="${work}/THIRD_PARTY_LICENSES/github.com/yagihash/rivus/internal/callgraph/vta"
+  mkdir -p "${vta}"
+  cp internal/callgraph/vta/LICENSE internal/callgraph/vta/PATENTS "${vta}/"
   go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/rivus | sort -u |
     while read -r mod dir; do
       dest="${work}/THIRD_PARTY_LICENSES/${mod}"
