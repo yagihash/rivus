@@ -310,8 +310,8 @@ func (g *vtaGraph) addEdge(x, y node) {
 // typePropGraph builds a VTA graph for a set of `funcs` and initial
 // `callgraph` needed to establish interprocedural edges. Returns the
 // graph and a map for unique type representatives.
-func typePropGraph(funcs map[*ssa.Function]bool, callees calleesFunc) (*vtaGraph, *typeutil.Map) {
-	b := builder{callees: callees}
+func typePropGraph(funcs map[*ssa.Function]bool, callees calleesFunc, shared bool) (*vtaGraph, *typeutil.Map) {
+	b := builder{callees: callees, shared: shared}
 	b.visit(funcs)
 	b.callees = nil // ensure callees is not pinned by pointers to other fields of b.
 	return &b.graph, &b.canon
@@ -322,6 +322,9 @@ func typePropGraph(funcs map[*ssa.Function]bool, callees calleesFunc) (*vtaGraph
 type builder struct {
 	graph   vtaGraph
 	callees calleesFunc // initial call graph for creating flows at unresolved call sites.
+
+	shared bool           // the lists of callees are shared by the calls, so they can have relay nodes
+	relays map[relay]bool // see relaySide
 
 	// Specialized type map for canonicalization of types.Type.
 	// Semantically equivalent types can have different implementations,
@@ -635,7 +638,12 @@ func (b *builder) call(c ssa.CallInstruction) {
 		return
 	}
 
-	for f := range siteCallees(c, b.callees) {
+	callees := b.callees(c)
+	if b.shared && len(callees) > relayAbove {
+		b.relayCall(c, callees)
+		return
+	}
+	for _, f := range callees {
 		addArgumentFlows(b, c, f)
 
 		site, ok := c.(ssa.Value)

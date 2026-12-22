@@ -183,7 +183,7 @@ func propagate(graph *vtaGraph, canon *typeutil.Map) propTypeMap {
 // node, nor a node whose type is an interface.
 func hasInitialTypes(n node) bool {
 	switch n.(type) {
-	case panicArg, recoverReturn, nestedPtrFunction, nestedPtrInterface:
+	case panicArg, recoverReturn, nestedPtrFunction, nestedPtrInterface, relay:
 		return false
 	default:
 		return !types.IsInterface(n.Type())
