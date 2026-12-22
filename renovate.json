@@ -35,47 +35,28 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "Dart (extractor/dart): keep the range of environment.sdk in pubspec.yaml. The pub manager gives the SDK dependency (datasource dart-version) no versioning, so Renovate falls back to semver-coerced, which does not understand ranges and returns the new exact version for every rangeStrategy (this turned `^3.13.0` into `3.14.4`, even with the pub bump rule). npm versioning reads `^3.13.0` as `>=3.13.0 <4.0.0`, the same as pub, so with replace the range changes only when a new SDK falls outside it (Dart 4). The extractor is built on the user's machine with the user's Dart SDK (rivus setup dart runs dart pub get --enforce-lockfile), so an exact sdk would make pub get refuse every other SDK. The SDK of CI is pinned by DART_SDK of ci.yml (custom manager). The pub manager reports the SDK as depName dart without a depType. This rule must stay after the pub bump rule above (the later rule wins)",
+      "description": "Dart SDK: not raised by Renovate, by no manager (environment.sdk of pubspec.yaml, sdk: of setup-dart). Raising it can change what the extractor extracts, and it moves together with package:analyzer, sometimes with fixes to the extractor, so it is raised by hand together with the measurements",
+      "matchDepNames": [
+        "dart"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Dart (extractor/dart): package:analyzer is not raised by Renovate. A new version can change what the extractor extracts and can need fixes to it, together with the Dart SDK, so it is raised by hand together with the measurements",
       "matchManagers": [
         "pub"
       ],
       "matchDepNames": [
-        "dart"
+        "analyzer"
       ],
-      "versioning": "npm",
-      "rangeStrategy": "replace"
+      "enabled": false
     },
     {
-      "description": "The Dart SDK of CI moves with package:analyzer: never automerge",
-      "matchDepNames": [
-        "dart"
-      ],
-      "automerge": false
-    },
-    {
-      "description": "The pinned Rust nightly moves only through the custom manager rust-nightly, which moves rust-toolchain.toml, isolate.go and the README together. The built-in rust-toolchain manager moves rust-toolchain.toml alone (the constant in isolate.go would no longer match it), and the global automerge would merge it",
+      "description": "The pinned Rust nightly is not raised by Renovate: a new nightly can change the MIR that the extractor reads, so it is raised by hand together with the measurements (rust-toolchain.toml, isolate.go and the READMEs move together). This rule turns off the built-in rust-toolchain manager, which would move rust-toolchain.toml alone",
       "matchManagers": [
         "rust-toolchain"
       ],
       "enabled": false
-    },
-    {
-      "description": "The Dart SDK of ci.yml (sdk: of setup-dart) moves through the custom manager only. The built-in github-actions manager finds the same value, which made two branches for one update (renovate/github-actions and renovate/dart-3.x) and put dart into the automerge group of GitHub Actions",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchDepNames": [
-        "dart"
-      ],
-      "enabled": false
-    },
-    {
-      "description": "The pinned Rust nightly moves with the extractor (rustc_public is unstable): never automerge. The source gives only the newest date and no release time, so minimumReleaseAge would wait for ever",
-      "matchDepNames": [
-        "rust-nightly"
-      ],
-      "automerge": false,
-      "minimumReleaseAge": null
     }
   ],
   "customManagers": [
@@ -88,44 +69,6 @@
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) versioning=(?<versioning>\\S+)\\n(?<currentValue>v\\d+\\.\\d+\\.\\d+\\S*)\\n(?<currentDigest>[0-9a-f]{40})"
       ]
-    },
-    {
-      "customType": "regex",
-      "description": "Dart SDK version in ci.yml: `sdk:` of setup-dart and `DART_SDK:` of the job that holds it in an env (test). All of them move together (one branch). scripts/dev-setup.sh holds the pin with its checksums too: it checks that it agrees with ci.yml and fails when it does not, so that the bump of the checksums is not forgotten",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/ci\\.yml$/"
-      ],
-      "matchStrings": [
-        "(?:sdk|DART_SDK): (?<currentValue>\\d+\\.\\d+\\.\\d+)"
-      ],
-      "depNameTemplate": "dart",
-      "datasourceTemplate": "dart-version",
-      "versioningTemplate": "semver"
-    },
-    {
-      "customType": "regex",
-      "description": "The pinned Rust nightly (nightly-YYYY-MM-DD) in every file that has to carry it: rust-toolchain.toml, isolate.go, the install commands of extractor/rust/README.md. Not in the tests (their dates are test data)",
-      "managerFilePatterns": [
-        "/^README\\.md$/",
-        "/^extractor\\/rust\\/[^/]+\\.(toml|md|rs)$/",
-        "/^extractor\\/rust\\/src\\/.+\\.rs$/",
-        "/^\\.github\\/workflows\\/[^/]+\\.ya?ml$/",
-        "/^cmd\\/rivus\\/isolate\\.go$/",
-        "/^scripts\\/[^/]+\\.sh$/"
-      ],
-      "matchStrings": [
-        "nightly-(?<currentValue>\\d{4}-\\d{2}-\\d{2})"
-      ],
-      "depNameTemplate": "rust-nightly",
-      "datasourceTemplate": "custom.rust-nightly",
-      "versioningTemplate": "regex:^(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})$"
     }
-  ],
-  "customDatasources": {
-    "rust-nightly": {
-      "description": "The date of the newest Rust nightly: one line, e.g. 2026-11-23 (one release for Renovate)",
-      "defaultRegistryUrlTemplate": "https://static.rust-lang.org/dist/channel-rust-nightly-date.txt",
-      "format": "plain"
-    }
-  }
+  ]
 }
