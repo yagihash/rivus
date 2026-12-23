@@ -215,3 +215,19 @@ func (PartErrs) Error() string { return "" }
 
 // Check returns an error that holds v as the part `value` of its elements (a model with `to: result[].value`).
 func Check(v string) error { return nil }
+
+// Pocket, Keeper and KeeperI are what the models with `alias` on a method name (testdata/go/cases/aliasmethod): the result is the
+// same storage as the argument or the receiver that the row says, not what the body says.
+type Pocket struct{ V string }
+
+type Keeper struct{ Own Pocket }
+
+func (k *Keeper) Keep(p *Pocket) *Pocket                     { return nil }
+func (k *Keeper) Second(a, b *Pocket) *Pocket                { return nil }
+func (k *Keeper) View(m map[string]string) map[string]string { return nil }
+func (p *Pocket) Self() *Pocket                              { return nil }
+func KeepPocket(p *Pocket) *Pocket                           { return nil }
+
+type KeeperI interface{ KeepI(p *Pocket) *Pocket }
+
+func NewKeeperI() KeeperI { return nil }
