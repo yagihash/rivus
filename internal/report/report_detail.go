@@ -34,6 +34,11 @@ func (r *Report) WithDetail(level string) (*Report, error) {
 	case DetailSummary:
 		out := *r
 		out.Sites = nil
+		if rb := r.Summary.ReplacedBodies; rb != nil {
+			c := *rb
+			c.All = nil
+			out.Summary.ReplacedBodies = &c
+		}
 		out.Findings = make([]*taint.Finding, len(r.Findings))
 		for i, f := range r.Findings {
 			c := *f

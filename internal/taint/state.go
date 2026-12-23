@@ -77,6 +77,8 @@ type state struct {
 	// notCopied are the package variables whose cell has only what this function added: the global state is not copied into
 	// it yet (state_global.go)
 	notCopied map[Root]bool
+	// assigned are the package variables that the function stores into (made when needed: heldnothing.go)
+	assigned map[string]bool
 	// expBuf is the room that expandBuf cuts the results of one application of a summary from
 	expBuf []expanded
 	// seenMap is the map of the set that expandParam uses for a large expansion, kept to be emptied and used again
@@ -428,6 +430,9 @@ func (s *state) add(l Loc, e Elem, w *why) {
 func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 	if s.outOfTime() {
 		return // the clock stopped this analysis: what is added now is not kept, and a loop that adds many cells ends fast
+	}
+	if s.dropsWrite(l) {
+		return
 	}
 	t := s.targetOf(l, e, true)
 	if t.numeric {

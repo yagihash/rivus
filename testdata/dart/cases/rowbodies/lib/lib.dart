@@ -11,6 +11,11 @@ class Box {
   void set(String s) {
     v = s;
   }
+
+  // a setter: a row writes its name without the `=`
+  set value(String s) {
+    v = s;
+  }
 }
 
 // returns the value as it is
@@ -56,6 +61,7 @@ void caller(Runner r) {
   sink(ident(source()));
   final b = Box()..set(source());
   sink(b.v);
+  b.value = 'set';
   sink(each(source(), (x) {
     sink(x);
     return x;
