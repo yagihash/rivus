@@ -172,6 +172,6 @@ func sameNote(a, b *Uncertainty) bool {
 		a.CoarsenedSCC == b.CoarsenedSCC && a.NarrowedFrom == b.NarrowedFrom &&
 		a.Basis == b.Basis && a.Func == b.Func && a.Dependency == b.Dependency && a.Position == b.Position &&
 		a.Snippet == b.Snippet && a.Recv == b.Recv && slices.Equal(a.Operands, b.Operands) &&
-		a.pos == b.pos && a.global == b.global && a.globalPath == b.globalPath && a.seq == b.seq &&
+		a.pos == b.pos && a.depCandidates == b.depCandidates && a.global == b.global && a.globalPath == b.globalPath && a.seq == b.seq &&
 		sameList(a.Candidates, b.Candidates)
 }

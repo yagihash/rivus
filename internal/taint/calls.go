@@ -34,6 +34,8 @@ type callCtx struct {
 	goEnv *sg.Value
 	// boxed: what state.boxed starts as (the rows of calls that give a method interface values)
 	boxed uint64
+	// implRow: the call is seen as a call of one implementation that has no body (implrows.go).
+	implRow bool
 }
 
 // argv lists the operands in parameter order (receiver first).
@@ -325,15 +327,15 @@ func (s *state) callBody(cc *callCtx) {
 		}
 		fns = own
 	}
-	var external bool
 	var withBody []*sg.Func
 	for _, c := range fns {
 		if c.fn != nil {
 			withBody = append(withBody, c.fn)
-		} else {
-			external = true
 		}
 	}
+	// the implementations whose body a rule left out take their rows; the others without a body are guessed
+	rowed, bare := s.applyImplRows(cc, fns)
+	external := len(bare) > 0
 	// A source rule says what the result holds: it is the model. A sink rule says only where a
 	// value must not arrive; it says nothing of what the call returns, so a function without a
 	// body that has only a sink rule gets the default (what goes in comes out) and the
@@ -405,8 +407,10 @@ func (s *state) callBody(cc *callCtx) {
 		s.noModelCallbacks(cc)
 	case len(fns) == 0 && ci.Callee != nil && ci.Callee.ValueLimit != "":
 		// the functions are known and rivus left them out: its limit, not the code's
-		s.unmodeled(cc, s.newNote(ci, KindDepthLimit, ci.Callee.ValueLimitDetail(), cc.sym))
+		note := s.newNote(ci, KindDepthLimit, ci.Callee.ValueLimitDetail(), cc.sym)
+		s.unmodeled(cc, note)
 		if ci.Callee.ValueLimit == ir.ValueCandidateLimit {
+			s.keepDepLimit(note, ci.Callee.ValueFound)
 			// the callers of this function that pass a function there are told (applySummary)
 			for _, p := range ci.Callee.ValueLimitParams {
 				if s.limited == nil {
@@ -431,10 +435,7 @@ func (s *state) callBody(cc *callCtx) {
 			}
 		}
 	case external:
-		ids := make([]string, len(fns))
-		for i, c := range fns {
-			ids[i] = c.id
-		}
+		ids := externalIDs(fns, rowed, bare)
 		kind, detail := externalKind(ids, cc.sym)
 		if ci.Callee != nil && ci.Callee.FFI {
 			kind, detail = KindFFIBoundary, "the call leaves the language (a foreign function)"
@@ -450,6 +451,7 @@ func (s *state) callBody(cc *callCtx) {
 		if u := s.eng.replacedUnit(ci); u != "" && kind == KindUnmodeledLibraryCall {
 			detail = "the body of the " + u + " is not read (a rule file declares that its models stand for it) and the model has no row for the function"
 		}
+		detail = namedBare(kind, detail, rowed, bare)
 		if !s.implicitStandsForUnmodeled(cc) {
 			s.unmodeled(cc, s.newNote(ci, kind, detail, cc.sym))
 		}
@@ -609,6 +611,8 @@ func (s *state) callees(ci *sg.Instr) ([]callee, []*sg.Value) {
 // in the output (collect skips the states of the dependencies, and keepEarlier only adds what was there), so
 // the state does not hold it: a note that a call site uses on the way of a flow (the return value of newNote) is still
 // made, a note that nobody uses (the call sites that drop the return value) is not made at all, with its detail.
+// The exception is the note of a call left out over the candidate limit: the state holds it and it is in the output
+// (keepDepLimit).
 func (s *state) inDep() bool { return s.fn != nil && s.fn.Dep }
 
 func (s *state) newNote(in *sg.Instr, kind, detail, symbol string) *Uncertainty {

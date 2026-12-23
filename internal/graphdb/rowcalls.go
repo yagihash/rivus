@@ -7,6 +7,22 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
+// calledRows are the rows of calls of the callee, and of the implementations without a body that a call through an
+// interface may reach (the analysis applies theirs).
+func calledRows(rules *model.Rules, in *sg.Instr) []model.CallRowAt {
+	rows := rules.CallRowsOf(in.Callee.Symbol)
+	if in.ThroughMethod() {
+		ids := in.Candidates
+		if in.StaticID != "" {
+			ids = []ir.FuncID{in.StaticID}
+		}
+		for _, name := range rules.ImplCallNames(in.Callee.Symbol, ids) {
+			rows = append(rows[:len(rows):len(rows)], rules.CallRowsOf(name)...)
+		}
+	}
+	return rows
+}
+
 // rowCallbacks gives the functions that the rows of `calls` of the models of the callee run: the function (or the
 // closure made right there) that the call gives at the place a row names. The library function has no body in the
 // project, so the call of it is where the edge to the function it runs is drawn, as for the methods of the standard library
@@ -19,7 +35,7 @@ func rowCallbacks(rules *model.Rules, on *taint.OnCalls, in *sg.Instr) (ids []ir
 	if rules == nil || in.Callee == nil || in.Callee.Symbol == "" {
 		return nil, false, false
 	}
-	rows := rules.CallRowsOf(in.Callee.Symbol)
+	rows := calledRows(rules, in)
 	if len(rows) == 0 {
 		return nil, false, false
 	}
