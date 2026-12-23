@@ -1,0 +1,5 @@
+# target	fmt.Sscanf
+# model	fmt
+# variant	nomodel	model	(expected number of findings)
+flow	0	1
+ctrl	0	0

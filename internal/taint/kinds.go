@@ -45,6 +45,7 @@ var Kinds = []KindInfo{
 	{KindFieldUnresolved, AttributableRivus, "The field that the sink names is not in the program (a misspelling, for example), so the sink was treated as a whole."},
 	{KindNamedUnresolved, AttributableRivus, "The argument name that the sink gave with `named:` is in no call of the program, so the call was treated as a whole."},
 	{KindGlobalHoldsNothing, AttributableRivus, "A function wrote taint into a variable that a rule declared to hold nothing (one per variable)."},
+	{KindGuardedByCheck, AttributableTarget, "Before the sink, the path has a branch that tests the tainted value and does not go on to the sink on one side (`guarded_by` of the finding names them). Whether the check is enough is for the reader: it is not a sanitizer."},
 	{KindClosedWorldAssumed, AttributableTarget, "A call of a member of a class that has one candidate was made a direct call, but there is evidence in what was read that code that could not be read may inherit the class (a part that is missing, a package_config.json that is missing or old, a dependency that was refused, a file that was not read because a conditional import did not choose it)."},
 }
 

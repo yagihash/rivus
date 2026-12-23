@@ -20,7 +20,8 @@ package graphdb
 // Version 6 gave each edge its layer, basis and basis_ref, and the meta ir_version, rules_hash and input_hash (the old source_hash).
 // Version 7 made the taint layer hold all that a finding of the report holds, so that the report can be made from the file.
 // Version 8 added sink_rules (the symbols and categories of the sink rules), so that query -db can tell that a symbol already has a rule.
-const SchemaVersion = 8
+// Version 9 added finding_guards (the checks on the path of a finding).
+const SchemaVersion = 9
 
 // SchemaName is the name of the JSON that the graph commands print.
 const SchemaName = "rivus.graph/1"
@@ -388,6 +389,20 @@ CREATE TABLE finding_other_source_vars (
 	n          INTEGER NOT NULL,
 	name       TEXT NOT NULL,
 	PRIMARY KEY (finding_id, seq, n)
+) WITHOUT ROWID;
+
+-- the checks of a tainted value on the path that return before the sink (taint.Finding.GuardedBy), in order. check_name is
+-- the function whose result the check tests ("" when it tests none).
+CREATE TABLE finding_guards (
+	finding_id TEXT NOT NULL REFERENCES findings(id),
+	seq        INTEGER NOT NULL,
+	file_id    INTEGER REFERENCES files(id),
+	line       INTEGER NOT NULL,
+	col        INTEGER NOT NULL,
+	offset     INTEGER NOT NULL,
+	snippet    TEXT NOT NULL,
+	check_name TEXT NOT NULL,
+	PRIMARY KEY (finding_id, seq)
 ) WITHOUT ROWID;
 
 -- a path of a finding (the paths of a finding are numbered from 0): how many steps were left out of its middle

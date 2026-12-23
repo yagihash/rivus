@@ -18,6 +18,9 @@ type Sink struct {
 	NamedUnresolved []string `yaml:"-"`
 	// Recv marks the receiver as dangerous too.
 	Recv bool `yaml:"recv"`
+	// Varargs are the variadic elements that are dangerous (VarargSet). A sink that names them does not
+	// take every argument for having no args.
+	Varargs VarargSet `yaml:"varargs"`
 	// Accepts lists the labels the sink reacts to. Empty means any label.
 	Accepts  []string `yaml:"accepts"`
 	Category string   `yaml:"category"`
@@ -85,7 +88,7 @@ func (s *Sink) WholeArgs(n int) []int {
 	if s.Field != "" {
 		return nil // the short form: its one position is the part
 	}
-	if len(s.Args) == 0 && !s.HasParts() && len(s.Named) == 0 {
+	if len(s.Args) == 0 && !s.HasParts() && len(s.Named) == 0 && s.Varargs.Empty() {
 		out := make([]int, n)
 		for i := range out {
 			out[i] = i
@@ -97,6 +100,9 @@ func (s *Sink) WholeArgs(n int) []int {
 		if i >= 0 && i < n {
 			out = append(out, i)
 		}
+	}
+	if s.Varargs.All && n > 0 {
+		out = append(out, n-1) // every element is the slice that they are packed in
 	}
 	return out
 }
