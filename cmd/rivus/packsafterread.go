@@ -36,8 +36,13 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		return err
 	}
 	noteNotLoaded(os.Stderr, o.packSummary)
+	// counted before notAdded, which works in place: the packs added before the read are news to onRules too
+	packed := len(sets) > 0
 	if err := o.addPackSets(rules, o.notAdded(sets)); err != nil {
 		return err
+	}
+	if packed && o.onRules != nil {
+		o.onRules(rules)
 	}
 	if l.gossa != nil {
 		// the rows of a module that name it by /v* (any major) are made for the majors the program has
@@ -135,9 +140,6 @@ func (c *common) addPackSets(rules *model.Rules, sets []*model.RuleSet) error {
 		if !had[w] {
 			fmt.Fprintf(os.Stderr, "rivus: warning: %s\n", w)
 		}
-	}
-	if c.onRules != nil {
-		c.onRules(rules)
 	}
 	return nil
 }

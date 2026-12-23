@@ -98,9 +98,6 @@ type common struct {
 	memStop *memoryStop
 	// replacing decides the replacement packs of the reading under way (packsreplace.go); nil: there is nothing to decide.
 	replacing *replacing
-	// onRules, when set, is called with the rules once loaded and when packs are added to them (query -sink uses it to keep
-	// its own sink off a call that a rule already names).
-	onRules func(*model.Rules)
 }
 
 func (c *common) register(fs *flag.FlagSet) {

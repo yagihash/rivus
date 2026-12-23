@@ -16,10 +16,10 @@ var loadShippedPacks = packs.Load
 // built, lowered or analysed. What it does not decide here (a stream of IR, -no-deps) is decided after the read, with the other
 // packs, and left out then.
 //
-// It does not hold the options it was made from: they hold it, and a pointer back would make rivus's own summaries of them
-// recursive.
+// It holds neither the options it was made from nor the packs: the options hold it, so a pointer back would make rivus's own
+// summaries of them recursive, and packs kept in them would put every field of a pack, on its way to the rules, in those
+// summaries.
 type replacing struct {
-	all []*packs.Pack
 	req packs.Request
 	// decided are the decisions made so far, added the origins of the rule sets that are in the rules already.
 	decided packs.Decisions
@@ -33,19 +33,23 @@ func (o *analyzeOpts) startReplacing() error {
 	if err != nil || !slices.ContainsFunc(all, (*packs.Pack).Replaces) {
 		return err
 	}
-	o.replacing = &replacing{all: all, req: o.packRequest(all), decided: packs.Decisions{}, added: map[string]bool{}}
+	o.replacing = &replacing{req: o.packRequest(all), decided: packs.Decisions{}, added: map[string]bool{}}
 	return nil
 }
 
 // decide returns the rule sets of the replacement packs of lang that apply to a program that has these libraries, those that
 // an earlier call returned left out. The caller adds them to the rules.
 func (r *replacing) decide(lang string, present *packs.Deps) ([]*model.RuleSet, error) {
-	got, err := packs.Decide(r.all, lang, present, r.req)
+	all, err := loadShippedPacks()
+	if err != nil {
+		return nil, err
+	}
+	got, err := packs.Decide(all, lang, present, r.req)
 	if err != nil {
 		return nil, err
 	}
 	var sets []*model.RuleSet
-	for _, p := range r.all {
+	for _, p := range all {
 		d, ok := got[p.Pack.Ref()]
 		if !ok {
 			continue
