@@ -1,5 +1,19 @@
 # Changelog
 
+## [v0.4.3](https://github.com/yagihash/rivus/compare/v0.4.2...v0.4.3) - 2026-12-23
+
+### Bug Fixes
+- fix(dart): follow handed-out singletons (findings can increase) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1949
+- fix(model): match rows without type arguments to generic methods by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1951
+- fix(dart): find flows from await for HttpRequest (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1953
+- fix(dart): find object fields behind type parameter fields (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1956
+- fix(dart): find writes to global stream controllers (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1958
+- fix(taint): skip captures of Dart dependency closures (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1959
+- fix(dart): find writes of closures that capture this and are passed as arguments (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1955
+### Other changes
+- test(cli): use rivus-dart of PATH only when built from this tree by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1952
+- test(cli): keep extractor version tests from timing out under load by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1954
+
 ## [v0.4.2](https://github.com/yagihash/rivus/compare/v0.4.1...v0.4.2) - 2026-12-23
 
 ### Features
