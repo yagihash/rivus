@@ -8,8 +8,9 @@ import (
 )
 
 // instanceNames collects the names with type arguments that the converted functions use: the symbols of the methods of
-// generic types and interfaces (defined, called or held as a value) and the types of the parameters. The rows that name
-// one without type arguments are made rows of each (model.Rules.ExpandInstances).
+// generic types and interfaces (defined or called) and the types of the parameters. A method held as a value is found
+// through the call in its wrapper, which is converted too. The rows that name one without type arguments are made rows
+// of each (model.Rules.ExpandInstances).
 type instanceNames map[string]bool
 
 func (n instanceNames) add(name string) {
@@ -25,13 +26,8 @@ func (n instanceNames) addFunc(f *ir.Func) {
 	}
 	for bi := range f.Blocks {
 		for ii := range f.Blocks[bi].Instrs {
-			c := f.Blocks[bi].Instrs[ii].Callee
-			if c == nil {
-				continue
-			}
-			n.add(c.Symbol)
-			for _, v := range c.ValueCands {
-				n.add(v.Symbol)
+			if c := f.Blocks[bi].Instrs[ii].Callee; c != nil {
+				n.add(c.Symbol)
 			}
 		}
 	}

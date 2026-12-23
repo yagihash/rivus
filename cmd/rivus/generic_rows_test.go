@@ -135,3 +135,25 @@ func TestRowWithoutTypeArgumentsMeetsEveryInstance(t *testing.T) {
 		})
 	}
 }
+
+// A project with a second language is read as one merged program: the rows without type arguments meet the instances of
+// the Go part there too. The extractor of the second language is named by a command that is not there, so it is skipped.
+func TestRowWithoutTypeArgumentsInAProjectOfTwoLanguages(t *testing.T) {
+	t.Parallel()
+	app := t.TempDir()
+	write(t, filepath.Join(app, "go.mod"), "module app\n\ngo 1.24\n")
+	write(t, filepath.Join(app, "main.go"), genericRowsApp)
+	write(t, filepath.Join(app, "pubspec.yaml"), "name: app\n")
+	rules := brRules(t, app, "two.yaml", "ruleset: t@1\nsources:\n  - {symbol: (app.Stream).Recv, kind: call_result, labels: [user_input]}\n"+
+		"sinks:\n  - {symbol: app.sink, args: [0], category: command_injection}\n")
+	out := runIn(t, binary, app, []string{"RIVUS_DART_EXTRACTOR=rivus-no-such-extractor"}, "analyze", "-rules", rules)
+	var r struct {
+		Findings []json.RawMessage `json:"findings"`
+	}
+	if err := json.Unmarshal(out, &r); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(r.Findings, func(f json.RawMessage) bool { return strings.Contains(string(f), "app.first") }) {
+		t.Errorf("no finding in app.first: %s", out)
+	}
+}
