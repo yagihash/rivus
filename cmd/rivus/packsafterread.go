@@ -98,14 +98,16 @@ func noteNotLoaded(w io.Writer, s *packs.Summary) {
 		return
 	}
 	for _, n := range s.NotLoaded {
+		// both can be what a lock file of the project says
+		library, version := sanitizeForTerminal([]byte(n.Library)), sanitizeForTerminal([]byte(cmp.Or(n.Version, "(unknown version)")))
 		switch n.Reason {
 		case packs.Excluded:
 			continue
 		case packs.VersionOutsideVerified, packs.VersionUnknown:
-			fmt.Fprintf(w, "rivus: the pack %s was not loaded (%s): %s %s is not a version its rows were checked against, so the bodies it would leave out are read; summary.packs.not_loaded\n", n.Pack, n.Reason, n.Library, cmp.Or(n.Version, "(unknown version)"))
+			fmt.Fprintf(w, "rivus: the pack %s was not loaded (%s): %s %s is not a version its rows were checked against, so the bodies it would leave out are read; summary.packs.not_loaded\n", n.Pack, n.Reason, library, version)
 			continue
 		}
-		fmt.Fprintf(w, "rivus: the pack %s was not loaded (%s): the project names %s; summary.packs.not_loaded\n", n.Pack, n.Reason, n.Library)
+		fmt.Fprintf(w, "rivus: the pack %s was not loaded (%s): the project names %s; summary.packs.not_loaded\n", n.Pack, n.Reason, library)
 	}
 }
 

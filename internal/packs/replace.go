@@ -40,6 +40,11 @@ func checkReplacement(p *Pack) error {
 			return fmt.Errorf("body_replaced_packages: %s is not of a library of pack.dependencies", b.Package)
 		}
 	}
+	for _, t := range p.BodyReplacedTypes {
+		if !underDependency(p, t.Package()) {
+			return fmt.Errorf("body_replaced_types: %s is not of a library of pack.dependencies", t.Type)
+		}
+	}
 	return nil
 }
 
@@ -108,16 +113,24 @@ func Decide(all []*Pack, lang string, present *Deps, req Request) (Decisions, er
 }
 
 // decide gates the pack on the version of every library of the program that is one of its dependencies, or that a declaration of it
-// would leave out (a module under a declared tree that the pack does not name has no checked version).
+// would leave out (a module under a declared tree, or one that has a declared package or type, can be one that the pack does not
+// name and has no checked version of).
 func decide(p *Pack, present *Deps) Decision {
 	match := model.DependencyMatcher(p.Pack.Lang)
+	holders := map[string]bool{}
+	for _, b := range p.BodyReplaced {
+		holders[holder(p.Pack.Lang, present, b.Root())] = true
+	}
+	for _, t := range p.BodyReplacedTypes {
+		holders[holder(p.Pack.Lang, present, t.Package())] = true
+	}
 	var names []string
 	for name := range present.ByLang[p.Pack.Lang] {
 		unit := name
 		if p.Pack.Lang == model.LangDart {
 			unit = "package:" + name
 		}
-		of := false
+		of := holders[name]
 		for _, dep := range p.Pack.Dependencies {
 			of = of || match(dep, name)
 		}
@@ -140,6 +153,29 @@ func decide(p *Pack, present *Deps) Decision {
 	_, refused := d.Refused()
 	d.Apply = !refused
 	return d
+}
+
+// holder is the library of the program that has the code of the package: for Go the module with the longest path over it (a
+// module of its own inside another one), "" when none has it.
+func holder(lang string, present *Deps, pkg string) string {
+	best := ""
+	for name := range present.ByLang[lang] {
+		switch lang {
+		case model.LangDart:
+			if pkg == "package:"+name {
+				return name
+			}
+		case model.LangRust:
+			if model.SameCrate(pkg, name) {
+				return name
+			}
+		default:
+			if (pkg == name || strings.HasPrefix(pkg, name+"/")) && len(name) > len(best) {
+				best = name
+			}
+		}
+	}
+	return best
 }
 
 // PresentGo are the modules of the packages that a Go build loaded, with their versions.

@@ -25,14 +25,22 @@ verified_versions:
 `)}}
 }
 
+// withType adds a declaration of a type to the pack of replacementPack.
+func withType(fs fstest.MapFS, typ string) fstest.MapFS {
+	fs["p.yaml"].Data = append(fs["p.yaml"].Data, "body_replaced_types:\n  - type: "+typ+"\n    reason: \"the rows stand for it\"\n"...)
+	return fs
+}
+
 func TestReplacementPackIsRefusedAtLoad(t *testing.T) {
 	for name, c := range map[string]struct {
 		fs   fstest.MapFS
 		want string
 	}{
-		"no record":           {replacementPack("example.com/x, example.com/y", "example.com/x", "example.com/x"), "no record in verified_versions"},
-		"not of a dependency": {replacementPack("example.com/x", "example.com/x", "example.com/z/..."), "not of a library"},
-		"fine":                {replacementPack("example.com/x", "example.com/x", "example.com/x/sub/..."), ""},
+		"no record":                {replacementPack("example.com/x, example.com/y", "example.com/x", "example.com/x"), "no record in verified_versions"},
+		"not of a dependency":      {replacementPack("example.com/x", "example.com/x", "example.com/z/..."), "not of a library"},
+		"type not of a dependency": {withType(replacementPack("example.com/x", "example.com/x", "example.com/x"), "example.com/z.Options"), "body_replaced_types: example.com/z.Options is not of a library"},
+		"type of a dependency":     {withType(replacementPack("example.com/x", "example.com/x", "example.com/x"), "example.com/x/sub.Options"), ""},
+		"fine":                     {replacementPack("example.com/x", "example.com/x", "example.com/x/sub/..."), ""},
 	} {
 		_, err := LoadFS(c.fs)
 		if (err == nil) != (c.want == "") || (err != nil && !strings.Contains(err.Error(), c.want)) {
@@ -70,6 +78,30 @@ func TestReplacementPackAppliesOnlyAtCheckedVersions(t *testing.T) {
 		d, found := got["go/x-replace"]
 		if found != c.found || d.Apply != c.apply {
 			t.Errorf("%s: found %v apply %v, want %v %v", name, found, d.Apply, c.found, c.apply)
+		}
+	}
+}
+
+// A module of its own that has a declared type or package is one of the libraries whose version is checked.
+func TestReplacementPackChecksTheModuleOfADeclaration(t *testing.T) {
+	for name, fs := range map[string]fstest.MapFS{
+		"type":    withType(replacementPack("example.com/x", "example.com/x", "example.com/x"), "example.com/x/sub.Options"),
+		"package": replacementPack("example.com/x", "example.com/x", "example.com/x/sub/inner"),
+	} {
+		all, err := LoadFS(fs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := &GoBuild{
+			PackageModules: map[string]string{"example.com/x": "example.com/x", "example.com/x/sub": "example.com/x/sub"},
+			ModuleVersions: map[string]string{"example.com/x": "v1.5.0", "example.com/x/sub": "v0.0.1"},
+		}
+		got, err := Decide(all, "go", PresentGo(b), Request{Auto: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d := got["go/x-replace"]; d.Apply || len(d.Libraries) != 2 {
+			t.Errorf("%s: %+v, want the module under the dependency to refuse the pack", name, d)
 		}
 	}
 }
