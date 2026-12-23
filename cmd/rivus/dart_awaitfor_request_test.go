@@ -74,7 +74,7 @@ func TestDartAwaitForRequest(t *testing.T) {
 			t.Errorf("no finding in %s\n%s", fn, out)
 		}
 	}
-	for _, fn := range []string{"q_strings", "q_first", "q_to_list", "q_bound", "q_length", "q_port"} {
+	for _, fn := range []string{"q_strings", "q_first", "q_to_list", "q_bound", "q_length", "q_port", "q_tear"} {
 		if found[fn] {
 			t.Errorf("finding in %s: nothing there comes from a request\n%s", fn, out)
 		}

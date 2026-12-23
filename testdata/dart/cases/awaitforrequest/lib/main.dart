@@ -177,6 +177,21 @@ Future<void> q_port(HttpServer web) async {
   await Process.run('sh', ['-c', '${web.port}']);
 }
 
+// The function of a tear-off is one for every receiver of the member: the request of this one must not reach the next one.
+Future<void> t_tear(HttpServer web) async {
+  final f = web.toList;
+  for (final q in await f()) {
+    await Process.run('sh', ['-c', q.uri.queryParameters['q'] ?? '']);
+  }
+}
+
+Future<void> q_tear() async {
+  final f = words().toList;
+  for (final w in await f()) {
+    await Process.run('sh', ['-c', w]);
+  }
+}
+
 Future<void> main() async {
   final web = await HttpServer.bind('localhost', 8080);
   await t_final();
@@ -209,4 +224,6 @@ Future<void> main() async {
   await q_bound(words());
   await q_length(web);
   await q_port(web);
+  await t_tear(web);
+  await q_tear();
 }
