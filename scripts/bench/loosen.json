@@ -75,5 +75,49 @@
     "to": 0,
     "pr": 1858,
     "reason": "Approved by the user on 2026-12-22 (A). The closure of a predicate adapter no longer carries its captures into the result: 6 control rows of the three fixtures with no uncertainty on them become control_ok, and the 6 real flow rows are still reported as match_caveat (access_path_truncated); silent_miss does not grow. The task that fixes the depth cut of the path from a vec! of tuples through iter().find wins the match back and removes this entry, #1858"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "eventloop",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 1,
+    "to": 0,
+    "pr": 1933,
+    "reason": "Approved by the user on 2026-12-23: with no write-back of a given function value the analysis of eventloop gets further and older mixing shows (string interpolation, List.add, access path depth 3); the task 01267-steady-barracuda wins it back."
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "eventloop",
+    "side": "flow",
+    "metric": "uncertain_false_positive",
+    "from": 6,
+    "to": 7,
+    "pr": 1933,
+    "reason": "Approved by the user on 2026-12-23: with no write-back of a given function value the analysis of eventloop gets further and older mixing shows (string interpolation, List.add, access path depth 3); the task 01267-steady-barracuda wins it back."
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "eventloop",
+    "side": "calls",
+    "metric": "extra",
+    "from": 19,
+    "to": 31,
+    "pr": 1933,
+    "reason": "Approved by the user on 2026-12-23: with no write-back of a given function value the analysis of eventloop gets further and older mixing shows (string interpolation, List.add, access path depth 3); the task 01267-steady-barracuda wins it back."
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "eventloop",
+    "side": "calls",
+    "metric": "extra_context",
+    "from": 16,
+    "to": 28,
+    "pr": 1933,
+    "reason": "Approved by the user on 2026-12-23: with no write-back of a given function value the analysis of eventloop gets further and older mixing shows (string interpolation, List.add, access path depth 3); the task 01267-steady-barracuda wins it back."
   }
 ]
