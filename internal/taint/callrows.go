@@ -115,6 +115,10 @@ func (e *Engine) callRowsOf(sym string) []callRowRef {
 // callRowsFor are the rows of calls of the call: the ones of the models of the symbol, and where there are none, the
 // rows that stand for the function values given to a function of a declared package (bodyreplaced.go).
 func (e *Engine) callRowsFor(ci *sg.Instr, sym string) []callRowRef {
+	return append(e.symbolCallRows(ci, sym), e.implCallRows(ci)...)
+}
+
+func (e *Engine) symbolCallRows(ci *sg.Instr, sym string) []callRowRef {
 	if rows := e.callRowsOf(sym); len(rows) > 0 {
 		return rows
 	}

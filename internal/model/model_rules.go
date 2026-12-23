@@ -148,6 +148,8 @@ type Rules struct {
 	declared *declaredSet
 	// readAllBodies: see ReadAllBodies.
 	readAllBodies bool
+	// leftOut: see NoteLeftOut.
+	leftOut map[string]string
 	// everything are the package variables that a rule of some set says hold everything (AddSets keeps them for the sets that come later).
 	everything map[string]bool
 	// majorsDone: ExpandMajors has been run (a second run would add the rows again).

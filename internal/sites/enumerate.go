@@ -196,21 +196,50 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 					if srcs := rules.CallSources[sym]; len(srcs) > 0 {
 						add(&Site{Role: RoleSource, Kind: model.KindCallResult, Symbol: sym, Labels: labelsOf(srcs), IR: at, Src: srcs, irpos: in.Pos})
 					}
-					if (len(rules.Sinks) > 0 || len(rules.CallSources) > 0) && hasFuncOperand(fn, in) {
+					// a static call of a function that is not the one of sym is direct to one implementation
+					direct := in.Callee.Kind == ir.CalleeStatic && in.Callee.Func != "" && string(in.Callee.Func) != sym
+					// what is assumed of the functions given to an implementation whose rows stand for it is what its
+					// rows say, added below, not what the name of the method says
+					implOnly := direct && !rules.HasModel(sym) && !hasBody(irsrc, in.Callee.Func, rules) && rules.ImplRow(string(in.Callee.Func)) != ""
+					if (len(rules.Sinks) > 0 || len(rules.CallSources) > 0) && hasFuncOperand(fn, in) && !implOnly {
 						rowCalls = append(rowCalls, rowCall{at: at, in: in, sym: sym})
 					}
 					ownSinks := sinksAt(fn, in, in.Callee.Kind == ir.CalleeDynamic || (in.Callee.Kind == ir.CalleeStatic && in.Callee.Recv), rules.Sinks[sym], canon, known, entries, at, sym)
 					for _, sinks := range byCategory(ownSinks) {
 						add(&Site{Role: RoleSink, Kind: "call", Symbol: sym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos})
 					}
-					if in.Callee.Kind == ir.CalleeDynamic {
+					if in.Callee.Kind == ir.CalleeDynamic || direct {
 						// A call through an interface: the rules also apply to the
 						// implementations it may reach, each its own site.
 						// The interface of the project is what is called; the sink may be
 						// the method of a type of the standard library or a dependency.
-						for _, id := range in.Callee.Candidates {
+						// (of a direct call, the rows of an implementation that keeps its body are those of sym, and only one
+						// whose body was left out has others)
+						ids := in.Callee.Candidates
+						if direct {
+							ids = []ir.FuncID{in.Callee.Func}
+						}
+						for _, id := range ids {
 							csym := string(id)
-							if h, ok := ir.HeadOf(irsrc, id); ok {
+							h, ok := ir.HeadOf(irsrc, id)
+							name := ""
+							if !hasBody(irsrc, id, rules) {
+								name = rules.ImplRow(csym)
+							}
+							if name != "" {
+								// the body was left out: its rows are all there is of it, so the values it returns
+								// that are a source, and the functions it is given, are those of its rows too
+								csym = name
+								if srcs := rules.CallSources[name]; len(srcs) > 0 && len(rules.CallSources[sym]) == 0 && name != sym {
+									add(&Site{Role: RoleSource, Kind: model.KindCallResult, Symbol: name, Labels: labelsOf(srcs), IR: at, Src: srcs, irpos: in.Pos, Callee: string(id)})
+								}
+								if !rules.HasModel(sym) && hasFuncOperand(fn, in) {
+									rowCalls = append(rowCalls, rowCall{at: at, in: in, sym: name})
+								}
+							} else if ok {
+								if direct {
+									continue
+								}
 								csym = h.Symbol
 							}
 							if csym == "" || csym == sym {
@@ -989,7 +1018,13 @@ func anyOperand(operands []int, n int) [][]int {
 // replacedCall says that the call is of a function of a package or type that the rules declare read-through-the-model
 // (it has no body in the program: bodyreplaced.go) and whose model has no row of calls.
 func replacedCall(irsrc ir.Source, in ir.Instr, sym string, rules *model.Rules) bool {
-	if !rules.HasDeclared() || rules.Calls[sym] {
+	dynamic := in.Callee.Kind == ir.CalleeDynamic
+	direct := in.Callee.Kind == ir.CalleeStatic && in.Callee.Func != "" && string(in.Callee.Func) != sym
+	ids := in.Callee.Candidates
+	if direct {
+		ids = []ir.FuncID{in.Callee.Func}
+	}
+	if !rules.HasDeclared() || rules.SaysCalls(sym, dynamic || direct, ids, func(id ir.FuncID) bool { return hasBody(irsrc, id, rules) }) {
 		return false
 	}
 	id := string(in.Callee.Func)
@@ -999,10 +1034,16 @@ func replacedCall(irsrc ir.Source, in ir.Instr, sym string, rules *model.Rules) 
 	if id == "" {
 		return false
 	}
-	if _, ok := irsrc.Lookup(ir.FuncID(id)); ok {
+	if hasBody(irsrc, ir.FuncID(id), rules) {
 		return false
 	}
 	return rules.ReplacedBy(id, sym) != ""
+}
+
+// hasBody reports whether the program has a body for the function that the rules do not leave out.
+func hasBody(irsrc ir.Source, id ir.FuncID, rules *model.Rules) bool {
+	_, ok := ir.HeadOf(irsrc, id)
+	return ok && !rules.LeftOut(string(id))
 }
 
 // noModelCall says that the call is of a function that has no body in the program and no model (unmodeledcb.go: a

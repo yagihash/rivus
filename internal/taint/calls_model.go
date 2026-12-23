@@ -697,6 +697,9 @@ func (s *state) countUnmodeled(cc *callCtx, reached func() bool) {
 // extractor lists no std type's impl, String among them), so a mix of a project impl and a std type cannot be told from the call
 // alone, and applying the model per candidate would need the extractor to say which std types the call can reach.
 func (s *state) calleeHasBody(cc *callCtx) bool {
+	if cc.implRow {
+		return false
+	}
 	fns, _ := s.callees(cc.in)
 	for _, c := range fns {
 		if c.fn != nil {
