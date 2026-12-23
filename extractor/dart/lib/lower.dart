@@ -583,7 +583,7 @@ class FnLower {
         }, at: pos(s), over: parts.iterable, declared: el?.type);
       case ForEachPartsWithIdentifier():
         final it = expr(parts.iterable);
-        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => assign(parts.identifier, value), at: pos(s), over: parts.iterable);
+        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => assign(parts.identifier, value), at: pos(s), over: parts.iterable, declared: _assignedType(parts.identifier));
       case ForEachPartsWithPattern():
         final it = expr(parts.iterable);
         forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => bindLoopPattern(parts.pattern, value), at: pos(s), over: parts.iterable);
@@ -671,6 +671,13 @@ class FnLower {
     }
     return null;
   }
+
+  /// The declared type of the variable, field or top-level variable that a loop assigns by name.
+  static DartType? _assignedType(SimpleIdentifier id) => switch (id.element) {
+    VariableElement(:final type) => type,
+    SetterElement(:final formalParameters) when formalParameters.length == 1 => formalParameters.first.type,
+    _ => null,
+  };
 
   /// The type of what a `Stream` gives, when the static type [t] is one.
   static DartType? _streamElement(DartType? t) {

@@ -52,7 +52,8 @@ func TestDartAwaitForRequest(t *testing.T) {
 	for _, f := range r.Findings {
 		found[f.Sink.Func[strings.LastIndex(f.Sink.Func, "#")+1:]] = true
 	}
-	for _, fn := range []string{"t_final", "t_typed", "t_bind", "t_identifier", "t_element", "t_dynamic"} {
+	for _, fn := range []string{"t_final", "t_typed", "t_bind", "t_identifier", "t_element", "t_dynamic",
+		"t_identifier_dynamic", "t_element_dynamic", "t_toplevel_dynamic"} {
 		if !found[fn] {
 			t.Errorf("no finding in %s\n%s", fn, out)
 		}
