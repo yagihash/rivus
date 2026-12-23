@@ -43,6 +43,58 @@ void promotedF() {
   sink(b.s);
 }
 
+// `o` is a type variable that `is` narrows: the closure captures an `X & Box`
+void setNarrowed<X>(X o, String a) {
+  if (o is Box) {
+    apply(a, (x) => o.s = x);
+  }
+}
+
+void narrowedF() {
+  final b = Box();
+  setNarrowed(b, source());
+  sink(b.s);
+}
+
+void narrowedOtherObjectC() {
+  final written = Box();
+  final b = Box();
+  setNarrowed(written, source());
+  sink(b.s);
+}
+
+// `o` is captured and never narrowed: nothing writes it
+void setBeside<X>(X o, Box to, String a) {
+  apply(a, (x) => to.s = x);
+  keepValue(() => o);
+}
+
+void keepValue(Object? Function() f) {}
+
+void notNarrowedC() {
+  final b = Box();
+  setBeside(b, Box(), source());
+  sink(b.s);
+}
+
+// the bound of the type variable names the class without `is`
+void setBounded<T extends Box>(T o, String a) {
+  apply(a, (x) => o.s = x);
+}
+
+void boundedF() {
+  final b = Box();
+  setBounded(b, source());
+  sink(b.s);
+}
+
+void boundedOtherObjectC() {
+  final written = Box();
+  final b = Box();
+  setBounded(written, source());
+  sink(b.s);
+}
+
 void constantOtherObjectC() {
   Param().go(source());
   final c = Param()..go('const');

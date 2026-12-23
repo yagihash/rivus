@@ -635,8 +635,8 @@ type Instr struct {
 	// element j of the view is the element k+j of the source, and 1 says that the places are kept (0: the low bound is not a constant:
 	// the first element of the view may not be any one of the source).
 	Index int `json:"index,omitempty"`
-	// Type is the type of an alloc, a convert or a type_assert, and of an awaited call of the builtin iter.next (Dart: an `await for`)
-	// the type of the value it receives, which the param_type rules match. Class is the
+	// Type is the type of an alloc, a convert or a type_assert. On a call (Dart: the iter.next of an `await for`, and a member of
+	// Stream that hands out elements) it is the type of the value received, which the param_type rules match. Class is the
 	// class of the type an alloc allocates (the value it holds), which tells
 	// what the zero value of a promoted variable is.
 	Type  TypeID    `json:"type,omitempty"`

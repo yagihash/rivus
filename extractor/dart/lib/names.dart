@@ -114,7 +114,13 @@ String typeClass(DartType? t) {
   }
   if (t is FunctionType) return 'func';
   if (t is RecordType) return 'struct';
-  if (t is TypeParameterType) return 'other';
+  // A type variable is the object that its bound names: the declared one (`T extends Box`), or the one that `is` narrowed
+  // it to (`X & Box`, whose bound is Box). A bound that is a value (`T extends String`) stays "other", as a variable
+  // without a bound does: the code of a generic function knows a value of it only as what it was given.
+  if (t is TypeParameterType) {
+    final c = typeClass(t.bound);
+    return c == 'pointer' || c == 'container' ? c : 'other';
+  }
   return 'other';
 }
 
