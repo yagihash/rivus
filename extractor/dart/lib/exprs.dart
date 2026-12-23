@@ -1254,7 +1254,6 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
         }
       case SpreadElement():
         final v = lowerExpr(f, el.expression);
-        final i = f.constant('int', '${n++}', null, f.pos(el));
         // a map's spread (`{...o}`) puts the keys of o as the keys and the values of o as the values, as `o.keys` and `o.values` read them
         // (the models of Map.keys and Map.values), so that `keys` and `values` of the result do not see the other one
         // A `keys` or `values` that a class of the program overrides (a `MapBase` subclass) is followed as it is for a call written
@@ -1274,20 +1273,16 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
           final vs = part('values');
           f.emit('index_store', args: [d, ks, vs], at: f.pos(el), more: {'keyed': true});
         } else {
-          // `[...s]` of a list of functions also puts the elements of s in the list, as `l.addAll(s)` does (the model of List.addAll): the
-          // store of s as one element alone keeps s itself in the cell of an element, and the functions that s holds (the stages of
-          // a pipe) are not read back by a loop over the new list. Only a list of functions has the call: the flows of the other
-          // lists stay as they were (the note that the elements are not told apart). Not for every element type, for the reason of
-          // the store of `List.add` (_call): the call writes every element of s into the element cell of the new list, which a list of
-          // objects keeps as aliases of what it holds, and what that moves in the findings of the project's dependencies is not
-          // known without measuring all of them.
-          f.emit('index_store', args: [d, i, v], at: f.pos(el));
-          final st = el.expression.staticType;
-          if (st is InterfaceType && st.typeArguments.length == 1 && typeClass(st.typeArguments.single) == 'func') {
-            f.emit('call', dsts: [f.tmp(null)], args: [d, v], at: f.pos(el), more: {
-              'callee': {'kind': 'dynamic', 'symbol': 'dart:core#${e is ListLiteral ? 'List' : 'Set'}.addAll', 'candidates': <String>[]}
-            });
-          }
+          // The elements of s are put in the new collection one by one, as `[for (final x in s) x]` does: a store of s itself
+          // as one element would put what each element holds one level below where it is read. The copy to a value of the
+          // element type is what a `for` element does when it declares its variable: without it the element of an iterable of
+          // the code, or of `Map.values`, is not read back from the new collection. A map's spread is above: the model of
+          // Map.values gives the value itself, so a copy of its elements would be one level too deep.
+          f.forEachLoop({}, v, () {}, false, (w) {
+            final x = f.tmp(FnLower._iterableElement(el.expression.staticType));
+            f.emit('copy', dsts: [x], args: [w], at: f.pos(el));
+            f.emit('index_store', args: [d, f.constant('int', '${n++}', null, f.pos(el)), x], at: f.pos(el));
+          }, at: f.pos(el), over: el.expression);
         }
       case IfElement():
         final cc = el.caseClause;

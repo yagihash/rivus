@@ -453,8 +453,7 @@ void localAddF() {
   sink(x);
 }
 
-// a spread is a call of addAll: what the model writes to the list is the closure, and what the closure captured is written below
-// it as well
+// a spread copies the closures into the new list one by one, and what a closure captured goes with it
 void localSpreadF() {
   final a = <Stage>[markStage(source())];
   final l = [...a];
