@@ -87,3 +87,66 @@ class Lazy {
   Lazy(String v) : get = (() => v);
   final String Function() get;
 }
+
+// Recursive methods that wrap the callback they pass on. A closure made in a recursion carries nothing: carried, the
+// callback would be wrapped once more on every turn, and the work grew exponentially with the number of classes.
+abstract class Relay {
+  Object? pass(Relay other, Object? Function() k);
+}
+
+class Relay0 extends Relay {
+  @override
+  Object? pass(Relay other, Object? Function() k) => other.pass(this, () => run(() => k()));
+}
+
+class Relay1 extends Relay {
+  @override
+  Object? pass(Relay other, Object? Function() k) => other.pass(this, () => run(() => k()));
+}
+
+class Relay2 extends Relay {
+  @override
+  Object? pass(Relay other, Object? Function() k) => other.pass(this, () => run(() => k()));
+}
+
+class Relay3 extends Relay {
+  @override
+  Object? pass(Relay other, Object? Function() k) => other.pass(this, () => run(() => k()));
+}
+
+class Relay4 extends Relay {
+  @override
+  Object? pass(Relay other, Object? Function() k) => other.pass(this, () => run(() => k()));
+}
+
+class Relay5 extends Relay {
+  @override
+  Object? pass(Relay other, Object? Function() k) => other.pass(this, () => run(() => k()));
+}
+
+class Relay6 extends Relay {
+  @override
+  Object? pass(Relay other, Object? Function() k) => other.pass(this, () => run(() => k()));
+}
+
+class Relay7 extends Relay {
+  @override
+  Object? pass(Relay other, Object? Function() k) => other.pass(this, () => run(() => k()));
+}
+
+class Relay8 extends Relay {
+  @override
+  Object? pass(Relay other, Object? Function() k) => other.pass(this, () => run(() => k()));
+}
+
+class Relay9 extends Relay {
+  @override
+  Object? pass(Relay other, Object? Function() k) => other.pass(this, () => run(() => k()));
+}
+
+class LastRelay extends Relay {
+  @override
+  Object? pass(Relay other, Object? Function() k) => k();
+}
+
+Object? relayed(Object? input) => Relay0().pass(LastRelay(), () => input);

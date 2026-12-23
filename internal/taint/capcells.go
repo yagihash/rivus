@@ -101,13 +101,15 @@ func isGoStdFunc(id string) bool {
 // of package:archive: objects that hold closures, captured by closures, in methods that call each other). There, only a
 // closure that is nothing but an argument of calls (a function that wraps the one it is given: run(() => f())) carries,
 // and only what it captured by value and is a function or a parameter of the function that makes it. A closure that a
-// Dart package returns or stores, and what it captured otherwise, are therefore without cells.
+// Dart package returns or stores, and what it captured otherwise, are therefore without cells. So is every closure made
+// in a function of a recursion (inNamedCycle): a recursion that wraps the function it passes on wraps it once more on
+// every turn, and what the cells held of it grew exponentially with the number of functions of the cycle.
 func (s *state) capCarried(in *sg.Instr, fn *sg.Func, i int) bool {
 	if s.capMakeOn() {
 		return true
 	}
 	v, a := fn.FreeVars[i], in.Args[i]
-	if !s.capCellsOn() || v == nil || a == nil || pointerLike(v) {
+	if !s.capCellsOn() || s.eng.inNamedCycle(s.fn) || v == nil || a == nil || pointerLike(v) {
 		return false
 	}
 	return (v.Class == ir.ClassFunc || a.Kind == sg.KParam && a.Func == s.fn) && s.onlyArgument(in)

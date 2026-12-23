@@ -1,5 +1,6 @@
 // A function that ends in F has the finding, one that ends in C has none. One that ends in M has a flow that is not
-// found: the closure that carries the value is one that the dependency returns or stores, which carries nothing.
+// found: the closure that carries the value is one that the dependency returns or stores, or one that it makes in a
+// recursion, which carry nothing.
 import 'package:dep/dep.dart';
 
 String source() => 'x';
@@ -62,4 +63,8 @@ void madeM() {
 
 void lazyM() {
   sink(Lazy(source()).get());
+}
+
+void relayedM() {
+  sink(relayed(source()));
 }
