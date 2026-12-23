@@ -110,7 +110,7 @@ func (s *state) applyMade(in *sg.Instr, fn *sg.Func) {
 		return // not analysed yet; a later round picks it up
 	}
 	declared := len(fn.Params)
-	if !usesCaptures(sum, declared) {
+	if !s.eng.usesCaptures(sum, declared) {
 		return
 	}
 	detail := "assumed_call: the closure made here is given to another function, stored or returned: where it is called is not seen, and what it captured is applied here, as if it were called"

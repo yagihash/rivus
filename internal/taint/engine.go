@@ -285,6 +285,7 @@ func (e *Engine) Run() *Result {
 	}
 	st.Reanalyses = int(reanalyses.Load() + e.specRuns.Load())
 	st.SpecValueApplies = int(e.specValueApplies.Load())
+	st.ValueCandidatesExamined, st.CaptureScanElems = e.candidatesExamined.Load(), e.captureScanElems.Load()
 	st.CellPathsTotal, st.LargestCellPaths = e.cellPathsTotal.Load(), int(e.cellPathsLargest.Load())
 	st.DroppedGlobals = e.droppedGlobals()
 	e.identityStores.Range(func(_, _ any) bool { st.IdentityGlobalStores++; return true })

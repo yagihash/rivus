@@ -16,7 +16,8 @@ import (
 
 // baselineCounts are the counts of work that -baseline compares. They depend on the input only (-workers is 1), so a
 // number above its baseline is more work by rivus or another input, never the machine.
-var baselineCounts = []string{"summary_elems", "largest_summary_elems", "reanalyses", "passes", "adds_total", "adds_max_single_run"}
+var baselineCounts = []string{"summary_elems", "largest_summary_elems", "reanalyses", "passes", "adds_total", "adds_max_single_run",
+	"value_candidates_examined", "capture_scan_elems"}
 
 // Baseline is the file of -baseline: shape -> size (the value of the grown parameter) -> count -> number.
 type Baseline struct {

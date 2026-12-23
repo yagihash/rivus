@@ -39,7 +39,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			// (capcells.go); a value that carries none of them is said at the end of the function (unboundCaptures)
 			bindings = s.capBindings(cc, fn, called)
 			argv = append(argv, bindings...)
-			if usesCaptures(sum, len(fn.Params)) {
+			if s.eng.usesCaptures(sum, len(fn.Params)) {
 				s.pendCapUnbound(cc, fn, bindings)
 			}
 		}
@@ -47,7 +47,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	// A callee may take optional parameters that the call leaves out (an
 	// override can add them): what is not passed carries nothing.
 	if want := len(fn.Params) + len(fn.FreeVars); len(argv) < want && len(bindings) == 0 {
-		if len(fn.FreeVars) > 0 && usesCaptures(sum, len(fn.Params)) {
+		if len(fn.FreeVars) > 0 && s.eng.usesCaptures(sum, len(fn.Params)) {
 			// The closure is called where the values it captured are not at hand (a helper
 			// that was given it): they are filled in as nothing, and the flows that go
 			// through them are not followed. That is said, not left silent.

@@ -153,6 +153,12 @@ func sameRec(a, b *stepRec) bool {
 	return a.rare != nil && b.rare != nil && a.rare.flat == b.rare.flat && slices.EqualFunc(a.rare.notes, b.rare.notes, sameNote)
 }
 
+// sameList is slices.Equal, without going over two lists that are one (the notes of a call site share the list of its
+// candidates).
+func sameList(a, b []string) bool {
+	return len(a) == len(b) && (len(a) == 0 || &a[0] == &b[0] || slices.Equal(a, b))
+}
+
 // sameNote compares the fields of two notes (the pointers it holds, by the pointer), but StopsFlow: it is set on the note a
 // function made, after the fixpoint too, and read from the notes of the functions, never from a path (flowstops.go).
 func sameNote(a, b *Uncertainty) bool {
@@ -163,8 +169,9 @@ func sameNote(a, b *Uncertainty) bool {
 		return false
 	}
 	return a.Kind == b.Kind && a.AttributableTo == b.AttributableTo && a.Detail == b.Detail && a.Symbol == b.Symbol &&
-		slices.Equal(a.Candidates, b.Candidates) && a.CoarsenedSCC == b.CoarsenedSCC && a.NarrowedFrom == b.NarrowedFrom &&
+		a.CoarsenedSCC == b.CoarsenedSCC && a.NarrowedFrom == b.NarrowedFrom &&
 		a.Basis == b.Basis && a.Func == b.Func && a.Dependency == b.Dependency && a.Position == b.Position &&
 		a.Snippet == b.Snippet && a.Recv == b.Recv && slices.Equal(a.Operands, b.Operands) &&
-		a.pos == b.pos && a.global == b.global && a.globalPath == b.globalPath && a.seq == b.seq
+		a.pos == b.pos && a.global == b.global && a.globalPath == b.globalPath && a.seq == b.seq &&
+		sameList(a.Candidates, b.Candidates)
 }

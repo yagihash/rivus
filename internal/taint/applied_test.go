@@ -12,8 +12,8 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// runGo analyses a module of one file. dep says which functions are taken as functions of a dependency.
-func runGo(t *testing.T, src string, rules *model.Rules, dep func(id string) bool, workers int) *Result {
+// loadModule loads a module of one file.
+func loadModule(t *testing.T, src string) *loaded {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module zz\n\ngo 1.21\n"), 0o644); err != nil {
@@ -22,7 +22,13 @@ func runGo(t *testing.T, src string, rules *model.Rules, dep func(id string) boo
 	if err := os.WriteFile(filepath.Join(dir, "zz.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	l := loadIR(t, dir, "./...")
+	return loadIR(t, dir, "./...")
+}
+
+// runGo analyses a module of one file. dep says which functions are taken as functions of a dependency.
+func runGo(t *testing.T, src string, rules *model.Rules, dep func(id string) bool, workers int) *Result {
+	t.Helper()
+	l := loadModule(t, src)
 	if dep != nil {
 		for _, fn := range l.sg.Funcs {
 			fn.Dep = dep(fn.ID)
