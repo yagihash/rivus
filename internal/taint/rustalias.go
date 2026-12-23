@@ -5,7 +5,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// Pointers held in the cells of other values (Rust; slotAliasOuts is used for Go and Dart too).
+// Pointers held in the cells of other values (Rust).
 //
 // `make(&log, v)` puts the `&log` it was given into the field of the `Guard` it returns, and a method of the guard writes through
 // `self.log`. In `make` ptrAlias says that the cell `log` of the result holds a pointer to the parameter; the summary says it

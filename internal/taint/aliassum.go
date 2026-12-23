@@ -13,7 +13,7 @@ import (
 
 // Objects held in the fields of other objects.
 //
-// A class instance of Dart is a pointer, as is a `*T` of Go. `Noter(st, out)` stores `st` into a field of the object it makes, and a
+// A class instance of Dart is a pointer, as is a `*T` of Go (which says less of it: paramStoreAliases). `Noter(st, out)` stores `st` into a field of the object it makes, and a
 // method of that object writes `this.st.last = msg` (Go: a setter `b.o = o`, then `b.o.val = v`): the cell of the field holds a copy of
 // `st`, so the write lands in the copy, and the caller that reads `st.last` does not see it. In one function ptrAlias (ptrcells.go) says
 // where the pointer in a cell came from. The call is another function, so its summary says it as well: AliasOut, which a caller adds to
@@ -143,18 +143,17 @@ func (s *state) retGlobalAliases() []AliasOut {
 }
 
 // summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
-// pointer to (a part of) a parameter (slotAliasOuts). Dart, where every object is held by pointer, gets the results that are a
-// parameter too (aliasRet); Go gets the steps of the closure values that stand for the object of a parameter (capSummaryAliases); Rust
-// gets the references it hands back (retSummaryAliases) and reads the cells of a result also through its copies (rustSlotAliases).
+// pointer to (a part of) a parameter. Dart, where every object is held by pointer, gets them all (slotAliasOuts), and the results that
+// are a parameter too (aliasRet); Go gets the parameters that the function itself stores into a field of another (paramStoreAliases)
+// and the steps of the closure values that stand for the object of a parameter (capSummaryAliases); Rust gets the references it hands
+// back (retSummaryAliases) and reads the cells of a result also through its copies (rustSlotAliases).
 func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	if ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		var out []AliasOut
 		if s.eng.prog.HasEnv {
 			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
 		} else {
-			out = s.capSummaryAliases(sum)
-			rets, idx := s.resultLocs(nil)
-			s.slotAliasOuts(rets, idx, func(a AliasOut) { out = append(out, a) })
+			out = append(s.capSummaryAliases(sum), s.paramStoreAliases()...)
 		}
 		out = append(out, s.retGlobalAliases()...)
 		return boundAliases(out)

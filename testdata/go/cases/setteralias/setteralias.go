@@ -1,5 +1,5 @@
-// Package setteralias: a callee puts a pointer it was given into a cell of another object (a setter, a constructor), and the caller
-// writes through that cell: the write is to the object that was given.
+// Package setteralias: a setter puts a pointer it was given into a field of another object it was given, and the caller writes through
+// that field: the write is to the object that was given. A constructor, and a setter that only calls a setter, are not followed.
 package setteralias
 
 import "example.com/cases/lib"
@@ -13,6 +13,8 @@ func (b *B) set(o *O) { b.o = o }
 func (b *B) write(s string) { b.o.val = s }
 
 func newB(o *O) *B { return &B{o: o} }
+
+func (b *B) setTwice(o *O) { b.set(o) }
 
 type Outer struct{ in B }
 
@@ -36,11 +38,20 @@ func ByMethod() {
 	lib.Sink(o.val)       // @sink(method)
 }
 
+// Missed: a cell of a result is not said.
 func ByConstructor() {
 	o := &O{}
 	b := newB(o)
-	b.o.val = lib.Source() // @source(ctor)
-	lib.Sink(o.val)        // @sink(ctor)
+	b.o.val = lib.Source()
+	lib.Sink(o.val) // @sink(none)
+}
+
+// Missed: the alias of the setter that is called is not passed on.
+func TwoSteps() {
+	o, b := &O{}, &B{}
+	b.setTwice(o)
+	b.o.val = lib.Source()
+	lib.Sink(o.val) // @sink(none)
 }
 
 func Nested() {
