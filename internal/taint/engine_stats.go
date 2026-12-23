@@ -12,8 +12,14 @@ type Stats struct {
 	Reanalyses int  `json:"reanalyses"`
 	// SpecValueApplies is how many summaries the calls of function values applied inside the analyses with function values
 	// given (funcspec.go); a work counter that does not depend on the machine.
-	SpecValueApplies int   `json:"spec_value_applies,omitempty"`
-	DurationMilli    int64 `json:"duration_ms"`
+	SpecValueApplies int `json:"spec_value_applies,omitempty"`
+	// ValueCandidatesExamined is how many candidates the calls of function values went over (to make the table of a call
+	// site, and then those applied), and CaptureScanElems how many outputs, elements and sinks of summaries were gone
+	// over to know whether they use captured values. Work counters that do not depend on the machine: both grow as the
+	// program does, not as its square.
+	ValueCandidatesExamined int64 `json:"value_candidates_examined"`
+	CaptureScanElems        int64 `json:"capture_scan_elems"`
+	DurationMilli           int64 `json:"duration_ms"`
 	// DepSpentMilli and OwnSpentMilli are the time spent analysing the functions of the dependencies and of the code itself (the sum over all workers).
 	// The shape of the call graph: the levels of components, the size of the
 	// largest component (functions that call each other, analysed one after the

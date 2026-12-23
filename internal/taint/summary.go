@@ -3,6 +3,7 @@ package taint
 import (
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -120,6 +121,10 @@ type Summary struct {
 	// (coarse.go). Internal: not in signature(), the result or the index.
 	Coarse *coarseSCC
 	Sig    string
+	// paramsOnce makes highestParam at the first application (usesCaptures). Outputs and Sinks name the same
+	// parameters from the time the summary is published.
+	paramsOnce   sync.Once
+	highestParam int
 }
 
 // CharStop is one entry of Summary.CharStopped.

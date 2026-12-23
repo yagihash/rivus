@@ -489,10 +489,8 @@ func (s *state) valueCandidates(cc *callCtx) {
 	rules := s.eng.rules
 	cands := ci.Callee.ValueCands
 	dispatch := s.newNote(ci, KindDynamicDispatch, "call through an interface or function value", "")
-	for _, c := range cands {
-		dispatch.Candidates = append(dispatch.Candidates, string(c.ID))
-	}
-	sort.Strings(dispatch.Candidates)
+	site := s.eng.candSite(ci)
+	dispatch.Candidates = site.shared()
 	notes := []*Uncertainty{dispatch}
 	if ci.Callee.ValueLimit == ir.ValuePartial {
 		// the candidates found are followed, and said not to be all of them
@@ -508,24 +506,35 @@ func (s *state) valueCandidates(cc *callCtx) {
 	}
 	guards := s.valueGuards(ci)
 	var external []string
-	keep := s.specCandidates(ci.Callee)
-	s.noteCandidateParams(ci.Callee)
+	// sel are the places of the candidates that are applied, in the order of ValueCands, when not all of them are
+	sel, narrowed := s.specCandidates(ci.Callee, site)
+	s.noteCandidateParams(site, ci.Callee)
 	var origin *originSet
 	if s.originsOn() && !ci.Callee.ValueElems && len(ci.Args) > 0 {
 		origin = s.originWalk().of(ci.Args[0])
-		if origin != nil && !originHits(origin, cands) {
+	}
+	if origin != nil {
+		if of := site.ofOrigin(origin); len(of) == 0 {
 			origin = nil // none of the candidates: not what the walk knows of
+		} else if narrowed {
+			sel = intersect(of, sel)
+		} else {
+			sel, narrowed = of, true
 		}
 	}
-	for i, c := range cands {
-		if keep != nil && !keep(c) {
-			continue
+	n := len(cands)
+	if narrowed {
+		n = len(sel)
+	}
+	s.eng.candidatesExamined.Add(int64(n))
+	for k := range n {
+		i := k
+		if narrowed {
+			i = sel[k]
 		}
+		c := cands[i]
 		var calledEnv []*originSet
 		if origin != nil {
-			if !originHits(origin, cands[i:i+1]) {
-				continue
-			}
 			calledEnv = origin.envOf(string(c.ID))
 		}
 		if s.spec != nil {
@@ -559,18 +568,6 @@ func (s *state) valueCandidates(cc *callCtx) {
 		kind, detail := externalKind(external, "")
 		s.unmodeled(cc, s.newNote(ci, kind, detail, ""))
 	}
-}
-
-// originHits says whether one of the candidates is among the functions of the origin.
-func originHits(o *originSet, cands []ir.ValueCand) bool {
-	for _, c := range cands {
-		for _, a := range o.alts {
-			if a.id == string(c.ID) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // externalKind tells why a call to a function without a body cannot be

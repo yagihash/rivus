@@ -152,6 +152,10 @@ type Engine struct {
 	// specRuns is how many times a function was analysed with the function values it was given (funcspec.go): counted in
 	// Stats.Reanalyses, so that the scale watch sees the work that grows with the number of callers.
 	specRuns atomic.Int64
+	// candSites holds the table of each call site of a function value (candSite), made once
+	candSites sync.Map // *sg.Instr -> func() *candSite
+	// candidatesExamined and captureScanElems count work that must stay linear (Stats)
+	candidatesExamined, captureScanElems atomic.Int64
 	// specValueApplies is how many summaries a call of a function value applied inside an analysis with function values given
 	// (specCandidates): it grows with the number of callers, not with their square.
 	specValueApplies atomic.Int64
