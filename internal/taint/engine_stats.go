@@ -189,6 +189,9 @@ type Result struct {
 	// (summary.model_stops). Not in the output of the engine: the report makes it.
 	ModelStops []ModelStop `json:"-"`
 	Stats      Stats       `json:"stats"`
+	// Unfinished are the functions that were still to be analysed when a limit of the whole run stopped it
+	// (summary.functions_unfinished). Not in the output of the engine: the report makes it.
+	Unfinished []UnfinishedFunc `json:"-"`
 	// NumericStops is, for each function where a value that would carry taint was dropped because it is a number or a
 	// bool, how many times (summary.numeric_stops). Not in the output of the engine: the report makes it.
 	NumericStops []NumericStopCount `json:"-"`

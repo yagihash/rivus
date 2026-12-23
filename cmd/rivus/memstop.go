@@ -94,7 +94,7 @@ func (s *memoryStop) say(stands bool) {
 		return
 	}
 	stage := s.firedStage()
-	what := "the findings so far are written and the functions not analysed are in the depth_limit notes"
+	what := "the findings so far are written and the functions that were not finished are in summary.functions_unfinished"
 	switch {
 	case stage == stageTaint:
 	case stands:
