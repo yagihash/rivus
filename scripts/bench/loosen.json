@@ -119,5 +119,16 @@
     "to": 28,
     "pr": 1933,
     "reason": "Approved by the user on 2026-12-23: with no write-back of a given function value the analysis of eventloop gets further and older mixing shows (string interpolation, List.add, access path depth 3); the task 01267-steady-barracuda wins it back."
+  },
+  {
+    "file": "axes/go.json",
+    "lang": "go",
+    "program": "alias--set-replace",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1915,
+    "reason": "Approved by the user on 2026-12-23. The object a Go setter puts into a field is now followed to the caller, and the two calls of the control have no order to the alias, so the replaced object is reported too (Dart's row is the same). In exchange the setter fixtures of the axis stop being silent misses, #1915"
   }
 ]
