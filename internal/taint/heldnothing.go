@@ -3,6 +3,7 @@ package taint
 import (
 	"sort"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -10,6 +11,63 @@ import (
 type DroppedGlobal struct {
 	Symbol    string `json:"symbol"`
 	Functions int    `json:"functions"`
+}
+
+// dropsWrite reports whether what is added to the cell is not kept: a cell of a package variable that holds nothing, or of the writer that
+// is made of the value of such a variable (heldBy). A function that itself assigns the variable is the exception: it put there what it
+// writes to (a file of its own), and may read it back, so its cells are kept; they still do not leave it (summarize). The write is
+// recorded, once for the function and the variable, in both cases.
+func (s *state) dropsWrite(l Loc) bool {
+	v := l.Root.V
+	if v == nil {
+		return false
+	}
+	var name string
+	switch {
+	case v.Kind == sg.KGlobal:
+		name = v.Name
+	case l.Path == "": // what the value of the variable holds goes below the path of the interface, not here
+		name = heldBy(v)
+	}
+	if name == "" || !s.eng.rules.HoldsNothing(name) {
+		return false
+	}
+	s.eng.noteHeldNothing(name, s.fn)
+	return !s.assignsGlobal(name)
+}
+
+// heldBy is the package variable whose pointer the interface value v was made of ("" : none). The conversion has a cell of its own, where
+// a write through the interface lands next to the variable's: fmt.Fprintln(os.Stderr, x) writes to both.
+func heldBy(v *sg.Value) string {
+	converted := false
+	for i := 0; i < 4 && v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.IR != nil; i++ {
+		in := v.Instr
+		switch {
+		case in.Op == ir.OpGlobalLoad && converted && pointerLike(v):
+			return in.IR.Global
+		case in.Op == ir.OpConvert && len(in.Args) == 1 && (in.IR.Operator == "make_interface" || in.IR.Operator == "change_interface"):
+			converted = converted || in.IR.Operator == "make_interface"
+			v = in.Args[0]
+		default:
+			return ""
+		}
+	}
+	return ""
+}
+
+// assignsGlobal reports whether the function stores a value into the package variable itself.
+func (s *state) assignsGlobal(name string) bool {
+	if s.assigned == nil {
+		s.assigned = map[string]bool{}
+		for _, b := range s.fn.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op == ir.OpGlobalStore && in.IR != nil {
+					s.assigned[in.IR.Global] = true
+				}
+			}
+		}
+	}
+	return s.assigned[name]
 }
 
 func (e *Engine) noteHeldNothing(name string, fn *sg.Func) {
