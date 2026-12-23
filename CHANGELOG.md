@@ -1,5 +1,23 @@
 # Changelog
 
+## [v0.4.4](https://github.com/yagihash/rivus/compare/v0.4.3...v0.4.4) - 2026-12-23
+
+### Features
+- feat(packs): apply shipped packs that replace a library's bodies by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1962
+- feat(packs): replace OpenTelemetry Go's bodies; findings may change by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1970
+### Bug Fixes
+- fix(dart): copy spread elements; 7 more findings on fixture, bench ±0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1961
+- fix(taint): follow writes through Go field getters (may add findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1964
+- fix(dart): find flows from requests taken out of a Stream (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1965
+- fix(dart): find writes through narrowed type variables (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1968
+- fix(dart): find writes made through another path (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1969
+- fix(dart): follow functions a dependency wraps (may add findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1966
+- fix(taint): assemble findings without unfolding shared path parts by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1971
+- fix(taint): stop at -timeout and -stop-memory while summarizing by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1972
+### Other changes
+- test(bench): raise rivus-bench to v0.63.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1957
+- test(bench): raise rivus-bench to v0.64.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1963
+
 ## Unreleased
 
 ### Bug Fixes
