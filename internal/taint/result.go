@@ -128,7 +128,8 @@ type Uncertainty struct {
 	NarrowedFrom int    `json:"narrowed_from,omitempty"`
 	Basis        string `json:"basis,omitempty"`
 	Func         string `json:"func,omitempty"`
-	// Dependency is true on a depth_limit note of a function that a limit stopped when that function is code of a dependency.
+	// Dependency is true on a depth_limit note of a function that a limit stopped, or that has a call left out over the
+	// candidate limit (deplimit.go), when that function is code of a dependency.
 	Dependency bool        `json:"dependency,omitempty"`
 	Position   ir.Position `json:"position"`
 	Snippet    string      `json:"snippet,omitempty"`
@@ -143,6 +144,8 @@ type Uncertainty struct {
 	Operands []Operand `json:"operands,omitempty"`
 
 	pos ir.Pos
+	// depCandidates is set on the note of a dependency's call that was left out over the candidate limit (deplimit.go).
+	depCandidates int
 	// global and globalPath say which package variable (and which path inside it) a global_var
 	// note is about: the evidence of a finding (Finding.SharedState) is made from them.
 	global     *sg.Value

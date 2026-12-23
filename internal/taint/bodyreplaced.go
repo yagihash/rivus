@@ -38,7 +38,7 @@ func (e *Engine) replacedUnit(ci *sg.Instr) string {
 // the result. The positions count the receiver apart, as the rows of a model do.
 func (e *Engine) replacedRows(ci *sg.Instr) []callRowRef {
 	unit := e.replacedUnit(ci)
-	if unit == "" || e.rules.Calls[ci.Callee.Symbol] {
+	if unit == "" || e.saysCalls(ci) {
 		return nil
 	}
 	recv, args := ci.Recv(), ci.CallArgs()
@@ -87,7 +87,7 @@ func (s *state) replacedCallbacks(cc *callCtx) {
 	ci := cc.in
 	e := s.eng
 	unit := e.replacedUnit(ci)
-	if unit == "" || e.rules.Calls[cc.sym] {
+	if unit == "" || e.rules.Calls[cc.sym] || e.saysCalls(ci) {
 		return
 	}
 	for _, r := range e.replacedRows(ci) {
@@ -155,7 +155,7 @@ func (e *Engine) implMethods(t string) []*sg.Func {
 
 // implFuncs are the methods that the call may call back on the values it is given (for the order of the analysis).
 func (e *Engine) implFuncs(ci *sg.Instr) []*sg.Func {
-	if e.replacedUnit(ci) == "" || e.rules.Calls[ci.Callee.Symbol] {
+	if e.replacedUnit(ci) == "" || e.saysCalls(ci) {
 		return nil
 	}
 	var out []*sg.Func
