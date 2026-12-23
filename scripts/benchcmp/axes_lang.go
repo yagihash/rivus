@@ -48,7 +48,11 @@ func axesLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 			Check:  func(string) error { return nil },
 		}, true, nil
 	case "dart":
-		ws, err := dartWorkspace(bench, filepath.Join(tmp, "dart-axes"), filepath.Join(axesRoot(bench, "dart"), "fixtures"))
+		cache, err := readPubCache(bench)
+		if err != nil {
+			return Lang{}, false, err
+		}
+		ws, err := dartWorkspaceOf(bench, filepath.Join(tmp, "dart-axes"), filepath.Join(axesRoot(bench, "dart"), "fixtures"), dartAxesPubspec(bench), cache.env())
 		if err != nil {
 			return Lang{}, false, err
 		}
@@ -63,7 +67,9 @@ func axesLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 				}
 				return args
 			},
-			Check: func(bench string) error { return checkDart(bench, dartExtractor) },
+			Check:     func(bench string) error { return checkDart(bench, dartExtractor) },
+			Env:       cache.env(),
+			NeedsDeps: cache.needs,
 		}, true, nil
 	case "rust":
 		ws, err := rustWorkspace(bench, filepath.Join(tmp, "rust-axes"), filepath.Join(axesRoot(bench, "rust"), "fixtures"))
