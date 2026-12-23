@@ -359,6 +359,8 @@ func TestSelfAnalysisConverges(t *testing.T) {
 			"budget":           taint.DefaultOptions().Budget,
 			"budget_exhausted": rep.Stats["budget_exhausted"], "budget_funcs": cut,
 			"adds_max_single_run": rep.Stats["adds_max_single_run"],
+			// the work of the whole run: the largest single analysis can fall while the total rises
+			"adds_total": rep.Stats["adds_total"], "reanalyses": rep.Stats["reanalyses"], "cell_paths_total": rep.Stats["cell_paths_total"],
 		})
 		if err == nil {
 			err = os.MkdirAll(filepath.Dir(path), 0o755)
