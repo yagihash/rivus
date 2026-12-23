@@ -213,7 +213,7 @@ func (e *Engine) Run() *Result {
 						}
 						for i, fn := range todo {
 							if results[i] == nil {
-								e.dirty[fn] = true // not computed: it is still to be analysed (unfinished)
+								e.markDirty(fn) // not computed: it is still to be analysed (unfinished)
 								continue
 							}
 							if e.commit(fn, results[i], callers) {
