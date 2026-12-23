@@ -12,9 +12,10 @@
 # (c.echo.Filesystem, by default the os's, which takes any path).
 #
 # Not sinks, on purpose: String (it writes text/plain; charset=UTF-8, context.go String -> Blob(MIMETextPlainCharsetUTF8)),
-# JSON, JSONBlob, XML, XMLBlob (they say their Content-Type), JSONP and JSONPBlob (the callback is checked to be an
-# identifier path: isValidJSONPCallback), FileFS (an fs.FS opens no path with ".."), Stream (a reader; the Content-Type is
-# given: not written yet). Not modelled: the key-value store (Get, Set: what a middleware stored), Response() and its
+# JSON, JSONBlob, XML, XMLBlob (they say their Content-Type), JSONP and JSONPBlob (application/javascript; from v4.16.0
+# the callback is checked to be an identifier path, isValidJSONPCallback; before it the callback is written as it is, and
+# this is not reported), FileFS (an fs.FS opens no path with ".."), Stream (a reader; the Content-Type is given: not
+# written yet). Not modelled: the key-value store (Get, Set: what a middleware stored), Response() and its
 # Writer (the response's writer is written by the program: not written yet).
 #
 # echo.Context is an interface: the rows are on its methods.
