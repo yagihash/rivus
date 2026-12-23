@@ -22,6 +22,8 @@ import (
 func source() string { return "" }
 func sink(tag, s string) {}
 func raw(s string) {}
+func sinkOne(s string) {}
+func sinkTwo(a, b string) {}
 func keep(s string) {}
 
 type Flower interface{ flow(s string) string }
@@ -119,6 +121,7 @@ func value(c Flower) {
 	f := c.flow
 	sink("method value", f(source()))
 }
+func runNamed(c Runner) { c.run(source(), sinkOne) }
 func wrapper(c Valuer) { sink("wrapper", c.val(source())) }
 
 func main() {
@@ -138,6 +141,7 @@ func main() {
 	clean(CleanImpl{})
 	value(&FlowImpl{})
 	wrapper(&ValImpl{})
+	runNamed(RunImpl{})
 	gen.Use(gen.Impl{})
 }
 `
@@ -152,11 +156,20 @@ type Impl struct{}
 
 func (Impl) Gen(s string) string { return s }
 
+type Quieter interface{ Quiet(s string, f func(string, string)) }
+type Quiet struct{}
+
+func (Quiet) Quiet(s string, f func(string, string)) {}
+
 func Use(c Gen) {}
 `
 
 const implRowsGenUse = `
 func generated(c gen.Gen) { sink("package", c.Gen(source())) }
+func quietNamed(c gen.Quieter) { c.Quiet(source(), sinkTwo) }
+func quietClosure(c gen.Quieter) {
+	c.Quiet(source(), func(a, b string) { sinkTwo(a, b) })
+}
 `
 
 const implRowsRules = `
@@ -165,6 +178,8 @@ sources:
   - {kind: call_result, symbol: "(example.com/ir.ReadImpl).read", labels: [user_input]}
 sinks:
   - {symbol: example.com/ir.sink, args: [1], category: command}
+  - {symbol: example.com/ir.sinkOne, args: [0], category: command}
+  - {symbol: example.com/ir.sinkTwo, args: [0, 1], category: command}
   - {symbol: "(example.com/ir.SinkImpl).drop", args: [0], category: command}
 propagators:
   - {symbol: "(*example.com/ir.FlowImpl).flow", flows: [{from: arg0, to: result}]}
@@ -180,6 +195,7 @@ propagators:
   - {symbol: "(example.com/ir.ReadImpl).read", pure: true}
   - {symbol: "(example.com/ir.ValImpl).val", flows: [{from: arg0, to: result}]}
   - {symbol: "(example.com/ir/gen.Impl).Gen", flows: [{from: arg0, to: result}]}
+  - {symbol: "(example.com/ir/gen.Quiet).Quiet", calls: [{fn: arg1, with: []}]}
 sanitizers:
   - {symbol: "(example.com/ir.CleanImpl).clean", drops: [user_input]}
 body_replaced_types:
@@ -190,7 +206,7 @@ func implRowsDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "go.mod"), "module example.com/ir\n\ngo 1.21\n")
-	write(t, filepath.Join(dir, "main.go"), strings.Replace(implRowsGo, "gen.Use(gen.Impl{})", "generated(gen.Impl{})", 1)+implRowsGenUse)
+	write(t, filepath.Join(dir, "main.go"), strings.Replace(implRowsGo, "gen.Use(gen.Impl{})", "generated(gen.Impl{})\n\tquietNamed(gen.Quiet{})\n\tquietClosure(gen.Quiet{})", 1)+implRowsGenUse)
 	write(t, filepath.Join(dir, "gen", "gen.go"), implRowsGen)
 	return dir
 }
@@ -223,6 +239,26 @@ func implRowsFindings(t *testing.T, dir, rules string) ([]string, report.Report)
 	return tags, rep
 }
 
+// checkSinksListed checks that `rivus sites` lists a sink where analyze reports one.
+func checkSinksListed(t *testing.T, name string, rep report.Report, listed []byte) {
+	t.Helper()
+	var out sitesOutput
+	if err := json.Unmarshal(listed, &out); err != nil {
+		t.Fatalf("%v\n%s", err, listed)
+	}
+	sinks := map[string]bool{}
+	for _, s := range out.Sites {
+		if s.Role == "sink" {
+			sinks[s.Func+"\n"+s.Snippet] = true
+		}
+	}
+	for _, f := range rep.Findings {
+		if !sinks[f.Sink.Func+"\n"+f.Sink.Snippet] {
+			t.Errorf("%s: sites lists no sink at %s: %s", name, f.Sink.Func, f.Sink.Snippet)
+		}
+	}
+}
+
 // A row of an implementation whose body was left out stands for it in a call through an interface too, whichever way the
 // body was left out. An implementation that keeps its body is read, and the findings of the two are joined.
 func TestRowsOfImplementationsApplyToCallsThroughInterfaces(t *testing.T) {
@@ -231,6 +267,7 @@ func TestRowsOfImplementationsApplyToCallsThroughInterfaces(t *testing.T) {
 	want := []string{
 		"calls", "flows",
 		"func drop(c Sinker)   { c.drop(source()) }", // the sink of the row of the implementation, at the call
+		"func runNamed(c Runner) { c.run(source(), sinkOne) }",
 		"half", "method value", "mixed", "other", "package", "part", "put", "source", "wrapper",
 	}
 	for name, rules := range map[string]string{
@@ -259,6 +296,7 @@ body_replaced_packages:
 			want = slices.Sorted(slices.Values(append(slices.Clone(want), "sanitizer")))
 		}
 		got, rep := implRowsFindings(t, dir, rules)
+		checkSinksListed(t, name, rep, runIn(t, binary, dir, nil, "sites", "-rules", writeTemp(t, rules), "-no-project-rules", "./..."))
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: findings %q, want %q", name, got, want)
 		}
@@ -298,7 +336,7 @@ func TestRowsOfImplementationsApplyToCallsThroughDartAbstractClasses(t *testing.
 		got = append(got, fn)
 	}
 	slices.Sort(got)
-	want := []string{"drop", "flows", "half", "mixed", "put", "read", "run$1", "tearOff"}
+	want := []string{"drop", "flows", "half", "mixed", "put", "read", "run$1", "runNamed", "tearOff"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings %q, want %q", got, want)
 	}
@@ -312,6 +350,9 @@ func TestRowsOfImplementationsApplyToCallsThroughDartAbstractClasses(t *testing.
 	if len(guessed) != 1 || !strings.Contains(guessed[0], "#HalfBare.half") || strings.Contains(guessed[0], "HalfRow") {
 		t.Errorf("guesses %q", guessed)
 	}
+	fix := dartFixture(t, "implrows")
+	listed := runIn(t, binary, fix.dir, nil, "sites", "-ir", fix.ir, "-rules", filepath.Join(fix.dir, "rules.yaml"))
+	checkSinksListed(t, "dart", rep, listed)
 	if res := driftDart(t, "implrows"); len(res.Violations) != 0 || res.Calls == 0 {
 		t.Errorf("index and analyze drift: %+v, %d calls", res.Violations, res.Calls)
 	}
@@ -333,6 +374,8 @@ fn sink_gen(_s: String) {}
 fn sink_one(_s: String) {}
 fn sink_val(_s: String) {}
 fn sink_direct(_s: String) {}
+fn sink_quiet(_s: String) {}
+fn sink_run(_s: String) {}
 
 trait T {
     fn flow(&self, s: String) -> String;
@@ -369,6 +412,22 @@ impl One for O {
     }
 }
 
+trait R {
+    fn quiet(&self, s: String, f: fn(String));
+    fn run(&self, s: String, f: fn(String));
+}
+struct C;
+impl R for C {
+    fn quiet(&self, _s: String, _f: fn(String)) {}
+    fn run(&self, _s: String, _f: fn(String)) {}
+}
+fn quiet_named() {
+    C.quiet(source(), sink_quiet);
+}
+fn run_named() {
+    C.run(source(), sink_run);
+}
+
 fn dynamic(t: &dyn T) {
     sink_flow(t.flow(source()));
 }
@@ -398,6 +457,8 @@ fn main() {
     one(&O);
     value(&A);
     direct();
+    quiet_named();
+    run_named();
 }
 `)
 	p := filepath.Join(t.TempDir(), "r.yaml")
@@ -412,11 +473,15 @@ sinks:
   - {symbol: "rt::sink_one", args: [0], category: command}
   - {symbol: "rt::sink_val", args: [0], category: command}
   - {symbol: "rt::sink_direct", args: [0], category: command}
+  - {symbol: "rt::sink_quiet", args: [0], category: command}
+  - {symbol: "rt::sink_run", args: [0], category: command}
 propagators:
   - {symbol: "<rt::A as rt::T>::flow", flows: [{from: arg0, to: result}]}
   - {symbol: "<rt::B as rt::P>::pure", pure: true}
   - {symbol: "<rt::B2 as rt::P>::pure", pure: true}
   - {symbol: "<rt::O as rt::One>::one", pure: true}
+  - {symbol: "<rt::C as rt::R>::quiet", calls: [{fn: arg2, with: []}]}
+  - {symbol: "<rt::C as rt::R>::run", calls: [{fn: arg2, with: [arg1]}]}
 `)
 	args := []string{"analyze", "-lang", "rust", "-rules", p, "-no-project-rules", "-yes", "-rust-extractor", bin}
 	if runtime.GOOS != "darwin" {
@@ -435,7 +500,8 @@ propagators:
 	got = slices.Compact(got)
 	// Every row but that of A::flow says that nothing comes back. The call of the function value writes the receiver as
 	// an argument, so arg0 of the row is the receiver there, as in any call in that form, and nothing comes back either.
-	if want := []string{"rt::dynamic"}; !slices.Equal(got, want) {
+	// the sink of a function given by name is at the call that is given it
+	if want := []string{"rt::dynamic", "rt::run_named"}; !slices.Equal(got, want) {
 		t.Errorf("findings %q, want %q", got, want)
 	}
 	for _, u := range rep.Uncertainties {

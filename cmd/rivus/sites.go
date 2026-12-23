@@ -68,6 +68,7 @@ func runSites(args []string) error {
 	src := l.source()
 	canonicalizeRules(rules, src)
 	expandSubtypes(rules, src)
+	noteLeftOutBodies(src, rules)
 	res := sites.Enumerate(src, l.texts, rules)
 	out := sitesOutput{SchemaVersion: "rivus.sites/1", Target: o.target(*irFile != ""), LoadErrors: l.loadErrors(), Sites: []*sites.Site{}, SkippedLanguages: o.skipped}
 	for _, s := range res.Sites {

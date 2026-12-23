@@ -18,6 +18,39 @@ func (r *Rules) NoteLeftOut(id, name string) {
 	r.leftOut[id] = name
 }
 
+// LeftOut reports whether the function of the ID was noted as left out (NoteLeftOut). A list of sites keeps such a
+// function in the program, and reads it as one that has no body.
+func (r *Rules) LeftOut(id string) bool {
+	if r == nil {
+		return false
+	}
+	_, ok := r.leftOut[id]
+	return ok
+}
+
+// SaysCalls reports whether rows say what a call of the method sym does with the functions it is given, so that nothing
+// is assumed about them: the method has a row of calls, or the call goes through a method with no row (through) and every
+// implementation without a body that it may reach, one at least, has a row of calls.
+func (r *Rules) SaysCalls(sym string, through bool, candidates []ir.FuncID, hasBody func(ir.FuncID) bool) bool {
+	if r.Calls[sym] {
+		return true
+	}
+	if !through || r.HasModel(sym) {
+		return false
+	}
+	bodyless := 0
+	for _, id := range candidates {
+		if hasBody(id) {
+			continue
+		}
+		if name := r.ImplRow(string(id)); name == "" || !r.Calls[name] {
+			return false
+		}
+		bodyless++
+	}
+	return bodyless > 0
+}
+
 // ImplRow is the name of the rows that stand for the implementation of the ID of a call through an interface, or "" when
 // no rule left its body out or no row says what it does (a row of sinks alone says nothing of what a call returns).
 // The caller has seen that the program has no body for it.

@@ -65,13 +65,22 @@ func (e *Engine) implCallRows(ci *sg.Instr) []callRowRef {
 	if !ci.ThroughMethod() {
 		return nil
 	}
-	ids := ci.Candidates
-	if ci.StaticID != "" {
-		ids = []ir.FuncID{ci.StaticID}
-	}
 	var out []callRowRef
-	for _, name := range e.rules.ImplCallNames(ci.Callee.Symbol, ids) {
+	for _, name := range e.rules.ImplCallNames(ci.Callee.Symbol, implIDs(ci)) {
 		out = append(out, e.callRowsOf(name)...)
 	}
 	return out
+}
+
+// implIDs are the functions that a call through a method may run.
+func implIDs(ci *sg.Instr) []ir.FuncID {
+	if ci.StaticID != "" {
+		return []ir.FuncID{ci.StaticID}
+	}
+	return ci.Candidates
+}
+
+// saysCalls reports whether rows say what the call does with the functions it is given (model.Rules.SaysCalls).
+func (e *Engine) saysCalls(ci *sg.Instr) bool {
+	return e.rules.SaysCalls(ci.Callee.Symbol, ci.ThroughMethod(), implIDs(ci), func(id ir.FuncID) bool { return e.prog.ByID[string(id)] != nil })
 }

@@ -126,6 +126,26 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 	return res
 }
 
+// noteLeftOutBodies records the functions that the declarations and the rows with replaces_bodies leave out
+// (dropReplacedBodies, dropRowReplacedBodies) and drops none: `rivus sites` lists the sites in their bodies, and a call
+// of one takes its rows as in analyze.
+func noteLeftOutBodies(src ir.Source, rules *model.Rules) {
+	if src == nil {
+		return
+	}
+	cover := newDeclarationCover(rules)
+	_, rowDropped := rowReplacedFunctions(src, rules)
+	for i, n := 0, src.Len(); i < n; i++ {
+		h := src.Head(i)
+		if h.Gone {
+			continue
+		}
+		if _, leftOut := cover.function(h); leftOut || rowDropped[h.ID] {
+			rules.NoteLeftOut(string(h.ID), ruleName(h))
+		}
+	}
+}
+
 // declarationCover says which declarations of packages and types name a function, and whether they take its body out.
 type declarationCover struct {
 	rules *model.Rules

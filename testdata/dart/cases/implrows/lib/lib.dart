@@ -1,6 +1,7 @@
 // Every case calls a method through an abstract class and hands what comes back to sink under the name of the case.
 String source() => '';
 void sink(String tag, String s) {}
+void sinkOne(String s) {}
 
 abstract class Flower {
   String flow(String s);
@@ -80,6 +81,18 @@ class ReadImpl extends Reader {
   String read() => '';
 }
 
+// The functions are given by name: the row of calls of the implementation says whether they are called.
+abstract class Quiet {
+  void quiet(String s, void Function(String) f);
+}
+
+class QuietImpl extends Quiet {
+  void quiet(String s, void Function(String) f) {}
+}
+
+void quietNamed(Quiet c) => c.quiet(source(), sinkOne);
+void runNamed(Runner c) => c.run(source(), sinkOne);
+
 void flows(Flower c) => sink('flows', c.flow(source()));
 void pure(Purer c) => sink('pure', c.pure(source()));
 void put(Box c) {
@@ -109,4 +122,6 @@ void main() {
   run(RunImpl());
   read(ReadImpl());
   tearOff(FlowImpl());
+  quietNamed(QuietImpl());
+  runNamed(RunImpl());
 }

@@ -15,6 +15,9 @@ sinks:
   - symbol: package:implrows/lib.dart#SinkImpl.drop
     args: [0]
     category: test
+  - symbol: package:implrows/lib.dart#sinkOne
+    args: [0]
+    category: test
 
 propagators:
   - {symbol: "package:implrows/lib.dart#FlowImpl.flow", flows: [{from: arg0, to: result}]}
@@ -25,6 +28,7 @@ propagators:
   - {symbol: "package:implrows/lib.dart#SinkImpl.drop", pure: true}
   - {symbol: "package:implrows/lib.dart#RunImpl.run", calls: [{fn: arg1, with: [arg0]}]}
   - {symbol: "package:implrows/lib.dart#ReadImpl.read", pure: true}
+  - {symbol: "package:implrows/lib.dart#QuietImpl.quiet", calls: [{fn: arg1, with: []}]}
 
 body_replaced_types:
   - {type: "package:implrows/lib.dart#HalfBare", own_code: true, reason: "no row: a call of it stays guessed"}
