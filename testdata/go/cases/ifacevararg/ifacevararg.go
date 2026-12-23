@@ -99,3 +99,55 @@ func OtherPosition() {
 	first(lib.Source(), &x, &y) // @source(position)
 	lib.Sink(x)                 // @sink(position)
 }
+
+// the other ways to write through the asserted pointer: a callee, a field, an element of an array
+
+func set(p *string, s string) { *p = s }
+
+func passed(s string, v ...any) { set(v[0].(*string), s) }
+
+func Passed() {
+	var x, other string
+	passed(lib.Source(), &x) // @source(passed)
+	lib.Sink(x)              // @sink(passed)
+	lib.Sink(other)
+}
+
+type box struct{ v string }
+
+func field(s string, v ...any) { v[0].(*box).v = s }
+
+func Field() {
+	var b box
+	field(lib.Source(), &b) // @source(field)
+	lib.Sink(b.v)           // @sink(field)
+}
+
+func array(s string, v ...any) { v[0].(*[2]string)[0] = s }
+
+func Array() {
+	var a [2]string
+	array(lib.Source(), &a) // @source(array)
+	lib.Sink(a[0])          // @sink(array)
+}
+
+func decodeAsserted(s string, v ...any) { json.Unmarshal([]byte(s), v[0].(*string)) }
+
+func DecodeAsserted() {
+	var x string
+	decodeAsserted(lib.Source(), &x) // @source(asserted)
+	lib.Sink(x)                      // @sink(asserted)
+}
+
+func switched(s string, v ...any) {
+	switch p := v[0].(type) {
+	case *string:
+		*p = s
+	}
+}
+
+func Switched() {
+	var x string
+	switched(lib.Source(), &x) // @source(switched)
+	lib.Sink(x)                // @sink(switched)
+}

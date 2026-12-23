@@ -69,7 +69,7 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 	}
 	var out []Loc
 	for _, p := range ptrs {
-		for _, l := range s.locs(p) {
+		for _, l := range s.writeLocs(p) {
 			out = append(out, Loc{l.Root, l.Path + path})
 		}
 	}

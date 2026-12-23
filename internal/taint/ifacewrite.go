@@ -1,12 +1,68 @@
 package taint
 
 import (
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// The places that a model writes through an operand which holds its pointers in a container: what is in the container was
-// put there as an interface, so the pointer is not an operand of the call (`json.Unmarshal(b, dst[0])`,
-// `fmt.Sscanf(s, "%s", dst...)` with a dst that is not made here).
+// The places that are written through a pointer which is held in a container of interfaces: what is in the container was
+// put there as an interface, so where the pointer points to is known only at the slot it was loaded from
+// (`*(v[0].(*string)) = s`, `json.Unmarshal(b, dst[0])`, `fmt.Sscanf(s, "%s", dst...)` with a dst that is not made here).
+//
+// They are added where something is written, never to the locations of the value (locs): a read through every asserted
+// value would carry these cells into the summaries and cost much work for nothing that a write needs.
+
+// writeLocs are the places that writing through the pointer v writes.
+func (s *state) writeLocs(v *sg.Value) []Loc {
+	out := s.locs(v)
+	direct, alias := s.assertedPointees(v)
+	if len(direct) == 0 && len(alias) == 0 {
+		return out
+	}
+	return append(append(append([]Loc(nil), out...), direct...), alias...)
+}
+
+// writeAlias is ptrAliasLocs with the places that writeLocs adds only because of ptrAlias.
+func (s *state) writeAlias(v *sg.Value) map[Loc]bool {
+	out := s.ptrAliasLocs(v)
+	_, alias := s.assertedPointees(v)
+	for _, l := range alias {
+		if out == nil {
+			out = map[Loc]bool{}
+		}
+		out[l] = true
+	}
+	return out
+}
+
+// assertedPointees is where v points to when it is a pointer asserted out of an interface that was loaded from a
+// container or a struct, through copies, conversions and φ: the cells of the slot, and what ptrAlias says of the slot.
+func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
+	var seen map[*sg.Value]bool
+	var walk func(v *sg.Value, depth int)
+	walk = func(v *sg.Value, depth int) {
+		if v == nil || v.Kind != sg.KResult || v.Instr == nil || depth > 8 || !pointerLike(v) || seen[v] {
+			return
+		}
+		in := v.Instr
+		switch in.Op {
+		case ir.OpTypeAssert:
+			slots := s.ifaceSlots(in.Args[0])
+			direct = append(direct, suffix(slots, "*")...)
+			alias = append(alias, s.elemPointees(slots)...)
+		case ir.OpCopy, ir.OpConvert, sg.OpPhi:
+			if seen == nil {
+				seen = map[*sg.Value]bool{}
+			}
+			seen[v] = true
+			for _, a := range in.Args {
+				walk(a, depth+1)
+			}
+		}
+	}
+	walk(v, 0)
+	return direct, alias
+}
 
 // loadedPointees is where the pointers point to that an interface value was loaded with, out of a container or a struct.
 func (s *state) loadedPointees(v *sg.Value) []Loc {

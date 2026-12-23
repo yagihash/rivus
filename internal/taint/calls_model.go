@@ -511,7 +511,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			dsts = s.varargDests(cc, to)
 		} else {
 			for _, v := range s.selectVals(cc, to) {
-				here := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)
+				here := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
 				if fl.Channel {
 					here = s.writeThroughHandle(here)
 				}

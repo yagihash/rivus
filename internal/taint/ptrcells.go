@@ -513,11 +513,6 @@ func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg
 		for _, e := range in.Args {
 			s.splitAlias(e, alias, direct, seen)
 		}
-	case in.Op == ir.OpTypeAssert && pointerLike(v) && len(s.ifaceSlots(in.Args[0])) > 0:
-		slots := s.ifaceSlots(in.Args[0])
-		add(direct, suffix(s.locs(in.Args[0]), "*"))
-		add(direct, suffix(slots, "*"))
-		add(alias, s.elemPointees(slots))
 	case in.Op == ir.OpFieldLoad && pointerLike(v):
 		slots := suffix(s.locs(in.Args[0]), in.IR.Field)
 		add(direct, suffix(slots, "*"))
