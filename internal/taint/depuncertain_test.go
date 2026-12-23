@@ -11,7 +11,7 @@ import (
 
 // The state of a function of a dependency holds no uncertainty: collect leaves the states of the dependencies out
 // of the output, so what they hold is never read. The result of the functions of the project is the same.
-// The exception is the note of a call left out over the candidate limit, which is held and read (deplimit.go).
+// The exceptions are the notes of a call left out over a limit on function values, which are held and read (deplimit.go).
 func TestStateOfADependencyFunctionHoldsNoUncertainty(t *testing.T) {
 	run := func(dep func(fn *sg.Func) bool) (*Engine, *Result) {
 		prog := loadIR(t, testutil.Testdata(), "./cases/uncertain/...")

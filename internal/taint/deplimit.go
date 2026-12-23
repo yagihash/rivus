@@ -1,8 +1,9 @@
 package taint
 
-// Uncertainties of a dependency are not in the output (newNote). One of them is: a call of a function value that was not
-// followed because more functions reach it than rivus keeps. The project passes those functions, and without the note
-// their flows are missing with nothing said. It is told once for each function of a dependency that has such a call.
+// Uncertainties of a dependency are not in the output (newNote). Two of them are: a call of a function value that was not
+// followed because more functions reach it than rivus keeps, and (Dart) one that was not followed because its callers
+// were not followed far enough. The project passes those functions, and without the note their flows are missing with
+// nothing said. Each is told once for each function of a dependency that has such a call.
 
 import (
 	"sort"
@@ -20,8 +21,22 @@ func (s *state) keepDepLimit(n *Uncertainty, found int) {
 	s.uncertain = append(s.uncertain, n)
 }
 
-// depLimits collects those notes: the function of the dependency -> its call places -> the number of functions there.
-type depLimits map[string]*depLimit
+// keepDepCallers is keepDepLimit for the note of a call whose callers were not followed far enough. It is kept for Dart only.
+func (s *state) keepDepCallers(n *Uncertainty) {
+	if !s.inDep() || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
+		return
+	}
+	n.depCallers = true
+	s.uncertain = append(s.uncertain, n)
+}
+
+// depLimits collects those notes: the function of the dependency and the limit -> its call places.
+type depLimits map[depLimitKey]*depLimit
+
+type depLimitKey struct {
+	fn      string
+	callers bool // the limit on the callers, not the one on the number of candidates
+}
 
 type depLimit struct {
 	first *Uncertainty // the note at the smallest place, so that the order of the work does not matter
@@ -31,13 +46,14 @@ type depLimit struct {
 
 func (d depLimits) add(s *state) {
 	for _, u := range s.uncertain {
-		if u.depCandidates == 0 {
+		if u.depCandidates == 0 && !u.depCallers {
 			continue
 		}
-		l := d[u.Func]
+		k := depLimitKey{u.Func, u.depCallers}
+		l := d[k]
 		if l == nil {
 			l = &depLimit{first: u, sites: map[string]bool{}}
-			d[u.Func] = l
+			d[k] = l
 		}
 		if posBefore(u.pos, l.first.pos) {
 			l.first = u
@@ -47,22 +63,34 @@ func (d depLimits) add(s *state) {
 	}
 }
 
-// notes are the uncertainties of the output, one for each function, in the order of the functions.
+// notes are the uncertainties of the output, one for each function and limit, in the order of the functions.
 func (d depLimits) notes(e *Engine) []*Uncertainty {
-	funcs := make([]string, 0, len(d))
-	for f := range d {
-		funcs = append(funcs, f)
+	keys := make([]depLimitKey, 0, len(d))
+	for k := range d {
+		keys = append(keys, k)
 	}
-	sort.Strings(funcs)
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].fn != keys[j].fn {
+			return keys[i].fn < keys[j].fn
+		}
+		return !keys[i].callers && keys[j].callers
+	})
 	var out []*Uncertainty
-	for _, f := range funcs {
-		l := d[f]
+	for _, k := range keys {
+		l := d[k]
 		u := *l.first
 		u.Dependency = true
-		u.Detail = "candidate_limit: " + f + ", a function of a dependency, calls a function value that " + itoa(l.most) +
-			" functions are passed to, more than the " + itoa(ir.ValueEnumerateMost) + " that rivus keeps; none of them is followed (rivus' limit, not the code's)"
+		number := ""
+		if k.callers {
+			u.Detail = "caller_depth_limit: " + k.fn + ", a function of a dependency, calls a function value whose callers were followed " +
+				"3 calls up and no function was found; what is passed from further up is not followed (rivus' limit, not the code's)"
+		} else {
+			u.Detail = "candidate_limit: " + k.fn + ", a function of a dependency, calls a function value that " + itoa(l.most) +
+				" functions are passed to, more than the " + itoa(ir.ValueEnumerateMost) + " that rivus keeps; none of them is followed (rivus' limit, not the code's)"
+			number = "the number is the largest and "
+		}
 		if n := len(l.sites); n > 1 {
-			u.Detail += " [" + itoa(n) + " such calls in the function; the number is the largest and the place is the first]"
+			u.Detail += " [" + itoa(n) + " such calls in the function; " + number + "the place is the first]"
 		}
 		e.fill(&u)
 		out = append(out, &u)
