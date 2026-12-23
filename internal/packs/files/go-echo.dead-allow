@@ -1,0 +1,10 @@
+# The rows of go-echo.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+(github.com/labstack/echo/v4.Context).Attachment | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go
+(github.com/labstack/echo/v4.Context).Blob | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go
+(github.com/labstack/echo/v4.Context).File | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go
+(github.com/labstack/echo/v4.Context).HTML | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go
+(github.com/labstack/echo/v4.Context).HTMLBlob | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go
+(github.com/labstack/echo/v4.Context).Inline | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go
+(github.com/labstack/echo/v4.Context).ParamNames | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go
+(github.com/labstack/echo/v4.Context).Path | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go
+(github.com/labstack/echo/v4.Context).Redirect | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go
