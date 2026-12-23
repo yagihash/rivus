@@ -51,7 +51,7 @@ sources:
     symbol: example.com/app/web.Handle
     params: [1]
     labels: [user_input]
-  # every argument of a function that takes a value of this type is a source (Dart: also what an `await for` receives of this type)
+  # every argument of a function that takes a value of this type is a source (Dart: also what is received of this type from a `Stream`: `await for`, `first`, `toList`, ...)
   - kind: param_type
     type: "*net/http.Request"
     labels: [user_input]
