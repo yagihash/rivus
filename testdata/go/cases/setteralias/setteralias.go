@@ -1,6 +1,7 @@
 // Package setteralias: a setter puts a pointer it was given into a field of another object it was given, and the caller writes through
-// that field: the write is to the object that was given. A constructor, a setter that only calls a setter, and a setter given what a
-// global pointer variable points to are not followed.
+// that field: the write is to the object that was given. A constructor, a setter that only calls a setter, a setter given what a
+// global pointer variable points to, a store into an element of a list or a map that is itself the parameter, and a pointer put
+// into an interface field are not followed.
 package setteralias
 
 import "example.com/cases/lib"
@@ -123,4 +124,61 @@ func Sentinel() {
 	b.set(&O{})
 	b.o.val = lib.Source()
 	lib.Sink(empty.val) // @sink(none)
+}
+
+func putList(l []*O, o *O) { l[0] = o }
+
+// Missed: an element of a parameter that is itself the list is not followed.
+func ListParameter() {
+	o, l := &O{}, make([]*O, 1)
+	putList(l, o)
+	l[0].val = lib.Source()
+	lib.Sink(o.val) // @sink(none)
+}
+
+func putMap(m map[string]*O, o *O) { m["k"] = o }
+
+// Missed: nor is one of a map.
+func MapParameter() {
+	o, m := &O{}, map[string]*O{}
+	putMap(m, o)
+	m["k"].val = lib.Source()
+	lib.Sink(o.val) // @sink(none)
+}
+
+type List []*O
+
+func (l *List) put(o *O) { (*l)[0] = o }
+
+// Missed: nor one of a list that the parameter points to.
+func ListPointer() {
+	o, l := &O{}, make(List, 1)
+	l.put(o)
+	l[0].val = lib.Source()
+	lib.Sink(o.val) // @sink(none)
+}
+
+type W interface{ Put(string) }
+
+func (o *O) Put(s string) { o.val = s }
+
+type IW struct{ w W }
+
+func (i *IW) set(o *O) { i.w = o }
+
+// Missed: a pointer put into an interface field is not followed.
+func InterfaceField() {
+	o, i := &O{}, &IW{}
+	i.set(o)
+	i.w.Put(lib.Source())
+	lib.Sink(o.val) // @sink(none)
+}
+
+// The object in the interface field was replaced before the write: no flow.
+func InterfaceReplaced() {
+	o, x, i := &O{}, &O{}, &IW{}
+	i.set(o)
+	i.set(x)
+	i.w.Put(lib.Source())
+	lib.Sink(o.val) // @sink(none)
 }

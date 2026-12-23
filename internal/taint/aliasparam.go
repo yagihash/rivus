@@ -18,29 +18,31 @@ func (s *state) paramStoreAliases() []AliasOut {
 		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
 			continue
 		}
-		stored := []*sg.Value{storedValue(in)}
-		if !pointerLike(stored[0]) {
-			stored = ifacePointers(stored[0])
+		// a pointer that is put into an interface value is left out: a write through it is applied with no pointer_alias note
+		// (ifaceTargets), also after the field was given another object
+		v := storedValue(in)
+		if !pointerLike(v) || v.Kind != sg.KParam {
+			continue
 		}
-		for _, v := range stored {
-			if v.Kind != sg.KParam {
+		param, ok := s.paramRoot[own(v)]
+		if !ok {
+			continue
+		}
+		for _, slot := range s.slotsOf(in) {
+			into, ok := s.paramRoot[slot.Root]
+			if !ok || into == param || slot.Root.V.Kind != sg.KParam || slot.Path == "" || elementOfParam(slot.Path) {
 				continue
 			}
-			param, ok := s.paramRoot[own(v)]
-			if !ok {
-				continue
-			}
-			for _, slot := range s.slotsOf(in) {
-				into, ok := s.paramRoot[slot.Root]
-				// a field of the other parameter: not an element of a parameter that is itself the list or the map
-				if !ok || into == param || slot.Root.V.Kind != sg.KParam || slot.Path == "" || strings.HasPrefix(slot.Path, "[") {
-					continue
-				}
-				out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param})
-			}
+			out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param})
 		}
 	}
 	return out
+}
+
+// elementOfParam says whether the path below a parameter is an element of the list or the map that the parameter is, or points
+// to: not a field of it. An alias at it would be one for every element, a flow from one element to another.
+func elementOfParam(path string) bool {
+	return strings.HasPrefix(path, "/[") || strings.HasPrefix(path, "/*/[")
 }
 
 // sentinelTarget says whether t, an argument that a Go setter stores, is what a pointer variable of a package points to (`b.set(G)`
