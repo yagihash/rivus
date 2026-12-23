@@ -1,0 +1,26 @@
+# Rules of the aliasmethod fixture: every row says that the result is the same storage as an argument (or the receiver).
+ruleset: rivus/dart-aliasmethod@1
+
+sources:
+  - symbol: package:aliasmethod/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:aliasmethod/lib.dart#sink
+    category: test
+
+propagators:
+  - symbol: package:aliasmethod/lib.dart#Keeper.keep
+    flows: [{from: arg0, to: result, alias: true}]
+  - symbol: package:aliasmethod/lib.dart#Keeper.second
+    flows: [{from: arg1, to: result, alias: true}]
+  - symbol: package:aliasmethod/lib.dart#Keeper.view
+    flows: [{from: "arg0[]", to: result, alias: true}]
+  - symbol: package:aliasmethod/lib.dart#Keeper.keepStatic
+    flows: [{from: arg0, to: result, alias: true}]
+  - symbol: package:aliasmethod/lib.dart#KeeperI.keepI
+    flows: [{from: arg0, to: result, alias: true}]
+  - symbol: package:aliasmethod/lib.dart#Pocket.self
+    flows: [{from: recv, to: result, alias: true}]
+  - symbol: package:aliasmethod/lib.dart#keepPocket
+    flows: [{from: arg0, to: result, alias: true}]

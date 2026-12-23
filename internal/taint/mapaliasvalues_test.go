@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -33,7 +34,7 @@ func TestMapAliasCellFollowsTheModel(t *testing.T) {
 // so a Vec argument says nothing about the keys that a write through values_mut or get_mut reaches.
 func TestValuesAliasOfANonMapIsNoMapAlias(t *testing.T) {
 	s := &state{
-		eng: &Engine{aliasValueCells: map[string]bool{"lib::Table::vals": true}, aliasArgs: map[string]int{"lib::Table::vals": 0}},
+		eng: &Engine{aliasValueCells: map[string]bool{"lib::Table::vals": true}, aliasArgs: map[string]model.Selector{"lib::Table::vals": {Kind: model.SelArg}}},
 		fn:  &sg.Func{Blocks: []*sg.Block{{Instrs: []*sg.Instr{valuesCall("lib::Table::vals", "std::vec::Vec")}}}},
 	}
 	if w := s.aliasedMapCells(); len(w.allKeys) != 0 || len(w.unknownKey) != 0 {

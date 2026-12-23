@@ -67,13 +67,13 @@ func (s *state) aliasedMapCells() *wholeCellAliases {
 			if in.Op != ir.OpCall || in.Callee == nil || len(in.Args) == 0 {
 				continue
 			}
-			i, ok := s.eng.aliasArgs[in.Callee.Symbol]
-			if !ok || i >= len(in.Args) || indexOfMapByConst(in) || !isMapType(in.Args[i].Type) {
+			i, ok := s.aliasOperand(in)
+			if !ok || indexOfMapByConst(in) || !isMapType(in.Args[i].Type) {
 				continue
 			}
 			base := s.locs(in.Args[i])
 			switch {
-			case (s.eng.aliasValueCells[in.Callee.Symbol] || isMapValuesMut(in.Callee.Symbol) || isMapIterMut(in.Callee.Symbol)) && i == 0 && isMapType(in.Args[0].Type):
+			case s.eng.aliasValueCells[in.Callee.Symbol] || (isMapValuesMut(in.Callee.Symbol) || isMapIterMut(in.Callee.Symbol)) && i == 0:
 				w.allKeys = append(w.allKeys, base...)
 			case s.mapAliasCell(in) == "":
 				w.unknownKey = append(w.unknownKey, base...)

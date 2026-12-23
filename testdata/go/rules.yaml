@@ -292,6 +292,19 @@ propagators:
   # an alias of the cells of a container that is not a map (testdata/go/cases/aliascellslice)
   - symbol: example.com/cases/lib.CellView
     flows: [{from: "arg0[]", to: result, alias: true}]
+  # an alias of an argument or of the receiver, on methods and a function (testdata/go/cases/aliasmethod)
+  - symbol: (*example.com/cases/lib.Keeper).Keep
+    flows: [{from: arg0, to: result, alias: true}]
+  - symbol: (*example.com/cases/lib.Keeper).Second
+    flows: [{from: arg1, to: result, alias: true}]
+  - symbol: (*example.com/cases/lib.Keeper).View
+    flows: [{from: "arg0[]", to: result, alias: true}]
+  - symbol: (*example.com/cases/lib.Pocket).Self
+    flows: [{from: recv, to: result, alias: true}]
+  - symbol: example.com/cases/lib.KeepPocket
+    flows: [{from: arg0, to: result, alias: true}]
+  - symbol: (example.com/cases/lib.KeeperI).KeepI
+    flows: [{from: arg0, to: result, alias: true}]
   # a flow that the model says is an approximation (testdata/go/cases/approx)
   - symbol: example.com/cases/lib.External
     flows: [{from: arg0, to: result, approximate: "the output of an external program: whether it carries the arguments depends on the program"}]

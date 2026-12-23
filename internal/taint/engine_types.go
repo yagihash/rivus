@@ -241,7 +241,7 @@ type Engine struct {
 	opts     Options
 	// aliasArgs: the calls whose result is the same storage as an argument
 	// (a model flow with alias), by symbol.
-	aliasArgs map[string]int
+	aliasArgs map[string]model.Selector
 	// aliasValueCells: the calls whose alias result is the cell of the values of a map, not the whole map (a model flow with alias from `arg0[]`).
 	aliasValueCells map[string]bool
 	// sharedFields: the fields of the result of a call that are the same memory (a model with shared_fields), by

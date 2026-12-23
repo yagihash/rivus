@@ -173,8 +173,20 @@ func (s *state) isAliasCall(in *sg.Instr) bool {
 	if in == nil || in.Op != ir.OpCall || in.Callee == nil {
 		return false
 	}
-	i, ok := s.eng.aliasArgs[in.Callee.Symbol]
-	return ok && i < len(in.Args) && !indexOfMapByConst(in)
+	_, ok := s.aliasOperand(in)
+	return ok && !indexOfMapByConst(in)
+}
+
+// aliasOperand is the place among the operands of the call of what the result of the call is the same storage as, by the
+// flow with alias of its model. ok is false where the call has no such model, or has no such operand.
+func (s *state) aliasOperand(in *sg.Instr) (int, bool) {
+	sel, ok := s.eng.aliasArgs[in.Callee.Symbol]
+	if !ok {
+		return 0, false
+	}
+	// in a set with self_first the receiver is counted as arg0 already
+	i := sel.Operand(in.Recv() != nil && !s.eng.rules.SelfFirst[in.Callee.Symbol])
+	return i, i >= 0 && i < len(in.Args)
 }
 
 // envCopyParams are the local cells that hold, whole, a parameter that is the environment of a closure taken by value (the function

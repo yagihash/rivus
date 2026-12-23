@@ -6,14 +6,15 @@ import (
 	"strconv"
 )
 
-// AliasArgs gives, for the functions that have a flow with alias, the position
-// of the argument their result is the same storage as (the receiver is the
-// argument 0 for the languages that pass it first).
+// AliasArgs gives, for the functions that have a flow with alias, what their result is the same storage as: the receiver
+// (SelRecv) or an argument (SelArg, with its Index), counted as every other flow counts them (the receiver is not an argN,
+// except in a set with self_first, where it is arg0 and `recv` means arg0 too). The place among the operands of a call is
+// Selector.Operand.
 //
 // A function that two models give different arguments is an error, and the map has the first
 // of them by the name of the symbol (the others are not lost with it: a rule that is wrong costs its own symbol only).
-func (r *Rules) AliasArgs() (map[string]int, error) {
-	out := map[string]int{}
+func (r *Rules) AliasArgs() (map[string]Selector, error) {
+	out := map[string]Selector{}
 	var err0 error
 	// in the order of the symbols: the error is for the first symbol by name, the same in every run
 	syms := make([]string, 0, len(r.Propagators))
@@ -31,21 +32,24 @@ func (r *Rules) AliasArgs() (map[string]int, error) {
 				if err != nil {
 					continue
 				}
-				idx := 0
-				if sel.Kind == SelArg && !sel.All {
-					idx = sel.Index
+				at := Selector{Kind: SelArg} // `args` is its first
+				switch {
+				case sel.Kind == SelArg && !sel.All:
+					at.Index = sel.Index
+				case sel.Kind == SelRecv && !r.SelfFirst[sym]:
+					at.Kind = SelRecv
 				}
 				// a function has one argument that its result is the same storage as: a second one (in another
 				// model of the same symbol, from another rule set) would take the place of the first without a word
 				// (two that name the same argument say the same: the rules of two interfaces that one type implements
 				// are both copied to its method)
 				if was, ok := out[sym]; ok {
-					if was != idx && err0 == nil {
+					if was != at && err0 == nil {
 						err0 = fmt.Errorf("%s: more than one model has an alias flow, and they name different arguments", sym)
 					}
 					continue
 				}
-				out[sym] = idx
+				out[sym] = at
 			}
 		}
 	}
