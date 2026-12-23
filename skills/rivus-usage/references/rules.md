@@ -213,7 +213,7 @@ body_replaced_types:
 - `package` is the import path of a Go package, `package:name` of a Dart package, a Rust crate; `PATH/...` is it and what is under it.
 - `type` is `pkg.T` (Go), `package:name/file.dart#C` (Dart) or `crate::T` (Rust; a module of that path is taken too). It takes the methods the type declares, with a pointer receiver or not, and their closures; in Dart, the constructors too; in Rust, the trait impls for the type. A method got by embedding or inheriting is the method of the type that declares it. A Rust tuple constructor is not taken.
 - A function with a `reads_body: true` row is read although a declaration names it.
-- What was left out is in `summary.body_replaced_packages` and `summary.body_replaced_types`. A declaration of yours that named no function is in `summary.body_replaced_unmatched` and warned on stderr (a mistyped name, or code of the project without `own_code`). Sinks and sources in code that was left out are not in the result: say so before "no finding".
+- What was left out is in `summary.body_replaced_packages` and `summary.body_replaced_types`. With `own_code`, `summary.replaced_bodies` counts what the project's code lost: the functions, with and without a model row, the sinks they had and the functions that only they reached (`references/output.md`). A declaration of yours that named no function is in `summary.body_replaced_unmatched` and warned on stderr (a mistyped name, or code of the project without `own_code`). Sinks and sources in code that was left out are not in the result: say so before "no finding".
 - `-read-declared-bodies` reads every body, to compare.
 
 ## Rows that stand for a body (`replaces_bodies`)

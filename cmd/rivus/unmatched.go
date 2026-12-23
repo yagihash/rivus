@@ -24,8 +24,9 @@ const roleSanitizer = "sanitizer"
 // A rule that does not name a function or a type (a field, a marker, extends) is not judged, and neither is one with `match:`
 // (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
 // stands for a major of a Go module (`/v2` and up; none is not one).
-// The names are read through the aliases of the program, as the rules are (canonicalizeRules).
-func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool) []report.UnmatchedRule {
+// The names are read through the aliases of the program, as the rules are (canonicalizeRules). replaced are the names in
+// the bodies of the project that were left out: a row that has only those to meet is marked as such.
+func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames) []report.UnmatchedRule {
 	type row struct {
 		role, kind, symbol, typ, file string
 	}
@@ -60,7 +61,7 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 	if len(rows) == 0 || src == nil {
 		return nil
 	}
-	names := programNames(src)
+	names := programNames(src, nil)
 	canon := src.Header().CanonType()
 	var out []report.UnmatchedRule
 	seen := map[row]bool{}
@@ -69,14 +70,16 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 			continue
 		}
 		seen[r] = true
-		if r.typ != "" {
-			if names.hasType(r.typ) || names.hasType(canon.Canon(r.typ)) {
-				continue
+		met := func(n progNames) bool {
+			if r.typ != "" {
+				return n.hasType(r.typ) || n.hasType(canon.Canon(r.typ))
 			}
-		} else if names.hasSymbol(r.symbol) || names.hasSymbol(canon.CanonPath(r.symbol)) {
+			return n.hasSymbol(r.symbol) || n.hasSymbol(canon.CanonPath(r.symbol))
+		}
+		if met(names) {
 			continue
 		}
-		out = append(out, report.UnmatchedRule{Role: r.role, Kind: r.kind, Symbol: r.symbol, Type: r.typ, File: r.file})
+		out = append(out, report.UnmatchedRule{Role: r.role, Kind: r.kind, Symbol: r.symbol, Type: r.typ, File: r.file, OnlyInReplacedBodies: met(replaced)})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
@@ -97,7 +100,8 @@ type progNames struct {
 	types map[string]bool
 }
 
-func programNames(src ir.Source) progNames {
+// With keep, only the functions that it takes are read, and not the types that the program lists apart from them.
+func programNames(src ir.Source, keep func(ir.Head) bool) progNames {
 	n := progNames{syms: map[string]bool{}, types: map[string]bool{}}
 	addType := func(t ir.TypeID) {
 		for _, tok := range typeTokens(string(t)) {
@@ -106,7 +110,7 @@ func programNames(src ir.Source) progNames {
 	}
 	for i, l := 0, src.Len(); i < l; i++ {
 		h := src.Head(i)
-		if h.Gone {
+		if h.Gone || keep != nil && !keep(h) {
 			continue
 		}
 		ref := ir.Ref{ID: h.ID, Seq: i}
@@ -135,8 +139,10 @@ func programNames(src ir.Source) progNames {
 			}
 		}
 	}
-	for _, t := range src.Header().Types {
-		addType(t.ID)
+	if keep == nil {
+		for _, t := range src.Header().Types {
+			addType(t.ID)
+		}
 	}
 	return n
 }
@@ -192,11 +198,27 @@ func typeTokens(t string) []string {
 	return toks
 }
 
-// noteUnmatchedRules says on stderr that rules of the user's files met nothing in the program. The result is not changed.
+// noteUnmatchedRules says on stderr that rules of the user's files met nothing in the program, apart from the ones that
+// had something to meet only in a body that was left out. The result is not changed.
 func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
-	if len(un) == 0 {
-		return
+	var nothing, replaced []report.UnmatchedRule
+	for _, u := range un {
+		if u.OnlyInReplacedBodies {
+			replaced = append(replaced, u)
+		} else {
+			nothing = append(nothing, u)
+		}
 	}
+	if len(nothing) > 0 {
+		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): %s. They are in summary.unmatched_rules\n", len(nothing), listedRules(nothing))
+	}
+	if len(replaced) > 0 {
+		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files had something to meet only in the bodies that were left out, so they are not applied there: %s. They are in summary.unmatched_rules (only_in_replaced_bodies)\n", len(replaced), listedRules(replaced))
+	}
+}
+
+// listedRules spells out the first unmatchedShown rules of un.
+func listedRules(un []report.UnmatchedRule) string {
 	var parts []string
 	for i, u := range un {
 		if i == unmatchedShown {
@@ -209,7 +231,7 @@ func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
 		}
 		parts = append(parts, fmt.Sprintf("%s %s (%s)", u.Role, name, u.File))
 	}
-	fmt.Fprintf(w, "rivus: %d rule(s) of your rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): %s. They are in summary.unmatched_rules\n", len(un), strings.Join(parts, "; "))
+	return strings.Join(parts, "; ")
 }
 
 // userRuleSet: the rule set is a file that the user gave with -rules, or one that the project brings. The built-in sets and the

@@ -13,27 +13,17 @@ import (
 // dropRowReplacedBodies removes from the program the functions that a row of a rule file with replaces_bodies stands for,
 // the code of the project's own included, with the closures made in them: a call of one is the model's row. The extractor
 // read them, and they are taken out of the IR here. The rules are the ones that were expanded and renamed to the names of the
-// program. Nil when no rule file has such a row.
-func dropRowReplacedBodies(src ir.Source, texts ir.Texts, rules *model.Rules, warn io.Writer) *report.ReplacedBodies {
+// program. It adds what the rows did to res, the counts of the project's code that countLeftOut made; with no such row
+// res is returned as it is.
+func dropRowReplacedBodies(src ir.Source, rules *model.Rules, res *report.ReplacedBodies, warn io.Writer) *report.ReplacedBodies {
 	rows := rules.ReplacingRows()
 	if src == nil || len(rows) == 0 {
-		return nil
+		return res
 	}
-	met := map[*model.ReplacingRow]bool{}
-	drop := map[ir.FuncID]bool{}
-	n := src.Len()
-	for i := range n {
-		h := src.Head(i)
-		// a bound method value and a thunk are wrappers go/ssa makes: they call the method, and that call is the row's
-		if h.Gone || strings.HasSuffix(string(h.ID), "$bound") || strings.HasSuffix(string(h.ID), "$thunk") {
-			continue
-		}
-		for _, r := range rules.Replacing(ruleName(h)) {
-			met[r] = true
-			drop[h.ID] = true
-		}
+	met, drop := rowReplacedFunctions(src, rules)
+	if res == nil {
+		res = &report.ReplacedBodies{}
 	}
-	res := &report.ReplacedBodies{}
 	for _, r := range rows {
 		if !met[r] {
 			res.UnmatchedRows = append(res.UnmatchedRows, report.ReplacedRow{Symbol: r.Symbol, File: r.File})
@@ -47,6 +37,37 @@ func dropRowReplacedBodies(src ir.Source, texts ir.Texts, rules *model.Rules, wa
 	if len(drop) == 0 {
 		return res
 	}
+	for i, n := 0, src.Len(); i < n; i++ {
+		if h := src.Head(i); !h.Gone && drop[h.ID] {
+			src.Drop(ir.Ref{ID: h.ID, Seq: i})
+			res.Functions++
+		}
+	}
+	// the dependencies that only the code that was left out reached are left out too, as for a declared package
+	ir.PruneDepsOf(src)
+	return res
+}
+
+// rowReplacedFunctions is the functions that the rows with replaces_bodies take out, with the closures made in them, and
+// the rows that met a function.
+func rowReplacedFunctions(src ir.Source, rules *model.Rules) (met map[*model.ReplacingRow]bool, drop map[ir.FuncID]bool) {
+	met = map[*model.ReplacingRow]bool{}
+	drop = map[ir.FuncID]bool{}
+	n := src.Len()
+	for i := range n {
+		h := src.Head(i)
+		// a bound method value and a thunk are wrappers go/ssa makes: they call the method, and that call is the row's
+		if h.Gone || strings.HasSuffix(string(h.ID), "$bound") || strings.HasSuffix(string(h.ID), "$thunk") {
+			continue
+		}
+		for _, r := range rules.Replacing(ruleName(h)) {
+			met[r] = true
+			drop[h.ID] = true
+		}
+	}
+	if len(drop) == 0 {
+		return met, drop
+	}
 	outer := map[string]bool{}
 	for id := range drop {
 		outer[model.ClosureName(string(id))] = true
@@ -56,17 +77,7 @@ func dropRowReplacedBodies(src ir.Source, texts ir.Texts, rules *model.Rules, wa
 			drop[h.ID] = true
 		}
 	}
-	res.ReachedOnlyFromReplaced = reachedOnlyFrom(src, drop)
-	countLeftOut(res, src, texts, rules, drop) // before the drop: the sinks are read from the bodies
-	for i := range n {
-		if h := src.Head(i); !h.Gone && drop[h.ID] {
-			src.Drop(ir.Ref{ID: h.ID, Seq: i})
-			res.Functions++
-		}
-	}
-	// the dependencies that only the code that was left out reached are left out too, as for a declared package
-	ir.PruneDepsOf(src)
-	return res
+	return met, drop
 }
 
 // ruleName is the name a row is matched to the function by: its symbol, or for a closure its ID. It can differ from the
@@ -155,7 +166,7 @@ func reachedOnlyFrom(src ir.Source, drop map[ir.FuncID]bool) int {
 	count := 0
 	for i := range n {
 		h := src.Head(i)
-		if !h.Gone && !h.Dep && h.Symbol != "" && !drop[h.ID] && below[h.ID] && !live[h.ID] {
+		if !h.Gone && !h.Dep && h.Symbol != "" && !madeByCompiler(h) && !drop[h.ID] && below[h.ID] && !live[h.ID] {
 			count++
 		}
 	}

@@ -3,8 +3,10 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/report"
@@ -100,4 +102,83 @@ func rowBodiesSummary(t *testing.T, dir, rules string, args ...string) *report.R
 		t.Fatalf("no replaced_bodies: %s", out)
 	}
 	return rep.Summary.ReplacedBodies
+}
+
+// What the declarations of types and of packages take out of the project with own_code is counted as what a row takes:
+// the closure in Do goes with it, Keep has a reads_body row and stays, and no row means no list of rows.
+func TestReplacedBodiesCountsTheDeclarationsOfTheProject(t *testing.T) {
+	t.Parallel()
+	dir := typeBodiesProject(t)
+	rep, _, _ := typeBodies(t, dir, `ruleset: t@1
+body_replaced_types:
+  - {type: example.com/tb.Client, own_code: true, reason: r}
+body_replaced_packages:
+  - {package: example.com/tb/gen/..., own_code: true, reason: r}
+`+typeBodiesRows)
+	sum := rep.Summary.ReplacedBodies
+	if sum == nil {
+		t.Fatal("no replaced_bodies")
+	}
+	want := []string{
+		"(*example.com/tb.Client).Do false 1",
+		"(example.com/tb.Client).Val false 1",
+		"example.com/tb/gen.Do false 1",
+		"example.com/tb/gen/sub.Do false 1",
+		"(*example.com/tb.Client).Do$1 false 1",
+		"(*example.com/tb.Client).Sink false 0",
+	}
+	slices.Sort(want)
+	got := leftOut(sum.All)
+	slices.Sort(got)
+	if !slices.Equal(got, want) || sum.Project != 6 || sum.WithoutModel != 6 || sum.Sinks != 5 || sum.Functions != 0 {
+		t.Errorf("left out %q\nwant %q\n%+v", got, want, sum)
+	}
+}
+
+// A sink rule whose only calls are in a body that was left out is told apart from one that meets nothing.
+func TestRulesMetOnlyInReplacedBodiesAreToldApart(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "go.mod"), "module example.com/rb\n\ngo 1.21\n")
+	write(t, filepath.Join(dir, "main.go"), `package main
+
+import "os"
+
+func clean(p string) { os.Remove(p) }
+
+func main() { clean(os.Args[1]) }
+`)
+	p := filepath.Join(t.TempDir(), "r.yaml")
+	write(t, p, `ruleset: t@1
+replaces_bodies: true
+propagators:
+  - {symbol: example.com/rb.clean, pure: true}
+sinks:
+  - {symbol: os.Remove, args: [0], category: path}
+  - {symbol: os.Truncate, args: [0], category: path}
+`)
+	cmd := exec.Command(binary, "analyze", "-rules", p, "./...")
+	cmd.Dir = dir
+	var errs strings.Builder
+	cmd.Stderr = &errs
+	out, err := cmd.Output()
+	if err = notFailedIf(err, false); err != nil {
+		t.Fatalf("%v\n%s", err, errs.String())
+	}
+	var rep report.Report
+	if err := json.Unmarshal(out, &rep); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, u := range rep.Summary.UnmatchedRules {
+		got = append(got, fmt.Sprintf("%s %v", u.Symbol, u.OnlyInReplacedBodies))
+	}
+	if want := []string{"os.Remove true", "os.Truncate false"}; !slices.Equal(got, want) {
+		t.Errorf("unmatched_rules %q, want %q", got, want)
+	}
+	for _, line := range []string{"1 rule(s) of your rule files met nothing in the program", "1 rule(s) of your rule files had something to meet only in the bodies that were left out"} {
+		if !strings.Contains(errs.String(), line) {
+			t.Errorf("stderr has no %q:\n%s", line, errs.String())
+		}
+	}
 }

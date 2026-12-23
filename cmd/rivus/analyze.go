@@ -102,6 +102,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	// the rules are renamed to the names of the program first: a reads_body row keeps a body from a declaration
 	canonicalizeRules(rules, src)
 	expandSubtypes(rules, src)
+	left := countLeftOut(src, l.texts, rules) // before any body is dropped
 	replaced := dropReplacedBodies(src, rules, os.Stderr)
 	dropped := dropFunctions(src, o.dropFuncs)
 	if replaced.count() > 0 || dropped > 0 {
@@ -115,7 +116,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	packages := l.packages(src)
 	noteNotBuiltin(os.Stderr, src, rules)
 	// The sites read the IR, and the graph drops it as it is built.
-	rowReplaced := dropRowReplacedBodies(src, l.texts, rules, os.Stderr)
+	rowReplaced := dropRowReplacedBodies(src, rules, left.counts, os.Stderr)
 	phase("prep")
 	stop.checkpoint()
 	// Enumerate resolves the calls of function values first; done here, it is its own phase (the second call does nothing)
@@ -125,7 +126,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	st := enumerateAside(&o.common, src, l.texts, rules)
 	phase("sites")
 	stop.checkpoint()
-	unmatched := unmatchedRules(src, rules.Sets, o.userRuleSet)
+	unmatched := unmatchedRules(src, rules.Sets, o.userRuleSet, left.names)
 	noteUnmatchedRules(os.Stderr, unmatched)
 	var bodies map[string]string
 	if o.afterRead != nil {
