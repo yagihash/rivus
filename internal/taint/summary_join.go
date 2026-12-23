@@ -90,20 +90,16 @@ func joinSummaries(old, cur *Summary) *Summary {
 		}
 		return a.path < b.path
 	})
-	out := &Summary{Func: cur.Func}
+	out := &Summary{Func: cur.Func, Descends: old.Descends || cur.Descends}
 	for _, k := range keys {
 		list := make([]OutElem, 0, len(elems[k]))
 		for _, oe := range elems[k] {
 			list = append(list, oe)
 		}
 		sort.Slice(list, func(i, j int) bool { return lessElem(list[i].E, list[j].E) })
-		trimmed := wasTrimmed[k]
-		if trimmed || overMaxOutElems(list) {
-			n := len(list)
-			list = dropRepeatedParts(list)
-			trimmed = trimmed || len(list) < n
-		}
-		w, merged, _ := widen(absorbWhole(list), false)
+		list, trimmed := dropRepeats(list, wasTrimmed[k] || out.Descends)
+		trimmed = trimmed || wasTrimmed[k]
+		w, merged, _ := widen(absorbWhole(list), false, false)
 		merged = merged || wasWidened[k]
 		if merged {
 			out.WidenedOutputs++

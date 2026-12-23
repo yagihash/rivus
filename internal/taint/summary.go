@@ -117,6 +117,10 @@ type Summary struct {
 	NumberStopped []CharStop
 	// SinkInside: this function, or one it calls, has a sink (whether or not data reaches it). Internal.
 	SinkInside bool
+	// Descends: this function, or one of its call cycle that it calls, passes a part of a parameter to a function of the
+	// cycle (passesPart): the recursion goes down, and makes parts of parts in the outputs of the whole cycle, which are
+	// then dropped at any size (dropRepeats). In signature(), so that the callers in the cycle hear of it.
+	Descends bool
 	// Aliases are the cells of the result and of the parameters that hold a pointer to a parameter (aliassum.go). Internal, like
 	// LimitedParams: in signature(), not in the result or the index.
 	Aliases []AliasOut
@@ -138,7 +142,7 @@ type CharStop struct {
 
 // summarize turns the final state of the analysis into a summary.
 func (s *state) summarize() *Summary {
-	sum := &Summary{Func: s.eng.funcID(s.fn)}
+	sum := &Summary{Func: s.eng.funcID(s.fn), Descends: s.descends}
 
 	roots := make([]Root, 0, len(s.cells))
 	for r := range s.cells {
@@ -222,7 +226,7 @@ func (s *state) summarize() *Summary {
 				elems = append(elems, oe)
 			}
 			if len(elems) > 0 {
-				w, merged, trimmed := widen(elems, s.eng.recursive[s.fn])
+				w, merged, trimmed := widen(elems, s.eng.recursive[s.fn] != 0, s.descends)
 				if merged {
 					sum.WidenedOutputs++
 				}
@@ -279,7 +283,7 @@ func (s *state) summarize() *Summary {
 // stands for everything below that step (so the number of elements may pass maxOutElems by the number of such steps).
 // That says "may come from anywhere in this parameter (or below that step)", which is more than the truth and never
 // less, and it keeps the summaries of pointer-heavy code from growing with the number of fields. In a function of a call
-// cycle, and when summaries are joined, dropRepeatedParts comes first and can say less than the truth (the record
+// cycle, and when summaries are joined, dropRepeats comes first and can say less than the truth (the record
 // out_trimmed).
 const maxOutElems = 24
 
@@ -291,13 +295,11 @@ const maxOutElems = 24
 const outWidenedDetail = "out_widened: the value was taken from an output of the callee that was widened (too many elements; see out_limit), where the parts of a parameter were merged into the whole of it (or, below a step that holds a captured value, into everything below that step): the flow from here may exist only because of the merge (more flows than there are, never fewer)"
 
 // widen returns the elements, whether it merged any (false when there are maxOutElems or fewer, or when no two elements
-// stood for parts of the same parameter) and whether it dropped any: above maxOutElems, in a function of a call cycle
-// (recursive), the repeated parts go first (dropRepeatedParts).
-func widen(elems []OutElem, recursive bool) (out []OutElem, merged, trimmed bool) {
-	if recursive && overMaxOutElems(elems) {
-		n := len(elems)
-		elems = dropRepeatedParts(elems)
-		trimmed = len(elems) < n
+// stood for parts of the same parameter) and whether it dropped any: in a function of a call cycle (recursive) the
+// repeated parts go first (dropRepeats; descends is Summary.Descends).
+func widen(elems []OutElem, recursive, descends bool) (out []OutElem, merged, trimmed bool) {
+	if recursive {
+		elems, trimmed = dropRepeats(elems, descends)
 	}
 	if !overMaxOutElems(elems) {
 		return elems, false, trimmed
@@ -473,6 +475,9 @@ func (sum *Summary) signature() string {
 	for _, c := range sum.NumberStopped {
 		x.Add("numstop")
 		x.AddInt(c.Param)
+	}
+	if sum.Descends {
+		x.Add("descends")
 	}
 	if sum.SinkInside {
 		x.Add("sinkinside")

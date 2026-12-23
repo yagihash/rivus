@@ -109,6 +109,7 @@ type state struct {
 	// (Summary.SinkInside)
 	numStopped  map[int]string
 	sinkInside  bool
+	descends    bool // Summary.Descends
 	carries     int8 // carriesOut: 1 yes, -1 no, 0 not worked out
 	deletedMaps int8 // hasDeletedMap: 1 yes, -1 no, 0 not worked out
 

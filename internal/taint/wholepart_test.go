@@ -13,13 +13,15 @@ import (
 // A recursion into three child fields makes parts below parts: those are dropped, so the whole keeps its shape and a field
 // that nothing was written to is not reported (testdata/go/cases/wholeparttree).
 // Outside a call cycle no part is dropped before the merge (testdata/go/cases/wholepartown).
-// A part below a part that the code returns itself stays while the output holds them all (testdata/go/cases/wholepartdeep).
+// A part below a part that the code returns itself stays while the output holds them all (testdata/go/cases/wholepartdeep),
+// and goes, however few they are, in a recursion that goes down into its parameter (testdata/go/cases/wholepartmutual).
 func TestAKeptWholeDoesNotAbsorbAPart(t *testing.T) {
 	checkCase(t, "wholepart")
 	checkCase(t, "wholepartwide")
 	checkCase(t, "wholeparttree")
 	checkCase(t, "wholepartown")
 	checkCase(t, "wholepartdeep")
+	checkCase(t, "wholepartmutual")
 }
 
 // A join drops a part under the element of the whole parameter only when the whole has no shape, and joining the same
@@ -79,7 +81,7 @@ func TestJoinDropsARepeatedPartOfAFullOutput(t *testing.T) {
 
 // What is left out of the output of a recursion is told (out_trimmed); an output that holds all its parts loses none.
 func TestLeftOutPartsAreTold(t *testing.T) {
-	for name, want := range map[string]bool{"wholeparttree": true, "wholepartdeep": false} {
+	for name, want := range map[string]bool{"wholeparttree": true, "wholepartmutual": true, "wholepartdeep": false} {
 		res, _ := runCase(t, name)
 		got := slices.ContainsFunc(res.Uncertainties, func(u *Uncertainty) bool {
 			return u.Kind == KindDepthLimit && strings.HasPrefix(u.Detail, "out_trimmed:")
