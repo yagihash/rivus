@@ -25,12 +25,11 @@ func UseLogger() {
 	lib.Sink(fmt.Sprint(logger)) // @sink(none)
 }
 
-// WriteAndRead reads, in the function that wrote, what it wrote: inside one function the variable is a variable
-// like any other (what is not followed is what leaves the function through it).
-func WriteAndRead() {
-	x := lib.Source() // @source(same)
+// WriteThenRead reads os.Stderr in the function that wrote to it: nothing of what was written is in it.
+func WriteThenRead() {
+	x := lib.Source()
 	fmt.Fprintln(os.Stderr, x)
-	lib.Sink(fmt.Sprint(os.Stderr)) // @sink(same)
+	lib.Sink(fmt.Sprint(os.Stderr)) // @sink(none)
 }
 
 // The tainted data that is written to a variable that holds nothing is still seen as a call: a rule that names

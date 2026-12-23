@@ -1,0 +1,5 @@
+# The rows of go-chi.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+(*github.com/go-chi/chi/v5.Context).URLParam | debt | no cell of the zoo calls it: the zoo has no skeleton of chi; run on a stub by cmd/rivus/packs_chi_test.go
+github.com/go-chi/chi/v5.RouteContext | debt | no cell of the zoo calls it: the zoo has no skeleton of chi; run on a stub by cmd/rivus/packs_chi_test.go
+github.com/go-chi/chi/v5.URLParam | debt | no cell of the zoo calls it: the zoo has no skeleton of chi; run on a stub by cmd/rivus/packs_chi_test.go
+github.com/go-chi/chi/v5.URLParamFromCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of chi; run on a stub by cmd/rivus/packs_chi_test.go

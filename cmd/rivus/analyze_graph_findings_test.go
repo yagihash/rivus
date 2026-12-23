@@ -240,3 +240,14 @@ func TestFindingsInGraphRust(t *testing.T) {
 	rules, _ := filepath.Abs("../../extractor/rust/test/sample/rules.yaml")
 	checkFindingsInGraph(t, dir, "-ir", irFile, "-rules", rules, "-no-project-rules")
 }
+
+func TestFindingsInGraphGuardedBy(t *testing.T) {
+	t.Parallel()
+	rep := checkFindingsInGraph(t, filepath.Join("..", "..", "testdata", "go"), "-rules", "rules.yaml", "-no-project-rules", "./cases/guardedby")
+	for _, f := range rep.Findings {
+		if len(f.GuardedBy) > 0 {
+			return
+		}
+	}
+	t.Error("the fixture has no finding with a check: the test compares no guarded_by")
+}

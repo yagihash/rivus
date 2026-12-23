@@ -26,7 +26,7 @@ var Kinds = []KindInfo{
 	{KindDynamicDispatch, AttributableMixed, "The callee is decided at run time (with no candidate it is a limit of rivus, so rivus is the attribution; a call with one candidate that decides it is not shown in a finding or a path)."},
 	{KindAssumedCall, AttributableMixed, "A closure whose caller is not visible was treated as called where it was made."},
 	{KindPointerAlias, AttributableRivus, "A path goes through a write or a read through a pointer that was approximated by an alias."},
-	{KindFuncValueIntoDependency, AttributableRivus, "A function value of the code under analysis is passed to a dependency function that has no model, and the flow in which the dependency calls it is not followed."},
+	{KindFuncValueIntoDependency, AttributableRivus, "A function value of the code under analysis is passed to a dependency function that has no model, and a flow in which the dependency calls it may not be followed."},
 	{KindUnresolvedCallee, AttributableMixed, "The callee of a function value is decided at run time and the candidates could not be narrowed down."},
 	{KindConcurrency, AttributableMixed, "A place that depends on the order of execution (goroutine, channel, callback): the order is not modelled (it is shown as reference information that does not affect the verdict, in `reference_notes` of the step of a path; a read whose sink the summary cannot carry to a later caller, because the cell that the sink reads is still empty and the caller fills it, is also in the top-level `uncertainties`)."},
 	{KindUnmodeledLibraryCall, AttributableRivus, "A library call has no model, so how taint passes through it is not known."},
@@ -45,6 +45,7 @@ var Kinds = []KindInfo{
 	{KindFieldUnresolved, AttributableRivus, "The field that the sink names is not in the program (a misspelling, for example), so the sink was treated as a whole."},
 	{KindNamedUnresolved, AttributableRivus, "The argument name that the sink gave with `named:` is in no call of the program, so the call was treated as a whole."},
 	{KindGlobalHoldsNothing, AttributableRivus, "A function wrote taint into a variable that a rule declared to hold nothing (one per variable)."},
+	{KindGuardedByCheck, AttributableTarget, "Before the sink, the path has a branch that tests the tainted value and does not go on to the sink on one side (`guarded_by` of the finding names them). Whether the check is enough is for the reader: it is not a sanitizer."},
 	{KindClosedWorldAssumed, AttributableTarget, "A call of a member of a class that has one candidate was made a direct call, but there is evidence in what was read that code that could not be read may inherit the class (a part that is missing, a package_config.json that is missing or old, a dependency that was refused, a file that was not read because a conditional import did not choose it)."},
 }
 

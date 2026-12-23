@@ -98,8 +98,9 @@ type Engine struct {
 	// root names the files of the project without its directory, for what is hashed (sites.Result.ProjectRoot).
 	root ir.ProjectRoot
 
-	seqKept      seqDecisions   // whether a note of the order stays, decided when a finding is built (seqdrop.go)
-	suppressions []*Suppression // the places that models removed taint, for the findings that are built after them
+	seqKept      seqDecisions           // whether a note of the order stays, decided when a finding is built (seqdrop.go)
+	suppressions []*Suppression         // the places that models removed taint, for the findings that are built after them
+	funcFlows    map[*sg.Func]*funcFlow // what guardedby.go reads of a function, made when a finding asks
 	// the diagnostics
 	pass        int
 	passChanges []PassChange
@@ -152,6 +153,10 @@ type Engine struct {
 	// specRuns is how many times a function was analysed with the function values it was given (funcspec.go): counted in
 	// Stats.Reanalyses, so that the scale watch sees the work that grows with the number of callers.
 	specRuns atomic.Int64
+	// candSites holds the table of each call site of a function value (candSite), made once
+	candSites sync.Map // *sg.Instr -> func() *candSite
+	// candidatesExamined and captureScanElems count work that must stay linear (Stats)
+	candidatesExamined, captureScanElems atomic.Int64
 	// specValueApplies is how many summaries a call of a function value applied inside an analysis with function values given
 	// (specCandidates): it grows with the number of callers, not with their square.
 	specValueApplies atomic.Int64
