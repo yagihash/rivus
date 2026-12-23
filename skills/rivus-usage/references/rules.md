@@ -25,7 +25,7 @@ What to add: libraries that many projects depend on, such as widely used general
 
 The bundled packs, by name:
 
-- Go: echo, gcp, gin, go-github, grpc, sqlx, storage, validator, validator-v9
+- Go: chi, echo, gcp, gin, go-github, grpc, sqlx, storage, validator, validator-v9
 - Dart: dart_frog, dio, gcp, github, googleapis_auth, grpc, protobuf, shelf, shelf_router, sqflite, sql
 - Rust: actix-web, axum, google-cloud-storage, grpc, octocrab, web
 
