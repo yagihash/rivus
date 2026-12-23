@@ -136,7 +136,7 @@ func (e *Engine) outTrimmedRecord() *Uncertainty {
 	}
 	sort.Strings(ids)
 	u := newUncertainty(KindDepthLimit, "out_trimmed: in "+itoa(len(ids))+" functions an output of the summary held parts of a parameter that go further "+
-		"down than another part, and they were left out (a recursion that goes down into its parameter, or an output of more "+
+		"down than another part, and they were left out (a recursion that goes down into its parameter or does more with its own result than return it, or an output of more "+
 		"than "+itoa(maxOutElems)+" elements): a flow from below such a part to another place of the output may be missed (fewer flows than there are)", "")
 	u.Candidates = ids
 	return u

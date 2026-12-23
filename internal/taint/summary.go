@@ -117,9 +117,9 @@ type Summary struct {
 	NumberStopped []CharStop
 	// SinkInside: this function, or one it calls, has a sink (whether or not data reaches it). Internal.
 	SinkInside bool
-	// Descends: this function, or one of its call cycle that it calls, passes a part of a parameter to a function of the
-	// cycle (passesPart): the recursion goes down, and makes parts of parts in the outputs of the whole cycle, which are
-	// then dropped at any size (dropRepeats). In signature(), so that the callers in the cycle hear of it.
+	// Descends: this function, or one of its call cycle that it calls, is not seen to only pass on: it gives a function of
+	// the cycle a part of a parameter (passesPart) or does more with its result than returning it (usesResult). Such a
+	// cycle can make parts of parts in its outputs, which are then dropped at any size (dropRepeats). In signature(), so that the callers in the cycle hear of it.
 	Descends bool
 	// Aliases are the cells of the result and of the parameters that hold a pointer to a parameter (aliassum.go). Internal, like
 	// LimitedParams: in signature(), not in the result or the index.
@@ -142,7 +142,7 @@ type CharStop struct {
 
 // summarize turns the final state of the analysis into a summary.
 func (s *state) summarize() *Summary {
-	sum := &Summary{Func: s.eng.funcID(s.fn), Descends: s.descends}
+	sum := &Summary{Func: s.eng.funcID(s.fn), Descends: s.descends || s.eng.usingResults[s.fn]}
 
 	roots := make([]Root, 0, len(s.cells))
 	for r := range s.cells {
@@ -226,7 +226,7 @@ func (s *state) summarize() *Summary {
 				elems = append(elems, oe)
 			}
 			if len(elems) > 0 {
-				w, merged, trimmed := widen(elems, s.eng.recursive[s.fn] != 0, s.descends)
+				w, merged, trimmed := widen(elems, s.eng.recursive[s.fn] != 0, sum.Descends)
 				if merged {
 					sum.WidenedOutputs++
 				}

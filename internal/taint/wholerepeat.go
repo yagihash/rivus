@@ -68,7 +68,7 @@ func dropRepeatedParts(list []OutElem) []OutElem {
 // dropRepeats is the one decision of when the repeated parts of an output go (dropRepeatedParts), and reports whether any
 // went: always when the recursion goes down into its parameter (Summary.Descends) or the output lost some before
 // (Output.Trimmed), which the caller says in always, else only when the output has more than maxOutElems elements. A
-// recursion that only passes on what it was given makes no parts of parts, so what it returns was written by the code.
+// recursion that only passes on what it was given and what it gets back is taken to make no parts of parts.
 func dropRepeats(list []OutElem, always bool) ([]OutElem, bool) {
 	if !always && !overMaxOutElems(list) {
 		return list, false

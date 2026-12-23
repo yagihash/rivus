@@ -63,3 +63,77 @@ func fiveName() {
 	b := &Node{C0: &Node{C1: &Node{C2: &Node{C0: &Node{C1: &Node{Body: lib.Source()}}}}}} // @source(fiveName)
 	lib.Sink(step(b, "x").Name)                                                           // @sink(none)
 }
+
+// The same recursion going down in its result: find gives back its argument, and a child is taken of what comes back.
+
+func findR(n *Node, k string) *Node {
+	if n == nil || k == "" {
+		return n
+	}
+	return stepR(n, k[1:])
+}
+
+func stepR(n *Node, k string) *Node {
+	switch len(k) {
+	case 0:
+		return findR(n, k).C0
+	case 1:
+		return findR(n, k).C1
+	case 2:
+		return findR(n, k).C2
+	}
+	return n
+}
+
+func resultRootBody() {
+	b := &Node{Body: lib.Source()} // @source(resultRoot)
+	lib.Sink(stepR(b, "x").Body)   // @sink(resultRoot)
+}
+
+func resultRootName() {
+	b := &Node{Body: lib.Source()} // @source(resultRootName)
+	lib.Sink(stepR(b, "x").Name)   // @sink(none)
+}
+
+func resultChildName() {
+	b := &Node{C1: &Node{Body: lib.Source()}} // @source(resultChildName)
+	lib.Sink(stepR(b, "x").Name)              // @sink(none)
+}
+
+// And with the child picked by a function outside the cycle.
+
+func findP(n *Node, k string) *Node {
+	if n == nil || k == "" {
+		return n
+	}
+	return stepP(n, k[1:])
+}
+
+func stepP(n *Node, k string) *Node { return child(findP(n, k), k) }
+
+func child(n *Node, k string) *Node {
+	switch len(k) {
+	case 0:
+		return n.C0
+	case 1:
+		return n.C1
+	case 2:
+		return n.C2
+	}
+	return n
+}
+
+func pickedRootBody() {
+	b := &Node{Body: lib.Source()} // @source(pickedRoot)
+	lib.Sink(stepP(b, "x").Body)   // @sink(pickedRoot)
+}
+
+func pickedRootName() {
+	b := &Node{Body: lib.Source()} // @source(pickedRootName)
+	lib.Sink(stepP(b, "x").Name)   // @sink(none)
+}
+
+func pickedChildName() {
+	b := &Node{C1: &Node{Body: lib.Source()}} // @source(pickedChildName)
+	lib.Sink(stepP(b, "x").Name)              // @sink(none)
+}

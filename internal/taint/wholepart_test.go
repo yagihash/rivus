@@ -14,7 +14,8 @@ import (
 // that nothing was written to is not reported (testdata/go/cases/wholeparttree).
 // Outside a call cycle no part is dropped before the merge (testdata/go/cases/wholepartown).
 // A part below a part that the code returns itself stays while the output holds them all (testdata/go/cases/wholepartdeep),
-// and goes, however few they are, in a recursion that goes down into its parameter (testdata/go/cases/wholepartmutual).
+// and goes, however few they are, in a recursion that goes down into its parameter or takes a child of what it gets back
+// (testdata/go/cases/wholepartmutual).
 func TestAKeptWholeDoesNotAbsorbAPart(t *testing.T) {
 	checkCase(t, "wholepart")
 	checkCase(t, "wholepartwide")

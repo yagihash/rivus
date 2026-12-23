@@ -292,6 +292,8 @@ type Engine struct {
 	// recursive are the functions in a call cycle, with the number of the cycle (recursiveFuncs). Made before the run and
 	// not changed during it.
 	recursive map[*sg.Func]int
+	// usingResults are those of them that go down in a result of their cycle (usingResults); made and read like recursive.
+	usingResults map[*sg.Func]bool
 	// iterDumpDir is the directory for the dump of the summaries after each round of a large component
 	// (RIVUS_INTERNAL_SUMMARY_DUMP_EACH_ITER; empty: none). iterDumps are the large components, by their first
 	// function. Both are set before the run and not changed during it.
