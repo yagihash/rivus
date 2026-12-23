@@ -22,7 +22,8 @@ type CutFunction struct {
 	// Package is the unit the function belongs to (the Go package, the Dart package, the Rust crate).
 	Package    string `json:"package"`
 	Dependency bool   `json:"dependency"`
-	// Limit is "budget" (the work limit), "func_timeout" (-func-timeout) or "run_timeout" (-timeout).
+	// Limit is "budget" (the work limit), "func_timeout" (-func-timeout), "run_timeout" (-timeout) or "memory_stop"
+	// (-stop-memory).
 	Limit string `json:"limit"`
 	// AvoidWith is the flag that keeps the body of a dependency from being read, so that its calls are the model's:
 	// "-body-replaced <package>". Absent for a function of the project, whose body is always read.
@@ -41,7 +42,7 @@ const TreatedUnreadDependency = "unread_dependency"
 const maxCutFunctions = 10
 
 // cutLimits are the prefixes of the detail of a depth_limit note of a stopped function.
-var cutLimits = []string{"budget", "func_timeout", "run_timeout"}
+var cutLimits = []string{"budget", "func_timeout", "run_timeout", "memory_stop"}
 
 // CutFunctionsOf lists the functions that a limit stopped, the project's first and then by name. nil when none was.
 func CutFunctionsOf(us []*taint.Uncertainty) []CutFunction {

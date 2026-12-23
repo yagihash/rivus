@@ -132,7 +132,7 @@ func reanalysisCuts(rep *report.Report, cuts []report.CutFunction, dropped map[s
 	}
 	var out []report.CutFunction
 	for _, c := range cuts {
-		if !c.Dependency || c.Limit == "run_timeout" {
+		if !c.Dependency || c.Limit == "run_timeout" || c.Limit == "memory_stop" {
 			return nil
 		}
 		if !dropped[c.Func] {

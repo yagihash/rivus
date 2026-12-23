@@ -29,8 +29,8 @@ type Options struct {
 	// analysed are left out and the result says so (depth_limit). Zero means
 	// no limit.
 	Timeout time.Duration
-	// MemoryStop, when set and true, stops the run the way Timeout does: between the analyses of functions, so the functions
-	// that were not analysed yet are left out and the result says so (stats.memory_stopped). Whoever sets it watches the memory
+	// MemoryStop, when set and true, stops the run the way Timeout does: the functions that were not analysed yet are left
+	// out, one that is being analysed (or summarized) is cut, and the result says so (stats.memory_stopped). Whoever sets it watches the memory
 	// of the process (cmd/rivus: -stop-memory); the engine only reads it, so the result up to the stop does not depend on how
 	// it was decided.
 	MemoryStop *atomic.Bool
@@ -280,6 +280,8 @@ type Engine struct {
 	degraded map[*sg.Func]uint8
 	// clockSkips are the functions whose second analysis (funcspec, resultseed) a clock stopped (noteClockSkip), under specMu.
 	clockSkips map[*sg.Func]uint8
+	// memoryCut says that -stop-memory stopped the analysis of a function, so the run is stopped too.
+	memoryCut atomic.Bool
 	// spent is the time each function has used so far.
 	spent map[*sg.Func]time.Duration
 	// addsTotal is the number of elements each function has put into its sets over all its analyses (the sum of

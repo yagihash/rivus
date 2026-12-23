@@ -270,6 +270,11 @@ func (e *Engine) Run() *Result {
 			changedNow = changedNow[:10]
 		}
 		lastUnstable = changedNow
+		if e.memoryCut.Load() {
+			// a function was stopped in its analysis: the run is stopped even when no function was left to skip
+			memHit.Store(true)
+			timedOut.Store(true)
+		}
 		if timedOut.Load() {
 			if memHit.Load() {
 				st.MemoryStopped = true
@@ -340,18 +345,20 @@ func (e *Engine) Run() *Result {
 			st.FuncTimeouts++
 		case d&degRunTimeout != 0:
 			st.RunTimeouts++
+		case d&degMemoryStop != 0: // said by MemoryStopped
 		default:
 			st.BudgetExhausted++
 		}
 	}
 	// A function that only its second analysis was stopped by a clock is counted too; one the first stopped is counted once.
 	for fn, by := range e.clockSkips {
-		if e.degraded[fn]&(degFuncTimeout|degRunTimeout) != 0 {
+		if e.degraded[fn]&degClocks != 0 {
 			continue
 		}
-		if by&degFuncTimeout != 0 {
+		switch {
+		case by&degFuncTimeout != 0:
 			st.FuncTimeouts++
-		} else {
+		case by&degRunTimeout != 0:
 			st.RunTimeouts++
 		}
 	}
@@ -467,6 +474,9 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 				if set[el] == nil {
 					continue // read from the global state, not produced here
 				}
+				if s.summaryStops() {
+					break
+				}
 				gw := globalWrite{g: g, path: path, e: el, fn: e.funcID(fn)}
 				if e.tracing(el) {
 					s.traceWrite(fn, g, root, path, el)
@@ -512,6 +522,9 @@ func (e *Engine) commit(fn *sg.Func, r *fnResult, callers map[*sg.Func][]*sg.Fun
 	e.noteFuncTime(fn, r.took, int64(s.adds))
 	if s.exceeded {
 		e.degraded[fn] |= s.exceededBy
+		if s.exceededBy&degMemoryStop != 0 {
+			e.memoryCut.Store(true)
+		}
 		if over := r.took - e.opts.FuncTimeout; s.exceededBy == degFuncTimeout && over > e.funcOvershoot {
 			e.funcOvershoot = over
 		}

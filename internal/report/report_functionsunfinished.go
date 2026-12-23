@@ -7,7 +7,7 @@ import (
 )
 
 // FunctionsUnfinished are the functions that were still to be analysed when -timeout or -stop-memory stopped the analysis. A
-// function that was being analysed at the end of -timeout is in FunctionsCut ("run_timeout"), not here.
+// function that was being analysed when the run stopped is in FunctionsCut ("run_timeout" or "memory_stop"), not here.
 type FunctionsUnfinished struct {
 	Functions    int `json:"functions"`
 	Project      int `json:"project"`

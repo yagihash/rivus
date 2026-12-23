@@ -321,6 +321,10 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 		return nil
 	}
 	sum := s.summarize()
+	if s.exceeded {
+		e.noteClockSkip(fn, s.exceededBy) // the summary is not whole: not kept, as when analyze is stopped
+		return nil
+	}
 	if ent != nil {
 		sum = joinSummaries(ent.sum, sum)
 	}
