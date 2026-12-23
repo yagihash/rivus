@@ -14,6 +14,7 @@ func writeOtelProject(t *testing.T, version, contrib, main string) string {
 	const (
 		otel     = "go.opentelemetry.io/otel"
 		otelhttp = "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+		zipkin   = otel + "/exporters/zipkin"
 	)
 	modules := []struct {
 		path, version string
@@ -23,6 +24,8 @@ func writeOtelProject(t *testing.T, version, contrib, main string) string {
 		{otel + "/log", version, []string{otel + "/log"}},
 		{otel + "/trace", version, []string{otel + "/trace"}},
 		{otelhttp, contrib, []string{otelhttp}},
+		{otel + "/sdk", version, []string{otel + "/sdk/resource"}},
+		{zipkin, version, []string{zipkin}},
 	}
 	var require, vendored strings.Builder
 	for _, m := range modules {
@@ -97,6 +100,21 @@ func LabelerFromContext(ctx context.Context) (*Labeler, bool) { return &Labeler{
 func (l *Labeler) Add(kv ...attribute.KeyValue)              {}
 func (l *Labeler) Get() []attribute.KeyValue                 { return nil }
 `,
+		v + otel + "/sdk/resource/resource.go": `package resource
+
+import "go.opentelemetry.io/otel/attribute"
+
+type Resource struct{ kv []attribute.KeyValue }
+
+func NewSchemaless(kv ...attribute.KeyValue) *Resource { return &Resource{} }
+func (r *Resource) Attributes() []attribute.KeyValue   { return r.kv }
+`,
+		v + zipkin + "/model.go": `package zipkin
+
+type Model struct{ Name string }
+
+func SpanModels(names []string) []Model { return nil }
+`,
 		"main.go": main,
 	})
 	return root
@@ -149,6 +167,20 @@ func TestOtelReplacementPacks(t *testing.T) {
 		l.Add(attribute.String("k", q))
 		exec.Command(l.Get()[0].V).Run()`,
 			rows: true,
+		},
+		{
+			name: "a resource keeps its attributes",
+			imports: `"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/sdk/resource"`,
+			body: `		res := resource.NewSchemaless(attribute.String("k", q))
+		exec.Command(res.Attributes()[0].V).Run()`,
+			rows: true,
+		},
+		{
+			name:    "zipkin models keep the names",
+			imports: `"go.opentelemetry.io/otel/exporters/zipkin"`,
+			body:    `		exec.Command(zipkin.SpanModels([]string{q})[0].Name).Run()`,
+			rows:    true,
 		},
 		{
 			name: "a span ends the value",

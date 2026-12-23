@@ -8,9 +8,10 @@
 # that it had another API).
 #
 # How the rows were decided:
-#   - what is only sent (Span, the instruments) and the set-up (providers, exporters, resources) is pure;
+#   - what is only sent (Span, the instruments) and the set-up (providers, exporters) is pure;
 #   - what carries values of the program or of a request keeps its flow: the context through Start, the propagators (tracestate
-#     and baggage come from the headers of a request), baggage, the attributes;
+#     and baggage come from the headers of a request), baggage, the attributes (those of a resource too, and the models that
+#     zipkin.SpanModels makes of spans, since the program reads them back);
 #   - the text of a trace id or a span id is pure: 32 or 16 hex digits, whatever the header said.
 # A function of the declared packages with no row is guessed (arguments to results, with a note).
 #
@@ -1029,17 +1030,17 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: go.opentelemetry.io/otel/sdk/resource.New
-    pure: true
+    flows: [{from: arg1, to: result0}]
     origin: human
-    rationale: "attributes of the process, for the set-up of the SDK"
+    rationale: "the attributes of the options (arg1) are read back from the resource"
   - symbol: go.opentelemetry.io/otel/sdk/resource.NewWithAttributes
-    pure: true
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
-    rationale: "attributes of the process, for the set-up of the SDK"
+    rationale: "the schema URL (arg0) and the attributes (arg1) are read back from the resource"
   - symbol: go.opentelemetry.io/otel/sdk/resource.NewSchemaless
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "attributes of the process, for the set-up of the SDK"
+    rationale: "the attributes (arg0) are read back from the resource"
   - symbol: go.opentelemetry.io/otel/sdk/resource.Default
     pure: true
     origin: human
@@ -1053,21 +1054,21 @@ propagators:
     origin: human
     rationale: "attributes of the process, for the set-up of the SDK"
   - symbol: go.opentelemetry.io/otel/sdk/resource.Merge
-    pure: true
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}]
     origin: human
-    rationale: "attributes of the process, for the set-up of the SDK"
+    rationale: "the attributes of both resources are in the result"
   - symbol: go.opentelemetry.io/otel/sdk/resource.Detect
-    pure: true
+    flows: [{from: arg1, to: result0}]
     origin: human
-    rationale: "attributes of the process, for the set-up of the SDK"
+    rationale: "what the detectors (arg1) hold is in the resource"
   - symbol: go.opentelemetry.io/otel/sdk/resource.WithAttributes
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "attributes of the process, for the set-up of the SDK"
+    rationale: "the attributes (arg0) go into the resource"
   - symbol: go.opentelemetry.io/otel/sdk/resource.WithDetectors
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "attributes of the process, for the set-up of the SDK"
+    rationale: "what the detectors (arg0) hold goes into the resource"
   - symbol: go.opentelemetry.io/otel/sdk/resource.WithFromEnv
     pure: true
     origin: human
@@ -1085,9 +1086,9 @@ propagators:
     origin: human
     rationale: "attributes of the process, for the set-up of the SDK"
   - symbol: go.opentelemetry.io/otel/sdk/resource.WithSchemaURL
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "attributes of the process, for the set-up of the SDK"
+    rationale: "the schema URL (arg0) is read back from the resource"
   - symbol: go.opentelemetry.io/otel/sdk/resource.WithOS
     pure: true
     origin: human
@@ -1648,9 +1649,9 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: go.opentelemetry.io/otel/exporters/zipkin.SpanModels
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the names, tags and annotations of the spans (arg0)"
   - symbol: go.opentelemetry.io/otel/exporters/zipkin.WithClient
     pure: true
     origin: human
