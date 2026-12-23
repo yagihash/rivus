@@ -1,0 +1,99 @@
+# echo v4 (github.com/labstack/echo/v4): an HTTP framework. A handler gets an echo.Context: it is the request (as
+# *http.Request is for net/http), and what its getters return, and what Bind fills in, comes from it. Hand written rows
+# (origin: human), checked by reading the published source (context.go, context_fs.go) and with snippets in a module that
+# requires echo, on v4.16.6 and v4.10.0.
+#
+# The body is read. With the parameter of type echo.Context as the source, the getters (Param, QueryParam, FormValue,
+# Request().Header, Cookie, RealIP, Bind) carry it by the body, so they have no rows. The body carries it as well to what
+# the program registered: the path of the route (Path) and the names of the parameters (ParamNames), which are cut here.
+#
+# Sinks: HTML and HTMLBlob write text/html; Blob writes what it is given with the Content-Type given (unless_arg_value with
+# the list of go-gin.yaml Data); Redirect sets Location; File, Attachment and Inline open a path of the server's file system
+# (c.echo.Filesystem, by default the os's, which takes any path).
+#
+# Not sinks, on purpose: String (it writes text/plain; charset=UTF-8, context.go String -> Blob(MIMETextPlainCharsetUTF8)),
+# JSON, JSONBlob, XML, XMLBlob (they say their Content-Type), JSONP and JSONPBlob (application/javascript; from v4.16.0
+# the callback is checked to be an identifier path, isValidJSONPCallback; before it the callback is written as it is, and
+# this is not reported), FileFS (an fs.FS opens no path with ".."), Stream (a reader; the Content-Type is given: not
+# written yet). Not modelled: the key-value store (Get, Set: what a middleware stored), Response() and its
+# Writer (the response's writer is written by the program: not written yet).
+#
+# echo.Context is an interface: the rows are on its methods.
+ruleset: rivus/go/echo@1
+pack:
+  name: echo
+  lang: go
+  dependencies: [github.com/labstack/echo/v4]
+
+# The lower end of the range: v4.10.0 was checked too; the declarations
+# of the functions written here are the same in v4.10.0 and v4.16.6.
+verified_versions:
+  - package: github.com/labstack/echo/v4
+    versions: ">=4.10.0 <5.0.0"
+    checked_with: v4.16.6
+    checked: 2026-12-19
+
+sources:
+  - kind: param_type
+    type: "github.com/labstack/echo/v4.Context"
+    labels: [user_input]
+
+sinks:
+  # context.go HTML(code int, html string): HTMLBlob -> Blob(code, text/html; charset=UTF-8, b)
+  - symbol: (github.com/labstack/echo/v4.Context).HTML
+    args: [1]
+    accepts: [user_input]
+    category: xss
+    origin: human
+    rationale: "written to the response as text/html"
+  - symbol: (github.com/labstack/echo/v4.Context).HTMLBlob
+    args: [1]
+    accepts: [user_input]
+    category: xss
+    origin: human
+    rationale: "written to the response as text/html"
+  # context.go Blob(code int, contentType string, b []byte): the Content-Type given, then b as it is
+  - symbol: (github.com/labstack/echo/v4.Context).Blob
+    args: [2]
+    accepts: [user_input]
+    category: xss
+    unless_arg_value:
+      arg: 1
+      media_type: true
+      values: [application/json, "*+json", text/plain, text/csv, application/octet-stream, image/png, image/jpeg, image/gif, image/webp, image/avif, image/bmp, image/x-icon, image/vnd.microsoft.icon]
+    origin: human
+    rationale: "written to the response with the Content-Type given; not a place for xss when that is a constant a browser does not run as HTML"
+  # context.go Redirect(code int, url string): Location: url
+  - symbol: (github.com/labstack/echo/v4.Context).Redirect
+    args: [1]
+    category: open_redirect
+    origin: human
+    rationale: "the Location of the redirect"
+  # context_fs.go File(file string): fsFile(c, file, c.echo.Filesystem); Attachment / Inline(file, name): File(file)
+  - symbol: (github.com/labstack/echo/v4.Context).File
+    args: [0]
+    category: path_traversal
+    origin: human
+    rationale: "a path opened in the server's file system and sent"
+  - symbol: (github.com/labstack/echo/v4.Context).Attachment
+    args: [0]
+    category: path_traversal
+    origin: human
+    rationale: "a path opened in the server's file system and sent"
+  - symbol: (github.com/labstack/echo/v4.Context).Inline
+    args: [0]
+    category: path_traversal
+    origin: human
+    rationale: "a path opened in the server's file system and sent"
+
+propagators:
+  # context.go Path() string: c.path, the route that matched, as the program registered it
+  - symbol: (github.com/labstack/echo/v4.Context).Path
+    pure: true
+    origin: human
+    rationale: "the path of the route the program registered"
+  # context.go ParamNames() []string: c.pnames, the names in the route's path
+  - symbol: (github.com/labstack/echo/v4.Context).ParamNames
+    pure: true
+    origin: human
+    rationale: "the names of the parameters in the route the program registered"

@@ -55,6 +55,9 @@ func rowCallbacks(rules *model.Rules, on *taint.OnCalls, in *sg.Instr) (ids []ir
 		case sel.Kind == model.SelArg && !sel.All && sel.Index < len(in.CallArgs()):
 			v = in.CallArgs()[sel.Index]
 		}
+		if taint.NoFunctionGiven(in.CallArgs(), sel, v) {
+			continue // no function is given: the call runs none for this row
+		}
 		cs, ok := sg.ExactBoxedClosures(v)
 		if !ok || len(cs) == 0 {
 			all = false

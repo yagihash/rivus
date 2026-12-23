@@ -20,6 +20,15 @@ func (e *Engine) siteRef(s *sites.Site) SiteRef {
 	return SiteRef{ID: s.ID, Symbol: s.Symbol, Func: s.Func, Position: s.Position, Snippet: s.Snippet, Fingerprint: s.Fingerprint}
 }
 
+// wholePath gives the steps of the whole path: the ones a long path does not show are read too.
+func wholePath(rf *rawFinding, agg []Step, omitted int) []Step {
+	if omitted == 0 {
+		return agg
+	}
+	full, _ := rf.steps.flattenOmitted(rf.steps.len())
+	return full
+}
+
 func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	src := e.sites.ByID[rf.origin]
 	if src == nil || rf.site == nil {
@@ -177,6 +186,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 			}
 		}
 	}
+	e.noteGuardedBy(f, e.guardedBy(rf, src, wholePath(rf, agg, omitted)))
 	if len(f.Uncertainties) == 0 {
 		f.Confidence = ConfidenceClear
 	}
@@ -218,10 +228,20 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	}
 
 	fp := fingerprint.Combine(src.Fingerprint, rf.site.Fingerprint)
-	fp[fingerprint.Path] = fingerprint.Hash(append([]string{src.Func}, append(funcs, rf.site.Func)...)...)
+	fp[fingerprint.Path] = e.pathFingerprint(src.Func, funcs, rf.site.Func)
 	f.Fingerprint = fp
 	f.ID = "f1:" + fp[fingerprint.Structural]
 	return f
+}
+
+// pathFingerprint is the fingerprint of the functions a path goes through, each named without the directory of the
+// project (ir.ProjectRoot).
+func (e *Engine) pathFingerprint(source string, funcs []string, sink string) string {
+	chain := append([]string{source}, append(funcs, sink)...)
+	for i := range chain {
+		chain[i] = e.root.Relative(chain[i])
+	}
+	return fingerprint.Hash(chain...)
 }
 
 func itoa(n int) string {
@@ -308,7 +328,7 @@ func (e *Engine) mergeParamSources(fs []*Finding) []*Finding {
 			if ra, rb := a.Reachability != ReachNotFromEntry && a.Reachability != ReachFromFrameworkCallback, b.Reachability != ReachNotFromEntry && b.Reachability != ReachFromFrameworkCallback; ra != rb {
 				return ra
 			}
-			if ua, ub := len(a.Uncertainties), len(b.Uncertainties); ua != ub {
+			if ua, ub := notesWithoutChecks(a), notesWithoutChecks(b); ua != ub {
 				return ua < ub
 			}
 			if da, db := a.DispatchWidened, b.DispatchWidened; da != db {

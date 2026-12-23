@@ -55,6 +55,7 @@ encoding/hex.Dump | debt | the standard library: no cell of the zoo calls it yet
 encoding/xml.Marshal | debt | the standard library: no cell of the zoo calls it yet
 encoding/xml.MarshalIndent | debt | the standard library: no cell of the zoo calls it yet
 encoding/xml.Unmarshal | debt | the standard library: no cell of the zoo calls it yet
+fmt.Sscanf | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/fmt/Sscanf checks it
 html/template.JSEscaper | debt | the standard library: no cell of the zoo calls it yet
 html/template.URLQueryEscaper | debt | the standard library: no cell of the zoo calls it yet
 io.MultiReader | debt | the standard library: no cell of the zoo calls it yet

@@ -138,6 +138,22 @@ func OpaqueRewrite(r Req) Req { return r }
 // ReadInto reads into the variables that it is given (the model sends the first argument to them).
 func ReadInto(src string, dst ...*string) {}
 
+// ORM has a finder whose first variadic argument is the condition and the later ones are its bound values, as
+// First of gorm (testdata/go/cases/varargs).
+type ORM struct{}
+
+// First finds the first row that matches.
+func (*ORM) First(dest any, conds ...any) {}
+
+// PickSecond returns the second of its variadic arguments, JoinAll all of them, and FillSecond writes src into the
+// second destination.
+func PickSecond(args ...string) string      { return "" }
+func JoinAll(args ...string) string         { return "" }
+func FillSecond(src string, dst ...*string) {}
+
+// GetAll requests url and each of more.
+func GetAll(url string, more ...string) {}
+
 // Subscribe calls f with a context and a message (the model has calls, the message is the second position).
 func Subscribe(ctx, msg string, f func(ctx, m string)) { f(ctx, msg) }
 

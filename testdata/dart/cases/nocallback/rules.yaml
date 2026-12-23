@@ -1,0 +1,22 @@
+# The rows that call a function operand, for the libraries of dep.dart. send and sendAt carry nothing through it; map
+# returns what the function makes of what it is given.
+ruleset: rivus/dart-nocallback@1
+
+sources:
+  - symbol: package:nocallback/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:nocallback/lib.dart#sink
+    category: test
+
+propagators:
+  - symbol: package:nocallback/dep.dart#send
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [{param: 0, from: none}]}]
+  - symbol: package:nocallback/dep.dart#sendAt
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [{param: 0, from: none}]}]
+  - symbol: package:nocallback/dep.dart#map
+    flows: []
+    calls: [{fn: arg1, params: 1, with: [arg0], ret: result}]

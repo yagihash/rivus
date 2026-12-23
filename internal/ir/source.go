@@ -22,6 +22,8 @@ type Head struct {
 	Dep    bool
 	Symbol string
 	Recv   bool
+	// File is the file of the function's position.
+	File string
 }
 
 // Source is where the readers of the IR get the functions of a program. The readers (the sites, the calls of function
@@ -188,7 +190,7 @@ func (m *memSource) Head(seq int) Head {
 	if f == nil {
 		return Head{Gone: true}
 	}
-	return Head{ID: f.ID, Dep: f.Dep, Symbol: f.Symbol, Recv: f.Recv}
+	return Head{ID: f.ID, Dep: f.Dep, Symbol: f.Symbol, Recv: f.Recv, File: f.Pos.File}
 }
 
 func (m *memSource) Func(ref Ref) (*Func, error) {

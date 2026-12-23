@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -78,7 +80,11 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	// analysis of rivus by itself grow past its clock.
 	goir.ResetCallgraphTime()
 	l, err := o.read(patterns, rules, phase)
-	// the places at which -stop-memory ends the run before the analysis (memstage.go); it is also why a read fails
+	// the places at which -stop-memory ends the run before the analysis (memstage.go). It is also why a read can fail, but
+	// not why every read fails: the error is said, or the stop would hide it (context.Canceled is the stop's own)
+	if err != nil && stop.fired() && !errors.Is(err, context.Canceled) {
+		fmt.Fprint(os.Stderr, errorLine(fmt.Errorf("the reading of the code had failed when the run was stopped (the stop itself can be why): %w", err)))
+	}
 	stop.checkpoint()
 	if err != nil {
 		return nil, err
@@ -93,9 +99,12 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	stop.enter(stageLoad)
 	stop.checkpoint()
 	src := l.source()
+	// the rules are renamed to the names of the program first: a reads_body row keeps a body from a declaration
+	canonicalizeRules(rules, src)
+	expandSubtypes(rules, src)
 	replaced := dropReplacedBodies(src, rules, os.Stderr)
 	dropped := dropFunctions(src, o.dropFuncs)
-	if len(replaced) > 0 || dropped > 0 {
+	if replaced.count() > 0 || dropped > 0 {
 		// what only the code that was left out reached is left out too: it is what the extractor that is told not to
 		// read the package makes (the instances of generic functions and the wrappers that the code made, the packages
 		// that only it imports). Nothing the project reaches is lost
@@ -106,8 +115,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	packages := l.packages(src)
 	noteNotBuiltin(os.Stderr, src, rules)
 	// The sites read the IR, and the graph drops it as it is built.
-	canonicalizeRules(rules, src)
-	expandSubtypes(rules, src)
+	rowReplaced := dropRowReplacedBodies(src, rules, os.Stderr)
 	phase("prep")
 	stop.checkpoint()
 	// Enumerate resolves the calls of function values first; done here, it is its own phase (the second call does nothing)
@@ -308,7 +316,10 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		rep.Summary.MemoryLimitExceeded = &exceeded
 	}
 	rep.Summary.GCCPUFraction = &mr.GCCPUFraction
-	rep.Summary.BodyReplacedPackages = replaced
+	rep.Summary.BodyReplacedPackages = replaced.packages
+	rep.Summary.BodyReplacedTypes = replaced.types
+	rep.Summary.BodyReplacedUnmatched = replaced.unmatched
+	rep.Summary.ReplacedBodies = rowReplaced
 	rep.Summary.AccessPathDepth = &report.AccessPathDepth{Project: o.k, Dependency: o.depDepth()}
 	if fs := report.FunctionsSkippedOf(l.ir.FnSkipped); fs != nil {
 		rep.Summary.FunctionsSkipped = fs
@@ -366,7 +377,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 			rep.Summary.OutsideConfiguration = &report.OutsideConfiguration{Files: ts.OutsideBuildFiles, Examples: ts.OutsideBuildFileNames}
 		}
 	}
-	rep.Summary.ClosedWorld = report.ClosedWorldOf(l.ir.ClosedWorldCalls, l.ir.ClosedWorldDoubted, l.loadErrors(), l.testsSkipped(), o.noDeps, len(replaced), len(l.depsNotRead()))
+	rep.Summary.ClosedWorld = report.ClosedWorldOf(l.ir.ClosedWorldCalls, l.ir.ClosedWorldDoubted, l.loadErrors(), l.testsSkipped(), o.noDeps, len(replaced.packages), len(replaced.types), len(l.depsNotRead()))
 	rep.Summary.DependenciesNotRead = l.depsNotRead()
 	if u := rep.Summary.Unread; u != nil && u.Packages > 0 {
 		// the exit code stays 0 (a flag for it is a decision of its own): a result without the packages that
@@ -454,6 +465,9 @@ func (o *analyzeOpts) read(patterns []string, rules *model.Rules, phase func(str
 }
 
 func (o *analyzeOpts) readCode(patterns []string, rules *model.Rules, phase func(string)) (*loaded, error) {
+	if err := o.checkAllowDepsUnder(); err != nil {
+		return nil, err
+	}
 	if o.irFile != "" {
 		if err := o.checkOwnPackages(nil, true); err != nil {
 			return nil, err

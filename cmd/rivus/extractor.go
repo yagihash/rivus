@@ -16,8 +16,8 @@ func (c *common) extractGo(l *loaded, patterns []string, rules *model.Rules) err
 	}
 	o := accept.Options{Tests: c.tests, NoDeps: c.noDeps, DepDirs: c.depDirs}
 	if rules.HasDeclared() && !c.dropAfterRead {
-		o.ReplacedPackage = rules.ReplacedBody
-		o.ReplacedFunc = func(id string) bool { return rules.ReplacedBody(taint.UnitOf(id)) }
+		o.ReplacedPackage = rules.SkipsPackage
+		o.ReplacedFunc = func(id string) bool { return rules.SkipsPackage(taint.UnitOf(id)) }
 	}
 	prog, err := c.extractor.Run(c.dir, patterns, o)
 	if err != nil {

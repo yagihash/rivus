@@ -45,6 +45,9 @@ func joinSummaries(old, cur *Summary) *Summary {
 					oe.CutNames = unionNames(have.CutNames, oe.CutNames)
 					have.CutNames = oe.CutNames
 				}
+				if ok && flattenWithMerged(&have, &oe) {
+					m[oe.E] = have
+				}
 				switch {
 				case !ok:
 					m[oe.E] = oe

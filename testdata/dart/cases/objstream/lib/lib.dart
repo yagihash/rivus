@@ -159,3 +159,58 @@ Future<void> nestedStreamTopicC() async {
     [Ev('', source())]
   ], Out());
 }
+
+// A sink that also stores what it gets under a constant key of a map. The key has a cell of its own, so the functions that
+// see the store read their cells the other way (elemidx.go), which has to find the same flows.
+final Map<String, String> lastSent = {};
+
+void record(String s) {
+  lastSent['last'] = s;
+}
+
+class Effects {
+  final StreamController<String> dl = StreamController<String>(sync: true);
+  Effects() {
+    dl.stream.listen(writeDead);
+  }
+
+  void writeDead(String line) {
+    sink(line);
+    record(line);
+  }
+
+  void audit(Ev ev) {
+    sink(ev.topic);
+    record(ev.topic);
+  }
+}
+
+class Bus {
+  void Function(Ev)? one;
+}
+
+Future<void> drainBus(Bus b, Stream<Ev> s) async {
+  await for (final ev in s) {
+    b.one!(ev);
+  }
+}
+
+Future<void> runBus(List<Ev> evs) async {
+  final Effects e = Effects();
+  final ctl = StreamController<Ev>(sync: true);
+  final b = Bus();
+  b.one = e.audit;
+  final done = drainBus(b, ctl.stream);
+  for (final ev in evs) {
+    ctl.add(ev);
+  }
+  await done;
+}
+
+Future<void> constantKeyTopicF() async {
+  await runBus([Ev(source(), '')]);
+}
+
+Future<void> constantKeyTopicC() async {
+  await runBus([Ev('', source())]);
+}

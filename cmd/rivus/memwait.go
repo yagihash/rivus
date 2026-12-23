@@ -90,14 +90,21 @@ func (s *memoryStop) await(work func() error) error {
 
 // releaseSoftLimit takes the soft limit of the runtime off once the limit of -stop-memory is reached: what is left is to
 // write the result, and with the memory above the soft limit the collector would run all the time meanwhile. The function
-// that is returned ends the watch.
+// that is returned ends the watch (once): a release that has begun is over when it returns, so it does not take off a soft
+// limit that is set after it (the next job of a batch).
 func (s *memoryStop) releaseSoftLimit() func() {
+	done := make(chan struct{})
 	stop := context.AfterFunc(s.context(), func() {
+		defer close(done)
 		if s.fired() {
 			debug.SetMemoryLimit(math.MaxInt64)
 		}
 	})
-	return func() { stop() }
+	return func() {
+		if !stop() {
+			<-done
+		}
+	}
 }
 
 func resolveAside(c *common, src ir.Source) {

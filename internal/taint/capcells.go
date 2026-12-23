@@ -122,12 +122,12 @@ func (s *state) seedCaptures(in *sg.Instr) {
 		return
 	}
 	dst := Loc{own(in.Dsts[0]), ""}
-	s.seedFunc(Loc{dst.Root, pathJoin("", capBase(nameOfClosure(fn)))}, fn.ID, in.Pos, "closure: what it captured")
+	s.seedFunc(Loc{dst.Root, pathJoin("", capBase(s.nameOfClosure(fn)))}, fn.ID, in.Pos, "closure: what it captured")
 	for i, a := range in.Args {
 		if a == nil {
 			continue
 		}
-		s.copyLocs(s.locs(a), []Loc{capSlot(dst, nameOfClosure(fn), i)}, "closure capture", in)
+		s.copyLocs(s.locs(a), []Loc{capSlot(dst, s.nameOfClosure(fn), i)}, "closure capture", in)
 	}
 }
 
@@ -142,7 +142,7 @@ func (s *state) capAliases(add func(seg string, target Loc)) {
 			if a == nil || !pointerLike(fn.FreeVars[i]) {
 				continue
 			}
-			seg := capSeg(nameOfClosure(fn), i)
+			seg := capSeg(s.nameOfClosure(fn), i)
 			for _, t := range s.locs(a) {
 				add(seg, t)
 			}
@@ -214,7 +214,7 @@ func (s *state) capBindings(cc *callCtx, fn *sg.Func, called *sg.Value) []*sg.Va
 	for i := range fn.FreeVars {
 		ls := make([]Loc, 0, len(base))
 		for _, l := range base {
-			ls = append(ls, capSlot(l, nameOfClosure(fn), i))
+			ls = append(ls, capSlot(l, s.nameOfClosure(fn), i))
 		}
 		v := &sg.Value{Kind: sg.KResult, Func: s.fn, Name: "capture"}
 		if s.capLocs == nil {
@@ -243,7 +243,7 @@ func (s *state) capUnbound(cc *callCtx, fn *sg.Func, bs []*sg.Value) bool {
 		return false
 	}
 	for _, l := range s.locs(cc.in.Args[0]) {
-		if held(Loc{l.Root, pathJoin(l.Path, capBase(nameOfClosure(fn)))}) {
+		if held(Loc{l.Root, pathJoin(l.Path, capBase(s.nameOfClosure(fn)))}) {
 			return false
 		}
 	}

@@ -1,5 +1,112 @@
 # Changelog
 
+## [v0.4.1](https://github.com/yagihash/rivus/compare/v0.4.0...v0.4.1) - 2026-12-22
+
+### Features
+- feat(index): -ir-out keeps the IR the extractor wrote (1/2: drift check extracts once) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1818
+- feat(taint): analyse again without a dependency function that a limit stopped; a work-limit stop no longer gives exit 4; findings that pass a stopped dependency function may change (exit code meaning changes) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1817
+- perf(ci): the drift check extracts Dart and Rust once, not three times (2/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1819
+- feat(cli): -stop-memory stops the run near a memory limit and says why by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1839
+- feat(output): say the peak memory of each phase and a rough split of summaries and cells by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1844
+- feat(output): count the calls with no model that stop a flow by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1848
+- feat(extract): say what the extraction of each language cost by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1847
+- feat(model): add pure rows of the Go standard library (fewer findings through modeled calls) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1853
+- feat(model): add numeric rows of the Go standard library (fewer findings through modeled calls) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1854
+- feat(model): add receiver-flow rows of the Go standard library (fewer findings through modeled calls) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1855
+- feat(model): add argument-flow rows of the Go standard library (fewer findings through paths and overwritten receivers) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1856
+- ci: measure.yml runs one shape's sizes small to large in one job, one run at a time by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1842
+- feat(dart): add -own-packages-only to leave dependencies unread by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1851
+- feat(model): calls rows that call a method of an operand by name by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1852
+- feat(model): recv[argN], the receiver part an argument picks by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1871
+- feat(go,rust): read only the project's own packages by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1879
+- feat(cli): make -stop-memory act while extracting and loading by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1884
+- feat(packs): bundle dart/protobuf; protobuf apps' findings change by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1895
+- feat(cli): suggest -k 1 when a limit stops the analysis by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1910
+- feat(model): replaces_bodies lets rule rows stand for function bodies by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1912
+- feat(model): replace bodies of types and project packages with models by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1919
+### Bug Fixes
+- fix(model): errors.As keeps the shape of the error when it is of the target's type (fewer false positives, findings decrease) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1820
+- fix(taint): calls rows resolve a function given as any (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1850
+- fix(ci): from-ci.sh writes the CI measurements block for every PR run by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1859
+- fix(model): keep a validator error's values apart from its text (findings change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1860
+- fix(taint): report fewer flows after a constant branch or overwrite by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1857
+- fix(isolate): see cargo configurations outside the project when judging build code by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1865
+- fix: say what was dropped silently; models coverage -db refuses an old db by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1867
+- fix(model): report fewer flows through Rust predicate closures by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1858
+- fix(dart): stabilize uncertainty kinds across project directories by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1870
+- fix(taint): no ssrf/redirect finding when the URL host is constant by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1873
+- fix(taint): don't count a global's elements to widen (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1885
+- fix(scalecmp): keep each size's result and stream rivus output by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1888
+- fix(model): fmt writes only the text of an error (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1896
+- fix(cli): stop at -stop-memory while the code is still being read by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1902
+- fix(cli): keep the self-analysis inside its clock with -stop-memory by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1909
+- fix(taint): no shape for what widen merged (self-analysis +1 finding) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1911
+- fix(taint): keep Dart flows beside constant-key cells (repro 0 → 2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1913
+- fix(taint): assume no callback where a call gives none by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1916
+- fix(dart): keep the project directory out of fingerprints and ids by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1917
+- fix(cli): refuse an -allow-deps-under that is not a directory by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1921
+- fix(cli): stop the version call at -stop-memory and keep read errors by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1922
+- fix(cli): wait for a begun soft limit release of -stop-memory by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1923
+- fix(model): refuse through_pointer on a destination it ignores by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1924
+### Other changes
+- fix(rust): keep the disambiguator in the names of items in an unnamed const or a block (bodies that clashed are no longer dropped; detection can change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1805
+- fix(packs): go.work replace read with a tab, deps_unread names modules as module by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1808
+- ci: record gin of the dependency watch only, not judged (weakens a check, user's request) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1815
+- feat(model): name a part of a value in a model (result[].<name>, recv.<name>) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1821
+- ci: run script tests in PRs that touch the files they read by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1822
+- perf(taint): keep the sorted cells in capCutMirror instead of sorting them each call by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1825
+- feat(output): show where models stopped taint (summary.model_stops) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1824
+- fix(cli): query -db tells "the symbol already has a sink rule" like the source query (notes only; schema 8) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1828
+- feat(packs): ship the go-playground/validator v10 and v9 packs (findings can change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1826
+- perf(taint): drop a duplicate addition in applySummary early by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1827
+- feat(taint): bare: true on a model flow, and a bare bit on summary elements (opt-in, findings unchanged) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1830
+- ci(scripts): small fixes of scripts/ci (self-check rounding, set -e message, group nesting, flake, paths coverage) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1834
+- fix(taint): stop a function near its func-timeout (the clock was looked at too rarely) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1831
+- docs(skills): bring rivus-usage references up to date (roles, deps_unread, kinds table) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1832
+- refactor(benchcmp): keep the total row of a summary as its own kind, not the name total by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1833
+- ci(measure): from-ci.sh prints the CI measurements block for the PR body by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1835
+- perf(taint): keep a cell's whole writes in one small record (noteUncut) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1838
+- test(scale): fixed cases of the wide, wrapper-chain and stacked shapes, with their size steps by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1837
+- perf(taint): read a cut's names without splitting the path; keep sorted captured objects per closure by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1836
+- perf(taint): hash a summary's signature through one buffer by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1840
+- feat(ir): extractors write the fields of each type (TypeInfo.Fields) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1841
+- test(scale): add copy chains and a valued-fields knob to the heavy shapes by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1843
+- perf(taint): fold the F outputs of a full field copy into one KeepShape output by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1845
+- chore(ci): run one push CI of main at a time, with one waiting by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1861
+- refactor(model): type the built-in origin and treat result parts alike by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1864
+- refactor(drift): decide the run mode of the drift check in one place by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1866
+- chore: Dart cascade text test, Dart version comments, copyReturn allocs by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1868
+- test(reanalyze): cover the re-run cases and say an unreadable budget by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1869
+- test(scale): use the heavy shapes of rivus-bench v0.55.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1863
+- test(scale): show adds_total and adds_max_single_run in the ladder by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1875
+- perf(taint): process each repeated expanded entry once at a call by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1874
+- docs: say that a cancelled push has no self-analysis numbers by @yagihash in https://github.com/yagihash/rivus/pull/1876
+- test: make tests exercise the lines they guard by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1872
+- chore(deps): stop Renovate raising the Rust nightly, Dart SDK, analyzer by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1878
+- perf(taint): make the closure step of a function value once by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1877
+- test(scale): pin rivus-bench v0.56.0 and add the recvswap shape by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1880
+- perf(taint): list the readers of a grown global once in commitGlobals by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1881
+- perf(taint): sort only the elements a summary keeps by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1882
+- perf(taint): keep the strings of specialisation keys only once by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1883
+- perf(output): write the report's large lists one element at a time by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1890
+- test(scale): pin rivus-bench v0.57.0 and add the ctxscc shape by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1889
+- perf(taint): copy a global's elements into a cell only when it is read by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1891
+- test(scale): add the treewalk shape to scalecmp and the fixed cases by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1892
+- test(scale): compare the work of the heavy shapes in the scale watch by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1894
+- test(scale): raise rivus-bench to v0.58.0 and add the hooks shape by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1897
+- perf(taint): make one node of equal ropes that summaries keep by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1898
+- feat(taint): narrow Go function-value calls of known origin (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1893
+- perf(taint): trim the spare room of a summary's output columns by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1900
+- perf(taint): grow write destinations in place instead of copying them by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1899
+- perf(callgraph): do not build every CHA edge for the Go call graph by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1901
+- ci: run the self-analysis for any Go change of cmd/ and internal/ by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1904
+- test(bench): raise rivus-bench to v0.59.0 and record the alias axes by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1905
+- ci: run the self-analysis for scripts/ Go and go.mod changes by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1907
+- perf(taint): hold one column of elements for each content by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1903
+- ci: show and warn about functions cut in the self-analysis by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1906
+- refactor(callgraph): keep a copy of x/tools' vta in the repository by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1908
+- perf(callgraph): no quadratic growth with many same-typed calls by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1918
+
 ## [v0.4.0](https://github.com/yagihash/rivus/compare/v0.3.1...v0.4.0) - 2026-12-21
 
 ### Bug Fixes

@@ -96,7 +96,7 @@ func (e *Engine) coarsenBySize(sccs [][]*sg.Func) int {
 			listed = listed[:MaxCoarsenedPackages]
 		}
 		c := &coarseSCC{id: smallest, size: len(scc), funcs: deps, packages: pkgs, n: n, counted: "dependency_functions"}
-		c.info = &CoarsenedSCC{ID: coarsenedID(smallest), Packages: append([]string(nil), listed...), PackagesCount: len(pkgs),
+		c.info = &CoarsenedSCC{ID: coarsenedID(e.root.Relative(smallest)), Packages: append([]string(nil), listed...), PackagesCount: len(pkgs),
 			Functions: CoarsenedFunctions{Group: len(scc), Dependencies: len(deps)}}
 		for _, fn := range deps {
 			e.coarse[fn] = c

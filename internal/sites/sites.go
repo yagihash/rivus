@@ -7,6 +7,7 @@
 package sites
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -73,6 +74,8 @@ type Result struct {
 	// ByIRParam a parameter.
 	ByIRInstr map[IRInstr][]*Site
 	ByIRParam map[IRParam][]*Site
+	// ProjectRoot is where the project is, to name its files without it (the fingerprints are made so).
+	ProjectRoot ir.ProjectRoot
 	// ByID finds a site by ID.
 	ByID map[string]*Site
 	// callbackFormReads and callbackFormBuilds count the forms of the callers of a helper that callbackTargets asked for and made (a test
@@ -113,6 +116,19 @@ func SinkArgs(sinks []model.Sink, n int) []int {
 		}
 	}
 	sort.Ints(out)
+	return out
+}
+
+// sinkOperands are the arguments of a call with n arguments that the sinks read something of: SinkArgs, and the slice
+// of the variadic arguments where a sink names elements of it (the last argument). It is for the question whether
+// everything a sink reads is a constant.
+func sinkOperands(sinks []model.Sink, n int) []int {
+	out := SinkArgs(sinks, n)
+	for i := range sinks {
+		if len(sinks[i].Varargs.Index) > 0 && n > 0 && !slices.Contains(out, n-1) {
+			return append(out, n-1)
+		}
+	}
 	return out
 }
 

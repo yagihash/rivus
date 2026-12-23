@@ -31,19 +31,20 @@ type ClosedWorld struct {
 	UnreadConfigurations int  `json:"unread_configurations,omitempty"`
 	DependenciesNotRead  bool `json:"no_deps,omitempty"`
 	BodyReplacedPackages int  `json:"body_replaced_packages,omitempty"`
+	BodyReplacedTypes    int  `json:"body_replaced_types,omitempty"`
 	// Note is the sentence that says it.
 	Note string `json:"note"`
 }
 
 // ClosedWorldOf builds the note. calls and doubted are the counts of the reader (ir.Program.ClosedWorldCalls and
-// ClosedWorldDoubted); noDeps and replaced (the packages of -body-replaced and of the rule files) are what the run was told, and
+// ClosedWorldDoubted); noDeps, replaced and replacedTypes (the declarations of -body-replaced and of the rule files) are what the run was told, and
 // depsNotRead how many dependencies were left out by -own-packages-only.
 // Deterministic: the numbers and the names it reads are those of the input and the flags. Nil when calls is 0.
-func ClosedWorldOf(calls, doubted int, errs []ir.LoadError, ts *ir.TestsSkipped, noDeps bool, replaced, depsNotRead int) *ClosedWorld {
+func ClosedWorldOf(calls, doubted int, errs []ir.LoadError, ts *ir.TestsSkipped, noDeps bool, replaced, replacedTypes, depsNotRead int) *ClosedWorld {
 	if calls == 0 {
 		return nil
 	}
-	c := &ClosedWorld{Calls: calls, CallsWithEvidence: doubted, DependenciesNotRead: noDeps || depsNotRead > 0, BodyReplacedPackages: replaced}
+	c := &ClosedWorld{Calls: calls, CallsWithEvidence: doubted, DependenciesNotRead: noDeps || depsNotRead > 0, BodyReplacedPackages: replaced, BodyReplacedTypes: replacedTypes}
 	if ts != nil {
 		c.TestFilesNotRead = ts.Files
 		c.SkippedDirs = ts.SkippedDirs
@@ -105,6 +106,9 @@ func ClosedWorldOf(calls, doubted int, errs []ir.LoadError, ts *ir.TestsSkipped,
 	}
 	if replaced > 0 {
 		not = append(not, fmt.Sprintf("%d packages whose body is replaced by a model", replaced))
+	}
+	if c.BodyReplacedTypes > 0 {
+		not = append(not, fmt.Sprintf("%d types whose methods are replaced by a model", c.BodyReplacedTypes))
 	}
 	c.Note = fmt.Sprintf("%d calls of the members of classes of the project were made direct, on the assumption that the code that was read holds every class that overrides the member", calls)
 	if len(not) > 0 {

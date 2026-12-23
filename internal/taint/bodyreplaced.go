@@ -17,7 +17,8 @@ import (
 // result is the result of the call (assumed_call, the same as the flows that stand for a row of calls when the
 // function given is not known); a value of a type of the project that is given as an interface is told in a note.
 
-// replacedUnit is the package of the callee of the call when it is one whose body the rules declare replaced, or "".
+// replacedUnit is what of the callee of the call the rules declare replaced ("package p" or "type T"), or "". A function
+// that has a body in the program is read, whatever is declared (reads_body, or code of the project without own_code).
 func (e *Engine) replacedUnit(ci *sg.Instr) string {
 	if e.rules == nil || !e.rules.HasDeclared() || ci.Callee == nil {
 		return ""
@@ -26,13 +27,10 @@ func (e *Engine) replacedUnit(ci *sg.Instr) string {
 	if id == "" {
 		id = ci.Callee.Symbol
 	}
-	if id == "" {
+	if id == "" || e.prog.ByID[id] != nil {
 		return ""
 	}
-	if u := UnitOf(id); e.rules.ReplacedBody(u) {
-		return u
-	}
-	return ""
+	return e.rules.ReplacedBy(id, ci.Callee.Symbol)
 }
 
 // replacedRows are the rows of calls that stand for the function values given to a function of a declared package
@@ -61,7 +59,7 @@ func (e *Engine) replacedRows(ci *sg.Instr) []callRowRef {
 		row := model.CallRow{
 			Fn:   fmt.Sprintf("arg%d", i),
 			With: with,
-			Assumed: "assumed_call: the function given to " + ci.Callee.Symbol + " is taken to be called by it, with what the other operands hold, and what it returns is the result of the call: the body of the package " + unit +
+			Assumed: "assumed_call: the function given to " + ci.Callee.Symbol + " is taken to be called by it, with what the other operands hold, and what it returns is the result of the call: the body of the " + unit +
 				" is not read (the model stands for it) and the model has no row of calls for the function",
 		}
 		if len(ci.Dsts) > 0 {
@@ -104,12 +102,12 @@ func (s *state) replacedCallbacks(cc *callCtx) {
 		fns := e.implMethods(t)
 		if len(fns) == 0 || len(fns) > maxImplMethods {
 			s.newNote(ci, KindUnresolvedCallee, "a value of "+t+", a type of the project, is given to "+cc.sym+
-				" as an interface: the body of the package "+unit+" is not read and the model has no row of calls for the function, so the methods that the package may call on it are not followed", cc.sym)
+				" as an interface: the body of the "+unit+" is not read and the model has no row of calls for the function, so the methods that it may call on it are not followed", cc.sym)
 			continue
 		}
 		// every method of the type may be the one that the package calls: each is called with what the other operands hold
 		note := s.newNote(ci, KindAssumedCall, "assumed_call: a value of "+t+", a type of the project, is given to "+cc.sym+
-			" as an interface: the body of the package "+unit+" is not read and the model has no row of calls for the function, so each method of the type is taken to be called, with what the other operands hold, and what it returns is the result of the call", cc.sym)
+			" as an interface: the body of the "+unit+" is not read and the model has no row of calls for the function, so each method of the type is taken to be called, with what the other operands hold, and what it returns is the result of the call", cc.sym)
 		for _, fn := range fns {
 			args := make([]*sg.Value, len(fn.Params))
 			args[0] = impl
