@@ -99,7 +99,7 @@ The list of kinds (in the order of the table `internal/taint/kinds.go` in the co
 | `dynamic_dispatch` | mixed | The callee is decided at run time (with no candidate it is a limit of rivus, so rivus is the attribution; a call with one candidate that decides it is not shown in a finding or a path). |
 | `assumed_call` | mixed | A closure whose caller is not visible was treated as called where it was made. |
 | `pointer_alias` | rivus | A path goes through a write or a read through a pointer that was approximated by an alias. |
-| `func_value_into_dependency` | rivus | A function value of the code under analysis is passed to a dependency function that has no model, and the flow in which the dependency calls it is not followed. |
+| `func_value_into_dependency` | rivus | A function value of the code under analysis is passed to a dependency function that has no model, and a flow in which the dependency calls it may not be followed. |
 | `unresolved_callee` | mixed | The callee of a function value is decided at run time and the candidates could not be narrowed down. |
 | `concurrency` | mixed | A place that depends on the order of execution (goroutine, channel, callback): the order is not modelled (it is shown as reference information that does not affect the verdict, in `reference_notes` of the step of a path; a read whose sink the summary cannot carry to a later caller, because the cell that the sink reads is still empty and the caller fills it, is also in the top-level `uncertainties`). |
 | `unmodeled_library_call` | rivus | A library call has no model, so how taint passes through it is not known. |

@@ -71,22 +71,36 @@ func (s *state) noteUnbound(cc *callCtx, fn *sg.Func, why string) {
 
 // usesCaptures reports whether what the summary says depends on the values the function captured
 // (the parameters after the declared ones), or writes to one of them: only then does not knowing
-// them lose anything.
-func usesCaptures(sum *Summary, declared int) bool {
+// them lose anything. It is asked at every application of the summary, so the answer for every number of
+// declared parameters (the highest parameter that the summary names) is made once.
+func (e *Engine) usesCaptures(sum *Summary, declared int) bool {
+	sum.paramsOnce.Do(func() {
+		n := 0
+		sum.highestParam, n = highestParam(sum)
+		e.captureScanElems.Add(int64(n))
+	})
+	return sum.highestParam >= declared
+}
+
+// highestParam is the highest parameter that the summary writes to or takes a value of (-1: none), and how many of its
+// outputs, elements and sinks were gone over to find it.
+func highestParam(sum *Summary) (highest, scanned int) {
+	highest, scanned = -1, len(sum.Outputs)+len(sum.Sinks)
 	for _, o := range sum.Outputs {
-		if o.Kind == OutParam && o.Index >= declared {
-			return true
+		if o.Kind == OutParam {
+			highest = max(highest, o.Index)
 		}
+		scanned += len(o.Elems)
 		for _, oe := range o.Elems {
-			if oe.E.Kind == Param && int(oe.E.Param) >= declared {
-				return true
+			if oe.E.Kind == Param {
+				highest = max(highest, int(oe.E.Param))
 			}
 		}
 	}
 	for _, sk := range sum.Sinks {
-		if sk.Elem.Kind == Param && int(sk.Elem.Param) >= declared {
-			return true
+		if sk.Elem.Kind == Param {
+			highest = max(highest, int(sk.Elem.Param))
 		}
 	}
-	return false
+	return highest, scanned
 }

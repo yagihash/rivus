@@ -3,6 +3,7 @@ package taint
 import (
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -120,6 +121,10 @@ type Summary struct {
 	// (coarse.go). Internal: not in signature(), the result or the index.
 	Coarse *coarseSCC
 	Sig    string
+	// paramsOnce makes highestParam at the first application (usesCaptures). Outputs and Sinks name the same
+	// parameters from the time the summary is published.
+	paramsOnce   sync.Once
+	highestParam int
 }
 
 // CharStop is one entry of Summary.CharStopped.
@@ -169,18 +174,7 @@ func (s *state) summarize() *Summary {
 				continue
 			}
 			if s.eng.rules.HoldsNothing(r.V.Name) {
-				// read back by nobody (a rule says so): the function is recorded, once for the variable
-				for _, set := range s.cells[r] {
-					produced := false
-					for _, w := range set {
-						produced = produced || w != nil
-					}
-					if produced {
-						s.eng.noteHeldNothing(r.V.Name, s.fn)
-						break
-					}
-				}
-				continue
+				continue // read back by nobody outside the function (dropsWrite)
 			}
 			kind, glob = OutGlobal, r.V
 		}
