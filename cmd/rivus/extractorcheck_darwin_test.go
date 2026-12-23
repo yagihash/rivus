@@ -28,6 +28,7 @@ func versionIso(t *testing.T, script string) *isolationOpts {
 }
 
 func TestSandboxedVersionCallPassesNoDriverEnvironment(t *testing.T) {
+	longVersionTimeouts(t)
 	withDriverInEnvironment(t)
 	iso := versionIso(t, fakeExtractor(t, "rivus-rust", newExtractorBody))
 	out, err := iso.rustExtractorVersionSandboxed(context.Background())
@@ -42,6 +43,7 @@ func TestSandboxedVersionCallPassesNoDriverEnvironment(t *testing.T) {
 
 // The call writes nothing: the write of a program that tries is refused.
 func TestSandboxedVersionCallWritesNothing(t *testing.T) {
+	longVersionTimeouts(t)
 	outside := filepath.Join(t.TempDir(), "mark")
 	iso := versionIso(t, fakeExtractor(t, "rivus-rust", `echo x > `+outside+`; echo "rivus-rust rivus.ir/5 source=abc"`))
 	iso.rustExtractorVersionSandboxed(context.Background()) // (the script goes on after the write that is refused)
@@ -54,14 +56,14 @@ func TestSandboxedVersionCallTimesOut(t *testing.T) {
 	old := rustVersionTimeout
 	defer func() { rustVersionTimeout = old }()
 	rustVersionTimeout = 300 * time.Millisecond
-	iso := versionIso(t, fakeExtractor(t, "rivus-rust", "exec /bin/sleep 30"))
+	iso := versionIso(t, fakeExtractor(t, "rivus-rust", "exec /bin/sleep 120"))
 	iso.execExtra = append(iso.execExtra, "/bin/sleep")
 	start := time.Now()
 	_, err := iso.rustExtractorVersionSandboxed(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "did not answer") {
 		t.Errorf("an extractor that does not answer: %v, want an error that says so", err)
 	}
-	if d := time.Since(start); d > 10*time.Second {
+	if d := time.Since(start); d > time.Minute {
 		t.Errorf("took %v", d)
 	}
 }
@@ -69,6 +71,7 @@ func TestSandboxedVersionCallTimesOut(t *testing.T) {
 // Through checkExtractor (what the run and `rivus version` call): the sandbox is the default, and the states come out the same. The extractor is a
 // program (not a script: a script needs /bin/sh, which the call does not give to an extractor).
 func TestCheckExtractorUnderTheSandbox(t *testing.T) {
+	longVersionTimeouts(t)
 	withDriverInEnvironment(t)
 	oldHash := rustSourceHash
 	defer func() { rustSourceHash = oldHash }()
@@ -102,6 +105,7 @@ func main() {
 // The real extractor links to the libraries of the toolchain: the call under the sandbox must be able to read them, and gets the line that it
 // answers without the sandbox.
 func TestRealRustExtractorAnswersUnderTheSandbox(t *testing.T) {
+	longVersionTimeouts(t)
 	bin := os.Getenv("RIVUS_RUST")
 	if bin == "" {
 		skipOrFail(t, "RIVUS_RUST")

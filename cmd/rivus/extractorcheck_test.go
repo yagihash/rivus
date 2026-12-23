@@ -137,6 +137,7 @@ func withDriverInEnvironment(t *testing.T) {
 
 // -unsafe-host-exec: the user chose no isolation, so the call is direct, with PATH, HOME and TMPDIR only.
 func TestHostCallPassesNoDriverEnvironment(t *testing.T) {
+	longVersionTimeouts(t)
 	withDriverInEnvironment(t)
 	oldHash := rustSourceHash
 	defer func() { rustSourceHash = oldHash }()
@@ -158,19 +159,21 @@ func TestHostCallTimesOut(t *testing.T) {
 	defer func() { rustVersionTimeout, rustSourceHash = old, oldHash }()
 	rustVersionTimeout, rustSourceHash = 300*time.Millisecond, "abc123"
 	// a child that keeps the pipe open is not waited for either
-	o := &analyzeOpts{unsafeHostExec: true, rustExtractor: fakeExtractor(t, "rivus-rust", "sleep 30 &\nsleep 30")}
+	o := &analyzeOpts{unsafeHostExec: true, rustExtractor: fakeExtractor(t, "rivus-rust", "sleep 120 &\nsleep 120")}
 	start := time.Now()
 	c, ok := o.checkExtractor(langRust)
 	if !ok || c.Match != matchUnknownExtractor || !strings.Contains(c.Detail, "did not answer in time") {
 		t.Errorf("an extractor that does not answer: %+v, want unknown_extractor, with the reason in a sentence", c)
 	}
-	if d := time.Since(start); d > 5*time.Second {
+	// far from the 120 s of the script, and far from the time that a busy machine takes to start and stop it
+	if d := time.Since(start); d > time.Minute {
 		t.Errorf("the call took %v", d)
 	}
 }
 
 // The state of the run is in the summary and the warning is said once: noteExtractor.
 func TestNoteExtractorRecordsEachState(t *testing.T) {
+	longVersionTimeouts(t)
 	oldHash := rustSourceHash
 	defer func() { rustSourceHash = oldHash }()
 	script := fakeExtractor(t, "rivus-rust", newExtractorBody)
@@ -215,7 +218,7 @@ func TestBuiltInHashesStayInTheBinary(t *testing.T) {
 	t.Parallel()
 	const rh, dh = "aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111", "bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222"
 	bin := filepath.Join(t.TempDir(), "rivus")
-	if out, err := exec.Command("go", "build", "-ldflags", "-X main.rustSourceHash="+rh+" -X main.dartSourceHash="+dh, "-o", bin, ".").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-tags", "slowversion", "-ldflags", "-X main.rustSourceHash="+rh+" -X main.dartSourceHash="+dh, "-o", bin, ".").CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	b, err := os.ReadFile(bin)
