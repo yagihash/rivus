@@ -134,6 +134,12 @@ String typeClass(DartType? t) {
 bool erasedSlot(DartType declared, DartType? read) =>
     declared is TypeParameterType && const {'pointer', 'container', 'other'}.contains(typeClass(read));
 
+/// The entry that marks a `field_store` into a field declared of a type
+/// parameter: the generic class copies the value in as a value, though the code
+/// that put the type argument in may have handed it a reference, which a write
+/// through the field must reach (see [erasedSlot]).
+Map<String, Object> erasedStore(DartType? declared) => declared is TypeParameterType ? const {'operator': 'erased'} : const {};
+
 /// The parameters in the order the IR has them: the positional ones as
 /// declared, then the named ones by name. A method and its overrides may
 /// declare the named parameters in another order; by name they line up.

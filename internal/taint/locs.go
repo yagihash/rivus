@@ -312,6 +312,9 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 			slots := suffix(s.locs(in.Args[0]), "[]")
 			return append(suffix(slots, "*"), s.elemPointees(slots)...)
 		}
+		if asyncHolder(v) {
+			return append(ownRoot, s.elemLocs(in, s.locs(in.Args[0]), false)...)
+		}
 	case ir.OpLoad, ir.OpGlobalLoad:
 		if pointerLike(v) {
 			slots := s.loadAddr(in)
