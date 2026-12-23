@@ -66,7 +66,7 @@ func (e *Engine) outcomesOf(g Guard) map[bool]map[string]bool {
 // describe says in a few words what an output element stands for.
 func describe(oe OutElem) string {
 	var by string
-	oe.Steps.eachRec(func(st *stepRec) bool {
+	oe.Steps.eachDistinct(func(st *stepRec) bool {
 		if st.Model != nil && st.Model.Role == model.RoleSanitizer {
 			by = st.Model.Symbol
 			return false

@@ -20,15 +20,6 @@ func (e *Engine) siteRef(s *sites.Site) SiteRef {
 	return SiteRef{ID: s.ID, Symbol: s.Symbol, Func: s.Func, Position: s.Position, Snippet: s.Snippet, Fingerprint: s.Fingerprint}
 }
 
-// wholePath gives the steps of the whole path: the ones a long path does not show are read too.
-func wholePath(rf *rawFinding, agg []Step, omitted int) []Step {
-	if omitted == 0 {
-		return agg
-	}
-	full, _ := rf.steps.flattenOmitted(rf.steps.len())
-	return full
-}
-
 func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	src := e.sites.ByID[rf.origin]
 	if src == nil || rf.site == nil {
@@ -51,16 +42,10 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	steps, omitted := e.shownSteps(rf.steps)
 	// What the path says (uncertainties, models, reachability) is read from every step, also from the ones
 	// that a long path does not show: what is left out of the view is not left out of the facts.
+	// Of a long path, agg has each part that is shared once (factSteps): all that is read from it below is a set.
 	agg := steps
 	if omitted > 0 {
-		agg = nil
-		full, _ := rf.steps.flattenOmitted(rf.steps.len())
-		full = e.keepSeqNotes(full)
-		for i, st := range full {
-			if shownStep(st, full, i) {
-				agg = append(agg, st)
-			}
-		}
+		agg = e.factSteps(rf.steps)
 	}
 	// a function of a file that was read on a recovered tree (a syntax error: the extractor says so in a load error that
 	// names the file): the finding is not a clear one
@@ -168,8 +153,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	f.PathSteps = len(steps)
 	if omitted > 0 {
 		// the middle of a long path is not shown: say so (it is not a path that was read in full)
-		f.Uncertainties = append(f.Uncertainties, newUncertainty(KindDepthLimit, "path_steps_omitted: "+itoa(omitted)+
-			" steps in the middle of the path were left out (the first "+itoa(maxPathSteps/2)+" and the last "+itoa(maxPathSteps/2)+" are shown)", ""))
+		f.Uncertainties = append(f.Uncertainties, omittedNote(omitted, rf.steps.len()))
 	}
 	if e.reach != nil {
 		f.Reachability = ReachFromEntry
@@ -186,7 +170,12 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 			}
 		}
 	}
-	e.noteGuardedBy(f, e.guardedBy(rf, src, wholePath(rf, agg, omitted)))
+	// the checks are read in the order of the path: a long one is walked as the rope, with all its steps
+	var whole *rope
+	if omitted > 0 {
+		whole = rf.steps
+	}
+	e.noteGuardedBy(f, e.guardedBy(src, steps, whole))
 	if len(f.Uncertainties) == 0 {
 		f.Confidence = ConfidenceClear
 	}

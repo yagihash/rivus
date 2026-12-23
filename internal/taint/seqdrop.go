@@ -40,11 +40,17 @@ type seqKeeper struct {
 // shared with the other paths), and with the notes told apart that do not decide the flow (splitNotes).
 func (e *Engine) keepSeqNotes(steps []Step) []Step {
 	k := seqKeeper{eng: e}
+	e.keepSeqNotesWith(&k, steps)
+	return steps
+}
+
+// keepSeqNotesWith is keepSeqNotes with the keeper of the finding, for steps that are given to it a part at a time.
+func (e *Engine) keepSeqNotesWith(k *seqKeeper, steps []Step) {
 	for i := range steps {
 		ns := steps[i].Notes
 		var out []*Uncertainty
 		for j, n := range ns {
-			if n == nil || n.seq == nil || e.keepMark(&k, n.seq) {
+			if n == nil || n.seq == nil || e.keepMark(k, n.seq) {
 				if out != nil {
 					out = append(out, n)
 				}
@@ -64,7 +70,6 @@ func (e *Engine) keepSeqNotes(steps []Step) []Step {
 			steps[i].ReferenceNotes = append(append([]*Uncertainty(nil), steps[i].ReferenceNotes...), ref...)
 		}
 	}
-	return steps
 }
 
 // keepMark is k.keep, decided once for each mark: the steps of a path are made again when the output is written, and by then
