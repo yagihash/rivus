@@ -256,7 +256,17 @@ func dartComboWorkspace(bench, tmp, dir string) (string, error) {
 // dartWorkspace copies the packages of src (a directory of <fixture>/*.dart) into ws, next to the pubspec.yaml of fixtures/dart with the path of the
 // runtime made absolute, and runs `dart pub get --offline` there (the sets of rivus-bench that are Dart packages: combos/dart and axes/dart).
 func dartWorkspace(bench, ws, src string) (string, error) {
-	pub, err := os.ReadFile(filepath.Join(bench, "fixtures", "dart", "pubspec.yaml"))
+	return dartWorkspaceOf(bench, ws, src, dartFixturesPubspec(bench), nil)
+}
+
+func dartFixturesPubspec(bench string) string {
+	return filepath.Join(bench, "fixtures", "dart", "pubspec.yaml")
+}
+
+// dartWorkspaceOf is dartWorkspace with the pubspec.yaml to copy (it names the runtime as fixtures/dart does) and what `dart pub get` gets added to
+// its environment.
+func dartWorkspaceOf(bench, ws, src, pubspec string, env []string) (string, error) {
+	pub, err := os.ReadFile(pubspec)
 	if err != nil {
 		return "", err
 	}
@@ -266,7 +276,7 @@ func dartWorkspace(bench, ws, src string) (string, error) {
 	}
 	const rel = "path: ../../harness/rt/dart"
 	if !strings.Contains(string(pub), rel) {
-		return "", fmt.Errorf("fixtures/dart/pubspec.yaml has no %q: the workspace of the Dart fixtures cannot be made", rel)
+		return "", fmt.Errorf("%s has no %q: the workspace of the Dart fixtures cannot be made", pubspec, rel)
 	}
 	pub = []byte(strings.Replace(string(pub), rel, "path: "+rt, 1))
 	if err := copyTree(src, ws); err != nil {
@@ -278,6 +288,9 @@ func dartWorkspace(bench, ws, src string) (string, error) {
 	dart := dartCommand()
 	cmd := exec.Command(dart[0], append(append([]string{}, dart[1:]...), "pub", "get", "--offline")...)
 	cmd.Dir = ws
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...) // the last of two values of one name wins
+	}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("%s: `dart pub get --offline` in %s failed: %w: %s", dartNotRun, ws, err, strings.TrimSpace(string(out)))
 	}
