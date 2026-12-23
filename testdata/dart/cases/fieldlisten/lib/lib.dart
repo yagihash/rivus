@@ -380,9 +380,9 @@ void completerSplitC() {
   SplitC().both(source());
 }
 
-// KNOWN MISSES: `Completer.future` and `StreamController.sink` are a flow from the receiver to the result, not an alias (as
-// `StreamController.stream` is), so what is written to the controller after the read is not seen through it. They are kept so:
-// a case that ends in C here has no finding today, and gains one the day the alias is added (remove this note then).
+// KNOWN MISS: `Completer.future` is a flow from the receiver to the result, not an alias (as `StreamController.stream` and
+// `StreamController.sink` are), so what is written to the completer after the read is not seen through it. It is kept so:
+// the case that ends in C here has no finding today, and gains one the day the alias is added (remove this note then).
 class FutureFirst {
   final Completer<String> done = Completer<String>();
 
