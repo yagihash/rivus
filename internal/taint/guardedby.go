@@ -242,7 +242,8 @@ func spread(fn *sg.Func, tainted map[*sg.Value]bool) {
 
 // pathFunc is what the path does in one of its functions.
 type pathFunc struct {
-	fn *sg.Func
+	fn  *sg.Func
+	idx int // the place in the order in which the path comes to the functions
 	// seeds are the values that the path carries in the function.
 	seeds map[*sg.Value]bool
 	// last is where the path leaves the function: the instructions at the position of its last step there.
@@ -251,64 +252,107 @@ type pathFunc struct {
 	returned bool
 }
 
-// guardedBy lists the checks on the path of the finding.
-func (e *Engine) guardedBy(rf *rawFinding, src *sites.Site, steps []Step) []SinkCheck {
-	funcs := map[string]*pathFunc{}
-	var order []*pathFunc
-	at := func(id string) *pathFunc {
-		if pf := funcs[id]; pf != nil {
-			return pf
-		}
-		fn := e.prog.ByID[id]
-		if fn == nil {
-			return nil
-		}
-		pf := &pathFunc{fn: fn, seeds: map[*sg.Value]bool{}}
-		funcs[id] = pf
-		order = append(order, pf)
+// pathWalk carries the values of a path through its functions, a step at a time, in the order of the path.
+type pathWalk struct {
+	e     *Engine
+	funcs map[string]*pathFunc
+	order []*pathFunc
+	prev  *pathFunc // the function of the step before (nil: none, or one that the program does not have)
+	grown int       // how many times a value was added to the seeds of a function
+}
+
+func (e *Engine) newPathWalk(src *sites.Site) *pathWalk {
+	w := &pathWalk{e: e, funcs: map[string]*pathFunc{}}
+	// a source that is a parameter has no instruction that a step could name
+	if pf := w.at(src.Func); pf != nil && src.IR != nil && src.IR.Param >= 0 && src.IR.Param < len(pf.fn.Params) {
+		w.seed(pf, pf.fn.Params[src.IR.Param])
+	}
+	return w
+}
+
+func (w *pathWalk) at(id string) *pathFunc {
+	if pf := w.funcs[id]; pf != nil {
 		return pf
 	}
-	// a source that is a parameter has no instruction that a step could name
-	if pf := at(src.Func); pf != nil && src.IR != nil && src.IR.Param >= 0 && src.IR.Param < len(pf.fn.Params) {
-		pf.seeds[pf.fn.Params[src.IR.Param]] = true
+	fn := w.e.prog.ByID[id]
+	if fn == nil {
+		return nil
 	}
-	var prev *pathFunc
-	for i := range steps {
-		st := &steps[i]
-		pf := at(st.Func)
-		if pf == nil {
-			prev = nil
-			continue
-		}
-		if prev != nil && prev != pf {
-			enter(prev, pf)
-		}
-		prev = pf
-		if st.pos.IsZero() {
-			continue
-		}
-		ins := e.flowOf(pf.fn).byPos[st.pos.Position()]
-		if len(ins) == 0 {
-			continue
-		}
-		// what an earlier step here made is carried on; the last step is where the path leaves
-		for _, v := range pf.lastSeed {
-			pf.seeds[v] = true
-		}
-		pf.lastSeed = pf.lastSeed[:0]
-		for _, in := range ins {
-			for _, d := range in.Dsts {
-				if d != nil && d.Type != "error" {
-					pf.lastSeed = append(pf.lastSeed, d)
-				}
+	pf := &pathFunc{fn: fn, idx: len(w.order), seeds: map[*sg.Value]bool{}}
+	w.funcs[id] = pf
+	w.order = append(w.order, pf)
+	return pf
+}
+
+func (w *pathWalk) seed(pf *pathFunc, v *sg.Value) {
+	if !pf.seeds[v] {
+		pf.seeds[v] = true
+		w.grown++
+	}
+}
+
+// move goes to the function of the next step.
+func (w *pathWalk) move(id string) *pathFunc {
+	pf := w.at(id)
+	if pf != nil && w.prev != nil && w.prev != pf {
+		w.enter(w.prev, pf)
+	}
+	w.prev = pf
+	return pf
+}
+
+// stepAt is the instructions of the function at the step (none: the step tells nothing of the values).
+func (w *pathWalk) stepAt(pf *pathFunc, pos ir.Pos) []*sg.Instr {
+	if pos.IsZero() {
+		return nil
+	}
+	return w.e.flowOf(pf.fn).byPos[pos.Position()]
+}
+
+func (w *pathWalk) step(id string, pos ir.Pos, kind stepKind) {
+	pf := w.move(id)
+	if pf == nil {
+		return
+	}
+	ins := w.stepAt(pf, pos)
+	if len(ins) == 0 {
+		return
+	}
+	// what an earlier step here made is carried on; the last step is where the path leaves
+	for _, v := range pf.lastSeed {
+		w.seed(pf, v)
+	}
+	pf.leave(ins, kind == stepReturn)
+}
+
+// leave makes the instructions the last step of the path in the function.
+func (pf *pathFunc) leave(ins []*sg.Instr, returned bool) {
+	pf.lastSeed = pf.lastSeed[:0]
+	for _, in := range ins {
+		for _, d := range in.Dsts {
+			if d != nil && d.Type != "error" {
+				pf.lastSeed = append(pf.lastSeed, d)
 			}
 		}
-		pf.last = ins
-		pf.returned = st.kind == stepReturn
+	}
+	pf.last = ins
+	pf.returned = returned
+}
+
+// guardedBy lists the checks on the path of a finding: the steps are the whole path, or, when whole is given, the rope of
+// the whole path is read instead (a long path, of which steps has only the ends).
+func (e *Engine) guardedBy(src *sites.Site, steps []Step, whole *rope) []SinkCheck {
+	w := e.newPathWalk(src)
+	if whole != nil {
+		w.rope(whole)
+	} else {
+		for i := range steps {
+			w.step(steps[i].Func, steps[i].pos, steps[i].kind)
+		}
 	}
 
 	var out []SinkCheck
-	for _, pf := range order {
+	for _, pf := range w.order {
 		if len(pf.last) == 0 {
 			continue
 		}
@@ -345,7 +389,7 @@ func (e *Engine) guardedBy(rf *rawFinding, src *sites.Site, steps []Step) []Sink
 
 // enter carries the tainted arguments of the calls in from into the parameters of to (the path goes from the one to the
 // other by a call).
-func enter(from, to *pathFunc) {
+func (w *pathWalk) enter(from, to *pathFunc) {
 	tainted := map[*sg.Value]bool{}
 	for v := range from.seeds {
 		tainted[v] = true
@@ -358,7 +402,7 @@ func enter(from, to *pathFunc) {
 			}
 			for i, a := range in.Args {
 				if tainted[a] && i < len(to.fn.Params) {
-					to.seeds[to.fn.Params[i]] = true
+					w.seed(to, to.fn.Params[i])
 				}
 			}
 		}

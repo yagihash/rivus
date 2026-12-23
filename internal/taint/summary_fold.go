@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -108,24 +109,50 @@ func (s *state) foldGroup(outs []Output, members []int, idx int) (Output, bool) 
 	return Output{Kind: OutResult, Index: idx, Path: "", Elems: []OutElem{oe}}, true
 }
 
-// sameSteps reports whether two step sequences are the same but for the lines.
+// sameSteps reports whether two step sequences are the same but for the lines. Two ropes of the same shape are compared
+// node by node, each pair once (a shared part is there any number of times in the sequence, rope_distinct.go). Parts of
+// different shapes are compared step by step, up to maxFlatCompare: longer ones count as not the same, which only leaves
+// the outputs unfolded.
 func sameSteps(a, b *rope) bool {
 	if a.len() != b.len() {
 		return false
 	}
+	return a == nil || sameNodes(a, b, map[[2]*rope]bool{})
+}
+
+const maxFlatCompare = 1 << 22
+
+// sameNodes is sameSteps for two ropes of one length. same holds the pairs that were found to be the same (the first that
+// is not ends the comparison).
+func sameNodes(a, b *rope, same map[[2]*rope]bool) bool {
+	k := [2]*rope{a, b}
+	if same[k] {
+		return true
+	}
+	var ok bool
+	switch {
+	case a.s != nil && b.s != nil:
+		ok = sameButLine(a.s, b.s)
+	case a.s == nil && b.s == nil && a.l.len() == b.l.len() && a.r.len() == b.r.len():
+		ok = sameNodes(a.l, b.l, same) && sameNodes(a.r, b.r, same)
+	default:
+		ok = a.len() <= maxFlatCompare && sameFlat(a, b)
+	}
+	if ok {
+		same[k] = true
+	}
+	return ok
+}
+
+func sameFlat(a, b *rope) bool {
 	var ra, rb []*stepRec
 	a.eachRec(func(r *stepRec) bool { ra = append(ra, r); return true })
 	b.eachRec(func(r *stepRec) bool { rb = append(rb, r); return true })
-	if len(ra) != len(rb) {
-		return false
-	}
-	for i := range ra {
-		x, y := ra[i], rb[i]
-		if x.Func != y.Func || x.Desc != y.Desc || x.kind != y.kind || x.Model != y.Model || x.rare != nil || y.rare != nil {
-			return false
-		}
-	}
-	return true
+	return slices.EqualFunc(ra, rb, sameButLine)
+}
+
+func sameButLine(x, y *stepRec) bool {
+	return x.Func == y.Func && x.Desc == y.Desc && x.kind == y.kind && x.Model == y.Model && x.rare == nil && y.rare == nil
 }
 
 // loadTypes indexes the types of the program (prog.IR is not nil).
