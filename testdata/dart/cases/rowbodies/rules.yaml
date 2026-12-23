@@ -16,6 +16,7 @@ sinks:
 propagators:
   - {symbol: "package:rowbodies/lib.dart#ident", flows: [{from: arg0, to: result}]}
   - {symbol: "package:rowbodies/lib.dart#Box.set", flows: [{from: arg0, to: recv}]}
+  - {symbol: "package:rowbodies/lib.dart#Box.value", flows: [{from: arg0, to: recv}]}
   - {symbol: "package:rowbodies/lib.dart#each", calls: [{fn: arg1, with: [arg0]}], flows: [{from: arg0, to: result}]}
   - {symbol: "package:rowbodies/lib.dart#inside", pure: true}
   - {symbol: "package:rowbodies/lib.dart#keptBody", pure: true, reads_body: true}

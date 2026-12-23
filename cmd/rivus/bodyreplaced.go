@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -61,25 +62,10 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 	count := make([]int, len(decls)+len(types))
 	declared := make([]int, len(decls)) // what the extractor was told not to read: counted, not dropped
 	matched := make([]bool, len(decls)+len(types))
-	cache := map[string][]int{} // unit -> the declarations that name it
-	covering := func(unit string) []int {
-		if v, ok := cache[unit]; ok {
-			return v
-		}
-		var idx []int
-		if rules.ReplacedBody(unit) {
-			for i, d := range decls {
-				if d.Covers(unit) {
-					idx = append(idx, i)
-				}
-			}
-		}
-		cache[unit] = idx
-		return idx
-	}
+	cover := newDeclarationCover(rules)
 	// the units that the extractor was told not to read: nothing of them is in the program to be left out here
 	for _, n := range prog.BodiesNotRead {
-		for _, i := range covering(n.Unit) {
+		for _, i := range cover.unit(n.Unit) {
 			declared[i] += n.Functions
 			matched[i] = true
 		}
@@ -89,35 +75,14 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 		if h.Gone {
 			continue
 		}
-		id := string(h.ID)
-		name := h.Symbol
-		if name == "" {
-			name = model.ClosureName(id)
-		}
-		// a bound method value and a thunk are wrappers go/ssa makes: they call the method, and that call is replaced
-		wrapper := strings.HasSuffix(id, "$bound") || strings.HasSuffix(id, "$thunk")
-		var idx []int
-		if !wrapper || h.Dep {
-			for _, k := range covering(taint.UnitOf(id)) {
-				if h.Dep || decls[k].OwnCode {
-					idx = append(idx, k)
-				}
-			}
-		}
-		if !wrapper {
-			for k, t := range types {
-				if (h.Dep || t.OwnCode) && t.Matches(name) {
-					idx = append(idx, len(decls)+k)
-				}
-			}
-		}
+		idx, leftOut := cover.function(h)
 		if len(idx) == 0 {
 			continue
 		}
 		for _, k := range idx {
 			matched[k] = true
 		}
-		if keepsBody(rules, id, name) || (!h.Dep && len(rules.Replacing(name)) > 0) {
+		if !leftOut {
 			continue
 		}
 		for _, k := range idx {
@@ -158,6 +123,78 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 		}
 	}
 	return res
+}
+
+// declarationCover says which declarations of packages and types name a function, and whether they take its body out.
+type declarationCover struct {
+	rules *model.Rules
+	cache map[string][]int // unit -> the declarations that name it
+}
+
+func newDeclarationCover(rules *model.Rules) declarationCover {
+	return declarationCover{rules: rules, cache: map[string][]int{}}
+}
+
+// unit is the declarations of packages that name the unit, by their index in rules.Declared.
+func (c declarationCover) unit(unit string) []int {
+	if v, ok := c.cache[unit]; ok {
+		return v
+	}
+	var idx []int
+	if c.rules.ReplacedBody(unit) {
+		for i, d := range c.rules.Declared {
+			if d.Covers(unit) {
+				idx = append(idx, i)
+			}
+		}
+	}
+	c.cache[unit] = idx
+	return idx
+}
+
+// function is the declarations that take the function, the packages by their index in rules.Declared and then the types
+// after them, and whether the body is left out: a reads_body row keeps it, and a function of the project that a row with
+// replaces_bodies stands for is that row's to leave out.
+func (c declarationCover) function(h ir.Head) (idx []int, leftOut bool) {
+	id := string(h.ID)
+	name := ruleName(h)
+	// a bound method value and a thunk are wrappers go/ssa makes: they call the method, and that call is replaced
+	wrapper := strings.HasSuffix(id, "$bound") || strings.HasSuffix(id, "$thunk")
+	if !wrapper || h.Dep {
+		for _, k := range c.unit(taint.UnitOf(id)) {
+			if h.Dep || c.rules.Declared[k].OwnCode {
+				idx = append(idx, k)
+			}
+		}
+	}
+	if !wrapper {
+		for k, t := range c.rules.DeclaredTypes {
+			if (h.Dep || t.OwnCode) && t.Matches(name) {
+				idx = append(idx, len(c.rules.Declared)+k)
+			}
+		}
+	}
+	return idx, len(idx) > 0 && !keepsBody(c.rules, id, name) && (h.Dep || len(c.rules.Replacing(name)) == 0)
+}
+
+// ownCodeDeclaredOut is the functions of the project that the declarations with own_code take out. It reads nothing when
+// no declaration has own_code.
+func ownCodeDeclaredOut(src ir.Source, rules *model.Rules) map[ir.FuncID]bool {
+	out := map[ir.FuncID]bool{}
+	if src == nil || !rules.HasDeclared() ||
+		!slices.ContainsFunc(rules.Declared, func(d model.Declaration) bool { return d.OwnCode }) &&
+			!slices.ContainsFunc(rules.DeclaredTypes, func(t model.TypeDeclaration) bool { return t.OwnCode }) {
+		return out
+	}
+	cover := newDeclarationCover(rules)
+	for i, n := 0, src.Len(); i < n; i++ {
+		if h := src.Head(i); !h.Gone && !h.Dep {
+			if _, leftOut := cover.function(h); leftOut {
+				out[h.ID] = true
+			}
+		}
+	}
+	return out
 }
 
 // keepsBody reports whether a reads_body row names the function, or one that the closure is made in.
