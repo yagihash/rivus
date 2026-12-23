@@ -1,0 +1,10 @@
+# Rules of the otherpath fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-otherpath@1
+
+sources:
+  - symbol: package:otherpath/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:otherpath/lib.dart#sink
+    category: test

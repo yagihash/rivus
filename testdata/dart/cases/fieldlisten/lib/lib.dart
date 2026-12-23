@@ -411,6 +411,6 @@ class ViaSink {
   }
 }
 
-void sinkAddKnownMissC() {
+void sinkAddF() {
   ViaSink().put(source());
 }
