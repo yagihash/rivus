@@ -1,0 +1,10 @@
+# Rules of the closurewrite fixture: the source and the sink are plain functions of lib/closurewrite.dart.
+ruleset: rivus/dart-closurewrite@1
+
+sources:
+  - symbol: package:closurewrite/closurewrite.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:closurewrite/closurewrite.dart#sink
+    category: test

@@ -50,7 +50,7 @@ const maxCarryDepth = 8
 // to (through the parameters of functions of the project), and none is out of sight. reached are the calls the closure is
 // passed to (appliedby.go records them).
 func (s *state) coveredByCarried(mk *sg.Instr, fn *sg.Func) (map[*sg.Instr]bool, bool) {
-	if !s.capCellsOn() || len(mk.Dsts) != 1 {
+	if !s.capMakeOn() || len(mk.Dsts) != 1 {
 		return nil, false
 	}
 	idx := s.eng.closureCallIndex()[ir.FuncID(fn.ID)]

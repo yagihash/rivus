@@ -23,9 +23,10 @@ package taint
 // the variable as well (mirror). The cell holds a copy besides, which a closure that leaves the function reads.
 //
 // What the cells do not tell apart is over-approximated: the closures that one make_closure makes (the turns of a loop)
-// share the steps, and a container mixes the closures it holds. The closures of the standard library and of Dart packages carry
-// what they captured too (an iterator such as maps.Keys is read by another function of the library, where only the cell of the
-// value tells the closure what it captured). Not where a closure has an environment of its own (Rust, sg.Program.HasEnv).
+// share the steps, and a container mixes the closures it holds. The closures of the standard library carry what they
+// captured too (an iterator such as maps.Keys is read by another function of the library, where only the cell of the
+// value tells the closure what it captured). Those that another dependency makes do not (capMakeOn). Not where a closure
+// has an environment of its own (Rust, sg.Program.HasEnv).
 
 import (
 	"hash/fnv"
@@ -62,11 +63,19 @@ func (s *state) capBaseOfOrigin(id string) string {
 	return b.(string)
 }
 
-// capCellsOn says whether the closures made or called in this function carry what they captured: not in a dependency,
-// but for the Go standard library and Dart. A function of a Dart package that calls a callback and returns its result
-// would otherwise drop what the callback captured.
+// capCellsOn says whether the calls in this function read what the called closure carries: not in a dependency, but for
+// the Go standard library and Dart. A function of a Dart package that calls a callback and returns its result would
+// otherwise drop what the callback of the project captured.
 func (s *state) capCellsOn() bool {
 	return !s.eng.prog.HasEnv && (!s.fn.Dep || isGoStdFunc(s.fn.ID) || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart)
+}
+
+// capMakeOn says whether the closures made in this function carry what they captured: where capCellsOn does, but not
+// in a Dart package. Carrying it for every closure of a Dart package did not come to an end (the decoders of
+// package:archive: objects that hold closures, captured by closures, in methods that call each other). A closure that a
+// Dart package makes and calls elsewhere than through a call that has the values is therefore without them.
+func (s *state) capMakeOn() bool {
+	return s.capCellsOn() && (!s.fn.Dep || isGoStdFunc(s.fn.ID))
 }
 
 // isGoStdFunc: the ID is of a function of the Go standard library ("maps.Keys$1", "(*net/http.Client).Do": the package path
@@ -90,7 +99,7 @@ func isGoStdFunc(id string) bool {
 
 // capClosure is the closure that the make_closure makes, when it carries what it captured.
 func (s *state) capClosure(in *sg.Instr) *sg.Func {
-	if !s.capCellsOn() || len(in.Dsts) == 0 || len(in.Args) == 0 || in.IR == nil || in.IR.Func == "" {
+	if !s.capMakeOn() || len(in.Dsts) == 0 || len(in.Args) == 0 || in.IR == nil || in.IR.Func == "" {
 		return nil
 	}
 	fn := s.eng.prog.ByID[string(in.IR.Func)]
