@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/35"
+const SchemaVersion = "rivus.result/36"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -240,7 +240,8 @@ type Summary struct {
 	// BodyReplacedUnmatched are the declarations of the user (a rule file or -body-replaced) that named no function of
 	// this program: a mistyped name, or code of the project named without own_code. Absent when there is none.
 	BodyReplacedUnmatched []UnmatchedDeclaration `json:"body_replaced_unmatched,omitempty"`
-	// ReplacedBodies is absent when no rule file has a row that stands for bodies (replaces_bodies).
+	// ReplacedBodies is absent when no rule file has a row that stands for bodies (replaces_bodies) and no declaration
+	// with own_code left out code of the project.
 	ReplacedBodies *ReplacedBodies `json:"replaced_bodies,omitempty"`
 	// AccessPathDepth is the access path depth of the project and of the dependencies (-k and -dep-k), always: a flow
 	// that goes through a path that was cut at this depth carries access_path_truncated.
@@ -305,6 +306,9 @@ type UnmatchedRule struct {
 	Symbol string `json:"symbol,omitempty"`
 	Type   string `json:"type,omitempty"`
 	File   string `json:"file"`
+	// OnlyInReplacedBodies says that the name is met in bodies of the project that were left out (ReplacedBodies) and nowhere
+	// else: the rule has no effect because of that, not because of how it is written.
+	OnlyInReplacedBodies bool `json:"only_in_replaced_bodies,omitempty"`
 }
 
 // BodyReplacedType is a type whose methods were left out, and why.

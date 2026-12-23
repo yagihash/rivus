@@ -93,7 +93,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 			list = append(list, oe)
 		}
 		sort.Slice(list, func(i, j int) bool { return lessElem(list[i].E, list[j].E) })
-		w, merged := widen(absorbWhole(list))
+		w, merged := widen(absorbWhole(list), false)
 		merged = merged || wasWidened[k]
 		if merged {
 			out.WidenedOutputs++

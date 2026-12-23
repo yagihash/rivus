@@ -41,8 +41,14 @@ type IRParam struct {
 // mark: it needs neither a call graph nor any data flow analysis, so it is
 // fast. Every site has a stable ID and a fingerprint.
 func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
-	prog := irsrc.Header()
 	valuecalls.Resolve(irsrc)
+	return enumerateOnly(irsrc, texts, rules, nil)
+}
+
+// enumerateOnly is Enumerate without the resolution of the calls of function values, and, when only is not nil, of the
+// functions of only alone and without the callback sources.
+func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map[ir.FuncID]bool) *Result {
+	prog := irsrc.Header()
 	res := &Result{
 		ByIRInstr: map[IRInstr][]*Site{},
 		ByIRParam: map[IRParam][]*Site{},
@@ -63,10 +69,13 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 			fields[k] = append(fields[k], v...)
 		}
 	}
-	callbacks := callbackTargets(irsrc, rules, res)
+	var callbacks map[ir.FuncID][]callbackTarget
+	if only == nil {
+		callbacks = callbackTargets(irsrc, rules, res)
+	}
 	for seq, n := 0, irsrc.Len(); seq < n; seq++ {
 		head := irsrc.Head(seq)
-		if head.Gone {
+		if head.Gone || only != nil && !only[head.ID] {
 			continue
 		}
 		if head.Dep {
