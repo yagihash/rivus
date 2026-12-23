@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/yagihash/rivus/internal/extractorhash"
 )
@@ -38,10 +37,7 @@ func TestPathDartExtractorIsUsedOnlyWhenBuiltFromThisTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// a script that was just written can take many seconds to start the first time on a busy macOS, and a timeout is not what is checked here
-	old := dartVersionTimeout
-	t.Cleanup(func() { dartVersionTimeout = old })
-	dartVersionTimeout = 2 * time.Minute
+	longVersionTimeouts(t)
 	for name, c := range map[string]struct {
 		body   string
 		reason string // "": the fake is used
