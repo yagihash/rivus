@@ -2,7 +2,8 @@
 # Judges the self-analysis (TestSelfAnalysisConverges: rivus analysing rivus) of a pull request against its base. Usage:
 #   scripts/ci/self-check.sh <this run's stats.json> [<the base's stats.json>]
 # A stats file is what the test writes (RIVUS_SELF_STATS_OUT): {"summary_elems": N, "functions": N, "passes": N, "func_timeouts": N, "seconds": S,
-# "budget": N, "budget_exhausted": N, "budget_funcs": [name, ...], "adds_max_single_run": N}. budget is the work limit of one analysis.
+# "budget": N, "budget_exhausted": N, "budget_funcs": [name, ...], "adds_max_single_run": N,
+# "adds_total": N, "reanalyses": N, "cell_paths_total": N}. budget is the work limit of one analysis.
 # The base's file is the artifact `self-analysis` of the main run of the base commit; without it ("no base") only the limit is judged and nothing fails for the ratio.
 # What it says and when it fails:
 #   - summary_elems per function (summary_elems / functions) over SELF_MAX_PER_FUNC (50): fails. Only the user raises it (the number is here).
@@ -13,6 +14,7 @@
 #     or the user approved it: the file scripts/bench/self-approved/<PR_NUMBER>.json with {"pr": <number>, "max_elems": <N>, "reason": "..."} (only the user writes one,
 #     as for scripts/bench/loosen.json). An approval covers up to its max_elems. Only the file of this pull request is read; a file whose "pr" differs from its name is invalid and fails.
 #   - the time is written and never judged.
+#   - adds_total, reanalyses and cell_paths_total (the work of the whole run) are shown with the base's and the ratio, "-" where the base has none, and never judged.
 #   - budget_exhausted, func_timeouts and adds_max_single_run (with its share of budget) are shown beside the base's and never judged.
 #     budget_exhausted over 0 (a summary may miss flows) is a GitHub ::warning with the names of the cut functions, and never fails.
 # When the base is an earlier run than the base commit (SELF_BASE_SHA, SELF_BASE_AHEAD: the commits main took after it), the ratio holds their changes too: the warning and the failure say so.
@@ -96,6 +98,12 @@ fi
 cbx= cbt= cba=
 if [ -n "$be" ] && [ "$be" != 0 ]; then cbx=${bx:-?} cbt=${bt:-?} cba=$(adds "$ba" "$bl"); fi
 rep+=("| budget_exhausted | ${x:-?} | $cbx | |" "| func_timeouts | ${t:-?} | $cbt | |" "| adds_max_single_run | $(adds "$a" "$l") | $cba | |")
+for k in adds_total reanalyses cell_paths_total; do
+  v=$(num "$cur" "$k") bv= r=
+  if [ -n "$base" ] && [ -f "$base" ]; then bv=$(num "$base" "$k"); fi
+  if [ -n "$v" ] && [ -n "$bv" ] && [ "$bv" != 0 ]; then r="$(pct "$v" "$bv")%"; fi
+  rep+=("| $k | ${v:-?} | ${bv:--} | ${r:--} |")
+done
 cut=
 if [ -n "$x" ] && gt "$x" 0; then
   # the names are text of the analysed code: no control character and no backquote goes into the report or the log

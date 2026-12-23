@@ -22,4 +22,22 @@ grep -q 'upload' "$t/out" || die "the failure does not say the upload may have f
 # a directory without any bench-flow artifact
 if scripts/bench/from-ci.sh -d "$t/b" >"$t/out" 2>&1; then die "from-ci.sh passed for a run with no artifact"; fi
 grep -q 'no bench-flow-<lang> artifact' "$t/out" || die "the failure for no artifact is unclear: $(cat "$t/out")"
+# the rows of the work of the whole run reach the block as self-check.sh wrote them, with a base that has the values and one that does not
+mkdir -p "$t/s/self-analysis"
+printf '{"summary_elems": 100000, "functions": 4000, "adds_total": 1100, "reanalyses": 40, "cell_paths_total": 600}\n' >"$t/s/self-analysis/self-analysis.json"
+printf '{"summary_elems": 100000, "functions": 4000, "adds_total": 1000, "reanalyses": 50, "cell_paths_total": 500}\n' >"$t/self-base.json"
+printf '{"summary_elems": 100000, "functions": 4000}\n' >"$t/self-old.json"
+block() { # block <base stats>: from-ci.sh's block after self-check.sh judged against it
+  env -u GITHUB_STEP_SUMMARY scripts/ci/self-check.sh "$t/s/self-analysis/self-analysis.json" "$1" >/dev/null
+  scripts/bench/from-ci.sh -d "$t/s" >"$t/out" 2>"$t/err" || die "from-ci.sh failed for a run with only the self-analysis: $(cat "$t/err")"
+}
+block "$t/self-base.json"
+for row in '| adds_total | 1100 | 1000 | 10.0% |' '| reanalyses | 40 | 50 | -20.0% |' '| cell_paths_total | 600 | 500 | 20.0% |'; do
+  grep -qxF "$row" "$t/out" || die "no row '$row' in the block: $(cat "$t/out")"
+done
+block "$t/self-old.json"
+for row in '| adds_total | 1100 | - | - |' '| reanalyses | 40 | - | - |' '| cell_paths_total | 600 | - | - |'; do
+  grep -qxF "$row" "$t/out" || die "old base: no row '$row' in the block: $(cat "$t/out")"
+done
+
 echo "from-ci_test: ok" >&2

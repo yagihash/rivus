@@ -70,6 +70,23 @@ out=$($S "$d/cut.json") || die "cut without a base: $out"
 grep -qxF '| budget_exhausted | 2 |  | |' <<<"$out" && grep -q '^::warning ' <<<"$out" || die "cut without a base: $out"
 n=$((n + 4))
 
+# the work of the whole run: beside the base's with the ratio, "-" for a base without it or without any base, and never judged
+work() { printf '{"summary_elems": 100000, "functions": 4000, "seconds": 80, "adds_total": %s, "reanalyses": %s, "cell_paths_total": %s}\n' "$2" "$3" "$4" >"$d/$1.json"; }
+work before 9101593 20000 500000
+work after 10836619 19000 1000000
+out=$($S "$d/after.json" "$d/before.json") || die "more work failed the check: $out"
+for row in '| adds_total | 10836619 | 9101593 | 19.1% |' '| reanalyses | 19000 | 20000 | -5.0% |' '| cell_paths_total | 1000000 | 500000 | 100.0% |'; do
+  grep -qxF "$row" "$d/self-check.md" || die "work: no row '$row' in: $out"
+done
+case "$out" in *WARN*|*FAIL*) die "work: judged: $out" ;; esac
+for b in "$d/base.json" "$d/missing.json"; do
+  out=$($S "$d/after.json" "$b") || die "work, base $b: $out"
+  for row in '| adds_total | 10836619 | - | - |' '| reanalyses | 19000 | - | - |' '| cell_paths_total | 1000000 | - | - |'; do
+    grep -qxF "$row" <<<"$out" || die "work, base $b: no row '$row' in: $out"
+  done
+done
+n=$((n + 3))
+
 # test.sh self-check with a fake gh and git: the base run of the commit is not there, the previous successful main run is used; the mismatch of the bases is logged
 mkdir -p "$d/bin"
 cat >"$d/bin/gh" <<'GH'
