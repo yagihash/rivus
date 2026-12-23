@@ -227,7 +227,7 @@ func (s *state) summarize() *Summary {
 				elems = append(elems, oe)
 			}
 			if len(elems) > 0 {
-				w, merged := widen(elems)
+				w, merged := widen(elems, s.eng.recursive[s.fn])
 				if merged {
 					sum.WidenedOutputs++
 				}
@@ -283,8 +283,8 @@ func (s *state) summarize() *Summary {
 // into one that stands for the whole parameter, or, below a step that holds a captured value (/cap:), into one that
 // stands for everything below that step (so the number of elements may pass maxOutElems by the number of such steps).
 // That says "may come from anywhere in this parameter (or below that step)", which is more than the truth and never
-// less, and it keeps the summaries of pointer-heavy code from growing with the
-// number of fields.
+// less, and it keeps the summaries of pointer-heavy code from growing with the number of fields. In a function of a call
+// cycle, dropRepeatedParts comes first and can say less than the truth.
 const maxOutElems = 24
 
 // outWidenedDetail is the note on a hop that applied an element of a widened output (Output.Widened) that stands for
@@ -295,8 +295,9 @@ const maxOutElems = 24
 const outWidenedDetail = "out_widened: the value was taken from an output of the callee that was widened (too many elements; see out_limit), where the parts of a parameter were merged into the whole of it (or, below a step that holds a captured value, into everything below that step): the flow from here may exist only because of the merge (more flows than there are, never fewer)"
 
 // widen returns the elements, and whether it merged any: false when there are maxOutElems or fewer, or when no two
-// elements stood for parts of the same parameter. Above maxOutElems, the repeated parts go first (dropRepeatedParts).
-func widen(elems []OutElem) ([]OutElem, bool) {
+// elements stood for parts of the same parameter. Above maxOutElems, in a function of a call cycle (recursive), the
+// repeated parts go first (dropRepeatedParts).
+func widen(elems []OutElem, recursive bool) ([]OutElem, bool) {
 	// the function values (funccells.go) are not parts of a parameter: they are not counted, or they would make the
 	// elements that stand for the parts of a parameter be merged where nothing of the parameter grew
 	over := func(elems []OutElem) bool {
@@ -308,10 +309,10 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 		}
 		return n > maxOutElems
 	}
-	if !over(elems) {
-		return elems, false
+	if recursive && over(elems) {
+		elems = dropRepeatedParts(elems)
 	}
-	if elems = dropRepeatedParts(elems); !over(elems) {
+	if !over(elems) {
 		return elems, false
 	}
 	type key struct {

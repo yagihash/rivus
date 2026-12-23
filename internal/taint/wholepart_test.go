@@ -10,10 +10,12 @@ import (
 // merged into a whole without a shape, which does stand for them, so the rounds still end (testdata/go/cases/wholepartwide).
 // A recursion into three child fields makes parts below parts: those are dropped, so the whole keeps its shape and a field
 // that nothing was written to is not reported (testdata/go/cases/wholeparttree).
+// Outside a call cycle no part is dropped before the merge (testdata/go/cases/wholepartown).
 func TestAKeptWholeDoesNotAbsorbAPart(t *testing.T) {
 	checkCase(t, "wholepart")
 	checkCase(t, "wholepartwide")
 	checkCase(t, "wholeparttree")
+	checkCase(t, "wholepartown")
 }
 
 // A join drops a part under the element of the whole parameter only when the whole has no shape, and joining the same
@@ -36,7 +38,7 @@ func TestJoinAbsorbsAPartOnlyUnderAFlatWhole(t *testing.T) {
 	}
 }
 
-// A join of a kept-shape whole drops a part that goes further down than another part, and no other part.
+// A join of a kept-shape whole drops a part that is goes further down than another part, and no other part.
 func TestJoinDropsARepeatedPart(t *testing.T) {
 	sum := func(paths ...string) *Summary {
 		o := Output{Kind: OutResult}

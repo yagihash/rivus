@@ -1,14 +1,20 @@
 package taint
 
-import "strings"
+import (
+	"strings"
 
-// dropRepeatedParts drops a part that goes further down than another part of the list (Lo/Eq beside Lo) when both, and the whole
-// parameter, keep the shape, with the same operations (mods), and the whole is under no condition or under the same ones. A
-// recursion that returns what it returns for a child makes such parts anew each round, every child below every other, and
-// with three children or more they pass maxOutElems: widen would then take the shape of the whole away, and every field of
-// the argument would reach every field of the output. Without them, what is below the second step of the dropped part is
-// only where the whole and the shorter part put it: a flow from there to another place of the output is missed.
-// A part that no shorter part leads to stays, as do parts below a step that holds a captured value, and parts without a shape.
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// dropRepeatedParts drops a part that goes further down than another part of the list (Lo/Eq when Lo is there, Lo/Lo)
+// when both, and the whole parameter, keep the shape, with the same operations (mods), and the whole is under no condition
+// or under the same ones. A recursion that returns what it returns for a child makes such parts anew each round, every
+// child below every other, and with three children or more they pass maxOutElems: widen would then take the shape of the
+// whole away, and every field of the argument would reach every field of the output. Without them, what is below a longer
+// part is only where the whole and the shorter part put it: a flow from there to another place of the output is missed.
+// A part with a step of its own (Eq/Hi when Eq is not there) stays, as do parts below a step that holds a captured value,
+// and parts without a shape. The body of a summary drops them only in a call cycle: elsewhere the parts below a part are
+// each written by the code, and widen merges them with no flow lost. A join drops every part under a flat whole anyway.
 func dropRepeatedParts(list []OutElem) []OutElem {
 	type key struct {
 		param  int32
@@ -65,6 +71,19 @@ func fieldSteps(path string) []string {
 	for s := range strings.SplitSeq(path, "/") {
 		if s != "" && s != "*" {
 			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// recursiveFuncs are the functions of the components of order that are in a call cycle.
+func recursiveFuncs(sccs [][]*sg.Func, callees func(*sg.Instr) []*sg.Func) map[*sg.Func]bool {
+	out := map[*sg.Func]bool{}
+	for _, scc := range sccs {
+		if len(scc) > 1 || selfCalls(scc[0], callees) {
+			for _, fn := range scc {
+				out[fn] = true
+			}
 		}
 	}
 	return out

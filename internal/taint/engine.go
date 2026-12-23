@@ -117,6 +117,7 @@ func (e *Engine) Run() *Result {
 		return out
 	}
 	sccs, callers := order(fns, callees)
+	e.recursive = recursiveFuncs(sccs, callees)
 	levels := levelsOf(sccs, callees)
 	st0 := Stats{Levels: len(levels), LargestSCCDeps: e.coarsenBySize(sccs)}
 	for _, lv := range levels {
