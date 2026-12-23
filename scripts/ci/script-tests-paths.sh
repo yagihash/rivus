@@ -30,7 +30,7 @@ script_test_paths() {
       scripts/ci/pages-merge_test.sh | scripts/ci/pages-order_test.sh | scripts/ci/pages-paths_test.sh | scripts/ci/pipefail-head_test.sh | scripts/ci/release-pr_test.sh | \
       scripts/ci/script-tests-paths_test.sh | scripts/ci/self-check_test.sh | scripts/ci/test_test.sh | scripts/scalecmp/functime_test.sh | scripts/bench/dart-extractor_test.sh | \
       scripts/bench/rust-lockfiles_test.sh | scripts/bench/from-ci_test.sh | \
-      scripts/ci/push-base_test.sh | scripts/ci/pages-base_test.sh) echo '' ;;
+      scripts/ci/push-base_test.sh | scripts/ci/pages-base_test.sh | scripts/ci/go-test-timed_test.sh) echo '' ;;
     *) return 1 ;;
   esac
 }
