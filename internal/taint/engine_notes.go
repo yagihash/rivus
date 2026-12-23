@@ -142,6 +142,13 @@ func (e *Engine) noteCoarsened(fn *sg.Func, truncated, widened bool) {
 	e.mu.Unlock()
 }
 
+// noteCapMerged records that the cells of fn lost the part of a captured value by a merge.
+func (e *Engine) noteCapMerged(fn *sg.Func) {
+	e.mu.Lock()
+	e.capMerged[fn] = true
+	e.mu.Unlock()
+}
+
 func (e *Engine) noteGuardLimit(fn *sg.Func) {
 	e.mu.Lock()
 	e.guardLimit[fn] = true

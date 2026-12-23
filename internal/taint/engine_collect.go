@@ -151,18 +151,7 @@ func (e *Engine) collect(st Stats) *Result {
 		e.fill(u)
 		res.Uncertainties = append(res.Uncertainties, u)
 	}
-	// the functions whose cells are coarser than the code: one record, with the list
-	if len(e.coarsened) > 0 {
-		ids := make([]string, 0, len(e.coarsened))
-		for fn := range e.coarsened {
-			ids = append(ids, e.funcID(fn))
-		}
-		sort.Strings(ids)
-		u := newUncertainty(KindDepthLimit, "path_limit: in "+itoa(len(ids))+" functions the access paths were cut at depth "+itoa(e.opts.K)+" (in the functions of the dependencies: "+itoa(e.depK())+")"+
-			", or the cells of a parameter were merged into the whole of it: what is told apart in the code is not told apart here (more flows than there are, never fewer)", "")
-		u.Candidates = ids
-		res.Uncertainties = append(res.Uncertainties, u)
-	}
+	res.Uncertainties = append(res.Uncertainties, e.pathLimitRecords()...)
 	for fn, st := range e.states {
 		if st.numericCount > 0 || st.charCount > 0 {
 			res.NumericStops = append(res.NumericStops, NumericStopCount{Func: e.funcID(fn), Dependency: fn.Dep, Other: st.numericCount, Char: st.charCount})

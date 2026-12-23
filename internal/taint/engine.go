@@ -45,6 +45,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		addsTotal:       map[*sg.Func]int64{},
 		guardLimit:      map[*sg.Func]bool{},
 		coarsened:       map[*sg.Func]string{},
+		capMerged:       map[*sg.Func]bool{},
 		coarse:          map[*sg.Func]*coarseSCC{},
 		globals:         newGlobalStore(),
 		aliasArgs:       aliasArgs,
@@ -430,6 +431,9 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	}
 	if s.truncated || s.widened {
 		e.noteCoarsened(fn, s.truncated, s.widened)
+	}
+	if s.capMerged {
+		e.noteCapMerged(fn)
 	}
 	if e.opts.SlowFunc != nil {
 		if d := time.Since(began); d > e.opts.SlowThreshold {
