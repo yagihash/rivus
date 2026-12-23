@@ -34,6 +34,11 @@ type Options struct {
 	// of the process (cmd/rivus: -stop-memory); the engine only reads it, so the result up to the stop does not depend on how
 	// it was decided.
 	MemoryStop *atomic.Bool
+	// TimeUp, when set and true, stops the run as the end of Timeout does, and AfterFunc is called each time the analysis of a
+	// function is published: with them a test stops a run at a chosen point, not by the clock or the memory of the machine
+	// (cmd/rivus, RIVUS_INTERNAL_STOP_AFTER_FUNCS; no flag).
+	TimeUp    *atomic.Bool
+	AfterFunc func()
 	// FuncTimeout bounds the time of the analysis of one function, whatever
 	// the budget; a function that exceeds it is treated like one that
 	// exceeded the budget (depth_limit). Zero means the default.

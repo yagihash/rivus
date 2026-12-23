@@ -31,6 +31,12 @@ func dartFixture(t *testing.T, name string, extractorFlags ...string) dartFix {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return dartPackage(t, dart, dir, extractorFlags...)
+}
+
+// dartPackage is dartFixture for the package in dir.
+func dartPackage(t *testing.T, dart, dir string, extractorFlags ...string) dartFix {
+	t.Helper()
 	extractor, err := filepath.Abs(filepath.Join("..", "..", "extractor", "dart"))
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +63,7 @@ func dartFixture(t *testing.T, name string, extractorFlags ...string) dartFix {
 	if err != nil {
 		t.Fatalf("the extractor failed: %v\n%s", err, stderr.String())
 	}
-	ir := filepath.Join(t.TempDir(), name+".jsonl")
+	ir := filepath.Join(t.TempDir(), filepath.Base(dir)+".jsonl")
 	if err := os.WriteFile(ir, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}

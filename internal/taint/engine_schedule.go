@@ -23,6 +23,14 @@ func (e *Engine) takeDirty(fn *sg.Func) bool {
 	return d && e.degraded[fn] == 0
 }
 
+// markDirty marks a function to be analysed. The components of a level run at the same time, so the marks are written
+// under e.mu.
+func (e *Engine) markDirty(fn *sg.Func) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.dirty[fn] = true
+}
+
 // runLevel runs f on the components, at most workers at a time, and waits.
 func runLevel(level [][]*sg.Func, workers int, f func(scc []*sg.Func)) {
 	runParallel(len(level), workers, func(i int) { f(level[i]) })

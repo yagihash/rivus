@@ -154,7 +154,7 @@ func (e *Engine) Run() *Result {
 			memHit.Store(true)
 			return true
 		}
-		return !deadline.IsZero() && time.Now().After(deadline)
+		return e.opts.TimeUp != nil && e.opts.TimeUp.Load() || !deadline.IsZero() && time.Now().After(deadline)
 	}
 	workers := e.opts.Workers
 	if workers <= 0 {
@@ -214,6 +214,7 @@ func (e *Engine) Run() *Result {
 						}
 						for i, fn := range todo {
 							if results[i] == nil {
+								e.markDirty(fn) // not computed: it is still to be analysed (unfinished)
 								continue
 							}
 							if e.commit(fn, results[i], callers) {
@@ -363,7 +364,11 @@ func (e *Engine) Run() *Result {
 	}
 	e.ropes.drop()
 	e.columns.drop()
-	return e.collect(st)
+	res := e.collect(st)
+	if st.TimedOut || st.MemoryStopped {
+		res.Unfinished = e.unfinished()
+	}
+	return res
 }
 
 // analyzeFunc analyses one function and reports whether its summary or the
@@ -537,6 +542,9 @@ func (e *Engine) commit(fn *sg.Func, r *fnResult, callers map[*sg.Func][]*sg.Fun
 		keepEarlier(s, prev)
 	}
 	e.states[fn] = s.kept()
+	if e.opts.AfterFunc != nil {
+		e.opts.AfterFunc()
+	}
 	return changed
 }
 

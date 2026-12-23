@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/36"
+const SchemaVersion = "rivus.result/37"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -254,6 +254,9 @@ type Summary struct {
 	// FunctionsCut are the functions that a limit stopped (the work limit, -func-timeout, -timeout): which, in which package, and for
 	// a function of a dependency how to keep it from being read (-body-replaced). Absent when none was stopped.
 	FunctionsCut *FunctionsCut `json:"functions_cut,omitempty"`
+	// FunctionsUnfinished are the functions that were still to be analysed when -timeout or -stop-memory stopped the analysis.
+	// Absent otherwise, and when the run was stopped before the analysis (no function is known then).
+	FunctionsUnfinished *FunctionsUnfinished `json:"functions_unfinished,omitempty"`
 	// Reanalysis says that the code was analysed again without the bodies of the dependency functions that a limit stopped
 	// (see Reanalysis). Absent when the code was analysed once.
 	Reanalysis *Reanalysis `json:"reanalysis,omitempty"`

@@ -158,6 +158,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		opts.Budget = o.limits.budget
 	}
 	opts.DepFuncTimeout = o.limits.depFuncTimeout
+	o.limits.stopAfterFuncsOf(&opts, stop)
 	opts.MaxPasses = o.passes
 	opts.NumericTaint = o.numeric
 	opts.CharTaint = o.charTaintOn(o.knownLangs())
@@ -336,6 +337,10 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	if fc := report.FunctionsCutFrom(o.cuts); fc != nil {
 		rep.Summary.FunctionsCut = fc
 		fmt.Fprint(os.Stderr, functionsCutNote(fc))
+	}
+	if fu := report.FunctionsUnfinishedOf(res.Unfinished); fu != nil {
+		rep.Summary.FunctionsUnfinished = fu
+		fmt.Fprint(os.Stderr, functionsUnfinishedNote(fu))
 	}
 	// text handled char by char in the code of the project: a flow may have stopped there (the line is stable: scripts read it)
 	if n := projectCharReadFunctions(res.NumericStops); n > 0 {
