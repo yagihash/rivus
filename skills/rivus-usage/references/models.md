@@ -34,4 +34,4 @@ rivus models coverage -rules rules.yaml -yaml -top 2 ./cases/uncertain
 rivus models versions
 ```
 
-The range of versions of the packages the models were checked for (`verified_versions`: `package`, `versions`, `checked_with`, `checked`, `source`). If the version the target project uses is outside the range, that model differs from the version it was checked for. With `-rules`, those of the project's rules are also printed.
+The range of versions of the packages the models were checked for (`verified_versions`: `package`, `versions`, `checked_with`, `checked`, `source`). If the version the target project uses is outside the range, that model differs from the version it was checked for (a replacement pack is then not put in, and the bodies are read: `references/rules.md`). With `-rules`, those of the project's rules are also printed.

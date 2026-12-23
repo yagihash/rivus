@@ -257,55 +257,78 @@ func printable(s string) string {
 	}, s)
 }
 
-// dartVersions adds the Dart packages (names) with the versions of the hosted ones from pubspec.lock, which lists the indirect
-// packages too.
-func (d *Deps) dartVersions(dir string, names []string) {
-	versions := map[string]string{}
-	if lb, ok := d.readFile(model.LangDart, dir, "pubspec.lock"); !ok {
+// dartLock reads pubspec.lock, which lists the indirect packages too: the versions of the hosted packages, and the names of the
+// others (a path, git or SDK package has no version that says which code it is).
+func (d *Deps) dartLock(dir string) (versions map[string]string, others []string) {
+	versions = map[string]string{}
+	lb, ok := d.readFile(model.LangDart, dir, "pubspec.lock")
+	if !ok {
 		d.unread(model.LangDart, "pubspec.lock", reasonNoLock)
-	} else if lb != nil {
-		var lock struct {
-			Packages map[string]struct {
-				Version string `yaml:"version"`
-				Source  string `yaml:"source"`
-			} `yaml:"packages"`
-		}
-		if err := yaml.Unmarshal(lb, &lock); err != nil {
-			d.unread(model.LangDart, "pubspec.lock", reasonInvalid)
-		}
-		for n, p := range lock.Packages {
-			if p.Source == "hosted" {
-				versions[n] = p.Version
-			}
+	}
+	if lb == nil {
+		return versions, nil
+	}
+	var lock struct {
+		Packages map[string]struct {
+			Version string `yaml:"version"`
+			Source  string `yaml:"source"`
+		} `yaml:"packages"`
+	}
+	if err := yaml.Unmarshal(lb, &lock); err != nil {
+		d.unread(model.LangDart, "pubspec.lock", reasonInvalid)
+	}
+	for n, p := range lock.Packages {
+		if p.Source == "hosted" {
+			versions[n] = p.Version
+		} else {
+			others = append(others, n)
 		}
 	}
+	return versions, others
+}
+
+// dartVersions adds the Dart packages (names) with the versions of the hosted ones from pubspec.lock.
+func (d *Deps) dartVersions(dir string, names []string) {
+	versions, _ := d.dartLock(dir)
 	for _, n := range names {
 		d.add(model.LangDart, n, versions[n])
 	}
 }
 
-// rustVersions adds the crates (names as the code writes them) with the versions from Cargo.lock (a crate can be there at several).
-func (d *Deps) rustVersions(dir string, names []string) {
-	versions := map[string][]string{}
-	if lb, ok := d.readFile(model.LangRust, dir, "Cargo.lock"); !ok {
+// rustLock reads Cargo.lock: the versions of the crates of a registry (a crate can be there at several), and the names of the
+// crates of another source.
+func (d *Deps) rustLock(dir string) (versions map[string][]string, others []string) {
+	versions = map[string][]string{}
+	lb, ok := d.readFile(model.LangRust, dir, "Cargo.lock")
+	if !ok {
 		d.unread(model.LangRust, "Cargo.lock", reasonNoLock)
-	} else if lb != nil {
-		var lock struct {
-			Package []struct {
-				Name    string `toml:"name"`
-				Version string `toml:"version"`
-				Source  string `toml:"source"`
-			} `toml:"package"`
-		}
-		if _, err := toml.Decode(string(lb), &lock); err != nil {
-			d.unread(model.LangRust, "Cargo.lock", reasonInvalid)
-		}
-		for _, p := range lock.Package {
-			if strings.HasPrefix(p.Source, "registry+") || strings.HasPrefix(p.Source, "sparse+") {
-				versions[p.Name] = append(versions[p.Name], p.Version)
-			}
+	}
+	if lb == nil {
+		return versions, nil
+	}
+	var lock struct {
+		Package []struct {
+			Name    string `toml:"name"`
+			Version string `toml:"version"`
+			Source  string `toml:"source"`
+		} `toml:"package"`
+	}
+	if _, err := toml.Decode(string(lb), &lock); err != nil {
+		d.unread(model.LangRust, "Cargo.lock", reasonInvalid)
+	}
+	for _, p := range lock.Package {
+		if strings.HasPrefix(p.Source, "registry+") || strings.HasPrefix(p.Source, "sparse+") {
+			versions[p.Name] = append(versions[p.Name], p.Version)
+		} else {
+			others = append(others, p.Name)
 		}
 	}
+	return versions, others
+}
+
+// rustVersions adds the crates (names as the code writes them) with the versions from Cargo.lock.
+func (d *Deps) rustVersions(dir string, names []string) {
+	versions, _ := d.rustLock(dir)
 	for _, n := range names {
 		vs := versions[n]
 		if len(vs) == 0 {

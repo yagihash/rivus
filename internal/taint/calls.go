@@ -281,6 +281,8 @@ func (s *state) callBody(cc *callCtx) {
 	rules := s.eng.rules
 	// a package whose body is not read: what it may call back is applied where the model does not say it
 	s.replacedCallbacks(cc)
+	// and what it may call back that it is given inside a value (replacedfields.go)
+	s.replacedHeldFuncs(cc)
 	// the methods that the standard library calls on what it is given (fmt, errors, sort)
 	s.applyImplicit(cc)
 	modelled := cc.sym != "" && rules.HasModel(cc.sym) && !ownImplStandsForModel(ci)

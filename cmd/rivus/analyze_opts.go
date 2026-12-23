@@ -17,9 +17,6 @@ import (
 // analyzeOpts are the flags common to the commands that run the analysis.
 type analyzeOpts struct {
 	common
-	// onRules, when set, is called with the rules once loaded, before the code is read (query -sink uses it to keep
-	// its own sink off a call that a rule already names).
-	onRules func(*model.Rules)
 	// dropFuncs are the functions of dependencies (by ID) that the analysis leaves out, as -body-replaced does for a package:
 	// the ones that a limit stopped in an earlier round (reanalyze). cuts are the functions that the last analysis had stopped.
 	dropFuncs map[string]bool

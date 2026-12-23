@@ -19,6 +19,7 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/irspill"
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/packs"
 )
 
 // The languages rivus reads. Go is read in this process; the others by an
@@ -634,6 +635,20 @@ func (o *analyzeOpts) isolation() *isolationOpts {
 func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.Rules) (*loaded, error) {
 	merged := &ir.Program{}
 	o.extractorBodyReplaced = nil
+	if o.replacing != nil {
+		// the packs of Go are decided by the load of the packages (common.load)
+		for _, lang := range langs {
+			if lang != langGo {
+				sets, err := o.replacing.decide(lang, packs.Locked(o.dir, lang))
+				if err != nil {
+					return nil, err
+				}
+				if err := o.addPackSets(rules, sets); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	if !o.dropAfterRead {
 		for _, d := range rules.Declared {
 			// a package that has a function with a reads_body row is read, and filtered after

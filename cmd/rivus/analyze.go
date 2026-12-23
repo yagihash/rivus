@@ -303,6 +303,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	rep.FlowStopsMeasured = o.flowStops
 	rep.Summary.CategoriesExcluded = excluded
 	rep.Summary.UnmatchedRules = unmatched
+	noteBodiesReplaced(o.packSummary, replaced.packages, replaced.types)
 	rep.Summary.Packs = o.packSummary
 	rep.Summary.Isolation = o.rustIsolation
 	rep.Summary.Extractor = o.extractorSummary()
@@ -460,6 +461,9 @@ func (o *analyzeOpts) writeFindings(rep *report.Report) error {
 // read loads the code (the Go packages, the IR of an extractor, or a stream of IR) and makes the IR of it, then adds the packs that
 // the program uses to rules (finishRules).
 func (o *analyzeOpts) read(patterns []string, rules *model.Rules, phase func(string)) (*loaded, error) {
+	if err := o.startReplacing(); err != nil {
+		return nil, err
+	}
 	l, err := o.readCode(patterns, rules, phase)
 	if err != nil {
 		return nil, err

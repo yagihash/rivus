@@ -1,0 +1,97 @@
+package main
+
+import (
+	"slices"
+
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/packs"
+	"github.com/yagihash/rivus/internal/report"
+)
+
+// loadShippedPacks is packs.Load. A test puts packs of its own here (no shipped pack can be made to need a fixture's library).
+var loadShippedPacks = packs.Load
+
+// replacing decides the replacement packs of one reading of the code before the bodies are read (Go: once the packages are
+// loaded, before go/ssa is built; Dart, Rust: from the lock file, before the extractor runs), so that what they stand for is not
+// built, lowered or analysed. What it does not decide here (a stream of IR, -no-deps) is decided after the read, with the other
+// packs, and left out then.
+//
+// It does not hold the options it was made from: they hold it, and a pointer back would make rivus's own summaries of them
+// recursive.
+type replacing struct {
+	all []*packs.Pack
+	req packs.Request
+	// decided are the decisions made so far, added the origins of the rule sets that are in the rules already.
+	decided packs.Decisions
+	added   map[string]bool
+}
+
+// startReplacing sets o.replacing for a reading: nil when rivus ships no replacement pack.
+func (o *analyzeOpts) startReplacing() error {
+	o.replacing = nil
+	all, err := loadShippedPacks()
+	if err != nil || !slices.ContainsFunc(all, (*packs.Pack).Replaces) {
+		return err
+	}
+	o.replacing = &replacing{all: all, req: o.packRequest(all), decided: packs.Decisions{}, added: map[string]bool{}}
+	return nil
+}
+
+// decide returns the rule sets of the replacement packs of lang that apply to a program that has these libraries, those that
+// an earlier call returned left out. The caller adds them to the rules.
+func (r *replacing) decide(lang string, present *packs.Deps) ([]*model.RuleSet, error) {
+	got, err := packs.Decide(r.all, lang, present, r.req)
+	if err != nil {
+		return nil, err
+	}
+	var sets []*model.RuleSet
+	for _, p := range r.all {
+		d, ok := got[p.Pack.Ref()]
+		if !ok {
+			continue
+		}
+		r.decided[p.Pack.Ref()] = d
+		if d.Apply && !r.added[p.Origin] {
+			r.added[p.Origin] = true
+			sets = append(sets, p.RuleSet)
+		}
+	}
+	return sets, nil
+}
+
+// decisions are what was decided before the read, for packs.Select.
+func (c *common) decisions() packs.Decisions {
+	if c.replacing == nil {
+		return nil
+	}
+	return c.replacing.decided
+}
+
+// notAdded leaves out of sets the ones that are in the rules since before the read.
+func (c *common) notAdded(sets []*model.RuleSet) []*model.RuleSet {
+	if c.replacing == nil {
+		return sets
+	}
+	return slices.DeleteFunc(sets, func(rs *model.RuleSet) bool { return c.replacing.added[rs.Origin] })
+}
+
+// noteBodiesReplaced says, for each pack that was loaded, how many functions its declarations left out.
+func noteBodiesReplaced(s *packs.Summary, pkgs []report.BodyReplacedPackage, types []report.BodyReplacedType) {
+	if s == nil {
+		return
+	}
+	for i := range s.Loaded {
+		l := &s.Loaded[i]
+		l.BodiesReplaced = 0
+		for _, p := range pkgs {
+			if p.DeclaredIn == l.Origin {
+				l.BodiesReplaced += p.Functions + p.FunctionsDeclared
+			}
+		}
+		for _, t := range types {
+			if t.DeclaredIn == l.Origin {
+				l.BodiesReplaced += t.Functions
+			}
+		}
+	}
+}

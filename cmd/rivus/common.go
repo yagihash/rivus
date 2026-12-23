@@ -96,6 +96,11 @@ type common struct {
 	irSpill bool
 	// memStop is -stop-memory of the run that is going on (nil: none)
 	memStop *memoryStop
+	// replacing decides the replacement packs of the reading under way (packsreplace.go); nil: there is nothing to decide.
+	replacing *replacing
+	// onRules, when set, is called with the rules once loaded and when packs are added to them (query -sink uses it to keep
+	// its own sink off a call that a rule already names).
+	onRules func(*model.Rules)
 }
 
 func (c *common) register(fs *flag.FlagSet) {
@@ -162,21 +167,27 @@ func (c *common) packRefs() []string {
 // selectPacks decides which packs this run loads, from the flags and the libraries the program that was read uses (nil: there is no
 // program yet, and only the packs the flags name are loaded).
 func (c *common) selectPacks(libs *packs.Deps, seen *packsSeen) (*packs.Selection, error) {
-	all, err := packs.Load()
+	all, err := loadShippedPacks()
 	if err != nil {
 		return nil, err
 	}
+	req := c.packRequest(all)
+	req.Libraries, req.Decided = libs, c.decisions()
+	if seen != nil {
+		req.Manifest, req.Reading = seen.manifest, seen.reading
+	}
+	return packs.Select(all, req)
+}
+
+// packRequest is what the flags ask of the packs.
+func (c *common) packRequest(all []*packs.Pack) packs.Request {
 	include := c.packRefs()
 	if c.allPacks && !c.noBuiltin {
 		for _, p := range all {
 			include = append(include, packs.Prefix+p.Pack.Ref())
 		}
 	}
-	req := packs.Request{Auto: !c.noBuiltin, Include: include, Exclude: c.rulesExclude, Libraries: libs}
-	if seen != nil {
-		req.Manifest, req.Reading = seen.manifest, seen.reading
-	}
-	return packs.Select(all, req)
+	return packs.Request{Auto: !c.noBuiltin, Include: include, Exclude: c.rulesExclude}
 }
 
 // loadPacks sets packSummary and returns the packs' rule sets, which come after the engine's built-in ones, as the models that come
@@ -353,7 +364,17 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 	if c.memStop != nil {
 		opts.Context = c.memStop.context()
 	}
-	if rules.HasDeclared() && !c.dropAfterRead {
+	if r := c.replacing; r != nil {
+		opts.OnModules = func(packageModules, moduleVersions map[string]string) error {
+			sets, err := r.decide(model.LangGo, packs.PresentGo(&packs.GoBuild{PackageModules: packageModules, ModuleVersions: moduleVersions}))
+			if err != nil {
+				return err
+			}
+			return c.addPackSets(rules, sets)
+		}
+	}
+	// with a replacement pack to decide, the declarations are not all known yet: the two functions ask the rules as they are then
+	if (rules.HasDeclared() || c.replacing != nil) && !c.dropAfterRead {
 		// the extractor does not read what the models stand for: the IR is the one
 		// that dropReplacedBodies would make
 		opts.ReplacedPackage = rules.SkipsPackage

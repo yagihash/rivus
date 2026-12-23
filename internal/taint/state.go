@@ -69,6 +69,8 @@ type state struct {
 	useIndex map[*sg.Value][]*sg.Instr
 	// the alloc that makes each address of the function (made when needed: cellcoroutine.go)
 	allocIndex map[*sg.Value]*sg.Instr
+	// what each storage of the function is written with (made when needed: replacedfields.go)
+	funcStores *storeWalk
 	// sinkNotes are the uncertainties of the sink being checked (a sink behind an interface).
 	sinkNotes []*Uncertainty
 	fn        *sg.Func
