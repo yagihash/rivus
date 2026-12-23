@@ -130,5 +130,27 @@
     "to": 0,
     "pr": 1915,
     "reason": "Approved by the user on 2026-12-23. The object a Go setter puts into a field is now followed to the caller, and the two calls of the control have no order to the alias, so the replaced object is reported too (Dart's row is the same). In exchange the setter fixtures of the axis stop being silent misses, #1915"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "memfs",
+    "side": "calls",
+    "metric": "extra",
+    "from": 119,
+    "to": 128,
+    "pr": 1967,
+    "reason": "Writes by a returned closure to an object of the caller were missed with no note (closure--write-obj-ret and closure--write-self-ret, 4 flows now found). At one call of memfs (report.dart:113) the same aliases add 1 real callee and 9 extra ones; no flow verdict changes. The user accepted it on 2026-12-24. 01361-brave-opossum looks for a way to win it back, #1967"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "memfs",
+    "side": "calls",
+    "metric": "extra_context",
+    "from": 14,
+    "to": 23,
+    "pr": 1967,
+    "reason": "Writes by a returned closure to an object of the caller were missed with no note (closure--write-obj-ret and closure--write-self-ret, 4 flows now found). At one call of memfs (report.dart:113) the same aliases add 1 real callee and 9 extra ones; no flow verdict changes. The user accepted it on 2026-12-24. 01361-brave-opossum looks for a way to win it back, #1967"
   }
 ]
