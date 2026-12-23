@@ -418,7 +418,7 @@ func literalOnlyIR(form *irssa.Form, s *Site) bool {
 		}
 		checked := 0
 		for _, with := range s.Given {
-			for _, i := range SinkArgs(s.Sink, len(with)) {
+			for _, i := range sinkOperands(s.Sink, len(with)) {
 				checked++
 				if i < len(with) && with[i] >= 0 && !isConstantRef(form, form.Operand(at.Block, at.Instr, with[i]), 0) {
 					return false
@@ -434,7 +434,7 @@ func literalOnlyIR(form *irssa.Form, s *Site) bool {
 		}
 	}
 	var checked int
-	for _, i := range SinkArgs(s.Sink, nargs) {
+	for _, i := range sinkOperands(s.Sink, nargs) {
 		checked++
 		if !isConstantRef(form, form.Operand(at.Block, at.Instr, argStart+i), 0) {
 			return false
@@ -577,7 +577,7 @@ next:
 		for i := range out {
 			for _, o := range out[i] {
 				if o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Named, s.Named) &&
-					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && sameConditions(o, s) {
+					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.Varargs, s.Varargs) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && sameConditions(o, s) {
 					out[i] = append(out[i], s)
 					continue next
 				}
@@ -765,7 +765,7 @@ next:
 		for _, o := range own {
 			if o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
 				sameConditions(o, s) &&
-				reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Accepts, s.Accepts) && reflect.DeepEqual(o.Parts, s.Parts) {
+				reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Accepts, s.Accepts) && reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.Varargs, s.Varargs) {
 				continue next
 			}
 		}
@@ -949,8 +949,8 @@ func givenSources(rules *model.Rules, in ir.Instr, rc rowCall, c givenCall, csym
 func paramsRead(sinks []model.Sink, n int) int {
 	k := 1
 	for _, s := range sinks {
-		if len(s.Args) == 0 && len(s.Parts) == 0 {
-			return max(n, k)
+		if len(s.Args) == 0 && len(s.Parts) == 0 || !s.Varargs.Empty() {
+			return max(n, k) // the variadic elements are the last parameter
 		}
 		for _, a := range s.Args {
 			k = max(k, a+1)

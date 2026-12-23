@@ -39,9 +39,10 @@ type fixedHostAt struct {
 }
 
 // fixedHostHolds reports whether every argument that the sink reads is a URL whose host the constant beginning fixes (or a
-// constant, at least one not being one), for a sink of ssrf or open_redirect.
+// constant, at least one not being one), for a sink of ssrf or open_redirect. A sink that names elements of the variadic
+// arguments is never taken away: the elements are not read here.
 func (e *entryEnv) fixedHostHolds(fn *ir.Func, in ir.Instr, at *IRRef, hasRecv bool, s model.Sink) bool {
-	if e == nil || !fixedHostCategory(s.Category) || !fixedHostLang(ir.LangOf(fn.ID)) || s.WholeRecv() || s.HasParts() || at == nil {
+	if e == nil || !fixedHostCategory(s.Category) || !fixedHostLang(ir.LangOf(fn.ID)) || s.WholeRecv() || s.HasParts() || len(s.Varargs.Index) > 0 || at == nil {
 		return false
 	}
 	off := 0

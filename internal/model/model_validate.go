@@ -266,6 +266,9 @@ func (rs *RuleSet) validate() error {
 				return err
 			}
 		}
+		if !s.Varargs.Empty() && s.Field != "" {
+			return fmt.Errorf("%s: field is for one position of args or recv, not with varargs (say the part in parts)", what)
+		}
 		if err := validateSinkParts(&s, what); err != nil {
 			return err
 		}
@@ -655,6 +658,9 @@ func validateFlows(flows []Flow, what string) error {
 		to, err := ParseDest(f.To)
 		if err != nil {
 			return fmt.Errorf("%s.flows[%d].to: %w", what, i, err)
+		}
+		if (src.Kind == SelVararg || to.Kind == SelVararg) && (f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel) {
+			return fmt.Errorf("%s.flows[%d]: varargs and varargN go with a plain flow, not with keep_shape, same_shape, same_shape_if_target, alias or channel", what, i)
 		}
 		if f.Alias && src.Kind == SelRecv && src.KeyArg != 0 {
 			return fmt.Errorf("%s.flows[%d]: alias needs the whole argument, not a part of the receiver", what, i)
