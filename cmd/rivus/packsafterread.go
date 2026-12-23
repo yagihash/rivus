@@ -16,7 +16,7 @@ import (
 // /v* and the rows of match: implementations (the go/ssa program is let go of after that).
 //
 // The packs come after the code is read, so what a pack declares as replaced (body_replaced_packages) is left out of the program
-// after it was read (dropReplacedBodies), not before; no shipped pack declares one.
+// after it was read (dropReplacedBodies), not before.
 func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	var libs *packs.Deps
 	var seen *packsSeen
@@ -25,7 +25,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		libs, build = o.librariesOf(l)
 		seen = &packsSeen{
 			manifest: packs.ReadManifest(o.dir, build),
-			reading:  packs.Reading{NoDeps: o.noDeps, DepDepth: o.depLimit, BodyReplacedDeclarations: len(rules.Declared), DependenciesNotRead: len(l.depsNotRead())},
+			reading:  packs.Reading{NoDeps: o.noDeps, DepDepth: o.depLimit, BodyReplacedDeclarations: len(rules.Declared) + len(rules.DeclaredTypes), DependenciesNotRead: len(l.depsNotRead())},
 		}
 	}
 	sets, err := o.loadPacks(libs, seen)
@@ -93,7 +93,7 @@ func (o *analyzeOpts) addPackSets(rules *model.Rules, sets []*model.RuleSet) err
 	}
 	declared := 0
 	for i, rs := range sets {
-		declared += len(rs.BodyReplaced)
+		declared += len(rs.BodyReplaced) + len(rs.BodyReplacedTypes)
 		if o.deterministic {
 			k, n := rs.WithoutOrigin(model.OriginLLM)
 			sets[i] = k
@@ -104,11 +104,11 @@ func (o *analyzeOpts) addPackSets(rules *model.Rules, sets []*model.RuleSet) err
 	for _, w := range rules.CallWarnings() {
 		had[w] = true
 	}
-	keep := rules.Declared
+	keep, keepTypes := rules.Declared, rules.DeclaredTypes
 	rules.AddSets(sets...)
 	if o.readDeclared {
 		o.declIgnored += declared
-		*rules = *rules.WithDeclarations(keep)
+		*rules = *rules.WithDeclarations(keep, keepTypes)
 	}
 	if err := rules.Validate(); err != nil {
 		return err

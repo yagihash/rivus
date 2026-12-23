@@ -40,7 +40,8 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 	}
 	rules := s.eng.rules
 	modelled := rules.HasModel(sym)
-	if !modelled && !rules.ReplacedBody(UnitOf(sym)) {
+	unit := rules.ReplacedBy(sym, sym)
+	if !modelled && unit == "" {
 		return false
 	}
 	with, _ := s.rowOperands(cc, row)
@@ -52,8 +53,7 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 	if modelled {
 		s.applyModel(x)
 	} else {
-		unit := UnitOf(sym)
-		s.unmodeled(x, s.newNote(cc.in, KindUnmodeledLibraryCall, "the body of the package "+unit+" is not read (a rule file declares that its models stand for it) and the model has no row for the function, which is given to "+cc.sym+" and called by it", sym))
+		s.unmodeled(x, s.newNote(cc.in, KindUnmodeledLibraryCall, "the body of the "+unit+" is not read (a rule file declares that its models stand for it) and the model has no row for the function, which is given to "+cc.sym+" and called by it", sym))
 	}
 	if len(rd.ret) > 0 {
 		src := []Loc{{x.roots[0], ""}}

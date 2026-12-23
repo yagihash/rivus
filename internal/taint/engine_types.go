@@ -95,8 +95,12 @@ func DefaultOptions() Options {
 
 // Engine runs the whole-program analysis.
 type Engine struct {
-	seqKept      seqDecisions   // whether a note of the order stays, decided when a finding is built (seqdrop.go)
-	suppressions []*Suppression // the places that models removed taint, for the findings that are built after them
+	// root names the files of the project without its directory, for what is hashed (sites.Result.ProjectRoot).
+	root ir.ProjectRoot
+
+	seqKept      seqDecisions           // whether a note of the order stays, decided when a finding is built (seqdrop.go)
+	suppressions []*Suppression         // the places that models removed taint, for the findings that are built after them
+	funcFlows    map[*sg.Func]*funcFlow // what guardedby.go reads of a function, made when a finding asks
 	// the diagnostics
 	pass        int
 	passChanges []PassChange

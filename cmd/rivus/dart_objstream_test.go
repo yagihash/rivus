@@ -69,7 +69,7 @@ func TestDartObjectsThroughAContainerKeepTheirFields(t *testing.T) {
 		for _, f := range rep.Findings {
 			seen[f.Source.Func[strings.LastIndex(f.Source.Func, "#")+1:]] = true
 		}
-		for _, n := range []string{"listStreamTopicF", "listStreamOtherF", "listListTopicF", "localStreamTopicF", "nestedListTopicF", "nestedStreamTopicF"} {
+		for _, n := range []string{"listStreamTopicF", "listStreamOtherF", "listListTopicF", "localStreamTopicF", "nestedListTopicF", "nestedStreamTopicF", "constantKeyTopicF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}
@@ -77,7 +77,7 @@ func TestDartObjectsThroughAContainerKeepTheirFields(t *testing.T) {
 		// the elements are containers (a list of lists): from depth 5 the read's path is not cut, so the held path of elemHeld
 		// adds no path that the other field matches. Below it the limit itself joins the two fields: for a list that holds even
 		// without elemHeld; for a stream it shows up together with the F case, which another path makes visible
-		controls := []string{"listStreamTopicC", "listStreamOtherC", "listListTopicC"}
+		controls := []string{"listStreamTopicC", "listStreamOtherC", "listListTopicC", "constantKeyTopicC"}
 		if len(flags) >= 2 && flags[0] == "-k" {
 			if k, err := strconv.Atoi(flags[1]); err != nil {
 				t.Fatalf("%v: the depth is not a number: %v", flags, err)

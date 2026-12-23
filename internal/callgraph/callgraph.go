@@ -11,10 +11,10 @@ import (
 	"sort"
 
 	"golang.org/x/tools/go/callgraph"
-	"golang.org/x/tools/go/callgraph/vta"
 	"golang.org/x/tools/go/ssa"
 	"golang.org/x/tools/go/ssa/ssautil"
 
+	"github.com/yagihash/rivus/internal/callgraph/vta"
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 )
 

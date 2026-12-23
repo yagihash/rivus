@@ -82,6 +82,10 @@ type Propagator struct {
 	Match    string `yaml:"match"`
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int `yaml:"max_implementations"`
+	// ReadsBody keeps the body of the function read in a file with replaces_bodies.
+	ReadsBody bool `yaml:"reads_body,omitempty"`
+	// replacing is set on a row that stands for bodies (RuleSet.markReplacing).
+	replacing *ReplacingRow
 }
 
 // Holds values of a global rule.
@@ -390,7 +394,7 @@ const (
 
 // Selector addresses a position of a call.
 type Selector struct {
-	Kind  string // SelRecv, SelArg or SelResult
+	Kind  string // SelRecv, SelArg, SelResult, or SelVararg (the `from` and `to` of a flow only: model_vararg.go)
 	Index int
 	All   bool // "args" or "results": every argument/result
 	// Content is the written content of the position (`recv.content`, `arg0.content`): what a writer
@@ -455,6 +459,9 @@ const (
 // (`resultN` too), a cell of a collection that the flow writes to (Selector.Cell). A result's cell is what a function that
 // copies a map gives back: the values of its argument as the values of the result, the keys as the keys.
 func ParseDest(s string) (Selector, error) {
+	if sel, ok := parseVararg(s); ok {
+		return sel, nil
+	}
 	if base, name, ok := splitPart(s); ok {
 		sel, err := parseDestWhole(base)
 		if err != nil || sel.All || sel.Content || sel.Field != "" || sel.Part != "" || sel.KeyArg != 0 {
@@ -499,6 +506,9 @@ func parseDestWhole(s string) (Selector, error) {
 // collection (Selector.Cell). Only the `from` of a flow that is not an alias reads a cell; every other place that names a
 // position (`calls:`, a destination) takes ParseSelector, which refuses one.
 func ParseSource(s string) (Selector, error) {
+	if sel, ok := parseVararg(s); ok {
+		return sel, nil
+	}
 	if base, name, ok := splitPart(s); ok {
 		sel, err := ParseSelector(base)
 		if err != nil || sel.Kind == SelResult || sel.All {

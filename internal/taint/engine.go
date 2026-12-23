@@ -36,7 +36,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 	// the loaders have checked the rules (Rules.Validate, after the expansion too): what is wrong there
 	// costs its own symbol, not the alias models of the others
 	aliasArgs, _ := rules.AliasArgs()
-	return &Engine{
+	e := &Engine{
 		prog: p, texts: texts, sites: st, rules: rules, opts: opts,
 		summaries:       map[*sg.Func]*Summary{},
 		states:          map[*sg.Func]*state{},
@@ -53,6 +53,10 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		sharedFields: rules.SharedFields(),
 		namedParts:   writesNamedParts(rules),
 	}
+	if st != nil {
+		e.root = st.ProjectRoot
+	}
+	return e
 }
 
 func (e *Engine) funcID(fn *sg.Func) string { return fn.ID }

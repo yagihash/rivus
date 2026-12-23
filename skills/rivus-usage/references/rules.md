@@ -23,6 +23,12 @@ A pack holds the model of one library (sources, sinks, propagators and so on) in
 
 What to add: libraries that many projects depend on, such as widely used general web frameworks and database drivers. Do not add a pack each time you try real code. A library or an entry point of that project alone goes in `.rivus/rules/`.
 
+The bundled packs, by name:
+
+- Go: chi, echo, gcp, gin, go-github, grpc, sqlx, storage, validator, validator-v9
+- Dart: dart_frog, dio, gcp, github, googleapis_auth, grpc, protobuf, shelf, shelf_router, sqflite, sql
+- Rust: actix-web, axum, google-cloud-storage, grpc, octocrab, web
+
 How to use:
 
 - Automatic: when the program read uses a library, its pack comes in. Using means that the project's code, or the code of a dependency whose body was read, calls a function of that library, holds its type, or (for a driver imported with a blank import) the function is in the program. An indirect dependency (a template engine or an SQL driver through a framework) also comes in if the framework's body was read. The same for go.work and a go.mod in a lower directory. The manifest (go.mod, pubspec.yaml, Cargo.toml) is not looked at. The pack of a library that is only declared and not used does not come in (it would match nothing). With the settings that do not read the bodies of dependencies (`-no-deps`, `-dep-depth`, `-body-replaced`), a call inside a body that was not read cannot be seen, so the pack of a library beyond it does not come in. The version comes from the go build, pubspec.lock and Cargo.lock (it does not go to the network). No flag is needed.
@@ -79,10 +85,20 @@ propagators:
     flows: [{from: arg0, to: result}]
 ```
 
-- Sections: `sources`, `sinks`, `sanitizers`, `propagators` (how a function carries a value; `from` / `to` of `flows` are `recv`, `arg0`, `args`, `result`, `results`). Besides these, `globals` (`holds: nothing` and the like), `config_reads` (functions that read configuration. When tracing where a value used for a branch comes from, it stops at that call and gives a `config_read` note. A row of `config_reads` alone is not a model of the call (write the flow of the result in a row of `propagators`; the built-in ones are `pure: true` for environment variables and flags, and for the path argument of a function that reads a file they flow from the argument to the result with `flows`). `config_read` does not appear for where a sink's argument comes from. `origin` and `rationale` can be written as in the other sections), `runs` (a row says what a library function runs in that call; it is not a model of the call. `runs: receiver`: the body of the `sync*` / `async*` that is the receiver, in Dart: `toList`, `forEach` and so on. Rust: `type_impl` (`trait` and `method` name the impl of the type argument that the call runs, as `std::mem::drop` runs `Drop::drop`), `converts_error` (`trait`, `method` and `methods`: the call of a method of the trait `symbol` converts the error with the `From` impl), `held_closures` and `given_closures` (`methods`: the methods of the trait `symbol` that run the closures the receiver holds, or that the call is given). These take no `at`, `format` or `methods` besides what is said here. `operands`, `chain` and `methods` (with `at`, `format`, `methods`) are for the built-in `rivus/go/runs` only: the Go extractor reads no other file, so a rule file that has one is refused when it is loaded, with the row and the reason), `body_replaced_packages` (do not read the bodies of dependencies, and replace them with models), `verified_versions` (the versions the model was checked for).
+- Sections: `sources`, `sinks`, `sanitizers`, `propagators` (how a function carries a value; `from` / `to` of `flows` are `recv`, `arg0`, `args`, `result`, `results`, and for Go `varargs` and `vararg0`). Besides these, `globals` (`holds: nothing` and the like), `config_reads` (functions that read configuration. When tracing where a value used for a branch comes from, it stops at that call and gives a `config_read` note. A row of `config_reads` alone is not a model of the call (write the flow of the result in a row of `propagators`; the built-in ones are `pure: true` for environment variables and flags, and for the path argument of a function that reads a file they flow from the argument to the result with `flows`). `config_read` does not appear for where a sink's argument comes from. `origin` and `rationale` can be written as in the other sections), `runs` (a row says what a library function runs in that call; it is not a model of the call. `runs: receiver`: the body of the `sync*` / `async*` that is the receiver, in Dart: `toList`, `forEach` and so on. Rust: `type_impl` (`trait` and `method` name the impl of the type argument that the call runs, as `std::mem::drop` runs `Drop::drop`), `converts_error` (`trait`, `method` and `methods`: the call of a method of the trait `symbol` converts the error with the `From` impl), `held_closures` and `given_closures` (`methods`: the methods of the trait `symbol` that run the closures the receiver holds, or that the call is given). These take no `at`, `format` or `methods` besides what is said here. `operands`, `chain` and `methods` (with `at`, `format`, `methods`) are for the built-in `rivus/go/runs` only: the Go extractor reads no other file, so a rule file that has one is refused when it is loaded, with the row and the reason), `body_replaced_packages` and `body_replaced_types` (do not read the bodies of packages or of the methods of types, and replace them with models, below), `replaces_bodies` (the rows of the file also stand for the bodies of the project's own functions, below), `verified_versions` (the versions the model was checked for).
+- Go variadic parameters: `vararg0`, `vararg1`, ... are the places of the variadic arguments, counted from 0, and `varargs` is every one of them (in `from` and `to`; `argN` is the parameter, so `argN` of the variadic one is the whole slice). `to: varargs` writes where the arguments point: `{from: arg0, to: varargs}` is the built-in row of `fmt.Sscanf`. A sink names them with `varargs: all` or a list, such as `varargs: [0]` for the condition of `db.First(&u, cond, values...)`; with `varargs`, leave `args` out unless other arguments are sinks too. When the places cannot be told apart at the call (`f(x...)` with a slice made elsewhere), every element is taken and a `model_approximation` note says so. They do not go with `keep_shape`, `alias`, `same_shape`, `channel`, `field` or a part (`.value`, `[]`), nor in `calls`. Dart and Rust have no variadic parameters.
+
+```yaml example
+ruleset: example/finder@1
+sinks:
+  - symbol: (*example.com/app/orm.DB).First
+    varargs: [0]
+    category: sql
+```
+
 - A flow may name a part of a value: `to: recv.value`, `to: argN.value`, `to: result.value` and `to: result[].value` write the data to a part of its own named `value`, held apart from the value as a whole, and `from: recv.value` (or `argN.value`) reads only that part. Use it for a value that a type holds but does not print (an error that holds the value that was rejected). A name is letters, digits and `_`; `content`, `Some`, `Ok` and `Err` are not names of a part. `keep_shape`, `same_shape`, `alias` and `channel` do not go with a part.
 - A flow from `args` may say how it reads the operands of the Go type `error` (`error_operands`). `bare` reads their text without the named parts, as the built-in rows of `fmt.Sprint*` and `fmt.Fprint*` do; a sink on a symbol with such a flow reads its `args` the same way (`fmt.Fprintf` to a response). `parts` carries only those parts, to a named part of the destination (`to: result.wrapped`), as `fmt.Errorf` does so that `errors.As` still finds them. An operand is told apart only when the arguments are written at the call, not passed on as `args...`.
-- A flow with `keep_shape` from an argument that is an interface may say `through_pointer: true`: what the pointer in the interface refers to is read too, as a type assertion reads it (the built-in row of `errors.AsType`).
+- A flow with `keep_shape` from an argument that is an interface may say `through_pointer: true`: what the pointer in the interface refers to is read too, as a type assertion reads it (the built-in row of `errors.AsType`). It goes with one result (`to: result` or `resultN`): `argN`, `recv` and `results` are refused.
 - A flow may name the part of the receiver that an argument picks: `recv[argN]` in `from` or `to` (`{from: "recv[arg0]", to: result}` for a generated getter `$_getSZ(i)`, `{from: arg1, to: "recv[arg0]"}` for the setter `$_setString(i, v)`; quote it in YAML flow style). When `argN` is a string or integer constant at the modelled call, it is the part of that value, held apart from the other parts, as the cell of a constant key of a map is. Otherwise (also a constant that reaches the call through a parameter) it is every part (`recv[]`). A row that reads or writes `recv` still reads every part and writes the whole. Give it only to functions whose arguments name the parts in the same way: an accessor that takes another name for the same part (a protobuf tag number, not the field index) writes and reads `recv[]`. `alias` does not go with it.
 - The form of `symbol`: for Go, `import/path.Func`, `(*import/path.T).Method`. Dart and Rust names go in the same field (copy the `symbol` of the output, or the output of `rivus sites`, as it is).
 - A Rust rule may be written with the public path that the crate shows (including the alias of `pub use`: `axum::extract::Query`). The names of the output (the functions and types on a finding's path) are the names at the place of definition (`axum::extract::query::Query`); the extractor gives the alias to the public path, and rivus reads the rule's name as that. `extern crate`, `extern crate as` and a rename by Cargo's `package =` all become the crate's own name (`lib1::Req`). When you copy a name of the output into a rule, it can be used as it is.
@@ -180,6 +196,46 @@ roles:
 
 - `symbol` and `role` are required. `role` is one of `controller_new` (the call makes a controller), `controller_add` (adds an event to the receiver), `stream_listen` (registers the callback that is the first argument), `subscription_pause` (stops the receiver subscription from calling its callback) and `subscription_replace` (replaces its callback).
 - `controller_new` needs `sync_arg` (the named argument that makes the controller call its listeners in `add`), and may have `order_args` (callbacks that change the order of the calls: a controller given one is not read). The other roles take neither. Another value of `role` is an error when the file is read.
+
+## Bodies that are not read (`body_replaced_packages`, `body_replaced_types`)
+
+A declaration says that the models stand for the code of a whole package or type: a call of one of its functions is the model's row when there is one, and `unmodeled_library_call` when there is none. `reason` (what was checked) is required and is shown in the summary.
+
+```yaml example
+ruleset: myapp/replaced@1
+body_replaced_packages:
+  - {package: example.com/app/gen/..., own_code: true, reason: "generated code, modelled by the rows"}
+body_replaced_types:
+  - {type: "example.com/app.Client", own_code: true, reason: "a wrapper of the HTTP client"}
+```
+
+- Without `own_code: true`, a declaration is of the dependencies only: the code of the project is read, except that a Go package of the project outside the patterns given to `rivus` is left out by `body_replaced_packages` as a dependency is (and listed with `functions_declared`). With it, the code of the project is left out too (and the dependencies it names are still left out). `own_code` is for your own rule files; the built-in rules and packs cannot say it.
+- `package` is the import path of a Go package, `package:name` of a Dart package, a Rust crate; `PATH/...` is it and what is under it.
+- `type` is `pkg.T` (Go), `package:name/file.dart#C` (Dart) or `crate::T` (Rust; a module of that path is taken too). It takes the methods the type declares, with a pointer receiver or not, and their closures; in Dart, the constructors too; in Rust, the trait impls for the type. A method got by embedding or inheriting is the method of the type that declares it. A Rust tuple constructor is not taken.
+- A function with a `reads_body: true` row is read although a declaration names it.
+- What was left out is in `summary.body_replaced_packages` and `summary.body_replaced_types`. A declaration of yours that named no function is in `summary.body_replaced_unmatched` and warned on stderr (a mistyped name, or code of the project without `own_code`). Sinks and sources in code that was left out are not in the result: say so before "no finding".
+- `-read-declared-bodies` reads every body, to compare.
+
+## Rows that stand for a body (`replaces_bodies`)
+
+A function of the project is analysed from its body even when a model has a row for it, so it costs what its body costs. A file with `replaces_bodies: true` says that its rows that say what a function does are all there is to know of the function: the body is not analysed. It is for the rule files of the user (`-rules` and the project's), not for built-in rules and packs (refused when loaded). The default is unchanged.
+
+```yaml example
+ruleset: example/replace@1
+replaces_bodies: true
+propagators:
+  - {symbol: example.com/app.normalize, flows: [{from: arg0, to: result}]}
+  # an exception: the row applies and the body is read too
+  - {symbol: example.com/app.keep, pure: true, reads_body: true}
+```
+
+- A row stands for the body when it is a row of `propagators` with `flows`, `numeric_flows`, `pure` or `calls`. Rows of `sources`, `sinks`, `sanitizers`, `globals`, `config_reads`, `roles` and `runs` do not: a function with only those rows keeps its body. When a function has both, the body goes, and the other rows apply at the call as before. A function of a dependency that such a row names is left out too.
+- **What is inside a body that is taken away is gone**: the findings at the sinks in it (and in the closures made in it) disappear, and so do its sources. Check what the function does before writing the row.
+- A call of the function is the row. A function with no row whose body is gone (a closure of a function taken away) is an `unmodeled_library_call`, as a call into a dependency that is not read.
+- Name the function by its `symbol` in the output or in `rivus sites` (Go methods: `(*path.T).M`; a generic function without its type arguments names every instance). A closure has the name of the output (Go `path.F$1`); the number follows the order in which the closures are written, so it moves when the source does. `match: implementations` (Go) takes away the bodies of all the implementations in the project. `flows_unless_body` means the body where there is one, so in such a file it needs `reads_body: true` (an error otherwise). A row of the name with `reads_body: true`, in any rule file of yours (with or without `replaces_bodies`; not a built-in one or a pack), keeps the body, also against `body_replaced_packages` and `body_replaced_types`.
+- **A function that returns a closure** (a middleware-style wrapper): the closure goes with it, and in Go the call of what it returned was resolved to that closure, so it is an `unmodeled_library_call` and does not reach the function that was passed in, whatever the flows of the row say. The findings through it disappear; give such a wrapper `reads_body: true`, or no row.
+- A named function that only the functions taken away reach is still analysed; `summary.replaced_bodies.reached_only_from_replaced` counts them.
+- A row that met no function is listed in `summary.replaced_bodies.unmatched_rows` and warned on stderr. `-read-declared-bodies` reads every body, to compare.
 
 ## Giving them from outside
 

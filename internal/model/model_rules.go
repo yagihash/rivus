@@ -139,9 +139,15 @@ type Rules struct {
 
 	// Declared are the packages whose body the models replace, sorted (see BodyReplaced).
 	Declared []Declaration
+	// DeclaredTypes are the types whose methods the models replace, sorted (see BodyReplacedType).
+	DeclaredTypes []TypeDeclaration
+	// keptUnits are the units that have a function with a reads_body row (SkipsPackage).
+	keptUnits map[string]bool
 	// Verified are the records of verified_versions of all the sets, by package.
 	Verified []Verified
 	declared *declaredSet
+	// readAllBodies: see ReadAllBodies.
+	readAllBodies bool
 	// everything are the package variables that a rule of some set says hold everything (AddSets keeps them for the sets that come later).
 	everything map[string]bool
 	// majorsDone: ExpandMajors has been run (a second run would add the rows again).
@@ -228,6 +234,7 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 			r.Sanitizers[s.Symbol] = append(r.Sanitizers[s.Symbol], s)
 			r.addDerived(s)
 		}
+		rs.markReplacing()
 		for _, p := range rs.Propagators {
 			r.Propagators[p.Symbol] = append(r.Propagators[p.Symbol], p)
 			if len(p.Calls) > 0 {
@@ -259,6 +266,8 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 	r.Verified = mergeVerified(r.Sets)
 	r.Declared = mergeDeclarations(r.Sets)
 	r.declared = indexDeclared(r.Declared)
+	r.DeclaredTypes = mergeTypeDeclarations(r.Sets)
+	r.keptUnits = keptUnits(r.Propagators)
 }
 
 // HoldsNothing reports whether the package variable holds nothing for the code that reads it.

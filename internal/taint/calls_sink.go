@@ -73,6 +73,12 @@ func (s *state) checkSink(cc *callCtx, site *sites.Site) {
 			break
 		}
 	}
+	more, varargNote := s.varargSinkVals(cc, site)
+	for _, v := range more {
+		for _, f := range s.printedReads(cc.sym, v, s.flatten(s.locs(v))) {
+			s.reach(site, f, cc.in, varargNote, "")
+		}
+	}
 	var note *Uncertainty
 	for i := range site.Sink {
 		if bad := site.Sink[i].NamedUnresolved; len(bad) > 0 {

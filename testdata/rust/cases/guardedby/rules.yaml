@@ -1,0 +1,10 @@
+# Rules of the guardedby fixture: a source and a sink of its own.
+ruleset: rivus/rust-guardedby@1
+
+sources:
+  - symbol: guardedby::source
+    labels: [user_input]
+
+sinks:
+  - symbol: guardedby::sink
+    category: test

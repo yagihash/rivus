@@ -48,6 +48,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 		ByIRParam: map[IRParam][]*Site{},
 		ByID:      map[string]*Site{},
 	}
+	res.ProjectRoot = ir.ProjectRootOf(irsrc)
 	canon := prog.CanonType()
 	known := namedKnown(irsrc, rules)
 	entries := newEntryEnv(irsrc, rules)
@@ -357,8 +358,10 @@ func (res *Result) finishIR(fn *ir.Func, texts ir.Texts, raw []*Site) {
 		tie := tied[tkey]
 		tied[tkey]++
 
-		structural := fingerprint.Hash(s.Func, s.Role, sym, s.Category, s.Callee, strings.Join(s.Labels, ","), itoa(ord), itoa(tie))
-		content := fingerprint.Hash(s.Func, s.Role, sym, s.Category, s.Callee, strings.Join(s.Labels, ","), exprHash, itoa(iord), itoa(tie))
+		// (the names of the functions of the project say where it is: they are hashed without that)
+		in, sym, callee := res.ProjectRoot.Relative(s.Func), res.ProjectRoot.Relative(sym), res.ProjectRoot.Relative(s.Callee)
+		structural := fingerprint.Hash(in, s.Role, sym, s.Category, callee, strings.Join(s.Labels, ","), itoa(ord), itoa(tie))
+		content := fingerprint.Hash(in, s.Role, sym, s.Category, callee, strings.Join(s.Labels, ","), exprHash, itoa(iord), itoa(tie))
 		s.Fingerprint = map[string]string{
 			fingerprint.Structural: structural,
 			fingerprint.Content:    content,
@@ -415,7 +418,7 @@ func literalOnlyIR(form *irssa.Form, s *Site) bool {
 		}
 		checked := 0
 		for _, with := range s.Given {
-			for _, i := range SinkArgs(s.Sink, len(with)) {
+			for _, i := range sinkOperands(s.Sink, len(with)) {
 				checked++
 				if i < len(with) && with[i] >= 0 && !isConstantRef(form, form.Operand(at.Block, at.Instr, with[i]), 0) {
 					return false
@@ -431,7 +434,7 @@ func literalOnlyIR(form *irssa.Form, s *Site) bool {
 		}
 	}
 	var checked int
-	for _, i := range SinkArgs(s.Sink, nargs) {
+	for _, i := range sinkOperands(s.Sink, nargs) {
 		checked++
 		if !isConstantRef(form, form.Operand(at.Block, at.Instr, argStart+i), 0) {
 			return false
@@ -574,7 +577,7 @@ next:
 		for i := range out {
 			for _, o := range out[i] {
 				if o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Named, s.Named) &&
-					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && sameConditions(o, s) {
+					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.Varargs, s.Varargs) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && sameConditions(o, s) {
 					out[i] = append(out[i], s)
 					continue next
 				}
@@ -762,7 +765,7 @@ next:
 		for _, o := range own {
 			if o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
 				sameConditions(o, s) &&
-				reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Accepts, s.Accepts) && reflect.DeepEqual(o.Parts, s.Parts) {
+				reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Accepts, s.Accepts) && reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.Varargs, s.Varargs) {
 				continue next
 			}
 		}
@@ -833,7 +836,7 @@ func givenSinks(irsrc ir.Source, fn *ir.Func, rc rowCall, rules *model.Rules, ca
 			row := r.Row()
 			calls = append(calls, givenCall{fn: row.FnOperand(hasRecv), alts: [][]int{row.WithOperands(hasRecv)}, ret: row.Ret})
 		}
-	} else if replacedCall(in, rc.sym, rules) {
+	} else if replacedCall(irsrc, in, rc.sym, rules) {
 		// each function value that is given is called with the receiver and the other arguments, in order
 		for i := off; i < len(in.Args); i++ {
 			with := make([]int, 0, len(in.Args))
@@ -946,8 +949,8 @@ func givenSources(rules *model.Rules, in ir.Instr, rc rowCall, c givenCall, csym
 func paramsRead(sinks []model.Sink, n int) int {
 	k := 1
 	for _, s := range sinks {
-		if len(s.Args) == 0 && len(s.Parts) == 0 {
-			return max(n, k)
+		if len(s.Args) == 0 && len(s.Parts) == 0 || !s.Varargs.Empty() {
+			return max(n, k) // the variadic elements are the last parameter
 		}
 		for _, a := range s.Args {
 			k = max(k, a+1)
@@ -974,9 +977,9 @@ func anyOperand(operands []int, n int) [][]int {
 	return out
 }
 
-// replacedCall says that the call is of a function of a package that the rules declare read-through-the-model (its body
-// is not read: bodyreplaced.go) and whose model has no row of calls.
-func replacedCall(in ir.Instr, sym string, rules *model.Rules) bool {
+// replacedCall says that the call is of a function of a package or type that the rules declare read-through-the-model
+// (it has no body in the program: bodyreplaced.go) and whose model has no row of calls.
+func replacedCall(irsrc ir.Source, in ir.Instr, sym string, rules *model.Rules) bool {
 	if !rules.HasDeclared() || rules.Calls[sym] {
 		return false
 	}
@@ -984,7 +987,13 @@ func replacedCall(in ir.Instr, sym string, rules *model.Rules) bool {
 	if in.Callee.Kind != ir.CalleeStatic || id == "" {
 		id = sym
 	}
-	return id != "" && rules.ReplacedBody(model.UnitOf(id))
+	if id == "" {
+		return false
+	}
+	if _, ok := irsrc.Lookup(ir.FuncID(id)); ok {
+		return false
+	}
+	return rules.ReplacedBy(id, sym) != ""
 }
 
 // noModelCall says that the call is of a function that has no body in the program and no model (unmodeledcb.go: a
@@ -1013,7 +1022,7 @@ func noModelCall(irsrc ir.Source, in ir.Instr, sym string, rules *model.Rules) b
 			return false
 		}
 	}
-	return !rules.ReplacedBody(model.UnitOf(id))
+	return rules.ReplacedBy(id, sym) == ""
 }
 
 // mergeSameSources makes one site of the source sites that two rows of rules made at one place with one kind, symbol and

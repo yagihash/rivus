@@ -126,6 +126,10 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 	for _, f := range j.Findings {
 		fd := Finding{Source: src.normalize(f.Source.pos()), Sink: src.normalize(f.Sink.pos()), Flat: f.FlatCauses}
 		for _, u := range f.Uncertainties {
+			// A check before the sink says where to read, not that rivus could not confirm the path: it does not make the row uncertain.
+			if u.Kind == "guarded_by_check" {
+				continue
+			}
 			fd.Kinds = append(fd.Kinds, u.Kind)
 			if u.Position.Line > 0 {
 				at := Pos{File: fileKey(u.Position.File), Line: u.Position.Line, Col: u.Position.Column}.String()
