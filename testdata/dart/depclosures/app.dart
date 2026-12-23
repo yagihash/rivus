@@ -1,5 +1,5 @@
 // A function that ends in F has the finding, one that ends in C has none. One that ends in M has a flow that is not
-// found: the closure that carries the value is made by the dependency, whose closures do not carry what they captured.
+// found: the closure that carries the value is one that the dependency returns or stores, which carries nothing.
 import 'package:dep/dep.dart';
 
 String source() => 'x';
@@ -19,8 +19,41 @@ void constantCallbackC() {
   sink(run(() => 'ok'));
 }
 
-void ranHereM() {
+void ranHereF() {
   sink(ranHere(source()));
+}
+
+void wrappedF() {
+  final x = source();
+  sink(wrap(() => x));
+}
+
+void wrappedC() {
+  source();
+  sink(wrap(() => 'ok'));
+}
+
+void wrappedTwiceF() {
+  final x = source();
+  sink(wrapTwice(() => x));
+}
+
+void zonedF() {
+  final x = source();
+  sink(zoned(() => x));
+}
+
+void triedF() {
+  final x = source();
+  sink(tried(() => x));
+}
+
+void appliedF() {
+  sink(applied((s) => s, source()));
+}
+
+void appliedC() {
+  sink(appliedOther((s) => 'ok', source()));
 }
 
 void madeM() {

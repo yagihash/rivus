@@ -151,6 +151,8 @@ type state struct {
 	// the values that closures captured, carried by the closure value (capcells.go): the make_closure that capture a
 	// variable by reference, the bindings made for a call and their locations, and the calls that may be unbound
 	capMakes []*sg.Instr
+	// argOnly: whether a closure made here is only an argument of calls (onlyArgument)
+	argOnly map[*sg.Instr]bool
 	// cutNames: for each cell that a write was cut to, the names of the last field that the cut dropped (capcut.go)
 	cutNames   map[cutKey]map[string]bool
 	inCutNames []string // the names that the callee's cut of the element being applied dropped (noteCut)
