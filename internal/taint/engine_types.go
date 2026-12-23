@@ -283,8 +283,11 @@ type Engine struct {
 	guardLimit map[*sg.Func]bool
 	// coarsened lists the functions in which an access path was cut at the depth
 	// k, or the cell of a parameter was merged into the whole of it: the cells are
-	// coarser than the code (more than the truth, never less).
+	// coarser than the code (more than the truth, never less, but for capMerged).
 	coarsened map[*sg.Func]string
+	// capMerged lists the functions among them where such a merge took in the part of a captured value, whose flows
+	// can be lost by it.
+	capMerged map[*sg.Func]bool
 	// coarse are the dependency functions that are solved at depth 0 (coarse.go), coarseList the components they are in.
 	// Both are made before the run and not changed during it.
 	coarse     map[*sg.Func]*coarseSCC

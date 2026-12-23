@@ -40,7 +40,7 @@ func (s *state) addsNothing(dsts []Loc, e Elem, from ref, hasFrom, cutToo bool) 
 	if len(dsts) == 0 {
 		return false
 	}
-	var trunc, widened bool
+	var trunc, widened, capLost bool
 	for _, l := range dsts {
 		t := s.targetOf(l, e, false)
 		if t.numeric {
@@ -70,9 +70,13 @@ func (s *state) addsNothing(dsts []Loc, e Elem, from ref, hasFrom, cutToo bool) 
 		if t.widened {
 			widened = true
 		}
+		if t.capLost {
+			capLost = true
+		}
 	}
 	s.truncated = s.truncated || trunc
 	s.widened = s.widened || widened
+	s.capMerged = s.capMerged || capLost
 	return true
 }
 

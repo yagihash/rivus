@@ -248,6 +248,9 @@ type state struct {
 	seqAt     *seqCtx
 	truncated bool
 	widened   bool
+	// capMerged: a widening merged a part that was below a captured value into the whole of a parameter. The whole
+	// does not carry what was captured, so flows can be lost by it, not only added.
+	capMerged bool
 	adds      int
 	exceeded  bool
 	// exceededBy says which limit stopped the analysis (degBudget, degFuncTimeout, degRunTimeout)
@@ -362,6 +365,7 @@ type target struct {
 	set      Set  // what the cell holds (nil: there is nothing there yet)
 	e        Elem // the element, widened when the cell holds very many symbolic elements of one parameter
 	widened  bool // e was widened
+	capLost  bool // the widening dropped a captured value's part
 }
 
 // targetOf works out where adding e at l would put it. With create the cell and its set are made, as
@@ -406,12 +410,14 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 	}
 	// A cell that holds very many symbolic elements, each for another part of a
 	// parameter, says "something from this parameter": the parts are merged
-	// into the whole (more than the truth, never less). Without it the work
+	// into the whole (more than the truth, except for the part of a captured value,
+	// which the whole does not carry: capLost). Without it the work
 	// grows with the product of what the cell holds and what the summaries ask
 	// of it. Only the symbolic elements count: a cell of a global starts with a
 	// copy of all that every function wrote to it, and that number says nothing
 	// about the parameters.
 	if e.Kind == Param && e.path != 0 && s.paramElems[t.loc] > maxCellElems {
+		t.capLost = capPrefix(e.Path()) != ""
 		t.e.path = 0
 		t.widened = true
 	}
@@ -452,6 +458,9 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 	}
 	if t.widened {
 		s.widened = true
+	}
+	if t.capLost {
+		s.capMerged = true
 	}
 	at, fullPath := l, l.Path
 	l, e, set := t.loc, t.e, t.set
