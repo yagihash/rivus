@@ -128,7 +128,8 @@ type Uncertainty struct {
 	NarrowedFrom int    `json:"narrowed_from,omitempty"`
 	Basis        string `json:"basis,omitempty"`
 	Func         string `json:"func,omitempty"`
-	// Dependency is true on a depth_limit note of a function that a limit stopped when that function is code of a dependency.
+	// Dependency is true on a depth_limit note of a function that a limit stopped, or that has a call left out over the
+	// candidate limit (deplimit.go), when that function is code of a dependency.
 	Dependency bool        `json:"dependency,omitempty"`
 	Position   ir.Position `json:"position"`
 	Snippet    string      `json:"snippet,omitempty"`
