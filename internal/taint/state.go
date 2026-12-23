@@ -480,6 +480,7 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 				}
 				s.guardEpoch++
 			}
+			s.writeOverFuncSeed(set, ref{l, e}, old, w)
 		}
 		return
 	}
