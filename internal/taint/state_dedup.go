@@ -10,7 +10,7 @@ func (s *state) plainExists(l Loc, e Elem, from ref, hasFrom bool) bool {
 		return false // add has something to say about it
 	}
 	old, ok := t.set[t.e]
-	return ok && old != nil && old.plain() && s.sameChainGuards(old, from, hasFrom)
+	return ok && old != nil && old.plain() && !s.seededFunc(e, old) && s.sameChainGuards(old, from, hasFrom)
 }
 
 // sameChainGuards reports whether the plain hop old and a hop that would
@@ -56,7 +56,7 @@ func (s *state) addsNothing(dsts []Loc, e Elem, from ref, hasFrom, cutToo bool) 
 			return false
 		}
 		old, ok := t.set[t.e]
-		if !ok || old == nil || !old.plain() {
+		if !ok || old == nil || !old.plain() || s.seededFunc(e, old) {
 			return false
 		}
 		if !s.sameChainGuards(old, from, hasFrom) {
