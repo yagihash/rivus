@@ -75,7 +75,7 @@ func countLeftOut(src ir.Source, texts ir.Texts, rules *model.Rules) removedBodi
 // any body of the source.
 func madeByCompiler(h ir.Head) bool {
 	id := string(h.ID)
-	return h.File == "" || h.Symbol != "" && declaredName(id, h.Symbol) == h.Symbol && declaredName(id, "") != h.Symbol
+	return h.File == "" || h.Symbol != "" && declaredName(id, h.Symbol) == h.Symbol && declaredName(id, "") != declaredName(h.Symbol, "")
 }
 
 // declaredName is the name of the function of the source that the function of the ID is, or is made from. For Go it is

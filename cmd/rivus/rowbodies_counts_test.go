@@ -104,6 +104,60 @@ func rowBodiesSummary(t *testing.T, dir, rules string, args ...string) *report.R
 	return rep.Summary.ReplacedBodies
 }
 
+// A method of a generic type keeps the type parameters in its symbol and not in the name cut from its ID: it is a method
+// of the source all the same, whether a row or an own_code type leaves it out, and what only a left out function reaches
+// is counted when it is such a method.
+func TestReplacedBodiesCountsTheMethodsOfAGenericType(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "go.mod"), "module example.com/gm\n\ngo 1.21\n")
+	write(t, filepath.Join(dir, "main.go"), `package main
+
+import "os"
+
+type Box[T any] struct{ v T }
+
+func (*Box[T]) Set(p string) { os.Remove(p) }
+func (Box[T]) Val(p string)  { os.Remove(p) }
+
+type Other[T any] struct{}
+
+func (*Other[T]) helper() {}
+
+func left(o *Other[int]) { o.helper() }
+
+func main() {
+	p := os.Getenv("P")
+	b := &Box[int]{}
+	b.Set(p)
+	b.Val(p)
+	left(&Other[int]{})
+}
+`)
+	want := []string{"(*example.com/gm.Box[T]).Set", "(example.com/gm.Box[T]).Val"}
+	for name, rules := range map[string]string{
+		"rows": "ruleset: t@1\nreplaces_bodies: true\npropagators:\n" +
+			"  - {symbol: \"(*example.com/gm.Box[T]).Set\", pure: true}\n" +
+			"  - {symbol: \"(example.com/gm.Box[T]).Val\", pure: true}\n",
+		"type": "ruleset: t@1\nbody_replaced_types:\n  - {type: example.com/gm.Box, own_code: true, reason: r}\n",
+	} {
+		sum := rowBodiesSummary(t, dir, rules)
+		var got []string
+		for _, f := range sum.All {
+			got = append(got, f.Func)
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) || sum.Project != 2 || sum.Sinks != 2 {
+			t.Errorf("%s: left out %q, want %q: %+v", name, got, want, sum)
+		}
+	}
+	sum := rowBodiesSummary(t, dir, "ruleset: t@1\nreplaces_bodies: true\npropagators:\n  - {symbol: example.com/gm.left, pure: true}\n")
+	if sum.ReachedOnlyFromReplaced != 1 {
+		t.Errorf("reached only from left out: %+v", sum)
+	}
+}
+
 // What the declarations of types and of packages take out of the project with own_code is counted as what a row takes:
 // the closure in Do goes with it, Keep has a reads_body row and stays, and no row means no list of rows.
 func TestReplacedBodiesCountsTheDeclarationsOfTheProject(t *testing.T) {
