@@ -3,7 +3,5 @@ publish_to: none
 environment:
   sdk: ^3.10.0
 dependencies:
-  path:
-    path: packages/path
   shelf:
     path: packages/shelf

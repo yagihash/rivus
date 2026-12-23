@@ -16,9 +16,10 @@ import (
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-// The fixtures "twice": chains of 40 and 60 functions that each pass a value through the two levels after them, so that
-// a path has 2^30 steps and more. Its finding has to be made from the parts that the path shares: written out, it does
-// not fit in memory. They are not under cases/: the tests that read all cases would write out their summaries in full.
+// The fixtures "twice": chains of 40 and 60 functions that each pass a value through the two levels after them. The path
+// of the chain of 40 is just under 2^30 steps (counted exactly), that of the chain of 60 is far over it (a lower bound).
+// A finding has to be made from the parts that the path shares: written out, it does not fit in memory. They are not
+// under cases/: the tests that read all cases would write out their summaries in full.
 
 // analyzeTwice runs rivus on a fixture "twice" and holds it to a few seconds (the deadline is far above what it
 // takes, for a slow machine) and 1 GiB.
