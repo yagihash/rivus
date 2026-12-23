@@ -20,7 +20,7 @@ func (e *Engine) siteRef(s *sites.Site) SiteRef {
 	return SiteRef{ID: s.ID, Symbol: s.Symbol, Func: s.Func, Position: s.Position, Snippet: s.Snippet, Fingerprint: s.Fingerprint}
 }
 
-// pathSteps are the steps of the whole path: the ones a long path does not show are read too.
+// wholePath gives the steps of the whole path: the ones a long path does not show are read too.
 func wholePath(rf *rawFinding, agg []Step, omitted int) []Step {
 	if omitted == 0 {
 		return agg

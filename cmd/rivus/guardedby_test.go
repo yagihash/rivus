@@ -68,7 +68,7 @@ func TestGoGuardedBy(t *testing.T) {
 	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "./cases/guardedby")
 	// the functions that hold the source of a finding
 	want := guardedByWant(t, filepath.Join("..", "..", "testdata", "go", "cases", "guardedby", "app.go"),
-		`(?m)^func (helperG|inlineG|checkedName|insideLoopG|plain|after|noReturn|otherField|otherValue|earlyInCallee|panicCallee)\(`, "G")
+		`(?m)^func (helperG|inlineG|checkedName|insideLoopG|calleeSinkG|loopSink|plain|after|noReturn|otherField|otherValue|earlyInCallee|panicCallee)\(`, "G")
 	// checkedName holds the source that panicSourceG passes on
 	want["checkedName"] = true
 	checkGuardedBy(t, rep, want)

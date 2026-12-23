@@ -9,8 +9,9 @@ package taint
 // that the path leaves by returning, only a side that cannot return (throw, panic) counts: an early return there does not
 // stop the caller. The test of a loop is not one. The names of the functions and the shape of the check play no part.
 //
-// What is not read: a check in a function that is not on the path other than through its result, and a branch on a value
-// that the IR does not model (a discriminant of Rust: `?`, `match` on a Result).
+// What is not read: a check in a function that is not on the path other than through its result, a check in a loop that
+// skips to the next turn when the sink is in the same loop (the sink is still reached from that side), and a branch on a
+// value that the IR does not model (a discriminant of Rust: `?`, `match` on a Result).
 
 import (
 	"slices"
