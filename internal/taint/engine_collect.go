@@ -21,6 +21,7 @@ func (e *Engine) collect(st Stats) *Result {
 	stops := modelStopCounts{}
 	charNotes := map[string]*Uncertainty{} // char_read_in_callee: one for each (caller, callee)
 	fvNotes := map[string]*fvNote{}        // func_value_into_dependency: one for each callee (funccells.go)
+	overDep := depLimits{}                 // candidate_limit in a dependency: one for each of its functions (deplimit.go)
 	for _, fn := range fnList {
 		s := e.states[fn]
 		keys := make([]findingKey, 0, len(s.findings))
@@ -54,6 +55,7 @@ func (e *Engine) collect(st Stats) *Result {
 			}
 		}
 		if fn.Dep {
+			overDep.add(s)
 			continue
 		}
 		for _, sp := range s.suppressions {
@@ -121,6 +123,7 @@ func (e *Engine) collect(st Stats) *Result {
 		e.fill(n.note)
 		res.Uncertainties = append(res.Uncertainties, n.note)
 	}
+	res.Uncertainties = append(res.Uncertainties, overDep.notes(e)...)
 	charKeys := make([]string, 0, len(charNotes))
 	for k := range charNotes {
 		charKeys = append(charKeys, k)

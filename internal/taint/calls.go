@@ -405,8 +405,10 @@ func (s *state) callBody(cc *callCtx) {
 		s.noModelCallbacks(cc)
 	case len(fns) == 0 && ci.Callee != nil && ci.Callee.ValueLimit != "":
 		// the functions are known and rivus left them out: its limit, not the code's
-		s.unmodeled(cc, s.newNote(ci, KindDepthLimit, ci.Callee.ValueLimitDetail(), cc.sym))
+		note := s.newNote(ci, KindDepthLimit, ci.Callee.ValueLimitDetail(), cc.sym)
+		s.unmodeled(cc, note)
 		if ci.Callee.ValueLimit == ir.ValueCandidateLimit {
+			s.keepDepLimit(note, ci.Callee.ValueFound)
 			// the callers of this function that pass a function there are told (applySummary)
 			for _, p := range ci.Callee.ValueLimitParams {
 				if s.limited == nil {
