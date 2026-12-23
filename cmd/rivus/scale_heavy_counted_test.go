@@ -53,8 +53,8 @@ var countedCases = map[string]countedCase{
 			"-numeric-taint": {findings: 18, pairs: 18, foundString: 8, foundInt: 8, extra: 2},
 		},
 		"dart": {
-			"default":        {findings: 90, pairs: 90, foundString: 34, foundInt: 0, extra: 56},
-			"-numeric-taint": {findings: 180, pairs: 180, foundString: 34, foundInt: 34, extra: 112},
+			"default":        {findings: 73, pairs: 73, foundString: 34, foundInt: 0, extra: 39},
+			"-numeric-taint": {findings: 146, pairs: 146, foundString: 34, foundInt: 34, extra: 78},
 		},
 	}},
 	"treewalk": {flows: 29, want: map[string]map[string]countedCounts{
