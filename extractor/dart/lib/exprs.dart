@@ -1057,6 +1057,12 @@ int _assignment(FnLower f, AssignmentExpression e) {
   } else if (op == TokenType.QUESTION_QUESTION_EQ) {
     // `x ??= v`: v is evaluated and assigned only when x is null; the value is x either way
     final cur = lowerExpr(f, e.leftHandSide);
+    // the analyzer says the type of what is read here on the assignment (readType), not on the left side: without it the
+    // value is not a pointer, and the object that it is would be another one than the one that the variable holds
+    final read = e.readType;
+    if (read != null && f.out.locals[cur].type.isEmpty) {
+      f.out.locals[cur] = Local(f.out.locals[cur].name, typeId(read), typeClass(read));
+    }
     final result = f.tmp(e.staticType);
     f.emit('copy', dsts: [result], args: [cur], at: f.pos(e));
     final nilc = f.nilConst(f.pos(e));
