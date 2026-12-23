@@ -85,10 +85,21 @@ func callResult(lang Lang, bench, fixture string, analysis, edges []byte, src *S
 
 // runRivus runs rivus and gives what it printed. An exit other than 0 is an error with what it said.
 func runRivus(rivus string, args ...string) ([]byte, error) {
+	return runRivusEnv(rivus, nil, args...)
+}
+
+// runRivusEnv is runRivus with env added to the environment of rivus.
+func runRivusEnv(rivus string, env []string, args ...string) ([]byte, error) {
 	var stdout, stderr bytes.Buffer
 	cmd := exec.Command(rivus, args...)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	cmd.Env = rivusEnv()
+	if len(env) > 0 {
+		if cmd.Env == nil {
+			cmd.Env = os.Environ()
+		}
+		cmd.Env = append(cmd.Env, env...)
+	}
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))
 	}

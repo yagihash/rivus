@@ -167,6 +167,11 @@ func axesFixture(l Lang, rivus, bench, name, tmp string) ([]AxisRow, error) {
 	if err != nil {
 		return nil, err
 	}
+	if l.NeedsDeps != nil && l.NeedsDeps(name) {
+		if err := depsRead(res); err != nil {
+			return nil, err
+		}
+	}
 	var rows []AxisRow
 	for i, r := range ClassifyAll(l.Name, truths, res) {
 		t := tags[i]

@@ -38,8 +38,9 @@ var units = &unitStore{done: map[string]unitOut{}}
 func analysisKey(args []string) string { return strings.Join(args, "\x00") }
 
 // analyzeUnit runs `rivus analyze args...` and gives what it printed: the output of a batch when the prefetch made it, else a run of rivus. While the
-// first pass is on it only notes the arguments and gives errPlanned.
-func analyzeUnit(rivus string, args []string) ([]byte, error) {
+// first pass is on it only notes the arguments and gives errPlanned. env is added to the environment of a run of its own (a language that has one is
+// not batched: Lang.Env).
+func analyzeUnit(rivus string, args []string, env ...string) ([]byte, error) {
 	k := analysisKey(args)
 	units.mu.Lock()
 	if units.planning {
@@ -56,7 +57,7 @@ func analyzeUnit(rivus string, args []string) ([]byte, error) {
 	if ok {
 		return o.out, o.err
 	}
-	return runRivus(rivus, append([]string{"analyze"}, args...)...)
+	return runRivusEnv(rivus, env, append([]string{"analyze"}, args...)...)
 }
 
 // prefetchLang is prefetch for the language l and the measurement kind: the one decision of whether l is batched (Lang.Batch) and over what. It does nothing
