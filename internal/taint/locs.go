@@ -339,7 +339,11 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 		}
 	case ir.OpTypeAssert:
 		if pointerLike(v) {
-			return suffix(s.locs(in.Args[0]), "*")
+			// an interface read out of a container or a struct holds its pointer in the slot that it was loaded from: what is
+			// written through the asserted pointer is written to what that slot points to (`*(v[0].(*string)) = s`)
+			slots := s.ifaceSlots(in.Args[0])
+			out := append(suffix(s.locs(in.Args[0]), "*"), suffix(slots, "*")...)
+			return append(out, s.elemPointees(slots)...)
 		}
 	case ir.OpCall:
 		if in.Callee.Symbol == symChanRecv && len(in.Args) >= 1 && pointerLike(v) {

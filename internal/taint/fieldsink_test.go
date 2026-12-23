@@ -108,3 +108,5 @@ func TestMatchParts(t *testing.T) {
 
 // A model names one place of a variadic argument, or all of them.
 func TestPlacesOfAVariadicArgument(t *testing.T) { checkCase(t, "varargs") }
+
+func TestWriteThroughAPointerHeldAsAnInterface(t *testing.T) { checkCase(t, "ifacevararg") }

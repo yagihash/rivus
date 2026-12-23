@@ -122,17 +122,19 @@ func (s *state) varargVals(cc *callCtx, sel model.Selector) ([]*sg.Value, bool) 
 }
 
 // varargDests are the places that a flow to sel writes: what the elements point to. Where the elements are not told
-// apart, the slice is written, and what every element that is known to be stored in it points to.
+// apart, the slice is written, and what its elements point to (ifacewrite.go).
 func (s *state) varargDests(cc *callCtx, sel model.Selector) []Loc {
 	elems, ok := s.varargElements(cc, sel)
+	var out []Loc
 	if !ok {
 		last := cc.args[len(cc.args)-1]
-		elems = append([]*sg.Value{last}, s.variadicElems(last)...)
+		elems = []*sg.Value{last}
+		out = s.sliceElemDests(last)
 	}
-	var out []Loc
 	for _, e := range elems {
 		out = append(out, s.locs(e)...)
 		out = append(out, s.pointeeOfInterface(e)...)
+		out = append(out, s.loadedPointees(e)...)
 	}
 	return out
 }

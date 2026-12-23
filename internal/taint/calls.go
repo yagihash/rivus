@@ -251,12 +251,10 @@ func (s *state) callBody(cc *callCtx) {
 					}
 					v := sc.args[i]
 					dsts := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)
+					dsts = append(dsts, s.loadedPointees(v)...)
 					// variadic destinations: the pointers are the elements of
 					// the slice the call was given (rows.Scan(&a, &b))
-					for _, e := range s.variadicElems(v) {
-						dsts = append(dsts, s.locs(e)...)
-						dsts = append(dsts, s.pointeeOfInterface(e)...)
-					}
+					dsts = append(dsts, s.sliceElemDests(v)...)
 					for _, d := range dsts {
 						for _, l := range site.Labels {
 							s.add(d, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))
