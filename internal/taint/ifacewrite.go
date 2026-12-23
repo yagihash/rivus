@@ -41,7 +41,7 @@ func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 	var seen map[*sg.Value]bool
 	var walk func(v *sg.Value, depth int)
 	walk = func(v *sg.Value, depth int) {
-		if v == nil || v.Kind != sg.KResult || v.Instr == nil || depth > 8 || !pointerLike(v) || seen[v] {
+		if v == nil || (v.Kind != sg.KResult && v.Kind != sg.KPhi) || v.Instr == nil || depth > 8 || !pointerLike(v) || seen[v] {
 			return
 		}
 		in := v.Instr
