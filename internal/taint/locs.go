@@ -317,6 +317,9 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 			slots := s.loadAddr(in)
 			return append(suffix(slots, "*"), s.pointees(slots)...)
 		}
+		if in.Op == ir.OpGlobalLoad && asyncHolder(v) {
+			return append(ownRoot, s.loadAddr(in)...)
+		}
 	case ir.OpConvert:
 		switch in.IR.Operator {
 		case "change_interface", "make_interface":
