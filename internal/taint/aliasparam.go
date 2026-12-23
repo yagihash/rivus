@@ -42,3 +42,13 @@ func (s *state) paramStoreAliases() []AliasOut {
 	}
 	return out
 }
+
+// sentinelTarget says whether t, an argument that a Go setter stores, is what a pointer variable of a package points to (`b.set(G)`
+// with `var G *O`), for which callAliases adds no alias. Such an object is often a sentinel that is put into many places, and the
+// alias goes both ways: what is written into any of those places would be read out of the variable anywhere in the program, flows
+// that do not happen at run time and summaries several times as large. The write through such a setter is missed. The address of a
+// variable (`b.set(&G)`) is not of this kind.
+func (s *state) sentinelTarget(a AliasOut, t Loc) bool {
+	goAlias := !s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart && a.Kind == OutParam
+	return goAlias && t.Root.V != nil && t.Root.V.Kind == sg.KGlobal && strings.HasPrefix(t.Path, "/*")
+}
