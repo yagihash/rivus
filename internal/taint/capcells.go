@@ -25,8 +25,9 @@ package taint
 // What the cells do not tell apart is over-approximated: the closures that one make_closure makes (the turns of a loop)
 // share the steps, and a container mixes the closures it holds. The closures of the standard library carry what they
 // captured too (an iterator such as maps.Keys is read by another function of the library, where only the cell of the
-// value tells the closure what it captured). Those that another dependency makes do not (capMakeOn). Not where a closure
-// has an environment of its own (Rust, sg.Program.HasEnv).
+// value tells the closure what it captured). Those that another dependency makes do not, but for a part of what some of
+// them captured in a Dart package (capCarried). Not where a closure has an environment of its own (Rust,
+// sg.Program.HasEnv).
 
 import (
 	"hash/fnv"
@@ -70,10 +71,8 @@ func (s *state) capCellsOn() bool {
 	return !s.eng.prog.HasEnv && (!s.fn.Dep || isGoStdFunc(s.fn.ID) || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart)
 }
 
-// capMakeOn says whether the closures made in this function carry what they captured: where capCellsOn does, but not
-// in a Dart package. Carrying it for every closure of a Dart package did not come to an end (the decoders of
-// package:archive: objects that hold closures, captured by closures, in methods that call each other). A closure that a
-// Dart package makes and calls elsewhere than through a call that has the values is therefore without them.
+// capMakeOn says whether the closures made in this function carry everything they captured: where capCellsOn does, but
+// not in a Dart package (capCarried says what they carry there).
 func (s *state) capMakeOn() bool {
 	return s.capCellsOn() && (!s.fn.Dep || isGoStdFunc(s.fn.ID))
 }
@@ -97,16 +96,76 @@ func isGoStdFunc(id string) bool {
 	return first != "" && !strings.ContainsAny(first, ".:")
 }
 
-// capClosure is the closure that the make_closure makes, when it carries what it captured.
+// capCarried says whether the closure value made by in, of the closure fn, carries the i-th value it captured: every
+// value where capMakeOn does. Carrying every value of every closure of a Dart package did not come to an end (the decoders
+// of package:archive: objects that hold closures, captured by closures, in methods that call each other). There, only a
+// closure that is nothing but an argument of calls (a function that wraps the one it is given: run(() => f())) carries,
+// and only what it captured by value and is a function or a parameter of the function that makes it. A closure that a
+// Dart package returns or stores, and what it captured otherwise, are therefore without cells. So is every closure made
+// in a function of a recursion (inNamedCycle): a recursion that wraps the function it passes on wraps it once more on
+// every turn, and what the cells held of it grew exponentially with the number of functions of the cycle.
+func (s *state) capCarried(in *sg.Instr, fn *sg.Func, i int) bool {
+	if s.capMakeOn() {
+		return true
+	}
+	v, a := fn.FreeVars[i], in.Args[i]
+	if !s.capCellsOn() || s.eng.inNamedCycle(s.fn) || v == nil || a == nil || pointerLike(v) {
+		return false
+	}
+	return (v.Class == ir.ClassFunc || a.Kind == sg.KParam && a.Func == s.fn) && s.onlyArgument(in)
+}
+
+// onlyArgument reports whether every use of the closure value that in makes, and of its copies and φ, is as an argument
+// of a call (not as the value called). It is asked at every visit of the instruction, so the answer is kept.
+func (s *state) onlyArgument(in *sg.Instr) bool {
+	if r, ok := s.argOnly[in]; ok {
+		return r
+	}
+	use := s.uses()
+	r, passed := true, false
+	seen := map[*sg.Value]bool{}
+	work := []*sg.Value{in.Dsts[0]}
+	for len(work) > 0 && r {
+		x := work[len(work)-1]
+		work = work[:len(work)-1]
+		if seen[x] {
+			continue
+		}
+		seen[x] = true
+		for _, u := range use[x] {
+			switch {
+			case u.Op == sg.OpPhi, u.Op == ir.OpCopy && u.IR != nil && !u.IR.View && len(u.Args) == 1:
+				work = append(work, u.Dsts...)
+			case u.Op == ir.OpCall && u.Callee != nil && (u.Callee.Kind != ir.CalleeValue || u.Args[0] != x):
+				passed = true
+			default:
+				r = false
+			}
+		}
+	}
+	r = r && passed
+	if s.argOnly == nil {
+		s.argOnly = map[*sg.Instr]bool{}
+	}
+	s.argOnly[in] = r
+	return r
+}
+
+// capClosure is the closure that the make_closure makes, when it carries a value it captured.
 func (s *state) capClosure(in *sg.Instr) *sg.Func {
-	if !s.capMakeOn() || len(in.Dsts) == 0 || len(in.Args) == 0 || in.IR == nil || in.IR.Func == "" {
+	if !s.capCellsOn() || len(in.Dsts) == 0 || len(in.Args) == 0 || in.IR == nil || in.IR.Func == "" {
 		return nil
 	}
 	fn := s.eng.prog.ByID[string(in.IR.Func)]
 	if fn == nil || len(fn.FreeVars) != len(in.Args) {
 		return nil
 	}
-	return fn
+	for i := range fn.FreeVars {
+		if s.capCarried(in, fn, i) {
+			return fn
+		}
+	}
+	return nil
 }
 
 // capSlot is the cell of the closure value that holds the i-th captured value (what a pointer points to, for a variable
@@ -133,7 +192,7 @@ func (s *state) seedCaptures(in *sg.Instr) {
 	dst := Loc{own(in.Dsts[0]), ""}
 	s.seedFunc(Loc{dst.Root, pathJoin("", capBase(s.nameOfClosure(fn)))}, fn.ID, in.Pos, "closure: what it captured")
 	for i, a := range in.Args {
-		if a == nil {
+		if a == nil || !s.capCarried(in, fn, i) {
 			continue
 		}
 		s.copyLocs(s.locs(a), []Loc{capSlot(dst, s.nameOfClosure(fn), i)}, "closure capture", in)
@@ -162,7 +221,7 @@ func (s *state) capAliases(add func(seg string, target Loc)) {
 // collectCapMakes lists the make_closure of this function that capture a variable by reference (capAliases).
 func (s *state) collectCapMakes() {
 	s.capMakes = s.capMakes[:0]
-	if !s.capCellsOn() {
+	if !s.capMakeOn() { // no other carries a variable captured by reference
 		return
 	}
 	for _, b := range s.fn.Blocks {
