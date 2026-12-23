@@ -221,6 +221,9 @@ func (s *state) transfer(in *sg.Instr) {
 		if cells := s.keyedReadLocs(in); cells != nil {
 			src, al = cells, nil // the element of the key that a branch decided (keyedelem.go)
 		}
+		if in.IR.Operator == "erased" {
+			src = append(src, suffix(src, "*")...) // stored as a reference by code that knew the type argument
+		}
 		defer s.dropIncoming(in, src, al)() // as for a load (strongparam.go)
 		if s.order != nil {
 			s.order.readAt = in // as for a load (cellorder.go)

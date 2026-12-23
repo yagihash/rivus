@@ -118,6 +118,16 @@ String typeClass(DartType? t) {
   return 'other';
 }
 
+/// Reports whether a field of the declared type [declared], read as [read],
+/// may hold its object in either of the two places the engine has for a field.
+/// A reference is stored in one place and a value in the other; the code of a
+/// generic class knows a field of a type parameter only as a value, and the code
+/// that puts the type argument in knows it as a reference. So a store of one side
+/// can be read by the other. A type that holds no object (a String, a number, a
+/// bool) is read where it was stored.
+bool erasedSlot(DartType declared, DartType? read) =>
+    declared is TypeParameterType && const {'pointer', 'container', 'other'}.contains(typeClass(read));
+
 /// The parameters in the order the IR has them: the positional ones as
 /// declared, then the named ones by name. A method and its overrides may
 /// declare the named parameters in another order; by name they line up.

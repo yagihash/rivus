@@ -326,7 +326,7 @@ int _readMember(FnLower f, Element? el, int? base, AstNode n, DartType? t, Pos a
       if (target.isLate) _lazyInitCall(f, target, at);
       final d = f.tmp(t);
       final p = f.unit.fieldPos(n, at.offset);
-      f.emit('field_load', dsts: [d], args: [b], at: p, more: {'field': target.name ?? ''});
+      f.emit('field_load', dsts: [d], args: [b], at: p, more: {'field': target.name ?? '', if (erasedSlot(target.type, t)) 'operator': 'erased'});
       return d;
     case TopLevelVariableElement():
       return _globalLoad(f, target, t, at);

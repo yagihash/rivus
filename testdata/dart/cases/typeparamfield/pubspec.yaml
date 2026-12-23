@@ -1,0 +1,7 @@
+name: typeparamfield
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  gen:
+    path: packages/gen
