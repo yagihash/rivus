@@ -122,7 +122,7 @@ func (s *state) seedSpec() {
 			continue
 		}
 		v := params[sd.param]
-		s.add(Loc{own(v), sd.path}, RealElem(funcLabel, funcOrigin+sd.id), s.origin(v.Pos, "function value: given to the parameter"))
+		s.add(Loc{own(v), sd.path}, RealElem(funcLabel, funcOrigin+sd.id), s.origin(v.Pos, funcSeedDesc))
 	}
 }
 

@@ -206,6 +206,9 @@ func (s *state) summarize() *Summary {
 					// summary) carries a reason of its own and is kept.
 					continue
 				}
+				if kind == OutParam && s.seededFunc(e, cm[p][e]) {
+					continue // a function value the function was given, not one that it writes (funcseed.go)
+				}
 				if s.fn.Dep && isFuncElem(e) {
 					// the function values of the project are not carried through the summaries of dependencies (funccells.go)
 					continue
