@@ -580,10 +580,10 @@ class FnLower {
         final el = parts.loopVariable.declaredFragment?.element;
         forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) {
           if (el != null) declare(el.baseElement, parts.loopVariable.name.lexeme, el.type, value, pos(parts.loopVariable));
-        }, at: pos(s), over: parts.iterable);
+        }, at: pos(s), over: parts.iterable, declared: el?.type);
       case ForEachPartsWithIdentifier():
         final it = expr(parts.iterable);
-        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => assign(parts.identifier, value), at: pos(s), over: parts.iterable);
+        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => assign(parts.identifier, value), at: pos(s), over: parts.iterable, declared: _assignedType(parts.identifier));
       case ForEachPartsWithPattern():
         final it = expr(parts.iterable);
         forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => bindLoopPattern(parts.pattern, value), at: pos(s), over: parts.iterable);
@@ -672,8 +672,26 @@ class FnLower {
     return null;
   }
 
+  /// The declared type of the variable, field or top-level variable that a loop assigns by name.
+  static DartType? _assignedType(SimpleIdentifier id) => switch (id.element) {
+    VariableElement(:final type) => type,
+    SetterElement(:final formalParameters) when formalParameters.length == 1 => formalParameters.first.type,
+    _ => null,
+  };
+
+  /// The type of what a `Stream` gives, when the static type [t] is one.
+  static DartType? _streamElement(DartType? t) {
+    if (t is! InterfaceType) return null;
+    for (final s in [t, ...t.allSupertypes]) {
+      if (s.element.name == 'Stream' && s.element.library.uri.toString() == 'dart:async' && s.typeArguments.length == 1) {
+        return s.typeArguments.first;
+      }
+    }
+    return null;
+  }
+
   /// [over] is the expression that is looped over, when it is known (for the call that the loop makes on it, see [_iterationCall]).
-  void forEachLoop(Set<String> labels, int iterable, void Function() body, bool isAwait, void Function(int) bind, {Pos at = Pos.none, Expression? over}) {
+  void forEachLoop(Set<String> labels, int iterable, void Function() body, bool isAwait, void Function(int) bind, {Pos at = Pos.none, Expression? over, DartType? declared}) {
     if (over != null) _iterationCall(over, at: isAwait ? at : null);
     final custom = over == null || isAwait ? null : _customIterator(this, over, iterable, at);
     final it = tmp(null);
@@ -693,9 +711,14 @@ class FnLower {
     final ec = typeClass(et);
     final v = local('', ec == 'pointer' || ec == 'container' ? et : null);
     out.locals[ok] = Local('', 'dart:core#bool', 'bool');
+    // the type of what an `await for` receives, for the rules that name a type of value (`param_type`): the loop variable is a local,
+    // not a parameter. The declared type of the variable where the stream does not say (a `Stream<dynamic>`)
+    var received = isAwait ? _streamElement(over?.staticType) : null;
+    if (received is! InterfaceType) received = isAwait ? declared : null;
     emit('call', dsts: [ok, k, v], args: [it], at: at, more: {
       'callee': {'kind': 'static', 'symbol': 'iter.next'},
       if (isAwait) 'await': true,
+      if (received is InterfaceType) 'type': typeId(received),
     });
     branch(ok, bodyB, after, Pos.none);
     cur = bodyB;

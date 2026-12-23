@@ -3,7 +3,7 @@
 ruleset: rivus/dart/io@1
 
 sources:
-  # every handler parameter of this type is attacker controlled
+  # every handler parameter of this type is attacker controlled, and so is what an `await for` over the server receives
   - kind: param_type
     type: "dart:io#HttpRequest"
     labels: [user_input]

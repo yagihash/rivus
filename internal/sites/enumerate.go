@@ -169,6 +169,15 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 				at := &IRRef{Func: fnRef, Block: bi, Instr: ii, Param: -1}
 				switch in.Op {
 				case ir.OpCall:
+					// what an `await for` receives is handed to the code as a parameter of a handler is: a server is read this way
+					// as often as it is listened to
+					if in.Await && in.Type != "" && in.Callee.Symbol == "iter.next" {
+						for _, src := range rules.ParamTypes {
+							if src.Type == string(in.Type) || canon.Canon(src.Type) == canon.Canon(string(in.Type)) {
+								add(&Site{Role: RoleSource, Kind: model.KindParamType, Symbol: string(in.Type), Labels: src.Labels, Src: []model.Source{src}, IR: at, irpos: in.Pos})
+							}
+						}
+					}
 					if in.Callee.Kind == ir.CalleeValue {
 						// A call of a function value: the rules apply to the functions
 						// it may reach, each its own site.

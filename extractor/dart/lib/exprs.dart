@@ -1386,10 +1386,10 @@ void _forElement(FnLower f, ForElement el, void Function(CollectionElement) add)
       final v = parts.loopVariable.declaredFragment?.element;
       f.forEachLoop({}, it, () => add(el.body), isAwait, (value) {
         if (v != null) f.declare(v.baseElement, parts.loopVariable.name.lexeme, v.type, value, f.pos(parts.loopVariable));
-      }, at: f.pos(el), over: parts.iterable);
+      }, at: f.pos(el), over: parts.iterable, declared: v?.type);
     case ForEachPartsWithIdentifier():
       final it = lowerExpr(f, parts.iterable);
-      f.forEachLoop({}, it, () => add(el.body), isAwait, (value) => f.assign(parts.identifier, value), at: f.pos(el), over: parts.iterable);
+      f.forEachLoop({}, it, () => add(el.body), isAwait, (value) => f.assign(parts.identifier, value), at: f.pos(el), over: parts.iterable, declared: FnLower._assignedType(parts.identifier));
     case ForEachPartsWithPattern():
       final it = lowerExpr(f, parts.iterable);
       f.forEachLoop({}, it, () => add(el.body), isAwait, (value) => f.bindLoopPattern(parts.pattern, value), at: f.pos(el), over: parts.iterable);
