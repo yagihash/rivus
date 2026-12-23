@@ -13,8 +13,10 @@ import (
 // whole away, and every field of the argument would reach every field of the output. Without them, what is below a longer
 // part is only where the whole and the shorter part put it: a flow from there to another place of the output is missed.
 // A part with a step of its own (Eq/Hi when Eq is not there) stays, as do parts below a step that holds a captured value,
-// and parts without a shape. The body of a summary drops them only in a call cycle: elsewhere the parts below a part are
-// each written by the code, and widen merges them with no flow lost. A join drops every part under a flat whole anyway.
+// and parts without a shape. They are dropped only from an output with more than maxOutElems elements, and from then on
+// (Output.Trimmed): one that holds them all loses no flow. The body of a summary drops them only in a call cycle: elsewhere
+// the parts below a part are each written by the code, and widen merges them with no flow lost. A join drops every part
+// under a flat whole anyway. Which parts the code wrote itself is not told apart from those the recursion made.
 func dropRepeatedParts(list []OutElem) []OutElem {
 	type key struct {
 		param  int32

@@ -61,7 +61,7 @@ func summaryText(sum *Summary) (string, int, int) {
 			es = append(es, oe.E.String()+" guards["+guardsKey(oe.Guards)+"] steps["+stepsText(oe.Steps)+"]")
 		}
 		sort.Strings(es)
-		outs = append(outs, fmt.Sprintf("out %s %d %q %q widened=%t {%s}", o.Kind, o.Index, g, o.Path, o.Widened, strings.Join(es, " | ")))
+		outs = append(outs, fmt.Sprintf("out %s %d %q %q widened=%t trimmed=%t {%s}", o.Kind, o.Index, g, o.Path, o.Widened, o.Trimmed, strings.Join(es, " | ")))
 	}
 	sort.Strings(outs)
 	var sinks []string

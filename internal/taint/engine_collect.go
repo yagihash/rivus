@@ -172,6 +172,9 @@ func (e *Engine) collect(st Stats) *Result {
 	if u, _, _ := e.outLimitRecord(); u != nil {
 		res.Uncertainties = append(res.Uncertainties, u)
 	}
+	if u := e.outTrimmedRecord(); u != nil {
+		res.Uncertainties = append(res.Uncertainties, u)
+	}
 	// the large components whose dependency functions are solved at depth 0: one record each
 	res.Uncertainties = append(res.Uncertainties, e.coarseRecords()...)
 	// where the data of a source became a number or a bool: one record for each source site

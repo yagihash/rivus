@@ -12,7 +12,7 @@ import (
 // widening or mutual recursion would otherwise make a summary flip back and
 // forth: the result can only grow, and the set of possible elements is finite.
 // (A widened output joined with one that is not has the whole (or the step of a captured value) and the parts: the parts are
-// dropped before widen (absorbWhole), or the elements would go up and down for ever.)
+// dropped before widen (absorbWhole, dropRepeatedParts), or the elements would go up and down for ever.)
 func joinSummaries(old, cur *Summary) *Summary {
 	if old == nil {
 		return cur
@@ -26,11 +26,15 @@ func joinSummaries(old, cur *Summary) *Summary {
 	elems := map[okey]map[Elem]OutElem{}
 	var keys []okey
 	wasWidened := map[okey]bool{} // an output that was widened in old or in cur stays widened
+	wasTrimmed := map[okey]bool{}
 	addAll := func(sum *Summary) {
 		for _, o := range sum.Outputs {
 			k := okey{o.Kind, o.Index, o.Global, o.Path}
 			if o.Widened {
 				wasWidened[k] = true
+			}
+			if o.Trimmed {
+				wasTrimmed[k] = true
 			}
 			m := elems[k]
 			if m == nil {
@@ -93,12 +97,18 @@ func joinSummaries(old, cur *Summary) *Summary {
 			list = append(list, oe)
 		}
 		sort.Slice(list, func(i, j int) bool { return lessElem(list[i].E, list[j].E) })
-		w, merged := widen(absorbWhole(list), false)
+		trimmed := wasTrimmed[k]
+		if trimmed || overMaxOutElems(list) {
+			n := len(list)
+			list = dropRepeatedParts(list)
+			trimmed = trimmed || len(list) < n
+		}
+		w, merged, _ := widen(absorbWhole(list), false)
 		merged = merged || wasWidened[k]
 		if merged {
 			out.WidenedOutputs++
 		}
-		out.Outputs = append(out.Outputs, Output{Kind: k.kind, Index: k.index, Global: k.glob, Path: k.path, Elems: w, Widened: merged})
+		out.Outputs = append(out.Outputs, Output{Kind: k.kind, Index: k.index, Global: k.glob, Path: k.path, Elems: w, Widened: merged, Trimmed: trimmed})
 	}
 	sinks := map[sinkKey]*SinkReach{}
 	for _, sum := range []*Summary{old, cur} {

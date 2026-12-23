@@ -2,6 +2,7 @@ package taint
 
 import (
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -115,7 +116,35 @@ func (e *Engine) outLimitRecord() (*Uncertainty, int, int) {
 	}
 	sort.Strings(ids)
 	u := newUncertainty(KindDepthLimit, "out_limit: in "+itoa(len(ids))+" functions an output of the summary had more than "+itoa(maxOutElems)+
-		" elements, and the parts of a parameter were merged into the whole of it: what is told apart in the code is not told apart here (more flows than there are, never fewer)", "")
+		" elements, and the parts of a parameter were merged into the whole of it: what is told apart in the code is not told apart here (merging adds flows and loses none; for parts left out before it, see out_trimmed)", "")
 	u.Candidates = ids
 	return u, len(ids), outputs
+}
+
+// outTrimmedRecord is the record of the outputs of final summaries that dropRepeatedParts dropped parts from and that
+// still keep the shape of a whole parameter (a whole that was merged into one without a shape stands for the dropped
+// parts); nil when there is none.
+func (e *Engine) outTrimmedRecord() *Uncertainty {
+	var ids []string
+	for fn, sum := range e.summaries {
+		if sum != nil && slices.ContainsFunc(sum.Outputs, Output.lostParts) {
+			ids = append(ids, e.funcID(fn))
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	sort.Strings(ids)
+	u := newUncertainty(KindDepthLimit, "out_trimmed: in "+itoa(len(ids))+" functions an output of the summary had more than "+
+		itoa(maxOutElems)+" elements, and parts of a parameter that go further down than another part were left out: a flow "+
+		"from below such a part to another place of the output may be missed (fewer flows than there are)", "")
+	u.Candidates = ids
+	return u
+}
+
+// lostParts reports whether parts were dropped from the output with nothing left that stands for them.
+func (o Output) lostParts() bool {
+	return o.Trimmed && slices.ContainsFunc(o.Elems, func(oe OutElem) bool {
+		return oe.E.Kind == Param && oe.E.Path() == "" && oe.KeepShape
+	})
 }
