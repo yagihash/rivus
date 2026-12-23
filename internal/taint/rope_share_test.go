@@ -54,7 +54,7 @@ func TestRopeTableComparesEveryField(t *testing.T) {
 		{reflect.TypeFor[stepRec](), []string{"Func", "Desc", "pos", "Model", "rare", "kind"}},
 		{reflect.TypeFor[stepRare](), []string{"notes", "flat"}},
 		{reflect.TypeFor[Uncertainty](), []string{"Kind", "AttributableTo", "Detail", "Symbol", "Candidates", "CoarsenedSCC",
-			"NarrowedFrom", "Basis", "Func", "Dependency", "Position", "Snippet", "StopsFlow", "Recv", "Operands", "pos", "depCandidates", "global",
+			"NarrowedFrom", "Basis", "Func", "Dependency", "Position", "Snippet", "StopsFlow", "Recv", "Operands", "pos", "depCandidates", "depCallers", "global",
 			"globalPath", "seq"}},
 	} {
 		var got []string

@@ -146,6 +146,8 @@ type Uncertainty struct {
 	pos ir.Pos
 	// depCandidates is set on the note of a dependency's call that was left out over the candidate limit (deplimit.go).
 	depCandidates int
+	// depCallers is set on the note of a dependency's call that was left out because its callers were not followed far enough.
+	depCallers bool
 	// global and globalPath say which package variable (and which path inside it) a global_var
 	// note is about: the evidence of a finding (Finding.SharedState) is made from them.
 	global     *sg.Value
