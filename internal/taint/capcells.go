@@ -23,7 +23,7 @@ package taint
 // the variable as well (mirror). The cell holds a copy besides, which a closure that leaves the function reads.
 //
 // What the cells do not tell apart is over-approximated: the closures that one make_closure makes (the turns of a loop)
-// share the steps, and a container mixes the closures it holds. The closures of the standard library carry
+// share the steps, and a container mixes the closures it holds. The closures of the standard library and of Dart packages carry
 // what they captured too (an iterator such as maps.Keys is read by another function of the library, where only the cell of the
 // value tells the closure what it captured). Not where a closure has an environment of its own (Rust, sg.Program.HasEnv).
 
