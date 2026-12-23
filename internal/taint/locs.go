@@ -292,6 +292,10 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 		if pointerLike(v) {
 			slots := suffix(s.locs(in.Args[0]), in.IR.Field)
 			out := append(suffix(slots, "*"), s.pointees(slots)...)
+			if in.IR.Operator == "erased" {
+				// stored by code that knew the type only as a parameter: the object is in the slot itself
+				out = append(out, slots...)
+			}
 			if shared {
 				out = append(out, cell)
 			}
@@ -312,6 +316,9 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 		if pointerLike(v) {
 			slots := s.loadAddr(in)
 			return append(suffix(slots, "*"), s.pointees(slots)...)
+		}
+		if in.Op == ir.OpGlobalLoad && asyncHolder(v) {
+			return append(ownRoot, s.loadAddr(in)...)
 		}
 	case ir.OpConvert:
 		switch in.IR.Operator {
