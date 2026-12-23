@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -33,12 +34,15 @@ func (e *Engine) handsOnlyMade(fn *sg.Func, i int) bool {
 // readsOutside reports whether fn, or a function that it calls statically and that has a body, can get hold of a value that
 // is neither made here nor given by an argument: it reads a package variable or a variable it captured, or it makes a call
 // that is not read (a getter by a function value or an interface, a function with no body) with a result that may be, or hold,
-// a function. A closure that fn makes can capture such a value, so the value of one call may hold the closure of another.
+// a function. A closure that fn makes can capture such a value, so the value of one call may hold the closure of another. A
+// call that is given nothing but scalars and whose result is a scalar or not used (a probe, a log of a string) brings nothing
+// back.
 func readsOutside(fn *sg.Func, seen map[*sg.Func]bool) bool {
 	if seen[fn] {
 		return false
 	}
 	seen[fn] = true
+	used := usedValues(fn)
 	for _, b := range fn.Blocks {
 		for _, in := range b.Instrs {
 			if in.Op == ir.OpGlobalLoad {
@@ -53,22 +57,51 @@ func readsOutside(fn *sg.Func, seen map[*sg.Func]bool) bool {
 			if in.Op != ir.OpCall || in.Callee != nil && strings.HasPrefix(in.Callee.Symbol, "builtin.") {
 				continue
 			}
+			// a result that nothing reads (the value of a void call) is not looked at
+			back := slices.ContainsFunc(in.Dsts, func(d *sg.Value) bool { return used[d] && mayCarry(d) })
+			if !back && !slices.ContainsFunc(in.Args, mayCarry) {
+				continue
+			}
 			if in.Static != nil && len(in.Static.Blocks) > 0 {
 				if readsOutside(in.Static, seen) {
 					return true
 				}
 				continue
 			}
-			for _, d := range in.Dsts {
-				switch d.Class {
-				case ir.ClassBool, ir.ClassString, ir.ClassNumber:
-				default:
-					return true
-				}
+			if back {
+				return true
 			}
 		}
 	}
 	return false
+}
+
+// usedValues are the values that an instruction of fn reads.
+func usedValues(fn *sg.Func) map[*sg.Value]bool {
+	used := map[*sg.Value]bool{}
+	for _, b := range fn.Blocks {
+		for _, in := range b.Instrs {
+			for _, a := range in.Args {
+				used[a] = true
+			}
+			for _, a := range in.Bindings {
+				used[a] = true
+			}
+		}
+	}
+	return used
+}
+
+// mayCarry reports whether v may be, or hold, a function (it is not a scalar).
+func mayCarry(v *sg.Value) bool {
+	if v == nil {
+		return false
+	}
+	switch v.Class {
+	case ir.ClassBool, ir.ClassString, ir.ClassNumber:
+		return false
+	}
+	return true
 }
 
 // onlyMade is handsOnlyMade without the memo. A result that is asked for again while it is being decided (a recursion) adds

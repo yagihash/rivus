@@ -264,3 +264,23 @@ void ctorOtherObjectX() {
   CtorObj(c).f('const');
   sink(c.s);
 }
+
+// A call that is given and hands back nothing but a string brings nothing to the maker, whatever it reads.
+final trace = <String>[];
+
+void probe(String at) {
+  trace.add(at);
+}
+
+void Function(String) probedOf(Box b) {
+  probe('probedOf');
+  return (x) => b.s = x;
+}
+
+void probedC() {
+  final a = Box();
+  final b = Box();
+  probedOf(a)(source());
+  probedOf(b)('const');
+  sink(b.s);
+}

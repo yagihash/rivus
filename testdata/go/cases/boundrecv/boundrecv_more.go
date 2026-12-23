@@ -192,3 +192,22 @@ func GetterIfaceF() {
 	g(lib.Source())
 	lib.SinkAny(a.Last)
 }
+
+// A call that is given and hands back nothing but a string brings nothing to the maker, whatever it reads.
+var trace []string
+
+func probe(at string) { trace = append(trace, at) }
+
+func probedOf(s *St) Fn {
+	probe("probedOf")
+	return func(v string) { s.Last = v }
+}
+
+func ProbedC() {
+	a, b := &St{}, &St{}
+	f := probedOf(a)
+	g := probedOf(b)
+	f(lib.Source())
+	g("")
+	lib.SinkAny(b.Last)
+}
