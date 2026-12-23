@@ -173,6 +173,34 @@ void methodOtherC() {
   sink(c.s);
 }
 
+// a call hands back a closure that it was given, or one it made: the value may be the given one
+void Function(String) pick(bool c, void Function(String) f, Box b) {
+  if (c) return f;
+  return setterOf(b);
+}
+
+void passThroughF() {
+  final a = Box();
+  final b = Box();
+  final f = setterOf(a);
+  pick(true, f, b)(source());
+  sink(a.s);
+}
+
+// the closure that a call makes captures the one it was given, made by an earlier call of the same function
+void Function(String) wrap(void Function(String)? f, Box b) => (x) {
+      b.s = x;
+      f?.call(x);
+    };
+
+void wrapTwiceF() {
+  final a = Box();
+  final b = Box();
+  final f = wrap(null, a);
+  wrap(f, b)(source());
+  sink(a.s);
+}
+
 // closures that a constructor or init() puts into a field
 
 class CtorOwn {

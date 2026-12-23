@@ -20,7 +20,7 @@ import (
 // arguments share it, as the turns of a loop that make a closure do (capcells.go). The closure value that a call hands back is
 // told apart by its cell (capOfCall): what is called through that value (or a copy of it: copyOrigin) is written to the arguments of
 // that call only. Where the value has moved on (a φ, a list, a field) there is no entry, and it is written to the arguments of
-// every call.
+// every call. So is a value that may be the closure of another call (capfresh.go).
 
 // aliasCap is the Kind of an AliasOut that says that the step Path (a capSeg) of the closure values of the function stands for the
 // object of the parameter Param, below TPath.
@@ -68,11 +68,11 @@ func (s *state) capSummaryAliases(sum *Summary) []AliasOut {
 }
 
 // addCalleeCapAlias records what a call of the function says of the step seg: for the whole function (capAlias), and for
-// each closure value that the call hands back (capOfCall).
-func (s *state) addCalleeCapAlias(in *sg.Instr, seg string, t Loc) bool {
+// each closure value that the call hands back, when the callee fn makes what it hands back (capOfCall).
+func (s *state) addCalleeCapAlias(in *sg.Instr, fn *sg.Func, seg string, t Loc) bool {
 	changed := s.addCapAlias(seg, t)
-	for _, d := range in.Dsts {
-		if d.Class != ir.ClassFunc {
+	for i, d := range in.Dsts {
+		if d.Class != ir.ClassFunc || !s.eng.handsOnlyMade(fn, i) {
 			continue
 		}
 		k := Loc{own(d), seg}

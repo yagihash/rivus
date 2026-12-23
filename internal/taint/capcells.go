@@ -468,10 +468,11 @@ func (s *state) capMirror(c Loc, add func(Loc)) {
 		// In an order fixed by the cells (not the map's): the loop of mirror stops once it has seen 64 cells, and the order in which add
 		// is called decides the order of its work stack, so which cells it reaches before it stops must not change between runs.
 		// a closure value that one call handed back stands for what that call says, not for what the other calls of the
-		// same function say (they share the step)
+		// same function say (they share the step), unless it may be a closure of another call (capfresh.go)
 		seg := p[i+1 : j]
-		ts, ok := s.capOfCall[Loc{copyOrigin(c.Root), seg}]
-		if !ok {
+		from := copyOrigin(c.Root)
+		ts, ok := s.capOfCall[Loc{from, seg}]
+		if !ok || s.givenClosure(from, seg) {
 			ts = s.capAlias[seg]
 		}
 		for _, t := range sortedLocs(ts) {

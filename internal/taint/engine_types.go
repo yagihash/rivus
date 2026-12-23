@@ -123,6 +123,8 @@ type Engine struct {
 	dispatch sync.Map // *sg.Instr -> map[*sg.Func][]Guard
 	// capBases caches capBaseOfOrigin: string (a function ID) -> string
 	capBases sync.Map
+	// capFresh caches handsOnlyMade: freshKey -> bool
+	capFresh sync.Map
 	// strongPlaces caches strongPlacesOf by function.
 	strongPlaces sync.Map // *sg.Func -> []strongPlace
 	// ctorKept caches ctorKeepsThis by function.

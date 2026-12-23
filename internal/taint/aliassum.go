@@ -217,7 +217,7 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 			}
 			if a.Kind == aliasCap {
 				for _, t := range s.locs(argv[a.Param]) {
-					if s.addCalleeCapAlias(in, a.Path, Loc{t.Root, t.Path + a.TPath}) {
+					if s.addCalleeCapAlias(in, fns[0].fn, a.Path, Loc{t.Root, t.Path + a.TPath}) {
 						changed = true
 					}
 				}
@@ -225,7 +225,7 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 			}
 			if a.Kind == aliasCapCell {
 				for _, c := range s.capCellsOf(in, a.Path) {
-					if s.addCalleeCapAlias(in, a.Path, c) {
+					if s.addCalleeCapAlias(in, fns[0].fn, a.Path, c) {
 						changed = true
 					}
 					for _, t := range s.locs(argv[a.Param]) {
