@@ -39,6 +39,7 @@ func dropRowReplacedBodies(src ir.Source, rules *model.Rules, res *report.Replac
 	}
 	for i, n := 0, src.Len(); i < n; i++ {
 		if h := src.Head(i); !h.Gone && drop[h.ID] {
+			rules.NoteLeftOut(string(h.ID), ruleName(h))
 			src.Drop(ir.Ref{ID: h.ID, Seq: i})
 			res.Functions++
 		}

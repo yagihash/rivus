@@ -203,15 +203,35 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 					for _, sinks := range byCategory(ownSinks) {
 						add(&Site{Role: RoleSink, Kind: "call", Symbol: sym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos})
 					}
-					if in.Callee.Kind == ir.CalleeDynamic {
+					direct := in.Callee.Kind == ir.CalleeStatic && in.Callee.Func != "" && string(in.Callee.Func) != sym
+					if in.Callee.Kind == ir.CalleeDynamic || direct {
 						// A call through an interface: the rules also apply to the
 						// implementations it may reach, each its own site.
 						// The interface of the project is what is called; the sink may be
 						// the method of a type of the standard library or a dependency.
-						for _, id := range in.Callee.Candidates {
+						// (a static call of a function that is not the one of sym is direct to one implementation: its own rows are
+						// those of sym, and only one whose body was left out has others)
+						ids := in.Callee.Candidates
+						if direct {
+							ids = []ir.FuncID{in.Callee.Func}
+						}
+						for _, id := range ids {
 							csym := string(id)
 							if h, ok := ir.HeadOf(irsrc, id); ok {
+								if direct {
+									continue
+								}
 								csym = h.Symbol
+							} else if name := rules.ImplRow(csym); name != "" {
+								// the body was left out: its rows are all there is of it, so the values it returns
+								// that are a source, and the functions it is given, are those of its rows too
+								csym = name
+								if srcs := rules.CallSources[name]; len(srcs) > 0 && len(rules.CallSources[sym]) == 0 && name != sym {
+									add(&Site{Role: RoleSource, Kind: model.KindCallResult, Symbol: name, Labels: labelsOf(srcs), IR: at, Src: srcs, irpos: in.Pos, Callee: string(id)})
+								}
+								if !rules.HasModel(sym) && hasFuncOperand(fn, in) {
+									rowCalls = append(rowCalls, rowCall{at: at, in: in, sym: name})
+								}
 							}
 							if csym == "" || csym == sym {
 								continue

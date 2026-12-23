@@ -88,6 +88,7 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 		for _, k := range idx {
 			count[k]++
 		}
+		rules.NoteLeftOut(string(h.ID), ruleName(h))
 		src.Drop(ir.Ref{ID: h.ID, Seq: i})
 	}
 	warnUnmatched := func(source, key, value string) {

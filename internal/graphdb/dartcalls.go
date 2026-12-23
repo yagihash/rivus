@@ -20,7 +20,7 @@ func dartImplicit(rules *model.Rules, on *taint.OnCalls, in *sg.Instr) (ids []ir
 		return nil, false, false
 	}
 	named := false
-	for _, r := range rules.CallRowsOf(in.Callee.Symbol) {
+	for _, r := range calledRows(rules, in) {
 		if row := r.Row(); row.Method == "" || row.On != "" {
 			named = true
 		}

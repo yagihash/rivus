@@ -34,6 +34,8 @@ type callCtx struct {
 	goEnv *sg.Value
 	// boxed: what state.boxed starts as (the rows of calls that give a method interface values)
 	boxed uint64
+	// implRow: the call is seen as a call of one implementation that has no body (implrows.go).
+	implRow bool
 }
 
 // argv lists the operands in parameter order (receiver first).
@@ -325,15 +327,15 @@ func (s *state) callBody(cc *callCtx) {
 		}
 		fns = own
 	}
-	var external bool
 	var withBody []*sg.Func
 	for _, c := range fns {
 		if c.fn != nil {
 			withBody = append(withBody, c.fn)
-		} else {
-			external = true
 		}
 	}
+	// the implementations whose body a rule left out take their rows; the others without a body are guessed
+	rowed, bare := s.applyImplRows(cc, fns)
+	external := len(bare) > 0
 	// A source rule says what the result holds: it is the model. A sink rule says only where a
 	// value must not arrive; it says nothing of what the call returns, so a function without a
 	// body that has only a sink rule gets the default (what goes in comes out) and the
@@ -431,10 +433,7 @@ func (s *state) callBody(cc *callCtx) {
 			}
 		}
 	case external:
-		ids := make([]string, len(fns))
-		for i, c := range fns {
-			ids[i] = c.id
-		}
+		ids := externalIDs(fns, rowed, bare)
 		kind, detail := externalKind(ids, cc.sym)
 		if ci.Callee != nil && ci.Callee.FFI {
 			kind, detail = KindFFIBoundary, "the call leaves the language (a foreign function)"
@@ -450,6 +449,7 @@ func (s *state) callBody(cc *callCtx) {
 		if u := s.eng.replacedUnit(ci); u != "" && kind == KindUnmodeledLibraryCall {
 			detail = "the body of the " + u + " is not read (a rule file declares that its models stand for it) and the model has no row for the function"
 		}
+		detail = namedBare(kind, detail, rowed, bare)
 		if !s.implicitStandsForUnmodeled(cc) {
 			s.unmodeled(cc, s.newNote(ci, kind, detail, cc.sym))
 		}
