@@ -13,8 +13,8 @@ import (
 // whole away, and every field of the argument would reach every field of the output. Without them, what is below a longer
 // part is only where the whole and the shorter part put it: a flow from there to another place of the output is missed.
 // A part with a step of its own (Eq/Hi when Eq is not there) stays, as do parts below a step that holds a captured value,
-// and parts without a shape. The body of a summary drops them only in a call cycle: elsewhere the parts below a part are
-// each written by the code, and widen merges them with no flow lost. A join drops every part under a flat whole anyway.
+// and parts without a shape. dropRepeats says when they are dropped; a join also drops every part under a flat whole.
+// Which parts the code wrote itself is not told apart from those the recursion made.
 func dropRepeatedParts(list []OutElem) []OutElem {
 	type key struct {
 		param  int32
@@ -65,6 +65,31 @@ func dropRepeatedParts(list []OutElem) []OutElem {
 	return out
 }
 
+// dropRepeats is the one decision of when the repeated parts of an output go (dropRepeatedParts), and reports whether any
+// went: always when the recursion goes down into its parameter (Summary.Descends) or the output lost some before
+// (Output.Trimmed), which the caller says in always, else only when the output has more than maxOutElems elements. A
+// recursion that only passes on what it was given and what it gets back is taken to make no parts of parts.
+func dropRepeats(list []OutElem, always bool) ([]OutElem, bool) {
+	if !always && !overMaxOutElems(list) {
+		return list, false
+	}
+	out := dropRepeatedParts(list)
+	return out, len(out) < len(list)
+}
+
+// passesPart reports whether a call is given, at some argument, a part of a parameter of this function: in a call to a
+// function of the same cycle the recursion then goes down (Summary.Descends).
+func (s *state) passesPart(argv []*sg.Value) bool {
+	for i := range argv {
+		for _, x := range s.expandElem(ParamElem(i, ""), argv) {
+			if x.E.Kind == Param && len(fieldSteps(x.E.Path())) > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // fieldSteps are the steps of the path of a part without its dereferences: what is below n.L and below *n.L is one part of n.
 func fieldSteps(path string) []string {
 	var out []string
@@ -76,13 +101,13 @@ func fieldSteps(path string) []string {
 	return out
 }
 
-// recursiveFuncs are the functions of the components of order that are in a call cycle.
-func recursiveFuncs(sccs [][]*sg.Func, callees func(*sg.Instr) []*sg.Func) map[*sg.Func]bool {
-	out := map[*sg.Func]bool{}
-	for _, scc := range sccs {
+// recursiveFuncs numbers, from 1, the components of order that are a call cycle: the functions of one have its number.
+func recursiveFuncs(sccs [][]*sg.Func, callees func(*sg.Instr) []*sg.Func) map[*sg.Func]int {
+	out := map[*sg.Func]int{}
+	for i, scc := range sccs {
 		if len(scc) > 1 || selfCalls(scc[0], callees) {
 			for _, fn := range scc {
-				out[fn] = true
+				out[fn] = i + 1
 			}
 		}
 	}

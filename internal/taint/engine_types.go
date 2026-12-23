@@ -34,6 +34,11 @@ type Options struct {
 	// of the process (cmd/rivus: -stop-memory); the engine only reads it, so the result up to the stop does not depend on how
 	// it was decided.
 	MemoryStop *atomic.Bool
+	// TimeUp, when set and true, stops the run as the end of Timeout does, and AfterFunc is called each time the analysis of a
+	// function is published: with them a test stops a run at a chosen point, not by the clock or the memory of the machine
+	// (cmd/rivus, RIVUS_INTERNAL_STOP_AFTER_FUNCS; no flag).
+	TimeUp    *atomic.Bool
+	AfterFunc func()
 	// FuncTimeout bounds the time of the analysis of one function, whatever
 	// the budget; a function that exceeds it is treated like one that
 	// exceeded the budget (depth_limit). Zero means the default.
@@ -289,8 +294,11 @@ type Engine struct {
 	// Both are made before the run and not changed during it.
 	coarse     map[*sg.Func]*coarseSCC
 	coarseList []*coarseSCC
-	// recursive are the functions in a call cycle. Made before the run and not changed during it.
-	recursive map[*sg.Func]bool
+	// recursive are the functions in a call cycle, with the number of the cycle (recursiveFuncs). Made before the run and
+	// not changed during it.
+	recursive map[*sg.Func]int
+	// usingResults are those of them that go down in a result of their cycle (usingResults); made and read like recursive.
+	usingResults map[*sg.Func]bool
 	// iterDumpDir is the directory for the dump of the summaries after each round of a large component
 	// (RIVUS_INTERNAL_SUMMARY_DUMP_EACH_ITER; empty: none). iterDumps are the large components, by their first
 	// function. Both are set before the run and not changed during it.

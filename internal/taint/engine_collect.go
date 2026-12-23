@@ -21,7 +21,7 @@ func (e *Engine) collect(st Stats) *Result {
 	stops := modelStopCounts{}
 	charNotes := map[string]*Uncertainty{} // char_read_in_callee: one for each (caller, callee)
 	fvNotes := map[string]*fvNote{}        // func_value_into_dependency: one for each callee (funccells.go)
-	overDep := depLimits{}                 // candidate_limit in a dependency: one for each of its functions (deplimit.go)
+	overDep := depLimits{}                 // the limits on function values in a dependency: one for each function (deplimit.go)
 	for _, fn := range fnList {
 		s := e.states[fn]
 		keys := make([]findingKey, 0, len(s.findings))
@@ -173,6 +173,9 @@ func (e *Engine) collect(st Stats) *Result {
 	res.DispatchApplied = e.dispatchApplied()
 	// the functions whose summary has an output that was widened: one record, with the list
 	if u, _, _ := e.outLimitRecord(); u != nil {
+		res.Uncertainties = append(res.Uncertainties, u)
+	}
+	if u := e.outTrimmedRecord(); u != nil {
 		res.Uncertainties = append(res.Uncertainties, u)
 	}
 	// the large components whose dependency functions are solved at depth 0: one record each

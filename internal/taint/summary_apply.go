@@ -163,6 +163,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			s.newNote(cc.in, KindNumericStop, charStopDetail+cs.Func+": the data passed as "+paramPhrase(fn, cs.Param)+" of "+s.eng.funcID(fn)+" is read one character at a time there and becomes a number: it is not followed past that (-numeric-taint follows it)", cs.Func)
 		}
 	}
+	if c := s.eng.recursive[s.fn]; c != 0 && c == s.eng.recursive[fn] && !s.descends {
+		s.descends = sum.Descends || s.passesPart(argv)
+	}
 	if sum.SinkInside {
 		s.sinkInside = true
 	}

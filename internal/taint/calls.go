@@ -407,6 +407,9 @@ func (s *state) callBody(cc *callCtx) {
 		// the functions are known and rivus left them out: its limit, not the code's
 		note := s.newNote(ci, KindDepthLimit, ci.Callee.ValueLimitDetail(), cc.sym)
 		s.unmodeled(cc, note)
+		if ci.Callee.ValueLimit == ir.ValueCallerDepthLimit {
+			s.keepDepCallers(note)
+		}
 		if ci.Callee.ValueLimit == ir.ValueCandidateLimit {
 			s.keepDepLimit(note, ci.Callee.ValueFound)
 			// the callers of this function that pass a function there are told (applySummary)
@@ -609,8 +612,8 @@ func (s *state) callees(ci *sg.Instr) ([]callee, []*sg.Value) {
 // in the output (collect skips the states of the dependencies, and keepEarlier only adds what was there), so
 // the state does not hold it: a note that a call site uses on the way of a flow (the return value of newNote) is still
 // made, a note that nobody uses (the call sites that drop the return value) is not made at all, with its detail.
-// The exception is the note of a call left out over the candidate limit: the state holds it and it is in the output
-// (keepDepLimit).
+// The exceptions are the notes of a call left out over a limit on function values: the state holds them and they are in
+// the output (deplimit.go).
 func (s *state) inDep() bool { return s.fn != nil && s.fn.Dep }
 
 func (s *state) newNote(in *sg.Instr, kind, detail, symbol string) *Uncertainty {

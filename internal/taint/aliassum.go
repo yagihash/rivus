@@ -391,12 +391,13 @@ func (s *state) loadCopies() (changed bool) {
 }
 
 // retAliasLocs are the places that the pointer a call hands back points to, from the summary of the function it calls: the places
-// of the argument that the result is (aliasRet). Nothing when the call is not of one function, or its summary says none.
+// of the argument that the result is (aliasRet), and for Dart the objects held in them (retPointees). Nothing when the call is not of one function, or its summary says none.
 func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
 	if in.Callee == nil || !(in.StaticID != "" || len(in.Candidates) == 1) {
 		return nil
 	}
-	params := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || s.eng.prog.HasEnv // Go says the variable that a function returns the address of, and no parameter
+	dart := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart
+	params := dart || s.eng.prog.HasEnv // Go says the variable that a function returns the address of, and no parameter
 	fns, bindings := s.callees(in)
 	if len(fns) != 1 || fns[0].fn == nil {
 		return nil
@@ -426,6 +427,9 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
 		}
 		for _, l := range s.locs(argv[a.Param]) {
 			out = append(out, Loc{l.Root, l.Path + a.TPath})
+			if dart {
+				out = append(out, s.retPointees(l, a.TPath)...)
+			}
 		}
 	}
 	return out
