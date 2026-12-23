@@ -295,17 +295,23 @@ const maxOutElems = 24
 const outWidenedDetail = "out_widened: the value was taken from an output of the callee that was widened (too many elements; see out_limit), where the parts of a parameter were merged into the whole of it (or, below a step that holds a captured value, into everything below that step): the flow from here may exist only because of the merge (more flows than there are, never fewer)"
 
 // widen returns the elements, and whether it merged any: false when there are maxOutElems or fewer, or when no two
-// elements stood for parts of the same parameter.
+// elements stood for parts of the same parameter. Above maxOutElems, the repeated parts go first (dropRepeatedParts).
 func widen(elems []OutElem) ([]OutElem, bool) {
 	// the function values (funccells.go) are not parts of a parameter: they are not counted, or they would make the
 	// elements that stand for the parts of a parameter be merged where nothing of the parameter grew
-	n := 0
-	for _, oe := range elems {
-		if !isFuncElem(oe.E) {
-			n++
+	over := func(elems []OutElem) bool {
+		n := 0
+		for _, oe := range elems {
+			if !isFuncElem(oe.E) {
+				n++
+			}
 		}
+		return n > maxOutElems
 	}
-	if n <= maxOutElems {
+	if !over(elems) {
+		return elems, false
+	}
+	if elems = dropRepeatedParts(elems); !over(elems) {
 		return elems, false
 	}
 	type key struct {
@@ -495,7 +501,9 @@ func (sum *Summary) signature() string {
 // "All of it" for a part below a step that holds a captured value (/cap:) is the element that ends at that step (what
 // widen makes there), never the element of the whole parameter: a read of the whole leaves out what is below such a
 // step (dropCaps), so absorbing it there would lose the flow of what the closure captured.
+// Under a whole that keeps the shape, only the repeated parts go (dropRepeatedParts).
 func absorbWhole(list []OutElem) []OutElem {
+	list = dropRepeatedParts(list)
 	type key struct {
 		param int32
 		mods  string
