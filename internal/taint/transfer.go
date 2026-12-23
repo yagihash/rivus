@@ -386,6 +386,7 @@ func (s *state) callInstr(in *sg.Instr) {
 	case symRangeStart:
 		s.copyLocs(s.locs(in.Args[0]), []Loc{{own(in.Dsts[0]), ""}}, "range", in)
 	case symRangeNext, symRangeNextS:
+		s.receivedSources(in)
 		iter := s.locs(in.Args[0])
 		s.copyLocs(suffix(iter, "[k]"), []Loc{{own(in.Dsts[1]), ""}}, "range key", in)
 		if in.Callee.Symbol == symRangeNextS {
