@@ -1195,7 +1195,7 @@ void _writeMember(FnLower f, Element? el, int? base, AstNode n, int value, Pos a
         return;
       }
       final b = base ?? f.readVar(thisKey, null, at);
-      f.emit('field_store', args: [b, value], at: f.unit.fieldPos(n, at.offset), more: {'field': target.name ?? ''});
+      f.emit('field_store', args: [b, value], at: f.unit.fieldPos(n, at.offset), more: {'field': target.name ?? '', ...erasedStore(target.type)});
     case TopLevelVariableElement():
       _globalStore(f, target, value, at);
     case PropertyAccessorElement():

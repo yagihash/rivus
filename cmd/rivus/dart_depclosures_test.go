@@ -14,8 +14,8 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// The closures that a Dart dependency makes do not carry what they captured (internal/taint/capcells.go): carrying it
-// for the closures of testdata/dart/depclosures/dep.dart, the shape of the decoders of package:archive, does not come to
+// The closures that a Dart dependency makes carry only a part of what they captured, and only when they are nothing
+// but arguments of calls (internal/taint/capcells.go, capCarried): carrying all of it for the closures of testdata/dart/depclosures/dep.dart, the shape of the decoders of package:archive, does not come to
 // an end. The work is bounded here, not the time. A function of app.dart that ends in F has a flow, one that ends in C
 // has none, one that ends in M has a flow that is not followed for that reason.
 func TestDartDependencyClosuresDoNotBlowUp(t *testing.T) {
@@ -84,7 +84,7 @@ sinks:
 	if !rep.Stats.Converged {
 		t.Error("the analysis did not converge")
 	}
-	// about 10,000 when the closures that the dependency makes carry nothing, millions (and not converged) when they do
+	// about 10,000 when the closures that the dependency makes carry their part, millions (and not converged) when they carry all
 	if rep.Stats.AddsTotal > 50_000 {
 		t.Errorf("adds_total %d, want at most 50000", rep.Stats.AddsTotal)
 	}

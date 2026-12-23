@@ -60,7 +60,7 @@ func (s *state) collectPtrStores() {
 				}
 			case ir.OpFieldStore:
 				val = in.Args[1]
-				if !hasEnv && !s.keepsPointer(val) {
+				if !hasEnv && !s.keepsPointer(val) && !erasedParamStore(in) {
 					continue
 				}
 			case ir.OpIndexStore:
@@ -73,7 +73,7 @@ func (s *state) collectPtrStores() {
 			default:
 				continue
 			}
-			if pointerLike(val) {
+			if pointerLike(val) || erasedParamStore(in) {
 				s.ptrStores = append(s.ptrStores, in)
 			} else if holdsPointers(val) {
 				s.valStores = append(s.valStores, in)
@@ -131,11 +131,18 @@ func storedValue(in *sg.Instr) *sg.Value {
 	return in.Args[1]
 }
 
-// storedTargets are the places that the pointer a store puts into its cell points to: the places of the pointer, or of the
-// pointers that the interface value was made of.
+// erasedParamStore says whether the store (Dart) puts a parameter of a type parameter into a field declared of it
+// (`Pg(this.n)` with `final T n`): the code of the generic class knows the value as a value, and the caller may hand it an
+// object, so the field holds the pointer too (the write through `g.n.a` is a write to the object).
+func erasedParamStore(in *sg.Instr) bool {
+	return in.Op == ir.OpFieldStore && in.IR.Operator == "erased" && in.Args[1].Kind == sg.KParam
+}
+
+// storedTargets are the places that the pointer a store puts into its cell points to: the places of the pointer or of an
+// erased parameter, or of the pointers that the interface value was made of.
 func (s *state) storedTargets(in *sg.Instr) []Loc {
 	v := storedValue(in)
-	if pointerLike(v) {
+	if pointerLike(v) || erasedParamStore(in) {
 		return s.locs(v)
 	}
 	var out []Loc

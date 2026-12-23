@@ -216,6 +216,9 @@ type Engine struct {
 	// makers says where each closure is made (the function and the place): made once, when first asked.
 	makersOnce sync.Once
 	makers     map[string]closureSite
+	// namedCycles are the functions of a cycle of named calls and closures (inNamedCycle).
+	namedCyclesOnce sync.Once
+	namedCycles     map[*sg.Func]int
 	// chanIx is who calls whom, for the sends of a channel that is given to other functions (seqchan.go)
 	chanOnce sync.Once
 	chanIx   *chanIndex

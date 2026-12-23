@@ -1008,7 +1008,7 @@ class _Lower extends RecursiveAstVisitor<void> {
         final self = f.readVar(thisKey, null, out.pos);
         if (acc is SetterElement) {
           final v = f.readVar(acc.formalParameters.first.baseElement, fe.type, out.pos);
-          f.emit('field_store', args: [self, v], at: out.pos, more: {'field': fe.name ?? ''});
+          f.emit('field_store', args: [self, v], at: out.pos, more: {'field': fe.name ?? '', ...erasedStore(fe.type)});
           f.ret([], out.pos);
         } else {
           final d = f.tmp(fe.type);
@@ -1393,13 +1393,13 @@ class _Lower extends RecursiveAstVisitor<void> {
         final pe = x.declaredFragment?.element;
         if (pe == null) continue;
         final v = f.readVar(pe.baseElement, pe.type, f.pos(x));
-        f.emit('field_store', args: [self, v], at: f.pos(x), more: {'field': x.name.lexeme});
+        f.emit('field_store', args: [self, v], at: f.pos(x), more: {'field': x.name.lexeme, ...erasedStore(pe is FieldFormalParameterElement ? pe.field?.type : null)});
       } else {
         // `class Q(final int x)`: a declaring parameter of a primary constructor makes the field
         final pe = x.declaredFragment?.element;
         if (pe is FieldFormalParameterElement && pe.isDeclaring) {
           final v = f.readVar(pe.baseElement, pe.type, f.pos(x));
-          f.emit('field_store', args: [self, v], at: f.pos(x), more: {'field': pe.field?.name ?? pe.name ?? ''});
+          f.emit('field_store', args: [self, v], at: f.pos(x), more: {'field': pe.field?.name ?? pe.name ?? '', ...erasedStore(pe.field?.type)});
         }
       }
     }
@@ -1407,7 +1407,7 @@ class _Lower extends RecursiveAstVisitor<void> {
     for (final i in ctor.initializers) {
       if (i is ConstructorFieldInitializer) {
         final v = f.expr(i.expression);
-        f.emit('field_store', args: [self, v], at: f.pos(i), more: {'field': i.fieldName.name});
+        f.emit('field_store', args: [self, v], at: f.pos(i), more: {'field': i.fieldName.name, ...erasedStore(switch (i.fieldName.element) { FieldElement e => e.type, _ => null })});
       } else if (i is AssertInitializer) {
         // the condition and the message are code that runs, as in an assert statement
         f.expr(i.condition);
