@@ -64,9 +64,15 @@ func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 	return direct, alias
 }
 
-// loadedPointees is where the pointers point to that an interface value was loaded with, out of a container or a struct.
+// loadedPointees is where the pointers point to that an interface value was loaded with, out of an element of a container.
+// An interface loaded out of a struct field is left out: it costs much work in a large program.
 func (s *state) loadedPointees(v *sg.Value) []Loc {
-	slots := s.ifaceSlots(v)
+	var slots []Loc
+	for _, l := range s.ifaceSlots(v) {
+		if n := len(l.Path); n > 0 && l.Path[n-1] == ']' {
+			slots = append(slots, l)
+		}
+	}
 	return append(suffix(slots, "*"), s.elemPointees(slots)...)
 }
 
