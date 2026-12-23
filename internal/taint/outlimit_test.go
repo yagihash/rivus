@@ -18,11 +18,11 @@ func parts(n int) []OutElem {
 
 // An output with exactly maxOutElems elements is not widened and not counted; one more is.
 func TestWidenCountsOnlyWhatItMerged(t *testing.T) {
-	out, widened := widen(parts(maxOutElems), false)
+	out, widened, _ := widen(parts(maxOutElems), false, false)
 	if widened || len(out) != maxOutElems {
 		t.Errorf("%d elements: widened=%v, %d elements left; want not widened, unchanged", maxOutElems, widened, len(out))
 	}
-	out, widened = widen(parts(maxOutElems+1), false)
+	out, widened, _ = widen(parts(maxOutElems+1), false, false)
 	if !widened || len(out) >= maxOutElems+1 {
 		t.Errorf("%d elements: widened=%v, %d elements left; want widened", maxOutElems+1, widened, len(out))
 	}
@@ -31,7 +31,7 @@ func TestWidenCountsOnlyWhatItMerged(t *testing.T) {
 	for i := 0; i < maxOutElems+1; i++ {
 		distinct = append(distinct, OutElem{E: ParamElem(i, "")})
 	}
-	out, widened = widen(distinct, false)
+	out, widened, _ = widen(distinct, false, false)
 	if widened || len(out) != len(distinct) {
 		t.Errorf("distinct parameters: widened=%v, %d left; want not widened", widened, len(out))
 	}
@@ -88,7 +88,7 @@ func TestWidenedCapElementIsNoted(t *testing.T) {
 	for i := 0; i < maxOutElems+1; i++ {
 		list = append(list, OutElem{E: ParamElem(0, "/x/cap:X:0/f"+itoa(i))})
 	}
-	out, merged := widen(list, false)
+	out, merged, _ := widen(list, false, false)
 	if !merged || len(out) != 1 || out[0].E.Path() != "/x/cap:X:0" {
 		t.Fatalf("widen = %v (merged %v), want one element at /x/cap:X:0", out, merged)
 	}
@@ -110,7 +110,7 @@ func TestMergedElementHasNoShape(t *testing.T) {
 	for i := range list {
 		list[i].KeepShape = true
 	}
-	out, merged := widen(list, false)
+	out, merged, _ := widen(list, false, false)
 	if !merged || len(out) != 1 || out[0].KeepShape || out[0].Flat != flatWidened {
 		t.Fatalf("widen = %+v (merged %v), want one element without a shape", out, merged)
 	}
@@ -134,7 +134,7 @@ func TestMergedElementFromFlatFirstPartHasNoShape(t *testing.T) {
 		list[i].KeepShape = true
 	}
 	list[0].KeepShape, list[0].Flat = false, flatModel
-	out, merged := widen(list, false)
+	out, merged, _ := widen(list, false, false)
 	if !merged || len(out) != 1 || out[0].Flat != flatWidened {
 		t.Fatalf("widen = %+v (merged %v), want one element marked widened", out, merged)
 	}

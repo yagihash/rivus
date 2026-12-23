@@ -68,6 +68,9 @@ type Output struct {
 	// Widened: widen merged elements of this output (into the whole parameter, or into a step of a captured value), in this
 	// summary or in one it was joined from. Internal, like Summary.LimitedParams: not in signature(), the result or the index.
 	Widened bool
+	// Trimmed: dropRepeatedParts dropped parts of this output, in this summary or in one it was joined from: a join keeps
+	// dropping them, or the rounds would take turns. Internal, like Widened.
+	Trimmed bool
 }
 
 // Summary is what the rest of the program needs to know about a function.
@@ -114,6 +117,10 @@ type Summary struct {
 	NumberStopped []CharStop
 	// SinkInside: this function, or one it calls, has a sink (whether or not data reaches it). Internal.
 	SinkInside bool
+	// Descends: this function, or one of its call cycle that it calls, is not seen to only pass on: it gives a function of
+	// the cycle a part of a parameter (passesPart) or does more with its result than returning it (usesResult). Such a
+	// cycle can make parts of parts in its outputs, which are then dropped at any size (dropRepeats). In signature(), so that the callers in the cycle hear of it.
+	Descends bool
 	// Aliases are the cells of the result and of the parameters that hold a pointer to a parameter (aliassum.go). Internal, like
 	// LimitedParams: in signature(), not in the result or the index.
 	Aliases []AliasOut
@@ -135,7 +142,7 @@ type CharStop struct {
 
 // summarize turns the final state of the analysis into a summary.
 func (s *state) summarize() *Summary {
-	sum := &Summary{Func: s.eng.funcID(s.fn)}
+	sum := &Summary{Func: s.eng.funcID(s.fn), Descends: s.descends || s.eng.usingResults[s.fn]}
 
 	roots := make([]Root, 0, len(s.cells))
 	for r := range s.cells {
@@ -219,11 +226,11 @@ func (s *state) summarize() *Summary {
 				elems = append(elems, oe)
 			}
 			if len(elems) > 0 {
-				w, merged := widen(elems, s.eng.recursive[s.fn])
+				w, merged, trimmed := widen(elems, s.eng.recursive[s.fn] != 0, sum.Descends)
 				if merged {
 					sum.WidenedOutputs++
 				}
-				sum.Outputs = append(sum.Outputs, Output{Kind: kind, Index: idx, Global: glob, Path: p, Elems: w, Widened: merged})
+				sum.Outputs = append(sum.Outputs, Output{Kind: kind, Index: idx, Global: glob, Path: p, Elems: w, Widened: merged, Trimmed: trimmed})
 			}
 		}
 	}
@@ -276,7 +283,8 @@ func (s *state) summarize() *Summary {
 // stands for everything below that step (so the number of elements may pass maxOutElems by the number of such steps).
 // That says "may come from anywhere in this parameter (or below that step)", which is more than the truth and never
 // less, and it keeps the summaries of pointer-heavy code from growing with the number of fields. In a function of a call
-// cycle, dropRepeatedParts comes first and can say less than the truth.
+// cycle, and when summaries are joined, dropRepeats comes first and can say less than the truth (the record
+// out_trimmed).
 const maxOutElems = 24
 
 // outWidenedDetail is the note on a hop that applied an element of a widened output (Output.Widened) that stands for
@@ -286,36 +294,24 @@ const maxOutElems = 24
 // requires_review), like access_path_truncated. One call makes the note once and the hops of the call share it.
 const outWidenedDetail = "out_widened: the value was taken from an output of the callee that was widened (too many elements; see out_limit), where the parts of a parameter were merged into the whole of it (or, below a step that holds a captured value, into everything below that step): the flow from here may exist only because of the merge (more flows than there are, never fewer)"
 
-// widen returns the elements, and whether it merged any: false when there are maxOutElems or fewer, or when no two
-// elements stood for parts of the same parameter. Above maxOutElems, in a function of a call cycle (recursive), the
-// repeated parts go first (dropRepeatedParts).
-func widen(elems []OutElem, recursive bool) ([]OutElem, bool) {
-	// the function values (funccells.go) are not parts of a parameter: they are not counted, or they would make the
-	// elements that stand for the parts of a parameter be merged where nothing of the parameter grew
-	over := func(elems []OutElem) bool {
-		n := 0
-		for _, oe := range elems {
-			if !isFuncElem(oe.E) {
-				n++
-			}
-		}
-		return n > maxOutElems
+// widen returns the elements, whether it merged any (false when there are maxOutElems or fewer, or when no two elements
+// stood for parts of the same parameter) and whether it dropped any: in a function of a call cycle (recursive) the
+// repeated parts go first (dropRepeats; descends is Summary.Descends).
+func widen(elems []OutElem, recursive, descends bool) (out []OutElem, merged, trimmed bool) {
+	if recursive {
+		elems, trimmed = dropRepeats(elems, descends)
 	}
-	if recursive && over(elems) {
-		elems = dropRepeatedParts(elems)
-	}
-	if !over(elems) {
-		return elems, false
+	if !overMaxOutElems(elems) {
+		return elems, false, trimmed
 	}
 	type key struct {
 		param int
 		mods  string
 		cap   string
 	}
-	merged := map[key]OutElem{}
+	into := map[key]OutElem{}
 	stands := map[key]bool{} // the element of this key stands for a part that it does not name
 	var order []key
-	var out []OutElem
 	for _, oe := range elems {
 		if oe.E.Kind != Param {
 			out = append(out, oe)
@@ -330,7 +326,7 @@ func widen(elems []OutElem, recursive bool) ([]OutElem, bool) {
 		if oe.E.Path() != cp {
 			stands[k] = true
 		}
-		cur, ok := merged[k]
+		cur, ok := into[k]
 		if ok && oe.Flat == flatWidened {
 			cur.flattenMerged()
 		}
@@ -338,7 +334,7 @@ func widen(elems []OutElem, recursive bool) ([]OutElem, bool) {
 			order = append(order, k)
 			w := oe
 			w.E.path = intern(cp)
-			merged[k] = w
+			into[k] = w
 			continue
 		}
 		if oe.Steps.len() < cur.Steps.len() {
@@ -346,16 +342,29 @@ func widen(elems []OutElem, recursive bool) ([]OutElem, bool) {
 		}
 		cur.CutNames = unionNames(cur.CutNames, oe.CutNames)
 		cur.Guards, _ = orGuards(cur.Guards, oe.Guards) // not told as one condition: none describes them (nil)
-		merged[k] = cur
+		into[k] = cur
 	}
 	for _, k := range order {
-		m := merged[k]
+		m := into[k]
 		if stands[k] {
 			m.flattenMerged()
 		}
 		out = append(out, m)
 	}
-	return out, len(out) < len(elems)
+	return out, len(out) < len(elems), trimmed
+}
+
+// overMaxOutElems reports whether an output has more elements than it holds. The function values (funccells.go) are not
+// parts of a parameter: they are not counted, or they would make the elements that stand for the parts of a parameter be
+// merged where nothing of the parameter grew.
+func overMaxOutElems(elems []OutElem) bool {
+	n := 0
+	for _, oe := range elems {
+		if !isFuncElem(oe.E) {
+			n++
+		}
+	}
+	return n > maxOutElems
 }
 
 // flattenMerged takes the shape away from an element that stands for parts it does not name: a caller that kept the shape
@@ -467,6 +476,9 @@ func (sum *Summary) signature() string {
 		x.Add("numstop")
 		x.AddInt(c.Param)
 	}
+	if sum.Descends {
+		x.Add("descends")
+	}
 	if sum.SinkInside {
 		x.Add("sinkinside")
 	}
@@ -494,9 +506,8 @@ func (sum *Summary) signature() string {
 // "All of it" for a part below a step that holds a captured value (/cap:) is the element that ends at that step (what
 // widen makes there), never the element of the whole parameter: a read of the whole leaves out what is below such a
 // step (dropCaps), so absorbing it there would lose the flow of what the closure captured.
-// Under a whole that keeps the shape, only the repeated parts go (dropRepeatedParts).
+// Under a whole that keeps the shape, no part goes here (see dropRepeatedParts for what goes when there are too many).
 func absorbWhole(list []OutElem) []OutElem {
-	list = dropRepeatedParts(list)
 	type key struct {
 		param int32
 		mods  string
