@@ -1,5 +1,37 @@
 # Changelog
 
+## [v0.4.2](https://github.com/yagihash/rivus/compare/v0.4.1...v0.4.2) - 2026-12-23
+
+### Features
+- feat(packs): bundle go/chi (more findings for projects that use chi) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1926
+- feat(model): name Go variadic places; fmt.Sscanf writes (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1925
+- feat(output): report checks before the sink as guarded_by (some findings become requires_review) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1927
+- feat(packs): bundle go/echo (more findings for projects that use echo) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1928
+- feat(report): say what leaving out bodies of the project took away by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1920
+- feat(taint): note a dependency call left out over the candidate limit by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1934
+- feat(output): list the functions a stopped run did not finish by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1944
+### Bug Fixes
+- fix(taint): no os.Stderr read-back in the writer (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1931
+- fix(taint): follow captures through Dart dependencies (more Dart findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1914
+- fix(taint): keep a part's flow beside a whole (more findings, 0 rows) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1932
+- fix(taint): no write-back of given function values (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1933
+- fix(taint): follow a Go setter that stores its parameter (more findings; two-step setters, constructors and global pointers still missed) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1915
+- fix(model): apply implementation rows to interface calls (findings change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1936
+- fix(taint): say that a dependency's callback call was not followed by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1941
+- fix(dart): follow objects taken out by getters (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1938
+- fix(taint): keep the parts a recursion returns (findings can increase) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1940
+- fix(taint): say in the note that merged captures can lose flows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1943
+- fix(model): method alias argN skips the receiver (findings change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1948
+- fix(taint): follow writes through pointers held in ...any (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1942
+### Other changes
+- perf(taint): stop redoing per-call work that made the Go analysis quadratic by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1930
+- test(bench): raise rivus-bench to v0.60.0 and record its Dart rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1935
+- chore(scalecmp): raise the Dart heavy baseline to main's counts by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1937
+- test(bench): raise rivus-bench to v0.61.0, read its Dart dependency by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1939
+- ci: show the total work of the self-analysis beside the base's by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1945
+- chore(scalecmp): raise the Dart heavy baseline for recursive returns by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1946
+- ci: compare the heavy shapes with their baseline on pull requests by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1947
+
 ## [v0.4.1](https://github.com/yagihash/rivus/compare/v0.4.0...v0.4.1) - 2026-12-22
 
 ### Features
