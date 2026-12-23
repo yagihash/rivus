@@ -218,7 +218,7 @@ func TestBuiltInHashesStayInTheBinary(t *testing.T) {
 	t.Parallel()
 	const rh, dh = "aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111", "bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222"
 	bin := filepath.Join(t.TempDir(), "rivus")
-	if out, err := exec.Command("go", "build", "-tags", "slowversion", "-ldflags", "-X main.rustSourceHash="+rh+" -X main.dartSourceHash="+dh, "-o", bin, ".").CombinedOutput(); err != nil {
+	if out, err := buildRivus(bin, "-tags", "slowversion", "-ldflags", "-X main.rustSourceHash="+rh+" -X main.dartSourceHash="+dh).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	b, err := os.ReadFile(bin)
@@ -243,7 +243,7 @@ func TestExpectedHashFlag(t *testing.T) {
 	t.Parallel()
 	const rh, dh = "cccc1111cccc1111cccc1111cccc1111cccc1111cccc1111cccc1111cccc1111", "dddd2222dddd2222dddd2222dddd2222dddd2222dddd2222dddd2222dddd2222"
 	bin := filepath.Join(t.TempDir(), "rivus")
-	if out, err := exec.Command("go", "build", "-ldflags", "-X main.rustSourceHash="+rh+" -X main.dartSourceHash="+dh, "-o", bin, ".").CombinedOutput(); err != nil {
+	if out, err := buildRivus(bin, "-ldflags", "-X main.rustSourceHash="+rh+" -X main.dartSourceHash="+dh).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	for lang, want := range map[string]string{"rust": rh, "dart": dh} {

@@ -13,16 +13,21 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/testutil"
+	"github.com/yagihash/rivus/internal/testutil/memguard"
 )
 
 var binary string
 
 func TestMain(m *testing.M) {
+	memguard.Start()
 	dir, err := os.MkdirTemp("", "rivus-cli")
 	if err != nil {
 		panic(err)
 	}
 	binary = filepath.Join(dir, "rivus")
+	if guardOverlay, err = writeGuardOverlay(dir); err != nil {
+		panic(err)
+	}
 	// the graph files go to the cache: not the user's
 	os.Setenv("RIVUS_CACHE_DIR", filepath.Join(dir, "cache"))
 	// the CARGO_HOME of the sandbox (rivus-cargo-*) goes here too, not to ~/Library/Application Support/rivus
@@ -38,7 +43,7 @@ func TestMain(m *testing.M) {
 		}
 		fmt.Fprintf(os.Stderr, "rivus tests: RIVUS_BINARY=%s: judging that binary, not this tree\n", b)
 		binary = b
-	} else if out, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
+	} else if out, err := buildRivus(binary).CombinedOutput(); err != nil {
 		panic(string(out))
 	}
 	useDartExe(dir)

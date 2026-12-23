@@ -31,7 +31,7 @@ func faultBinary(t *testing.T) string {
 			t.Fatal(err)
 		}
 		faultBinaryPath = filepath.Join(dir, "rivus")
-		if out, err := exec.Command("go", "build", "-tags", "irspillfault", "-o", faultBinaryPath, ".").CombinedOutput(); err != nil {
+		if out, err := buildRivus(faultBinaryPath, "-tags", "irspillfault").CombinedOutput(); err != nil {
 			faultBinaryPath = ""
 			t.Logf("%s", out)
 		}
