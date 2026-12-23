@@ -145,8 +145,9 @@ func (s *state) retGlobalAliases() []AliasOut {
 // summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
 // pointer to (a part of) a parameter. Every language gets the results that are (a part of) a package variable (retGlobalAliases).
 // Dart, where every object is held by pointer, gets them all (slotAliasOuts), and the results that are a parameter too (aliasRet); Go
-// gets the parameters that the function itself stores into a field of another (paramStoreAliases) and the steps of the closure
-// values that stand for the object of a parameter (capSummaryAliases); Rust gets the references it hands back (retSummaryAliases)
+// gets the parameters that the function itself stores into a field of another (paramStoreAliases), the results that are held in a
+// field of a parameter (fieldGetterAliases) and the steps of the closure values that stand for the object of a parameter
+// (capSummaryAliases); Rust gets the references it hands back (retSummaryAliases)
 // and reads the cells of a result also through its copies (rustSlotAliases).
 func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	if ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
@@ -154,7 +155,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		if s.eng.prog.HasEnv {
 			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
 		} else {
-			out = append(s.capSummaryAliases(sum), s.paramStoreAliases()...)
+			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases()...), s.fieldGetterAliases()...)
 		}
 		out = append(out, s.retGlobalAliases()...)
 		return boundAliases(out)
@@ -400,7 +401,6 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
 		return nil
 	}
 	dart := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart
-	params := dart || s.eng.prog.HasEnv // Go says the variable that a function returns the address of, and no parameter
 	fns, bindings := s.callees(in)
 	if len(fns) != 1 || fns[0].fn == nil {
 		return nil
@@ -419,7 +419,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
 			out = append(out, Loc{Root{V: a.Global}, a.TPath})
 			continue
 		}
-		if a.Kind != aliasRet || !params {
+		if a.Kind != aliasRet || (!dart && !s.eng.prog.HasEnv && s.rowStandsForBody(in, fns[0].fn)) {
 			continue
 		}
 		if argv == nil {
