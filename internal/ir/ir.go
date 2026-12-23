@@ -744,6 +744,10 @@ type Program struct {
 	// A type in the IR keeps the name the code used; a rule that names the
 	// alias and one that names the type behind it both match.
 	TypeAliases []TypeAlias `json:"type_aliases,omitempty"`
+	// Instances are the names with type arguments that the functions of a Go program use (methods of generic types and
+	// interfaces, types of parameters), for the rows that name them without (model.Rules.ExpandInstances). The Go
+	// extractor runs in the process: they are not part of the stream.
+	Instances []string `json:"-"`
 	// The texts an extractor in another process writes, because the core
 	// cannot ask it for them (see StreamTexts).
 	Texts     []TextGroup `json:"texts,omitempty"`
