@@ -1,0 +1,411 @@
+# The integration modules of OpenTelemetry Go: otelhttp, otelgin and otelgrpc (go.opentelemetry.io/contrib/instrumentation/...):
+# a replacement pack, the rows that stand for their bodies (body_replaced_packages below), so that they are not read. No source
+# and no sink. Hand written rows (origin: human), checked by reading the published source of v0.73.0 (the functions that are
+# gone from it were read in v0.61.0) and with snippets of v0.73.0.
+#
+# How the rows were decided:
+#   - a wrapper gives back what it wraps (handler, transport); the names and the options are pure;
+#   - the labeler keeps its attributes, and the context keeps its values.
+#   - a function given to an option is called (calls); WithFilter and WithGinFilter of otelgin take a list of them: no row says it.
+# A function of the declared packages with no row is guessed (arguments to results, with a note).
+# Get, Head, Post and PostForm of otelhttp (before v0.65) send a request: no sink is declared for them here.
+ruleset: rivus/go/otel-contrib-replace@1
+pack:
+  name: otel-contrib-replace
+  lang: go
+  dependencies:
+    - go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+    - go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin
+    - go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc
+
+body_replaced_packages:
+  - package: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/...
+    reason: "the rows of go-otel-contrib-replace.yaml stand for the OpenTelemetry integration modules"
+  - package: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin/...
+    reason: "the rows of go-otel-contrib-replace.yaml stand for the OpenTelemetry integration modules"
+  - package: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/...
+    reason: "the rows of go-otel-contrib-replace.yaml stand for the OpenTelemetry integration modules"
+
+verified_versions:
+  - package: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+    versions: ">=0.61.0 <0.74.0"
+    checked_with: v0.73.0
+    checked: 2026-12-23
+  - package: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin
+    versions: ">=0.70.0 <0.74.0"
+    checked_with: v0.73.0
+    checked: 2026-12-23
+  - package: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc
+    versions: ">=0.60.0 <0.74.0"
+    checked_with: v0.73.0
+    checked: 2026-12-23
+
+propagators:
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewHandler
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the handler (arg0) in a span; the operation goes to the telemetry backend"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.RouteMiddleware
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the handler (arg0), with its route told to the span"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithRouteTag
+    flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "the handler (arg1), with the route told to the span (before v0.65)"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewMiddleware
+    pure: true
+    origin: human
+    rationale: "a function that wraps a handler: holds the operation and the options only"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewTransport
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the transport (arg0) in a span"
+  - symbol: (*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Transport).RoundTrip
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the response to the request (arg0), as the RoundTrip of net/http (before v0.73)"
+  - symbol: (*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Labeler).Add
+    flows: [{from: arg0, to: recv}]
+    origin: human
+    rationale: "kept in the labeler, which Get gives back"
+  - symbol: (*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Labeler).Get
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes that were added"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithLabeler
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "ctx (arg0) with the labeler (arg1) in it"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithClientLabeler
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "ctx (arg0) with the labeler (arg1) in it"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.LabelerFromContext
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the labeler that ctx (arg0) holds"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ClientLabelerFromContext
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the labeler that ctx (arg0) holds"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithStartTime
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "ctx (arg0) with a time in it"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.StartTimeFromContext
+    pure: true
+    origin: human
+    rationale: "a time"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Get
+    flows: [{from: arg1, to: result0}]
+    origin: human
+    rationale: "sends the request; the response is that of the URL and of what is sent, as in net/http (before v0.65)"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Head
+    flows: [{from: arg1, to: result0}]
+    origin: human
+    rationale: "sends the request; the response is that of the URL and of what is sent, as in net/http (before v0.65)"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Post
+    flows: [{from: arg1, to: result0}, {from: arg3, to: result0}]
+    origin: human
+    rationale: "sends the request; the response is that of the URL and of what is sent, as in net/http (before v0.65)"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.PostForm
+    flows: [{from: arg1, to: result0}, {from: arg2, to: result0}]
+    origin: human
+    rationale: "sends the request; the response is that of the URL and of what is sent, as in net/http (before v0.65)"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Version
+    pure: true
+    origin: human
+    rationale: "a fixed text"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Version
+    pure: true
+    origin: human
+    rationale: "a fixed text"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMessageEvents
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMeterProvider
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPropagators
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpoint
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithRouteTracking
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithServerName
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanOptions
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithTracerProvider
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithFilter
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanNameFormatter
+    pure: true
+    calls: [{fn: arg0, params: 2, with: [{param: 0, from: none}, {param: 1, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMetricAttributesFn
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpointFn
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithClientTrace
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithFilter
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinFilter
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMeterProvider
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithPropagators
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanStartOptions
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithTracerProvider
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanNameFormatter
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMetricAttributeFn
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinMetricAttributeFn
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMessageEvents
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMeterProvider
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributes
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithNonErrorCodes
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPropagators
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpoint
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanAttributes
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanKind
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanOptions
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithTracerProvider
+    pure: true
+    origin: human
+    rationale: "an option of the instrumentation: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithFilter
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithInterceptorFilter
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpointFn
+    pure: true
+    calls: [{fn: arg0, params: 2, with: [{param: 0, from: none}, {param: 1, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributesFn
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.All
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Any
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.None
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Not
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Header
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.HeaderContains
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Hostname
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Method
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Methods
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Path
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.PathPrefix
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Query
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.QueryContains
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.All
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Any
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.None
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Not
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.FullMethodName
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.HealthCheck
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodName
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodPrefix
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServiceName
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServicePrefix
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.Middleware
+    pure: true
+    origin: human
+    rationale: "a middleware: holds the service and the options only; the handlers of gin are called by gin"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.HTML
+    pure: true
+    origin: human
+    rationale: "writes the page as c.HTML of gin does (html/template escapes the data); nothing comes back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewServerHandler
+    pure: true
+    origin: human
+    rationale: "a handler of statistics: calls no code of the program but the options"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewClientHandler
+    pure: true
+    origin: human
+    rationale: "a handler of statistics: calls no code of the program but the options"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryClientInterceptor
+    pure: true
+    origin: human
+    rationale: "an interceptor, given to grpc: holds the options only (before v0.67)"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryServerInterceptor
+    pure: true
+    origin: human
+    rationale: "an interceptor, given to grpc: holds the options only (before v0.67)"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamClientInterceptor
+    pure: true
+    origin: human
+    rationale: "an interceptor, given to grpc: holds the options only (before v0.67)"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamServerInterceptor
+    pure: true
+    origin: human
+    rationale: "an interceptor, given to grpc: holds the options only (before v0.67)"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Inject
+    flows: [{from: arg0, to: arg1}]
+    origin: human
+    rationale: "the baggage of ctx (arg0) is written to the metadata (arg1) (before v0.67)"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Extract
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}]
+    origin: human
+    rationale: "the baggage of the metadata (arg1) (before v0.67)"
