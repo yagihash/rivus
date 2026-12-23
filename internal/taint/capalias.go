@@ -17,7 +17,10 @@ import (
 // for a closure that it makes itself, so the write that a call of the value makes is written to the argument as well.
 //
 // The step names the closure and the place of the captured value, not the call: two calls of the function with different
-// arguments share it, as the turns of a loop that make a closure do (capcells.go).
+// arguments share it, as the turns of a loop that make a closure do (capcells.go). The closure value that a call hands back is
+// told apart by its cell (capOfCall): what is called through that value (or a copy of it: copyOrigin) is written to the arguments of
+// that call only. Where the value has moved on (a φ, a list, a field) there is no entry, and it is written to the arguments of
+// every call.
 
 // aliasCap is the Kind of an AliasOut that says that the step Path (a capSeg) of the closure values of the function stands for the
 // object of the parameter Param, below TPath.
@@ -28,7 +31,9 @@ const aliasCap = "cap"
 // variable that holds it. The caller has no such variable, so it makes one up (capCell).
 const aliasCapCell = "capcell"
 
-// capSummaryAliases are the steps of the closure values of this function that stand for the object of a parameter (Go).
+// capSummaryAliases are the steps of the closure values of this function that stand for the object of a parameter (Go, Dart).
+// In Dart only the closures that a result holds: a closure that is only stored in an object of the caller (init()) would be
+// written to every argument that any call of the method gave, as every object is held by pointer.
 //
 // The count has no bound here, but summaryAliases cuts the list to maxAliasOuts (boundAliases), as for every language: a step
 // names a place where a closure is made in this function, and an entry is made for each place the step's closure values may
@@ -37,11 +42,11 @@ const aliasCapCell = "capcell"
 // with the paths that a pointer can reach. The cut drops the entries at the end of the sort order, and the closure values of
 // those steps lose their writes in the callers: a missed flow, not an extra one.
 func (s *state) capSummaryAliases(sum *Summary) []AliasOut {
-	if len(s.capAlias) == 0 || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || s.eng.prog.HasEnv {
+	if len(s.capAlias) == 0 || (s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart) {
 		return nil
 	}
 	var out []AliasOut
-	escaped := capsInSummary(sum)
+	escaped := capsInSummary(sum, ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart)
 	for seg, ts := range s.capAlias {
 		if !escaped[capBaseOfSeg(seg)] {
 			continue
@@ -62,18 +67,66 @@ func (s *state) capSummaryAliases(sum *Summary) []AliasOut {
 	return out
 }
 
-// capCell is the variable that the step seg stands for when the summary of a callee says aliasCapCell: a value of its own for each step, made
-// once, so that what is written below it (capMirror) is written to what it holds a pointer to (ptrAlias).
-func (s *state) capCell(seg string) Loc {
-	v := s.capCells[seg]
-	if v == nil {
-		v = &sg.Value{Kind: sg.KResult, Func: s.fn, Name: "capcell"}
-		if s.capCells == nil {
-			s.capCells = map[string]*sg.Value{}
+// addCalleeCapAlias records what a call of the function says of the step seg: for the whole function (capAlias), and for
+// each closure value that the call hands back (capOfCall).
+func (s *state) addCalleeCapAlias(in *sg.Instr, seg string, t Loc) bool {
+	changed := s.addCapAlias(seg, t)
+	for _, d := range in.Dsts {
+		if d.Class != ir.ClassFunc {
+			continue
 		}
-		s.capCells[seg] = v
+		k := Loc{own(d), seg}
+		if s.capOfCall[k] == nil {
+			if s.capOfCall == nil {
+				s.capOfCall = map[Loc]map[Loc]struct{}{}
+			}
+			s.capOfCall[k] = map[Loc]struct{}{}
+		}
+		if _, ok := s.capOfCall[k][t]; !ok {
+			s.capOfCall[k][t] = struct{}{}
+			changed = true
+		}
+	}
+	return changed
+}
+
+// capCellsOf are the variables that the step seg stands for when the summary of the function that in calls says aliasCapCell: one
+// for each closure value that the call hands back, so that the arguments of two calls are not mixed in one variable, and one for
+// the step when it hands back none. Each is a value of its own, made once, so that what is written below it (capMirror) is
+// written to what it holds a pointer to (ptrAlias).
+func (s *state) capCellsOf(in *sg.Instr, seg string) []Loc {
+	var out []Loc
+	for _, d := range in.Dsts {
+		if d.Class == ir.ClassFunc {
+			out = append(out, s.capCell(d, seg))
+		}
+	}
+	if len(out) == 0 {
+		out = append(out, s.capCell(nil, seg))
+	}
+	return out
+}
+
+func (s *state) capCell(closure *sg.Value, seg string) Loc {
+	k := capCellKey{closure, seg}
+	v := s.capCells[k]
+	if v == nil {
+		// named apart from the other cells, so that the order of the roots (cmpRootValue) does not depend on the run
+		v = &sg.Value{Kind: sg.KResult, Func: s.fn, Name: "capcell " + seg}
+		if closure != nil {
+			v.Name, v.Index = v.Name+" "+closure.Name, closure.Index
+		}
+		if s.capCells == nil {
+			s.capCells = map[capCellKey]*sg.Value{}
+		}
+		s.capCells[k] = v
 	}
 	return Loc{own(v), ""}
+}
+
+type capCellKey struct {
+	closure *sg.Value
+	seg     string
 }
 
 // capBaseOfSeg is the closure part ("cap:<hash>") of a step of a captured value ("cap:<hash>:<i>").
@@ -90,7 +143,7 @@ func capBaseOfSeg(seg string) string {
 // (the result, a parameter, a package variable: each an output). So the alias of a closure that the summary does not
 // mention is read by no caller, and it is not said: it would only make the callers be analysed again for nothing, as the
 // closures of a ring of functions that hand each other closures reach one more function in each round.
-func capsInSummary(sum *Summary) map[string]bool {
+func capsInSummary(sum *Summary, resultsOnly bool) map[string]bool {
 	seen := map[string]bool{}
 	note := func(p string) {
 		for i := 0; i+5 <= len(p); i++ {
@@ -105,12 +158,18 @@ func capsInSummary(sum *Summary) map[string]bool {
 		}
 	}
 	for _, o := range sum.Outputs {
+		if resultsOnly && o.Kind != OutResult {
+			continue
+		}
 		note(o.Path)
 		for _, oe := range o.Elems {
 			note(oe.E.Path())
 		}
 	}
 	for _, k := range sum.Sinks {
+		if resultsOnly {
+			break
+		}
 		note(k.Elem.Path())
 	}
 	return seen
