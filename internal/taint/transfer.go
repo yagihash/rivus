@@ -237,7 +237,7 @@ func (s *state) transfer(in *sg.Instr) {
 		field := in.IR.Field
 		s.fieldSources(in, base, field)
 		s.noteElemPtrStore(in)
-		s.storeAlias(in, suffix(base, field), in.Args[1], s.aliasSuffix(in.Args[0], field))
+		s.storeAlias(in, suffix(s.writeLocs(in.Args[0]), field), in.Args[1], s.aliasSuffix(in.Args[0], field))
 
 	case ir.OpAddrOf:
 		if in.IR.Global != "" || len(in.IR.Path) == 0 || in.IR.Path[0].Kind != ir.StepField {
@@ -284,7 +284,7 @@ func (s *state) transfer(in *sg.Instr) {
 		if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 			defer s.seqFor(in, true)() // a Dart collection that is written to, and a `yield` (seqmark.go)
 		}
-		base := s.locs(in.Args[0])
+		base := s.writeLocs(in.Args[0])
 		if in.IR.Keyed {
 			for _, l := range base {
 				s.put(Loc{l.Root, pathJoin(l.Path, "[k]")}, s.flatten(s.locs(in.Args[1])), s.whyFn(in, "map key"))
@@ -298,7 +298,7 @@ func (s *state) transfer(in *sg.Instr) {
 		s.store(in, dst, in.Args[2], "", nil)
 
 	case ir.OpStore:
-		s.storeAlias(in, s.locs(in.Args[0]), in.Args[1], s.ptrAliasLocs(in.Args[0]))
+		s.storeAlias(in, s.writeLocs(in.Args[0]), in.Args[1], s.writeAlias(in.Args[0]))
 	case ir.OpGlobalStore:
 		s.store(in, s.locs(s.eng.prog.Global(in.IR.Global)), in.Args[0], "", nil)
 
@@ -477,7 +477,7 @@ func (s *state) storeAlias(in *sg.Instr, addr []Loc, val *sg.Value, alias map[Lo
 
 // aliasSuffix is ptrAliasLocs(v) below a field.
 func (s *state) aliasSuffix(v *sg.Value, field string) map[Loc]bool {
-	al := s.ptrAliasLocs(v)
+	al := s.writeAlias(v)
 	if al == nil {
 		return nil
 	}

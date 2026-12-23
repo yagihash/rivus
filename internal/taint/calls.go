@@ -250,13 +250,11 @@ func (s *state) callBody(cc *callCtx) {
 						continue
 					}
 					v := sc.args[i]
-					dsts := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)
+					dsts := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
+					dsts = append(dsts, s.loadedPointees(v)...)
 					// variadic destinations: the pointers are the elements of
 					// the slice the call was given (rows.Scan(&a, &b))
-					for _, e := range s.variadicElems(v) {
-						dsts = append(dsts, s.locs(e)...)
-						dsts = append(dsts, s.pointeeOfInterface(e)...)
-					}
+					dsts = append(dsts, s.sliceElemDests(v)...)
 					for _, d := range dsts {
 						for _, l := range site.Labels {
 							s.add(d, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))
@@ -656,7 +654,7 @@ func (s *state) pointeeOfInterface(v *sg.Value) []Loc {
 		switch in.IR.Operator {
 		case "make_interface":
 			if pointerLike(in.Args[0]) {
-				out = append(out, s.locs(in.Args[0])...)
+				out = append(out, s.writeLocs(in.Args[0])...)
 			}
 			return out
 		case "change_interface":
