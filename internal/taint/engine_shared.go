@@ -10,11 +10,12 @@ import (
 )
 
 // The limits that stop the analysis of a function (Engine.degraded is a set of them). The work
-// limit is the same on any machine; the two time limits are clocks.
+// limit is the same on any machine; the other limits depend on the machine.
 const (
 	degBudget      uint8 = 1 << iota // Options.Budget: the number of elements added
 	degFuncTimeout                   // Options.FuncTimeout: the time of one function
 	degRunTimeout                    // Options.Timeout: the time of the whole run
+	degMemoryStop                    // Options.MemoryStop: the memory of the run
 )
 
 // degradedDetail is the text of the uncertainty of a function that a limit stopped. A clock is
@@ -25,6 +26,8 @@ func degradedDetail(why uint8, o Options) string {
 		return "func_timeout: the analysis of this function used up its time (" + o.FuncTimeout.String() + ", -func-timeout) or the time that its repeated analyses may use; its summary may miss flows, and which flows depends on the load of the machine: the same run on a quieter one may find more"
 	case why&degRunTimeout != 0:
 		return "run_timeout: the time limit of the whole run (-timeout) was reached while this function was analysed; its summary may miss flows, and which flows depends on the load of the machine"
+	case why&degMemoryStop != 0:
+		return "memory_stop: the memory limit of the run (-stop-memory) was reached while this function was analysed; its summary may miss flows, and which flows depends on the machine"
 	}
 	return "budget: the analysis of this function added more than " + itoa(o.Budget) + " elements (the work limit); its summary may miss flows (the same on any machine)"
 }

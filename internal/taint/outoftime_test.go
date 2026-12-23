@@ -17,13 +17,13 @@ func TestOutOfTime(t *testing.T) {
 			t.Fatal("a state with no limit stopped")
 		}
 	}
-	future := &state{limit: time.Now().Add(time.Hour)}
+	future := &state{eng: &Engine{}, limit: time.Now().Add(time.Hour)}
 	for i := 0; i < 4*clockEvery; i++ {
 		if future.outOfTime() {
 			t.Fatal("a state before its limit stopped")
 		}
 	}
-	past := &state{limit: time.Now().Add(-time.Second)}
+	past := &state{eng: &Engine{}, limit: time.Now().Add(-time.Second)}
 	looks := 0
 	for !past.outOfTime() {
 		if looks++; looks > clockEvery {

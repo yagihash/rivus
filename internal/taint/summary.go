@@ -142,6 +142,7 @@ type CharStop struct {
 
 // summarize turns the final state of the analysis into a summary.
 func (s *state) summarize() *Summary {
+	s.startSummary()
 	sum := &Summary{Func: s.eng.funcID(s.fn), Descends: s.descends || s.eng.usingResults[s.fn]}
 
 	roots := make([]Root, 0, len(s.cells))
@@ -187,6 +188,9 @@ func (s *state) summarize() *Summary {
 		}
 		cm := s.cells[r]
 		for _, p := range s.pathsOf(r, cm) {
+			if s.summaryStops() {
+				break
+			}
 			var elems []OutElem
 			for _, e := range s.producedElemsOf(r, p, cm[p]) {
 				if kind == OutParam && p == "" && (e == ParamElem(idx, "") || e == ParamElem(idx, "").WithChar(true)) {
@@ -208,6 +212,9 @@ func (s *state) summarize() *Summary {
 				if s.fn.Dep && isFuncElem(e) {
 					// the function values of the project are not carried through the summaries of dependencies (funccells.go)
 					continue
+				}
+				if s.summaryStops() {
+					break // what was made so far is published, and the function says that it was cut
 				}
 				gs, over := s.guardsOfChain(Loc{r, p}, e)
 				if over {

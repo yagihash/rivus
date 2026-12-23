@@ -23,9 +23,12 @@ func jitter(i int) {
 // work limit is the same on any machine and is not recorded; a clock is, for the stats count it (func_timeouts,
 // run_timeouts, load_dependent) as a stop of fn, as the stop of the first analysis is.
 func (e *Engine) noteClockSkip(fn *sg.Func, by uint8) {
-	by &= degFuncTimeout | degRunTimeout
+	by &= degClocks
 	if by == 0 {
 		return
+	}
+	if by&degMemoryStop != 0 {
+		e.memoryCut.Store(true)
 	}
 	e.specMu.Lock()
 	defer e.specMu.Unlock()

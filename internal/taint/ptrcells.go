@@ -235,7 +235,7 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 		}
 		for _, d := range s.slotsOf(in) {
 			for _, src := range srcs {
-				if steps++; steps%aliasCheckEvery == 0 && time.Now().After(limit) {
+				if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
 					return changed, false
 				}
 				if s.addCopy(d, src) {
@@ -251,7 +251,7 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 			for _, a := range args[:2] {
 				for _, src := range suffix(s.locs(a), "[]") {
 					for t := range s.ptrAlias[src] {
-						if steps++; steps%aliasCheckEvery == 0 && time.Now().After(limit) {
+						if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
 							return changed, false
 						}
 						if s.addAlias(dst, t) {
@@ -269,7 +269,7 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 		}
 		for _, slot := range s.slotsOf(in) {
 			for _, t := range targets {
-				if steps++; steps%aliasCheckEvery == 0 && time.Now().After(limit) {
+				if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
 					return changed, false
 				}
 				if s.addAlias(slot, t) {
@@ -289,7 +289,7 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 			var dsts []Loc
 			for _, src := range srcs {
 				for slot, ts := range s.ptrAlias {
-					if steps++; steps%aliasCheckEvery == 0 && time.Now().After(limit) {
+					if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
 						return changed, false
 					}
 					if slot.Root != src.Root || !pathHasPrefix(slot.Path, src.Path) {
@@ -301,7 +301,7 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 					for _, d := range dsts {
 						nk := Loc{d.Root, d.Path + slot.Path[len(src.Path):]}
 						for t := range ts {
-							if steps++; steps%aliasCheckEvery == 0 && time.Now().After(limit) {
+							if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
 								return changed, false
 							}
 							if s.addAlias(nk, t) {

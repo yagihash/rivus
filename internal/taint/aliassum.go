@@ -251,7 +251,7 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 					continue
 				}
 				for _, sl := range slots {
-					if steps++; steps%aliasCheckEvery == 0 && time.Now().After(limit) {
+					if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
 						return changed, false
 					}
 					if s.addAlias(sl, Loc{t.Root, t.Path + a.TPath}) {

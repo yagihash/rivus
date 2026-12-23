@@ -183,7 +183,7 @@ func (e *Engine) collect(st Stats) *Result {
 		why[fn] = d
 	}
 	for fn, by := range e.clockSkips {
-		if e.degraded[fn]&(degFuncTimeout|degRunTimeout) == 0 {
+		if e.degraded[fn]&degClocks == 0 {
 			why[fn] = by
 		}
 	}

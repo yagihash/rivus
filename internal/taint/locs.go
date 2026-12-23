@@ -82,7 +82,7 @@ func (s *state) prepareLocs(limit time.Time) bool {
 			break
 		}
 		for _, v := range vals {
-			if time.Now().After(limit) {
+			if s.after(limit) {
 				ok = false
 				break
 			}
