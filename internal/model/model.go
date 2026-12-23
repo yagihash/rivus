@@ -13,7 +13,7 @@ package model
 // Source kinds.
 const (
 	KindCallResult = "call_result" // the result of calling Symbol
-	KindParamType  = "param_type"  // every parameter whose type is Type, and what an `await for` receives of that type
+	KindParamType  = "param_type"  // every parameter whose type is Type, and what is received of that type from a stream (`await for`, `first`)
 	KindField      = "field"       // reads of the struct field Field ("pkg.Type.*": any field of the type)
 	// KindCallbackParam: the parameters From..To of the function that a call of Symbol is given as its operand
 	// Operand (a handler that a router calls: the parameters of the path).

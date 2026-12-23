@@ -683,13 +683,35 @@ class FnLower {
 
   /// The type of what a `Stream` gives, when the static type [t] is one.
   static DartType? _streamElement(DartType? t) {
-    if (t is! InterfaceType) return null;
-    for (final s in [t, ...t.allSupertypes]) {
+    final stream = _bounded(t);
+    if (stream is! InterfaceType) return null;
+    for (final s in [stream, ...stream.allSupertypes]) {
       if (s.element.name == 'Stream' && s.element.library.uri.toString() == 'dart:async' && s.typeArguments.length == 1) {
         return s.typeArguments.first;
       }
     }
     return null;
+  }
+
+  /// [t], or for a type parameter its bound: what a value of the type is known to be.
+  static DartType? _bounded(DartType? t) {
+    while (t is TypeParameterType) {
+      t = t.bound;
+    }
+    return t;
+  }
+
+  /// The members of `Stream` that hand out what the stream gives: one element, or a collection of all of them.
+  static const _elementMembers = {'first', 'last', 'single', 'firstWhere', 'lastWhere', 'singleWhere', 'elementAt', 'reduce', 'toList', 'toSet'};
+
+  /// The type of the value that a use of the member [member] of a receiver of the static type [receiver] receives from a
+  /// stream, for the rules that name a type of value (`param_type`); null when it is not such a member of `Stream`.
+  static InterfaceType? receivedByMember(ExecutableElement member, DartType? receiver) {
+    final decl = member.enclosingElement;
+    if (decl is! InterfaceElement || decl.name != 'Stream' || decl.library.uri.toString() != 'dart:async') return null;
+    if (!_elementMembers.contains(member.name)) return null;
+    final t = _bounded(_streamElement(receiver));
+    return t is InterfaceType ? t : null;
   }
 
   /// [over] is the expression that is looped over, when it is known (for the call that the loop makes on it, see [_iterationCall]).
@@ -715,8 +737,8 @@ class FnLower {
     out.locals[ok] = Local('', 'dart:core#bool', 'bool');
     // the type of what an `await for` receives, for the rules that name a type of value (`param_type`): the loop variable is a local,
     // not a parameter. The declared type of the variable where the stream does not say (a `Stream<dynamic>`)
-    var received = isAwait ? _streamElement(over?.staticType) : null;
-    if (received is! InterfaceType) received = isAwait ? declared : null;
+    var received = isAwait ? _bounded(_streamElement(over?.staticType)) : null;
+    if (received is! InterfaceType) received = isAwait ? _bounded(declared) : null;
     emit('call', dsts: [ok, k, v], args: [it], at: at, more: {
       'callee': {'kind': 'static', 'symbol': 'iter.next'},
       if (isAwait) 'await': true,
