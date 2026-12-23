@@ -92,3 +92,103 @@ func StoredF() {
 	g(lib.Source())
 	lib.SinkAny(a.Last)
 }
+
+// The earlier closure that the new one calls is read from package state, or handed back by a getter.
+var regs = map[string]Fn{}
+
+var reg struct{ f Fn }
+
+var kept Fn
+
+func getKept() Fn { return kept }
+
+func wrapRegs(s *St) Fn {
+	p := regs["x"]
+	return func(v string) {
+		s.Last = v
+		if p != nil {
+			p(v)
+		}
+	}
+}
+
+func RegMapF() {
+	a, b := &St{}, &St{}
+	regs["x"] = wrapRegs(a)
+	g := wrapRegs(b)
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}
+
+func wrapReg(s *St) Fn {
+	p := reg.f
+	return func(v string) {
+		s.Last = v
+		if p != nil {
+			p(v)
+		}
+	}
+}
+
+func RegStructF() {
+	a, b := &St{}, &St{}
+	reg.f = wrapReg(a)
+	g := wrapReg(b)
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}
+
+func wrapGot(s *St) Fn {
+	p := getKept()
+	return func(v string) {
+		s.Last = v
+		if p != nil {
+			p(v)
+		}
+	}
+}
+
+func GetterF() {
+	a, b := &St{}, &St{}
+	kept = wrapGot(a)
+	g := wrapGot(b)
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}
+
+func wrapKept(s *St) Fn { return wrap(getKept(), s) }
+
+func GetterArgF() {
+	a, b := &St{}, &St{}
+	kept = wrapKept(a)
+	g := wrapKept(b)
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}
+
+// The getter is called through a function value and through an interface.
+type getter interface{ get() Fn }
+
+type keptGetter struct{}
+
+func (keptGetter) get() Fn { return kept }
+
+func wrapValue(s *St, get func() Fn) Fn { return wrap(get(), s) }
+
+func GetterValueF() {
+	a, b := &St{}, &St{}
+	kept = wrapValue(a, getKept)
+	g := wrapValue(b, getKept)
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}
+
+func wrapIface(s *St, h getter) Fn { return wrap(h.get(), s) }
+
+func GetterIfaceF() {
+	a, b := &St{}, &St{}
+	kept = wrapIface(a, keptGetter{})
+	g := wrapIface(b, keptGetter{})
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}

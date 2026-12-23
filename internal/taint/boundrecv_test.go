@@ -30,7 +30,8 @@ func TestWriteThroughCapturedObjectIsReadFromTheOriginal(t *testing.T) {
 			t.Errorf("%s: a flow that is not there is reported", n)
 		}
 	}
-	for _, n := range []string{"SameF", "ArgF", "RetF", "RetClosureF", "RetTwiceF", "RetFieldF", "HolderF", "SliceF", "TableF", "PassThroughF", "WrapTwiceF", "HeldF", "StoredF"} {
+	for _, n := range []string{"SameF", "ArgF", "RetF", "RetClosureF", "RetTwiceF", "RetFieldF", "HolderF", "SliceF", "TableF", "PassThroughF", "WrapTwiceF", "HeldF", "StoredF",
+		"RegMapF", "RegStructF", "GetterF", "GetterArgF", "GetterValueF", "GetterIfaceF"} {
 		if !found[n] {
 			t.Errorf("%s: no finding (found: %v)", n, names)
 		}

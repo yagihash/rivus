@@ -18,16 +18,57 @@ type freshKey struct {
 }
 
 // handsOnlyMade reports whether the i-th result of fn is always a closure that fn makes, or that a function of this kind
-// that it calls makes: not a parameter, what is read from a parameter or a package variable, or what a call that is not
-// read hands back.
+// that it calls makes, and whether no closure made on the way can capture one from outside (readsOutside): not a parameter,
+// what is read from a parameter or a package variable, or what a call that is not read hands back.
 func (e *Engine) handsOnlyMade(fn *sg.Func, i int) bool {
 	k := freshKey{fn, i}
 	if r, ok := e.capFresh.Load(k); ok {
 		return r.(bool)
 	}
-	r := onlyMade(fn, i, map[freshKey]bool{})
+	r := !readsOutside(fn, map[*sg.Func]bool{}) && onlyMade(fn, i, map[freshKey]bool{})
 	e.capFresh.Store(k, r)
 	return r
+}
+
+// readsOutside reports whether fn, or a function that it calls statically and that has a body, can get hold of a value that
+// is neither made here nor given by an argument: it reads a package variable or a variable it captured, or it makes a call
+// that is not read (a getter by a function value or an interface, a function with no body) with a result that may be, or hold,
+// a function. A closure that fn makes can capture such a value, so the value of one call may hold the closure of another.
+func readsOutside(fn *sg.Func, seen map[*sg.Func]bool) bool {
+	if seen[fn] {
+		return false
+	}
+	seen[fn] = true
+	for _, b := range fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op == ir.OpGlobalLoad {
+				return true
+			}
+			for _, a := range in.Args {
+				if a != nil && (a.Kind == sg.KGlobal || a.Kind == sg.KFreeVar) {
+					return true
+				}
+			}
+			// a builtin hands back nothing but what its arguments hold
+			if in.Op != ir.OpCall || in.Callee != nil && strings.HasPrefix(in.Callee.Symbol, "builtin.") {
+				continue
+			}
+			if in.Static != nil && len(in.Static.Blocks) > 0 {
+				if readsOutside(in.Static, seen) {
+					return true
+				}
+				continue
+			}
+			for _, d := range in.Dsts {
+				switch d.Class {
+				case ir.ClassBool, ir.ClassString, ir.ClassNumber:
+				default:
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // onlyMade is handsOnlyMade without the memo. A result that is asked for again while it is being decided (a recursion) adds
@@ -41,10 +82,6 @@ func onlyMade(fn *sg.Func, i int, asked map[freshKey]bool) bool {
 	var rets []*sg.Value
 	for _, b := range fn.Blocks {
 		for _, in := range b.Instrs {
-			// a function read from a package variable may be captured by a closure that fn makes, which hands it on
-			if in.Op == ir.OpGlobalLoad && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassFunc {
-				return false
-			}
 			if in.Op == sg.OpReturn && i < len(in.Args) {
 				rets = append(rets, in.Args[i])
 			}
