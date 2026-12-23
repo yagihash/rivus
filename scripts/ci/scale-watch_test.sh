@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Checks scripts/ci/scale-watch.sh: it does not run outside a push (and says so), it measures and writes scale.json when it runs, two runs have the same counts of
+# Checks scripts/ci/scale-watch.sh: it does not run outside a push (and says so), it measures and writes scale.json when it runs, a pull request (through
+# bench-scale.sh) compares the heavy shapes alone, two runs have the same counts of
 # work, and the gate fails (exit 1, with the files written) on a shape that grows by the square. Usage: scripts/ci/scale-watch_test.sh
 source "$(dirname "$0")/lib.sh"
 t=$(mktemp -d "$TMP_DIR/scale-watch-test.XXXXXX")
@@ -61,6 +62,20 @@ grep -q 'heavy-closures closures=20: adds_total' "$t/g/scale.md" || die "scale.m
 # in CI the failed gate is kept for Pages (bench-scale.sh succeeds), and each failure is an annotation
 out=$(SCALE_HEAVY_BASELINE="$t/low.json" SCALE_CONFIG="$t/ok.json" scripts/ci/bench-scale.sh go "$t/k" 2>/dev/null) || die "bench-scale.sh failed on a failed gate"
 grep -q '^::error title=Scale watch::heavy-closures closures=20: adds_total ' <<<"$out" || die "no annotation: $out"
+# in a pull request only the heavy shapes are compared: at the baseline it passes, a count above it fails and says which count and how to rewrite the baseline
+pr() { env -u GITHUB_STEP_SUMMARY GITHUB_EVENT_NAME=pull_request scripts/ci/bench-scale.sh "$@"; }
+pr go "$t/l" >"$t/l.log" 2>&1 || die "a pull request at the baseline failed: $(cat "$t/l.log")"
+[ -s "$t/l/scale-heavy.json" ] && [ ! -e "$t/l/scale.json" ] || die "a pull request did not measure the heavy shapes alone"
+status=0
+SCALE_HEAVY_BASELINE="$t/low.json" pr go "$t/m" >"$t/m.log" 2>&1 || status=$?
+[ "$status" -ne 0 ] || die "a pull request above the baseline passed"
+grep -q '^::error title=Heavy shapes::heavy-closures closures=20: adds_total .* → ' "$t/m.log" || die "no annotation: $(cat "$t/m.log")"
+grep -qF -- "-config $t/heavy.json -steps 2 -baseline $t/low.json -write-baseline" "$t/m.log" || die "no command to rewrite the baseline: $(cat "$t/m.log")"
+# a count below the baseline does not fail, and says how to rewrite it
+jq '.shapes["heavy-closures"]["20"].adds_total += 1' "$t/base.json" > "$t/high.json"
+SCALE_HEAVY_BASELINE="$t/high.json" pr go "$t/n" >"$t/n.log" 2>&1 || die "a pull request below the baseline failed: $(cat "$t/n.log")"
+grep -q 'adds_total .* is below the baseline' "$t/n.log" && grep -qF -- '-write-baseline' "$t/n.log" || die "no note below the baseline: $(cat "$t/n.log")"
+(unset SCALE_HEAVY_CONFIG SCALE_HEAVY_BASELINE; pr rust "$t/o") >"$t/o.log" 2>&1 && [ ! -e "$t/o" ] || die "rust in a pull request has nothing to compare: $(cat "$t/o.log")"
 unset SCALE_HEAVY_CONFIG SCALE_HEAVY_BASELINE
 # a config with no shape measures nothing: it fails
 echo '{"defaults": {}, "shapes": []}' > "$t/empty.json"

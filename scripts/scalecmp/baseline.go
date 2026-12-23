@@ -168,6 +168,12 @@ func comma(i, n int) string {
 	return ","
 }
 
+// writeRewriteHint says how to take the baseline again. It follows a comparison that found a count above or below it.
+func writeRewriteHint(w io.Writer, config, baseline string) {
+	fmt.Fprintf(w, "\nIf the change of the counts is meant, rewrite the baseline on a build of this commit, commit it with the change and say why a number went up (scripts/scalecmp/doc.go; Dart needs RIVUS_DART_EXTRACTOR of the same source):\n\n"+
+		"    go build -o rivus ./cmd/rivus\n    go run ./scripts/scalecmp -rivus ./rivus -config %s -steps 2 -baseline %s -write-baseline\n", config, baseline)
+}
+
 // writeBaselineMarkdown writes the report of a comparison with a baseline: what failed, then the counts and clocks.
 func writeBaselineMarkdown(w io.Writer, rep *Report, notes []string) {
 	status := "ok"

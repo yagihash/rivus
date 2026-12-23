@@ -1114,10 +1114,10 @@ jobs:
           msg="the upload of the measurement failed in $ARTIFACT_JOB: scripts/bench/from-ci.sh cannot read this run's numbers; run the failed jobs again (gh run rerun --failed) if you need them"
           echo "::warning title=Keep the measurement for Pages::$msg"
           echo "$msg" >> "$GITHUB_STEP_SUMMARY"
-      # main (push) only: the scale watch of the language (scripts/ci/bench-scale.sh), here because this job has the toolchain and the extractor of the language and pages.yml
-      # has none. A gate that fails does not fail the step (the report is kept, and pages.yml fails after it publishes); anything that could not be measured does. In the job that has `flow`.
+      # The scale watch of the language (scripts/ci/bench-scale.sh; a pull request compares the heavy shapes with their baseline only), here because this job has the toolchain and the extractor of the language and pages.yml
+      # has none. On main, a gate that fails does not fail the step (the report is kept, and pages.yml fails after it publishes); anything that could not be measured does. In the job that has `flow`.
       - name: Scale watch
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.flow && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.flow && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
         run: scripts/ci/bench-scale.sh "$LANG_SCALE" scale-out
         env:
           LANG_SCALE: ${{ matrix.lang }}
