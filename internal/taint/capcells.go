@@ -23,7 +23,7 @@ package taint
 // the variable as well (mirror). The cell holds a copy besides, which a closure that leaves the function reads.
 //
 // What the cells do not tell apart is over-approximated: the closures that one make_closure makes (the turns of a loop)
-// share the steps, and a container mixes the closures it holds. The closures of the standard library carry
+// share the steps, and a container mixes the closures it holds. The closures of the standard library and of Dart packages carry
 // what they captured too (an iterator such as maps.Keys is read by another function of the library, where only the cell of the
 // value tells the closure what it captured). Not where a closure has an environment of its own (Rust, sg.Program.HasEnv).
 
@@ -62,13 +62,15 @@ func (s *state) capBaseOfOrigin(id string) string {
 	return b.(string)
 }
 
-// capCellsOn says whether the closures made in this function carry what they captured.
+// capCellsOn says whether the closures made or called in this function carry what they captured: not in a dependency,
+// but for the Go standard library and Dart. A function of a Dart package that calls a callback and returns its result
+// would otherwise drop what the callback captured.
 func (s *state) capCellsOn() bool {
-	return !s.eng.prog.HasEnv && (!s.fn.Dep || isGoStdFunc(s.fn.ID))
+	return !s.eng.prog.HasEnv && (!s.fn.Dep || isGoStdFunc(s.fn.ID) || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart)
 }
 
 // isGoStdFunc: the ID is of a function of the Go standard library ("maps.Keys$1", "(*net/http.Client).Do": the package path
-// has no dot in its first element and no colon). A dependency's closures stay without cells: the cells of every closure of a
+// has no dot in its first element and no colon). The closures of a Go dependency stay without cells: the cells of every closure of a
 // large dependency (github.com/goccy/go-json's vm.Run, 3600 roots) made the analysis of the Google Cloud clients take
 // much longer than the standard library's iterators needed.
 func isGoStdFunc(id string) bool {
