@@ -165,9 +165,9 @@ void dynamicSpreadC() {
   sink(o[0].key);
 }
 
-// an element that is read by a place other than the first, by a loop and after the list is given away
+// an element that is read at a place other than the first
 void otherPlaceF() {
-  final o = [...mkMap().values];
+  final o = [Entry('k', 'v'), ...mkMap().values];
   sink(o[1].key);
 }
 
