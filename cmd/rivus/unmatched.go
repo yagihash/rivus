@@ -116,7 +116,7 @@ func programNames(src ir.Source, keep func(ir.Head) bool) progNames {
 		ref := ir.Ref{ID: h.ID, Seq: i}
 		f := ir.Must(src, ref)
 		if f.Symbol != "" {
-			n.syms[f.Symbol] = true
+			n.addSymbol(f.Symbol)
 		}
 		n.syms[string(f.ID)] = true
 		for _, p := range f.Params {
@@ -130,7 +130,7 @@ func programNames(src ir.Source, keep func(ir.Head) bool) progNames {
 				in := &f.Blocks[bi].Instrs[ii]
 				if in.Op == ir.OpCall && in.Callee != nil {
 					if in.Callee.Symbol != "" {
-						n.syms[in.Callee.Symbol] = true
+						n.addSymbol(in.Callee.Symbol)
 					}
 					if in.Callee.Func != "" {
 						n.syms[string(in.Callee.Func)] = true
@@ -145,6 +145,15 @@ func programNames(src ir.Source, keep func(ir.Head) bool) progNames {
 		}
 	}
 	return n
+}
+
+// addSymbol adds a symbol, and for a method of an instance of a generic Go type or interface the name without the type
+// arguments, which a row names every instance by.
+func (n progNames) addSymbol(sym string) {
+	n.syms[sym] = true
+	if strings.HasPrefix(sym, "(") {
+		n.syms[model.StripTypeArgs(sym)] = true
+	}
 }
 
 // hasSymbol: the program has a function or a call of this name; a `/v*` of the name is a major of the module.

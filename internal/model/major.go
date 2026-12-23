@@ -111,90 +111,11 @@ func (r *Rules) ExpandMajors(paths []string) {
 		}
 		return majorsIn(key, paths)
 	}
-	for key, v := range r.CallSources {
+	r.copyRows(func(key string) []string {
+		var out []string
 		for _, m := range pick(key) {
-			c := ConcreteMajor(key, m)
-			for _, s := range v {
-				s.Symbol = c
-				r.CallSources[c] = append(r.CallSources[c], s)
-			}
+			out = append(out, ConcreteMajor(key, m))
 		}
-	}
-	for key, v := range r.ParamFuncs {
-		for _, m := range pick(key) {
-			c := ConcreteMajor(key, m)
-			for _, s := range v {
-				s.Symbol = c
-				r.ParamFuncs[c] = append(r.ParamFuncs[c], s)
-			}
-		}
-	}
-	for key, v := range r.CallbackParams {
-		for _, m := range pick(key) {
-			c := ConcreteMajor(key, m)
-			for _, s := range v {
-				s.Symbol = c
-				r.CallbackParams[c] = append(r.CallbackParams[c], s)
-			}
-		}
-	}
-	for key, v := range r.Fields {
-		for _, m := range pick(key) {
-			c := ConcreteMajor(key, m)
-			for _, s := range v {
-				s.Field = c
-				r.Fields[c] = append(r.Fields[c], s)
-			}
-		}
-	}
-	for _, s := range r.ParamTypes[:len(r.ParamTypes):len(r.ParamTypes)] {
-		for _, m := range pick(s.Type) {
-			cp := s
-			cp.Type = ConcreteMajor(s.Type, m)
-			r.ParamTypes = append(r.ParamTypes, cp)
-		}
-	}
-	for key, v := range r.Sinks {
-		for _, m := range pick(key) {
-			c := ConcreteMajor(key, m)
-			for _, s := range v {
-				s.Symbol = c
-				r.Sinks[c] = append(r.Sinks[c], s)
-			}
-		}
-	}
-	for key, v := range r.Sanitizers {
-		for _, m := range pick(key) {
-			c := ConcreteMajor(key, m)
-			for _, s := range v {
-				s.Symbol = c
-				r.Sanitizers[c] = append(r.Sanitizers[c], s)
-			}
-		}
-	}
-	for key, v := range r.Propagators {
-		for _, m := range pick(key) {
-			c := ConcreteMajor(key, m)
-			for _, p := range v {
-				p.Symbol = c
-				r.Propagators[c] = append(r.Propagators[c], p)
-			}
-		}
-	}
-	for key, v := range r.Roles {
-		for _, m := range pick(key) {
-			c := ConcreteMajor(key, m)
-			if _, written := r.Roles[c]; !written { // a symbol has one role: the row written for the major itself stands
-				v.Symbol = c
-				r.Roles[c] = v
-			}
-		}
-	}
-	for _, set := range []map[string]bool{r.Calls, r.ReadImpls, r.SelfFirst, r.ConfigReads, r.RunsRecv, r.GlobalsHoldNothing} {
-		for key := range set {
-			for _, m := range pick(key) {
-				set[ConcreteMajor(key, m)] = true
-			}
-		}
-	}
+		return out
+	})
 }

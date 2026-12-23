@@ -57,6 +57,9 @@ func (p *Program) Implementations(symbol string) ([]string, error) {
 		return nil, fmt.Errorf("%q: the interface has no method %s", symbol, method)
 	}
 
+	if generic, ok := named.(*types.Named); ok && generic.TypeParams().Len() > 0 {
+		return p.genericImplementers(generic, method), nil
+	}
 	return p.implementers(iface, target), nil
 }
 

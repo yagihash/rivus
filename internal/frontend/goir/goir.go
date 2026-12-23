@@ -122,6 +122,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 			}
 		}
 	}
+	instances := instanceNames{}
 	for len(work) > 0 {
 		if err := p.Ended(); err != nil {
 			return nil, err
@@ -136,6 +137,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 		}
 		f := convertFunc(p, fn, lifted[gossa.FuncID(fn)], globals)
 		releaseBody(fn)
+		instances.addFunc(f)
 		if opts.Emit != nil {
 			opts.Emit(f)
 		} else {
@@ -168,6 +170,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	}
 	sort.Slice(out.Globals, func(i, j int) bool { return out.Globals[i].Name < out.Globals[j].Name })
 	out.Impls = impls
+	out.Instances = instances.sorted()
 	out.TypeAliases = typeAliases(p)
 	out.Types = structTypes(pkgs)
 	return out, nil
