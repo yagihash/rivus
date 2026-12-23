@@ -314,6 +314,8 @@ class FnLower {
     final isCell = p.cellVars.containsKey(key) || (p.captureLocal.containsKey(key) && p.cellVars.containsKey(key));
     if (!captureLocal.containsKey(key)) {
       final l = local('', t);
+      // when the use that captures it names no type (an implicit `this`), the captured value has the type and the class it has around: a pointer read as "other" stands for no object. A named type is kept: it can be a promoted one, better than the declared
+      if (!isCell && t == null) out.locals[l] = Local('', p.out.locals[outer].type, p.out.locals[outer].cls);
       captureLocal[key] = l;
       captures.add(key);
       if (isCell) {
