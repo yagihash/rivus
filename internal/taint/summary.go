@@ -486,10 +486,12 @@ func (sum *Summary) signature() string {
 }
 
 // absorbWhole drops the elements that stand for a part of a parameter when the element that
-// stands for all of it (what widen makes) is there too, with the same operations (mods)
-// and the same conditions, or none: the part adds nothing, because the whole is read at the same
-// place and below it. Without it, a summary that was widened and is joined with one that was
-// not has both, is widened again, and the elements go up and down for ever.
+// stands for all of it (what widen makes) is there too, with the same operations (mods) and the same conditions, or
+// none, and does not keep the shape: the part adds nothing, because the whole is read at the same place and below it,
+// and goes into the whole of the output. A whole that keeps the shape (OutElem.KeepShape) puts arg.L.A at
+// output.L.A, where the part arg.L puts it at output.A, so the part stays. Without the drop, a summary that was widened
+// (its merged whole has no shape) and is joined with one that was not has both, is widened again, and the elements go up
+// and down for ever.
 // "All of it" for a part below a step that holds a captured value (/cap:) is the element that ends at that step (what
 // widen makes there), never the element of the whole parameter: a read of the whole leaves out what is below such a
 // step (dropCaps), so absorbing it there would lose the flow of what the closure captured.
@@ -515,7 +517,7 @@ func absorbWhole(list []OutElem) []OutElem {
 	for _, oe := range list {
 		if p := oe.E.Path(); oe.E.Kind == Param && p != "" && capPrefix(p) != p {
 			k := key{oe.E.Param, oe.E.Mods(), capPrefix(p)}
-			if w, ok := whole[k]; ok && (len(w.Guards) == 0 || sameGuards(w.Guards, oe.Guards)) {
+			if w, ok := whole[k]; ok && !w.KeepShape && (len(w.Guards) == 0 || sameGuards(w.Guards, oe.Guards)) {
 				// the part is the whole's: what the cut of the part dropped, the cut of the whole may have dropped too
 				w.CutNames = unionNames(w.CutNames, oe.CutNames)
 				whole[k] = w
