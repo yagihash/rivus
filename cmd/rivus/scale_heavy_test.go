@@ -126,8 +126,9 @@ func scaleHeavyPackageConfig(dir string) string {
 	return `{"configVersion": 2, "packages": [` + packages + `]}` + "\n"
 }
 
-// scaleHeavyDartExtractor is the value of RIVUS_DART_EXTRACTOR for the Dart cases ("" : rivus-dart of PATH); without any, the test
-// is skipped. RIVUS_DART is the dart command of CI; an extractor in RIVUS_DART_EXTRACTOR is used as it is.
+// scaleHeavyDartExtractor is the value of RIVUS_DART_EXTRACTOR for the Dart cases; without any, the test is skipped. An extractor in
+// RIVUS_DART_EXTRACTOR is used as it is, RIVUS_DART is the dart command of CI, and rivus-dart of PATH is used only when it is the one of
+// this tree (pathDartExtractor). The value names the program: rivus would otherwise prefer the one that `rivus setup dart` installed.
 func scaleHeavyDartExtractor(t *testing.T) string {
 	t.Helper()
 	extractor := os.Getenv("RIVUS_DART_EXTRACTOR")
@@ -139,9 +140,11 @@ func scaleHeavyDartExtractor(t *testing.T) string {
 		extractor = dart + " run " + filepath.Join(dir, "bin", "rivus_dart.dart")
 	}
 	if extractor == "" {
-		if _, err := exec.LookPath("rivus-dart"); err != nil {
-			skipOrFail(t, "RIVUS_DART")
+		exe, why := pathDartExtractor(t)
+		if exe == "" {
+			skipOrFail(t, "RIVUS_DART", why)
 		}
+		extractor = "'" + exe + "'" // (one word of the command, also with a space in the path)
 	}
 	return extractor
 }
@@ -174,9 +177,7 @@ func TestScaleHeavyDart(t *testing.T) {
 			dir := scaleHeavyDartPackage(t, shape)
 			cmd := exec.Command(binary, "analyze", "-workers", "1", "-no-deps", "-lang", "dart", "-rules", "rules.yaml", "./...")
 			cmd.Dir = dir
-			if extractor != "" {
-				cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+extractor)
-			}
+			cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+extractor)
 			out, err := cmd.Output()
 			if err != nil {
 				t.Fatalf("analyze: %v", err)

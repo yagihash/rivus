@@ -137,9 +137,7 @@ void keptWhereOneHadIt(bool p) {
 `)
 	cmd := exec.Command(binary, "analyze", "-no-deps", "-lang", "dart", "-rules", "rules.yaml", "./...")
 	cmd.Dir = dir
-	if extractor != "" {
-		cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+extractor)
-	}
+	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+extractor)
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("analyze: %v", err)

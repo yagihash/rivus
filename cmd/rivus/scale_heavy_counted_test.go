@@ -157,10 +157,7 @@ func checkCountedDart(t *testing.T, shape string) {
 	t.Helper()
 	extractor := scaleHeavyDartExtractor(t)
 	t.Parallel()
-	var env []string
-	if extractor != "" {
-		env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+extractor)
-	}
+	env := append(os.Environ(), "RIVUS_DART_EXTRACTOR="+extractor)
 	checkCounted(t, shape, "dart", scaleHeavyDartPackage(t, shape), env)
 }
 
