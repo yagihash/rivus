@@ -19,6 +19,19 @@ type BodyReplacedType struct {
 	Reason string `yaml:"reason" json:"reason"`
 }
 
+// Package is the package (the Rust crate) that declares the type, in the spelling of Type: the import path of Go,
+// `package:name` of Dart, the crate of Rust. Type is one that CheckType accepts.
+func (t BodyReplacedType) Package() string {
+	if file, _, ok := strings.Cut(t.Type, "#"); ok {
+		pkg, _, _ := strings.Cut(file, "/")
+		return pkg
+	}
+	if crate, _, ok := strings.Cut(t.Type, "::"); ok {
+		return crate
+	}
+	return t.Type[:max(strings.LastIndexByte(t.Type, '.'), 0)]
+}
+
 // TypeDeclaration is a declaration of a type and where it was made.
 type TypeDeclaration struct {
 	BodyReplacedType

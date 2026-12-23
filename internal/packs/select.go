@@ -29,6 +29,9 @@ type Request struct {
 	Manifest *Manifest
 	// Reading is how the program was read.
 	Reading Reading
+	// Decided are the decisions on the replacement packs that were made before the code was read (Decide). One that is not there
+	// is made from Libraries.
+	Decided Decisions
 }
 
 // Reading is how the uses were counted: what of the dependencies the program has depends on it (Summary.Reading).
@@ -56,6 +59,9 @@ const (
 	BeyondReadDepth = "beyond_read_depth"
 	// Excluded: -rules-exclude.
 	Excluded = "excluded"
+	// VersionOutsideVerified, VersionUnknown: a replacement pack that would leave out the code of a version that is not checked.
+	VersionOutsideVerified = "version_outside_verified"
+	VersionUnknown         = "version_unknown"
 )
 
 // NotLoaded is a pack that was not loaded although the project names its library: the manifest alone would have loaded it.
@@ -63,6 +69,8 @@ type NotLoaded struct {
 	// Pack is `lang/name`, Library the one of its dependencies the project names.
 	Pack    string `json:"pack"`
 	Library string `json:"library"`
+	// Version is the version of Library that is not checked (version_outside_verified).
+	Version string `json:"version,omitempty"`
 	Reason  string `json:"reason"`
 	// Candidate is true for a beyond_read_depth that only a manifest or a lock file names (Dart, Rust): nothing says that the body
 	// that was not read reaches it. Go's comes from the import graph of the build.
@@ -108,8 +116,13 @@ type Loaded struct {
 	UsedIn string `json:"used_in,omitempty"`
 	// ExampleCaller is the unit of one function that uses the library (the project's first, else a dependency's).
 	ExampleCaller string `json:"example_caller,omitempty"`
-	// OutsideVerifiedVersions is true when a version in use is outside every range: the pack is loaded all the same.
+	// OutsideVerifiedVersions is true when a version in use is outside every range: the pack is loaded all the same (a replacement
+	// pack is not: not_loaded).
 	OutsideVerifiedVersions bool `json:"outside_verified_versions,omitempty"`
+	// BodiesReplaced is the number of functions whose body the declarations of the pack left out.
+	BodiesReplaced int `json:"bodies_replaced,omitempty"`
+	// Origin is what the declarations of the pack name as their source (summary.body_replaced_packages[].declared_in).
+	Origin string `json:"-"`
 }
 
 // Ranges of a version in use (Use.Range).
@@ -155,8 +168,27 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 	for _, p := range all {
 		ref := p.Pack.Ref()
 		uses := usesOf(p, deps)
+		var refused *Use
+		if p.Replaces() && !exclude[ref] && (req.Auto || include[ref]) {
+			d, ok := req.Decided[ref]
+			if !ok {
+				d = decide(p, deps)
+			}
+			if u, no := d.Refused(); no {
+				refused = &u
+			} else if len(uses) == 0 {
+				uses = d.Libraries
+			}
+		}
 		how := ""
 		switch {
+		case refused != nil:
+			reason := VersionOutsideVerified
+			if refused.Range == UnknownVersion {
+				reason = VersionUnknown
+			}
+			sum.NotLoaded = append(sum.NotLoaded, NotLoaded{Pack: ref, Library: refused.Name, Version: refused.Version, Reason: reason})
+			continue
 		case include[ref]:
 			how = "explicit"
 		case req.Auto && len(uses) > 0 && exclude[ref]:
@@ -172,7 +204,7 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 			}
 			continue
 		}
-		l := Loaded{Pack: ref, How: how, Dependencies: uses, VerifiedVersions: []string{}}
+		l := Loaded{Pack: ref, How: how, Dependencies: uses, VerifiedVersions: []string{}, Origin: p.Origin}
 		l.UsedIn, l.ExampleCaller = usedIn(p, deps, uses)
 		for _, v := range p.VerifiedVersions {
 			l.VerifiedVersions = append(l.VerifiedVersions, v.Package+" "+v.Versions)

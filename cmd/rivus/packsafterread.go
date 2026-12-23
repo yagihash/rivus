@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"os"
@@ -16,8 +17,9 @@ import (
 // name are loaded here as well. Then the rules that need the Go packages are made: the rows of a module that names its major by
 // /v* and the rows of match: implementations (the go/ssa program is let go of after that).
 //
-// The packs come after the code is read, so what a pack declares as replaced (body_replaced_packages) is left out of the program
-// after it was read (dropReplacedBodies), not before.
+// The packs come after the code is read, except the replacement packs that could be decided before it (packsreplace.go), whose
+// bodies are then not read at all. What any other pack declares as replaced (body_replaced_packages) is left out of the program
+// after it was read (dropReplacedBodies).
 func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	var libs *packs.Deps
 	var seen *packsSeen
@@ -34,8 +36,13 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		return err
 	}
 	noteNotLoaded(os.Stderr, o.packSummary)
-	if err := o.addPackSets(rules, sets); err != nil {
+	// counted before notAdded, which works in place: the packs added before the read are news to onRules too
+	packed := len(sets) > 0
+	if err := o.addPackSets(rules, o.notAdded(sets)); err != nil {
 		return err
+	}
+	if packed && o.onRules != nil {
+		o.onRules(rules)
 	}
 	if l.gossa != nil {
 		// the rows of a module that name it by /v* (any major) are made for the majors the program has
@@ -91,22 +98,28 @@ func noteNotLoaded(w io.Writer, s *packs.Summary) {
 		return
 	}
 	for _, n := range s.NotLoaded {
-		if n.Reason == packs.Excluded {
+		// both can be what a lock file of the project says
+		library, version := sanitizeForTerminal([]byte(n.Library)), sanitizeForTerminal([]byte(cmp.Or(n.Version, "(unknown version)")))
+		switch n.Reason {
+		case packs.Excluded:
+			continue
+		case packs.VersionOutsideVerified, packs.VersionUnknown:
+			fmt.Fprintf(w, "rivus: the pack %s was not loaded (%s): %s %s is not a version its rows were checked against, so the bodies it would leave out are read; summary.packs.not_loaded\n", n.Pack, n.Reason, library, version)
 			continue
 		}
-		fmt.Fprintf(w, "rivus: the pack %s was not loaded (%s): the project names %s; summary.packs.not_loaded\n", n.Pack, n.Reason, n.Library)
+		fmt.Fprintf(w, "rivus: the pack %s was not loaded (%s): the project names %s; summary.packs.not_loaded\n", n.Pack, n.Reason, library)
 	}
 }
 
 // addPackSets indexes the rule sets of the packs into rules, which was made without them.
-func (o *analyzeOpts) addPackSets(rules *model.Rules, sets []*model.RuleSet) error {
+func (c *common) addPackSets(rules *model.Rules, sets []*model.RuleSet) error {
 	if len(sets) == 0 {
 		return nil
 	}
 	declared := 0
 	for i, rs := range sets {
 		declared += len(rs.BodyReplaced) + len(rs.BodyReplacedTypes)
-		if o.deterministic {
+		if c.deterministic {
 			k, n := rs.WithoutOrigin(model.OriginLLM)
 			sets[i] = k
 			rules.IgnoredModels += n
@@ -118,8 +131,8 @@ func (o *analyzeOpts) addPackSets(rules *model.Rules, sets []*model.RuleSet) err
 	}
 	keep, keepTypes := rules.Declared, rules.DeclaredTypes
 	rules.AddSets(sets...)
-	if o.readDeclared {
-		o.declIgnored += declared
+	if c.readDeclared {
+		c.declIgnored += declared
 		*rules = *rules.WithDeclarations(keep, keepTypes)
 	}
 	if err := rules.Validate(); err != nil {
@@ -129,9 +142,6 @@ func (o *analyzeOpts) addPackSets(rules *model.Rules, sets []*model.RuleSet) err
 		if !had[w] {
 			fmt.Fprintf(os.Stderr, "rivus: warning: %s\n", w)
 		}
-	}
-	if o.onRules != nil {
-		o.onRules(rules)
 	}
 	return nil
 }

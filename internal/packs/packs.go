@@ -58,7 +58,11 @@ func LoadFS(fsys fs.FS) ([]*Pack, error) {
 			return nil, fmt.Errorf("a built-in pack is invalid: %s and %s are both the pack %s", prev, n, rs.Pack.Ref())
 		}
 		seen[rs.Pack.Ref()] = n
-		out = append(out, &Pack{rs})
+		pack := &Pack{rs}
+		if err := checkReplacement(pack); err != nil {
+			return nil, fmt.Errorf("a built-in pack is invalid: %s: %w", n, err)
+		}
+		out = append(out, pack)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Pack.Ref() < out[j].Pack.Ref() })
 	return out, nil

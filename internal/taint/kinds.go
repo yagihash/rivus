@@ -26,7 +26,7 @@ var Kinds = []KindInfo{
 	{KindDynamicDispatch, AttributableMixed, "The callee is decided at run time (with no candidate it is a limit of rivus, so rivus is the attribution; a call with one candidate that decides it is not shown in a finding or a path)."},
 	{KindAssumedCall, AttributableMixed, "A closure whose caller is not visible was treated as called where it was made."},
 	{KindPointerAlias, AttributableRivus, "A path goes through a write or a read through a pointer that was approximated by an alias."},
-	{KindFuncValueIntoDependency, AttributableRivus, "A function value of the code under analysis is passed to a dependency function that has no model, and a flow in which the dependency calls it may not be followed."},
+	{KindFuncValueIntoDependency, AttributableRivus, "A function value of the code under analysis is passed to a function of a dependency that has no row that calls it (no model; or a body that is not read), and a flow in which the dependency calls it may not be followed."},
 	{KindUnresolvedCallee, AttributableMixed, "The callee of a function value is decided at run time and the candidates could not be narrowed down."},
 	{KindConcurrency, AttributableMixed, "A place that depends on the order of execution (goroutine, channel, callback): the order is not modelled (it is shown as reference information that does not affect the verdict, in `reference_notes` of the step of a path; a read whose sink the summary cannot carry to a later caller, because the cell that the sink reads is still empty and the caller fills it, is also in the top-level `uncertainties`)."},
 	{KindUnmodeledLibraryCall, AttributableRivus, "A library call has no model, so how taint passes through it is not known."},

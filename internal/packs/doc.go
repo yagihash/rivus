@@ -7,7 +7,7 @@
 // library is a pack, and is loaded by the same mechanism as a model that comes from outside: a shipped pack is not given a place
 // of its own in the engine.
 //
-// Which packs a run loads, decided after the code is read:
+// Which packs a run loads, decided after the code is read (replacement packs apart, see below):
 //
 //   - automatically, the ones whose library the program uses (UsedUnits): a function of it that was read is in the program,
 //     or a function that was read calls into it or has a type of it. The code of the project counts, and so does the code of a
@@ -27,4 +27,20 @@
 //
 // A pack is loaded outside the range of its verified_versions too: the result says so (Summary.Packs), it is not silent. What
 // could not be read of the dependencies is in the summary as well.
+//
+// A replacement pack (Pack.Replaces: it declares body_replaced_packages or body_replaced_types and has no source and no sink)
+// stands for the code of a library that is costly to read. It differs from the other packs in three ways:
+//
+//   - it applies only when every library version it would stand for is one that verified_versions names. A version outside the
+//     range, or not known, leaves the bodies read and the pack out (Summary.NotLoaded with version_outside_verified or
+//     version_unknown, and a line on stderr), with -rules too: rows that do not fit the code would miss a flow without a word;
+//   - it is decided before the code is read, so that what it stands for is not built or analysed: Go once the packages are
+//     loaded and before go/ssa is built (they are still type-checked), Dart and Rust from the lock file before the extractor runs.
+//     A stream of IR and -no-deps have nothing to decide before: the bodies that were read are dropped after the read;
+//   - what it leaves out is read again with -rules-exclude builtin:name, -read-declared-bodies, or a row of the user's with
+//     reads_body: true.
+//
+// A declaration takes the bodies, not the calls: a function value handed to a replaced unit that no row calls (an argument, or a
+// field of the struct or an element of the slice that is handed over) is noted as func_value_into_dependency.
+// Summary.Packs.Loaded.BodiesReplaced counts the functions each pack left out.
 package packs

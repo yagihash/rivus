@@ -56,6 +56,9 @@ type Options struct {
 	// The standard library keeps to the models: its bodies are large, full of
 	// unsafe and assembly, and the common calls are modelled.
 	Deps bool
+	// OnModules, when set, is called with the modules of the loaded packages (Program.PackageModules and ModuleVersions), once,
+	// before ReplacedPackage or ReplacedFunc is asked for anything: what they answer can depend on the versions of the build.
+	OnModules func(packageModules, moduleVersions map[string]string) error
 	// ReplacedPackage reports whether the models stand for the body of a dependency's package (a declaration): its syntax and type information are let go of before go/ssa is built, so the
 	// package has functions without a body, as with no source. The packages that were asked for are always read.
 	// It acts only with Deps. nil: none.
@@ -316,7 +319,25 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	// shared: the packages are the session's, so what Load lets go of after the build (below) stays
 	shared := false
 	sums := newParsedSums()
-	if sub := opts.Session.under(absDir, patterns, opts); len(sub) > 0 && opts.OwnOnly == nil && !replacesShared(sub, absDir, opts) {
+	told := false
+	tell := func(pkgs []*packages.Package) error {
+		if opts.OnModules == nil || told {
+			return nil
+		}
+		told = true
+		return opts.OnModules(packageModules(pkgs), moduleVersions(pkgs))
+	}
+	var sub []*packages.Package
+	if opts.OwnOnly == nil {
+		sub = opts.Session.under(absDir, patterns, opts)
+	}
+	if len(sub) > 0 {
+		// the packages of the session are the same modules as a load of its own would have
+		if err := tell(sub); err != nil {
+			return nil, err
+		}
+	}
+	if len(sub) > 0 && !replacesShared(sub, absDir, opts) {
 		pkgs, shared = sub, true
 	} else {
 		cfg := loadConfig(absDir, opts)
@@ -330,6 +351,9 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		}
 	}
 	if err := opts.ended(); err != nil {
+		return nil, err
+	}
+	if err := tell(pkgs); err != nil {
 		return nil, err
 	}
 	shakePackages(pkgs)
