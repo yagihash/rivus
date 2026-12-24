@@ -35,6 +35,7 @@ import (
 // environment.
 func (s *state) collectPtrStores() {
 	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf, s.capAlias, s.sibCells = s.ptrStores[:0], s.valStores[:0], nil, nil, nil, nil
+	s.capMade, s.capOfCall = nil, nil
 	hasEnv := s.eng.prog.HasEnv
 	s.appendCalls = s.appendCalls[:0]
 	s.heldCalls = s.heldCalls[:0]
@@ -222,7 +223,7 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 	}
 	// the steps of the closure values that hold a variable captured by reference (capcells.go)
 	s.capAliases(func(seg string, t Loc) {
-		if s.addCapAlias(seg, t) {
+		if s.addMadeCapAlias(seg, t) {
 			changed = true
 		}
 	})

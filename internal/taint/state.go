@@ -159,9 +159,13 @@ type state struct {
 	cutCells   map[Loc]bool
 	uncutKeys  map[Loc]*uncutElems         // elements written whole to a cell as deep as a cut path (capcut.go)
 	capAlias   map[string]map[Loc]struct{} // the step of the closure values -> the variable it captured by reference
+	// capMade: the part of capAlias that the closures made in this function say (not the ones a callee's summary says): capCutMirror
+	// reads only these. capOfCall: for a closure value that a call handed back (its cell and a step), what that call says it stands for.
+	capMade    map[string]map[Loc]struct{}
+	capOfCall  map[Loc]map[Loc]struct{}
 	capVals    map[capKey][]*sg.Value
 	capLocs    map[*sg.Value][]Loc
-	capCells   map[string]*sg.Value      // the variables that a callee's closure steps stand for (capalias.go)
+	capCells   map[capCellKey]*sg.Value  // the variables that a callee's closure steps stand for (capalias.go)
 	cellWiths  map[cellWithKey]*sg.Value // the values that a cell of an operand fills a callback's parameter with (callrows.go)
 	capPending []capPend
 	// capTargets keeps the sorted objects of a closure until capAlias grows (capcells.go)

@@ -144,7 +144,8 @@ func (s *state) retGlobalAliases() []AliasOut {
 
 // summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
 // pointer to (a part of) a parameter. Every language gets the results that are (a part of) a package variable (retGlobalAliases).
-// Dart, where every object is held by pointer, gets them all (slotAliasOuts), and the results that are a parameter too (aliasRet); Go
+// Dart, where every object is held by pointer, gets them all (slotAliasOuts), the results that are a parameter too (aliasRet) and the
+// steps of the closure values (capSummaryAliases); Go
 // gets the parameters that the function itself stores into a field of another (paramStoreAliases), the results that are held in a
 // field of a parameter (fieldGetterAliases) and the steps of the closure values that stand for the object of a parameter
 // (capSummaryAliases); Rust gets the references it hands back (retSummaryAliases)
@@ -171,6 +172,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	s.slotAliasOuts(rets, idx, add)
 	// a singleton that a getter, a factory or a function hands out is the object of the static or top-level variable that holds it
 	out = append(out, s.retGlobalAliases()...)
+	out = append(out, s.capSummaryAliases(sum)...)
 	return boundAliases(out)
 }
 
@@ -215,20 +217,21 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 			}
 			if a.Kind == aliasCap {
 				for _, t := range s.locs(argv[a.Param]) {
-					if s.addCapAlias(a.Path, Loc{t.Root, t.Path + a.TPath}) {
+					if s.addCalleeCapAlias(in, fns[0].fn, a.Path, Loc{t.Root, t.Path + a.TPath}) {
 						changed = true
 					}
 				}
 				continue
 			}
 			if a.Kind == aliasCapCell {
-				cell := s.capCell(a.Path)
-				if s.addCapAlias(a.Path, cell) {
-					changed = true
-				}
-				for _, t := range s.locs(argv[a.Param]) {
-					if s.addAlias(cell, Loc{t.Root, t.Path + a.TPath}) {
+				for _, c := range s.capCellsOf(in, a.Path) {
+					if s.addCalleeCapAlias(in, fns[0].fn, a.Path, c) {
 						changed = true
+					}
+					for _, t := range s.locs(argv[a.Param]) {
+						if s.addAlias(c, Loc{t.Root, t.Path + a.TPath}) {
+							changed = true
+						}
 					}
 				}
 				continue

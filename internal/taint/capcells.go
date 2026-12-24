@@ -406,14 +406,33 @@ func (s *state) addCapAlias(seg string, t Loc) bool {
 	return true
 }
 
+// addMadeCapAlias is addCapAlias for a closure that this function makes (capMade).
+func (s *state) addMadeCapAlias(seg string, t Loc) bool {
+	added := s.addCapAlias(seg, t)
+	if _, ok := s.capMade[seg][t]; ok {
+		return added
+	}
+	if s.capMade == nil {
+		s.capMade = map[string]map[Loc]struct{}{}
+	}
+	if s.capMade[seg] == nil {
+		s.capMade[seg] = map[Loc]struct{}{}
+	}
+	s.capMade[seg][t] = struct{}{}
+	s.capAliasGen++
+	return true
+}
+
 // capTargets are the objects that the steps of the closure base captured, sorted: the same until capAlias grows, so the
-// sorted list is kept (capCutMirror asks for it once for each closure of each cell it looks at).
+// sorted list is kept (capCutMirror asks for it once for each closure of each cell it looks at). Only the closures made here
+// (capMade): a write that was cut is written to whole objects, which for the closures of a callee, whose targets are every
+// argument that any call gave it, would be too many.
 func (s *state) capTargets(base string) []Loc {
 	if c, ok := s.capTargetsOf[base]; ok && c.gen == s.capAliasGen {
 		return c.locs
 	}
 	var ts []Loc
-	for key, set := range s.capAlias {
+	for key, set := range s.capMade {
 		// the step of the i-th value that the closure captured
 		if strings.HasPrefix(key, base+":") {
 			for t := range set {
@@ -448,10 +467,27 @@ func (s *state) capMirror(c Loc, add func(Loc)) {
 		}
 		// In an order fixed by the cells (not the map's): the loop of mirror stops once it has seen 64 cells, and the order in which add
 		// is called decides the order of its work stack, so which cells it reaches before it stops must not change between runs.
-		for _, t := range sortedLocs(s.capAlias[p[i+1:j]]) {
+		// a closure value that one call handed back stands for what that call says, not for what the other calls of the
+		// same function say (they share the step), unless it may be a closure of another call (capfresh.go)
+		seg := p[i+1 : j]
+		from := copyOrigin(c.Root)
+		ts, ok := s.capOfCall[Loc{from, seg}]
+		if !ok || s.givenClosure(from, seg) {
+			ts = s.capAlias[seg]
+		}
+		for _, t := range sortedLocs(ts) {
 			add(Loc{t.Root, t.Path + p[j:]})
 		}
 	}
+}
+
+// copyOrigin is the root of the value that the value of r is a copy of (a variable of Dart that is named after a call is a
+// copy of its result), or r itself. A closure value is not written into, so its copy holds the same closures.
+func copyOrigin(r Root) Root {
+	for r.V != nil && r.V.Instr != nil && r.V.Instr.Op == ir.OpCopy && r.V.Class == ir.ClassFunc && len(r.V.Instr.Args) == 1 && r.V.Instr.Args[0] != nil {
+		r = own(r.V.Instr.Args[0])
+	}
+	return r
 }
 
 // heldCaps are what the closures that a container holds captured: the elements below a step of a captured value that is
