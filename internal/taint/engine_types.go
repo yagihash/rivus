@@ -215,6 +215,10 @@ type Engine struct {
 	// writes back the value that was read from it (stats.identity_global_stores).
 	identityStores sync.Map // *sg.Instr -> struct{}
 	prog           *sg.Program
+	// returned are the closures of Go dependencies that carry what they captured (capreturned.go).
+	returnedOnce sync.Once
+	returned     *returnedCaps
+
 	// makers says where each closure is made (the function and the place): made once, when first asked.
 	makersOnce sync.Once
 	makers     map[string]closureSite

@@ -45,6 +45,12 @@ func (s *state) noteUnboundCell(cc *callCtx, fn *sg.Func) {
 	s.noteUnbound(cc, fn, "a call of it has no binding of them in the cell of the value it calls (the value came through a place that does not carry them: a dependency, a global, an interface, reflection)")
 }
 
+// noteUncarried is noteUnboundCapture for a call whose called value carries only some of the values that the closure
+// captured (capreturned.go).
+func (s *state) noteUncarried(cc *callCtx, fn *sg.Func) {
+	s.noteUnbound(cc, fn, "the value that a dependency returns carries only those that come from a parameter of the function that made it, and a call of it depends on another")
+}
+
 func (s *state) noteUnbound(cc *callCtx, fn *sg.Func, why string) {
 	id := s.eng.funcID(fn)
 	u := newUncertainty(KindDepthLimit, "capture_unbound: the closure made here captured "+itoa(len(fn.FreeVars))+

@@ -26,8 +26,8 @@ package taint
 // share the steps, and a container mixes the closures it holds. The closures of the standard library carry what they
 // captured too (an iterator such as maps.Keys is read by another function of the library, where only the cell of the
 // value tells the closure what it captured). Those that another dependency makes do not, but for a part of what some of
-// them captured in a Dart package (capCarried). Not where a closure has an environment of its own (Rust,
-// sg.Program.HasEnv).
+// them captured (capCarried): the options a Go dependency returns (capreturned.go), and some closures of a Dart package.
+// Not where a closure has an environment of its own (Rust, sg.Program.HasEnv).
 
 import (
 	"hash/fnv"
@@ -64,23 +64,23 @@ func (s *state) capBaseOfOrigin(id string) string {
 	return b.(string)
 }
 
-// capCellsOn says whether the calls in this function read what the called closure carries: not in a dependency, but for
-// the Go standard library and Dart. A function of a Dart package that calls a callback and returns its result would
+// capCellsOn says whether every call of a function value in this function reads what the called closure carries: not in a
+// dependency, but for the Go standard library and Dart (capReads says which others do, in a Go dependency). A function of a Dart package that calls a callback and returns its result would
 // otherwise drop what the callback of the project captured.
 func (s *state) capCellsOn() bool {
 	return !s.eng.prog.HasEnv && (!s.fn.Dep || isGoStdFunc(s.fn.ID) || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart)
 }
 
 // capMakeOn says whether the closures made in this function carry everything they captured: where capCellsOn does, but
-// not in a Dart package (capCarried says what they carry there).
+// not in a Dart package (capCarried says what they carry there, and in a Go dependency).
 func (s *state) capMakeOn() bool {
 	return s.capCellsOn() && (!s.fn.Dep || isGoStdFunc(s.fn.ID))
 }
 
 // isGoStdFunc: the ID is of a function of the Go standard library ("maps.Keys$1", "(*net/http.Client).Do": the package path
-// has no dot in its first element and no colon). The closures of a Go dependency stay without cells: the cells of every closure of a
-// large dependency (github.com/goccy/go-json's vm.Run, 3600 roots) made the analysis of the Google Cloud clients take
-// much longer than the standard library's iterators needed.
+// has no dot in its first element and no colon). Another Go dependency does not carry all its closures capture: the cells
+// of every closure of a large dependency (github.com/goccy/go-json's vm.Run, 3600 roots) made the analysis of the Google
+// Cloud clients take much longer than the standard library's iterators needed.
 func isGoStdFunc(id string) bool {
 	id = strings.TrimLeft(id, "(*")
 	// the type arguments of an instance ("maps.Keys[map[example.com/app.Key]int, ...]$1") name packages of the project: only the package path before them says where the function is
@@ -103,10 +103,15 @@ func isGoStdFunc(id string) bool {
 // and only what it captured by value and is a function or a parameter of the function that makes it. A closure that a
 // Dart package returns or stores, and what it captured otherwise, are therefore without cells. So is every closure made
 // in a function of a recursion (inNamedCycle): a recursion that wraps the function it passes on wraps it once more on
-// every turn, and what the cells held of it grew exponentially with the number of functions of the cycle.
+// every turn, and what the cells held of it grew exponentially with the number of functions of the cycle. What a closure
+// of a Go dependency carries is decided in capreturned.go.
 func (s *state) capCarried(in *sg.Instr, fn *sg.Func, i int) bool {
 	if s.capMakeOn() {
 		return true
+	}
+	if s.inGoDep() {
+		c := s.eng.returnedCaps().makes[in]
+		return c != nil && c[i]
 	}
 	v, a := fn.FreeVars[i], in.Args[i]
 	if !s.capCellsOn() || s.eng.inNamedCycle(s.fn) || v == nil || a == nil || pointerLike(v) {
@@ -153,7 +158,7 @@ func (s *state) onlyArgument(in *sg.Instr) bool {
 
 // capClosure is the closure that the make_closure makes, when it carries a value it captured.
 func (s *state) capClosure(in *sg.Instr) *sg.Func {
-	if !s.capCellsOn() || len(in.Dsts) == 0 || len(in.Args) == 0 || in.IR == nil || in.IR.Func == "" {
+	if s.eng.prog.HasEnv || len(in.Dsts) == 0 || len(in.Args) == 0 || in.IR == nil || in.IR.Func == "" {
 		return nil
 	}
 	fn := s.eng.prog.ByID[string(in.IR.Func)]
@@ -248,7 +253,7 @@ func (s *state) collectCapMakes() {
 // code whose closures carry what they captured.
 func (s *state) capCall(cc *callCtx, fn *sg.Func) *sg.Value {
 	ci := cc.in
-	if cc.made || cc.rd != nil || len(fn.FreeVars) == 0 || !s.capCellsOn() || ci.Callee == nil ||
+	if cc.made || cc.rd != nil || len(fn.FreeVars) == 0 || !s.capReads(fn) || ci.Callee == nil ||
 		ci.Callee.Kind != ir.CalleeValue || len(ci.Args) == 0 || ci.Args[0] == nil {
 		return nil
 	}

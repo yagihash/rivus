@@ -128,7 +128,7 @@ func (s *state) callSig(cc *callCtx) int {
 	}
 	// the value that is called is read for the function values it holds (funccells.go), and for the values that the
 	// closures it holds captured (capcells.go)
-	if s.funcCellCall(cc.in) || (s.capCellsOn() && cc.in.Callee.Kind == ir.CalleeValue && len(cc.in.Args) > 0) {
+	if s.funcCellCall(cc.in) || ((s.capCellsOn() || s.inGoDep() && len(s.eng.returnedCaps().closures) > 0) && cc.in.Callee.Kind == ir.CalleeValue && len(cc.in.Args) > 0) {
 		add(cc.in.Args[0])
 	}
 	// a deferred call reads what this function throws: what recover() in the callee returns (recover.go)
