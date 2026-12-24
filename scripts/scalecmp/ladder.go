@@ -283,7 +283,11 @@ func runStage(ctx context.Context, t *tools, rivus, work string, s *Shape, n int
 		defer cancel()
 	}
 	cmd := exec.CommandContext(runCtx, rivus, withLimits(s.rivusArgs(), timeout, stopMemory)...)
-	cmd.Dir = dir
+	runDir, env := s.place(dir)
+	cmd.Dir = runDir
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	outf, err := os.CreateTemp(work, "out-*.json")
 	if err != nil {
 		st.Status, st.Reason = StageFailed, err.Error()
@@ -307,6 +311,17 @@ func runStage(ctx context.Context, t *tools, rivus, work string, s *Shape, n int
 	}
 	if err := classify(&st, runErr, outf, errb.String(), guarded); err != nil {
 		return st, err
+	}
+	// The number of findings is not asked of a ladder: its sizes go past the ones the shape says it for.
+	if s.wrapdep() && st.ExitCode != nil && st.Status != StageFailed {
+		if _, err := outf.Seek(0, io.SeekStart); err != nil {
+			st.Status, st.Reason = StageFailed, err.Error()
+			return st, err
+		}
+		if err := checkDepRead(outf); err != nil {
+			st.Status, st.Reason = StageFailed, err.Error()
+			return st, err
+		}
 	}
 	return st, nil
 }

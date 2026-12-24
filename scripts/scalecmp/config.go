@@ -31,6 +31,11 @@ type Shape struct {
 	// that is not in it has max_ratio. Only the shape's own, never the defaults'.
 	Limits map[string]float64 `json:"limits"`
 
+	// Max is the largest size the shape is measured at: the sizes above it are left out (0: none). Findings is the number of findings the output
+	// must have at every size. Both are for a shape whose flows rivus follows only up to a size.
+	Max      int  `json:"max"`
+	Findings *int `json:"findings"`
+
 	noGraph bool // do not time rivus index and rivus graph (see watchOptions)
 }
 
@@ -84,6 +89,9 @@ func (c *Config) resolve() error {
 	if len(c.Defaults.Limits) > 0 {
 		return fmt.Errorf("defaults: limits are only read in a shape (they would be dropped silently)")
 	}
+	if c.Defaults.Max != 0 || c.Defaults.Findings != nil {
+		return fmt.Errorf("defaults: max and findings are only read in a shape (they would be dropped silently)")
+	}
 	seen := map[string]bool{}
 	for i := range c.Shapes {
 		s := &c.Shapes[i]
@@ -129,6 +137,12 @@ func (c *Config) resolve() error {
 			return fmt.Errorf("shape %s: base must be positive", s.Name)
 		case s.Steps < 2 || s.Steps > 6:
 			return fmt.Errorf("shape %s: steps must be 2 to 6 (a ratio needs two sizes)", s.Name)
+		case s.Max != 0 && s.Max < s.Base:
+			return fmt.Errorf("shape %s: max %d is below base %d: nothing would be measured", s.Name, s.Max, s.Base)
+		case s.Max != 0 && len(s.Gate) > 0 && s.Max < 2*s.Base:
+			return fmt.Errorf("shape %s: max %d leaves one size, and a gate needs a ratio of two", s.Name, s.Max)
+		case s.wrapdep() && s.Lang == "rust":
+			return fmt.Errorf("shape %s: wrapdep is made ready for go and dart only", s.Name)
 		case len(s.Gate) > 0 && s.MaxRatio <= 0:
 			return fmt.Errorf("shape %s: max_ratio must be positive", s.Name)
 		}
@@ -159,9 +173,11 @@ func (s *Shape) metrics() []string {
 }
 
 func (s *Shape) sizes() []int {
-	out := make([]int, s.Steps)
-	for i := range out {
-		out[i] = s.Base << i
+	var out []int
+	for i := range s.Steps {
+		if n := s.Base << i; s.Max == 0 || n <= s.Max {
+			out = append(out, n)
+		}
 	}
 	return out
 }

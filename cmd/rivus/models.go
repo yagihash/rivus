@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/yagihash/rivus/internal/lastguard"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/report"
 )
@@ -38,6 +39,7 @@ func runModelsCoverage(args []string) error {
 	fs.Parse(args)
 	pats := c.o.takeArgs(fs, args)
 	o, db, top, yaml := &c.o, c.db, c.top, c.yaml
+	defer o.guardRun()()
 	if *c.stale && *db == "" {
 		return fmt.Errorf("models coverage -stale is for -db")
 	}
@@ -73,7 +75,8 @@ func runModelsCoverage(args []string) error {
 		return inc
 	}
 	cov.Truncate(*top)
-	if err := writeJSON(os.Stdout, cov); err != nil {
+	guardStage(o.memStop, "report: write")
+	if err := writeJSON(lastguard.Output(os.Stdout), cov); err != nil {
 		return err
 	}
 	return inc

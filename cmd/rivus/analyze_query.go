@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/lastguard"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/report"
 )
@@ -41,6 +42,7 @@ func runQuery(args []string) error {
 	fs.Parse(args)
 	pats := c.o.takeArgs(fs, args)
 	o, sink, source, site, db, detail := &c.o, c.sink, c.source, c.site, c.db, c.detail
+	defer o.guardRun()()
 
 	q := report.Query{Sink: *sink, Source: *source, Site: *site}
 	if err := q.Validate(); err != nil {
@@ -113,7 +115,8 @@ func runQuery(args []string) error {
 		}
 		res.Findings = d.Findings
 	}
-	if err := writeJSON(os.Stdout, res); err != nil {
+	guardStage(o.memStop, "report: write")
+	if err := writeJSON(lastguard.Output(os.Stdout), res); err != nil {
 		return err
 	}
 	if saved {
@@ -173,6 +176,7 @@ func runResolve(args []string) error {
 	fs.Parse(args)
 	pats := c.o.takeArgs(fs, args)
 	o, bookmarks, db := &c.o, c.bookmarks, c.db
+	defer o.guardRun()()
 	if *bookmarks == "" {
 		return fmt.Errorf("resolve needs -bookmarks")
 	}
@@ -201,7 +205,8 @@ func runResolve(args []string) error {
 	if len(staleReasons) > 0 {
 		res.Stale, res.StaleReasons = true, staleReasons
 	}
-	if err := writeJSON(os.Stdout, res); err != nil {
+	guardStage(o.memStop, "report: write")
+	if err := writeJSON(lastguard.Output(os.Stdout), res); err != nil {
 		return err
 	}
 	if saved {

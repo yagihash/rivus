@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/yagihash/rivus/internal/lastguard"
 )
 
 // irOutFile is where `rivus index -ir-out` keeps the stream of the neutral IR that the extractor wrote, so that other runs can read the same
@@ -16,6 +18,8 @@ type irOutFile struct {
 	path string
 	o    *analyzeOpts
 	lang string
+	// release takes the file off the list of what the last guard removes
+	release func()
 }
 
 // removeStaleIROut removes what an earlier run left in the file of -ir-out, so that a run that fails before its extractor starts does not leave it to be
@@ -52,12 +56,14 @@ func (o *analyzeOpts) openIROut(lang string) (*irOutFile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("-ir-out: %w", err)
 	}
-	return &irOutFile{f: f, path: o.irOut, o: o, lang: lang}, nil
+	release := lastguard.RemoveOnEnd(o.irOut)
+	return &irOutFile{f: f, path: o.irOut, o: o, lang: lang, release: release}, nil
 }
 
 // close ends the file; a failed run (err not nil) removes it, so that a stream that was cut short is never read as a whole one. Only a stream
 // that is kept counts as the run's (irOutUsed): a language whose extractor is missing and is skipped keeps none, and leaves the file to the next.
 func (w *irOutFile) close(err error) error {
+	defer w.release()
 	cerr := w.f.Close()
 	if err == nil {
 		err = cerr
