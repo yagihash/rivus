@@ -10,6 +10,11 @@ import "time"
 // without an end either.
 const Grace = 30 * time.Second
 
+// WriteMemoryGrace is the grace of a writing of the findings that begins after -stop-memory was reached. It is shorter
+// than Grace: the last guard ends a run one minute after the line, and the findings are built (30 s at most), written
+// into the graph file and written into the report within it.
+const WriteMemoryGrace = 10 * time.Second
+
 // Check is asked before each item of a step: whether to stop there, and whether it is the memory limit that says so.
 type Check func() (stop, byMemory bool)
 

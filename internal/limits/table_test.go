@@ -27,6 +27,10 @@ var constants = []limit{
 		past:  "after a limit of the run that was already reached, the flows not yet made into findings, or the findings not yet written, are left out",
 		note:  "depth_limit: \"were not made into findings\" or \"were not written into\"",
 		tests: []string{"internal/taint/late_build_test.go:TestFindingsOfAStoppedRunAreBuiltForAGraceOnly", "internal/runlimit/runlimit_test.go:TestGate"}},
+	{file: "internal/runlimit/runlimit.go", name: "WriteMemoryGrace", value: "10 * time.Second", class: 'b',
+		past:  "after -stop-memory was already reached, the findings not yet written into the graph file or the report are left out",
+		note:  "depth_limit: \"were not written into\"",
+		tests: []string{"cmd/rivus/late_write_test.go:TestWritingAfterTheMemoryLineHasAShorterGrace"}},
 	// internal/taint
 	{file: "internal/taint/aliassum.go", name: "maxAliasOuts", value: "32", class: 'c',
 		past:  "the last entries of what a function makes reachable from what are dropped (outputs and global roots go first)",

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,8 +12,11 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/runlimit"
+	"github.com/yagihash/rivus/internal/taint"
 )
 
 // threeFlows is a module whose analysis finds three flows.
@@ -104,6 +109,46 @@ func TestStoppedWhileWritingTheGraphFile(t *testing.T) {
 				t.Errorf("%s: the file has %d findings, incomplete %v %v", limit.reason, len(saved.Findings), saved.Incomplete, saved.IncompleteReasons)
 			}
 		}
+	}
+}
+
+// A writing that begins after the line of -stop-memory has the shorter grace, and the findings left when it is over are
+// counted in a note.
+func TestWritingAfterTheMemoryLineHasAShorterGrace(t *testing.T) {
+	t.Parallel()
+	clock := &analyzeOpts{deadline: time.Now().Add(-time.Second)}
+	if g := clock.writeGrace(); g != runlimit.Grace {
+		t.Errorf("-timeout alone: grace %v, want %v", g, runlimit.Grace)
+	}
+	o := &analyzeOpts{memStop: &memoryStop{Bytes: 1 << 40}}
+	o.memStop.check(o.memStop.Bytes)
+	if g := o.writeGrace(); g != runlimit.WriteMemoryGrace {
+		t.Errorf("after the memory line: grace %v, want %v", g, runlimit.WriteMemoryGrace)
+	}
+
+	o.memWriteGrace = -time.Second // over before the first finding
+	res := &report.QueryResult{Findings: []*taint.Finding{{ID: "a"}, {ID: "b"}, {ID: "c"}}}
+	var out bytes.Buffer
+	if err := o.writeResult(&out, res); err != nil {
+		t.Fatal(err)
+	}
+	var got report.QueryResult
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out.Bytes())
+	}
+	want := "3 of 3 findings were not written into the report"
+	if len(got.Findings) != 0 || !got.Incomplete || !slices.Equal(got.IncompleteReasons, []string{report.ReasonMemory}) ||
+		!slices.ContainsFunc(got.Notes, func(n string) bool { return strings.Contains(n, want) }) {
+		t.Errorf("findings %d, incomplete %v %v, notes %q", len(got.Findings), got.Incomplete, got.IncompleteReasons, got.Notes)
+	}
+
+	rep := &report.Report{Findings: res.Findings}
+	rep.Summary.Program.ByKind, rep.Summary.Program.ByAttribution = map[string]int{}, map[string]int{}
+	if err := o.writeResult(io.Discard, rep); err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Uncertainties) != 1 || rep.Uncertainties[0].Kind != taint.KindDepthLimit || !strings.Contains(rep.Uncertainties[0].Detail, want) {
+		t.Errorf("uncertainties %+v", rep.Uncertainties)
 	}
 }
 
