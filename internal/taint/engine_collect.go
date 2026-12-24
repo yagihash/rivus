@@ -49,9 +49,8 @@ func (e *Engine) collect(st Stats) *Result {
 			for l := range rf.labels {
 				cur.labels[l] = true
 			}
-			if rf.steps.len() < cur.steps.len() {
-				cur.steps = rf.steps
-				cur.guards = rf.guards
+			if rf.decided && !cur.decided || rf.decided == cur.decided && rf.steps.len() < cur.steps.len() {
+				cur.steps, cur.guards, cur.decided = rf.steps, rf.guards, rf.decided
 			}
 		}
 		if fn.Dep {

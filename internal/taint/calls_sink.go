@@ -21,6 +21,9 @@ type rawFinding struct {
 	// unsure: the only ways known to reach the sink are ones that do not tell the field (field_imprecision):
 	// a way that does tell it is the finding, and the ones that do not are dropped (a sure flow wins).
 	unsure bool
+	// decided: a caller gave a response to a sink that is not one in itself (writercond.go): a way that was decided
+	// wins over the ways that only give a note.
+	decided bool
 }
 
 // sinkKey is what a summary keeps apart: the element, the sink, the part of the value that is read below
@@ -31,6 +34,7 @@ type sinkKey struct {
 	site   string
 	field  string
 	unsure bool
+	writer writerCond
 }
 
 func lessSinkKey(a, b sinkKey) bool {
@@ -43,7 +47,10 @@ func lessSinkKey(a, b sinkKey) bool {
 	if a.field != b.field {
 		return a.field < b.field
 	}
-	return !a.unsure && b.unsure
+	if a.unsure != b.unsure {
+		return b.unsure
+	}
+	return a.writer.less(b.writer)
 }
 
 // SinkReach says: taint coming from the symbolic element reaches a sink site.
@@ -59,6 +66,8 @@ type SinkReach struct {
 	Field string
 	// Unsure: the way does not tell the field (field_imprecision), and the step of the sink carries it.
 	Unsure bool
+	// Writer is what a caller has to say before the sink is one (writercond.go).
+	Writer writerCond
 }
 
 func (s *state) checkSink(cc *callCtx, site *sites.Site) {
@@ -145,10 +154,11 @@ func (s *state) reach(site *sites.Site, f found, in *sg.Instr, note *Uncertainty
 		if !s.acceptedAt(site.Labels, f.E.Label(), site.ID) {
 			return
 		}
-		s.recordFinding(f.E.Origin(), site, f.E.Label(), steps, gs, note != nil)
+		s.recordFinding(f.E.Origin(), site, f.E.Label(), steps, gs, note != nil, false)
 	case Param:
-		k := sinkKey{f.E, site.ID, field, note != nil}
-		s.noteSinkReach(k, &SinkReach{Elem: f.E, Site: site.ID, Accepts: site.Labels, Steps: steps, Guards: gs, Field: field, Unsure: note != nil})
+		w := s.writerAtSink(site, in)
+		k := sinkKey{f.E, site.ID, field, note != nil, w}
+		s.noteSinkReach(k, &SinkReach{Elem: f.E, Site: site.ID, Accepts: site.Labels, Steps: steps, Guards: gs, Field: field, Unsure: note != nil, Writer: w})
 	}
 }
 
@@ -201,7 +211,7 @@ func (s *state) guardsAtSink(in *sg.Instr, f found) []Guard {
 	return all
 }
 
-func (s *state) recordFinding(origin string, site *sites.Site, label string, steps *rope, guards []Guard, unsure bool) {
+func (s *state) recordFinding(origin string, site *sites.Site, label string, steps *rope, guards []Guard, unsure, decided bool) {
 	k := findingKey{origin, site.ID}
 	rf := s.findings[k]
 	if rf == nil {
@@ -214,6 +224,11 @@ func (s *state) recordFinding(origin string, site *sites.Site, label string, ste
 		rf.steps = steps
 		rf.guards = guards
 		rf.unsure = unsure
+		rf.decided = decided
+	case decided != rf.decided:
+		if decided {
+			rf.steps, rf.guards, rf.unsure, rf.decided = steps, guards, unsure, true
+		}
 	case rf.unsure && !unsure:
 		// a way that tells the field: the finding is that one, with no uncertainty of the field
 		rf.steps, rf.guards, rf.unsure = steps, guards, false

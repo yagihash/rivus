@@ -9,8 +9,8 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// A write to an io.Writer that is made of a response in the function is an xss sink; where the writer is made elsewhere
-// and may be a response, a note says so instead; a writer that is not a response has neither
+// A write to an io.Writer that is made of a response in the function, or that a caller gives a response to, is an xss
+// sink; where nothing shows whether it is a response, a note says so instead; a writer that is not a response has neither
 // (testdata/go/cases/xsswriter).
 func TestGoXSSWriter(t *testing.T) {
 	t.Parallel()
@@ -23,8 +23,11 @@ func TestGoXSSWriter(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(?m)^func (?:\([^)]*\) )?(\w+[FNQ])\(`).FindAllStringSubmatch(string(src), -1) {
 		want[m[1]] = m[1][len(m[1])-1:]
 	}
-	want["write"] = "N"
-	if len(want) != 18 {
+	// the helpers whose name does not say what is expected of them
+	for fn, w := range map[string]string{"write": "F", "inner": "F", "toFile": "Q", "toJSON": "Q", "fromField": "N"} {
+		want[fn] = w
+	}
+	if len(want) != 28 {
 		t.Fatalf("read %d functions of the fixture", len(want))
 	}
 	var rep report.Report

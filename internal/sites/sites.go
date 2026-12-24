@@ -102,6 +102,10 @@ type Result struct {
 	// unless_arg_entry) and the constant beginning of a URL (fixedhost.go) took away from a call: they are in no finding and no uncertainty, so this is where they show.
 	// A call and a category are counted once per condition, however many symbols name the same call. Sorted.
 	SuppressedByCondition []Suppressed
+	// Canon are the type aliases of the program.
+	Canon ir.TypeCanon
+	// headerKept are the operands of calls that are given a response whose Content-Type keeps a sink off (writerwrap.go).
+	headerKept map[IRInstr]uint64
 }
 
 // Suppressed is how many sinks of one category a kind of condition took away, in the code of one language.
