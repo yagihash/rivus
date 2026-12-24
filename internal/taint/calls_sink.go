@@ -185,7 +185,15 @@ func mergeSinkReach(old, nw *SinkReach) *SinkReach {
 }
 
 func (s *state) sinkStep(site *sites.Site, in *sg.Instr, note *Uncertainty) stepRec {
-	return newRec(s.eng.funcID(s.fn), "sink: "+site.Symbol, packPos(in.Pos), nil, appendNote(s.sinkNotes, note))
+	notes := appendNote(s.sinkNotes, note)
+	for i := range site.Sink {
+		if site.Sink[i].HeaderUnread {
+			notes = appendNote(notes, s.newNote(in, KindDynamicDispatch,
+				fmt.Sprintf("the writer given to %s may also be a value made elsewhere: the Content-Type set on the responses that are seen does not say what it is", site.Symbol), site.Symbol))
+			break
+		}
+	}
+	return newRec(s.eng.funcID(s.fn), "sink: "+site.Symbol, packPos(in.Pos), nil, notes)
 }
 
 // guardsAtSink are the conditions under which the flow reaches the sink: those

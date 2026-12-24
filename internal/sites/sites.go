@@ -39,6 +39,8 @@ type Site struct {
 	Snippet     string            `json:"snippet"`
 	LiteralOnly *bool             `json:"literal_only,omitempty"` // L1, sinks only
 	Fingerprint map[string]string `json:"fingerprint"`
+	// NoteOnly is Undecided, as the output says it: data that reaches this sink gives a note, not a finding.
+	NoteOnly bool `json:"note_only,omitempty"`
 
 	// IR is where the site is in the neutral IR.
 	IR *IRRef `json:"-"`
