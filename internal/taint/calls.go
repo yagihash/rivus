@@ -385,6 +385,7 @@ func (s *state) callBody(cc *callCtx) {
 	if n := s.funcIntoDependency(cc, withBody, modelled); n != nil {
 		notes = append(notes[:len(notes):len(notes)], n)
 	}
+	s.droppedNote(cc, withBody)
 	for i, fn := range withBody {
 		b := bindings
 		if cb, ok := ci.CandidateBindings[fn]; ok {

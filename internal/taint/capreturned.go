@@ -17,7 +17,8 @@ import (
 // variable of a package) before it is returned, and a value made from a parameter (the result of a call, a composite
 // value), are not carried. Nor is anything of a function of a recursion (inNamedCycle), which would wrap what it is given
 // once more on every turn. A call of a closure that carries some of its values and depends on one it does not is still
-// said to be capture_unbound (usesUncarried).
+// said to be capture_unbound (usesUncarried), and so is a call of the project that gives a dependency a value that a
+// closure it stores, returns or passes on captures without carrying it (capdropped.go).
 
 // returnedCaps are the closures of the Go dependencies that carry a captured value: by the make_closure, which of its
 // values, and by the ID of each such closure, the parameters (after the declared ones) that stand for the values it does not carry.
