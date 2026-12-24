@@ -22,8 +22,8 @@ type Lang struct {
 	Rules func(bench, fixture string) (string, error)
 	// Args are the arguments of `rivus analyze` that are specific to the language, for the fixture.
 	Args func(bench, fixture string) []string
-	// Env is added to the environment of the runs of rivus. Only for a language that is not batched.
-	Env []string
+	// Env, when not nil, gives what is added to the environment of the run of rivus on a fixture. A fixture with such an addition runs alone, not in a batch.
+	Env func(fixture string) []string
 	// NeedsDeps, when not nil, says whether a fixture calls a dependency that rivus must read for its rows to be measured.
 	NeedsDeps func(fixture string) bool
 	// Source reads the source of a fixture (call sites and callees: see Source). Nil for a language without it: only the lines are compared there.

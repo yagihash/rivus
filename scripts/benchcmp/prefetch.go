@@ -38,13 +38,13 @@ var units = &unitStore{done: map[string]unitOut{}}
 func analysisKey(args []string) string { return strings.Join(args, "\x00") }
 
 // analyzeUnit runs `rivus analyze args...` and gives what it printed: the output of a batch when the prefetch made it, else a run of rivus. While the
-// first pass is on it only notes the arguments and gives errPlanned. env is added to the environment of a run of its own (a language that has one is
-// not batched: Lang.Env).
+// first pass is on it only notes the arguments and gives errPlanned. env is added to the environment of a run of its own: an analysis with one is not
+// noted for a batch, which has one environment for all of its jobs (Lang.Env).
 func analyzeUnit(rivus string, args []string, env ...string) ([]byte, error) {
 	k := analysisKey(args)
 	units.mu.Lock()
 	if units.planning {
-		if !units.seen[k] {
+		if len(env) == 0 && !units.seen[k] {
 			units.seen[k] = true
 			units.planned = append(units.planned, batchJob{Args: append([]string(nil), args...)})
 		}
