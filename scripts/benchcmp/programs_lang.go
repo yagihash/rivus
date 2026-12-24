@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -41,6 +42,35 @@ func progRel(abs string) (string, bool) {
 	}
 	_, inner, ok := strings.Cut(filepath.ToSlash(rel), "/")
 	return inner, ok && inner != ""
+}
+
+// progHoldout is the programs of a language that are held out: they are never used to fix rivus, only to read what a fix does. rivus-bench marks them per
+// language (`role: holdout` of a program in programs/<lang>/_meta.json), so a program can be held out in one language and not in another.
+func progHoldout(bench, lang string) ([]string, error) {
+	f := filepath.Join(progRoot(bench, lang), "_meta.json")
+	b, err := os.ReadFile(f)
+	if err != nil {
+		return nil, err
+	}
+	var meta struct {
+		Programs map[string]struct {
+			Role string `json:"role"`
+		} `json:"programs"`
+	}
+	if err := json.Unmarshal(b, &meta); err != nil {
+		return nil, fmt.Errorf("%s: %w", f, err)
+	}
+	if len(meta.Programs) == 0 {
+		return nil, fmt.Errorf("%s: no programs", f)
+	}
+	out := []string{}
+	for n, p := range meta.Programs {
+		if p.Role == "holdout" {
+			out = append(out, n)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 // progLang gives the Lang that runs rivus on the programs of the language l. ok is false for a language that has no programs in this checkout.

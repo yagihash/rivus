@@ -426,7 +426,7 @@ jobs:
             gobuild-test-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       # The Dart extractor reads the code with package:analyzer; its tests (and the curated inputs) need the Dart SDK and each sample
       # package's `dart pub get`. The tests compile the extractor once for the whole run of a shard (TestMain, `dart compile exe`, about 10 s).
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         if: needs.changes.outputs.dart == 'true'
         with:
           sdk: ${{ env.DART_SDK }}
@@ -829,7 +829,7 @@ jobs:
           restore-keys: |
             gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - if: matrix.lang == 'dart'
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
           sdk: ${{ env.DART_SDK }}
       # Rust (matrix.lang == 'rust' only): the same pinned nightly and the same built extractor as the job `test`, with the same cache keys (a pull request only restores,
@@ -1183,7 +1183,7 @@ jobs:
           restore-keys: |
             gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - if: matrix.lang == 'dart'
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
           sdk: ${{ env.DART_SDK }}
       # Rust (matrix.lang == 'rust' only): the same pinned nightly and the same built extractor as the job `test`, with the same cache keys (a pull request only restores,

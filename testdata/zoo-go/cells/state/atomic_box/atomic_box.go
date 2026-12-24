@@ -24,8 +24,12 @@ func vuln() { // @vuln
 	q.Swap(p.Load())
 	r.CompareAndSwap(nil, q.Load())
 	var pool sync.Pool
-	pool.Put(*r.Load())
-	mark.SinkCmd(pool.Get().(string)) // @sink(state-atomic-box-vuln)
+	var v any
+	for v == nil { // Get may not return what was just put (-race drops some on purpose)
+		pool.Put(*r.Load())
+		v = pool.Get()
+	}
+	mark.SinkCmd(v.(string)) // @sink(state-atomic-box-vuln)
 }
 
 func fixed() { // @fixed
@@ -33,8 +37,12 @@ func fixed() { // @fixed
 	var p atomic.Pointer[string]
 	p.Store(&u)
 	var pool sync.Pool
-	pool.Put(*p.Load())
-	mark.SinkCmd(pool.Get().(string)) // @sink(none)
+	var v any
+	for v == nil { // Get may not return what was just put (-race drops some on purpose)
+		pool.Put(*p.Load())
+		v = pool.Get()
+	}
+	mark.SinkCmd(v.(string)) // @sink(none)
 }
 
 func decoy() { // @decoy

@@ -45,6 +45,8 @@ type progResult struct {
 	OutOfScope int
 	// NoTruth: the checkout has no programs of the language.
 	NoTruth bool
+	// Holdout is the programs of the language that rivus-bench holds out (progHoldout).
+	Holdout []string
 }
 
 // progTag is what a row of a program has besides the fields of a row of truth/<lang>.
@@ -138,6 +140,9 @@ func runProgLang(l Lang, rivus, bench, tmp string, workers int, calls bool) (pro
 	res := progResult{Lang: l.Name}
 	names, err := progNames(bench, l.Name)
 	if err != nil {
+		return res, err
+	}
+	if res.Holdout, err = progHoldout(bench, l.Name); err != nil {
 		return res, err
 	}
 	type out struct {

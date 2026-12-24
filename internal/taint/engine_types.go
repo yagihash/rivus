@@ -26,8 +26,8 @@ type Options struct {
 	// while summaries change.
 	MaxPasses int
 	// Timeout bounds the whole run. When it expires, the functions not yet
-	// analysed are left out and the result says so (depth_limit). Zero means
-	// no limit.
+	// analysed are left out and the result says so (depth_limit), as are the
+	// flows not yet made into findings (engine_build.go). Zero means no limit.
 	Timeout time.Duration
 	// MemoryStop, when set and true, stops the run the way Timeout does: the functions that were not analysed yet are left
 	// out, one that is being analysed (or summarized) is cut, and the result says so (stats.memory_stopped). Whoever sets it watches the memory
@@ -39,6 +39,8 @@ type Options struct {
 	// (cmd/rivus, RIVUS_INTERNAL_STOP_AFTER_FUNCS; no flag).
 	TimeUp    *atomic.Bool
 	AfterFunc func()
+	// AfterFinding is AfterFunc for the findings: it is called each time one is built (RIVUS_INTERNAL_STOP_AFTER_FINDINGS).
+	AfterFinding func()
 	// FuncTimeout bounds the time of the analysis of one function, whatever
 	// the budget; a function that exceeds it is treated like one that
 	// exceeded the budget (depth_limit). Zero means the default.
@@ -325,6 +327,8 @@ type Engine struct {
 	funcOvershoot time.Duration
 	// deadline is when the whole run has to stop (zero: no limit).
 	deadline time.Time
+	// lateGrace is how long the findings are built for after a limit that the analysis already reached (lateBuildGrace).
+	lateGrace time.Duration
 	// writers lists, for each package variable, the functions that store to it.
 	writers map[*sg.Value][]string
 	// loadErrors are the problems the loading of the code had.

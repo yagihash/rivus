@@ -41,8 +41,8 @@ func countCodegen(results []codegenResult) (codegenJSON, error) {
 				fc.Programs[row.Fixture] = newProgFlowCounts()
 			}
 			pr := ProgRow{Row: row.Row, Name: row.Fixture, Reason: row.Shape}
-			fc.Programs[row.Fixture].add(pr)
-			fc.Total.add(pr)
+			fc.Programs[row.Fixture].add(pr, false)
+			fc.Total.add(pr, false)
 			for _, m := range []struct {
 				cells map[string]*axisCell
 				key   string
