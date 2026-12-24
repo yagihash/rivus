@@ -1,6 +1,7 @@
 package xsswriter
 
 import (
+	"bufio"
 	"bytes"
 	"crypto/sha256"
 	"fmt"
@@ -106,6 +107,27 @@ func fromFieldQ(w http.ResponseWriter, r *http.Request, h *holder) {
 	h2 := &holder{w: w}
 	h2.w = os.Stderr
 	fromField(h.w, r.FormValue("x"))
+}
+
+// --- a wrapper of the response that the type does not show: the write may reach it, so the note stays
+
+type recorder struct {
+	http.ResponseWriter
+	n int
+}
+
+func viaRecorder(o io.Writer, s string) { fmt.Fprint(o, s) } // N
+
+func recorderQ(w http.ResponseWriter, r *http.Request) {
+	viaRecorder(&recorder{ResponseWriter: w}, r.FormValue("x"))
+}
+
+func viaBuffered(o io.Writer, s string) { fmt.Fprint(o, s) } // N
+
+func bufferedQ(w http.ResponseWriter, r *http.Request) {
+	bw := bufio.NewWriter(w)
+	viaBuffered(bw, r.FormValue("x"))
+	bw.Flush()
 }
 
 // --- one sink that two parameters decide: a response given for either of them is enough, and a caller that gives none

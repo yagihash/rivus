@@ -49,9 +49,13 @@ type writerFrom struct {
 	params      uint64
 }
 
+// keepsWrites are the concrete types of io.Writer whose writes go nowhere else.
+var keepsWrites = map[string]bool{"*os.File": true, "*bytes.Buffer": true, "*strings.Builder": true}
+
 // writerOrigin follows a value back inside its function, through conversions and merges, to the values that c names,
-// the parameters and the values that are made elsewhere. A value of a concrete type that c does not name is none of
-// the three.
+// the parameters and the values that are made elsewhere. A value of a concrete type that c does not name may still pass
+// its writes on to one that it names (a wrapper), so it counts as made elsewhere, unless its type is known to keep what
+// is written to it.
 func writerOrigin(v *sg.Value, c *model.ArgTypeCond, canon ir.TypeCanon) writerFrom {
 	var from writerFrom
 	seen := map[*sg.Value]bool{}
@@ -82,7 +86,13 @@ func writerOrigin(v *sg.Value, c *model.ArgTypeCond, canon ir.TypeCanon) writerF
 			switch {
 			case in.Op == ir.OpConvert && in.IR.Operator == "make_interface" && len(in.Args) == 1:
 				// the converted value is of a concrete type: it says what the interface holds
-				from.holds = from.holds || c.HoldsWith(string(in.Args[0].Type), canon)
+				typ := string(in.Args[0].Type)
+				switch {
+				case c.HoldsWith(typ, canon):
+					from.holds = true
+				case !keepsWrites[canon.Canon(typ)]:
+					from.open = true
+				}
 			case (in.Op == ir.OpConvert || in.Op == ir.OpCopy || in.Op == ir.OpTypeAssert) && len(in.Args) == 1:
 				work = append(work, in.Args[0])
 			default:

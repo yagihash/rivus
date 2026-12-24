@@ -26,10 +26,11 @@ func TestGoXSSWriter(t *testing.T) {
 	}
 	// the helpers whose name does not say what is expected of them
 	for fn, w := range map[string]string{"write": "F", "inner": "F", "toFile": "Q", "toJSON": "Q", "fromField": "N",
+		"viaRecorder": "N", "viaBuffered": "N",
 		"mergedFirst": "F", "mergedSecond": "F", "mergedNone": "Q", "bothFirst": "F", "bothSecond": "F", "bothNone": "Q"} {
 		want[fn] = w
 	}
-	if len(want) != 52 {
+	if len(want) != 56 {
 		t.Fatalf("read %d functions of the fixture", len(want))
 	}
 	var rep report.Report
