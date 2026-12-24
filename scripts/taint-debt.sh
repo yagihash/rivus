@@ -24,6 +24,7 @@ special_parts=(
   dartobject rustalias rustcopied gocopied
   "internal/taint/runsite_path.go (moves the hops of a Dart generator's call to the loop that runs it; the shape of a yield* hand-on)"
   "internal/runsite/syncstar.go#SyncStar (follows a Dart Iterable or Stream to the loops that run its body; Dart only)"
+  "internal/taint/capreturned.go (of the closures a Go dependency returns, only those of the form of an option carry what they captured)"
 )
 
 root=${TAINT_DEBT_ROOT:-$(CDPATH= cd -- "$(dirname "$0")/.." >/dev/null && pwd)}
