@@ -1,6 +1,10 @@
 package taint
 
 import (
+	"fmt"
+	"os"
+	"strings"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -64,16 +68,45 @@ func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 	return direct, alias
 }
 
-// loadedPointees is where the pointers point to that an interface value was loaded with, out of an element of a container.
-// An interface loaded out of a struct field is left out: it costs much work in a large program.
+// loadedPointees is where the pointers point to that an interface value was loaded with, out of an element of a container,
+// or out of a struct field whose type is a writer or `any` (the two that a model writes through: fmt.Fprint(p.out, x),
+// json.Unmarshal(b, h.d)). A field of another interface type is left out: it costs much work in a large program.
 func (s *state) loadedPointees(v *sg.Value) []Loc {
-	var slots []Loc
+	var slots, fields []Loc
 	for _, l := range s.ifaceSlots(v) {
 		if n := len(l.Path); n > 0 && l.Path[n-1] == ']' {
 			slots = append(slots, l)
+		} else if fieldPointeesWanted(string(v.Type)) {
+			if os.Getenv("RIVUS_EXP_LOG") != "" {
+				fmt.Fprintf(os.Stderr, "EXP\t%s\t%s\t%s\n", s.fn.ID, v.Type, l.Path)
+			}
+			fields = append(fields, l)
 		}
 	}
-	return append(suffix(slots, "*"), s.elemPointees(slots)...)
+	if os.Getenv("RIVUS_EXP") != "local" {
+		slots = append(slots, fields...)
+		fields = nil
+	}
+	out := append(suffix(slots, "*"), s.elemPointees(slots)...)
+	return append(out, s.elemPointees(fields)...)
+}
+
+// fieldPointeesWanted says whether a model's write through an interface loaded from a field of the type typ reaches what
+// the pointer in it points to. RIVUS_EXP is temporary: it chooses the variant to measure.
+func fieldPointeesWanted(typ string) bool {
+	writer := strings.HasSuffix(typ, "Writer") || strings.HasSuffix(typ, "WriteCloser")
+	empty := typ == "any" || typ == "interface{}" || typ == "interface {}"
+	switch os.Getenv("RIVUS_EXP") {
+	case "none":
+		return false
+	case "all":
+		return true
+	case "writer":
+		return writer
+	case "any":
+		return empty
+	}
+	return writer || empty
 }
 
 // sliceElemDests are the places that writing through the elements of the slice v writes: the pointers that were stored in
