@@ -323,6 +323,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			} else {
 				xs = s.expandElem(oe.E, argv)
 			}
+			if o.Kind == OutParam && anyData(xs) {
+				s.pendLostWrite(cc.in, dsts)
+			}
 			for _, x := range xs {
 				if s.outOfTime() {
 					return

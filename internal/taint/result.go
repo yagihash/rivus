@@ -55,8 +55,8 @@ const (
 	// KindNumericStop marks the data of a source that became a number or a bool: they are
 	// not followed (attributable to rivus: -numeric-taint follows them).
 	KindNumericStop = "numeric_stop"
-	// KindUnsupported marks a construct that the extractor could not express: what
-	// it does is not in the analysis (attributable to rivus).
+	// KindUnsupported marks a construct that the extractor could not express, or a write that the analysis does not
+	// follow (lostwrite.go): what it does is not in the analysis (attributable to rivus).
 	KindUnsupported = "unsupported_construct"
 	// KindAssumedCall marks a closure that is made here and called where it cannot be seen (given
 	// to another function, stored, returned): what it captured is applied at the place it was made,

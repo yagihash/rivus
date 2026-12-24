@@ -1,0 +1,10 @@
+# Rules of the fieldclosure fixture: the source and the sink are plain functions of lib/fieldclosure.dart.
+ruleset: rivus/dart-fieldclosure@1
+
+sources:
+  - symbol: package:fieldclosure/fieldclosure.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:fieldclosure/fieldclosure.dart#sink
+    category: test

@@ -168,6 +168,9 @@ type state struct {
 	capCells   map[capCellKey]*sg.Value  // the variables that a callee's closure steps stand for (capalias.go)
 	cellWiths  map[cellWithKey]*sg.Value // the values that a cell of an operand fills a callback's parameter with (callrows.go)
 	capPending []capPend
+	// lost: the writes of closure values that may have no variable to take them (lostwrite.go)
+	lost     []lostWrite
+	lostSeen map[lostWrite]bool
 	// capTargets keeps the sorted objects of a closure until capAlias grows (capcells.go)
 	capAliasGen  int
 	capTargetsOf map[string]capTargetList

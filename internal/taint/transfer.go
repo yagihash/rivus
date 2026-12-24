@@ -83,6 +83,7 @@ func (s *state) analyze() {
 		if !s.changed {
 			s.unboundCaptures()
 			s.unfilledReads()
+			s.lostWrites()
 			return
 		}
 	}
@@ -93,6 +94,7 @@ func (s *state) analyze() {
 	s.eng.noteNotConverged(s.fn)
 	s.unboundCaptures()
 	s.unfilledReads()
+	s.lostWrites()
 }
 
 // seed gives every parameter its symbolic taint, and the real taint of
