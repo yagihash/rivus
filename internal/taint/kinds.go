@@ -23,7 +23,7 @@ var Kinds = []KindInfo{
 	{KindFFIBoundary, AttributableTarget, "The call leaves the language (cgo or a function of another language)."},
 	{KindStoredDataBoundary, AttributableTarget, "A write to or a read from a data store: the origin of a value read back is not followed."},
 	{KindMissingSource, AttributableTarget, "Part of the target code is missing (generated code that was not generated, a package that cannot be loaded, and so on)."},
-	{KindDynamicDispatch, AttributableMixed, "The callee is decided at run time (with no candidate it is a limit of rivus, so rivus is the attribution; a call with one candidate that decides it is not shown in a finding or a path)."},
+	{KindDynamicDispatch, AttributableMixed, "The callee is decided at run time (with no candidate it is a limit of rivus, so rivus is the attribution; a call with one candidate that decides it is not shown in a finding or a path). Also where the type of an operand is decided at run time and decides whether the call is a sink (Go: a write to an `io.Writer` that is not made in the function and may be an `http.ResponseWriter`; the detail ends with `was not taken as a sink`)."},
 	{KindAssumedCall, AttributableMixed, "A closure whose caller is not visible was treated as called where it was made."},
 	{KindPointerAlias, AttributableRivus, "A path goes through a write or a read through a pointer that was approximated by an alias."},
 	{KindFuncValueIntoDependency, AttributableRivus, "A function value of the code under analysis is passed to a function of a dependency that has no row that calls it (no model; or a body that is not read), and a flow in which the dependency calls it may not be followed."},

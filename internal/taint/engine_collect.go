@@ -112,6 +112,7 @@ func (e *Engine) collect(st Stats) *Result {
 			res.Uncertainties = append(res.Uncertainties, u)
 		}
 	}
+	res.Uncertainties = append(res.Uncertainties, e.undecidedSinkNotes(merged)...)
 	fvKeys := make([]string, 0, len(fvNotes))
 	for k := range fvNotes {
 		fvKeys = append(fvKeys, k)

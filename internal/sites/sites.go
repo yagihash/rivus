@@ -64,6 +64,17 @@ type Site struct {
 	order int
 }
 
+// Undecided says that the site is a sink only if a value made elsewhere is of the type that its rows ask for: the data
+// that reaches it gives a note, not a finding.
+func (s *Site) Undecided() bool {
+	for i := range s.Sink {
+		if !s.Sink[i].UndecidedArg {
+			return false
+		}
+	}
+	return len(s.Sink) > 0
+}
+
 // Pos is the place of the site in the IR (the position of the call, or of the parameter).
 func (s *Site) Pos() ir.Pos { return s.irpos }
 

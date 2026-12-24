@@ -264,9 +264,6 @@ var options = []limit{
 // bounds are limits written as numbers where they are used. They are listed by hand: the test checks only that the files
 // are there. A new limit is better written as a constant, which the test finds.
 var bounds = []limit{
-	{file: "internal/sites/enumerate.go", name: "argTypeHolds: depth", value: "4", class: 'c',
-		past: "a type behind more interface conversions is not seen to be what a sink's operand needs",
-		why:  "fmt.Fprint(io.Writer(interface{ Write([]byte) (int, error); A() }(D(B(A(A(w)))))), r.FormValue(\"x\")) with five conversions: no sink and no note"},
 	{file: "internal/taint/transfer.go", name: "local rounds of one function", value: "50", class: 'b',
 		past:  "the values that did not arrive yet are missed",
 		note:  "recursion_approximation: \"did not reach a fixed point\"",

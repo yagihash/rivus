@@ -157,6 +157,13 @@ sinks:
     category: xss
     when_arg_type: {arg: 0, types: [net/http.ResponseWriter]}
     unless_header_set: {<<: *non_html_header, recv: false, arg: 0}
+  # The Write of an io.Writer that is made of a response in the function.
+  - symbol: (io.Writer).Write
+    args: [0]
+    accepts: [user_input]
+    category: xss
+    when_arg_type: {recv: true, types: [net/http.ResponseWriter]}
+    unless_header_set: *non_html_header
   # go1.27.5 src/net/http/fs.go serveContent: writes the content (arg4) to w; the Content-Type is the one already set, or mime.TypeByExtension of
   # the name (arg2), or DetectContentType of the content, so a name that ends in .html (or HTML content) is served as text/html. The name is not written.
   # Like the other writers, a constant non-HTML Content-Type set before is not a place for xss.

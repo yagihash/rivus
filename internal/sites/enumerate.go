@@ -387,6 +387,10 @@ func (res *Result) finishIR(fn *ir.Func, texts ir.Texts, raw []*Site) {
 		if s.Given != nil {
 			sym += "|given"
 		}
+		// nor for a site that only gives a note
+		if s.Undecided() {
+			sym += "|undecided"
+		}
 		okey := s.Role + "|" + s.Kind + "|" + sym + "|" + s.Category + "|" + s.Callee + "|" + strings.Join(s.Labels, ",")
 		if p, ok := lastAt[okey]; !ok || p != s.irpos {
 			ordinals[okey]++
@@ -582,8 +586,18 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 			case hasRecv:
 				pos++
 			}
-			if pos < 0 || pos >= len(in.Args) || !argTypeHolds(fn, in.Args[pos], c, canon) {
+			if pos < 0 || pos >= len(in.Args) {
 				continue
+			}
+			switch entries.argType(fn, at, in.Args[pos], c, canon) {
+			case argOther:
+				continue
+			case argUndecided:
+				// a call on a receiver that is not decided has its note already (dynamic_dispatch)
+				if c.Recv {
+					continue
+				}
+				rs.UndecidedArg = true
 			}
 		}
 		if c := s.UnlessArgEntry; c != nil && entries.holds(fn, in, hasRecv, c) {
@@ -768,38 +782,6 @@ func resolveNamed(s model.Sink, in ir.Instr, hasRecv bool, known namedNames, sym
 	return cp, true
 }
 
-// argTypeHolds checks the condition against the type of the local and, when the
-// local is an interface made by a conversion (an http.ResponseWriter passed as
-// an io.Writer), against the type that was converted.
-func argTypeHolds(fn *ir.Func, l ir.LocalID, c *model.ArgTypeCond, canon ir.TypeCanon) bool {
-	if c.HoldsWith(string(fn.Locals[l].Type), canon) {
-		return true
-	}
-	for depth := 0; depth < 4; depth++ {
-		src := ir.LocalID(-1)
-		for _, b := range fn.Blocks {
-			for _, in := range b.Instrs {
-				if in.Op != ir.OpConvert || len(in.Args) != 1 {
-					continue
-				}
-				for _, d := range in.Dsts {
-					if d == l {
-						src = in.Args[0]
-					}
-				}
-			}
-		}
-		if src < 0 {
-			return false
-		}
-		if c.HoldsWith(string(fn.Locals[src].Type), canon) {
-			return true
-		}
-		l = src
-	}
-	return false
-}
-
 // uncovered are the sinks of an implementation that no sink of the interface method (own) says the same of: the same
 // positions, the same part of the value, the same category and labels.
 func uncovered(sinks, own []model.Sink) []model.Sink {
@@ -810,7 +792,7 @@ func uncovered(sinks, own []model.Sink) []model.Sink {
 next:
 	for _, s := range sinks {
 		for _, o := range own {
-			if o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
+			if o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && o.UndecidedArg == s.UndecidedArg && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
 				sameConditions(o, s) &&
 				reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Accepts, s.Accepts) && reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.Varargs, s.Varargs) {
 				continue next
