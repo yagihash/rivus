@@ -1,8 +1,6 @@
 package taint
 
 import (
-	"fmt"
-	"os"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -69,44 +67,45 @@ func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 }
 
 // loadedPointees is where the pointers point to that an interface value was loaded with, out of an element of a container,
-// or out of a struct field whose type is a writer or `any` (the two that a model writes through: fmt.Fprint(p.out, x),
-// json.Unmarshal(b, h.d)). A field of another interface type is left out: it costs much work in a large program.
+// or out of a struct field whose type is `any` or a writer (the two that a model writes through: json.Unmarshal(b, h.d),
+// fmt.Fprint(p.out, x)). A field of another interface type is left out. A field of a writer type is followed only to what
+// is known in this function: saying the write below the parameter (the "/*" of the slot) goes up through every caller
+// and costs much work in a large program (noteWriterFieldWrite says where that loses a write).
 func (s *state) loadedPointees(v *sg.Value) []Loc {
-	var slots, fields []Loc
+	var slots, local []Loc
 	for _, l := range s.ifaceSlots(v) {
-		if n := len(l.Path); n > 0 && l.Path[n-1] == ']' {
+		switch typ := string(v.Type); {
+		case isElemSlot(l) || typ == "any" || typ == "interface{}" || typ == "interface {}":
 			slots = append(slots, l)
-		} else if fieldPointeesWanted(string(v.Type)) {
-			if os.Getenv("RIVUS_EXP_LOG") != "" {
-				fmt.Fprintf(os.Stderr, "EXP\t%s\t%s\t%s\n", s.fn.ID, v.Type, l.Path)
-			}
-			fields = append(fields, l)
+		case isWriterType(typ):
+			local = append(local, l)
 		}
 	}
-	if os.Getenv("RIVUS_EXP") != "local" {
-		slots = append(slots, fields...)
-		fields = nil
-	}
 	out := append(suffix(slots, "*"), s.elemPointees(slots)...)
-	return append(out, s.elemPointees(fields)...)
+	return append(out, s.elemPointees(local)...)
 }
 
-// fieldPointeesWanted says whether a model's write through an interface loaded from a field of the type typ reaches what
-// the pointer in it points to. RIVUS_EXP is temporary: it chooses the variant to measure.
-func fieldPointeesWanted(typ string) bool {
-	writer := strings.HasSuffix(typ, "Writer") || strings.HasSuffix(typ, "WriteCloser")
-	empty := typ == "any" || typ == "interface{}" || typ == "interface {}"
-	switch os.Getenv("RIVUS_EXP") {
-	case "none":
-		return false
-	case "all":
-		return true
-	case "writer":
-		return writer
-	case "any":
-		return empty
+// noteWriterFieldWrite says that what is written at in, into a writer held in a field of a parameter, does not reach the
+// variable that a caller put there: the pointer is not known here, and loadedPointees does not say the write to the callers.
+func (s *state) noteWriterFieldWrite(in *sg.Instr, symbol string, v *sg.Value) {
+	// a pointer type (*bufio.Writer) is the object itself, which the field holds: nothing is lost
+	if typ := string(v.Type); !isWriterType(typ) || strings.HasPrefix(typ, "*") {
+		return
 	}
-	return writer || empty
+	for _, l := range s.ifaceSlots(v) {
+		if _, param := s.paramRoot[l.Root]; param && !isElemSlot(l) && len(s.elemPointees([]Loc{l})) == 0 {
+			s.newNote(in, KindUnsupported, writerFieldDetail, symbol)
+			return
+		}
+	}
+}
+
+const writerFieldDetail = "a write to a writer held in a field of a parameter or a receiver: the write is not followed to the variable that a caller put in the field, so a later read of that variable may not have what was written"
+
+func isElemSlot(l Loc) bool { return len(l.Path) > 0 && l.Path[len(l.Path)-1] == ']' }
+
+func isWriterType(typ string) bool {
+	return strings.HasSuffix(typ, "Writer") || strings.HasSuffix(typ, "WriteCloser")
 }
 
 // sliceElemDests are the places that writing through the elements of the slice v writes: the pointers that were stored in

@@ -112,7 +112,7 @@ The list of kinds (in the order of the table `internal/taint/kinds.go` in the co
 | `model_approximation` | rivus | The flow model declares itself an approximation. |
 | `context_dependent_sanitizer` | target | The value passed an escaping function, and whether it is harmless depends on the output context (body, attribute value, URL, script). It may be dangerous in this context. |
 | `numeric_stop` | rivus | The data of the source became a number or a bool, and it is not followed from there (the default). |
-| `unsupported_construct` | rivus | A construct that the extractor could not lower, or a write to an object a closure captured that is not followed (Dart): what happens there is not in the analysis. |
+| `unsupported_construct` | rivus | A construct that the extractor could not lower, or a write that is not followed (to an object a closure captured, Dart; to a writer held in a field of a parameter, Go): what happens there is not in the analysis. |
 | `container_element_imprecision` | rivus | The elements of a container are not told apart (recorded only where it affected a conclusion). |
 | `depth_limit` | rivus | The analysis was cut by a limit or by time (the reason is in detail). |
 | `access_path_truncated` | rivus | A path goes through an access path that was cut at the depth limit, and everything below the cut was treated as tainted. |

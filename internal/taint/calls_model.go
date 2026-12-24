@@ -540,6 +540,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				// a pointer that was loaded out of a container, as it is written (no cell and no part of the model)
 				if to.Cell == "" && to.Part == "" {
 					dsts = append(dsts, s.loadedPointees(v)...)
+					if len(src) > 0 {
+						s.noteWriterFieldWrite(cc.in, cc.sym, v)
+					}
 				}
 				// a variadic destination: the pointers that were stored in the slice the call was given
 				// (row.Columns(&a, &b)) are where the data goes, as for a source that fills its arguments
