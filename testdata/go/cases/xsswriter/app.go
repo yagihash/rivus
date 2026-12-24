@@ -108,6 +108,68 @@ func fromFieldQ(w http.ResponseWriter, r *http.Request, h *holder) {
 	fromField(h.w, r.FormValue("x"))
 }
 
+// --- one sink that two parameters decide: a response given for either of them is enough, and a caller that gives none
+// (named neither...) is not a source of a finding
+
+func mergedFirst(o, p io.Writer, s string, first bool) { // F
+	c := p
+	if first {
+		c = o
+	}
+	fmt.Fprint(c, s)
+}
+
+func mergedSecond(o, p io.Writer, s string, first bool) { // F
+	c := p
+	if first {
+		c = o
+	}
+	fmt.Fprint(c, s)
+}
+
+func mergedNone(o, p io.Writer, s string, first bool) { // Q
+	c := p
+	if first {
+		c = o
+	}
+	fmt.Fprint(c, s)
+}
+
+func bothFirst(o, p io.Writer, s string) { // F
+	fmt.Fprint(o, s)
+	fmt.Fprint(p, s)
+}
+
+func bothSecond(o, p io.Writer, s string) { // F
+	fmt.Fprint(o, s)
+	fmt.Fprint(p, s)
+}
+
+func bothNone(o, p io.Writer, s string) { // Q
+	fmt.Fprint(o, s)
+	fmt.Fprint(p, s)
+}
+
+func firstQ(w http.ResponseWriter, r *http.Request) {
+	mergedFirst(w, os.Stderr, r.FormValue("x"), true)
+	bothFirst(w, os.Stderr, r.FormValue("x"))
+}
+
+func secondQ(w http.ResponseWriter, r *http.Request) {
+	mergedSecond(os.Stderr, w, r.FormValue("x"), false)
+	bothSecond(os.Stderr, w, r.FormValue("x"))
+}
+
+func neitherQ(w http.ResponseWriter, r *http.Request) {
+	s := r.FormValue("x")
+	mergedFirst(os.Stderr, os.Stdout, s, true)
+	mergedSecond(os.Stderr, os.Stdout, s, true)
+	mergedNone(os.Stderr, os.Stdout, s, true)
+	bothFirst(os.Stderr, os.Stdout, s)
+	bothSecond(os.Stderr, os.Stdout, s)
+	bothNone(os.Stderr, os.Stdout, s)
+}
+
 // --- made elsewhere: a field. It is a response where the program stores into it in one place, and that is one
 
 type page struct{ out io.Writer }

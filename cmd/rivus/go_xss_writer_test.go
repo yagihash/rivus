@@ -24,10 +24,11 @@ func TestGoXSSWriter(t *testing.T) {
 		want[m[1]] = m[1][len(m[1])-1:]
 	}
 	// the helpers whose name does not say what is expected of them
-	for fn, w := range map[string]string{"write": "F", "inner": "F", "toFile": "Q", "toJSON": "Q", "fromField": "N"} {
+	for fn, w := range map[string]string{"write": "F", "inner": "F", "toFile": "Q", "toJSON": "Q", "fromField": "N",
+		"mergedFirst": "F", "mergedSecond": "F", "mergedNone": "Q", "bothFirst": "F", "bothSecond": "F", "bothNone": "Q"} {
 		want[fn] = w
 	}
-	if len(want) != 28 {
+	if len(want) != 37 {
 		t.Fatalf("read %d functions of the fixture", len(want))
 	}
 	var rep report.Report
@@ -37,6 +38,18 @@ func TestGoXSSWriter(t *testing.T) {
 	for _, f := range rep.Findings {
 		if f.Category == "xss" {
 			found[name(f.Sink.Func)] = true
+		}
+	}
+	// the value of a caller that gives no response is in no finding
+	for _, f := range rep.Findings {
+		froms := []string{f.Source.Func}
+		for _, o := range f.OtherSources {
+			froms = append(froms, o.Func)
+		}
+		for _, from := range froms {
+			if f.Category == "xss" && name(from) == "neitherQ" {
+				t.Errorf("a finding in %s has a source in neitherQ", f.Sink.Func)
+			}
 		}
 	}
 	for _, u := range rep.Uncertainties {

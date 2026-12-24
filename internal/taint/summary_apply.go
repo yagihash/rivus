@@ -508,7 +508,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					continue
 				}
 			case Param:
-				if old, ok := s.sinkReaches[sinkKey{x.E, sr.Site, field, unsure, writer}]; ok && stepsLen >= old.Steps.len() && len(old.Guards) == 0 {
+				if old, ok := s.sinkReaches[sinkKeyOf(x.E, sr.Site, field, unsure, writer, nil)]; ok && stepsLen >= old.Steps.len() && len(old.Guards) == 0 && old.Writer.covers(writer) {
 					continue
 				}
 			}
@@ -544,7 +544,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					s.recordFinding(x.E.Origin(), s.eng.sites.ByID[sr.Site], x.E.Label(), steps, gs, unsure, writer.decided)
 				}
 			case Param:
-				s.noteSinkReach(sinkKey{x.E, sr.Site, field, unsure, writer}, &SinkReach{Elem: x.E, Site: sr.Site, Accepts: sr.Accepts, Steps: steps, Guards: gs, Field: field, Unsure: unsure, Writer: writer})
+				s.noteSinkReach(sinkKeyOf(x.E, sr.Site, field, unsure, writer, gs), &SinkReach{Elem: x.E, Site: sr.Site, Accepts: sr.Accepts, Steps: steps, Guards: gs, Field: field, Unsure: unsure, Writer: writer})
 			}
 		}
 	}

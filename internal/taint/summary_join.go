@@ -109,7 +109,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 	sinks := map[sinkKey]*SinkReach{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, sr := range sum.Sinks {
-			k := sinkKey{sr.Elem, sr.Site, sr.Field, sr.Unsure, sr.Writer}
+			k := sinkKeyOf(sr.Elem, sr.Site, sr.Field, sr.Unsure, sr.Writer, sr.Guards)
 			if have, ok := sinks[k]; !ok {
 				sinks[k] = sr
 			} else {

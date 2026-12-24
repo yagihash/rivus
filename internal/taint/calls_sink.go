@@ -34,7 +34,18 @@ type sinkKey struct {
 	site   string
 	field  string
 	unsure bool
-	writer writerCond
+	// guards: of a way with a writer condition, so that the union of the conditions (writercond.go) never
+	// puts ways under different guards together. "" for every other way.
+	guards string
+}
+
+// sinkKeyOf is the key of a way: the writer condition is not in it (ways of one key are joined).
+func sinkKeyOf(e Elem, site, field string, unsure bool, w writerCond, guards []Guard) sinkKey {
+	k := sinkKey{e: e, site: site, field: field, unsure: unsure}
+	if w != (writerCond{}) {
+		k.guards = guardsKey(guards)
+	}
+	return k
 }
 
 func lessSinkKey(a, b sinkKey) bool {
@@ -50,7 +61,7 @@ func lessSinkKey(a, b sinkKey) bool {
 	if a.unsure != b.unsure {
 		return b.unsure
 	}
-	return a.writer.less(b.writer)
+	return a.guards < b.guards
 }
 
 // SinkReach says: taint coming from the symbolic element reaches a sink site.
@@ -157,7 +168,7 @@ func (s *state) reach(site *sites.Site, f found, in *sg.Instr, note *Uncertainty
 		s.recordFinding(f.E.Origin(), site, f.E.Label(), steps, gs, note != nil, false)
 	case Param:
 		w := s.writerAtSink(site, in)
-		k := sinkKey{f.E, site.ID, field, note != nil, w}
+		k := sinkKeyOf(f.E, site.ID, field, note != nil, w, gs)
 		s.noteSinkReach(k, &SinkReach{Elem: f.E, Site: site.ID, Accepts: site.Labels, Steps: steps, Guards: gs, Field: field, Unsure: note != nil, Writer: w})
 	}
 }
@@ -180,17 +191,25 @@ func (s *state) noteSinkReach(k sinkKey, sr *SinkReach) {
 // itself when nothing changes; it never changes either argument.
 func mergeSinkReach(old, nw *SinkReach) *SinkReach {
 	keep := old
-	if nw.Steps.len() < old.Steps.len() {
+	switch {
+	case old.Writer.decided != nw.Writer.decided:
+		// the path shown is one that a caller decided
+		if nw.Writer.decided {
+			keep = nw
+		}
+	case nw.Steps.len() < old.Steps.len():
 		keep = nw
 	}
-	if sameGuards(old.Guards, nw.Guards) {
-		return keep
-	}
-	if len(keep.Guards) == 0 {
+	w := old.Writer.union(nw.Writer)
+	dropGuards := !sameGuards(old.Guards, nw.Guards) && len(keep.Guards) > 0
+	if !dropGuards && w == keep.Writer {
 		return keep
 	}
 	c := *keep
-	c.Guards = nil
+	c.Writer = w
+	if dropGuards {
+		c.Guards = nil
+	}
 	return &c
 }
 

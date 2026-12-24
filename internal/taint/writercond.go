@@ -29,14 +29,18 @@ func (c writerCond) String() string {
 	return fmt.Sprintf("writer=%x open=%t decided=%t", c.params, c.open, c.decided)
 }
 
-func (c writerCond) less(o writerCond) bool {
-	if c.params != o.params {
-		return c.params < o.params
+// union is the condition of two ways joined: each parameter that either names, or a response already given (which
+// leaves nothing for a caller to say).
+func (c writerCond) union(o writerCond) writerCond {
+	if c.decided || o.decided {
+		return writerCond{decided: true}
 	}
-	if c.open != o.open {
-		return o.open
-	}
-	return !c.decided && o.decided
+	return writerCond{params: c.params | o.params, open: c.open || o.open}
+}
+
+// covers says that the union with o adds nothing to c.
+func (c writerCond) covers(o writerCond) bool {
+	return c.union(o) == c
 }
 
 // writerFrom is where the values of one operand come from.
@@ -92,7 +96,8 @@ func writerOrigin(v *sg.Value, c *model.ArgTypeCond, canon ir.TypeCanon) writerF
 }
 
 // writerAtSink is the condition of a way that reaches the sink site at the call in, in the function of the call.
-// The zero value is a way with no condition: the site is a sink, or nothing but a note can be said of it.
+// The zero value is a way to a site that is a sink in itself. A way of which only a note can be said is open, so that
+// the union with a way of the same key does not lose the note.
 func (s *state) writerAtSink(site *sites.Site, in *sg.Instr) writerCond {
 	if !site.Undecided() {
 		return writerCond{}
@@ -100,11 +105,11 @@ func (s *state) writerAtSink(site *sites.Site, in *sg.Instr) writerCond {
 	c := site.Sink[0].WhenArgType
 	args := in.CallArgs()
 	if c.Arg < 0 || c.Arg >= len(args) {
-		return writerCond{}
+		return writerCond{open: true}
 	}
 	from := writerOrigin(args[c.Arg], c, s.eng.sites.Canon)
 	if from.params == 0 {
-		return writerCond{}
+		return writerCond{open: true}
 	}
 	return writerCond{params: from.params, open: from.open || from.holds}
 }
