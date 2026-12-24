@@ -93,13 +93,14 @@ func (e *entryEnv) suppressedCounts() []Suppressed {
 
 // globalFact is what the functions say of a top-level variable.
 type globalFact struct {
-	stores  int        // global_store instructions of the variable, in any function
-	initFn  ir.FuncID  // the function of the only store, when it is the variable's initializer
-	mutated bool       // an entry of the map is written, or the map is changed by a method
-	entries []mapEntry // the literal that the initializer builds
-	litOK   bool       // entries is the whole of the map
-	str     string     // the string that the initializer assigns
-	strOK   bool       // it is a constant
+	addressed bool       // the address of the variable (or of a part of it) is taken
+	stores    int        // global_store instructions of the variable, in any function
+	initFn    ir.FuncID  // the function of the only store, when it is the variable's initializer
+	mutated   bool       // an entry of the map is written, or the map is changed by a method
+	entries   []mapEntry // the literal that the initializer builds
+	litOK     bool       // entries is the whole of the map
+	str       string     // the string that the initializer assigns
+	strOK     bool       // it is a constant
 }
 
 type mapEntry struct {
@@ -317,6 +318,10 @@ func (e *entryEnv) scan(pkg string) map[string]*globalFact {
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
 				switch in.Op {
+				case ir.OpAddrOf:
+					if in.Global != "" {
+						get(in.Global).addressed = true
+					}
 				case ir.OpGlobalStore:
 					g := get(in.Global)
 					g.stores++

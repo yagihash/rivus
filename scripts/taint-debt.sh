@@ -21,7 +21,7 @@ special_parts=(
   keyedelem keyedelem_rust keyindex keyindex_methodwrite
   mapaliascells mapcells mapkeyalias mapkeycells mappairs mapvalues
   seqchan seqdart seqdrop seqmark synclisten
-  dartobject rustalias rustcopied gocopied
+  dartobject rustalias rustcopied gocopied capreturned
   "internal/taint/runsite_path.go (moves the hops of a Dart generator's call to the loop that runs it; the shape of a yield* hand-on)"
   "internal/runsite/syncstar.go#SyncStar (follows a Dart Iterable or Stream to the loops that run its body; Dart only)"
 )

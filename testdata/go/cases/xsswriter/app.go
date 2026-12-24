@@ -243,3 +243,203 @@ func jsonWriteQ(w http.ResponseWriter, r *http.Request) {
 	var c io.Writer = w
 	c.Write([]byte(r.FormValue("x")))
 }
+
+func jsonMergeQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	if r.Method == "" {
+		c = io.Discard
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+func jsonCapturedQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	func() { fmt.Fprint(c, "hello") }()
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+func jsonInClosureN(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	x := r.FormValue("x")
+	func() { fmt.Fprint(c, x) }()
+}
+
+func jsonBothQ(w, w2 http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w2.Header().Set("Content-Type", "text/plain")
+	var c io.Writer = w
+	if r.Method == "" {
+		c = w2
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+func htmlMergeF(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html")
+	var c io.Writer = w
+	if r.Method == "" {
+		c = io.Discard
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+func lateSetMergeF(w http.ResponseWriter, r *http.Request) {
+	var c io.Writer = w
+	if r.Method == "" {
+		c = io.Discard
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+	w.Header().Set("Content-Type", "application/json")
+}
+
+func otherSetMergeF(w, w2 http.ResponseWriter, r *http.Request) {
+	w2.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	if r.Method == "" {
+		c = io.Discard
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+func oneSetOfTwoF(w, w2 http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	if r.Method == "" {
+		c = w2
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+func closureSetsF(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	func() { c = os.Stderr }()
+	fmt.Fprint(c, "hello")
+	func() { c.(http.ResponseWriter).Header().Set("Content-Type", "text/html") }()
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+// M: a finding with a note that the writer may be another value than the response that has the Set.
+func orParameterM(w http.ResponseWriter, r *http.Request, o io.Writer) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	if r.Method == "" {
+		c = o
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+func assertedQ(w http.ResponseWriter, r *http.Request, o any) {
+	rw := o.(http.ResponseWriter)
+	rw.Header().Set("Content-Type", "application/json")
+	fmt.Fprint(rw, r.FormValue("x"))
+}
+
+type concrete struct{ http.ResponseWriter }
+
+func boxedAgainF(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	if k, ok := w.(*concrete); ok {
+		var d http.ResponseWriter = k
+		d.Header().Set("Content-Type", "text/html")
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+var addressed io.Writer
+
+func setAddressed(w io.Writer) {
+	p := &addressed
+	*p = w
+}
+
+// M: the variable is assigned through its address.
+func addressedGlobalM(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	if r.Method == "" {
+		c = addressed
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+func assertedWriterQ(w http.ResponseWriter, r *http.Request, o io.Writer) {
+	rw, ok := o.(http.ResponseWriter)
+	if !ok {
+		return
+	}
+	rw.Header().Set("Content-Type", "application/json")
+	var c io.Writer = rw
+	c.Write([]byte(r.FormValue("x")))
+}
+
+// A chain of assertions of the same variable: each is followed once, or the work doubles with each.
+func assertedChainQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}

@@ -19,6 +19,9 @@ type Sink struct {
 	// UndecidedArg is set by the sites of a call whose when_arg_type cannot be decided: a value that reaches the sink
 	// gives a note, not a finding. Not a field of the rules.
 	UndecidedArg bool `yaml:"-"`
+	// HeaderUnread is set by the sites of a call whose unless_header_set cannot be read to the end: every response that
+	// the writer is seen to be has the header, but it may be another: a finding here has a note. Not a field of the rules.
+	HeaderUnread bool `yaml:"-"`
 	// Recv marks the receiver as dangerous too.
 	Recv bool `yaml:"recv"`
 	// Varargs are the variadic elements that are dangerous (VarargSet). A sink that names them does not
@@ -28,10 +31,13 @@ type Sink struct {
 	Accepts  []string `yaml:"accepts"`
 	Category string   `yaml:"category"`
 	Match    string   `yaml:"match"`
-	// WhenArgType makes the sink apply only to calls whose argument Arg has
-	// one of Types as its static type (as the IR writes the type): fmt.Fprint
-	// writes to a response only when its first argument is a
-	// net/http.ResponseWriter, not when it is os.Stderr.
+	// WhenArgType makes the sink apply only to calls whose argument Arg may be
+	// a value of one of Types (as the IR writes the type): fmt.Fprint writes to
+	// a response only when its first argument is a net/http.ResponseWriter,
+	// not when it is os.Stderr. The value is followed back inside the function
+	// (conversions, variables, merges), so a response received as an io.Writer
+	// counts; a value made elsewhere that may be of the type gives a note, not a
+	// finding.
 	WhenArgType *ArgTypeCond `yaml:"when_arg_type"`
 	// UnlessArgEntry takes the sink away from a call whose map argument has the entry that the condition
 	// names, written as constants (see ArgEntryCond).
@@ -113,7 +119,8 @@ func (s *Sink) WholeArgs(n int) []int {
 // WholeRecv reports whether the receiver is dangerous whole.
 func (s *Sink) WholeRecv() bool { return s.Recv && s.Field == "" }
 
-// ArgTypeCond is a condition on the static type of an argument.
+// ArgTypeCond is a condition on the type of the value of an argument: its static type, or the static type of a value
+// that it comes from inside the function. When that cannot be decided, the sink gives a note.
 //
 // Arg counts the arguments as args does: the receiver of a method is not one of them. Recv: true
 // makes the condition on the type of the receiver instead (Arg is then not read). A call that has

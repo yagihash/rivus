@@ -117,7 +117,8 @@ sinks:
   # before the Set, and no WriteHeader before the Set (`seal`: a WriteHeader after the Set sends the headers as set, so it does not
   # change the type; one before it makes the Set useless). net/http does not give a Content-Type of its own to a body that has none (it guesses from the bytes: `<html>`
   # becomes text/html), so a write without such a Set is a sink as before, and so are text/html, image/svg+xml, xml, an unknown type, a
-  # value that is not a constant, a Set under a condition or in another function. The other writers below carry the same condition.
+  # value that is not a constant, a Set under a condition or in another function. The other writers below carry the same condition;
+  # where they are given the response as an io.Writer, it is followed back to the response inside the function.
   - symbol: (net/http.ResponseWriter).Write
     args: [0]
     accepts: [user_input]

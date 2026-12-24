@@ -11,6 +11,10 @@ The output of `rivus analyze` is one JSON (`schema_version` is `rivus.result/N`)
 | `sites` | only with `-sites`: the places of sources and sinks |
 | `rules`, `target`, `packages`, `expansions` | the rules used, the revision analysed, the packages, the expansion of rules (the number of `match:` expansions and their limit) |
 
+## sites
+
+A place (of `rivus sites`, and of `sites` of `analyze -sites`) has `id`, `role`, `kind`, `func`, `symbol`, `category`, `labels`, `position`, `snippet` and `fingerprint`. A sink with `note_only: true` is not a sink for certain: whether an argument has the type that its rule asks for is decided elsewhere (Go: a write to an `io.Writer` that may be an `http.ResponseWriter`). Data that reaches it gives a `dynamic_dispatch` uncertainty, not a finding, unless the writer is a parameter and a caller gives it such a value: that caller has a finding. The field is left out when false.
+
 ## finding
 
 The main fields:
@@ -96,7 +100,7 @@ The list of kinds (in the order of the table `internal/taint/kinds.go` in the co
 | `ffi_boundary` | target | The call leaves the language (cgo or a function of another language). |
 | `stored_data_boundary` | target | A write to or a read from a data store: the origin of a value read back is not followed. |
 | `missing_source` | target | Part of the target code is missing (generated code that was not generated, a package that cannot be loaded, and so on). |
-| `dynamic_dispatch` | mixed | The callee is decided at run time (with no candidate it is a limit of rivus, so rivus is the attribution; a call with one candidate that decides it is not shown in a finding or a path). Also where the type of an operand is decided at run time and decides whether the call is a sink (Go: a write to an `io.Writer` that is not made in the function, may be an `http.ResponseWriter`, and is not decided by the callers; the detail ends with `was not taken as a sink`). |
+| `dynamic_dispatch` | mixed | The callee is decided at run time (with no candidate it is a limit of rivus, so rivus is the attribution; a call with one candidate that decides it is not shown in a finding or a path). Also where the type of an operand is decided at run time and decides whether the call is a sink (Go: a write to an `io.Writer` that is not made in the function, may be an `http.ResponseWriter`, and is not decided by the callers; the detail ends with `was not taken as a sink`). On a finding: the writer may be a value made elsewhere, so the `Content-Type` set on the responses that are seen does not say what it is. |
 | `assumed_call` | mixed | A closure whose caller is not visible was treated as called where it was made. |
 | `pointer_alias` | rivus | A path goes through a write or a read through a pointer that was approximated by an alias. |
 | `func_value_into_dependency` | rivus | A function value of the code under analysis is passed to a function of a dependency that has no row that calls it (no model; or a body that is not read), and a flow in which the dependency calls it may not be followed. |

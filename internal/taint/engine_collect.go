@@ -20,7 +20,7 @@ func (e *Engine) collect(st Stats) *Result {
 	seenU := map[string]*Uncertainty{}
 	stops := modelStopCounts{}
 	charNotes := map[string]*Uncertainty{} // char_read_in_callee: one for each (caller, callee)
-	fvNotes := map[string]*fvNote{}        // func_value_into_dependency: one for each callee (funccells.go)
+	fvNotes := map[string]*fvNote{}        // func_value_into_dependency and capDroppedDetail: one for each callee (funccells.go, capdropped.go)
 	overDep := depLimits{}                 // the limits on function values in a dependency: one for each function (deplimit.go)
 	for _, fn := range fnList {
 		s := e.states[fn]
@@ -79,13 +79,16 @@ func (e *Engine) collect(st Stats) *Result {
 				continue
 			}
 			key := u.Kind + "|" + u.Symbol + "|" + u.Func + "|" + posKey(u.pos)
-			if u.Kind == KindFuncValueIntoDependency {
+			if u.Kind == KindFuncValueIntoDependency || u.Detail == capDroppedDetail {
 				// one for each function of the dependency (the places are many: a generated message registers its fields with
 				// the same few functions): the first place is the note, and the detail says how many there are. The note
 				// of each place stays on the findings that go through it (the hops).
 				k := u.Symbol
 				if k == "" {
 					k = "|" + u.Func
+				}
+				if u.Detail == capDroppedDetail {
+					k += "|capture_unbound"
 				}
 				n := fvNotes[k]
 				if n == nil {
