@@ -302,13 +302,14 @@ jobs:
         id: day
         # the build cache is rotated by the day: `go` deletes the entries that were not used for 5 days when it starts, so a cache that is a week old is almost empty
         run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-      # modules: the key is the go.sum of the root and of every module of testdata that has one (testdata/gcp); saved only by `go-packages`
+      # modules: the key is the go.sum of the root and of every module of testdata that has one (testdata/gcp); saved only by `go-packages`. It has no
+      # runner.arch: the module cache holds sources (the Go toolchain is setup-go's, not a module), so the arm64 job `test` restores what x64 saved.
       - name: Restore the module cache
         id: gomod
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/go/pkg/mod
-          key: gomod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum', 'testdata/*/go.sum') }}
+          key: gomod-${{ runner.os }}-${{ hashFiles('go.sum', 'testdata/*/go.sum') }}
       # compiled packages (GOCACHE): the key is the Go version and the day, the fallback is the latest one of the same Go version. The build cache is
       # addressed by the content of the sources and of the flags, so a stale entry is never used for a changed file: it only costs the compile.
       - name: Restore the build cache
@@ -319,12 +320,6 @@ jobs:
           key: gobuild-pkgs-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
           restore-keys: |
             gobuild-pkgs-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
-      - name: Save the module cache
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gomod.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/go/pkg/mod
-          key: ${{ steps.gomod.outputs.cache-primary-key }}
       # The tests read the modules of testdata with `go list -export`, which compiles their dependencies (about 14 s on a cold cache, 3 s on a warm
       # one). The step below puts them in the build cache,
       # which is saved after the tests.
@@ -359,6 +354,13 @@ jobs:
       - name: Test the packages other than cmd/rivus and the scripts of scripts/ci
         if: ${{ !cancelled() }}
         run: scripts/ci/go-packages.sh test-with-scripts ${{ needs.changes.outputs.script_tests != 'true' && 'guards' || '' }}
+      # after the steps that download the modules: before them there is nothing to save
+      - name: Save the module cache
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gomod.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ steps.gomod.outputs.cache-primary-key }}
       - name: Save the build cache
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -379,7 +381,8 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     # arm64 Linux runner (public repositories only, no extra cost): the same shard is 40-58 s faster than on ubuntu-latest once the caches are warm
     # (experiments in PR #265 and #269; every test, extractor and expectation passed there). To go back to x64: `runs-on: ubuntu-latest`, one line.
-    # The caches of this job carry runner.arch in their keys, and main saves them with the same runner as the pull requests restore them with.
+    # The caches of this job carry runner.arch in their keys, and main saves them with the same runner as the pull requests restore them with
+    # (but the module cache, which `go-packages` saves on x64: sources only).
     runs-on: ubuntu-26.04-arm
     # the job must outlast `go test -timeout 30m` (the dogfood and the curated tests on a loaded runner)
     timeout-minutes: 45
@@ -413,7 +416,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/go/pkg/mod
-          key: gomod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum', 'testdata/*/go.sum') }}
+          key: gomod-${{ runner.os }}-${{ hashFiles('go.sum', 'testdata/*/go.sum') }}
       # compiled packages (GOCACHE): the key is the Go version and the day, the fallback is the latest one of the same Go version. The build cache is
       # addressed by the content of the sources and of the flags, so a stale entry is never used for a changed file: it only costs the compile.
       - name: Restore the build cache
@@ -429,6 +432,7 @@ jobs:
       - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         if: needs.changes.outputs.dart == 'true'
         with:
+          cache: false # keeping the SDK costs about 260 MB of the cache limit of the repository per architecture; the download is seconds
           sdk: ${{ env.DART_SDK }}
       # The tests compile the Dart extractor to an executable (TestMain, about 10 s), the same one in every shard. It is kept in a cache: the key is what the
       # extractor is made of (lib, bin, pubspec.yaml, pubspec.lock; what dartSourceHash reads) and the SDK; the test looks for the executable in the
@@ -831,6 +835,7 @@ jobs:
       - if: matrix.lang == 'dart'
         uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
+          cache: false # keeping the SDK costs about 260 MB of the cache limit of the repository per architecture; the download is seconds
           sdk: ${{ env.DART_SDK }}
       # Rust (matrix.lang == 'rust' only): the same pinned nightly and the same built extractor as the job `test`, with the same cache keys (a pull request only restores,
       # a push to main saves). The extractor is named by RIVUS_RUST_EXTRACTOR of the job.
@@ -1185,6 +1190,7 @@ jobs:
       - if: matrix.lang == 'dart'
         uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
+          cache: false # keeping the SDK costs about 260 MB of the cache limit of the repository per architecture; the download is seconds
           sdk: ${{ env.DART_SDK }}
       # Rust (matrix.lang == 'rust' only): the same pinned nightly and the same built extractor as the job `test`, with the same cache keys (a pull request only restores,
       # a push to main saves). The extractor is named by RIVUS_RUST_EXTRACTOR in the step Measure.
