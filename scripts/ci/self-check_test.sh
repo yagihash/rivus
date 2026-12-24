@@ -87,6 +87,19 @@ for b in "$d/base.json" "$d/missing.json"; do
 done
 n=$((n + 3))
 
+# the uncertainties: one row with the total and the five largest kinds (ties by name), beside the base's total, never judged
+unc() { printf '{"summary_elems": 100000, "functions": 4000, "uncertainties": %s, "uncertainty_kinds": %s}\n' "$2" "$3" >"$d/$1.json"; }
+unc few 100 '{"a": 100}'
+unc many 250 '{"f": 5, "b": 60, "a": 60, "c": 100, "e": 10, "d": 14, "x|y": 900}'
+out=$($S "$d/many.json" "$d/few.json") || die "more uncertainties failed the check: $out"
+grep -qxF '| uncertainties | 250 (c 100, a 60, b 60, d 14, e 10) | 100 | 150.0% |' <<<"$out" || die "uncertainties: no row in: $out"
+case "$out" in *WARN*|*FAIL*) die "uncertainties: judged: $out" ;; esac
+out=$($S "$d/few.json" "$d/base.json") || die "uncertainties, old base: $out"
+grep -qxF '| uncertainties | 100 (a 100) | - | - |' <<<"$out" || die "uncertainties, old base: $out"
+out=$($S "$d/base.json") || die "stats without uncertainties: $out"
+grep -qxF '| uncertainties | ? | - | - |' <<<"$out" || die "stats without uncertainties: $out"
+n=$((n + 3))
+
 # test.sh self-check with a fake gh and git: the base run of the commit is not there, the previous successful main run is used; the mismatch of the bases is logged
 mkdir -p "$d/bin"
 cat >"$d/bin/gh" <<'GH'
