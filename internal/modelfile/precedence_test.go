@@ -1,0 +1,419 @@
+package modelfile
+
+import (
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The rows of testdata/precedence.md that cannot be checked yet, by their Test column, and the stage that will.
+var precedenceLater = map[string]string{
+	"version-out":      "when the engine matches rows to the versions of the program",
+	"sig-mismatch":     "when the frontend matches `signature` with the code",
+	"row-missing":      "when the frontend reads the bodies of a package instead of its rows",
+	"unreadable":       "when the engine reads these files and writes notes",
+	"reserved-opt-out": "when the engine takes its rules from these files and says that it follows numbers",
+	"unused":           "when the engine counts what each row and rule matched",
+	"two-rules":        "when the report numbers flows",
+}
+
+// precedenceCase is the input of one row. What is expected comes from the table only.
+type precedenceCase struct {
+	files codeCase
+	also  codeCase // the other input of a row that speaks of two situations
+	opts  Options
+	on    ChangeTarget // what the row is about
+	ask   BodyQuery
+}
+
+const (
+	bundledRow  = head + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0}]\n  moves: [{from: arg0, to: result0}]\n"
+	userHead    = "model: c/d\nlanguage: go\n"
+	ownRow      = userHead + "entries:\n- function: a.F\n  used_as: [{label: file.path, at: arg1}]\n"
+	extendF     = userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: file.path, at: arg1}]}\n"
+	cancelF     = userHead + "entries:\n- cancel: a.F\n"
+	bodiesRead  = head + "library: {module: a}\nbodies: {default: read}\nentries: []\n"
+	bodiesByOwn = userHead + "library: {module: a}\nbodies: {default: replaced_by_rows}\nentries: []\n"
+)
+
+var funcF = ChangeTarget{"go", "a.F"}
+
+var precedenceCases = map[string]precedenceCase{
+	"add-new": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", userHead + "entries:\n- function: a.G\n  moves: none\n"}, on: ChangeTarget{"go", "a.G"}},
+	"override-row": {
+		files: codeCase{"bundled.yaml", bundledRow, "m.yaml", ownRow},
+		also:  codeCase{"bundled.yaml", bundledRow, "m.yaml", userHead + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0}]\n  moves: [{from: arg0, to: result0}]\n  adds_check: [{label: html.escaped, at: result0}]\n"},
+		on:    funcF,
+	},
+	"cancel":           {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", cancelF}, on: funcF},
+	"cancel-and-write": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", ownRow + "- cancel: a.F\n"}, on: funcF},
+	"cancel-missing":   {files: codeCase{"m.yaml", cancelF}},
+	"cancel-twice":     {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", cancelF, "n.yaml", cancelF}, on: funcF},
+	"rule-dup":         {files: withBaseRule("- rule: sql\n  pairs: [{pair: p, value_from: [{label: http.request}], used_as: [{label: sql.statement}]}]\n")},
+	"row-dup":          {files: codeCase{"m.yaml", ownRow, "n.yaml", ownRow}},
+	"extend-rule": {
+		files: withBaseRule("- extend: sql\n  add: {to_pair: {input: {used_as: [{function: a.F, at: arg0}]}}, not_reported_when_checked: [html.escaped]}\n"),
+		on:    ChangeTarget{Name: "sql"},
+	},
+	"extend-row":      {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, on: funcF},
+	"extend-missing":  {files: codeCase{"m.yaml", extendF}},
+	"extend-unloaded": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, opts: Options{NotLoaded: []string{"bundled.yaml"}}, on: funcF},
+	"extend-excluded": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, opts: Options{Excluded: []string{"bundled.yaml"}}, on: funcF},
+	"extend-many": {
+		files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF, "n.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: network.address, at: arg2}]}\n"},
+		on:    funcF,
+	},
+	"extend-redundant": {
+		files: codeCase{"bundled.yaml", bundledRow, "m.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: sql.statement, at: arg0}]}\n"},
+		on:    funcF,
+	},
+	"cancel-extend":       {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", cancelF + "- extend: a.F\n  add: {moves: none}\n"}},
+	"cancel-write-extend": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", ownRow + "- cancel: a.F\n", "n.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: network.address, at: arg2}]}\n"}, on: funcF},
+	"override-extend":     {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", ownRow, "n.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: network.address, at: arg2}]}\n"}, on: funcF},
+	"bodies-user":         {files: codeCase{"bundled.yaml", bodiesRead, "m.yaml", bodiesByOwn}, ask: BodyQuery{Language: "go", Module: "a", Function: "a.F"}},
+	"bodies-flag": {
+		files: codeCase{"bundled.yaml", bodiesRead, "m.yaml", userHead + "bodies: {read_anyway: [{function: a.F}]}\nentries: []\n"},
+		opts:  Options{ReplacedBodies: []string{"a"}},
+		ask:   BodyQuery{Language: "go", Module: "a", Package: "a", Function: "a.F"},
+	},
+	"bodies-conflict": {files: codeCase{
+		"m.yaml", head + "bodies: {read_anyway: [{function: a.F}]}\nentries: []\n",
+		"n.yaml", userHead + "bodies: {replaced_by_rows: [{function: a.F}]}\nentries: []\n",
+	}},
+	"reserved-default": {files: codeCase{"bundled-rules.yaml", baseRule}, on: ChangeTarget{Name: "sql"}},
+	"label-dup": {
+		files: codeCase{
+			"m.yaml", head + "labels: {checks: [{name: a/x.y, means: x}]}\nentries: []\n",
+			"n.yaml", userHead + "labels: {checks: [{name: a/x.y, means: x}]}\nentries: []\n",
+		},
+		also: codeCase{
+			"m.yaml", head + "labels: {checks: [{name: a/x.y, means: x}]}\nentries: []\n",
+			"n.yaml", userHead + "labels: {used_as: [{name: a/x.y, means: x}]}\nentries: []\n",
+		},
+	},
+}
+
+type precedenceRow struct{ id, outcome, test string }
+
+func precedenceTable(t *testing.T) []precedenceRow {
+	doc, err := os.ReadFile("testdata/precedence.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []precedenceRow
+	for _, m := range regexp.MustCompile(`(?m)^\| (P[0-9]+) \|[^|]*\| ([^|]+) \| ([a-z-]+) \|$`).FindAllStringSubmatch(string(doc), -1) {
+		rows = append(rows, precedenceRow{m[1], m[2], m[3]})
+	}
+	if lines := len(regexp.MustCompile(`(?m)^\| P`).FindAll(doc, -1)); lines != len(rows) {
+		t.Fatalf("%d lines of the table and %d that read", lines, len(rows))
+	}
+	return rows
+}
+
+func TestPrecedence(t *testing.T) {
+	rows := precedenceTable(t)
+	if len(rows) != 30 {
+		t.Errorf("the table has %d rows, want 30", len(rows))
+	}
+	seen := map[string]bool{}
+	for i, r := range rows {
+		if want := fmt.Sprintf("P%02d", i+1); r.id != want {
+			t.Errorf("row %d is %s, want %s", i+1, r.id, want)
+		}
+		if seen[r.test] {
+			t.Errorf("two rows name the test %q", r.test)
+		}
+		seen[r.test] = true
+		_, has := precedenceCases[r.test]
+		if _, later := precedenceLater[r.test]; has == later {
+			t.Errorf("%s (%s) needs one of a case and an entry of precedenceLater", r.id, r.test)
+		}
+	}
+	for name := range precedenceCases {
+		if !seen[name] {
+			t.Errorf("the case %q is not in the table", name)
+		}
+	}
+	for name := range precedenceLater {
+		if !seen[name] {
+			t.Errorf("%q of precedenceLater is not in the table", name)
+		}
+	}
+	for _, r := range rows {
+		if c, ok := precedenceCases[r.test]; ok {
+			t.Run(r.test, func(t *testing.T) { checkOutcome(t, r.outcome, c) })
+		}
+	}
+}
+
+// layer loads the files and layers them, and checks that no order of loading changes the result.
+func layer(t *testing.T, files codeCase, o Options) (*Layered, *Set, error) {
+	t.Helper()
+	list := files.files()
+	set, err := Load(list)
+	var got *Layered
+	if err == nil {
+		got = set.Layer(o)
+	}
+	rnd := rand.New(rand.NewPCG(1, 2))
+	for i := range 20 {
+		if i == 0 {
+			slices.Reverse(list)
+		} else {
+			rnd.Shuffle(len(list), func(a, b int) { list[a], list[b] = list[b], list[a] })
+		}
+		again, err2 := Load(list)
+		if (err == nil) != (err2 == nil) {
+			t.Fatalf("Load in another order: %v, at first %v", err2, err)
+		}
+		if err == nil && !reflect.DeepEqual(again.Layer(o), got) {
+			t.Fatal("the order of loading changes the result")
+		}
+	}
+	return got, set, err
+}
+
+func wantCode(t *testing.T, files codeCase, o Options, code string) {
+	t.Helper()
+	_, _, err := layer(t, files, o)
+	var es Errors
+	if !errors.As(err, &es) {
+		t.Fatalf("err = %v, want %s", err, code)
+	}
+	for _, e := range es {
+		if string(e.Code) != code {
+			t.Errorf("got %q, want only %s", e, code)
+		}
+	}
+}
+
+func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
+	if code, ok := strings.CutPrefix(outcome, "error "); ok {
+		wantCode(t, c.files, c.opts, code)
+		return
+	}
+	if code, ok := strings.CutPrefix(outcome, "accepted / error "); ok {
+		if _, _, err := layer(t, c.files, c.opts); err != nil || c.also == nil {
+			t.Fatalf("not accepted: %v", err)
+		}
+		wantCode(t, c.also, c.opts, code)
+		return
+	}
+	l, set, err := layer(t, c.files, c.opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written := writtenFacts(set, c.on)
+	got := usedFacts(l, c.on)
+	changed := func(list []Change) int {
+		return len(slices.DeleteFunc(slices.Clone(list), func(x Change) bool { return x.ChangeTarget != c.on }))
+	}
+	overrides := func(l *Layered) (dropped []string) {
+		for _, o := range l.Overridden {
+			dropped = append(dropped, o.Dropped...)
+		}
+		return dropped
+	}
+	same := func(want []string) {
+		t.Helper()
+		if len(want) == 0 || !slices.Equal(got, want) {
+			t.Errorf("in use:\n%q\nwant:\n%q", got, want)
+		}
+	}
+	why, unused := strings.CutPrefix(outcome, "unused: ")
+	switch {
+	case unused:
+		if len(l.Unused) != 1 || l.Unused[0].ChangeTarget != c.on || l.Unused[0].Why != why {
+			t.Errorf("unused = %+v, want %s", l.Unused, why)
+		}
+	case outcome == "added":
+		same(written.user)
+		if changed(l.Added) != 1 || len(written.bundled) != 0 {
+			t.Errorf("added = %+v", l.Added)
+		}
+	case outcome == "your-row-whole; warns if a bundled fact is dropped":
+		same(written.user)
+		if len(overrides(l)) == 0 {
+			t.Error("no warning for a dropped fact")
+		}
+		for _, f := range overrides(l) {
+			if !slices.Contains(written.bundled, f) || slices.Contains(got, f) {
+				t.Errorf("%q is not a dropped fact", f)
+			}
+		}
+		if c.also == nil {
+			t.Fatal("no input that drops nothing")
+		}
+		kept, _, err := layer(t, c.also, c.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d := overrides(kept); len(d) != 0 {
+			t.Errorf("warned with nothing dropped: %q", d)
+		}
+	case outcome == "your-row-whole; no warning":
+		same(written.user)
+		if len(written.bundled) == 0 || len(overrides(l)) != 0 {
+			t.Errorf("overridden = %+v", l.Overridden)
+		}
+	case outcome == "removed" || outcome == "removed (once)":
+		if len(got) != 0 || changed(l.Cancelled) != 1 || len(written.bundled) == 0 {
+			t.Errorf("in use %q, cancelled %+v", got, l.Cancelled)
+		}
+	case outcome == "union" || outcome == "union of all":
+		same(union(written.bundled, written.user, written.extends))
+		if len(written.extends) == 0 || changed(l.Extended) != 1 {
+			t.Errorf("extended = %+v", l.Extended)
+		}
+		if outcome == "union of all" && (len(l.Extended) != 1 || len(l.Extended[0].By) < 2) {
+			t.Errorf("one extend only: %+v", l.Extended)
+		}
+	case outcome == "listed: redundant":
+		same(union(written.bundled, written.user))
+		if len(l.Redundant) != 1 || l.Redundant[0].ChangeTarget != c.on || !slices.Contains(written.extends, l.Redundant[0].Fact) {
+			t.Errorf("redundant = %+v", l.Redundant)
+		}
+	case outcome == "extend applies to your row":
+		same(union(written.user, written.extends))
+		if len(written.extends) == 0 || len(written.bundled) == 0 {
+			t.Error("the input has no extend or no bundled row")
+		}
+	case outcome == "yours":
+		if s := l.BodiesOf(c.ask); s.By != ByUser || s.Value != BodiesReplaced {
+			t.Errorf("bodies = %+v", s)
+		}
+	case outcome == "the flag":
+		if s := l.BodiesOf(c.ask); s.By != ByFlag || s.Value != BodiesReplaced {
+			t.Errorf("bodies = %+v", s)
+		}
+	case outcome == "the check still hides (`url.host_fixed`: URL uses only)":
+		if len(l.Rules) != 1 {
+			t.Fatalf("rules = %+v", l.Rules)
+		}
+		var hiding []string
+		for _, h := range l.Rules[0].Hiding() {
+			hiding = append(hiding, h.Check)
+			urlOnly := len(h.OnlyUses) > 0 && !slices.Contains(h.OnlyUses, "sql.statement") && slices.Contains(h.OnlyUses, "url.request_target")
+			if h.Written || (h.Check == "url.host_fixed") != urlOnly {
+				t.Errorf("hiding = %+v", h)
+			}
+		}
+		for _, check := range Reserved() {
+			if !slices.Contains(hiding, check) {
+				t.Errorf("%s does not hide", check)
+			}
+		}
+	default:
+		t.Fatalf("the test cannot read the outcome %q", outcome)
+	}
+}
+
+type written struct{ bundled, user, extends []string }
+
+// writtenFacts is what the files say about on, each side by itself.
+func writtenFacts(set *Set, on ChangeTarget) written {
+	var w written
+	for _, m := range set.Models {
+		for _, e := range m.Entries {
+			switch e := e.(type) {
+			case *FunctionRow:
+				if m.Language != on.Language || e.Function != on.Name {
+					continue
+				}
+				if m.Bundled {
+					w.bundled = union(w.bundled, factTexts(e.Effects))
+				} else {
+					w.user = union(w.user, factTexts(e.Effects))
+				}
+			case *ExtendRow:
+				if m.Language == on.Language && e.Target == on.Name {
+					w.extends = union(w.extends, factTexts(e.Add))
+				}
+			}
+		}
+	}
+	for _, f := range set.Rules {
+		for _, e := range f.Rules {
+			switch e := e.(type) {
+			case *Rule:
+				if e.ID == on.Name && f.Bundled {
+					w.bundled = union(w.bundled, ruleFacts(e.Pairs, e.NotReported))
+				} else if e.ID == on.Name {
+					w.user = union(w.user, ruleFacts(e.Pairs, e.NotReported))
+				}
+			case *ExtendRule:
+				if e.Target == on.Name {
+					w.extends = union(w.extends, ruleFacts(append(slices.Clone(e.Pairs), e.ToPair...), e.NotReported))
+				}
+			}
+		}
+	}
+	return w
+}
+
+// usedFacts is what the result says about on.
+func usedFacts(l *Layered, on ChangeTarget) []string {
+	var out []string
+	for _, r := range l.Rows {
+		if r.ChangeTarget != on {
+			continue
+		}
+		for _, p := range r.Parts {
+			out = union(out, factTexts(p.Effects))
+		}
+	}
+	for _, r := range l.Rules {
+		if on != (ChangeTarget{Name: r.ID}) {
+			continue
+		}
+		var pairs []Pair
+		for _, p := range r.Pairs {
+			for _, s := range p.From {
+				pairs = append(pairs, Pair{Name: p.Name, From: s})
+			}
+			pairs = append(pairs, Pair{Name: p.Name, UsedAs: p.UsedAs})
+		}
+		out = union(out, ruleFacts(pairs, r.NotReported))
+	}
+	return out
+}
+
+func factTexts(e Effects) []string {
+	var out []string
+	for _, f := range facts(e) {
+		out = append(out, f.text)
+	}
+	return out
+}
+
+func ruleFacts(pairs []Pair, notReported []string) []string {
+	var out []string
+	for _, p := range pairs {
+		for _, x := range p.From.Labels {
+			out = append(out, p.Name+" from "+x)
+		}
+		for _, x := range p.From.AnyExcept {
+			out = append(out, p.Name+" from any but "+x)
+		}
+		for _, u := range p.UsedAs {
+			out = append(out, p.Name+" used_as "+u.Label+u.Function)
+		}
+	}
+	for _, c := range notReported {
+		out = append(out, "not reported "+c)
+	}
+	return out
+}
+
+// union is every string of the lists once, in order.
+func union(lists ...[]string) []string {
+	out := slices.Concat(lists...)
+	slices.Sort(out)
+	return slices.Compact(out)
+}

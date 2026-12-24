@@ -1,0 +1,535 @@
+package modelfile
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+)
+
+// Options are what the command line and the program say about the files of a run.
+type Options struct {
+	NotLoaded          []string // bundled files whose library the program does not use
+	Excluded           []string // files that a flag leaves out
+	DeterministicOnly  bool     // rows and rules with `origin: llm` are left out
+	ReplacedBodies     []string // packages whose bodies a flag keeps from being read
+	ReadDeclaredBodies bool     // a flag reads every body, whatever the files say
+}
+
+// Layered is the files of one run put together. Its order does not depend on the order in which the files were loaded.
+type Layered struct {
+	Files []LoadedFile
+	Rows  []*Row
+	Rules []*LayeredRule
+
+	Added      []Change   // rows and rules of the user's that replace and cancel nothing
+	Overridden []Override // bundled rows that a row of the user's replaced without cancelling them
+	Cancelled  []Change   // what was taken out, once for each target
+	Extended   []Change
+	Redundant  []Redundant // what an `extend` adds that is there already
+	Unused     []Unused    // entries of the user's that did nothing
+
+	bodies  map[bodyKey]BodySetting
+	options Options
+}
+
+// Why a file or an entry was not used.
+const (
+	NotLoadedTarget = "target-not-loaded"
+	ExcludedByFlag  = "excluded-by-flag"
+	NoBundledRow    = "no-bundled-row" // a `cancel` that only rows of the user's answer to
+)
+
+// LoadedFile is one file of the run.
+type LoadedFile struct {
+	Name    string
+	Bundled bool
+	Out     string // why nothing of it is used: "", NotLoadedTarget or ExcludedByFlag
+}
+
+// Ref is one item of a file.
+type Ref struct {
+	File string
+	Line int
+}
+
+// ChangeTarget is what a change is about: a function or a type of a language, or a rule (no language).
+type ChangeTarget struct {
+	Language, Name string
+}
+
+// Change is one thing that happened to a target, and the items that did it.
+type Change struct {
+	ChangeTarget
+	By []Ref
+}
+
+// Override is a bundled row that is gone because the user wrote one. Dropped are the facts of the bundled rows that the
+// row in use does not have: the user is warned of them.
+type Override struct {
+	ChangeTarget
+	By, Replaced []Ref
+	Dropped      []string
+}
+
+// Redundant is a fact that an `extend` adds and that is there without it.
+type Redundant struct {
+	ChangeTarget
+	Ref  Ref
+	Fact string
+}
+
+// Unused is an entry that did nothing.
+type Unused struct {
+	ChangeTarget
+	Ref Ref
+	Why string
+}
+
+// Row is what is in use for one function or type. What it says is the union of its parts: the user's row or else the
+// bundled ones, then every `extend`.
+type Row struct {
+	ChangeTarget
+	Type  bool
+	Parts []RowPart
+}
+
+// RowPart is one item that a Row is made of.
+type RowPart struct {
+	Ref
+	Bundled   bool
+	Extend    bool
+	Signature string
+	Effects
+}
+
+// LayeredRule is one rule in use, with what `extend` added to it.
+type LayeredRule struct {
+	ID          string
+	From        []Ref // the rule, then every `extend`
+	Pairs       []LayeredPair
+	NotReported []string
+	AlsoReport  []string
+}
+
+// LayeredPair is a pair of a rule. A source label is one of the pair's when one of the selections picks it.
+type LayeredPair struct {
+	Name   string
+	From   []Selection
+	UsedAs []RuleUse
+}
+
+// Hiding are the checks that keep the rule from reporting, written and reserved.
+func (r *LayeredRule) Hiding() []Hiding { return HidingChecks(r.NotReported, r.AlsoReport) }
+
+// Layer puts the files of a Set together. The set has to be one that Load accepted.
+func (s *Set) Layer(o Options) *Layered {
+	l := &Layered{options: o, bodies: map[bodyKey]BodySetting{}}
+	models := slices.SortedFunc(slices.Values(s.Models), func(a, b *Model) int { return strings.Compare(a.File, b.File) })
+	rules := slices.SortedFunc(slices.Values(s.Rules), func(a, b *RuleFile) int { return strings.Compare(a.File, b.File) })
+	out := func(name string, bundled bool) string {
+		why := ""
+		switch {
+		case slices.Contains(o.Excluded, name):
+			why = ExcludedByFlag
+		case bundled && slices.Contains(o.NotLoaded, name):
+			why = NotLoadedTarget
+		}
+		l.Files = append(l.Files, LoadedFile{Name: name, Bundled: bundled, Out: why})
+		return why
+	}
+	var rows []entry[Entry]
+	for _, m := range models {
+		why := out(m.File, m.Bundled)
+		if why == "" {
+			l.layerBodies(m)
+		}
+		for _, e := range m.Entries {
+			x := entry[Entry]{e: e, file: m.File, language: m.Language, bundled: m.Bundled, out: why}
+			var p Provenance
+			switch e := e.(type) {
+			case *FunctionRow:
+				p = e.Provenance
+			case *TypeRow:
+				p = e.Provenance
+			case *ExtendRow:
+				p = e.Provenance
+			case *CancelRow:
+				p = e.Provenance
+			}
+			x.flagged(o, p)
+			rows = append(rows, x)
+		}
+	}
+	var ruleEntries []entry[RuleEntry]
+	for _, f := range rules {
+		why := out(f.File, f.Bundled)
+		for _, e := range f.Rules {
+			x := entry[RuleEntry]{e: e, file: f.File, bundled: f.Bundled, out: why}
+			var p Provenance
+			switch e := e.(type) {
+			case *Rule:
+				p = e.Provenance
+			case *ExtendRule:
+				p = e.Provenance
+			case *CancelRule:
+				p = e.Provenance
+			}
+			x.flagged(o, p)
+			ruleEntries = append(ruleEntries, x)
+		}
+	}
+	slices.SortFunc(l.Files, func(a, b LoadedFile) int { return strings.Compare(a.Name, b.Name) })
+	l.layerRows(rows)
+	l.layerRules(ruleEntries)
+	l.sort()
+	return l
+}
+
+// entry is one item of a file, with what the layering needs to know of the file.
+type entry[E interface{ line() int }] struct {
+	e              E
+	file, language string
+	bundled        bool
+	out            string // why it is not used, or ""
+}
+
+func (x *entry[E]) flagged(o Options, p Provenance) {
+	if x.out == "" && o.DeterministicOnly && p.Origin == "llm" {
+		x.out = ExcludedByFlag
+	}
+}
+
+func (x *entry[E]) ref() Ref { return Ref{x.file, x.e.line()} }
+
+// group is everything that the files say about one target: the rows (or rules) of each side, the cancels and extends.
+type group[E interface{ line() int }] struct {
+	bundled, user, cancels, extends []entry[E]
+	outBundled                      string // why bundled items of the target are not used
+	outUser                         bool
+}
+
+func (g *group[E]) add(x entry[E], kind string) {
+	if x.out != "" {
+		switch {
+		case kind != "row":
+			// reported as unused by the caller
+		case x.bundled:
+			if g.outBundled != ExcludedByFlag {
+				g.outBundled = x.out
+			}
+		default:
+			g.outUser = true
+		}
+		return
+	}
+	switch {
+	case kind == "cancel":
+		g.cancels = append(g.cancels, x)
+	case kind == "extend":
+		g.extends = append(g.extends, x)
+	case x.bundled:
+		g.bundled = append(g.bundled, x)
+	default:
+		g.user = append(g.user, x)
+	}
+}
+
+// base are the items in use before any `extend`: cancel takes the bundled ones out, and the user's replace them.
+func (g *group[E]) base() []entry[E] {
+	switch {
+	case len(g.user) > 0:
+		return g.user
+	case len(g.cancels) > 0:
+		return nil
+	}
+	return g.bundled
+}
+
+// why says why an entry whose target has nothing in use did nothing.
+func (g *group[E]) why() string {
+	if g.outBundled == ExcludedByFlag || g.outUser {
+		return ExcludedByFlag
+	}
+	return NotLoadedTarget
+}
+
+// record lists what happened to a target. It gives the extends that apply.
+func record[E interface{ line() int }](l *Layered, t ChangeTarget, g *group[E]) []entry[E] {
+	refs := func(xs []entry[E]) []Ref {
+		var out []Ref
+		for _, x := range xs {
+			out = append(out, x.ref())
+		}
+		return out
+	}
+	if len(g.cancels) > 0 {
+		switch {
+		case len(g.bundled) > 0:
+			l.Cancelled = append(l.Cancelled, Change{t, refs(g.cancels)})
+		default:
+			why := g.why()
+			if g.outBundled == "" && !g.outUser {
+				why = NoBundledRow
+			}
+			for _, x := range g.cancels {
+				l.Unused = append(l.Unused, Unused{t, x.ref(), why})
+			}
+		}
+	}
+	if len(g.user) > 0 && len(g.cancels) == 0 && len(g.bundled) == 0 {
+		l.Added = append(l.Added, Change{t, refs(g.user)})
+	}
+	if len(g.base()) == 0 {
+		for _, x := range g.extends {
+			l.Unused = append(l.Unused, Unused{t, x.ref(), g.why()})
+		}
+		return nil
+	}
+	if len(g.extends) > 0 {
+		l.Extended = append(l.Extended, Change{t, refs(g.extends)})
+	}
+	return g.extends
+}
+
+func (l *Layered) layerRows(entries []entry[Entry]) {
+	type key struct {
+		ChangeTarget
+		isType bool
+	}
+	groups := map[key]*group[Entry]{}
+	at := func(k key) *group[Entry] {
+		if groups[k] == nil {
+			groups[k] = &group[Entry]{}
+		}
+		return groups[k]
+	}
+	for _, x := range entries {
+		switch e := x.e.(type) {
+		case *FunctionRow:
+			at(key{ChangeTarget{x.language, e.Function}, false}).add(x, "row")
+		case *TypeRow:
+			at(key{ChangeTarget{x.language, e.Type}, true}).add(x, "row")
+		}
+	}
+	// `extend` and `cancel` name a function or a type: they go to the group that has the name.
+	for _, x := range entries {
+		kind, name := "", ""
+		switch e := x.e.(type) {
+		case *ExtendRow:
+			kind, name = "extend", e.Target
+		case *CancelRow:
+			kind, name = "cancel", e.Target
+		default:
+			if x.out != "" && !x.bundled {
+				l.Unused = append(l.Unused, Unused{rowTarget(x), x.ref(), x.out})
+			}
+			continue
+		}
+		t := ChangeTarget{x.language, name}
+		if x.out != "" {
+			if !x.bundled {
+				l.Unused = append(l.Unused, Unused{t, x.ref(), x.out})
+			}
+			continue
+		}
+		k := key{t, false}
+		if groups[k] == nil && groups[key{t, true}] != nil {
+			k.isType = true
+		}
+		at(k).add(x, kind)
+	}
+	for k, g := range groups {
+		extends := record(l, k.ChangeTarget, g)
+		base := g.base()
+		if len(base) == 0 {
+			continue
+		}
+		row := &Row{ChangeTarget: k.ChangeTarget, Type: k.isType}
+		have := map[string]bool{}
+		for _, x := range base {
+			p := rowPart(x)
+			for _, f := range facts(p.Effects) {
+				have[f.key] = true
+			}
+			row.Parts = append(row.Parts, p)
+		}
+		all := map[string]bool{}
+		for f := range have {
+			all[f] = true
+		}
+		for _, x := range extends {
+			p := rowPart(x)
+			for _, f := range facts(p.Effects) {
+				if have[f.key] {
+					l.Redundant = append(l.Redundant, Redundant{k.ChangeTarget, p.Ref, f.text})
+				}
+				all[f.key] = true
+			}
+			row.Parts = append(row.Parts, p)
+		}
+		l.Rows = append(l.Rows, row)
+		if len(g.user) > 0 && len(g.cancels) == 0 && len(g.bundled) > 0 {
+			o := Override{ChangeTarget: k.ChangeTarget}
+			for _, x := range g.user {
+				o.By = append(o.By, x.ref())
+			}
+			for _, x := range g.bundled {
+				o.Replaced = append(o.Replaced, x.ref())
+				for _, f := range facts(rowPart(x).Effects) {
+					if !all[f.key] {
+						all[f.key] = true // listed once
+						o.Dropped = append(o.Dropped, f.text)
+					}
+				}
+			}
+			l.Overridden = append(l.Overridden, o)
+		}
+	}
+}
+
+func rowTarget(x entry[Entry]) ChangeTarget {
+	switch e := x.e.(type) {
+	case *FunctionRow:
+		return ChangeTarget{x.language, e.Function}
+	case *TypeRow:
+		return ChangeTarget{x.language, e.Type}
+	}
+	return ChangeTarget{Language: x.language}
+}
+
+func rowPart(x entry[Entry]) RowPart {
+	p := RowPart{Ref: x.ref(), Bundled: x.bundled}
+	switch e := x.e.(type) {
+	case *FunctionRow:
+		p.Signature, p.Effects = e.Signature, e.Effects
+	case *TypeRow:
+		p.ValueFrom = e.ValueFrom
+	case *ExtendRow:
+		p.Extend, p.Effects = true, e.Add
+	}
+	return p
+}
+
+func (l *Layered) layerRules(entries []entry[RuleEntry]) {
+	groups := map[string]*group[RuleEntry]{}
+	for _, x := range entries {
+		id, kind := "", ""
+		switch e := x.e.(type) {
+		case *Rule:
+			id, kind = e.ID, "row"
+		case *ExtendRule:
+			id, kind = e.Target, "extend"
+		case *CancelRule:
+			id, kind = e.Target, "cancel"
+		}
+		if x.out != "" && !x.bundled {
+			l.Unused = append(l.Unused, Unused{ChangeTarget{Name: id}, x.ref(), x.out})
+		}
+		if groups[id] == nil {
+			groups[id] = &group[RuleEntry]{}
+		}
+		groups[id].add(x, kind)
+	}
+	for id, g := range groups {
+		t := ChangeTarget{Name: id}
+		extends := record(l, t, g)
+		base := g.base()
+		if len(base) == 0 {
+			continue
+		}
+		// Load lets one rule of an id be in use.
+		rule := base[0].e.(*Rule)
+		out := &LayeredRule{ID: id, From: []Ref{base[0].ref()}}
+		for _, p := range rule.Pairs {
+			pair := LayeredPair{Name: p.Name}
+			pair.add(p)
+			out.Pairs = append(out.Pairs, pair)
+		}
+		out.NotReported = appendNew(nil, rule.NotReported...)
+		out.AlsoReport = appendNew(nil, rule.AlsoReport...)
+		for _, x := range extends {
+			e := x.e.(*ExtendRule)
+			out.From = append(out.From, x.ref())
+			redundant := func(fact string) { l.Redundant = append(l.Redundant, Redundant{t, x.ref(), fact}) }
+			for _, p := range e.ToPair {
+				// Load has checked that the rule has the pair.
+				i := slices.IndexFunc(out.Pairs, func(q LayeredPair) bool { return q.Name == p.Name })
+				j := slices.IndexFunc(rule.Pairs, func(q Pair) bool { return q.Name == p.Name })
+				for _, label := range p.From.Labels {
+					if slices.Contains(rule.Pairs[j].From.Labels, label) {
+						redundant("value_from " + label)
+					}
+				}
+				for _, u := range p.UsedAs {
+					if slices.ContainsFunc(rule.Pairs[j].UsedAs, func(v RuleUse) bool { return canonical(u) == canonical(v) }) {
+						redundant("used_as " + u.Label + u.Function)
+					}
+				}
+				out.Pairs[i].add(p)
+			}
+			for _, p := range e.Pairs {
+				pair := LayeredPair{Name: p.Name}
+				pair.add(p)
+				out.Pairs = append(out.Pairs, pair)
+			}
+			for _, c := range e.NotReported {
+				if slices.Contains(rule.NotReported, c) {
+					redundant("not_reported_when_checked " + c)
+				}
+			}
+			for _, c := range e.AlsoReport {
+				if slices.Contains(rule.AlsoReport, c) {
+					redundant("also_report_when_checked " + c)
+				}
+			}
+			out.NotReported = appendNew(out.NotReported, e.NotReported...)
+			out.AlsoReport = appendNew(out.AlsoReport, e.AlsoReport...)
+		}
+		l.Rules = append(l.Rules, out)
+	}
+}
+
+// add takes what p says into the pair, each thing once.
+func (q *LayeredPair) add(p Pair) {
+	if len(p.From.Labels)+len(p.From.AnyExcept) > 0 {
+		have := func(s Selection) bool { return canonical(s) == canonical(p.From) }
+		if !slices.ContainsFunc(q.From, have) {
+			q.From = append(q.From, p.From)
+		}
+	}
+	for _, u := range p.UsedAs {
+		if !slices.ContainsFunc(q.UsedAs, func(v RuleUse) bool { return canonical(u) == canonical(v) }) {
+			q.UsedAs = append(q.UsedAs, u)
+		}
+	}
+}
+
+func appendNew(s []string, more ...string) []string {
+	for _, m := range more {
+		if !slices.Contains(s, m) {
+			s = append(s, m)
+		}
+	}
+	return s
+}
+
+// sort puts the lists that came out of maps in one order.
+func (l *Layered) sort() {
+	byTarget := func(a, b ChangeTarget) int {
+		return cmp.Or(strings.Compare(a.Language, b.Language), strings.Compare(a.Name, b.Name))
+	}
+	byRef := func(a, b Ref) int { return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line)) }
+	slices.SortFunc(l.Rows, func(a, b *Row) int {
+		return cmp.Or(byTarget(a.ChangeTarget, b.ChangeTarget), byRef(a.Parts[0].Ref, b.Parts[0].Ref))
+	})
+	slices.SortFunc(l.Rules, func(a, b *LayeredRule) int { return strings.Compare(a.ID, b.ID) })
+	change := func(a, b Change) int { return byTarget(a.ChangeTarget, b.ChangeTarget) }
+	slices.SortFunc(l.Added, change)
+	slices.SortFunc(l.Cancelled, change)
+	slices.SortFunc(l.Extended, change)
+	slices.SortFunc(l.Overridden, func(a, b Override) int { return byTarget(a.ChangeTarget, b.ChangeTarget) })
+	slices.SortStableFunc(l.Redundant, func(a, b Redundant) int {
+		return cmp.Or(byTarget(a.ChangeTarget, b.ChangeTarget), byRef(a.Ref, b.Ref), strings.Compare(a.Fact, b.Fact))
+	})
+	slices.SortFunc(l.Unused, func(a, b Unused) int { return cmp.Or(byRef(a.Ref, b.Ref), byTarget(a.ChangeTarget, b.ChangeTarget)) })
+}

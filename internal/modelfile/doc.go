@@ -2,6 +2,6 @@
 // sources must not reach which uses (rule files). Every file that is wrong is refused with a code, the file and line, what
 // is wrong and how to fix it, since the writers of these files are agents.
 //
-// Nothing here applies one file to another: `extend` and `cancel` are read and checked for having a target, no more. The
-// command does not read these files yet.
+// Load only checks the files. Set.Layer puts the bundled files, the user's files and what the flags say together; which
+// of them wins is the table of testdata/precedence.md. The command does not read these files yet.
 package modelfile

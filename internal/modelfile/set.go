@@ -119,12 +119,18 @@ func (c *checker) rows(set *Set, bundled map[string]bool) {
 			c.errorf(CodeMovesConflict, file, m.Line, "cancel the row and write it whole", "`moves: none` and flows are both said about one function")
 		}
 	}
-	// A cancelled bundled row is gone before the rows are put together: what it said of moves clashes with nothing.
-	cancelled := map[rowKey]bool{}
+	// A bundled row that is cancelled, or replaced by the user's row, is gone before the rows are put together: what it
+	// said of moves clashes with nothing.
+	gone := map[rowKey]bool{}
 	for _, m := range set.Models {
 		for _, e := range m.Entries {
-			if e, ok := e.(*CancelRow); ok {
-				cancelled[rowKey{m.Language, e.Target}] = true
+			switch e := e.(type) {
+			case *CancelRow:
+				gone[rowKey{m.Language, e.Target}] = true
+			case *FunctionRow:
+				if !bundled[m.File] {
+					gone[rowKey{m.Language, e.Function}] = true
+				}
 			}
 		}
 	}
@@ -152,7 +158,7 @@ func (c *checker) rows(set *Set, bundled map[string]bool) {
 			s := at(rowKey{m.Language, name})
 			s.found = true
 			s.userRow = s.userRow || !bundled[m.File]
-			if !bundled[m.File] || !cancelled[rowKey{m.Language, name}] {
+			if !bundled[m.File] || !gone[rowKey{m.Language, name}] {
 				moves(s, mv, m.File)
 			}
 		}
