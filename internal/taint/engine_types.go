@@ -228,6 +228,9 @@ type Engine struct {
 	// namedCycles are the functions of a cycle of named calls and closures (inNamedCycle).
 	namedCyclesOnce sync.Once
 	namedCycles     map[*sg.Func]int
+	// counted are the closures whose captured values count in the depth of a path (countedCaps).
+	countedCapsOnce sync.Once
+	counted         countedCaps
 	// chanIx is who calls whom, for the sends of a channel that is given to other functions (seqchan.go)
 	chanOnce sync.Once
 	chanIx   *chanIndex

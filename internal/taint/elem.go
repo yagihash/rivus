@@ -309,8 +309,8 @@ func pathJoin(p, seg string) string { return p + "/" + seg }
 func pathDepth(p string) int { return strings.Count(p, "/") }
 
 // pathTruncFree cuts p to its first k steps. The steps of the values that closures captured (/cap:, capcells.go) do not count,
-// up to maxCapSegs of them, and only those among the steps that are kept: a /cap: step below the k-th step does not let
-// one more other step stay (capTrunc). A path of more than k+maxCapSegs steps is cut at k, as before.
+// up to maxCapSegs of them (not those of a closure made in a recursion, countedCaps), and only those among the steps that
+// are kept: a /cap: step below the k-th step does not let one more other step stay (capTrunc). A path of more than k+maxCapSegs steps is cut at k, as before.
 //
 // The steps "*" (what a pointer or a reference points to) and "[]" (any element) are not fields: a layered value
 // (`s.files` a slice of pointers to structs, `h.in` a pointer to a slice) spends two or three steps on them before the
@@ -321,8 +321,13 @@ func pathDepth(p string) int { return strings.Count(p, "/") }
 // elems is how many "*" and "[]" steps do not count (0: they count, as the other steps do). At depth 0 (a coarsened
 // function, -dep-k 0) none does: everything below the object is cut.
 func pathTruncFree(p string, k, elems int) (string, bool) {
+	return countedCaps(nil).pathTrunc(p, k, elems)
+}
+
+// pathTrunc is pathTruncFree where the /cap: steps of the closures of c count in the depth.
+func (c countedCaps) pathTrunc(p string, k, elems int) (string, bool) {
 	if cut, ok := capRepeatCut(p); ok {
-		q, _ := pathTruncFree(cut, k, elems)
+		q, _ := c.pathTrunc(cut, k, elems)
 		return q, true
 	}
 	d := pathDepth(p)
@@ -333,10 +338,10 @@ func pathTruncFree(p string, k, elems int) (string, bool) {
 		elems = 0
 	}
 	if elems > 0 && hasElemStep(p) {
-		return elemTrunc(p, k, elems)
+		return c.elemTrunc(p, k, elems)
 	}
 	if d <= k+maxCapSegs && capAllowance(p) > 0 {
-		return capTrunc(p, k)
+		return c.capTrunc(p, k)
 	}
 	idx := 0
 	for i := 0; i < k; i++ {
@@ -401,6 +406,10 @@ func hasElemStep(p string) bool {
 // The /cap: steps do not count under the condition they have without "*" and "[]" (pathTruncFree): the path without the
 // steps that do not count is not longer than k+maxCapSegs. Else they count as the other steps do.
 func elemTrunc(p string, k, maxElems int) (string, bool) {
+	return countedCaps(nil).elemTrunc(p, k, maxElems)
+}
+
+func (c countedCaps) elemTrunc(p string, k, maxElems int) (string, bool) {
 	rest, free := pathDepth(p), maxElems
 	// No strings.Split: it allocated a slice per call, and this runs for every path that applySummary truncates.
 	for i := 0; i < len(p) && free > 0; {
@@ -423,7 +432,7 @@ func elemTrunc(p string, k, maxElems int) (string, bool) {
 		}
 		seg := p[i+1 : end]
 		switch {
-		case capsFree && strings.HasPrefix(seg, "cap:") && caps < maxCapSegs:
+		case capsFree && strings.HasPrefix(seg, "cap:") && caps < maxCapSegs && !c.counts(seg):
 			caps++
 		case (seg == "*" || seg == "[]") && elems < maxElems:
 			elems++
@@ -437,16 +446,16 @@ func elemTrunc(p string, k, maxElems int) (string, bool) {
 	return p, false
 }
 
-// capTrunc is pathTruncFree of a path that has /cap: steps: it keeps the steps up to the (k+1)-th one that counts, the first
-// maxCapSegs /cap: steps not counting.
-func capTrunc(p string, k int) (string, bool) {
+// capTrunc is pathTrunc of a path that has /cap: steps: it keeps the steps up to the (k+1)-th one that counts, the first
+// maxCapSegs /cap: steps that c does not count not counting.
+func (c countedCaps) capTrunc(p string, k int) (string, bool) {
 	free, n := 0, 0
 	for i := 0; i < len(p); {
 		end := len(p)
 		if j := strings.IndexByte(p[i+1:], '/'); j >= 0 {
 			end = i + 1 + j
 		}
-		if strings.HasPrefix(p[i:end], "/cap:") && free < maxCapSegs {
+		if strings.HasPrefix(p[i:end], "/cap:") && free < maxCapSegs && !c.counts(p[i+1:end]) {
 			free++
 		} else if n++; n > k {
 			return p[:i], true
@@ -497,6 +506,9 @@ func (s *state) trunc(p string, k int) (string, bool) {
 			k++
 			rest = rest[len("/*"):]
 		}
+	}
+	if strings.Contains(p, "/cap:") {
+		return s.eng.countedCaps().pathTrunc(p, k, s.freeElemSegs())
 	}
 	return pathTruncFree(p, k, s.freeElemSegs())
 }
