@@ -302,11 +302,13 @@ func (s *state) collectAliasCalls() {
 // method, a lambda): the write is whole below c (an access path that was cut at depth -k says so), so it is a write to the whole of
 // every object that such a closure captured, and of what those objects hold by pointer (ptrAlias). Without it a write that a
 // callee makes through a closure, deep in a field of a field, is cut before the step of the captured object that tells where it goes
-// (capMirror finds none), and the object never sees it.
+// (capMirror finds none), and the object never sees it. In Go only the closures held in a cell that a cut marked (capCutElem)
+// count: the others keep the step that capMirror needs.
 func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
-	if len(s.capAlias) == 0 || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
+	if len(s.capAlias) == 0 {
 		return
 	}
+	dart := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart
 	cm := s.touchedCells(c.Root)
 	if len(cm) == 0 {
 		return
@@ -325,8 +327,11 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 		// the closures held at or below c: each is the function that a function value of the cell names
 		// sorted (and kept sorted by elemsOf until the cell grows): which closure is met first decides which objects the
 		// capped expansion below reaches
+		if _, marked := cm[p][capCutElem]; !dart && !marked {
+			continue
+		}
 		for _, e := range s.elemsOf(c.Root, p, cm[p]) {
-			if !isFuncElem(e) {
+			if !isFuncElem(e) || e == capCutElem {
 				continue
 			}
 			base := s.capBaseOfOrigin(strings.TrimPrefix(e.Origin(), funcOrigin))
@@ -356,7 +361,8 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 		t := whole[k]
 		var us []Loc
 		for slot, ts := range s.ptrAlias {
-			if slot.Root == t.loc.Root && len(slot.Path) > len(t.loc.Path) && pathHasPrefix(slot.Path, t.loc.Path) {
+			// in Go the captured cell itself holds the pointer to the object, so the slot at its own path counts too
+			if slot.Root == t.loc.Root && (len(slot.Path) > len(t.loc.Path) || !dart) && pathHasPrefix(slot.Path, t.loc.Path) {
 				for u := range ts {
 					us = append(us, u)
 				}

@@ -42,12 +42,12 @@
       "500": {"adds_max_single_run":91802,"adds_total":110546,"capture_scan_elems":1200,"largest_summary_elems":600,"passes":1,"reanalyses":2454,"summary_elems":10235,"value_candidates_examined":3608}
     },
     "recclosure-fields": {
-      "1": {"adds_max_single_run":1735,"adds_total":25325,"capture_scan_elems":18,"largest_summary_elems":288,"passes":2,"reanalyses":61,"summary_elems":1136,"value_candidates_examined":8},
-      "2": {"adds_max_single_run":28763,"adds_total":513668,"capture_scan_elems":24,"largest_summary_elems":490,"passes":2,"reanalyses":73,"summary_elems":1745,"value_candidates_examined":8}
+      "1": {"adds_max_single_run":27287,"adds_total":371539,"capture_scan_elems":18,"largest_summary_elems":304,"passes":2,"reanalyses":64,"summary_elems":1433,"value_candidates_examined":8},
+      "2": {"adds_max_single_run":32248,"adds_total":424201,"capture_scan_elems":24,"largest_summary_elems":348,"passes":2,"reanalyses":64,"summary_elems":1592,"value_candidates_examined":8}
     },
     "recclosure-n": {
-      "3": {"adds_max_single_run":32639,"adds_total":359027,"capture_scan_elems":36,"largest_summary_elems":366,"passes":2,"reanalyses":64,"summary_elems":1379,"value_candidates_examined":8},
-      "6": {"adds_max_single_run":32639,"adds_total":718025,"capture_scan_elems":72,"largest_summary_elems":366,"passes":2,"reanalyses":118,"summary_elems":2753,"value_candidates_examined":8}
+      "3": {"adds_max_single_run":36688,"adds_total":579787,"capture_scan_elems":36,"largest_summary_elems":790,"passes":2,"reanalyses":67,"summary_elems":2972,"value_candidates_examined":8},
+      "6": {"adds_max_single_run":36688,"adds_total":1159543,"capture_scan_elems":72,"largest_summary_elems":790,"passes":2,"reanalyses":124,"summary_elems":5939,"value_candidates_examined":8}
     },
     "recvswap-depth": {
       "4": {"adds_max_single_run":2270,"adds_total":3503,"capture_scan_elems":0,"largest_summary_elems":700,"passes":2,"reanalyses":64,"summary_elems":875,"value_candidates_examined":8},

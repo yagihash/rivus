@@ -151,3 +151,45 @@ func DeepWriteClean() {
 	o.a.a.f("c")
 	lib.Sink(b.s)
 }
+
+func useW(o *w3, v string) { o.a.a.f(v) }
+
+// DeepWriteUse is DeepWrite with the closure called by a helper.
+func DeepWriteUse() {
+	x := lib.Source() // @source(deepwriteuse)
+	b := &box{}
+	o := &w3{}
+	holdW(o, b, 1)
+	useW(o, x)
+	lib.Sink(b.s) // @sink(deepwriteuse)
+}
+
+// DeepWriteUseClean is DeepWriteUse with a sink of another box.
+func DeepWriteUseClean() {
+	b, other := &box{}, &box{}
+	o := &w3{}
+	holdW(o, b, 1)
+	useW(o, lib.Source())
+	lib.Sink(other.s)
+}
+
+func (o *w3) emit(v string) { o.a.a.f(v) }
+
+// DeepWriteMethod is DeepWrite with the closure called by a method.
+func DeepWriteMethod() {
+	x := lib.Source() // @source(deepwritemethod)
+	b := &box{}
+	o := &w3{}
+	holdW(o, b, 1)
+	o.emit(x)
+	lib.Sink(b.s) // @sink(deepwritemethod)
+}
+
+// DeepWriteMethodClean is DeepWriteMethod with a sink of another box.
+func DeepWriteMethodClean() {
+	b, other := &box{}, &box{}
+	o := &w3{}
+	holdW(o, b, 1)
+	o.emit(lib.Source())
+	lib.Sink(other.s)
+}

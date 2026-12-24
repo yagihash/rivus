@@ -430,15 +430,20 @@ func (s *state) addMadeCapAlias(seg string, t Loc) bool {
 }
 
 // capTargets are the objects that the steps of the closure base captured, sorted: the same until capAlias grows, so the
-// sorted list is kept (capCutMirror asks for it once for each closure of each cell it looks at). Only the closures made here
-// (capMade): a write that was cut is written to whole objects, which for the closures of a callee, whose targets are every
-// argument that any call gave it, would be too many.
+// sorted list is kept (capCutMirror asks for it once for each closure of each cell it looks at). In Dart only the closures made
+// here (capMade): a write that was cut is written to whole objects, which for the closures of a callee, whose targets are every
+// argument that any call gave it, would be too many. In Go the closures of a callee count too (capAlias): capCutMirror asks
+// only for those held in a marked cell, and the closure of a recursion is made in the callee.
 func (s *state) capTargets(base string) []Loc {
 	if c, ok := s.capTargetsOf[base]; ok && c.gen == s.capAliasGen {
 		return c.locs
 	}
 	var ts []Loc
-	for key, set := range s.capMade {
+	targets := s.capAlias
+	if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
+		targets = s.capMade
+	}
+	for key, set := range targets {
 		// the step of the i-th value that the closure captured
 		if strings.HasPrefix(key, base+":") {
 			for t := range set {
