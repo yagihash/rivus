@@ -121,6 +121,7 @@ func (e *Engine) Run() *Result {
 		return out
 	}
 	sccs, callers := order(fns, callees)
+	e.called = calledByOthers(fns)
 	e.recursive = recursiveFuncs(sccs, callees)
 	e.usingResults = usingResults(e.recursive, callees)
 	levels := levelsOf(sccs, callees)

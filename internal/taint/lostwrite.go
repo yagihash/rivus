@@ -25,16 +25,48 @@ const (
 	goLostWriteDetail   = "a function value that this closure captured writes an object that it captured itself when it is called here: the write is not followed to that object, so a later read of the object may not have what was written (to say that what is read there is safe, check what the captured function writes)"
 )
 
+// calledByOthers is the functions that a call of another function of the project may reach. A function that is only
+// named as a value (handed to a framework, registered) has no such call, and nor does one that only a dependency or
+// itself calls: nothing applies its summary where a note would be made.
+func calledByOthers(fns []*sg.Func) map[*sg.Func]bool {
+	called := map[*sg.Func]bool{}
+	for _, fn := range fns {
+		if fn.Dep {
+			continue // makes no note (pendLostWrite)
+		}
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op != ir.OpCall {
+					continue
+				}
+				targets := in.CandidateFns
+				if in.StaticID != "" {
+					targets = []*sg.Func{in.Static}
+				}
+				for _, c := range targets {
+					if c != nil && c != fn {
+						called[c] = true
+					}
+				}
+			}
+		}
+	}
+	return called
+}
+
 // pendLostWrite keeps the write of the call at in to the destinations dsts that only a closure value holds. A
 // destination below a parameter is not kept: the summary says the write to the callers, and the one that holds the
-// object says it. A package variable's write reaches the callers as OutGlobal, which is not looked at, so it is said
+// object says it. In Dart, a function that no call reaches (calledByOthers) has no such caller, so the write below its
+// parameters (`this` among them) is said here. A package variable's write reaches the callers as OutGlobal, which is not looked at, so it is said
 // here.
 func (s *state) pendLostWrite(in *sg.Instr, dsts []Loc) {
 	if s.inDep() {
 		return
 	}
+	uncalled := false
 	switch ir.LangOf(ir.FuncID(s.fn.ID)) {
 	case ir.LangDart:
+		uncalled = !s.eng.called[s.fn]
 	case ir.LangGo:
 		if !callsCaptured(in) {
 			return
@@ -44,10 +76,14 @@ func (s *state) pendLostWrite(in *sg.Instr, dsts []Loc) {
 	}
 	for _, d := range dsts {
 		step := lastCapStep(d.Path)
-		if step == "" || d.Root.V == nil || (d.Root.V.Kind != sg.KResult && d.Root.V.Kind != sg.KGlobal) {
+		if step == "" || d.Root.V == nil {
 			continue
 		}
-		if _, ok := s.paramRoot[d.Root]; ok {
+		if _, param := s.paramRoot[d.Root]; param {
+			if !uncalled {
+				continue
+			}
+		} else if d.Root.V.Kind != sg.KResult && d.Root.V.Kind != sg.KGlobal {
 			continue
 		}
 		// In Go, a closure that calls itself: what it captured is what this function has. In Dart the step names the
@@ -109,6 +145,12 @@ func (s *state) lostWrites() {
 	}
 }
 
+// cutPathAt is p cut to the depth limit of this function.
+func (s *state) cutPathAt(p string) string {
+	c, _ := s.trunc(p, s.k())
+	return c
+}
+
 // lastCapStep is the last step of a captured value in the path p ("cap:<hash>:<i>"), or "".
 func lastCapStep(p string) string {
 	i := strings.LastIndex(p, "/cap:")
@@ -128,30 +170,37 @@ func lastCapStep(p string) string {
 //     made;
 //   - the step holds a parameter, and the summary already writes e to the same place of that parameter (the write was
 //     followed when the closure was made), or that place is the one that holds the closure (a copy of the object).
+//     The path below the captured step is deeper than the same place of the parameter, so the depth limit (cut) can drop
+//     a step of o that the other side keeps: the two are compared as cut below the captured step.
 //
 // What else a call in the callee wrote into a captured object stays a write: pendLostWrite leaves a write below a
 // parameter to the caller.
-func capturedOnly(sum *Summary, o Output, e Elem) bool {
+func capturedOnly(sum *Summary, o Output, e Elem, cut func(string) string) bool {
 	i := strings.LastIndex(o.Path, "/cap:")
 	if i < 0 {
 		return false
 	}
 	step := lastCapStep(o.Path)
-	holds := func(kind string, index int, path string, is func(Elem) bool) bool {
+	holds := func(kind string, index int, at func(string) bool, is func(Elem) bool) bool {
 		return slices.ContainsFunc(sum.Outputs, func(h Output) bool {
-			return h.Kind == kind && h.Index == index && h.Path == path &&
+			return h.Kind == kind && h.Index == index && at(h.Path) &&
 				slices.ContainsFunc(h.Elems, func(x OutElem) bool { return is(x.E) })
 		})
 	}
 	isE := func(x Elem) bool { return x == e }
 	at := o.Path[:i] + "/" + step
-	return holds(o.Kind, o.Index, o.Path[:i]+"/"+capBaseOfSeg(step), isFuncElem) &&
-		(holds(o.Kind, o.Index, at, isE) || holds(o.Kind, o.Index, at, func(x Elem) bool {
+	is := func(path string) func(string) bool { return func(p string) bool { return p == path } }
+	return holds(o.Kind, o.Index, is(o.Path[:i]+"/"+capBaseOfSeg(step)), isFuncElem) &&
+		(holds(o.Kind, o.Index, is(at), isE) || holds(o.Kind, o.Index, is(at), func(x Elem) bool {
 			if x.Kind != Param {
 				return false
 			}
 			obj := x.Path() + o.Path[len(at):] // the place in the captured object that o is a copy of
-			return int(x.Param) == o.Index && obj == o.Path[:i] || holds(OutParam, int(x.Param), obj, isE)
+			// whether the place p of the parameter is o, seen through the captured step
+			followed := func(p string) bool {
+				return p == obj || pathHasPrefix(p, x.Path()) && cut(at+p[len(x.Path()):]) == o.Path
+			}
+			return int(x.Param) == o.Index && obj == o.Path[:i] || holds(OutParam, int(x.Param), followed, isE)
 		}))
 }
 

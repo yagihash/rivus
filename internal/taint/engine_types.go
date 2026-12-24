@@ -351,6 +351,8 @@ type Engine struct {
 	loadOnce    sync.Once                // indexLoadErrors runs once (buildFinding may run in several goroutines)
 	recovered   map[string]string        // recoveredFiles
 	errFuncs    map[string]string        // errorFunctions, made once
+	// called is the functions that a call of another function may reach (calledByOthers), read-only after Run sets it.
+	called map[*sg.Func]bool
 	// callSites lists, for each function, the calls that may reach it.
 	callSites map[*sg.Func][]*sg.Instr
 	// heldNothing: for each package variable that holds nothing, the functions that wrote to it.
