@@ -471,7 +471,9 @@ func (o *analyzeOpts) extractInto(lang string, w io.Writer) ([]byte, error) {
 		cw = &countWriter{w: w}
 		w = cw
 	}
+	guardStage(o.memStop, "extract: "+lang)
 	out, err := o.extractIntoUnmeasured(lang, w)
+	guardStage(o.memStop, "load")
 	if keep != nil {
 		if err == nil && w == nil {
 			_, err = keep.Write(out)

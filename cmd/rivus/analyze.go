@@ -18,6 +18,7 @@ import (
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/lastguard"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/sg"
@@ -50,6 +51,8 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	mon := startMemMonitor(stop)
 	defer mon.stop()
 	phase := o.phaseTimer(mon)
+	lastguard.Outside()
+	guardStage(stop, "load")
 	depSet, err := o.depDepthSet(patterns)
 	if err != nil {
 		return nil, err
@@ -97,6 +100,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	// what the rule files declare is not read: the functions go before the sites and the graph see them, and the
 	// packages that are listed as analysed
 	stop.enter(stageLoad)
+	guardStage(stop, "analyze: prepare")
 	stop.checkpoint()
 	src := l.source()
 	// the rules are renamed to the names of the program first: a reads_body row keeps a body from a declaration
@@ -120,9 +124,11 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	phase("prep")
 	stop.checkpoint()
 	// Enumerate resolves the calls of function values first; done here, it is its own phase (the second call does nothing)
+	guardStage(stop, "analyze: resolve")
 	resolveAside(&o.common, src)
 	phase("valuecalls")
 	stop.checkpoint()
+	guardStage(stop, "analyze: sites")
 	st := enumerateAside(&o.common, src, l.texts, rules)
 	phase("sites")
 	stop.checkpoint()
@@ -132,6 +138,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	if o.afterRead != nil {
 		bodies = bodyHashes(l, src)
 	}
+	guardStage(stop, "analyze: graph")
 	graph, err := sg.BuildConsumingContext(stop.context(), src)
 	stop.checkpoint()
 	if err != nil {
@@ -181,6 +188,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		}
 	}
 	if o.afterRead != nil && o.structureOnly {
+		guardStage(stop, "graphdb: write")
 		if err := o.afterRead(l, rules, st, graph, bodies); err != nil {
 			return nil, err
 		}
@@ -220,7 +228,11 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	if d := os.Getenv("RIVUS_INTERNAL_SUMMARY_DUMP_EACH_ITER"); d != "" {
 		eng.SetIterationDump(d)
 	}
+	lastguard.Analyzing(o.timeout)
+	guardStage(stop, "analyze: taint")
 	res = eng.Run()
+	lastguard.Outside()
+	guardStage(stop, "report: build findings")
 	if res.Stats.MemoryStopped {
 		res.Stats.MemoryStoppedStage = stop.firedStage()
 		if res.Stats.MemoryStoppedStage == "" || res.Stats.MemoryStoppedStage == stageLoad {
@@ -237,11 +249,13 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	if o.afterRead != nil {
 		// With the flow layer the graph is written after the analysis: what it followed at the calls of function values is
 		// put in the graph in one place (FuncValues), and nowhere else
+		guardStage(stop, "graphdb: write")
 		eng.FuncValues().Apply(graph)
 		if err := o.afterRead(l, rules, st, graph, bodies); err != nil {
 			return nil, err
 		}
 		phase("graphdb")
+		guardStage(stop, "report: build findings")
 	}
 	// Internal, for the check that the graph has what the analysis followed (no flag, not in -h)
 	if p, from := tracedCallsFile(); p != "" {
@@ -445,6 +459,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	rep.Target = o.target(o.irFile != "")
 	rep.AddReanalysisReasons(o.earlier)
 	if o.afterRead != nil && o.graphPath != "" {
+		guardStage(stop, "graphdb: write")
 		if err := o.writeFindings(rep); err != nil {
 			return nil, err
 		}
@@ -608,6 +623,7 @@ func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, sessi
 	}
 	c.o.session = session
 	o, detail, withSites := &c.o, c.detail, c.withSites
+	defer o.guardRun()()
 	// What can be checked is checked before the analysis, which can take minutes.
 	if err := c.cats.parse(); err != nil {
 		return err
@@ -643,7 +659,8 @@ func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, sessi
 	if err != nil {
 		return err
 	}
-	if err := writeJSON(out, rep); err != nil {
+	guardStage(o.memStop, "report: write")
+	if err := writeJSON(lastguard.Output(out), rep); err != nil {
 		return err
 	}
 	return incomplete(rep)

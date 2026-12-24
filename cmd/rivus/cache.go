@@ -12,6 +12,8 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+
+	"github.com/yagihash/rivus/internal/lastguard"
 )
 
 // rivus cache list / rivus cache clean: the places of the dependencies of Rust (rivus-cargo-<hash>, directly under rustDataDir()) grow with every change of
@@ -195,20 +197,9 @@ func cacheClean(root string, days int, now time.Time, yes bool, ask func(prompt 
 	return nil
 }
 
-// removePlace removes the directory p. cargo makes files without the write right, so the right is given to what is under p first (links are not followed).
+// removePlace removes the directory p, also where cargo made files without the write right.
 func removePlace(p string) error {
-	_ = filepath.WalkDir(p, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if d.IsDir() || d.Type().IsRegular() {
-			if fi, err := d.Info(); err == nil {
-				_ = os.Chmod(path, fi.Mode().Perm()|0o700)
-			}
-		}
-		return nil
-	})
-	return os.RemoveAll(p)
+	return lastguard.RemoveTree(p)
 }
 
 type cacheCleanCmd struct {
