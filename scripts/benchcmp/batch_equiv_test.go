@@ -132,6 +132,7 @@ func TestProgramsBatchedRowsAreTheRowsOfOneRunEach(t *testing.T) {
 		files["programs/go/truth/"+n+".calls.jsonl"] = fmt.Sprintf(`{"callee":"fixture.go:5:6 first","fixture":%q,"implicit":false,"site":"fixture.go:26:2"}`+"\n", n)
 		files["programs/go/"+n+"/fixture.go"] = fixtureSrc
 	}
+	files["programs/go/_meta.json"] = `{"programs":{"p":{},"q":{},"r":{"role":"holdout"}}}`
 	writeFiles(t, bench, files)
 	batchedAndAlone(t, func(rivus string) ([]progResult, error) {
 		return runPrograms("go", rivus, bench, 2, true)

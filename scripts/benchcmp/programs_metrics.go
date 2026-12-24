@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -22,9 +23,6 @@ import (
 //   - a reason of a control: wrongly reported / controls, where wrongly reported = false_positive + uncertain_false_positive and controls = those + control_ok.
 //   - mixed_at: for the rows counted as a wrongly reported control, the kinds of the places where rivus said it mixed values (the uncertainty notes of the
 //     findings of the row, "<kind>@<place>"); a row with several kinds is in each of them.
-
-// progHoldout is the programs of rivus-bench that are held out: they are never used to fix rivus, only to read what a fix does (docsearch, memfs).
-var progHoldout = map[string]bool{"docsearch": true, "memfs": true}
 
 const mixedNone = "(none declared)"
 
@@ -65,7 +63,7 @@ func groupCounts(fc *progLangCounts, group progGroup) *progFlowCounts {
 	}
 	sum := newProgFlowCounts()
 	for n, c := range fc.Programs {
-		if progHoldout[n] != (group == groupHoldout) {
+		if slices.Contains(fc.Holdout, n) != (group == groupHoldout) {
 			continue
 		}
 		sum.Rows += c.Rows
@@ -131,7 +129,15 @@ func writeProgMetrics(w io.Writer, j progJSON) {
 	p("\n### Metrics (per language; holdout is a separate row)\n\n")
 	p("- precision = genuine ÷ reported. reported = match + match_caveat + implicit_reported + false_positive + uncertain_false_positive; genuine is that without the last 2. control_shared and control_data_dependent are in neither the numerator nor the denominator.\n")
 	p("- recall = (match + match_caveat) ÷ reachable pairs (match + match_caveat + silent_miss + uncertain_miss). Implicit pairs are not included. The rate with them is the \"with implicit\" column (implicit_reported is added to the numerator, implicit_reported and implicit_not_reported to the denominator).\n")
-	p("- no caveat = match ÷ (match + match_caveat).\n- holdout = %s (not used to fix rivus; read next to programs to see whether they move the same way).\n\n", strings.Join(sortedKeys(progHoldout), ", "))
+	held := make([]string, len(j.Languages))
+	for i, l := range j.Languages {
+		names := "none"
+		if h := j.Flow[l].Holdout; len(h) > 0 {
+			names = strings.Join(h, ", ")
+		}
+		held[i] = l + ": " + names
+	}
+	p("- no caveat = match ÷ (match + match_caveat).\n- holdout = %s (marked by rivus-bench per language; not used to fix rivus; read next to programs to see whether they move the same way).\n\n", strings.Join(held, "; "))
 	p("| language | group | precision | recall | with implicit | no caveat | control_shared | control_data_dependent |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 	for _, l := range j.Languages {
 		for _, g := range progGroups {

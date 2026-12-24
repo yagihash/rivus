@@ -66,6 +66,8 @@ func (c *progFlowCounts) add(r ProgRow) {
 
 // progLangCounts is the counts of a language: per program, and in total.
 type progLangCounts struct {
+	// Holdout is the programs of the language that rivus-bench holds out (progHoldout), sorted; they are in Programs and in Total like the others.
+	Holdout  []string                   `json:"holdout"`
 	Programs map[string]*progFlowCounts `json:"programs"`
 	Total    *progFlowCounts            `json:"total"`
 }
@@ -98,7 +100,7 @@ func countPrograms(results []progResult, calls bool) progJSON {
 		}
 		j.Languages = append(j.Languages, r.Lang)
 		j.OutOfScope[r.Lang] = r.OutOfScope
-		fc := &progLangCounts{Programs: map[string]*progFlowCounts{}, Total: newProgFlowCounts()}
+		fc := &progLangCounts{Holdout: r.Holdout, Programs: map[string]*progFlowCounts{}, Total: newProgFlowCounts()}
 		for _, row := range r.Rows {
 			if fc.Programs[row.Name] == nil {
 				fc.Programs[row.Name] = newProgFlowCounts()
