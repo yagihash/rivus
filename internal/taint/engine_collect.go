@@ -155,6 +155,7 @@ func (e *Engine) collect(st Stats) *Result {
 		res.Uncertainties = append(res.Uncertainties, u)
 	}
 	res.Uncertainties = append(res.Uncertainties, e.pathLimitRecords()...)
+	res.Uncertainties = append(res.Uncertainties, e.capCutRecords()...)
 	for fn, st := range e.states {
 		if st.numericCount > 0 || st.charCount > 0 {
 			res.NumericStops = append(res.NumericStops, NumericStopCount{Func: e.funcID(fn), Dependency: fn.Dep, Other: st.numericCount, Char: st.charCount})

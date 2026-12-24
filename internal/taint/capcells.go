@@ -251,6 +251,7 @@ func (s *state) collectCapMakes() {
 // capCall is the value that a call of a function value calls, when the closure fn may be bound to what that value
 // carries (capBindings): a call of a value (not the place where the closure is made, nor a callback of a row), in
 // code whose closures carry what they captured.
+// Whether the call binds them is the caller's: not in a recursion of a Dart dependency (cutsCaptures).
 func (s *state) capCall(cc *callCtx, fn *sg.Func) *sg.Value {
 	ci := cc.in
 	if cc.made || cc.rd != nil || len(fn.FreeVars) == 0 || !s.capReads(fn) || ci.Callee == nil ||

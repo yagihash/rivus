@@ -34,7 +34,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	}
 	argv := append(callArgs, bindings...)
 	if want := len(fn.Params) + len(fn.FreeVars); len(argv) < want && len(bindings) == 0 && len(argv)+len(fn.FreeVars) == want {
-		if called := s.capCall(cc, fn); called != nil {
+		if called := s.capCall(cc, fn); called != nil && s.cutsCaptures() {
+			if s.eng.usesCaptures(sum, len(fn.Params)) {
+				s.noteCutCapture(fn)
+			}
+		} else if called != nil {
 			// a closure called with no binding of its own: the values it captured are the ones the called value carries
 			// (capcells.go); a value that carries none of them is said at the end of the function (unboundCaptures)
 			bindings = s.capBindings(cc, fn, called)
