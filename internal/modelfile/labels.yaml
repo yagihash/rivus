@@ -1,0 +1,38 @@
+# The labels that the bundled files use. A user's own label has a "/" and is declared in a model file.
+value_from:
+  - {name: http.request, means: "a request that a server received"}
+  - {name: http.request.body, means: "the body of a received request"}
+  - {name: http.request.query, means: "the query of a received request"}
+  - {name: http.request.path, means: "the path of a received request"}
+  - {name: http.request.header, means: "a header of a received request"}
+  - {name: rpc.request.message, means: "the message of a received call"}
+  - {name: rpc.request.metadata, means: "the metadata of a received call"}
+  - {name: cli.argument, means: "an argument of the command line"}
+  - {name: cli.stdin, means: "the standard input"}
+  - {name: file.content, means: "what a file holds"}
+  - {name: archive.entry_name, means: "the name of an entry of an archive"}
+  - {name: vcs.post_text, means: "text that someone posted to a code host"}
+  - {name: vcs.file_content, means: "a file of a repository"}
+  - {name: validation.target, means: "the value that a validation function is given"}
+  - {name: store.read, means: "a value read from a datastore"}
+checks:
+  - {name: html.escaped, means: "escaped for HTML"}
+  - {name: js.string_escaped, means: "escaped for a string of JavaScript"}
+  - {name: json.encoded, means: "encoded as JSON"}
+  - {name: url.percent_encoded, means: "percent-encoded"}
+  - {name: url.host_fixed, means: "the host of the URL is fixed", reserved: true}
+  - {name: converted.number, means: "converted to a number", reserved: true}
+  - {name: checked.for_every_rule, means: "checked by a function that a rule cannot name", reserved: true}
+used_as:
+  - {name: sql.statement, means: "the text of an SQL statement"}
+  - {name: sql.bind_value, means: "a bound value of an SQL statement"}
+  - {name: url.request_target, means: "where a request is sent"}
+  - {name: network.address, means: "an address to connect to"}
+  - {name: file.path, means: "the path of a file"}
+  - {name: http.redirect_location, means: "where a redirect sends the client"}
+  - {name: process.program, means: "the program to run"}
+  - {name: process.arguments, means: "the arguments of a program"}
+  - {name: html.response_body, means: "the body of an HTML response"}
+  - {name: html.markup, means: "markup of a page"}
+  - {name: api.resource_name, means: "the name of a resource of an API"}
+  - {name: store.write, means: "a value written to a datastore"}

@@ -1,0 +1,18 @@
+model: acme/app
+language: go
+labels:
+  value_from: [{name: acme/queue.message, means: "a message of the queue"}]
+  checks: [{name: acme/check.sql_validated, means: "the value is one of the allowed column names"}]
+bodies:
+  read_anyway: []
+  replaced_by_rows: [{function: "(*example.com/app/render.Engine).Expand"}]
+entries:
+  - function: (*example.com/app/render.Engine).Expand     # heavy, so its body is not read
+    moves: [{from: arg0, to: result0}, {from: arg1.content, to: result0}]
+  - function: example.com/app/valid.Column
+    moves: [{from: arg0, to: result0}]
+    adds_check: [{label: acme/check.sql_validated, at: result0}]
+  - extend: (*net/http.Client).Do                          # adds to the bundled row
+    add:
+      used_as: [{label: url.request_target, at: arg0}]
+  - cancel: example.com/legacy.Unused                      # an error when there is no such row

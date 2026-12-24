@@ -1,0 +1,8 @@
+rules:
+  - extend: sql_injection
+    add:
+      pairs:          # a new pair (a name that is there is an error)
+        - {pair: acme_queue, value_from: [{label: acme/queue.message}], used_as: [{label: sql.statement}]}
+      to_pair:        # adds to a pair that is there (a name that is not is an error)
+        input: {used_as: [{function: example.com/app/db.RawWhere, at: arg0}]}
+      not_reported_when_checked: [acme/check.sql_validated]

@@ -1,0 +1,24 @@
+model: rivus/go/net-http
+language: go
+checked: [{package: std, versions: ">=1.27 <1.28", checked_with: "1.27.1", how: compared_with_bodies, on: 2026-12-25}]
+bodies: {default: read}
+entries:
+  - type: "*net/http.Request"
+    value_from: [{label: http.request, as: parameter}]
+  - function: net/http.Get
+    signature: "func(string) (*net/http.Response, error)"
+    used_as: [{label: url.request_target, at: arg0}]
+  - function: fmt.Fprint
+    used_as:
+      - label: html.response_body
+        at: args
+        only_when:
+          - {fact: argument_type_is, of: arg0, types: [net/http.ResponseWriter]}
+        not_when:
+          - fact: earlier_header_is      # a header that was set before
+            on: arg0
+            via: "(net/http.ResponseWriter).Header"
+            set: "(net/http.Header).Set"
+            key: Content-Type
+            values: [application/json, text/plain]
+            media_type: true
