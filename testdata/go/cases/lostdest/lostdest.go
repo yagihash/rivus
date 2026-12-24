@@ -6,6 +6,7 @@ package lostdest
 
 import (
 	"bytes"
+	"database/sql"
 	"fmt"
 	"io"
 	"strings"
@@ -163,6 +164,54 @@ func ValueRecv() {
 	w := wrap{o}
 	w.get().v = lib.Source() // @note
 	lib.Sink(o.v)
+}
+
+// a package variable that holds what a function value or an interface method returns.
+var gf, gm *obj
+
+func fromFunc(f func() *obj) {
+	gf = f()
+	gf.v = lib.Source() // @note
+}
+
+func FromFunc() {
+	o := &obj{}
+	fromFunc(func() *obj { return o })
+	lib.Sink(o.v)
+}
+
+type maker interface{ make() *obj }
+
+type held struct{ o *obj }
+
+func (h *held) make() *obj { return h.o }
+
+func fromMethod(m maker) {
+	gm = m.make()
+	gm.v = lib.Source() // @note
+}
+
+func FromMethod() {
+	o := &obj{}
+	fromMethod(&held{o})
+	lib.Sink(o.v)
+}
+
+// a variadic destination, of a source that fills its arguments and of a model.
+var ga *obj
+
+func ScanRows(r *sql.Rows) {
+	o := &obj{}
+	ga = o
+	r.Scan(&ga.v) // @note
+	lib.Sink(o.v)
+}
+
+func ScanString() {
+	o := &obj{}
+	ga = o
+	fmt.Sscanf(lib.Source(), "%s", &ga.w) // @note
+	lib.Sink(o.w)
 }
 
 // 6: a copy of a struct value of a package variable.

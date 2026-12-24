@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -170,8 +171,17 @@ func onlyParams(v *sg.Value, seen map[*sg.Value]bool) bool {
 	return false
 }
 
+// calledIDs are the functions that a call can reach: its static callee, or every candidate of a dynamic call.
+func calledIDs(in *sg.Instr) []ir.FuncID {
+	if in.StaticID != "" {
+		return []ir.FuncID{in.StaticID}
+	}
+	return in.Candidates
+}
+
 // returnsMade reports whether the i-th result of fn is always a value that fn, or a function of this kind that it calls,
-// makes: nothing else has a name for it.
+// makes. It does not look at what fn does with the object before it returns it: one that fn also stores somewhere else
+// (a registry) still counts as made, and a write to the result has no note.
 func (e *Engine) returnsMade(fn *sg.Func, i int) bool {
 	k := freshKey{fn, i}
 	if r, ok := e.madeResults.Load(k); ok {
@@ -213,16 +223,12 @@ func (e *Engine) allMade(fn *sg.Func, i int, busy map[freshKey]bool) bool {
 			if isSinkView(v) {
 				return len(in.Args) > 0 && made(in.Args[0])
 			}
-			ids := in.Candidates
-			if in.StaticID != "" {
-				ids = []ir.FuncID{in.StaticID}
-			}
 			// a call with no body to read (outside the program, a model) has no names for it that are followed
 			for j, d := range in.Dsts {
 				if d != v {
 					continue
 				}
-				for _, id := range ids {
+				for _, id := range calledIDs(in) {
 					if f := e.prog.ByID[string(id)]; f != nil && !e.allMade(f, j, busy) {
 						return false
 					}
@@ -279,6 +285,17 @@ func (s *state) sayUnknownDests() {
 			said[w.in.Pos] = true
 			s.newNote(w.in, KindUnsupported, fmt.Sprintf(unknownDestDetail, w.origin), "")
 		}
+	}
+}
+
+// noteUnknownVarargs is noteUnknownDest for the variadic arguments that a model writes to.
+func (s *state) noteUnknownVarargs(cc *callCtx, sel model.Selector) {
+	elems, ok := s.varargElements(cc, sel)
+	if !ok {
+		elems = s.variadicElems(cc.args[len(cc.args)-1])
+	}
+	for _, e := range elems {
+		s.noteUnknownDest(cc.in, e)
 	}
 }
 
@@ -349,8 +366,13 @@ func (e *Engine) ownOnly(v *sg.Value, uses map[*sg.Value][]*sg.Instr, seen map[*
 	case ir.OpAlloc, ir.OpMakeClosure:
 	case ir.OpCall:
 		for i, d := range in.Dsts {
-			if d == v && in.Static != nil && !e.returnsMade(in.Static, i) {
-				return false
+			if d != v {
+				continue
+			}
+			for _, id := range calledIDs(in) {
+				if f := e.prog.ByID[string(id)]; f != nil && !e.returnsMade(f, i) {
+					return false
+				}
 			}
 		}
 	default:
