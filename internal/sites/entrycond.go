@@ -32,6 +32,10 @@ type entryEnv struct {
 	lastHeader *headerFn
 	// lastForm is the SSA form of the function that the last fixedHostHolds was asked about.
 	lastForm *irssa.Form
+	// carriers are, for the types of a when_arg_type, the interfaces that the program can put a value of them in.
+	carriers map[string]map[string]bool
+	// origins are where the values come from in the function that the last argType was asked about.
+	origins *originGraph
 	// suppressed are the calls whose sink a condition took away, once for each call, category and condition.
 	suppressed map[suppressedAt]struct{}
 }

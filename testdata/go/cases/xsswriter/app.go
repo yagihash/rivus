@@ -1,0 +1,131 @@
+package xsswriter
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+)
+
+// A response written through an io.Writer (cmd/rivus/go_xss_writer_test.go). A function whose name ends in F has an xss
+// finding, one that ends in N has no finding and a note that the writer may be a response, one that ends in Q has neither.
+
+// --- made of a response in the function
+
+func variableF(w http.ResponseWriter, r *http.Request) {
+	var c io.Writer = w
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+func conversionF(w http.ResponseWriter, r *http.Request) {
+	c := io.Writer(w)
+	fmt.Fprintf(c, "%s", r.FormValue("x"))
+}
+
+func mergeF(w http.ResponseWriter, r *http.Request) {
+	s := r.FormValue("x")
+	var c io.Writer = w
+	if s != "" {
+		c = io.Discard
+	}
+	fmt.Fprintln(c, s)
+}
+
+func writeStringF(w http.ResponseWriter, r *http.Request) {
+	var c io.Writer = w
+	io.WriteString(c, r.FormValue("x"))
+}
+
+func writeMethodF(w http.ResponseWriter, r *http.Request) {
+	var c io.Writer = w
+	c.Write([]byte(r.FormValue("x")))
+}
+
+type A interface{ io.Writer }
+type B interface{ io.Writer }
+type C interface{ io.Writer }
+
+func manyConversionsF(w http.ResponseWriter, r *http.Request) {
+	var a A = w
+	var b B = a
+	var c C = b
+	var d any = c
+	var e any = d
+	fmt.Fprint(io.Writer(e.(C)), r.FormValue("x"))
+}
+
+func capturedF(w http.ResponseWriter, r *http.Request) {
+	var c io.Writer = w
+	func() { fmt.Fprint(c, "hello") }()
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+// --- made elsewhere: a parameter, a field
+
+func write(o io.Writer, s string) { fmt.Fprint(o, s) } // N
+
+func parameterQ(w http.ResponseWriter, r *http.Request) {
+	write(w, r.FormValue("x"))
+	write(os.Stderr, r.FormValue("y"))
+}
+
+type page struct{ out io.Writer }
+
+func (p *page) lineN(s string) { fmt.Fprintln(p.out, s) }
+
+func methodQ(w http.ResponseWriter, r *http.Request) {
+	p := &page{out: w}
+	p.lineN(r.FormValue("x"))
+}
+
+func fieldN(w http.ResponseWriter, r *http.Request) {
+	p := page{out: w}
+	fmt.Fprint(p.out, r.FormValue("x"))
+}
+
+func assertedN(o any, s string) {
+	if out, ok := o.(io.Writer); ok {
+		fmt.Fprint(out, s)
+	}
+}
+
+func anyQ(w http.ResponseWriter, r *http.Request) {
+	assertedN(w, r.FormValue("x"))
+}
+
+// --- not a response
+
+func otherWritersQ(w http.ResponseWriter, r *http.Request) {
+	var c io.Writer = os.Stderr
+	fmt.Fprint(c, r.FormValue("x"))
+	var buf bytes.Buffer
+	var c2 io.Writer = &buf
+	fmt.Fprint(c2, r.FormValue("x"))
+	io.WriteString(c2, r.FormValue("x"))
+	c2.Write([]byte(r.FormValue("x")))
+	h := sha256.New()
+	fmt.Fprint(h, r.FormValue("x"))
+}
+
+func reassignedQ(w http.ResponseWriter, r *http.Request) {
+	var c io.Writer = w
+	fmt.Fprint(c, "hello")
+	c = os.Stderr
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+// --- a response that is not a place for xss: its Content-Type is set before the write
+
+func jsonFprintQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+func jsonWriteQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	c.Write([]byte(r.FormValue("x")))
+}

@@ -16,6 +16,9 @@ type Sink struct {
 	// misspelling, or a parameter that was renamed. sinksAt sets it, and the sink then reads the whole
 	// call (the taint engine says so: named_unresolved). Not a field of the rules.
 	NamedUnresolved []string `yaml:"-"`
+	// UndecidedArg is set by the sites of a call whose when_arg_type cannot be decided: a value that reaches the sink
+	// gives a note, not a finding. Not a field of the rules.
+	UndecidedArg bool `yaml:"-"`
 	// Recv marks the receiver as dangerous too.
 	Recv bool `yaml:"recv"`
 	// Varargs are the variadic elements that are dangerous (VarargSet). A sink that names them does not
