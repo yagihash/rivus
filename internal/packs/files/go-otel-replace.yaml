@@ -439,17 +439,17 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: go.opentelemetry.io/otel/trace.WithInstrumentationVersion
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/trace.WithInstrumentationAttributes
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/trace.WithSchemaURL
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/attribute.String
     flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
@@ -842,29 +842,29 @@ propagators:
     origin: human
     rationale: "an option that holds the attributes (arg0); Add and Record take it and give nothing back"
   - symbol: go.opentelemetry.io/otel/metric.WithDescription
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the description (arg0) is read back from the config of the instrument"
   - symbol: go.opentelemetry.io/otel/metric.WithUnit
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the unit (arg0) is read back from the config of the instrument"
   - symbol: go.opentelemetry.io/otel/metric.WithExplicitBucketBoundaries
     pure: true
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: go.opentelemetry.io/otel/metric.WithInstrumentationVersion
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/metric.WithInstrumentationAttributes
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/metric.WithSchemaURL
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/sdk/trace.NewTracerProvider
     pure: true
     origin: human
@@ -1030,9 +1030,9 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: go.opentelemetry.io/otel/sdk/resource.New
-    flows: [{from: arg1, to: result0}]
+    flows: [{from: arg1, to: result0}, {from: arg1, to: result1}]
     origin: human
-    rationale: "the attributes of the options (arg1) are read back from the resource"
+    rationale: "the attributes of the options (arg1) are read back from the resource; the error of a conflict names a schema URL of an option"
   - symbol: go.opentelemetry.io/otel/sdk/resource.NewWithAttributes
     flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
@@ -1054,9 +1054,9 @@ propagators:
     origin: human
     rationale: "attributes of the process, for the set-up of the SDK"
   - symbol: go.opentelemetry.io/otel/sdk/resource.Merge
-    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}]
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}, {from: arg0, to: result1}, {from: arg1, to: result1}]
     origin: human
-    rationale: "the attributes of both resources are in the result"
+    rationale: "the attributes of both resources are in the result; the error of a conflict names their schema URLs"
   - symbol: go.opentelemetry.io/otel/sdk/resource.Detect
     flows: [{from: arg1, to: result0}]
     origin: human
@@ -1645,9 +1645,9 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: go.opentelemetry.io/otel/exporters/zipkin.New
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the error names the collector URL (arg0); the exporter holds it and gives nothing back"
   - symbol: go.opentelemetry.io/otel/exporters/zipkin.SpanModels
     flows: [{from: arg0, to: result}]
     origin: human
@@ -1782,37 +1782,37 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: go.opentelemetry.io/otel/log.NewLoggerConfig
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "a config that holds what the options (arg0) set, which its accessors give back"
   - symbol: (go.opentelemetry.io/otel/log.LoggerConfig).InstrumentationAttributes
-    pure: true
+    flows: [{from: recv, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the instrumentation attributes that an option set"
   - symbol: (go.opentelemetry.io/otel/log.LoggerConfig).InstrumentationVersion
-    pure: true
+    flows: [{from: recv, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the instrumentation version that an option set"
   - symbol: (go.opentelemetry.io/otel/log.LoggerConfig).SchemaURL
-    pure: true
+    flows: [{from: recv, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the instrumentation schema URL that an option set"
   - symbol: go.opentelemetry.io/otel/log.WithInstrumentationAttributes
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/log.WithInstrumentationAttributeSet
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/log.WithInstrumentationVersion
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/log.WithSchemaURL
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: (go.opentelemetry.io/otel/log.Logger).Emit
     pure: true
     origin: human

@@ -13,14 +13,77 @@ func writeSentryProject(t *testing.T, version, main string) string {
 	root := t.TempDir()
 	const sentry = "github.com/getsentry/sentry-go"
 	writeTree(t, root, map[string]string{
-		"go.mod": "module example.com/app\n\ngo 1.21\n\nrequire " + sentry + " " + version + "\n",
+		"go.mod": "module example.com/app\n\ngo 1.21\n\nrequire (\n" + sentry + " " + version + "\n" + sentry + "/gin " + version + "\n" +
+			sentry + "/sql " + version + "\n" + sentry + "/zap " + version + "\n" +
+			sentry + "/echo " + version + "\n" + sentry + "/fasthttp " + version + "\n" + sentry + "/logrus " + version + "\n)\n",
 		"vendor/modules.txt": "# " + sentry + " " + version + "\n## explicit; go 1.21\n" +
-			sentry + "\n" + sentry + "/attribute\n",
+			sentry + "\n" + sentry + "/attribute\n" +
+			"# " + sentry + "/gin " + version + "\n## explicit; go 1.21\n" + sentry + "/gin\n" +
+			"# " + sentry + "/sql " + version + "\n## explicit; go 1.21\n" + sentry + "/sql\n" +
+			"# " + sentry + "/zap " + version + "\n## explicit; go 1.21\n" + sentry + "/zap\n" +
+			"# " + sentry + "/echo " + version + "\n## explicit; go 1.21\n" + sentry + "/echo\n" +
+			"# " + sentry + "/fasthttp " + version + "\n## explicit; go 1.21\n" + sentry + "/fasthttp\n" +
+			"# " + sentry + "/logrus " + version + "\n## explicit; go 1.21\n" + sentry + "/logrus\n",
 		"vendor/" + sentry + "/attribute/attribute.go": `package attribute
 
 type KeyValue struct{ V string }
 
 func String(k, v string) KeyValue { return KeyValue{} }
+`,
+		"vendor/" + sentry + "/gin/gin.go": `package gin
+
+import sentry "github.com/getsentry/sentry-go"
+
+type Context struct{}
+
+func SetHubOnContext(c *Context, h *sentry.Hub) {}
+func GetHubFromContext(c *Context) *sentry.Hub  { return &sentry.Hub{} }
+`,
+		"vendor/" + sentry + "/sql/sql.go": `package sql
+
+import "errors"
+
+type DB struct{}
+
+func Open(driverName, dataSourceName string) (*DB, error) { return &DB{}, errors.New("") }
+`,
+		"vendor/" + sentry + "/zap/zap.go": `package zap
+
+import "context"
+
+type Field struct{ Interface any }
+
+func Context(ctx context.Context) Field { return Field{} }
+`,
+		"vendor/" + sentry + "/echo/echo.go": `package echo
+
+import sentry "github.com/getsentry/sentry-go"
+
+type Context struct{}
+
+func SetHubOnContext(c *Context, h *sentry.Hub) {}
+func GetHubFromContext(c *Context) *sentry.Hub  { return &sentry.Hub{} }
+`,
+		"vendor/" + sentry + "/fasthttp/fasthttp.go": `package fasthttp
+
+import sentry "github.com/getsentry/sentry-go"
+
+type Context struct{}
+
+func SetHubOnContext(c *Context, h *sentry.Hub) {}
+func GetHubFromContext(c *Context) *sentry.Hub  { return &sentry.Hub{} }
+`,
+		"vendor/" + sentry + "/logrus/logrus.go": `package logrus
+
+import (
+	"errors"
+
+	sentry "github.com/getsentry/sentry-go"
+)
+
+type Hook struct{}
+
+func NewLogHook(levels []string, o sentry.ClientOptions) (*Hook, error) { return &Hook{}, errors.New("") }
 `,
 		"vendor/" + sentry + "/sentry.go": `package sentry
 
@@ -78,11 +141,24 @@ func (c *Client) Options() ClientOptions         { return ClientOptions{} }
 func (c *Client) SetSDKIdentifier(id string)     {}
 func (c *Client) GetSDKIdentifier() string       { return "" }
 
+type Level string
+
+type Event2 struct{ Level Level }
+
+func (c *Client) EventFromMessage(m string, l Level) *Event2    { return &Event2{} }
+func (c *Client) EventFromException(err error, l Level) *Event2 { return &Event2{} }
+
+type Schedule struct{ Value string }
+
+func CrontabSchedule(v string) Schedule            { return Schedule{} }
+func IntervalSchedule(v, unit string) Schedule     { return Schedule{} }
+
 type Hub struct{}
 
 func NewHub(c *Client, s *Scope) *Hub  { return &Hub{} }
 func (h *Hub) Client() *Client         { return &Client{} }
 func (h *Hub) BindClient(c *Client)    {}
+func (h *Hub) PushScope() *Scope      { return &Scope{} }
 
 func Init(o ClientOptions) error { return nil }
 `,
@@ -161,6 +237,108 @@ func TestSentryReplacementPack(t *testing.T) {
 			imports: `"github.com/getsentry/sentry-go/attribute"`,
 			body:    `		exec.Command(attribute.String("k", q).V).Run()`,
 			rows:    true,
+		},
+		{
+			name:    "an event of a client keeps its level",
+			imports: sentry,
+			body: `		c, _ := sentry.NewClient(sentry.ClientOptions{})
+		exec.Command(string(c.EventFromMessage("m", sentry.Level(q)).Level)).Run()`,
+			rows: true,
+		},
+		{
+			name: "a scope pushed on a hub gives back the span",
+			imports: `"context"
+	` + sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetSpan(sentry.StartSpan(context.WithValue(r.Context(), "k", q), "op"))
+		exec.Command(sentry.NewHub(nil, sc).PushScope().GetSpan().Context().Value("k").(string)).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a schedule of a monitor holds its expression",
+			imports: sentry,
+			body:    `		exec.Command(sentry.CrontabSchedule(q).Value).Run()`,
+			rows:    true,
+		},
+		{
+			name:    "an interval schedule of a monitor holds its unit",
+			imports: sentry,
+			body:    `		exec.Command(sentry.IntervalSchedule("1", q).Value).Run()`,
+			rows:    true,
+		},
+		{
+			name:    "the error of a DSN that does not parse holds it",
+			imports: sentry,
+			body: `		err := sentry.Init(sentry.ClientOptions{Release: q})
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name: "the context of a request of gin keeps the hub",
+			imports: sentry + `
+	sentrygin "github.com/getsentry/sentry-go/gin"`,
+			body: `		cl, _ := sentry.NewClient(sentry.ClientOptions{Release: q})
+		c := &sentrygin.Context{}
+		sentrygin.SetHubOnContext(c, sentry.NewHub(cl, sentry.NewScope()))
+		exec.Command(sentrygin.GetHubFromContext(c).Client().Options().Release).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the error of a database that does not open holds its data source",
+			imports: `"github.com/getsentry/sentry-go/sql"`,
+			body: `		_, err := sql.Open("d", q)
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name: "a field of zap keeps the context",
+			imports: `"context"
+	sentryzap "github.com/getsentry/sentry-go/zap"`,
+			body: `		f := sentryzap.Context(context.WithValue(r.Context(), "k", q))
+		exec.Command(f.Interface.(context.Context).Value("k").(string)).Run()`,
+			rows: true,
+		},
+		{
+			name:    "an event of an exception keeps its level",
+			imports: sentry,
+			body: `		c, _ := sentry.NewClient(sentry.ClientOptions{})
+		exec.Command(string(c.EventFromException(nil, sentry.Level(q)).Level)).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the error of a client of a DSN that does not parse holds it",
+			imports: sentry,
+			body: `		_, err := sentry.NewClient(sentry.ClientOptions{Release: q})
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name: "the error of a logrus hook holds the DSN",
+			imports: sentry + `
+	sentrylogrus "github.com/getsentry/sentry-go/logrus"`,
+			body: `		_, err := sentrylogrus.NewLogHook(nil, sentry.ClientOptions{Release: q})
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name: "the context of a request of echo keeps the hub",
+			imports: sentry + `
+	sentryecho "github.com/getsentry/sentry-go/echo"`,
+			body: `		cl, _ := sentry.NewClient(sentry.ClientOptions{Release: q})
+		c := &sentryecho.Context{}
+		sentryecho.SetHubOnContext(c, sentry.NewHub(cl, sentry.NewScope()))
+		exec.Command(sentryecho.GetHubFromContext(c).Client().Options().Release).Run()`,
+			rows: true,
+		},
+		{
+			name: "the context of a request of fasthttp keeps the hub",
+			imports: sentry + `
+	sentryfasthttp "github.com/getsentry/sentry-go/fasthttp"`,
+			body: `		cl, _ := sentry.NewClient(sentry.ClientOptions{Release: q})
+		c := &sentryfasthttp.Context{}
+		sentryfasthttp.SetHubOnContext(c, sentry.NewHub(cl, sentry.NewScope()))
+		exec.Command(sentryfasthttp.GetHubFromContext(c).Client().Options().Release).Run()`,
+			rows: true,
 		},
 		{
 			name:    "a message ends the value",
