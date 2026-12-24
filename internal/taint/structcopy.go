@@ -20,9 +20,9 @@ import (
 //   - what is said of any element, when the slot is in an element of a constant index or key (`[]S{{p}}` is stored as "[]"
 //     and read as "[0]"),
 //   - what the cells that the slot's cell is a copy of hold (a map's value, the result of a load that no variable keeps),
-//   - for a copy of a cell that the function did not make (a parameter, a package variable), which object the pointer points to
-//     is not known here, and it is named by the original's own path ("<original>/<field>/*"), so that the summary says that the
-//     caller's object is written.
+//   - for a copy of a cell that the function did not make (a parameter), which object the pointer points to is not known here,
+//     and it is named by the original's own path ("<original>/<field>/*"), so that the summary says that the caller's object
+//     is written.
 func (s *state) heldCopyPointees(slot Loc) []Loc {
 	if s.eng.prog.HasEnv || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo {
 		return nil
