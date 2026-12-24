@@ -37,15 +37,28 @@ func axesLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 	switch l.Name {
 	case "go":
 		dir := func(bench, fixture string) string { return filepath.Join(axesRoot(bench, "go"), "fixtures", fixture) }
+		cache, err := readModCache(bench)
+		if err != nil {
+			return Lang{}, false, err
+		}
 		return Lang{
 			Name:  "go",
 			Title: "Go",
-			Rules: func(_, fixture string) (string, error) {
-				return render("rules", goRulesTmpl, struct{ Package string }{path.Join(modulePath, "axes/go/fixtures", fixture)})
+			Rules: func(bench, fixture string) (string, error) {
+				pkg := path.Join(modulePath, "axes/go/fixtures", fixture)
+				if cache.needs(fixture) {
+					var err error
+					if pkg, err = goModulePath(dir(bench, fixture)); err != nil {
+						return "", err
+					}
+				}
+				return render("rules", goRulesTmpl, struct{ Package string }{pkg})
 			},
-			Args:   func(bench, fixture string) []string { return []string{"-C", dir(bench, fixture)} },
-			Source: func(bench, fixture string) (*Source, error) { return LoadSource(dir(bench, fixture)) },
-			Check:  func(string) error { return nil },
+			Args:      func(bench, fixture string) []string { return []string{"-C", dir(bench, fixture)} },
+			Source:    func(bench, fixture string) (*Source, error) { return LoadSource(dir(bench, fixture)) },
+			Check:     func(string) error { return nil },
+			Env:       cache.env,
+			NeedsDeps: cache.needs,
 		}, true, nil
 	case "dart":
 		cache, err := readPubCache(bench)
@@ -68,7 +81,7 @@ func axesLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 				return args
 			},
 			Check:     func(bench string) error { return checkDart(bench, dartExtractor) },
-			Env:       cache.env(),
+			Env:       func(string) []string { return cache.env() },
 			NeedsDeps: cache.needs,
 		}, true, nil
 	case "rust":

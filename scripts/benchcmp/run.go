@@ -67,7 +67,11 @@ func analyzeWith(lang Lang, rivus, bench, fixture, tmp string, src *Source, pre 
 		if err != nil {
 			return nil, err
 		}
-		if out, err = analyzeUnit(rivus, args, lang.Env...); err != nil {
+		var env []string
+		if lang.Env != nil {
+			env = lang.Env(fixture)
+		}
+		if out, err = analyzeUnit(rivus, args, env...); err != nil {
 			return nil, fmt.Errorf("rivus analyze: %w", err)
 		}
 	}
