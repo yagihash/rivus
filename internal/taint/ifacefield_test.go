@@ -17,7 +17,9 @@ func TestWriteThroughAnInterfaceHeldInAField(t *testing.T) {
 			noted = append(noted, u.Func)
 		}
 	}
-	if want := []string{"(*example.com/cases/cases/ifacefield.page).put"}; !slices.Equal(noted, want) {
+	slices.Sort(noted)
+	want := []string{"(*example.com/cases/cases/ifacefield.page).put", "(*example.com/cases/cases/ifacefield.rw).put"}
+	if !slices.Equal(noted, want) {
 		t.Errorf("noted in %q, want %q", noted, want)
 	}
 }

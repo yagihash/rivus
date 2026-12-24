@@ -73,6 +73,7 @@ func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 // and costs much work in a large program (noteWriterFieldWrite says where that loses a write).
 func (s *state) loadedPointees(v *sg.Value) []Loc {
 	var slots, local []Loc
+	v = loadedValue(v)
 	for _, l := range s.ifaceSlots(v) {
 		switch typ := string(v.Type); {
 		case isElemSlot(l) || typ == "any" || typ == "interface{}" || typ == "interface {}":
@@ -88,6 +89,7 @@ func (s *state) loadedPointees(v *sg.Value) []Loc {
 // noteWriterFieldWrite says that what is written at in, into a writer held in a field of a parameter, does not reach the
 // variable that a caller put there: the pointer is not known here, and loadedPointees does not say the write to the callers.
 func (s *state) noteWriterFieldWrite(in *sg.Instr, symbol string, v *sg.Value) {
+	v = loadedValue(v)
 	// a pointer type (*bufio.Writer) is the object itself, which the field holds: nothing is lost
 	if typ := string(v.Type); !isWriterType(typ) || strings.HasPrefix(typ, "*") {
 		return
@@ -98,6 +100,16 @@ func (s *state) noteWriterFieldWrite(in *sg.Instr, symbol string, v *sg.Value) {
 			return
 		}
 	}
+}
+
+// loadedValue is v without the conversions from one interface type to another (an io.ReadWriter passed as the io.Writer
+// of fmt.Fprint): the slot it was loaded from, and the type of that slot, are those of the value before them.
+func loadedValue(v *sg.Value) *sg.Value {
+	for v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpConvert && v.Instr.IR != nil &&
+		v.Instr.IR.Operator == "change_interface" && len(v.Instr.Args) == 1 {
+		v = v.Instr.Args[0]
+	}
+	return v
 }
 
 const writerFieldDetail = "a write to a writer held in a field of a parameter or a receiver: the write is not followed to the variable that a caller put in the field, so a later read of that variable may not have what was written"

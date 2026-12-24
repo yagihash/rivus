@@ -87,6 +87,24 @@ func N() {
 	lib.Sink(b.String())              // @sink(n13)
 }
 
+// a writer of a wider interface type, which is converted to the io.Writer that the model takes
+
+type rw struct{ out io.ReadWriter }
+
+func (p *rw) put(s string) { fmt.Fprint(p.out, s) }
+func O() {
+	b := &bytes.Buffer{}
+	p := &rw{b}
+	fmt.Fprint(p.out, lib.Source()) // @source(n14)
+	lib.Sink(b.String())            // @sink(n14)
+}
+func P() {
+	b := &bytes.Buffer{}
+	p := &rw{b}
+	p.put(lib.Source())
+	lib.Sink(b.String()) // not reached: noted at the write in put
+}
+
 // controls: another field, another variable
 
 type two struct{ a, b io.Writer }
