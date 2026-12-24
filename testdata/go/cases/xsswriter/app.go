@@ -262,3 +262,70 @@ func assertedWriterQ(w http.ResponseWriter, r *http.Request, o io.Writer) {
 	var c io.Writer = rw
 	c.Write([]byte(r.FormValue("x")))
 }
+
+// A chain of assertions of the same variable: each is followed once, or the work doubles with each.
+func assertedChainQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	if x, ok := c.(http.ResponseWriter); ok {
+		c = x
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}

@@ -51,11 +51,12 @@ func (t *writerTrace) mayBeResponse(l ir.LocalID) bool {
 
 // origin follows the local back.
 func (t *writerTrace) origin(l ir.LocalID) origin {
-	return t.originFrom(l, map[ir.LocalID]bool{})
+	return t.originFrom(l, map[ir.LocalID]*origin{})
 }
 
-// originFrom is origin; asserted holds the type assertions that are being followed, which a loop would follow again.
-func (t *writerTrace) originFrom(l ir.LocalID, asserted map[ir.LocalID]bool) origin {
+// originFrom is origin; asserted holds what each type assertion was followed to, nil while it is being followed (a loop
+// comes back to it). Each is followed once: following it again at every use grows exponentially with the assertions.
+func (t *writerTrace) originFrom(l ir.LocalID, asserted map[ir.LocalID]*origin) origin {
 	var o origin
 	seen := map[ir.LocalID]bool{}
 	work := []ir.LocalID{l}
@@ -89,15 +90,18 @@ func (t *writerTrace) originFrom(l ir.LocalID, asserted map[ir.LocalID]bool) ori
 					work = append(work, in.Args[0])
 				}
 			case in.Op == ir.OpTypeAssert && len(in.Args) == 1 && t.holds(l):
-				if asserted[l] {
-					continue
+				from, ok := asserted[l]
+				if !ok {
+					asserted[l] = nil
+					got := t.originFrom(in.Args[0], asserted)
+					// with no response behind it, the asserted value is where the response is first seen
+					if len(got.roots) == 0 {
+						got = origin{roots: []ir.LocalID{l}}
+					}
+					from = &got
+					asserted[l] = from
 				}
-				asserted[l] = true
-				from := t.originFrom(in.Args[0], asserted)
-				delete(asserted, l)
-				// with no response behind it, the asserted value is where the response is first seen
-				if len(from.roots) == 0 {
-					end(l)
+				if from == nil {
 					continue
 				}
 				for _, r := range from.roots {
