@@ -11,7 +11,7 @@ import (
 
 // A dependency that calls the callback it was given inside a retry, as a transaction or an HTTP client does. The callers
 // are followed only a few calls up: one more wrapper and the flow through the callback's result is not found, and the
-// function of the dependency that calls it has to say so. The wrapper that is near enough has the finding and no note.
+// function of the dependency that calls it has to say so, also beside a near caller. The wrapper that is near enough has the finding and no note.
 func TestCallerDepthLimitInDartDependencyIsSaid(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")
@@ -30,6 +30,9 @@ func TestCallerDepthLimitInDartDependencyIsSaid(t *testing.T) {
 		{"near", "sink(await Tx().run((n) async => source()));", 1, false},
 		{"one wrapper more", "sink(await Db().run((n) async => source()));", 0, true},
 		{"clean callback", "source(); sink(await Tx().run((n) async => 'ok'));", 0, false},
+		// the near caller gives a candidate, so the call is not left without one: the farther caller is still to be said
+		{"near beside one wrapper more", "sink(await Db().run((n) async => source())); await Tx().run((n) async => 'ok');", 0, true},
+		{"two near callers", "sink(await Tx().run((n) async => source())); await Tx().run((n) async => 'ok');", 1, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

@@ -184,7 +184,7 @@ var constants = []limit{
 	{file: "internal/valuecalls/narrow.go", name: "maxCells", value: "1 << 14", class: 'd',
 		past: "the cache of the narrowing walk takes no more entries",
 		why:  "the walk is made again (narrow.go)"},
-	{file: "internal/valuecalls/valuecalls.go", name: "maxDepth", value: "3", class: 'b',
+	{file: "internal/valuecalls/valuecalls.go", name: "maxDepth", value: "ir.ValueCallerDepth", class: 'b',
 		past:  "the callers further up are not asked which functions they pass",
 		note:  "unresolved_callee: \"caller_depth\"",
 		tests: []string{"cmd/rivus/dart_callerdepth_dep_test.go:TestCallerDepthLimitInDartDependencyIsSaid"}},
@@ -198,6 +198,10 @@ var constants = []limit{
 		why:  "a form is made again when the walk comes back (valuecalls.go)"},
 
 	// internal/ir
+	{file: "internal/ir/ir.go", name: "ValueCallerDepth", value: "3", class: 'b',
+		past:  "the callers further up are not asked which functions they pass (valuecalls.maxDepth)",
+		note:  "depth_limit: \"caller_depth_limit\"",
+		tests: []string{"cmd/rivus/dart_callerdepth_dep_test.go:TestCallerDepthLimitInDartDependencyIsSaid"}},
 	{file: "internal/ir/ir.go", name: "ValueEnumerateMost", value: "32", class: 'b',
 		past: "a call of a function value with more candidates is not followed",
 		note: "depth_limit: \"candidate_limit:\"",
