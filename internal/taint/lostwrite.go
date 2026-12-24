@@ -73,19 +73,25 @@ func lastCapStep(p string) string {
 	return step
 }
 
-// storesClosure says whether the callee of the summary itself puts the closure into the place that the output o is
-// below (the step capBase holds the closure): what o says there is then what the closure captured when it was made, not
-// a write of a call. A call that loses a write inside that callee is said there.
-func storesClosure(sum *Summary, o Output) bool {
+// capturedOnly says whether the element e of the output o is only what a closure captured when the callee of the summary
+// made it, not a write of a call: the callee itself puts the closure into the place that o is below (the step capBase
+// holds the closure), and e is what the captured step of o itself (.../cap:X:i) holds. What a call in that callee wrote
+// into a captured object is not held by the step itself, and stays a write: pendLostWrite leaves a write below a
+// parameter to the caller.
+func capturedOnly(sum *Summary, o Output, e Elem) bool {
 	i := strings.LastIndex(o.Path, "/cap:")
 	if i < 0 {
 		return false
 	}
-	holds := o.Path[:i] + "/" + capBaseOfSeg(lastCapStep(o.Path))
-	return slices.ContainsFunc(sum.Outputs, func(h Output) bool {
-		return h.Kind == o.Kind && h.Index == o.Index && h.Path == holds &&
-			slices.ContainsFunc(h.Elems, func(e OutElem) bool { return isFuncElem(e.E) })
-	})
+	step := lastCapStep(o.Path)
+	holds := func(path string, is func(Elem) bool) bool {
+		return slices.ContainsFunc(sum.Outputs, func(h Output) bool {
+			return h.Kind == o.Kind && h.Index == o.Index && h.Path == path &&
+				slices.ContainsFunc(h.Elems, func(x OutElem) bool { return is(x.E) })
+		})
+	}
+	return holds(o.Path[:i]+"/"+capBaseOfSeg(step), isFuncElem) &&
+		holds(o.Path[:i]+"/"+step, func(x Elem) bool { return x == e })
 }
 
 // anyData says whether the elements hold a value, not only the functions that the object captured has.

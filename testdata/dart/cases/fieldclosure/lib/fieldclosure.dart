@@ -44,6 +44,11 @@ class InitOwn {
   }
 
   void run(String x) => f(x);
+
+  void initThenRun(String x) {
+    init();
+    run(x);
+  }
 }
 
 void initSelfN() {
@@ -70,6 +75,33 @@ void initObjN() {
   final b = Box();
   final o = InitObj()..init(b);
   o.f(source()); // lost
+  sink(b.s);
+}
+
+// the callee makes the closure and calls it: the write is lost in its caller
+void initThenRunN() {
+  final o = InitOwn();
+  o.initThenRun(source()); // lost
+  sink(o.s);
+}
+
+class ObjRun {
+  late void Function(String) f;
+  void init(Box b) {
+    f = (x) => b.s = x;
+  }
+
+  void run(String x) => f(x);
+
+  void both(Box b, String x) {
+    init(b);
+    run(x);
+  }
+}
+
+void bothN() {
+  final b = Box();
+  ObjRun().both(b, source()); // lost
   sink(b.s);
 }
 
@@ -148,4 +180,17 @@ void initObjOnlyC() {
   final b = Box()..s = source();
   InitObj().init(b);
   sink(b.s);
+}
+
+class Keeps {
+  late void Function() f;
+  void init() {
+    final d = source();
+    f = () => sink(d);
+  }
+}
+
+// the captured value is data of the callee itself
+void capturedLocalC() {
+  Keeps().init();
 }

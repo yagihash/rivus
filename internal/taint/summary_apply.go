@@ -323,7 +323,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			} else {
 				xs = s.expandElem(oe.E, argv)
 			}
-			if o.Kind == OutParam && anyData(xs) && !storesClosure(sum, o) {
+			if o.Kind == OutParam && anyData(xs) && !capturedOnly(sum, o, oe.E) {
 				s.pendLostWrite(cc.in, dsts)
 			}
 			for _, x := range xs {
