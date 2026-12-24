@@ -10,7 +10,7 @@ func TestCapsInSummary(t *testing.T) {
 		{Kind: OutParam, Index: 1, Path: "/h/" + capSeg("pkg.f$1", 0) + "/x"},
 		{Kind: OutResult, Index: 0, Path: "", Elems: []OutElem{{E: ParamElem(0, "/a/"+capSeg("pkg.f$3", 2))}}},
 	}}
-	got := capsInSummary(sum, false)
+	got := capsInSummary(sum, false, nil)
 	if !got[base] || !got[capBase("pkg.f$3")] {
 		t.Errorf("closures named in a path are missing: %v", got)
 	}

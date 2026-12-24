@@ -120,3 +120,34 @@ func DeepPut() {
 	wrapping(o, x, 2)
 	lib.Sink(o.a.a.f()) // @sink(deepput)
 }
+
+type box struct{ s string }
+type w1 struct{ f func(string) }
+type w2 struct{ a w1 }
+type w3 struct{ a w2 }
+
+func holdW(o *w3, p *box, n int) {
+	o.a.a.f = func(v string) { p.s = v }
+	if n > 0 {
+		holdW(o, p, n-1)
+	}
+}
+
+// DeepWrite holds k steps down a closure that writes to what it captured.
+func DeepWrite() {
+	x := lib.Source() // @source(deepwrite)
+	b := &box{}
+	o := &w3{}
+	holdW(o, b, 2)
+	o.a.a.f(x)
+	lib.Sink(b.s) // @sink(deepwrite)
+}
+
+// DeepWriteClean is DeepWrite with a constant given to the closure.
+func DeepWriteClean() {
+	b := &box{}
+	o := &w3{}
+	holdW(o, b, 2)
+	o.a.a.f("c")
+	lib.Sink(b.s)
+}

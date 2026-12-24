@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -46,7 +47,7 @@ func (s *state) capSummaryAliases(sum *Summary) []AliasOut {
 		return nil
 	}
 	var out []AliasOut
-	escaped := capsInSummary(sum, ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart)
+	escaped := capsInSummary(sum, ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart, s.capBaseOfOrigin)
 	for seg, ts := range s.capAlias {
 		if !escaped[capBaseOfSeg(seg)] {
 			continue
@@ -143,7 +144,11 @@ func capBaseOfSeg(seg string) string {
 // (the result, a parameter, a package variable: each an output). So the alias of a closure that the summary does not
 // mention is read by no caller, and it is not said: it would only make the callers be analysed again for nothing, as the
 // closures of a ring of functions that hand each other closures reach one more function in each round.
-func capsInSummary(sum *Summary, resultsOnly bool) map[string]bool {
+//
+// An output whose cell a cut marked (capCutElem) has lost the steps below it: the closures that its function values name
+// (baseOf) are said too, or a caller would not follow what they write to what they captured. Not in Dart (resultsOnly), which
+// does not follow such a write at any depth.
+func capsInSummary(sum *Summary, resultsOnly bool, baseOf func(id string) string) map[string]bool {
 	seen := map[string]bool{}
 	note := func(p string) {
 		for i := 0; i+5 <= len(p); i++ {
@@ -162,8 +167,12 @@ func capsInSummary(sum *Summary, resultsOnly bool) map[string]bool {
 			continue
 		}
 		note(o.Path)
+		marked := !resultsOnly && slices.ContainsFunc(o.Elems, func(oe OutElem) bool { return oe.E == capCutElem })
 		for _, oe := range o.Elems {
 			note(oe.E.Path())
+			if marked && isFuncElem(oe.E) && oe.E != capCutElem {
+				seen[baseOf(strings.TrimPrefix(oe.E.Origin(), funcOrigin))] = true
+			}
 		}
 	}
 	for _, k := range sum.Sinks {
