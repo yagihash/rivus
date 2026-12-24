@@ -1,0 +1,38 @@
+{
+ "defaults": {
+  "steps": 4,
+  "param": "n",
+  "record": [
+   "functions",
+   "passes",
+   "reanalyses",
+   "adds_total",
+   "summary_elems",
+   "summary_steps",
+   "largest_summary_elems",
+   "levels",
+   "largest_scc"
+  ],
+  "gate": [],
+  "max_ratio": 4.0,
+  "gen": "rivus-bench",
+  "lang": "go"
+ },
+ "shapes": [
+  {
+   "name": "recclosure-n",
+   "gen_shapes": "recclosure",
+   "param": "n",
+   "base": 3
+  },
+  {
+   "name": "recclosure-fields",
+   "gen_shapes": "recclosure",
+   "param": "fields",
+   "base": 1,
+   "fixed": {
+    "n": 3
+   }
+  }
+ ]
+}

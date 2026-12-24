@@ -1,0 +1,1 @@
+{"complete":true,"counts":{"files":6,"functions":28,"lines":218,"rows":4,"sinks":2,"sources":4,"types":0},"flow_sources":[-1,6,-37,1000],"lang":"go","lang_version":"go1.27","n":12,"per_file":5,"run_max_n":24,"schema":1,"shape":"twice","toolchain":"go1.27.5","types":["int","string"]}
