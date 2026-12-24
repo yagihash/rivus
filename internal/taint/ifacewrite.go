@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"strings"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -64,16 +66,58 @@ func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 	return direct, alias
 }
 
-// loadedPointees is where the pointers point to that an interface value was loaded with, out of an element of a container.
-// An interface loaded out of a struct field is left out: it costs much work in a large program.
+// loadedPointees is where the pointers point to that an interface value was loaded with, out of an element of a container,
+// or out of a struct field whose type is `any` or a writer (the two that a model writes through: json.Unmarshal(b, h.d),
+// fmt.Fprint(p.out, x)). A field of another interface type is left out. A field of a writer type is followed only to what
+// is known in this function: saying the write below the parameter (the "/*" of the slot) goes up through every caller
+// and costs much work in a large program (noteWriterFieldWrite says where that loses a write).
 func (s *state) loadedPointees(v *sg.Value) []Loc {
-	var slots []Loc
+	var slots, local []Loc
+	v = loadedValue(v)
 	for _, l := range s.ifaceSlots(v) {
-		if n := len(l.Path); n > 0 && l.Path[n-1] == ']' {
+		switch typ := string(v.Type); {
+		case isElemSlot(l) || typ == "any" || typ == "interface{}" || typ == "interface {}":
 			slots = append(slots, l)
+		case isWriterType(typ):
+			local = append(local, l)
 		}
 	}
-	return append(suffix(slots, "*"), s.elemPointees(slots)...)
+	out := append(suffix(slots, "*"), s.elemPointees(slots)...)
+	return append(out, s.elemPointees(local)...)
+}
+
+// noteWriterFieldWrite says that what is written at in, into a writer held in a field of a parameter, does not reach the
+// variable that a caller put there: the pointer is not known here, and loadedPointees does not say the write to the callers.
+func (s *state) noteWriterFieldWrite(in *sg.Instr, symbol string, v *sg.Value) {
+	v = loadedValue(v)
+	// a pointer type (*bufio.Writer) is the object itself, which the field holds: nothing is lost
+	if typ := string(v.Type); !isWriterType(typ) || strings.HasPrefix(typ, "*") {
+		return
+	}
+	for _, l := range s.ifaceSlots(v) {
+		if _, param := s.paramRoot[l.Root]; param && !isElemSlot(l) && len(s.elemPointees([]Loc{l})) == 0 {
+			s.newNote(in, KindUnsupported, writerFieldDetail, symbol)
+			return
+		}
+	}
+}
+
+// loadedValue is v without the conversions from one interface type to another (an io.ReadWriter passed as the io.Writer
+// of fmt.Fprint): the slot it was loaded from, and the type of that slot, are those of the value before them.
+func loadedValue(v *sg.Value) *sg.Value {
+	for v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpConvert && v.Instr.IR != nil &&
+		v.Instr.IR.Operator == "change_interface" && len(v.Instr.Args) == 1 {
+		v = v.Instr.Args[0]
+	}
+	return v
+}
+
+const writerFieldDetail = "a write to a writer held in a field of a parameter or a receiver: the write is not followed to the variable that a caller put in the field, so a later read of that variable may not have what was written"
+
+func isElemSlot(l Loc) bool { return len(l.Path) > 0 && l.Path[len(l.Path)-1] == ']' }
+
+func isWriterType(typ string) bool {
+	return strings.HasSuffix(typ, "Writer") || strings.HasSuffix(typ, "WriteCloser")
 }
 
 // sliceElemDests are the places that writing through the elements of the slice v writes: the pointers that were stored in
