@@ -73,7 +73,7 @@ func runIndex(args []string) error {
 		fmt.Fprintf(os.Stderr, "rivus: extract: %s\n", l.Lines()[0])
 	}
 	if *c.flow {
-		fmt.Fprintf(os.Stderr, "rivus: wrote %d findings and %d uncertainties into %s\n", len(rep.Findings), len(rep.Uncertainties), path)
+		fmt.Fprintf(os.Stderr, "rivus: wrote %d findings and %d uncertainties into %s\n", len(rep.Findings)-c.o.unstored, len(rep.Uncertainties), path)
 		return incomplete(rep)
 	}
 	fmt.Fprintln(os.Stderr, "rivus: the file has the structure layer only (functions, call sites, edges, sites): there is no flow layer, so it holds no findings and says nothing of whether the code has any. -flow runs the analysis and writes its result into the file")

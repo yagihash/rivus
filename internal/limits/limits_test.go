@@ -22,7 +22,7 @@ import (
 const root = "../.."
 
 // goDirs are the packages whose constants are looked at: those that cut off what a flow goes through.
-var goDirs = []string{"internal/taint", "internal/sites", "internal/valuecalls", "internal/ir", "internal/model", "internal/frontend", "internal/sg", "internal/irssa"}
+var goDirs = []string{"internal/taint", "internal/sites", "internal/valuecalls", "internal/ir", "internal/model", "internal/frontend", "internal/sg", "internal/irssa", "internal/runlimit"}
 
 // limitName matches the names that a limit is given; a constant with a number of 2 or more is looked at whatever its name.
 var limitName = regexp.MustCompile(`^max|[a-z_]Max|^Max|Most|[Ll]imit|[Bb]udget|^MAX_|_MAX`)

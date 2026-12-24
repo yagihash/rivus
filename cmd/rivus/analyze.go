@@ -228,6 +228,9 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	if d := os.Getenv("RIVUS_INTERNAL_SUMMARY_DUMP_EACH_ITER"); d != "" {
 		eng.SetIterationDump(d)
 	}
+	if o.timeout > 0 {
+		o.deadline = time.Now().Add(o.timeout)
+	}
 	lastguard.Analyzing(o.timeout)
 	guardStage(stop, "analyze: taint")
 	res = eng.Run()
@@ -471,10 +474,32 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	return rep, nil
 }
 
-// writeFindings puts the findings of rep and the state of its run into the graph file, in place of what it has of them.
+// writeFindings puts the findings of rep and the state of its run into the graph file, in place of what it has of them. A
+// limit of the run that is reached while they are written leaves the rest of them out, which rep and the file then say.
 func (o *analyzeOpts) writeFindings(rep *report.Report) error {
-	run := graphdb.Run{Incomplete: rep.Summary.Incomplete, IncompleteReasons: rep.Summary.IncompleteReasons, Target: rep.Target, Stats: rep.Stats}
-	return graphdb.WriteFindings(o.graphPath, &graphdb.Findings{Findings: rep.Findings, Uncertainties: rep.Uncertainties, Run: run, Flags: o.categories.recorded()})
+	gate, done := o.writeGate(o.limits.stopAfterStored)
+	defer done()
+	g := &graphdb.Findings{Findings: rep.Findings, Flags: o.categories.recorded()}
+	record := func() {
+		g.Uncertainties = rep.Uncertainties
+		g.Run = graphdb.Run{Incomplete: rep.Summary.Incomplete, IncompleteReasons: rep.Summary.IncompleteReasons, Target: rep.Target, Stats: rep.Stats}
+	}
+	record()
+	if gate != nil {
+		g.Next = func(written int) bool {
+			stop, byMemory := gate()
+			if !stop {
+				return true
+			}
+			c := report.Cut{Dest: "the graph file", Written: written, Total: len(rep.Findings), ByMemory: byMemory, Stage: stageWrite}
+			rep.MarkCut(c)
+			fmt.Fprintf(os.Stderr, "rivus: %s (exit code %d)\n", c.Note(), exitIncomplete)
+			o.unstored = c.Total - c.Written
+			record()
+			return false
+		}
+	}
+	return graphdb.WriteFindings(o.graphPath, g)
 }
 
 // read loads the code (the Go packages, the IR of an extractor, or a stream of IR) and makes the IR of it, then adds the packs that
@@ -660,7 +685,7 @@ func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, sessi
 		return err
 	}
 	guardStage(o.memStop, "report: write")
-	if err := writeJSON(lastguard.Output(out), rep); err != nil {
+	if err := o.writeResult(lastguard.Output(out), rep); err != nil {
 		return err
 	}
 	return incomplete(rep)

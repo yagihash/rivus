@@ -6,8 +6,9 @@
 // that the run started, removes what the run would have left half-made, and ends the process with the code of an
 // incomplete analysis. It writes no result: what the stuck stage holds cannot be read safely beside it.
 //
-// The clocks. -timeout counts the analysis only, so a run is allowed -timeout plus OutsideAllowance in each part that it
-// does not count (the reading of the code before, the report and the files after), and -timeout plus Grace in the
+// The clocks. -timeout does not count the reading of the code, and not every step after the analysis looks at it (the
+// building and the writing of the findings do), so a run is allowed -timeout plus OutsideAllowance in each part outside
+// the analysis (the reading of the code before, the report and the files after), and -timeout plus Grace in the
 // analysis. -stop-memory allows Grace from the moment its line is reached, wherever the run is. When the end of the run
 // itself does not end (a write that nothing reads), the process is ended HardLimit later.
 package lastguard

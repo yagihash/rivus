@@ -157,10 +157,7 @@ func summarize(r *Report) Summary {
 		s.LoadDependentNote = loadDependentNote(&st)
 	}
 	s.Unread = unreadOf(r.LoadErrors)
-	if s.Program.Total > 0 {
-		s.RivusShare = float64(s.Program.ByAttribution[taint.AttributableRivus]) / float64(s.Program.Total)
-		s.DepthLimitShare = float64(s.Program.ByKind[taint.KindDepthLimit]) / float64(s.Program.Total)
-	}
+	s.setShares()
 	return s
 }
 
@@ -176,4 +173,12 @@ func loadDependentNote(st *taint.Stats) string {
 		return clock + "; " + memory
 	}
 	return "this result depends on the load of the machine: " + memory
+}
+
+// setShares sets the shares of the uncertainties of the program from their counts.
+func (s *Summary) setShares() {
+	if s.Program.Total > 0 {
+		s.RivusShare = float64(s.Program.ByAttribution[taint.AttributableRivus]) / float64(s.Program.Total)
+		s.DepthLimitShare = float64(s.Program.ByKind[taint.KindDepthLimit]) / float64(s.Program.Total)
+	}
 }

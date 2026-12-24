@@ -36,7 +36,7 @@ type Stats struct {
 	// MemoryStopped: the run was stopped because the memory of the process neared -stop-memory; the functions not analysed yet are missing
 	MemoryStopped bool `json:"memory_stopped,omitempty"`
 	// MemoryStoppedStage is the stage of the run at which that was: extract, load (both before the analysis, which did not
-	// run) or taint
+	// run), taint, or write (the findings were being written)
 	MemoryStoppedStage string `json:"memory_stopped_stage,omitempty"`
 	// TestsSkipped is what was not read because the build does not ship it; absent when nothing was left out.
 	TestsSkipped *ir.TestsSkipped `json:"tests_skipped,omitempty"`
