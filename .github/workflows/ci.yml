@@ -34,9 +34,10 @@ env:
 # hand takes the id of the run. Not the name of the branch: the name of a branch of a fork is the same as one of this repository, and its run would cancel the run of
 # the branch here.)
 # `edited` is for a change of the base: the upper pull request of a stack goes into main once the lower one has merged, with the same head, and CI has to
-# test what it merges now. An edit of the title or the body only is also `edited`: it gets a group of its own, so that it does not cancel the run in progress.
+# test what it merges now. An edit of the title or the body only is also `edited`. Each `edited` run has a group of its own: the head is the same, and a run
+# that it cancelled would leave a failed `ci-ok` on it.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}{1}', github.event.pull_request.number, github.event.action == 'edited' && github.event.changes.base.ref.from == '' && format('-edit-{0}', github.run_id) || '') || github.event_name == 'push' && 'main' || format('run-{0}', github.run_id) }}
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}{1}', github.event.pull_request.number, github.event.action == 'edited' && format('-edit-{0}', github.run_id) || '') || github.event_name == 'push' && 'main' || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -52,7 +53,7 @@ jobs:
   # (and does not build) the other one in the shards of `test`; the tests that need it skip. The places that both read (cmd, internal, testdata, the workflow) are in both lists.
   # A pull request that the action cannot judge fails here (an empty answer must not skip the heavy jobs: the step `decide`, and `ci-ok`).
   changes:
-    # Not for an edit of the title or the body only (see `concurrency`): every job that needs this one is then skipped too.
+    # Not for an edit of the title or the body only: every job that needs this one is then skipped too.
     if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''
     runs-on: ${{ vars.PUMI_SMALL_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
