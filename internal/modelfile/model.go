@@ -1,10 +1,6 @@
 package modelfile
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +8,7 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sigcheck"
 )
 
 // Model is one model file.
@@ -724,33 +721,18 @@ func (r *reader) condition(n *yaml.Node) Condition {
 	return c
 }
 
-// importPath is the import path before a type name in a Go signature, which the Go parser does not take.
-var importPath = regexp.MustCompile(`(?:[A-Za-z0-9_~-]+(?:\.[A-Za-z0-9_~-]+)*/)+(?:[A-Za-z0-9_~-]+\.)+`)
-
 // signature checks that a signature reads as a type. A Go one is parsed; the others only need their brackets to pair.
 func (r *reader) signature(n *yaml.Node, s, language string) {
 	ok := true
 	if language == "go" {
-		ok = goSignature(s)
+		_, err := sigcheck.Parse(s)
+		ok = err == nil
 	} else {
 		ok = balanced(s)
 	}
 	if !ok {
 		r.errorf(CodeSignatureSyntax, n, "write it as a function type, such as `func(string) (int, error)`", "signature %q does not read as a type", s)
 	}
-}
-
-func goSignature(s string) bool {
-	rest, ok := strings.CutPrefix(importPath.ReplaceAllString(s, "p."), "func")
-	if !ok || rest == "" || (rest[0] != '(' && rest[0] != '[') {
-		return false
-	}
-	f, err := parser.ParseFile(token.NewFileSet(), "", "package p\nfunc _"+rest, 0)
-	if err != nil || len(f.Decls) != 1 {
-		return false
-	}
-	d, ok := f.Decls[0].(*ast.FuncDecl)
-	return ok && d.Body == nil
 }
 
 func balanced(s string) bool {

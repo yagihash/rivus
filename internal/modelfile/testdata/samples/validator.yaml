@@ -13,7 +13,7 @@ entries:
     signature: "func(any) error"
     moves: [{from: arg0, to: "result0[].value"}]
   - function: (*github.com/go-playground/validator/v10.Validate).RegisterValidation
-    signature: "func(string, validator.Func, ...bool) error"
+    signature: "func(string, github.com/go-playground/validator/v10.Func, ...bool) error"
     callbacks:
       - {function_at: arg1, value_from: [{label: validation.target, at: arg0}]}
   - function: (*github.com/go-playground/validator/v10.Validate).RegisterAlias
