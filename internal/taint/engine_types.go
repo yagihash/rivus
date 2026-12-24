@@ -330,7 +330,7 @@ type Engine struct {
 	funcOvershoot time.Duration
 	// deadline is when the whole run has to stop (zero: no limit).
 	deadline time.Time
-	// lateGrace is how long the findings are built for after a limit that the analysis already reached (lateBuildGrace).
+	// lateGrace is how long the findings are built for after a limit that the analysis already reached (runlimit.Grace).
 	lateGrace time.Duration
 	// writers lists, for each package variable, the functions that store to it.
 	writers map[*sg.Value][]string

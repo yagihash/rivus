@@ -116,13 +116,17 @@ func runQuery(args []string) error {
 		res.Findings = d.Findings
 	}
 	guardStage(o.memStop, "report: write")
-	if err := writeJSON(lastguard.Output(os.Stdout), res); err != nil {
+	if err := o.writeResult(lastguard.Output(os.Stdout), res); err != nil {
 		return err
 	}
 	if saved {
 		return nil // a saved result was not analysed now
 	}
-	return incomplete(rep)
+	if res.Incomplete {
+		// the writing of the answer can be what a limit ended
+		return &incompleteError{reasons: res.IncompleteReasons}
+	}
+	return nil
 }
 
 // reusedSinkNote is the note of a sink query for a symbol that a rule already makes a sink, from the categories of those rules.

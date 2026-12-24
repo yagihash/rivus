@@ -4,12 +4,9 @@ import (
 	"fmt"
 	"sort"
 	"time"
-)
 
-// lateBuildGrace is how long the findings are built for when a limit of the run had already been reached before the first one:
-// what the stopped analysis found is what the run is to report, so the limit cannot end the building at once, and it must not be
-// left without an end either.
-const lateBuildGrace = 30 * time.Second
+	"github.com/yagihash/rivus/internal/runlimit"
+)
 
 // builtFindings is what buildFindings made. left is the number of flows that were not made into findings because a limit of the
 // run was reached (memory says it was -stop-memory, else -timeout); flows is the number there were.
@@ -37,14 +34,10 @@ func (e *Engine) buildFindings(flows map[findingKey]*rawFinding) builtFindings {
 	clock := func() bool {
 		return e.opts.TimeUp != nil && e.opts.TimeUp.Load() || !e.deadline.IsZero() && time.Now().After(e.deadline)
 	}
-	reached := func() bool { return memory() || clock() }
-	if reached() {
-		end := time.Now().Add(e.lateGrace)
-		reached = func() bool { return time.Now().After(end) }
-	}
+	gate := runlimit.Gate(memory, clock, e.lateGrace)
 	for i, k := range keys {
-		if reached() {
-			b.left, b.memory = len(keys)-i, memory()
+		if stop, byMemory := gate(); stop {
+			b.left, b.memory = len(keys)-i, byMemory
 			break
 		}
 		if f := e.buildFinding(flows[k]); f != nil {

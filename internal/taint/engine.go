@@ -8,6 +8,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/yagihash/rivus/internal/runlimit"
 	"github.com/yagihash/rivus/internal/sg"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -38,7 +39,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 	aliasArgs, _ := rules.AliasArgs()
 	e := &Engine{
 		prog: p, texts: texts, sites: st, rules: rules, opts: opts,
-		lateGrace:       lateBuildGrace,
+		lateGrace:       runlimit.Grace,
 		summaries:       map[*sg.Func]*Summary{},
 		states:          map[*sg.Func]*state{},
 		degraded:        map[*sg.Func]uint8{},
