@@ -1,5 +1,6 @@
 # The pure rows of Go in the built-in model that TestZooPureGo does not call (R-03), each with the reason.
-# 1081 pure rows of Go: 22 are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the receiver's type), 1059 are listed here.
+# The pure rows of Go: some are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the
+# receiver's type), the others are listed here.
 # Not called is not checked: a result that comes from the receiver (Err(), Name(), String()) is not covered by a call
 # with a marker in the arguments. A row is read by the criterion in docs/MODELING.md ("When a function may be pure").
 # The list is a ratchet: a pure row of Go that is neither called nor listed fails the test, and a row listed that is
@@ -530,8 +531,6 @@ github.com/getsentry/sentry-go/grpc.UnaryServerInterceptor  # Sentry: not in the
 github.com/getsentry/sentry-go/http.New  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/httpclient.WithTracePropagationTargets  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/iris.New  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-github.com/getsentry/sentry-go/logrus.New  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-github.com/getsentry/sentry-go/logrus.NewEventHook  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/logrus.NewEventHookFromClient  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/logrus.NewFromClient  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/logrus.NewLogHookFromClient  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -542,7 +541,6 @@ github.com/getsentry/sentry-go/otel.NewOtelIntegration  # Sentry: not in the zoo
 github.com/getsentry/sentry-go/otel.NewSentryPropagator  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/otel.NewSentrySpanProcessor  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/sql.OpenDB  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-github.com/getsentry/sentry-go/sql.Register  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/sql.WithDatabaseName  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/sql.WithDatabaseSystem  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/sql.WithDatabaseUser  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go

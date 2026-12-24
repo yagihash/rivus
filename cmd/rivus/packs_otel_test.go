@@ -167,6 +167,10 @@ func (r *Resource) Attributes() []attribute.KeyValue   { return r.kv }
 func WithSchemaURL(url string) Option                  { return nil }
 func New(ctx context.Context, o ...Option) (*Resource, error) { return nil, nil }
 func Merge(a, b *Resource) (*Resource, error)                { return nil, nil }
+
+type Detector interface{}
+
+func Detect(ctx context.Context, d ...Detector) (*Resource, error) { return nil, nil }
 `,
 		v + zipkin + "/model.go": `package zipkin
 
@@ -287,11 +291,29 @@ func TestOtelReplacementPacks(t *testing.T) {
 			rows: true,
 		},
 		{
-			name: "the error of resource.Merge names the schema URLs",
+			name: "the error of resource.Merge names the schema URL of its first resource",
 			imports: `"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/sdk/resource"`,
 			body: `		a := resource.NewSchemaless(attribute.String("k", q))
-		_, err := resource.Merge(a, a)
+		b := resource.NewSchemaless(attribute.String("k", "v"))
+		_, err := resource.Merge(a, b)
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name: "the error of resource.Merge names the schema URL of its second resource",
+			imports: `"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/sdk/resource"`,
+			body: `		a := resource.NewSchemaless(attribute.String("k", q))
+		b := resource.NewSchemaless(attribute.String("k", "v"))
+		_, err := resource.Merge(b, a)
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the error of resource.Detect names what a detector holds",
+			imports: `"go.opentelemetry.io/otel/sdk/resource"`,
+			body: `		_, err := resource.Detect(r.Context(), resource.Detector(q))
 		exec.Command(err.Error()).Run()`,
 			rows: true,
 		},
