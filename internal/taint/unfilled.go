@@ -56,11 +56,11 @@ func (s *state) pendUnfilled(sr *SinkReach, argv []*sg.Value) {
 			continue
 		}
 		p := unfilledRead{sr.Site, cell}
-		dup := false
-		for _, q := range s.unfilled {
-			dup = dup || q == p
-		}
-		if !dup {
+		if !s.unfilledSeen[p] {
+			if s.unfilledSeen == nil {
+				s.unfilledSeen = map[unfilledRead]bool{}
+			}
+			s.unfilledSeen[p] = true
 			s.unfilled = append(s.unfilled, p)
 		}
 	}
@@ -129,7 +129,7 @@ func (s *state) handedOut() map[Root]bool {
 // unfilledReads says the reads that pendUnfilled kept and that nothing filled, once the cells are final.
 func (s *state) unfilledReads() {
 	if s.inDep() || len(s.unfilled) == 0 {
-		s.unfilled = nil
+		s.unfilled, s.unfilledSeen = nil, nil
 		return
 	}
 	out := s.handedOut()
@@ -150,5 +150,5 @@ func (s *state) unfilledReads() {
 		u.pos = site.Pos()
 		s.uncertain = append(s.uncertain, u)
 	}
-	s.unfilled = nil
+	s.unfilled, s.unfilledSeen = nil, nil
 }
