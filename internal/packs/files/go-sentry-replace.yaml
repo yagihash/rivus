@@ -299,9 +299,9 @@ propagators:
     origin: human
     rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
   - symbol: (*github.com/getsentry/sentry-go.Hub).PushScope
-    pure: true
+    flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+    rationale: "a copy of the scope on top of the hub (recv), with the span that GetSpan gives back"
   - symbol: (*github.com/getsentry/sentry-go.Hub).PopScope
     pure: true
     origin: human
@@ -377,13 +377,13 @@ propagators:
     origin: human
     rationale: "the event processor is kept and called later with events of the SDK"
   - symbol: github.com/getsentry/sentry-go.Init
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the error of a DSN that does not parse holds its text"
   - symbol: github.com/getsentry/sentry-go.NewClient
-    flows: [{from: arg0, to: result0}]
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
     origin: human
-    rationale: "a client of the options (arg0), which Options gives back"
+    rationale: "a client that gives the options (arg0) back with Options; the error of a DSN that does not parse holds its text"
   - symbol: github.com/getsentry/sentry-go.NewNoopClient
     pure: true
     origin: human
@@ -397,13 +397,13 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: github.com/getsentry/sentry-go.CrontabSchedule
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "a schedule that holds the expression (arg0)"
   - symbol: github.com/getsentry/sentry-go.IntervalSchedule
-    pure: true
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "a schedule that holds the value (arg0) and the unit (arg1)"
   - symbol: github.com/getsentry/sentry-go.NewPropagationContext
     pure: true
     origin: human
@@ -605,13 +605,13 @@ propagators:
     origin: human
     rationale: "the url, the headers and the cookies of r (arg0), in fields that a program can read"
   - symbol: (*github.com/getsentry/sentry-go.Client).EventFromMessage
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
-    rationale: "an event with the message or the error (arg0), in fields that a program can read"
+    rationale: "an event with the message or the error (arg0) and the level (arg1), in fields that a program can read"
   - symbol: (*github.com/getsentry/sentry-go.Client).EventFromException
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
-    rationale: "an event with the message or the error (arg0), in fields that a program can read"
+    rationale: "an event with the message or the error (arg0) and the level (arg1), in fields that a program can read"
   - symbol: (*github.com/getsentry/sentry-go.Event).SetException
     flows: [{from: arg0, to: recv}]
     origin: human
@@ -834,9 +834,9 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: github.com/getsentry/sentry-go/gin.SetHubOnContext
-    pure: true
+    flows: [{from: arg1, to: arg0}]
     origin: human
-    rationale: "the hub is kept on the context of the request; it gives back only the baggage (not followed)"
+    rationale: "the context of the request (arg0) keeps the hub (arg1), which GetHubFromContext gives back"
   - symbol: github.com/getsentry/sentry-go/gin.GetHubFromContext
     flows: [{from: arg0, to: result}]
     origin: human
@@ -850,9 +850,9 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: github.com/getsentry/sentry-go/echo.SetHubOnContext
-    pure: true
+    flows: [{from: arg1, to: arg0}]
     origin: human
-    rationale: "the hub is kept on the context of the request; it gives back only the baggage (not followed)"
+    rationale: "the context of the request (arg0) keeps the hub (arg1), which GetHubFromContext gives back"
   - symbol: github.com/getsentry/sentry-go/echo.GetHubFromContext
     flows: [{from: arg0, to: result}]
     origin: human
@@ -866,9 +866,9 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: github.com/getsentry/sentry-go/fasthttp.SetHubOnContext
-    pure: true
+    flows: [{from: arg1, to: arg0}]
     origin: human
-    rationale: "the hub is kept on the context of the request; it gives back only the baggage (not followed)"
+    rationale: "the context of the request (arg0) keeps the hub (arg1), which GetHubFromContext gives back"
   - symbol: github.com/getsentry/sentry-go/fasthttp.GetHubFromContext
     flows: [{from: arg0, to: result}]
     origin: human
@@ -899,9 +899,9 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: github.com/getsentry/sentry-go/logrus.NewLogHook
-    pure: true
+    flows: [{from: arg1, to: result1}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the error of a DSN (arg1) that does not parse holds its text"
   - symbol: github.com/getsentry/sentry-go/logrus.NewLogHookFromClient
     pure: true
     origin: human
@@ -919,13 +919,13 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: github.com/getsentry/sentry-go/zap.Context
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "a field that holds ctx (arg0)"
   - symbol: github.com/getsentry/sentry-go/sql.Open
-    pure: true
+    flows: [{from: arg0, to: result1}, {from: arg1, to: result1}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the error of database/sql.Open and of the driver can hold the name (arg0) and the data source (arg1)"
   - symbol: github.com/getsentry/sentry-go/sql.OpenDB
     pure: true
     origin: human

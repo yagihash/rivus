@@ -22,6 +22,7 @@ func writeOtelProject(t *testing.T, version, contrib, main string) string {
 	}{
 		{otel, version, []string{otel + "/attribute", otel + "/baggage"}},
 		{otel + "/log", version, []string{otel + "/log"}},
+		{otel + "/metric", version, []string{otel + "/metric"}},
 		{otel + "/trace", version, []string{otel + "/trace"}},
 		{otelhttp, contrib, []string{otelhttp}},
 		{otel + "/sdk", version, []string{otel + "/sdk/resource"}},
@@ -76,6 +77,42 @@ func (span) SetAttributes(kv ...attribute.KeyValue) { last = kv[0].V }
 func SpanFromContext(ctx context.Context) Span { return span{} }
 
 func Last() string { return last }
+
+type TracerConfig struct{ v string }
+
+type TracerOption func(*TracerConfig)
+
+func NewTracerConfig(o ...TracerOption) TracerConfig   { return TracerConfig{} }
+func (c *TracerConfig) InstrumentationVersion() string { return c.v }
+func WithInstrumentationVersion(v string) TracerOption { return nil }
+func (c *TracerConfig) SchemaURL() string               { return c.v }
+func (c *TracerConfig) InstrumentationAttributes() string { return c.v }
+func WithSchemaURL(v string) TracerOption                { return nil }
+func WithInstrumentationAttributes(v string) TracerOption { return nil }
+`,
+		v + otel + "/metric/metric.go": `package metric
+
+type Int64CounterConfig struct{ description, unit string }
+
+type Int64CounterOption func(*Int64CounterConfig)
+
+func NewInt64CounterConfig(o ...Int64CounterOption) Int64CounterConfig { return Int64CounterConfig{} }
+func (c Int64CounterConfig) Description() string                        { return c.description }
+func (c Int64CounterConfig) Unit() string                               { return c.unit }
+func WithDescription(v string) Int64CounterOption                       { return nil }
+func WithUnit(v string) Int64CounterOption                              { return nil }
+
+type MeterConfig struct{ v string }
+
+type MeterOption func(*MeterConfig)
+
+func NewMeterConfig(o ...MeterOption) MeterConfig      { return MeterConfig{} }
+func (c MeterConfig) InstrumentationVersion() string   { return c.v }
+func (c MeterConfig) SchemaURL() string                { return c.v }
+func (c MeterConfig) InstrumentationAttributes() string { return c.v }
+func WithInstrumentationVersion(v string) MeterOption    { return nil }
+func WithSchemaURL(v string) MeterOption                 { return nil }
+func WithInstrumentationAttributes(v string) MeterOption { return nil }
 `,
 		v + otel + "/log/log.go": `package log
 
@@ -85,6 +122,19 @@ type Record struct{ kv []KeyValue }
 
 func (r *Record) AddAttributes(kv ...KeyValue)      {}
 func (r *Record) WalkAttributes(f func(KeyValue) bool) {}
+
+type LoggerConfig struct{ v, url string }
+
+type LoggerOption func(*LoggerConfig)
+
+func NewLoggerConfig(o ...LoggerOption) LoggerConfig   { return LoggerConfig{} }
+func (c LoggerConfig) InstrumentationVersion() string  { return c.v }
+func (c LoggerConfig) SchemaURL() string               { return c.url }
+func WithInstrumentationVersion(v string) LoggerOption { return nil }
+func WithSchemaURL(v string) LoggerOption              { return nil }
+func (c LoggerConfig) InstrumentationAttributes() string    { return c.v }
+func WithInstrumentationAttributes(v string) LoggerOption   { return nil }
+func WithInstrumentationAttributeSet(v string) LoggerOption { return nil }
 `,
 		v + otelhttp + "/otelhttp.go": `package otelhttp
 
@@ -102,18 +152,31 @@ func (l *Labeler) Get() []attribute.KeyValue                 { return nil }
 `,
 		v + otel + "/sdk/resource/resource.go": `package resource
 
-import "go.opentelemetry.io/otel/attribute"
+import (
+	"context"
+
+	"go.opentelemetry.io/otel/attribute"
+)
+
+type Option func()
 
 type Resource struct{ kv []attribute.KeyValue }
 
 func NewSchemaless(kv ...attribute.KeyValue) *Resource { return &Resource{} }
 func (r *Resource) Attributes() []attribute.KeyValue   { return r.kv }
+func WithSchemaURL(url string) Option                  { return nil }
+func New(ctx context.Context, o ...Option) (*Resource, error) { return nil, nil }
+func Merge(a, b *Resource) (*Resource, error)                { return nil, nil }
 `,
 		v + zipkin + "/model.go": `package zipkin
 
 type Model struct{ Name string }
 
 func SpanModels(names []string) []Model { return nil }
+
+type Exporter struct{}
+
+func New(collectorURL string) (*Exporter, error) { return nil, nil }
 `,
 		"main.go": main,
 	})
@@ -169,6 +232,26 @@ func TestOtelReplacementPacks(t *testing.T) {
 			rows: true,
 		},
 		{
+			name:    "a config of a logger gives back the version of an option",
+			imports: `"go.opentelemetry.io/otel/log"`,
+			body: `		c := log.NewLoggerConfig(log.WithInstrumentationVersion(q))
+		exec.Command(c.InstrumentationVersion()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a config of a logger gives back the schema URL of an option",
+			imports: `"go.opentelemetry.io/otel/log"`,
+			body:    `		exec.Command(log.NewLoggerConfig(log.WithSchemaURL(q)).SchemaURL()).Run()`,
+			rows:    true,
+		},
+		{
+			name:    "a config of a tracer gives back the version of an option",
+			imports: `"go.opentelemetry.io/otel/trace"`,
+			body: `		c := trace.NewTracerConfig(trace.WithInstrumentationVersion(q))
+		exec.Command(c.InstrumentationVersion()).Run()`,
+			rows: true,
+		},
+		{
 			name: "a resource keeps its attributes",
 			imports: `"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/sdk/resource"`,
@@ -181,6 +264,92 @@ func TestOtelReplacementPacks(t *testing.T) {
 			imports: `"go.opentelemetry.io/otel/exporters/zipkin"`,
 			body:    `		exec.Command(zipkin.SpanModels([]string{q})[0].Name).Run()`,
 			rows:    true,
+		},
+		{
+			name:    "the description of an instrument is read back",
+			imports: `"go.opentelemetry.io/otel/metric"`,
+			body: `		c := metric.NewInt64CounterConfig(metric.WithDescription(q))
+		exec.Command(c.Description()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the unit of an instrument is read back",
+			imports: `"go.opentelemetry.io/otel/metric"`,
+			body: `		c := metric.NewInt64CounterConfig(metric.WithUnit(q))
+		exec.Command(c.Unit()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the error of resource.New names the schema URL",
+			imports: `"go.opentelemetry.io/otel/sdk/resource"`,
+			body: `		_, err := resource.New(r.Context(), resource.WithSchemaURL(q))
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name: "the error of resource.Merge names the schema URLs",
+			imports: `"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/sdk/resource"`,
+			body: `		a := resource.NewSchemaless(attribute.String("k", q))
+		_, err := resource.Merge(a, a)
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the attributes of a logger come back",
+			imports: `"go.opentelemetry.io/otel/log"`,
+			body: `		c := log.NewLoggerConfig(log.WithInstrumentationAttributes(q))
+		exec.Command(c.InstrumentationAttributes()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the attribute set of a logger comes back",
+			imports: `"go.opentelemetry.io/otel/log"`,
+			body: `		c := log.NewLoggerConfig(log.WithInstrumentationAttributeSet(q))
+		exec.Command(c.InstrumentationAttributes()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the schema URL of a tracer comes back",
+			imports: `"go.opentelemetry.io/otel/trace"`,
+			body: `		c := trace.NewTracerConfig(trace.WithSchemaURL(q))
+		exec.Command(c.SchemaURL()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the attributes of a tracer come back",
+			imports: `"go.opentelemetry.io/otel/trace"`,
+			body: `		c := trace.NewTracerConfig(trace.WithInstrumentationAttributes(q))
+		exec.Command(c.InstrumentationAttributes()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the version of a meter comes back",
+			imports: `"go.opentelemetry.io/otel/metric"`,
+			body: `		c := metric.NewMeterConfig(metric.WithInstrumentationVersion(q))
+		exec.Command(c.InstrumentationVersion()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the schema URL of a meter comes back",
+			imports: `"go.opentelemetry.io/otel/metric"`,
+			body: `		c := metric.NewMeterConfig(metric.WithSchemaURL(q))
+		exec.Command(c.SchemaURL()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the attributes of a meter come back",
+			imports: `"go.opentelemetry.io/otel/metric"`,
+			body: `		c := metric.NewMeterConfig(metric.WithInstrumentationAttributes(q))
+		exec.Command(c.InstrumentationAttributes()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a zipkin URL in the error of New",
+			imports: `"go.opentelemetry.io/otel/exporters/zipkin"`,
+			body: `		_, err := zipkin.New(q)
+		exec.Command(err.Error()).Run()`,
+			rows: true,
 		},
 		{
 			name: "a span ends the value",
