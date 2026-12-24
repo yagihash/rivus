@@ -95,7 +95,7 @@ func Helper(c bool) {
 	lib.Sink(b.String())   // @sink(helper)
 }
 
-// the interface is converted to a wider one before it is written through
+// the interface is converted to a narrower one (fewer methods) before it is written through
 func Narrowed(c bool) {
 	b := &bytes.Buffer{}
 	var rw io.ReadWriter = b
@@ -373,17 +373,18 @@ func ManyConversions() {
 	lib.Sink(y.n)          // @sink(converted_callee)
 }
 
-// no finding: only the object of the other branch is written
-func OtherBranchOnly(c bool) {
+// no finding: only the object of the other branch is written, directly. Nothing is written through the
+// variable here: such a write carries what one of its objects holds to the others, as it does through a
+// variable of the type *bytes.Buffer.
+func OtherBranchOnly(c bool) io.Writer {
 	b, other := &bytes.Buffer{}, &bytes.Buffer{}
 	var o io.Writer = b
 	if c {
-		o = io.Discard
+		o = other
 	}
-	var p io.Writer = other
-	fmt.Fprint(p, lib.Source())
-	fmt.Fprint(o, "fixed")
+	fmt.Fprint(other, lib.Source())
 	lib.Sink(b.String())
+	return o
 }
 
 // no finding: what is written is a constant
