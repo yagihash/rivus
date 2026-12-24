@@ -13,6 +13,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/extractorhash"
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/lastguard"
 	"github.com/yagihash/rivus/internal/report"
 )
 
@@ -179,6 +180,7 @@ func runExtractorVersion(ctx context.Context, argv []string, env []string) (stri
 		return "", err
 	}
 	defer os.RemoveAll(work)
+	defer lastguard.RemoveOnEnd(work)()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = work
 	if env != nil {
@@ -234,7 +236,9 @@ func extractorWarning(c report.ExtractorCheck) string {
 // noteExtractor checks the extractor of lang before it reads the project, records the answer for the summary, and says on the standard error what is
 // not a match. A run that could not ask (no isolation) says nothing here: the extraction that follows stops with its own message.
 func (o *analyzeOpts) noteExtractor(lang string) {
+	guardStage(o.memStop, "extractor version: "+lang)
 	c, ok := o.checkExtractor(lang)
+	guardStage(o.memStop, "load")
 	// an extractor that -stop-memory stopped did not fail to answer: the run ends here, with nothing said about it
 	o.memStop.checkpoint()
 	if !ok {

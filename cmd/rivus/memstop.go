@@ -6,6 +6,8 @@ import (
 	"os"
 	"strconv"
 	"sync/atomic"
+
+	"github.com/yagihash/rivus/internal/lastguard"
 )
 
 // -stop-memory: a limit that stops the run, unlike -max-memory (the soft limit of the Go runtime, which only makes the collector work
@@ -72,6 +74,7 @@ func (s *memoryStop) check(inUse int64) {
 			s.firedAt.Store(v)
 		}
 		s.Flag.Store(true)
+		lastguard.MemoryLimitReached()
 		if s.cancel != nil {
 			s.cancel()
 		}

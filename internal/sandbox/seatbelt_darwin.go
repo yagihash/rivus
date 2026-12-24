@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/yagihash/rivus/internal/lastguard"
 )
 
 // profile is the text of the profile. Every path comes in as a parameter ((param "P0")), never in the text: a directory
@@ -98,6 +100,7 @@ func Run(ctx context.Context, s Spec) (*Result, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
+	defer lastguard.RemoveOnEnd(dir)()
 	// the program itself is run as a file: its directory is not allowed with it (the directory of a program that was installed with brew
 	// or cargo holds other programs)
 	files := append(append([]string(nil), s.ExecFiles...), s.Argv[0])

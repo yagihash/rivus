@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yagihash/rivus/internal/lastguard"
 	"github.com/yagihash/rivus/internal/report"
 )
 
@@ -126,6 +127,16 @@ func dropConfigOfCargoHome(cargoHome string, w interface{ Write([]byte) (int, er
 		}
 	}
 	return nil
+}
+
+// scratch returns the function that removes the work directory of a stage. The last guard removes it when it ends the
+// run before that.
+func scratch(work string, w io.Writer) func() {
+	release := lastguard.RemoveOnEnd(work)
+	return func() {
+		removeWork(work, w)
+		release()
+	}
 }
 
 // removeWork removes the work directory of a stage. The program that ran in it can have made a directory that cannot be written

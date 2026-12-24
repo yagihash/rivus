@@ -38,6 +38,7 @@ func runIndex(args []string) error {
 	fs.Parse(args)
 	pats := c.o.takeArgs(fs, args)
 	o := &c.o
+	defer o.guardRun()()
 	o.irOut = *c.irOut
 	if err := o.removeStaleIROut(); err != nil {
 		return err
