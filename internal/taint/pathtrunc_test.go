@@ -2,9 +2,8 @@ package taint
 
 import "testing"
 
-// pathTruncFree does not count the /cap: steps (the values that closures captured), up to maxCapSegs of them, among the steps
-// that it keeps. A /cap: step below the k-th step does not let one more other step stay: the path that is kept has at most
-// k steps that count, and cutting it again does not change it.
+// pathTruncFree counts the /cap: steps (the values that closures captured) as the other steps (maxCapSegs is 0). The path
+// that is kept has at most k steps that count, and cutting it again does not change it.
 func TestPathTruncCountsTheCapStepsItKeeps(t *testing.T) {
 	const k = 3
 	for _, tc := range []struct {
@@ -13,25 +12,17 @@ func TestPathTruncCountsTheCapStepsItKeeps(t *testing.T) {
 	}{
 		{"/a/b/c", "/a/b/c", false},
 		{"/a/b/c/d", "/a/b/c", true},
-		// the /cap: steps do not count
-		{"/cap:h:0/a/b/c", "/cap:h:0/a/b/c", false},
-		{"/cap:h/cap:h:0/a/b/c", "/cap:h/cap:h:0/a/b/c", false},
-		{"/a/b/c/cap:h:0", "/a/b/c/cap:h:0", false},
-		{"/a/cap:h:0/b/c/d", "/a/cap:h:0/b/c", true},
-		// a /cap: step below the k-th step does not keep /d (it did: "/a/b/c/d", of 4 steps that count)
-		{"/a/b/c/d/cap:h:0", "/a/b/c", true},
-		{"/a/b/c/d/cap:h/cap:h:0", "/a/b/c", true},
-		// only maxCapSegs of them do not count: the third one counts as a step
-		{"/cap:x/cap:y/cap:z/a/b", "/cap:x/cap:y/cap:z/a/b", false},
+		// the /cap: steps count as the others do
+		{"/cap:h:0/a/b", "/cap:h:0/a/b", false},
+		{"/cap:h:0/a/b/c", "/cap:h:0/a/b", true},
+		{"/a/b/c/cap:h:0", "/a/b/c", true},
 		// the "*" and "[]" steps do not count, up to maxElemSegs of them
 		{"/files/*/[]/Content", "/files/*/[]/Content", false},
 		{"/in/*/[]/a/b", "/in/*/[]/a/b", false},
 		{"/in/*/[]/a/b/c", "/in/*/[]/a/b", true},
 		{"/*/*/*/*/a/b/c/d", "/*/*/*/*/a/b", true},
 		{"/*/*/*/*/*/a/b", "/*/*/*/*/*/a", true},
-		{"/cap:h:0/*/[]/a/b/c/d", "/cap:h:0/*/[]/a/b/c", true},
-		// more than k+maxCapSegs steps: cut at k, as before
-		{"/cap:h/cap:h:0/a/b/c/d", "/cap:h/cap:h:0/a", true},
+		{"/cap:h:0/*/[]/a/b/c", "/cap:h:0/*/[]/a/b", true},
 	} {
 		got, cut := pathTruncFree(tc.p, k, maxElemSegs)
 		if got != tc.want || cut != tc.cut {
@@ -58,8 +49,7 @@ func TestPathTruncDepthZeroCutsElemSteps(t *testing.T) {
 	}
 }
 
-// The /cap: steps are free under the condition they have without "*" and "[]": the path without the free steps is within
-// k+maxCapSegs. Else the path is cut at k as before.
+// A path with /cap: steps and "*" or "[]" steps is cut at its k-th step that counts.
 func TestPathTruncCapStepsOfAPathWithElemSteps(t *testing.T) {
 	for _, tc := range []struct {
 		p, want string
@@ -67,7 +57,7 @@ func TestPathTruncCapStepsOfAPathWithElemSteps(t *testing.T) {
 	}{
 		{"/cap:a/cap:b/x/y/z/w", "/cap:a", 1},
 		{"/cap:a/cap:b/*/x/y/z/w", "/cap:a", 1},
-		{"/cap:a/cap:b/*/x/y", "/cap:a/cap:b/*/x/y", 2},
+		{"/cap:a/cap:b/*/x/y", "/cap:a/cap:b/*", 2},
 	} {
 		if got, _ := pathTruncFree(tc.p, tc.k, maxElemSegs); got != tc.want {
 			t.Errorf("pathTruncFree(%q, %d) = %q, want %q", tc.p, tc.k, got, tc.want)
