@@ -14,15 +14,15 @@ import (
 
 // The fixed cases of the heavy shapes (testdata/scale-heavy) are small inputs of `harness gen-scale` of rivus-bench, made ready for
 // rivus as scripts/scalecmp makes them: wide (wide/n12-rk), wrap (wrap/n12), wrapwide (wrap/n12-wide), bigdep (bigdep/n12),
-// recvswap (recvswap/n12) and twice (twice/n12) of its perf/ (ctxscc, treewalk and hooks are in scale_heavy_counted_test.go).
+// recvswap (recvswap/n12), twice (twice/n12) and recclosure (n 3, fields 2) of its perf/ (ctxscc, treewalk and hooks are in scale_heavy_counted_test.go).
 // flow.jsonl names the flows that are true. Each flow of the lane of strings (the one that needs no -numeric-taint) must be found,
 // so that a number measured on the same shape at a bigger size is a number of a shape that is analysed right. The number of findings
 // is fixed too: rivus can report more than the true flows, and a change of that number is a change of what rivus finds. In recvswap
 // most findings are not true flows: a write through the rebound receiver is not a strong update there, and the children of a node are
-// not told apart.
+// not told apart. In recclosure half of the findings are the controls, each with a pointer_alias uncertainty.
 var scaleHeavyFindings = map[string]map[string]int{
-	"go":   {"wide": 18, "wrap": 4, "wrapwide": 5, "bigdep": 4, "recvswap": 266, "twice": 1},
-	"dart": {"wide": 12, "wrap": 4, "wrapwide": 4, "bigdep": 4, "recvswap": 246, "twice": 1},
+	"go":   {"wide": 18, "wrap": 4, "wrapwide": 5, "bigdep": 4, "recvswap": 266, "twice": 1, "recclosure": 6},
+	"dart": {"wide": 12, "wrap": 4, "wrapwide": 4, "bigdep": 4, "recvswap": 246, "twice": 1, "recclosure": 6},
 }
 
 // scaleHeavyDartOthers are the findings of the Dart cases that are not true flows of flow.jsonl ("source sink", by line): bigdep's
@@ -183,8 +183,8 @@ func TestScaleHeavyDart(t *testing.T) {
 			if err != nil {
 				t.Fatalf("analyze: %v", err)
 			}
-			// recvswap has too many findings that are not true flows to list each
-			checkScaleHeavy(t, dir, out, want, shape != "recvswap", scaleHeavyDartOthers[shape])
+			// recvswap has too many findings that are not true flows to list each, and recclosure reports its controls
+			checkScaleHeavy(t, dir, out, want, shape != "recvswap" && shape != "recclosure", scaleHeavyDartOthers[shape])
 		})
 	}
 }

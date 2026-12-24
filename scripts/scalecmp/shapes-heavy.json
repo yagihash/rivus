@@ -347,6 +347,21 @@
    "gen_shapes": "twice",
    "param": "n",
    "base": 100
+  },
+  {
+   "name": "recclosure-n",
+   "gen_shapes": "recclosure",
+   "param": "n",
+   "base": 3
+  },
+  {
+   "name": "recclosure-fields",
+   "gen_shapes": "recclosure",
+   "param": "fields",
+   "base": 1,
+   "fixed": {
+    "n": 3
+   }
   }
  ]
 }

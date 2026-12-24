@@ -9,7 +9,7 @@ package taint
 // pointer points to, at the step itself (not below a "/*": the step is one step of the path, whatever is captured). The
 // steps of the captured values do not count in the depth of a path (-k), up to maxCapSegs of them (pathTruncFree): a closure
 // that captures a closure (a helper that wraps the function it is given) is not cut short. The steps of a closure made in a
-// recursion do count (countedCaps). The cell of the closure value is carried
+// recursion, or given to one, do count (countedCaps). The cell of the closure value is carried
 // as data is (copies, φ, fields, containers, the results and the arguments of calls), and the summary of a function
 // that returns the closure or is given it says what is at these steps.
 //

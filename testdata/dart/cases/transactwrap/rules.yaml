@@ -1,0 +1,10 @@
+# Rules of the transactwrap fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-transactwrap@1
+
+sources:
+  - symbol: package:transactwrap/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:transactwrap/lib.dart#sink
+    category: test

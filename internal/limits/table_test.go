@@ -36,7 +36,7 @@ var constants = []limit{
 		note:  "assumed_call: \"the function given to F is not known here\" (unresolved_callee where no flow is made for it)",
 		tests: []string{"cmd/rivus/limitnotes_test.go:TestLimitNoteCallbacks"}},
 	{file: "internal/taint/capcells.go", name: "maxCapSegs", value: "2", class: 'a',
-		past: "the /cap: steps of a path past the second, and those of a closure made in a recursion past the k-th step, are folded into what is above them",
+		past: "the /cap: steps of a path past the second, and those of a closure made in a recursion or given to one past the k-th step, are folded into what is above them",
 		why:  "the trimmed path stands for everything below it (capTrim, capcells.go), and the finding has path_limit"},
 	{file: "internal/taint/capcovered.go", name: "maxCarryDepth", value: "8", class: 'a',
 		past: "it is not told that the captured values cover a call, so the assumed_call stays",

@@ -9,8 +9,9 @@ import (
 // The case holds: the flows through a closure made in a recursion stay when its steps of captured values count.
 func TestCountedCapsCase(t *testing.T) { checkCase(t, "caprec") }
 
-// The steps of the closure made in the recursion of walk, a recursion through an interface, count in the depth of a
-// path; those of the closure made outside a recursion stay free.
+// The steps of the closure made in the recursion of walk, a recursion through an interface, and of the closure given
+// to the recursion of run count in the depth of a path; those of the closure made and called outside a recursion stay
+// free.
 func TestCountedCapsAreThoseOfARecursion(t *testing.T) {
 	prog := loadIR(t, testutil.Testdata(), "./cases/caprec/...")
 	rules := testutil.Rules(t)
@@ -23,6 +24,7 @@ func TestCountedCapsAreThoseOfARecursion(t *testing.T) {
 		counts  bool
 	}{
 		{"(example.com/cases/cases/caprec.impl).walk$1", true},
+		{sym + "Given$1", true},
 		{sym + "Once$1", false},
 	} {
 		seg := capSeg(closureName(e.root.Relative(tc.closure)), 0)

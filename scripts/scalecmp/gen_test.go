@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -200,14 +199,14 @@ func TestShippedRustConfig(t *testing.T) {
 	}
 }
 
-// The heavy shapes (shapes-heavy*.json) are the wide, wrap, stacked (wrap with -wrap-arg wide), bigdep, recvswap, ctxscc, treewalk, hooks and twice shapes of gen-scale.
+// The heavy shapes (shapes-heavy*.json) are the wide, wrap, stacked (wrap with -wrap-arg wide), bigdep, recvswap, ctxscc, treewalk, hooks, twice and recclosure shapes of gen-scale.
 func TestHeavyShapesConfigs(t *testing.T) {
 	for file, lang := range map[string]string{"shapes-heavy.json": "go", "shapes-heavy-dart.json": "dart"} {
 		c, err := loadConfig(file)
 		if err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
-		want := map[string]bool{"wide": true, "wrap": true, "wrap wide": true, "bigdep": true, "recvswap": true, "ctxscc": true, "treewalk": true, "hooks": true, "twice": true}
+		want := map[string]bool{"wide": true, "wrap": true, "wrap wide": true, "bigdep": true, "recvswap": true, "ctxscc": true, "treewalk": true, "hooks": true, "twice": true, "recclosure": true}
 		for _, s := range c.Shapes {
 			if s.Gen != genBench || s.Lang != lang {
 				t.Errorf("%s: gen=%s lang=%s", s.Name, s.Gen, s.Lang)
@@ -216,30 +215,6 @@ func TestHeavyShapesConfigs(t *testing.T) {
 		}
 		if len(want) > 0 {
 			t.Errorf("%s: shapes missing: %v", file, want)
-		}
-	}
-}
-
-// The shapes that are only measured by hand (shapes-manual*.json) can be chosen by name, and are not in the watch.
-func TestManualShapesConfigs(t *testing.T) {
-	for file, lang := range map[string]string{"shapes-manual.json": "go", "shapes-manual-dart.json": "dart"} {
-		c, err := loadConfig(file)
-		if err != nil {
-			t.Fatalf("%s: %v", file, err)
-		}
-		got := []string{}
-		for _, s := range c.Shapes {
-			if s.Gen != genBench || s.Lang != lang {
-				t.Errorf("%s: gen=%s lang=%s", s.Name, s.Gen, s.Lang)
-			}
-			got = append(got, strings.Join(s.genArgs("d", s.Base), " "))
-		}
-		want := []string{
-			"gen-scale -lang " + lang + " -shape recclosure -out d -n 3",
-			"gen-scale -lang " + lang + " -shape recclosure -out d -fields 1 -n 3",
-		}
-		if !slices.Equal(got, want) {
-			t.Errorf("%s: %q, want %q", file, got, want)
 		}
 	}
 }

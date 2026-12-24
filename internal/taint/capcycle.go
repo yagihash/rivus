@@ -13,20 +13,12 @@ import (
 func (e *Engine) inNamedCycle(fn *sg.Func) bool {
 	e.namedCyclesOnce.Do(func() {
 		callees := func(in *sg.Instr) []*sg.Func {
-			switch {
-			case in.Op == ir.OpMakeClosure && in.IR != nil:
+			if in.Op == ir.OpMakeClosure && in.IR != nil {
 				if f := e.prog.ByID[string(in.IR.Func)]; f != nil {
 					return []*sg.Func{f}
 				}
-			case in.Op == ir.OpCall && in.Callee != nil && in.Callee.Kind != ir.CalleeValue:
-				if in.StaticID == "" {
-					return in.CandidateFns
-				}
-				if in.Static != nil {
-					return []*sg.Func{in.Static}
-				}
 			}
-			return nil
+			return namedCallees(in)
 		}
 		sccs, _ := order(e.prog.Funcs, callees)
 		e.namedCycles = recursiveFuncs(sccs, callees)
@@ -39,4 +31,19 @@ func (e *Engine) inNamedCycle(fn *sg.Func) bool {
 		seen[fn] = true
 	}
 	return false
+}
+
+// namedCallees are the functions with a body that a call which names its function (static or virtual) may reach; nil for
+// any other instruction, a call of a function value included.
+func namedCallees(in *sg.Instr) []*sg.Func {
+	if in.Op != ir.OpCall || in.Callee == nil || in.Callee.Kind == ir.CalleeValue {
+		return nil
+	}
+	if in.StaticID == "" {
+		return in.CandidateFns
+	}
+	if in.Static != nil {
+		return []*sg.Func{in.Static}
+	}
+	return nil
 }

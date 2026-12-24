@@ -309,7 +309,7 @@ func pathJoin(p, seg string) string { return p + "/" + seg }
 func pathDepth(p string) int { return strings.Count(p, "/") }
 
 // pathTruncFree cuts p to its first k steps. The steps of the values that closures captured (/cap:, capcells.go) do not count,
-// up to maxCapSegs of them (not those of a closure made in a recursion, countedCaps), and only those among the steps that
+// up to maxCapSegs of them (not those of a closure made in a recursion or given to one, countedCaps), and only those among the steps that
 // are kept: a /cap: step below the k-th step does not let one more other step stay (capTrunc). A path of more than k+maxCapSegs steps is cut at k, as before.
 //
 // The steps "*" (what a pointer or a reference points to) and "[]" (any element) are not fields: a layered value
