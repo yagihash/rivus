@@ -8,7 +8,7 @@
 #   - the labeler keeps its attributes, and the context keeps its values.
 #   - a function given to an option is called (calls); WithFilter and WithGinFilter of otelgin take a list of them: no row says it.
 # A function of the declared packages with no row is guessed (arguments to results, with a note).
-# Get, Head, Post and PostForm of otelhttp (before v0.65) send a request: no sink is declared for them here.
+# Get, Head, Post and PostForm of otelhttp (before v0.65) send a request: their sinks are in go-otel-contrib.yaml.
 ruleset: rivus/go/otel-contrib-replace@1
 pack:
   name: otel-contrib-replace

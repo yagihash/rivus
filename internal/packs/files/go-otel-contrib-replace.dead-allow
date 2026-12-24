@@ -50,14 +50,10 @@ go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ClientLabelerFromC
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithClientLabeler | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithLabeler | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithStartTime | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Get | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Head | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.LabelerFromContext | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewHandler | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewMiddleware | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewTransport | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Post | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.PostForm | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.RouteMiddleware | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.StartTimeFromContext | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Version | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go

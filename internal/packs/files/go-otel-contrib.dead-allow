@@ -1,0 +1,5 @@
+# The rows of go-otel-contrib.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Get | OpenTelemetry: not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_test.go
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Head | OpenTelemetry: not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_test.go
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Post | OpenTelemetry: not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_test.go
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.PostForm | OpenTelemetry: not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_test.go
