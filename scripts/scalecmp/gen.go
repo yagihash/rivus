@@ -30,6 +30,10 @@ var rustRivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "r
 // (-dep-dir biglib in place of -no-deps). The Dart extractor reads a path package with -no-deps, so Dart keeps its arguments.
 func (s *Shape) rivusArgs() []string {
 	switch {
+	case s.wrapdep() && s.Lang == "dart":
+		return withoutNoDeps(dartRivusArgs)
+	case s.wrapdep():
+		return withoutNoDeps(rivusArgs)
 	case s.Lang == "dart":
 		return dartRivusArgs
 	case s.Lang == "rust":
@@ -66,6 +70,9 @@ func (t *tools) generate(ctx context.Context, s *Shape, dir string, n int) error
 	case "go":
 		return prepareGo(dir)
 	case "dart":
+		if s.wrapdep() {
+			return prepareDartWrapdep(ctx, s, dir)
+		}
 		return prepareDart(dir)
 	case "rust":
 		return prepareRust(ctx, dir)
@@ -122,17 +129,8 @@ sinks:
 // package:scalegen/<file>#<name> (a file outside lib/ is named by its absolute path, which no rule can name). package_config.json is written
 // here, not by `dart pub get`, and the Dart SDK is not run for it: the only dependency there can be is the path package biglib/ (bigdep).
 func prepareDart(dir string) error {
-	files, err := filepath.Glob(filepath.Join(dir, "*.dart"))
-	if err != nil || len(files) == 0 {
-		return fmt.Errorf("gen-scale made no .dart file in %s", dir)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "lib"), 0o755); err != nil {
+	if err := moveToLib(dir); err != nil {
 		return err
-	}
-	for _, f := range files {
-		if err := os.Rename(f, filepath.Join(dir, "lib", filepath.Base(f))); err != nil {
-			return err
-		}
 	}
 	pubspec := "name: scalegen\nenvironment:\n  sdk: ^3.0.0\n"
 	packages := `{"name": "scalegen", "rootUri": "../", "packageUri": "lib/", "languageVersion": "3.0"}`
@@ -151,6 +149,23 @@ func prepareDart(dir string) error {
 			return err
 		}
 		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// moveToLib puts the .dart files of dir into lib/.
+func moveToLib(dir string) error {
+	files, err := filepath.Glob(filepath.Join(dir, "*.dart"))
+	if err != nil || len(files) == 0 {
+		return fmt.Errorf("gen-scale made no .dart file in %s", dir)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "lib"), 0o755); err != nil {
+		return err
+	}
+	for _, f := range files {
+		if err := os.Rename(f, filepath.Join(dir, "lib", filepath.Base(f))); err != nil {
 			return err
 		}
 	}

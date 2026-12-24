@@ -93,6 +93,9 @@
       "10": {"adds_max_single_run":32,"adds_total":642,"capture_scan_elems":315,"largest_summary_elems":7,"passes":2,"reanalyses":212,"summary_elems":155,"value_candidates_examined":120},
       "20": {"adds_max_single_run":56,"adds_total":926,"capture_scan_elems":585,"largest_summary_elems":13,"passes":2,"reanalyses":367,"summary_elems":218,"value_candidates_examined":220}
     },
+    "wrapdep-n": {
+      "4": {"adds_max_single_run":8,"adds_total":116,"capture_scan_elems":10,"largest_summary_elems":2,"passes":2,"reanalyses":92,"summary_elems":16,"value_candidates_examined":20}
+    },
     "wrapwide-copy-fields": {
       "4": {"adds_max_single_run":61,"adds_total":1755,"capture_scan_elems":688,"largest_summary_elems":38,"passes":2,"reanalyses":268,"summary_elems":393,"value_candidates_examined":108},
       "8": {"adds_max_single_run":121,"adds_total":2369,"capture_scan_elems":720,"largest_summary_elems":40,"passes":2,"reanalyses":315,"summary_elems":510,"value_candidates_examined":108}
