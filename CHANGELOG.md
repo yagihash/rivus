@@ -1,5 +1,19 @@
 # Changelog
 
+## [v0.4.6](https://github.com/yagihash/rivus/compare/v0.4.5...v0.4.6) - 2026-12-24
+
+### Features
+- feat(packs): otelhttp Get/Post URLs are ssrf sinks (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1981
+### Bug Fixes
+- fix(dart): note closure writes that are not followed by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1977
+- fix(sites): find xss on ResponseWriter as io.Writer; more findings by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1980
+- fix(packs): Go Sentry/OTel rows carry errors and hub scopes (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1983
+- fix(taint): carry captures of Go functional options (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1984
+- fix(taint): say when a closure in a Go dependency drops a captured value by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1988
+- fix(sites): fewer false xss for JSON written through a Go io.Writer by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1985
+### Dependencies
+- chore(deps): update actions/upload-pages-artifact action to v5.0.1 by @renovate[bot] in https://github.com/yagihash/rivus/pull/1987
+
 ## [v0.4.5](https://github.com/yagihash/rivus/compare/v0.4.4...v0.4.5) - 2026-12-24
 
 ### Features
