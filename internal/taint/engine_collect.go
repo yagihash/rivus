@@ -225,6 +225,12 @@ func (e *Engine) collect(st Stats) *Result {
 		}
 		return a.Position.Offset < b.Position.Offset
 	})
+
+	e.suppressions = res.Suppressions
+	res.ModelStops = stops.list()
+	built := e.buildFindings(merged)
+	res.Findings = built.findings
+	res.noteNotBuilt(built)
 	sort.SliceStable(res.Uncertainties, func(i, j int) bool {
 		a, b := res.Uncertainties[i], res.Uncertainties[j]
 		if a.Position.File != b.Position.File {
@@ -235,19 +241,6 @@ func (e *Engine) collect(st Stats) *Result {
 		}
 		return a.Kind < b.Kind
 	})
-
-	e.suppressions = res.Suppressions
-	res.ModelStops = stops.list()
-	keys := make([]findingKey, 0, len(merged))
-	for k := range merged {
-		keys = append(keys, k)
-	}
-	for _, k := range keys {
-		f := e.buildFinding(merged[k])
-		if f != nil {
-			res.Findings = append(res.Findings, f)
-		}
-	}
 	res.Stats.FindingsBuilt = len(res.Findings)
 	res.Findings = e.mergeParamSources(res.Findings)
 	for _, f := range res.Findings {

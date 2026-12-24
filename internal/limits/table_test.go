@@ -23,6 +23,10 @@ type limit struct {
 // constants are the limits that have a name.
 var constants = []limit{
 	// internal/taint
+	{file: "internal/taint/engine_build.go", name: "lateBuildGrace", value: "30 * time.Second", class: 'b',
+		past:  "after a limit that the analysis reached, the flows not yet made into findings are left out",
+		note:  "depth_limit: \"were not made into findings\"",
+		tests: []string{"internal/taint/late_build_test.go:TestFindingsOfAStoppedRunAreBuiltForAGraceOnly"}},
 	{file: "internal/taint/aliassum.go", name: "maxAliasOuts", value: "32", class: 'c',
 		past:  "the last entries of what a function makes reachable from what are dropped (outputs and global roots go first)",
 		why:   "pick(i) returns &g00 ... &g32 (33 package variables) by a switch; pick(i).v = r.FormValue(\"x\"), then a sink on each gNN.v: 32 findings, none for g32, and no note",
@@ -372,5 +376,5 @@ var notLimits = map[string]string{
 }
 
 // notLimitOptions are the fields of taint.Options that bound nothing that a flow goes through.
-var notLimitOptions = []string{"KGiven", "TimeUp", "AfterFunc", "Workers", "NumericTaint", "CharTaint", "PassStats", "TraceElement",
+var notLimitOptions = []string{"KGiven", "TimeUp", "AfterFunc", "AfterFinding", "Workers", "NumericTaint", "CharTaint", "PassStats", "TraceElement",
 	"PassStatsTop", "PassStatsSort", "FlowStops", "SlowFunc", "SlowThreshold"}

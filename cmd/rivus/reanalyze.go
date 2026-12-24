@@ -16,6 +16,7 @@ type internalLimits struct {
 	budget         int           // RIVUS_INTERNAL_BUDGET: the work limit (0: the engine's default)
 	depFuncTimeout time.Duration // RIVUS_INTERNAL_DEP_FUNC_TIMEOUT: -func-timeout of the functions of dependencies only (0: none)
 	stopAfter      int           // RIVUS_INTERNAL_STOP_AFTER_FUNCS: the limit of the whole run is reached after this many analyses (0: none)
+	stopAfterBuilt int           // RIVUS_INTERNAL_STOP_AFTER_FINDINGS: the same after this many findings are built (0: none)
 }
 
 // readInternalLimits reads them, once for a run. A value that is not one is ignored and said in one line on w.
@@ -40,6 +41,13 @@ func readInternalLimits(getenv func(string) string, w io.Writer) internalLimits 
 			l.stopAfter = n
 		} else {
 			fmt.Fprintf(w, "rivus: RIVUS_INTERNAL_STOP_AFTER_FUNCS: %q is not a number of 0 or more; ignored\n", v)
+		}
+	}
+	if v := getenv("RIVUS_INTERNAL_STOP_AFTER_FINDINGS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			l.stopAfterBuilt = n
+		} else {
+			fmt.Fprintf(w, "rivus: RIVUS_INTERNAL_STOP_AFTER_FINDINGS: %q is not a number of 0 or more; ignored\n", v)
 		}
 	}
 	return l

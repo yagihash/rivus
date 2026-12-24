@@ -159,6 +159,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	}
 	opts.DepFuncTimeout = o.limits.depFuncTimeout
 	o.limits.stopAfterFuncsOf(&opts, stop)
+	o.limits.stopAfterFindingsOf(&opts, stop)
 	opts.MaxPasses = o.passes
 	opts.NumericTaint = o.numeric
 	opts.CharTaint = o.charTaintOn(o.knownLangs())
@@ -228,6 +229,9 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 			stop.firedAt.Store(stageTaint)
 		}
 		stop.say(false)
+	}
+	if res.FindingsNotBuilt > 0 {
+		fmt.Fprint(os.Stderr, findingsNotBuiltNote(res.FindingsNotBuilt))
 	}
 	o.extractMetrics.fill(&res.Stats)
 	if o.afterRead != nil {
