@@ -3,7 +3,8 @@
 #   scripts/ci/self-check.sh <this run's stats.json> [<the base's stats.json>]
 # A stats file is what the test writes (RIVUS_SELF_STATS_OUT): {"summary_elems": N, "functions": N, "passes": N, "func_timeouts": N, "seconds": S,
 # "budget": N, "budget_exhausted": N, "budget_funcs": [name, ...], "adds_max_single_run": N,
-# "adds_total": N, "reanalyses": N, "cell_paths_total": N}. budget is the work limit of one analysis.
+# "adds_total": N, "reanalyses": N, "cell_paths_total": N,
+# "uncertainties": N, "uncertainty_kinds": {kind: N, ...}}. budget is the work limit of one analysis.
 # The base's file is the artifact `self-analysis` of the main run of the base commit; without it ("no base") only the limit is judged and nothing fails for the ratio.
 # What it says and when it fails:
 #   - summary_elems per function (summary_elems / functions) over SELF_MAX_PER_FUNC (50): fails. Only the user raises it (the number is here).
@@ -15,6 +16,7 @@
 #     as for scripts/bench/loosen.json). An approval covers up to its max_elems. Only the file of this pull request is read; a file whose "pr" differs from its name is invalid and fails.
 #   - the time is written and never judged.
 #   - adds_total, reanalyses and cell_paths_total (the work of the whole run) are shown with the base's and the ratio, "-" where the base has none, and never judged.
+#   - uncertainties (the entries of the report's list) is one row, with the base's and the ratio as above, and the five kinds with the most entries of this run; never judged.
 #   - budget_exhausted, func_timeouts and adds_max_single_run (with its share of budget) are shown beside the base's and never judged.
 #     budget_exhausted over 0 (a summary may miss flows) is a GitHub ::warning with the names of the cut functions, and never fails.
 # When the base is an earlier run than the base commit (SELF_BASE_SHA, SELF_BASE_AHEAD: the commits main took after it), the ratio holds their changes too: the warning and the failure say so.
@@ -104,6 +106,13 @@ for k in adds_total reanalyses cell_paths_total; do
   if [ -n "$v" ] && [ -n "$bv" ] && [ "$bv" != 0 ]; then r="$(pct "$v" "$bv")%"; fi
   rep+=("| $k | ${v:-?} | ${bv:--} | ${r:--} |")
 done
+u=$(num "$cur" uncertainties) bu= r=
+if [ -n "$base" ] && [ -f "$base" ]; then bu=$(num "$base" uncertainties); fi
+if [ -n "$u" ] && [ -n "$bu" ] && [ "$bu" != 0 ]; then r="$(pct "$u" "$bu")%"; fi
+# the five largest kinds, ties by name; a name that is not a plain identifier is left out, so that it cannot break the table
+top=$(jq -r '.uncertainty_kinds // {} | to_entries | map(select((.value | type) == "number" and (.key | test("\\A[a-z0-9_]+\\z"))))
+  | sort_by(-.value, .key) | .[:5] | map("\(.key) \(.value)") | join(", ")' "$cur" 2>/dev/null || true)
+rep+=("| uncertainties | ${u:-?}${top:+ ($top)} | ${bu:--} | ${r:--} |")
 cut=
 if [ -n "$x" ] && gt "$x" 0; then
   # the names are text of the analysed code: no control character and no backquote goes into the report or the log
