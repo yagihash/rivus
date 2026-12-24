@@ -130,6 +130,11 @@ type Engine struct {
 	capBases sync.Map
 	// capFresh caches handsOnlyMade: freshKey -> bool
 	capFresh sync.Map
+	// madeResults caches returnsMade: freshKey -> bool
+	madeResults sync.Map
+	// shared is the result of sharedGlobals
+	sharedOnce sync.Once
+	shared     map[string]bool
 	// strongPlaces caches strongPlacesOf by function.
 	strongPlaces sync.Map // *sg.Func -> []strongPlace
 	// ctorKept caches ctorKeepsThis by function.

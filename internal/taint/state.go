@@ -173,6 +173,9 @@ type state struct {
 	// lost: the writes of closure values that may have no variable to take them (lostwrite.go)
 	lost     []lostWrite
 	lostSeen map[lostWrite]bool
+	// unknownWrites are the writes whose destination is not told (unknowndest.go), one for each instruction of unknownDests
+	unknownWrites []unknownWrite
+	unknownDests  map[*sg.Instr]bool
 	// capTargets keeps the sorted objects of a closure until capAlias grows (capcells.go)
 	capAliasGen  int
 	capTargetsOf map[string]capTargetList

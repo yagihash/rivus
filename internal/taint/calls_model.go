@@ -509,6 +509,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 		} else if to.Kind == model.SelVararg {
 			dsts = s.varargDests(cc, to)
+			if len(src) > 0 {
+				s.noteUnknownVarargs(cc, to)
+			}
 		} else {
 			for _, v := range s.selectVals(cc, to) {
 				here := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
@@ -542,6 +545,10 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					dsts = append(dsts, s.loadedPointees(v)...)
 					if len(src) > 0 {
 						s.noteWriterFieldWrite(cc.in, cc.sym, v)
+						s.noteUnknownDest(cc.in, v)
+						for _, e := range s.variadicElems(v) {
+							s.noteUnknownDest(cc.in, e)
+						}
 					}
 				}
 				// a variadic destination: the pointers that were stored in the slice the call was given
