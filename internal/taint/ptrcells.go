@@ -335,6 +335,7 @@ func (s *state) pointees(slots []Loc) []Loc {
 		for t := range s.ptrAlias[sl] {
 			out = append(out, t)
 		}
+		out = append(out, s.heldCopyPointees(sl)...)
 		if s.heldElemRust() && len(s.heldCalls) > 0 {
 			// the payload of an Option or a Result that a call took out of a container holds what the container holds
 			for _, sfx := range payloadSteps {
