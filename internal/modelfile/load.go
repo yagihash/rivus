@@ -96,12 +96,17 @@ func (r *reader) read(data []byte) (*Model, *RuleFile) {
 	return nil, r.rules(o)
 }
 
-var yamlLine = regexp.MustCompile(`line (\d+)`)
+var (
+	yamlLine = regexp.MustCompile(`line (\d+)`)
+	// the decoder quotes the name of an anchor, which is text of the file, and RedactValues keeps it
+	yamlAnchor = regexp.MustCompile(`unknown anchor '.*'`)
+)
 
 // document is the one YAML document of a file.
 func (r *reader) document(data []byte) (*yaml.Node, bool) {
 	syntax := func(err error) {
 		e := &Error{Code: CodeSyntax, File: r.file, Fix: "write one YAML document", What: model.RedactValues(err).Error()}
+		e.What = yamlAnchor.ReplaceAllString(e.What, "unknown anchor '…'")
 		if m := yamlLine.FindStringSubmatch(e.What); m != nil {
 			e.Line, _ = strconv.Atoi(m[1])
 		}

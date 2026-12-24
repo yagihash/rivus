@@ -24,7 +24,7 @@ func TestErrorSaysFileAndLine(t *testing.T) {
 
 // A file that is neither kind can be a link to anything, so nothing of it is shown.
 func TestOtherFileIsNotQuoted(t *testing.T) {
-	for _, data := range []string{"token: s3cret\n", "s3cret\n", "- s3cret\n"} {
+	for _, data := range []string{"token: s3cret\n", "s3cret\n", "- s3cret\n", "*s3cret\n", "a: *s3cret\n"} {
 		got := loadText(t, codeCase{"x.yaml", data})
 		if got == "" || strings.Contains(got, "s3cret") {
 			t.Errorf("%q: %q", data, got)
@@ -95,5 +95,37 @@ func TestHidingChecks(t *testing.T) {
 	}
 	if want := []string{"url.host_fixed", "checked.for_every_rule"}; !slices.Equal(got, want) {
 		t.Errorf("hiding = %v, want %v", got, want)
+	}
+}
+
+func TestCancelledMovesDoNotClash(t *testing.T) {
+	got := loadText(t, codeCase{
+		"bundled.yaml", head + "entries:\n- function: a.F\n  moves: none\n",
+		"m.yaml", "model: c/d\nlanguage: go\nentries:\n- cancel: a.F\n- function: a.F\n  moves: [{from: arg0, to: result0}]\n",
+	})
+	if got != "" {
+		t.Errorf("a row written again with flows: %q", got)
+	}
+}
+
+func TestBodiesConflictIsTheSameEveryTime(t *testing.T) {
+	c := userModel("bodies:\n  read_anyway: [{function: a.F}]\n  replaced_by_rows: [{function: a.F}]\nentries: []\n")
+	want := "m.yaml:5: E-bodies-conflict: go a.F is set to replaced_by_rows here and to read elsewhere; keep one setting"
+	for range 50 {
+		if got := loadText(t, c); got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+}
+
+func TestCallbackStore(t *testing.T) {
+	row := func(store string) codeCase {
+		return userModel("entries:\n- function: a.F\n  callbacks: [{function_at: arg0, value_from: [{label: store.read, at: arg0" + store + "}]}]\n")
+	}
+	if got := loadText(t, row(", store: {name: db, key: {fixed: users}}")); got != "" {
+		t.Errorf("with a store: %q", got)
+	}
+	if got := loadText(t, row("")); !strings.Contains(got, string(CodeMissingField)) {
+		t.Errorf("without a store: %q", got)
 	}
 }

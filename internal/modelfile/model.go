@@ -504,6 +504,7 @@ func (r *reader) callbackSources(v *yaml.Node) []SourceUse {
 			continue
 		}
 		u := SourceUse{Label: r.labelAt(o, RoleSource, false), At: r.position(o.need("at"), "at", slotCallbackArg)}
+		u.Store = r.store(o, u.Label, "store.read")
 		o.done()
 		out = append(out, u)
 	}

@@ -119,6 +119,15 @@ func (c *checker) rows(set *Set, bundled map[string]bool) {
 			c.errorf(CodeMovesConflict, file, m.Line, "cancel the row and write it whole", "`moves: none` and flows are both said about one function")
 		}
 	}
+	// A cancelled bundled row is gone before the rows are put together: what it said of moves clashes with nothing.
+	cancelled := map[rowKey]bool{}
+	for _, m := range set.Models {
+		for _, e := range m.Entries {
+			if e, ok := e.(*CancelRow); ok {
+				cancelled[rowKey{m.Language, e.Target}] = true
+			}
+		}
+	}
 	for _, m := range set.Models {
 		for _, e := range m.Entries {
 			var kind, name string
@@ -143,7 +152,9 @@ func (c *checker) rows(set *Set, bundled map[string]bool) {
 			s := at(rowKey{m.Language, name})
 			s.found = true
 			s.userRow = s.userRow || !bundled[m.File]
-			moves(s, mv, m.File)
+			if !bundled[m.File] || !cancelled[rowKey{m.Language, name}] {
+				moves(s, mv, m.File)
+			}
 		}
 	}
 	for _, m := range set.Models {
@@ -274,10 +285,11 @@ func (c *checker) bodies(set *Set, bundled map[string]bool) {
 		if m.Module != "" && m.Bodies.Default != "" {
 			say(m.File, m.Bodies.Line, m.Language+" module "+m.Module, m.Bodies.Default)
 		}
-		for value, targets := range map[string][]Target{"read": m.Bodies.ReadAnyway, "replaced_by_rows": m.Bodies.ReplacedByRows} {
-			for _, t := range targets {
-				say(m.File, t.Line, m.Language+" "+t.Function+t.Type, value)
-			}
+		for _, t := range m.Bodies.ReadAnyway {
+			say(m.File, t.Line, m.Language+" "+t.Function+t.Type, "read")
+		}
+		for _, t := range m.Bodies.ReplacedByRows {
+			say(m.File, t.Line, m.Language+" "+t.Function+t.Type, "replaced_by_rows")
 		}
 	}
 }
