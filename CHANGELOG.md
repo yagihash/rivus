@@ -1,5 +1,17 @@
 # Changelog
 
+## [v0.4.5](https://github.com/yagihash/rivus/compare/v0.4.4...v0.4.5) - 2026-12-24
+
+### Features
+- feat(packs): replace sentry-go's bodies; findings may change by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1978
+### Bug Fixes
+- fix(dart): find writes of closures a call hands back (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1967
+- fix(packs): carry what OTel and Sentry rows drop; findings may change by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1979
+### Other changes
+- test(bench): pin rivus-bench v0.65.0 and watch the twice shape by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1974
+- test: stop tests that take too much memory by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1973
+- test(taint): list the limits that can drop a flow and check their notes by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1976
+
 ## [v0.4.4](https://github.com/yagihash/rivus/compare/v0.4.3...v0.4.4) - 2026-12-23
 
 ### Features
