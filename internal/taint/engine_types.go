@@ -112,12 +112,15 @@ type Engine struct {
 	passSizes   []PassSize
 	// expansions and mappedElems count the work of applying summaries in the current pass (PassSize)
 	expansions, mappedElems atomic.Int64
-	seenEver                map[*sg.Func]map[uint64]struct{}
-	unmodeled               unmodeledCount
-	traced                  map[*sg.Func]bool
-	pkgs                    map[string]*pkgAcc
-	slow                    map[*sg.Func]*slowAcc
-	largestSCC              []*sg.Func // the functions of the largest component (-pass-stats only)
+	// heldSteps counts the cells that the walk of the copies of a struct visits and the places that it merges
+	// (heldReach): the growth of that walk shows in no other counter
+	heldSteps  atomic.Int64
+	seenEver   map[*sg.Func]map[uint64]struct{}
+	unmodeled  unmodeledCount
+	traced     map[*sg.Func]bool
+	pkgs       map[string]*pkgAcc
+	slow       map[*sg.Func]*slowAcc
+	largestSCC []*sg.Func // the functions of the largest component (-pass-stats only)
 	// dispatch caches dispatchGuards by call: what it makes depends on the call
 	// alone, and it is asked at every analysis of the function.
 	dispatch sync.Map // *sg.Instr -> map[*sg.Func][]Guard

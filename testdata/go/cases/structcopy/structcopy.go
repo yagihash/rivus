@@ -203,3 +203,22 @@ func InterfacePassed() {
 	put(sink{b}, lib.Source()) // @source(n21)
 	lib.Sink(b.String())       // @sink(n21)
 }
+
+// Copies that go round in a loop hold what each of them holds.
+func CopiedRound(n int) {
+	a, b, c := &obj{}, &obj{}, &obj{}
+	h := pair{first: a}
+	g := pair{first: b}
+	for i := 0; i < n; i++ {
+		t := h
+		h = g
+		g = t
+		h.first.v = lib.Source() // @source(n22)
+		g.first.w = lib.Source() // @source(n23)
+	}
+	lib.Sink(a.v) // @sink(n22)
+	lib.Sink(b.v) // @sink(n22)
+	lib.Sink(a.w) // @sink(n23)
+	lib.Sink(b.w) // @sink(n23)
+	lib.Sink(c.v)
+}
