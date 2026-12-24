@@ -53,6 +53,10 @@
       "3": {"adds_max_single_run":544,"adds_total":4695,"capture_scan_elems":1821,"largest_summary_elems":127,"passes":2,"reanalyses":140,"summary_elems":1143,"value_candidates_examined":0},
       "6": {"adds_max_single_run":1035,"adds_total":10539,"capture_scan_elems":3912,"largest_summary_elems":133,"passes":2,"reanalyses":263,"summary_elems":2370,"value_candidates_examined":0}
     },
+    "twice-n": {
+      "100": {"adds_max_single_run":23,"adds_total":438,"capture_scan_elems":0,"largest_summary_elems":1,"passes":2,"reanalyses":219,"summary_elems":103,"value_candidates_examined":0},
+      "200": {"adds_max_single_run":23,"adds_total":838,"capture_scan_elems":0,"largest_summary_elems":1,"passes":2,"reanalyses":419,"summary_elems":203,"value_candidates_examined":0}
+    },
     "wide-copy-fields": {
       "4": {"adds_max_single_run":77,"adds_total":777,"capture_scan_elems":0,"largest_summary_elems":12,"passes":2,"reanalyses":112,"summary_elems":103,"value_candidates_examined":0},
       "8": {"adds_max_single_run":121,"adds_total":1017,"capture_scan_elems":0,"largest_summary_elems":24,"passes":2,"reanalyses":160,"summary_elems":187,"value_candidates_examined":0}

@@ -342,6 +342,12 @@
     "n": 300,
     "places": 2000
    }
+  },
+  {
+   "name": "twice-n",
+   "gen_shapes": "twice",
+   "param": "n",
+   "base": 100
   }
  ]
 }

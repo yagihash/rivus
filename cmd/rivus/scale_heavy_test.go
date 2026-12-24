@@ -13,15 +13,16 @@ import (
 )
 
 // The fixed cases of the heavy shapes (testdata/scale-heavy) are small inputs of `harness gen-scale` of rivus-bench, made ready for
-// rivus as scripts/scalecmp makes them: wide (wide/n12-rk), wrap (wrap/n12), wrapwide (wrap/n12-wide), bigdep (bigdep/n12) and
-// recvswap (recvswap/n12) of its perf/ (ctxscc, treewalk and hooks are in scale_heavy_counted_test.go). flow.jsonl names the flows that are true. Each flow of the lane of strings (the one that needs no -numeric-taint) must be found,
-// so that a number measured on the same shape at a bigger size is a number of a shape that is analysed right. The number of findings is
-// fixed too: rivus can report more than the true flows, and a change
-// of that number is a change of what rivus finds. In recvswap most findings are not true flows: a write through the rebound receiver is
-// not a strong update there, and the children of a node are not told apart.
+// rivus as scripts/scalecmp makes them: wide (wide/n12-rk), wrap (wrap/n12), wrapwide (wrap/n12-wide), bigdep (bigdep/n12),
+// recvswap (recvswap/n12) and twice (twice/n12) of its perf/ (ctxscc, treewalk and hooks are in scale_heavy_counted_test.go).
+// flow.jsonl names the flows that are true. Each flow of the lane of strings (the one that needs no -numeric-taint) must be found,
+// so that a number measured on the same shape at a bigger size is a number of a shape that is analysed right. The number of findings
+// is fixed too: rivus can report more than the true flows, and a change of that number is a change of what rivus finds. In recvswap
+// most findings are not true flows: a write through the rebound receiver is not a strong update there, and the children of a node are
+// not told apart.
 var scaleHeavyFindings = map[string]map[string]int{
-	"go":   {"wide": 18, "wrap": 4, "wrapwide": 5, "bigdep": 4, "recvswap": 266},
-	"dart": {"wide": 12, "wrap": 4, "wrapwide": 4, "bigdep": 4, "recvswap": 246},
+	"go":   {"wide": 18, "wrap": 4, "wrapwide": 5, "bigdep": 4, "recvswap": 266, "twice": 1},
+	"dart": {"wide": 12, "wrap": 4, "wrapwide": 4, "bigdep": 4, "recvswap": 246, "twice": 1},
 }
 
 // scaleHeavyDartOthers are the findings of the Dart cases that are not true flows of flow.jsonl ("source sink", by line): bigdep's
@@ -112,7 +113,7 @@ func TestScaleHeavyGo(t *testing.T) {
 			if err != nil {
 				t.Fatalf("analyze: %v", err)
 			}
-			checkScaleHeavy(t, dir, out, want, false, nil)
+			checkScaleHeavy(t, dir, out, want, shape == "twice", nil)
 		})
 	}
 }
