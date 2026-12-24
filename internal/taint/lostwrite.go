@@ -8,11 +8,11 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// A closure that a constructor or init() keeps in a field writes an object that its maker had (`this`, a parameter).
+// In Dart, a closure that a constructor or init() keeps in a field writes an object that its maker had (`this`, a parameter).
 // The function that calls it may have no step of the closure value that stands for that object (capAlias,
 // capalias.go: in Dart a summary says one only for the closures that a result holds), so the write stays in the cells of
 // the closure value and the object never sees it. Which object that is, is not known there, so it is said at the call
-// that loses the write.
+// that loses the write. In Go the objects of a captured function value are lost in the same way (callsCaptured).
 
 // lostWrite is a call whose callee writes below a step of a captured value of a closure value.
 type lostWrite struct {
@@ -20,12 +20,26 @@ type lostWrite struct {
 	step string
 }
 
+const (
+	dartLostWriteDetail = "a closure kept in a value writes an object that it captured when it is called here (a value that a constructor, init() or another call filled, such as a field): the write is not followed to that object, so a later read of the object may not have what was written"
+	goLostWriteDetail   = "a function value that this closure captured writes an object that it captured itself when it is called here: the write is not followed to that object, so a later read of the object may not have what was written (to say that what is read there is safe, check what the captured function writes)"
+)
+
 // pendLostWrite keeps the write of the call at in to the destinations dsts that only a closure value holds. A
 // destination below a parameter is not kept: the summary says the write to the callers, and the one that holds the
 // object says it. A package variable's write reaches the callers as OutGlobal, which is not looked at, so it is said
 // here.
 func (s *state) pendLostWrite(in *sg.Instr, dsts []Loc) {
-	if s.inDep() || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
+	if s.inDep() {
+		return
+	}
+	switch ir.LangOf(ir.FuncID(s.fn.ID)) {
+	case ir.LangDart:
+	case ir.LangGo:
+		if !callsCaptured(in) {
+			return
+		}
+	default:
 		return
 	}
 	for _, d := range dsts {
@@ -34,6 +48,11 @@ func (s *state) pendLostWrite(in *sg.Instr, dsts []Loc) {
 			continue
 		}
 		if _, ok := s.paramRoot[d.Root]; ok {
+			continue
+		}
+		// In Go, a closure that calls itself: what it captured is what this function has. In Dart the step names the
+		// closure and not the instance, and a call of another instance, which captured another object, loses its write.
+		if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo && strings.HasPrefix(step, s.capBaseOfOrigin(s.fn.ID)+":") {
 			continue
 		}
 		w := lostWrite{in, step}
@@ -48,6 +67,32 @@ func (s *state) pendLostWrite(in *sg.Instr, dsts []Loc) {
 	}
 }
 
+// callsCaptured reports whether the function value that the call calls is, or is read out of, a captured variable.
+// A closure that calls what it captured has no step that stands for the objects of that function value, so a write of it
+// stays in the cells of the captured value.
+func callsCaptured(in *sg.Instr) bool {
+	if in.Callee == nil || in.Callee.Kind != ir.CalleeValue || len(in.Args) == 0 {
+		return false
+	}
+	seen := map[*sg.Value]bool{}
+	work := []*sg.Value{in.Args[0]}
+	for len(work) > 0 {
+		v := work[len(work)-1]
+		work = work[:len(work)-1]
+		if v == nil || seen[v] {
+			continue
+		}
+		seen[v] = true
+		if v.Kind == sg.KFreeVar {
+			return true
+		}
+		if v.Instr != nil {
+			work = append(work, v.Instr.Args...)
+		}
+	}
+	return false
+}
+
 // lostWrites says the writes that no variable of this function takes, once capAlias is final.
 func (s *state) lostWrites() {
 	said := map[*sg.Instr]bool{}
@@ -56,7 +101,11 @@ func (s *state) lostWrites() {
 			continue
 		}
 		said[w.in] = true
-		s.newNote(w.in, KindUnsupported, "a closure kept in a value writes an object that it captured when it is called here (a value that a constructor, init() or another call filled, such as a field): the write is not followed to that object, so a later read of the object may not have what was written", "")
+		detail := dartLostWriteDetail
+		if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo {
+			detail = goLostWriteDetail
+		}
+		s.newNote(w.in, KindUnsupported, detail, "")
 	}
 }
 

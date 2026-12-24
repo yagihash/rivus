@@ -1649,7 +1649,7 @@
     },
     "options--into-const": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -1658,7 +1658,7 @@
     },
     "options--into-other": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,

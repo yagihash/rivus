@@ -131,7 +131,7 @@ var constants = []limit{
 		why:  "only the provenance that a note shows (provenance.go)"},
 	{file: "internal/taint/ptrcut.go", name: "maxPtrCutHops", value: "3", class: 'c',
 		past: "a path cut at depth k is not followed through more pointers that hold what is below the cut",
-		why:  "with -k 4: func set(ws []*S, m string) { ws[0].f6.f5.f4.f3.f2.f1.last = m } and a sink on a read of that field: no finding, and only path_limit (which says never fewer flows)"},
+		why:  "with -k 4: func set(ws []*S, m string) { ws[0].f6.f5.f4.f3.f2.f1.last = m } and a sink on a read of that field: no finding, and only path_limit"},
 	{file: "internal/taint/result.go", name: "maxPathSteps", value: "200", class: 'd',
 		past: "the steps of a longer path are not shown (path_steps_omitted), and fewer of its guards are read",
 		why:  "the finding is kept (result.go); fewer guards exclude less (guards.go)"},
@@ -243,7 +243,7 @@ var constants = []limit{
 // options are the limits that are fields of taint.Options; value is the default, as fmt prints it.
 var options = []limit{
 	{name: "K", value: "3", class: 'b', past: "a path is cut at this depth",
-		note:  "path_limit / depth_limit; it says \"never fewer\" flows, which a path through pointers can break (maxPtrCutHops)",
+		note:  "path_limit / depth_limit; it says that a path through pointers can lose flows (maxPtrCutHops)",
 		tests: []string{"internal/taint/elemtrunc_table_test.go:TestElemTruncTable"}},
 	{name: "DepK", value: "2", class: 'b', past: "a path is cut at this depth in the functions of the dependencies",
 		note:  "path_limit / depth_limit",
@@ -367,6 +367,7 @@ var bounds = []limit{
 
 // notLimits are the constants that the test finds which bound nothing that a flow goes through, with the reason.
 var notLimits = map[string]string{
+	"internal/taint/capdropped.go:maxDepCandidates":       "how far the note on a dropped capture is passed up inside a dependency: no flow is cut by it",
 	"internal/taint/capcut.go:uncutFew":                   "the size at which a set turns from a list into a map",
 	"internal/taint/summary_expand.go:elemSeenList":       "the size at which a set turns from a list into a map",
 	"internal/taint/summary_expand.go:elemSeenKeep":       "the largest map that is kept for reuse",

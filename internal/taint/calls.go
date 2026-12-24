@@ -390,6 +390,7 @@ func (s *state) callBody(cc *callCtx) {
 		notes = append(notes[:len(notes):len(notes)], n)
 	}
 	s.droppedNote(cc, withBody)
+	s.writtenNote(cc, withBody)
 	for i, fn := range withBody {
 		b := bindings
 		if cb, ok := ci.CandidateBindings[fn]; ok {

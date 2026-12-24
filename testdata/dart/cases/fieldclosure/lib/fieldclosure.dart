@@ -224,3 +224,21 @@ void capturedParamF() {
   CapObj().init(b, source());
   sink(b.s);
 }
+
+class Again {
+  String got = '';
+  late void Function(String) put;
+  Again() {
+    put = (String v) {
+      got = v;
+      final o = Again();
+      o.put(v); // lost
+      sink(o.got);
+    };
+  }
+}
+
+// the closure calls another instance of itself, which captured another object: that write is lost
+void madeInsideN() {
+  Again().put(source()); // lost
+}

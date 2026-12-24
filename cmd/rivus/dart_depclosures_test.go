@@ -1,16 +1,13 @@
 package main
 
 import (
-	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/taint"
 )
 
@@ -20,14 +17,6 @@ import (
 // has none, one that ends in M has a flow that is not followed for that reason.
 func TestDartDependencyClosuresDoNotBlowUp(t *testing.T) {
 	t.Parallel()
-	dart := os.Getenv("RIVUS_DART")
-	if dart == "" {
-		skipOrFail(t, "RIVUS_DART")
-	}
-	extractor, err := filepath.Abs("../../extractor/dart")
-	if err != nil {
-		t.Fatal(err)
-	}
 	read := func(name string) string {
 		b, err := os.ReadFile(filepath.Join("..", "..", "testdata", "dart", "depclosures", name))
 		if err != nil {
@@ -35,47 +24,8 @@ func TestDartDependencyClosuresDoNotBlowUp(t *testing.T) {
 		}
 		return string(b)
 	}
-	root := t.TempDir()
-	write := func(name, text string) {
-		p := filepath.Join(root, name)
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// a pub cache laid out by hand, so that the package is read as a dependency (a path package is not one): no network,
-	// and no `pub get`
-	cache := filepath.Join(root, "pubcache")
-	depDir := filepath.Join(cache, "hosted", "pub.dev", "dep-1.0.0")
 	app := read("app.dart")
-	write("pubcache/hosted/pub.dev/dep-1.0.0/pubspec.yaml", "name: dep\nversion: 1.0.0\nenvironment:\n  sdk: ^3.10.0\n")
-	write("pubcache/hosted/pub.dev/dep-1.0.0/lib/dep.dart", read("dep.dart"))
-	write("app/pubspec.yaml", "name: dc\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\ndependencies:\n  dep: ^1.0.0\n")
-	write("app/.dart_tool/package_config.json", `{"configVersion":2,"packages":[{"name":"dep","rootUri":"file://`+filepath.ToSlash(depDir)+`","packageUri":"lib/","languageVersion":"3.10"},{"name":"dc","rootUri":"../","packageUri":"lib/","languageVersion":"3.10"}],"generator":"pub","generatorVersion":"3.13.7"}`)
-	write("app/rules.yaml", `ruleset: t/dc@1
-sources:
-  - symbol: package:dc/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:dc/lib.dart#sink
-    args: [0]
-    category: cmd
-`)
-	write("app/lib/lib.dart", app)
-	// the time limit only makes a regression fail sooner (without it the run takes minutes): nothing is judged by the time
-	cmd := exec.Command(binary, "analyze", "-timeout", "60s", "-rules", "rules.yaml", "./...")
-	cmd.Dir = filepath.Join(root, "app")
-	cmd.Env = append(os.Environ(), "PUB_CACHE="+cache, "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
-	out, err := cmd.Output()
-	if err = notFailedIf(err, true); err != nil {
-		t.Fatalf("analyze: %v", err)
-	}
-	var rep report.Report
-	if err := json.Unmarshal(out, &rep); err != nil {
-		t.Fatal(err)
-	}
+	rep := dartHostedDep(t, app, read("dep.dart"))
 	// a run that gives up on functions of the dependency reads the code again without them, and its stats are of that
 	// second reading
 	if rep.Summary.Reanalysis != nil {

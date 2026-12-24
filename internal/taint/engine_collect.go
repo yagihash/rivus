@@ -79,7 +79,7 @@ func (e *Engine) collect(st Stats) *Result {
 				continue
 			}
 			key := u.Kind + "|" + u.Symbol + "|" + u.Func + "|" + posKey(u.pos)
-			if u.Kind == KindFuncValueIntoDependency || u.Detail == capDroppedDetail {
+			if u.Kind == KindFuncValueIntoDependency || u.Detail == capDroppedDetail || u.Detail == capWrittenDetail || u.Detail == dartDroppedDetail {
 				// one for each function of the dependency (the places are many: a generated message registers its fields with
 				// the same few functions): the first place is the note, and the detail says how many there are. The note
 				// of each place stays on the findings that go through it (the hops).
@@ -87,8 +87,11 @@ func (e *Engine) collect(st Stats) *Result {
 				if k == "" {
 					k = "|" + u.Func
 				}
-				if u.Detail == capDroppedDetail {
+				switch u.Detail {
+				case capDroppedDetail, dartDroppedDetail:
 					k += "|capture_unbound"
+				case capWrittenDetail:
+					k += "|capture_written"
 				}
 				n := fvNotes[k]
 				if n == nil {
