@@ -15,6 +15,9 @@ import (
 // functions that were not analysed (depth_limit) are written. Before the analysis (memstage.go) there are no findings: a part of
 // the IR is not analysed.
 //
+// The findings are built after the analysis (internal/taint/engine_build.go): the flag is looked at before each one, and what
+// was not built is told in a note. A run whose analysis the limit had already stopped builds them for a fixed time more.
+//
 // The check is the memory monitor's sample (runtime/metrics, no stop of the world; a few microseconds) every memSampleEvery and at the end of
 // each phase, and the engine looks at the flag of it before each function. So the run can go on for one sample, or for the function in
 // hand, after the limit (before the analysis: stopGrace, memwait.go; in a batch, the step in hand): leave room below the real
@@ -94,7 +97,7 @@ func (s *memoryStop) say(stands bool) {
 		return
 	}
 	stage := s.firedStage()
-	what := "the findings so far are written and the functions that were not finished are in summary.functions_unfinished"
+	what := "the findings so far are written, and what was not finished is told in summary.functions_unfinished and the depth_limit notes"
 	switch {
 	case stage == stageTaint:
 	case stands:
