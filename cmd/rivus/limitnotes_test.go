@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// The limits of internal/limits that drop a flow and say so, each on a small program: the handler whose name ends in Under is
-// at the limit and has its flow, the one that ends in Over is one past it, has none, and has the note.
+// The limits of internal/limits that drop a flow and say so, each on a small program made in two sizes: the smaller is within
+// the limit and has its flow or no note, the larger is past it and has the note.
 
 type limitReport struct {
 	Findings []struct {
@@ -294,6 +294,90 @@ func TestLimitNoteImplementationMethods(t *testing.T) {
 		}
 		if !r.noted("unresolved_callee", "h", "the methods that it may call on it are not followed") {
 			t.Errorf("%d methods: no note: %+v", n, r.Uncertainties)
+		}
+	}
+}
+
+// A function value converted from one function type to another is followed back through eight conversions (sg.FuncRef).
+func TestLimitNoteConversionChain(t *testing.T) {
+	t.Parallel()
+	for _, n := range []int{6, 7} {
+		var b strings.Builder
+		b.WriteString("package main\n\nimport (\n\t\"net/http\"\n\t\"os/exec\"\n\t\"slices\"\n)\n\n")
+		for i := 0; i <= n; i++ {
+			fmt.Fprintf(&b, "type F%d func(string) bool\n", i)
+		}
+		b.WriteString("func h(w http.ResponseWriter, r *http.Request) {\n\tvar f0 F0 = func(s string) bool { exec.Command(s).Run(); return false }\n")
+		for i := 1; i <= n; i++ {
+			fmt.Fprintf(&b, "\tf%d := F%d(f%d)\n", i, i, i-1)
+		}
+		fmt.Fprintf(&b, "\tslices.ContainsFunc([]string{r.FormValue(\"x\")}, f%d)\n}\nfunc main() { http.HandleFunc(\"/\", h) }\n", n)
+		r := limitAnalyze(t, b.String())
+		if n <= 6 {
+			if !r.found("h") {
+				t.Errorf("%d conversions: no flow", n)
+			}
+			continue
+		}
+		if r.found("h") {
+			t.Errorf("%d conversions: the limit did not drop the flow", n)
+		}
+		if !r.noted("unresolved_callee", "h", "the function given to slices.ContainsFunc is not known here") {
+			t.Errorf("%d conversions: no note: %+v", n, r.Uncertainties)
+		}
+	}
+}
+
+// A function held in an interface is followed back through eight conversions (sg.Unboxed). No flow goes through it here,
+// so only the note tells the two sizes apart.
+func TestLimitNoteUnboxedChain(t *testing.T) {
+	t.Parallel()
+	for _, n := range []int{6, 7} {
+		var b strings.Builder
+		b.WriteString("package main\n\nimport (\n\t\"net/http\"\n\t\"os\"\n\t\"runtime\"\n)\n\ntype E interface{}\n\n")
+		b.WriteString("func h(w http.ResponseWriter, r *http.Request) {\n\tvar i0 any = os.Remove\n")
+		for i := 1; i <= n; i++ {
+			typ := "any"
+			if i%2 == 1 {
+				typ = "E"
+			}
+			fmt.Fprintf(&b, "\tvar i%d %s = i%d\n", i, typ, i-1)
+		}
+		fmt.Fprintf(&b, "\truntime.SetFinalizer(r.FormValue(\"x\"), i%d)\n}\nfunc main() { http.HandleFunc(\"/\", h) }\n", n)
+		r := limitAnalyze(t, b.String())
+		noted := r.noted("unresolved_callee", "h", "the function given to runtime.SetFinalizer is not known here")
+		if noted != (n > 6) {
+			t.Errorf("%d conversions: noted %t: %+v", n, noted, r.Uncertainties)
+		}
+	}
+}
+
+// The types that a printed value of an interface type may hold are followed back to a depth of six (goir.dynTypes). Each
+// variable that hands the value to a narrower interface takes three of it.
+func TestLimitNoteDynTypes(t *testing.T) {
+	t.Parallel()
+	for _, n := range []int{0, 1} {
+		var b strings.Builder
+		b.WriteString("package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n\t\"os/exec\"\n)\n\n")
+		b.WriteString("type I0 interface {\n\tM()\n\tString() string\n}\ntype I1 interface{ String() string }\ntype T struct{ s string }\n")
+		b.WriteString("func (T) M() {}\nfunc (t T) String() string { exec.Command(t.s).Run(); return t.s }\n")
+		b.WriteString("func h(w http.ResponseWriter, r *http.Request) {\n\tvar i0 I0 = T{r.FormValue(\"x\")}\n")
+		for i := 1; i <= n; i++ {
+			fmt.Fprintf(&b, "\tvar i%d I%d = i%d\n", i, i, i-1)
+		}
+		fmt.Fprintf(&b, "\tfmt.Println(i%d)\n}\nfunc main() { http.HandleFunc(\"/\", h) }\n", n)
+		r := limitAnalyze(t, b.String())
+		if n == 0 {
+			if !r.found("String") {
+				t.Errorf("no variable in between: no flow")
+			}
+			continue
+		}
+		if r.found("String") {
+			t.Errorf("a narrower variable: the limit did not drop the flow")
+		}
+		if !r.noted("dynamic_dispatch", "h", "fmt.Println calls methods of its operand that rivus cannot tell") {
+			t.Errorf("a narrower variable: no note: %+v", r.Uncertainties)
 		}
 	}
 }
