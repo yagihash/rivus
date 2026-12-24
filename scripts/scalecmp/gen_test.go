@@ -207,7 +207,7 @@ func TestHeavyShapesConfigs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
-		want := map[string]bool{"wide": true, "wrap": true, "wrap wide": true, "bigdep": true, "recvswap": true, "ctxscc": true, "treewalk": true, "hooks": true, "twice": true}
+		want := map[string]bool{"wide": true, "wrap": true, "wrap wide": true, "bigdep": true, "recvswap": true, "ctxscc": true, "treewalk": true, "hooks": true, "twice": true, "wrapdep": true}
 		for _, s := range c.Shapes {
 			if s.Gen != genBench || s.Lang != lang {
 				t.Errorf("%s: gen=%s lang=%s", s.Name, s.Gen, s.Lang)
@@ -235,7 +235,7 @@ func TestManualShapesConfigs(t *testing.T) {
 			got = append(got, strings.Join(s.genArgs("d", s.Base), " "))
 		}
 		want := []string{
-			"gen-scale -lang " + lang + " -shape recclosure -out d -n 3",
+			"gen-scale -lang " + lang + " -shape recclosure -out d -n 3 -fields 1",
 			"gen-scale -lang " + lang + " -shape recclosure -out d -fields 1 -n 3",
 		}
 		if !slices.Equal(got, want) {

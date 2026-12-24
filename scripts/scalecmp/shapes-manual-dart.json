@@ -23,7 +23,8 @@
    "name": "recclosure-n",
    "gen_shapes": "recclosure",
    "param": "n",
-   "base": 3
+   "base": 3,
+   "fixed": {"fields": 1}
   },
   {
    "name": "recclosure-fields",
