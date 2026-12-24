@@ -383,4 +383,4 @@ var notLimits = map[string]string{
 
 // notLimitOptions are the fields of taint.Options that bound nothing that a flow goes through.
 var notLimitOptions = []string{"KGiven", "TimeUp", "AfterFunc", "AfterFinding", "Workers", "NumericTaint", "CharTaint", "PassStats", "TraceElement",
-	"PassStatsTop", "PassStatsSort", "FlowStops", "SlowFunc", "SlowThreshold"}
+	"PassStatsTop", "PassStatsSort", "FlowStops", "SlowFunc", "SlowThreshold", "TrackUnread"}

@@ -13,6 +13,9 @@ import (
 
 // Options tunes the analysis.
 type Options struct {
+	// TrackUnread records in each summary the parameters whose data is passed to a call that is not read
+	// (Summary.Unsure), for a caller that has to tell "there is no flow" from "the flow cannot be told".
+	TrackUnread bool
 	// K is the maximum access path depth.
 	K int
 	// KGiven: K was chosen by the user (-k). Without it a Dart function of the project cuts its paths one step deeper than

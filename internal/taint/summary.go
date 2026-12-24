@@ -127,6 +127,9 @@ type Summary struct {
 	// Coarse is set on the summary of a dependency function that is solved at depth 0 because its component is large
 	// (coarse.go). Internal: not in signature(), the result or the index.
 	Coarse *coarseSCC
+	// Unsure are the parameters whose data is passed to a call that is not read, here or in a callee (only with
+	// Options.TrackUnread).
+	Unsure []int
 	Sig    string
 	// paramsOnce makes highestParam at the first application (usesCaptures). Outputs and Sinks name the same
 	// parameters from the time the summary is published.
@@ -278,6 +281,7 @@ func (s *state) summarize() *Summary {
 	}
 	sort.Slice(sum.CharStopped, func(i, j int) bool { return sum.CharStopped[i].Param < sum.CharStopped[j].Param })
 	sum.NumberStopped = s.numberStopped(sum)
+	sum.Unsure = sortedKeys(s.unsure)
 	sum.SinkInside = s.sinkInside
 	sum.Aliases = s.summaryAliases(sum)
 	sum.Sig = sum.signature()
@@ -466,6 +470,10 @@ func (sum *Summary) signature() string {
 	}
 	for _, i := range sum.UnresolvedParams {
 		x.Add("unresolved")
+		x.AddInt(i)
+	}
+	for _, i := range sum.Unsure {
+		x.Add("unsure")
 		x.AddInt(i)
 	}
 	for _, i := range sum.FuncCallParams {

@@ -1,0 +1,113 @@
+package probe
+
+import (
+	"fmt"
+	"go/types"
+	"slices"
+	"sort"
+
+	"golang.org/x/tools/go/ssa"
+
+	"github.com/yagihash/rivus/internal/frontend/gossa"
+)
+
+// target is a function to probe, with what its signature says of its positions.
+type target struct {
+	symbol   string
+	recv     bool
+	params   int // without the receiver
+	variadic bool
+	results  int
+	pkg      string // the import path, "" when the function is of no package (a wrapper)
+}
+
+func targetOf(fn *ssa.Function) target {
+	sig := fn.Signature
+	t := target{
+		symbol:   gossa.FuncID(fn),
+		recv:     sig.Recv() != nil,
+		params:   sig.Params().Len(),
+		variadic: sig.Variadic(),
+		results:  sig.Results().Len(),
+	}
+	if fn.Pkg != nil {
+		t.pkg = fn.Pkg.Pkg.Path()
+	}
+	return t
+}
+
+// targetsOf are the exported functions and the exported methods of the exported types of the packages, and the
+// functions named, each once and in the order of their symbols. A function without a body is a target too.
+func targetsOf(prog *gossa.Program, pkgs, funcs []string) ([]target, error) {
+	found := map[string]target{}
+	add := func(fn *ssa.Function) {
+		if fn != nil {
+			t := targetOf(fn)
+			found[t.symbol] = t
+		}
+	}
+	for _, path := range pkgs {
+		var pkg *types.Package
+		for _, p := range prog.SSA.AllPackages() {
+			if p.Pkg.Path() == path {
+				pkg = p.Pkg
+			}
+		}
+		if pkg == nil {
+			return nil, fmt.Errorf("probe: the package %s is not among what was loaded", path)
+		}
+		for _, name := range pkg.Scope().Names() {
+			switch obj := pkg.Scope().Lookup(name).(type) {
+			case *types.Func:
+				if obj.Exported() {
+					add(prog.SSA.FuncValue(obj))
+				}
+			case *types.TypeName:
+				named, ok := obj.Type().(*types.Named)
+				if !obj.Exported() || obj.IsAlias() || !ok || types.IsInterface(named) {
+					continue
+				}
+				for m := range named.Methods() {
+					if m.Exported() {
+						add(prog.SSA.FuncValue(m))
+					}
+				}
+			}
+		}
+	}
+	if len(funcs) > 0 {
+		for _, fn := range prog.Funcs {
+			if slices.Contains(funcs, gossa.FuncID(fn)) {
+				add(fn)
+			}
+		}
+		for _, name := range funcs {
+			if _, ok := found[name]; !ok {
+				return nil, fmt.Errorf("probe: no function %s with a body was loaded", name)
+			}
+		}
+	}
+	if len(found) == 0 {
+		return nil, fmt.Errorf("probe: no function to probe")
+	}
+	out := make([]target, 0, len(found))
+	for _, t := range found {
+		out = append(out, t)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].symbol < out[j].symbol })
+	return out, nil
+}
+
+// rootsOf picks what the conversion starts from: the targets, and the initializers of their packages, which are what
+// a package does when it is loaded. Without them a package variable that holds a function (a table of checks) would
+// hold nothing, and a target that calls through it would have another summary than in an analysis of everything.
+func rootsOf(targets []target) func(*ssa.Function) bool {
+	symbols := map[string]bool{}
+	for _, t := range targets {
+		symbols[t.symbol] = true
+		if t.pkg != "" {
+			symbols[t.pkg+".init"] = true
+		}
+	}
+	return func(fn *ssa.Function) bool { return symbols[gossa.FuncID(fn)] }
+}

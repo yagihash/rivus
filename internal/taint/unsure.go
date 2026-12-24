@@ -1,0 +1,95 @@
+package taint
+
+import (
+	"sort"
+
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// What is passed to a call that is not read may reach anywhere or nowhere. With Options.TrackUnread a summary says
+// which parameters that happens to, in the function or in what it calls, so that the absence of a flow from them is not
+// read as a fact. The notes of the analysis do not say it: they are not kept for the functions of dependencies.
+
+// markUnread records the parameters of this function whose data is among the operands of a call that is not read.
+func (s *state) markUnread(cc *callCtx) {
+	if !s.eng.opts.TrackUnread {
+		return
+	}
+	for _, f := range s.flatten(valuesLocs(s, cc.argv())) {
+		if f.E.Kind == Param {
+			s.addUnsure(int(f.E.Param))
+		}
+	}
+}
+
+// markUnreadThrough records the parameters of this function whose data a callee passes to what cannot be told: a call
+// that is not read, a call that has too many candidates or none, or a read that the analysis does not follow.
+func (s *state) markUnreadThrough(sum *Summary, argv []*sg.Value) {
+	if !s.eng.opts.TrackUnread {
+		return
+	}
+	for _, i := range unreadParams(sum) {
+		if i >= len(argv) {
+			continue
+		}
+		for _, x := range s.expandElem(ParamElem(i, ""), argv) {
+			if x.E.Kind == Param {
+				s.addUnsure(int(x.E.Param))
+			}
+		}
+	}
+}
+
+func (s *state) addUnsure(p int) {
+	if s.unsure == nil {
+		s.unsure = map[int]bool{}
+	}
+	s.unsure[p] = true
+}
+
+// unreadParams are the parameters of a summary whose flows cannot all be told.
+func unreadParams(sum *Summary) []int {
+	set := map[int]bool{}
+	for _, list := range [][]int{sum.Unsure, sum.Opaque, sum.LimitedParams, sum.UnresolvedParams} {
+		for _, i := range list {
+			set[i] = true
+		}
+	}
+	for _, cs := range sum.CharStopped {
+		set[cs.Param] = true
+	}
+	return sortedKeys(set)
+}
+
+func sortedKeys(set map[int]bool) []int {
+	var out []int
+	for p := range set {
+		out = append(out, p)
+	}
+	sort.Ints(out)
+	return out
+}
+
+func unionSorted(a, b []int) []int {
+	set := map[int]bool{}
+	for _, list := range [][]int{a, b} {
+		for _, p := range list {
+			set[p] = true
+		}
+	}
+	return sortedKeys(set)
+}
+
+// Unread are the parameters (indexes into the function's parameters) whose flows the summary cannot all tell. It needs
+// Options.TrackUnread.
+func (s *Summary) Unread() []int { return unreadParams(s) }
+
+// SummaryOf is the summary of the function after Run, nil when it has none.
+func (e *Engine) SummaryOf(fn *sg.Func) *Summary { return e.summaryOf(fn) }
+
+// Incomplete says whether the analysis of the function was cut short or did not converge, or its summary was made
+// coarse: its summary may miss flows.
+func (e *Engine) Incomplete(fn *sg.Func) bool {
+	sum := e.summaryOf(fn)
+	return e.degraded[fn] != 0 || e.notConvergedSet[fn.ID] || (sum != nil && sum.Coarse != nil)
+}

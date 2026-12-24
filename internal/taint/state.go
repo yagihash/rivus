@@ -103,6 +103,8 @@ type state struct {
 	spec      *specCtx
 	// calledEnv is what the closure that is applied now captured (funcorigin.go)
 	calledEnv []*originSet
+	// unsure are the parameters whose data is passed to a call that is not read (Options.TrackUnread; Summary.Unsure)
+	unsure map[int]bool
 	// charStopped are the parameters whose data stopped here at a character read, and the function (Summary.CharStopped)
 	charStopped map[int]string
 	// numStopped are the parameters whose data stopped here at a number or a bool (a comparison, a parse, a length that a model

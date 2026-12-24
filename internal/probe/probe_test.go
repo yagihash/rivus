@@ -1,0 +1,89 @@
+package probe
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func probeLib(t *testing.T, cfg Config) *Report {
+	t.Helper()
+	cfg.Dir = "testdata/lib"
+	cfg.Load = []string{"./..."}
+	cfg.RuleFiles = []string{"testdata/rows.yaml"}
+	r, err := Run(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// lines gives one "from>to: verdict" for each entry of a function.
+func lines(f FuncReport) []string {
+	var out []string
+	for _, e := range f.Entries {
+		out = append(out, e.From+">"+e.To+": "+string(e.Verdict))
+	}
+	return out
+}
+
+func TestVerdicts(t *testing.T) {
+	r := probeLib(t, Config{Packages: []string{"example.com/lib"}})
+	got := map[string]FuncReport{}
+	for _, f := range r.Funcs {
+		got[strings.Replace(f.Symbol, "example.com/lib.", "", 1)] = f
+	}
+	for name, want := range map[string][]string{
+		"Upper":      {"arg0>result0: match"},
+		"Join":       {"arg0>result0: match", "arg1>result0: not in the row"},
+		"First":      {"arg0>result0: match", "arg1>result0: not in the body"},
+		"Wrap":       {"arg0>result0: cannot confirm"},
+		"Asm":        {"arg0>result0: cannot confirm"},
+		"Encode":     {"arg0>result0: match"},
+		"Apply":      {"arg1>result0: cannot confirm"},
+		"(*Box).Set": {"arg0>recv: match"},
+		"Save":       {"arg0>: cannot confirm", "arg1>: cannot confirm"},
+		"Remember":   {"arg0>global example.com/lib.Last: not in the row"},
+		"Run":        {"arg0>sink:command_injection: match"},
+		"Safe":       {"arg0>sink:command_injection: not in the body"},
+	} {
+		f, ok := got[name]
+		if !ok {
+			t.Errorf("%s: not reported", name)
+			continue
+		}
+		have := lines(f)
+		for _, w := range want {
+			if !slices.Contains(have, w) {
+				t.Errorf("%s (%s): %q does not have %q", name, f.Why, have, w)
+			}
+		}
+	}
+	if !slices.Contains(r.Missing, "example.com/lib.Exported") || !slices.Contains(r.Missing, "(*example.com/lib.Box).Get") {
+		t.Errorf("functions with no row: %q", r.Missing)
+	}
+	if slices.Contains(r.Missing, "example.com/lib.Upper") {
+		t.Errorf("Upper has a row and is listed as missing: %q", r.Missing)
+	}
+}
+
+// What is analysed for some functions is what the analysis of everything says
+// about them, and no more functions than they reach are analysed.
+func TestRestrictedIsAsWhole(t *testing.T) {
+	targets := Config{Funcs: []string{"example.com/lib.Encode", "example.com/lib.Run", "example.com/lib.Hooked"}}
+	some := probeLib(t, targets)
+	targets.Whole = true
+	all := probeLib(t, targets)
+	if len(some.Summaries) == 0 {
+		t.Error("nothing was analysed")
+	}
+	for id, sum := range some.Summaries {
+		if all.Summaries[id] != sum {
+			t.Errorf("%s: restricted %q, whole %q", id, sum, all.Summaries[id])
+		}
+	}
+	if some.Stats.Functions >= all.Stats.Functions {
+		t.Errorf("restricted analysed %d functions, whole %d", some.Stats.Functions, all.Stats.Functions)
+	}
+}

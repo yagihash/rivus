@@ -146,6 +146,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 		}
 	}
+	s.markUnreadThrough(sum, argv)
 	for _, cs := range sum.CharStopped {
 		if cs.Param >= len(argv) {
 			continue

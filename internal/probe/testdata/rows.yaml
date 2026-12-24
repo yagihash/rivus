@@ -1,0 +1,31 @@
+ruleset: example.com/lib
+
+propagators:
+  - symbol: example.com/lib.Upper
+    flows: [{from: arg0, to: result}]
+  - symbol: example.com/lib.Join
+    flows: [{from: arg0, to: result}]
+  - symbol: example.com/lib.First
+    flows: [{from: args, to: result}]
+  - symbol: example.com/lib.Wrap
+    flows: [{from: arg0, to: result}]
+  - symbol: example.com/lib.Asm
+    flows: [{from: arg0, to: result}]
+  - symbol: example.com/lib.Apply
+    flows: [{from: arg1, to: result}]
+  - symbol: example.com/lib.Encode
+    flows: [{from: arg0, to: result}]
+  - symbol: example.com/lib.Save
+    pure: true
+  - symbol: example.com/lib.Remember
+    pure: true
+  - symbol: (*example.com/lib.Box).Set
+    flows: [{from: arg0, to: recv}]
+
+sinks:
+  - symbol: example.com/lib.Run
+    args: [0]
+    category: command_injection
+  - symbol: example.com/lib.Safe
+    args: [0]
+    category: command_injection
