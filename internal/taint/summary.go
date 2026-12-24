@@ -209,7 +209,7 @@ func (s *state) summarize() *Summary {
 				if kind == OutParam && s.seededFunc(e, cm[p][e]) {
 					continue // a function value the function was given, not one that it writes (funcseed.go)
 				}
-				if s.fn.Dep && isFuncElem(e) {
+				if s.fn.Dep && isFuncElem(e) && e != capCutElem {
 					// the function values of the project are not carried through the summaries of dependencies (funccells.go)
 					continue
 				}

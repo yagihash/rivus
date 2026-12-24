@@ -293,8 +293,9 @@ func (s *state) collectIdx(l Loc, wild bool, paths []string, cm map[string]Set) 
 	})
 	for _, i := range idx {
 		p, rest := above[i], rests[i]
+		_, capCut := cm[p][capCutElem]
 		for _, e := range s.elemsOf(l.Root, p, cm[p]) {
-			out = s.appendEnclosing(out, Loc{l.Root, p}, e, rest)
+			out = s.appendEnclosing(out, Loc{l.Root, p}, e, rest, capCut)
 		}
 	}
 	for _, h := range here {

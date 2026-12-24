@@ -11,7 +11,10 @@ import (
 // countedCaps are the closures whose /cap: steps count in the depth of a path (-k) as the other steps do, by their
 // capBase: those made in a function of a recursion (inNamedCycle), and those given as an argument to one
 // (givenToRecursion). With a free step, such a closure copies what it captured one level deeper on every turn of the
-// recursion, and the work grows exponentially with the fields and the captured values. What is cut stands for everything below it, and the cut is said (path_limit). nil counts none.
+// recursion, and the work grows exponentially with the fields and the captured values. What is cut is put on the whole
+// of the cell above it and said (path_limit), and the cell is marked (capCutElem): a read of what a closure captured
+// takes what is on the whole of a marked cell, or of a copy of one, so a closure held at the depth keeps what it
+// captured, and more may be reported. nil counts none.
 type countedCaps map[string]struct{}
 
 // counts reports whether the step seg ("cap:<closure>" or "cap:<closure>:<i>") is of a closure of c.
@@ -24,6 +27,18 @@ func (c countedCaps) counts(seg string) bool {
 	}
 	_, ok := c[seg]
 	return ok
+}
+
+// any reports whether a step of the path p is of a closure of c.
+func (c countedCaps) any(p string) bool {
+	for len(c) > 0 && p != "" {
+		seg, end := segAt(p, 0)
+		if strings.HasPrefix(seg, "cap:") && c.counts(seg) {
+			return true
+		}
+		p = p[end:]
+	}
+	return false
 }
 
 // countedCaps is made once from the program alone, so that what is counted does not depend on the order in which the
@@ -79,3 +94,7 @@ func (e *Engine) givenToRecursion() []string {
 	}
 	return ids
 }
+
+// capCutElem is the mark of a cell that a cut of a counted closure's capture was put on (targetOf). It is an element of
+// funcLabel, so it is carried as data is and is never taint or a finding; its origin names no function.
+var capCutElem = Elem{Kind: Real, label: funcLabelID, origin: intern("cut:")}

@@ -148,7 +148,7 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 					rel = p[po:]
 				}
 				for e := range cm[p] {
-					if !isFuncElem(e) {
+					if !isFuncElem(e) || e == capCutElem {
 						continue
 					}
 					sd := funcSeed{i, rel, strings.TrimPrefix(e.Origin(), funcOrigin)}

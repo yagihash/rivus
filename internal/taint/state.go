@@ -379,6 +379,7 @@ type target struct {
 	e        Elem // the element, widened when the cell holds very many symbolic elements of one parameter
 	widened  bool // e was widened
 	capLost  bool // the widening dropped a captured value's part
+	capCut   bool // the cut dropped a counted capture step: the cell is marked (capCutElem)
 }
 
 // targetOf works out where adding e at l would put it. With create the cell and its set are made, as
@@ -399,6 +400,7 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 		e = t.e
 	}
 	t.loc.Path, t.trunc = cut.path, cut.trunc
+	t.capCut = t.trunc && e != capCutElem && len(cut.path) < len(l.Path) && s.eng.countedCaps().any(l.Path[len(cut.path):])
 	if t.trunc && create {
 		s.noteCut(l.Path, t.loc.Path, l.Root, t.e)
 	} else if create && len(s.inCutNames) > 0 && s.dartDeep() {
@@ -476,6 +478,9 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 		s.capMerged = true
 	}
 	at, fullPath := l, l.Path
+	if t.capCut {
+		s.addShared(c, at, capCutElem, w)
+	}
 	l, e, set := t.loc, t.e, t.set
 	if old, ok := set[e]; ok {
 		// The element is already here. If it came with other guards, the
@@ -647,8 +652,9 @@ func (s *state) collectUncached(l Loc, lp string, wild bool) []found {
 		if set == nil {
 			return
 		}
+		_, capCut := set[capCutElem]
 		for _, e := range s.elemsOf(l.Root, p, set) {
-			out = s.appendEnclosing(out, Loc{l.Root, p}, e, l.Path[len(p):])
+			out = s.appendEnclosing(out, Loc{l.Root, p}, e, l.Path[len(p):], capCut)
 		}
 	}
 	if l.Path != "" {

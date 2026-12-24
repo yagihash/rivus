@@ -62,7 +62,7 @@ func (s *state) funcCellCall(ci *sg.Instr) bool {
 func (s *state) funcCellCands(ci *sg.Instr) []string {
 	set := map[string]bool{}
 	for _, f := range s.flatten(s.locs(ci.Args[0])) {
-		if f.E.Kind == Real && f.E.label == funcLabelID {
+		if isFuncElem(f.E) && f.E != capCutElem {
 			set[strings.TrimPrefix(f.E.Origin(), funcOrigin)] = true
 		}
 	}
