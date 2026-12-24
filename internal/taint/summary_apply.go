@@ -492,6 +492,13 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			// The guards are worked out only for a flow that is kept: one
 			// that is not shorter than what is already known is dropped, and
 			// only its label counts.
+			var writer writerCond
+			if sr.Writer != writer {
+				var keep bool
+				if writer, keep = s.writerAtCall(s.eng.sites.ByID[sr.Site], sr.Writer, cc, argv); !keep {
+					continue
+				}
+			}
 			switch x.E.Kind {
 			case Real:
 				if !s.acceptedAt(sr.Accepts, x.E.Label(), sr.Site) {
@@ -499,12 +506,12 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				}
 				// A flow that is not shorter is dropped, unless the guards of
 				// the one kept could differ from it: then they are compared.
-				if rf := s.findings[findingKey{x.E.Origin(), sr.Site}]; rf != nil && rf.steps != nil && stepsLen >= rf.steps.len() && len(rf.guards) == 0 && !(rf.unsure && !unsure) {
+				if rf := s.findings[findingKey{x.E.Origin(), sr.Site}]; rf != nil && rf.steps != nil && stepsLen >= rf.steps.len() && len(rf.guards) == 0 && !(rf.unsure && !unsure) && !(writer.decided && !rf.decided) {
 					rf.labels[x.E.Label()] = true
 					continue
 				}
 			case Param:
-				if old, ok := s.sinkReaches[sinkKey{x.E, sr.Site, field, unsure}]; ok && stepsLen >= old.Steps.len() && len(old.Guards) == 0 {
+				if old, ok := s.sinkReaches[sinkKeyOf(x.E, sr.Site, field, unsure, writer, nil)]; ok && stepsLen >= old.Steps.len() && len(old.Guards) == 0 && old.Writer.covers(writer) {
 					continue
 				}
 			}
@@ -537,10 +544,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			switch x.E.Kind {
 			case Real:
 				if s.acceptedAt(sr.Accepts, x.E.Label(), sr.Site) {
-					s.recordFinding(x.E.Origin(), s.eng.sites.ByID[sr.Site], x.E.Label(), steps, gs, unsure)
+					s.recordFinding(x.E.Origin(), s.eng.sites.ByID[sr.Site], x.E.Label(), steps, gs, unsure, writer.decided)
 				}
 			case Param:
-				s.noteSinkReach(sinkKey{x.E, sr.Site, field, unsure}, &SinkReach{Elem: x.E, Site: sr.Site, Accepts: sr.Accepts, Steps: steps, Guards: gs, Field: field, Unsure: unsure})
+				s.noteSinkReach(sinkKeyOf(x.E, sr.Site, field, unsure, writer, gs), &SinkReach{Elem: x.E, Site: sr.Site, Accepts: sr.Accepts, Steps: steps, Guards: gs, Field: field, Unsure: unsure, Writer: writer})
 			}
 		}
 	}

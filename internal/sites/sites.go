@@ -39,7 +39,8 @@ type Site struct {
 	Snippet     string            `json:"snippet"`
 	LiteralOnly *bool             `json:"literal_only,omitempty"` // L1, sinks only
 	Fingerprint map[string]string `json:"fingerprint"`
-	// NoteOnly is Undecided, as the output says it: data that reaches this sink gives a note, not a finding.
+	// NoteOnly is Undecided, as the output says it: data that reaches this sink gives a note, not a finding, unless a
+	// caller gives the function a value of the type.
 	NoteOnly bool `json:"note_only,omitempty"`
 
 	// IR is where the site is in the neutral IR.
@@ -104,6 +105,10 @@ type Result struct {
 	// unless_arg_entry) and the constant beginning of a URL (fixedhost.go) took away from a call: they are in no finding and no uncertainty, so this is where they show.
 	// A call and a category are counted once per condition, however many symbols name the same call. Sorted.
 	SuppressedByCondition []Suppressed
+	// Canon are the type aliases of the program.
+	Canon ir.TypeCanon
+	// headerKept are the operands of calls that are given a response whose Content-Type keeps a sink off (writerwrap.go).
+	headerKept map[IRInstr]uint64
 }
 
 // Suppressed is how many sinks of one category a kind of condition took away, in the code of one language.

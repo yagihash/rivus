@@ -68,8 +68,8 @@ func summaryText(sum *Summary) (string, int, int) {
 	for _, k := range sum.Sinks {
 		acc := append([]string(nil), k.Accepts...)
 		sort.Strings(acc)
-		sinks = append(sinks, fmt.Sprintf("sink %q %s guards[%s] field=%q unsure=%t accepts[%s] steps[%s]",
-			k.Site, k.Elem.String(), guardsKey(k.Guards), k.Field, k.Unsure, strings.Join(acc, ","), stepsText(k.Steps)))
+		sinks = append(sinks, fmt.Sprintf("sink %q %s guards[%s] field=%q unsure=%t %s accepts[%s] steps[%s]",
+			k.Site, k.Elem.String(), guardsKey(k.Guards), k.Field, k.Unsure, k.Writer, strings.Join(acc, ","), stepsText(k.Steps)))
 	}
 	sort.Strings(sinks)
 	ints := func(name string, v []int) string {

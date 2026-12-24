@@ -1,6 +1,7 @@
 package xsswriter
 
 import (
+	"bufio"
 	"bytes"
 	"crypto/sha256"
 	"fmt"
@@ -62,37 +63,172 @@ func capturedF(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(c, r.FormValue("x"))
 }
 
-// --- made elsewhere: a parameter, a field
+// --- made elsewhere: a parameter, decided by each caller
 
-func write(o io.Writer, s string) { fmt.Fprint(o, s) } // N
+// write is given a response by parameterQ and a file by it too: the finding is for the response only.
+func write(o io.Writer, s string) { fmt.Fprint(o, s) } // F
 
 func parameterQ(w http.ResponseWriter, r *http.Request) {
 	write(w, r.FormValue("x"))
 	write(os.Stderr, r.FormValue("y"))
 }
 
+func twiceQ(w http.ResponseWriter, r *http.Request) { outer(w, r.FormValue("x")) }
+
+func outer(o io.Writer, s string) { inner(o, s) }
+
+func inner(o io.Writer, s string) { fmt.Fprintln(o, s) } // F
+
+func toFile(o io.Writer, s string) { fmt.Fprint(o, s) } // Q: every caller gives a file
+
+func toFileOut(o io.Writer, s string) { toFile(o, s) }
+
+func toFileQ(w http.ResponseWriter, r *http.Request) {
+	toFile(os.Stderr, r.FormValue("x"))
+	var buf bytes.Buffer
+	toFileOut(&buf, r.FormValue("x"))
+}
+
+func toJSON(o io.Writer, s string) { fmt.Fprint(o, s) } // Q: the response is JSON
+
+func toJSONQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	toJSON(w, r.FormValue("x"))
+	toJSON(w, r.FormValue("y"))
+}
+
+type holder struct{ w io.Writer }
+
+// fromField is given a value that nothing shows: the caller says nothing about it.
+func fromField(o io.Writer, s string) { fmt.Fprint(o, s) } // N
+
+// holder.w is stored in two places, so that h.w is not decided.
+func fromFieldQ(w http.ResponseWriter, r *http.Request, h *holder) {
+	h2 := &holder{w: w}
+	h2.w = os.Stderr
+	fromField(h.w, r.FormValue("x"))
+}
+
+// --- a wrapper of the response that the type does not show: the write may reach it, so the note stays
+
+type recorder struct {
+	http.ResponseWriter
+	n int
+}
+
+func viaRecorder(o io.Writer, s string) { fmt.Fprint(o, s) } // N
+
+func recorderQ(w http.ResponseWriter, r *http.Request) {
+	viaRecorder(&recorder{ResponseWriter: w}, r.FormValue("x"))
+}
+
+func viaBuffered(o io.Writer, s string) { fmt.Fprint(o, s) } // N
+
+func bufferedQ(w http.ResponseWriter, r *http.Request) {
+	bw := bufio.NewWriter(w)
+	viaBuffered(bw, r.FormValue("x"))
+	bw.Flush()
+}
+
+// --- one sink that two parameters decide: a response given for either of them is enough, and a caller that gives none
+// (named neither...) is not a source of a finding
+
+func mergedFirst(o, p io.Writer, s string, first bool) { // F
+	c := p
+	if first {
+		c = o
+	}
+	fmt.Fprint(c, s)
+}
+
+func mergedSecond(o, p io.Writer, s string, first bool) { // F
+	c := p
+	if first {
+		c = o
+	}
+	fmt.Fprint(c, s)
+}
+
+func mergedNone(o, p io.Writer, s string, first bool) { // Q
+	c := p
+	if first {
+		c = o
+	}
+	fmt.Fprint(c, s)
+}
+
+func bothFirst(o, p io.Writer, s string) { // F
+	fmt.Fprint(o, s)
+	fmt.Fprint(p, s)
+}
+
+func bothSecond(o, p io.Writer, s string) { // F
+	fmt.Fprint(o, s)
+	fmt.Fprint(p, s)
+}
+
+func bothNone(o, p io.Writer, s string) { // Q
+	fmt.Fprint(o, s)
+	fmt.Fprint(p, s)
+}
+
+func firstQ(w http.ResponseWriter, r *http.Request) {
+	mergedFirst(w, os.Stderr, r.FormValue("x"), true)
+	bothFirst(w, os.Stderr, r.FormValue("x"))
+}
+
+func secondQ(w http.ResponseWriter, r *http.Request) {
+	mergedSecond(os.Stderr, w, r.FormValue("x"), false)
+	bothSecond(os.Stderr, w, r.FormValue("x"))
+}
+
+func neitherQ(w http.ResponseWriter, r *http.Request) {
+	s := r.FormValue("x")
+	mergedFirst(os.Stderr, os.Stdout, s, true)
+	mergedSecond(os.Stderr, os.Stdout, s, true)
+	mergedNone(os.Stderr, os.Stdout, s, true)
+	bothFirst(os.Stderr, os.Stdout, s)
+	bothSecond(os.Stderr, os.Stdout, s)
+	bothNone(os.Stderr, os.Stdout, s)
+}
+
+// --- made elsewhere: a field. It is a response where the program stores into it in one place, and that is one
+
 type page struct{ out io.Writer }
 
-func (p *page) lineN(s string) { fmt.Fprintln(p.out, s) }
+func (p *page) lineF(s string) { fmt.Fprintln(p.out, s) } // F
 
 func methodQ(w http.ResponseWriter, r *http.Request) {
 	p := &page{out: w}
-	p.lineN(r.FormValue("x"))
+	p.lineF(r.FormValue("x"))
 }
 
-func fieldN(w http.ResponseWriter, r *http.Request) {
-	p := page{out: w}
+type shared struct{ out io.Writer }
+
+func (p shared) printN(s string) { fmt.Fprint(p.out, s) } // N: stored in two places
+
+func sharedQ(w http.ResponseWriter, r *http.Request) {
+	p := shared{out: w}
+	p.printN(r.FormValue("x"))
+	q := shared{out: os.Stderr}
+	q.printN(r.FormValue("y"))
+}
+
+type report struct{ out io.Writer }
+
+func fieldF(w http.ResponseWriter, r *http.Request) {
+	p := report{out: w}
 	fmt.Fprint(p.out, r.FormValue("x"))
 }
 
-func assertedN(o any, s string) {
+func assertedF(o any, s string) {
 	if out, ok := o.(io.Writer); ok {
 		fmt.Fprint(out, s)
 	}
 }
 
 func anyQ(w http.ResponseWriter, r *http.Request) {
-	assertedN(w, r.FormValue("x"))
+	assertedF(w, r.FormValue("x"))
 }
 
 // --- not a response

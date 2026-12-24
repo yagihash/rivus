@@ -56,6 +56,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 	}
 	res.ProjectRoot = ir.ProjectRootOf(irsrc)
 	canon := prog.CanonType()
+	res.Canon = canon
 	known := namedKnown(irsrc, rules)
 	entries := newEntryEnv(irsrc, rules)
 	// the field rules by the type behind its aliases
@@ -313,6 +314,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 		}
 		return a.ID < b.ID
 	})
+	res.keepHeaders(irsrc, entries)
 	res.SuppressedByCondition = entries.suppressedCounts()
 	return res
 }

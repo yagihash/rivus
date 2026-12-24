@@ -7,11 +7,12 @@ import (
 )
 
 // undecidedSinkNotes takes out of the flows that reach a sink those of the sites that are not known to be one (the type
-// of an argument is decided elsewhere), and says each such place once, as a note.
+// of an argument is decided elsewhere, and no caller was seen to give one: writercond.go), and says each such place
+// once, as a note.
 func (e *Engine) undecidedSinkNotes(flows map[findingKey]*rawFinding) []*Uncertainty {
 	seen := map[string]*Uncertainty{}
 	for k, rf := range flows {
-		if rf.site == nil || !rf.site.Undecided() {
+		if rf.site == nil || !rf.site.Undecided() || rf.decided {
 			continue
 		}
 		delete(flows, k)

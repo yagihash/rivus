@@ -646,25 +646,12 @@ func orUnknown(s string) string {
 
 // pointeeOfInterface is where a pointer that was converted to an interface
 // (json.Unmarshal(b, &x): the argument is any(&x)) points: a model that writes
-// to the argument writes to what the pointer refers to.
+// to the argument writes to what the pointer refers to. An interface variable that
+// holds a pointer of its own in each branch points to what all of them point to.
 func (s *state) pointeeOfInterface(v *sg.Value) []Loc {
 	var out []Loc
-	for i := 0; i < 4 && v != nil && v.Kind == sg.KResult && v.Instr != nil; i++ {
-		in := v.Instr
-		if in.Op != ir.OpConvert || in.IR == nil || len(in.Args) != 1 {
-			break
-		}
-		switch in.IR.Operator {
-		case "make_interface":
-			if pointerLike(in.Args[0]) {
-				out = append(out, s.writeLocs(in.Args[0])...)
-			}
-			return out
-		case "change_interface":
-			v = in.Args[0]
-		default:
-			return out
-		}
+	for _, p := range ifacePointers(v) {
+		out = append(out, s.writeLocs(p)...)
 	}
 	return out
 }
