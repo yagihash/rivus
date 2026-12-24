@@ -448,6 +448,9 @@ func (sum *Summary) signature() string {
 		x.Add(guardsKey(k.Guards))
 		x.Add(k.Field)
 		x.AddBool(k.Unsure)
+		if k.Writer != (writerCond{}) {
+			x.Add(k.Writer.String())
+		}
 	}
 	for _, i := range sum.Opaque {
 		x.Add("opaque")

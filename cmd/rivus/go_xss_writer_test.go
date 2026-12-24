@@ -9,10 +9,10 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// A write to an io.Writer that is made of a response in the function is an xss sink; where the writer is made elsewhere
-// and may be a response, a note says so instead; a writer that is not a response has neither. A response whose
-// Content-Type is not HTML has no finding either, and when the writer may also be a value made elsewhere the finding
-// stays with a note (testdata/go/cases/xsswriter).
+// A write to an io.Writer that is made of a response in the function, or that a caller gives a response to, is an xss
+// sink; where nothing shows whether it is a response, a note says so instead; a writer that is not a response has
+// neither. A response whose Content-Type is not HTML has no finding either, and when the writer may also be a value made
+// elsewhere the finding stays with a note (testdata/go/cases/xsswriter).
 func TestGoXSSWriter(t *testing.T) {
 	t.Parallel()
 	src, err := os.ReadFile("../../testdata/go/cases/xsswriter/app.go")
@@ -24,8 +24,13 @@ func TestGoXSSWriter(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(?m)^func (?:\([^)]*\) )?(\w+[FNQM])\(`).FindAllStringSubmatch(string(src), -1) {
 		want[m[1]] = m[1][len(m[1])-1:]
 	}
-	want["write"] = "N"
-	if len(want) != 33 {
+	// the helpers whose name does not say what is expected of them
+	for fn, w := range map[string]string{"write": "F", "inner": "F", "toFile": "Q", "toJSON": "Q", "fromField": "N",
+		"viaRecorder": "N", "viaBuffered": "N",
+		"mergedFirst": "F", "mergedSecond": "F", "mergedNone": "Q", "bothFirst": "F", "bothSecond": "F", "bothNone": "Q"} {
+		want[fn] = w
+	}
+	if len(want) != 56 {
 		t.Fatalf("read %d functions of the fixture", len(want))
 	}
 	var rep report.Report
@@ -44,6 +49,18 @@ func TestGoXSSWriter(t *testing.T) {
 				if strings.Contains(u.Detail, "made elsewhere: the Content-Type") {
 					unread[name(f.Sink.Func)] = true
 				}
+			}
+		}
+	}
+	// the value of a caller that gives no response is in no finding
+	for _, f := range rep.Findings {
+		froms := []string{f.Source.Func}
+		for _, o := range f.OtherSources {
+			froms = append(froms, o.Func)
+		}
+		for _, from := range froms {
+			if f.Category == "xss" && name(from) == "neitherQ" {
+				t.Errorf("a finding in %s has a source in neitherQ", f.Sink.Func)
 			}
 		}
 	}

@@ -36,6 +36,9 @@ type entryEnv struct {
 	carriers map[string]map[string]bool
 	// origins are where the values come from in the function that the last argType was asked about.
 	origins *originGraph
+	// stores are the stores into the fields of the program, and fields what was read of them (writerwrap.go).
+	stores map[fieldOf]*fieldStores
+	fields map[string]bool
 	// suppressed are the calls whose sink a condition took away, once for each call, category and condition.
 	suppressed map[suppressedAt]struct{}
 }
