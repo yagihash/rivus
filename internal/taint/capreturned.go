@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"slices"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -14,13 +16,14 @@ import (
 // Only the calls that may call such a closure read them (capReads). A closure that is stored (in a struct, a slice or a
 // variable of a package) before it is returned, and a value made from a parameter (the result of a call, a composite
 // value), are not carried. Nor is anything of a function of a recursion (inNamedCycle), which would wrap what it is given
-// once more on every turn.
+// once more on every turn. A call of a closure that carries some of its values and depends on one it does not is still
+// said to be capture_unbound (usesUncarried).
 
 // returnedCaps are the closures of the Go dependencies that carry a captured value: by the make_closure, which of its
-// values, and the IDs of the closures.
+// values, and by the ID of each such closure, the parameters (after the declared ones) that stand for the values it does not carry.
 type returnedCaps struct {
 	makes    map[*sg.Instr][]bool
-	closures map[string]bool
+	closures map[string][]int
 }
 
 // inGoDep says whether this function is of a Go dependency that is not the standard library.
@@ -35,13 +38,46 @@ func isGoDepFunc(id string) bool {
 // capReads says whether a call in this function that may call the closure fn reads what the called value carries of
 // what fn captured.
 func (s *state) capReads(fn *sg.Func) bool {
-	return s.capCellsOn() || s.inGoDep() && s.eng.returnedCaps().closures[fn.ID]
+	if s.capCellsOn() {
+		return true
+	}
+	if !s.inGoDep() {
+		return false
+	}
+	_, ok := s.eng.returnedCaps().closures[fn.ID]
+	return ok
+}
+
+// usesUncarried reports whether what the summary of the closure fn says depends on a value that fn captured and its value
+// does not carry, when it carries others: a call that binds what is carried finds the value bound (capUnbound), and only
+// this says that a flow is not followed.
+func (e *Engine) usesUncarried(sum *Summary, fn *sg.Func) bool {
+	uncarried := e.returnedCaps().closures[fn.ID]
+	if len(uncarried) == 0 {
+		return false
+	}
+	for _, o := range sum.Outputs {
+		if o.Kind == OutParam && slices.Contains(uncarried, o.Index) {
+			return true
+		}
+		for _, oe := range o.Elems {
+			if oe.E.Kind == Param && slices.Contains(uncarried, int(oe.E.Param)) {
+				return true
+			}
+		}
+	}
+	for _, sk := range sum.Sinks {
+		if sk.Elem.Kind == Param && slices.Contains(uncarried, int(sk.Elem.Param)) {
+			return true
+		}
+	}
+	return false
 }
 
 // returnedCaps is made once, from the form of the program alone.
 func (e *Engine) returnedCaps() *returnedCaps {
 	e.returnedOnce.Do(func() {
-		r := &returnedCaps{makes: map[*sg.Instr][]bool{}, closures: map[string]bool{}}
+		r := &returnedCaps{makes: map[*sg.Instr][]bool{}, closures: map[string][]int{}}
 		for _, f := range e.prog.Funcs {
 			if e.prog.HasEnv || !f.Dep || !isGoDepFunc(f.ID) {
 				continue
@@ -55,7 +91,8 @@ func (e *Engine) returnedCaps() *returnedCaps {
 					if use == nil {
 						use = useIndexOf(f)
 					}
-					if !isOption(e.prog.ByID[string(in.IR.Func)]) || !isReturned(use, in.Dsts[0]) || e.inNamedCycle(f) {
+					fn := e.prog.ByID[string(in.IR.Func)]
+					if !isOption(fn) || !isReturned(use, in.Dsts[0]) || e.inNamedCycle(f) {
 						continue
 					}
 					carried, any := make([]bool, len(in.Args)), false
@@ -65,7 +102,13 @@ func (e *Engine) returnedCaps() *returnedCaps {
 					}
 					if any {
 						r.makes[in] = carried
-						r.closures[string(in.IR.Func)] = true
+						uncarried := r.closures[fn.ID]
+						for i, c := range carried {
+							if !c {
+								uncarried = append(uncarried, len(fn.Params)+i)
+							}
+						}
+						r.closures[fn.ID] = uncarried
 					}
 				}
 			}

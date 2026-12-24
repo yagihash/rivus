@@ -127,3 +127,87 @@ func main() {
 		}
 	}
 }
+
+// An option that carries one of the values it captured (a parameter) and not another (made from a parameter): the flow of
+// the second is not followed, and a call that binds the first still says capture_unbound. The control captures parameters
+// only: both are followed, with no note.
+func TestOptionClosurePartlyCarriedGo(t *testing.T) {
+	root := t.TempDir()
+	third, app := filepath.Join(root, "third"), filepath.Join(root, "app")
+	write(t, filepath.Join(third, "go.mod"), "module example.com/third\n\ngo 1.21\n")
+	write(t, filepath.Join(third, "third.go"), `package third
+
+type Cfg struct{ W, V string }
+
+type P func(*Cfg)
+
+func WithMade(k, s string) P {
+	t := s + "x"
+	return func(c *Cfg) { c.W = k; c.V = t }
+}
+
+func WithBoth(k, s string) P { return func(c *Cfg) { c.W = k; c.V = s } }
+`)
+	write(t, filepath.Join(app, "go.mod"), "module example.com/app\n\ngo 1.21\n\nrequire example.com/third v0.0.0\n\nreplace example.com/third => ../third\n")
+	write(t, filepath.Join(app, "main.go"), `package main
+
+import (
+	"net/http"
+	"os/exec"
+
+	"example.com/third"
+)
+
+func partly(w http.ResponseWriter, r *http.Request) {
+	var c third.Cfg
+	o := third.WithMade(r.Host, r.FormValue("a"))
+	o(&c)
+	exec.Command("sh", "-c", c.V)
+}
+
+func whole(w http.ResponseWriter, r *http.Request) {
+	var c third.Cfg
+	o := third.WithBoth(r.Host, r.FormValue("a"))
+	o(&c)
+	exec.Command("sh", "-c", c.V)
+}
+
+func main() {
+	http.HandleFunc("/p", partly)
+	http.HandleFunc("/w", whole)
+}
+`)
+	out := runIn(t, binary, app, nil, "analyze", "-dep-dir", "../third", "./...")
+	var r struct {
+		Findings []struct {
+			Sink struct {
+				Func string `json:"func"`
+			} `json:"sink"`
+		} `json:"findings"`
+		Uncertain []struct {
+			Detail string `json:"detail"`
+			Func   string `json:"func"`
+		} `json:"uncertainties"`
+	}
+	if err := json.Unmarshal(out, &r); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	noted := map[string]bool{}
+	for _, u := range r.Uncertain {
+		if strings.HasPrefix(u.Detail, "capture_unbound") {
+			noted[u.Func[strings.LastIndex(u.Func, ".")+1:]] = true
+		}
+	}
+	if !noted["WithMade"] {
+		t.Errorf("no capture_unbound on the option that carries only one of its values:\n%s", out)
+	}
+	if noted["WithBoth"] {
+		t.Errorf("capture_unbound on the option that carries all its values:\n%s", out)
+	}
+	for _, f := range r.Findings {
+		if strings.HasSuffix(f.Sink.Func, ".whole") {
+			return
+		}
+	}
+	t.Errorf("whole is not reported:\n%s", out)
+}

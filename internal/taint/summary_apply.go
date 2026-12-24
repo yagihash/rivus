@@ -39,7 +39,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			// (capcells.go); a value that carries none of them is said at the end of the function (unboundCaptures)
 			bindings = s.capBindings(cc, fn, called)
 			argv = append(argv, bindings...)
-			if !s.inGoDep() && s.eng.usesCaptures(sum, len(fn.Params)) {
+			switch {
+			case s.eng.usesUncarried(sum, fn):
+				s.noteUncarried(cc, fn)
+			case !s.inGoDep() && s.eng.usesCaptures(sum, len(fn.Params)):
 				s.pendCapUnbound(cc, fn, bindings)
 			}
 		}
