@@ -31,13 +31,19 @@ import (
 
 var last string
 
-type Span struct{ Op, Description string }
+type Span struct {
+	Op, Description string
+	Tags            map[string]string
+	Data            map[string]any
+}
 
 type SpanOption func(*Span)
 
 func StartSpan(ctx context.Context, op string, o ...SpanOption) *Span { return &Span{} }
 func (s *Span) Context() context.Context                             { return context.Background() }
 func (s *Span) ToBaggage() string                                    { return "" }
+func (s *Span) SetTag(k, v string)                                   {}
+func (s *Span) SetData(k string, v any)                              {}
 func WithDescription(d string) SpanOption                            { return func(s *Span) { s.Description = d } }
 func ContinueFromRequest(r *http.Request) SpanOption                 { return func(s *Span) {} }
 
@@ -46,6 +52,10 @@ type Request struct{ URL string }
 func NewRequest(r *http.Request) *Request { return &Request{} }
 
 type Scope struct{}
+
+func NewScope() *Scope            { return &Scope{} }
+func (s *Scope) SetSpan(p *Span)  {}
+func (s *Scope) GetSpan() *Span   { return &Span{} }
 
 func (s *Scope) SetTag(k, v string)    { last = v }
 func WithScope(f func(s *Scope))       {}
@@ -56,7 +66,23 @@ func WithMonitor(slug string, c *int, f func() error) error { return nil }
 
 type Event struct{ Message string }
 
-type ClientOptions struct{ BeforeSend func(e *Event) *Event }
+type ClientOptions struct {
+	BeforeSend func(e *Event) *Event
+	Release    string
+}
+
+type Client struct{}
+
+func NewClient(o ClientOptions) (*Client, error) { return &Client{}, nil }
+func (c *Client) Options() ClientOptions         { return ClientOptions{} }
+func (c *Client) SetSDKIdentifier(id string)     {}
+func (c *Client) GetSDKIdentifier() string       { return "" }
+
+type Hub struct{}
+
+func NewHub(c *Client, s *Scope) *Hub  { return &Hub{} }
+func (h *Hub) Client() *Client         { return &Client{} }
+func (h *Hub) BindClient(c *Client)    {}
 
 func Init(o ClientOptions) error { return nil }
 `,
@@ -81,6 +107,46 @@ func TestSentryReplacementPack(t *testing.T) {
 	` + sentry,
 			body: `		span := sentry.StartSpan(context.WithValue(r.Context(), "k", q), "op")
 		exec.Command(span.Context().Value("k").(string)).Run()`,
+			rows: true,
+		},
+		{
+			name: "a scope gives back its span",
+			imports: `"context"
+	` + sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetSpan(sentry.StartSpan(context.WithValue(r.Context(), "k", q), "op"))
+		exec.Command(sc.GetSpan().Context().Value("k").(string)).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a client gives back its options",
+			imports: sentry,
+			body: `		c, _ := sentry.NewClient(sentry.ClientOptions{Release: q})
+		exec.Command(c.Options().Release).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a hub gives back its client",
+			imports: sentry,
+			body: `		c, _ := sentry.NewClient(sentry.ClientOptions{Release: q})
+		exec.Command(sentry.NewHub(c, sentry.NewScope()).Client().Options().Release).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a client bound to a hub comes back",
+			imports: sentry,
+			body: `		c, _ := sentry.NewClient(sentry.ClientOptions{Release: q})
+		h := sentry.NewHub(nil, sentry.NewScope())
+		h.BindClient(c)
+		exec.Command(h.Client().Options().Release).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a client gives back its SDK identifier",
+			imports: sentry,
+			body: `		c, _ := sentry.NewClient(sentry.ClientOptions{})
+		c.SetSDKIdentifier(q)
+		exec.Command(c.GetSDKIdentifier()).Run()`,
 			rows: true,
 		},
 		{
@@ -154,6 +220,22 @@ func TestSentryReplacementPack(t *testing.T) {
 	` + sentry,
 			body: `		s := sentry.StartSpan(context.Background(), q)
 		exec.Command(s.Op).Run()`,
+		},
+		{
+			name: "a tag of a span read back from its field",
+			imports: `"context"
+	` + sentry,
+			body: `		s := sentry.StartSpan(context.Background(), "op")
+		s.SetTag("k", q)
+		exec.Command(s.Tags["k"]).Run()`,
+		},
+		{
+			name: "the data of a span read back from its field",
+			imports: `"context"
+	` + sentry,
+			body: `		s := sentry.StartSpan(context.Background(), "op")
+		s.SetData("k", q)
+		exec.Command(s.Data["k"].(string)).Run()`,
 		},
 		{
 			name: "the description of an option read back from the span",

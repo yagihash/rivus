@@ -8,6 +8,10 @@
 #
 # How the rows were decided:
 #   - what is only sent (Capture*, Scope.Set*, breadcrumbs, logs, metrics) and the set-up is pure;
+#   - what a getter gives back is carried: the span of a scope, the client of a hub, the options and the SDK identifier of a
+#     client;
+#   - Span.SetTag and Span.SetData are pure too, although Span.Tags and Span.Data hold what is given: a program that reads them
+#     back misses that path silently. Carried to the span, it would taint what is read from its Context;
 #   - the context keeps its flow through StartSpan, StartTransaction, Span.Context, NewLogger and the hub on a context;
 #   - the operation, the name and the options of a span are not carried. A program that reads them back from the fields of
 #     Span misses that path; carried, a query given as the description would taint every context after it. The baggage that a
@@ -239,9 +243,9 @@ propagators:
     origin: human
     rationale: "what is given goes to Sentry; nothing of it comes back"
   - symbol: (*github.com/getsentry/sentry-go.Scope).SetSpan
-    pure: true
+    flows: [{from: arg0, to: recv}]
     origin: human
-    rationale: "what is given goes to Sentry; nothing of it comes back"
+    rationale: "the scope keeps the span (arg0), which GetSpan gives back"
   - symbol: (*github.com/getsentry/sentry-go.Scope).Clear
     pure: true
     origin: human
@@ -303,9 +307,9 @@ propagators:
     origin: human
     rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
   - symbol: (*github.com/getsentry/sentry-go.Hub).BindClient
-    pure: true
+    flows: [{from: arg0, to: recv}]
     origin: human
-    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+    rationale: "the hub keeps the client (arg0), which Client gives back"
   - symbol: github.com/getsentry/sentry-go.NewHub
     flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
@@ -327,9 +331,9 @@ propagators:
     origin: human
     rationale: "what the receiver holds (its span may hold the context and the baggage of a request)"
   - symbol: (*github.com/getsentry/sentry-go.Hub).Client
-    pure: true
+    flows: [{from: recv, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the client that the hub was made with or that was bound to it"
   - symbol: github.com/getsentry/sentry-go.WithScope
     pure: true
     calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
@@ -377,9 +381,9 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: github.com/getsentry/sentry-go.NewClient
-    pure: true
+    flows: [{from: arg0, to: result0}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "a client of the options (arg0), which Options gives back"
   - symbol: github.com/getsentry/sentry-go.NewNoopClient
     pure: true
     origin: human
@@ -413,17 +417,17 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: (*github.com/getsentry/sentry-go.Client).Options
-    pure: true
+    flows: [{from: recv, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the options that the client was made with"
   - symbol: (*github.com/getsentry/sentry-go.Client).SetSDKIdentifier
-    pure: true
+    flows: [{from: arg0, to: recv}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the client keeps the identifier (arg0), which GetSDKIdentifier gives back"
   - symbol: (*github.com/getsentry/sentry-go.Client).GetSDKIdentifier
-    pure: true
+    flows: [{from: recv, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the identifier set on the client"
   - symbol: github.com/getsentry/sentry-go.SetHubOnContext
     flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
@@ -471,11 +475,11 @@ propagators:
   - symbol: (*github.com/getsentry/sentry-go.Span).SetTag
     pure: true
     origin: human
-    rationale: "what is given goes to Sentry; nothing of it comes back"
+    rationale: "kept in Span.Tags; not carried, or every context of the span would carry it: reading the field back is missed"
   - symbol: (*github.com/getsentry/sentry-go.Span).SetData
     pure: true
     origin: human
-    rationale: "what is given goes to Sentry; nothing of it comes back"
+    rationale: "kept in Span.Data; not carried, or every context of the span would carry it: reading the field back is missed"
   - symbol: (*github.com/getsentry/sentry-go.Span).SetContext
     pure: true
     origin: human
