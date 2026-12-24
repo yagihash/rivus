@@ -180,8 +180,7 @@ type state struct {
 	capAliasGen  int
 	capTargetsOf map[string]capTargetList
 	// unfilled: the sink reads of a callee that no cell of the caller could carry (unfilled.go)
-	unfilled     []unfilledRead
-	unfilledSeen map[unfilledRead]bool // the reads that unfilled holds
+	unfilled unfilledList
 	// unfilledLeft: the ones that nothing filled (said, and the reason to seed the results: resultseed.go); resultSeeds: what is seeded
 	unfilledLeft []unfilledRead
 	resultSeeds  []resultSeed
