@@ -218,6 +218,9 @@ type Engine struct {
 	// returned are the closures of Go dependencies that carry what they captured (capreturned.go).
 	returnedOnce sync.Once
 	returned     *returnedCaps
+	// dropped are the parameters of the functions of the Go dependencies whose values a closure does not carry (capdropped.go)
+	droppedOnce sync.Once
+	dropped     map[string]uint64
 
 	// makers says where each closure is made (the function and the place): made once, when first asked.
 	makersOnce sync.Once
