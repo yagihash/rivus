@@ -156,11 +156,15 @@ func TestPrecedence(t *testing.T) {
 func layer(t *testing.T, files codeCase, o Options) (*Layered, *Set, error) {
 	t.Helper()
 	list := files.files()
-	set, err := Load(list)
-	var got *Layered
-	if err == nil {
-		got = set.Layer(o)
+	load := func() (*Layered, *Set, error) {
+		set, err := Load(list)
+		if err != nil {
+			return nil, nil, err
+		}
+		l, err := set.Layer(o)
+		return l, set, err
 	}
+	got, set, err := load()
 	rnd := rand.New(rand.NewPCG(1, 2))
 	for i := range 20 {
 		if i == 0 {
@@ -168,11 +172,11 @@ func layer(t *testing.T, files codeCase, o Options) (*Layered, *Set, error) {
 		} else {
 			rnd.Shuffle(len(list), func(a, b int) { list[a], list[b] = list[b], list[a] })
 		}
-		again, err2 := Load(list)
+		again, _, err2 := load()
 		if (err == nil) != (err2 == nil) {
-			t.Fatalf("Load in another order: %v, at first %v", err2, err)
+			t.Fatalf("in another order: %v, at first %v", err2, err)
 		}
-		if err == nil && !reflect.DeepEqual(again.Layer(o), got) {
+		if !reflect.DeepEqual(again, got) {
 			t.Fatal("the order of loading changes the result")
 		}
 	}

@@ -53,7 +53,7 @@ func TestDeterministicOnlyLeavesOutLLMRows(t *testing.T) {
 
 func TestCancelThatTakesNoBundledRowIsListed(t *testing.T) {
 	l := layered(t, codeCase{"m.yaml", ownRow, "n.yaml", cancelF}, Options{})
-	if len(l.Rows) != 1 || len(l.Cancelled) != 0 || len(l.Unused) != 1 || l.Unused[0].Why != NoBundledRow {
+	if len(l.Rows) != 1 || len(l.Added) != 1 || len(l.Cancelled) != 0 || len(l.Unused) != 1 || l.Unused[0].Why != NoBundledRow {
 		t.Errorf("rows %+v, cancelled %+v, unused %+v", l.Rows, l.Cancelled, l.Unused)
 	}
 }
@@ -103,5 +103,43 @@ func TestBodiesSettings(t *testing.T) {
 		if got := ask(c.o, c.fn); got != c.want {
 			t.Errorf("%+v %s: %+v, want %+v", c.o, c.fn, got, c.want)
 		}
+	}
+}
+
+// Load looks at every item of the files. What a flag then leaves out can have been what kept two other items apart.
+func TestItemsLeftOutByAFlag(t *testing.T) {
+	const (
+		rulesOwn   = "rules:\n- cancel: sql\n- rule: sql\n  pairs: [{pair: own, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}]\n"
+		toOwn      = "rules:\n- extend: sql\n  add: {to_pair: {own: {used_as: [{label: sql.statement}]}}}\n"
+		morePairs  = "rules:\n- extend: sql\n  add: {pairs: [{pair: input, value_from: [{label: cli.stdin}], used_as: [{label: file.path}]}]}\n"
+		sqlOwn     = "rules:\n- rule: sql\n  pairs: [{pair: own, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}]\n"
+		cancelSQL  = "rules:\n- cancel: sql\n"
+		noneRow    = head + "entries:\n- function: a.F\n  moves: none\n"
+		extendFlow = userHead + "entries:\n- extend: a.F\n  add: {moves: [{from: arg0, to: result0}]}\n"
+	)
+	for _, c := range []struct {
+		name  string
+		files codeCase
+		out   string // the file that a flag leaves out
+		code  Code   // the clash, or ""
+	}{
+		{"a pair of a rule left out", codeCase{"bundled-rules.yaml", baseRule, "a.yaml", rulesOwn, "b.yaml", toOwn}, "a.yaml", ""},
+		{"a row left out under a cancel and an extend", codeCase{"bundled.yaml", bundledRow, "a.yaml", ownRow, "b.yaml", cancelF, "c.yaml", extendF}, "a.yaml", ""},
+		{"a pair that the bundled rule has too", codeCase{"bundled-rules.yaml", baseRule, "a.yaml", rulesOwn, "b.yaml", morePairs}, "a.yaml", CodeDuplicatePair},
+		{"a row that hid `moves: none`", codeCase{"bundled.yaml", noneRow, "a.yaml", ownRow + "  moves: [{from: arg1, to: result0}]\n", "b.yaml", extendFlow}, "a.yaml", CodeMovesConflict},
+		{"a cancel of a rule", codeCase{"bundled-rules.yaml", baseRule, "a.yaml", cancelSQL, "b.yaml", sqlOwn}, "a.yaml", CodeDuplicateRule},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			layered(t, c.files, Options{}) // all of it goes together
+			o := Options{Excluded: []string{c.out}}
+			if c.code != "" {
+				wantCode(t, c.files, o, string(c.code))
+				return
+			}
+			l := layered(t, c.files, o)
+			if len(l.Unused) == 0 || slices.ContainsFunc(l.Unused, func(u Unused) bool { return u.Why != ExcludedByFlag }) {
+				t.Errorf("unused = %+v", l.Unused)
+			}
+		})
 	}
 }

@@ -4,6 +4,8 @@
 A *row* is one entry for one function (or type, field, variable) in a model, or one rule.
 `bodies` settings are not part of a row: replacing a row does not change them.
 Order of loading never changes the result.
+A flag that leaves a file or a row out can bring together two items that a `cancel` or a row of yours kept apart:
+that is the same error as without the flag. An `extend` whose target or pair only a flag took away is unused, not an error.
 
 ## Outcomes
 

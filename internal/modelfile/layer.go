@@ -30,6 +30,7 @@ type Layered struct {
 
 	bodies  map[bodyKey]BodySetting
 	options Options
+	clashes checker // between the items that the flags leave
 }
 
 // Why a file or an entry was not used.
@@ -121,8 +122,10 @@ type LayeredPair struct {
 // Hiding are the checks that keep the rule from reporting, written and reserved.
 func (r *LayeredRule) Hiding() []Hiding { return HidingChecks(r.NotReported, r.AlsoReport) }
 
-// Layer puts the files of a Set together. The set has to be one that Load accepted.
-func (s *Set) Layer(o Options) *Layered {
+// Layer puts the files of a Set together. The set has to be one that Load accepted. Load looks at every item, so the
+// items that the flags leave can still clash, for want of the `cancel` or the row that kept two apart: the error is then
+// an Errors. An `extend` or `cancel` whose target or pair a flag took away is not an error but unused.
+func (s *Set) Layer(o Options) (*Layered, error) {
 	l := &Layered{options: o, bodies: map[bodyKey]BodySetting{}}
 	models := slices.SortedFunc(slices.Values(s.Models), func(a, b *Model) int { return strings.Compare(a.File, b.File) })
 	rules := slices.SortedFunc(slices.Values(s.Rules), func(a, b *RuleFile) int { return strings.Compare(a.File, b.File) })
@@ -181,8 +184,14 @@ func (s *Set) Layer(o Options) *Layered {
 	slices.SortFunc(l.Files, func(a, b LoadedFile) int { return strings.Compare(a.Name, b.Name) })
 	l.layerRows(rows)
 	l.layerRules(ruleEntries)
+	if errs := l.clashes.errs; len(errs) > 0 {
+		slices.SortFunc(errs, func(a, b *Error) int {
+			return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), strings.Compare(a.What, b.What))
+		})
+		return nil, errs
+	}
 	l.sort()
-	return l
+	return l, nil
 }
 
 // entry is one item of a file, with what the layering needs to know of the file.
@@ -276,7 +285,7 @@ func record[E interface{ line() int }](l *Layered, t ChangeTarget, g *group[E]) 
 			}
 		}
 	}
-	if len(g.user) > 0 && len(g.cancels) == 0 && len(g.bundled) == 0 {
+	if len(g.user) > 0 && len(g.bundled) == 0 {
 		l.Added = append(l.Added, Change{t, refs(g.user)})
 	}
 	if len(g.base()) == 0 {
@@ -367,6 +376,7 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 			}
 			row.Parts = append(row.Parts, p)
 		}
+		l.checkMoves(row)
 		l.Rows = append(l.Rows, row)
 		if len(g.user) > 0 && len(g.cancels) == 0 && len(g.bundled) > 0 {
 			o := Override{ChangeTarget: k.ChangeTarget}
@@ -383,6 +393,18 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 				}
 			}
 			l.Overridden = append(l.Overridden, o)
+		}
+	}
+}
+
+// checkMoves finds a row that says both `moves: none` and flows.
+func (l *Layered) checkMoves(row *Row) {
+	none, flows := false, false
+	for _, p := range row.Parts {
+		none, flows = none || p.Moves.None, flows || len(p.Moves.Flows) > 0
+		if none && flows {
+			l.clashes.movesConflict(p.File, p.Moves.Line)
+			return
 		}
 	}
 }
@@ -432,6 +454,11 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 	}
 	for id, g := range groups {
 		t := ChangeTarget{Name: id}
+		if len(g.user) > 0 && len(g.bundled) > 0 && len(g.cancels) == 0 {
+			l.clashes.duplicateRule(g.user[0].file, g.user[0].e.line(), id)
+			continue
+		}
+		l.dropLostPairs(t, g)
 		extends := record(l, t, g)
 		base := g.base()
 		if len(base) == 0 {
@@ -452,7 +479,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 			out.From = append(out.From, x.ref())
 			redundant := func(fact string) { l.Redundant = append(l.Redundant, Redundant{t, x.ref(), fact}) }
 			for _, p := range e.ToPair {
-				// Load has checked that the rule has the pair.
+				// dropLostPairs has left the extends whose pairs the rule has.
 				i := slices.IndexFunc(out.Pairs, func(q LayeredPair) bool { return q.Name == p.Name })
 				j := slices.IndexFunc(rule.Pairs, func(q Pair) bool { return q.Name == p.Name })
 				for _, label := range p.From.Labels {
@@ -468,6 +495,10 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 				out.Pairs[i].add(p)
 			}
 			for _, p := range e.Pairs {
+				if slices.ContainsFunc(out.Pairs, func(q LayeredPair) bool { return q.Name == p.Name }) {
+					l.clashes.duplicatePair(x.file, p.Line, id, p.Name)
+					continue
+				}
 				pair := LayeredPair{Name: p.Name}
 				pair.add(p)
 				out.Pairs = append(out.Pairs, pair)
@@ -487,6 +518,25 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 		}
 		l.Rules = append(l.Rules, out)
 	}
+}
+
+// dropLostPairs takes out the extends that add to a pair which the rule in use does not have: a flag left out the rule
+// that has it.
+func (l *Layered) dropLostPairs(t ChangeTarget, g *group[RuleEntry]) {
+	base := g.base()
+	if len(base) == 0 {
+		return // no rule: record lists every extend
+	}
+	rule := base[0].e.(*Rule)
+	g.extends = slices.DeleteFunc(g.extends, func(x entry[RuleEntry]) bool {
+		lost := slices.ContainsFunc(x.e.(*ExtendRule).ToPair, func(p Pair) bool {
+			return !slices.ContainsFunc(rule.Pairs, func(q Pair) bool { return q.Name == p.Name })
+		})
+		if lost && !x.bundled {
+			l.Unused = append(l.Unused, Unused{t, x.ref(), g.why()})
+		}
+		return lost
+	})
 }
 
 // add takes what p says into the pair, each thing once.
