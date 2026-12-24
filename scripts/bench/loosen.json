@@ -152,5 +152,67 @@
     "to": 23,
     "pr": 1967,
     "reason": "Writes by a returned closure to an object of the caller were missed with no note (closure--write-obj-ret and closure--write-self-ret, 4 flows now found). At one call of memfs (report.dart:113) the same aliases add 1 real callee and 9 extra ones; no flow verdict changes. The user accepted it on 2026-12-24. 01361-brave-opossum looks for a way to win it back, #1967"
+  },
+  {
+    "file": "flow/go.json",
+    "lang": "go",
+    "metric": "match",
+    "from": 396,
+    "to": 394,
+    "pr": 1996,
+    "reason": "Approved by the user on 2026-12-24: flow_pointer_shared and flow_pointer_shared_string of structtype--pointer move from match to match_caveat, as the value is now also found by a shorter path marked pointer_alias, #1996"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "eventbus",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 3,
+    "to": 1,
+    "pr": 1996,
+    "reason": "Approved by the user on 2026-12-24: a pointer held in a value struct is now followed, and as the elements of a slice are not distinguished five control rows of eventbus are reported too, to be won back by a fix that distinguishes slice elements, #1996"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "eventbus",
+    "side": "flow",
+    "metric": "uncertain_false_positive",
+    "from": 2,
+    "to": 4,
+    "pr": 1996,
+    "reason": "Approved by the user on 2026-12-24: a pointer held in a value struct is now followed, and as the elements of a slice are not distinguished five control rows of eventbus are reported too, to be won back by a fix that distinguishes slice elements, #1996"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "eventbus",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1996,
+    "reason": "Approved by the user on 2026-12-24: a pointer held in a value struct is now followed, and as the elements of a slice are not distinguished five control rows of eventbus are reported too, to be won back by a fix that distinguishes slice elements, #1996"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "eventbus",
+    "side": "flow_default",
+    "metric": "uncertain_false_positive",
+    "from": 2,
+    "to": 4,
+    "pr": 1996,
+    "reason": "Approved by the user on 2026-12-24: a pointer held in a value struct is now followed, and as the elements of a slice are not distinguished five control rows of eventbus are reported too, to be won back by a fix that distinguishes slice elements, #1996"
+  },
+  {
+    "file": "flow-default/go.json",
+    "lang": "go",
+    "metric": "match",
+    "from": 182,
+    "to": 181,
+    "pr": 1996,
+    "reason": "Approved by the user on 2026-12-24: flow_pointer_shared_string of structtype--pointer moves from match to match_caveat, as the value is now also found by a shorter path marked pointer_alias, #1996"
   }
 ]

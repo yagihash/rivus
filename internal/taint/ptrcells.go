@@ -36,6 +36,7 @@ import (
 func (s *state) collectPtrStores() {
 	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf, s.capAlias, s.sibCells = s.ptrStores[:0], s.valStores[:0], nil, nil, nil, nil
 	s.capMade, s.capOfCall = nil, nil
+	s.heldReached = nil
 	hasEnv := s.eng.prog.HasEnv
 	s.appendCalls = s.appendCalls[:0]
 	s.heldCalls = s.heldCalls[:0]
@@ -179,6 +180,7 @@ func (s *state) addAlias(slot, target Loc) bool {
 		return false
 	}
 	m[target] = struct{}{}
+	s.heldReached = nil
 	return true
 }
 
@@ -195,6 +197,7 @@ func (s *state) addCopy(dst, src Loc) bool {
 		s.copyOf = map[Loc][]Loc{}
 	}
 	s.copyOf[dst] = append(s.copyOf[dst], src)
+	s.heldReached = nil
 	return true
 }
 
@@ -335,6 +338,7 @@ func (s *state) pointees(slots []Loc) []Loc {
 		for t := range s.ptrAlias[sl] {
 			out = append(out, t)
 		}
+		out = append(out, s.heldCopyPointees(sl)...)
 		if s.heldElemRust() && len(s.heldCalls) > 0 {
 			// the payload of an Option or a Result that a call took out of a container holds what the container holds
 			for _, sfx := range payloadSteps {
