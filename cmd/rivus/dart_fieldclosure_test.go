@@ -22,7 +22,7 @@ func TestDartFieldClosureNote(t *testing.T) {
 			want = append(want, i+1)
 		}
 	}
-	if len(cases) != 2 || len(want) != 7 {
+	if len(cases) != 3 || len(want) != 7 {
 		t.Fatalf("%d F cases and %d lost lines read from the fixture", len(cases), len(want))
 	}
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {

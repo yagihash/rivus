@@ -73,10 +73,14 @@ func lastCapStep(p string) string {
 	return step
 }
 
-// capturedOnly says whether the element e of the output o is only what a closure captured when the callee of the summary
-// made it, not a write of a call: the callee itself puts the closure into the place that o is below (the step capBase
-// holds the closure), and e is what the captured step of o itself (.../cap:X:i) holds. What a call in that callee wrote
-// into a captured object is not held by the step itself, and stays a write: pendLostWrite leaves a write below a
+// capturedOnly says whether the element e of the output o is nothing that a call in the callee of the summary lost. The
+// callee itself puts the closure into the place that o is below (the step capBase holds the closure), and either
+//   - e is what the captured step of o itself (.../cap:X:i) holds: the captured value as it was when the closure was
+//     made;
+//   - the step holds a parameter, and the summary already writes e to the same place of that parameter (the write was
+//     followed when the closure was made), or that place is the one that holds the closure (a copy of the object).
+//
+// What else a call in the callee wrote into a captured object stays a write: pendLostWrite leaves a write below a
 // parameter to the caller.
 func capturedOnly(sum *Summary, o Output, e Elem) bool {
 	i := strings.LastIndex(o.Path, "/cap:")
@@ -84,14 +88,22 @@ func capturedOnly(sum *Summary, o Output, e Elem) bool {
 		return false
 	}
 	step := lastCapStep(o.Path)
-	holds := func(path string, is func(Elem) bool) bool {
+	holds := func(kind string, index int, path string, is func(Elem) bool) bool {
 		return slices.ContainsFunc(sum.Outputs, func(h Output) bool {
-			return h.Kind == o.Kind && h.Index == o.Index && h.Path == path &&
+			return h.Kind == kind && h.Index == index && h.Path == path &&
 				slices.ContainsFunc(h.Elems, func(x OutElem) bool { return is(x.E) })
 		})
 	}
-	return holds(o.Path[:i]+"/"+capBaseOfSeg(step), isFuncElem) &&
-		holds(o.Path[:i]+"/"+step, func(x Elem) bool { return x == e })
+	isE := func(x Elem) bool { return x == e }
+	at := o.Path[:i] + "/" + step
+	return holds(o.Kind, o.Index, o.Path[:i]+"/"+capBaseOfSeg(step), isFuncElem) &&
+		(holds(o.Kind, o.Index, at, isE) || holds(o.Kind, o.Index, at, func(x Elem) bool {
+			if x.Kind != Param {
+				return false
+			}
+			obj := x.Path() + o.Path[len(at):] // the place in the captured object that o is a copy of
+			return int(x.Param) == o.Index && obj == o.Path[:i] || holds(OutParam, int(x.Param), obj, isE)
+		}))
 }
 
 // anyData says whether the elements hold a value, not only the functions that the object captured has.

@@ -194,3 +194,33 @@ class Keeps {
 void capturedLocalC() {
   Keeps().init();
 }
+
+class CapOwn {
+  String s = '';
+  late void Function() f;
+  void init(String x) {
+    f = () => s = x;
+  }
+}
+
+// the closure captures a parameter of init(), and nothing calls it
+void capturedParamC() {
+  final o = CapOwn();
+  o.init(source());
+}
+
+class CapObj {
+  late void Function() f;
+  void init(Box b, String x) {
+    f = () {
+      b.s = x;
+    };
+  }
+}
+
+// that write is followed where the closure is made
+void capturedParamF() {
+  final b = Box();
+  CapObj().init(b, source());
+  sink(b.s);
+}
