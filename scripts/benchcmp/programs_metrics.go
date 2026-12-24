@@ -159,14 +159,14 @@ func writeProgMetrics(w io.Writer, j progJSON) {
 			}
 			p("| %s | %s | %d |\n", r, strings.Join(cells, " | "), gs[groupAll].Reasons[r][classControlShared])
 		}
-		p("\n#### %s: mixed_at of the false-positive rows (rows per kind; a row may have several kinds)\n\n| kind | programs | holdout | total |\n| --- | ---: | ---: | ---: |\n", l)
+		p("\n#### %s: mixed_at of the false-positive rows (rows per kind; a row may have several kinds; a holdout program is only in the count of the rows)\n\n| kind | programs | holdout | total |\n| --- | ---: | ---: | ---: |\n", l)
 		wrong := func(g progGroup) int {
 			k := gs[g].Classes
 			return k["false_positive"] + k["uncertain_false_positive"]
 		}
 		p("| false-positive rows | %d | %d | %d |\n", wrong(groupPrograms), wrong(groupHoldout), wrong(groupAll))
 		for _, k := range sortedKeys(gs[groupAll].Mixed) {
-			p("| %s | %d | %d | %d |\n", k, gs[groupPrograms].Mixed[k], gs[groupHoldout].Mixed[k], gs[groupAll].Mixed[k])
+			p("| %s | %d | - | %d |\n", k, gs[groupPrograms].Mixed[k], gs[groupAll].Mixed[k])
 		}
 	}
 }

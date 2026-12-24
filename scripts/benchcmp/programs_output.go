@@ -37,7 +37,13 @@ func newProgFlowCounts() *progFlowCounts {
 	return c
 }
 
-func (c *progFlowCounts) add(r ProgRow) {
+// reasonHeld stands for every reason of a control of a holdout program: its counts are totals only.
+const reasonHeld = "(holdout, total only)"
+
+// add counts a row. held is true for a row of a holdout program: what rivus says of such a program is read as totals only, so that no row of it becomes
+// material for a fix. Its control is counted under reasonHeld and not under its own reason, and it adds nothing to Mixed. Because every count comes from
+// here, programs.json, the summary and the page cannot break such a program down, and neither can the total of the language less the other programs.
+func (c *progFlowCounts) add(r ProgRow, held bool) {
 	class := r.Class.String()
 	switch {
 	case r.DataDependent:
@@ -47,7 +53,7 @@ func (c *progFlowCounts) add(r ProgRow) {
 	}
 	c.Rows++
 	c.Classes[class]++
-	if class == "false_positive" || class == "uncertain_false_positive" {
+	if !held && (class == "false_positive" || class == "uncertain_false_positive") {
 		kinds := mixedKinds(r.Mixed)
 		if len(kinds) == 0 {
 			kinds = []string{mixedNone}
@@ -57,10 +63,14 @@ func (c *progFlowCounts) add(r ProgRow) {
 		}
 	}
 	if !r.Flow {
-		if c.Reasons[r.Reason] == nil {
-			c.Reasons[r.Reason] = map[string]int{}
+		reason := r.Reason
+		if held {
+			reason = reasonHeld
 		}
-		c.Reasons[r.Reason][class]++
+		if c.Reasons[reason] == nil {
+			c.Reasons[reason] = map[string]int{}
+		}
+		c.Reasons[reason][class]++
 	}
 }
 
@@ -105,8 +115,9 @@ func countPrograms(results []progResult, calls bool) progJSON {
 			if fc.Programs[row.Name] == nil {
 				fc.Programs[row.Name] = newProgFlowCounts()
 			}
-			fc.Programs[row.Name].add(row)
-			fc.Total.add(row)
+			held := slices.Contains(r.Holdout, row.Name)
+			fc.Programs[row.Name].add(row, held)
+			fc.Total.add(row, held)
 		}
 		j.Flow[r.Lang] = fc
 		if calls {
@@ -127,13 +138,14 @@ func countPrograms(results []progResult, calls bool) progJSON {
 }
 
 // WriteProgTSV prints a line per flow row of the programs, with a header, in the order of language, program, id. shared is true for a row that does not
-// flow and whose places are those of a row that flows; cut is the first hop without an edge of a row that flows and was not detected.
+// flow and whose places are those of a row that flows; cut is the first hop without an edge of a row that flows and was not detected. The rows of a holdout
+// program are not printed (the CI log lists rows from this file, and an artifact keeps it): only its counts are read.
 func WriteProgTSV(w io.Writer, results []progResult) error {
 	if _, err := fmt.Fprintln(w, "lang\tprog\tname\tid\tscenario\tsource_id\tsink_id\tfunc\tsource\tsink\tflow\timplicit\tclass\treason\tshared\thops\tcut\tuncertainty_kinds\ttype\taxis\talso_axes\tmixed_at\tcaveat_places\tdispatch_candidates\tdata_dependent\tflat_causes"); err != nil {
 		return err
 	}
 	for _, r := range results {
-		rows := slices.Clone(r.Rows)
+		rows := slices.DeleteFunc(slices.Clone(r.Rows), func(x ProgRow) bool { return slices.Contains(r.Holdout, x.Name) })
 		sort.SliceStable(rows, func(i, j int) bool {
 			if rows[i].Name != rows[j].Name {
 				return rows[i].Name < rows[j].Name
@@ -151,13 +163,14 @@ func WriteProgTSV(w io.Writer, results []progResult) error {
 	return nil
 }
 
-// WriteProgCallsTSV prints a line per calls row of the programs (and per extra edge), with a header, in the order of SortCallRows.
+// WriteProgCallsTSV prints a line per calls row of the programs (and per extra edge), with a header, in the order of SortCallRows. The rows of a holdout
+// program are not printed, as in WriteProgTSV.
 func WriteProgCallsTSV(w io.Writer, results []progResult) error {
 	if _, err := fmt.Fprintln(w, "lang\tname\tsite\tcallee\timplicit\tclass\tdetail"); err != nil {
 		return err
 	}
 	for _, r := range results {
-		rows := slices.Clone(r.Calls)
+		rows := slices.DeleteFunc(slices.Clone(r.Calls), func(x ProgCallRow) bool { return slices.Contains(r.Holdout, x.Name) })
 		sort.SliceStable(rows, func(i, j int) bool { return callRowLess(rows[i].CallRow, rows[j].CallRow) })
 		for _, x := range rows {
 			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Name), x.Site, tsv(x.Callee), strconv.FormatBool(x.Implicit), x.Class, tsv(strings.Join(x.Detail, ","))); err != nil {

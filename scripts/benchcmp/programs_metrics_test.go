@@ -57,13 +57,14 @@ func TestProgMetricsSummary(t *testing.T) {
 		// holdout: real 1 of reported 2; detection 1/2
 		"| go | holdout | 1/2 (50.0%) | 1/2 (50.0%) | 1/2 (50.0%) | 0/1 (0.0%) | 0 | 0 |",
 		"| go | total | 4/7 (57.1%) | 3/5 (60.0%) | 4/7 (57.1%) | 1/3 (33.3%) | 1 | 1 |",
-		// other-field: programs 2 wrong of 3 controls, holdout 1 of 1; the shared row is counted apart
-		"| other-field | 2/3 | 1/1 | 3/4 | 0 |",
+		// other-field: programs 2 wrong of 3 controls; the control of the holdout is not broken down by reason; the shared row is counted apart
+		"| other-field | 2/3 | 0/0 | 2/3 | 0 |",
+		"| (holdout, total only) | 0/0 | 1/1 | 1/1 | 0 |",
 		"| other-request | 0/0 | 0/0 | 0/0 | 1 |",
 		// a row with two notes of one kind counts once for the kind; the row with none is counted by itself
-		"| dynamic_dispatch | 1 | 1 | 2 |",
-		"| container_element_imprecision | 1 | 0 | 1 |",
-		"| (none declared) | 1 | 0 | 1 |",
+		"| dynamic_dispatch | 1 | - | 1 |",
+		"| container_element_imprecision | 1 | - | 1 |",
+		"| (none declared) | 1 | - | 1 |",
 		"| false-positive rows | 2 | 1 | 3 |",
 	} {
 		if !strings.Contains(out, want) {
