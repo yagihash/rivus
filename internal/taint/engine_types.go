@@ -266,6 +266,8 @@ type Engine struct {
 	sharedFields map[string]map[string]bool
 	// namedParts: a flow of the rules writes a named part (partiface.go: writesNamedParts).
 	namedParts bool
+	// table says which values that reach which sink are a finding (ruletable.go). Read only.
+	table *ruleTable
 
 	// mu guards what the analyses of the functions of one level write together:
 	// the summaries, the states, the marks of the functions to analyse again,

@@ -55,6 +55,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 
 		sharedFields: rules.SharedFields(),
 		namedParts:   writesNamedParts(rules),
+		table:        newRuleTable(rules, st),
 	}
 	if st != nil {
 		e.root = st.ProjectRoot

@@ -501,7 +501,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 			switch x.E.Kind {
 			case Real:
-				if !s.acceptedAt(sr.Accepts, x.E.Label(), sr.Site) {
+				if !s.eng.table.finds(sr.Site, x.E.Label()) {
 					continue
 				}
 				// A flow that is not shorter is dropped, unless the guards of
@@ -543,7 +543,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 			switch x.E.Kind {
 			case Real:
-				if s.acceptedAt(sr.Accepts, x.E.Label(), sr.Site) {
+				if s.eng.table.finds(sr.Site, x.E.Label()) {
 					s.recordFinding(x.E.Origin(), s.eng.sites.ByID[sr.Site], x.E.Label(), steps, gs, unsure, writer.decided)
 				}
 			case Param:
