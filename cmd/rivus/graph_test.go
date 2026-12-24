@@ -251,7 +251,7 @@ func TestGraphIsStaleForAnotherRivus(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "g.db")
 	runIn(t, binary, app, nil, "index", "-db", db, "./...")
 	other := filepath.Join(t.TempDir(), "rivus-other")
-	if out, err := exec.Command("go", "build", "-ldflags", "-X main.versionStamp=other", "-o", other, ".").CombinedOutput(); err != nil {
+	if out, err := buildRivus(other, "-ldflags", "-X main.versionStamp=other").CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	info := graphInfoOf(t, other, app, nil, "-db", db, "-C", app, "./...")

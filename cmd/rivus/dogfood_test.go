@@ -42,6 +42,7 @@ func checkDogfood(t *testing.T, goos, flowsFile string, wantCaptureUnbound int) 
 	cmd.Dir = root
 	// rivus reads its own code as it is on Linux (the system of CI), whatever system the test runs on: the code that is only for macOS (the sandbox,
 	// internal/sandbox) is not read, so the flows and the counts below are the same everywhere. (The sandbox is tested by its own tests.)
+	// This analysis takes more than the default limit of the memory guard: run it with memguard.Env set to 12GiB, as CI does.
 	cmd.Env = append(os.Environ(), "GOOS="+goos, "CGO_ENABLED=0")
 	out, err := cmd.Output()
 	if err != nil {

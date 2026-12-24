@@ -530,6 +530,8 @@ jobs:
           RIVUS_REQUIRE_GCP: "1"
           # TestDogfood skips itself without this: it runs in a run by hand
           RIVUS_DOGFOOD: ${{ needs.changes.outputs.dogfood == 'true' && '1' || '' }}
+          # the dogfood analysis takes more than the default limit of the memory guard of the tests (internal/testutil/memguard); empty is the default
+          RIVUS_TEST_MEMLIMIT: ${{ needs.changes.outputs.dogfood == 'true' && '12GiB' || '' }}
           # where the compiled Dart extractor is looked for and kept (the cache above)
           RIVUS_DART_EXE_DIR: ${{ needs.changes.outputs.dart == 'true' && format('{0}/rivus-dart-exe', runner.temp) || '' }}
           # the self-analysis (TestSelfAnalysisConverges) is skipped by -short unless this is set: a pull request that moves the amount of summary asks for it (filter `self`).

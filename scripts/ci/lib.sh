@@ -39,7 +39,7 @@ go_test_pkgs() {
 }
 
 # go_test_timed <go test args...>: like go_test_pkgs, but with `go test -json`, so that the log says how long each test took. The log keeps what a
-# plain `go test` prints (the lines of a package, and the whole output of a test that failed), then the 30 slowest tests and the time of each package
+# plain `go test` prints (the lines of a package, and the whole output of a test that failed or never ended), then the 30 slowest tests and the time of each package
 # (the order a change that makes tests shorter starts from).
 go_test_timed() {
   local json rc=0 n
@@ -48,7 +48,9 @@ go_test_timed() {
   # a line that is not JSON (the build failing before a test runs) is shown as it is
   jq -Rrj 'fromjson? // (. + "\n") | if type == "string" then . else
       select((.Action == "output" and .Test == null) or .Action == "build-output") | .Output end' "$json"
-  jq -Rr 'fromjson? | select(.Action == "fail" and .Test != null) | .Package + " " + .Test' "$json" | sort -u |
+  # A test that started and has no result failed too: the process ended under it (the memory guard of the tests, os.Exit), and what it wrote is its output.
+  jq -Rrn '[inputs | fromjson? | select(.Test != null)] | group_by([.Package, .Test])[]
+      | select(any(.[]; .Action == "fail") or (any(.[]; .Action == "pass" or .Action == "skip") | not)) | .[0] | .Package + " " + .Test' "$json" |
     while read -r pkg t; do
       echo "--- output of the failed test $pkg $t"
       jq -Rrj --arg p "$pkg" --arg t "$t" 'fromjson? | select(.Action == "output" and .Package == $p and .Test == $t) | .Output' "$json"
