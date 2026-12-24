@@ -200,7 +200,11 @@ func (s *state) seedCaptures(in *sg.Instr) {
 		if a == nil || !s.capCarried(in, fn, i) {
 			continue
 		}
-		s.copyLocs(s.locs(a), []Loc{capSlot(dst, s.nameOfClosure(fn), i)}, "closure capture", in)
+		to := capSlot(dst, s.nameOfClosure(fn), i)
+		if capNodes {
+			to = s.capNode(fn, i)
+		}
+		s.copyLocs(s.locs(a), []Loc{to}, "closure capture", in)
 	}
 }
 
@@ -288,6 +292,9 @@ func (s *state) capBindings(cc *callCtx, fn *sg.Func, called *sg.Value) []*sg.Va
 		ls := make([]Loc, 0, len(base))
 		for _, l := range base {
 			ls = append(ls, capSlot(l, s.nameOfClosure(fn), i))
+		}
+		if capNodes {
+			ls = append(ls, s.capNode(fn, i))
 		}
 		v := &sg.Value{Kind: sg.KResult, Func: s.fn, Name: "capture"}
 		if s.capLocs == nil {
