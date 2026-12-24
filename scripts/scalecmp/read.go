@@ -12,6 +12,7 @@ import (
 
 // rivusSummary is the part of `summary` that a measurement reads.
 type rivusSummary struct {
+	Findings          int      `json:"findings"`
 	Peak              int64    `json:"memory_peak_bytes"`
 	IncompleteReasons []string `json:"incomplete_reasons"`
 }

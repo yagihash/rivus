@@ -92,16 +92,20 @@ func parseOutput(out io.Reader, metrics []string) (Run, error) {
 
 func command(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
 	var out bytes.Buffer
-	if err := commandTo(ctx, &out, dir, name, args...); err != nil {
+	if err := commandTo(ctx, &out, dir, nil, name, args...); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil
 }
 
-// commandTo is command with the standard output written to stdout (a file, for an output that is not to be held in the memory).
-func commandTo(ctx context.Context, stdout io.Writer, dir, name string, args ...string) error {
+// commandTo is command with the standard output written to stdout (a file, for an output that is not to be held in the memory), and env added
+// to the environment.
+func commandTo(ctx context.Context, stdout io.Writer, dir string, env []string, name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	var errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = stdout, &errb
 	if err := cmd.Run(); err != nil {
@@ -150,7 +154,8 @@ func measure(ctx context.Context, t *tools, rivus, work string, s *Shape, n int)
 	defer os.Remove(out.Name())
 	defer out.Close()
 	t0 := time.Now()
-	err = commandTo(ctx, out, dir, rivus, withStopMemory(s.rivusArgs(), os.Getenv("SCALECMP_STOP_MEMORY"))...)
+	runDir, env := s.place(dir)
+	err = commandTo(ctx, out, runDir, env, rivus, withStopMemory(s.rivusArgs(), os.Getenv("SCALECMP_STOP_MEMORY"))...)
 	wall := time.Since(t0)
 	if err != nil {
 		return Run{}, fmt.Errorf("rivus: %w", err)
@@ -162,8 +167,14 @@ func measure(ctx context.Context, t *tools, rivus, work string, s *Shape, n int)
 	if err != nil {
 		return Run{}, err
 	}
+	if _, err := out.Seek(0, io.SeekStart); err != nil {
+		return Run{}, err
+	}
+	if err := s.verify(out); err != nil {
+		return Run{}, fmt.Errorf("%s %s=%d: %w", s.Name, s.Param, n, err)
+	}
 	r.N, r.WallMS = n, wall.Milliseconds()
-	if (s.Lang == "dart" || s.Lang == "rust") && !s.noGraph {
+	if (s.Lang == "dart" || s.Lang == "rust") && !s.noGraph && !s.wrapdep() {
 		if err := graphTimes(ctx, rivus, dir, s.Lang, &r); err != nil {
 			return Run{}, err
 		}

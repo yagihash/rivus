@@ -347,6 +347,14 @@
    "gen_shapes": "twice",
    "param": "n",
    "base": 100
+  },
+  {
+   "name": "wrapdep-n",
+   "gen_shapes": "wrapdep",
+   "param": "n",
+   "base": 4,
+   "max": 4,
+   "findings": 1
   }
  ]
 }
