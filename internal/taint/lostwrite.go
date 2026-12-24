@@ -50,8 +50,10 @@ func (s *state) pendLostWrite(in *sg.Instr, dsts []Loc) {
 		if _, ok := s.paramRoot[d.Root]; ok {
 			continue
 		}
-		if strings.HasPrefix(step, s.capBaseOfOrigin(s.fn.ID)+":") {
-			continue // a closure that calls itself: what it captured is what this function has
+		// In Go, a closure that calls itself: what it captured is what this function has. In Dart the step names the
+		// closure and not the instance, and a call of another instance, which captured another object, loses its write.
+		if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo && strings.HasPrefix(step, s.capBaseOfOrigin(s.fn.ID)+":") {
+			continue
 		}
 		w := lostWrite{in, step}
 		if s.lostSeen[w] {

@@ -103,6 +103,18 @@ func localN(w http.ResponseWriter, r *http.Request) {
 	sink(s.f)
 }
 func givenN(w http.ResponseWriter, r *http.Request) { s := &St{}; given(s)(r.FormValue("a")); sink(s.f) }
+func selfF(w http.ResponseWriter, r *http.Request) {
+	s := &St{}
+	var rec func(string, int)
+	rec = func(v string, n int) {
+		s.f = v
+		if n > 0 {
+			rec(v, n-1)
+		}
+	}
+	rec(r.FormValue("a"), 1)
+	exec.Command("sh", "-c", s.f)
+}
 func noWriteC(w http.ResponseWriter, r *http.Request) { s := &St{}; reading(readerOf(s))(r.FormValue("a")) }
 
 func intoN(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +145,7 @@ func funcValueF(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	for _, h := range []http.HandlerFunc{
-		heldF, heldElseF, wrappedN, twiceN, bothN, localN, givenN, noWriteC,
+		heldF, heldElseF, wrappedN, twiceN, bothN, localN, givenN, selfF, noWriteC,
 		intoN, setterN, intoConstC, readOnlyC, madeValueN, madeIfaceN, funcValueF,
 	} {
 		http.Handle("/", h)
@@ -145,7 +157,7 @@ func main() {
 	if err := json.Unmarshal(out, &rep); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	wantFound := []string{"example.com/app.funcValueF", "example.com/app.heldElseF", "example.com/app.heldF"}
+	wantFound := []string{"example.com/app.funcValueF", "example.com/app.heldElseF", "example.com/app.heldF", "example.com/app.selfF"}
 	if got := slices.Sorted(maps.Keys(sinkFuncs(rep))); !slices.Equal(got, wantFound) {
 		t.Errorf("findings in %v, want %v", got, wantFound)
 	}

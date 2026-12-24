@@ -58,8 +58,8 @@ func (s *state) holdsInput(v *sg.Value) bool {
 	return slices.ContainsFunc(s.flatten(s.locs(v)), func(f found) bool { return !isFuncElem(f.E) })
 }
 
-// droppedCaps are, by the ID of each function of the Go dependencies, the parameters (the bit of each, the first 64)
-// whose values are captured by a closure that does not carry them, in the dependencies of Go and Dart.
+// droppedCaps are, by the ID of each function of the Go and Dart dependencies, the parameters (the bit of each, the
+// first 64) whose values are captured by a closure that does not carry them.
 func (e *Engine) droppedCaps() map[string]uint64 {
 	e.droppedOnce.Do(func() {
 		carried := e.returnedCaps().makes
