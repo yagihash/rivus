@@ -388,7 +388,8 @@ func (res *Result) finishIR(fn *ir.Func, texts ir.Texts, raw []*Site) {
 			sym += "|given"
 		}
 		// nor for a site that only gives a note
-		if s.Undecided() {
+		s.NoteOnly = s.Undecided()
+		if s.NoteOnly {
 			sym += "|undecided"
 		}
 		okey := s.Role + "|" + s.Kind + "|" + sym + "|" + s.Category + "|" + s.Callee + "|" + strings.Join(s.Labels, ",")
@@ -608,9 +609,13 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 			entries.suppress(fn, at, in, s, "arg_value")
 			continue
 		}
-		if c := s.UnlessHeaderSet; c != nil && entries.headerSetHolds(fn, in, hasRecv, c) {
-			entries.suppress(fn, at, in, s, "header_set")
-			continue
+		if c := s.UnlessHeaderSet; c != nil {
+			read := entries.headerSetHolds(fn, in, hasRecv, c, s.WhenArgType, canon)
+			if read == headerSet {
+				entries.suppress(fn, at, in, s, "header_set")
+				continue
+			}
+			rs.HeaderUnread = read == headerUnread
 		}
 		if entries.fixedHostHolds(fn, in, at, hasRecv, rs) {
 			entries.suppress(fn, at, in, s, "fixed_url_host")
@@ -792,7 +797,7 @@ func uncovered(sinks, own []model.Sink) []model.Sink {
 next:
 	for _, s := range sinks {
 		for _, o := range own {
-			if o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && o.UndecidedArg == s.UndecidedArg && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
+			if o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && o.UndecidedArg == s.UndecidedArg && o.HeaderUnread == s.HeaderUnread && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
 				sameConditions(o, s) &&
 				reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Accepts, s.Accepts) && reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.Varargs, s.Varargs) {
 				continue next

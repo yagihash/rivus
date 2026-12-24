@@ -17,6 +17,9 @@ import (
 //     Set (a call may write the headers out, or set the header again); the calls of the sinks that carry this same
 //     condition are only writes and may run after the Set.
 //
+// A writer that is received as another type than the one of the sink's when_arg_type is followed back to the responses
+// it can be (headerorigin.go).
+//
 // A sink that is not so read stays a sink.
 
 // headerFn is what is known of one function for the condition: where its instructions are, and what uses each local.
@@ -208,10 +211,23 @@ func sameLocals(a, b []ir.LocalID) bool {
 	return true
 }
 
-// headerSetHolds reports whether the condition holds at the call.
-func (e *entryEnv) headerSetHolds(fn *ir.Func, in ir.Instr, hasRecv bool, c *model.HeaderSetCond) bool {
+// headerRead is what the condition says of a call.
+type headerRead int
+
+const (
+	headerNotSet headerRead = iota // the sink stays
+	headerSet                      // the condition holds: no sink
+	headerUnread                   // every response that is seen has the Set, but the writer may be another: the sink stays with a note
+)
+
+// headerSetHolds reports whether the condition holds at the call. typ is the sink's when_arg_type, or nil.
+func (e *entryEnv) headerSetHolds(fn *ir.Func, in ir.Instr, hasRecv bool, c *model.HeaderSetCond, typ *model.ArgTypeCond, canon ir.TypeCanon) headerRead {
 	if e == nil || in.Op != ir.OpCall {
-		return false
+		return headerNotSet
+	}
+	off := 0
+	if hasRecv {
+		off = 1
 	}
 	obj := -1
 	if c.Recv {
@@ -219,25 +235,24 @@ func (e *entryEnv) headerSetHolds(fn *ir.Func, in ir.Instr, hasRecv bool, c *mod
 			obj = 0
 		}
 	} else if c.Arg != nil {
-		off := 0
-		if hasRecv {
-			off = 1
-		}
 		obj = *c.Arg + off
 	}
 	if obj < 0 || obj >= len(in.Args) {
-		return false
+		return headerNotSet
 	}
 	h := e.headerFor(fn)
 	z, ok := h.locate(in)
 	if !ok {
-		return false
+		return headerNotSet
+	}
+	if typ != nil && !typ.HoldsWith(string(fn.Locals[in.Args[obj]].Type), canon) && (typ.Recv && obj == 0 || !typ.Recv && obj == typ.Arg+off) {
+		return e.tracedHeaderSet(h, z, in.Args[obj], c, typ, canon)
 	}
 	objKey, ok := h.key(in.Args[obj])
-	if !ok {
-		return false
+	if !ok || !h.setDominates(z, objKey, c, e.writers) {
+		return headerNotSet
 	}
-	return h.setDominates(z, objKey, c, e.writers)
+	return headerSet
 }
 
 // headerFor is the reading of the function, kept for the next sink of the same function.
@@ -285,6 +300,10 @@ func (h *headerFn) setDominates(z instrLoc, objKey ir.LocalID, c *model.HeaderSe
 	if len(hdrKeys) == 0 {
 		return false
 	}
+	exact := func(l ir.LocalID) bool {
+		k, ok := h.key(l)
+		return ok && k == objKey
+	}
 	// every use of a local that is the object or a header map
 	var touches []touch
 	for bi, b := range h.fn.Blocks {
@@ -319,12 +338,17 @@ func (h *headerFn) setDominates(z instrLoc, objKey ir.LocalID, c *model.HeaderSe
 					return false
 				}
 			case in.Op == ir.OpCall && in.Callee != nil:
-				touches = append(touches, touch{at, h.classify(in, objArg, objKey, hdrKeys, c, cond, writers)})
+				touches = append(touches, touch{at, h.classify(in, objArg, exact, hdrKeys, c, cond, writers)})
 			default:
 				return false // stored in a field, captured, asserted to another type, ...
 			}
 		}
 	}
+	return h.goodSet(z, touches)
+}
+
+// goodSet: some good Set runs on every path before the sink z, with nothing in the way.
+func (h *headerFn) goodSet(z instrLoc, touches []touch) bool {
 	for _, s := range touches {
 		if s.kind != touchGoodSet || !h.dominates(s.at, z) {
 			continue
@@ -336,10 +360,11 @@ func (h *headerFn) setDominates(z instrLoc, objKey ir.LocalID, c *model.HeaderSe
 	return false
 }
 
-func (h *headerFn) classify(in ir.Instr, objArg bool, objKey ir.LocalID, hdrKeys map[ir.LocalID]bool, c *model.HeaderSetCond, cond *model.ArgEntryCond, writers map[string]bool) touchKind {
+// classify says what a call does with the object: exact tells a local that is the object and nothing else.
+func (h *headerFn) classify(in ir.Instr, objArg bool, exact func(ir.LocalID) bool, hdrKeys map[ir.LocalID]bool, c *model.HeaderSetCond, cond *model.ArgEntryCond, writers map[string]bool) touchKind {
 	sym := in.Callee.Symbol
 	switch {
-	case sym == c.Via && objArg:
+	case sym == c.Via && len(in.Args) > 0 && exact(in.Args[0]):
 		return touchAccessor
 	case sym == c.Set && len(in.Args) == 3:
 		if k, ok := h.key(in.Args[0]); !ok || !hdrKeys[k] {
@@ -358,10 +383,8 @@ func (h *headerFn) classify(in ir.Instr, objArg bool, objKey ir.LocalID, hdrKeys
 		return touchSet
 	case writers[sym] && objArg:
 		return touchWriter
-	case c.Seal != "" && sym == c.Seal && objArg && len(in.Args) > 0:
-		if k, ok := h.key(in.Args[0]); ok && k == objKey {
-			return touchSeal
-		}
+	case c.Seal != "" && sym == c.Seal && len(in.Args) > 0 && exact(in.Args[0]):
+		return touchSeal
 	}
 	return touchOther
 }
