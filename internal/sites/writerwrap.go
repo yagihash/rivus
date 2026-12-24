@@ -122,7 +122,7 @@ func (e *entryEnv) fieldHolds(base ir.TypeID, field string, c *model.ArgTypeCond
 		return false
 	}
 	g := newOriginGraph(form, key, c, canon)
-	g.field = e.fieldHolds
+	g.env = e
 	v := g.operandValue(s.block, s.instr, 1)
 	e.fields[memo] = v.holds && len(v.open) == 0
 	return e.fields[memo]

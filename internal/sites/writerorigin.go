@@ -46,7 +46,7 @@ func (e *entryEnv) argType(fn *ir.Func, at *IRRef, l ir.LocalID, c *model.ArgTyp
 	key := strings.Join(c.Types, "\x00")
 	if e.origins == nil || e.origins.form != form || e.origins.key != key {
 		e.origins = newOriginGraph(form, key, c, canon)
-		e.origins.field = e.fieldHolds
+		e.origins.env = e
 	}
 	v := e.origins.operandValue(at.Block, at.Instr, k)
 	if v.holds {
@@ -71,8 +71,7 @@ type originGraph struct {
 	cells map[ir.LocalID]*originValue
 	uses  map[ir.LocalID]*cellUse // made at the first variable that is followed
 	added []*originValue          // the places met since the last answer
-	// field says whether every value of a field is of the type (writerwrap.go).
-	field func(base ir.TypeID, field string, c *model.ArgTypeCond, key string, canon ir.TypeCanon) bool
+	env   *entryEnv               // says what the fields of the program hold (writerwrap.go)
 }
 
 // originValue is what is known of the values of one place.
@@ -202,8 +201,8 @@ func (g *originGraph) define(n *originValue, r irssa.Ref, l ir.LocalID) {
 			g.operand(n, r.Block, r.Index, 0)
 		case in.Op == ir.OpLoad && len(in.Args) == 1:
 			g.cell(n, in.Args[0], dst)
-		case in.Op == ir.OpFieldLoad && len(in.Args) == 1 && g.field != nil &&
-			g.field(g.form.Func.Locals[in.Args[0]].Type, in.Field, g.c, g.key, g.canon):
+		case in.Op == ir.OpFieldLoad && len(in.Args) == 1 && g.env != nil &&
+			g.env.fieldHolds(g.form.Func.Locals[in.Args[0]].Type, in.Field, g.c, g.key, g.canon):
 			n.holds = true
 		default:
 			g.end(n, dst)
