@@ -542,6 +542,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					dsts = append(dsts, s.loadedPointees(v)...)
 					if len(src) > 0 {
 						s.noteWriterFieldWrite(cc.in, cc.sym, v)
+						s.noteUnknownDest(cc.in, v)
 					}
 				}
 				// a variadic destination: the pointers that were stored in the slice the call was given

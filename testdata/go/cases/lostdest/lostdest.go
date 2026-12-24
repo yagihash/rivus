@@ -1,0 +1,247 @@
+// Writes whose destination the analysis cannot tell, or only in part: each either has the finding (// @found on the line of
+// the source) or a note: `// @note` on the line of the write whose destination is not told, `// @unmodeled` where the note
+// of a call with no model already says it. A function with neither mark writes to what the function itself made, or what the
+// caller gives, and has no note.
+package lostdest
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"strings"
+
+	"example.com/cases/lib"
+)
+
+type obj struct{ v, w string }
+type pair struct{ first, second *obj }
+type cell[T any] struct{ p T }
+
+// 1: a pointer asserted out of an interface.
+func fill(x any, s string) { p := x.(*obj); p.v = s }
+
+func Asserted() {
+	o := &obj{}
+	fill(o, lib.Source()) // @found
+	lib.Sink(o.v)
+}
+
+func fillT[T interface{ *obj }](x any, s string) {
+	p := x.(T)
+	(*obj)(p).v = s
+}
+
+func AssertedGeneric() {
+	o := &obj{}
+	fillT[*obj](o, lib.Source()) // @found
+	lib.Sink(o.v)
+}
+
+// 2: a field read and chosen by a branch.
+func choose(h *pair, c bool, s string) {
+	p := h.first
+	if c {
+		p = h.second
+	}
+	p.v = s
+}
+
+func Chosen() {
+	a, b := &obj{}, &obj{}
+	h := &pair{a, b}
+	choose(h, len(a.w) > 0, lib.Source()) // @found
+	lib.Sink(a.v)
+}
+
+func ChosenLocal() {
+	a, b := &obj{}, &obj{}
+	h := pair{a, b}
+	p := h.first
+	if len(a.w) > 0 {
+		p = h.second
+	}
+	p.v = lib.Source() // @found
+	lib.Sink(a.v)
+}
+
+// 3: a pointer or a slice kept in a package variable.
+var gp *obj
+var gs []*obj
+
+func PkgPointer() {
+	o := &obj{}
+	gp = o
+	gp.v = lib.Source() // @note
+	lib.Sink(o.v)
+}
+
+func setG(s string) { gp.v = s } // @note
+
+func PkgPointerFn() {
+	o := &obj{}
+	gp = o
+	setG(lib.Source())
+	lib.Sink(o.v)
+}
+
+func PkgSlice() {
+	o := &obj{}
+	gs = []*obj{o}
+	gs[0].v = lib.Source() // @note
+	lib.Sink(o.v)
+}
+
+// 4: a destination held in any.
+func MergeAny(c bool) {
+	a, b := &strings.Builder{}, &bytes.Buffer{}
+	var w any = a
+	if c {
+		w = b
+	}
+	fmt.Fprint(w.(io.Writer), lib.Source()) // @note
+	lib.Sink(a.String())
+}
+
+func DoublePtr() {
+	o := &obj{}
+	p := o
+	var x any = &p
+	(*x.(**obj)).v = lib.Source() // @note
+	lib.Sink(o.v)
+}
+
+type setter interface{ set(string) }
+
+func (o *obj) set(s string) { o.v = s }
+
+func OtherIface() {
+	o := &obj{}
+	var x any = o
+	x.(setter).set(lib.Source()) // @note
+	lib.Sink(o.v)
+}
+
+func Appended() {
+	o := &obj{}
+	var xs []any
+	xs = append(xs, o)
+	xs[0].(*obj).v = lib.Source() // @found
+	lib.Sink(o.v)
+}
+
+func AppendedStr() {
+	var s string
+	var xs []any
+	xs = append(xs, &s)
+	fmt.Sscan(lib.Source(), xs...) // @unmodeled
+	lib.Sink(s)
+}
+
+// 5: an alias through a function that returns its argument, or a value receiver.
+func same(x any) any { return x }
+
+func ReturnedAny() {
+	o := &obj{}
+	same(o).(*obj).v = lib.Source() // @note
+	lib.Sink(o.v)
+}
+
+func id(p *obj) *obj { return p }
+
+func ReturnedPtr() {
+	o := &obj{}
+	id(o).v = lib.Source() // @note
+	lib.Sink(o.v)
+}
+
+type wrap struct{ p *obj }
+
+func (w wrap) get() *obj { return w.p }
+
+func ValueRecv() {
+	o := &obj{}
+	w := wrap{o}
+	w.get().v = lib.Source() // @note
+	lib.Sink(o.v)
+}
+
+// 6: a copy of a struct value of a package variable.
+var gv2 pair
+
+func CopiedGlobal() {
+	o := &obj{}
+	gv2 = pair{first: o}
+	g := gv2
+	g.first.v = lib.Source() // @note
+	lib.Sink(o.v)
+}
+
+func writeFirst(p pair, s string) { p.first.v = s }
+
+func PassedGlobal() {
+	o := &obj{}
+	gv2 = pair{first: o}
+	writeFirst(gv2, lib.Source()) // @note
+	lib.Sink(o.v)
+}
+
+// 7: io.MultiWriter and io.TeeReader.
+func Multi() {
+	var b bytes.Buffer
+	w := io.MultiWriter(&b) // @unmodeled
+	fmt.Fprint(w, lib.Source())
+	lib.Sink(b.String())
+}
+
+func MultiParam(a, b io.Writer) {
+	io.MultiWriter(a, b).Write([]byte(lib.Source())) // @unmodeled
+}
+
+func MultiCaller() {
+	var a, b bytes.Buffer
+	MultiParam(&a, &b)
+	lib.Sink(a.String())
+}
+
+func Tee() {
+	var b bytes.Buffer
+	r := io.TeeReader(strings.NewReader(lib.Source()), &b) // @unmodeled
+	io.ReadAll(r)
+	lib.Sink(b.String())
+}
+
+// an object of the function put in an any and asserted out of it again.
+func LocalAssert() {
+	o := &obj{}
+	var x any = o
+	x.(*obj).v = lib.Source() // @note
+	lib.Sink(o.v)
+}
+
+// What is not noted: a write to what the function made, to what a function that made it returns, a variable of the
+// package written by its name, and a constant written through a reference of a variable of the package.
+type box struct{ o obj }
+
+var gbox box
+
+func newObj() *obj { return &obj{} }
+
+func NotNoted() {
+	o := newObj()
+	o.v = lib.Source() // @found
+	lib.Sink(o.v)
+	newObj().w = lib.Source()
+	gbox.o.v = lib.Source()
+	gp.w = "constant"
+	local := map[string]string{}
+	local["k"] = lib.Source()
+}
+
+// the same, the write made by a method of the asserted pointer.
+func LocalAssertCall() {
+	o := &obj{}
+	var x any = o
+	p := x.(*obj)
+	p.set(lib.Source()) // @note
+	lib.Sink(o.v)
+}

@@ -1,0 +1,382 @@
+package taint
+
+import (
+	"fmt"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// A write through a reference reaches every name of the object only when the analysis can tell which objects the
+// reference holds. It can for what the function makes, for the address of a variable and for what the caller gives (the
+// summary of the function takes the write to the caller's argument). It cannot, or only in part, for a reference taken
+// from a package variable, from a type assertion of a value that is not a parameter, or from what a function returns
+// that did not make it (in Dart also from a field typed by a type parameter, from a list or a map of objects of
+// dart:async and from a sink of a StreamController kept in a variable): another name of the object may not see the write. A write of data that rivus follows through
+// such a reference leaves a note, so that the miss is not silent. Nothing is added or taken from the findings.
+//
+// unknownOrigin is the one place that decides it; noteUnknownDest is called where a write is applied (a store of the
+// function, the write of a callee's summary, the write of a model).
+
+// unknownOrigin says where the reference v comes from when the analysis cannot tell which objects it holds, and ""
+// when it can. through says that v is not the reference written through itself, but one that it was read out of.
+func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool) string {
+	if v == nil || v.Kind != sg.KResult || v.Instr == nil || v.Instr.IR == nil || seen[v] {
+		return ""
+	}
+	seen[v] = true
+	in := v.Instr
+	first := func(vals []*sg.Value) string {
+		for _, a := range vals {
+			if o := s.unknownOrigin(a, through, seen); o != "" {
+				return o
+			}
+		}
+		return ""
+	}
+	switch in.Op {
+	case ir.OpCopy, ir.OpConvert, ir.OpAddrOf, sg.OpPhi:
+		if in.Op == ir.OpCopy && len(in.Args) == 1 && isSinkView(in.Args[0]) {
+			return "the sink of a StreamController that is kept in a variable"
+		}
+		return first(in.Args)
+	case ir.OpGlobalLoad:
+		// a variable of another program (os.Stderr) has no declaration here, and what is written to it goes out
+		name := in.IR.Global
+		if _, ok := s.eng.prog.GlobalPos[name]; !ok || s.eng.rules.HoldsNothing(name) {
+			return ""
+		}
+		// written by the name of the variable, what it alone holds is read by that name
+		if !through && !s.eng.sharedGlobals()[name] {
+			return ""
+		}
+		return "the package variable " + name
+	case ir.OpLoad, ir.OpFieldLoad, ir.OpIndexLoad:
+		if len(in.Args) == 0 {
+			return ""
+		}
+		// Dart: what a type parameter types is read with no class, and an object of dart:async that is taken out of a
+		// list or a map is the place in the list, not the object that was put there
+		if in.Op == ir.OpFieldLoad && in.IR.Operator == "erased" {
+			return "a field whose type is a type parameter"
+		}
+		if in.Op == ir.OpIndexLoad && asyncHolder(v) {
+			return "an element of a list or a map"
+		}
+		if o := s.unknownOrigin(in.Args[0], true, seen); o != "" {
+			return o
+		}
+		return s.unknownHeld(in.Args[0], seen)
+	case ir.OpTypeAssert:
+		if len(in.Args) == 0 || onlyParams(in.Args[0], map[*sg.Value]bool{}) {
+			return ""
+		}
+		// out of a slot of a container or a struct, which assertedPointees follows
+		if direct, alias := s.assertedPointees(v); len(direct)+len(alias) > 0 {
+			return ""
+		}
+		return "a type assertion"
+	case ir.OpCall:
+		if in.Callee == nil {
+			return ""
+		}
+		if builtinName(in) == "append" {
+			return first(in.Args)
+		}
+		if builtinName(in) != "" {
+			return ""
+		}
+		idx := 0
+		for i, d := range in.Dsts {
+			if d == v {
+				idx = i
+			}
+		}
+		fns, _ := s.callees(in)
+		for _, f := range fns {
+			// a function with no body is a model (it says what it returns) or has a note of its own
+			if f.fn != nil && !s.eng.returnsMade(f.fn, idx) {
+				return "what " + f.id + " returns"
+			}
+		}
+	}
+	return ""
+}
+
+// unknownHeld is unknownOrigin of what was stored in the local variable that base is (a part of): a copy of a package
+// variable holds the references of the variable.
+func (s *state) unknownHeld(base *sg.Value, seen map[*sg.Value]bool) string {
+	cell := allocOf(base)
+	if cell == nil {
+		return ""
+	}
+	for _, st := range s.stores {
+		if len(st.Args) < 2 || allocOf(st.Args[0]) != cell {
+			continue
+		}
+		if o := s.unknownOrigin(st.Args[len(st.Args)-1], true, seen); o != "" {
+			return o
+		}
+	}
+	return ""
+}
+
+// isSinkView reports whether v is what `.sink` of a StreamController gives: another name of the controller, which the
+// analysis follows only where it is written to directly.
+func isSinkView(v *sg.Value) bool {
+	return v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpCall &&
+		v.Instr.Callee != nil && v.Instr.Callee.Symbol == "dart:async#StreamController.sink"
+}
+
+// allocOf is the local variable that v is the address of, or of a part of (nil: none).
+func allocOf(v *sg.Value) *sg.Value {
+	for i := 0; i < 8 && v != nil && v.Kind == sg.KResult && v.Instr != nil; i++ {
+		switch v.Instr.Op {
+		case ir.OpAlloc:
+			return v
+		case ir.OpAddrOf, ir.OpCopy:
+			if len(v.Instr.Args) == 0 {
+				return nil
+			}
+			v = v.Instr.Args[0]
+		default:
+			return nil
+		}
+	}
+	return nil
+}
+
+// onlyParams reports whether the value is a parameter or a captured variable on every branch.
+func onlyParams(v *sg.Value, seen map[*sg.Value]bool) bool {
+	if v == nil {
+		return false
+	}
+	if v.Kind == sg.KParam || v.Kind == sg.KFreeVar || v.Kind == sg.KConst || seen[v] {
+		return true
+	}
+	seen[v] = true
+	if v.Kind != sg.KResult || v.Instr == nil {
+		return false
+	}
+	switch v.Instr.Op {
+	case ir.OpCopy, ir.OpConvert, sg.OpPhi:
+		for _, a := range v.Instr.Args {
+			if !onlyParams(a, seen) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// returnsMade reports whether the i-th result of fn is always a value that fn, or a function of this kind that it calls,
+// makes: nothing else has a name for it.
+func (e *Engine) returnsMade(fn *sg.Func, i int) bool {
+	k := freshKey{fn, i}
+	if r, ok := e.madeResults.Load(k); ok {
+		return r.(bool)
+	}
+	r := e.allMade(fn, i, map[freshKey]bool{})
+	e.madeResults.Store(k, r)
+	return r
+}
+
+func (e *Engine) allMade(fn *sg.Func, i int, busy map[freshKey]bool) bool {
+	k := freshKey{fn, i}
+	if busy[k] {
+		return true
+	}
+	busy[k] = true
+	seen := map[*sg.Value]bool{}
+	var made func(v *sg.Value) bool
+	made = func(v *sg.Value) bool {
+		if v == nil || v.Kind == sg.KConst || v.Kind == sg.KUndef || seen[v] {
+			return true
+		}
+		seen[v] = true
+		if v.Kind != sg.KResult || v.Instr == nil {
+			return false
+		}
+		in := v.Instr
+		switch in.Op {
+		case ir.OpAlloc, ir.OpMakeClosure, ir.OpBinop, ir.OpUnop, ir.OpConst:
+			return true
+		case ir.OpCopy, ir.OpConvert, ir.OpAddrOf, sg.OpPhi:
+			for _, a := range in.Args {
+				if !made(a) {
+					return false
+				}
+			}
+			return true
+		case ir.OpCall:
+			if isSinkView(v) {
+				return len(in.Args) > 0 && made(in.Args[0])
+			}
+			ids := in.Candidates
+			if in.StaticID != "" {
+				ids = []ir.FuncID{in.StaticID}
+			}
+			// a call with no body to read (outside the program, a model) has no names for it that are followed
+			for j, d := range in.Dsts {
+				if d != v {
+					continue
+				}
+				for _, id := range ids {
+					if f := e.prog.ByID[string(id)]; f != nil && !e.allMade(f, j, busy) {
+						return false
+					}
+				}
+				return true
+			}
+		}
+		return false
+	}
+	for _, b := range fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op == sg.OpReturn && i < len(in.Args) && !made(in.Args[i]) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+const unknownDestDetail = "data that rivus follows is written through a reference taken from %s: rivus cannot tell every object it refers to, so a read of the same object by another name may not see this write; check what else reads the object written here"
+
+// noteUnknownDest keeps, for sayUnknownDests, a write of what carries something through the reference dest.
+func (s *state) noteUnknownDest(in *sg.Instr, dest *sg.Value) {
+	if !s.isGo && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
+		return
+	}
+	if o := s.unknownOrigin(dest, false, map[*sg.Value]bool{}); o != "" {
+		if s.unknownDests == nil {
+			s.unknownDests = map[*sg.Instr]bool{}
+		}
+		if !s.unknownDests[in] {
+			s.unknownDests[in] = true
+			s.unknownWrites = append(s.unknownWrites, unknownWrite{in, o})
+		}
+	}
+}
+
+type unknownWrite struct {
+	in     *sg.Instr
+	origin string
+}
+
+// sayUnknownDests makes the notes, after every other note of the function: a place has one note of a kind, and one that
+// says what happens at that write tells more than this one.
+func (s *state) sayUnknownDests() {
+	said := map[ir.Pos]bool{}
+	for _, u := range s.uncertain {
+		if u.Kind == KindUnsupported {
+			said[u.pos] = true
+		}
+	}
+	for _, w := range s.unknownWrites {
+		if !said[w.in.Pos] {
+			said[w.in.Pos] = true
+			s.newNote(w.in, KindUnsupported, fmt.Sprintf(unknownDestDetail, w.origin), "")
+		}
+	}
+}
+
+// noteUnknownStore is noteUnknownDest for a store of the function, whose value is the last operand.
+func (s *state) noteUnknownStore(in *sg.Instr) {
+	if len(in.Args) >= 2 && len(s.flatten(s.locs(in.Args[len(in.Args)-1]))) > 0 {
+		s.noteUnknownDest(in, in.Args[0])
+	}
+}
+
+// sharedGlobals are the package variables that hold something another name has too: one that a function stores into the
+// variable and also uses otherwise, or did not make. A variable that only ever holds what was made for it is not one.
+func (e *Engine) sharedGlobals() map[string]bool {
+	e.sharedOnce.Do(func() {
+		e.shared = map[string]bool{}
+		for _, fn := range e.prog.Funcs {
+			var stores []*sg.Instr
+			uses := map[*sg.Value][]*sg.Instr{}
+			for _, b := range fn.Blocks {
+				for _, in := range b.Instrs {
+					if in.Op == ir.OpGlobalStore {
+						stores = append(stores, in)
+					}
+				}
+			}
+			if len(stores) == 0 {
+				continue
+			}
+			for _, b := range fn.Blocks {
+				for _, in := range b.Instrs {
+					for _, a := range in.Args {
+						uses[a] = append(uses[a], in)
+					}
+				}
+			}
+			for _, st := range stores {
+				if st.IR != nil && len(st.Args) == 1 && !e.ownOnly(st.Args[0], uses, map[*sg.Value]bool{}) {
+					e.shared[st.IR.Global] = true
+				}
+			}
+		}
+	})
+	return e.shared
+}
+
+// ownOnly reports whether v, stored into a package variable, is something made that nothing but the variable keeps.
+func (e *Engine) ownOnly(v *sg.Value, uses map[*sg.Value][]*sg.Instr, seen map[*sg.Value]bool) bool {
+	if v == nil || v.Kind == sg.KConst || v.Kind == sg.KUndef || seen[v] {
+		return true
+	}
+	seen[v] = true
+	if v.Kind != sg.KResult || v.Instr == nil {
+		return false
+	}
+	in := v.Instr
+	switch in.Op {
+	case ir.OpConst:
+		return true
+	case ir.OpCopy, ir.OpConvert:
+		if len(in.Args) != 1 || !e.ownOnly(in.Args[0], uses, seen) {
+			return false
+		}
+	case ir.OpLoad:
+		// a literal built through a local cell
+		if len(in.Args) == 0 || !e.ownOnly(in.Args[0], uses, seen) {
+			return false
+		}
+	case ir.OpAlloc, ir.OpMakeClosure:
+	case ir.OpCall:
+		for i, d := range in.Dsts {
+			if d == v && in.Static != nil && !e.returnsMade(in.Static, i) {
+				return false
+			}
+		}
+	default:
+		return false
+	}
+	// every other use keeps another name of it, and what is put into it is its own too
+	for _, u := range uses[v] {
+		switch u.Op {
+		case ir.OpGlobalStore:
+		case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore:
+			if len(u.Args) < 2 || u.Args[0] != v && !isAlloc(u.Args[0]) || u.Args[0] == v && !e.ownOnly(u.Args[len(u.Args)-1], uses, seen) {
+				return false
+			}
+		case ir.OpLoad, ir.OpAddrOf, ir.OpCopy:
+			for _, d := range u.Dsts {
+				if !e.ownOnly(d, uses, seen) {
+					return false
+				}
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func isAlloc(v *sg.Value) bool {
+	return v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpAlloc
+}
