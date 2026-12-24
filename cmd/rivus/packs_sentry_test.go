@@ -46,6 +46,7 @@ import "errors"
 type DB struct{}
 
 func Open(driverName, dataSourceName string) (*DB, error) { return &DB{}, errors.New("") }
+func Register(name string, drv any) error                   { return nil }
 `,
 		"vendor/" + sentry + "/zap/zap.go": `package zap
 
@@ -84,6 +85,8 @@ import (
 type Hook struct{}
 
 func NewLogHook(levels []string, o sentry.ClientOptions) (*Hook, error) { return &Hook{}, errors.New("") }
+func New(levels []string, o sentry.ClientOptions) (*Hook, error)        { return &Hook{}, nil }
+func NewEventHook(levels []string, o sentry.ClientOptions) (*Hook, error) { return &Hook{}, nil }
 `,
 		"vendor/" + sentry + "/sentry.go": `package sentry
 
@@ -119,6 +122,14 @@ type Scope struct{}
 func NewScope() *Scope            { return &Scope{} }
 func (s *Scope) SetSpan(p *Span)  {}
 func (s *Scope) GetSpan() *Span   { return &Span{} }
+
+type PropagationContext struct{ DSC string }
+
+func (s *Scope) SetPropagationContext(p PropagationContext) {}
+func (s *Span) SetDynamicSamplingContext(dsc string)        {}
+func (h *Hub) GetBaggage() string                           { return "" }
+func (h *Hub) WithScope(f func(s *Scope))                   {}
+func (h *Hub) ConfigureScope(f func(s *Scope))              {}
 
 func (s *Scope) SetTag(k, v string)    { last = v }
 func WithScope(f func(s *Scope))       {}
@@ -284,6 +295,58 @@ func TestSentryReplacementPack(t *testing.T) {
 			rows: true,
 		},
 		{
+			name:    "the error of a database that does not open holds its driver name",
+			imports: `"github.com/getsentry/sentry-go/sql"`,
+			body: `		_, err := sql.Open(q, "d")
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the error of a driver that is not registered holds its name",
+			imports: `"github.com/getsentry/sentry-go/sql"`,
+			body: `		err := sql.Register(q, nil)
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name: "the error of an old logrus hook holds the DSN",
+			imports: sentry + `
+	sentrylogrus "github.com/getsentry/sentry-go/logrus"`,
+			body: `		_, err := sentrylogrus.New(nil, sentry.ClientOptions{Release: q})
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name: "the error of a logrus event hook holds the DSN",
+			imports: sentry + `
+	sentrylogrus "github.com/getsentry/sentry-go/logrus"`,
+			body: `		_, err := sentrylogrus.NewEventHook(nil, sentry.ClientOptions{Release: q})
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name: "a scope that a hub lends to a function gives back the span",
+			imports: `"context"
+	` + sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetSpan(sentry.StartSpan(context.WithValue(r.Context(), "k", q), "op"))
+		sentry.NewHub(nil, sc).WithScope(func(s *sentry.Scope) {
+			exec.Command(s.GetSpan().Context().Value("k").(string)).Run()
+		})`,
+			rows: true,
+		},
+		{
+			name: "a scope that a hub configures gives back the span",
+			imports: `"context"
+	` + sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetSpan(sentry.StartSpan(context.WithValue(r.Context(), "k", q), "op"))
+		sentry.NewHub(nil, sc).ConfigureScope(func(s *sentry.Scope) {
+			exec.Command(s.GetSpan().Context().Value("k").(string)).Run()
+		})`,
+			rows: true,
+		},
+		{
 			name:    "the error of a database that does not open holds its data source",
 			imports: `"github.com/getsentry/sentry-go/sql"`,
 			body: `		_, err := sql.Open("d", q)
@@ -431,6 +494,21 @@ func TestSentryReplacementPack(t *testing.T) {
 		s := sentry.StartSpan(context.Background(), "op", sentry.ContinueFromRequest(r))
 		exec.Command(s.ToBaggage()).Run()`,
 			noted: true,
+		},
+		{
+			name:    "the sampling context given to a scope and read back as baggage",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetPropagationContext(sentry.PropagationContext{DSC: q})
+		exec.Command(sentry.NewHub(nil, sc).GetBaggage()).Run()`,
+		},
+		{
+			name: "the sampling context given to a span and read back as baggage",
+			imports: `"context"
+	` + sentry,
+			body: `		s := sentry.StartSpan(context.Background(), "op")
+		s.SetDynamicSamplingContext(q)
+		exec.Command(s.ToBaggage()).Run()`,
 		},
 		{
 			name:    "the event given to a function of the options",

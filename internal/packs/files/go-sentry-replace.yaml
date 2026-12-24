@@ -9,14 +9,19 @@
 # How the rows were decided:
 #   - what is only sent (Capture*, Scope.Set*, breadcrumbs, logs, metrics) and the set-up is pure;
 #   - what a getter gives back is carried: the span of a scope, the client of a hub, the options and the SDK identifier of a
-#     client;
+#     client. So a value that a getter of the configuration returns, the options included, keeps its flow;
+#   - an error that can hold an argument (a DSN that does not parse, a driver name) keeps its flow;
 #   - Span.SetTag and Span.SetData are pure too, although Span.Tags and Span.Data hold what is given: a program that reads them
 #     back misses that path silently. Carried to the span, it would taint what is read from its Context;
 #   - the context keeps its flow through StartSpan, StartTransaction, Span.Context, NewLogger and the hub on a context;
 #   - the operation, the name and the options of a span are not carried. A program that reads them back from the fields of
 #     Span misses that path; carried, a query given as the description would taint every context after it. The baggage that a
-#     ContinueFrom* option takes from a request is not carried either;
-#   - functions given: WithScope, ConfigureScope, WithMonitor (its error comes back) and HandleFunc are called (calls).
+#     ContinueFrom* option takes from a request is not carried either, nor is a sampling context given to
+#     Scope.SetPropagationContext or Span.SetDynamicSamplingContext: carried, it would reach the context of the span;
+#   - functions given: WithScope, ConfigureScope, WithMonitor (its error comes back) and HandleFunc are called (calls). The
+#     scope that Hub.WithScope and Hub.ConfigureScope give carries all that the hub holds, so what the hub holds only in its
+#     client may be reported as read from the span of that scope. The scope of the package functions is that of the global
+#     hub, which carries nothing;
 # A function of the declared packages with no row is guessed (arguments to results, with a note).
 #
 # Not written: the functions that the program puts in a field of ClientOptions (BeforeSend, TracesSampler) are called by the
@@ -241,7 +246,7 @@ propagators:
   - symbol: (*github.com/getsentry/sentry-go.Scope).SetPropagationContext
     pure: true
     origin: human
-    rationale: "what is given goes to Sentry; nothing of it comes back"
+    rationale: "not carried, although Hub.GetBaggage gives back its sampling context: carried to the scope, it would taint the context of its span"
   - symbol: (*github.com/getsentry/sentry-go.Scope).SetSpan
     flows: [{from: arg0, to: recv}]
     origin: human
@@ -285,19 +290,19 @@ propagators:
   - symbol: github.com/getsentry/sentry-go.NewScope
     pure: true
     origin: human
-    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed"
   - symbol: github.com/getsentry/sentry-go.PushScope
     pure: true
     origin: human
-    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed"
   - symbol: github.com/getsentry/sentry-go.PopScope
     pure: true
     origin: human
-    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed"
   - symbol: github.com/getsentry/sentry-go.CurrentHub
     pure: true
     origin: human
-    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed"
   - symbol: (*github.com/getsentry/sentry-go.Hub).PushScope
     flows: [{from: recv, to: result}]
     origin: human
@@ -305,7 +310,7 @@ propagators:
   - symbol: (*github.com/getsentry/sentry-go.Hub).PopScope
     pure: true
     origin: human
-    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed"
   - symbol: (*github.com/getsentry/sentry-go.Hub).BindClient
     flows: [{from: arg0, to: recv}]
     origin: human
@@ -346,14 +351,14 @@ propagators:
     rationale: "f (arg0) is called with the scope, which is not an argument of the call"
   - symbol: (*github.com/getsentry/sentry-go.Hub).WithScope
     pure: true
-    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: recv}]}]
     origin: human
-    rationale: "f (arg0) is called with the scope, which is not an argument of the call"
+    rationale: "f (arg0) is called with a scope of the hub (recv), with the span that GetSpan gives back"
   - symbol: (*github.com/getsentry/sentry-go.Hub).ConfigureScope
     pure: true
-    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: recv}]}]
     origin: human
-    rationale: "f (arg0) is called with the scope, which is not an argument of the call"
+    rationale: "f (arg0) is called with a scope of the hub (recv), with the span that GetSpan gives back"
   - symbol: github.com/getsentry/sentry-go.WithMonitor
     flows: [{from: arg2, to: result}]
     calls: [{fn: arg2, params: 0, ret: result}]
@@ -487,7 +492,7 @@ propagators:
   - symbol: (*github.com/getsentry/sentry-go.Span).SetDynamicSamplingContext
     pure: true
     origin: human
-    rationale: "what is given goes to Sentry; nothing of it comes back"
+    rationale: "not carried, although ToBaggage and GetBaggage give it back: carried to the span, it would taint what is read from its Context"
   - symbol: (*github.com/getsentry/sentry-go.Span).ToSentryTrace
     pure: true
     origin: human
@@ -939,9 +944,9 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: github.com/getsentry/sentry-go/sql.Register
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the error of a driver name (arg0) that no database system is known for holds it"
   - symbol: github.com/getsentry/sentry-go/sql.WithDatabaseSystem
     pure: true
     origin: human
@@ -1151,17 +1156,17 @@ propagators:
     origin: human
     rationale: "a fixed name of a unit (v0.27 to v0.30)"
   - symbol: github.com/getsentry/sentry-go/logrus.New
-    pure: true
+    flows: [{from: arg1, to: result1}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back (before v0.48)"
+    rationale: "the error of a DSN (arg1) that does not parse holds its text (before v0.48)"
   - symbol: github.com/getsentry/sentry-go/logrus.NewFromClient
     pure: true
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back (before v0.48)"
   - symbol: github.com/getsentry/sentry-go/logrus.NewEventHook
-    pure: true
+    flows: [{from: arg1, to: result1}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back (before v0.48)"
+    rationale: "the error of a DSN (arg1) that does not parse holds its text (before v0.48)"
   - symbol: github.com/getsentry/sentry-go/logrus.NewEventHookFromClient
     pure: true
     origin: human

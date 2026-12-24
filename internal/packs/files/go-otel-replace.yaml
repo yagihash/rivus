@@ -12,6 +12,8 @@
 #   - what carries values of the program or of a request keeps its flow: the context through Start, the propagators (tracestate
 #     and baggage come from the headers of a request), baggage, the attributes (those of a resource too, and the models that
 #     zipkin.SpanModels makes of spans, since the program reads them back);
+#   - what a read of a configuration gives back, the options included, keeps its flow, and so does an error that can hold an
+#     argument;
 #   - the text of a trace id or a span id is pure: 32 or 16 hex digits, whatever the header said.
 # A function of the declared packages with no row is guessed (arguments to results, with a note).
 #
@@ -1058,9 +1060,9 @@ propagators:
     origin: human
     rationale: "the attributes of both resources are in the result; the error of a conflict names their schema URLs"
   - symbol: go.opentelemetry.io/otel/sdk/resource.Detect
-    flows: [{from: arg1, to: result0}]
+    flows: [{from: arg1, to: result0}, {from: arg1, to: result1}]
     origin: human
-    rationale: "what the detectors (arg1) hold is in the resource"
+    rationale: "what the detectors (arg1) hold is in the resource; the error of a detector or of a conflict names what it holds"
   - symbol: go.opentelemetry.io/otel/sdk/resource.WithAttributes
     flows: [{from: arg0, to: result}]
     origin: human
