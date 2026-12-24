@@ -16,19 +16,21 @@ import (
 // applies the write to what they point to as well.
 
 // ifacePointers lists the pointers that the interface value v was made of: through make_interface of a
-// pointer, a copy, change_interface and a φ. It is empty when v is not an interface value or its pointer
-// is not known here (a parameter: the function's own summary says the write of its parameter).
+// pointer, a copy, change_interface and a φ (every branch of it). It is empty when v is not an interface
+// value or its pointer is not known here (a parameter: the function's own summary says the write of its
+// parameter).
+//
+// Each value is walked once, which bounds the walk; no pointer is left out, since a write that does not
+// reach one of them is a flow lost with no note.
 func ifacePointers(v *sg.Value) []*sg.Value {
 	if v == nil || pointerLike(v) {
 		return nil
 	}
-	var out []*sg.Value
-	seen := map[*sg.Value]bool{}
-	return collectIfacePointers(v, 0, seen, out)
+	return collectIfacePointers(v, map[*sg.Value]bool{}, nil)
 }
 
-func collectIfacePointers(v *sg.Value, depth int, seen map[*sg.Value]bool, out []*sg.Value) []*sg.Value {
-	if v == nil || v.Kind != sg.KResult || v.Instr == nil || seen[v] || depth > 8 || len(out) > 16 {
+func collectIfacePointers(v *sg.Value, seen map[*sg.Value]bool, out []*sg.Value) []*sg.Value {
+	if v == nil || (v.Kind != sg.KResult && v.Kind != sg.KPhi) || v.Instr == nil || seen[v] {
 		return out
 	}
 	seen[v] = true
@@ -36,7 +38,7 @@ func collectIfacePointers(v *sg.Value, depth int, seen map[*sg.Value]bool, out [
 	switch in.Op {
 	case sg.OpPhi, ir.OpCopy:
 		for _, a := range in.Args {
-			out = collectIfacePointers(a, depth+1, seen, out)
+			out = collectIfacePointers(a, seen, out)
 		}
 	case ir.OpConvert:
 		if in.IR == nil || len(in.Args) != 1 {
@@ -48,7 +50,7 @@ func collectIfacePointers(v *sg.Value, depth int, seen map[*sg.Value]bool, out [
 				out = append(out, in.Args[0])
 			}
 		case "change_interface":
-			out = collectIfacePointers(in.Args[0], depth+1, seen, out)
+			out = collectIfacePointers(in.Args[0], seen, out)
 		}
 	}
 	return out
