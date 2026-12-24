@@ -25,7 +25,7 @@ func TestGoXSSWriter(t *testing.T) {
 		want[m[1]] = m[1][len(m[1])-1:]
 	}
 	want["write"] = "N"
-	if len(want) != 28 {
+	if len(want) != 32 {
 		t.Fatalf("read %d functions of the fixture", len(want))
 	}
 	var rep report.Report

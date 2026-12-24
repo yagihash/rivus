@@ -217,3 +217,48 @@ func orParameterM(w http.ResponseWriter, r *http.Request, o io.Writer) {
 	}
 	fmt.Fprint(c, r.FormValue("x"))
 }
+
+func assertedQ(w http.ResponseWriter, r *http.Request, o any) {
+	rw := o.(http.ResponseWriter)
+	rw.Header().Set("Content-Type", "application/json")
+	fmt.Fprint(rw, r.FormValue("x"))
+}
+
+type concrete struct{ http.ResponseWriter }
+
+func boxedAgainF(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	if k, ok := w.(*concrete); ok {
+		var d http.ResponseWriter = k
+		d.Header().Set("Content-Type", "text/html")
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+var addressed io.Writer
+
+func setAddressed(w io.Writer) {
+	p := &addressed
+	*p = w
+}
+
+// M: the variable is assigned through its address.
+func addressedGlobalM(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	var c io.Writer = w
+	if r.Method == "" {
+		c = addressed
+	}
+	fmt.Fprint(c, r.FormValue("x"))
+}
+
+func assertedWriterQ(w http.ResponseWriter, r *http.Request, o io.Writer) {
+	rw, ok := o.(http.ResponseWriter)
+	if !ok {
+		return
+	}
+	rw.Header().Set("Content-Type", "application/json")
+	var c io.Writer = rw
+	c.Write([]byte(r.FormValue("x")))
+}

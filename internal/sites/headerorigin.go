@@ -51,6 +51,11 @@ func (t *writerTrace) mayBeResponse(l ir.LocalID) bool {
 
 // origin follows the local back.
 func (t *writerTrace) origin(l ir.LocalID) origin {
+	return t.originFrom(l, map[ir.LocalID]bool{})
+}
+
+// originFrom is origin; asserted holds the type assertions that are being followed, which a loop would follow again.
+func (t *writerTrace) originFrom(l ir.LocalID, asserted map[ir.LocalID]bool) origin {
 	var o origin
 	seen := map[ir.LocalID]bool{}
 	work := []ir.LocalID{l}
@@ -83,6 +88,24 @@ func (t *writerTrace) origin(l ir.LocalID) origin {
 				if t.holds(in.Args[0]) {
 					work = append(work, in.Args[0])
 				}
+			case in.Op == ir.OpTypeAssert && len(in.Args) == 1 && t.holds(l):
+				if asserted[l] {
+					continue
+				}
+				asserted[l] = true
+				from := t.originFrom(in.Args[0], asserted)
+				delete(asserted, l)
+				// with no response behind it, the asserted value is where the response is first seen
+				if len(from.roots) == 0 {
+					end(l)
+					continue
+				}
+				for _, r := range from.roots {
+					if !slices.Contains(o.roots, r) {
+						o.roots = append(o.roots, r)
+					}
+				}
+				o.untraced = o.untraced || from.untraced
 			case (in.Op == ir.OpConvert || in.Op == ir.OpCopy || in.Op == ir.OpTypeAssert) && len(in.Args) == 1:
 				work = append(work, in.Args[0])
 			case in.Op == ir.OpLoad && len(in.Args) == 1 && t.localCell(in.Args[0]):
@@ -101,7 +124,8 @@ func (t *writerTrace) origin(l ir.LocalID) origin {
 	return o
 }
 
-// assignedAtRunTime says whether a function of the project assigns the top-level variable, outside its initializer.
+// assignedAtRunTime says whether a function of the project assigns the top-level variable outside its initializer, or
+// takes its address, through which it can be assigned.
 func (e *entryEnv) assignedAtRunTime(name string) bool {
 	pkg := pkgPrefix(name)
 	facts, ok := e.byPkg[pkg]
@@ -110,7 +134,7 @@ func (e *entryEnv) assignedAtRunTime(name string) bool {
 		e.byPkg[pkg] = facts
 	}
 	g := facts[name]
-	return g != nil && g.stores > 0 && (g.stores != 1 || g.initFn == "")
+	return g != nil && (g.addressed || g.stores > 0 && (g.stores != 1 || g.initFn == ""))
 }
 
 // localCell says whether the local is the address of a variable that this function makes.
@@ -223,7 +247,6 @@ func (t *writerTrace) derived(root ir.LocalID) (values, cells map[ir.LocalID]boo
 		for _, u := range t.h.uses[v] {
 			in := t.h.instr(u)
 			switch {
-			case in.Op == ir.OpConvert && in.Operator == "make_interface" && !t.holds(v):
 			case (in.Op == ir.OpConvert || in.Op == ir.OpCopy || in.Op == ir.OpTypeAssert) && len(in.Args) == 1 && len(in.Dsts) > 0:
 				add(in.Dsts[0])
 			case in.Op == ir.OpStore && len(in.Args) == 2 && in.Args[1] == v && t.localCell(in.Args[0]):
