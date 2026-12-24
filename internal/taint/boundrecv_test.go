@@ -31,7 +31,8 @@ func TestWriteThroughCapturedObjectIsReadFromTheOriginal(t *testing.T) {
 		}
 	}
 	for _, n := range []string{"SameF", "ArgF", "RetF", "RetClosureF", "RetTwiceF", "RetFieldF", "HolderF", "SliceF", "TableF", "PassThroughF", "WrapTwiceF", "HeldF", "StoredF",
-		"RegMapF", "RegStructF", "GetterF", "GetterArgF", "GetterValueF", "GetterIfaceF"} {
+		"RegMapF", "RegStructF", "GetterF", "GetterArgF", "GetterValueF", "GetterIfaceF",
+		"OptKeptF", "OutValueF", "OutIfaceF", "PairF", "PutF", "TakeF"} {
 		if !found[n] {
 			t.Errorf("%s: no finding (found: %v)", n, names)
 		}

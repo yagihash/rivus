@@ -211,3 +211,145 @@ func ProbedC() {
 	g("")
 	lib.SinkAny(b.Last)
 }
+
+// A call that is not read brings a value back through what it is given: functional options and out-parameters.
+type cfg struct{ next Fn }
+
+var keptOpt Fn
+
+func withKept() func(*cfg) { return func(c *cfg) { c.next = keptOpt } }
+
+func mkOpt(s *St, opts ...func(*cfg)) Fn {
+	c := &cfg{}
+	for _, o := range opts {
+		o(c)
+	}
+	p := c.next
+	return func(v string) {
+		s.Last = v
+		if p != nil {
+			p(v)
+		}
+	}
+}
+
+func OptKeptF() {
+	a, b := &St{}, &St{}
+	keptOpt = mkOpt(a)
+	g := mkOpt(b, withKept())
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}
+
+// Each shape has its own package variable and closure, so that a path of one does not go through another.
+var keptLoad, keptFill Fn
+
+func loadKept(p *Fn) { *p = keptLoad }
+
+func mkLoaded(s *St, load func(*Fn)) Fn {
+	var p Fn
+	load(&p)
+	return func(v string) {
+		s.Last = v
+		if p != nil {
+			p(v)
+		}
+	}
+}
+
+func OutValueF() {
+	a, b := &St{}, &St{}
+	keptLoad = mkLoaded(a, loadKept)
+	g := mkLoaded(b, loadKept)
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}
+
+type filler interface{ fill(*Fn) }
+
+type keptFiller struct{}
+
+func (keptFiller) fill(p *Fn) { *p = keptFill }
+
+func mkFilled(s *St, l filler) Fn {
+	var p Fn
+	l.fill(&p)
+	return func(v string) {
+		s.Last = v
+		if p != nil {
+			p(v)
+		}
+	}
+}
+
+func OutIfaceF() {
+	a, b := &St{}, &St{}
+	keptFill = mkFilled(a, keptFiller{})
+	g := mkFilled(b, keptFiller{})
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}
+
+// A setter handed back beside the closure gives it the closure of an earlier call.
+func mkPair(s *St) (func(Fn), Fn) {
+	var p Fn
+	return func(f Fn) { p = f }, func(v string) {
+		s.Last = v
+		if p != nil {
+			p(v)
+		}
+	}
+}
+
+func PairF() {
+	a, b := &St{}, &St{}
+	_, f := mkPair(a)
+	set, g := mkPair(b)
+	set(f)
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}
+
+type holder struct{ f Fn }
+
+func (h *holder) put(f Fn) { h.f = f }
+
+func mkPut(s *St) (func(Fn), Fn) {
+	h := &holder{}
+	return func(f Fn) { h.put(f) }, func(v string) {
+		s.Last = v
+		if h.f != nil {
+			h.f(v)
+		}
+	}
+}
+
+func PutF() {
+	a, b := &St{}, &St{}
+	_, f := mkPut(a)
+	set, g := mkPut(b)
+	set(f)
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}
+
+var keptTake Fn
+
+func mkTake(s *St) (func(), Fn) {
+	var p Fn
+	return func() { p = keptTake }, func(v string) {
+		s.Last = v
+		if p != nil {
+			p(v)
+		}
+	}
+}
+
+func TakeF() {
+	a, b := &St{}, &St{}
+	_, keptTake = mkTake(a)
+	take, g := mkTake(b)
+	take()
+	g(lib.Source())
+	lib.SinkAny(a.Last)
+}

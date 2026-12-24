@@ -20,24 +20,23 @@ type freshKey struct {
 
 // handsOnlyMade reports whether the i-th result of fn is always a closure that fn makes, or that a function of this kind
 // that it calls makes, and whether no closure made on the way can capture one from outside (readsOutside): not a parameter,
-// what is read from a parameter or a package variable, or what a call that is not read hands back.
+// what is read from a parameter or a package variable, or what a call that is not read hands back or fills.
 func (e *Engine) handsOnlyMade(fn *sg.Func, i int) bool {
 	k := freshKey{fn, i}
 	if r, ok := e.capFresh.Load(k); ok {
 		return r.(bool)
 	}
-	r := !readsOutside(fn, map[*sg.Func]bool{}) && onlyMade(fn, i, map[freshKey]bool{})
+	r := !e.readsOutside(fn, map[*sg.Func]bool{}) && onlyMade(fn, i, map[freshKey]bool{})
 	e.capFresh.Store(k, r)
 	return r
 }
 
 // readsOutside reports whether fn, or a function that it calls statically and that has a body, can get hold of a value that
-// is neither made here nor given by an argument: it reads a package variable or a variable it captured, or it makes a call
-// that is not read (a getter by a function value or an interface, a function with no body) with a result that may be, or hold,
-// a function. A closure that fn makes can capture such a value, so the value of one call may hold the closure of another. A
-// call that is given nothing but scalars and whose result is a scalar or not used (a probe, a log of a string) brings nothing
-// back.
-func readsOutside(fn *sg.Func, seen map[*sg.Func]bool) bool {
+// is neither made here nor given by an argument: it reads a package variable or a variable it captured, it makes a call that
+// is not read (callOutside: a getter or an option by a function value or an interface, a function with no body), or it makes a
+// closure that can be given such a value later (takesIn). A closure that fn makes can capture or be given such a value, so
+// the value of one call may hold the closure of another.
+func (e *Engine) readsOutside(fn *sg.Func, seen map[*sg.Func]bool) bool {
 	if seen[fn] {
 		return false
 	}
@@ -53,27 +52,74 @@ func readsOutside(fn *sg.Func, seen map[*sg.Func]bool) bool {
 					return true
 				}
 			}
-			// a builtin hands back nothing but what its arguments hold
-			if in.Op != ir.OpCall || in.Callee != nil && strings.HasPrefix(in.Callee.Symbol, "builtin.") {
-				continue
+			if cl := e.madeClosure(in); cl != nil && e.takesIn(cl, true, map[*sg.Func]bool{}) {
+				return true
 			}
-			// a result that nothing reads (the value of a void call) is not looked at
-			back := slices.ContainsFunc(in.Dsts, func(d *sg.Value) bool { return used[d] && mayCarry(d) })
-			if !back && !slices.ContainsFunc(in.Args, mayCarry) {
-				continue
-			}
-			if in.Static != nil && len(in.Static.Blocks) > 0 {
-				if readsOutside(in.Static, seen) {
-					return true
-				}
-				continue
-			}
-			if back {
+			follow, unread := callOutside(in, used)
+			if unread || follow != nil && e.readsOutside(follow, seen) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// takesIn reports whether fn, which is a closure that a maker makes (closure) or a function that such a closure calls
+// statically, can put a value from outside where the closures of its maker read it: a closure is given something that is not
+// a scalar (the setter handed back beside the closure), or the body stores such a value, or makes a call that is not read.
+func (e *Engine) takesIn(fn *sg.Func, closure bool, seen map[*sg.Func]bool) bool {
+	if seen[fn] {
+		return false
+	}
+	seen[fn] = true
+	if closure && slices.ContainsFunc(fn.Params, mayCarry) {
+		return true
+	}
+	used := usedValues(fn)
+	for _, b := range fn.Blocks {
+		for _, in := range b.Instrs {
+			switch in.Op {
+			case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore, ir.OpGlobalStore:
+				if len(in.Args) > 0 && mayCarry(in.Args[len(in.Args)-1]) {
+					return true
+				}
+			}
+			if cl := e.madeClosure(in); cl != nil && e.takesIn(cl, true, seen) {
+				return true
+			}
+			follow, unread := callOutside(in, used)
+			if unread || follow != nil && e.takesIn(follow, false, seen) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// madeClosure is the function of the closure that in makes, or nil.
+func (e *Engine) madeClosure(in *sg.Instr) *sg.Func {
+	if in.Op != ir.OpMakeClosure || in.IR == nil {
+		return nil
+	}
+	return e.prog.ByID[string(in.IR.Func)]
+}
+
+// callOutside says what a call can bring into the function that makes it: follow is the static callee whose body says it,
+// and unread is true when no body says it. A call that is given nothing but scalars and whose result is a scalar or not used
+// (a probe, a log of a string) brings nothing, and nor does a builtin, which hands back only what its arguments hold.
+func callOutside(in *sg.Instr, used map[*sg.Value]bool) (follow *sg.Func, unread bool) {
+	if in.Op != ir.OpCall || in.Callee != nil && strings.HasPrefix(in.Callee.Symbol, "builtin.") {
+		return nil, false
+	}
+	// a result that nothing reads (the value of a void call) is not looked at
+	back := slices.ContainsFunc(in.Dsts, func(d *sg.Value) bool { return used[d] && mayCarry(d) })
+	if !back && !slices.ContainsFunc(in.Args, mayCarry) {
+		return nil, false
+	}
+	if in.Static != nil && len(in.Static.Blocks) > 0 {
+		return in.Static, false
+	}
+	return nil, true
 }
 
 // usedValues are the values that an instruction of fn reads.
