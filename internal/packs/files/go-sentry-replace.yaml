@@ -1,0 +1,1242 @@
+# Sentry for Go (github.com/getsentry/sentry-go and the packages and modules under it: http, httpclient, attribute, gin, echo,
+# fasthttp, grpc, logrus, slog, zap, sql, otel): a replacement pack, the rows that stand for its bodies (body_replaced_packages
+# below), so that they are not read. No source and no sink: sending a value to Sentry is not reported. Hand written rows
+# (origin: human), checked by reading the published source (v0.50.1: hub, scope, tracing, log, http; for the set-up functions
+# and the integration modules the signatures) and with snippets of the root module, which were read with v0.20.0, v0.28.1,
+# v0.33.0 and v0.42.0 too. In the last patch of every minor version from v0.20 no row says another thing about the types of
+# its function. Functions that v0.50.1 does not have any more have rows too. v1.0.0 (beta) is not covered.
+#
+# How the rows were decided:
+#   - what is only sent (Capture*, Scope.Set*, breadcrumbs, logs, metrics) and the set-up is pure;
+#   - what a getter gives back is carried: the span of a scope, the client of a hub, the options and the SDK identifier of a
+#     client;
+#   - Span.SetTag and Span.SetData are pure too, although Span.Tags and Span.Data hold what is given: a program that reads them
+#     back misses that path silently. Carried to the span, it would taint what is read from its Context;
+#   - the context keeps its flow through StartSpan, StartTransaction, Span.Context, NewLogger and the hub on a context;
+#   - the operation, the name and the options of a span are not carried. A program that reads them back from the fields of
+#     Span misses that path; carried, a query given as the description would taint every context after it. The baggage that a
+#     ContinueFrom* option takes from a request is not carried either;
+#   - functions given: WithScope, ConfigureScope, WithMonitor (its error comes back) and HandleFunc are called (calls).
+# A function of the declared packages with no row is guessed (arguments to results, with a note).
+#
+# Not written: the functions that the program puts in a field of ClientOptions (BeforeSend, TracesSampler) are called by the
+# SDK with an event, and no row can say it; DataCollection.Filter*, Dsn, the values of attribute, the types of internal.
+# The pack does not apply to a program that has another module under the declared tree (zerolog, or fiber, iris, negroni or
+# martini as modules of their own): it has no checked version.
+ruleset: rivus/go/sentry-replace@1
+pack:
+  name: sentry-replace
+  lang: go
+  dependencies:
+    - github.com/getsentry/sentry-go
+    - github.com/getsentry/sentry-go/gin
+    - github.com/getsentry/sentry-go/echo
+    - github.com/getsentry/sentry-go/fasthttp
+    - github.com/getsentry/sentry-go/grpc
+    - github.com/getsentry/sentry-go/logrus
+    - github.com/getsentry/sentry-go/slog
+    - github.com/getsentry/sentry-go/zap
+    - github.com/getsentry/sentry-go/sql
+    - github.com/getsentry/sentry-go/otel
+
+body_replaced_packages:
+  - package: github.com/getsentry/sentry-go/...
+    reason: "the rows of go-sentry-replace.yaml stand for sentry-go"
+
+verified_versions:
+  - package: github.com/getsentry/sentry-go
+    versions: ">=0.20.0 <0.51.0"
+    checked_with: v0.50.1
+    checked: 2026-12-23
+  - package: github.com/getsentry/sentry-go/gin
+    versions: ">=0.20.0 <0.51.0"
+    checked_with: v0.50.1
+    checked: 2026-12-23
+  - package: github.com/getsentry/sentry-go/echo
+    versions: ">=0.20.0 <0.51.0"
+    checked_with: v0.50.1
+    checked: 2026-12-23
+  - package: github.com/getsentry/sentry-go/fasthttp
+    versions: ">=0.20.0 <0.51.0"
+    checked_with: v0.50.1
+    checked: 2026-12-23
+  - package: github.com/getsentry/sentry-go/grpc
+    versions: ">=0.46.0 <0.51.0"
+    checked_with: v0.50.1
+    checked: 2026-12-23
+  - package: github.com/getsentry/sentry-go/logrus
+    versions: ">=0.20.0 <0.51.0"
+    checked_with: v0.50.1
+    checked: 2026-12-23
+  - package: github.com/getsentry/sentry-go/slog
+    versions: ">=0.30.0 <0.51.0"
+    checked_with: v0.50.1
+    checked: 2026-12-23
+  - package: github.com/getsentry/sentry-go/zap
+    versions: ">=0.43.0 <0.51.0"
+    checked_with: v0.50.1
+    checked: 2026-12-23
+  - package: github.com/getsentry/sentry-go/sql
+    versions: ">=0.47.0 <0.51.0"
+    checked_with: v0.50.1
+    checked: 2026-12-23
+  - package: github.com/getsentry/sentry-go/otel
+    versions: ">=0.20.0 <0.51.0"
+    checked_with: v0.50.1
+    checked: 2026-12-23
+
+propagators:
+  - symbol: github.com/getsentry/sentry-go.CaptureMessage
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: github.com/getsentry/sentry-go.CaptureException
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: github.com/getsentry/sentry-go.CaptureEvent
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: github.com/getsentry/sentry-go.CaptureCheckIn
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: github.com/getsentry/sentry-go.Recover
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: github.com/getsentry/sentry-go.RecoverWithContext
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).CaptureMessage
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).CaptureException
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).CaptureEvent
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).CaptureCheckIn
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).CaptureEventWithHint
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).Recover
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).RecoverWithContext
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Client).CaptureMessage
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Client).CaptureException
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Client).CaptureEvent
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Client).CaptureCheckIn
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Client).Recover
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Client).RecoverWithContext
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; the result is a random id"
+  - symbol: github.com/getsentry/sentry-go.AddBreadcrumb
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).AddBreadcrumb
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).AddBreadcrumb
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).ClearBreadcrumbs
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).AddAttachment
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).ClearAttachments
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetUser
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetRequest
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetRequestBody
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetAttributes
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).RemoveAttribute
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetTag
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetTags
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).RemoveTag
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetContext
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetContexts
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).RemoveContext
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetFingerprint
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetLevel
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetPropagationContext
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetSpan
+    flows: [{from: arg0, to: recv}]
+    origin: human
+    rationale: "the scope keeps the span (arg0), which GetSpan gives back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).Clear
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: github.com/getsentry/sentry-go.LastEventID
+    pure: true
+    origin: human
+    rationale: "a random id"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).LastEventID
+    pure: true
+    origin: human
+    rationale: "a random id"
+  - symbol: github.com/getsentry/sentry-go.Flush
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).Flush
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: (*github.com/getsentry/sentry-go.Client).Flush
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: github.com/getsentry/sentry-go.FlushWithContext
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).FlushWithContext
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: (*github.com/getsentry/sentry-go.Client).FlushWithContext
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: github.com/getsentry/sentry-go.NewScope
+    pure: true
+    origin: human
+    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+  - symbol: github.com/getsentry/sentry-go.PushScope
+    pure: true
+    origin: human
+    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+  - symbol: github.com/getsentry/sentry-go.PopScope
+    pure: true
+    origin: human
+    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+  - symbol: github.com/getsentry/sentry-go.CurrentHub
+    pure: true
+    origin: human
+    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).PushScope
+    pure: true
+    origin: human
+    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).PopScope
+    pure: true
+    origin: human
+    rationale: "a scope or a hub gives back nothing of what was set on it, but the span (GetSpan) and the baggage (GetBaggage)"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).BindClient
+    flows: [{from: arg0, to: recv}]
+    origin: human
+    rationale: "the hub keeps the client (arg0), which Client gives back"
+  - symbol: github.com/getsentry/sentry-go.NewHub
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "a hub of the client (arg0) and the scope (arg1)"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).Clone
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the receiver holds (its span may hold the context and the baggage of a request)"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).Scope
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the receiver holds (its span may hold the context and the baggage of a request)"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).Clone
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the receiver holds (its span may hold the context and the baggage of a request)"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).GetSpan
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the receiver holds (its span may hold the context and the baggage of a request)"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).Client
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the client that the hub was made with or that was bound to it"
+  - symbol: github.com/getsentry/sentry-go.WithScope
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "f (arg0) is called with the scope, which is not an argument of the call"
+  - symbol: github.com/getsentry/sentry-go.ConfigureScope
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "f (arg0) is called with the scope, which is not an argument of the call"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).WithScope
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "f (arg0) is called with the scope, which is not an argument of the call"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).ConfigureScope
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "f (arg0) is called with the scope, which is not an argument of the call"
+  - symbol: github.com/getsentry/sentry-go.WithMonitor
+    flows: [{from: arg2, to: result}]
+    calls: [{fn: arg2, params: 0, ret: result}]
+    origin: human
+    rationale: "fn (arg2) is called and its error comes back; the slug and the configuration go to Sentry"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).WithMonitor
+    flows: [{from: arg2, to: result}]
+    calls: [{fn: arg2, params: 0, ret: result}]
+    origin: human
+    rationale: "fn (arg2) is called and its error comes back; the slug and the configuration go to Sentry"
+  - symbol: github.com/getsentry/sentry-go.AddGlobalEventProcessor
+    pure: true
+    origin: human
+    rationale: "the event processor is kept and called later with events of the SDK"
+  - symbol: (*github.com/getsentry/sentry-go.Client).AddEventProcessor
+    pure: true
+    origin: human
+    rationale: "the event processor is kept and called later with events of the SDK"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).AddEventProcessor
+    pure: true
+    origin: human
+    rationale: "the event processor is kept and called later with events of the SDK"
+  - symbol: github.com/getsentry/sentry-go.Init
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go.NewClient
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "a client of the options (arg0), which Options gives back"
+  - symbol: github.com/getsentry/sentry-go.NewNoopClient
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go.NewHTTPTransport
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go.NewHTTPSyncTransport
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go.CrontabSchedule
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go.IntervalSchedule
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go.NewPropagationContext
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (*github.com/getsentry/sentry-go.Client).IsEnabled
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (*github.com/getsentry/sentry-go.Client).Close
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (*github.com/getsentry/sentry-go.Client).Options
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the options that the client was made with"
+  - symbol: (*github.com/getsentry/sentry-go.Client).SetSDKIdentifier
+    flows: [{from: arg0, to: recv}]
+    origin: human
+    rationale: "the client keeps the identifier (arg0), which GetSDKIdentifier gives back"
+  - symbol: (*github.com/getsentry/sentry-go.Client).GetSDKIdentifier
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the identifier set on the client"
+  - symbol: github.com/getsentry/sentry-go.SetHubOnContext
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "ctx (arg0) with the hub (arg1) in it"
+  - symbol: github.com/getsentry/sentry-go.GetHubFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the hub that ctx (arg0) holds"
+  - symbol: github.com/getsentry/sentry-go.HasHubOnContext
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: github.com/getsentry/sentry-go.SpanFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the span that ctx (arg0) holds, with its context"
+  - symbol: github.com/getsentry/sentry-go.TransactionFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the span that ctx (arg0) holds, with its context"
+  - symbol: github.com/getsentry/sentry-go.StartSpan
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a span that keeps ctx (arg0) for Context; the operation, the name and the options go to Sentry (its fields Op, Name, Description are not followed)"
+  - symbol: github.com/getsentry/sentry-go.StartTransaction
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a span that keeps ctx (arg0) for Context; the operation, the name and the options go to Sentry (its fields Op, Name, Description are not followed)"
+  - symbol: (*github.com/getsentry/sentry-go.Span).Context
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the context that the span was started with, and the span in it"
+  - symbol: (*github.com/getsentry/sentry-go.Span).StartChild
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a span with the context of s (recv); the operation and the options go to Sentry"
+  - symbol: (*github.com/getsentry/sentry-go.Span).GetTransaction
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the root span of s (recv)"
+  - symbol: (*github.com/getsentry/sentry-go.Span).Finish
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Span).SetTag
+    pure: true
+    origin: human
+    rationale: "kept in Span.Tags; not carried, or every context of the span would carry it: reading the field back is missed"
+  - symbol: (*github.com/getsentry/sentry-go.Span).SetData
+    pure: true
+    origin: human
+    rationale: "kept in Span.Data; not carried, or every context of the span would carry it: reading the field back is missed"
+  - symbol: (*github.com/getsentry/sentry-go.Span).SetContext
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Span).SetDynamicSamplingContext
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Span).ToSentryTrace
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go.Span).ToTraceparent
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go.Span).IsTransaction
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).GetTraceparent
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).GetTraceparentW3C
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (github.com/getsentry/sentry-go.TraceID).String
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (github.com/getsentry/sentry-go.TraceID).Hex
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (github.com/getsentry/sentry-go.SpanID).String
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (github.com/getsentry/sentry-go.SpanID).Hex
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (github.com/getsentry/sentry-go.SpanStatus).String
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (github.com/getsentry/sentry-go.Sampled).String
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (github.com/getsentry/sentry-go.Sampled).Bool
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: github.com/getsentry/sentry-go.HTTPtoSpanStatus
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go.Span).ToBaggage
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the sampling context of the transaction, which may have come from the baggage header of a request"
+  - symbol: (*github.com/getsentry/sentry-go.Hub).GetBaggage
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the sampling context of the span or the scope, which may have come from the baggage header of a request"
+  - symbol: github.com/getsentry/sentry-go.MergeBaggage
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}, {from: arg0, to: result1}, {from: arg1, to: result1}]
+    origin: human
+    rationale: "both headers in one; the error is that of the parser of baggage"
+  - symbol: github.com/getsentry/sentry-go.WithTransactionName
+    pure: true
+    origin: human
+    rationale: "an option of a span: the values go to Sentry (carried, they would reach Context of the span)"
+  - symbol: github.com/getsentry/sentry-go.WithDescription
+    pure: true
+    origin: human
+    rationale: "an option of a span: the values go to Sentry (carried, they would reach Context of the span)"
+  - symbol: github.com/getsentry/sentry-go.WithOpName
+    pure: true
+    origin: human
+    rationale: "an option of a span: the values go to Sentry (carried, they would reach Context of the span)"
+  - symbol: github.com/getsentry/sentry-go.WithTransactionSource
+    pure: true
+    origin: human
+    rationale: "an option of a span: the values go to Sentry (carried, they would reach Context of the span)"
+  - symbol: github.com/getsentry/sentry-go.WithSpanSampled
+    pure: true
+    origin: human
+    rationale: "an option of a span: the values go to Sentry (carried, they would reach Context of the span)"
+  - symbol: github.com/getsentry/sentry-go.WithSpanOrigin
+    pure: true
+    origin: human
+    rationale: "an option of a span: the values go to Sentry (carried, they would reach Context of the span)"
+  - symbol: github.com/getsentry/sentry-go.ContinueTrace
+    pure: true
+    origin: human
+    rationale: "an option of a span: trace ids, and the baggage of the headers, which goes to Sentry and to outgoing headers only (not followed)"
+  - symbol: github.com/getsentry/sentry-go.ContinueFromRequest
+    pure: true
+    origin: human
+    rationale: "an option of a span: trace ids, and the baggage of the headers, which goes to Sentry and to outgoing headers only (not followed)"
+  - symbol: github.com/getsentry/sentry-go.ContinueFromHeaders
+    pure: true
+    origin: human
+    rationale: "an option of a span: trace ids, and the baggage of the headers, which goes to Sentry and to outgoing headers only (not followed)"
+  - symbol: github.com/getsentry/sentry-go.ContinueFromTrace
+    pure: true
+    origin: human
+    rationale: "an option of a span: trace ids, and the baggage of the headers, which goes to Sentry and to outgoing headers only (not followed)"
+  - symbol: github.com/getsentry/sentry-go.NewEvent
+    pure: true
+    origin: human
+    rationale: "an empty event or stack trace"
+  - symbol: github.com/getsentry/sentry-go.NewStacktrace
+    pure: true
+    origin: human
+    rationale: "an empty event or stack trace"
+  - symbol: github.com/getsentry/sentry-go.NewRequest
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the url, the headers and the cookies of r (arg0), in fields that a program can read"
+  - symbol: (*github.com/getsentry/sentry-go.Client).EventFromMessage
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "an event with the message or the error (arg0), in fields that a program can read"
+  - symbol: (*github.com/getsentry/sentry-go.Client).EventFromException
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "an event with the message or the error (arg0), in fields that a program can read"
+  - symbol: (*github.com/getsentry/sentry-go.Event).SetException
+    flows: [{from: arg0, to: recv}]
+    origin: human
+    rationale: "the text of the error (arg0) is written to the event (recv)"
+  - symbol: github.com/getsentry/sentry-go.ExtractStacktrace
+    pure: true
+    origin: human
+    rationale: "frames of the program"
+  - symbol: github.com/getsentry/sentry-go.Pointer
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a pointer to v (arg0)"
+  - symbol: github.com/getsentry/sentry-go.Set
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "an option that holds v (arg0)"
+  - symbol: github.com/getsentry/sentry-go.NewLogger
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a logger that keeps ctx (arg0) for GetCtx"
+  - symbol: (github.com/getsentry/sentry-go.Logger).GetCtx
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the context that the logger was made with"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Write
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Logger).SetAttributes
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Trace
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Debug
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Info
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Warn
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Error
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Fatal
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Panic
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Logger).LFatal
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).WithCtx
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).StringSlice
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).String
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).Int
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).Int64Slice
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).Int64
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).Float64Slice
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).Float64
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).BoolSlice
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).Bool
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).Emit
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.LogEntry).Emitf
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: github.com/getsentry/sentry-go.NewMeter
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Meter).WithCtx
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Meter).SetAttributes
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Meter).Count
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Meter).Gauge
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (github.com/getsentry/sentry-go.Meter).Distribution
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: github.com/getsentry/sentry-go.WithUnit
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: github.com/getsentry/sentry-go.WithScopeOverride
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: github.com/getsentry/sentry-go.WithAttributes
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: github.com/getsentry/sentry-go/attribute.String
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "a pair of key (arg0) and value (arg1)"
+  - symbol: github.com/getsentry/sentry-go/attribute.StringSlice
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "a pair of key (arg0) and value (arg1)"
+  - symbol: github.com/getsentry/sentry-go/attribute.Bool
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "a pair of key (arg0) and the number or bool (arg1)"
+  - symbol: github.com/getsentry/sentry-go/attribute.Int
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "a pair of key (arg0) and the number or bool (arg1)"
+  - symbol: github.com/getsentry/sentry-go/attribute.Int64
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "a pair of key (arg0) and the number or bool (arg1)"
+  - symbol: github.com/getsentry/sentry-go/attribute.Float64
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "a pair of key (arg0) and the number or bool (arg1)"
+  - symbol: github.com/getsentry/sentry-go/attribute.BoolSlice
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "a pair of key (arg0) and the number or bool (arg1)"
+  - symbol: github.com/getsentry/sentry-go/attribute.IntSlice
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "a pair of key (arg0) and the number or bool (arg1)"
+  - symbol: github.com/getsentry/sentry-go/attribute.Int64Slice
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "a pair of key (arg0) and the number or bool (arg1)"
+  - symbol: github.com/getsentry/sentry-go/attribute.Float64Slice
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "a pair of key (arg0) and the number or bool (arg1)"
+  - symbol: github.com/getsentry/sentry-go/http.New
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/httpclient.WithTracePropagationTargets
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (*github.com/getsentry/sentry-go/http.Handler).Handle
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a handler that calls handler (arg0) with the request, a hub and a span on its context"
+  - symbol: (*github.com/getsentry/sentry-go/http.Handler).HandleFunc
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg0, params: 2, with: [{param: 0, from: none}, {param: 1, from: none}], mode: defer}]
+    origin: human
+    rationale: "a handler that calls handler (arg0) with the request, a hub and a span on its context"
+  - symbol: github.com/getsentry/sentry-go/httpclient.NewSentryRoundTripper
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a RoundTripper around the original (arg0)"
+  - symbol: github.com/getsentry/sentry-go/gin.New
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/gin.SetHubOnContext
+    pure: true
+    origin: human
+    rationale: "the hub is kept on the context of the request; it gives back only the baggage (not followed)"
+  - symbol: github.com/getsentry/sentry-go/gin.GetHubFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "what the context (arg0) holds"
+  - symbol: github.com/getsentry/sentry-go/gin.GetSpanFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "what the context (arg0) holds"
+  - symbol: github.com/getsentry/sentry-go/echo.New
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/echo.SetHubOnContext
+    pure: true
+    origin: human
+    rationale: "the hub is kept on the context of the request; it gives back only the baggage (not followed)"
+  - symbol: github.com/getsentry/sentry-go/echo.GetHubFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "what the context (arg0) holds"
+  - symbol: github.com/getsentry/sentry-go/echo.GetSpanFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "what the context (arg0) holds"
+  - symbol: github.com/getsentry/sentry-go/fasthttp.New
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/fasthttp.SetHubOnContext
+    pure: true
+    origin: human
+    rationale: "the hub is kept on the context of the request; it gives back only the baggage (not followed)"
+  - symbol: github.com/getsentry/sentry-go/fasthttp.GetHubFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "what the context (arg0) holds"
+  - symbol: github.com/getsentry/sentry-go/fasthttp.GetSpanFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "what the context (arg0) holds"
+  - symbol: (*github.com/getsentry/sentry-go/fasthttp.Handler).Handle
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}], mode: defer}]
+    origin: human
+    rationale: "a handler that calls handler (arg0) with the request"
+  - symbol: github.com/getsentry/sentry-go/grpc.UnaryServerInterceptor
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/grpc.StreamServerInterceptor
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/grpc.UnaryClientInterceptor
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/grpc.StreamClientInterceptor
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/logrus.NewLogHook
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/logrus.NewLogHookFromClient
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/otel.NewOtelIntegration
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (github.com/getsentry/sentry-go/slog.Option).NewSentryHandler
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/zap.NewSentryCore
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/zap.Context
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/sql.Open
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/sql.OpenDB
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/sql.WrapDriver
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/sql.WrapConnector
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/sql.Register
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/sql.WithDatabaseSystem
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/sql.WithDatabaseName
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/sql.WithDatabaseUser
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/sql.WithDriverName
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/sql.WithServerAddress
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/sql.WithServerSocketAddress
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetExtra
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back (before v0.46)"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).SetExtras
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back (before v0.46)"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).RemoveExtra
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back (before v0.46)"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Tracef
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Debugf
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Infof
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Warnf
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Errorf
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Fatalf
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)"
+  - symbol: (github.com/getsentry/sentry-go.Logger).Panicf
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)"
+  - symbol: github.com/getsentry/sentry-go.OpName
+    pure: true
+    origin: human
+    rationale: "an option of a span: the values go to Sentry (before v0.26)"
+  - symbol: github.com/getsentry/sentry-go.TransactionName
+    pure: true
+    origin: human
+    rationale: "an option of a span: the values go to Sentry (before v0.26)"
+  - symbol: github.com/getsentry/sentry-go.TransctionSource
+    pure: true
+    origin: human
+    rationale: "an option of a span: the values go to Sentry (before v0.26)"
+  - symbol: github.com/getsentry/sentry-go.SpanSampled
+    pure: true
+    origin: human
+    rationale: "an option of a span: the values go to Sentry (before v0.26)"
+  - symbol: github.com/getsentry/sentry-go.NewCounterMetric
+    pure: true
+    origin: human
+    rationale: "a metric or its unit, which goes to Sentry (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.NewDistributionMetric
+    pure: true
+    origin: human
+    rationale: "a metric or its unit, which goes to Sentry (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.NewGaugeMetric
+    pure: true
+    origin: human
+    rationale: "a metric or its unit, which goes to Sentry (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.NewSetMetric
+    pure: true
+    origin: human
+    rationale: "a metric or its unit, which goes to Sentry (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.CustomUnit
+    pure: true
+    origin: human
+    rationale: "a metric or its unit, which goes to Sentry (v0.27 to v0.30)"
+  - symbol: (*github.com/getsentry/sentry-go.CounterMetric).Add
+    pure: true
+    origin: human
+    rationale: "a metric or its unit, which goes to Sentry (v0.27 to v0.30)"
+  - symbol: (*github.com/getsentry/sentry-go.DistributionMetric).Add
+    pure: true
+    origin: human
+    rationale: "a metric or its unit, which goes to Sentry (v0.27 to v0.30)"
+  - symbol: (*github.com/getsentry/sentry-go.GaugeMetric).Add
+    pure: true
+    origin: human
+    rationale: "a metric or its unit, which goes to Sentry (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.NanoSecond
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.MicroSecond
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.MilliSecond
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.Second
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.Minute
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.Hour
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.Day
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.Week
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.Bit
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.Byte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.KiloByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.KibiByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.MegaByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.MebiByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.GigaByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.GibiByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.TeraByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.TebiByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.PetaByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.PebiByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.ExaByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.ExbiByte
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.Ratio
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go.Percent
+    pure: true
+    origin: human
+    rationale: "a fixed name of a unit (v0.27 to v0.30)"
+  - symbol: github.com/getsentry/sentry-go/logrus.New
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back (before v0.48)"
+  - symbol: github.com/getsentry/sentry-go/logrus.NewFromClient
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back (before v0.48)"
+  - symbol: github.com/getsentry/sentry-go/logrus.NewEventHook
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back (before v0.48)"
+  - symbol: github.com/getsentry/sentry-go/logrus.NewEventHookFromClient
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back (before v0.48)"
+  - symbol: github.com/getsentry/sentry-go/otel.NewSentryPropagator
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back (before v0.48)"
+  - symbol: github.com/getsentry/sentry-go/otel.NewSentrySpanProcessor
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back (before v0.48)"
+  - symbol: (*github.com/getsentry/sentry-go/logrus.Hook).AddTags
+    pure: true
+    origin: human
+    rationale: "a hook of logrus: what is given goes to Sentry (before v0.34)"
+  - symbol: (*github.com/getsentry/sentry-go/logrus.Hook).SetKey
+    pure: true
+    origin: human
+    rationale: "a hook of logrus: what is given goes to Sentry (before v0.34)"
+  - symbol: (*github.com/getsentry/sentry-go/logrus.Hook).Levels
+    pure: true
+    origin: human
+    rationale: "a hook of logrus: what is given goes to Sentry (before v0.34)"
+  - symbol: (*github.com/getsentry/sentry-go/logrus.Hook).Fire
+    pure: true
+    origin: human
+    rationale: "a hook of logrus: what is given goes to Sentry (before v0.34)"
+  - symbol: (*github.com/getsentry/sentry-go/logrus.Hook).Flush
+    pure: true
+    origin: human
+    rationale: "a hook of logrus: what is given goes to Sentry (before v0.34)"
+  - symbol: (*github.com/getsentry/sentry-go/logrus.Hook).SetFallback
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "the function (arg0) is called with an entry that could not be sent (before v0.34)"
+  - symbol: (*github.com/getsentry/sentry-go/logrus.Hook).SetHubProvider
+    pure: true
+    calls: [{fn: arg0, params: 0}]
+    origin: human
+    rationale: "the function (arg0) is called for each entry (before v0.34)"
+  - symbol: github.com/getsentry/sentry-go/fiber.New
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/fiber.GetHubFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "what the context (arg0) holds"
+  - symbol: github.com/getsentry/sentry-go/fiber.GetSpanFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "what the context (arg0) holds"
+  - symbol: github.com/getsentry/sentry-go/iris.New
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/iris.GetHubFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "what the context (arg0) holds"
+  - symbol: github.com/getsentry/sentry-go/iris.GetSpanFromContext
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "what the context (arg0) holds"
+  - symbol: github.com/getsentry/sentry-go/negroni.New
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/martini.New
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: github.com/getsentry/sentry-go/negroni.PanicHandlerFunc
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"

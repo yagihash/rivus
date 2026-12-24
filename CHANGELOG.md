@@ -20,6 +20,9 @@
 
 ## Unreleased
 
+### Features
+- feat(packs): a shipped pack now stands for the code of Sentry for Go (github.com/getsentry/sentry-go, v0.20 to v0.50). In a project that uses it the findings and the unconfirmed parts can change; `-rules-exclude builtin:sentry-replace` reads the code as before
+
 ### Bug Fixes
 - fix(taint): `-timeout`, `-func-timeout` and `-stop-memory` also stop a function while it is analysed and while its summary is made; such a function is in `summary.functions_cut` (`memory_stop` is a new value of its limit), and the run exits with code 4
 
