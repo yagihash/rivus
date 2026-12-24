@@ -21,15 +21,16 @@ type lostWrite struct {
 }
 
 // pendLostWrite keeps the write of the call at in to the destinations dsts that only a closure value holds. A
-// destination below a parameter or a package variable is not kept: the summary says the write to the callers, and the
-// one that holds the object says it.
+// destination below a parameter is not kept: the summary says the write to the callers, and the one that holds the
+// object says it. A package variable's write reaches the callers as OutGlobal, which is not looked at, so it is said
+// here.
 func (s *state) pendLostWrite(in *sg.Instr, dsts []Loc) {
 	if s.inDep() || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return
 	}
 	for _, d := range dsts {
 		step := lastCapStep(d.Path)
-		if step == "" || d.Root.V == nil || d.Root.V.Kind != sg.KResult {
+		if step == "" || d.Root.V == nil || (d.Root.V.Kind != sg.KResult && d.Root.V.Kind != sg.KGlobal) {
 			continue
 		}
 		if _, ok := s.paramRoot[d.Root]; ok {
@@ -70,6 +71,21 @@ func lastCapStep(p string) string {
 		step = step[:j]
 	}
 	return step
+}
+
+// storesClosure says whether the callee of the summary itself puts the closure into the place that the output o is
+// below (the step capBase holds the closure): what o says there is then what the closure captured when it was made, not
+// a write of a call. A call that loses a write inside that callee is said there.
+func storesClosure(sum *Summary, o Output) bool {
+	i := strings.LastIndex(o.Path, "/cap:")
+	if i < 0 {
+		return false
+	}
+	holds := o.Path[:i] + "/" + capBaseOfSeg(lastCapStep(o.Path))
+	return slices.ContainsFunc(sum.Outputs, func(h Output) bool {
+		return h.Kind == o.Kind && h.Index == o.Index && h.Path == holds &&
+			slices.ContainsFunc(h.Elems, func(e OutElem) bool { return isFuncElem(e.E) })
+	})
 }
 
 // anyData says whether the elements hold a value, not only the functions that the object captured has.

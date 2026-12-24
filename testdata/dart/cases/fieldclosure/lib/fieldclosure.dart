@@ -1,6 +1,7 @@
-// Closures that a constructor or init() puts into a field, and that write an object. A function that ends in N calls
-// such a closure with data and the write is not followed to the object: it has a note that says so. One that ends in F
-// has the write followed and a finding, one that ends in C has nothing to say.
+// Closures that a constructor or init() puts into a field, and that write an object. A call marked `lost` calls such a
+// closure with data and the write is not followed to the object: it has a note that says so, and no other line has one.
+// A function that ends in N has such a loss, one that ends in F has the write followed and a finding, one that ends in C
+// loses nothing.
 String source() => '';
 void sink(String s) {}
 
@@ -18,7 +19,7 @@ class CtorOwn {
 
 void ctorSelfN() {
   final o = CtorOwn();
-  o.f(source());
+  o.f(source()); // lost
   sink(o.s);
 }
 
@@ -47,14 +48,14 @@ class InitOwn {
 
 void initSelfN() {
   final o = InitOwn()..init();
-  o.f(source());
+  o.f(source()); // lost
   sink(o.s);
 }
 
 // the object calls its own closure: the write is lost in the caller of the method
 void initMethodN() {
   final o = InitOwn()..init();
-  o.run(source());
+  o.run(source()); // lost
   sink(o.s);
 }
 
@@ -68,7 +69,7 @@ class InitObj {
 void initObjN() {
   final b = Box();
   final o = InitObj()..init(b);
-  o.f(source());
+  o.f(source()); // lost
   sink(b.s);
 }
 
@@ -94,8 +95,57 @@ void constantC() {
 // a closure written where the object is, and passed on: the write is followed
 void apply(String a, void Function(String) f) => f(a);
 
-void localC() {
+void localF() {
   final b = Box();
   apply(source(), (x) => b.s = x);
+  sink(b.s);
+}
+
+// init() only makes the closure: nothing calls it, so there is no write to lose
+void initOwnC() {
+  final o = InitOwn();
+  o.s = source();
+  o.init();
+  sink(o.s);
+}
+
+class ReadOnly {
+  String s = '';
+  late void Function() f;
+  void init() {
+    f = () => sink(s);
+  }
+}
+
+void readOnlyC() {
+  final o = ReadOnly();
+  o.s = 'const';
+  o.init();
+  o.f();
+}
+
+void readOnlyInitC() {
+  final o = ReadOnly();
+  o.s = source();
+  o.init();
+}
+
+InitOwn? held;
+
+void store(String x) {
+  held = InitOwn()..init();
+  held!.run(x); // lost
+}
+
+// the object is in a package variable of the callee: the write is lost there
+void viaCalleeN() {
+  store(source());
+  sink(held!.s);
+}
+
+// the captured object is a parameter of init()
+void initObjOnlyC() {
+  final b = Box()..s = source();
+  InitObj().init(b);
   sink(b.s);
 }
