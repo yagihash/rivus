@@ -326,10 +326,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			} else {
 				xs = s.expandElem(oe.E, argv)
 			}
-			if o.Kind == OutParam && anyData(xs) && !capturedOnly(sum, o, oe.E) {
+			if o.Kind == OutParam && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
 				s.pendLostWrite(cc.in, dsts)
 			}
-			if o.Kind == OutParam && o.Index < len(argv) && anyData(xs) && !capturedOnly(sum, o, oe.E) {
+			if o.Kind == OutParam && o.Index < len(argv) && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
 				s.noteUnknownDest(cc.in, argv[o.Index])
 			}
 			for _, x := range xs {
