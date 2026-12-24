@@ -1,0 +1,16 @@
+model: rivus/go/echo
+language: go
+library: {module: github.com/labstack/echo/v4}
+checked: [{package: github.com/labstack/echo/v4, versions: ">=4.10.0 <5.0.0", checked_with: v4.16.6, how: snippets, on: 2026-12-19}]
+bodies: {default: read}
+entries:
+  - type: github.com/labstack/echo/v4.Context
+    value_from: [{label: http.request, as: parameter}]
+  - function: (github.com/labstack/echo/v4.Context).Blob
+    signature: "func(int, string, []byte) error"
+    used_as:
+      - label: html.response_body
+        at: arg2
+        not_when: [{fact: argument_constant_is, of: arg1, values: ["application/json*"]}]
+record_only:        # the analysis does not read this
+  rejected: [{symbol: "(github.com/labstack/echo/v4.Context).String", why: "writes text/plain"}]

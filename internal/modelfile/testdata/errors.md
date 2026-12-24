@@ -1,0 +1,35 @@
+# Load errors
+
+Each code has one row here and one case in `TestErrorCodes`.
+
+| code | meaning |
+|---|---|
+| E-syntax | not one YAML document that reads: broken YAML, a second document, an alias, the same key twice |
+| E-value | a value of the wrong kind, or one that the key does not take |
+| E-missing-field | something that has to be said is not |
+| E-unknown-field | a key that is not read |
+| E-old-format | a key of the old rule-file format |
+| E-unknown-label | a label that is not declared |
+| E-label-wrong-role | a label of one role used as one of another, such as a source label in `used_as` |
+| E-label-name | a label of the user's without `/`, or a bundled file with `/` |
+| E-label-role-conflict | one name declared for two roles |
+| E-prefix-matches-nothing | a prefix such as `htm.*` that matches no label |
+| E-position | a position that the grammar does not have |
+| E-position-unimplemented | a position that is in the grammar and is not implemented |
+| E-signature-syntax | a `signature` that does not read as a type |
+| E-unknown-condition | a `fact:` that is not known |
+| E-condition-field | a field of a condition that is missing or too many, or empty `values` |
+| E-empty-list | a list that has to have something, such as `used_as: []` or a pair without `value_from` |
+| E-unknown-pair | `to_pair` names a pair that the rule does not have |
+| E-duplicate-pair | two pairs of a rule have one name |
+| E-duplicate-rule | two rules have one id |
+| E-duplicate-row | two rows for one function or type |
+| E-no-extend-target | `extend` of something that is not there |
+| E-no-cancel-target | `cancel` of something that is not there |
+| E-extend-cancelled | `extend` of something that is cancelled |
+| E-bodies-conflict | two user files say different things about the bodies of one target |
+| E-moves-conflict | `moves: none` together with flows |
+| E-version-range | a range of versions that does not read, or a version outside it |
+| E-bundled-replace-unchecked | a bundled file keeps bodies from being read without having compared its rows with them |
+| E-user-only | a key that only a user's file may have |
+| E-bundled-only | a key that only a bundled file may have |
