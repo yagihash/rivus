@@ -13,7 +13,7 @@ func TestProgMetricsSummary(t *testing.T) {
 		return ProgRow{Row: Row{Lang: "go", Truth: Truth{Flow: flow}, Class: c, Mixed: mixed}, Name: name, Reason: reason, Shared: shared, DataDependent: dd}
 	}
 	rows := []ProgRow{
-		mk("p", true, Match, "", false, false),
+		mk("docsearch", true, Match, "", false, false),
 		mk("p", true, MatchCaveat, "", false, false),
 		mk("p", true, UncertainMiss, "", false, false),
 		mk("p", true, ImplicitReported, "", false, false),
@@ -30,7 +30,7 @@ func TestProgMetricsSummary(t *testing.T) {
 	// held out per language: docsearch of Go is one of the others here, as sheet is held out
 	bench := t.TempDir()
 	writeFiles(t, bench, map[string]string{
-		"programs/go/_meta.json":   `{"programs":{"p":{},"sheet":{"role":"holdout"}}}`,
+		"programs/go/_meta.json":   `{"programs":{"p":{},"docsearch":{},"sheet":{"role":"holdout"}}}`,
 		"programs/rust/_meta.json": `{"programs":{"p":{},"docsearch":{"role":"holdout"},"memfs":{"role":"holdout"}}}`,
 	})
 	held := map[string][]string{}
