@@ -28,6 +28,7 @@ Each code has one row here and one case in `TestErrorCodes`.
 | E-no-cancel-target | `cancel` of something that is not there |
 | E-extend-cancelled | `extend` of something that is cancelled |
 | E-bodies-conflict | two settings of the user's, or two of one bundled file, say different things about the bodies of one target |
+| E-key-conflict | keys of one item that do not go together, or a key that its kind does not take |
 | E-moves-conflict | `moves: none` together with flows |
 | E-version-range | a range of versions that does not read, or a version outside it |
 | E-bundled-replace-unchecked | a bundled file keeps bodies from being read without having compared its rows with them |

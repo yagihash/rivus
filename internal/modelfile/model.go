@@ -97,7 +97,9 @@ type Effects struct {
 	RemovesCheck []CheckUse
 	UsedAs       []Use
 	Moves        Moves
+	NumericMoves []NumericFlow
 	Callbacks    []Callback
+	Calls        []Call
 }
 
 // Moves are the flows of a function. None says that there are none (the function is pure): it cannot come with flows.
@@ -106,9 +108,6 @@ type Moves struct {
 	None  bool
 	Flows []Flow
 }
-
-// Flow is one `{from, to}`.
-type Flow struct{ From, To Position }
 
 // SourceUse is one item of `value_from`.
 type SourceUse struct {
@@ -363,7 +362,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		}
 		row.Effects = r.effects(o)
 		if !saysSomething(o) {
-			r.errorf(CodeMissingField, n, "add value_from, adds_check, removes_check, used_as, moves or callbacks (`moves: none` for a function that moves nothing)", "the row of %q says nothing about it", name)
+			r.errorf(CodeMissingField, n, "add value_from, adds_check, removes_check, used_as, moves, numeric_moves, callbacks or calls (`moves: none` for a function that moves nothing)", "the row of %q says nothing about it", name)
 		}
 		out = row
 	case "type":
@@ -392,7 +391,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 }
 
 func saysSomething(o *object) bool {
-	for _, k := range []string{"value_from", "adds_check", "removes_check", "used_as", "moves", "callbacks"} {
+	for _, k := range []string{"value_from", "adds_check", "removes_check", "used_as", "moves", "numeric_moves", "callbacks", "calls"} {
 		if _, ok := o.vals[k]; ok {
 			return true
 		}
@@ -438,6 +437,9 @@ func (r *reader) effects(o *object) Effects {
 	if v := o.get("moves"); v != nil {
 		e.Moves = r.moves(v)
 	}
+	if v := o.get("numeric_moves"); v != nil {
+		e.NumericMoves = r.numericMoves(v)
+	}
 	if v := o.get("callbacks"); v != nil {
 		for _, n := range r.list(v, "callbacks", true) {
 			c, ok := r.object(n, "a callback")
@@ -454,6 +456,9 @@ func (r *reader) effects(o *object) Effects {
 			c.done()
 			e.Callbacks = append(e.Callbacks, cb)
 		}
+	}
+	if v := o.get("calls"); v != nil {
+		e.Calls = r.calls(v, e.Moves.Flows)
 	}
 	return e
 }
@@ -625,34 +630,6 @@ func (r *reader) store(o *object, label, storeLabel string) *Store {
 		r.errorf(CodeMissingField, kv, "write one of fixed, type_of_value, from_names or constant_argument", "key says %d ways to take the key", said)
 	}
 	return st
-}
-
-func (r *reader) moves(v *yaml.Node) Moves {
-	m := Moves{Line: v.Line}
-	if v.Kind == yaml.ScalarNode && v.Value == "none" {
-		m.None = true
-		return m
-	}
-	for _, n := range r.list(v, "moves", true) {
-		if n.Kind == yaml.ScalarNode && n.Value == "none" {
-			r.errorf(CodeMovesConflict, n, "write `moves: none` alone, or a list of flows", "`none` is in a list of flows")
-			continue
-		}
-		o, ok := r.object(n, "a flow")
-		if !ok {
-			continue
-		}
-		var f Flow
-		if p := r.position(o.need("from"), "from", slotFrom); p != nil {
-			f.From = *p
-		}
-		if p := r.position(o.need("to"), "to", slotTo); p != nil {
-			f.To = *p
-		}
-		o.done()
-		m.Flows = append(m.Flows, f)
-	}
-	return m
 }
 
 // conditionFields are the fields of each fact: those it needs, then those it may have.

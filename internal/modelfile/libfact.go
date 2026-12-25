@@ -1,20 +1,25 @@
 package modelfile
 
 import (
+	"slices"
+	"strings"
+
 	"go.yaml.in/yaml/v4"
 
 	"github.com/yagihash/rivus/internal/model"
 )
 
 // Fact is one item of `facts`, what a bundled file knows of a library besides what its rows say: *TypeFact,
-// *FunctionFact or *PackageFact.
+// *FunctionFact, *RunsFact, *RoleFact, *ConfigReadFact, *GlobalFact or *PackageFact.
 type Fact interface{ factLine() int }
 
-// TypeFact says that what is written to a writer of the type goes nowhere else.
+// TypeFact says how what is written to a writer of the type is held. One of the two is true.
 type TypeFact struct {
 	Line        int
 	Type        string
-	KeepsWrites bool // always true: there is no other fact about a type
+	KeepsWrites bool // what is written to it goes nowhere else
+	// HoldsWritesAsContent says that what is written to it is its content only, which its own rows read back.
+	HoldsWritesAsContent bool
 }
 
 // FunctionFact says where what a function's calls of methods of its operands return goes.
@@ -25,6 +30,31 @@ type FunctionFact struct {
 	OnlyOperandMethods bool     // the result holds nothing of the operand itself
 }
 
+// RunsFact says that a call of the function runs code that no call of the project names.
+type RunsFact struct {
+	Line int
+	model.RunsRow
+}
+
+// RoleFact says which part of a family of functions the function plays.
+type RoleFact struct {
+	Line int
+	model.RoleRow
+}
+
+// ConfigReadFact says that what the function returns is a setting of the project.
+type ConfigReadFact struct {
+	Line     int
+	Function string
+}
+
+// GlobalFact says what a package variable of a library holds for the code that reads it.
+type GlobalFact struct {
+	Line   int
+	Global string
+	Holds  string // nothing or everything
+}
+
 // PackageFact says that the functions of a package recover the panic of the methods that they call.
 type PackageFact struct {
 	Line           int
@@ -32,9 +62,20 @@ type PackageFact struct {
 	RecoversPanics bool // always true: there is no other fact about a package
 }
 
-func (f *TypeFact) factLine() int     { return f.Line }
-func (f *FunctionFact) factLine() int { return f.Line }
-func (f *PackageFact) factLine() int  { return f.Line }
+func (f *TypeFact) factLine() int       { return f.Line }
+func (f *FunctionFact) factLine() int   { return f.Line }
+func (f *RunsFact) factLine() int       { return f.Line }
+func (f *RoleFact) factLine() int       { return f.Line }
+func (f *ConfigReadFact) factLine() int { return f.Line }
+func (f *GlobalFact) factLine() int     { return f.Line }
+func (f *PackageFact) factLine() int    { return f.Line }
+
+// The keys that say which fact about a function or a type an item is. An item has one of them: a function or a type with
+// two facts has two items.
+var factSorts = map[string][]string{
+	"function": {"operand_methods_to", "runs", "role", "reads_config"},
+	"type":     {"keeps_writes", "holds_writes_as_content"},
+}
 
 func (r *reader) facts(v *yaml.Node) []Fact {
 	var out []Fact
@@ -44,24 +85,66 @@ func (r *reader) facts(v *yaml.Node) []Fact {
 		if !ok {
 			continue
 		}
-		var kinds []string
-		for _, k := range []string{"function", "type", "package"} {
-			if _, ok := o.vals[k]; ok {
-				kinds = append(kinds, k)
-			}
-		}
+		kinds := present(o, "function", "type", "package", "global")
 		if len(kinds) != 1 {
-			r.errorf(CodeMissingField, n, "give each fact one of function, type or package", "a fact has %d of function, type and package", len(kinds))
+			r.errorf(CodeMissingField, n, "give each fact one of function, type, package or global", "a fact has %d of function, type, package and global", len(kinds))
 			continue
 		}
-		name, nn := o.needText(kinds[0])
+		kind := kinds[0]
+		sort := ""
+		if sorts := factSorts[kind]; sorts != nil {
+			said := present(o, sorts...)
+			switch len(said) {
+			case 1:
+				sort = said[0]
+			case 0:
+				r.errorf(CodeMissingField, n, "add one of "+strings.Join(sorts, ", "), "a fact about a %s says nothing about it", kind)
+				continue
+			default:
+				r.errorf(CodeKeyConflict, n, "write one item for each fact", "one item says %s", strings.Join(said, " and "))
+				continue
+			}
+		}
+		before := len(r.errs)
+		name, nn := o.needText(kind)
+		if nn != nil && (kind == "function" || kind == "global") {
+			if err := model.CheckMajorWildcard(name, kind); err != nil {
+				r.errorf(CodeValue, nn, "write `/v*` only for the major version in a module path", "%s", err)
+			}
+		}
 		var f Fact
-		switch kinds[0] {
-		case "type":
-			f = &TypeFact{Line: n.Line, Type: name, KeepsWrites: r.holds(o, "keeps_writes")}
-		case "package":
+		which := sort // what two items of one name may not both be
+		switch {
+		case kind == "package":
 			f = &PackageFact{Line: n.Line, Package: name, RecoversPanics: r.holds(o, "recovers_panics")}
-		case "function":
+		case kind == "global":
+			f = &GlobalFact{Line: n.Line, Global: name, Holds: r.oneOf(o.need("holds"), "holds", model.HoldsNothing, model.HoldsEverything)}
+		case sort == "keeps_writes":
+			f = &TypeFact{Line: n.Line, Type: name, KeepsWrites: r.holds(o, sort)}
+		case sort == "holds_writes_as_content":
+			f = &TypeFact{Line: n.Line, Type: name, HoldsWritesAsContent: r.holds(o, sort)}
+		case sort == "reads_config":
+			r.holds(o, sort)
+			f = &ConfigReadFact{Line: n.Line, Function: name}
+		case sort == "runs":
+			x := &RunsFact{Line: n.Line, RunsRow: r.runs(o, name)}
+			// a function may run code in more than one way
+			which += " " + x.Runs
+			f = x
+		case sort == "role":
+			x := &RoleFact{Line: n.Line, RoleRow: model.RoleRow{Symbol: name, SyncArg: o.text("sync_arg")}}
+			x.Role = r.oneOf(o.get(sort), sort, model.RoleControllerNew, model.RoleControllerAdd, model.RoleStreamListen,
+				model.RoleSubscriptionPause, model.RoleSubscriptionReplace)
+			if v := o.get("order_args"); v != nil {
+				x.OrderArgs = r.strings(v, "order_args")
+			}
+			if len(r.errs) == before {
+				if err := model.ValidateRole(x.RoleRow, "row"); err != nil {
+					r.conflict(n, err)
+				}
+			}
+			f = x
+		default:
 			x := &FunctionFact{Line: n.Line, Function: name, OnlyOperandMethods: o.flag("only_operand_methods")}
 			if p := r.operandMethodsTo(o.need("operand_methods_to")); p != nil {
 				x.OperandMethodsTo = *p
@@ -72,14 +155,45 @@ func (r *reader) facts(v *yaml.Node) []Fact {
 		if nn == nil {
 			continue
 		}
-		if seen[kinds[0]+" "+name] {
-			r.errorf(CodeDuplicateRow, n, "keep one of the two", "two facts are about the %s %q", kinds[0], name)
+		key := kind + " " + which + " " + name
+		if seen[key] {
+			r.errorf(CodeDuplicateRow, n, "keep one of the two", "two facts say the same sort of thing about the %s %q", kind, name)
 			continue
 		}
-		seen[kinds[0]+" "+name] = true
+		seen[key] = true
 		out = append(out, f)
 	}
 	return out
+}
+
+// present are those of keys that o has.
+func present(o *object, keys ...string) []string {
+	return slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return o.vals[k] == nil })
+}
+
+// runs reads the keys of a runs fact. Which of them a kind takes is model.ValidateRuns.
+func (r *reader) runs(o *object, function string) model.RunsRow {
+	before := len(r.errs)
+	row := model.RunsRow{Symbol: function}
+	row.Runs = r.oneOf(o.get("runs"), "runs", model.RunsReceiver, model.RunsOperands, model.RunsChain, model.RunsMethods,
+		model.RunsTypeImpl, model.RunsConvertsError, model.RunsHeldClosures, model.RunsGivenClosures)
+	if p := r.position(o.get("at"), "at", slotFunctionAt); p != nil {
+		row.At = p.Text
+	}
+	if p := r.position(o.get("format"), "format", slotFunctionAt); p != nil {
+		row.Format = p.Text
+	}
+	if v := o.get("methods"); v != nil {
+		row.Methods = r.strings(v, "methods")
+	}
+	row.Trait = o.text("trait")
+	row.Method = o.text("method")
+	if len(r.errs) == before {
+		if err := model.ValidateRuns(row, "row"); err != nil {
+			r.conflict(o.node, err)
+		}
+	}
+	return row
 }
 
 // holds reads the flag that a fact is written with: it has to be there and true, or the line says nothing.
