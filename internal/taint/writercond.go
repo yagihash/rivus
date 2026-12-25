@@ -82,6 +82,8 @@ func writerOrigin(v *sg.Value, c *model.ArgTypeCond, canon ir.TypeCanon) writerF
 		case sg.KResult:
 			in := x.Instr
 			switch {
+			case in == nil: // a value that a closure captured, or that a library call hands over: made elsewhere
+				from.open = true
 			case in.Op == ir.OpConvert && in.IR.Operator == "make_interface" && len(in.Args) == 1:
 				// the converted value is of a concrete type: it says what the interface holds
 				typ := string(in.Args[0].Type)
