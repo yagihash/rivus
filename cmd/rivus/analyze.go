@@ -181,6 +181,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	opts.PassStatsTop = o.passStatsTop
 	opts.PassStatsSort = o.passStatsSort
 	opts.FlowStops = o.flowStops
+	opts.FuncCosts = o.heavy != nil
 	opts.TraceElement = o.traceElement
 	opts.SCCCoarsenN = o.sccCoarsen
 	if o.verbose {
@@ -320,6 +321,9 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 			pprof.Lookup("allocs").WriteTo(f, 0)
 			f.Close()
 		}
+	}
+	if o.heavy != nil {
+		o.heavy.add(res, rules)
 	}
 	var excluded []report.CategoryExcluded
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)

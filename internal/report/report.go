@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/40"
+const SchemaVersion = "rivus.result/41"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -50,6 +50,8 @@ type Report struct {
 	IgnoredModels     int         `json:"ignored_models,omitempty"`
 	Stats             taint.Stats `json:"stats"`
 	Summary           Summary     `json:"summary"`
+	// Heavy is what cost the most (only "models heavy").
+	Heavy []*HeavyRow `json:"heavy,omitempty"`
 	// FlowStopsMeasured says that the analysis marked the calls with no model that stop a flow (taint.Options.FlowStops);
 	// a report read from a saved index has no marks. For Coverage; not part of the report.
 	FlowStopsMeasured bool `json:"-"`
@@ -262,6 +264,8 @@ type Summary struct {
 	// Reanalysis says that the code was analysed again without the bodies of the dependency functions that a limit stopped
 	// (see Reanalysis). Absent when the code was analysed once.
 	Reanalysis *Reanalysis `json:"reanalysis,omitempty"`
+	// Coarse says that the result was made with coarse settings (only "models heavy").
+	Coarse *Coarse `json:"coarse,omitempty"`
 	// UnverifiedVersions are the modules that a model has a verified_versions record for, and that the program uses at a
 	// version outside the records' ranges: the rows were applied to a version that was not checked (the rows are applied all
 	// the same). One entry for each module, sorted by package. Absent when there is none, and for a module that has no record.

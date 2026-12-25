@@ -40,7 +40,7 @@ Check the flags with `rivus <command> -h` (the flags for diagnosis and tuning: `
 | `index` | read the code once and save its call graph to a database (`-db FILE` is where to write; `-flow` also runs the analysis and saves its findings) |
 | `graph` | search the call graph that `index` saved (`-db FILE`): calls (`callers`, `callees`, `path` and so on), not the flow of values |
 | `resolve` | find where the places seen earlier (bookmarks) are in the current code (`-db FILE` answers from a saved database) |
-| `models` | look at the models of functions (`models coverage`, `models versions`) |
+| `models` | look at the models of functions (`models coverage`, `models heavy`, `models versions`) |
 | `setup` | prepare what reading a language needs (`setup rust`, `setup dart`) |
 | `cache` | list and remove the places of the Rust dependencies that rivus fetched |
 

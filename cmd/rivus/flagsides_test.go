@@ -8,7 +8,7 @@ import (
 
 // flagCommands are the commands that have flags (the list that the tests of the flags and of -h go through).
 var flagCommands = [][]string{
-	{"analyze"}, {"index"}, {"query"}, {"resolve"}, {"sites"}, {"models", "coverage"}, {"models", "versions"}, {"setup", "rust"}, {"setup", "dart"}, {"cache", "clean"}, {"debug", "extract"},
+	{"analyze"}, {"index"}, {"query"}, {"resolve"}, {"sites"}, {"models", "coverage"}, {"models", "heavy"}, {"models", "versions"}, {"setup", "rust"}, {"setup", "dart"}, {"cache", "clean"}, {"debug", "extract"},
 	{"graph", "info"}, {"graph", "callers"}, {"graph", "callees"}, {"graph", "path"}, {"graph", "impls"}, {"graph", "dispatchers"}, {"graph", "calls"}, {"version"},
 }
 

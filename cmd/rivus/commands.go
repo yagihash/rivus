@@ -68,6 +68,8 @@ func init() {
 			sub: []*command{
 				{name: "coverage", summary: "which functions need a model most", args: "packages",
 					flags: func(fs *flag.FlagSet) { coverageFlags(fs) }, run: runModelsCoverage},
+				{name: "heavy", summary: "which functions and dependencies cost the most, from a coarse analysis", args: "packages",
+					flags: func(fs *flag.FlagSet) { heavyFlags(fs) }, run: runModelsHeavy},
 				{name: "versions", summary: "the versions of the packages that the models were checked against (verified_versions)",
 					flags: func(fs *flag.FlagSet) { versionsFlags(fs) }, run: runModelsVersions},
 			}},

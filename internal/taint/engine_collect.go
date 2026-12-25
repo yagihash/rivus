@@ -273,6 +273,9 @@ func (e *Engine) collect(st Stats) *Result {
 	if nr := e.prog.IR.Narrowing; nr != nil && (nr.OpenCallers+nr.UnknownOrigin+nr.Limit > 0) {
 		res.Stats.DispatchNotNarrowed = &NotNarrowed{OpenCallers: nr.OpenCallers, UnknownOrigin: nr.UnknownOrigin, Limit: nr.Limit}
 	}
+	if e.opts.FuncCosts {
+		res.FuncCosts = e.funcCosts()
+	}
 	if e.opts.PassStats {
 		res.Stats.UnmodeledTop = e.unmodeledTop(res.Findings)
 		res.Stats.PackagesTop = e.packagesTop()
