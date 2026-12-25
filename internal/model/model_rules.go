@@ -113,7 +113,9 @@ type Rules struct {
 	Sinks          map[string][]Sink
 	Sanitizers     map[string][]Sanitizer
 	// Derived are the labels that a sanitizer with neutralises gives to what it lets through, by name.
-	Derived     map[string]*DerivedLabel
+	Derived map[string]*DerivedLabel
+	// Added are the labels that any sanitizer adds, with neutralises or without.
+	Added       map[string]bool
 	Propagators map[string][]Propagator
 	// Calls are the symbols that have a row of calls in a propagator.
 	Calls map[string]bool
@@ -190,6 +192,7 @@ func Merge(sets ...*RuleSet) *Rules {
 		Sinks:          map[string][]Sink{},
 		Sanitizers:     map[string][]Sanitizer{},
 		Derived:        map[string]*DerivedLabel{},
+		Added:          map[string]bool{},
 		Propagators:    map[string][]Propagator{},
 		Calls:          map[string]bool{},
 		ReadImpls:      map[string]bool{},

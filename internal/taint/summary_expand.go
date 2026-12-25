@@ -179,7 +179,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 			f := &found[i]
 			enclosing := pathDepth(f.Cell.Path) < read[fi]
 			if f.E.Kind == Real {
-				for _, x := range applyMods(f.E, e.Mods(), s.eng.rules) {
+				for _, x := range applyCheck(e.checks(), f.E, s.eng.rules) {
 					x = x.WithChar(x.char || e.char)
 					if k := seen.at(x); k < 0 || keepAll {
 						seen.add(x, len(out))
@@ -194,7 +194,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 			if e.bare {
 				x = x.WithBare()
 			}
-			x = x.WithMods(joinMods(f.E.Mods(), e.Mods())).WithChar(f.E.char || e.char)
+			x = x.withChecks(thenCheck(f.E.checks(), e.checks(), s.eng.rules)).WithChar(f.E.char || e.char)
 			if k := seen.at(x); k < 0 || keepAll {
 				seen.add(x, len(out))
 				out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel})
