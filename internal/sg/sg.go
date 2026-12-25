@@ -113,7 +113,7 @@ type Instr struct {
 	// ListenerIDs are the functions that a call of StreamController.add calls, as the listeners of a controller that is read to
 	// be sync (SetAddListeners, after the analysis). The listen has no call edge: it registers the callback.
 	ListenerIDs []ir.FuncID
-	// ListenerUnordered: the listeners are those of a controller held in a field, listened to in other methods
+	// ListenerUnordered: the add may call more than ListenerIDs (SetAddListeners)
 	ListenerUnordered bool
 	// Static is the function a static call, or a call of a closure made
 	// right there, reaches; StaticID is its ID even when it has no body.
