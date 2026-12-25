@@ -19,6 +19,14 @@ propagators:
     pure: true
   - symbol: example.com/lib.Remember
     pure: true
+  - symbol: example.com/lib.Renumber
+    flows: [{from: arg0, to: result}]
+  - symbol: example.com/lib.RenumberPure
+    pure: true
+  - symbol: (*example.com/lib.Box).RenumberKept
+    flows: [{from: arg0, to: result}]
+  - symbol: example.com/lib.Number
+    flows: [{from: arg0, to: result}]
   - symbol: (*example.com/lib.Box).Set
     flows: [{from: arg0, to: recv}]
 

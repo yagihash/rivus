@@ -3,12 +3,34 @@ package taint
 import (
 	"sort"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// What is passed to a call that is not read may reach anywhere or nowhere. With Options.TrackUnread a summary says
-// which parameters that happens to, in the function or in what it calls, so that the absence of a flow from them is not
-// read as a fact. The notes of the analysis do not say it: they are not kept for the functions of dependencies.
+// What is passed to a call that is not read may reach anywhere or nowhere, and data that becomes a number or a bool is
+// not followed. With Options.TrackUnread a summary says which parameters that happens to, in the function or in what it
+// calls, so that the absence of a flow from them is not read as a fact. The notes of the analysis do not say it: they are not kept for the functions of dependencies.
+
+// unsureParams is Summary.Unsure: with Options.TrackUnread, what markUnread and markUnreadThrough recorded, the
+// parameters whose data stopped at a number or a bool (numStopped, also one that has another flow, which
+// Summary.NumberStopped leaves out), and, unless numbers are followed, the parameters that are a number or a bool
+// themselves: taint starts no flow there.
+func (s *state) unsureParams() []int {
+	if !s.eng.opts.TrackUnread {
+		return nil
+	}
+	for p := range s.numStopped {
+		s.addUnsure(p)
+	}
+	if !s.eng.opts.NumericTaint {
+		for i, p := range s.fn.Params {
+			if p.Class == ir.ClassNumber || p.Class == ir.ClassBool {
+				s.addUnsure(i)
+			}
+		}
+	}
+	return sortedKeys(s.unsure)
+}
 
 // markUnread records the parameters of this function whose data is among the operands of a call that is not read.
 func (s *state) markUnread(cc *callCtx) {

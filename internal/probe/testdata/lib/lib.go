@@ -3,6 +3,7 @@ package lib
 
 import (
 	"os/exec"
+	"strconv"
 	"strings"
 )
 
@@ -62,6 +63,24 @@ var hook = func(s string) string { return s }
 
 // Hooked calls what the package variable holds.
 func Hooked(s string) string { return hook(s) }
+
+// Renumber parses its argument and writes the number out again.
+func Renumber(s string) string {
+	n, _ := strconv.Atoi(s)
+	return strconv.Itoa(n)
+}
+
+// RenumberPure does the same; its row says that nothing flows.
+func RenumberPure(s string) string { return Renumber(s) }
+
+// RenumberKept does the same through a helper, and also keeps the argument in the receiver.
+func (b *Box) RenumberKept(s string) string {
+	b.v = s
+	return Renumber(s)
+}
+
+// Number writes a number that it is given.
+func Number(n int) string { return strconv.Itoa(n) }
 
 // Box is a type with methods.
 type Box struct{ v string }

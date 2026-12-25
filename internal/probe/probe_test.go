@@ -47,6 +47,11 @@ func TestVerdicts(t *testing.T) {
 		"Remember":   {"arg0>global example.com/lib.Last: not in the row"},
 		"Run":        {"arg0>sink:command_injection: match"},
 		"Safe":       {"arg0>sink:command_injection: not in the body"},
+		// data that becomes a number is not followed: no flow of it is denied, and a "pure" row does not agree
+		"Renumber":            {"arg0>result0: cannot confirm"},
+		"RenumberPure":        {"arg0>: cannot confirm"},
+		"(*Box).RenumberKept": {"arg0>result0: cannot confirm"},
+		"Number":              {"arg0>result0: cannot confirm"},
 	} {
 		f, ok := got[name]
 		if !ok {
