@@ -10,8 +10,13 @@ import (
 // `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`). A field whose
 // name is one that the grammar reads otherwise (quotedOnly) is written quoted: `arg0."value"`. There is one
 // grammar for every section; which shapes a section takes is what slot says.
+// The arguments of a model file of Rust count `self` as `arg0`, and `recv` is read there as another name of `arg0`,
+// except in callbacks[].value_from[].at, which is about the callback. On a call through a trait the analysis does not do
+// so for used_as, for value_from at an argument, or for adds_check in a row whose moves are all checked and that has no
+// calls or numeric_moves: there `arg0` is still the argument after `self`. In Go and Dart the receiver is `recv` and is
+// not one of the `argN`.
 type Position struct {
-	Text  string // as written
+	Text  string // as written, but a leading `recv` that was read as arg0 (receiverAsArg0) is arg0 here
 	Base  Base
 	Index int      // of argN, resultN and varargN; -1 for the others
 	Name  string   // of named.x
@@ -47,6 +52,14 @@ const (
 	slotCallWith                // calls[].with[]
 	slotCallReturn              // calls[].return_to
 )
+
+// receiverAsArg0 writes a position that starts at the receiver as one that starts at arg0.
+func receiverAsArg0(s string) string {
+	if rest, ok := strings.CutPrefix(s, "recv"); ok && (rest == "" || rest[0] == '.' || rest[0] == '[') {
+		return "arg0" + rest
+	}
+	return s
+}
 
 // parsePosition reads s for one slot. A shape that the grammar has and nothing implements yet is
 // CodePositionUnimplemented, with the name of what it would do.

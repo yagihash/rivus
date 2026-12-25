@@ -34,6 +34,7 @@ func (l *Layered) RuleSet(file string) (*model.RuleSet, error) {
 		lw.namedSinks(file)
 	} else {
 		lw.rs.Name, bundled = m.Name, m.Bundled
+		lw.rs.SelfFirst = m.Language == "rust"
 		for _, row := range l.Rows {
 			if row.Language == m.Language && row.Parts[0].File == file {
 				lw.row(row)
