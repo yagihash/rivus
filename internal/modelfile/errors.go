@@ -23,6 +23,7 @@ const (
 	CodePrefixMatchesNothing    Code = "E-prefix-matches-nothing"
 	CodePosition                Code = "E-position"
 	CodePositionUnimplemented   Code = "E-position-unimplemented"
+	CodeNotYetUsable            Code = "E-not-yet-usable"
 	CodeSignatureSyntax         Code = "E-signature-syntax"
 	CodeUnknownCondition        Code = "E-unknown-condition"
 	CodeConditionField          Code = "E-condition-field"

@@ -72,6 +72,7 @@ var codeCases = map[Code]codeCase{
 		"m.yaml", head + "bodies: {read_anyway: [{function: a.F}]}\nentries: []\n",
 		"n.yaml", "model: c/d\nlanguage: go\nbodies: {replaced_by_rows: [{function: a.F}]}\nentries: []\n",
 	},
+	CodeNotYetUsable:            userModel("entries:\n- field: a.T.F\n  value_from: [{label: http.request, already_checked: []}]\n"),
 	CodeKeyConflict:             userModel("entries:\n- function: a.F\n  moves: [{from: arg0, to: result0, through_pointer: true}]\n"),
 	CodeMovesConflict:           userModel("entries:\n- function: a.F\n  moves: [none, {from: arg0, to: result0}]\n"),
 	CodeValueFromConflict:       userModel("entries:\n- function: a.F\n  value_from: [none, {label: http.request, at: result0}]\n"),

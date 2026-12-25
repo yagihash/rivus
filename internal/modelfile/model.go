@@ -684,6 +684,7 @@ func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 			}
 		}
 		u.Store = r.store(o, u.Label, storedRead)
+		r.alreadyChecked(o)
 		o.done()
 		out = append(out, u)
 	}
@@ -765,6 +766,7 @@ func (r *reader) callbackSources(v *yaml.Node) []SourceUse {
 		}
 		u := SourceUse{Label: r.labelAt(o, RoleSource, false), At: r.position(o.need("at"), "at", slotCallbackArg)}
 		u.Store = r.store(o, u.Label, storedRead)
+		r.alreadyChecked(o)
 		o.done()
 		out = append(out, u)
 	}
