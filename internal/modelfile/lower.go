@@ -140,7 +140,7 @@ func (lw *lowering) row(row *Row) {
 		if row.Kind == RowType {
 			lw.typeKeys(p)
 		}
-		if p.ValueFromNone > 0 && row.Kind != RowField {
+		if p.ValueFromNone > 0 && row.Kind != RowField && row.Kind != RowFunction {
 			lw.no(Ref{p.File, p.ValueFromNone}, "value_from", "`none` does not take a place out of the sources yet")
 		}
 		for range p.RemovesCheck {
@@ -187,7 +187,7 @@ func (lw *lowering) typeKeys(p RowPart) {
 
 // sourceLabel is the current name of a label of value_from, "" where it has none.
 func (lw *lowering) sourceLabel(s said[SourceUse]) string {
-	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "As", "Store", "Siblings", "SiblingsFunc", "WithParamType", "ExcludeMethods", "MarkerCall", "line")
+	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "As", "Store", "Siblings", "SiblingsFunc", "WithParamType", "ExcludeMethods", "MarkerCall", "line", "atRecv")
 	if s.v.Store != nil {
 		lw.no(s.part.Ref, "value_from.store", "data stores are not tracked by place")
 		return ""
@@ -214,7 +214,7 @@ func (lw *lowering) typeSources(row *Row) {
 			way := canonical([]any{s.v.As, s.v.Siblings, s.v.SiblingsFunc})
 			src := byWay[way]
 			if src == nil {
-				src = &model.Source{Provenance: lw.origin(s.part), Kind: model.KindParamType, Type: row.Name, Siblings: s.v.Siblings}
+				src = &model.Source{Provenance: lw.origin(s.part), Kind: model.KindParamType, Type: row.Name, Siblings: s.v.Siblings, BySpecificity: true}
 				if s.v.SiblingsFunc != "" {
 					src.SiblingsFunc = model.NewSymbolPattern(s.v.SiblingsFunc)
 				}
@@ -226,7 +226,7 @@ func (lw *lowering) typeSources(row *Row) {
 			way := canonical([]any{s.v.As, s.v.WithParamType, s.v.ExcludeMethods, s.v.MarkerCall})
 			src := byWay[way]
 			if src == nil {
-				src = &model.Source{Provenance: lw.origin(s.part), Kind: model.KindParam, Extends: row.Name,
+				src = &model.Source{Provenance: lw.origin(s.part), Kind: model.KindParam, Extends: row.Name, BySpecificity: true,
 					WithParamType: s.v.WithParamType, ExcludeMethods: s.v.ExcludeMethods, MarkerCall: s.v.MarkerCall}
 				byWay[way] = src
 				subtypes = append(subtypes, src)
@@ -279,7 +279,7 @@ func (lw *lowering) markerSources(row *Row) {
 		src := byCall[s.v.MarkerCall]
 		if src == nil {
 			src = &model.Source{Provenance: lw.origin(s.part), Kind: model.KindParam, Match: model.MatchImplementations,
-				Marker: row.Name, MarkerCall: s.v.MarkerCall}
+				Marker: row.Name, MarkerCall: s.v.MarkerCall, BySpecificity: true}
 			byCall[s.v.MarkerCall] = src
 			rules = append(rules, src)
 		}
@@ -303,11 +303,12 @@ func (lw *lowering) add(at map[int]*labelled, i int, name string, p RowPart) {
 	at[i].labels = sortedSet(append(at[i].labels, name))
 }
 
-// sources are the value_from of a function: its result, or the arguments it writes to. A rule that names arguments
-// leaves the results out, so a function cannot have both.
+// sources are the value_from of a function: what a call gives, at its result or at the arguments it writes to, and, for an
+// item with `as: parameter`, where the function receives a value (paramSources). A rule that names arguments leaves the
+// results out, so a function cannot give both.
 func (lw *lowering) sources(row *Row) {
-	const result = -1
-	at := map[int]*labelled{}
+	const result, recv = -1, -2
+	at, params := map[int]*labelled{}, map[int]*labelled{}
 	for _, s := range gather(row.Parts, valueFrom) {
 		if marksStoredData(s.v) {
 			continue // storedData has it
@@ -316,7 +317,19 @@ func (lw *lowering) sources(row *Row) {
 		if name == "" {
 			continue
 		}
-		switch p := s.v.At; {
+		p := s.v.At
+		if s.v.As == "parameter" {
+			switch {
+			case p != nil && p.Base == BaseArg && len(p.Steps) == 0:
+				lw.add(params, p.Index, name, s.part)
+			case p != nil && p.Base == BaseRecv && len(p.Steps) == 0:
+				lw.add(params, recv, name, s.part)
+			default:
+				lw.no(s.part.Ref, "value_from.at", "a function receives values at one argument (argN) or at its receiver (recv)")
+			}
+			continue
+		}
+		switch {
 		case p != nil && (p.Base == BaseResult && p.Index <= 0 || p.Base == BaseResults) && len(p.Steps) == 0:
 			lw.add(at, result, name, s.part)
 		case p != nil && p.Base == BaseArg && len(p.Steps) == 0:
@@ -325,6 +338,9 @@ func (lw *lowering) sources(row *Row) {
 			lw.no(s.part.Ref, "value_from.at", "a function gives values at its results (result, result0) or at one argument (argN)")
 		}
 	}
+	received := params[recv]
+	delete(params, recv)
+	defer lw.paramSources(row, params, received)
 	if r := at[result]; r != nil {
 		if len(at) > 1 {
 			lw.no(r.part.Ref, "value_from.at", "a function cannot give values both at a result and at an argument")
@@ -383,6 +399,38 @@ func (lw *lowering) callbacks(row *Row) {
 		if k.arg >= 0 {
 			src.From, src.To = &k.arg, &k.arg
 		}
+		lw.rs.Sources = append(lw.rs.Sources, src)
+	}
+}
+
+// paramSources makes the rules of the parameters that a function receives, as its items with `as: parameter` name them:
+// arguments (args) and the receiver (recv, nil where it is not named). They are BySpecificity, so that they win over the
+// broad rules (model.NamedParam), and `value_from: none` is a rule without labels, which names every parameter.
+func (lw *lowering) paramSources(row *Row, args map[int]*labelled, recv *labelled) {
+	param := func(p RowPart, labels []string) model.Source {
+		return model.Source{Provenance: lw.origin(p), Kind: model.KindParam, Symbol: row.Name, Labels: labels,
+			BySpecificity: true, ArgsCountRecv: lw.rs.SelfFirst}
+	}
+	if i := slices.IndexFunc(row.Parts, func(p RowPart) bool { return p.ValueFromNone > 0 }); i >= 0 {
+		lw.rs.Sources = append(lw.rs.Sources, param(row.Parts[i], nil))
+		return
+	}
+	if recv != nil {
+		src := param(recv.part, recv.labels)
+		src.Recv = true
+		lw.rs.Sources = append(lw.rs.Sources, src)
+	}
+	// one rule for the arguments that get the same labels
+	rules := map[string]int{}
+	for _, i := range slices.Sorted(maps.Keys(args)) {
+		k := strings.Join(args[i].labels, ",")
+		if n, ok := rules[k]; ok {
+			lw.rs.Sources[n].Params = append(lw.rs.Sources[n].Params, i)
+			continue
+		}
+		rules[k] = len(lw.rs.Sources)
+		src := param(args[i].part, args[i].labels)
+		src.Params = []int{i}
 		lw.rs.Sources = append(lw.rs.Sources, src)
 	}
 }

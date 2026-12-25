@@ -37,3 +37,17 @@ Each code has one row here and one case in `TestErrorCodes`.
 | E-user-only | a key that only a user's file may have |
 | E-bundled-only | a key that only a bundled file may have |
 | E-no-current-form | from `Layered.RuleSet`, not from `Load`: a key, or a value of one, that the rule sets of the analysis cannot say |
+
+## Items of a function's `value_from`
+
+`as: parameter` makes an item about a parameter of the function. Each shape below is refused
+(`TestLoadRefusesParameterItems`), in a `function` row and in the `add` of an `extend`.
+
+| item | code |
+|---|---|
+| `{label: http.request, at: recv}` | E-missing-field |
+| `{label: http.request, at: result, as: parameter}` | E-key-conflict |
+| `{label: http.request, at: result0, as: parameter}` | E-key-conflict |
+| `{label: http.request, at: results, as: parameter}` | E-key-conflict |
+| `{label: http.request, at: arg0, as: subtype_parameter}` | E-value |
+| `{label: http.request, as: parameter}` | E-missing-field |

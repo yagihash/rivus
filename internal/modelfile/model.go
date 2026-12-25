@@ -141,7 +141,7 @@ type Moves struct {
 type SourceUse struct {
 	Label string
 	At    *Position // nil for a type row and a field row
-	As    string    // of a type row: parameter or subtype_parameter; of a marker row: parameter
+	As    string    // of a type row: parameter or subtype_parameter; of a marker row and, where given, of a function row: parameter
 	Store *Store
 	// Of parameter only: the other string parameters of a function that takes the row's type give values too;
 	// SiblingsFunc is a pattern for the functions where they do ("" is every function).
@@ -153,6 +153,7 @@ type SourceUse struct {
 	ExcludeMethods []string // globs of method names that are left out
 	MarkerCall     string   // of subtype_parameter and a marker row: a function whose call says that there should be such methods
 	line           int      // where the item is written
+	atRecv         bool     // of a function row and an extend: `at` is written as the receiver
 }
 
 // CheckUse is one item of `adds_check` or `removes_check`.
@@ -605,7 +606,7 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 type sourceForm int
 
 const (
-	sourceOfFunction sourceForm = iota // `at`
+	sourceOfFunction sourceForm = iota // `at`, and `as` for a parameter
 	sourceOfType                       // `as`
 	sourceOfField                      // nothing: the value is what is read
 	sourceOfMarker                     // `as: parameter`, and `marker_call`
@@ -629,6 +630,23 @@ func (r *reader) valueFrom(v *yaml.Node, form sourceForm) ([]SourceUse, int) {
 	}
 	return r.sourceUses(v, form), 0
 }
+
+// parameterKeys is what is wrong with `at` against `as` in an item of a function's value_from, code "" where nothing is:
+// `as: parameter` is about an argument or the receiver that the function receives, and only such an item names the
+// receiver.
+func parameterKeys(u SourceUse) (code Code, fix, what string) {
+	switch {
+	case u.At == nil:
+	case u.As == "parameter" && (u.At.Base == BaseResult || u.At.Base == BaseResults):
+		return CodeKeyConflict, "take `as` out, or write `at: argN` or `at: recv`", "`as: parameter` is not about a result"
+	case u.As == "" && u.atRecv:
+		return CodeMissingField, "add `as: parameter`", "an item of value_from at `recv` has no `as`"
+	}
+	return "", "", ""
+}
+
+// writtenAtRecv reports whether `at` is written as the receiver: in a model file of Rust it is read as arg0.
+func writtenAtRecv(at *yaml.Node) bool { return at != nil && receiverAsArg0(at.Value) != at.Value }
 
 // sourcesOnly reads `value_from` of a row that cannot say `none`; fix is what to write instead.
 func (r *reader) sourcesOnly(v *yaml.Node, form sourceForm, fix string) []SourceUse {
@@ -665,7 +683,15 @@ func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 		u.Label = r.labelAt(o, RoleSource, false)
 		switch form {
 		case sourceOfFunction:
-			u.At = r.position(o.need("at"), "at", slotSourceAt)
+			at := o.need("at")
+			u.At = r.position(at, "at", slotSourceAt)
+			if v := o.get("as"); v != nil {
+				u.As = r.oneOf(v, "as", "parameter")
+			}
+			u.atRecv = writtenAtRecv(at)
+			if code, fix, what := parameterKeys(u); code != "" {
+				r.errorf(code, n, fix, "%s", what)
+			}
 		case sourceOfType:
 			u.As = r.oneOf(o.need("as"), "as", "parameter", "subtype_parameter")
 			r.subtypeKeys(o, &u)
@@ -681,6 +707,7 @@ func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 				if u.At = r.position(v, "at", slotSourceAt); u.At == nil {
 					u.At = &Position{}
 				}
+				u.atRecv = writtenAtRecv(v)
 			}
 		}
 		u.Store = r.store(o, u.Label, storedRead)

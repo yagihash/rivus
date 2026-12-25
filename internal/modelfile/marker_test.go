@@ -129,7 +129,7 @@ func TestMarkerRowsRefuse(t *testing.T) {
 		{"no as added to a marker", extend(marker + "value_from: [{label: file.content}]"), []string{"m.yaml:6: E-missing-field", "add `as: parameter`"}},
 		{"another as added to a marker", extend(marker + "value_from: [{label: file.content, as: subtype_parameter}]"), []string{"m.yaml:6: E-value", "`as` is parameter"}},
 		{"another key added to a marker", extend(marker + "moves: none"), []string{"m.yaml:4: E-unknown-field", "only value_from"}},
-		{"as added to a function", extend("a.F\n  add:\n    value_from: [{label: file.content, at: result, as: parameter}]"), []string{"m.yaml:6: E-unknown-field", `"as"`}},
+		{"as added to a function", extend("a.F\n  add:\n    value_from: [{label: file.content, at: result, as: parameter}]"), []string{"m.yaml:6: E-key-conflict", "not about a result"}},
 		{"marker_call added to a field", extend("a.T.F\n  add:\n    value_from: [{label: file.content, marker_call: a.F}]"), []string{"m.yaml:6: E-unknown-field", `"marker_call"`}},
 		{"a glob that names no marker", extend("\"mustEmbed*\"\n  add:\n    value_from: [{label: file.content, as: parameter}]"), []string{"m.yaml:4: E-no-extend-target"}},
 	}

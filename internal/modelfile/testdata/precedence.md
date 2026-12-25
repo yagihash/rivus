@@ -49,6 +49,9 @@ name), and the rest of the `extend` applies.
 | P34 | Rows of `T.F` and `T.*` in several files: the more specific first, then yours | the bundled `T.F` over your `T.*`; your `T.F` over the bundled one | field-specific-across |
 | P35 | `cancel` a name with a bundled function row and type row (a `field` row of the name stays) | removed | cancel-function-type |
 | P36 | `extend` a name of a function row and a type row with a key that a type cannot say | both rows; E-no-current-form | extend-function-type |
+| P37 | A function row with `as: parameter` for an argument, and a type or marker row that makes it a source | the function row alone for that argument | param-specific |
+| P38 | `value_from: none` on a function row, and a type or marker row | no parameter of the function is a source | param-none |
+| P39 | A bundled function row with `as: parameter`, and your type row | the function row alone for that argument | param-specific-across |
 
 ## Which row is more specific
 
@@ -61,6 +64,15 @@ The same holds where a whole value of `T` is a source (a `type` row, the result 
 field of that value that has a row of its own does not take the labels of the whole value. What the program writes into
 the field is followed as before, and so is what something else is made of the value (a model, a call that is not read,
 another field).
+
+The same holds for what a function receives. An item of a function row's `value_from` with `as: parameter` is about a
+parameter of the function: `at: argN`, or `at: recv` for the receiver. It makes that parameter a source with its label,
+and alone: what a `type` row (`parameter`, `siblings`, `subtype_parameter`) or a `marker` row says of that parameter
+does not add to it. The other parameters are as the broad rows say. `value_from: none` leaves no parameter of the
+function a source. An item without `as` is about what a call gives, its result or what it writes into an argument: it
+says nothing of the parameter, so the broad rows stay. Both may name one argument. A value that the program hands to a
+parameter from another source is followed as before. The values that a callback receives are not parameters in this
+sense.
 
 ## Extending
 
