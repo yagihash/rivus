@@ -132,8 +132,11 @@ func gather[T any](parts []RowPart, of func(Effects) []T) []said[T] {
 func (lw *lowering) row(row *Row) {
 	var none *RowPart
 	for i, p := range row.Parts {
-		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
+		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "ValueFromNone", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
 		lw.onlyKnown(p.Ref, p.Moves, "Line", "None", "Flows")
+		if p.ValueFromNone > 0 {
+			lw.no(Ref{p.File, p.ValueFromNone}, "value_from", "`none` does not take a place out of the sources yet")
+		}
 		for range p.RemovesCheck {
 			lw.no(p.Ref, "removes_check", "no rule takes a check off a value")
 		}

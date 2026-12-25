@@ -30,6 +30,7 @@ Each code has one row here and one case in `TestErrorCodes`.
 | E-bodies-conflict | two settings of the user's, or two of one bundled file, say different things about the bodies of one target |
 | E-key-conflict | keys of one item that do not go together, or a key that its kind does not take |
 | E-moves-conflict | `moves: none` together with flows |
+| E-value-from-conflict | `value_from: none` together with sources |
 | E-version-range | a range of versions that does not read, or a version outside it |
 | E-bundled-replace-unchecked | a bundled file keeps bodies from being read without having compared its rows with them |
 | E-user-only | a key that only a user's file may have |
