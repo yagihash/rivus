@@ -500,18 +500,29 @@ func (k *keyCtx) extractorConfig(cfg map[string]string, lang string) {
 
 // runVersion runs a command that prints a version and returns what it printed.
 func runVersion(argv ...string) string {
+	out, err := runVersionIn("", argv...)
+	if err != nil {
+		return "unavailable: " + out
+	}
+	return out
+}
+
+// runVersionIn is runVersion run in dir ("": the current directory), with a failure of the command told apart from what it printed.
+func runVersionIn(dir string, argv ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Dir = dir
 	var buf bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &buf, &buf
 	// CommandContext stops only the process that was started: a child that keeps the output open (a shell wrapper that starts a process
 	// and ends) would hold Run until it ends. After the command has ended, the output is read for a second at most.
 	cmd.WaitDelay = time.Second
-	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) { // (ErrWaitDelay: the command ended well; the output may be cut)
-		return "unavailable: " + strings.TrimSpace(buf.String())
+	err := cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) { // the command ended well; the output may be cut
+		err = nil
 	}
-	return strings.TrimSpace(buf.String())
+	return strings.TrimSpace(buf.String()), err
 }
 
 // realAbs is the absolute path of a file with the links in it followed (a file that is not there is by its absolute path).
