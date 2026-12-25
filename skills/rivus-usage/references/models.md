@@ -35,3 +35,19 @@ rivus models versions
 ```
 
 The range of versions of the packages the models were checked for (`verified_versions`: `package`, `versions`, `checked_with`, `checked`, `source`). If the version the target project uses is outside the range, that model differs from the version it was checked for (a replacement pack is then not put in, and the bodies are read: `references/rules.md`). With `-rules`, those of the project's rules are also printed.
+
+## diff: what a model changed
+
+Analyse the same code before and after adding a row, then compare the two outputs (`-detail summary` is enough):
+
+```text
+rivus analyze -detail summary ./... > before.json
+rivus analyze -detail summary -rules model.yaml ./... > after.json
+rivus diff before.json after.json
+```
+
+- Read `warnings` first. A result that is incomplete (`summary.incomplete`) is named there: what is gone may be gone because the analysis stopped, not because of the model. Differences of rules, depth, categories, packages and so on are listed too, as far as the output records them (not the version of rivus, nor most flags).
+- A finding here is one source at one sink in one category (the sources of `other_sources` count). `sinks` lists the sinks where something differs: `removed`, `added`, `changed` (the same category, source and sink; `differs` says what, such as `path` or `notes`) and `remaining`.
+- A finding names only a few of its other sources. The rest are compared by number (`unlisted_sources`), and `may_be_unlisted` marks a removed (or added) source that may be one of the unnamed ones of the other result.
+- `work` has `adds_total`, `reanalyses`, `summary_elems` and, for reference only, the time.
+- The exit code is 0 whether or not there are differences. It does not say which row cut a finding.

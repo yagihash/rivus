@@ -40,6 +40,7 @@ Check the flags with `rivus <command> -h` (the flags for diagnosis and tuning: `
 | `index` | read the code once and save its call graph to a database (`-db FILE` is where to write; `-flow` also runs the analysis and saves its findings) |
 | `graph` | search the call graph that `index` saved (`-db FILE`): calls (`callers`, `callees`, `path` and so on), not the flow of values |
 | `resolve` | find where the places seen earlier (bookmarks) are in the current code (`-db FILE` answers from a saved database) |
+| `diff` | compare two results of `analyze` (before and after a model): the findings gone and new, by sink, and the work (`references/models.md`) |
 | `models` | look at the models of functions (`models coverage`, `models versions`) |
 | `setup` | prepare what reading a language needs (`setup rust`, `setup dart`) |
 | `cache` | list and remove the places of the Rust dependencies that rivus fetched |
@@ -68,7 +69,7 @@ rivus graph callers -C . lib.Sink
 | look up calls (`index`, `graph`, `resolve`) and keep a database | `references/graph.md` |
 | follow a place found with grep to its callers, sources and sinks | `references/grep-graph.md` |
 | your own sources and sinks; add rules; give them from outside | `references/rules.md` |
-| look into functions that have no model (`models coverage` and so on) | `references/models.md` |
+| look into functions that have no model (`models coverage` and so on), and see what a model changed (`diff`) | `references/models.md` |
 | read the `stats` fields of the output | `references/stats.md` |
 
 ## Exit codes
