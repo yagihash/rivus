@@ -528,6 +528,7 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 		for _, d := range o.extractorBodyRowed {
 			args = append(args, "--body-rowed", d)
 		}
+		args = append(args, o.rowSignatureArgs()...)
 	}
 	if lang == langRust {
 		args = append(args, o.bodyReplacedArgs(langRust)...)
@@ -555,6 +556,11 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 		return nil, fmt.Errorf("the %s extractor failed: %v\n%s", lang, err, sanitizeForTerminal([]byte(strings.TrimSpace(string(extractstats.Without(stderr.Bytes())))))) // SBX-4
 	}
 	o.extractMetrics.addStderr(lang, stderr.Bytes())
+	if lang == langDart {
+		if err := o.noteRowMismatches(stderr.Bytes()); err != nil {
+			return nil, o.withExtractorPath(lang, err)
+		}
+	}
 	return out, nil
 }
 
@@ -659,6 +665,9 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 		}
 	}
 	o.extractorBodyRowed = rules.UnrowedDartPackages()
+	if err := o.listRowSignatures(rules, langs); err != nil {
+		return nil, err
+	}
 	if !o.dropAfterRead {
 		for _, d := range rules.Declared {
 			// a package that has a function with a reads_body row, or that the rows are to decide, is read, and filtered after

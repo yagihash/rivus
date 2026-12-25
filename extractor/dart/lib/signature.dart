@@ -19,6 +19,7 @@ import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 
+import 'exports.dart';
 import 'names.dart';
 
 /// What a program says of a row that names a function.
@@ -39,7 +40,8 @@ class SignatureIndex {
   // A getter and a setter share a symbol.
   final _functions = <String, List<ExecutableElement>>{};
 
-  /// Indexes the libraries and all that they import or export.
+  /// Indexes the libraries and all that they import or export. A function is found by where it is declared and by the
+  /// names that the libraries export it under ([exportedNames]), which a row may write.
   SignatureIndex(Iterable<LibraryElement> roots) {
     final seen = <LibraryElement>{};
     final queue = [...roots];
@@ -47,6 +49,7 @@ class SignatureIndex {
       final lib = queue.removeLast();
       if (!seen.add(lib)) continue;
       _add(lib);
+      _addExported(lib);
       queue.addAll(lib.exportedLibraries);
       for (final f in lib.fragments) {
         queue.addAll(f.importedLibraries);
@@ -58,16 +61,28 @@ class SignatureIndex {
     final found = <ExecutableElement>[...lib.topLevelFunctions, ...lib.getters, ...lib.setters];
     final types = <InstanceElement>[...lib.classes, ...lib.mixins, ...lib.enums, ...lib.extensions, ...lib.extensionTypes];
     for (final t in types) {
-      found
-        ..addAll(t.methods)
-        ..addAll(t.getters)
-        ..addAll(t.setters);
-      if (t is InterfaceElement) found.addAll(t.constructors);
+      found.addAll(_members(t));
     }
     for (final e in found) {
       (_functions[symbolOf(e)] ??= []).add(e);
     }
   }
+
+  void _addExported(LibraryElement lib) {
+    for (final x in exportedNames([lib])) {
+      final el = x.element;
+      for (final f in [
+        // the namespace has the getter and the setter under two names, and exportedNames gives the first: take both
+        if (el is PropertyAccessorElement) ...[?el.variable.getter, ?el.variable.setter] else if (el is ExecutableElement) el,
+        if (el is InstanceElement) ..._members(el),
+      ]) {
+        final symbol = symbolOf(f);
+        (_functions['${x.from}${symbol.substring(symbol.indexOf('#'))}'] ??= []).add(f);
+      }
+    }
+  }
+
+  List<ExecutableElement> _members(InstanceElement t) => [...t.methods, ...t.getters, ...t.setters, if (t is InterfaceElement) ...t.constructors];
 
   /// Holds the signature that a row writes for [symbol] against the program. A
   /// null or empty signature asks only for the name. One that does not read as

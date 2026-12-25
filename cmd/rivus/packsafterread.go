@@ -45,6 +45,8 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	if packed && o.onRules != nil {
 		o.onRules(rules)
 	}
+	// after the packs are added, and before the names are read through the aliases (Rules.DropReported)
+	rules.DropReported(o.rowMismatches)
 	if l.gossa != nil {
 		// the rows of a module that name it by /v* (any major) are made for the majors the program has
 		rules.ExpandMajors(l.gossa.PackagePaths())

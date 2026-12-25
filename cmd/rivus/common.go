@@ -88,6 +88,10 @@ type common struct {
 	extractorBodyReplaced []string
 	// extractorBodyRowed are the Dart packages whose extractor reads the bodies for the rows to decide (readUnmodeled).
 	extractorBodyRowed []string
+	// rowSignatures are the signatures of rows that the Dart extractor holds against the program, and rowMismatches the ones
+	// it found to be for another type (rowsignatures.go).
+	rowSignatures []model.RowSignature
+	rowMismatches map[model.RowSignature]bool
 	// allPacks loads every pack, whatever the dependencies say (`models versions` lists the records of all of them).
 	allPacks bool
 	// packSummary is what loadRules decided about the packs (nil: nothing to say); summary.packs of the result.

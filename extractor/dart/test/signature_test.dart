@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 
 const source = '''
 import 'src/dep.dart';
+export 'src/dep.dart';
 
 typedef Headers = Map<String, String>;
 typedef Name = String?;
@@ -39,7 +40,7 @@ void greet(Name n, String s) {}
 typedef FutureOrFn = Never Function();
 ''';
 
-const dep = 'class Response {}\n';
+const dep = 'class Response {}\nString shout(String s) => s;\nclass Horn { Horn(int n); String blow(int n) => ""; set tone(int n) {} }\nString get lvl => "";\nset lvl(String s) {}\nString plain = "";';
 
 void main() {
   late Directory dir;
@@ -65,6 +66,22 @@ void main() {
 
   void matches(String member, String signature) => check(member, signature, SignatureCheck.match);
   void differs(String member, String signature) => check(member, signature, SignatureCheck.mismatch);
+
+  test('a function is found by the name that a library exports it under', () {
+    matches('shout', 'String Function(String)');
+    differs('shout', 'String Function(int)');
+    matches('Horn.blow', 'String Function(int)');
+    differs('Horn.blow', 'String Function(String)');
+    matches('Horn.new', 'Horn Function(int)');
+    differs('Horn.tone', 'void Function(String)');
+    check('Horn.gone', null, SignatureCheck.notFound);
+    // a top-level getter and setter, written or made for a variable
+    for (final name in ['lvl', 'plain']) {
+      matches(name, 'void Function(String)');
+      matches(name, 'String Function()');
+      differs(name, 'void Function(int)');
+    }
+  });
 
   test('a function, and another type of a parameter', () {
     check('run', null, SignatureCheck.match);
