@@ -41,7 +41,7 @@ Check the flags with `rivus <command> -h` (the flags for diagnosis and tuning: `
 | `graph` | search the call graph that `index` saved (`-db FILE`): calls (`callers`, `callees`, `path` and so on), not the flow of values |
 | `resolve` | find where the places seen earlier (bookmarks) are in the current code (`-db FILE` answers from a saved database) |
 | `diff` | compare two results of `analyze` (before and after a model): the findings gone and new, by sink, and the work (`references/models.md`) |
-| `models` | look at the models of functions (`models coverage`, `models versions`) |
+| `models` | look at the models of functions (`models coverage`, `models heavy`, `models versions`) |
 | `setup` | prepare what reading a language needs (`setup rust`, `setup dart`) |
 | `cache` | list and remove the places of the Rust dependencies that rivus fetched |
 
@@ -65,6 +65,7 @@ rivus graph callers -C . lib.Sink
 | Situation | Read |
 |---|---|
 | analyse a project, choose flags, limit time and memory | `references/analyze.md` |
+| what a flag does beyond its line in `-h` | `references/flags.md` |
 | read the output: findings, paths, uncertainties, `summary` | `references/output.md` |
 | look up calls (`index`, `graph`, `resolve`) and keep a database | `references/graph.md` |
 | follow a place found with grep to its callers, sources and sinks | `references/grep-graph.md` |
