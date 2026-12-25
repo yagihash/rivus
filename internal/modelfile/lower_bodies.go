@@ -77,7 +77,7 @@ func (lw *lowering) bodies() {
 		case m.Bundled:
 			lw.no(at, "bodies.replaced_by_rows", "only a user's file can replace the body of one function")
 		case len(rowOf(t.Function)) == 0:
-			lw.no(at, "bodies.replaced_by_rows", t.Function+" needs a row in this file with moves that no check covers")
+			lw.no(at, "bodies.replaced_by_rows", t.Function+" needs a row in this file with calls, or with moves that no check covers")
 		default:
 			replaced = append(replaced, t.Function)
 		}
