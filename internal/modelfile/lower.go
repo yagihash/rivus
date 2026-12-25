@@ -132,8 +132,11 @@ func gather[T any](parts []RowPart, of func(Effects) []T) []said[T] {
 func (lw *lowering) row(row *Row) {
 	var none *RowPart
 	for i, p := range row.Parts {
-		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
+		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "ValueFromNone", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
 		lw.onlyKnown(p.Ref, p.Moves, "Line", "None", "Flows")
+		if p.ValueFromNone > 0 {
+			lw.no(Ref{p.File, p.ValueFromNone}, "value_from", "`none` does not take a place out of the sources yet")
+		}
 		for range p.RemovesCheck {
 			lw.no(p.Ref, "removes_check", "no rule takes a check off a value")
 		}
@@ -144,6 +147,10 @@ func (lw *lowering) row(row *Row) {
 	if row.Kind == RowField {
 		// Nothing but value_from is written of a field, and a rule that names a function of the same name is not about it.
 		lw.fieldSources(row)
+		return
+	}
+	if row.Kind == RowMarker {
+		lw.markerSources(row)
 		return
 	}
 	lw.sinks(row)
@@ -230,6 +237,29 @@ func (lw *lowering) fieldSources(row *Row) {
 	}
 	if len(labels) > 0 {
 		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(first), Kind: model.KindField, Field: row.Name, Labels: sortedSet(labels)})
+	}
+}
+
+// markerSources makes one rule for each marker_call of the items.
+func (lw *lowering) markerSources(row *Row) {
+	var rules []*model.Source
+	byCall := map[string]*model.Source{}
+	for _, s := range gather(row.Parts, valueFrom) {
+		name := lw.sourceLabel(s)
+		if name == "" {
+			continue
+		}
+		src := byCall[s.v.MarkerCall]
+		if src == nil {
+			src = &model.Source{Provenance: lw.origin(s.part), Kind: model.KindParam, Match: model.MatchImplementations,
+				Marker: row.Name, MarkerCall: s.v.MarkerCall}
+			byCall[s.v.MarkerCall] = src
+			rules = append(rules, src)
+		}
+		src.Labels = sortedSet(append(src.Labels, name))
+	}
+	for _, src := range rules {
+		lw.rs.Sources = append(lw.rs.Sources, *src)
 	}
 }
 

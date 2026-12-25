@@ -52,7 +52,7 @@ type Target struct {
 	Type     string
 }
 
-// Entry is one item of `entries`: *FunctionRow, *TypeRow, *FieldRow, *ExtendRow or *CancelRow.
+// Entry is one item of `entries`: *FunctionRow, *TypeRow, *FieldRow, *MarkerRow, *ExtendRow or *CancelRow.
 type Entry interface{ line() int }
 
 // FunctionRow says what a function does with values.
@@ -77,10 +77,21 @@ type FieldRow struct {
 	Line      int
 	Field     string
 	ValueFrom []SourceUse
+	// ValueFromNone is the line of `value_from: none`, as in Effects.
+	ValueFromNone int
 	Provenance
 }
 
-// ExtendRow adds to the rows of a function, a type or a field that another file has.
+// MarkerRow says that the parameters of the implementations of an interface give values from outside: the interfaces
+// that have a method matching Marker (a glob of method names), and of each, its other methods.
+type MarkerRow struct {
+	Line      int
+	Marker    string
+	ValueFrom []SourceUse
+	Provenance
+}
+
+// ExtendRow adds to the rows of a function, a type, a field or a marker that another file has.
 type ExtendRow struct {
 	Line   int
 	Target string
@@ -88,7 +99,7 @@ type ExtendRow struct {
 	Provenance
 }
 
-// CancelRow takes the rows of a function, a type or a field out.
+// CancelRow takes the rows of a function, a type, a field or a marker out.
 type CancelRow struct {
 	Line   int
 	Target string
@@ -98,21 +109,25 @@ type CancelRow struct {
 func (e *FunctionRow) line() int { return e.Line }
 func (e *TypeRow) line() int     { return e.Line }
 func (e *FieldRow) line() int    { return e.Line }
+func (e *MarkerRow) line() int   { return e.Line }
 func (e *ExtendRow) line() int   { return e.Line }
 func (e *CancelRow) line() int   { return e.Line }
 
 // Effects is what a row says about its function.
 type Effects struct {
-	ValueFrom    []SourceUse
-	AddsCheck    []CheckUse
-	RemovesCheck []CheckUse
-	UsedAs       []Use
-	Moves        Moves
-	NumericMoves []NumericFlow
-	Reorders     bool  // the function moves the elements of the collections it is given (model.Propagator.Reorders)
-	SharedFields []int // results that are the same memory, by position (model.Propagator.SharedFields)
-	Callbacks    []Callback
-	Calls        []Call
+	ValueFrom []SourceUse
+	// ValueFromNone is the line of `value_from: none`, which says that the place is not a source; 0 where it is not
+	// said. It cannot come with ValueFrom.
+	ValueFromNone int
+	AddsCheck     []CheckUse
+	RemovesCheck  []CheckUse
+	UsedAs        []Use
+	Moves         Moves
+	NumericMoves  []NumericFlow
+	Reorders      bool  // the function moves the elements of the collections it is given (model.Propagator.Reorders)
+	SharedFields  []int // results that are the same memory, by position (model.Propagator.SharedFields)
+	Callbacks     []Callback
+	Calls         []Call
 }
 
 // Moves are the flows of a function. None says that there are none (the function is pure): it cannot come with flows.
@@ -126,7 +141,7 @@ type Moves struct {
 type SourceUse struct {
 	Label string
 	At    *Position // nil for a type row and a field row
-	As    string    // of a type row: parameter or subtype_parameter
+	As    string    // of a type row: parameter or subtype_parameter; of a marker row: parameter
 	Store *Store
 	// Of parameter only: the other string parameters of a function that takes the row's type give values too;
 	// SiblingsFunc is a pattern for the functions where they do ("" is every function).
@@ -136,7 +151,7 @@ type SourceUse struct {
 	// the methods of its subtypes that take a WithParamType.
 	WithParamType  string
 	ExcludeMethods []string // globs of method names that are left out
-	MarkerCall     string   // a function whose call says that there should be such methods
+	MarkerCall     string   // of subtype_parameter and a marker row: a function whose call says that there should be such methods
 	line           int      // where the item is written
 }
 
@@ -206,7 +221,7 @@ func (r *reader) model(o *object) *Model {
 	m := &Model{File: r.file, Bundled: r.bundled, Labels: map[Role][]Label{}}
 	m.Name, _ = o.needText("model")
 	m.Language = r.oneOf(o.need("language"), "language", languages...)
-	r.rust = m.Language == "rust"
+	r.language = m.Language
 	if v := o.get("library"); v != nil {
 		if lib, ok := r.object(v, "library"); ok {
 			m.Modules = r.modules(lib)
@@ -385,7 +400,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		return nil
 	}
 	var kinds []string
-	for _, k := range []string{"function", "type", "field", "extend", "cancel"} {
+	for _, k := range []string{"function", "type", "field", "marker", "extend", "cancel"} {
 		if _, ok := o.vals[k]; ok {
 			kinds = append(kinds, k)
 		}
@@ -395,7 +410,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		return nil
 	}
 	if len(kinds) != 1 {
-		r.errorf(CodeMissingField, n, "give each entry one of function, type, field, extend or cancel", "an entry has %d of function, type, field, extend and cancel", len(kinds))
+		r.errorf(CodeMissingField, n, "give each entry one of function, type, field, marker, extend or cancel", "an entry has %d of function, type, field, marker, extend and cancel", len(kinds))
 		return nil
 	}
 	if r.userOnly(o, kinds[0]) {
@@ -424,13 +439,28 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	case "type":
 		row := &TypeRow{Line: n.Line, Type: name, Provenance: prov}
 		if v := o.need("value_from"); v != nil {
-			row.ValueFrom = r.sourceUses(v, sourceOfType)
+			row.ValueFrom = r.sourcesOnly(v, sourceOfType, "write `cancel: "+name+"` to take the row out")
 		}
 		out = row
 	case "field":
 		row := &FieldRow{Line: n.Line, Field: name, Provenance: prov}
 		if v := o.need("value_from"); v != nil {
-			row.ValueFrom = r.sourceUses(v, sourceOfField)
+			row.ValueFrom, row.ValueFromNone = r.valueFrom(v, sourceOfField)
+		}
+		out = row
+	case "marker":
+		if language != "go" {
+			// The expansion finds nothing by a marker in the other languages, and says nothing of it.
+			r.errorf(CodeValue, nn, "write `type:` with `as: subtype_parameter`", "`marker` is only for Go")
+		}
+		r.glob(nn, "marker", name)
+		// A method name is one identifier, so a glob with one of these matches none.
+		if strings.ContainsAny(name, "./ \t") {
+			r.errorf(CodeValue, nn, "write a glob of method names, such as `mustEmbedUnimplemented*`", "marker %q is not a method name", name)
+		}
+		row := &MarkerRow{Line: n.Line, Marker: name, Provenance: prov}
+		if v := o.need("value_from"); v != nil {
+			row.ValueFrom = r.sourcesOnly(v, sourceOfMarker, "write `cancel: "+name+"` to take the row out")
 		}
 		out = row
 	case "extend":
@@ -489,7 +519,7 @@ func (r *reader) provenance(o *object) Provenance {
 func (r *reader) effects(o *object, form sourceForm) Effects {
 	var e Effects
 	if v := o.get("value_from"); v != nil {
-		e.ValueFrom = r.sourceUses(v, form)
+		e.ValueFrom, e.ValueFromNone = r.valueFrom(v, form)
 	}
 	e.AddsCheck = r.checkUses(o.get("adds_check"), "adds_check")
 	e.RemovesCheck = r.checkUses(o.get("removes_check"), "removes_check")
@@ -544,7 +574,7 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 	}
 	written := s
 	// a value that a callback receives is at a position of the callback, which has no self
-	if r.rust && at != slotCallbackArg {
+	if r.language == "rust" && at != slotCallbackArg {
 		written = receiverAsArg0(s)
 	}
 	p, code, why := parsePosition(written, at)
@@ -566,14 +596,55 @@ const (
 	sourceOfFunction sourceForm = iota // `at`
 	sourceOfType                       // `as`
 	sourceOfField                      // nothing: the value is what is read
-	// `add` of `extend`: `at` where the target is a function or a type and none where it is a field, which only the
-	// files together say (checker.extendsSources).
+	sourceOfMarker                     // `as: parameter`, and `marker_call`
+	// `add` of `extend`: `at` where the target is a function or a type, none where it is a field and `as` where it is a
+	// marker, which only the files together say (checker.extendsSources).
 	sourceOfExtend
 )
 
+// valueFrom reads `value_from` where `none` can be written instead of the list: the items, or the line of `none`.
+func (r *reader) valueFrom(v *yaml.Node, form sourceForm) ([]SourceUse, int) {
+	if isNone(v) {
+		return nil, v.Line
+	}
+	if v.ShortTag() == "!!null" || v.Kind == yaml.SequenceNode && len(v.Content) == 0 {
+		code := CodeValue
+		if v.Kind == yaml.SequenceNode {
+			code = CodeEmptyList
+		}
+		r.errorf(code, v, "write `value_from: none` for a place that is not a source, or a list of sources", "%q is empty", "value_from")
+		return nil, 0
+	}
+	return r.sourceUses(v, form), 0
+}
+
+// sourcesOnly reads `value_from` of a row that cannot say `none`; fix is what to write instead.
+func (r *reader) sourcesOnly(v *yaml.Node, form sourceForm, fix string) []SourceUse {
+	if isNone(v) {
+		r.errorf(CodeValue, v, fix, "`value_from: none` cannot be written here")
+		return nil
+	}
+	return r.sourceUses(v, form)
+}
+
+func isNone(n *yaml.Node) bool { return n.Kind == yaml.ScalarNode && n.Value == "none" }
+
+// sourceItems is the items of a list of `value_from`, without a `none` among them, which is an error.
+func (r *reader) sourceItems(v *yaml.Node) []*yaml.Node {
+	var out []*yaml.Node
+	for _, n := range r.list(v, "value_from", true) {
+		if isNone(n) {
+			r.errorf(CodeValueFromConflict, n, "take `none` out of the list", "`none` is in a list of sources")
+			continue
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
 func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 	var out []SourceUse
-	for _, n := range r.list(v, "value_from", true) {
+	for _, n := range r.sourceItems(v) {
 		o, ok := r.object(n, "an item of value_from")
 		if !ok {
 			continue
@@ -587,7 +658,12 @@ func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 			u.As = r.oneOf(o.need("as"), "as", "parameter", "subtype_parameter")
 			r.subtypeKeys(o, &u)
 			r.siblingKeys(o, &u)
+		case sourceOfMarker:
+			u.As = r.oneOf(o.need("as"), "as", "parameter")
+			u.MarkerCall = r.markerCall(o)
 		case sourceOfExtend:
+			u.As = o.text("as")
+			u.MarkerCall = r.markerCall(o)
 			if v := o.get("at"); v != nil {
 				// a wrong `at` has its error and counts as written
 				if u.At = r.position(v, "at", slotSourceAt); u.At == nil {
@@ -632,20 +708,45 @@ func (r *reader) subtypeKeys(o *object, u *SourceUse) {
 	}
 	for _, n := range r.list(o.get("exclude_methods"), "exclude_methods", true) {
 		if s, ok := r.str(n, "exclude_methods"); ok {
-			// The expansion takes a glob that does not parse as one that matches nothing.
-			if _, err := path.Match(s, ""); err != nil {
-				r.errorf(CodeValue, n, "write a glob of method names, such as `*_Pre`", "exclude_methods %q is not a glob: %s", s, err)
-				continue
+			if r.glob(n, "exclude_methods", s) {
+				u.ExcludeMethods = append(u.ExcludeMethods, s)
 			}
-			u.ExcludeMethods = append(u.ExcludeMethods, s)
 		}
 	}
-	u.MarkerCall = o.text("marker_call")
+	u.MarkerCall = r.markerCall(o)
+}
+
+// glob checks a glob of method names: the expansion takes one that does not parse as one that matches nothing.
+func (r *reader) glob(n *yaml.Node, what, s string) bool {
+	if _, err := path.Match(s, ""); err != nil {
+		r.errorf(CodeValue, n, "write a glob of method names, such as `*_Pre`", "%s %q is not a glob: %s", what, s, err)
+		return false
+	}
+	return true
+}
+
+// markerCall reads `marker_call`, the symbol that a call in the code is compared with as it is written: one with
+// `/v*` would be equal to none, and so would one of Go with a space outside the type parameters (`(*a.T[K, V]).M`).
+// A symbol of Rust has spaces (`<a::T as b::Tr>::f`).
+func (r *reader) markerCall(o *object) string {
+	v := o.get("marker_call")
+	if v == nil {
+		return ""
+	}
+	s, ok := r.str(v, "marker_call")
+	if ok && (r.language == "go" && strings.ContainsAny(model.StripTypeArgs(s), " \t") || model.HasMajorWildcard(s)) {
+		r.errorf(CodeValue, v, "write the symbol of one function, with its major", "marker_call %q is not the symbol of a function", s)
+	}
+	return s
 }
 
 func (r *reader) callbackSources(v *yaml.Node) []SourceUse {
+	if isNone(v) {
+		r.errorf(CodeValue, v, "take the item of `callbacks` out", "`value_from: none` cannot be written in `callbacks`")
+		return nil
+	}
 	var out []SourceUse
-	for _, n := range r.list(v, "value_from", true) {
+	for _, n := range r.sourceItems(v) {
 		o, ok := r.object(n, "an item of value_from")
 		if !ok {
 			continue

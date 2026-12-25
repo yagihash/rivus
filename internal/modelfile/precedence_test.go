@@ -37,6 +37,7 @@ const (
 	userHead    = "model: c/d\nlanguage: go\n"
 	ownRow      = userHead + "entries:\n- function: a.F\n  used_as: [{label: file.path, at: arg1}]\n"
 	extendF     = userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: file.path, at: arg1}]}\n"
+	sourceF     = head + "entries:\n- function: a.F\n  value_from: [{label: http.request, at: result0}]\n  moves: [{from: arg0, to: result0}]\n"
 	cancelF     = userHead + "entries:\n- cancel: a.F\n"
 	bodiesRead  = head + "library: {module: a}\nbodies: {default: read}\nentries: []\n"
 	bodiesByOwn = userHead + "library: {module: a}\nbodies: {default: replaced_by_rows}\nentries: []\n"
@@ -76,7 +77,16 @@ var precedenceCases = map[string]precedenceCase{
 	"cancel-extend":       {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", cancelF + "- extend: a.F\n  add: {moves: none}\n"}},
 	"cancel-write-extend": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", ownRow + "- cancel: a.F\n", "n.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: network.address, at: arg2}]}\n"}, on: funcF},
 	"override-extend":     {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", ownRow, "n.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: network.address, at: arg2}]}\n"}, on: funcF},
-	"bodies-user":         {files: codeCase{"bundled.yaml", bodiesRead, "m.yaml", bodiesByOwn}, ask: BodyQuery{Language: "go", Module: "a", Function: "a.F"}},
+	"override-none": {
+		files: codeCase{"bundled.yaml", sourceF, "m.yaml", userHead + "entries:\n- function: a.F\n  value_from: none\n"},
+		also:  codeCase{"bundled.yaml", head + "entries:\n- function: a.F\n  value_from: none\n", "m.yaml", userHead + "entries:\n- function: a.F\n  value_from: none\n"},
+		on:    funcF,
+	},
+	"extend-none": {
+		files: codeCase{"bundled.yaml", bundledRow, "m.yaml", userHead + "entries:\n- extend: a.F\n  add: {value_from: none}\n"},
+		on:    funcF,
+	},
+	"bodies-user": {files: codeCase{"bundled.yaml", bodiesRead, "m.yaml", bodiesByOwn}, ask: BodyQuery{Language: "go", Module: "a", Function: "a.F"}},
 	"bodies-flag": {
 		files: codeCase{"bundled.yaml", bodiesRead, "m.yaml", userHead + "bodies: {read_anyway: [{function: a.F}]}\nentries: []\n"},
 		opts:  Options{ReplacedBodies: []string{"a"}},
@@ -118,8 +128,8 @@ func precedenceTable(t *testing.T) []precedenceRow {
 
 func TestPrecedence(t *testing.T) {
 	rows := precedenceTable(t)
-	if len(rows) != 30 {
-		t.Errorf("the table has %d rows, want 30", len(rows))
+	if len(rows) != 32 {
+		t.Errorf("the table has %d rows, want 32", len(rows))
 	}
 	seen := map[string]bool{}
 	for i, r := range rows {

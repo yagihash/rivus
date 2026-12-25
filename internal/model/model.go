@@ -68,8 +68,8 @@ type RuleSet struct {
 	// ReadImpls says that the propagators of this set are for the methods of traits,
 	// which the code of the project also implements (Iterator::next of a type of
 	// its own): the model says what the implementations outside the code do, and the
-	// code of the project's own implementations is read as well. Off, a model replaces
-	// the analysis of every implementation (what a Go interface method with a model gets).
+	// code of the project's own implementations is read as well. Off, it is read too, but
+	// what an implementation of a sanitizer's method returns is dropped.
 	ReadImpls bool `yaml:"read_impls"`
 	// SelfFirst says that the positions of the rules of this set count every operand of a call, the receiver
 	// first (`arg0`): the models of Rust name the arguments with `self` first. A call through a trait (a

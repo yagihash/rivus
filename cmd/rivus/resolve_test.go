@@ -395,7 +395,8 @@ func runCut(t *testing.T, libExtra, rules, main string) (rep, det report.Report)
 	t.Helper()
 	w := newWorkspace(t)
 	w.write("lib/lib.go", wsLib+libExtra)
-	w.write("rules.yaml", wsRules+rules)
+	// Cut is a function of the project: only a row that stands for its body cuts what the body carries.
+	w.write("rules.yaml", "replaces_bodies: true\n"+wsRules+rules)
 	w.write("main/main.go", main)
 	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
 		t.Fatal(err)

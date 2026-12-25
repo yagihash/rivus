@@ -37,6 +37,7 @@ const (
 	CodeBodiesConflict          Code = "E-bodies-conflict"
 	CodeKeyConflict             Code = "E-key-conflict"
 	CodeMovesConflict           Code = "E-moves-conflict"
+	CodeValueFromConflict       Code = "E-value-from-conflict"
 	CodeVersionRange            Code = "E-version-range"
 	CodeBundledReplaceUnchecked Code = "E-bundled-replace-unchecked"
 	CodeUserOnly                Code = "E-user-only"
