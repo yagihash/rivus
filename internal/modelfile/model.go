@@ -505,7 +505,8 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 		return nil
 	}
 	written := s
-	if r.rust {
+	// a value that a callback receives is at a position of the callback, which has no self
+	if r.rust && at != slotCallbackArg {
 		written = receiverAsArg0(s)
 	}
 	p, code, why := parsePosition(written, at)

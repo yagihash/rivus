@@ -10,10 +10,13 @@ import (
 // `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`). A field whose
 // name is one that the grammar reads otherwise (quotedOnly) is written quoted: `arg0."value"`. There is one
 // grammar for every section; which shapes a section takes is what slot says.
-// The arguments of a model file of Rust count `self` as `arg0`, whether the call names it or goes through a trait; `recv`
-// is read there as another name of `arg0`. In Go and Dart the receiver is `recv` and is not one of the `argN`.
+// The arguments of a model file of Rust count `self` as `arg0`, and `recv` is read there as another name of `arg0`,
+// except in callbacks[].value_from[].at, which is about the callback. On a call through a trait the analysis does not do
+// so for used_as, for value_from at an argument, or for adds_check in a row whose moves are all checked and that has no
+// calls or numeric_moves: there `arg0` is still the argument after `self`. In Go and Dart the receiver is `recv` and is
+// not one of the `argN`.
 type Position struct {
-	Text  string // as written
+	Text  string // as written, but a leading `recv` that was read as arg0 (receiverAsArg0) is arg0 here
 	Base  Base
 	Index int      // of argN, resultN and varargN; -1 for the others
 	Name  string   // of named.x

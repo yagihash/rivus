@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -52,5 +53,16 @@ propagators:
 				t.Errorf("sinks: got %+v, want %+v", rs.Sinks, want)
 			}
 		})
+	}
+}
+
+// A callback has no self: recv is no position of what it receives, in Rust as in the other languages.
+func TestRustCallbackHasNoRecv(t *testing.T) {
+	c := codeCase{"m.yaml", "model: a/b\nlanguage: rust\nentries:\n- function: a::f\n" +
+		"  callbacks: [{function_at: arg1, value_from: [{label: http.request, at: recv}]}]\n"}
+	_, err := Load(c.files())
+	var errs Errors
+	if !errors.As(err, &errs) || len(errs) != 1 || errs[0].Code != CodePosition {
+		t.Errorf("Load = %v, want one %s", err, CodePosition)
 	}
 }
