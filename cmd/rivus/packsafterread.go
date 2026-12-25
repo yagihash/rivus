@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"slices"
 
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/packs"
@@ -54,15 +53,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		}
 		// after the methods of the implementations, which are named by the interface: a row without type arguments is made
 		// for each instance
-		prog := l.source().Header()
-		canon := prog.CanonType()
-		instances := slices.Clone(prog.Instances)
-		for _, n := range prog.Instances {
-			if c := canon.Canon(n); c != n {
-				instances = append(instances, c)
-			}
-		}
-		rules.ExpandInstances(instances)
+		rules.ExpandInstances(l.source().Header().InstancesWithCanonical())
 		// the expansion copies the rules to the methods: what is wrong in the merged rules shows only now
 		if err := rules.Validate(); err != nil {
 			return err

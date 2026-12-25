@@ -165,6 +165,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 		}
 	}
 	sort.Ints(out.UnresolvedParams)
+	out.Unsure = unionSorted(old.Unsure, cur.Unsure)
 	funcCalls := map[int]bool{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, i := range sum.FuncCallParams {
