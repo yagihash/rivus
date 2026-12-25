@@ -103,6 +103,10 @@ type RuleSet struct {
 	BodyReplaced []BodyReplaced `yaml:"body_replaced_packages"`
 	// BodyReplacedTypes declares the types whose methods this set stands for.
 	BodyReplacedTypes []BodyReplacedType `yaml:"body_replaced_types"`
+	// ReadAnyway and ReadAnywayTypes name the functions, and the types (their methods), whose bodies are read although a row
+	// stands for them (Rules.ReadsAnyway). No key of a rule file sets them yet.
+	ReadAnyway      []string `yaml:"-"`
+	ReadAnywayTypes []string `yaml:"-"`
 	// VerifiedVersions record the versions of the packages that the rows were checked against (verified.go). A
 	// record only: the analysis does not read it.
 	VerifiedVersions []VerifiedVersion `yaml:"verified_versions"`

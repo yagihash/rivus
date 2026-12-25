@@ -49,6 +49,8 @@ func (b *Box[T]) Load() *T { return nil }
 func Run(name string, args ...string) error { return nil }
 func Map[S ~[]E, E comparable, R any](s S, f func(E) R) []R { return nil }
 func Sum[N ~int | ~int64](n ...N) N { return 0 }
+func Short[T ~int](T)               {}
+func Long[T interface{ ~int }](T)   {}
 func Shapes(a [4]byte, c <-chan rune, m map[string]any, s struct{ A, B int }, i interface{ Get(string) string }) {}
 func Keys(v dep.Values) {}
 func Tag(s struct{ A int "json:\"a.b\"" }) {}
@@ -112,6 +114,12 @@ func TestCheck(t *testing.T) {
 		{"generic, not generic", mapf, "func([]string, func(string) int) []int", Mismatch},
 		{"union", "example.com/lib.Sum", "func[T ~int | ~int64](...T) T", Match},
 		{"union, one term", "example.com/lib.Sum", "func[T ~int](...T) T", Mismatch},
+		{"constraint written short, declared long", "example.com/lib.Long", "func[T ~int](T)", Match},
+		{"constraint written long, declared short", "example.com/lib.Short", "func[T interface{ ~int }](T)", Match},
+		{"constraint written short, declared short", "example.com/lib.Short", "func[T ~int](T)", Match},
+		{"constraint written long, declared long", "example.com/lib.Long", "func[T interface{ ~int }](T)", Match},
+		{"constraint, another term", "example.com/lib.Long", "func[T ~string](T)", Mismatch},
+		{"constraint without the tilde", "example.com/lib.Long", "func[T int](T)", Mismatch},
 		{"generic receiver", "(*example.com/lib.Box[T]).Load", "func() *T", Match},
 		{"generic receiver, type", "(*example.com/lib.Box[T]).Load", "func() T", Mismatch},
 

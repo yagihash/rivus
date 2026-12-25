@@ -255,6 +255,9 @@ func (r *Rules) HasReadsBodyRow(name string) bool {
 // SkipsPackage reports whether the extractor may leave the body of a dependency's package out: it is declared and no
 // function of it has a reads_body row (that function has to be read, so the package is filtered after the read).
 func (r *Rules) SkipsPackage(unit string) bool {
+	if r.ReadsUnmodeled() && !r.userDeclares(unit) {
+		return false // the functions that no row stands for are read: which those are is told after the read
+	}
 	return r.ReplacedBody(unit) && !r.keptUnits[strings.ReplaceAll(unit, "-", "_")]
 }
 
