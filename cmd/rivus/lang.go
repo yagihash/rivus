@@ -525,6 +525,9 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 	}
 	if lang == langDart {
 		args = append(args, o.bodyReplacedArgs(langDart)...)
+		for _, d := range o.extractorBodyRowed {
+			args = append(args, "--body-rowed", d)
+		}
 	}
 	if lang == langRust {
 		args = append(args, o.bodyReplacedArgs(langRust)...)
@@ -637,6 +640,10 @@ func (o *analyzeOpts) isolation() *isolationOpts {
 func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.Rules) (*loaded, error) {
 	merged := &ir.Program{}
 	o.extractorBodyReplaced = nil
+	if o.readUnmodeled {
+		// load (of Go) does it too, but a program without Go does not go through it
+		rules.ReadUnmodeled()
+	}
 	if o.replacing != nil {
 		// the packs of Go are decided by the load of the packages (common.load)
 		for _, lang := range langs {
@@ -651,10 +658,11 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 			}
 		}
 	}
+	o.extractorBodyRowed = rules.UnrowedDartPackages()
 	if !o.dropAfterRead {
 		for _, d := range rules.Declared {
-			// a package that has a function with a reads_body row is read, and filtered after
-			if rules.SkipsDeclared(d.BodyReplaced) {
+			// a package that has a function with a reads_body row, or that the rows are to decide, is read, and filtered after
+			if !rules.ReadsUnrowed(d) && rules.SkipsDeclared(d.BodyReplaced) {
 				o.extractorBodyReplaced = append(o.extractorBodyReplaced, d.Package)
 			}
 		}

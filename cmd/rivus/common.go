@@ -86,6 +86,8 @@ type common struct {
 	dropAfterRead bool
 	// extractorBodyReplaced are the packages the extractors of Dart and Rust are told not to read (loadLangs sets it).
 	extractorBodyReplaced []string
+	// extractorBodyRowed are the Dart packages whose extractor reads the bodies for the rows to decide (readUnmodeled).
+	extractorBodyRowed []string
 	// allPacks loads every pack, whatever the dependencies say (`models versions` lists the records of all of them).
 	allPacks bool
 	// packSummary is what loadRules decided about the packs (nil: nothing to say); summary.packs of the result.
@@ -101,8 +103,8 @@ type common struct {
 	memStop *memoryStop
 	// replacing decides the replacement packs of the reading under way (packsreplace.go); nil: there is nothing to decide.
 	replacing *replacing
-	// readUnmodeled reads the bodies of the Go functions that no row stands for, in the packages that a shipped declaration
-	// names (model.Rules.ReadUnmodeled). No flag sets it.
+	// readUnmodeled reads the bodies of the Go and Dart functions that no row stands for, in the packages that a shipped
+	// declaration names (model.Rules.ReadUnmodeled). No flag sets it.
 	readUnmodeled bool
 }
 
