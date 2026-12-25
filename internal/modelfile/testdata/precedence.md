@@ -83,7 +83,9 @@ moves, or whose items are at an argument or `as: parameter`. What comes from an 
 the receiver, and what the method reads elsewhere is followed as before. It is conservative where the value is not known
 to be the receiver itself: a method called on a field (a promoted method of an embedded value), what a method that is not
 read or a model made of the receiver, and a pointer into the receiver that the method returns (reading through it reads
-the receiver's memory) keep the labels.
+the receiver's memory) keep the labels. In Rust a call of a method does not say which operand is the receiver: where the
+body is read, the first operand is it when the parameter is `self`; otherwise when its type is the one that the row names,
+so a method of a trait of a dependency that has no body, called on a value of a concrete type, keeps the labels too.
 
 ## Extending
 

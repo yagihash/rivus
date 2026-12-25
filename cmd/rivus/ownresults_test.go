@@ -16,6 +16,16 @@ func TestRustOwnResultsDoNotTakeTheReceiverLabels(t *testing.T) {
 	t.Parallel()
 	const src = `pub struct Req { pub v: String }
 pub struct Other { pub v: String }
+pub trait Tr {
+    fn tget(&self) -> String;
+    fn assoc(o: &Req) -> String where Self: Sized;
+}
+
+impl Tr for Req {
+    fn tget(&self) -> String { self.v.clone() }
+    fn assoc(o: &Req) -> String { o.v.clone() }
+}
+
 pub fn input() -> String { String::new() }
 pub fn out(_s: &str) {}
 
@@ -24,6 +34,8 @@ impl Req {
     pub fn add(&self, s: String) -> String { s }
     pub fn kept(&self) -> String { self.v.clone() }
     pub fn join(o: &Other) -> String { o.v.clone() }
+    pub fn merge(o: &Req) -> String { o.v.clone() }
+    pub fn mov(&self, _o: &Req) -> String { String::new() }
 }
 
 fn ret(r: &Req) -> String { r.none() }
@@ -36,6 +48,18 @@ pub fn kept_arg(r: &Req) { out(&r.add(input())); }
 pub fn kept_field(r: &Req) { out(&r.v); }
 // no receiver: what is passed is an argument
 pub fn kept_associated(o: &Other) { out(&Req::join(o)); }
+// nor where the argument has the type of the impl: the parameter is not self
+pub fn kept_merge(r: &Req) { out(&Req::merge(r)); }
+pub fn kept_trait_associated(r: &Req) { out(&<Req as Tr>::assoc(r)); }
+
+// an argument that is the receiver's own value is an argument
+pub fn kept_same(r: &Req) { out(&r.mov(r)); }
+
+pub fn of_trait(r: &Req) { out(&r.tget()); }
+pub fn of_dyn(r: &Req) {
+    let d: &dyn Tr = r;
+    out(&d.tget());
+}
 `
 	const file = `model: a/b
 language: rust
@@ -52,6 +76,15 @@ entries:
   value_from: none
 - function: zz::Req::join
   value_from: none
+- function: zz::Req::merge
+  value_from: none
+- function: zz::Req::mov
+  value_from: none
+  moves: [{from: arg1, to: result}]
+- function: zz::Tr::tget
+  value_from: none
+- function: zz::Tr::assoc
+  value_from: none
 `
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{
@@ -60,7 +93,7 @@ entries:
 	})
 	got := wholeSourceFindings(t, zooRustStream(t, dir), src, "fn ", file,
 		"ruleset: t/sink\nsinks: [{symbol: \"zz::out\", args: [0], category: injection, accepts: [user_input]}]\n")
-	if want := []string{"kept_arg", "kept_associated", "kept_field", "kept_row"}; !slices.Equal(got, want) {
+	if want := []string{"kept_arg", "kept_associated", "kept_field", "kept_merge", "kept_row", "kept_same", "kept_trait_associated"}; !slices.Equal(got, want) {
 		t.Errorf("findings in %q, want %q", got, want)
 	}
 }

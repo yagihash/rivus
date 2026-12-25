@@ -281,7 +281,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		// the destinations that mirror adds depend on what the cut of the write of an element dropped (capCutMirror): they are made
 		// once for each set of names
 		var ownSeed map[string]bool // the result is a row's own (ownReceiver): the sources of the callee's receiver that it does not take
-		if o.Kind == OutResult && cc.rd == nil && s.ownReceiver(cc, fn.Symbol, o.Index) != nil {
+		if o.Kind == OutResult && cc.rd == nil && s.ownReceiver(cc, fn, o.Index) != nil {
 			ownSeed = s.seededReceiver(fn)
 		}
 		baseDsts := dsts

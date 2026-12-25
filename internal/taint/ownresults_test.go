@@ -20,7 +20,11 @@ type Req struct {
 type Getter interface{ Get() string }
 
 // no implementation: the calls are not read
-type Ext interface{ NoBody(s string) string }
+type Ext interface {
+	NoBody(s string) string
+	Same(o Ext) string
+	Mov(o Ext) string
+}
 
 func Ext2() Ext { return nil }
 
@@ -104,6 +108,24 @@ func first(r *Req) {
 
 func noBody() { Out(Ext2().NoBody("")) }
 
+// an argument that is the receiver's own value is an argument
+func sameArg() {
+	e := Ext2()
+	Out(e.Same(e))
+}
+
+func otherArg() { Out(Ext2().Same(Ext2())) }
+
+func sameMoved() {
+	e := Ext2()
+	Out(e.Mov(e))
+}
+
+func otherMoved() { Out(Ext2().Mov(Ext2())) }
+
+// what moves the receiver alone takes nothing of it
+func movedNoArg() { Out(Ext2().Mov(nil)) }
+
 func moved(r *Req) { Out(r.Moved()) }
 
 // the label of the row alone
@@ -141,7 +163,6 @@ func writtenReturn(r *Req) { r.v = In(); Out(ret(r)) }
 
 func keptRow(r *Req) { Out(r.Kept()) }
 
-// a row that says nothing of the results
 // a flow to every result beside a row that points at the first
 func splitFirst(r *Req) {
 	a, _ := r.Split()
@@ -179,6 +200,7 @@ func (r *Req) Echo(o *Req) string { return o.v }
 
 func selfArg(r *Req) { Out(r.Echo(r)) }
 
+// a row that says nothing of the results
 func writesOnly(r *Req) { Out(r.Written()) }
 
 func paramOnly(r *Req) { Out(r.Param()) }
@@ -252,6 +274,11 @@ entries:
   value_from: [{label: file.content, at: recv, as: parameter}]
 - function: (zz.Ext).NoBody
   value_from: none
+- function: (zz.Ext).Same
+  value_from: none
+- function: (zz.Ext).Mov
+  value_from: none
+  moves: [{from: arg0, to: result}]
 `
 	res := wholeSourceResult(t, map[string]string{"go.mod": "module zz\n\ngo 1.27\n", "zz.go": src}, file)
 	got := map[string][]string{}
@@ -265,7 +292,8 @@ entries:
 	}
 	want := map[string]string{
 		"first": "file_content", "other": "file_content",
-		"field": "user_input", "arg": "user_input", "noBodyArg": "user_input", "ownArg": "user_input",
+		"field": "user_input", "arg": "user_input", "sameArg": "user_input", "otherArg": "user_input",
+		"sameMoved": "user_input", "otherMoved": "user_input", "noBodyArg": "user_input", "ownArg": "user_input",
 		// the row points at result0 alone; a call source of the engine gives its label to every result
 		"second":  "file_content user_input",
 		"written": "user_input", "writtenReturn": "user_input", "keptRow": "user_input", "Sinks": "user_input",

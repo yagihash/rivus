@@ -105,15 +105,25 @@ func ownPath(path string) string {
 	return out
 }
 
-// receiverOf is the receiver of the call of sym, nil when there is none. A language whose calls of methods do not say which
-// operand is the receiver (Rust) passes it first: it is the receiver when its type is the one that sym is a method of.
-func (s *state) receiverOf(cc *callCtx, sym string) *sg.Value {
+// receiverOf is the receiver of the call of sym, nil when there is none; fn is the function that is applied or that the call
+// names, nil when there is none. A language whose calls of methods do not say which operand is the receiver (Rust) passes
+// it first. Where fn has a body, its parameter says it: `self` is a receiver, of an inherent method or of a trait's, and
+// any other name is an argument. Without a body only the symbol is left, and the first operand is the receiver when its
+// type is the one that sym is a method of. So a method of a trait of a dependency that has no body keeps the labels of a
+// receiver of a concrete type.
+func (s *state) receiverOf(cc *callCtx, sym string, fn *sg.Func) *sg.Value {
 	if cc.recv != nil {
 		return cc.recv
 	}
 	i := strings.LastIndex(sym, "::")
 	if i < 0 || len(cc.args) == 0 || cc.args[0] == nil {
 		return nil
+	}
+	if fn != nil && len(fn.Blocks) > 0 {
+		if len(fn.IR.Params) == 0 || fn.IR.Params[0].Name != "self" {
+			return nil
+		}
+		return cc.args[0]
 	}
 	name := string(cc.args[0].Type)
 	if s.eng.sites.Canon != nil {
@@ -126,17 +136,36 @@ func (s *state) receiverOf(cc *callCtx, sym string) *sg.Value {
 }
 
 // ownReceiver is the receiver whose labels result idx of the call does not take, nil when it takes them: the rows of
-// the symbol of the call, and of the function that is applied (fn, "" when none is), say which.
-func (s *state) ownReceiver(cc *callCtx, fn string, idx int) *sg.Value {
+// the symbol of the call, and of the function that is applied (fn, nil when none is), say which.
+func (s *state) ownReceiver(cc *callCtx, fn *sg.Func, idx int) *sg.Value {
 	if len(s.eng.rules.OwnResults) == 0 {
 		return nil
 	}
-	for _, sym := range []string{cc.sym, fn} {
-		if s.eng.rules.ReceiverDropped(sym, idx) {
-			return s.receiverOf(cc, sym)
+	syms := []string{cc.sym}
+	if fn != nil {
+		syms = append(syms, fn.Symbol)
+	} else {
+		fn = cc.in.Static
+	}
+	for _, sym := range syms {
+		if !s.eng.rules.ReceiverDropped(sym, idx) {
+			continue
+		}
+		if v := s.receiverOf(cc, sym, fn); v != nil {
+			return v
 		}
 	}
 	return nil
+}
+
+// isOwnOperand says whether from names the receiver at the operand i of what it selects, by position: an argument may be
+// the same value as the receiver, and is followed as any argument.
+func isOwnOperand(cc *callCtx, from model.Selector, i int) bool {
+	if from.Kind == model.SelRecv {
+		return true
+	}
+	// where the call has no receiver of its own, the receiver is the first argument
+	return cc.recv == nil && from.Kind == model.SelArg && i == 0 && (from.All || from.Index == 0)
 }
 
 // ownFounds is what of the elements found in the receiver v reaches a result that does not take its labels.

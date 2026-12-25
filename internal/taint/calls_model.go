@@ -337,16 +337,17 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		mapRead := false                // a value that is read is a map (mapkeyalias.go)
 		var own *sg.Value               // the receiver whose labels this flow's result does not take
 		if to.Kind == model.SelResult {
-			own = s.ownReceiver(cc, "", to.Index)
+			own = s.ownReceiver(cc, nil, to.Index)
 		}
-		for _, v := range s.selectVals(cc, from) {
+		for i, v := range s.selectVals(cc, from) {
+			ofOwn := own != nil && isOwnOperand(cc, from, i) // v is the receiver, whose labels the result does not take
 			if isMapType(v.Type) {
 				mapRead = true
 			}
 			if c := indexModelCall(v); c != nil {
 				viaIndex = c
 			}
-			if fl.KeepShape && o == nil && to.Kind == model.SelResult && v != own {
+			if fl.KeepShape && o == nil && to.Kind == model.SelResult && !ofOwn {
 				l, skip := s.readCell(cc, from, v, s.locs(v))
 				views := elemViews(l)
 				if skip != nil {
@@ -368,7 +369,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				keepSkip = skip
 				continue
 			}
-			if keepsShape && o == nil && v != own { // (the receiver's own are told apart element by element, not copied as cells)
+			if keepsShape && o == nil && !ofOwn { // (the receiver's own are told apart element by element, not copied as cells)
 				// moved as it is: the cells of the argument are copied to the same places of the destination, with what a parameter
 				// holds there (copyLocFiltered), so nothing is collected into the root
 				l, skip := s.readCell(cc, from, v, s.locs(v))
@@ -397,7 +398,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				// the call reads the cells of the function that it is given the address of where it is (cellorder.go: addressStays)
 				fs = s.unseenAtCall(fs, cc.in)
 			}
-			if v == own && own != nil {
+			if ofOwn {
 				fs = s.ownFounds(fs, v)
 			}
 			src = append(src, fs...)
@@ -637,9 +638,9 @@ func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
 	s.countUnmodeled(cc, func() bool { return len(src) > 0 })
 	for _, d := range dsts {
 		src := src
-		if own := s.ownReceiver(cc, "", slices.Index(cc.roots, d.Root)); own != nil {
-			others := slices.DeleteFunc(cc.argv(), func(v *sg.Value) bool { return v == own })
-			src = append(s.flatten(valuesLocs(s, others)), s.ownFounds(s.flatten(s.locs(own)), own)...)
+		if own := s.ownReceiver(cc, nil, slices.Index(cc.roots, d.Root)); own != nil {
+			// the receiver is the first operand in both ways of saying it; an argument that is the same value stays
+			src = append(s.flatten(valuesLocs(s, cc.argv()[1:])), s.ownFounds(s.flatten(s.locs(own)), own)...)
 		}
 		s.put(d, src, s.whyNote(cc.in, unmodeledDesc(cc), note))
 	}
