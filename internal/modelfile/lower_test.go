@@ -176,6 +176,16 @@ func TestRuleSetOfEachKey(t *testing.T) {
 			codeCase{"bundled.yaml", head + entry + "moves: [{from: arg0, to: result0}]\n",
 				"m.yaml", "model: c/d\nlanguage: go\nentries:\n- extend: a.F\n  add: {adds_check: [{label: url.percent_encoded, at: result0}]}\n"},
 			set + "sanitizers: [{symbol: a.F, drops: [file_content, user_input], adds: [url_encoded], neutralises: [], flows: [{from: arg0, to: result0}]}]\n"},
+		{"two modules load one pack",
+			bundledModel("library: {modules: [example.com/v, example.com/w]}\nentries: []\n"),
+			set + "pack: {name: b, lang: go, dependencies: [example.com/v, example.com/w]}\n"},
+		{"bodies of every module are replaced",
+			bundledModel("library: {modules: [example.com/v, example.com/w]}\n" +
+				"checked: [{package: example.com/v, versions: \">=1.0.0 <2.0.0\", checked_with: v1.2.0, how: compared_with_bodies, on: 2026-01-02}]\n" +
+				"bodies: {default: replaced_by_rows, reason: too heavy}\nentries: []\n"),
+			set + "pack: {name: b, lang: go, dependencies: [example.com/v, example.com/w]}\n" +
+				"verified_versions: [{package: example.com/v, versions: \">=1.0.0 <2.0.0\", checked_with: v1.2.0, checked: 2026-01-02}]\n" +
+				"body_replaced_packages: [{package: example.com/v/..., reason: too heavy}, {package: example.com/w/..., reason: too heavy}]\n"},
 		{"used_as and record_only make no rules",
 			bundledModel("record_only: {}\n" + entry + "used_as: [{label: sql.statement, at: arg0}]\n"),
 			set},

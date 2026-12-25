@@ -46,11 +46,14 @@ func (lw *lowering) bodies() {
 		return ok && s.Value == value && s.Ref == Ref{m.File, line}
 	}
 	reason := cmp.Or(m.Bodies.Reason, "bodies of "+m.File+" says replaced_by_rows")
-	if wins(true, m.Module, BodiesReplaced, m.Bodies.Line) {
-		if m.Module == "std" {
+	for _, module := range m.Modules {
+		if !wins(true, module, BodiesReplaced, m.Bodies.Line) {
+			continue
+		}
+		if module == "std" {
 			lw.no(Ref{m.File, m.Bodies.Line}, "bodies.default", "the standard library is not one package path")
 		} else {
-			pkg := m.Module
+			pkg := module
 			if m.Language == "go" {
 				pkg += model.Subpackages
 			}
@@ -106,14 +109,14 @@ func (lw *lowering) bodies() {
 	}
 }
 
-// record is what the file was compared with, and the library that loads it.
+// record is what the file was compared with, and the libraries that load it.
 func (lw *lowering) record() {
 	m := lw.m
 	for _, c := range m.Checked {
 		lw.rs.VerifiedVersions = append(lw.rs.VerifiedVersions, model.VerifiedVersion{Package: c.Package, Versions: c.Versions, CheckedWith: c.CheckedWith, Checked: c.On})
 	}
-	// a bundled file of a library is loaded where the library is used, as a pack is; the standard library is always
-	if m.Bundled && m.Module != "" && m.Module != "std" {
-		lw.rs.Pack = &model.Pack{Name: m.Name[strings.LastIndexByte(m.Name, '/')+1:], Lang: m.Language, Dependencies: []string{m.Module}}
+	// a bundled file of a library is loaded where one of its modules is used, as a pack is; the standard library is always
+	if m.Bundled && len(m.Modules) > 0 && !slices.Contains(m.Modules, "std") {
+		lw.rs.Pack = &model.Pack{Name: m.Name[strings.LastIndexByte(m.Name, '/')+1:], Lang: m.Language, Dependencies: slices.Clone(m.Modules)}
 	}
 }

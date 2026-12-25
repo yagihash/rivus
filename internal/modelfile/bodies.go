@@ -55,8 +55,10 @@ func (l *Layered) layerBodies(m *Model) {
 		}
 		l.bodies[k] = BodySetting{Value: value, By: by, Ref: Ref{m.File, line}}
 	}
-	if m.Module != "" && m.Bodies.Default != "" {
-		set(bodyKey{m.Language, true, m.Module}, m.Bodies.Default, m.Bodies.Line)
+	if m.Bodies.Default != "" {
+		for _, module := range m.Modules {
+			set(bodyKey{m.Language, true, module}, m.Bodies.Default, m.Bodies.Line)
+		}
 	}
 	for _, t := range m.Bodies.ReadAnyway {
 		set(bodyKey{m.Language, false, t.Function + t.Type}, BodiesRead, t.Line)
