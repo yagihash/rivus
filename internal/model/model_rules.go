@@ -247,14 +247,15 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 		}
 		rs.markReplacing()
 		for _, p := range rs.Propagators {
+			p.readImpls, p.selfFirst = rs.ReadImpls, rs.SelfFirst
 			r.Propagators[p.Symbol] = append(r.Propagators[p.Symbol], p)
 			if len(p.Calls) > 0 {
 				r.Calls[p.Symbol] = true
 			}
-			if rs.ReadImpls {
+			if p.readImpls {
 				r.ReadImpls[p.Symbol] = true
 			}
-			if rs.SelfFirst {
+			if p.selfFirst {
 				r.SelfFirst[p.Symbol] = true
 			}
 		}

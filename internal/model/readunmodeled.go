@@ -22,7 +22,8 @@ func (r *Rules) ReadsUnmodeled() bool { return r != nil && r.readUnmodeled }
 
 // DropMismatched takes out of the index the sanitizer and propagator rows whose signature is not the one that the function of
 // their symbol has in ix (the types of the program that was loaded), so that the function has no model and its body is read. A
-// row without a signature, or for a function that the program does not have, stays. Sources and sinks stay. Call it again when
+// row without a signature, or for a function that the program does not have, stays. Sources and sinks stay. What a propagator
+// row marked its function with (Calls, ReadImpls, SelfFirst) goes with it, unless a row that stays says the same. Call it again when
 // rows were added (AddSets, Expand, ExpandMajors). The index is an argument and never a field: one that a long-lived value
 // such as Rules holds makes the work of the self-analysis grow.
 func (r *Rules) DropMismatched(ix *sigcheck.Index) {
@@ -46,15 +47,18 @@ func (r *Rules) DropMismatched(ix *sigcheck.Index) {
 			continue
 		}
 		kept := slices.DeleteFunc(slices.Clone(rows), bad)
-		if !slices.ContainsFunc(kept, func(p Propagator) bool { return len(p.Calls) > 0 }) {
-			delete(r.Calls, sym)
+		unmark := func(marks map[string]bool, says func(Propagator) bool) {
+			if !slices.ContainsFunc(kept, says) {
+				delete(marks, sym)
+			}
 		}
+		unmark(r.Calls, func(p Propagator) bool { return len(p.Calls) > 0 })
+		unmark(r.ReadImpls, func(p Propagator) bool { return p.readImpls })
+		unmark(r.SelfFirst, func(p Propagator) bool { return p.selfFirst })
 		if len(kept) > 0 {
 			r.Propagators[sym] = kept
 		} else {
 			delete(r.Propagators, sym)
-			delete(r.ReadImpls, sym)
-			delete(r.SelfFirst, sym)
 		}
 	}
 	r.keptUnits = keptUnits(r.Propagators)

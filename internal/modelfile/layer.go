@@ -296,15 +296,18 @@ func (g *group[E]) base() []entry[E] {
 }
 
 // why says why an entry whose target has nothing in use did nothing.
-func (g *group[E]) why() string {
-	if g.outBundled == ExcludedByFlag || g.outUser {
-		return ExcludedByFlag
+func why[E interface{ line() int }](gs ...*group[E]) string {
+	for _, g := range gs {
+		if g.outBundled == ExcludedByFlag || g.outUser {
+			return ExcludedByFlag
+		}
 	}
 	return NotLoadedTarget
 }
 
-// record lists what happened to a target. It gives the extends that apply.
-func record[E interface{ line() int }](l *Layered, t ChangeTarget, g *group[E]) []entry[E] {
+// record lists what happened to a target, once for all its groups: a name of a function and of a type has a group of
+// each. The groups have the same cancels and extends, and the extends apply to those that have something in use.
+func record[E interface{ line() int }](l *Layered, t ChangeTarget, gs ...*group[E]) {
 	refs := func(xs []entry[E]) []Ref {
 		var out []Ref
 		for _, x := range xs {
@@ -312,61 +315,79 @@ func record[E interface{ line() int }](l *Layered, t ChangeTarget, g *group[E]) 
 		}
 		return out
 	}
-	if len(g.cancels) > 0 {
+	var bundled, inUse, out bool
+	var added []Ref // the user's rows of the groups that replace nothing
+	for _, g := range gs {
+		bundled = bundled || len(g.bundled) > 0
+		inUse = inUse || len(g.base()) > 0
+		out = out || g.outBundled != "" || g.outUser
+		if len(g.bundled) == 0 {
+			added = append(added, refs(g.user)...)
+		}
+	}
+	cancels, extends := gs[0].cancels, gs[0].extends
+	if len(cancels) > 0 {
 		switch {
-		case len(g.bundled) > 0:
-			l.Cancelled = append(l.Cancelled, Change{t, refs(g.cancels)})
+		case bundled:
+			l.Cancelled = append(l.Cancelled, Change{t, refs(cancels)})
 		default:
-			why := g.why()
-			if g.outBundled == "" && !g.outUser {
-				why = NoBundledRow
+			reason := NoBundledRow
+			if out {
+				reason = why(gs...)
 			}
-			for _, x := range g.cancels {
-				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Why: why})
+			for _, x := range cancels {
+				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Why: reason})
 			}
 		}
 	}
-	if len(g.user) > 0 && len(g.bundled) == 0 {
-		l.Added = append(l.Added, Change{t, refs(g.user)})
+	// With a `cancel` that took a bundled row out, the user's rows do not count as added.
+	if len(added) > 0 && (len(cancels) == 0 || !bundled) {
+		l.Added = append(l.Added, Change{t, added})
 	}
-	if len(g.base()) == 0 {
-		for _, x := range g.extends {
-			l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Why: g.why()})
+	if !inUse {
+		for _, x := range extends {
+			l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Why: why(gs...)})
 		}
-		return nil
+		return
 	}
-	if len(g.extends) > 0 {
-		l.Extended = append(l.Extended, Change{t, refs(g.extends)})
+	if len(extends) > 0 {
+		l.Extended = append(l.Extended, Change{t, refs(extends)})
 	}
-	return g.extends
 }
 
+// reaches is whether an `extend` or `cancel` of a name goes to its row of the kind k, where first is the first kind that
+// has the name (function, type, field, marker). A function row and a type row of one name are one target: both get it.
+func reaches(first, k RowKind) bool { return k == first || first == RowFunction && k == RowType }
+
 func (l *Layered) layerRows(entries []entry[Entry]) {
-	type key struct {
-		ChangeTarget
-		kind RowKind
-	}
-	groups := map[key]*group[Entry]{}
-	at := func(k key) *group[Entry] {
-		if groups[k] == nil {
-			groups[k] = &group[Entry]{}
+	type named [RowMarker + 1]*group[Entry] // the groups of a name, by kind
+	groups := map[ChangeTarget]*named{}
+	of := func(t ChangeTarget) *named {
+		if groups[t] == nil {
+			groups[t] = &named{}
 		}
-		return groups[k]
+		return groups[t]
+	}
+	at := func(t ChangeTarget, k RowKind) *group[Entry] {
+		if of(t)[k] == nil {
+			of(t)[k] = &group[Entry]{}
+		}
+		return of(t)[k]
 	}
 	for _, x := range entries {
 		switch e := x.e.(type) {
 		case *FunctionRow:
-			at(key{ChangeTarget{x.language, e.Function}, RowFunction}).add(x, "row")
+			at(ChangeTarget{x.language, e.Function}, RowFunction).add(x, "row")
 		case *TypeRow:
-			at(key{ChangeTarget{x.language, e.Type}, RowType}).add(x, "row")
+			at(ChangeTarget{x.language, e.Type}, RowType).add(x, "row")
 		case *FieldRow:
-			at(key{ChangeTarget{x.language, e.Field}, RowField}).add(x, "row")
+			at(ChangeTarget{x.language, e.Field}, RowField).add(x, "row")
 		case *MarkerRow:
-			at(key{ChangeTarget{x.language, e.Marker}, RowMarker}).add(x, "row")
+			at(ChangeTarget{x.language, e.Marker}, RowMarker).add(x, "row")
 		}
 	}
 	// `extend` and `cancel` name a function, a type, a field or a marker (the string as written, not as a pattern): they
-	// go to the first of these that has the name.
+	// go to the rows that `reaches` says.
 	for _, x := range entries {
 		kind, name := "", ""
 		switch e := x.e.(type) {
@@ -387,63 +408,86 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 			}
 			continue
 		}
-		k := key{t, RowFunction}
-		for _, rk := range []RowKind{RowFunction, RowType, RowField, RowMarker} {
-			if groups[key{t, rk}] != nil {
-				k.kind = rk
-				break
+		first := RowKind(slices.IndexFunc(of(t)[:], func(g *group[Entry]) bool { return g != nil }))
+		if first < 0 {
+			first = RowFunction // no row has the name: an empty group, for record to list the entry
+			at(t, first)
+		}
+		for k, g := range of(t) {
+			if g != nil && reaches(first, RowKind(k)) {
+				g.add(x, kind)
 			}
 		}
-		at(k).add(x, kind)
 	}
-	for k, g := range groups {
-		extends := record(l, k.ChangeTarget, g)
-		base := g.base()
-		if len(base) == 0 {
-			continue
-		}
-		row := &Row{ChangeTarget: k.ChangeTarget, Kind: k.kind}
-		have := map[string]bool{}
-		for _, x := range base {
-			p := rowPart(x)
-			for _, f := range facts(p.Effects) {
-				have[f.key] = true
+	for t, n := range groups {
+		// The groups that `extend` and `cancel` reach are recorded together, and each other one by itself.
+		var reached []*group[Entry]
+		first := RowKind(slices.IndexFunc(n[:], func(g *group[Entry]) bool { return g != nil }))
+		for k, g := range n {
+			switch {
+			case g == nil:
+			case reaches(first, RowKind(k)):
+				reached = append(reached, g)
+			default:
+				record(l, t, g)
 			}
-			row.Parts = append(row.Parts, p)
 		}
-		all := map[string]bool{}
-		for f := range have {
-			all[f] = true
+		record(l, t, reached...)
+		for k, g := range n {
+			if g != nil {
+				l.layerRow(t, RowKind(k), g)
+			}
 		}
-		for _, x := range extends {
-			p := rowPart(x)
-			for _, f := range facts(p.Effects) {
-				if have[f.key] {
-					l.Redundant = append(l.Redundant, Redundant{k.ChangeTarget, p.Ref, f.text})
+	}
+}
+
+// layerRow puts the row of one group in use, if the group has anything.
+func (l *Layered) layerRow(t ChangeTarget, kind RowKind, g *group[Entry]) {
+	base := g.base()
+	if len(base) == 0 {
+		return
+	}
+	row := &Row{ChangeTarget: t, Kind: kind}
+	have := map[string]bool{}
+	for _, x := range base {
+		p := rowPart(x)
+		for _, f := range facts(p.Effects) {
+			have[f.key] = true
+		}
+		row.Parts = append(row.Parts, p)
+	}
+	all := map[string]bool{}
+	for f := range have {
+		all[f] = true
+	}
+	for _, x := range g.extends {
+		p := rowPart(x)
+		for _, f := range facts(p.Effects) {
+			if have[f.key] {
+				l.Redundant = append(l.Redundant, Redundant{t, p.Ref, f.text})
+			}
+			all[f.key] = true
+		}
+		row.Parts = append(row.Parts, p)
+	}
+	l.checkMoves(row)
+	l.checkSources(row)
+	l.Rows = append(l.Rows, row)
+	if len(g.user) > 0 && len(g.cancels) == 0 && len(g.bundled) > 0 {
+		o := Override{ChangeTarget: t}
+		for _, x := range g.user {
+			o.By = append(o.By, x.ref())
+		}
+		for _, x := range g.bundled {
+			o.Replaced = append(o.Replaced, x.ref())
+			for _, f := range facts(rowPart(x).Effects) {
+				if !all[f.key] {
+					all[f.key] = true // listed once
+					o.Dropped = append(o.Dropped, f.text)
 				}
-				all[f.key] = true
 			}
-			row.Parts = append(row.Parts, p)
 		}
-		l.checkMoves(row)
-		l.checkSources(row)
-		l.Rows = append(l.Rows, row)
-		if len(g.user) > 0 && len(g.cancels) == 0 && len(g.bundled) > 0 {
-			o := Override{ChangeTarget: k.ChangeTarget}
-			for _, x := range g.user {
-				o.By = append(o.By, x.ref())
-			}
-			for _, x := range g.bundled {
-				o.Replaced = append(o.Replaced, x.ref())
-				for _, f := range facts(rowPart(x).Effects) {
-					if !all[f.key] {
-						all[f.key] = true // listed once
-						o.Dropped = append(o.Dropped, f.text)
-					}
-				}
-			}
-			l.Overridden = append(l.Overridden, o)
-		}
+		l.Overridden = append(l.Overridden, o)
 	}
 }
 
@@ -528,7 +572,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 			continue
 		}
 		l.dropLostPairs(t, g)
-		extends := record(l, t, g)
+		record(l, t, g)
 		base := g.base()
 		if len(base) == 0 {
 			continue
@@ -543,7 +587,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 		}
 		out.NotReported = appendNew(nil, rule.NotReported...)
 		out.AlsoReport = appendNew(nil, rule.AlsoReport...)
-		for _, x := range extends {
+		for _, x := range g.extends {
 			e := x.e.(*ExtendRule)
 			out.From = append(out.From, x.ref())
 			redundant := func(fact string) { l.Redundant = append(l.Redundant, Redundant{t, x.ref(), fact}) }
@@ -611,7 +655,7 @@ func (l *Layered) dropLostPairs(t ChangeTarget, g *group[RuleEntry]) {
 			case slices.ContainsFunc(rule.Pairs, func(q Pair) bool { return q.Name == p.Name }):
 				e.ToPair = append(e.ToPair, p)
 			case !x.file.Bundled:
-				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Pair: p.Name, Why: g.why()})
+				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Pair: p.Name, Why: why(g)})
 			}
 		}
 		if len(e.ToPair)+len(e.Pairs)+len(e.NotReported)+len(e.AlsoReport) > 0 {
@@ -671,7 +715,7 @@ func (l *Layered) sort() {
 	slices.SortFunc(l.Added, change)
 	slices.SortFunc(l.Cancelled, change)
 	slices.SortFunc(l.Extended, change)
-	slices.SortFunc(l.Overridden, func(a, b Override) int { return byTarget(a.ChangeTarget, b.ChangeTarget) })
+	slices.SortStableFunc(l.Overridden, func(a, b Override) int { return byTarget(a.ChangeTarget, b.ChangeTarget) })
 	slices.SortStableFunc(l.Redundant, func(a, b Redundant) int {
 		return cmp.Or(byTarget(a.ChangeTarget, b.ChangeTarget), byRef(a.Ref, b.Ref), strings.Compare(a.Fact, b.Fact))
 	})

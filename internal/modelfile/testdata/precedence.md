@@ -47,6 +47,8 @@ name), and the rest of the `extend` applies.
 | P32 | `extend` with `value_from: none` a row that says nothing of sources | union | extend-none |
 | P33 | A `field: T.F` row and a `field: T.*` row | the row of `T.F` alone | field-specific |
 | P34 | Rows of `T.F` and `T.*` in several files: the more specific first, then yours | the bundled `T.F` over your `T.*`; your `T.F` over the bundled one | field-specific-across |
+| P35 | `cancel` a name with a bundled function row and type row (a `field` row of the name stays) | removed | cancel-function-type |
+| P36 | `extend` a name of a function row and a type row with a key that a type cannot say | both rows; E-no-current-form | extend-function-type |
 
 ## Which row is more specific
 
@@ -54,6 +56,11 @@ A row that names a field is more specific than a row of every field of its type 
 `value_from`, the row of the field alone says where its reads come from: they do not add up, and `value_from: none`
 there takes the field out of what `T.*` makes a source. Which file is bundled and which is yours matters only between
 rows of the same name. With the row of the field cancelled or left out by a flag, `T.*` holds again.
+
+The same holds where a whole value of `T` is a source (a `type` row, the result of a function, a field): a read of a
+field of that value that has a row of its own does not take the labels of the whole value. What the program writes into
+the field is followed as before, and so is what something else is made of the value (a model, a call that is not read,
+another field).
 
 ## Extending
 
@@ -68,6 +75,12 @@ The same holds for rules and for model rows.
   add sources where it is said (E-value-from-conflict): `cancel` the row and write it whole. A `type` or `marker` row
   cannot say it: `cancel` the row.
 - An `extend` cannot be extended, and `extend` does not change `bodies`.
+- `extend` and `cancel` take the kinds in the order function, type, `field`, `marker`, and go to the first that has the
+  name. A function row and a type row of one name are one target, so they go to both: a `field` row of the name is
+  reached only when neither is there, and a `marker` row only when nothing else is.
+- What an `extend` adds to a type row has to be something a type can say. It is written as for a function (`at:` in
+  `value_from`), so where the name is also a type, the sources, uses that a rule is about and every other key are refused
+  when the rules are made (E-no-current-form), not left out: write your own function row instead.
 
 ## What the output lists
 
