@@ -27,9 +27,10 @@ func (o *analyzeOpts) memoryGrace() time.Duration {
 	return runlimit.MemoryGrace
 }
 
-// writeGate is the gate of one writing of the findings; nil when the run has no limit. done ends what it started. A test
+// writeGate is the gate of one writing of the findings; nil when the run has no limit. done ends what it started. within
+// is how long after the line of -stop-memory this writing may still go on (runlimit.StoreWithin, ReportWithin). A test
 // makes the limit be reached after after findings (0: none).
-func (o *analyzeOpts) writeGate(after int) (gate runlimit.Check, done func()) {
+func (o *analyzeOpts) writeGate(after int, within time.Duration) (gate runlimit.Check, done func()) {
 	done = func() {}
 	stop, deadline := o.memStop, o.deadline
 	if stop == nil && deadline.IsZero() {
@@ -43,7 +44,12 @@ func (o *analyzeOpts) writeGate(after int) (gate runlimit.Check, done func()) {
 	// after the monitor's first sample: the line that it finds there was reached before the writing
 	grace := o.writeGrace()
 	testUp, asked := false, 0
-	look := runlimit.Gate(stop.fired, func() bool { return testUp || !deadline.IsZero() && time.Now().After(deadline) }, grace, o.memoryGrace())
+	look := runlimit.Gate(stop.fired, func() bool { return testUp || !deadline.IsZero() && time.Now().After(deadline) }, grace, o.memoryGrace(), func() time.Time {
+		if at := stop.reachedAt(); !at.IsZero() {
+			return at.Add(within)
+		}
+		return time.Time{}
+	})
 	return func() (bool, bool) {
 		if after > 0 {
 			if asked++; asked == after+1 {
@@ -61,7 +67,7 @@ func (o *analyzeOpts) writeGate(after int) (gate runlimit.Check, done func()) {
 // writeResult writes the result of an analysis (a report or the answer to a query) to w. A limit of the run that is
 // reached while its findings are written leaves the rest out, which v then says.
 func (o *analyzeOpts) writeResult(w io.Writer, v any) error {
-	gate, done := o.writeGate(o.limits.stopAfterWritten)
+	gate, done := o.writeGate(o.limits.stopAfterWritten, runlimit.ReportWithin)
 	defer done()
 	return report.WriteJSONUntil(w, v, gate, stageWrite)
 }
