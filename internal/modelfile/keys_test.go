@@ -34,6 +34,7 @@ func TestFlowAndCallKeys(t *testing.T) {
 		{row: "moves: [{from: arg0, to: result0, approximate: because}]", flows: []model.Flow{{From: "arg0", To: "result0", Approximate: "because"}}},
 		{row: "calls: [{function_at: arg0, with: [arg1], return_to: result0}]", calls: []model.CallRow{{Fn: "arg0", With: model.WithList{"arg1"}, Ret: "result0"}}},
 		{row: `calls: [{function_at: arg0, with: [{param: 1, from: "recv[]"}, {param: 0, from: none}], params: 2}]`, calls: []model.CallRow{{Fn: "arg0", With: model.WithList{"", "recv[]"}, Params: ptr(2)}}},
+		{row: "calls: [{function_at: arg0, with: [{param: 0, from: arg2}, {param: 0x1, from: arg1}]}]", calls: []model.CallRow{{Fn: "arg0", With: model.WithList{"arg2", "arg1"}}}},
 		{row: "calls: [{function_at: arg0, mode: defer}]", calls: []model.CallRow{{Fn: "arg0", Mode: "defer"}}},
 		{row: "calls: [{method: write_str, with: [recv, arg0], checked_by: cell}]", calls: []model.CallRow{{Method: "write_str", With: model.WithList{"recv", "arg0"}, CheckedBy: "cell"}}},
 		{row: `moves: [{from: arg0, to: result}]

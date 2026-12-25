@@ -130,7 +130,7 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 		}
 	case slotCallReturn:
 		if fields || !destination(s) || (p.Base != BaseRecv && p.Base != BaseArg && p.Base != BaseResult) {
-			return bad("what a called function returns goes to result, resultN, or a cell of argN or recv")
+			return bad("what a called function returns goes to result, resultN, argN or recv, or a cell of argN or recv")
 		}
 	}
 	return p, "", ""

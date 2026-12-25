@@ -129,7 +129,7 @@ func (r *reader) callWith(v *yaml.Node) []*Position {
 			for k := 0; k+1 < len(item.Content); k += 2 {
 				switch item.Content[k].Value {
 				case "param":
-					at, _ = strconv.Atoi(item.Content[k+1].Value)
+					_ = item.Content[k+1].Decode(&at) // as WithList read it: it is a number from 0 to 31
 				case "from":
 					n = item.Content[k+1]
 				}
