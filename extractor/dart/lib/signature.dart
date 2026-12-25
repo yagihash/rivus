@@ -70,12 +70,12 @@ class SignatureIndex {
   }
 
   /// Holds the signature that a row writes for [symbol] against the program. A
-  /// null signature asks only for the name. One that does not read as a
-  /// function type matches nothing.
+  /// null or empty signature asks only for the name. One that does not read as
+  /// a function type matches nothing.
   SignatureCheck check(String symbol, [String? signature]) {
     final found = _functions[symbol];
     if (found == null) return SignatureCheck.notFound;
-    if (signature == null) return SignatureCheck.match;
+    if (signature == null || signature.isEmpty) return SignatureCheck.match;
     final written = _parse(signature);
     if (written == null) return SignatureCheck.mismatch;
     for (final e in found) {

@@ -68,6 +68,8 @@ void main() {
 
   test('a function, and another type of a parameter', () {
     check('run', null, SignatureCheck.match);
+    // as internal/sigcheck reads it: no signature
+    check('run', '', SignatureCheck.match);
     matches('run', 'void Function(String, List<String>, void Function(int))');
     matches('run', 'void Function(String cmd, List<String> rest, void Function(int c) then)');
     differs('run', 'void Function(Uri, List<String>, void Function(int))');
