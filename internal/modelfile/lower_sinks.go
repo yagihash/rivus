@@ -10,7 +10,8 @@ import (
 
 // The uses of a row become sinks where a rule is about them: the id of the rule is the category, the sources of its pair
 // are what the sink accepts, and the checks that a rule names are what the sanitizers neutralise. Only one rule and one
-// pair for a use, at a plain argument, can be said so far.
+// pair for a use, at a plain argument, can be said so far, and two rules cannot be about the same arguments of one
+// function.
 //
 // The reserved checks are left to the analysis, which decides where they hide by itself (a fixed host only for the
 // categories ssrf and open_redirect, whatever uses the rule is about).
@@ -171,6 +172,7 @@ func (lw *lowering) sinks(row *Row) {
 	type sink struct {
 		model.Sink
 		every bool
+		at    Ref // the first use, where an error about the whole sink is
 	}
 	var order []*sink
 	byID := map[string]*sink{}
@@ -200,7 +202,7 @@ func (lw *lowering) sinks(row *Row) {
 		id := by[0].rule.ID
 		x := byID[id]
 		if x == nil {
-			x = &sink{Sink: model.Sink{Provenance: lw.origin(s.part), Symbol: row.Name, Category: id, Accepts: a.labels}}
+			x = &sink{Sink: model.Sink{Provenance: lw.origin(s.part), Symbol: row.Name, Category: id, Accepts: a.labels}, at: s.part.Ref}
 			byID[id] = x
 			order = append(order, x)
 		} else if !slices.Equal(x.Accepts, a.labels) {
@@ -214,11 +216,19 @@ func (lw *lowering) sinks(row *Row) {
 			x.Args = append(x.Args, at.Index)
 		}
 	}
-	for _, x := range order {
+	for i, x := range order {
 		if x.every {
 			x.Args = nil
 		}
 		slices.Sort(x.Args)
+		// the analysis makes one site of the sinks of a call that are at the same arguments, and reports the sources of
+		// each under the category of the first
+		for _, o := range order[:i] {
+			if slices.Equal(o.Args, x.Args) {
+				lw.no(x.at, "used_as", fmt.Sprintf("rules %q and %q are about the same arguments of one function, and the analysis cannot keep them apart yet", o.Category, x.Category))
+				break
+			}
+		}
 		lw.rs.Sinks = append(lw.rs.Sinks, x.Sink)
 	}
 }

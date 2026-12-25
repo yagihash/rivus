@@ -38,6 +38,9 @@ func TestRuleSetOfAUse(t *testing.T) {
 			[]model.Sink{{Symbol: "a.F", Args: []int{0, 2}, Category: "sql"}}},
 		{"some sources", ruled(oneRule(allInput, sqlUse, ""), "used_as: [{label: sql.statement, at: arg0}]\n"),
 			[]model.Sink{{Symbol: "a.F", Args: []int{0}, Category: "sql", Accepts: []string{"user_input"}}}},
+		{"two rules at two arguments", ruled(oneRule(everySource, sqlUse, "- rule: path\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: file.path}]}]\n"),
+			"used_as: [{label: sql.statement, at: arg0}, {label: file.path, at: arg1}]\n"),
+			[]model.Sink{{Symbol: "a.F", Args: []int{0}, Category: "sql"}, {Symbol: "a.F", Args: []int{1}, Category: "path"}}},
 		{"no rule", ruled(oneRule(allInput, sqlUse, ""), "used_as: [{label: file.path, at: arg0}]\n"), nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -66,11 +69,14 @@ func TestRuleSetRefusesAUse(t *testing.T) {
 	const use = "used_as: [{label: sql.statement, at: arg0}]\n"
 	plain := oneRule(everySource, sqlUse, "")
 	two := plain + "- rule: other\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n"
+	paths := plain + "- rule: path\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: file.path}]}]\n"
 	for _, c := range []struct {
 		name  string
 		files codeCase
 		key   string
 	}{
+		{"two rules at one argument", ruled(paths, "used_as: [{label: sql.statement, at: arg0}, {label: file.path, at: arg0}]\n"), "same arguments"},
+		{"two rules at every argument", ruled(paths, "used_as: [{label: sql.statement, at: args}, {label: file.path, at: args}]\n"), "same arguments"},
 		{"two rules", ruled(two, use), "more than one rule or pair"},
 		{"the receiver", ruled(plain, "used_as: [{label: sql.statement, at: recv}]\n"), "used_as.at"},
 		{"a field", ruled(plain, "used_as: [{label: sql.statement, at: arg0.Query}]\n"), "used_as.at"},
