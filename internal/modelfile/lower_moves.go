@@ -139,11 +139,10 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 	var plainPart RowPart
 	sanitizers := map[string]int{}
 	for i, f := range flows {
-		lw.onlyKnown(f.part.Ref, f.v, "From", "To")
 		if strings.HasSuffix(f.v.From.Text, model.ContentSuffix) {
 			lw.no(f.part.Ref, "moves.from", "what a writer was given (.content) can be written to, not read from")
 		}
-		out := model.Flow{From: f.v.From.Text, To: f.v.To.Text}
+		out := lw.flow(f)
 		c := on[i]
 		if c == nil {
 			if len(plain) == 0 {
@@ -177,10 +176,18 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 		}
 		lw.rs.Sanitizers[n].Flows = append(lw.rs.Sanitizers[n].Flows, out)
 	}
+	// the calls of a function are on its one propagator, which there is for them alone too
+	calls, callsPart := lw.calls(row)
+	p := model.Propagator{Symbol: row.Name, Flows: plain, Calls: calls}
 	switch {
 	case len(plain) > 0:
-		lw.rs.Propagators = append(lw.rs.Propagators, model.Propagator{Provenance: lw.origin(plainPart), Symbol: row.Name, Flows: plain})
+		p.Provenance = lw.origin(plainPart)
 	case none != nil:
-		lw.rs.Propagators = append(lw.rs.Propagators, model.Propagator{Provenance: lw.origin(*none), Symbol: row.Name, Pure: true})
+		p.Provenance, p.Pure = lw.origin(*none), true
+	case len(calls) > 0:
+		p.Provenance = lw.origin(callsPart)
+	default:
+		return
 	}
+	lw.rs.Propagators = append(lw.rs.Propagators, p)
 }
