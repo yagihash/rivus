@@ -177,8 +177,9 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 		name, ok := currentName(RoleSource, label.Name)
 		switch {
 		case !ok:
-			// no row can give it: its lowering is refused
-			if slices.Contains(named, label.Name) {
+			// no row gives it as an origin: its lowering is refused, or it only marks a call (store.read, lower_store.go)
+			// `*` says every source, as any_except does; a longer prefix names the label
+			if slices.ContainsFunc(named, func(n string) bool { return n != "*" && labelMatches(n, label.Name) }) {
 				return no("%s has no name in the analysis", label.Name)
 			}
 		case picks(label.Name):
