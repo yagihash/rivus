@@ -79,7 +79,9 @@ type DiffPlace struct {
 // DiffSource is a source of a sink.
 type DiffSource struct {
 	DiffPlace
-	// Differs says what differs of a changed finding: "path", "notes", "labels", "reachability", "dispatch", "models".
+	// Differs says what differs of a changed finding: "path", "notes", "labels", "categories", "reachability",
+	// "dispatch", "models", or "count" alone: the number of findings at this source and sink differs (as for the
+	// instances of a generic function), and nothing else is compared then.
 	Differs []string `json:"differs,omitempty"`
 	// MayBeUnlisted is set on a removed (or added) source when the other result has sources of the same symbol at the sink
 	// that it does not name: it may be one of them, so it may not be gone (or new).
@@ -142,10 +144,11 @@ func brief(steps, notes, widened, candidates int, reach string) map[string][]str
 
 func full(f *taint.Finding) map[string][]string {
 	m := map[string][]string{
-		"path":   {f.Fingerprint["path"]},
-		"notes":  {canonical(f.Uncertainties), canonical(f.ReferenceNotes)},
-		"labels": {canonical(f.Labels)},
-		"models": {canonical(f.Models), canonical(f.GuardedBy), canonical(f.ConditionalNodes), canonical(f.SharedState)},
+		"path":       {f.Fingerprint["path"]},
+		"notes":      {canonical(f.Uncertainties), canonical(f.ReferenceNotes)},
+		"labels":     {canonical(f.Labels)},
+		"categories": {canonical(f.Categories)},
+		"models":     {canonical(f.Models), canonical(f.GuardedBy), canonical(f.ConditionalNodes), canonical(f.SharedState)},
 	}
 	// a result of -detail summary has no paths
 	if len(f.Paths) > 0 {

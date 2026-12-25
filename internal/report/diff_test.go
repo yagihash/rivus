@@ -35,6 +35,7 @@ func TestDiffSaysWhatOfAChangedFindingDiffers(t *testing.T) {
 	for want, change := range map[string]func(*taint.Finding){
 		"path":         func(f *taint.Finding) { f.Fingerprint = map[string]string{"path": "q"} },
 		"notes":        func(f *taint.Finding) { f.Uncertainties = []*taint.Uncertainty{{Kind: "k"}} },
+		"categories":   func(f *taint.Finding) { f.Categories = []string{"sql", "path_traversal"} },
 		"labels":       func(f *taint.Finding) { f.Labels = []string{"x"} },
 		"reachability": func(f *taint.Finding) { f.Reachability = taint.ReachNotFromEntry },
 		"dispatch":     func(f *taint.Finding) { f.DispatchWidened = 1 },
@@ -46,6 +47,13 @@ func TestDiffSaysWhatOfAChangedFindingDiffers(t *testing.T) {
 		if d.Summary != (DiffSummary{Changed: 1}) || !slices.Equal(d.Sinks[0].Changed[0].Differs, []string{want}) {
 			t.Errorf("%s: %+v %+v", want, d.Summary, d.Sinks)
 		}
+	}
+}
+
+func TestDiffSaysThatTheNumberOfFindingsAtOnePlaceDiffers(t *testing.T) {
+	d := diffOf([]*taint.Finding{diffFinding("sql", 1, 9), diffFinding("sql", 1, 9)}, []*taint.Finding{diffFinding("sql", 1, 9)})
+	if d.Summary != (DiffSummary{Changed: 1}) || !slices.Equal(d.Sinks[0].Changed[0].Differs, []string{"count"}) {
+		t.Errorf("%+v %+v", d.Summary, d.Sinks)
 	}
 }
 
@@ -104,5 +112,28 @@ func TestDiffOfSummaryAgainstFull(t *testing.T) {
 	full.Paths = []taint.Path{taint.NewPath([]taint.Step{{Desc: "d", Snippet: "s"}}, 0)}
 	if d := diffOf([]*taint.Finding{full}, []*taint.Finding{short}); d.Summary != (DiffSummary{Unchanged: 1}) {
 		t.Errorf("%+v %+v", d.Summary, d.Sinks)
+	}
+}
+
+// What the two results were made with is said, one input at a time.
+func TestDiffWarnsOfEachInput(t *testing.T) {
+	for want, change := range map[string]func(*Report){
+		"body_replaced_types":   func(r *Report) { r.Summary.BodyReplacedTypes = []BodyReplacedType{{Type: "p.T"}} },
+		"body_replaced_ignored": func(r *Report) { r.Summary.BodyReplacedIgnored = 2 },
+		"dependencies_not_read": func(r *Report) { r.Summary.DependenciesNotRead = []string{"example.com/dep"} },
+		"tests_skipped":         func(r *Report) { r.Stats.TestsSkipped = &ir.TestsSkipped{Files: 1} },
+		"outside_configuration": func(r *Report) { r.Summary.OutsideConfiguration = &OutsideConfiguration{Files: 1} },
+		"skipped_dirs":          func(r *Report) { r.Summary.SkippedDirs = &SkippedDirs{Total: 1} },
+		"skipped_languages":     func(r *Report) { r.Summary.Unread = &Unread{SkippedLanguages: []SkippedLanguage{{Lang: "rust"}}} },
+		"functions_skipped":     func(r *Report) { r.Summary.FunctionsSkipped = &FunctionsSkipped{Functions: 1} },
+	} {
+		rep := func() *Report {
+			return &Report{Stats: taint.Stats{Converged: true}, Summary: Summary{IncompleteReasons: []string{}}}
+		}
+		cur := rep()
+		change(cur)
+		if got := Compare(rep(), cur).Warnings; len(got) != 1 || !strings.Contains(got[0], "differ in "+want) {
+			t.Errorf("%s: %q", want, got)
+		}
 	}
 }

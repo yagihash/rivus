@@ -58,6 +58,25 @@ func diffWarnings(old, cur *Report) []string {
 			}
 			return names
 		}},
+		{"body_replaced_types", func(r *Report) any {
+			var names []string
+			for _, t := range r.Summary.BodyReplacedTypes {
+				names = append(names, t.Type+" from "+t.DeclaredIn)
+			}
+			return names
+		}},
+		{"body_replaced_ignored (-read-declared-bodies)", func(r *Report) any { return r.Summary.BodyReplacedIgnored }},
+		{"dependencies_not_read (-own-packages-only)", func(r *Report) any { return r.Summary.DependenciesNotRead }},
+		{"tests_skipped (-tests)", func(r *Report) any { return r.Stats.TestsSkipped }},
+		{"outside_configuration (build constraints)", func(r *Report) any { return r.Summary.OutsideConfiguration }},
+		{"skipped_dirs", func(r *Report) any { return r.Summary.SkippedDirs }},
+		{"skipped_languages", func(r *Report) any {
+			if r.Summary.Unread == nil {
+				return nil
+			}
+			return r.Summary.Unread.SkippedLanguages
+		}},
+		{"functions_skipped", func(r *Report) any { return r.Summary.FunctionsSkipped }},
 		{"dep_dirs (-dep-dir)", func(r *Report) any { return r.Summary.DepDirs }},
 		{"packs", func(r *Report) any {
 			if r.Summary.Packs == nil {

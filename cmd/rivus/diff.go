@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/report"
@@ -53,9 +54,13 @@ func readResult(path string) (*report.Report, error) {
 		return nil, fmt.Errorf("%s: not a result of analyze: %s", path, fmt.Sprintf(format, a...))
 	}
 	var probe struct {
-		SchemaVersion string             `json:"schema_version"`
-		Findings      *[]json.RawMessage `json:"findings"`
-		Stats         *struct {
+		SchemaVersion string `json:"schema_version"`
+		Findings      *[]*struct {
+			Source       placeProbe   `json:"source"`
+			Sink         placeProbe   `json:"sink"`
+			OtherSources []placeProbe `json:"other_sources"`
+		} `json:"findings"`
+		Stats *struct {
 			AddsTotal    *int64 `json:"adds_total"`
 			Reanalyses   *int64 `json:"reanalyses"`
 			SummaryElems *int64 `json:"summary_elems"`
@@ -67,9 +72,13 @@ func readResult(path string) (*report.Report, error) {
 	if err := json.Unmarshal(data, &probe); err != nil {
 		return refuse("%v", err)
 	}
+	version, isResult := resultVersion(probe.SchemaVersion)
+	newest, _ := resultVersion(report.SchemaVersion)
 	switch {
-	case !strings.HasPrefix(probe.SchemaVersion, "rivus.result/"):
+	case !isResult:
 		return refuse("its schema_version is %q, not rivus.result/N", probe.SchemaVersion)
+	case version > newest:
+		return refuse("its schema_version is %q, newer than the %s that this rivus reads", probe.SchemaVersion, report.SchemaVersion)
 	case probe.Findings == nil:
 		return refuse("it has no findings")
 	case probe.Stats == nil || probe.Stats.AddsTotal == nil || probe.Stats.Reanalyses == nil || probe.Stats.SummaryElems == nil:
@@ -77,14 +86,37 @@ func readResult(path string) (*report.Report, error) {
 	case probe.Summary == nil || probe.Summary.Incomplete == nil:
 		return refuse("it has no summary.incomplete")
 	}
+	for i, finding := range *probe.Findings {
+		if finding == nil {
+			return refuse("findings[%d] is null", i)
+		}
+		// the identity of a finding is made of its places: one that is not there would be read as the same empty place
+		for _, place := range append([]placeProbe{finding.Source, finding.Sink}, finding.OtherSources...) {
+			if place.Position == nil {
+				return refuse("findings[%d] has a source or a sink without a position", i)
+			}
+		}
+	}
 	var r report.Report
 	if err := json.Unmarshal(data, &r); err != nil {
 		return refuse("%v", err)
 	}
 	for i, finding := range r.Findings {
-		if finding == nil || finding.Source.Symbol == "" || finding.Sink.Symbol == "" {
+		if finding.Source.Symbol == "" || finding.Sink.Symbol == "" {
 			return refuse("findings[%d] has no source or no sink", i)
 		}
 	}
 	return &r, nil
+}
+
+// placeProbe looks whether a source or a sink says where it is.
+type placeProbe struct {
+	Position *struct{} `json:"position"`
+}
+
+// resultVersion is the N of "rivus.result/N".
+func resultVersion(schema string) (uint64, bool) {
+	n, found := strings.CutPrefix(schema, "rivus.result/")
+	v, err := strconv.ParseUint(n, 10, 32)
+	return v, found && err == nil
 }

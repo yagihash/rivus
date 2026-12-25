@@ -97,16 +97,26 @@ func TestDiffRefusesWhatIsNotAResult(t *testing.T) {
 	}
 	const stats = `"stats":{"adds_total":1,"reanalyses":0,"summary_elems":1},"summary":{"incomplete":false,"incomplete_reasons":[]}`
 	good := file("good.json", `{"schema_version":"rivus.result/40","findings":[],`+stats+`}`)
+	const place = `{"symbol":"a","position":{"file":"a.go","line":1,"column":1}}`
+	finding := func(source, sink, more string) string {
+		return `{"schema_version":"rivus.result/40","findings":[{"source":` + source + `,"sink":` + sink + more + `}],` + stats + `}`
+	}
 	for name, c := range map[string]struct{ content, want string }{
-		"empty":        {"", "unexpected end"},
-		"cut":          {`{"schema_version":"rivus.result/40","findings":[`, "unexpected end"},
-		"two":          {`{} {}`, "after top-level value"},
-		"query":        {`{"schema_version":"rivus.query/1","findings":[],` + stats + `}`, "rivus.query/1"},
-		"nofindings":   {`{"schema_version":"rivus.result/40",` + stats + `}`, "no findings"},
-		"nostats":      {`{"schema_version":"rivus.result/40","findings":[]}`, "stats.adds_total"},
-		"nosummary":    {`{"schema_version":"rivus.result/40","findings":[],"stats":{"adds_total":1,"reanalyses":0,"summary_elems":1}}`, "summary.incomplete"},
-		"nullfinding":  {`{"schema_version":"rivus.result/40","findings":[null],` + stats + `}`, "findings[0]"},
-		"emptyfinding": {`{"schema_version":"rivus.result/40","findings":[{}],` + stats + `}`, "findings[0]"},
+		"empty":         {"", "unexpected end"},
+		"cut":           {`{"schema_version":"rivus.result/40","findings":[`, "unexpected end"},
+		"two":           {`{} {}`, "after top-level value"},
+		"query":         {`{"schema_version":"rivus.query/1","findings":[],` + stats + `}`, "rivus.query/1"},
+		"nofindings":    {`{"schema_version":"rivus.result/40",` + stats + `}`, "no findings"},
+		"nostats":       {`{"schema_version":"rivus.result/40","findings":[]}`, "stats.adds_total"},
+		"nosummary":     {`{"schema_version":"rivus.result/40","findings":[],"stats":{"adds_total":1,"reanalyses":0,"summary_elems":1}}`, "summary.incomplete"},
+		"version":       {`{"schema_version":"rivus.result/garbage","findings":[],` + stats + `}`, "not rivus.result/N"},
+		"newer":         {`{"schema_version":"rivus.result/999","findings":[],` + stats + `}`, "newer than"},
+		"noposition":    {finding(`{"symbol":"a"}`, place, ""), "without a position"},
+		"nullposition":  {finding(place, `{"symbol":"b","position":null}`, ""), "without a position"},
+		"otherposition": {finding(place, place, `,"other_sources":[{"symbol":"c","pos":{}}]`), "without a position"},
+		"nullfinding":   {`{"schema_version":"rivus.result/40","findings":[null],` + stats + `}`, "findings[0]"},
+		"emptyfinding":  {`{"schema_version":"rivus.result/40","findings":[{}],` + stats + `}`, "findings[0]"},
+		"nosymbol":      {finding(`{"position":{}}`, place, ""), "no source or no sink"},
 	} {
 		for _, args := range [][]string{{good, file(name, c.content)}, {file(name, c.content), good}} {
 			out, err := exec.Command(binary, append([]string{"diff"}, args...)...).CombinedOutput()
@@ -114,6 +124,11 @@ func TestDiffRefusesWhatIsNotAResult(t *testing.T) {
 				t.Errorf("%s: %v %s", name, err, out)
 			}
 		}
+	}
+	// an older format is read
+	older := file("older.json", `{"schema_version":"rivus.result/1","findings":[],`+stats+`}`)
+	if out, err := exec.Command(binary, "diff", older, good).CombinedOutput(); err != nil || !strings.Contains(string(out), "differ in schema_version") {
+		t.Errorf("older: %v %s", err, out)
 	}
 	for _, args := range [][]string{{"diff"}, {"diff", good}, {"diff", good, good, good}} {
 		err := exec.Command(binary, args...).Run()
