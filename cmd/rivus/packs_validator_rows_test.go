@@ -120,8 +120,17 @@ func TestValidatorPackValidateMapErrorsHoldTheData(t *testing.T) {
 		{"the rules only", `m := validator.New().ValidateMap(map[string]interface{}{"k": "x"}, map[string]interface{}{"k": r.FormValue("a")})
 	es := m["k"].(validator.ValidationErrors)
 	` + value, 0},
+		// Known false findings: the text of the errors holds names, not the value, but the element is carried whole.
+		{"known false finding: the map printed", `m := validator.New().ValidateMap(map[string]interface{}{"k": r.FormValue("a")}, map[string]interface{}{"k": "email"})
+	fmt.Fprint(w, m)`, 1},
+		{"known false finding: the text of an error of the map printed", `m := validator.New().ValidateMap(map[string]interface{}{"k": r.FormValue("a")}, map[string]interface{}{"k": "email"})
+	fmt.Fprint(w, m["k"].(error).Error())`, 1},
 	} {
-		got := analyzeValidatorRows(t, "", c.handler)
+		imports := ""
+		if strings.Contains(c.handler, "fmt.") {
+			imports = "\t\"fmt\"\n"
+		}
+		got := analyzeValidatorRows(t, imports, c.handler)
 		if got.findings != c.findings {
 			t.Errorf("%s: %d findings, want %d", c.name, got.findings, c.findings)
 		}

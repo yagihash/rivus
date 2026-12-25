@@ -243,7 +243,7 @@ propagators:
   - symbol: (github.com/go-playground/validator/v10.Validate).ValidateMapCtx
     flows: [{from: arg1, to: "result[]", approximate: "the element is carried whole: the value is what FieldError.Value reads, but the text of the errors (fmt, Error) holds the names of the program, not the value"}]
     origin: human
-    rationale: "errs[field] is the error of VarWithKeyCtx(field, data[field], tag), which holds the value as the part FieldError.Value reads. A nested map or a slice of maps gives a map of errors one level deeper, which the whole element holds too. No shape says the part value of an element of an element (result[][].value), so the element is carried whole, from the whole of data (arg0[] does not reach a nested map), its keys with it. The keys of the result are those of rules (written by the program)"
+    rationale: "errs[field] is the error of VarWithKeyCtx(field, data[field], tag), which holds the value as the part FieldError.Value reads. A nested map or a slice of maps gives a map of errors one level deeper, which the whole element holds too. No shape says the part value of an element of an element (result[][].value), so the element is carried whole, from the whole of data (arg1[] does not reach a nested map), its keys with it. The keys of the result are those of rules (written by the program)"
   # Registering keeps the function in the validator; its parameters are the sources of go-validator.yaml.
   - symbol: (*github.com/go-playground/validator/v10.Validate).RegisterValidation
     pure: true
@@ -256,7 +256,7 @@ propagators:
   - symbol: (*github.com/go-playground/validator/v10.Validate).RegisterStructValidation
     pure: true
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
   - symbol: (*github.com/go-playground/validator/v10.Validate).RegisterStructValidationCtx
     pure: true
     origin: human
