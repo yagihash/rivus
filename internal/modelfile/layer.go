@@ -55,7 +55,7 @@ type Ref struct {
 	Line int
 }
 
-// ChangeTarget is what a change is about: a function, a type or a field of a language, or a rule (no language).
+// ChangeTarget is what a change is about: a function, a type, a field or a marker of a language, or a rule (no language).
 type ChangeTarget struct {
 	Language, Name string
 }
@@ -89,7 +89,7 @@ type Unused struct {
 	Why  string
 }
 
-// Row is what is in use for one function, type or field. What it says is the union of its parts: the user's row or
+// Row is what is in use for one function, type, field or marker. What it says is the union of its parts: the user's row or
 // else the bundled ones, then every `extend`.
 type Row struct {
 	ChangeTarget
@@ -104,6 +104,7 @@ const (
 	RowFunction RowKind = iota
 	RowType
 	RowField
+	RowMarker
 )
 
 // RowPart is one item that a Row is made of.
@@ -170,6 +171,8 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 			case *TypeRow:
 				p = e.Provenance
 			case *FieldRow:
+				p = e.Provenance
+			case *MarkerRow:
 				p = e.Provenance
 			case *ExtendRow:
 				p = e.Provenance
@@ -338,9 +341,12 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 			at(key{ChangeTarget{x.language, e.Type}, RowType}).add(x, "row")
 		case *FieldRow:
 			at(key{ChangeTarget{x.language, e.Field}, RowField}).add(x, "row")
+		case *MarkerRow:
+			at(key{ChangeTarget{x.language, e.Marker}, RowMarker}).add(x, "row")
 		}
 	}
-	// `extend` and `cancel` name a function, a type or a field: they go to the first of these that has the name.
+	// `extend` and `cancel` name a function, a type, a field or a marker (the string as written, not as a pattern): they
+	// go to the first of these that has the name.
 	for _, x := range entries {
 		kind, name := "", ""
 		switch e := x.e.(type) {
@@ -362,7 +368,7 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 			continue
 		}
 		k := key{t, RowFunction}
-		for _, rk := range []RowKind{RowFunction, RowType, RowField} {
+		for _, rk := range []RowKind{RowFunction, RowType, RowField, RowMarker} {
 			if groups[key{t, rk}] != nil {
 				k.kind = rk
 				break
@@ -440,6 +446,8 @@ func rowTarget(x entry[Entry]) ChangeTarget {
 		return ChangeTarget{x.language, e.Type}
 	case *FieldRow:
 		return ChangeTarget{x.language, e.Field}
+	case *MarkerRow:
+		return ChangeTarget{x.language, e.Marker}
 	}
 	return ChangeTarget{Language: x.language}
 }
@@ -452,6 +460,8 @@ func rowPart(x entry[Entry]) RowPart {
 	case *TypeRow:
 		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
 	case *FieldRow:
+		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
+	case *MarkerRow:
 		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
 	case *ExtendRow:
 		p.Extend, p.Effects, p.Provenance = true, e.Add, e.Provenance

@@ -146,6 +146,10 @@ func (lw *lowering) row(row *Row) {
 		lw.fieldSources(row)
 		return
 	}
+	if row.Kind == RowMarker {
+		lw.markerSources(row)
+		return
+	}
 	lw.sinks(row)
 	if row.Kind == RowType {
 		lw.typeSources(row)
@@ -229,6 +233,29 @@ func (lw *lowering) fieldSources(row *Row) {
 	}
 	if len(labels) > 0 {
 		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(first), Kind: model.KindField, Field: row.Name, Labels: sortedSet(labels)})
+	}
+}
+
+// markerSources makes one rule for each marker_call of the items.
+func (lw *lowering) markerSources(row *Row) {
+	var rules []*model.Source
+	byCall := map[string]*model.Source{}
+	for _, s := range gather(row.Parts, valueFrom) {
+		name := lw.sourceLabel(s)
+		if name == "" {
+			continue
+		}
+		src := byCall[s.v.MarkerCall]
+		if src == nil {
+			src = &model.Source{Provenance: lw.origin(s.part), Kind: model.KindParam, Match: model.MatchImplementations,
+				Marker: row.Name, MarkerCall: s.v.MarkerCall}
+			byCall[s.v.MarkerCall] = src
+			rules = append(rules, src)
+		}
+		src.Labels = sortedSet(append(src.Labels, name))
+	}
+	for _, src := range rules {
+		lw.rs.Sources = append(lw.rs.Sources, *src)
 	}
 }
 
