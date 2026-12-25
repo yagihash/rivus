@@ -1261,3 +1261,40 @@ go.opentelemetry.io/otel/trace.WithNewRoot  # OpenTelemetry: not in the zoo; the
 go.opentelemetry.io/otel/trace.WithSpanKind  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/trace.WithStackTrace  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/trace.WithTimestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
+go.opentelemetry.io/otel/attribute.BoolValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.BoolSliceValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.IntValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.IntSliceValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.Int64Value  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.Int64SliceValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.Float64Value  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.Float64SliceValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Value).AsBoolSlice  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Value).AsInt64Slice  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Value).AsFloat64Slice  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Type).String  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Key).Defined  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.KeyValue).Valid  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.EncoderID).Valid  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Distinct).Valid  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.DefaultEncoder  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.NewEncoderID  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.NewAllowKeysFilter  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.NewDenyKeysFilter  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.NewHasher  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Hasher).Reset  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Hasher).Write  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Hasher).Distinct  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Iterator).Next  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Iterator).Len  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.MergeIterator).Next  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.EmptySet  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Set).Len  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Set).HasValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Set).Equals  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Set).Equivalent  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Sortable).Len  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Sortable).Less  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Sortable).Swap  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/codes.Code).MarshalJSON  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel.ErrorHandlerFunc).Handle  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
