@@ -124,7 +124,7 @@ func (s *state) seedParam(v *sg.Value, idx int) {
 	if v.Kind == sg.KParam {
 		for _, site := range s.eng.sites.ByIRParam[sites.IRParam{Func: s.fn.IR.ID, Index: idx}] {
 			for _, l := range site.Labels {
-				s.add(Loc{r, ""}, RealElem(l, site.ID), s.origin(v.Pos, "source: parameter "+site.Symbol))
+				s.add(Loc{r, ""}, s.sourceElem(l, site.ID, v.Type), s.origin(v.Pos, "source: parameter "+site.Symbol))
 			}
 		}
 	}
@@ -535,6 +535,14 @@ func (s *state) storeNoted(in *sg.Instr, addr []Loc, val *sg.Value, seg string, 
 // fieldSources applies field rules: reading a field that is declared a
 // source introduces taint.
 func (s *state) fieldSources(in *sg.Instr, base []Loc, field string) {
+	// the type of the field's value: what is read, what is stored, or what the address points to
+	v := in.Args[0]
+	switch {
+	case in.Op == ir.OpFieldStore:
+		v = in.Args[1]
+	case len(in.Dsts) > 0:
+		v = in.Dsts[0]
+	}
 	for _, site := range s.eng.sites.ByIRInstr[sites.IRInstr{Func: s.fn.IR.ID, Block: in.IRBlock, Instr: in.IRIndex}] {
 		if site.Role != sites.RoleSource {
 			continue
@@ -545,7 +553,7 @@ func (s *state) fieldSources(in *sg.Instr, base []Loc, field string) {
 		}
 		for _, l := range base {
 			for _, label := range site.Labels {
-				s.add(Loc{l.Root, pathJoin(l.Path, field)}, RealElem(label, site.ID),
+				s.add(Loc{l.Root, pathJoin(l.Path, field)}, s.sourceElem(label, site.ID, typeOf(v)),
 					s.origin(pos, "source: field "+site.Symbol))
 			}
 		}

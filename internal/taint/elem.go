@@ -49,7 +49,7 @@ type Elem struct {
 	Param  int32 // Param: parameter index (receiver first, then free variables)
 	label  strID // Real: the label name
 	origin strID // Real: ID of the source site that introduced it
-	path   strID // Param: access path inside the parameter object
+	path   strID // Param: access path inside the parameter object. Real: the type of the value it is a source as a whole (wholesource.go), or 0
 	// mods is, for a Param element, the checkID of the sanitizer operations applied since; for a Real element, the label it had before a sanitizer with neutralises replaced it (0: none did, or another sanitizer
 	// replaced that one's label after it). See sanitize.
 	mods strID
@@ -91,12 +91,13 @@ func (e Elem) Char() bool { return e.char }
 // WithChar is the element with the character mark set or cleared.
 func (e Elem) WithChar(c bool) Elem { e.char = c; return e }
 
-// WithWhole is the element made whole: only a parameter's element is.
+// WithWhole is the element made whole: what a step that collects gives, which is no longer the value itself (a parameter's
+// element keeps that in whole, for the caller; a source's element forgets its type: anyType).
 func (e Elem) WithWhole() Elem {
 	if e.Kind == Param {
 		e.whole = true
 	}
-	return e
+	return e.anyType()
 }
 
 // WithBare is the element made bare (only a parameter's element is): see Elem.bare.
@@ -180,6 +181,9 @@ func (e Elem) String() string {
 		c = "#c" // only with -char-taint: the strings of the other runs are what they were
 	}
 	if e.Kind == Real {
+		if e.path != 0 {
+			c += "#of " + e.path.str() // only with a field rule of a field's own (wholesource.go)
+		}
 		return "real(" + e.Label() + "@" + e.Origin() + ")" + c
 	}
 	if e.whole {

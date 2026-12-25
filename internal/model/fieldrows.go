@@ -5,6 +5,27 @@ import (
 	"strings"
 )
 
+// FieldsNamed is, by type, the fields that a BySpecificity rule of their own names (`field: T.F`, with labels or none). A
+// value of the type that is a source as a whole does not give its labels to what is read from these fields: the rules of
+// the field (FieldSources) say alone what is read there.
+func FieldsNamed(rows map[string][]Source) map[string]map[string]bool {
+	var out map[string]map[string]bool
+	for key, rs := range rows {
+		i := strings.LastIndexByte(key, '.')
+		if i <= 0 || key[i:] == ".*" || !slices.ContainsFunc(rs, func(s Source) bool { return s.BySpecificity }) {
+			continue
+		}
+		if out == nil {
+			out = map[string]map[string]bool{}
+		}
+		if out[key[:i]] == nil {
+			out[key[:i]] = map[string]bool{}
+		}
+		out[key[:i]][key[i+1:]] = true
+	}
+	return out
+}
+
 // FieldSources is the rules that make a read of the field key ("pkg.Type.field") a source, rows being the field rules by
 // their Field. It is the one place where the rules of a field meet those of every field of its type ("pkg.Type.*").
 //

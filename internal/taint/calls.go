@@ -170,8 +170,13 @@ func (s *state) callBody(cc *callCtx) {
 		if site.Given != nil && site.Role == sites.RoleSource {
 			// a source that the call is given and calls: what the function returns is put where the row sends it
 			for _, d := range s.callRowDests(cc, site.RetTo) {
+				// only a root is known to have the type of its variable: a place inside it is of another type
+				var typ ir.TypeID
+				if d.Path == "" {
+					typ = typeOf(d.Root.V)
+				}
 				for _, l := range site.Labels {
-					s.add(d, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol))
+					s.add(d, s.sourceElem(l, site.ID, typ), s.origin(ci.Pos, "source: "+site.Symbol))
 				}
 			}
 			continue
@@ -243,7 +248,7 @@ func (s *state) callBody(cc *callCtx) {
 						continue
 					}
 					for _, l := range site.Labels {
-						s.add(Loc{r, ""}, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol))
+						s.add(Loc{r, ""}, s.sourceElem(l, site.ID, typeOf(r.V)), s.origin(ci.Pos, "source: "+site.Symbol))
 					}
 				}
 			}
@@ -264,7 +269,7 @@ func (s *state) callBody(cc *callCtx) {
 					}
 					for _, d := range dsts {
 						for _, l := range site.Labels {
-							s.add(d, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))
+							s.add(d, s.sourceElem(l, site.ID, typeOf(v)), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))
 						}
 					}
 				}

@@ -13,7 +13,11 @@ func (s *state) appendEnclosing(out []found, c Loc, e Elem, rest string) []found
 		if hasCapSeg(rest) {
 			return out
 		}
-		return append(out, found{E: e, Cell: c, Orig: e})
+		x, ok := s.below(e, rest)
+		if !ok {
+			return out
+		}
+		return append(out, found{E: x, Cell: c, Orig: e})
 	}
 	// Without the bound a recursive structure would extend the path in every pass, forever.
 	tp, cut := s.trunc(e.Path()+extendBy(e, rest), s.k())

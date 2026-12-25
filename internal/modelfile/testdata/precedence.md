@@ -57,6 +57,11 @@ A row that names a field is more specific than a row of every field of its type 
 there takes the field out of what `T.*` makes a source. Which file is bundled and which is yours matters only between
 rows of the same name. With the row of the field cancelled or left out by a flag, `T.*` holds again.
 
+The same holds where a whole value of `T` is a source (a `type` row, the result of a function, a field): a read of a
+field of that value that has a row of its own does not take the labels of the whole value. What the program writes into
+the field is followed as before, and so is what something else is made of the value (a model, a call that is not read,
+another field).
+
 ## Extending
 
 The same holds for rules and for model rows.

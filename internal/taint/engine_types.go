@@ -272,6 +272,8 @@ type Engine struct {
 	texts   ir.Texts
 	sites   *sites.Result
 	rules   *model.Rules
+	// namedFields is model.FieldsNamed of the field rules that the sites are made of (wholesource.go).
+	namedFields map[string]map[string]bool
 	// runSites says where the body of a Dart generator runs, for the paths (runsite_path.go); nil without Dart.
 	runSites runSiteLookup
 	opts     Options
