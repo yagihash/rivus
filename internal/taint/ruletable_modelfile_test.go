@@ -96,7 +96,7 @@ func layeredSets(t *testing.T, files map[string]string) []*model.RuleSet {
 	}
 	var out []*model.RuleSet
 	for _, f := range in {
-		rs, err := layered.RuleSet(f.Name)
+		rs, err := layered.RuleSet(modelfile.FileID{Name: f.Name, Bundled: f.Bundled})
 		if err != nil {
 			t.Fatal(err)
 		}

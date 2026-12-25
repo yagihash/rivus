@@ -26,6 +26,9 @@ func (c codeCase) files() []File {
 	return out
 }
 
+// id is the file of the case that has the name.
+func (c codeCase) id(name string) FileID { return FileID{name, strings.HasPrefix(name, "bundled")} }
+
 const head = "model: a/b\nlanguage: go\n"
 
 func userModel(rest string) codeCase    { return codeCase{"m.yaml", head + rest} }
@@ -129,7 +132,7 @@ func TestErrorCodes(t *testing.T) {
 				if lerr != nil {
 					t.Fatal(lerr)
 				}
-				_, err = l.RuleSet(codeCases[code][0])
+				_, err = l.RuleSet(codeCases[code].id(codeCases[code][0]))
 				set = nil
 			}
 			var es Errors

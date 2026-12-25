@@ -13,7 +13,7 @@ func (lw *lowering) fileFacts() {
 	// inTable refuses a fact of the file that the analysis would not know.
 	inTable := func(line int, key string, has bool) {
 		if lw.m.Language != "go" || !has {
-			lw.no(Ref{lw.m.File, line}, "facts."+key, "is not in the table of library facts of the analysis")
+			lw.no(Ref{lw.m.id(), line}, "facts."+key, "is not in the table of library facts of the analysis")
 		}
 	}
 	for _, f := range lw.m.Facts {

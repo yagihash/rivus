@@ -64,7 +64,7 @@ var precedenceCases = map[string]precedenceCase{
 	"extend-row":      {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, on: funcF},
 	"extend-missing":  {files: codeCase{"m.yaml", extendF}},
 	"extend-unloaded": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, opts: Options{NotLoaded: []string{"bundled.yaml"}}, on: funcF},
-	"extend-excluded": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, opts: Options{Excluded: []string{"bundled.yaml"}}, on: funcF},
+	"extend-excluded": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, opts: Options{Excluded: []FileID{{"bundled.yaml", true}}}, on: funcF},
 	"extend-many": {
 		files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF, "n.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: network.address, at: arg2}]}\n"},
 		on:    funcF,

@@ -8,8 +8,10 @@ import (
 
 // Options are what the command line and the program say about the files of a run.
 type Options struct {
-	NotLoaded          []string // bundled files whose library the program does not use
-	Excluded           []string // files that a flag leaves out
+	NotLoaded []string // bundled files whose library the program does not use
+	// Excluded are the files that a flag leaves out. A flag that leaves out what rivus brings names bundled files only,
+	// so that a user's file of the same name stays.
+	Excluded           []FileID
 	DeterministicOnly  bool     // rows and rules with `origin: llm` are left out
 	ReplacedBodies     []string // packages whose bodies a flag keeps from being read
 	ReadDeclaredBodies bool     // a flag reads every body, whatever the files say
@@ -29,8 +31,8 @@ type Layered struct {
 	Unused     []Unused    // entries of the user's, or parts of them, that did nothing
 
 	bodies    map[bodyKey]BodySetting
-	models    map[string]*Model    // the loaded model files, by name
-	ruleFiles map[string]*RuleFile // the loaded rule files, by name
+	models    map[FileID]*Model    // the loaded model files
+	ruleFiles map[FileID]*RuleFile // the loaded rule files
 	options   Options
 	clashes   checker // between the items that the flags leave
 }
@@ -42,16 +44,35 @@ const (
 	NoBundledRow    = "no-bundled-row" // a `cancel` that only rows of the user's answer to
 )
 
-// LoadedFile is one file of the run.
-type LoadedFile struct {
+// FileID is which file of a run is meant. The name alone does not say it: a user's file may be named as a bundled one.
+type FileID struct {
 	Name    string
 	Bundled bool
-	Out     string // why nothing of it is used: "", NotLoadedTarget or ExcludedByFlag
+}
+
+// compareFiles orders by name, and a bundled file before a user's of the same name.
+func compareFiles(a, b FileID) int {
+	switch c := strings.Compare(a.Name, b.Name); {
+	case c != 0 || a.Bundled == b.Bundled:
+		return c
+	case a.Bundled:
+		return -1
+	}
+	return 1
+}
+
+func (m *Model) id() FileID    { return FileID{m.File, m.Bundled} }
+func (f *RuleFile) id() FileID { return FileID{f.File, f.Bundled} }
+
+// LoadedFile is one file of the run.
+type LoadedFile struct {
+	FileID
+	Out string // why nothing of it is used: "", NotLoadedTarget or ExcludedByFlag
 }
 
 // Ref is one item of a file.
 type Ref struct {
-	File string
+	File FileID
 	Line int
 }
 
@@ -109,7 +130,6 @@ const (
 // RowPart is one item that a Row is made of.
 type RowPart struct {
 	Ref
-	Bundled   bool
 	Extend    bool
 	Signature string
 	Effects
@@ -141,28 +161,28 @@ func (r *LayeredRule) Hiding() []Hiding { return HidingChecks(r.NotReported, r.A
 // items that the flags leave can still clash, for want of the `cancel` or the row that kept two apart: the error is then
 // an Errors. An `extend` or `cancel` whose target or pair a flag took away is not an error but unused.
 func (s *Set) Layer(o Options) (*Layered, error) {
-	l := &Layered{options: o, bodies: map[bodyKey]BodySetting{}, ruleFiles: map[string]*RuleFile{}}
-	models := slices.SortedFunc(slices.Values(s.Models), func(a, b *Model) int { return strings.Compare(a.File, b.File) })
-	rules := slices.SortedFunc(slices.Values(s.Rules), func(a, b *RuleFile) int { return strings.Compare(a.File, b.File) })
-	out := func(name string, bundled bool) string {
+	l := &Layered{options: o, bodies: map[bodyKey]BodySetting{}, ruleFiles: map[FileID]*RuleFile{}}
+	models := slices.SortedFunc(slices.Values(s.Models), func(a, b *Model) int { return compareFiles(a.id(), b.id()) })
+	rules := slices.SortedFunc(slices.Values(s.Rules), func(a, b *RuleFile) int { return compareFiles(a.id(), b.id()) })
+	out := func(file FileID) string {
 		why := ""
 		switch {
-		case slices.Contains(o.Excluded, name):
+		case slices.Contains(o.Excluded, file):
 			why = ExcludedByFlag
-		case bundled && slices.Contains(o.NotLoaded, name):
+		case file.Bundled && slices.Contains(o.NotLoaded, file.Name):
 			why = NotLoadedTarget
 		}
-		l.Files = append(l.Files, LoadedFile{Name: name, Bundled: bundled, Out: why})
+		l.Files = append(l.Files, LoadedFile{FileID: file, Out: why})
 		return why
 	}
 	var rows []entry[Entry]
 	for _, m := range models {
-		why := out(m.File, m.Bundled)
+		why := out(m.id())
 		if why == "" {
 			l.layerBodies(m)
 		}
 		for _, e := range m.Entries {
-			x := entry[Entry]{e: e, file: m.File, language: m.Language, bundled: m.Bundled, out: why}
+			x := entry[Entry]{e: e, file: m.id(), language: m.Language, out: why}
 			var p Provenance
 			switch e := e.(type) {
 			case *FunctionRow:
@@ -182,10 +202,10 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 	}
 	var ruleEntries []entry[RuleEntry]
 	for _, f := range rules {
-		l.ruleFiles[f.File] = f
-		why := out(f.File, f.Bundled)
+		l.ruleFiles[f.id()] = f
+		why := out(f.id())
 		for _, e := range f.Rules {
-			x := entry[RuleEntry]{e: e, file: f.File, bundled: f.Bundled, out: why}
+			x := entry[RuleEntry]{e: e, file: f.id(), out: why}
 			var p Provenance
 			switch e := e.(type) {
 			case *Rule:
@@ -199,7 +219,7 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 			ruleEntries = append(ruleEntries, x)
 		}
 	}
-	slices.SortFunc(l.Files, func(a, b LoadedFile) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(l.Files, func(a, b LoadedFile) int { return compareFiles(a.FileID, b.FileID) })
 	l.layerRows(rows)
 	l.layerRules(ruleEntries)
 	if errs := l.clashes.errs; len(errs) > 0 {
@@ -214,10 +234,10 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 
 // entry is one item of a file, with what the layering needs to know of the file.
 type entry[E interface{ line() int }] struct {
-	e              E
-	file, language string
-	bundled        bool
-	out            string // why it is not used, or ""
+	e        E
+	file     FileID
+	language string
+	out      string // why it is not used, or ""
 }
 
 func (x *entry[E]) flagged(o Options, p Provenance) {
@@ -240,7 +260,7 @@ func (g *group[E]) add(x entry[E], kind string) {
 		switch {
 		case kind != "row":
 			// reported as unused by the caller
-		case x.bundled:
+		case x.file.Bundled:
 			if g.outBundled != ExcludedByFlag {
 				g.outBundled = x.out
 			}
@@ -254,7 +274,7 @@ func (g *group[E]) add(x entry[E], kind string) {
 		g.cancels = append(g.cancels, x)
 	case kind == "extend":
 		g.extends = append(g.extends, x)
-	case x.bundled:
+	case x.file.Bundled:
 		g.bundled = append(g.bundled, x)
 	default:
 		g.user = append(g.user, x)
@@ -349,14 +369,14 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 		case *CancelRow:
 			kind, name = "cancel", e.Target
 		default:
-			if x.out != "" && !x.bundled {
+			if x.out != "" && !x.file.Bundled {
 				l.Unused = append(l.Unused, Unused{ChangeTarget: rowTarget(x), Ref: x.ref(), Why: x.out})
 			}
 			continue
 		}
 		t := ChangeTarget{x.language, name}
 		if x.out != "" {
-			if !x.bundled {
+			if !x.file.Bundled {
 				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Why: x.out})
 			}
 			continue
@@ -426,7 +446,7 @@ func (l *Layered) checkMoves(row *Row) {
 	for _, p := range row.Parts {
 		none, flows = none || p.Moves.None, flows || len(p.Moves.Flows) > 0
 		if none && flows {
-			l.clashes.movesConflict(p.File, p.Moves.Line)
+			l.clashes.movesConflict(p.File.Name, p.Moves.Line)
 			return
 		}
 	}
@@ -445,7 +465,7 @@ func rowTarget(x entry[Entry]) ChangeTarget {
 }
 
 func rowPart(x entry[Entry]) RowPart {
-	p := RowPart{Ref: x.ref(), Bundled: x.bundled}
+	p := RowPart{Ref: x.ref()}
 	switch e := x.e.(type) {
 	case *FunctionRow:
 		p.Signature, p.Effects, p.Provenance = e.Signature, e.Effects, e.Provenance
@@ -471,7 +491,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 		case *CancelRule:
 			id, kind = e.Target, "cancel"
 		}
-		if x.out != "" && !x.bundled {
+		if x.out != "" && !x.file.Bundled {
 			l.Unused = append(l.Unused, Unused{ChangeTarget: ChangeTarget{Name: id}, Ref: x.ref(), Why: x.out})
 		}
 		if groups[id] == nil {
@@ -482,7 +502,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 	for id, g := range groups {
 		t := ChangeTarget{Name: id}
 		if len(g.user) > 0 && len(g.bundled) > 0 && len(g.cancels) == 0 {
-			l.clashes.duplicateRule(g.user[0].file, g.user[0].e.line(), id)
+			l.clashes.duplicateRule(g.user[0].file.Name, g.user[0].e.line(), id)
 			continue
 		}
 		l.dropLostPairs(t, g)
@@ -528,7 +548,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 			}
 			for _, p := range e.Pairs {
 				if slices.ContainsFunc(out.Pairs, func(q LayeredPair) bool { return q.Name == p.Name }) {
-					l.clashes.duplicatePair(x.file, p.Line, id, p.Name)
+					l.clashes.duplicatePair(x.file.Name, p.Line, id, p.Name)
 					continue
 				}
 				pair := LayeredPair{Name: p.Name}
@@ -568,7 +588,7 @@ func (l *Layered) dropLostPairs(t ChangeTarget, g *group[RuleEntry]) {
 			switch {
 			case slices.ContainsFunc(rule.Pairs, func(q Pair) bool { return q.Name == p.Name }):
 				e.ToPair = append(e.ToPair, p)
-			case !x.bundled:
+			case !x.file.Bundled:
 				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Pair: p.Name, Why: g.why()})
 			}
 		}
@@ -582,7 +602,7 @@ func (l *Layered) dropLostPairs(t ChangeTarget, g *group[RuleEntry]) {
 
 // rulePart is what a use that a rule names by its function keeps of the entry that says it.
 func rulePart(x entry[RuleEntry], p Provenance) RowPart {
-	return RowPart{Ref: x.ref(), Bundled: x.bundled, Provenance: p}
+	return RowPart{Ref: x.ref(), Provenance: p}
 }
 
 // add takes what p, which by says, takes into the pair, each thing once.
@@ -620,7 +640,7 @@ func (l *Layered) sort() {
 	byTarget := func(a, b ChangeTarget) int {
 		return cmp.Or(strings.Compare(a.Language, b.Language), strings.Compare(a.Name, b.Name))
 	}
-	byRef := func(a, b Ref) int { return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line)) }
+	byRef := func(a, b Ref) int { return cmp.Or(compareFiles(a.File, b.File), cmp.Compare(a.Line, b.Line)) }
 	slices.SortFunc(l.Rows, func(a, b *Row) int {
 		return cmp.Or(byTarget(a.ChangeTarget, b.ChangeTarget), byRef(a.Parts[0].Ref, b.Parts[0].Ref))
 	})

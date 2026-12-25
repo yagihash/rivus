@@ -12,7 +12,7 @@ import (
 
 func lower(t *testing.T, c codeCase, file string, o Options) (*model.RuleSet, error) {
 	t.Helper()
-	return layered(t, c, o).RuleSet(file)
+	return layered(t, c, o).RuleSet(c.id(file))
 }
 
 // rules is a rule set without what two ways of writing it can differ in: where it comes from and the order of its rules.
@@ -293,7 +293,7 @@ func TestRuleSetOfSamples(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, f := range files {
-				rs, err := l.RuleSet(f.Name)
+				rs, err := l.RuleSet(FileID{f.Name, f.Bundled})
 				if key := refused[f.Name]; key != "" {
 					if err == nil || !strings.Contains(err.Error(), ": E-no-current-form: "+key+": ") {
 						t.Errorf("%s: %v, want %s refused", f.Name, err, key)
