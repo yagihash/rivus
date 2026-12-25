@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"math"
 	"sort"
 
 	"github.com/yagihash/rivus/internal/sg"
@@ -195,9 +196,11 @@ func joinSummaries(old, cur *Summary) *Summary {
 			}
 		}
 	}
-	var cut bool
-	out.Aliases, cut = boundAliases(out.Aliases)
-	out.AliasesCut = cut || old.AliasesCut || cur.AliasesCut
+	// (both lists are within aliasDepth already: only the count is left to bound)
+	var many bool
+	out.Aliases, _, many = boundAliases(out.Aliases, math.MaxInt)
+	out.AliasesCut = many || old.AliasesCut || cur.AliasesCut
+	out.AliasesDeep = old.AliasesDeep || cur.AliasesDeep
 	stopped := map[int]string{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, c := range sum.CharStopped {

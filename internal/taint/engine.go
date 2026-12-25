@@ -49,6 +49,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		coarsened:       map[*sg.Func]string{},
 		capMerged:       map[*sg.Func]bool{},
 		aliasCut:        map[*sg.Func]bool{},
+		aliasDeep:       map[*sg.Func]bool{},
 		mirrorCut:       map[*sg.Func]bool{},
 		ptrCut:          map[*sg.Func]bool{},
 		coarse:          map[*sg.Func]*coarseSCC{},
@@ -437,6 +438,9 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	e.columns.share(sum)
 	if sum.AliasesCut {
 		e.noteAliasCut(fn)
+	}
+	if sum.AliasesDeep {
+		e.noteAliasDeep(fn)
 	}
 	if c := e.coarse[fn]; c != nil {
 		sum.Coarse = c

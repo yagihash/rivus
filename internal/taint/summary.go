@@ -96,6 +96,8 @@ type Summary struct {
 	// AliasesCut says that boundAliases left entries out of Aliases, here or in a summary that was joined into this one.
 	// Internal, like WidenedOutputs: the engine records alias_limit for such a function.
 	AliasesCut bool
+	// AliasesDeep is the same for the aliases that are longer than aliasDepth.
+	AliasesDeep bool
 	// UnresolvedParams are the parameters that this function (or a function it passes the parameter to) holds a function in
 	// that it calls, with no candidate: which function it is, is not known. A caller that passes something there is told.
 	UnresolvedParams []int

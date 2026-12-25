@@ -35,11 +35,11 @@ const aliasCapCell = "capcell"
 // In Dart only the closures that a result holds: a closure that is only stored in an object of the caller (init()) would be
 // written to every argument that any call of the method gave, as every object is held by pointer.
 //
-// The count has no bound here, but summaryAliases cuts the list to maxAliasOuts (boundAliases), as for every language: a step
+// Neither the count nor the length has a bound here, but summaryAliases bounds the list (boundAliases), as for every language: a step
 // names a place where a closure is made in this function, and an entry is made for each place the step's closure values may
 // stand for (a target of capAlias[step], with its path below the parameter: aliasCap; and for each place that a pointer there
 // may point to, ptrAlias: aliasCapCell), so the count follows the size of the function and the pointers it holds, and grows
-// with the paths that a pointer can reach. The cut drops the entries at the end of the sort order, and the closure values of
+// with the paths that a pointer can reach. The cut drops the longest entries, and the closure values of
 // those steps lose their writes in the callers: a missed flow, not an extra one.
 func (s *state) capSummaryAliases(sum *Summary) []AliasOut {
 	if len(s.capAlias) == 0 || (s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart) {
