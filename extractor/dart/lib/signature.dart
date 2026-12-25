@@ -105,7 +105,9 @@ bool _matches(TypeAnnotation written, DartType t, Map<String, TypeParameterEleme
     final name = written.name.lexeme;
     final args = written.typeArguments?.arguments ?? const <TypeAnnotation>[];
     final alias = t.alias;
-    if (alias != null && alias.element.name == name && nullable == isNullable && _allMatch(args, alias.typeArguments, names)) {
+    // a typedef of a nullable type has its "?" without one being written
+    final ofNullable = alias != null && alias.element.aliasedType.nullabilitySuffix == NullabilitySuffix.question;
+    if (alias != null && alias.element.name == name && (nullable == isNullable || ofNullable && isNullable) && _allMatch(args, alias.typeArguments, names)) {
       return true;
     }
     if (t is DynamicType) return name == 'dynamic';

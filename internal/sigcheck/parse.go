@@ -17,8 +17,9 @@ type Signature struct {
 	paths map[string]string
 }
 
-// qualified is a name with the import path before it, which the Go parser does not take.
-var qualified = regexp.MustCompile(`([\p{L}\p{N}_][\p{L}\p{N}_~-]*(?:[./][\p{L}\p{N}_~-]+)*)\.([\p{L}_][\p{L}\p{N}_]*)`)
+// qualified is a name with the import path before it, which the Go parser does not take. A string literal (a struct
+// tag) is taken first, so that a dot in it is not read as such a name.
+var qualified = regexp.MustCompile(`"(?:[^"\\]|\\.)*"|` + "`[^`]*`" + `|([\p{L}\p{N}_][\p{L}\p{N}_~+-]*(?:[./][\p{L}\p{N}_~+-]+)*)\.([\p{L}_][\p{L}\p{N}_]*)`)
 
 var errNotAType = errors.New("not a function type")
 
@@ -27,6 +28,9 @@ func Parse(s string) (*Signature, error) {
 	paths := map[string]string{}
 	names := map[string]string{}
 	s = qualified.ReplaceAllStringFunc(s, func(m string) string {
+		if m[0] == '"' || m[0] == '`' {
+			return m
+		}
 		at := strings.LastIndex(m, ".")
 		path, name := m[:at], m[at+1:]
 		q, ok := names[path]

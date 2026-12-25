@@ -20,6 +20,13 @@ type Values map[string][]string
 func (v Values) Get(key string) string { return "" }
 `
 
+const plusSource = `package plus
+
+type A struct{}
+
+func Take(a A) {}
+`
+
 const libSource = `package lib
 
 import "example.com/dep/v2"
@@ -44,6 +51,7 @@ func Map[S ~[]E, E comparable, R any](s S, f func(E) R) []R { return nil }
 func Sum[N ~int | ~int64](n ...N) N { return 0 }
 func Shapes(a [4]byte, c <-chan rune, m map[string]any, s struct{ A, B int }, i interface{ Get(string) string }) {}
 func Keys(v dep.Values) {}
+func Tag(s struct{ A int "json:\"a.b\"" }) {}
 
 var Hook = func(string) {}
 `
@@ -60,7 +68,7 @@ func (m imports) Import(path string) (*types.Package, error) {
 func program(t *testing.T) *Index {
 	t.Helper()
 	pkgs := imports{}
-	for _, src := range []struct{ path, code string }{{"example.com/dep/v2", depSource}, {"example.com/lib", libSource}} {
+	for _, src := range []struct{ path, code string }{{"example.com/dep/v2", depSource}, {"example.com/lib", libSource}, {"example.com/c++/plus", plusSource}} {
 		fset := token.NewFileSet()
 		f, err := parser.ParseFile(fset, "a.go", src.code, 0)
 		if err != nil {
@@ -74,7 +82,7 @@ func program(t *testing.T) *Index {
 		pkgs[src.path] = p
 	}
 	// only the root is given: the dependency is found through its imports
-	return NewIndex([]*types.Package{pkgs["example.com/lib"]})
+	return NewIndex([]*types.Package{pkgs["example.com/lib"], pkgs["example.com/c++/plus"]})
 }
 
 func TestCheck(t *testing.T) {
@@ -117,6 +125,10 @@ func TestCheck(t *testing.T) {
 		{"other shapes", "example.com/lib.Shapes", "func([4]uint8, <-chan int32, map[string]interface{}, struct{ A int; B int }, interface{ Get(k string) string })", Match},
 		{"array length", "example.com/lib.Shapes", "func([8]byte, <-chan rune, map[string]any, struct{ A, B int }, interface{ Get(string) string })", Mismatch},
 		{"named map", "example.com/lib.Keys", "func(map[string][]string)", Mismatch},
+		{"dot in a tag", "example.com/lib.Tag", `func(s struct{A int "json:\"a.b\""})`, Match},
+		{"dot in a raw tag", "example.com/lib.Tag", "func(struct{ A int `json:\"a.b\"` })", Match},
+		{"another tag", "example.com/lib.Tag", `func(struct{A int "json:\"a.c\""})`, Mismatch},
+		{"plus in an import path", "example.com/c++/plus.Take", "func(a example.com/c++/plus.A)", Match},
 
 		{"no such function", "example.com/lib.Walk", "func()", NotFound},
 		{"no such package", "example.com/other.Run", "", NotFound},

@@ -10,6 +10,7 @@ const source = '''
 import 'src/dep.dart';
 
 typedef Headers = Map<String, String>;
+typedef Name = String?;
 
 class Client {
   Client({this.name = ''});
@@ -28,6 +29,8 @@ class Box<T> {
 (int, {String tag}) pair(Object? o) => (1, tag: '');
 void run(String command, List<String> args, void Function(int code) done) {}
 dynamic raw(List l, FutureOrFn f) => 0;
+void send({String? to, int? size}) {}
+void greet(Name n, String s) {}
 typedef FutureOrFn = Never Function();
 ''';
 
@@ -80,6 +83,19 @@ void main() {
     differs('Client.get', 'Future<Response> Function(Uri)');
     matches('Client.log', 'void Function(String, [int?])');
     differs('Client.log', 'void Function(String, int?)');
+  });
+
+  test('the order of the named parameters', () {
+    matches('send', 'void Function({int? size, String? to})');
+    differs('send', 'void Function({int? to, String? size})');
+  });
+
+  test('a typedef of a nullable type', () {
+    matches('greet', 'void Function(Name, String)');
+    matches('greet', 'void Function(Name?, String)');
+    matches('greet', 'void Function(String?, String)');
+    differs('greet', 'void Function(String, String)');
+    differs('greet', 'void Function(Name, Name)');
   });
 
   test('constructors, static methods, getters and setters', () {
