@@ -39,6 +39,7 @@ type Bodies struct {
 	Line           int
 	Default        string // read, replaced_by_rows, or "" (not said)
 	Reason         string
+	Packages       []string // what Default replaces of the library, as body_replaced_packages names it; none: all of it
 	ReadAnyway     []Target
 	ReplacedByRows []Target
 }
@@ -201,7 +202,7 @@ func (r *reader) model(o *object) *Model {
 		r.labels(v, m)
 	}
 	if v := o.get("bodies"); v != nil {
-		m.Bodies = r.bodies(v)
+		m.Bodies = r.bodies(v, m)
 	}
 	if v := r.sideKey(o, "facts", true); v != nil {
 		m.Facts = r.facts(v)
@@ -311,7 +312,7 @@ func (r *reader) labels(n *yaml.Node, m *Model) {
 	o.done()
 }
 
-func (r *reader) bodies(n *yaml.Node) Bodies {
+func (r *reader) bodies(n *yaml.Node, m *Model) Bodies {
 	o, ok := r.object(n, "bodies")
 	if !ok {
 		return Bodies{}
@@ -319,6 +320,7 @@ func (r *reader) bodies(n *yaml.Node) Bodies {
 	b := Bodies{Line: n.Line}
 	b.Default = r.oneOf(o.get("default"), "default", "read", "replaced_by_rows")
 	b.Reason = o.text("reason")
+	b.Packages = r.bodiesPackages(o.get("packages"), b.Default, m)
 	targets := func(key string) []Target {
 		var out []Target
 		for _, item := range r.list(o.get(key), key, false) {

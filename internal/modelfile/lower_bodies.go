@@ -8,7 +8,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// underReplaced says whether the name is in a module, or is of a type, whose bodies are replaced. It declares them as a
+// underReplaced says whether the name is in a package, or is of a type, whose bodies are replaced. It declares them as a
 // rule set does and asks the analysis, which decides what a declaration covers.
 func (l *Layered) underReplaced(language, name string) bool {
 	var declared model.RuleSet
@@ -16,11 +16,10 @@ func (l *Layered) underReplaced(language, name string) bool {
 		if k.language != language || !k.module || s.Value != BodiesReplaced {
 			continue
 		}
-		pkg := k.name
-		if language == "go" {
-			pkg += model.Subpackages
+		scopes, _ := l.replacedScopes(language, k.name)
+		for _, x := range scopes {
+			declared.BodyReplaced = append(declared.BodyReplaced, model.BodyReplaced{Package: x.pkg})
 		}
-		declared.BodyReplaced = append(declared.BodyReplaced, model.BodyReplaced{Package: pkg})
 	}
 	// the settings do not tell a type from a function, the files do
 	for _, m := range l.models {
@@ -40,24 +39,24 @@ func (lw *lowering) bodies() {
 		return
 	}
 	m := lw.m
-	// wins is whether the entry of this file is the one that holds
-	wins := func(module bool, name, value string, line int) bool {
-		s, ok := lw.l.bodies[bodyKey{m.Language, module, name}]
+	// wins is whether the entry of this file for a function or a type is the one that holds
+	wins := func(name, value string, line int) bool {
+		s, ok := lw.l.bodies[bodyKey{m.Language, false, name}]
 		return ok && s.Value == value && s.Ref == Ref{m.File, line}
 	}
 	reason := cmp.Or(m.Bodies.Reason, "bodies of "+m.File+" says replaced_by_rows")
 	for _, module := range m.Modules {
-		if !wins(true, module, BodiesReplaced, m.Bodies.Line) {
+		// every file of the side that holds declares what it lists itself: together they are what is replaced
+		s := lw.l.bodies[bodyKey{m.Language, true, module}]
+		if m.Bodies.Default != BodiesReplaced || s.Value != BodiesReplaced || s.By != m.by() {
 			continue
 		}
 		if module == "std" {
 			lw.no(Ref{m.File, m.Bodies.Line}, "bodies.default", "the standard library is not one package path")
 		} else {
-			pkg := module
-			if m.Language == "go" {
-				pkg += model.Subpackages
+			for _, pkg := range m.replacedIn(module) {
+				lw.rs.BodyReplaced = append(lw.rs.BodyReplaced, model.BodyReplaced{Package: pkg, OwnCode: !m.Bundled, Reason: reason})
 			}
-			lw.rs.BodyReplaced = append(lw.rs.BodyReplaced, model.BodyReplaced{Package: pkg, OwnCode: !m.Bundled, Reason: reason})
 		}
 	}
 
@@ -74,7 +73,7 @@ func (lw *lowering) bodies() {
 	for _, t := range m.Bodies.ReplacedByRows {
 		at := Ref{m.File, t.Line}
 		switch {
-		case !wins(false, t.Function+t.Type, BodiesReplaced, t.Line):
+		case !wins(t.Function+t.Type, BodiesReplaced, t.Line):
 		case t.Type != "":
 			lw.rs.BodyReplacedTypes = append(lw.rs.BodyReplacedTypes, model.BodyReplacedType{Type: t.Type, OwnCode: !m.Bundled, Reason: reason})
 		case m.Bundled:

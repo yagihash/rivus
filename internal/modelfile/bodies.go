@@ -1,6 +1,10 @@
 package modelfile
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/yagihash/rivus/internal/model"
+)
 
 // Whether the body of a function is read.
 const (
@@ -41,10 +45,7 @@ func (l *Layered) layerBodies(m *Model) {
 		l.models = map[string]*Model{}
 	}
 	l.models[m.File] = m
-	by := ByUser
-	if m.Bundled {
-		by = ByBundled
-	}
+	by := m.by()
 	set := func(k bodyKey, value string, line int) {
 		old, ok := l.bodies[k]
 		switch {
@@ -69,7 +70,8 @@ func (l *Layered) layerBodies(m *Model) {
 }
 
 // BodiesOf says whether the body of q is read. A flag wins over every file; among the files, what is said of the function
-// or the type wins over what is said of its module.
+// or the type wins over what is said of its module. Where the files of a replaced module list packages, only a query
+// whose Package they name is answered replaced.
 func (l *Layered) BodiesOf(q BodyQuery) BodySetting {
 	switch {
 	case l.options.ReadDeclaredBodies:
@@ -81,7 +83,19 @@ func (l *Layered) BodiesOf(q BodyQuery) BodySetting {
 		return s
 	}
 	if s, ok := l.bodies[bodyKey{q.Language, true, q.Module}]; ok {
-		return s
+		if s.Value != BodiesReplaced {
+			return s
+		}
+		scopes, whole := l.replacedScopes(q.Language, q.Module)
+		if whole {
+			return s
+		}
+		for _, x := range scopes {
+			if (model.BodyReplaced{Package: x.pkg}).Covers(q.Package) {
+				s.Ref = x.ref
+				return s
+			}
+		}
 	}
 	return BodySetting{Value: BodiesRead, By: ByDefault}
 }
