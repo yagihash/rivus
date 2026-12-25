@@ -1,6 +1,6 @@
 # analyze: analyse a project
 
-`rivus analyze [flags] [packages]` looks for the paths (findings) from sources to sinks and prints JSON on standard output. Check the flags with `rivus analyze -h` (for diagnosis and tuning, `-help-all`). Only how to choose is written here.
+`rivus analyze [flags] [packages]` looks for the paths (findings) from sources to sinks and prints JSON on standard output. Check the flags with `rivus analyze -h` (for diagnosis and tuning, `-help-all`). Only how to choose is written here; the details of a flag that `-h` leaves out are in `references/flags.md`.
 
 ```sh example
 rivus analyze -rules rules.yaml -detail summary ./cases/hello

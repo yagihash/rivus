@@ -65,6 +65,7 @@ rivus graph callers -C . lib.Sink
 | Situation | Read |
 |---|---|
 | analyse a project, choose flags, limit time and memory | `references/analyze.md` |
+| what a flag does beyond its line in `-h` | `references/flags.md` |
 | read the output: findings, paths, uncertainties, `summary` | `references/output.md` |
 | look up calls (`index`, `graph`, `resolve`) and keep a database | `references/graph.md` |
 | follow a place found with grep to its callers, sources and sinks | `references/grep-graph.md` |
