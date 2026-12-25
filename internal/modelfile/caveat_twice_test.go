@@ -57,7 +57,7 @@ func TestCheckWithAndWithoutCaveat(t *testing.T) {
 		"a place that covers the other":   {head + list(item("html.escaped", "results", ""), warned), 4},
 		"one place written in two ways":   {head + list(item("html.escaped", "result", ""), warned), 4},
 		"every rule":                      {head + list(item(forEveryRule, "result0", ""), item(forEveryRule, "result0", cv)), 4},
-		"none, then one, then none again": {head + list(plain, item("html.escaped", "result0", `, caveat: {when_used_as: ["html.*"], says: s, confirm: d}`), warned), 4},
+		"none, then one, then none again": {head + list(plain, item("html.escaped", "result0", `, caveat: {when_used_as: ["html.*"], says: s, confirm: d}`), plain), 4},
 	} {
 		_, err := lower(t, c.model)
 		want := fmt.Sprintf("m.yaml:%d:", c.line)
