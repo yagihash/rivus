@@ -31,6 +31,8 @@ func (s *state) sanitizedPlaces(cc *callCtx) []Loc {
 				}
 				continue
 			}
+			// a writer's content is a name of the model: the body writes it into the fields of the writer, so the whole writer is meant
+			to.Content = false
 			for _, v := range s.selectVals(cc, to) {
 				out = append(out, s.argDests(cc, fl.Channel, to, v)...)
 			}
@@ -49,11 +51,28 @@ func (s *state) writesSanitized(cc *callCtx, v *sg.Value, path string) bool {
 		dsts = append(dsts, Loc{l.Root, l.Path + path})
 	}
 	for _, d := range dsts {
-		if !slices.ContainsFunc(cc.clean, func(c Loc) bool { return c.Root == d.Root && pathHasPrefix(d.Path, c.Path) }) {
+		if !slices.ContainsFunc(cc.clean, func(c Loc) bool { return c.Root == d.Root && pathCovers(c.Path, d.Path) }) {
 			return false
 		}
 	}
 	return len(dsts) > 0
+}
+
+// pathCovers says whether p is at or below place, where "[]" in place (the row names the elements) is also any one element or key.
+// One way only: a place of one key does not cover a write to any key.
+func pathCovers(place, p string) bool {
+	for i, j := 0, 0; i < len(place); {
+		if j >= len(p) {
+			return false
+		}
+		a, n := segAt(place, i)
+		b, m := segAt(p, j)
+		if a != b && (a != "[]" || !isCellSeg(b)) {
+			return false
+		}
+		i, j = n, m
+	}
+	return true
 }
 
 // argDests are the places of the argument v that a flow to the position `to` writes.

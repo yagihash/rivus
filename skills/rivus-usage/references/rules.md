@@ -248,4 +248,4 @@ Rules that another tool or an LLM made are also passed to `-rules` in the same f
 
 A sanitizer takes the taint off a value that went through that function. The moment it is written in a rule, findings may disappear, so write a sanitizer after checking it (the project's rules sit next to the code under analysis, so when you read, look at their content too).
 
-On a function of the project whose body is read, a sanitizer says only that its result is clean, and, in a direct call, what arrives at the places its `flows` write (`to`; a variadic one as a whole): what the body returns and what it writes there is dropped. The sinks in the body and its writes to other places are reported.
+On a function of the project whose body is read, a sanitizer says only that its result is clean, and, in a direct call, what arrives at the places its `flows` write (`to`; a variadic one, and a writer named by its `.content`, as a whole; a named part such as `.value` covers no field): what the body returns and what it writes there is dropped. The sinks in the body and its writes to other places are reported.

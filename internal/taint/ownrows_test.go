@@ -65,6 +65,27 @@ func (h *H) SetClean(s string)      { h.v = strip(s) }
 func CleanOne(dst *H, s string)     { dst.v, dst.other = strip(s), strip(s) }
 func ScanClean(s string, d ...*string) { *d[0] = strip(s) }
 func (g *G) CleanIn() *P            { return &g.in }
+func Slice(d []string, s string)     { d[0] = strip(s) }
+func MapC(d map[string]string, s string) { d["k"] = strip(s) }
+func (h *H) Put(s string)            { h.v = strip(s) }
+
+func UseSlice() {
+	d := make([]string, 1)
+	Slice(d, os.Getenv("y")) // sliceenv
+	os.Remove(d[0])          // useslice
+}
+
+func UseMapC() {
+	d := map[string]string{}
+	MapC(d, os.Getenv("y")) // mapenv
+	os.Remove(d["k"])       // usemap
+}
+
+func UsePut() {
+	var h H
+	h.Put(os.Getenv("y")) // putenv
+	os.Remove(h.v)        // useput
+}
 
 func UseCleanInto() {
 	var h H
@@ -131,6 +152,9 @@ const ownRowsSanitizers = `sanitizers:
   - {symbol: zz.CleanOne, drops: [user_input], flows: [{from: arg1, to: "arg0.value"}]}
   - {symbol: zz.ScanClean, drops: [user_input], flows: [{from: arg0, to: varargs}]}
   - {symbol: "(*zz.G).CleanIn", drops: [user_input]}
+  - {symbol: zz.Slice, drops: [user_input], flows: [{from: arg1, to: "arg0[]"}]}
+  - {symbol: zz.MapC, drops: [user_input], flows: [{from: arg1, to: "arg0[]"}]}
+  - {symbol: "(*zz.H).Put", drops: [user_input], flows: [{from: arg0, to: recv.content}]}
 `
 
 // A model row for a function of the project adds to what its body does in a direct call: no finding that there is
@@ -191,12 +215,36 @@ func TestModelRowOfAProjectFunctionKeepsItsBody(t *testing.T) {
 		}
 	}
 	for _, clean := range []string{pair("useclean", "useclean"), pair("penv", "usecleanp"), pair("intoenv", "useinto"),
-		pair("setenv", "usesetclean"), pair("scanenv", "usescan"), pair("cleaninenv", "usecleanin")} {
+		pair("setenv", "usesetclean"), pair("scanenv", "usescan"), pair("cleaninenv", "usecleanin"),
+		pair("sliceenv", "useslice"), pair("mapenv", "usemap"), pair("putenv", "useput")} {
 		if !slices.Contains(without, clean) {
 			t.Errorf("without rows: no finding %s in %v", clean, without)
 		}
 		if slices.Contains(sanitized, clean) {
 			t.Errorf("sanitizer: the result is not clean: %s in %v", clean, sanitized)
+		}
+	}
+}
+
+// The place a sanitizer's row writes covers what is below it, and "[]" there stands for any one element or key. Not the other
+// way: a row that names one key says nothing of a write to any key.
+func TestPathCovers(t *testing.T) {
+	for _, c := range []struct {
+		place, path string
+		want        bool
+	}{
+		{"", "/v", true},
+		{"/[]", "/[0]", true},
+		{"/[]", "/[=s:k]/v", true},
+		{"/*/[]", "/*/[=s:k]", true},
+		{"/[]", "/v", false},
+		{"/[]", "", false},
+		{"/[=s:k]", "/[]", false},
+		{"/[=s:k]", "/[=s:other]", false},
+		{"/v", "/vv", false},
+	} {
+		if got := pathCovers(c.place, c.path); got != c.want {
+			t.Errorf("pathCovers(%q, %q) = %v", c.place, c.path, got)
 		}
 	}
 }
