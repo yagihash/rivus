@@ -37,3 +37,5 @@ Each code has one row here and one case in `TestErrorCodes`.
 | E-user-only | a key that only a user's file may have |
 | E-bundled-only | a key that only a bundled file may have |
 | E-no-current-form | from `Layered.RuleSet`, not from `Load`: a key, or a value of one, that the rule sets of the analysis cannot say |
+
+`Set.Layer` gives E-duplicate-pair, E-duplicate-rule, E-moves-conflict and E-value-from-conflict again, between the items that the flags leave. The message then ends with what a flag left out of the same function, type, field, marker or rule, such as `(a flag leaves out the cancel at a.yaml:2)`.

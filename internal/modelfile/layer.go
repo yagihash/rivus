@@ -35,6 +35,7 @@ type Layered struct {
 	ruleFiles map[FileID]*RuleFile // the loaded rule files
 	options   Options
 	clashes   checker // between the items that the flags leave
+	leftOut   leftOut
 }
 
 // Why a file or an entry was not used.
@@ -162,7 +163,8 @@ func (r *LayeredRule) Hiding() []Hiding { return HidingChecks(r.NotReported, r.A
 // items that the flags leave can still clash, for want of the `cancel` or the row that kept two apart: the error is then
 // an Errors. An `extend` or `cancel` whose target or pair a flag took away is not an error but unused.
 func (s *Set) Layer(o Options) (*Layered, error) {
-	l := &Layered{options: o, bodies: map[bodyKey]BodySetting{}, ruleFiles: map[FileID]*RuleFile{}}
+	l := &Layered{options: o, bodies: map[bodyKey]BodySetting{}, ruleFiles: map[FileID]*RuleFile{},
+		leftOut: leftOut{}}
 	models := slices.SortedFunc(slices.Values(s.Models), func(a, b *Model) int { return compareFiles(a.id(), b.id()) })
 	rules := slices.SortedFunc(slices.Values(s.Rules), func(a, b *RuleFile) int { return compareFiles(a.id(), b.id()) })
 	out := func(file FileID) string {
@@ -225,6 +227,8 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 	slices.SortFunc(l.Files, func(a, b LoadedFile) int { return compareFiles(a.FileID, b.FileID) })
 	l.layerRows(rows)
 	l.layerRules(ruleEntries)
+	// done with what only words the errors: it would follow the order of a map
+	l.clashes.note, l.leftOut = "", nil
 	if errs := l.clashes.errs; len(errs) > 0 {
 		slices.SortFunc(errs, func(a, b *Error) int {
 			return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), strings.Compare(a.What, b.What))
@@ -396,12 +400,14 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 		case *CancelRow:
 			kind, name = "cancel", e.Target
 		default:
+			l.leftOut.add(rowTarget(x), "row", x.out, x.ref())
 			if x.out != "" && !x.file.Bundled {
 				l.Unused = append(l.Unused, Unused{ChangeTarget: rowTarget(x), Ref: x.ref(), Why: x.out})
 			}
 			continue
 		}
 		t := ChangeTarget{x.language, name}
+		l.leftOut.add(t, kind, x.out, x.ref())
 		if x.out != "" {
 			if !x.file.Bundled {
 				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Why: x.out})
@@ -433,6 +439,7 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 			}
 		}
 		record(l, t, reached...)
+		l.clashes.note = l.leftOut.note(t)
 		for k, g := range n {
 			if g != nil {
 				l.layerRow(t, RowKind(k), g)
@@ -557,6 +564,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 		case *CancelRule:
 			id, kind = e.Target, "cancel"
 		}
+		l.leftOut.add(ChangeTarget{Name: id}, kind, x.out, x.ref())
 		if x.out != "" && !x.file.Bundled {
 			l.Unused = append(l.Unused, Unused{ChangeTarget: ChangeTarget{Name: id}, Ref: x.ref(), Why: x.out})
 		}
@@ -567,6 +575,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 	}
 	for id, g := range groups {
 		t := ChangeTarget{Name: id}
+		l.clashes.note = l.leftOut.note(t)
 		if len(g.user) > 0 && len(g.bundled) > 0 && len(g.cancels) == 0 {
 			l.clashes.duplicateRule(g.user[0].file.Name, g.user[0].e.line(), id)
 			continue
