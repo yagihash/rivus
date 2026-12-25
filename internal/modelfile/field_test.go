@@ -52,6 +52,31 @@ func TestUserFieldRowReplacesTheBundled(t *testing.T) {
 	}
 }
 
+// A field row makes no sinks: a rule that names a function of the same name gives them as with no row.
+func TestFunctionNamedLikeAFieldRow(t *testing.T) {
+	files := codeCase{
+		"bundled-rules.yaml", oneRule(everySource, "{function: a.T.F, at: arg0}", ""),
+		"m.yaml", head + fieldRow,
+	}
+	for file, want := range map[string]int{"bundled-rules.yaml": 1, "m.yaml": 0} {
+		rs, err := lower(t, files, file, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rs.Sinks) != want {
+			t.Errorf("%s: sinks %+v, want %d", file, rs.Sinks, want)
+		}
+	}
+}
+
+// Of a function row and a field row of one name, a cancel takes the function out.
+func TestCancelOfAFunctionAndAFieldOfOneName(t *testing.T) {
+	same(t, codeCase{
+		"bundled.yaml", head + fieldRow + "- function: a.T.F\n  value_from: [{label: http.request, at: result}]\n",
+		"m.yaml", "model: c/d\nlanguage: go\nentries:\n- cancel: a.T.F\n",
+	}, "ruleset: a/b\nsources: [{kind: field, field: a.T.F, labels: [user_input]}]\n")
+}
+
 func TestFieldRowsRefuse(t *testing.T) {
 	entry := func(body string) codeCase { return userModel("entries:\n" + body) }
 	extend := func(of, add string) codeCase {
