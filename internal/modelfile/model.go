@@ -590,7 +590,7 @@ func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 				}
 			}
 		}
-		u.Store = r.store(o, u.Label, "store.read")
+		u.Store = r.store(o, u.Label, storedRead)
 		o.done()
 		out = append(out, u)
 	}
@@ -634,7 +634,7 @@ func (r *reader) callbackSources(v *yaml.Node) []SourceUse {
 			continue
 		}
 		u := SourceUse{Label: r.labelAt(o, RoleSource, false), At: r.position(o.need("at"), "at", slotCallbackArg)}
-		u.Store = r.store(o, u.Label, "store.read")
+		u.Store = r.store(o, u.Label, storedRead)
 		o.done()
 		out = append(out, u)
 	}
@@ -709,12 +709,16 @@ func (r *reader) use(n *yaml.Node) (Use, bool) {
 	return u, true
 }
 
-// store reads the `store` that the labels of a datastore need, and only they may have.
+// store reads the `store` that only the labels of a datastore may have. store.write needs it; store.read without it is a
+// read from a store that is not said (lower_store.go).
 func (r *reader) store(o *object, label, storeLabel string) *Store {
 	if label != storeLabel {
 		return nil // a `store` here is an unknown key
 	}
-	v := o.need("store")
+	v := o.get("store")
+	if storeLabel != storedRead {
+		v = o.need("store")
+	}
 	if v == nil {
 		return nil
 	}

@@ -155,6 +155,7 @@ func (lw *lowering) row(row *Row) {
 	lw.callbacks(row)
 	lw.moves(row, none)
 	lw.rowKeys(row)
+	lw.storedData(row)
 	lw.numericMoves(row)
 }
 
@@ -249,6 +250,9 @@ func (lw *lowering) sources(row *Row) {
 	const result = -1
 	at := map[int]*labelled{}
 	for _, s := range gather(row.Parts, valueFrom) {
+		if marksStoredData(s.v) {
+			continue // storedData has it
+		}
 		name := lw.sourceLabel(s)
 		if name == "" {
 			continue

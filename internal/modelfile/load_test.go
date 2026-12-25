@@ -125,7 +125,12 @@ func TestCallbackStore(t *testing.T) {
 	if got := loadText(t, row(", store: {name: db, key: {fixed: users}}")); got != "" {
 		t.Errorf("with a store: %q", got)
 	}
-	if got := loadText(t, row("")); !strings.Contains(got, string(CodeMissingField)) {
+	// a read may leave the store out, a write may not
+	if got := loadText(t, row("")); got != "" {
 		t.Errorf("without a store: %q", got)
+	}
+	write := userModel("entries:\n- function: a.F\n  used_as: [{label: store.write, at: arg0}]\n")
+	if got := loadText(t, write); !strings.Contains(got, string(CodeMissingField)) {
+		t.Errorf("a write without a store: %q", got)
 	}
 }
