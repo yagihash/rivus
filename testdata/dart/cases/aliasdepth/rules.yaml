@@ -1,0 +1,10 @@
+# Rules of the aliasdepth fixture.
+ruleset: rivus/dart-aliasdepth@1
+
+sources:
+  - symbol: package:aliasdepth/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:aliasdepth/lib.dart#sink
+    category: test

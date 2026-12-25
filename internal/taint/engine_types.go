@@ -335,6 +335,7 @@ type Engine struct {
 	capMerged map[*sg.Func]bool
 	// aliasCut, mirrorCut and ptrCut are the functions where a limit left flows out (limitcuts.go).
 	aliasCut, mirrorCut, ptrCut map[*sg.Func]bool
+	aliasDeep                   map[*sg.Func]bool
 	// coarse are the dependency functions that are solved at depth 0 (coarse.go), coarseList the components they are in.
 	// Both are made before the run and not changed during it.
 	coarse     map[*sg.Func]*coarseSCC

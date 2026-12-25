@@ -45,19 +45,39 @@ const aliasRetGlobal = "retglobal"
 const aliasRet = "ret"
 
 // maxAliasOuts bounds the aliases a summary says, for every language (boundAliases is the one place that cuts): a function that makes
-// more is not told apart from one that says the first of them in the order of lessAliasOut. The entries cut are the last ones, so a
-// function over the bound loses the writes through them in its callers (a missed flow, not an extra one): aliasRetGlobal sorts last
-// and is cut first. The alias_limit record says which functions.
+// more is not told apart from one that says the shortest of them (aliasSteps), those of the same length in the order of
+// lessAliasOut. A function over the bound loses the writes through the others in its callers (a missed flow, not an extra one).
+// The alias_limit record says which functions.
 const maxAliasOuts = 32
 
-// boundAliases sorts the aliases, drops the repeats and cuts them to maxAliasOuts; cut says whether any was left out.
-func boundAliases(out []AliasOut) (kept []AliasOut, cut bool) {
+// minAliasSteps is the depth at which aliasDepth cuts at the least: a Dart path has a "*" step between its fields (`a.b.c.d` is
+// /b/*/c/*/d), so it is well over -k long, and a bound of 2k loses flows that are found without one.
+const minAliasSteps = 12
+
+// aliasDepth is the number of steps that the paths of an alias may have at the depth k (Options.K). A summary adds the path of
+// an alias of its callee to the path of the argument, so where objects point at each other in a circle each pass of a recursion
+// says aliases one turn longer, and the analysis never ends. An alias over the bound is left out whole, never cut: a cut path
+// stands for everything below it, and makes the work grow instead.
+func aliasDepth(k int) int { return max(4*k, minAliasSteps) }
+
+// aliasSteps is the length of an alias: that of its longer path.
+func aliasSteps(a AliasOut) int { return max(pathDepth(a.Path), pathDepth(a.TPath)) }
+
+// boundAliases drops the repeats and the aliases of more than depth steps, and cuts the rest to the maxAliasOuts shortest, in the
+// order of lessAliasOut; deep and many say which of the two bounds left something out.
+func boundAliases(out []AliasOut, depth int) (kept []AliasOut, deep, many bool) {
 	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
 	out = dedupAliases(out)
+	n := len(out)
+	out = slices.DeleteFunc(out, func(a AliasOut) bool { return aliasSteps(a) > depth })
+	deep = len(out) < n
 	if len(out) > maxAliasOuts {
-		return out[:maxAliasOuts], true
+		slices.SortStableFunc(out, func(a, b AliasOut) int { return aliasSteps(a) - aliasSteps(b) })
+		out = out[:maxAliasOuts]
+		sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
+		many = true
 	}
-	return out, false
+	return out, deep, many
 }
 
 // resultLocs are the places that each result of the function is made of (idx: which result), and calls f (when not nil) for each,
@@ -161,7 +181,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 			out = append(out, s.resultCellAliases()...)
 		}
 		out = append(out, s.retGlobalAliases()...)
-		out, sum.AliasesCut = boundAliases(out)
+		out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
 		return out
 	}
 	var out []AliasOut
@@ -176,7 +196,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	// a singleton that a getter, a factory or a function hands out is the object of the static or top-level variable that holds it
 	out = append(out, s.retGlobalAliases()...)
 	out = append(out, s.capSummaryAliases(sum)...)
-	out, sum.AliasesCut = boundAliases(out)
+	out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
 	return out
 }
 

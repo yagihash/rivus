@@ -6,13 +6,19 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// Three limits of the pointers leave flows out where they are reached: the aliases a summary says (maxAliasOuts), the
+// Limits of the pointers leave flows out where they are reached: the aliases a summary says (maxAliasOuts, aliasDepth), the
 // cells that one write through pointers is followed to (mirror) and the pointers followed below a cut path (maxPtrCutHops).
 // The functions where they were reached are noted as they are analysed, and each limit has one record.
 
 func (e *Engine) noteAliasCut(fn *sg.Func) {
 	e.mu.Lock()
 	e.aliasCut[fn] = true
+	e.mu.Unlock()
+}
+
+func (e *Engine) noteAliasDeep(fn *sg.Func) {
+	e.mu.Lock()
+	e.aliasDeep[fn] = true
 	e.mu.Unlock()
 }
 
@@ -46,6 +52,8 @@ func (e *Engine) cutRecords() []*Uncertainty {
 	}
 	add(e.aliasCut, "alias_limit: in ", " functions the summary had more than "+itoa(maxAliasOuts)+
 		" places that hold a pointer to a parameter or a package variable, and the rest were left out: a write through one of those after a call of the function does not reach what it points to (flows can be missing)")
+	add(e.aliasDeep, "alias_limit: in ", " functions the summary had places more than "+itoa(aliasDepth(e.opts.K))+
+		" steps deep that hold a pointer to a parameter or a package variable, and they were left out: a write through one of those after a call of the function does not reach what it points to (flows can be missing)")
 	add(e.mirrorCut, "mirror_limit: in ", " functions a write through pointers was followed to 64 places and no further: what else it writes to is not all known (flows can be missing)")
 	add(e.ptrCut, "ptr_cut_limit: in ", " functions a write below a cut path was followed through "+itoa(maxPtrCutHops)+
 		" pointers and no further: it does not reach what the objects beyond hold (flows can be missing)")

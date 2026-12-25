@@ -331,6 +331,9 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 	if sum.AliasesCut {
 		e.noteAliasCut(fn)
 	}
+	if sum.AliasesDeep {
+		e.noteAliasDeep(fn)
+	}
 	sum.clip()
 	e.ropes.share(sum)
 	e.columns.share(sum)
