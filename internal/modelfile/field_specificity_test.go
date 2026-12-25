@@ -19,7 +19,7 @@ func readAt(t *testing.T, files codeCase, o Options, key string) []string {
 		if f.Out != "" {
 			continue
 		}
-		rs, err := l.RuleSet(f.Name)
+		rs, err := l.RuleSet(FileID{Name: f.Name, Bundled: f.Bundled})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +80,7 @@ func TestFieldSpecificity(t *testing.T) {
 		{"the user's none on every field leaves the bundled field", codeCase{"bundled.yaml", narrow("a/b"), "m.yaml", fieldRows("c/d", "a.T.*", "none")}, Options{}, "a.T.F", one},
 		{"the field cancelled", bundledAll("m.yaml", "model: c/d\nlanguage: go\nentries:\n- cancel: a.T.F\n"), Options{}, "a.T.F", every},
 		{"a none cancelled", codeCase{"bundled.yaml", wide("a/b"), "bundled-f.yaml", fieldRows("a/f", "a.T.F", "none"), "m.yaml", "model: c/d\nlanguage: go\nentries:\n- cancel: a.T.F\n"}, Options{}, "a.T.F", every},
-		{"the file of the field left out by a flag", bundledAll(), Options{Excluded: []string{"bundled-f.yaml"}}, "a.T.F", every},
+		{"the file of the field left out by a flag", bundledAll(), Options{Excluded: []FileID{{Name: "bundled-f.yaml", Bundled: true}}}, "a.T.F", every},
 		{"the user's none over the bundled field", bundledAll("m.yaml", fieldRows("c/d", "a.T.F", "none")), Options{}, "a.T.F", nil},
 		{"the user's sources over the bundled none", codeCase{"bundled.yaml", fieldRows("a/b", "a.T.*", fromRequest, "a.T.F", "none"), "m.yaml", narrow("c/d")}, Options{}, "a.T.F", one},
 	} {
