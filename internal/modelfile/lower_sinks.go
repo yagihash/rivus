@@ -34,10 +34,15 @@ type UnruledUse struct {
 // UnruledUses are the uses, of every row in use, that no rule is about.
 func (l *Layered) UnruledUses() []UnruledUse {
 	var out []UnruledUse
+	seen := map[UnruledUse]bool{} // an `extend` of a name of a function and of a type is in both rows
 	for _, row := range l.Rows {
 		for _, s := range gather(row.Parts, usedAs) {
 			if !l.ruled(row.Name, s.v) {
-				out = append(out, UnruledUse{row.ChangeTarget, s.part.Ref, s.v.Label, s.v.At.Text})
+				u := UnruledUse{row.ChangeTarget, s.part.Ref, s.v.Label, s.v.At.Text}
+				if !seen[u] {
+					seen[u] = true
+					out = append(out, u)
+				}
 			}
 		}
 	}

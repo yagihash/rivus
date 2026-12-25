@@ -133,7 +133,8 @@ type rowKey struct{ language, name string }
 
 type rowState struct {
 	found, userRow, cancelled bool
-	// kind is what an `extend` of the name goes to: of the kinds that have it, the first (as in Layered.layerRows).
+	// kind is the first of the kinds that have the name: an `extend` is checked as of it, and `extend` and `cancel` go
+	// to the rows that `reaches` says.
 	kind        RowKind
 	none, flows bool // of moves
 }
@@ -249,7 +250,7 @@ func (c *checker) rows(set *Set) {
 	}
 	for _, x := range sourceRows {
 		s := targets[x.rowKey]
-		if x.bundled && (userRows[x.place] || s.cancelled && x.kind == s.kind) {
+		if x.bundled && (userRows[x.place] || s.cancelled && reaches(s.kind, x.kind)) {
 			continue
 		}
 		addSources(x.place, x.effects, x.file)
