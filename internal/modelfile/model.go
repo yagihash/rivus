@@ -253,6 +253,7 @@ func (r *reader) model(o *object) *Model {
 		}
 	}
 	o.done()
+	r.checkDefaultHasLibrary(o, m)
 	r.checkBundledBodies(m)
 	return m
 }
@@ -380,6 +381,17 @@ func (r *reader) bodies(n *yaml.Node, m *Model) Bodies {
 	b.ReplacedByRows = targets("replaced_by_rows")
 	o.done()
 	return b
+}
+
+// checkDefaultHasLibrary: `bodies.default` is said of the modules of `library`, so without that key it would say
+// nothing. A `library` that is there and wrong has its own error.
+func (r *reader) checkDefaultHasLibrary(o *object, m *Model) {
+	if m.Bodies.Default == "" || o.vals["library"] != nil {
+		return
+	}
+	r.errs = append(r.errs, &Error{Code: CodeMissingField, File: r.file, Line: m.Bodies.Line,
+		What: "`bodies.default` is about the modules of `library`, and the file has no \"library\"",
+		Fix:  "add `library: {module: ...}`, or take `default` out"})
 }
 
 // checkBundledBodies: a bundled file that keeps a body from being read has to have compared its rows with the bodies.
