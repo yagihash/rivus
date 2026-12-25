@@ -7,14 +7,15 @@ import (
 )
 
 // Position is a place of a call or of a callback, as a file writes it: `recv`, `argN`, `args`, `result`, `resultN`,
-// `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`). There is one
+// `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`). A field whose
+// name is one that the grammar reads otherwise (quotedOnly) is written quoted: `arg0."value"`. There is one
 // grammar for every section; which shapes a section takes is what slot says.
 type Position struct {
 	Text  string // as written
 	Base  Base
-	Index int    // of argN, resultN and varargN; -1 for the others
-	Name  string // of named.x
-	Steps []string
+	Index int      // of argN, resultN and varargN; -1 for the others
+	Name  string   // of named.x
+	Steps []string // quotes are kept only on a field that needs them (quotedOnly)
 }
 
 // Base is what a position starts from.
@@ -80,7 +81,7 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 		}
 		for _, st := range p.Steps {
 			if !isField(st) && st != "[]" {
-				return bad("a use takes a path of fields and [] only")
+				return bad("a use takes a path of fields and [] only; a field named content, value or wrapped is written quoted, as in arg0.\"value\"")
 			}
 		}
 	case slotSourceAt, slotCheckAt, slotCallbackArg:
@@ -132,6 +133,17 @@ func isField(step string) bool {
 		return false
 	}
 	return strings.HasPrefix(step, ".")
+}
+
+// quotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at) means something else than the field of
+// that name. In moves[].to the quotes matter for any name (model.ParseDest reads an unquoted one in its own way, as in
+// `arg0.Foo`, the part Foo), and a quoted one is refused.
+func quotedOnly(name string) bool {
+	switch name {
+	case "content", "value", "wrapped", "yield", "return":
+		return true
+	}
+	return false
 }
 
 // destination says whether the engine can write to s.
@@ -200,6 +212,19 @@ func splitPosition(s string) (Position, bool) {
 		var n int
 		switch rest[0] {
 		case '.':
+			if strings.HasPrefix(rest, `."`) {
+				n = identLen(rest[2:])
+				if n == 0 || !strings.HasPrefix(rest[2+n:], `"`) {
+					return p, false
+				}
+				step := "." + rest[2:2+n]
+				if quotedOnly(rest[2 : 2+n]) {
+					step = rest[:n+3]
+				}
+				p.Steps = append(p.Steps, step)
+				rest = rest[n+3:]
+				continue
+			}
 			n = identLen(rest[1:])
 			if n == 0 { // a member of a tuple: result.Some.0.1
 				for n+1 < len(rest) && rest[n+1] >= '0' && rest[n+1] <= '9' {

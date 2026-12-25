@@ -45,16 +45,14 @@ func (c *checker) duplicatePair(file string, line int, rule, pair string) {
 
 func check(set *Set, readers []*reader) Errors {
 	c := &checker{}
-	bundled := map[string]bool{}
 	var refs []labelRef
 	for _, r := range readers {
-		bundled[r.file] = r.bundled
 		refs = append(refs, r.refs...)
 	}
 	c.labels(refs)
-	c.rows(set, bundled)
-	c.rules(set, bundled)
-	c.bodies(set, bundled)
+	c.rows(set)
+	c.rules(set)
+	c.bodies(set)
 	return c.errs
 }
 
@@ -116,7 +114,7 @@ type rowState struct {
 	none, flows               bool // of moves
 }
 
-func (c *checker) rows(set *Set, bundled map[string]bool) {
+func (c *checker) rows(set *Set) {
 	targets := map[rowKey]*rowState{}
 	seen := map[string]bool{} // the rows that must be one of a kind: the user's, or those of one file
 	at := func(k rowKey) *rowState {
@@ -140,7 +138,7 @@ func (c *checker) rows(set *Set, bundled map[string]bool) {
 			case *CancelRow:
 				gone[rowKey{m.Language, e.Target}] = true
 			case *FunctionRow:
-				if !bundled[m.File] {
+				if !m.Bundled {
 					gone[rowKey{m.Language, e.Function}] = true
 				}
 			}
@@ -159,7 +157,7 @@ func (c *checker) rows(set *Set, bundled map[string]bool) {
 				continue
 			}
 			id := kind + " " + m.Language + " " + name
-			if bundled[m.File] {
+			if m.Bundled {
 				id += " " + m.File
 			}
 			if seen[id] {
@@ -169,8 +167,8 @@ func (c *checker) rows(set *Set, bundled map[string]bool) {
 			seen[id] = true
 			s := at(rowKey{m.Language, name})
 			s.found = true
-			s.userRow = s.userRow || !bundled[m.File]
-			if !bundled[m.File] || !gone[rowKey{m.Language, name}] {
+			s.userRow = s.userRow || !m.Bundled
+			if !m.Bundled || !gone[rowKey{m.Language, name}] {
 				moves(s, mv, m.File)
 			}
 		}
@@ -204,7 +202,7 @@ func (c *checker) rows(set *Set, bundled map[string]bool) {
 	}
 }
 
-func (c *checker) rules(set *Set, bundled map[string]bool) {
+func (c *checker) rules(set *Set) {
 	cancelled := map[string]bool{}
 	for _, f := range set.Rules {
 		for _, e := range f.Rules {
@@ -218,7 +216,7 @@ func (c *checker) rules(set *Set, bundled map[string]bool) {
 	user := map[string]bool{}
 	for _, side := range []bool{true, false} { // the bundled files first
 		for _, f := range set.Rules {
-			if bundled[f.File] != side {
+			if f.Bundled != side {
 				continue
 			}
 			for _, e := range f.Rules {
@@ -286,28 +284,30 @@ func (c *checker) rules(set *Set, bundled map[string]bool) {
 	}
 }
 
-// bodies finds two user files that set different things for one target.
-func (c *checker) bodies(set *Set, bundled map[string]bool) {
-	said := map[string]string{}
-	say := func(file string, line int, key, value string) {
-		if old, ok := said[key]; ok && old != value {
-			c.errorf(CodeBodiesConflict, file, line, "keep one setting", "%s is set to %s here and to %s elsewhere", key, value, old)
-			return
-		}
-		said[key] = value
-	}
+// bodies finds two settings of one target that differ: among all the user's files, and within one bundled file. Two
+// bundled files may differ: the body is then read (Layered.layerBodies).
+func (c *checker) bodies(set *Set) {
+	user := map[string]string{}
 	for _, m := range set.Models {
-		if bundled[m.File] {
-			continue
+		said := user
+		if m.Bundled {
+			said = map[string]string{}
+		}
+		say := func(line int, key, value string) {
+			if old, ok := said[key]; ok && old != value {
+				c.errorf(CodeBodiesConflict, m.File, line, "keep one setting", "%s is set to %s here and to %s elsewhere", key, value, old)
+				return
+			}
+			said[key] = value
 		}
 		if m.Module != "" && m.Bodies.Default != "" {
-			say(m.File, m.Bodies.Line, m.Language+" module "+m.Module, m.Bodies.Default)
+			say(m.Bodies.Line, m.Language+" module "+m.Module, m.Bodies.Default)
 		}
 		for _, t := range m.Bodies.ReadAnyway {
-			say(m.File, t.Line, m.Language+" "+t.Function+t.Type, "read")
+			say(t.Line, m.Language+" "+t.Function+t.Type, BodiesRead)
 		}
 		for _, t := range m.Bodies.ReplacedByRows {
-			say(m.File, t.Line, m.Language+" "+t.Function+t.Type, "replaced_by_rows")
+			say(t.Line, m.Language+" "+t.Function+t.Type, BodiesReplaced)
 		}
 	}
 }
