@@ -486,6 +486,15 @@ func (s *state) freeElemSegs() int {
 // (the pipeline of the programs of rivus-bench) is found only through the cut cell, and is lost when the path is kept
 // (match_caveat falls to uncertain_miss).
 func (s *state) trunc(p string, k int) (string, bool) {
+	r, cut := s.truncAt(p, k)
+	if cut && dropsCapStep(p, r) {
+		s.capDepthCut = true
+	}
+	return r, cut
+}
+
+// truncAt is trunc without the record of what the cut drops.
+func (s *state) truncAt(p string, k int) (string, bool) {
 	if s.dartDeep() && !strings.Contains(p, "/cap:") {
 		return dartTrunc(p, k+1, maxElemSegs)
 	}

@@ -328,6 +328,8 @@ type Engine struct {
 	// capMerged lists the functions among them where such a merge took in the part of a captured value, whose flows
 	// can be lost by it.
 	capMerged map[*sg.Func]bool
+	// capDepthCut lists the functions in which a cut at the depth dropped a step of a captured value.
+	capDepthCut map[*sg.Func]bool
 	// aliasCut, mirrorCut and ptrCut are the functions where a limit left flows out (limitcuts.go).
 	aliasCut, mirrorCut, ptrCut map[*sg.Func]bool
 	// coarse are the dependency functions that are solved at depth 0 (coarse.go), coarseList the components they are in.

@@ -15,21 +15,21 @@ func TestPathTruncCountsTheCapStepsItKeeps(t *testing.T) {
 		{"/a/b/c/d", "/a/b/c", true},
 		// the /cap: steps do not count
 		{"/cap:h:0/a/b/c", "/cap:h:0/a/b/c", false},
-		{"/cap:h/cap:h:0/a/b/c", "/cap:h/cap:h:0/a/b/c", false},
+		{"/cap:h/cap:h:0/a/b/c", "/cap:h/cap:h:0/a", true},
 		{"/a/b/c/cap:h:0", "/a/b/c/cap:h:0", false},
-		{"/a/cap:h:0/b/c/d", "/a/cap:h:0/b/c", true},
+		{"/a/cap:h:0/b/c/d", "/a/cap:h:0/b", true},
 		// a /cap: step below the k-th step does not keep /d (it did: "/a/b/c/d", of 4 steps that count)
 		{"/a/b/c/d/cap:h:0", "/a/b/c", true},
 		{"/a/b/c/d/cap:h/cap:h:0", "/a/b/c", true},
-		// only maxCapSegs of them do not count: the third one counts as a step
-		{"/cap:x/cap:y/cap:z/a/b", "/cap:x/cap:y/cap:z/a/b", false},
+		// only maxCapSegs of them do not count: the next one counts as a step
+		{"/cap:x/cap:y/cap:z/a/b", "/cap:x/cap:y/cap:z", true},
 		// the "*" and "[]" steps do not count, up to maxElemSegs of them
 		{"/files/*/[]/Content", "/files/*/[]/Content", false},
 		{"/in/*/[]/a/b", "/in/*/[]/a/b", false},
 		{"/in/*/[]/a/b/c", "/in/*/[]/a/b", true},
 		{"/*/*/*/*/a/b/c/d", "/*/*/*/*/a/b", true},
 		{"/*/*/*/*/*/a/b", "/*/*/*/*/*/a", true},
-		{"/cap:h:0/*/[]/a/b/c/d", "/cap:h:0/*/[]/a/b/c", true},
+		{"/cap:h:0/*/[]/a/b/c/d", "/cap:h:0/*/[]/a/b", true},
 		// more than k+maxCapSegs steps: cut at k, as before
 		{"/cap:h/cap:h:0/a/b/c/d", "/cap:h/cap:h:0/a", true},
 	} {
@@ -67,7 +67,7 @@ func TestPathTruncCapStepsOfAPathWithElemSteps(t *testing.T) {
 	}{
 		{"/cap:a/cap:b/x/y/z/w", "/cap:a", 1},
 		{"/cap:a/cap:b/*/x/y/z/w", "/cap:a", 1},
-		{"/cap:a/cap:b/*/x/y", "/cap:a/cap:b/*/x/y", 2},
+		{"/cap:a/cap:b/*/x/y", "/cap:a/cap:b/*", 2},
 	} {
 		if got, _ := pathTruncFree(tc.p, tc.k, maxElemSegs); got != tc.want {
 			t.Errorf("pathTruncFree(%q, %d) = %q, want %q", tc.p, tc.k, got, tc.want)

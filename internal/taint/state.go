@@ -270,8 +270,10 @@ type state struct {
 	// capMerged: a widening merged a part that was below a captured value into the whole of a parameter. The whole
 	// does not carry what was captured, so flows can be lost by it, not only added.
 	capMerged bool
-	adds      int
-	exceeded  bool
+	// capDepthCut: a cut at the depth dropped a step of a captured value (capdepthcut.go).
+	capDepthCut bool
+	adds        int
+	exceeded    bool
 	// exceededBy says which limit stopped the analysis (degBudget, degFuncTimeout, degRunTimeout)
 	exceededBy uint8
 	// limit is when the clock stops this analysis (timeLimit says which one), looked at by outOfTime from inside one

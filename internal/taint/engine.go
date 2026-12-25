@@ -48,6 +48,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		guardLimit:      map[*sg.Func]bool{},
 		coarsened:       map[*sg.Func]string{},
 		capMerged:       map[*sg.Func]bool{},
+		capDepthCut:     map[*sg.Func]bool{},
 		aliasCut:        map[*sg.Func]bool{},
 		mirrorCut:       map[*sg.Func]bool{},
 		ptrCut:          map[*sg.Func]bool{},
@@ -451,6 +452,9 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	}
 	if s.capMerged {
 		e.noteCapMerged(fn)
+	}
+	if s.capDepthCut {
+		e.noteCapDepthCut(fn)
 	}
 	if e.opts.SlowFunc != nil {
 		if d := time.Since(began); d > e.opts.SlowThreshold {
