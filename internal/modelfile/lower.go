@@ -16,16 +16,17 @@ import (
 // take it as they take a rule file. It has the rows whose base row is in the file, with what the extend rows of any file
 // add to them, so the files that are chosen can be turned one at a time.
 //
-// Where values come from, how they move, what checks them, which bodies are read, what the file was compared with and
-// its facts (lower_facts.go) are carried over. Left out: used_as, which is what rules are about; signature, record_only
-// and how the file was compared, which the analysis does not read. Any other key or value that the rule set cannot say is an error with a
-// line of the file.
+// Where values come from, how they move, what checks them, which bodies are read, what the file was compared with, its
+// facts (lower_facts.go) and the uses that a rule of the layered files is about (lower_sinks.go; UnruledUses has the
+// others) are carried over. Left out: signature, record_only and how the file was compared, which the analysis does not
+// read. Any other key or value that the rule set cannot say is an error with a line of a file.
 func (l *Layered) RuleSet(file string) (*model.RuleSet, error) {
 	m := l.models[file]
 	if m == nil {
 		return nil, fmt.Errorf("modelfile: %s is not a loaded model file", printable(file))
 	}
 	lw := &lowering{l: l, m: m, rs: model.RuleSet{Name: m.Name}}
+	lw.refuseRules()
 	for _, row := range l.Rows {
 		if row.Language == m.Language && row.Parts[0].File == file {
 			lw.row(row)
@@ -54,6 +55,8 @@ type lowering struct {
 	m    *Model
 	rs   model.RuleSet
 	errs Errors
+
+	pairs map[ruledBy]accepted // the sources of the pairs that a use has asked for
 }
 
 // no records a key that the rule set cannot say.
@@ -129,6 +132,7 @@ func (lw *lowering) row(row *Row) {
 			none = &row.Parts[i]
 		}
 	}
+	lw.sinks(row)
 	if row.Type {
 		lw.typeSources(row)
 		return

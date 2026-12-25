@@ -184,6 +184,7 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 					san.Drops = lw.everyOrigin()
 				}
 				san.Neutralises = &[]string{} // which rules it hides from is for the rules to say
+				lw.neutralise(&san, c.part.Ref)
 			}
 			lw.rs.Sanitizers = append(lw.rs.Sanitizers, san)
 		}
