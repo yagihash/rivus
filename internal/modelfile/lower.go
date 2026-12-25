@@ -159,7 +159,7 @@ func (lw *lowering) row(row *Row) {
 
 // sourceLabel is the current name of a label of value_from, "" where it has none.
 func (lw *lowering) sourceLabel(s said[SourceUse]) string {
-	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "As", "Store", "line")
+	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "As", "Store", "WithParamType", "ExcludeMethods", "MarkerCall", "line")
 	if s.v.Store != nil {
 		lw.no(s.part.Ref, "value_from.store", "data stores are not tracked by place")
 		return ""
@@ -176,21 +176,38 @@ func valueFrom(e Effects) []SourceUse { return e.ValueFrom }
 func (lw *lowering) typeSources(row *Row) {
 	var labels []string
 	var first RowPart
+	var subtypes []*model.Source // one rule for each way of picking the methods
+	byWay := map[string]*model.Source{}
 	for _, s := range gather(row.Parts, valueFrom) {
 		name := lw.sourceLabel(s)
 		switch {
 		case name == "":
-			continue
-		case s.v.As != "parameter" || s.v.At != nil:
+		case s.v.At != nil:
+			lw.no(s.part.Ref, "value_from.at", "a type gives values as parameters, not at a position")
+		case s.v.As == "parameter":
+			if len(labels) == 0 {
+				first = s.part
+			}
+			labels = append(labels, name)
+		case s.v.As == "subtype_parameter":
+			way := canonical([]any{s.v.WithParamType, s.v.ExcludeMethods, s.v.MarkerCall})
+			src := byWay[way]
+			if src == nil {
+				src = &model.Source{Provenance: lw.origin(s.part), Kind: model.KindParam, Extends: row.Name,
+					WithParamType: s.v.WithParamType, ExcludeMethods: s.v.ExcludeMethods, MarkerCall: s.v.MarkerCall}
+				byWay[way] = src
+				subtypes = append(subtypes, src)
+			}
+			src.Labels = sortedSet(append(src.Labels, name))
+		default:
 			lw.no(s.part.Ref, "value_from.as", "a type gives values only as a parameter")
-			continue
-		case len(labels) == 0:
-			first = s.part
 		}
-		labels = append(labels, name)
 	}
 	if len(labels) > 0 {
 		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(first), Kind: model.KindParamType, Type: row.Name, Labels: sortedSet(labels)})
+	}
+	for _, src := range subtypes {
+		lw.rs.Sources = append(lw.rs.Sources, *src)
 	}
 }
 

@@ -50,7 +50,9 @@ type Elem struct {
 	label  strID // Real: the label name
 	origin strID // Real: ID of the source site that introduced it
 	path   strID // Param: access path inside the parameter object
-	mods   strID // Param: sanitizer operations applied since (see applyMods)
+	// mods is, for a Param element, the checkID of the sanitizer operations applied since; for a Real element, the label it had before a sanitizer with neutralises replaced it (0: none did, or another sanitizer
+	// replaced that one's label after it). See sanitize.
+	mods strID
 }
 
 // Label is, for a Real element, the label name.
@@ -62,8 +64,23 @@ func (e Elem) Origin() string { return e.origin.str() }
 // Path is, for a Param element, the access path inside the parameter object.
 func (e Elem) Path() string { return e.path.str() }
 
-// Mods is, for a Param element, the sanitizer operations applied since.
-func (e Elem) Mods() string { return e.mods.str() }
+// Mods is, for a Param element, the pair of the sanitizer operations applied since (see checkPair), as a text.
+func (e Elem) Mods() string {
+	if e.Kind != Param {
+		return ""
+	}
+	return e.mods.str()
+}
+
+func (e Elem) checks() checkID {
+	if e.Kind != Param {
+		return 0
+	}
+	return e.mods
+}
+
+// markedFrom is, for a Real element, the label it was marked from.
+func (e Elem) markedFrom() string { return e.mods.str() }
 
 // WithPath is the element with another path.
 func (e Elem) WithPath(p string) Elem { e.path = intern(p); return e }
@@ -90,8 +107,8 @@ func (e Elem) WithBare() Elem {
 	return e
 }
 
-// WithMods is the element with other sanitizer operations.
-func (e Elem) WithMods(m string) Elem { e.mods = intern(m); return e }
+// withChecks is the Param element with other sanitizer operations.
+func (e Elem) withChecks(c checkID) Elem { e.mods = c; return e }
 
 // RealElem makes a concrete label that came from a source site.
 func RealElem(label, origin string) Elem {
@@ -144,7 +161,7 @@ func lessElem(a, b Elem) bool {
 		}
 	}
 	if a.mods != b.mods {
-		if x, y := a.Mods(), b.Mods(); x != y {
+		if x, y := a.mods.str(), b.mods.str(); x != y {
 			return x < y
 		}
 	}
@@ -171,130 +188,29 @@ func (e Elem) String() string {
 	if e.bare {
 		c += "#b"
 	}
-	return "param" + strconv.Itoa(int(e.Param)) + e.Path() + "[" + e.Mods() + "]" + c
+	return "param" + strconv.Itoa(int(e.Param)) + e.Path() + "[" + checkText(e.checks()) + "]" + c
 }
 
 // --- sanitizer operations ---
 
-// op is "drop these labels, and where something was dropped attach these".
-type op struct {
-	drops []string
-	adds  []string
-	// scoped: the sanitizer has neutralises. A value that went through another scoped sanitizer before has the
-	// label that one gave, and this one adds its own to it (chained sanitizers: each neutralises its own categories).
-	scoped bool
-}
-
-func (o op) drops1(label string) bool {
-	for _, d := range o.drops {
-		if d == "*" || d == label {
-			return true
-		}
-	}
-	return false
-}
-
-func encodeOp(o op) string {
-	e := strings.Join(o.drops, ",") + "+" + strings.Join(o.adds, ",")
-	if o.scoped {
-		e += "+s"
-	}
-	return e
-}
-
-func decodeOps(mods string) []op {
-	if mods == "" {
-		return nil
-	}
-	var out []op
-	for _, part := range strings.Split(mods, ";") {
-		d, rest, _ := strings.Cut(part, "+")
-		a, flag, _ := strings.Cut(rest, "+")
-		var o op
-		o.scoped = flag == "s"
-		if d != "" {
-			o.drops = strings.Split(d, ",")
-		}
-		if a != "" {
-			o.adds = strings.Split(a, ",")
-		}
-		out = append(out, o)
-	}
-	return out
-}
-
-// maxOps bounds the sanitizer operations remembered by a symbolic element.
-// Beyond it the operations are forgotten, which can only keep more taint:
-// the safe direction. Without a bound a sanitizer in a loop would create a
-// new element in every iteration.
-const maxOps = 4
-
-func joinMods(a, b string) string {
-	switch {
-	case a == "":
-		return capMods(b)
-	case b == "":
-		return a
-	}
-	for _, o := range strings.Split(b, ";") {
-		if a == o || strings.HasSuffix(a, ";"+o) {
-			continue // applying the same operation twice changes nothing
-		}
-		if strings.Count(a, ";") >= maxOps-1 {
-			break
-		}
-		a = a + ";" + o
-	}
-	return a
-}
-
-func capMods(m string) string {
-	if strings.Count(m, ";") < maxOps {
-		return m
-	}
-	parts := strings.Split(m, ";")
-	if len(parts) > maxOps {
-		parts = parts[:maxOps]
-	}
-	return strings.Join(parts, ";")
-}
-
 // sanitize applies a sanitizer to the elements: concrete labels are dropped
 // (and replaced by the added ones), symbolic ones remember the operation so
 // that it can be applied once the caller's actual labels are known.
+//
+// A sanitizer that drops a label and adds none, and has no neutralises, hides the value also when the label it
+// drops is the one the value was marked from: it goes through, whatever marks other sanitizers gave the value.
 func sanitize(in []Elem, o op, rules *model.Rules) []Elem {
 	var out []Elem
 	for _, e := range in {
 		if e.Kind == Param {
-			e = e.WithMods(joinMods(e.Mods(), encodeOp(o)))
-			out = append(out, e)
+			out = append(out, e.withChecks(thenCheck(e.checks(), checkOfOp(o, rules), rules)))
 			continue
 		}
-		if !o.drops1(e.Label()) {
-			if o.scoped && rules.ChainsOnto(e.Label(), o.drops) {
-				for _, a := range o.adds {
-					out = append(out, RealElem(rules.ChainLabel(e.Label(), a), e.Origin()).WithChar(e.char))
-				}
-				continue
-			}
-			out = append(out, e)
-			continue
-		}
-		for _, a := range o.adds {
-			out = append(out, RealElem(a, e.Origin()).WithChar(e.char))
+		for _, x := range o.step(labelState{e.Label(), e.markedFrom()}, rules) {
+			out = append(out, x.elem(e))
 		}
 	}
 	return out
-}
-
-// applyMods applies the recorded operations of a symbolic element to a
-// concrete element of the caller.
-func applyMods(actual Elem, mods string, rules *model.Rules) []Elem {
-	cur := []Elem{actual}
-	for _, o := range decodeOps(mods) {
-		cur = sanitize(cur, o, rules)
-	}
-	return cur
 }
 
 // --- access paths ---

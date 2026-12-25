@@ -77,11 +77,7 @@ func describe(oe OutElem) string {
 	case by != "":
 		return "sanitized by " + by
 	case oe.E.Kind == Param && oe.E.Mods() != "":
-		var drops []string
-		for _, o := range decodeOps(oe.E.Mods()) {
-			drops = append(drops, o.drops...)
-		}
-		return "labels dropped: " + strings.Join(drops, ", ")
+		return "labels dropped: " + strings.Join(checkDrops(oe.E.checks()), ", ")
 	case oe.E.Kind == Param:
 		return "tainted (passthrough)"
 	}
