@@ -85,6 +85,8 @@ type Options struct {
 	// elements first leave their function is printed to stderr. Neither changes the findings.
 	PassStats    bool
 	TraceElement string
+	// FuncCosts puts into Result.FuncCosts what each function cost; nothing else differs.
+	FuncCosts bool
 	// PassStatsTop is how many packages packages_top lists (0: all of them), and PassStatsSort is what they are
 	// ordered by: "reanalyses" (the default), "time", "functions" or "elems"; equal values go by name.
 	PassStatsTop  int

@@ -48,6 +48,8 @@ type analyzeOpts struct {
 	memProf   string
 	// the diagnostics
 	passStats bool
+	// heavy, set by "models heavy", takes the costs of the functions of every analysis of the run (taint.Options.FuncCosts)
+	heavy *heavyRun
 	// flowStops is taint.Options.FlowStops: set by the command that reports it ("models coverage"), no flag of its own
 	flowStops     bool
 	passStatsTop  int
