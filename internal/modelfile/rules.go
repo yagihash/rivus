@@ -9,9 +9,10 @@ import (
 
 // RuleFile is one rule file.
 type RuleFile struct {
-	File  string
-	Name  string // rule_set, of a bundled file
-	Rules []RuleEntry
+	File    string
+	Bundled bool
+	Name    string // rule_set, of a bundled file
+	Rules   []RuleEntry
 }
 
 // RuleEntry is one item of `rules`: *Rule, *ExtendRule or *CancelRule.
@@ -75,7 +76,7 @@ type RuleUse struct {
 }
 
 func (r *reader) rules(o *object) *RuleFile {
-	f := &RuleFile{File: r.file}
+	f := &RuleFile{File: r.file, Bundled: r.bundled}
 	if v := r.sideKey(o, "rule_set", true); v != nil {
 		f.Name, _ = r.str(v, "rule_set")
 	}

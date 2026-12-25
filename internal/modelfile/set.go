@@ -24,11 +24,23 @@ func (r *reader) ref(n *yaml.Node, name string, role Role, prefix bool) {
 }
 
 // checker makes the checks that need every file. It only asks whether a target is there and whether two things clash:
-// it applies nothing.
+// it applies nothing. Set.Layer words with it the clashes that show only once flags leave items out.
 type checker struct{ errs Errors }
 
 func (c *checker) errorf(code Code, file string, line int, fix, format string, args ...any) {
 	c.errs = append(c.errs, &Error{Code: code, File: file, Line: line, What: fmt.Sprintf(format, args...), Fix: fix})
+}
+
+func (c *checker) movesConflict(file string, line int) {
+	c.errorf(CodeMovesConflict, file, line, "cancel the row and write it whole", "`moves: none` and flows are both said about one function")
+}
+
+func (c *checker) duplicateRule(file string, line int, id string) {
+	c.errorf(CodeDuplicateRule, file, line, "extend the rule, or cancel it and write it whole", "there is another rule %q", id)
+}
+
+func (c *checker) duplicatePair(file string, line int, rule, pair string) {
+	c.errorf(CodeDuplicatePair, file, line, "name the pair differently, or add to it with `to_pair`", "rule %q already has a pair %q", rule, pair)
 }
 
 func check(set *Set, readers []*reader) Errors {
@@ -116,15 +128,21 @@ func (c *checker) rows(set *Set, bundled map[string]bool) {
 	moves := func(s *rowState, m Moves, file string) {
 		s.none, s.flows = s.none || m.None, s.flows || len(m.Flows) > 0
 		if s.none && s.flows && (m.None || len(m.Flows) > 0) {
-			c.errorf(CodeMovesConflict, file, m.Line, "cancel the row and write it whole", "`moves: none` and flows are both said about one function")
+			c.movesConflict(file, m.Line)
 		}
 	}
-	// A cancelled bundled row is gone before the rows are put together: what it said of moves clashes with nothing.
-	cancelled := map[rowKey]bool{}
+	// A bundled row that is cancelled, or replaced by the user's row, is gone before the rows are put together: what it
+	// said of moves clashes with nothing.
+	gone := map[rowKey]bool{}
 	for _, m := range set.Models {
 		for _, e := range m.Entries {
-			if e, ok := e.(*CancelRow); ok {
-				cancelled[rowKey{m.Language, e.Target}] = true
+			switch e := e.(type) {
+			case *CancelRow:
+				gone[rowKey{m.Language, e.Target}] = true
+			case *FunctionRow:
+				if !bundled[m.File] {
+					gone[rowKey{m.Language, e.Function}] = true
+				}
 			}
 		}
 	}
@@ -152,7 +170,7 @@ func (c *checker) rows(set *Set, bundled map[string]bool) {
 			s := at(rowKey{m.Language, name})
 			s.found = true
 			s.userRow = s.userRow || !bundled[m.File]
-			if !bundled[m.File] || !cancelled[rowKey{m.Language, name}] {
+			if !bundled[m.File] || !gone[rowKey{m.Language, name}] {
 				moves(s, mv, m.File)
 			}
 		}
@@ -209,7 +227,7 @@ func (c *checker) rules(set *Set, bundled map[string]bool) {
 					continue
 				}
 				if _, ok := rules[r.ID]; ok && (user[r.ID] || side || !cancelled[r.ID]) {
-					c.errorf(CodeDuplicateRule, f.File, r.Line, "extend the rule, or cancel it and write it whole", "there is another rule %q", r.ID)
+					c.duplicateRule(f.File, r.Line, r.ID)
 					continue
 				}
 				rules[r.ID], user[r.ID] = r, !side
@@ -220,7 +238,7 @@ func (c *checker) rules(set *Set, bundled map[string]bool) {
 	addPairs := func(id, file string, ps []Pair) {
 		for _, p := range ps {
 			if pairs[id][p.Name] {
-				c.errorf(CodeDuplicatePair, file, p.Line, "name the pair differently, or add to it with `to_pair`", "rule %q already has a pair %q", id, p.Name)
+				c.duplicatePair(file, p.Line, id, p.Name)
 				continue
 			}
 			pairs[id][p.Name] = true

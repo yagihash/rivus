@@ -14,6 +14,7 @@ import (
 // Model is one model file.
 type Model struct {
 	File     string
+	Bundled  bool
 	Name     string
 	Language string // go, dart or rust
 	Module   string // library.module
@@ -180,7 +181,7 @@ type Provenance struct {
 var languages = []string{"go", "dart", "rust"}
 
 func (r *reader) model(o *object) *Model {
-	m := &Model{File: r.file, Labels: map[Role][]Label{}}
+	m := &Model{File: r.file, Bundled: r.bundled, Labels: map[Role][]Label{}}
 	m.Name, _ = o.needText("model")
 	m.Language = r.oneOf(o.need("language"), "language", languages...)
 	if v := o.get("library"); v != nil {

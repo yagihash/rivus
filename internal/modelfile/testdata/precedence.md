@@ -1,0 +1,60 @@
+# Which file wins
+
+"Bundled" files ship with rivus. "Your" files are .rivus/rules/ and -rules.
+A *row* is one entry for one function (or type, field, variable) in a model, or one rule.
+`bodies` settings are not part of a row: replacing a row does not change them.
+Order of loading never changes the result.
+A flag that leaves a file or a row out can bring together two items that a `cancel` or a row of yours kept apart:
+that is the same error as without the flag. An `extend` whose target or pair only a flag took away is unused, not an error.
+
+## Outcomes
+
+| # | Situation | Outcome | Test |
+|---|---|---|---|
+| P01 | You write a row for something no bundled file has | added | add-new |
+| P02 | You write a function row that a bundled file also has | your-row-whole; warns if a bundled fact is dropped | override-row |
+| P03 | `cancel` a bundled function row or rule | removed | cancel |
+| P04 | `cancel` it and write your own | your-row-whole; no warning | cancel-and-write |
+| P05 | `cancel` something that does not exist | error E-no-cancel-target | cancel-missing |
+| P06 | The same target is cancelled twice | removed (once) | cancel-twice |
+| P07 | Two rules with the same id | error E-duplicate-rule | rule-dup |
+| P08 | Two of your files have a row for the same function | error E-duplicate-row | row-dup |
+| P09 | `extend` a rule | union | extend-rule |
+| P10 | `extend` a function row | union | extend-row |
+| P11 | `extend` something no file has | error E-no-extend-target | extend-missing |
+| P12 | `extend` a row of a bundled library the program does not use | unused: target-not-loaded | extend-unloaded |
+| P13 | `extend` a row that a flag left out | unused: excluded-by-flag | extend-excluded |
+| P14 | Several `extend`s of one target | union of all | extend-many |
+| P15 | `extend` adds what is already there | listed: redundant | extend-redundant |
+| P16 | `cancel` a target and `extend` it, with no row of your own | error E-extend-cancelled | cancel-extend |
+| P17 | `cancel`, your own row, and `extend` | extend applies to your row | cancel-write-extend |
+| P18 | `extend` a row you replaced without `cancel` | extend applies to your row | override-extend |
+| P19 | Your `bodies` setting and a bundled one differ | yours | bodies-user |
+| P20 | A flag and any `bodies` setting differ | the flag | bodies-flag |
+| P21 | Two of your files set different `bodies` for one target | error E-bodies-conflict | bodies-conflict |
+| P22 | The function matches (name and signature), version outside the checked range | row used; warns out-of-range | version-out |
+| P23 | The signature does not match | package bodies read; warns signature-mismatch | sig-mismatch |
+| P24 | A replaced package has an exported function with no row | package bodies read; matching rows still used; warns no-row | row-missing |
+| P25 | No row and the body cannot be read, or a flag says not to read it | assumed to pass; note unmodeled_library_call | unreadable |
+| P26 | A rule does not name a reserved check | the check still hides (`url.host_fixed`: URL uses only) | reserved-default |
+| P27 | A rule names it in `also_report_when_checked` | reported; says number tracking is on | reserved-opt-out |
+| P28 | One label declared twice for the same role / for two roles | accepted / error E-label-role-conflict | label-dup |
+| P29 | A row or rule of yours matched nothing | listed: unused | unused |
+| P30 | One flow matches two rules | two findings, one flow number | two-rules |
+
+## Extending
+
+The same holds for rules and for model rows.
+
+- `extend: <id or function>` with `add: {...}` only adds. To remove or change something, such as to narrow a condition,
+  `cancel` the target and write it whole.
+- `cancel` applies first, then your row replaces the bundled one, then every `extend` is added. The result of several
+  `extend`s is their union.
+- Uses with the same label and position and different conditions stand together: the value is used so when any one holds.
+- An `extend` cannot be extended, and `extend` does not change `bodies`.
+
+## What the output lists
+
+Files loaded; overridden rows (with the facts dropped); cancelled rows; extended rows;
+unused rows of yours (with why); packages whose bodies were read instead of rows; rows used
+outside their checked versions; checks that hide findings, per rule (written or default).
