@@ -181,7 +181,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	opts.PassStatsTop = o.passStatsTop
 	opts.PassStatsSort = o.passStatsSort
 	opts.FlowStops = o.flowStops
-	opts.FuncCosts = o.heavy != nil
+	opts.FuncCosts = o.funcCosts
 	opts.TraceElement = o.traceElement
 	opts.SCCCoarsenN = o.sccCoarsen
 	if o.verbose {
@@ -322,13 +322,13 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 			f.Close()
 		}
 	}
-	if o.heavy != nil {
-		o.heavy.add(res, rules)
-	}
 	var excluded []report.CategoryExcluded
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)
 	rep = report.Build(packages, l.loadErrors(), st, res, rules)
 	rep.FlowStopsMeasured = o.flowStops
+	if o.funcCosts {
+		rep.Costed = report.CostedOf(res, rules)
+	}
 	rep.Summary.CategoriesExcluded = excluded
 	rep.Summary.UnmatchedRules = unmatched
 	noteBodiesReplaced(o.packSummary, replaced.packages, replaced.types)
