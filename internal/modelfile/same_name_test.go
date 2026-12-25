@@ -14,7 +14,9 @@ func TestFilesOfOneName(t *testing.T) {
 		ownModel = userHead + "entries:\n- function: a.G\n  moves: [{from: arg0, to: result0}]\n"
 	)
 	rule := func(id string) string {
-		return "rules:\n- rule: " + id + "\n  pairs: [{pair: input, value_from: [{label: http.request}], used_as: [{label: sql.statement}]}]\n"
+		// The function that the rule names gives the rule file sinks of its own.
+		return "rules:\n- rule: " + id + "\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, " +
+			"used_as: [{label: sql.statement}, {function: a." + id + ", at: arg0}]}]\n"
 	}
 	bundled, own := FileID{"m.yaml", true}, FileID{"m.yaml", false}
 	bundledRules, ownRules := FileID{"r.yaml", true}, FileID{"r.yaml", false}
@@ -84,6 +86,18 @@ func TestFilesOfOneName(t *testing.T) {
 			}
 			if len(rs.Propagators) != 1 || rs.Propagators[0].Symbol != function {
 				t.Errorf("without %v: rule set of %+v = %+v", c.out, file, rs.Propagators)
+			}
+		}
+		for file, function := range map[FileID]string{bundledRules: "a.sql", ownRules: "a.xss"} {
+			if slices.Contains(c.out, file) {
+				continue
+			}
+			rs, err := l.RuleSet(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rs.Sinks) != 1 || rs.Sinks[0].Symbol != function {
+				t.Errorf("without %v: rule set of %+v = %+v", c.out, file, rs.Sinks)
 			}
 		}
 	}
