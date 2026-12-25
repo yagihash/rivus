@@ -9,7 +9,9 @@
 // parameters does not count, and a typedef and the type it stands for are the
 // same. A type is written by its name alone, without the library that declares
 // it: a package moves a class between its src/ libraries without changing what
-// its users see. A getter is "T Function()", a setter "void Function(T)" and a
+// its users see. A generic type or typedef written without type arguments is the
+// one filled with its bounds, as Dart reads it: "Box" is "Box<num>" for a
+// "Box<T extends num>", and "List" is "List<dynamic>". A getter is "T Function()", a setter "void Function(T)" and a
 // constructor "Type Function(...)". internal/sigcheck does the same for Go.
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
@@ -107,8 +109,12 @@ bool _matches(TypeAnnotation written, DartType t, Map<String, TypeParameterEleme
     final alias = t.alias;
     // a typedef of a nullable type has its "?" without one being written
     final ofNullable = alias != null && alias.element.aliasedType.nullabilitySuffix == NullabilitySuffix.question;
-    if (alias != null && alias.element.name == name && (nullable == isNullable || ofNullable && isNullable) && _allMatch(args, alias.typeArguments, names)) {
-      return true;
+    if (alias != null && alias.element.name == name && (nullable == isNullable || ofNullable && isNullable)) {
+      final element = alias.element;
+      // no alias comes back for a typedef of its own parameter whose bound does
+      // not resolve
+      List<DartType>? filled() => element.library.typeSystem.instantiateTypeAliasToBounds(element: element, nullabilitySuffix: NullabilitySuffix.none).alias?.typeArguments;
+      if (_argumentsMatch(args, alias.typeArguments, filled, names)) return true;
     }
     if (t is DynamicType) return name == 'dynamic';
     if (t is VoidType) return name == 'void';
@@ -117,9 +123,9 @@ bool _matches(TypeAnnotation written, DartType t, Map<String, TypeParameterEleme
     if (names.containsKey(name)) return false;
     if (t is NeverType) return name == 'Never';
     if (t is! InterfaceType || t.element.name != name) return false;
-    // "List" is "List<dynamic>"
-    if (args.isEmpty) return t.typeArguments.every((a) => a is DynamicType);
-    return _allMatch(args, t.typeArguments, names);
+    final element = t.element;
+    List<DartType> filled() => element.library.typeSystem.instantiateInterfaceToBounds(element: element, nullabilitySuffix: NullabilitySuffix.none).typeArguments;
+    return _argumentsMatch(args, t.typeArguments, filled, names);
   }
   if (nullable != isNullable) return false;
   if (written is GenericFunctionType) return t is FunctionType && _functionMatches(written, t, names);
@@ -136,6 +142,19 @@ bool _matches(TypeAnnotation written, DartType t, Map<String, TypeParameterEleme
     });
   }
   return false;
+}
+
+/// Holds the type arguments that a row writes against those of a type. [filled]
+/// gives the arguments that Dart puts where none are written, or null when they
+/// cannot be told.
+bool _argumentsMatch(List<TypeAnnotation> written, List<DartType> types, List<DartType>? Function() filled, Map<String, TypeParameterElement> names) {
+  if (written.isNotEmpty) return _allMatch(written, types, names);
+  final bounds = filled();
+  if (bounds == null) return false;
+  for (var i = 0; i < types.length; i++) {
+    if (types[i] != bounds[i]) return false;
+  }
+  return true;
 }
 
 bool _allMatch(List<TypeAnnotation> written, List<DartType> types, Map<String, TypeParameterElement> names) {

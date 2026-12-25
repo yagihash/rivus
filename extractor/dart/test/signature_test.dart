@@ -11,6 +11,11 @@ import 'src/dep.dart';
 
 typedef Headers = Map<String, String>;
 typedef Name = String?;
+typedef Items<T extends num> = List<T>;
+class Bounded<T extends num> {}
+void bounded(Bounded a, Bounded<int> b, List<Bounded> c, Items d, Items<int> e) {}
+typedef Id<T extends Missing> = T;
+void unresolved(Id<int> a) {}
 
 class Client {
   Client({this.name = ''});
@@ -117,6 +122,17 @@ void main() {
     differs('Box.map', 'List<R> Function<R>(R Function(T))');
     differs('Box.map', 'List<R> Function<R extends int>(R Function(T))');
     differs('Box.map', 'List<num> Function(num Function(T))');
+  });
+
+  test('a generic name without type arguments is filled with the bounds', () {
+    matches('bounded', 'void Function(Bounded, Bounded<int>, List<Bounded>, Items, Items<int>)');
+    matches('bounded', 'void Function(Bounded<num>, Bounded<int>, List<Bounded<num>>, Items<num>, Items<int>)');
+    // a raw name is not any type argument
+    differs('bounded', 'void Function(Bounded, Bounded, List<Bounded>, Items, Items<int>)');
+    differs('bounded', 'void Function(Bounded, Bounded<int>, List<Bounded>, Items, Items)');
+    // a bound that does not resolve fills nothing
+    differs('unresolved', 'void Function(Id)');
+    matches('unresolved', 'void Function(Id<int>)');
   });
 
   test('records, dynamic and Never', () {
