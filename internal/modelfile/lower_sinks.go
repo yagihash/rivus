@@ -1,17 +1,23 @@
 package modelfile
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// The uses of a row become sinks where a rule is about them: the id of the rule is the category, the sources of its pair
-// are what the sink accepts, and the checks that a rule names are what the sanitizers neutralise. Only one rule and one
-// pair for a use, at a plain argument, can be said so far, and two rules cannot be about the same arguments of one
-// function.
+// The uses of a row become sinks where a rule is about them: the id of the rule is the category, the sources of its pairs
+// are what the sink accepts, and the checks that a rule names are what the sanitizers neutralise. A rule is about a use by
+// the label of the use, or by naming the function and the place; a function so named that no row is about gets its sinks
+// from the rule set of the rule file. Uses are at plain arguments.
+//
+// The analysis makes one site of the sinks of a call that are of one category, and one of the sinks of several categories
+// that are at the same arguments, and takes their sources together. So a rule has to take the same sources at every
+// argument of a function, and two rules at the same arguments have to take the same sources.
 //
 // The reserved checks are left to the analysis, which decides where they hide by itself (a fixed host only for the
 // categories ssrf and open_redirect, whatever uses the rule is about).
@@ -28,7 +34,7 @@ func (l *Layered) UnruledUses() []UnruledUse {
 	var out []UnruledUse
 	for _, row := range l.Rows {
 		for _, s := range gather(row.Parts, usedAs) {
-			if len(l.rulesOf(s.v.Label)) == 0 {
+			if len(l.rulesOf(s.v.Label)) == 0 && !l.named(row.Name, s.v.At) {
 				out = append(out, UnruledUse{row.ChangeTarget, s.part.Ref, s.v.Label, s.v.At.Text})
 			}
 		}
@@ -57,6 +63,37 @@ func (l *Layered) rulesOf(label string) []ruledBy {
 	return out
 }
 
+// namedUse is a use that a pair of a rule names by its function.
+type namedUse struct {
+	by       ruledBy
+	function string
+	at       Position
+	part     RowPart
+}
+
+// namedUses are the uses that the rules in use name by their function.
+func (l *Layered) namedUses() []namedUse {
+	var out []namedUse
+	for _, r := range l.Rules {
+		for i, p := range r.Pairs {
+			for _, u := range p.UsedAs {
+				if u.Function != "" {
+					out = append(out, namedUse{ruledBy{r, i}, u.Function, *u.At, p.named[canonical(u)]})
+				}
+			}
+		}
+	}
+	return out
+}
+
+// named says whether a rule names the place of the function, by itself or with every argument.
+func (l *Layered) named(function string, at Position) bool {
+	return slices.ContainsFunc(l.namedUses(), func(u namedUse) bool {
+		every := u.at.Base == BaseArgs && len(u.at.Steps) == 0 && at.Base == BaseArg
+		return u.function == function && (every || u.at.Base == at.Base && u.at.Index == at.Index) && slices.Equal(u.at.Steps, at.Steps)
+	})
+}
+
 // labelMatches says whether a name of a rule, which may end in `*`, stands for the label.
 func labelMatches(name, label string) bool {
 	if stem, ok := strings.CutSuffix(name, "*"); ok {
@@ -71,13 +108,6 @@ func (lw *lowering) refuseRules() {
 	for _, r := range lw.l.Rules {
 		if len(r.AlsoReport) > 0 {
 			lw.no(r.From[0], "also_report_when_checked", fmt.Sprintf("rule %q: the analysis cannot report past a reserved check yet", r.ID))
-		}
-		for _, p := range r.Pairs {
-			for _, u := range p.UsedAs {
-				if u.Function != "" {
-					lw.no(r.From[0], "used_as.function", fmt.Sprintf("rule %q: a use that a rule names by its function cannot be made yet", r.ID))
-				}
-			}
 		}
 		for _, c := range r.NotReported {
 			if strings.Contains(c, "/") {
@@ -167,70 +197,169 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 	return accepted{sortedSet(out), true}
 }
 
-// sinks are the used_as of a row that a rule is about: one sink for each rule.
+// ruledAt is a use of a function that a pair of a rule is about.
+type ruledAt struct {
+	by   ruledBy
+	at   Position
+	part RowPart
+}
+
+// sinks are the uses of a row that a rule is about, by its label or by naming the function.
 func (lw *lowering) sinks(row *Row) {
-	type sink struct {
-		model.Sink
-		every bool
-		at    Ref // the first use, where an error about the whole sink is
-	}
-	var order []*sink
-	byID := map[string]*sink{}
+	var uses []ruledAt
 	for _, s := range gather(row.Parts, usedAs) {
 		by := lw.l.rulesOf(s.v.Label)
 		if len(by) == 0 {
 			continue // UnruledUses lists it
 		}
-		if len(by) > 1 {
-			lw.no(s.part.Ref, "used_as", fmt.Sprintf("%s is a use of more than one rule or pair", s.v.Label))
-			continue
-		}
-		if row.Type {
-			lw.no(s.part.Ref, "used_as", "a type is not a use")
-			continue
-		}
 		lw.onlyKnown(s.part.Ref, s.v, "Label", "At")
-		at := s.v.At
-		if at.Base != BaseArg && at.Base != BaseArgs || len(at.Steps) > 0 {
-			lw.no(s.part.Ref, "used_as.at", "a use is at one argument (argN) or at all of them (args)")
+		for _, b := range by {
+			uses = append(uses, ruledAt{b, s.v.At, s.part})
+		}
+	}
+	for _, u := range lw.l.namedUses() {
+		if u.function == row.Name {
+			uses = append(uses, ruledAt{u.by, u.at, u.part})
+		}
+	}
+	if row.Type {
+		for _, u := range uses {
+			lw.no(u.part.Ref, "used_as", "a type is not a use")
+		}
+		return
+	}
+	for _, s := range lw.sinksOf(row.Name, uses) {
+		lw.rs.Sinks = append(lw.rs.Sinks, s.Sink)
+	}
+}
+
+// namedSinks are the sinks of the functions that rules name and no row is about. They are made from the uses of every
+// rule file, since the sources are taken together. All the sinks of a function are in the set of one file, so that
+// model.Merge keeps their order: the file of its first use, a user's before a bundled one.
+func (lw *lowering) namedSinks(file string) {
+	rows := map[string]bool{}
+	for _, row := range lw.l.Rows {
+		rows[row.Name] = true
+	}
+	uses := map[string][]ruledAt{}
+	for _, u := range lw.l.namedUses() {
+		if !rows[u.function] {
+			uses[u.function] = append(uses[u.function], ruledAt{u.by, u.at, u.part})
+		}
+	}
+	for _, function := range slices.Sorted(maps.Keys(uses)) {
+		of := uses[function]
+		home := of[max(0, slices.IndexFunc(of, func(u ruledAt) bool { return !u.part.Bundled }))].part
+		for _, s := range lw.sinksOf(function, of) {
+			if home.Ref.File != file {
+				continue
+			}
+			if s.from.Bundled && !home.Bundled && s.Origin == "" {
+				s.Origin = model.OriginBuiltin // the set of a user's file would mark it as the user's
+			}
+			lw.rs.Sinks = append(lw.rs.Sinks, s.Sink)
+		}
+	}
+}
+
+type madeSink struct {
+	model.Sink
+	from RowPart // whose provenance it has
+}
+
+// sinksOf makes one sink for each rule that the uses of a function are of.
+func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
+	const every = -1
+	type ofRule struct {
+		at     map[int]accepted // the sources at each argument that a use is at
+		from   RowPart
+		refuse bool
+	}
+	var ids []string
+	byID := map[string]*ofRule{}
+	for _, u := range uses {
+		i := every
+		switch {
+		case u.at.Base == BaseArg && len(u.at.Steps) == 0:
+			i = u.at.Index
+		case u.at.Base != BaseArgs || len(u.at.Steps) > 0:
+			lw.no(u.part.Ref, "used_as.at", "a use is at one argument (argN) or at all of them (args)")
 			continue
 		}
-		a := lw.accepts(by[0])
+		a := lw.accepts(u.by)
 		if !a.ok {
 			continue
 		}
-		id := by[0].rule.ID
+		id := u.by.rule.ID
 		x := byID[id]
 		if x == nil {
-			x = &sink{Sink: model.Sink{Provenance: lw.origin(s.part), Symbol: row.Name, Category: id, Accepts: a.labels}, at: s.part.Ref}
+			x = &ofRule{at: map[int]accepted{}, from: u.part}
 			byID[id] = x
-			order = append(order, x)
-		} else if !slices.Equal(x.Accepts, a.labels) {
-			// the analysis takes the sources of one category of a call together
-			lw.no(s.part.Ref, "used_as", fmt.Sprintf("rule %q takes different sources at two places of one function", id))
+			ids = append(ids, id)
+		} else if x.from.Bundled && !u.part.Bundled {
+			x.from = u.part
+		}
+		if old, ok := x.at[i]; ok {
+			a = lw.together(old, a)
+		}
+		x.at[i] = a
+	}
+	var out []madeSink
+	for _, id := range ids {
+		x := byID[id]
+		all, atEvery := x.at[every]
+		var args []int
+		for _, i := range slices.Sorted(maps.Keys(x.at)) {
+			switch {
+			case atEvery:
+				// every argument takes the sources of `args` and its own
+				x.refuse = x.refuse || !slices.Equal(lw.together(all, x.at[i]).labels, all.labels)
+			default:
+				x.refuse = x.refuse || len(args) > 0 && !slices.Equal(x.at[i].labels, x.at[args[0]].labels)
+				args = append(args, i)
+			}
+		}
+		if x.refuse {
+			lw.no(x.from.Ref, "used_as", fmt.Sprintf("rule %q takes different sources at two places of one function", id))
 			continue
 		}
-		if at.Base == BaseArgs {
-			x.every = true
-		} else if !slices.Contains(x.Args, at.Index) {
-			x.Args = append(x.Args, at.Index)
+		if !atEvery {
+			all = x.at[args[0]]
 		}
+		out = append(out, madeSink{model.Sink{Provenance: lw.origin(x.from), Symbol: function, Args: args, Category: id, Accepts: all.labels}, x.from})
 	}
-	for i, x := range order {
-		if x.every {
-			x.Args = nil
+	// Of the categories at the same arguments, the first one names the finding and decides whether it has the note of
+	// xss, so xss goes first.
+	rank := func(s madeSink) int {
+		if s.Category == "xss" {
+			return 0
 		}
-		slices.Sort(x.Args)
-		// the analysis makes one site of the sinks of a call that are at the same arguments, and reports the sources of
-		// each under the category of the first
-		for _, o := range order[:i] {
-			if slices.Equal(o.Args, x.Args) {
-				lw.no(x.at, "used_as", fmt.Sprintf("rules %q and %q are about the same arguments of one function, and the analysis cannot keep them apart yet", o.Category, x.Category))
+		return 1
+	}
+	slices.SortStableFunc(out, func(a, b madeSink) int { return cmp.Compare(rank(a), rank(b)) })
+	for i, x := range out {
+		for _, o := range out[:i] {
+			if slices.Equal(o.Args, x.Args) && !slices.Equal(o.Accepts, x.Accepts) {
+				lw.no(x.from.Ref, "used_as", fmt.Sprintf("rules %q and %q take different sources at the same arguments of one function, and the analysis cannot keep them apart yet", o.Category, x.Category))
 				break
 			}
 		}
-		lw.rs.Sinks = append(lw.rs.Sinks, x.Sink)
 	}
+	return out
+}
+
+// together are the sources of a and of b. When they are every source there is, that is every value, as of a pair that
+// picks all of them.
+func (lw *lowering) together(a, b accepted) accepted {
+	every := accepted{ok: true}
+	if a.labels == nil || b.labels == nil {
+		return every
+	}
+	labels := sortedSet(slices.Concat(a.labels, b.labels))
+	if slices.Equal(labels, lw.everyOrigin()) {
+		return every
+	}
+	return accepted{labels, true}
 }
 
 // neutralise writes on each sanitizer the rules that name its check.

@@ -2,6 +2,7 @@ package modelfile
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,6 +39,12 @@ func TestRuleSetOfAUse(t *testing.T) {
 			[]model.Sink{{Symbol: "a.F", Args: []int{0, 2}, Category: "sql"}}},
 		{"some sources", ruled(oneRule(allInput, sqlUse, ""), "used_as: [{label: sql.statement, at: arg0}]\n"),
 			[]model.Sink{{Symbol: "a.F", Args: []int{0}, Category: "sql", Accepts: []string{"user_input"}}}},
+		{"two rules at one argument", ruled(oneRule(everySource, sqlUse, "- rule: other\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n"),
+			"used_as: [{label: sql.statement, at: arg0}]\n"),
+			[]model.Sink{{Symbol: "a.F", Args: []int{0}, Category: "other"}, {Symbol: "a.F", Args: []int{0}, Category: "sql"}}},
+		{"xss first", ruled(oneRule(everySource, sqlUse, "- rule: ssrf\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n- rule: xss\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n"),
+			"used_as: [{label: sql.statement, at: arg0}]\n"),
+			[]model.Sink{{Symbol: "a.F", Args: []int{0}, Category: "xss"}, {Symbol: "a.F", Args: []int{0}, Category: "sql"}, {Symbol: "a.F", Args: []int{0}, Category: "ssrf"}}},
 		{"two rules at two arguments", ruled(oneRule(everySource, sqlUse, "- rule: path\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: file.path}]}]\n"),
 			"used_as: [{label: sql.statement, at: arg0}, {label: file.path, at: arg1}]\n"),
 			[]model.Sink{{Symbol: "a.F", Args: []int{0}, Category: "sql"}, {Symbol: "a.F", Args: []int{1}, Category: "path"}}},
@@ -68,16 +75,16 @@ func TestRuleSetOfAUse(t *testing.T) {
 func TestRuleSetRefusesAUse(t *testing.T) {
 	const use = "used_as: [{label: sql.statement, at: arg0}]\n"
 	plain := oneRule(everySource, sqlUse, "")
-	two := plain + "- rule: other\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n"
-	paths := plain + "- rule: path\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: file.path}]}]\n"
 	for _, c := range []struct {
 		name  string
 		files codeCase
 		key   string
 	}{
-		{"two rules at one argument", ruled(paths, "used_as: [{label: sql.statement, at: arg0}, {label: file.path, at: arg0}]\n"), "same arguments"},
-		{"two rules at every argument", ruled(paths, "used_as: [{label: sql.statement, at: args}, {label: file.path, at: args}]\n"), "same arguments"},
-		{"two rules", ruled(two, use), "more than one rule or pair"},
+		{"two rules that take different sources", ruled(plain+"- rule: other\n  pairs: [{pair: input, value_from: {any_except: [file.content]}, used_as: [{label: sql.*}]}]\n", use), "take different sources at the same"},
+		{"one rule that takes different sources at two places", codeCase{"bundled-rules.yaml", oneRule("{any_except: [file.content]}", sqlUse, ""),
+			"m.yaml", head + "entries:\n- function: a.F\n  " + use,
+			"r.yaml", "rules:\n- extend: sql\n  add:\n    pairs: [{pair: files, value_from: [{label: file.content}], used_as: [{function: a.F, at: arg1}]}]\n"}, "at two places"},
+		{"a function at a field", ruled(oneRule(everySource, "{function: a.F, at: arg0.Query}", ""), use), "used_as.at"},
 		{"the receiver", ruled(plain, "used_as: [{label: sql.statement, at: recv}]\n"), "used_as.at"},
 		{"a field", ruled(plain, "used_as: [{label: sql.statement, at: arg0.Query}]\n"), "used_as.at"},
 		{"a condition", ruled(plain, "used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: [string]}]}]\n"), "only_when"},
@@ -102,5 +109,68 @@ func TestUnruledUses(t *testing.T) {
 	got := l.UnruledUses()
 	if len(got) != 1 || got[0].Name != "a.F" || got[0].Label != "file.path" || got[0].At != "arg1" {
 		t.Errorf("got %+v", got)
+	}
+	// a rule that names the function is about the use too
+	l = layered(t, ruled(oneRule(everySource, "{function: a.F, at: args}", ""), "used_as: [{label: file.path, at: arg1}]\n"), Options{})
+	if got := l.UnruledUses(); got != nil {
+		t.Errorf("got %+v", got)
+	}
+}
+
+// A function that a rule names and no row is about is a use in the rule set of the rule file, once whatever files name it.
+func TestRuleSetOfANamedFunction(t *testing.T) {
+	files := codeCase{
+		"bundled-rules.yaml", oneRule("{any_except: [file.content]}", sqlUse, ""),
+		"r.yaml", "rules:\n- extend: sql\n  add:\n    to_pair:\n      input: {used_as: [{function: a.Raw, at: arg0}, {function: a.Raw, at: arg1}]}\n",
+		"m.yaml", head + "entries: []\n",
+	}
+	for file, want := range map[string][]model.Sink{
+		"bundled-rules.yaml": nil,
+		"m.yaml":             nil,
+		"r.yaml":             {{Symbol: "a.Raw", Args: []int{0, 1}, Category: "sql", Accepts: []string{"user_input"}}},
+	} {
+		rs, err := lower(t, files, file, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []model.Sink
+		for _, s := range rs.Sinks {
+			if s.Origin != model.OriginHuman {
+				t.Errorf("%s: origin %q", file, s.Origin)
+			}
+			s.Provenance = model.Provenance{}
+			got = append(got, s)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: got %+v, want %+v", file, got, want)
+		}
+	}
+}
+
+// The sinks of a function that rules of several files name keep their order when the sets are merged, xss first, and
+// each keeps the origin of its rule.
+func TestRuleSetOfAFunctionNamedByTwoFiles(t *testing.T) {
+	rule := func(id string) string {
+		return "- rule: " + id + "\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{function: a.Raw, at: arg0}]}]\n"
+	}
+	l := layered(t, codeCase{
+		"bundled-rules.yaml", "rules:\n" + rule("sql") + rule("ssrf"),
+		"r.yaml", "rules:\n" + rule("xss"),
+	}, Options{})
+	var sets []*model.RuleSet
+	for _, file := range []string{"bundled-rules.yaml", "r.yaml"} {
+		rs, err := l.RuleSet(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sets = append(sets, rs)
+	}
+	var got []string
+	for _, s := range model.Merge(sets...).Sinks["a.Raw"] {
+		got = append(got, s.Category+" "+s.Origin)
+	}
+	want := []string{"xss " + model.OriginHuman, "sql " + model.OriginBuiltin, "ssrf " + model.OriginBuiltin}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
