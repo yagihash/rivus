@@ -119,7 +119,7 @@ func sameTable(t *testing.T, files map[string]string, currentForm string) {
 		table := newRuleTable(rules, &sites.Result{Sites: found})
 		var out []string
 		for _, s := range found {
-			for _, label := range []string{"user_input", "file_content", "html_escaped", "json_escaped", "html_escaped&json_escaped"} {
+			for _, label := range []string{"user_input", "file_content", "a/queue.message", "html_escaped", "json_escaped", "html_escaped&json_escaped"} {
 				out = append(out, s.ID+" "+label+" "+strconv.FormatBool(table.finds(s.ID, label)))
 			}
 		}
@@ -206,6 +206,37 @@ func TestRuleTableOfRulesAndPairs(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			c.files["m.yaml"] = queryModel
 			sameTable(t, c.files, "ruleset: a/b\nsinks:\n"+c.sinks+fmt.Sprintf(escape, c.hides))
+		})
+	}
+}
+
+// A label that the user declares is a source like the bundled ones: a pair takes it if it picks it, by `any_except`, by
+// its name or by a prefix, and a pair that lists bundled labels only does not. The table answers as for the same rules
+// in one rule set.
+func TestRuleTableOfAUsersLabel(t *testing.T) {
+	const own = `labels: {value_from: [{name: a/queue.message, means: a message of the queue}]}
+`
+	const bundledOnly = `[{label: http.*}, {label: rpc.*}, {label: cli.*}, {label: archive.entry_name}, {label: vcs.*}, {label: validation.target}]`
+	const escape = `sanitizers:
+- {symbol: a.Escape, drops: [a/queue.message, user_input, file_content], adds: [html_escaped], neutralises: [%s], flows: [{from: arg0, to: result0}]}
+`
+	for _, c := range []struct {
+		name, from string
+		accepts    string
+	}{
+		{"all but one", `{any_except: [file.content]}`, "accepts: [a/queue.message, user_input]"},
+		{"all", `{any_except: [store.read]}`, ""},
+		{"by name", `[{label: a/queue.message}]`, "accepts: [a/queue.message]"},
+		{"by prefix", `[{label: a/queue.*}, {label: file.content}]`, "accepts: [a/queue.message, file_content]"},
+		{"bundled only", bundledOnly, "accepts: [user_input]"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sameTable(t, map[string]string{"m.yaml": own + queryModel, "r.yaml": `rules:
+- rule: sql_injection
+  pairs: [{pair: input, value_from: ` + c.from + `, used_as: [{label: sql.statement}]}]
+  not_reported_when_checked: [html.escaped]
+`},
+				"ruleset: a/b\nsinks:\n- {symbol: a.Query, args: [0], category: sql_injection, "+c.accepts+"}\n"+fmt.Sprintf(escape, "sql_injection"))
 		})
 	}
 }

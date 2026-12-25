@@ -148,26 +148,17 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 			return matches(s.Labels, label) || len(s.AnyExcept) > 0 && !matches(s.AnyExcept, label)
 		})
 	}
-	var named []string // by a selection, without a prefix
+	var named []string // by a selection
 	for _, s := range p.From {
-		for _, n := range s.Labels {
-			if strings.Contains(n, "/") {
-				return no("a user's source (%s) cannot be named by a rule yet", n)
-			}
-			named = append(named, n)
-		}
+		named = append(named, s.Labels...)
 	}
-	users := false
+	// every label that a source can give: the bundled ones and those that the model files declare
+	labels := slices.Clone(vocabulary[RoleSource])
 	for _, m := range lw.l.models {
-		for _, label := range m.Labels[RoleSource] {
-			users = true
-			if picks(label.Name) {
-				return no("a user's source (%s) cannot be named by a rule yet", label.Name)
-			}
-		}
+		labels = append(labels, m.Labels[RoleSource]...)
 	}
 	picked, missed := map[string]string{}, map[string]string{} // current name: a label of it
-	for _, label := range vocabulary[RoleSource] {
+	for _, label := range labels {
 		name, ok := currentName(RoleSource, label.Name)
 		switch {
 		case !ok:
@@ -191,7 +182,7 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 	switch {
 	case len(out) == 0:
 		return no("no source that the analysis has is picked")
-	case len(missed) == 0 && !users:
+	case len(missed) == 0:
 		return accepted{ok: true}
 	}
 	return accepted{sortedSet(out), true}
