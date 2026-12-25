@@ -38,6 +38,7 @@ func callSample(name, call string) pairSample {
 
 var pairSamples = []pairSample{
 	{name: "value_from", keys: "value_from: [{label: http.request.body, at: result0}]"},
+	{name: "value_from.as", keys: "value_from: [{label: http.request, at: arg0, as: parameter}]"},
 	{name: "value_from.store", keys: "value_from: [{label: store.read, at: result0, store: {name: db, key: {fixed: k}}}]", refused: true},
 	{name: "adds_check", needs: "moves: [{from: arg0, to: result0}]", keys: "adds_check: [{label: html.escaped, at: result0}]"},
 	{name: "adds_check.caveat", needs: "moves: [{from: arg0, to: result0}]",

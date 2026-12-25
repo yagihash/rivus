@@ -3,6 +3,7 @@ package modelfile
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,7 +15,7 @@ func TestRustCountsSelfAsArg0(t *testing.T) {
 	const head = "model: a/b\nlanguage: rust\n"
 	const entries = `entries:
 - function: a::T::read
-  value_from: [{label: http.request, at: SELF}]
+  value_from: [{label: http.request, at: arg0}]
 - function: a::T::fill
   moves: [{from: SELF, to: result}, {from: arg1, to: SELF.content}]
   adds_check: [{label: checked.for_every_rule, at: result}]
@@ -64,5 +65,20 @@ func TestRustCallbackHasNoRecv(t *testing.T) {
 	var errs Errors
 	if !errors.As(err, &errs) || len(errs) != 1 || errs[0].Code != CodePosition {
 		t.Errorf("Load = %v, want one %s", err, CodePosition)
+	}
+}
+
+// The rule of a parameter counts self as arg0, and `recv` is read as arg0 there too.
+func TestRustParameterCountsSelf(t *testing.T) {
+	for _, self := range []string{"arg0", "recv"} {
+		rs, err := lower(t, codeCase{"m.yaml", "model: a/b\nlanguage: rust\nentries:\n- function: a::T::read\n" +
+			"  value_from: [{label: http.request, at: " + self + ", as: parameter}]\n"}, "m.yaml", Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rs.Sources) != 1 || rs.Sources[0].Kind != model.KindParam || !rs.Sources[0].ArgsCountRecv ||
+			!slices.Equal(rs.Sources[0].Params, []int{0}) {
+			t.Errorf("%s: %+v", self, rs.Sources)
+		}
 	}
 }

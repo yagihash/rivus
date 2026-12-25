@@ -200,8 +200,14 @@ type Source struct {
 	Match      string   `yaml:"match"`
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int `yaml:"max_implementations"`
-	// BySpecificity, with kind: field, makes the rule of one field win over the rule of every field of its type
-	// (FieldSources), and lets a rule have no labels: the field is then not a source. A rule file cannot write it: it
-	// is for the rules made of model files.
+	// BySpecificity, with kind: field, param or param_type, lets the more specific of two rules win: the rule of one
+	// field over that of every field of its type (FieldSources), and a rule that names a function over the broad ones
+	// for the parameters it names (NamedParam). A field or param rule may then have no labels: the place is not a
+	// source. A rule file cannot write it: it is for the rules made of model files.
 	BySpecificity bool `yaml:"-"`
+	// ArgsCountRecv, with BySpecificity and kind: param, says that Params counts the receiver as the first argument
+	// (Rust model files).
+	ArgsCountRecv bool `yaml:"-"`
+	// expanded marks a param rule that a marker or extends rule was expanded to.
+	expanded bool
 }

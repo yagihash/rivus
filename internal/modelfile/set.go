@@ -307,8 +307,15 @@ func (c *checker) extendsSources(file string, e *ExtendRow, kind RowKind) {
 		if !takesAt && u.At != nil {
 			unknown(u, "at")
 		}
+		if kind == RowFunction {
+			if u.As != "" && u.As != "parameter" {
+				c.errorf(CodeValue, file, u.line, "write `as: parameter`, or take `as` out", "%q is a function: `as` is parameter", e.Target)
+			} else if code, fix, what := parameterKeys(u); code != "" {
+				c.errorf(code, file, u.line, fix, "%q: %s", e.Target, what)
+			}
+		}
 		if kind != RowMarker {
-			if u.As != "" {
+			if u.As != "" && kind != RowFunction {
 				unknown(u, "as")
 			}
 			if u.MarkerCall != "" {

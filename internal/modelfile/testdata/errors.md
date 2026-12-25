@@ -39,3 +39,17 @@ Each code has one row here and one case in `TestErrorCodes`.
 | E-no-current-form | from `Layered.RuleSet`, not from `Load`: a key, or a value of one, that the rule sets of the analysis cannot say |
 
 `Set.Layer` gives E-duplicate-pair, E-duplicate-rule, E-moves-conflict and E-value-from-conflict again, between the items that the flags leave. The message then ends with what a flag left out of the same function, type, field, marker or rule, such as `(a flag leaves out the cancel at a.yaml:2)`.
+
+## Items of a function's `value_from`
+
+`as: parameter` makes an item about a parameter of the function. Each shape below is refused
+(`TestLoadRefusesParameterItems`), in a `function` row and in the `add` of an `extend`.
+
+| item | code |
+|---|---|
+| `{label: http.request, at: recv}` | E-missing-field |
+| `{label: http.request, at: result, as: parameter}` | E-key-conflict |
+| `{label: http.request, at: result0, as: parameter}` | E-key-conflict |
+| `{label: http.request, at: results, as: parameter}` | E-key-conflict |
+| `{label: http.request, at: arg0, as: subtype_parameter}` | E-value |
+| `{label: http.request, as: parameter}` | E-missing-field |

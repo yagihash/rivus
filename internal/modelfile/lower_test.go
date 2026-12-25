@@ -23,7 +23,7 @@ func rules(rs *model.RuleSet) model.RuleSet {
 		BodyReplaced: rs.BodyReplaced, BodyReplacedTypes: rs.BodyReplacedTypes, VerifiedVersions: rs.VerifiedVersions,
 	}
 	for _, s := range rs.Sources {
-		s.Provenance, s.BySpecificity = model.Provenance{}, false
+		s.Provenance, s.BySpecificity, s.ArgsCountRecv = model.Provenance{}, false, false
 		out.Sources = append(out.Sources, s)
 	}
 	for _, s := range rs.Sanitizers {
@@ -100,6 +100,12 @@ func TestRuleSetOfEachKey(t *testing.T) {
 		{"value_from at arguments",
 			userModel(entry + "value_from: [{label: file.content, at: arg0}, {label: file.content, at: arg2}, {label: cli.stdin, at: arg1}]\n"),
 			set + "sources:\n- {symbol: a.F, out: [0, 2], labels: [file_content]}\n- {symbol: a.F, out: [1], labels: [user_input]}\n"},
+		{"value_from of parameters, beside a result and a write",
+			userModel(entry + "value_from: [{label: file.content, at: recv, as: parameter}, {label: cli.stdin, at: result}]\n"),
+			set + "sources:\n- {symbol: a.F, labels: [user_input]}\n- {kind: param, symbol: a.F, recv: true, labels: [file_content]}\n"},
+		{"one argument written and received",
+			userModel(entry + "value_from: [{label: file.content, at: arg0}, {label: cli.stdin, at: arg0, as: parameter}, {label: cli.stdin, at: arg2, as: parameter}]\n"),
+			set + "sources:\n- {symbol: a.F, out: [0], labels: [file_content]}\n- {kind: param, symbol: a.F, params: [0, 2], labels: [user_input]}\n"},
 		{"value_from of a type",
 			userModel("entries:\n- type: a.T\n  value_from: [{label: http.request, as: parameter}]\n"),
 			set + "sources: [{kind: param_type, type: a.T, labels: [user_input]}]\n"},
