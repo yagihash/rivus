@@ -41,9 +41,9 @@ func (s *state) writeAlias(v *sg.Value) map[Loc]bool {
 // container or a struct, through copies, conversions and φ: the cells of the slot, and what ptrAlias says of the slot.
 func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 	var seen map[*sg.Value]bool
-	var walk func(v *sg.Value, depth int)
-	walk = func(v *sg.Value, depth int) {
-		if v == nil || (v.Kind != sg.KResult && v.Kind != sg.KPhi) || v.Instr == nil || depth > 8 || !pointerLike(v) || seen[v] {
+	var walk func(v *sg.Value)
+	walk = func(v *sg.Value) {
+		if v == nil || (v.Kind != sg.KResult && v.Kind != sg.KPhi) || v.Instr == nil || !pointerLike(v) || seen[v] {
 			return
 		}
 		in := v.Instr
@@ -58,11 +58,11 @@ func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 			}
 			seen[v] = true
 			for _, a := range in.Args {
-				walk(a, depth+1)
+				walk(a)
 			}
 		}
 	}
-	walk(v, 0)
+	walk(v)
 	return direct, alias
 }
 
