@@ -37,6 +37,7 @@ Future<void> extract(String root, StringSink sink,
     bool includeTests = false,
     List<String> allowDepsUnder = const [],
     List<String> bodyReplaced = const [],
+    List<String> bodyRowed = const [],
     List<String> depDirs = const [],
     bool ownPackagesOnly = false,
     List<String> readDeps = const [],
@@ -51,7 +52,9 @@ Future<void> extract(String root, StringSink sink,
   final depRoots = [for (final d in depDirs) p.normalize(p.isAbsolute(d) ? d : p.join(root, d))];
   bool inDepDir(String path) => depRoots.any((d) => p.equals(d, path) || p.isWithin(d, path));
   final out = StreamOut(sink);
-  final prog = Program(root, out)..failIn = failIn;
+  final prog = Program(root, out)
+    ..failIn = failIn
+    ..rowed = _packageNames(bodyRowed);
   // cacheDir: the disk cache of the analyzer (what it resolved of the SDK and of the packages), kept between runs. Only the bench asks
   // for it (RIVUS_DART_CACHE_DIR); the IR is the same with and without it, and by default nothing is written outside of the project.
   FileByteStore? byteStore;
@@ -172,7 +175,7 @@ Future<void> extract(String root, StringSink sink,
     // --body-replaced: the packages whose models stand for the code. Their libraries are built (the declarations
     // and the types are needed), but their files are not resolved and not lowered: the program has no function of
     // them, as it has none after the filter of the core.
-    final replaced = _replacedPackages(bodyReplaced);
+    final replaced = _packageNames(bodyReplaced);
     final replacedFiles = <String>{};
     void visit(LibraryElement lib) {
       if (lib.uri.scheme == 'dart' || !seen.add('${lib.uri} ${lib.firstFragment.source.fullName}')) return;
@@ -360,9 +363,9 @@ String _packageName(String root, UnitInfo u, Map<String, String> byDir) {
   });
 }
 
-/// The names of the packages that --body-replaced names (`package:name`, or `package:name/...`: the package is the unit, so
+/// The names of the packages that --body-replaced or --body-rowed names (`package:name`, or `package:name/...`: the package is the unit, so
 /// the ending says nothing more).
-Set<String> _replacedPackages(List<String> declared) {
+Set<String> _packageNames(List<String> declared) {
   final out = <String>{};
   for (var d in declared) {
     if (d.endsWith('/...')) d = d.substring(0, d.length - 4);
@@ -1074,6 +1077,8 @@ class _Lower extends RecursiveAstVisitor<void> {
       return;
     }
     final cls = el.enclosingElement;
+    // --body-rowed: an external constructor has no body to read, so a call of it stays one of a library (a row, or assumed)
+    if (el.isExternal && el.library.uri.scheme == 'package' && prog.rowed.contains(el.library.uri.pathSegments.first)) return;
     // a constructor with nothing in it is left out, unless it sets fields (its own, or the ones of the
     // classes it extends: the implicit super() runs their initializers)
     if (!prog.ctorsOut.contains(funcId(el))) return;

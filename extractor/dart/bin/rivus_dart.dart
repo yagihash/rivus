@@ -1,4 +1,4 @@
-// rivus_dart [--no-deps] [--own-packages-only [--read-dep PACKAGE]...] [--include-tests] [--allow-deps-under DIR]... [--dep-dir DIR]... [--body-replaced PACKAGE]... [directory]: writes the neutral IR of the Dart code under the
+// rivus_dart [--no-deps] [--own-packages-only [--read-dep PACKAGE]...] [--include-tests] [--allow-deps-under DIR]... [--dep-dir DIR]... [--body-replaced PACKAGE]... [--body-rowed PACKAGE]... [directory]: writes the neutral IR of the Dart code under the
 // directory (the current one by default) to the standard output, as JSON
 // Lines (--no-deps leaves out the dependencies).
 import 'dart:io';
@@ -17,6 +17,9 @@ Future<void> main(List<String> args) async {
   final allow = <String>[];
   // --body-replaced PACKAGE (repeatable): package:name whose models stand for its code: it is not resolved or lowered
   final replaced = <String>[];
+  // --body-rowed PACKAGE (repeatable): package:name whose functions the caller's rows may stand for: it is read, and a
+  // function without a body that can be read stays without one
+  final rowed = <String>[];
   // --own-packages-only: the dependencies are not read; --read-dep PACKAGE (repeatable): package:name, read all the same
   final ownOnly = args.contains('--own-packages-only');
   final readDeps = <String>[];
@@ -27,13 +30,13 @@ Future<void> main(List<String> args) async {
   // both stop with the status 2 (the usage), not read as the directory to analyse.
   Never usage(String why) {
     stderr.writeln('rivus_dart: $why');
-    stderr.writeln('usage: rivus_dart [--no-deps] [--own-packages-only [--read-dep PACKAGE]...] [--include-tests] [--allow-deps-under DIR]... [--dep-dir DIR]... [--body-replaced PACKAGE]... [directory]');
+    stderr.writeln('usage: rivus_dart [--no-deps] [--own-packages-only [--read-dep PACKAGE]...] [--include-tests] [--allow-deps-under DIR]... [--dep-dir DIR]... [--body-replaced PACKAGE]... [--body-rowed PACKAGE]... [directory]');
     exit(2);
   }
 
   for (var i = 0; i < args.length; i++) {
     if (args[i] == '--no-deps' || args[i] == '--include-tests' || args[i] == '--own-packages-only') continue;
-    if (args[i] == '--allow-deps-under' || args[i] == '--dep-dir' || args[i] == '--body-replaced' || args[i] == '--read-dep') {
+    if (args[i] == '--allow-deps-under' || args[i] == '--dep-dir' || args[i] == '--body-replaced' || args[i] == '--body-rowed' || args[i] == '--read-dep') {
       if (i + 1 >= args.length) usage('${args[i]} needs a value');
       final v = args[++i];
       if (args[i - 1] == '--allow-deps-under') {
@@ -42,6 +45,8 @@ Future<void> main(List<String> args) async {
         depDirs.add(v);
       } else if (args[i - 1] == '--read-dep') {
         readDeps.add(v);
+      } else if (args[i - 1] == '--body-rowed') {
+        rowed.add(v);
       } else {
         replaced.add(v);
       }
@@ -55,7 +60,7 @@ Future<void> main(List<String> args) async {
   final sink = _Stdout();
   final stats = ExtractStats();
   try {
-    await extract(root, sink, deps: deps, includeTests: includeTests, allowDepsUnder: allow, bodyReplaced: replaced, ownPackagesOnly: ownOnly, readDeps: readDeps, depDirs: depDirs, drain: sink.drain, stats: stats, written: () => sink.written, failIn: Platform.environment['RIVUS_DART_FAIL_IN'], cacheDir: Platform.environment['RIVUS_DART_CACHE_DIR']); // RIVUS_DART_FAIL_IN: for the tests only (a function that fails)
+    await extract(root, sink, deps: deps, includeTests: includeTests, allowDepsUnder: allow, bodyReplaced: replaced, bodyRowed: rowed, ownPackagesOnly: ownOnly, readDeps: readDeps, depDirs: depDirs, drain: sink.drain, stats: stats, written: () => sink.written, failIn: Platform.environment['RIVUS_DART_FAIL_IN'], cacheDir: Platform.environment['RIVUS_DART_CACHE_DIR']); // RIVUS_DART_FAIL_IN: for the tests only (a function that fails)
   } on ReadDepError catch (e) {
     stderr.writeln('rivus_dart: --read-dep ${e.message}');
     exit(2);
