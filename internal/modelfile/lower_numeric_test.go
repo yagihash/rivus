@@ -28,11 +28,13 @@ func TestRuleSetOfNumericMoves(t *testing.T) {
 	}
 }
 
-func TestRuleSetRefusesNumericMovesAlone(t *testing.T) {
+func TestRuleSetRefusesNumericMoves(t *testing.T) {
 	const entry = "entries:\n- function: a.F\n  "
 	for name, row := range map[string]string{
 		"no moves":           "numeric_moves: [{from: arg0, to: result}]\n",
 		"every move checked": "moves: [{from: arg0, to: result0}]\n  adds_check: [{label: html.escaped, at: result0}]\n  numeric_moves: [{from: arg0, to: result0}]\n",
+		"checked place beside a plain move": "moves: [{from: arg0, to: result0}, {from: arg1, to: result1}]\n" +
+			"  adds_check: [{label: html.escaped, at: result0}]\n  numeric_moves: [{from: arg0, to: result0}]\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			rs, err := lower(t, userModel(entry+row), "m.yaml", Options{})
