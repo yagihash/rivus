@@ -300,8 +300,10 @@ func (c *checker) bodies(set *Set) {
 			}
 			said[key] = value
 		}
-		if m.Module != "" && m.Bodies.Default != "" {
-			say(m.Bodies.Line, m.Language+" module "+m.Module, m.Bodies.Default)
+		if m.Bodies.Default != "" {
+			for _, module := range m.Modules {
+				say(m.Bodies.Line, m.Language+" module "+module, m.Bodies.Default)
+			}
 		}
 		for _, t := range m.Bodies.ReadAnyway {
 			say(t.Line, m.Language+" "+t.Function+t.Type, BodiesRead)

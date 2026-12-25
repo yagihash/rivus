@@ -16,8 +16,8 @@ type Model struct {
 	File     string
 	Bundled  bool
 	Name     string
-	Language string // go, dart or rust
-	Module   string // library.module
+	Language string   // go, dart or rust
+	Modules  []string // library.module, or library.modules: using any one of them loads a bundled file
 	Checked  []Checked
 	Labels   map[Role][]Label // the user's own
 	Bodies   Bodies
@@ -185,7 +185,7 @@ func (r *reader) model(o *object) *Model {
 	m.Language = r.oneOf(o.need("language"), "language", languages...)
 	if v := o.get("library"); v != nil {
 		if lib, ok := r.object(v, "library"); ok {
-			m.Module, _ = lib.needText("module")
+			m.Modules = r.modules(lib)
 			lib.done()
 		}
 	}
@@ -216,6 +216,37 @@ func (r *reader) model(o *object) *Model {
 	o.done()
 	r.checkBundledBodies(m)
 	return m
+}
+
+// modules reads the names of `library`: `module` is the short form of `modules` with one item. The standard library is
+// only written the short way: it is always loaded, so it does not go with others.
+func (r *reader) modules(lib *object) []string {
+	one, many := lib.get("module"), lib.get("modules")
+	switch {
+	case one != nil && many != nil:
+		r.errorf(CodeKeyConflict, many, "keep `modules` and put the name of `module` in it", "library has both `module` and `modules`")
+	case one != nil:
+		if s, ok := r.str(one, "module"); ok {
+			return []string{s}
+		}
+	case many != nil:
+		var out []string
+		for _, n := range r.list(many, "modules", true) {
+			switch s, ok := r.str(n, "modules"); {
+			case !ok:
+			case s == "std":
+				r.errorf(CodeValue, n, "write `module: std` alone", "`std` cannot be an item of `modules`")
+			case slices.Contains(out, s):
+				r.errorf(CodeValue, n, "write each name once", "%q is in `modules` twice", s)
+			default:
+				out = append(out, s)
+			}
+		}
+		return out
+	default:
+		r.errorf(CodeMissingField, lib.node, "add `module:` or `modules:`", "library has no \"module\"")
+	}
+	return nil
 }
 
 func (r *reader) checked(n *yaml.Node) Checked {
