@@ -138,6 +138,7 @@ func (s *state) applyModel(cc *callCtx) {
 			if len(p.NumericFlows) == 0 || !s.eng.opts.NumericTaint {
 				s.noteNumericStopOfUncovered(cc, p.Flows)
 			}
+			s.markUnreadParsed(cc, p.Flows)
 		}
 		if s.eng.opts.NumericTaint && len(p.NumericFlows) > 0 {
 			s.applyFlows(cc, p.NumericFlows, nil, "", modelRef(cc.sym, model.RolePropagator, p.Provenance))

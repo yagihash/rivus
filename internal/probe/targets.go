@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 
+	"golang.org/x/tools/go/packages"
 	"golang.org/x/tools/go/ssa"
 
 	"github.com/yagihash/rivus/internal/frontend/gossa"
@@ -36,8 +37,9 @@ func targetOf(fn *ssa.Function) target {
 	return t
 }
 
-// targetsOf are the exported functions and the exported methods of the exported types of the packages, and the
-// functions named, each once and in the order of their symbols. A function without a body is a target too.
+// targetsOf are the exported functions and the exported methods of the exported types of the packages (those promoted
+// from an embedded type of the same module too, under the symbol that declares them), and the functions named, each once
+// and in the order of their symbols. A function without a body is a target too.
 func targetsOf(prog *gossa.Program, pkgs, funcs []string) ([]target, error) {
 	found := map[string]target{}
 	add := func(fn *ssa.Function) {
@@ -46,6 +48,12 @@ func targetsOf(prog *gossa.Program, pkgs, funcs []string) ([]target, error) {
 			found[t.symbol] = t
 		}
 	}
+	modules := map[string]string{}
+	packages.Visit(prog.Initial, nil, func(p *packages.Package) {
+		if p.Module != nil {
+			modules[p.PkgPath] = p.Module.Path
+		}
+	})
 	for _, path := range pkgs {
 		var pkg *types.Package
 		for _, p := range prog.SSA.AllPackages() {
@@ -70,6 +78,14 @@ func targetsOf(prog *gossa.Program, pkgs, funcs []string) ([]target, error) {
 				for m := range named.Methods() {
 					if m.Exported() {
 						add(prog.SSA.FuncValue(m))
+					}
+				}
+				// what a method promoted from another module (the standard library counts as one) does is said by the rows of
+				// that one; a method of an embedded interface has no body and FuncValue gives nil for it
+				for sel := range types.NewMethodSet(types.NewPointer(named)).Methods() {
+					m, ok := sel.Obj().(*types.Func)
+					if ok && len(sel.Index()) > 1 && m.Exported() && m.Pkg() != nil && modules[m.Pkg().Path()] == modules[path] {
+						add(prog.SSA.FuncValue(m.Origin()))
 					}
 				}
 			}
