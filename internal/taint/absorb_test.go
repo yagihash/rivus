@@ -25,7 +25,7 @@ func TestJoinAbsorbsPartsIntoTheWhole(t *testing.T) {
 		t.Errorf("the join is not stable: %s then %s", j.Sig, again.Sig)
 	}
 	// a part that has other operations stays
-	withMods := OutElem{E: ParamElem(0, "/c").WithMods("x")}
+	withMods := OutElem{E: ParamElem(0, "/c").withChecks(newCheck([]mark{{from: "x"}}, nil))}
 	if n := len(joinSummaries(old, mk(withMods)).Outputs[0].Elems); n != 3 {
 		t.Errorf("a part with other operations is not absorbed: %d elements", n)
 	}

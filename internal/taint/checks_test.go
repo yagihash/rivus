@@ -8,175 +8,172 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// checkOps are sanitizer operations for which the pairs and the list of operations give the same answer.
+// checkSymbols are sanitizer rows by name: rows whose order does not matter (html, js, gate, clean), and rows whose
+// order does (rename and unwrap relabel, two adds two names, wide drops what html drops and more, tidy has
+// neutralises and adds none, onDerived drops what html adds). html2 adds the label that html adds, dropping another.
+var checkSymbols = []string{"html", "js", "gate", "clean", "rename", "unwrap", "two", "wide", "tidy", "onDerived"}
+
 var checkOps = map[string]op{
-	"html":     {drops: []string{"user_input"}, adds: []string{"html_escaped"}, scoped: true},
-	"js":       {drops: []string{"user_input"}, adds: []string{"js_escaped"}, scoped: true},
-	"json":     {drops: []string{"user_input"}, adds: []string{"json_escaped"}, scoped: true},
-	"url":      {drops: []string{"user_input"}, adds: []string{"url_encoded"}, scoped: true},
-	"env":      {drops: []string{"env"}, adds: []string{"env_escaped"}, scoped: true},
-	"drop-all": {drops: []string{"*"}},
+	"html":      {drops: []string{"input"}, adds: []string{"html_escaped"}, scoped: true},
+	"html2":     {drops: []string{"file"}, adds: []string{"html_escaped"}, scoped: true},
+	"js":        {drops: []string{"input"}, adds: []string{"js_escaped"}, scoped: true},
+	"gate":      {drops: []string{"input"}},
+	"clean":     {drops: []string{"other"}, scoped: true},
+	"rename":    {drops: []string{"input"}, adds: []string{"renamed"}},
+	"unwrap":    {drops: []string{"renamed"}, adds: []string{"input"}},
+	"two":       {drops: []string{"other"}, adds: []string{"a", "b"}, scoped: true},
+	"wide":      {drops: []string{"input", "file"}, adds: []string{"url_escaped"}, scoped: true},
+	"tidy":      {drops: []string{"file"}, scoped: true},
+	"onDerived": {drops: []string{"html_escaped"}, adds: []string{"env_escaped"}, scoped: true},
 }
 
-// otherOps are operations that no built-in row has, for which the two can differ (TestChecksDiffer).
-var otherOps = map[string]op{
-	"drop":     {drops: []string{"user_input"}},
-	"replace":  {drops: []string{"user_input"}, adds: []string{"replaced"}},
-	"two-adds": {drops: []string{"user_input"}, adds: []string{"a", "b"}, scoped: true},
-	"two-from": {drops: []string{"env", "user_input"}, adds: []string{"quoted"}, scoped: true},
-}
-
-func checkRules(t *testing.T) *model.Rules {
-	t.Helper()
-	var y strings.Builder
-	y.WriteString("ruleset: t@1\nsanitizers:\n")
-	for _, ops := range []map[string]op{checkOps, otherOps} {
-		for name, o := range ops {
-			y.WriteString("  - symbol: " + name + "\n    drops: [\"" + strings.Join(o.drops, "\", \"") + "\"]\n")
-			if len(o.adds) > 0 {
-				y.WriteString("    adds: [" + strings.Join(o.adds, ", ") + "]\n")
+func checkRules(rows []string) *model.Rules {
+	r := &model.Rules{Sanitizers: map[string][]model.Sanitizer{}, Derived: map[string]*model.DerivedLabel{}, Added: map[string]bool{}}
+	for _, name := range rows {
+		o := checkOps[name]
+		s := model.Sanitizer{Symbol: name, Drops: o.drops, Adds: o.adds}
+		if o.scoped {
+			s.Neutralises = &[]string{}
+		}
+		r.Sanitizers[name] = []model.Sanitizer{s}
+		for _, a := range o.adds {
+			r.Added[a] = true
+			if !o.scoped {
+				continue
 			}
-			if o.scoped {
-				y.WriteString("    neutralises: []\n")
+			if r.Derived[a] == nil {
+				r.Derived[a] = &model.DerivedLabel{}
 			}
+			r.Derived[a].From = append(r.Derived[a].From, o.drops...)
 		}
 	}
-	rs, err := model.Parse(strings.NewReader(y.String()), "t.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return model.Merge(rs)
+	return r
 }
 
-func anyOp(name string) op {
-	if o, ok := checkOps[name]; ok {
-		return o
-	}
-	return otherOps[name]
-}
-
-// listAnswer is the labels that the list of operations of a parameter's element leaves of a value of the label.
-func listAnswer(label string, seq []string, rules *model.Rules) string {
-	mods := ""
-	for _, n := range seq {
-		mods = joinMods(mods, encodeOp(anyOp(n)))
-	}
+func labelsOf(elems []Elem) string {
 	var out []string
-	for _, e := range applyMods(RealElem(label, "o"), mods, rules) {
+	for _, e := range elems {
 		out = append(out, e.Label())
 	}
 	slices.Sort(out)
 	return strings.Join(slices.Compact(out), " ")
 }
 
-func composed(seq []string) checkID {
-	var c checkID
-	for _, n := range seq {
-		c = c.then(checkOfOp(anyOp(n)))
-	}
-	return c
-}
-
-func pairAnswer(label string, c checkID) string {
-	l, ok := markedLabel(label, c.apply(nil))
-	if !ok {
-		return ""
-	}
-	return l
-}
-
-func TestChecksAnswerAsTheListOfOperations(t *testing.T) {
-	rules := checkRules(t)
-	names := make([]string, 0, len(checkOps))
-	for n := range checkOps {
-		names = append(names, n)
-	}
-	slices.Sort(names)
-
-	seqs := [][]string{nil}
-	for i := 0; i < len(seqs); i++ {
-		if len(seqs[i]) < maxOps {
-			for _, n := range names {
-				seqs = append(seqs, append(slices.Clip(seqs[i]), n))
-			}
+// atCall is the labels a caller sees when the operations are remembered by a parameter's element, the first cut of
+// them in one function and the rest in its caller.
+func atCall(label string, rows []string, cut int, rules *model.Rules) string {
+	inner, outer := []Elem{ParamElem(0, "")}, []Elem{ParamElem(0, "")}
+	for i, name := range rows {
+		if i < cut {
+			inner = sanitize(inner, checkOps[name], rules)
+		} else {
+			outer = sanitize(outer, checkOps[name], rules)
 		}
 	}
-	if want := 1 + 6 + 36 + 216 + 1296; len(seqs) != want {
-		t.Fatalf("%d sequences, want %d", len(seqs), want)
-	}
-	for _, seq := range seqs {
-		c := composed(seq)
-		for _, label := range []string{"user_input", "env", "db"} {
-			if got, want := pairAnswer(label, c), listAnswer(label, seq, rules); got != want {
-				t.Errorf("%v on %s: pair %q, list %q", seq, label, got, want)
-			}
-		}
-		// cut in two anywhere, the two pairs composed are the same pair
-		for i := range len(seq) + 1 {
-			if got := composed(seq[:i]).then(composed(seq[i:])); got != c {
-				t.Errorf("%v cut at %d: pair %d, want %d", seq, i, got, c)
-			}
-		}
-	}
+	return labelsOf(applyCheck(thenCheck(inner[0].checks(), outer[0].checks(), rules), RealElem(label, "o"), rules))
 }
 
-// Where the answers differ: the list forgets what comes after its first maxOps operations, and a pair has no order.
-func TestChecksDiffer(t *testing.T) {
-	rules := checkRules(t)
-	for _, tt := range []struct {
-		seq        string
-		list, pair string
+// TestChecksAnswerAsInOneFunction: what a parameter's element remembers gives the same labels as the same sanitizers
+// one after the other on the value itself, at every place where a call can cut the way: for every list of the rows up
+// to 3 long, up to 4 long for rows that add one label and drop different ones, and up to 6 long for the rows that
+// relabel each other or what others gave.
+func TestChecksAnswerAsInOneFunction(t *testing.T) {
+	var rules *model.Rules
+	var walk func(rows, names []string, depth int)
+	walk = func(rows, names []string, depth int) {
+		for _, label := range []string{"input", "other", "file", "unnamed"} {
+			cur := []Elem{RealElem(label, "o")}
+			for _, name := range rows {
+				cur = sanitize(cur, checkOps[name], rules)
+			}
+			want := labelsOf(cur)
+			for cut := 0; cut <= len(rows); cut++ {
+				if got := atCall(label, rows, cut, rules); got != want {
+					t.Fatalf("%s %v cut at %d: got %q, want %q", label, rows, cut, got, want)
+				}
+			}
+		}
+		if len(rows) == depth {
+			return
+		}
+		for _, name := range names {
+			walk(append(slices.Clip(rows), name), names, depth)
+		}
+	}
+	for _, run := range []struct {
+		names []string
+		depth int
 	}{
-		{"html js json url drop-all", "html_escaped&js_escaped&json_escaped&url_encoded", ""},
-		{"html js html js json", "html_escaped&js_escaped", "html_escaped&js_escaped&json_escaped"},
-		{"html drop", "html_escaped", ""},
-		{"html replace", "html_escaped", "html_escaped&replaced"},
-		{"replace html", "replaced", "html_escaped&replaced"},
-		{"two-adds", "a b", "a&b"},
-		{"two-from env", "env_escaped&quoted", "quoted"},
+		{checkSymbols, 3},
+		{[]string{"html", "html2", "js", "gate"}, 4},
+		{[]string{"clean", "html", "rename", "unwrap"}, 6},
+		{[]string{"html", "js", "wide"}, 6},
 	} {
-		seq := strings.Fields(tt.seq)
-		if got := listAnswer("user_input", seq, rules); got != tt.list {
-			t.Errorf("%s: list %q, want %q", tt.seq, got, tt.list)
-		}
-		if got := pairAnswer("user_input", composed(seq)); got != tt.pair {
-			t.Errorf("%s: pair %q, want %q", tt.seq, got, tt.pair)
+		rules = checkRules(run.names)
+		walk(nil, run.names, run.depth)
+	}
+}
+
+func TestGateHidesAMarkedValue(t *testing.T) {
+	rules := checkRules([]string{"html", "js", "gate", "rename", "unwrap", "onDerived"})
+	tests := []struct {
+		rows string
+		want string
+	}{
+		{"gate", ""},
+		{"html", "html_escaped"},
+		{"html gate", ""},
+		{"gate html", ""},
+		{"html js gate", ""},
+		// a row without neutralises that adds a label, and a row that drops what another adds, do not hide
+		{"html rename", "html_escaped"},
+		{"rename gate", "renamed"},
+		{"html onDerived", "env_escaped"},
+		{"html onDerived gate", "env_escaped"},
+	}
+	for _, tc := range tests {
+		rows := strings.Fields(tc.rows)
+		for cut := 0; cut <= len(rows); cut++ {
+			if got := atCall("input", rows, cut, rules); got != tc.want {
+				t.Errorf("%q cut at %d: got %q, want %q", tc.rows, cut, got, tc.want)
+			}
 		}
 	}
 }
 
-func TestChecksAddedAndRemovedManyTimes(t *testing.T) {
-	escape := checkOfOp(checkOps["url"])
-	unescape := newCheck([]string{"url_encoded"}, nil)
-	html := checkOfOp(checkOps["html"])
-
-	c := html
-	for i := range 8 {
-		c = c.then(escape)
-		if got := pairAnswer("user_input", c); got != "html_escaped&url_encoded" {
-			t.Fatalf("round %d, escaped: %q", i, got)
+// TestChecksStayFinite: doing the same rows again and again, in any order, comes back to the pairs it has had.
+func TestChecksStayFinite(t *testing.T) {
+	rules := checkRules(checkSymbols)
+	seen := map[checkID]bool{0: true}
+	rows := []string{"rename", "unwrap", "html"}
+	queue := []checkID{0}
+	for len(queue) > 0 {
+		c := queue[0]
+		queue = queue[1:]
+		for _, name := range rows {
+			if n := thenCheck(c, checkOfOp(checkOps[name], rules), rules); !seen[n] {
+				seen[n] = true
+				queue = append(queue, n)
+				if len(seen) > 1000 {
+					t.Fatalf("more than 1000 pairs from %v", rows)
+				}
+			}
 		}
-		c = c.then(unescape)
-		if got := pairAnswer("user_input", c); got != "html_escaped" {
-			t.Fatalf("round %d, unescaped: %q", i, got)
-		}
-	}
-	// removing also takes the mark that the value had before the pair, as the actual value of a caller does
-	before := escape.apply(nil)
-	if l, _ := markedLabel("user_input", c.apply(before)); l != "html_escaped" {
-		t.Errorf("unescape of the caller's mark: %q", l)
-	}
-	if got := unescape.then(unescape); got != unescape {
-		t.Errorf("removing twice: pair %d, want %d", got, unescape)
 	}
 }
 
-func TestJoinChecksKeepsThePairsApart(t *testing.T) {
-	a, b := checkOfOp(checkOps["html"]), checkOfOp(checkOps["js"])
-	got := joinChecks([]checkID{a, 0}, []checkID{b, a})
-	want := []checkID{0, a, b}
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Errorf("join: %v, want %v", got, want)
+// TestElemsAreNotOrderedByInternNumber: the number of a written pair says which was made first, which differs
+// between runs that analyse the functions in another order; elements, and so what is printed from them, are ordered
+// by the pairs themselves.
+func TestElemsAreNotOrderedByInternNumber(t *testing.T) {
+	later := newCheck([]mark{{from: "order_z", name: "n"}}, nil)
+	earlier := newCheck([]mark{{from: "order_a", name: "n"}}, nil)
+	if later >= earlier {
+		t.Fatalf("numbers %d and %d: the pairs were not new", later, earlier)
+	}
+	elems := []Elem{ParamElem(0, "").withChecks(later), ParamElem(0, "").withChecks(earlier)}
+	sortElems(elems)
+	if elems[0].checks() != earlier {
+		t.Errorf("sorted by the number of the pair: %v", elems)
 	}
 }

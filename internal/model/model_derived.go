@@ -15,6 +15,9 @@ type DerivedLabel struct {
 }
 
 func (r *Rules) addDerived(s Sanitizer) {
+	for _, a := range s.Adds {
+		r.Added[a] = true
+	}
 	if s.Neutralises == nil {
 		return
 	}
