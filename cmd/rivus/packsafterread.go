@@ -3,11 +3,13 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"go/types"
 	"io"
 	"os"
 
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/packs"
+	"github.com/yagihash/rivus/internal/sigcheck"
 )
 
 // finishRules is what the rules need of the program that was read. The packs are decided here: a pack is loaded when the program
@@ -52,7 +54,14 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 			}
 		}
 		// the rows that were added above may be for another signature than the program's (model.Rules.ReadUnmodeled)
-		rules.DropMismatched()
+		if rules.ReadsUnmodeled() {
+			// the index is made again and not kept from the load: see model.Rules.DropMismatched
+			var pkgs []*types.Package
+			for _, p := range l.gossa.SSA.AllPackages() {
+				pkgs = append(pkgs, p.Pkg)
+			}
+			rules.DropMismatched(sigcheck.NewIndex(pkgs))
+		}
 		// after the methods of the implementations, which are named by the interface: a row without type arguments is made
 		// for each instance
 		rules.ExpandInstances(l.source().Header().InstancesWithCanonical())

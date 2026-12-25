@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
-
-	"github.com/yagihash/rivus/internal/sigcheck"
 )
 
 // AliasArgs gives, for the functions that have a flow with alias, what their result is the same storage as: the receiver
@@ -156,8 +154,6 @@ type Rules struct {
 	readAllBodies bool
 	// readUnmodeled: see ReadUnmodeled.
 	readUnmodeled bool
-	// signatures are the types of the program that was loaded (HoldSignatures).
-	signatures *sigcheck.Index
 	// leftOut: see NoteLeftOut.
 	leftOut map[string]string
 	// everything are the package variables that a rule of some set says hold everything (AddSets keeps them for the sets that come later).

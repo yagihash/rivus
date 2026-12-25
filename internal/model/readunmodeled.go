@@ -19,22 +19,14 @@ func (r *Rules) ReadUnmodeled() { r.readUnmodeled = true }
 // ReadsUnmodeled reports whether ReadUnmodeled was called.
 func (r *Rules) ReadsUnmodeled() bool { return r != nil && r.readUnmodeled }
 
-// HoldSignatures takes the types of the program that was loaded: DropMismatched asks them.
-func (r *Rules) HoldSignatures(ix *sigcheck.Index) {
-	r.signatures = ix
-	r.DropMismatched()
-}
-
 // DropMismatched takes out of the index the sanitizer and propagator rows whose signature is not the one that the function of
-// their symbol has, so that the function has no model and its body is read. A row without a signature, or for a function that
-// the program does not have, stays. Sources and sinks stay. Call it again when rows were added (AddSets, Expand, ExpandMajors).
-// Without HoldSignatures it does nothing.
-func (r *Rules) DropMismatched() {
-	if r.signatures == nil {
-		return
-	}
+// their symbol has in ix (the types of the program that was loaded), so that the function has no model and its body is read. A
+// row without a signature, or for a function that the program does not have, stays. Sources and sinks stay. Call it again when
+// rows were added (AddSets, Expand, ExpandMajors). The index is an argument and never a field: one that a long-lived value
+// such as Rules holds makes the work of the self-analysis grow.
+func (r *Rules) DropMismatched(ix *sigcheck.Index) {
 	differs := func(symbol, signature string) bool {
-		return signature != "" && r.signatures.Check(symbol, signature) == sigcheck.Mismatch
+		return signature != "" && ix.Check(symbol, signature) == sigcheck.Mismatch
 	}
 	for sym, rows := range r.Sanitizers {
 		bad := func(s Sanitizer) bool { return differs(sym, s.Signature) }

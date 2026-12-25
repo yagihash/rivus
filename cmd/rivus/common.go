@@ -385,7 +385,7 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 					roots = append(roots, pkg.Types)
 				}
 			}
-			rules.HoldSignatures(sigcheck.NewIndex(roots))
+			rules.DropMismatched(sigcheck.NewIndex(roots))
 		}
 	}
 	// with a replacement pack to decide, the declarations are not all known yet: the two functions ask the rules as they are then
