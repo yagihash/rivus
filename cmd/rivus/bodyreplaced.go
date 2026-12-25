@@ -196,7 +196,7 @@ func (c declarationCover) function(h ir.Head) (idx []int, leftOut bool) {
 		}
 	}
 	leftOut = len(idx) > 0 && !keepsBody(c.rules, id, name) && (h.Dep || len(c.rules.Replacing(name)) == 0)
-	if leftOut && c.rules.ReadsUnmodeled() && !model.IsRustFuncID(id) && !c.userDeclared(idx) {
+	if leftOut && c.rules.ReadsUnmodeled() && ir.LangOf(h.ID) != ir.LangRust && !c.userDeclared(idx) {
 		leftOut = rowStandsFor(c.rules, id, name)
 	}
 	return idx, leftOut

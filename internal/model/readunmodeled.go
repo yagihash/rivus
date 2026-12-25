@@ -77,7 +77,7 @@ func (r *Rules) UnrowedDartPackages() []string {
 		}
 	}
 	for _, t := range r.DeclaredTypes {
-		if pkg, _, _ := strings.Cut(t.Type, "/"); r.ReadsUnmodeled() && !t.User && strings.HasPrefix(pkg, "package:") {
+		if pkg := UnitOf(t.Type); r.ReadsUnmodeled() && !t.User && strings.HasPrefix(pkg, "package:") {
 			out = append(out, pkg)
 		}
 	}
@@ -103,9 +103,4 @@ func (r *Rules) ReadsAnyway(name string) bool {
 		}
 	}
 	return false
-}
-
-// IsRustFuncID reports whether the ID is of a Rust function: those have "::", and those of Go and Dart do not.
-func IsRustFuncID(id string) bool {
-	return strings.Contains(id, "::")
 }
