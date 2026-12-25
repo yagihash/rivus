@@ -22,10 +22,16 @@ func TestFactsSampleIsTheTableOfTheAnalysis(t *testing.T) {
 		t.Fatal(err)
 	}
 	types, functions, packages := map[string]bool{}, map[string]libfacts.OperandMethods{}, map[string]bool{}
+	content := map[string]bool{}
 	for _, f := range set.Models[0].Facts {
 		switch f := f.(type) {
 		case *TypeFact:
-			types[f.Type] = f.KeepsWrites
+			if f.KeepsWrites {
+				types[f.Type] = true
+			}
+			if f.HoldsWritesAsContent {
+				content[f.Type] = true
+			}
 		case *FunctionFact:
 			functions[f.Function] = libfacts.OperandMethods{To: f.OperandMethodsTo.Text, Only: f.OnlyOperandMethods}
 		case *PackageFact:
@@ -34,6 +40,9 @@ func TestFactsSampleIsTheTableOfTheAnalysis(t *testing.T) {
 	}
 	if !maps.Equal(types, libfacts.KeepsWrites) {
 		t.Errorf("types: %v, the table has %v", types, libfacts.KeepsWrites)
+	}
+	if !maps.Equal(content, libfacts.ContentWriters) {
+		t.Errorf("content writers: %v, the table has %v", content, libfacts.ContentWriters)
 	}
 	if !maps.Equal(functions, libfacts.Functions) {
 		t.Errorf("functions: %v, the table has %v", functions, libfacts.Functions)

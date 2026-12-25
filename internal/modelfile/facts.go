@@ -45,8 +45,14 @@ func facts(e Effects) []fact {
 	for _, f := range e.Moves.Flows {
 		add("moves", f.From.Text+" -> "+f.To.Text, f)
 	}
+	for _, f := range e.NumericMoves {
+		add("numeric_moves", f.From.Text+" -> "+f.To.Text, f)
+	}
 	for _, c := range e.Callbacks {
 		add("callbacks", "at "+c.FunctionAt.Text, c)
+	}
+	for _, c := range e.Calls {
+		add("calls", c.name(), c)
 	}
 	return out
 }

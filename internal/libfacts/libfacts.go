@@ -9,6 +9,14 @@ import "strings"
 // KeepsWrites are the concrete types of io.Writer whose writes go nowhere else (go/types strings).
 var KeepsWrites = map[string]bool{"*os.File": true, "*bytes.Buffer": true, "*strings.Builder": true}
 
+// ContentWriters are the types of a library whose writes are their content only, which the rows of the model read back
+// (go/types strings without the `*` of a pointer). A flow into the content of such a writer does not write the writer as
+// a whole.
+var ContentWriters = map[string]bool{"bytes.Buffer": true, "strings.Builder": true}
+
+// HoldsWritesAsContent says whether a value of typ (go/types string), or what it points to, is of a type in ContentWriters.
+func HoldsWritesAsContent(typ string) bool { return ContentWriters[strings.TrimLeft(typ, "*")] }
+
 // OperandMethods is a fact about a function that calls methods of its operands (fmt calls String and Error).
 type OperandMethods struct {
 	// To is where what the methods return goes, a destination of the model (`result`, `arg0.content`).

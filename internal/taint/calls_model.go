@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/libfacts"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -632,7 +633,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 // contentOnly reports whether what a flow writes goes only below the writer, and not to the
 // whole writer as well. The writer itself (`recv.content`: a method of the writer, which the body of
 // the project's own implementation is applied for) and a writer of the library that holds what it is
-// written in a way its own models read back (bytes.Buffer, strings.Builder) are. A writer that is given
+// written in a way its own models read back (libfacts.ContentWriters) are. A writer that is given
 // to a function that does not call its Write (`fmt.Fprint(w, x)`, `io.Copy(w, r)`) and that is of a type
 // of the project, an interface or any other library type, is not: the body of its Write is not applied,
 // so the data must reach the fields it is stored in (`w.data`, `rec.Body`) through the whole writer.
@@ -646,8 +647,7 @@ func (s *state) contentOnly(to model.Selector, v *sg.Value, selfFirst bool) bool
 		}
 		return true
 	}
-	t := strings.TrimLeft(string(v.Type), "*")
-	return t == "bytes.Buffer" || t == "strings.Builder"
+	return libfacts.HoldsWritesAsContent(string(v.Type))
 }
 
 // unmodeled is the conservative default for a call whose callee is not

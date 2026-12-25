@@ -5,6 +5,8 @@ facts:
   - {type: "*os.File", keeps_writes: true}
   - {type: "*bytes.Buffer", keeps_writes: true}
   - {type: "*strings.Builder", keeps_writes: true}
+  - {type: bytes.Buffer, holds_writes_as_content: true}
+  - {type: strings.Builder, holds_writes_as_content: true}
   - {function: fmt.Sprint, operand_methods_to: result}
   - {function: fmt.Sprintln, operand_methods_to: result}
   - {function: fmt.Sprintf, operand_methods_to: result}

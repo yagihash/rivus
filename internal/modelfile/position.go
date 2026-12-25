@@ -44,6 +44,8 @@ const (
 	slotFunctionAt              // callbacks[].function_at
 	slotCallbackArg             // callbacks[].value_from[].at
 	slotConditionOn             // of, on
+	slotCallWith                // calls[].with[]
+	slotCallReturn              // calls[].return_to
 )
 
 // parsePosition reads s for one slot. A shape that the grammar has and nothing implements yet is
@@ -121,6 +123,14 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 	case slotConditionOn:
 		if (p.Base != BaseArg && p.Base != BaseRecv && p.Base != BaseNamed) || len(p.Steps) > 0 {
 			return bad("a condition is about one argument (argN, named.x) or the receiver")
+		}
+	case slotCallWith:
+		if _, err := model.ParseSource(s); err != nil || fields || (p.Base != BaseRecv && p.Base != BaseArg) {
+			return bad("a called function is given argN or recv, or a cell of one (argN[])")
+		}
+	case slotCallReturn:
+		if fields || !destination(s) || (p.Base != BaseRecv && p.Base != BaseArg && p.Base != BaseResult) {
+			return bad("what a called function returns goes to result, resultN, or a cell of argN or recv")
 		}
 	}
 	return p, "", ""
