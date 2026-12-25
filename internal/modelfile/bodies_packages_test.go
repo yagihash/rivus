@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -52,6 +53,48 @@ func TestBodiesOfPackagesThatAreNotListed(t *testing.T) {
 				if got := l.underReplaced("go", pkg+".F"); got != replaced {
 					t.Errorf("underReplaced %s = %v", pkg, got)
 				}
+			}
+		})
+	}
+}
+
+// A listed tree also holds the modules of the library that are under it, and a package belongs to the longest module.
+func TestBodiesPackagesOfNestedModules(t *testing.T) {
+	const v, sdk, metric = "example.com/v", "example.com/v/sdk", "example.com/v/sdk/metric"
+	for _, c := range []struct {
+		packages string
+		replaced map[string]bool // a module of the library, asked of the package of the same path
+		declared []string
+	}{
+		{v + "/...", map[string]bool{v: true, sdk: true, metric: true}, []string{v + "/...", sdk + "/...", metric + "/..."}},
+		{sdk + "/...", map[string]bool{v: false, sdk: true, metric: true}, []string{sdk + "/...", metric + "/..."}},
+		{sdk, map[string]bool{v: false, sdk: true, metric: false}, []string{sdk}},
+		{sdk + "/..., " + metric, map[string]bool{v: false, sdk: true, metric: true}, []string{sdk + "/...", metric + "/..."}},
+	} {
+		t.Run(c.packages, func(t *testing.T) {
+			files := codeCase{"m.yaml", "model: a/b\nlanguage: go\nlibrary: {modules: [" + v + ", " + sdk + ", " + metric + "]}\n" +
+				"bodies: {default: replaced_by_rows, packages: [" + c.packages + "]}\nentries: []\n"}
+			l := layered(t, files, Options{})
+			for module, replaced := range c.replaced {
+				got := l.BodiesOf(BodyQuery{Language: "go", Module: module, Package: module, Function: module + ".F"}).Value
+				if (got == BodiesReplaced) != replaced {
+					t.Errorf("BodiesOf %s = %s", module, got)
+				}
+				if got := l.underReplaced("go", module+".F"); got != replaced {
+					t.Errorf("underReplaced %s = %v", module, got)
+				}
+			}
+			rs, err := lower(t, files, "m.yaml", Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var declared []string
+			for _, b := range rs.BodyReplaced {
+				declared = append(declared, b.Package)
+			}
+			slices.Sort(declared)
+			if slices.Sort(c.declared); !slices.Equal(declared, c.declared) {
+				t.Errorf("declared %v, want %v", declared, c.declared)
 			}
 		})
 	}

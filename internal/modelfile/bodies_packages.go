@@ -40,7 +40,8 @@ func (m *Model) moduleOf(pkg string) (string, bool) {
 	return found, ok
 }
 
-// replacedIn is what `default: replaced_by_rows` of this file replaces of one of its modules.
+// replacedIn is what `default: replaced_by_rows` of this file replaces of one of its modules: the packages listed that
+// belong to it, or all of it when a listed tree holds the module itself, as a module under another is.
 func (m *Model) replacedIn(module string) []string {
 	if len(m.Bodies.Packages) == 0 {
 		return []string{wholeModule(m.Language, module)}
@@ -49,6 +50,8 @@ func (m *Model) replacedIn(module string) []string {
 	for _, pkg := range m.Bodies.Packages {
 		if in, _ := m.moduleOf(pkg); in == module {
 			out = append(out, pkg)
+		} else if b := (model.BodyReplaced{Package: pkg}); b.Tree() && b.Covers(module) {
+			return []string{wholeModule(m.Language, module)}
 		}
 	}
 	return out
