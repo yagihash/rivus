@@ -47,17 +47,17 @@ const aliasRet = "ret"
 // maxAliasOuts bounds the aliases a summary says, for every language (boundAliases is the one place that cuts): a function that makes
 // more is not told apart from one that says the first of them in the order of lessAliasOut. The entries cut are the last ones, so a
 // function over the bound loses the writes through them in its callers (a missed flow, not an extra one): aliasRetGlobal sorts last
-// and is cut first.
+// and is cut first. The alias_limit record says which functions.
 const maxAliasOuts = 32
 
-// boundAliases sorts the aliases, drops the repeats and cuts them to maxAliasOuts.
-func boundAliases(out []AliasOut) []AliasOut {
+// boundAliases sorts the aliases, drops the repeats and cuts them to maxAliasOuts; cut says whether any was left out.
+func boundAliases(out []AliasOut) (kept []AliasOut, cut bool) {
 	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
 	out = dedupAliases(out)
 	if len(out) > maxAliasOuts {
-		out = out[:maxAliasOuts]
+		return out[:maxAliasOuts], true
 	}
-	return out
+	return out, false
 }
 
 // resultLocs are the places that each result of the function is made of (idx: which result), and calls f (when not nil) for each,
@@ -161,7 +161,8 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 			out = append(out, s.resultCellAliases()...)
 		}
 		out = append(out, s.retGlobalAliases()...)
-		return boundAliases(out)
+		out, sum.AliasesCut = boundAliases(out)
+		return out
 	}
 	var out []AliasOut
 	add := func(a AliasOut) { out = append(out, a) }
@@ -175,7 +176,8 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	// a singleton that a getter, a factory or a function hands out is the object of the static or top-level variable that holds it
 	out = append(out, s.retGlobalAliases()...)
 	out = append(out, s.capSummaryAliases(sum)...)
-	return boundAliases(out)
+	out, sum.AliasesCut = boundAliases(out)
+	return out
 }
 
 // retSummaryAliases are the aliasRet entries only, for Rust: a function that hands back a reference into one of its parameters (`&self.0`)

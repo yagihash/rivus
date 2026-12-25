@@ -448,6 +448,9 @@ func (s *state) mirror(l Loc, cutNames []string, ptrCut bool) []Loc {
 			}
 		}
 	}
+	if len(work) > 0 {
+		s.eng.noteMirrorCut(s.fn) // the cells in work are not followed further
+	}
 	sort.Slice(out, func(i, j int) bool { return s.lessLoc(out[i], out[j]) })
 	return out
 }
