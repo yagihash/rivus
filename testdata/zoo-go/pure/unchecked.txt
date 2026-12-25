@@ -737,7 +737,6 @@ unicode/utf8.RuneStart  # the result does not carry an argument (see the rationa
 (*github.com/go-playground/validator.Validate).RegisterStructValidation  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; no test calls it
-(*github.com/go-playground/validator.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 (*github.com/go-playground/validator.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).SetTagName  # validator: the zoo has no skeleton of it; no test calls it
@@ -757,7 +756,6 @@ unicode/utf8.RuneStart  # the result does not carry an argument (see the rationa
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidation  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; no test calls it
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).SetTagName  # validator: the zoo has no skeleton of it; no test calls it
@@ -849,6 +847,16 @@ github.com/go-playground/validator/v10/translations/vi.RegisterDefaultTranslatio
 github.com/go-playground/validator/v10/translations/zh.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
 github.com/go-playground/validator/v10/translations/zh_tw.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
 gopkg.in/go-playground/validator.v9.New  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
+gopkg.in/go-playground/validator.v9/non-standard/validators.NotBlank  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_v9_rows_test.go
+gopkg.in/go-playground/validator.v9/translations/en.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_v9_rows_test.go
+gopkg.in/go-playground/validator.v9/translations/fr.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/id.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/ja.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/nl.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/pt_BR.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/tr.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/zh.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/zh_tw.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
 (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.Exporter).Export  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.Exporter).ForceFlush  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.Exporter).Shutdown  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go

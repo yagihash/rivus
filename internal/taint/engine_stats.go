@@ -192,6 +192,8 @@ type Result struct {
 	// Unfinished are the functions that were still to be analysed when a limit of the whole run stopped it
 	// (summary.functions_unfinished). Not in the output of the engine: the report makes it.
 	Unfinished []UnfinishedFunc `json:"-"`
+	// FuncCosts is what each function cost (Options.FuncCosts). Not in the output of the engine: "models heavy" lists it.
+	FuncCosts []FuncCost `json:"-"`
 	// FindingsNotBuilt is the number of flows that were not made into findings because a limit of the run was reached while
 	// the findings were built. Not in the output of the engine: a note of depth_limit says it.
 	FindingsNotBuilt int `json:"-"`
