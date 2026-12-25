@@ -64,6 +64,8 @@ func init() {
 			}},
 		{name: "resolve", usual: true, args: "packages", flags: func(fs *flag.FlagSet) { resolveFlags(fs) }, run: runResolve,
 			summary: "find where the places seen earlier (bookmarks) are in the current code"},
+		{name: "diff", usual: true, args: "OLD.json NEW.json", run: runDiff,
+			summary: "compare two results of analyze: the findings gone and new, and the work"},
 		{name: "models", usual: true, summary: "look at the models of functions",
 			sub: []*command{
 				{name: "coverage", summary: "which functions need a model most", args: "packages",
