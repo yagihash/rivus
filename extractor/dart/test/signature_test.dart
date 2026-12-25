@@ -14,6 +14,8 @@ typedef Name = String?;
 typedef Items<T extends num> = List<T>;
 class Bounded<T extends num> {}
 void bounded(Bounded a, Bounded<int> b, List<Bounded> c, Items d, Items<int> e) {}
+typedef Id<T extends Missing> = T;
+void unresolved(Id<int> a) {}
 
 class Client {
   Client({this.name = ''});
@@ -128,6 +130,9 @@ void main() {
     // a raw name is not any type argument
     differs('bounded', 'void Function(Bounded, Bounded, List<Bounded>, Items, Items<int>)');
     differs('bounded', 'void Function(Bounded, Bounded<int>, List<Bounded>, Items, Items)');
+    // a bound that does not resolve fills nothing
+    differs('unresolved', 'void Function(Id)');
+    matches('unresolved', 'void Function(Id<int>)');
   });
 
   test('records, dynamic and Never', () {

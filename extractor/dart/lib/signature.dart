@@ -111,7 +111,9 @@ bool _matches(TypeAnnotation written, DartType t, Map<String, TypeParameterEleme
     final ofNullable = alias != null && alias.element.aliasedType.nullabilitySuffix == NullabilitySuffix.question;
     if (alias != null && alias.element.name == name && (nullable == isNullable || ofNullable && isNullable)) {
       final element = alias.element;
-      List<DartType> filled() => element.library.typeSystem.instantiateTypeAliasToBounds(element: element, nullabilitySuffix: NullabilitySuffix.none).alias!.typeArguments;
+      // no alias comes back for a typedef of its own parameter whose bound does
+      // not resolve
+      List<DartType>? filled() => element.library.typeSystem.instantiateTypeAliasToBounds(element: element, nullabilitySuffix: NullabilitySuffix.none).alias?.typeArguments;
       if (_argumentsMatch(args, alias.typeArguments, filled, names)) return true;
     }
     if (t is DynamicType) return name == 'dynamic';
@@ -143,10 +145,12 @@ bool _matches(TypeAnnotation written, DartType t, Map<String, TypeParameterEleme
 }
 
 /// Holds the type arguments that a row writes against those of a type. [filled]
-/// gives the arguments that Dart puts where none are written.
-bool _argumentsMatch(List<TypeAnnotation> written, List<DartType> types, List<DartType> Function() filled, Map<String, TypeParameterElement> names) {
+/// gives the arguments that Dart puts where none are written, or null when they
+/// cannot be told.
+bool _argumentsMatch(List<TypeAnnotation> written, List<DartType> types, List<DartType>? Function() filled, Map<String, TypeParameterElement> names) {
   if (written.isNotEmpty) return _allMatch(written, types, names);
   final bounds = filled();
+  if (bounds == null) return false;
   for (var i = 0; i < types.length; i++) {
     if (types[i] != bounds[i]) return false;
   }
