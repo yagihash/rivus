@@ -111,7 +111,10 @@ type rowKey struct{ language, name string }
 
 type rowState struct {
 	found, userRow, cancelled bool
-	none, flows               bool // of moves
+	// takesAt: a function or a type has the name, so an `extend` says where the values are. It does not for a name
+	// that only fields have.
+	takesAt     bool
+	none, flows bool // of moves
 }
 
 func (c *checker) rows(set *Set) {
@@ -153,6 +156,8 @@ func (c *checker) rows(set *Set) {
 				kind, name, mv = "function", e.Function, e.Moves
 			case *TypeRow:
 				kind, name = "type", e.Type
+			case *FieldRow:
+				kind, name = "field", e.Field
 			default:
 				continue
 			}
@@ -167,6 +172,7 @@ func (c *checker) rows(set *Set) {
 			seen[id] = true
 			s := at(rowKey{m.Language, name})
 			s.found = true
+			s.takesAt = s.takesAt || kind != "field"
 			s.userRow = s.userRow || !m.Bundled
 			if !m.Bundled || !gone[rowKey{m.Language, name}] {
 				moves(s, mv, m.File)
@@ -195,9 +201,29 @@ func (c *checker) rows(set *Set) {
 				case s.cancelled && !s.userRow:
 					c.errorf(CodeExtendCancelled, m.File, e.Line, "write your own row, or take the cancel or the extend out", "%q is cancelled and extended", e.Target)
 				default:
+					c.extendsSources(m.File, e, s.takesAt)
 					moves(s, e.Add.Moves, m.File)
 				}
 			}
+		}
+	}
+}
+
+// extendsSources checks what `add` says against the kind of its target.
+func (c *checker) extendsSources(file string, e *ExtendRow, takesAt bool) {
+	if !takesAt {
+		rest := e.Add
+		rest.ValueFrom = nil
+		if canonical(rest) != canonical(Effects{}) {
+			c.errorf(CodeUnknownField, file, e.Line, "keep only value_from in `add`", "%q is a field: only value_from can be added to it", e.Target)
+		}
+	}
+	for _, u := range e.Add.ValueFrom {
+		switch {
+		case takesAt && u.At == nil:
+			c.errorf(CodeMissingField, file, u.line, "add `at:`", "an item of value_from has no %q", "at")
+		case !takesAt && u.At != nil:
+			c.errorf(CodeUnknownField, file, u.line, "take `at` out", "%q is a field: an item of value_from has no key %q", e.Target, "at")
 		}
 	}
 }

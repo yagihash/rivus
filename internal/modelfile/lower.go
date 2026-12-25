@@ -141,8 +141,13 @@ func (lw *lowering) row(row *Row) {
 			none = &row.Parts[i]
 		}
 	}
+	if row.Kind == RowField {
+		// Nothing but value_from is written of a field, and a rule that names a function of the same name is not about it.
+		lw.fieldSources(row)
+		return
+	}
 	lw.sinks(row)
-	if row.Type {
+	if row.Kind == RowType {
 		lw.typeSources(row)
 		return
 	}
@@ -154,7 +159,7 @@ func (lw *lowering) row(row *Row) {
 
 // sourceLabel is the current name of a label of value_from, "" where it has none.
 func (lw *lowering) sourceLabel(s said[SourceUse]) string {
-	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "As", "Store")
+	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "As", "Store", "line")
 	if s.v.Store != nil {
 		lw.no(s.part.Ref, "value_from.store", "data stores are not tracked by place")
 		return ""
@@ -186,6 +191,24 @@ func (lw *lowering) typeSources(row *Row) {
 	}
 	if len(labels) > 0 {
 		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(first), Kind: model.KindParamType, Type: row.Name, Labels: sortedSet(labels)})
+	}
+}
+
+func (lw *lowering) fieldSources(row *Row) {
+	var labels []string
+	var first RowPart
+	for _, s := range gather(row.Parts, valueFrom) {
+		name := lw.sourceLabel(s)
+		if name == "" {
+			continue
+		}
+		if len(labels) == 0 {
+			first = s.part
+		}
+		labels = append(labels, name)
+	}
+	if len(labels) > 0 {
+		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(first), Kind: model.KindField, Field: row.Name, Labels: sortedSet(labels)})
 	}
 }
 
