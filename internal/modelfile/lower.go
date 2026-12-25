@@ -134,7 +134,7 @@ func (lw *lowering) row(row *Row) {
 	for i, p := range row.Parts {
 		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "ValueFromNone", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
 		lw.onlyKnown(p.Ref, p.Moves, "Line", "None", "Flows")
-		if p.ValueFromNone > 0 {
+		if p.ValueFromNone > 0 && row.Kind != RowField {
 			lw.no(Ref{p.File, p.ValueFromNone}, "value_from", "`none` does not take a place out of the sources yet")
 		}
 		for range p.RemovesCheck {
@@ -222,6 +222,8 @@ func (lw *lowering) typeSources(row *Row) {
 	}
 }
 
+// fieldSources makes the rule of a field row. It is BySpecificity: the row of a field wins over the row of every field of
+// its type, and a row that says `value_from: none` is a rule without labels.
 func (lw *lowering) fieldSources(row *Row) {
 	var labels []string
 	var first RowPart
@@ -235,9 +237,15 @@ func (lw *lowering) fieldSources(row *Row) {
 		}
 		labels = append(labels, name)
 	}
-	if len(labels) > 0 {
-		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(first), Kind: model.KindField, Field: row.Name, Labels: sortedSet(labels)})
+	none := slices.IndexFunc(row.Parts, func(p RowPart) bool { return p.ValueFromNone > 0 })
+	if len(labels) == 0 {
+		if none < 0 {
+			return
+		}
+		first = row.Parts[none]
 	}
+	lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(first), Kind: model.KindField, Field: row.Name,
+		Labels: sortedSet(labels), BySpecificity: true})
 }
 
 // markerSources makes one rule for each marker_call of the items.
