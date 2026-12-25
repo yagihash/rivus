@@ -16,7 +16,10 @@ type modelCheck struct {
 	drops, adds []string
 	forEvery    bool
 	caveat      string
-	part        RowPart
+	// label is the check as written, of one item; said is the caveat, "" for none, that each label on the move came with.
+	label string
+	said  map[string]string
+	part  RowPart
 }
 
 // covers says how far a check at `at` reaches a flow that writes to `to`: the whole of what it writes, a part of it, or
@@ -41,7 +44,7 @@ func covers(at, to Position) (whole, part bool) {
 // checkOf is one item of adds_check as what it does to a value, false where the rules cannot say it.
 func (lw *lowering) checkOf(s said[CheckUse]) (modelCheck, bool) {
 	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "Caveat", "OnlyOnValuesFrom")
-	c := modelCheck{part: s.part} // no drops: every value
+	c := modelCheck{part: s.part, label: s.v.Label} // no drops: every value
 	if from := s.v.OnlyOnValuesFrom; len(from) > 0 {
 		for _, label := range from {
 			name, ok := currentName(RoleSource, label)
@@ -130,13 +133,23 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 				continue
 			}
 			reached = true
-			switch old := on[i]; {
+			old := on[i]
+			// without this, the item with a caveat would stand for the same one written without
+			var before string
+			var twice bool
+			if old != nil {
+				before, twice = old.said[c.label]
+			}
+			switch {
 			case old == nil:
 				x := c
+				x.said = map[string]string{c.label: c.caveat}
 				on[i] = &x
-			case !slices.Equal(old.drops, c.drops) || c.caveat != "" && old.caveat != "" && c.caveat != old.caveat:
+			case !slices.Equal(old.drops, c.drops) || c.caveat != "" && old.caveat != "" && c.caveat != old.caveat ||
+				twice && before != c.caveat:
 				lw.no(s.part.Ref, "adds_check", "two checks on one move differ in only_on_values_from or in caveat")
 			default:
+				old.said[c.label] = c.caveat
 				old.adds = sortedSet(append(slices.Clone(old.adds), c.adds...))
 				old.forEvery = old.forEvery || c.forEvery
 				if old.caveat == "" {
