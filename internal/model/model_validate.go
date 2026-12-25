@@ -466,15 +466,8 @@ func (rs *RuleSet) validate() error {
 			return fmt.Errorf("%s: flows_unless_body leaves a callee whose body is read to that body alone, so it cannot have pure, reorders or boundary (they would be applied there)", what)
 		}
 		if len(p.SharedFields) > 0 {
-			if len(p.SharedFields) < 2 {
-				return fmt.Errorf("%s: shared_fields names the fields that are one memory: it needs two or more", what)
-			}
-			seen := map[int]bool{}
-			for _, f := range p.SharedFields {
-				if f < 0 || seen[f] {
-					return fmt.Errorf("%s: shared_fields has %d: a field is a number from 0, named once", what, f)
-				}
-				seen[f] = true
+			if err := ValidateSharedFields(p.SharedFields, what); err != nil {
+				return err
 			}
 		}
 		if p.Boundary != "" && p.Boundary != BoundaryStoredData {
@@ -877,6 +870,21 @@ func (rs *RuleSet) rejectBuiltinOnlyRuns() error {
 		case RunsOperands, RunsChain, RunsMethods:
 			return fmt.Errorf("runs[%d] (%q): runs: %s is for the rules that rivus embeds (the Go extractor reads it from the built-in rivus/go/runs only); a rule file can use receiver, type_impl, converts_error, held_closures and given_closures", i, c.Symbol, c.Runs)
 		}
+	}
+	return nil
+}
+
+// ValidateSharedFields checks the fields of a shared_fields (Propagator.SharedFields): two or more different numbers from 0.
+func ValidateSharedFields(fields []int, what string) error {
+	if len(fields) < 2 {
+		return fmt.Errorf("%s: shared_fields names the fields that are one memory: it needs two or more", what)
+	}
+	seen := map[int]bool{}
+	for _, f := range fields {
+		if f < 0 || seen[f] {
+			return fmt.Errorf("%s: shared_fields has %d: a field is a number from 0, named once", what, f)
+		}
+		seen[f] = true
 	}
 	return nil
 }

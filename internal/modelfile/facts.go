@@ -3,6 +3,7 @@ package modelfile
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 )
 
 // fact is one thing that a row says about its function. Two facts are the same when every field of theirs is; text is
@@ -47,6 +48,13 @@ func facts(e Effects) []fact {
 	}
 	for _, f := range e.NumericMoves {
 		add("numeric_moves", f.From.Text+" -> "+f.To.Text, f)
+	}
+	if e.Reorders {
+		add("reorders", "true", true)
+	}
+	if len(e.SharedFields) > 0 {
+		fields := slices.Sorted(slices.Values(e.SharedFields)) // the order says nothing
+		add("shared_fields", canonical(fields), fields)
 	}
 	for _, c := range e.Callbacks {
 		add("callbacks", "at "+c.FunctionAt.Text, c)
