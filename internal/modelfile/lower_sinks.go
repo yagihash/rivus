@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -13,7 +14,8 @@ import (
 // The uses of a row become sinks where a rule is about them: the id of the rule is the category, the sources of its pairs
 // are what the sink accepts, and the checks that a rule names are what the sanitizers neutralise. A rule is about a use by
 // the label of the use, or by naming the function and the place; a function so named that no row is about gets its sinks
-// from the rule set of the rule file. Uses are at plain arguments.
+// from the rule set of the rule file. Uses are at plain arguments. The conditions of a use are those of the sink
+// (lower_conditions.go).
 //
 // The analysis makes one site of the sinks of a call that are of one category, and one of the sinks of several categories
 // that are at the same arguments, and takes their sources together. So a rule has to take the same sources at every
@@ -193,6 +195,7 @@ type ruledAt struct {
 	by   ruledBy
 	at   Position
 	part RowPart
+	when conditions
 }
 
 // sinks are the uses of a row that a rule is about, by its label or by naming the function.
@@ -203,14 +206,18 @@ func (lw *lowering) sinks(row *Row) {
 		if len(by) == 0 {
 			continue // UnruledUses lists it
 		}
-		lw.onlyKnown(s.part.Ref, s.v, "Label", "At")
+		lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "OnlyWhen", "NotWhen")
+		when, ok := lw.conditionsOf(s.part.Ref, s.v)
+		if !ok {
+			continue
+		}
 		for _, b := range by {
-			uses = append(uses, ruledAt{b, s.v.At, s.part})
+			uses = append(uses, ruledAt{b, s.v.At, s.part, when})
 		}
 	}
 	for _, u := range lw.l.namedUses() {
 		if u.function == row.Name {
-			uses = append(uses, ruledAt{u.by, u.at, u.part})
+			uses = append(uses, ruledAt{by: u.by, at: u.at, part: u.part})
 		}
 	}
 	if row.Type {
@@ -235,7 +242,7 @@ func (lw *lowering) namedSinks(file string) {
 	uses := map[string][]ruledAt{}
 	for _, u := range lw.l.namedUses() {
 		if !rows[u.function] {
-			uses[u.function] = append(uses[u.function], ruledAt{u.by, u.at, u.part})
+			uses[u.function] = append(uses[u.function], ruledAt{by: u.by, at: u.at, part: u.part})
 		}
 	}
 	for _, function := range slices.Sorted(maps.Keys(uses)) {
@@ -264,6 +271,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 	type ofRule struct {
 		at     map[int]accepted // the sources at each argument that a use is at
 		from   RowPart
+		when   conditions // of every use
 		refuse bool
 	}
 	var ids []string
@@ -284,11 +292,16 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 		id := u.by.rule.ID
 		x := byID[id]
 		if x == nil {
-			x = &ofRule{at: map[int]accepted{}, from: u.part}
+			x = &ofRule{at: map[int]accepted{}, from: u.part, when: u.when}
 			byID[id] = x
 			ids = append(ids, id)
 		} else if x.from.Bundled && !u.part.Bundled {
 			x.from = u.part
+		}
+		if !reflect.DeepEqual(x.when, u.when) {
+			// the analysis reads the conditions of the sinks of one category at a call from one of them
+			lw.no(u.part.Ref, "used_as", fmt.Sprintf("rule %q has different conditions at two uses of one function", id))
+			continue
 		}
 		if old, ok := x.at[i]; ok {
 			a = lw.together(old, a)
@@ -317,7 +330,9 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 		if !atEvery {
 			all = x.at[args[0]]
 		}
-		out = append(out, madeSink{model.Sink{Provenance: lw.origin(x.from), Symbol: function, Args: args, Category: id, Accepts: all.labels}, x.from})
+		sink := model.Sink{Provenance: lw.origin(x.from), Symbol: function, Args: args, Category: id, Accepts: all.labels}
+		x.when.set(&sink)
+		out = append(out, madeSink{sink, x.from})
 	}
 	// Of the categories at the same arguments, the first one names the finding and decides whether it has the note of
 	// xss, so xss goes first.

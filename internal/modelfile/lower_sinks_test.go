@@ -87,7 +87,7 @@ func TestRuleSetRefusesAUse(t *testing.T) {
 		{"a function at a field", ruled(oneRule(everySource, "{function: a.F, at: arg0.Query}", ""), use), "used_as.at"},
 		{"the receiver", ruled(plain, "used_as: [{label: sql.statement, at: recv}]\n"), "used_as.at"},
 		{"a field", ruled(plain, "used_as: [{label: sql.statement, at: arg0.Query}]\n"), "used_as.at"},
-		{"a condition", ruled(plain, "used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: [string]}]}]\n"), "only_when"},
+		{"a condition", ruled(plain, "used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_constant_is, of: arg0, values: [x]}]}]\n"), "only_when"},
 		{"also reported", ruled(oneRule(everySource, sqlUse, "  also_report_when_checked: [url.host_fixed]\n"), use), "also_report_when_checked"},
 		{"a source without a current name", ruled(oneRule("[{label: store.read}]", sqlUse, ""), use), "no name"},
 		{"a type", codeCase{"bundled-rules.yaml", plain,
