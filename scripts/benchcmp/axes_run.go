@@ -14,7 +14,7 @@ import (
 )
 
 // AxisRow is a flow row of the axes of rivus-bench (axes/<lang>/truth/<axis>--<variant>.flow.jsonl), classified as the rows of truth/<lang> are. A fixture has
-// two pairs (one of int, one of string) of a flow and its control; a pair differs in one thing, the axis, so a tool that does not model the axis reports the
+// a pair of a flow and its control for each type of its axis (int and string; the writer axis has string only); a pair differs in one thing, the axis, so a tool that does not model the axis reports the
 // control too. Pair is "<axis>--<variant>--<type>"; the rows of one pair are the ids "<type>--flow" and "<type>--ctrl".
 type AxisRow struct {
 	Row

@@ -10,7 +10,7 @@ import (
 )
 
 // axesMain is `benchcmp axes`: it runs rivus on the axes of rivus-bench (axes/<lang>/fixtures/<axis>--<variant>: for each of eight axes of the value flow, a few
-// variants, and in each, for each of int and string, a flow and its control that differs from it in one thing) and classifies the flow rows with the classes
+// variants, and in each, for each type of the axis (int and string; writer has string only), a flow and its control that differs from it in one thing) and classifies the flow rows with the classes
 // of the table of the flows, per axis and per variant. A tool that follows the flow but does not model the axis reports the control too, so what is counted is
 // how many controls are still reported as nothing (control_ok) and how many pairs the tool tells apart (axisCell). Only the flow rows are measured; the
 // calls rows of the axes (axis-calls) are not. It never changes the table of truth/<lang> or its ratchet: the axes have a ratchet of their own (axes-ratchet).

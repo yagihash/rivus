@@ -33,6 +33,22 @@ func rules(rs *model.RuleSet) model.RuleSet {
 		p.Provenance = model.Provenance{}
 		out.Propagators = append(out.Propagators, p)
 	}
+	for _, g := range rs.Globals {
+		g.Provenance = model.Provenance{}
+		out.Globals = append(out.Globals, g)
+	}
+	for _, r := range rs.Runs {
+		r.Provenance = model.Provenance{}
+		out.Runs = append(out.Runs, r)
+	}
+	for _, r := range rs.Roles {
+		r.Provenance = model.Provenance{}
+		out.Roles = append(out.Roles, r)
+	}
+	for _, c := range rs.ConfigReads {
+		c.Provenance = model.Provenance{}
+		out.ConfigReads = append(out.ConfigReads, c)
+	}
 	return out
 }
 
@@ -240,7 +256,7 @@ func TestRuleSetOfSamples(t *testing.T) {
 	// user-app.yaml moves a value from what a writer was given
 	refused := map[string]string{"validator.yaml": "bodies.read_anyway", "user-app.yaml": "moves.from"}
 	dir := "testdata/samples/"
-	for _, name := range []string{"echo.yaml", "net-http.yaml", "others.yaml", "user-app.yaml", "validator.yaml"} {
+	for _, name := range []string{"echo.yaml", "facts.yaml", "function-facts.yaml", "net-http.yaml", "others.yaml", "user-app.yaml", "validator.yaml"} {
 		t.Run(name, func(t *testing.T) {
 			var files []File
 			add := func(name string, bundled bool) {

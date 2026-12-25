@@ -16,10 +16,10 @@ import (
 // take it as they take a rule file. It has the rows whose base row is in the file, with what the extend rows of any file
 // add to them, so the files that are chosen can be turned one at a time.
 //
-// Where values come from, how they move, what checks them, which bodies are read and what the file was compared with are
-// carried over, and so are the uses that a rule of the layered files is about (lower_sinks.go); UnruledUses has the
-// others. Left out: signature, facts, record_only and how the file was compared, which the analysis does not read. Any
-// other key or value that the rule set cannot say is an error with a line of a file.
+// Where values come from, how they move, what checks them, which bodies are read, what the file was compared with, its
+// facts (lower_facts.go) and the uses that a rule of the layered files is about (lower_sinks.go; UnruledUses has the
+// others) are carried over. Left out: signature, record_only and how the file was compared, which the analysis does not
+// read. Any other key or value that the rule set cannot say is an error with a line of a file.
 func (l *Layered) RuleSet(file string) (*model.RuleSet, error) {
 	m := l.models[file]
 	if m == nil {
@@ -32,6 +32,7 @@ func (l *Layered) RuleSet(file string) (*model.RuleSet, error) {
 			lw.row(row)
 		}
 	}
+	lw.fileFacts()
 	lw.bodies()
 	lw.record()
 	if len(lw.errs) > 0 {
