@@ -74,3 +74,30 @@ void deep() {
   k.n.o.p.q.r.s.t.d.text = source();
   sink(m.text);
 }
+
+// Two objects that point at each other: each pass of the recursion gives a place one turn longer.
+class A {
+  late B b;
+  M m = M();
+}
+
+class B {
+  late A a;
+}
+
+void turn(A x, M m, int n) {
+  if (n == 0) {
+    x.m = m;
+    return;
+  }
+  turn(x.b.a, m, n - 1);
+}
+
+void circleF() {
+  final a = A(), b = B(), m = M();
+  a.b = b;
+  b.a = a;
+  turn(a, m, 3);
+  a.m.text = source();
+  sink(m.text);
+}
