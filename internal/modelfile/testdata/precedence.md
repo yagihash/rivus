@@ -45,8 +45,17 @@ name), and the rest of the `extend` applies.
 | P30 | One flow matches two rules | two findings, one flow number | two-rules |
 | P31 | You write `value_from: none` for a function a bundled file makes a source | your-row-whole; warns if a bundled fact is dropped | override-none |
 | P32 | `extend` with `value_from: none` a row that says nothing of sources | union | extend-none |
-| P33 | `cancel` a name with a bundled function row and type row (a `field` row of the name stays) | removed | cancel-function-type |
-| P34 | `extend` a name of a function row and a type row with a key that a type cannot say | both rows; E-no-current-form | extend-function-type |
+| P33 | A `field: T.F` row and a `field: T.*` row | the row of `T.F` alone | field-specific |
+| P34 | Rows of `T.F` and `T.*` in several files: the more specific first, then yours | the bundled `T.F` over your `T.*`; your `T.F` over the bundled one | field-specific-across |
+| P35 | `cancel` a name with a bundled function row and type row (a `field` row of the name stays) | removed | cancel-function-type |
+| P36 | `extend` a name of a function row and a type row with a key that a type cannot say | both rows; E-no-current-form | extend-function-type |
+
+## Which row is more specific
+
+A row that names a field is more specific than a row of every field of its type (`field: T.*`). Where both say
+`value_from`, the row of the field alone says where its reads come from: they do not add up, and `value_from: none`
+there takes the field out of what `T.*` makes a source. Which file is bundled and which is yours matters only between
+rows of the same name. With the row of the field cancelled or left out by a flag, `T.*` holds again.
 
 ## Extending
 

@@ -141,7 +141,6 @@ func TestValueFromNoneIsNotTurnedIntoRules(t *testing.T) {
 		file  string
 		line  int
 	}{
-		{userModel("entries:\n- field: a.T.F\n  value_from: none\n"), "m.yaml", 5},
 		{userModel("entries:\n- function: a.F\n  value_from: none\n  moves: none\n"), "m.yaml", 5},
 		{codeCase{"bundled.yaml", bundledRow, "m.yaml", extendNone}, "bundled.yaml", 5},
 	} {

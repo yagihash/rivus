@@ -15,14 +15,15 @@ func lower(t *testing.T, c codeCase, file string, o Options) (*model.RuleSet, er
 	return layered(t, c, o).RuleSet(c.id(file))
 }
 
-// rules is a rule set without what two ways of writing it can differ in: where it comes from and the order of its rules.
+// rules is a rule set without what two ways of writing it can differ in: where it comes from, the order of its rules
+// and BySpecificity, which a rule file cannot write (TestFieldSpecificity has it).
 func rules(rs *model.RuleSet) model.RuleSet {
 	out := model.RuleSet{
 		Name: strings.TrimSuffix(rs.Name, "@1"), SelfFirst: rs.SelfFirst, Pack: rs.Pack, ReplacesBodies: rs.ReplacesBodies,
 		BodyReplaced: rs.BodyReplaced, BodyReplacedTypes: rs.BodyReplacedTypes, VerifiedVersions: rs.VerifiedVersions,
 	}
 	for _, s := range rs.Sources {
-		s.Provenance = model.Provenance{}
+		s.Provenance, s.BySpecificity = model.Provenance{}, false
 		out.Sources = append(out.Sources, s)
 	}
 	for _, s := range rs.Sanitizers {
