@@ -19,13 +19,12 @@ const (
 var interner struct {
 	ids    sync.Map // string -> strID; read without a lock
 	mu     sync.Mutex
-	n      uint32 // next number
+	n      uint32 // the last number given; 0 is "", which is not stored
 	chunks [internMaxChunk]atomic.Pointer[[internChunk]string]
 }
 
-func init() { interner.n = 1 } // 0 is ""
-
-// intern returns the number of s.
+// intern returns the number of s. It numbers from 1 with no init(): package variables intern strings before any init()
+// runs, and resetting the counter there would give their numbers to other strings.
 func intern(s string) strID {
 	if s == "" {
 		return 0
@@ -38,7 +37,7 @@ func intern(s string) strID {
 	if v, ok := interner.ids.Load(s); ok {
 		return v.(strID)
 	}
-	n := interner.n
+	n := interner.n + 1
 	c := interner.chunks[n/internChunk].Load()
 	if c == nil {
 		c = new([internChunk]string)
@@ -64,5 +63,5 @@ func (i strID) str() string {
 func InternedStrings() int {
 	interner.mu.Lock()
 	defer interner.mu.Unlock()
-	return int(interner.n)
+	return int(interner.n) + 1
 }
