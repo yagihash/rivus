@@ -351,6 +351,7 @@ func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, g
 		Recv:   fn.Signature.Recv() != nil,
 		Dep:    !p.Own[fn],
 	}
+	c.out.End = c.funcEnd(c.out.Pos)
 	if o := fn.Object(); o != nil {
 		c.out.Exported = o.Exported()
 	}
@@ -562,6 +563,20 @@ func (c *conv) rangePos(pos ir.Pos, x, index ssa.Value) ir.Pos {
 		return p
 	}
 	return pos
+}
+
+// funcEnd is just past the source of the function that begins at start. It is not set for a function that
+// has no syntax (a wrapper, a bound method, the initializer of a package), nor when a //line directive puts
+// the end in another file than the start or on a line before it.
+func (c *conv) funcEnd(start ir.Pos) ir.Pos {
+	syn := c.fn.Syntax()
+	if syn == nil || start.IsZero() {
+		return ir.Pos{}
+	}
+	if end := c.pos(syn.End()); end.File == start.File && end.Line >= start.Line {
+		return end
+	}
+	return ir.Pos{}
 }
 
 func (c *conv) pos(p token.Pos) ir.Pos {

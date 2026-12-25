@@ -19,7 +19,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/5"
+const SchemaVersion = "rivus.ir/6"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -283,6 +283,9 @@ type Func struct {
 	// The entry is always a root. A root has no predecessor.
 	Roots []BlockID `json:"roots,omitempty"`
 	Pos   Pos       `json:"pos,omitempty"`
+	// End is just past the last character of the source of the function. It is not set for a function
+	// that has no source of its own (one that the compiler or the extractor made).
+	End Pos `json:"end,omitzero"`
 	// File is the file the positions of the function are in, unless one
 	// says otherwise: a position that says where (an offset, a line, a column
 	// or a length) and has no file has this one. It keeps the stream small (a
