@@ -33,7 +33,11 @@ func TestRuleSetOfEachFact(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			file := "model: a/b\nlanguage: " + c.language + "\nfacts: [" + c.facts + "]\nentries: []\n"
-			same(t, codeCase{"bundled.yaml", file}, set+c.current+"\n")
+			current := set + c.current + "\n"
+			if c.language == "rust" {
+				current += "self_first: true\n"
+			}
+			same(t, codeCase{"bundled.yaml", file}, current)
 		})
 	}
 }

@@ -1,0 +1,56 @@
+package modelfile
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/yagihash/rivus/internal/model"
+)
+
+// A model file of Rust counts self as arg0, as a rule file with self_first does, and reads recv as arg0.
+func TestRustCountsSelfAsArg0(t *testing.T) {
+	const head = "model: a/b\nlanguage: rust\n"
+	const entries = `entries:
+- function: a::T::read
+  value_from: [{label: http.request, at: SELF}]
+- function: a::T::fill
+  moves: [{from: SELF, to: result}, {from: arg1, to: SELF.content}]
+  adds_check: [{label: checked.for_every_rule, at: result}]
+- function: a::T::each
+  callbacks: [{function_at: arg1, value_from: [{label: http.request, at: arg0}]}]
+- function: a::T::run
+  calls: [{function_at: arg1, with: [SELF], return_to: SELF}]
+- function: a::T::exec
+  used_as: [{label: sql.statement, at: SELF}]
+`
+	const current = `ruleset: a/b
+self_first: true
+sources:
+- {kind: callback_param, symbol: "a::T::each", operand: 1, from: 0, to: 0, labels: [user_input]}
+- {symbol: "a::T::read", out: [0], labels: [user_input]}
+sanitizers: [{symbol: "a::T::fill", drops: ["*"], flows: [{from: arg0, to: result}]}]
+propagators:
+- {symbol: "a::T::fill", flows: [{from: arg1, to: arg0.content}]}
+- {symbol: "a::T::run", calls: [{fn: arg1, with: [arg0], ret: arg0}]}
+`
+	rule := oneRule(everySource, sqlUse, "")
+	for _, self := range []string{"arg0", "recv"} {
+		t.Run(self, func(t *testing.T) {
+			files := codeCase{"m.yaml", head + strings.ReplaceAll(entries, "SELF", self), "bundled-rules.yaml", rule}
+			same(t, files, current)
+			// same leaves the sinks out
+			rs, err := lower(t, files, "m.yaml", Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []model.Sink{{Symbol: "a::T::exec", Args: []int{0}, Category: "sql"}}
+			for i := range rs.Sinks {
+				rs.Sinks[i].Provenance = model.Provenance{}
+			}
+			if !reflect.DeepEqual(rs.Sinks, want) {
+				t.Errorf("sinks: got %+v, want %+v", rs.Sinks, want)
+			}
+		})
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v4"
@@ -81,6 +82,10 @@ func TestConvertedMeansTheSame(t *testing.T) {
 		// Merge does not read the library that loads a file
 		if !reflect.DeepEqual(rs.Pack, c.done.Pack) {
 			t.Errorf("%s: library:\nwant %+v\n got %+v", c.name, c.done.Pack, rs.Pack)
+		}
+		// a model file of Rust counts self as arg0 whether or not the current file says self_first
+		if strings.HasPrefix(c.name, "rust-") {
+			c.done.SelfFirst = true
 		}
 		want, got = append(want, c.done), append(got, rs)
 	}

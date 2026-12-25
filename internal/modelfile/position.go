@@ -10,6 +10,8 @@ import (
 // `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`). A field whose
 // name is one that the grammar reads otherwise (quotedOnly) is written quoted: `arg0."value"`. There is one
 // grammar for every section; which shapes a section takes is what slot says.
+// The arguments of a model file of Rust count `self` as `arg0`, whether the call names it or goes through a trait; `recv`
+// is read there as another name of `arg0`. In Go and Dart the receiver is `recv` and is not one of the `argN`.
 type Position struct {
 	Text  string // as written
 	Base  Base
@@ -47,6 +49,14 @@ const (
 	slotCallWith                // calls[].with[]
 	slotCallReturn              // calls[].return_to
 )
+
+// receiverAsArg0 writes a position that starts at the receiver as one that starts at arg0.
+func receiverAsArg0(s string) string {
+	if rest, ok := strings.CutPrefix(s, "recv"); ok && (rest == "" || rest[0] == '.' || rest[0] == '[') {
+		return "arg0" + rest
+	}
+	return s
+}
 
 // parsePosition reads s for one slot. A shape that the grammar has and nothing implements yet is
 // CodePositionUnimplemented, with the name of what it would do.

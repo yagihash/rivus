@@ -183,6 +183,7 @@ func (r *reader) model(o *object) *Model {
 	m := &Model{File: r.file, Bundled: r.bundled, Labels: map[Role][]Label{}}
 	m.Name, _ = o.needText("model")
 	m.Language = r.oneOf(o.need("language"), "language", languages...)
+	r.rust = m.Language == "rust"
 	if v := o.get("library"); v != nil {
 		if lib, ok := r.object(v, "library"); ok {
 			m.Modules = r.modules(lib)
@@ -503,7 +504,11 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 	if !ok {
 		return nil
 	}
-	p, code, why := parsePosition(s, at)
+	written := s
+	if r.rust {
+		written = receiverAsArg0(s)
+	}
+	p, code, why := parsePosition(written, at)
 	if code != "" {
 		fix := "see the positions that this key takes"
 		if code == CodePositionUnimplemented {
