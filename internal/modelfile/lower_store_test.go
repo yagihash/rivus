@@ -168,7 +168,7 @@ func TestStoreOfAUse(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		// the file of the row, which an extend adds to
-		_, err = l.RuleSet(at.files[0][0])
+		_, err = l.RuleSet(FileID{Name: at.files[0][0], Bundled: strings.HasPrefix(at.files[0][0], "bundled")})
 		if at.at == "" {
 			u := l.UnruledUses()
 			if err != nil || len(u) != 1 || u[0].Label != "store.write" {
