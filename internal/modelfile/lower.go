@@ -1,0 +1,269 @@
+package modelfile
+
+import (
+	"cmp"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/yagihash/rivus/internal/model"
+)
+
+// RuleSet is one layered model file as the rule set that the analysis reads: model.Merge, AddSets and what follows them
+// take it as they take a rule file. It has the rows whose base row is in the file, with what the extend rows of any file
+// add to them, so the files that are chosen can be turned one at a time.
+//
+// Where values come from, how they move, what checks them, which bodies are read and what the file was compared with are
+// carried over. Left out: used_as, which is what rules are about; signature, facts, record_only and how the file was
+// compared, which the analysis does not read. Any other key or value that the rule set cannot say is an error with a
+// line of the file.
+func (l *Layered) RuleSet(file string) (*model.RuleSet, error) {
+	m := l.models[file]
+	if m == nil {
+		return nil, fmt.Errorf("modelfile: %s is not a loaded model file", printable(file))
+	}
+	lw := &lowering{l: l, m: m, rs: model.RuleSet{Name: m.Name}}
+	for _, row := range l.Rows {
+		if row.Language == m.Language && row.Parts[0].File == file {
+			lw.row(row)
+		}
+	}
+	lw.bodies()
+	lw.record()
+	if len(lw.errs) > 0 {
+		slices.SortStableFunc(lw.errs, func(a, b *Error) int { return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line)) })
+		return nil, lw.errs
+	}
+	origin := file
+	if m.Bundled {
+		origin = "builtin:" + file
+	}
+	rs, err := model.Build(lw.rs, origin, m.Bundled)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", printable(file), err)
+	}
+	return rs, nil
+}
+
+type lowering struct {
+	l    *Layered
+	m    *Model
+	rs   model.RuleSet
+	errs Errors
+}
+
+// no records a key that the rule set cannot say.
+func (lw *lowering) no(at Ref, key, why string) {
+	lw.errs = append(lw.errs, &Error{CodeNoCurrentForm, at.File, at.Line, key + ": " + why, "take it out: the analysis cannot express it yet"})
+}
+
+// onlyKnown refuses the keys of v that are set and not among the fields that the lowering reads, so that a key that is
+// added to the files is not left out in silence.
+func (lw *lowering) onlyKnown(at Ref, v any, known ...string) {
+	rv := reflect.ValueOf(v)
+	for i := range rv.NumField() {
+		if name := rv.Type().Field(i).Name; !rv.Field(i).IsZero() && !slices.Contains(known, name) {
+			lw.no(at, keyName(name), "is not turned into rules")
+		}
+	}
+}
+
+// keyName is the key of a file for a field name: AddsCheck is adds_check.
+func keyName(field string) string {
+	var b strings.Builder
+	for i, r := range field {
+		if unicode.IsUpper(r) && i > 0 {
+			b.WriteByte('_')
+		}
+		b.WriteRune(unicode.ToLower(r))
+	}
+	return b.String()
+}
+
+// origin is where the rules that a part of a row says come from.
+func (lw *lowering) origin(p RowPart) model.Provenance {
+	if p.Provenance.Decision != "" {
+		lw.no(p.Ref, "decision", "is for generated rows")
+	}
+	out := model.Provenance{Origin: p.Provenance.Origin, DecidedAt: p.Provenance.DecidedAt, Rationale: p.Provenance.Rationale, ModelVersion: p.Provenance.ModelVersion}
+	if out.Origin == "" && !p.Bundled {
+		out.Origin = model.OriginHuman // a user's extend of a bundled row
+	}
+	return out
+}
+
+// said is one item of a row and the part that says it.
+type said[T any] struct {
+	v    T
+	part RowPart
+}
+
+// gather takes the items of the parts, each once.
+func gather[T any](parts []RowPart, of func(Effects) []T) []said[T] {
+	seen := map[string]bool{}
+	var out []said[T]
+	for _, p := range parts {
+		for _, v := range of(p.Effects) {
+			if k := canonical(v); !seen[k] {
+				seen[k] = true
+				out = append(out, said[T]{v, p})
+			}
+		}
+	}
+	return out
+}
+
+func (lw *lowering) row(row *Row) {
+	var none *RowPart
+	for i, p := range row.Parts {
+		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks")
+		lw.onlyKnown(p.Ref, p.Moves, "Line", "None", "Flows")
+		for range p.RemovesCheck {
+			lw.no(p.Ref, "removes_check", "no rule takes a check off a value")
+		}
+		if p.Moves.None && none == nil {
+			none = &row.Parts[i]
+		}
+	}
+	if row.Type {
+		lw.typeSources(row)
+		return
+	}
+	lw.sources(row)
+	lw.callbacks(row)
+	lw.moves(row, none)
+}
+
+// sourceLabel is the current name of a label of value_from, "" where it has none.
+func (lw *lowering) sourceLabel(s said[SourceUse]) string {
+	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "As", "Store")
+	if s.v.Store != nil {
+		lw.no(s.part.Ref, "value_from.store", "data stores are not tracked by place")
+		return ""
+	}
+	name, ok := currentName(RoleSource, s.v.Label)
+	if !ok {
+		lw.no(s.part.Ref, "value_from.label", fmt.Sprintf("%q has no name in the analysis", s.v.Label))
+	}
+	return name
+}
+
+func valueFrom(e Effects) []SourceUse { return e.ValueFrom }
+
+func (lw *lowering) typeSources(row *Row) {
+	var labels []string
+	var first RowPart
+	for _, s := range gather(row.Parts, valueFrom) {
+		name := lw.sourceLabel(s)
+		switch {
+		case name == "":
+			continue
+		case s.v.As != "parameter" || s.v.At != nil:
+			lw.no(s.part.Ref, "value_from.as", "a type gives values only as a parameter")
+			continue
+		case len(labels) == 0:
+			first = s.part
+		}
+		labels = append(labels, name)
+	}
+	if len(labels) > 0 {
+		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(first), Kind: model.KindParamType, Type: row.Name, Labels: sortedSet(labels)})
+	}
+}
+
+// labelled is the labels that a place of a function gets.
+type labelled struct {
+	labels []string
+	part   RowPart
+}
+
+func (lw *lowering) add(at map[int]*labelled, i int, name string, p RowPart) {
+	if at[i] == nil {
+		at[i] = &labelled{part: p}
+	}
+	at[i].labels = sortedSet(append(at[i].labels, name))
+}
+
+// sources are the value_from of a function: its result, or the arguments it writes to. A rule that names arguments
+// leaves the results out, so a function cannot have both.
+func (lw *lowering) sources(row *Row) {
+	const result = -1
+	at := map[int]*labelled{}
+	for _, s := range gather(row.Parts, valueFrom) {
+		name := lw.sourceLabel(s)
+		if name == "" {
+			continue
+		}
+		switch p := s.v.At; {
+		case p != nil && (p.Base == BaseResult && p.Index <= 0 || p.Base == BaseResults) && len(p.Steps) == 0:
+			lw.add(at, result, name, s.part)
+		case p != nil && p.Base == BaseArg && len(p.Steps) == 0:
+			lw.add(at, p.Index, name, s.part)
+		default:
+			lw.no(s.part.Ref, "value_from.at", "a function gives values at its results (result, result0) or at one argument (argN)")
+		}
+	}
+	if r := at[result]; r != nil {
+		if len(at) > 1 {
+			lw.no(r.part.Ref, "value_from.at", "a function cannot give values both at a result and at an argument")
+			return
+		}
+		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(r.part), Kind: model.KindCallResult, Symbol: row.Name, Labels: r.labels})
+		return
+	}
+	// one rule for the arguments that get the same labels
+	rules := map[string]int{}
+	for _, i := range slices.Sorted(maps.Keys(at)) {
+		k := strings.Join(at[i].labels, ",")
+		if n, ok := rules[k]; ok {
+			lw.rs.Sources[n].Out = append(lw.rs.Sources[n].Out, i)
+			continue
+		}
+		rules[k] = len(lw.rs.Sources)
+		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(at[i].part), Kind: model.KindCallResult, Symbol: row.Name, Out: []int{i}, Labels: at[i].labels})
+	}
+}
+
+// callbacks are the values that a function calls its argument with: one rule for each argument of the callback.
+func (lw *lowering) callbacks(row *Row) {
+	type place struct{ operand, arg int } // arg -1: every argument of the callback
+	at := map[place]*labelled{}
+	var order []place
+	for _, c := range gather(row.Parts, func(e Effects) []Callback { return e.Callbacks }) {
+		lw.onlyKnown(c.part.Ref, c.v, "FunctionAt", "ValueFrom")
+		f := c.v.FunctionAt
+		if f.Base != BaseArg || len(f.Steps) > 0 {
+			lw.no(c.part.Ref, "callbacks.function_at", "the function is one argument (argN)")
+			continue
+		}
+		for _, u := range c.v.ValueFrom {
+			name := lw.sourceLabel(said[SourceUse]{u, c.part})
+			if name == "" {
+				continue
+			}
+			k := place{f.Index, -1}
+			switch {
+			case u.At != nil && u.At.Base == BaseArg && len(u.At.Steps) == 0:
+				k.arg = u.At.Index
+			case u.At == nil || u.At.Base != BaseArgs || len(u.At.Steps) > 0:
+				lw.no(c.part.Ref, "callbacks.value_from.at", "the callback gets values at argN or args")
+				continue
+			}
+			if at[k] == nil {
+				at[k] = &labelled{part: c.part}
+				order = append(order, k)
+			}
+			at[k].labels = sortedSet(append(at[k].labels, name))
+		}
+	}
+	for _, k := range order {
+		src := model.Source{Provenance: lw.origin(at[k].part), Kind: model.KindCallbackParam, Symbol: row.Name, Operand: &k.operand, Labels: at[k].labels}
+		if k.arg >= 0 {
+			src.From, src.To = &k.arg, &k.arg
+		}
+		lw.rs.Sources = append(lw.rs.Sources, src)
+	}
+}

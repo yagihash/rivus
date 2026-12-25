@@ -37,6 +37,10 @@ type bodyKey struct {
 // layerBodies takes the settings of one file in. For one target the user's setting wins over a bundled one; two bundled
 // files that differ read the body.
 func (l *Layered) layerBodies(m *Model) {
+	if l.models == nil {
+		l.models = map[string]*Model{}
+	}
+	l.models[m.File] = m
 	by := ByUser
 	if m.Bundled {
 		by = ByBundled

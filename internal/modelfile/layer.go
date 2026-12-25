@@ -29,6 +29,7 @@ type Layered struct {
 	Unused     []Unused    // entries of the user's that did nothing
 
 	bodies  map[bodyKey]BodySetting
+	models  map[string]*Model // the loaded model files, by name
 	options Options
 	clashes checker // between the items that the flags leave
 }
@@ -101,6 +102,7 @@ type RowPart struct {
 	Extend    bool
 	Signature string
 	Effects
+	Provenance Provenance
 }
 
 // LayeredRule is one rule in use, with what `extend` added to it.
@@ -423,11 +425,11 @@ func rowPart(x entry[Entry]) RowPart {
 	p := RowPart{Ref: x.ref(), Bundled: x.bundled}
 	switch e := x.e.(type) {
 	case *FunctionRow:
-		p.Signature, p.Effects = e.Signature, e.Effects
+		p.Signature, p.Effects, p.Provenance = e.Signature, e.Effects, e.Provenance
 	case *TypeRow:
-		p.ValueFrom = e.ValueFrom
+		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
 	case *ExtendRow:
-		p.Extend, p.Effects = true, e.Add
+		p.Extend, p.Effects, p.Provenance = true, e.Add, e.Provenance
 	}
 	return p
 }
