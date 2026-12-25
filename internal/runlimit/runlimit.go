@@ -10,10 +10,11 @@ import "time"
 // without an end either.
 const Grace = 30 * time.Second
 
-// WriteMemoryGrace is the grace of a writing of the findings that begins after -stop-memory was reached. It is shorter
-// than Grace: the last guard ends a run one minute after the line, and the findings are built (30 s at most), written
-// into the graph file and written into the report within it.
-const WriteMemoryGrace = 10 * time.Second
+// MemoryGrace is the grace of a writing of the findings that begins after -stop-memory was reached, and what is left at
+// most to a step that is in its grace for the clock when the line of -stop-memory is reached. It is shorter than Grace:
+// the last guard ends a run one minute after the line, and the findings are built (30 s at most), written into the graph
+// file and written into the report within it.
+const MemoryGrace = 10 * time.Second
 
 // Check is asked before each item of a step: whether to stop there, and whether it is the memory limit that says so.
 type Check func() (stop, byMemory bool)
@@ -21,12 +22,21 @@ type Check func() (stop, byMemory bool)
 // Gate is the look at the limits of one step: it says whether the step is to stop before its next item, and whether
 // -stop-memory is why (else it is the clock). memory and clock say whether each limit has been reached; they are
 // looked at when the gate is made and then at each call. A limit reached while the step goes on stops it at once; one
-// that was reached before it lets it go on for grace.
-func Gate(memory, clock func() bool, grace time.Duration) Check {
+// that was reached before it lets it go on for grace. When only the clock was reached before it, the line of
+// -stop-memory reached during that grace leaves memoryGrace at most.
+func Gate(memory, clock func() bool, grace, memoryGrace time.Duration) Check {
 	reached := func() bool { return memory() || clock() }
-	if reached() {
+	if byMemory := memory(); byMemory || clock() {
 		end := time.Now().Add(grace)
-		reached = func() bool { return time.Now().After(end) }
+		reached = func() bool {
+			if !byMemory && memory() {
+				byMemory = true
+				if short := time.Now().Add(memoryGrace); short.Before(end) {
+					end = short
+				}
+			}
+			return time.Now().After(end)
+		}
 	}
 	return func() (bool, bool) {
 		if !reached() {

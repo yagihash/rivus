@@ -34,7 +34,7 @@ func (e *Engine) buildFindings(flows map[findingKey]*rawFinding) builtFindings {
 	clock := func() bool {
 		return e.opts.TimeUp != nil && e.opts.TimeUp.Load() || !e.deadline.IsZero() && time.Now().After(e.deadline)
 	}
-	gate := runlimit.Gate(memory, clock, e.lateGrace)
+	gate := runlimit.Gate(memory, clock, e.lateGrace, runlimit.MemoryGrace)
 	for i, k := range keys {
 		if stop, byMemory := gate(); stop {
 			b.left, b.memory = len(keys)-i, byMemory

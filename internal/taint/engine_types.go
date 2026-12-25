@@ -44,6 +44,8 @@ type Options struct {
 	AfterFunc func()
 	// AfterFinding is AfterFunc for the findings: it is called each time one is built (RIVUS_INTERNAL_STOP_AFTER_FINDINGS).
 	AfterFinding func()
+	// BeforeFindings, when set, is called once, when the analysis is over and the findings are about to be built.
+	BeforeFindings func()
 	// FuncTimeout bounds the time of the analysis of one function, whatever
 	// the budget; a function that exceeds it is treated like one that
 	// exceeded the budget (depth_limit). Zero means the default.

@@ -29,7 +29,7 @@ type analyzeOpts struct {
 	// unstored how many findings the limit left out of the graph file.
 	deadline time.Time
 	unstored int
-	// memWriteGrace replaces runlimit.WriteMemoryGrace (tests); 0 keeps it.
+	// memWriteGrace replaces runlimit.MemoryGrace (tests); 0 keeps it.
 	memWriteGrace time.Duration
 	// earlier are the functions that the earlier analyses left out, so that what is written to the flow layer already says them.
 	earlier    [][]report.CutFunction

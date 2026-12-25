@@ -30,6 +30,8 @@ const (
 	Grace = time.Minute
 	// HardLimit is what the guard itself has to say what happened and clean up.
 	HardLimit = 10 * time.Second
+	// sayWait is how long the clean-up waits for the line that says what happened to be written.
+	sayWait = time.Second
 )
 
 // Config says what a run is limited by. With no limit (Timeout 0, Memory false) nothing is watched.
@@ -159,11 +161,23 @@ func (g *guard) end(why string) {
 	}
 	time.AfterFunc(HardLimit, func() { os.Exit(g.cfg.Code) })
 	stage, _ := g.stage.Load().(string)
-	// the output is cut and the processes are killed first: a standard error that nothing reads must not keep them
+	// the output is cut first (the standard error can be the same file, and the cut would take the line), and the
+	// processes are killed: a standard error that nothing reads must not keep them
 	g.cutOutput()
 	killChildren()
+	// the line is said before the clean-up, which can take all of HardLimit; written aside, so that a standard error
+	// that nothing reads holds the clean-up back for sayWait only
+	said := make(chan struct{})
+	go func() {
+		defer close(said)
+		fmt.Fprintf(g.cfg.Stderr, "rivus: stopped by the last guard: %s; it was at the stage %q, which did not stop at the limit; no result is written (exit code %d)\n", why, stage, g.cfg.Code)
+	}()
+	select {
+	case <-said:
+	case <-time.After(sayWait):
+	}
 	cleanUp()
-	fmt.Fprintf(g.cfg.Stderr, "rivus: stopped by the last guard: %s; it was at the stage %q, which did not stop at the limit; no result is written (exit code %d)\n", why, stage, g.cfg.Code)
+	<-said // HardLimit ends a write that does not return
 	os.Exit(g.cfg.Code)
 }
 
@@ -218,5 +232,7 @@ func (g *guard) cutOutput() {
 	defer g.out.Unlock()
 	if g.outFile != nil {
 		_ = g.outFile.Truncate(g.outSize)
+		// the position too: a standard error that shares it (> out 2>&1) would write after a hole of NUL bytes
+		_, _ = g.outFile.Seek(g.outSize, io.SeekStart)
 	}
 }
