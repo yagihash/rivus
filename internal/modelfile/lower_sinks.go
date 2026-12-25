@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -14,7 +15,7 @@ import (
 // are what the sink accepts, and the checks that a rule names are what the sanitizers neutralise. A rule is about a use by
 // the label of the use, or by naming the function and the place; a function so named that no row is about gets its sinks
 // from the rule set of the rule file. A use is at an argument, a named argument, the variadic arguments, or a part of an
-// argument or of the receiver (lower_places.go).
+// argument or of the receiver (lower_places.go). The conditions of a use are those of the sink (lower_conditions.go).
 //
 // The analysis makes one site of the sinks of a call that are of one category, and one of the sinks of several categories
 // that are at the same positions, and takes their sources together. So a rule has to take the same sources at every
@@ -90,11 +91,21 @@ func (l *Layered) namedUses() []namedUse {
 // named says whether a rule names the place of the function, by itself or with a place that takes it: `args` takes every
 // argument, named argument and variadic argument with what is in them (not the receiver), and `varargs` takes `varargN`.
 func (l *Layered) named(function string, at Position) bool {
+	return slices.ContainsFunc(l.namedUses(), func(u namedUse) bool { return u.function == function && namesPlace(u.at, at) })
+}
+
+// namesPlace says whether naming the place `named` names the place `at`: the same one, or one that `named` takes.
+func namesPlace(named, at Position) bool {
+	every := named.Base == BaseArgs && len(named.Steps) == 0 && (at.Base == BaseArg || at.Base == BaseNamed || at.Base == BaseVarargs)
+	variadic := named.Base == BaseVarargs && named.Index < 0 && len(named.Steps) == 0 && at.Base == BaseVarargs && len(at.Steps) == 0
+	same := named.Base == at.Base && named.Index == at.Index && named.Name == at.Name && slices.Equal(named.Steps, at.Steps)
+	return every || variadic || same
+}
+
+// namedAmong says whether a rule names a place of the function that takes the place `at` or that `at` takes.
+func (l *Layered) namedAmong(function string, at Position) bool {
 	return slices.ContainsFunc(l.namedUses(), func(u namedUse) bool {
-		every := u.at.Base == BaseArgs && len(u.at.Steps) == 0 && (at.Base == BaseArg || at.Base == BaseNamed || at.Base == BaseVarargs)
-		variadic := u.at.Base == BaseVarargs && u.at.Index < 0 && len(u.at.Steps) == 0 && at.Base == BaseVarargs && len(at.Steps) == 0
-		same := u.at.Base == at.Base && u.at.Index == at.Index && u.at.Name == at.Name && slices.Equal(u.at.Steps, at.Steps)
-		return u.function == function && (every || variadic || same)
+		return u.function == function && (namesPlace(u.at, at) || namesPlace(at, u.at))
 	})
 }
 
@@ -197,24 +208,34 @@ type ruledAt struct {
 	by   ruledBy
 	at   Position
 	part RowPart
+	when conditions
 }
 
 // sinks are the uses of a row that a rule is about, by its label or by naming the function.
 func (lw *lowering) sinks(row *Row) {
 	var uses []ruledAt
 	for _, s := range gather(row.Parts, usedAs) {
+		// a rule that names the function has no conditions, so it would take those of the use away
+		if len(s.v.OnlyWhen)+len(s.v.NotWhen) > 0 && lw.l.namedAmong(row.Name, s.v.At) {
+			lw.no(s.part.Ref, "used_as", "a use with conditions cannot be at a place that a rule names by the function")
+			continue
+		}
 		by := lw.l.rulesOf(s.v.Label)
 		if len(by) == 0 {
 			continue // UnruledUses lists it
 		}
-		lw.onlyKnown(s.part.Ref, s.v, "Label", "At")
+		lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "OnlyWhen", "NotWhen")
+		when, ok := lw.conditionsOf(s.part.Ref, s.v)
+		if !ok {
+			continue
+		}
 		for _, b := range by {
-			uses = append(uses, ruledAt{b, s.v.At, s.part})
+			uses = append(uses, ruledAt{b, s.v.At, s.part, when})
 		}
 	}
 	for _, u := range lw.l.namedUses() {
 		if u.function == row.Name {
-			uses = append(uses, ruledAt{u.by, u.at, u.part})
+			uses = append(uses, ruledAt{by: u.by, at: u.at, part: u.part})
 		}
 	}
 	if row.Type {
@@ -239,7 +260,7 @@ func (lw *lowering) namedSinks(file string) {
 	uses := map[string][]ruledAt{}
 	for _, u := range lw.l.namedUses() {
 		if !rows[u.function] {
-			uses[u.function] = append(uses[u.function], ruledAt{u.by, u.at, u.part})
+			uses[u.function] = append(uses[u.function], ruledAt{by: u.by, at: u.at, part: u.part})
 		}
 	}
 	for _, function := range slices.Sorted(maps.Keys(uses)) {
@@ -267,6 +288,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 	type ofRule struct {
 		at     map[sinkPlace]accepted // the sources at each place that a use is at
 		from   RowPart
+		when   conditions // of every use
 		refuse bool
 	}
 	var ids []string
@@ -284,11 +306,17 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 		id := u.by.rule.ID
 		x := byID[id]
 		if x == nil {
-			x = &ofRule{at: map[sinkPlace]accepted{}, from: u.part}
+			x = &ofRule{at: map[sinkPlace]accepted{}, from: u.part, when: u.when}
 			byID[id] = x
 			ids = append(ids, id)
 		} else if x.from.Bundled && !u.part.Bundled {
 			x.from = u.part
+		}
+		if !reflect.DeepEqual(x.when, u.when) {
+			// the analysis reads the type condition of the sinks of one category at a call from one of them; a difference in
+			// any condition is refused, to keep one sink for each rule
+			lw.no(u.part.Ref, "used_as", fmt.Sprintf("rule %q has different conditions at two uses of one function", id))
+			continue
 		}
 		if old, ok := x.at[at]; ok {
 			a = lw.together(old, a)
@@ -321,6 +349,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 			continue
 		}
 		s.Provenance, s.Symbol, s.Category, s.Accepts = lw.origin(x.from), function, id, all.labels
+		x.when.set(&s)
 		out = append(out, madeSink{s, x.from})
 	}
 	// Of the categories at the same positions, the first one names the finding and decides whether it has the note of

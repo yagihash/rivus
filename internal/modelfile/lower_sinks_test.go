@@ -100,7 +100,7 @@ func TestRuleSetRefusesAUse(t *testing.T) {
 			"used_as: [{label: sql.statement, at: arg0}, {label: file.path, at: named.path}]\n"), "take different sources at the same"},
 		{"two rules, one at a part of a named argument", ruled(plain+"- rule: other\n  pairs: [{pair: input, value_from: {any_except: [file.content]}, used_as: [{label: file.path}]}]\n",
 			"used_as: [{label: sql.statement, at: arg0}, {label: file.path, at: named.request.url}]\n"), "take different sources at the same"},
-		{"a condition", ruled(plain, "used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: [string]}]}]\n"), "only_when"},
+		{"a condition", ruled(plain, "used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_constant_is, of: arg0, values: [x]}]}]\n"), "only_when"},
 		{"also reported", ruled(oneRule(everySource, sqlUse, "  also_report_when_checked: [url.host_fixed]\n"), use), "also_report_when_checked"},
 		{"a source without a current name", ruled(oneRule("[{label: store.read}]", sqlUse, ""), use), "no name"},
 		{"a type", codeCase{"bundled-rules.yaml", plain,
