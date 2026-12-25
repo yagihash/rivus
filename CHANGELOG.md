@@ -1,5 +1,48 @@
 # Changelog
 
+## [v0.4.7](https://github.com/yagihash/rivus/compare/v0.4.6...v0.4.7) - 2026-12-25
+
+### Features
+- feat(sites): find xss in io.Writer helpers per caller (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1986
+- feat(cli): end a run that does not stop at its limits by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1998
+- feat(report): number the findings of one source and sink with a shared flow by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2023
+- feat(modelfile): layer bundled, user and flag files by a tested table by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2017
+### Bug Fixes
+- fix(taint): find a repeated unfilled read with a set by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1989
+- fix(taint): write through a Go interface of several objects (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1992
+- fix(taint): write through a Go interface in a field (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1993
+- fix(cli): stop building findings at -timeout and -stop-memory by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2002
+- fix(taint): follow pointers in Go struct values (findings can increase) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1996
+- fix: stop writing findings at -timeout and -stop-memory (exit 4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2006
+- fix(taint): note a write whose destination objects cannot be told by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2007
+- fix(taint): note where a closure's captured values and writes are dropped by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2008
+- fix(taint): note a lost Dart closure write where no call reaches by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2018
+- fix(taint): keep or note flows Go limits dropped (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2024
+- fix(taint): end typed_sql analysis; fewer flows in Dart dep recursion by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2010
+- fix(cli): write no result once the last guard has begun to end a run by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2027
+- fix(taint): follow Dart list and map views past 8 steps (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2025
+- fix(taint): number interned strings from 1 without init() by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2015
+- fix(graphdb): keep the dependency mark of a note by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2026
+### Dependencies
+- chore(deps): update dart-lang/setup-dart action to v1.9.0 by @renovate[bot] in https://github.com/yagihash/rivus/pull/2000
+### Other changes
+- test(bench): raise rivus-bench to v0.66.0 and record its new axes rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1991
+- ci(ghmint): give the gate's policy a read of Actions by @yagihash in https://github.com/yagihash/rivus/pull/1997
+- test(bench): rivus-bench v0.67.0, holdout per language, Go options by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1995
+- ci(ghmint): add the reviewer agent's read-only policy by @yagihash in https://github.com/yagihash/rivus/pull/1999
+- test(zoo): stop the atomic-box cell panicking when Pool.Get is nil by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2001
+- test(bench): watch a dependency's callback-wrapping chain (wrapdep) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2003
+- ci: run CI again when the base of a pull request changes by @yagihash in https://github.com/yagihash/rivus/pull/2004
+- ci: do not run on an edit of the pull request by @yagihash in https://github.com/yagihash/rivus/pull/2005
+- chore(ci): show the uncertainty count in the self-analysis report by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2011
+- refactor(taint): decide findings from a rule table built at load by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2013
+- feat(modelfile): types, loader and errors for model and rule files by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2012
+- test(taint): bound how keeping unfilled reads grows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2014
+- feat(model): check a row's function type against the version in use by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2020
+- feat(taint): probe chosen functions and compare them with model rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2021
+- refactor: keep the library facts of the analysis as data by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2022
+- chore(ci): stop caching the Dart SDK and share the module cache by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2016
+
 ## [v0.4.6](https://github.com/yagihash/rivus/compare/v0.4.5...v0.4.6) - 2026-12-24
 
 ### Features
