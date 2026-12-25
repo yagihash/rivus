@@ -6,7 +6,7 @@ Each code has one row here and one case in `TestErrorCodes`.
 |---|---|
 | E-syntax | not one YAML document that reads: broken YAML, a second document, an alias, the same key twice |
 | E-value | a value of the wrong kind, or one that the key does not take, such as a day of `on` that has not come, or a check that one rule or `extend` both hides and reports |
-| E-missing-field | something that has to be said is not |
+| E-missing-field | something that has to be said is not, such as `library` in a file with `bodies.default` |
 | E-unknown-field | a key that is not read |
 | E-old-format | a key of the old rule-file format |
 | E-unknown-label | a label that is not declared |
