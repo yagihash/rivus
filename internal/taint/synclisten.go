@@ -14,8 +14,8 @@ import (
 // A StreamController made with `sync: true` calls its listeners in the call of add, not later, so the call graph gives the add
 // an edge of the flow layer to the callback of listen (SyncListenEdges). The listen has no call edge: it registers the callback (a ref), it does not call it. It is made only where the code says it: the controller is made in the
 // same function as the listen and the add (the value of its constructor is what the receivers of both refer to), `sync` is the
-// literal true and no onListen, onCancel, onPause or onResume is given (their callbacks change the order), the callback of listen
-// is one to four known functions, no pause is called and no onData is set on the subscription that listen gives (add does not
+// literal true and no onListen, onCancel, onPause or onResume is given (their callbacks change the order), the callback of each listen
+// is one to four known functions (a controller whose listens give more than four in all gives its add no edge, and the add says that what it calls was not followed), no pause is called and no onData is set on the subscription that listen gives (add does not
 // call a paused listener, and onData replaces the callback), and the listen can be followed by the add in the function (an add
 // before the listen is run later, or not at all). Anything else gives the add no edge (a graph without the flow layer says the add was not
 // followed; one with it, that it has no callee).
@@ -148,8 +148,9 @@ func (e *Engine) syncController(in *sg.Instr) bool {
 	return sync
 }
 
-// SyncListenEdges are, after Run, the calls of add of a sync controller with the functions that they call (sorted). unordered are the adds of a controller held in a field, whose listen is in
-// another method: whether the listen comes before the add is not known, so the edge says that it may not be called.
+// SyncListenEdges are, after Run, the calls of add of a sync controller with the functions that they call (sorted). unordered are the adds that may call more than the edges say:
+// those of a controller held in a field, whose listen is in another method (whether the listen comes before the add is not known), and those of a controller whose listens give more than
+// maxCallbacks functions in all, which get no edge. A listen whose callback alone may be more than maxCallbacks functions is not recorded, and is not among them.
 func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, unordered map[*sg.Instr]bool) {
 	unordered = map[*sg.Instr]bool{}
 	adds = map[*sg.Instr][]string{}
@@ -182,7 +183,14 @@ func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, unordered map[*
 					set[id] = true
 				}
 			}
-			if len(set) == 0 || len(set) > maxCallbacks {
+			if len(set) == 0 {
+				continue
+			}
+			if len(set) > maxCallbacks {
+				// too many to name: no edge, and the add says that what it calls was not followed (as a listen in another
+				// method does), not that it calls nothing
+				adds[add] = nil
+				unordered[add] = true
 				continue
 			}
 			ids := make([]string, 0, len(set))

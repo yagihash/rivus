@@ -627,7 +627,8 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		implicit, unknown = w.syncStar.Iterated(in)
 	}
 	if in.ListenerUnordered {
-		// the listen is in another method: that it came before the add is not known, so the add may call more
+		// the listen is in another method (that it came before the add is not known) or there are too many listeners to
+		// name: the add may call more
 		unknown = true
 	}
 	if !w.flow && isStreamControllerAdd(in) {

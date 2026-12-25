@@ -227,6 +227,22 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 		}
 		g.checkAddEdges(c.fn)
 	}
+	// four listeners are named; with a fifth the add has no edge, and says that what it calls was not followed
+	for _, c := range []struct {
+		fn         string
+		edges      int
+		unresolved string
+	}{{"fourListenersF", 4, ""}, {"fiveListenersF", 0, "implicit_callee_unknown"}} {
+		line := g.lineIn(c.fn, ".add(")
+		if n := g.edgesAt(line, "StreamController.add"); n != c.edges {
+			t.Errorf("%s: the add has %d edges, want %d\n%s", c.fn, n, c.edges, out)
+		}
+		for _, l := range g.calls {
+			if strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") && strings.HasSuffix(l.Name, "StreamController.add") && l.Unresolved != c.unresolved {
+				t.Errorf("%s: the add says %q, want %q\n%s", c.fn, l.Unresolved, c.unresolved, out)
+			}
+		}
+	}
 	// a controller held in a field: the listen and the add are in other methods; the add calls the callback, and the call
 	// says that it may call more (the order of the methods is not known)
 	for _, c := range []struct{ cls, callee string }{{"Holder", "start$1"}, {"CtorHolder", "new$1"}} {
