@@ -96,7 +96,6 @@ var sameAsOne = []struct{ rules, without, with, why string }{
 	{"", "signature", "", "RuleSet leaves signature out, as its comment says"},
 	{"by function", "used_as", "", "the rule names the function at arg0 and makes the sink without the row's use"},
 	{"by function", "used_as.store", "", "bug: the store of a use at a place that a rule names by the function is dropped"},
-	{"", "adds_check", "adds_check.caveat", "bug: of a check written with and without a caveat at one place, the one without is dropped"},
 }
 
 // pairRow is the keys of a function row as YAML values.
