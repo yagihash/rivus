@@ -12,38 +12,46 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// RuleSet is one layered model file as the rule set that the analysis reads: model.Merge, AddSets and what follows them
-// take it as they take a rule file. It has the rows whose base row is in the file, with what the extend rows of any file
-// add to them, so the files that are chosen can be turned one at a time.
+// RuleSet is one layered file as the rule set that the analysis reads: model.Merge, AddSets and what follows them take
+// it as they take a rule file. Of a rule file it has only the sinks of the functions that rules name and no row is about
+// (namedSinks). Of a model file it has the rows whose base row is in the file, with what the extend rows of any file add
+// to them, so the files that are chosen can be turned one at a time.
 //
 // Where values come from, how they move, what checks them, which bodies are read, what the file was compared with, its
 // facts (lower_facts.go) and the uses that a rule of the layered files is about (lower_sinks.go; UnruledUses has the
 // others) are carried over. Left out: signature, record_only and how the file was compared, which the analysis does not
 // read. Any other key or value that the rule set cannot say is an error with a line of a file.
 func (l *Layered) RuleSet(file string) (*model.RuleSet, error) {
-	m := l.models[file]
-	if m == nil {
-		return nil, fmt.Errorf("modelfile: %s is not a loaded model file", printable(file))
+	m, rf := l.models[file], l.ruleFiles[file]
+	if m == nil && rf == nil {
+		return nil, fmt.Errorf("modelfile: %s is not a loaded file", printable(file))
 	}
-	lw := &lowering{l: l, m: m, rs: model.RuleSet{Name: m.Name}}
+	lw := &lowering{l: l, m: m}
 	lw.refuseRules()
-	for _, row := range l.Rows {
-		if row.Language == m.Language && row.Parts[0].File == file {
-			lw.row(row)
+	var bundled bool
+	if rf != nil {
+		lw.rs.Name, bundled = cmp.Or(rf.Name, file), rf.Bundled
+		lw.namedSinks(file)
+	} else {
+		lw.rs.Name, bundled = m.Name, m.Bundled
+		for _, row := range l.Rows {
+			if row.Language == m.Language && row.Parts[0].File == file {
+				lw.row(row)
+			}
 		}
+		lw.fileFacts()
+		lw.bodies()
+		lw.record()
 	}
-	lw.fileFacts()
-	lw.bodies()
-	lw.record()
 	if len(lw.errs) > 0 {
 		slices.SortStableFunc(lw.errs, func(a, b *Error) int { return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line)) })
 		return nil, lw.errs
 	}
 	origin := file
-	if m.Bundled {
+	if bundled {
 		origin = "builtin:" + file
 	}
-	rs, err := model.Build(lw.rs, origin, m.Bundled)
+	rs, err := model.Build(lw.rs, origin, bundled)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", printable(file), err)
 	}

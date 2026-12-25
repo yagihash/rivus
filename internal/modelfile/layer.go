@@ -28,10 +28,11 @@ type Layered struct {
 	Redundant  []Redundant // what an `extend` adds that is there already
 	Unused     []Unused    // entries of the user's, or parts of them, that did nothing
 
-	bodies  map[bodyKey]BodySetting
-	models  map[string]*Model // the loaded model files, by name
-	options Options
-	clashes checker // between the items that the flags leave
+	bodies    map[bodyKey]BodySetting
+	models    map[string]*Model    // the loaded model files, by name
+	ruleFiles map[string]*RuleFile // the loaded rule files, by name
+	options   Options
+	clashes   checker // between the items that the flags leave
 }
 
 // Why a file or an entry was not used.
@@ -120,6 +121,8 @@ type LayeredPair struct {
 	Name   string
 	From   []Selection
 	UsedAs []RuleUse
+
+	named map[string]RowPart // who first said each use that names a function, by its canonical form
 }
 
 // Hiding are the checks that keep the rule from reporting, written and reserved.
@@ -129,7 +132,7 @@ func (r *LayeredRule) Hiding() []Hiding { return HidingChecks(r.NotReported, r.A
 // items that the flags leave can still clash, for want of the `cancel` or the row that kept two apart: the error is then
 // an Errors. An `extend` or `cancel` whose target or pair a flag took away is not an error but unused.
 func (s *Set) Layer(o Options) (*Layered, error) {
-	l := &Layered{options: o, bodies: map[bodyKey]BodySetting{}}
+	l := &Layered{options: o, bodies: map[bodyKey]BodySetting{}, ruleFiles: map[string]*RuleFile{}}
 	models := slices.SortedFunc(slices.Values(s.Models), func(a, b *Model) int { return strings.Compare(a.File, b.File) })
 	rules := slices.SortedFunc(slices.Values(s.Rules), func(a, b *RuleFile) int { return strings.Compare(a.File, b.File) })
 	out := func(name string, bundled bool) string {
@@ -168,6 +171,7 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 	}
 	var ruleEntries []entry[RuleEntry]
 	for _, f := range rules {
+		l.ruleFiles[f.File] = f
 		why := out(f.File, f.Bundled)
 		for _, e := range f.Rules {
 			x := entry[RuleEntry]{e: e, file: f.File, bundled: f.Bundled, out: why}
@@ -472,7 +476,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 		out := &LayeredRule{ID: id, From: []Ref{base[0].ref()}}
 		for _, p := range rule.Pairs {
 			pair := LayeredPair{Name: p.Name}
-			pair.add(p)
+			pair.add(p, rulePart(base[0], rule.Provenance))
 			out.Pairs = append(out.Pairs, pair)
 		}
 		out.NotReported = appendNew(nil, rule.NotReported...)
@@ -495,7 +499,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 						redundant("used_as " + u.Label + u.Function)
 					}
 				}
-				out.Pairs[i].add(p)
+				out.Pairs[i].add(p, rulePart(x, e.Provenance))
 			}
 			for _, p := range e.Pairs {
 				if slices.ContainsFunc(out.Pairs, func(q LayeredPair) bool { return q.Name == p.Name }) {
@@ -503,7 +507,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 					continue
 				}
 				pair := LayeredPair{Name: p.Name}
-				pair.add(p)
+				pair.add(p, rulePart(x, e.Provenance))
 				out.Pairs = append(out.Pairs, pair)
 			}
 			for _, c := range e.NotReported {
@@ -551,8 +555,13 @@ func (l *Layered) dropLostPairs(t ChangeTarget, g *group[RuleEntry]) {
 	g.extends = extends
 }
 
-// add takes what p says into the pair, each thing once.
-func (q *LayeredPair) add(p Pair) {
+// rulePart is what a use that a rule names by its function keeps of the entry that says it.
+func rulePart(x entry[RuleEntry], p Provenance) RowPart {
+	return RowPart{Ref: x.ref(), Bundled: x.bundled, Provenance: p}
+}
+
+// add takes what p, which by says, takes into the pair, each thing once.
+func (q *LayeredPair) add(p Pair, by RowPart) {
 	if len(p.From.Labels)+len(p.From.AnyExcept) > 0 {
 		have := func(s Selection) bool { return canonical(s) == canonical(p.From) }
 		if !slices.ContainsFunc(q.From, have) {
@@ -562,6 +571,12 @@ func (q *LayeredPair) add(p Pair) {
 	for _, u := range p.UsedAs {
 		if !slices.ContainsFunc(q.UsedAs, func(v RuleUse) bool { return canonical(u) == canonical(v) }) {
 			q.UsedAs = append(q.UsedAs, u)
+			if u.Function != "" {
+				if q.named == nil {
+					q.named = map[string]RowPart{}
+				}
+				q.named[canonical(u)] = by
+			}
 		}
 	}
 }
