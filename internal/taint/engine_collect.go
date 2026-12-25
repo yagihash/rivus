@@ -274,7 +274,7 @@ func (e *Engine) collect(st Stats) *Result {
 		res.Stats.DispatchNotNarrowed = &NotNarrowed{OpenCallers: nr.OpenCallers, UnknownOrigin: nr.UnknownOrigin, Limit: nr.Limit}
 	}
 	if e.opts.FuncCosts {
-		res.FuncCosts = e.funcCosts()
+		res.FuncCosts, res.Cycles = e.funcCosts(), e.cycles
 	}
 	if e.opts.PassStats {
 		res.Stats.UnmodeledTop = e.unmodeledTop(res.Findings)

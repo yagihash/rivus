@@ -371,17 +371,20 @@ func (e *Engine) packagesTop() []PackageStat {
 	return out
 }
 
-// SCCPackage is the number of functions of the largest component that belong to one package.
+// SCCPackage is the number of functions of a component that belong to one package.
 type SCCPackage struct {
 	Package   string `json:"package"`
 	Functions int    `json:"functions"`
 }
 
-// largestSCCPackages is the 10 packages with the most functions in the largest component (ties: the name).
-func (e *Engine) largestSCCPackages() []SCCPackage {
+// SCCPackagesListed is how many packages of a component are listed.
+const SCCPackagesListed = 10
+
+// SCCPackages is the packages of the functions funcIDs, the one with the most functions first (ties: the name).
+func SCCPackages(funcIDs []string) []SCCPackage {
 	count := map[string]int{}
-	for _, fn := range e.largestSCC {
-		count[UnitOf(fn.ID)]++
+	for _, id := range funcIDs {
+		count[UnitOf(id)]++
 	}
 	out := make([]SCCPackage, 0, len(count))
 	for u, n := range count {
@@ -393,10 +396,17 @@ func (e *Engine) largestSCCPackages() []SCCPackage {
 		}
 		return out[i].Package < out[j].Package
 	})
-	if len(out) > 10 {
-		out = out[:10]
-	}
 	return out
+}
+
+// largestSCCPackages is the packages of the functions of the largest component, the first SCCPackagesListed.
+func (e *Engine) largestSCCPackages() []SCCPackage {
+	ids := make([]string, len(e.largestSCC))
+	for i, fn := range e.largestSCC {
+		ids[i] = fn.ID
+	}
+	out := SCCPackages(ids)
+	return out[:min(len(out), SCCPackagesListed)]
 }
 
 // NotNarrowed counts the calls of closures (Rust, Fn::call) that kept every candidate of the extractor, by why.

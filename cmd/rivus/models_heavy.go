@@ -68,7 +68,7 @@ type heavyRun struct {
 }
 
 func (h *heavyRun) add(res *taint.Result, rules *model.Rules) {
-	h.costs.Add(res.FuncCosts, report.CutFunctionsOf(res.Uncertainties))
+	h.costs.Add(res.FuncCosts, res.Cycles, report.CutFunctionsOf(res.Uncertainties))
 	h.rules = rules
 }
 

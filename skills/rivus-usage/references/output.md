@@ -176,6 +176,8 @@ From this, the way to read is:
 | `memory_phases` | the peak memory in use in each phase of the run (`[{phase, peak_bytes}]`, in order; with `-verbose` also on the phase lines of stderr as `phase peak`). Sampled every 250 ms, so a short phase is seen at its ends only |
 | `memory_*`, `gc_cpu_fraction` | how memory was used. When `memory_limit_exceeded` is `true`, the limit was exceeded |
 
+`heavy` (only `rivus models heavy`) is the list of what cost the most, the most work (`adds`) first; `-top` cuts it and `summary.coarse.heavy_total` is its length before. `kind` is `function` (`symbol`), `package` (a dependency, the sum of its functions) or `cycle` (8 or more functions that call each other, the sum of them; no `symbol`): a cycle has the number of its `functions`, its `packages` `[{package, functions}]` with the most functions first (up to ten of `packages_count`; `package` is the first), and `top`, the rows of its ten functions with the most work, which are the ones to write model rows for (`has_model`).
+
 `summary.dependencies_not_read` (only with `-own-packages-only`) is the names of the dependencies whose bodies were not read (Go: import paths; Dart: `package:<name>`; Rust: crate names); `-read-dep` takes these names.
 
 Fields not here (`closed_world`, `extractor`, `body_replaced_ignored` and so on) are printed only when there is something to say. Fields increase with versions (`schema_version` changes), so for all of them look at the output itself. `unread`, `categories_excluded` and `dart_version` are also not printed when there is nothing to say.
