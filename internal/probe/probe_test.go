@@ -52,6 +52,13 @@ func TestVerdicts(t *testing.T) {
 		"RenumberPure":        {"arg0>: cannot confirm"},
 		"(*Box).RenumberKept": {"arg0>result0: cannot confirm"},
 		"Number":              {"arg0>result0: cannot confirm"},
+		// text that is read into a struct is not followed
+		"Year": {"arg0>result0: cannot confirm"},
+		// one character at a time is followed, as analyze does by default
+		"Spell": {"arg0>result0: match"},
+		// promoted methods are targets under the symbol that declares them
+		"(*example.com/lib/internal/base.Named).SetName": {"arg0>recv: match"},
+		"(*tag).Tag": {"arg0>recv: not in the row"},
 	} {
 		f, ok := got[name]
 		if !ok {
@@ -67,6 +74,15 @@ func TestVerdicts(t *testing.T) {
 	}
 	if !slices.Contains(r.Missing, "example.com/lib.Exported") || !slices.Contains(r.Missing, "(*example.com/lib.Box).Get") {
 		t.Errorf("functions with no row: %q", r.Missing)
+	}
+	if !slices.Contains(r.Missing, "(*example.com/lib.tag).Tag") {
+		t.Errorf("a promoted method with no row is not listed: %q", r.Missing)
+	}
+	// a method promoted from another module or the standard library is that library's
+	for _, f := range r.Funcs {
+		if strings.Contains(f.Symbol, "strings.Builder") {
+			t.Errorf("%s is a target", f.Symbol)
+		}
 	}
 	if slices.Contains(r.Missing, "example.com/lib.Upper") {
 		t.Errorf("Upper has a row and is listed as missing: %q", r.Missing)

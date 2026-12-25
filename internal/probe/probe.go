@@ -124,6 +124,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	start = time.Now()
 	topts := taint.DefaultOptions()
 	topts.TrackUnread = true
+	topts.CharTaint = true // as analyze does for Go without -numeric-taint
 	eng := taint.New(graph, texts, st, analysis, topts)
 	eng.SetLoadErrors(prog.LoadErrors)
 	eng.Run()

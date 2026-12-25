@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -14,7 +15,8 @@ import (
 // unsureParams is Summary.Unsure: with Options.TrackUnread, what markUnread and markUnreadThrough recorded, the
 // parameters whose data stopped at a number or a bool (numStopped, also one that has another flow, which
 // Summary.NumberStopped leaves out), and, unless numbers are followed, the parameters that are a number or a bool
-// themselves: taint starts no flow there.
+// themselves: taint starts no flow there. All of them when a function that is called is held in a global variable and is
+// not known (ir.UnresolvedGlobal), here or in what is called: what it reads is not told by what it is given.
 func (s *state) unsureParams() []int {
 	if !s.eng.opts.TrackUnread {
 		return nil
@@ -29,6 +31,11 @@ func (s *state) unsureParams() []int {
 			}
 		}
 	}
+	if s.unresolved[ir.UnresolvedGlobal] {
+		for i := range s.fn.Params {
+			s.addUnsure(i)
+		}
+	}
 	return sortedKeys(s.unsure)
 }
 
@@ -40,6 +47,36 @@ func (s *state) markUnread(cc *callCtx) {
 	for _, f := range s.flatten(valuesLocs(s, cc.argv())) {
 		if f.E.Kind == Param {
 			s.addUnsure(int(f.E.Param))
+		}
+	}
+}
+
+// markUnreadParsed records the parameters whose data a model row reads into a struct that it sends nothing to: the row
+// sends data to other results only (time.Parse: to the error), so the struct may hold data that is not followed.
+func (s *state) markUnreadParsed(cc *callCtx, flows []model.Flow) {
+	if !s.eng.opts.TrackUnread {
+		return
+	}
+	covered := map[int]bool{}
+	toResult := false
+	for _, fl := range flows {
+		to, err := model.ParseDest(fl.To)
+		if err != nil || to.Kind != model.SelResult {
+			continue
+		}
+		if to.All {
+			return
+		}
+		toResult = true
+		covered[to.Index] = true
+	}
+	if !toResult {
+		return
+	}
+	for i, d := range cc.in.Dsts {
+		if d != nil && d.Class == ir.ClassStruct && !covered[i] {
+			s.markUnread(cc)
+			return
 		}
 	}
 }

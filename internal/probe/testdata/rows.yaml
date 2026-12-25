@@ -27,6 +27,12 @@ propagators:
     flows: [{from: arg0, to: result}]
   - symbol: example.com/lib.Number
     flows: [{from: arg0, to: result}]
+  - symbol: example.com/lib.Year
+    flows: [{from: arg0, to: result}]
+  - symbol: example.com/lib.Spell
+    flows: [{from: arg0, to: result}]
+  - symbol: (*example.com/lib/internal/base.Named).SetName
+    flows: [{from: arg0, to: recv}]
   - symbol: (*example.com/lib.Box).Set
     flows: [{from: arg0, to: recv}]
 

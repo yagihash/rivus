@@ -5,6 +5,9 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
+
+	"example.com/lib/internal/base"
 )
 
 // Upper does what its row says.
@@ -93,3 +96,33 @@ func (b *Box) Get() string { return b.v }
 
 // Exported has no row and is not reached by any other function.
 func Exported(s string) string { return s }
+
+// Year reads its argument into a struct and writes a part of that out.
+func Year(s string) string {
+	d, _ := time.Parse("2006", s)
+	return d.String()
+}
+
+// Spell writes its argument again, one character at a time.
+func Spell(s string) string {
+	var out []byte
+	for i := 0; i < len(s); i++ {
+		out = append(out, s[i])
+	}
+	return string(out)
+}
+
+// Item gets the methods of the types that it embeds.
+type Item struct {
+	base.Named
+	*tag
+	strings.Builder
+}
+
+type tag struct{ v string }
+
+// Tag writes the receiver.
+func (t *tag) Tag(s string) { t.v = s }
+
+// Failure embeds error, whose method belongs to no package.
+type Failure struct{ error }
