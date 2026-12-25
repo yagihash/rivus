@@ -1,7 +1,9 @@
 package modelfile
 
 import (
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -161,6 +163,63 @@ func TestExtendWithALostPair(t *testing.T) {
 	all := layered(t, files, Options{})
 	if len(all.Unused) != 0 || len(all.Extended) != 1 {
 		t.Errorf("with every file: unused %+v, extended %+v", all.Unused, all.Extended)
+	}
+}
+
+// The fix that a clash names can be there already, in an item that a flag left out: the message names the items of the
+// same target that the flag left out, with their side.
+func TestClashNamesWhatAFlagLeftOut(t *testing.T) {
+	const (
+		cancelF    = userHead + "entries:\n- cancel: a.F\n"
+		noneRow    = head + "entries:\n- function: a.F\n  moves: none\n"
+		extendFlow = userHead + "entries:\n- extend: a.F\n  add: {moves: [{from: arg0, to: result0}]}\n"
+		noneField  = head + "entries:\n- field: a.T.F\n  value_from: none\n"
+		ownField   = userHead + "entries:\n- field: a.T.F\n  value_from: [{label: http.request}]\n"
+		extendSrc  = userHead + "entries:\n- extend: a.T.F\n  add: {value_from: [{label: cli.argument}]}\n"
+		cancelSQL  = "rules:\n- cancel: sql\n"
+		sqlOwn     = "rules:\n- rule: sql\n  pairs: [{pair: input, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}]\n"
+		rulesOwn   = "rules:\n- cancel: sql\n- rule: sql\n  pairs: [{pair: own, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}]\n"
+		morePairs  = "rules:\n- extend: sql\n  add: {pairs: [{pair: input, value_from: [{label: cli.stdin}], used_as: [{label: file.path}]}]}\n"
+		llm        = "  origin: llm\n  decided_at: \"2026-01-01\"\n  rationale: x\n  model_version: y\n"
+		llmExtend  = "rules:\n- extend: sql\n  origin: llm\n  decided_at: \"2026-01-01\"\n  rationale: x\n  model_version: y\n  add: {not_reported_when_checked: [html.escaped]}\n"
+	)
+	for _, c := range []struct {
+		name  string
+		files codeCase
+		o     Options
+		want  []string // the end of the one message
+	}{
+		{"moves", codeCase{"bundled.yaml", noneRow, "a.yaml", cancelF, "b.yaml", ownRow, "c.yaml", extendFlow},
+			Options{Excluded: []FileID{{"a.yaml", false}, {"b.yaml", false}}},
+			[]string{"about one function (a flag leaves out the cancel at a.yaml:4, the row at b.yaml:4)"}},
+		{"sources", codeCase{"bundled.yaml", noneField, "a.yaml", ownField, "b.yaml", extendSrc},
+			Options{Excluded: []FileID{{"a.yaml", false}}},
+			[]string{"about one place (a flag leaves out the row at a.yaml:4)"}},
+		{"a rule", codeCase{"bundled-rules.yaml", baseRule, "a.yaml", cancelSQL, "b.yaml", sqlOwn, "c.yaml", llmExtend},
+			Options{Excluded: []FileID{{"a.yaml", false}}, DeterministicOnly: true},
+			[]string{`there is another rule "sql" (a flag leaves out the cancel at a.yaml:2, the extend at c.yaml:2)`}},
+		{"a pair", codeCase{"bundled-rules.yaml", baseRule, "a.yaml", rulesOwn, "b.yaml", morePairs},
+			Options{Excluded: []FileID{{"a.yaml", false}}},
+			[]string{`already has a pair "input" (a flag leaves out the cancel at a.yaml:2, the row at a.yaml:3)`}},
+		{"a bundled item", codeCase{"bundled.yaml", noneRow, "bundled-more.yaml", head + "entries:\n- function: a.F\n  moves: none\n" + llm,
+			"a.yaml", ownRow, "b.yaml", extendFlow,
+			// neither is named: a row of another language, and one of a file whose library is not used
+			"c.yaml", "model: c/d\nlanguage: rust\nentries:\n- function: a.F\n  moves: none\n", "bundled-unused.yaml", noneRow},
+			Options{Excluded: []FileID{{"a.yaml", false}, {"c.yaml", false}}, NotLoaded: []string{"bundled-unused.yaml"}, DeterministicOnly: true},
+			[]string{"(a flag leaves out the row at a.yaml:4, the row at bundled bundled-more.yaml:4)"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, _, err := layer(t, c.files, c.o)
+			var es Errors
+			if !errors.As(err, &es) || len(es) != len(c.want) {
+				t.Fatalf("err = %v", err)
+			}
+			for i, e := range es {
+				if !strings.HasSuffix(e.What, c.want[i]) {
+					t.Errorf("got %q, want the end %q", e.What, c.want[i])
+				}
+			}
+		})
 	}
 }
 

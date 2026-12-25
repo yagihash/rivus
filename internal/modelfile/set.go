@@ -25,10 +25,13 @@ func (r *reader) ref(n *yaml.Node, name string, role Role, prefix bool) {
 
 // checker makes the checks that need every file. It only asks whether a target is there and whether two things clash:
 // it applies nothing. Set.Layer words with it the clashes that show only once flags leave items out.
-type checker struct{ errs Errors }
+type checker struct {
+	errs Errors
+	note string // ends the message of the next errors
+}
 
 func (c *checker) errorf(code Code, file string, line int, fix, format string, args ...any) {
-	c.errs = append(c.errs, &Error{Code: code, File: file, Line: line, What: fmt.Sprintf(format, args...), Fix: fix})
+	c.errs = append(c.errs, &Error{Code: code, File: file, Line: line, What: fmt.Sprintf(format, args...) + c.note, Fix: fix})
 }
 
 func (c *checker) movesConflict(file string, line int) {
