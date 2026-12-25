@@ -276,7 +276,7 @@ propagators:
   # RegisterTranslation(tag, trans, registerFn, translationFn) runs registerFn(trans) and returns its error; it keeps tag and
   # translationFn in the validator.
   - symbol: (*github.com/go-playground/validator/v10.Validate).RegisterTranslation
-    calls: [{fn: arg2, params: 1, with: [arg1], ret: result0, checked_by: cell}]
+    calls: [{fn: arg2, params: 1, with: [arg1], ret: result0}]
     origin: human
     rationale: "registerFn is run with the translator and its error returned (validator_instance.go). translationFn is kept and run later by Translate: not called from this row, noted as func_value_into_dependency. The tag stays in the receiver, which no method hands back"
   # FieldLevel and StructLevel (field_level.go, struct_level.go; implemented by the unexported validate): what a
