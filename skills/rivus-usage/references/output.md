@@ -24,6 +24,7 @@ The main fields:
 - `path_steps`: the number of steps of the path shown (not the shortest; the one that is good to look at first). The longer it is, the likelier that one of its steps is a guess. It is a fact, not a judgment.
 - `labels`: the labels of the source (`user_input` and so on). The sink's `accepts` narrows the labels that reach it.
 - `category`: the kind of the sink (the rule gives it).
+- `flow`: a number made from the places of the source and the sink, without the category. Findings with the same `flow` are one flow reported under several kinds of danger: read the path once. It is the same from run to run, and changes when the source or the sink moves (to follow a finding when code moves, use `fingerprint`).
 - `other_sources`, `other_sources_count`: sources of the same kind that reach the same sink with the same label (another function that takes the request type, for example). The finding is made one.
 - `reachability`: `from_entry` (reached from the entry of the program), `from_framework_callback` (reached from a method that the framework calls), `not_from_entry` (not reached from an entry). `not_from_entry` does not mean the code is dead: a function given to a framework as a value (a handler registered with a router) is not counted as an entry. `reachability_note` says why.
 - `confidence`: `no_uncertainty_on_path` (nothing on the path could not be solved) or `requires_review` (something could not). It is decided by `uncertainties` alone, and `reference_notes` are not counted. **It is not a judgment of safety**: it says only that no note sits on the path, and nothing about what was missed off the path.
@@ -153,6 +154,7 @@ From this, the way to read is:
 | Field | What it holds |
 |---|---|
 | `findings` | the number of findings |
+| `flows` | the number of different `flow`s among them: less than `findings` when several findings are over the same source and sink |
 | `incomplete`, `incomplete_reasons` | whether the analysis did not finish, and why |
 | `program` | the number of all uncertainties (`total`, `by_kind`, `by_attribution`) |
 | `on_findings` | the number per kind of the uncertainties on the paths of findings |
