@@ -1880,6 +1880,123 @@
         "match_caveat": 2,
         "control_ok": 2
       }
+    },
+    "writer--arg": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--arg-2": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--arg-file": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--arg-other": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--branch-buf": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--branch-type": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--closure": {
+      "flow": {
+        "silent_miss": 1,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--field": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--local": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--multi": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--recorder": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--recorder-arg": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
+    },
+    "writer--shared": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0,
+        "control_ok": 1
+      }
     }
   }
 }
