@@ -33,3 +33,4 @@ Each code has one row here and one case in `TestErrorCodes`.
 | E-bundled-replace-unchecked | a bundled file keeps bodies from being read without having compared its rows with them |
 | E-user-only | a key that only a user's file may have |
 | E-bundled-only | a key that only a bundled file may have |
+| E-no-current-form | from `Layered.RuleSet`, not from `Load`: a key, or a value of one, that the rule sets of the analysis cannot say |
