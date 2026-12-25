@@ -128,6 +128,10 @@ type SourceUse struct {
 	At    *Position // nil for a type row and a field row
 	As    string    // of a type row: parameter or subtype_parameter
 	Store *Store
+	// Of parameter only: the other string parameters of a function that takes the row's type give values too;
+	// SiblingsFunc is a pattern for the functions where they do ("" is every function).
+	Siblings     bool
+	SiblingsFunc string
 	// Of subtype_parameter only: the row's type is the base type, and the values are the other parameters of
 	// the methods of its subtypes that take a WithParamType.
 	WithParamType  string
@@ -582,6 +586,7 @@ func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 		case sourceOfType:
 			u.As = r.oneOf(o.need("as"), "as", "parameter", "subtype_parameter")
 			r.subtypeKeys(o, &u)
+			r.siblingKeys(o, &u)
 		case sourceOfExtend:
 			if v := o.get("at"); v != nil {
 				// a wrong `at` has its error and counts as written
@@ -595,6 +600,18 @@ func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 		out = append(out, u)
 	}
 	return out
+}
+
+// siblingKeys reads `siblings`, which goes with `as: parameter`, and `siblings_func`, which goes with `siblings: true`.
+func (r *reader) siblingKeys(o *object, u *SourceUse) {
+	u.Siblings = o.flag("siblings")
+	u.SiblingsFunc = o.text("siblings_func")
+	if v := o.get("siblings"); v != nil && u.As == "subtype_parameter" {
+		r.errorf(CodeKeyConflict, v, "take it out, or write `as: parameter`", "%q goes only with `as: parameter`", "siblings")
+	}
+	if v := o.get("siblings_func"); v != nil && !u.Siblings {
+		r.errorf(CodeKeyConflict, v, "take it out, or write `siblings: true` beside `as: parameter`", "%q goes only with `siblings: true`", "siblings_func")
+	}
 }
 
 // subtypeKeys reads the keys that go with `as: subtype_parameter` and no other.
