@@ -77,7 +77,8 @@ func (ix *Index) Check(symbol, signature string) Result {
 	return Mismatch
 }
 
-// functions gives the functions whose FullName is symbol: `path.Name`, `(path.T).Name` or `(*path.T).Name`.
+// functions gives the functions whose FullName is symbol: `path.Name`, `(path.T).Name` or `(*path.T).Name`. A method of a
+// generic type is also found without the type parameters of its receiver.
 func (ix *Index) functions(symbol string) []*types.Func {
 	owner, typ, name := symbol, "", ""
 	if rest, ok := strings.CutPrefix(symbol, "("); ok {
@@ -111,9 +112,19 @@ func (ix *Index) functions(symbol string) []*types.Func {
 			obj, _, _ = types.LookupFieldOrMethod(t, false, p, name)
 		}
 		// the FullName tells the receivers apart, and leaves out a method that another type declares
-		if f, ok := obj.(*types.Func); ok && f.FullName() == symbol {
+		if f, ok := obj.(*types.Func); ok && (f.FullName() == symbol || bareReceiver(f.FullName()) == symbol) {
 			out = append(out, f)
 		}
 	}
 	return out
+}
+
+// bareReceiver is the FullName of a method without the type parameters of its receiver: `(*path.T).Name` for
+// `(*path.T[V]).Name`. A name without them is given as it is.
+func bareReceiver(name string) string {
+	from, to := strings.Index(name, "["), strings.LastIndex(name, "]")
+	if from < 0 || to < from {
+		return name
+	}
+	return name[:from] + name[to+1:]
 }

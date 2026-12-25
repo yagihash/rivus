@@ -32,6 +32,8 @@ propagators:
     flows: [{from: arg0, to: result}]
   - symbol: (*example.com/tele.Client).Send
     flows: [{from: arg0, to: result}]
+  - symbol: (*example.com/tele.Box).Get
+    flows: [{from: arg0, to: result}]
 `
 
 // writeUnmodeledProject vendors a package whose functions keep no taint: a finding through one says that it was
@@ -55,6 +57,10 @@ func Run(s string) string { return "" }
 func (c *Client) Send(s string) string { return "" }
 
 func Asm(s string) string
+
+type Box[T any] struct{ v T }
+
+func (b *Box[T]) Get(s string) string { return "" }
 `,
 		// The assembly file lets the package declare a function without a body.
 		"vendor/example.com/tele/asm.s": "",
@@ -114,6 +120,7 @@ func TestReadUnmodeled(t *testing.T) {
 	const run = "exec.Command(tele.%s(q)).Run()"
 	call := func(name string) string { return strings.Replace(run, "%s", name, 1) }
 	const send = "var c tele.Client\n\t\texec.Command(c.Send(q)).Run()"
+	const get = "var b tele.Box[string]\n\t\texec.Command(b.Get(q)).Run()"
 	for _, c := range []struct {
 		name string
 		call string
@@ -136,6 +143,14 @@ func TestReadUnmodeled(t *testing.T) {
 		{name: "method with a row", call: send, findings: 1, left: 1, offFindings: 1},
 		{name: "type read anyway", call: send, types: []string{"example.com/tele.Client"}, findings: 1, offFindings: 1},
 		{name: "function with no body", call: call("Asm"), findings: 1, offFindings: 1, note: "example.com/tele.Asm"},
+		{name: "generic method with the signature of the version", call: get,
+			signature: map[string]string{"(*example.com/tele.Box).Get": "func(string) string"}, findings: 1, left: 1, offFindings: 1},
+		{name: "generic method with another signature", call: get,
+			signature: map[string]string{"(*example.com/tele.Box).Get": "func([]byte) string"}, findings: 0, offFindings: 1},
+		{name: "generic method read anyway, without type parameters", call: get,
+			anyway: []string{"(*example.com/tele.Box).Get"}, findings: 1, offFindings: 1},
+		{name: "generic method read anyway, with type parameters", call: get,
+			anyway: []string{"(*example.com/tele.Box[T]).Get"}, findings: 1, offFindings: 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			shipPacks(t, unmodeledPack)

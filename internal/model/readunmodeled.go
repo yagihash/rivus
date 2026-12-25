@@ -68,7 +68,7 @@ func (r *Rules) userDeclares(unit string) bool {
 // (only with ReadUnmodeled).
 func (r *Rules) ReadsAnyway(name string) bool {
 	for _, rs := range r.Sets {
-		if slices.Contains(rs.ReadAnyway, name) {
+		if slices.Contains(rs.ReadAnyway, name) || slices.Contains(rs.ReadAnyway, StripTypeArgs(name)) {
 			return true
 		}
 		if slices.ContainsFunc(rs.ReadAnywayTypes, func(t string) bool {
