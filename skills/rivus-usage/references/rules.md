@@ -247,3 +247,5 @@ propagators:
 Rules that another tool or an LLM made are also passed to `-rules` in the same form. The `origin` of that file says who decided (`llm` can be taken off with `-deterministic-only`). `origin: builtin` can be said only by rivus itself (a file from outside is refused). Before giving them, check with `rivus sites -rules` where they match, and look up the functions that have no model with `rivus models coverage` (`references/models.md`).
 
 A sanitizer takes the taint off a value that went through that function. The moment it is written in a rule, findings may disappear, so write a sanitizer after checking it (the project's rules sit next to the code under analysis, so when you read, look at their content too).
+
+On a function of the project whose body is read, a sanitizer says only that its result is clean, and, in a direct call, what arrives at the places its `flows` write (`to`; a variadic one as a whole): what the body returns and what it writes there is dropped. The sinks in the body and its writes to other places are reported.

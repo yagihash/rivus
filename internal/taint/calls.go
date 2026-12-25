@@ -28,6 +28,9 @@ type callCtx struct {
 	// noResult: the body is read for what it does to the sinks, the arguments, the receiver and
 	// the globals, and what it returns is dropped (the rule is a sanitizer: it says the result is clean)
 	noResult bool
+	// clean: the places of the operands that the rows of a sanitizer write, in a direct call: what the body writes there is
+	// dropped as what it returns is (sanitized.go)
+	clean []Loc
 	// cellCands: the cell of the called value gave candidates (applyFuncCells), so the call is told apart from one that nothing is known of
 	cellCands bool
 	// goEnv: the alloc of the environment of the closure (Rust) that a callback of mode go runs, nil for the others
@@ -316,9 +319,12 @@ func (s *state) callBody(cc *callCtx) {
 	}
 
 	fns, bindings := s.callees(ci)
-	if modelled && len(rules.Sanitizers[cc.sym]) > 0 && !rules.ReadsImpls(cc.sym) {
+	if modelled && s.sanitizesBody(cc.sym) {
 		x := *cc
 		x.noResult = true
+		if ci.Callee.Kind != ir.CalleeDynamic && !staticImplOfModelledTrait(ci) {
+			x.clean = s.sanitizedPlaces(cc)
+		}
 		cc = &x
 	}
 	if modelled {

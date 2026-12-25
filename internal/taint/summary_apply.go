@@ -242,6 +242,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				dsts = []Loc{{excRoot(), o.Path}}
 			}
 		case OutParam:
+			if o.Index < len(argv) && s.writesSanitized(cc, argv[o.Index], o.Path) {
+				continue // the sanitizer's row writes this place: it says what arrives there is clean
+			}
 			if o.Index < len(argv) {
 				// an interface value made of a pointer: the write is to what the pointer points to as well
 				it := s.ifaceTargets(argv[o.Index], o.Path)
