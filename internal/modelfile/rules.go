@@ -123,16 +123,13 @@ func (r *reader) rule(n *yaml.Node) RuleEntry {
 		}
 		rule.NotReported = r.checks(o.get("not_reported_when_checked"), "not_reported_when_checked")
 		rule.AlsoReport = r.alsoReport(o.get("also_report_when_checked"))
-		for _, c := range rule.AlsoReport {
-			if slices.Contains(rule.NotReported, c) {
-				r.errorf(CodeValue, n, "keep it in one of the two", "rule %q both hides and reports %q", id, c)
-			}
-		}
+		r.hidesAndReports(n, "rule", id, rule.NotReported, rule.AlsoReport)
 		out = rule
 	case "extend":
 		x := &ExtendRule{Line: n.Line, Target: id, Provenance: prov}
 		if v := o.need("add"); v != nil {
 			r.ruleAdd(v, x)
+			r.hidesAndReports(n, "extend", id, x.NotReported, x.AlsoReport)
 		}
 		out = x
 	case "cancel":
@@ -140,6 +137,15 @@ func (r *reader) rule(n *yaml.Node) RuleEntry {
 	}
 	o.done()
 	return out
+}
+
+// hidesAndReports refuses a check that one item puts in both lists: it says two opposite things.
+func (r *reader) hidesAndReports(n *yaml.Node, kind, id string, notReported, alsoReport []string) {
+	for _, c := range alsoReport {
+		if slices.Contains(notReported, c) {
+			r.errorf(CodeValue, n, "keep it in one of the two", "%s %q both hides and reports %q", kind, id, c)
+		}
+	}
 }
 
 func (r *reader) ruleAdd(v *yaml.Node, x *ExtendRule) {

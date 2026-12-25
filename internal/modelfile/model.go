@@ -233,8 +233,10 @@ func (r *reader) checked(n *yaml.Node) Checked {
 	o.done()
 	c.Versions, c.CheckedWith, c.On = versions, with, on
 	if on2 != nil {
-		if _, err := time.Parse(time.DateOnly, on); err != nil {
-			r.errorf(CodeValue, on2, "write YYYY-MM-DD", "on: %q is not a day", on)
+		// the day is judged as the one of verified_versions is, in a record that is right but for it
+		day := model.VerifiedVersion{Package: "p", Versions: "1.0.0", Checked: on}
+		if err := day.Validate(time.Now()); err != nil {
+			r.errorf(CodeValue, on2, "write the day of the comparison as YYYY-MM-DD", "on: %s", strings.TrimPrefix(err.Error(), "checked: "))
 		}
 	}
 	if vn != nil {

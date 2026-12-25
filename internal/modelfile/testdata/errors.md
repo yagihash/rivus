@@ -5,7 +5,7 @@ Each code has one row here and one case in `TestErrorCodes`.
 | code | meaning |
 |---|---|
 | E-syntax | not one YAML document that reads: broken YAML, a second document, an alias, the same key twice |
-| E-value | a value of the wrong kind, or one that the key does not take |
+| E-value | a value of the wrong kind, or one that the key does not take, such as a day of `on` that has not come, or a check that one rule or `extend` both hides and reports |
 | E-missing-field | something that has to be said is not |
 | E-unknown-field | a key that is not read |
 | E-old-format | a key of the old rule-file format |
@@ -27,7 +27,7 @@ Each code has one row here and one case in `TestErrorCodes`.
 | E-no-extend-target | `extend` of something that is not there |
 | E-no-cancel-target | `cancel` of something that is not there |
 | E-extend-cancelled | `extend` of something that is cancelled |
-| E-bodies-conflict | two user files say different things about the bodies of one target |
+| E-bodies-conflict | two settings of the user's, or two of one bundled file, say different things about the bodies of one target |
 | E-moves-conflict | `moves: none` together with flows |
 | E-version-range | a range of versions that does not read, or a version outside it |
 | E-bundled-replace-unchecked | a bundled file keeps bodies from being read without having compared its rows with them |
