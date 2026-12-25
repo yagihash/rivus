@@ -2,6 +2,7 @@ package modelfile
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,7 +42,7 @@ func TestRuleSetOfAUse(t *testing.T) {
 		{"two rules at one argument", ruled(oneRule(everySource, sqlUse, "- rule: other\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n"),
 			"used_as: [{label: sql.statement, at: arg0}]\n"),
 			[]model.Sink{{Symbol: "a.F", Args: []int{0}, Category: "other"}, {Symbol: "a.F", Args: []int{0}, Category: "sql"}}},
-		{"xss first, a fixed host last", ruled(oneRule(everySource, sqlUse, "- rule: ssrf\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n- rule: xss\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n"),
+		{"xss first", ruled(oneRule(everySource, sqlUse, "- rule: ssrf\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n- rule: xss\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n"),
 			"used_as: [{label: sql.statement, at: arg0}]\n"),
 			[]model.Sink{{Symbol: "a.F", Args: []int{0}, Category: "xss"}, {Symbol: "a.F", Args: []int{0}, Category: "sql"}, {Symbol: "a.F", Args: []int{0}, Category: "ssrf"}}},
 		{"two rules at two arguments", ruled(oneRule(everySource, sqlUse, "- rule: path\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: file.path}]}]\n"),
@@ -143,5 +144,33 @@ func TestRuleSetOfANamedFunction(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %+v, want %+v", file, got, want)
 		}
+	}
+}
+
+// The sinks of a function that rules of several files name keep their order when the sets are merged, xss first, and
+// each keeps the origin of its rule.
+func TestRuleSetOfAFunctionNamedByTwoFiles(t *testing.T) {
+	rule := func(id string) string {
+		return "- rule: " + id + "\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{function: a.Raw, at: arg0}]}]\n"
+	}
+	l := layered(t, codeCase{
+		"bundled-rules.yaml", "rules:\n" + rule("sql") + rule("ssrf"),
+		"r.yaml", "rules:\n" + rule("xss"),
+	}, Options{})
+	var sets []*model.RuleSet
+	for _, file := range []string{"bundled-rules.yaml", "r.yaml"} {
+		rs, err := l.RuleSet(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sets = append(sets, rs)
+	}
+	var got []string
+	for _, s := range model.Merge(sets...).Sinks["a.Raw"] {
+		got = append(got, s.Category+" "+s.Origin)
+	}
+	want := []string{"xss " + model.OriginHuman, "sql " + model.OriginBuiltin, "ssrf " + model.OriginBuiltin}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

@@ -234,8 +234,8 @@ func (lw *lowering) sinks(row *Row) {
 }
 
 // namedSinks are the sinks of the functions that rules name and no row is about. They are made from the uses of every
-// rule file, since the sources are taken together, and each is in the set of one file: that of its first use, a user's
-// before a bundled one.
+// rule file, since the sources are taken together. All the sinks of a function are in the set of one file, so that
+// model.Merge keeps their order: the file of its first use, a user's before a bundled one.
 func (lw *lowering) namedSinks(file string) {
 	rows := map[string]bool{}
 	for _, row := range lw.l.Rows {
@@ -248,10 +248,16 @@ func (lw *lowering) namedSinks(file string) {
 		}
 	}
 	for _, function := range slices.Sorted(maps.Keys(uses)) {
-		for _, s := range lw.sinksOf(function, uses[function]) {
-			if s.from.Ref.File == file {
-				lw.rs.Sinks = append(lw.rs.Sinks, s.Sink)
+		of := uses[function]
+		home := of[max(0, slices.IndexFunc(of, func(u ruledAt) bool { return !u.part.Bundled }))].part
+		for _, s := range lw.sinksOf(function, of) {
+			if home.Ref.File != file {
+				continue
 			}
+			if s.from.Bundled && !home.Bundled && s.Origin == "" {
+				s.Origin = model.OriginBuiltin // the set of a user's file would mark it as the user's
+			}
+			lw.rs.Sinks = append(lw.rs.Sinks, s.Sink)
 		}
 	}
 }
@@ -322,14 +328,11 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 		}
 		out = append(out, madeSink{model.Sink{Provenance: lw.origin(x.from), Symbol: function, Args: args, Category: id, Accepts: all.labels}, x.from})
 	}
-	// Of the categories at the same arguments, the analysis decides by the first one whether a fixed host hides the use
-	// and whether it has the note of xss: xss goes first, and those that a fixed host hides go last.
+	// Of the categories at the same arguments, the first one names the finding and decides whether it has the note of
+	// xss, so xss goes first.
 	rank := func(s madeSink) int {
-		switch s.Category {
-		case "xss":
+		if s.Category == "xss" {
 			return 0
-		case "ssrf", "open_redirect":
-			return 2
 		}
 		return 1
 	}
