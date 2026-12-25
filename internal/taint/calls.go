@@ -292,17 +292,16 @@ func (s *state) callBody(cc *callCtx) {
 	modelled := cc.sym != "" && rules.HasModel(cc.sym) && !ownImplStandsForModel(ci)
 	if modelled {
 		s.applyModel(cc)
-		if ci.Callee.Kind != ir.CalleeDynamic && !staticImplOfModelledTrait(ci) {
-			return
-		}
-		// A method of an interface or trait that the model describes is also implemented by
-		// the code (Iterator::next, io.Writer.Write, http.Handler.ServeHTTP of a type of the
-		// project): the model says what the implementations outside the code do, and the code
-		// of the project's own is read (a sanitizer's with its result dropped: noResult; not that of its dependencies: the model is what says
-		// what they do). The two are joined, so what the model gives is never lost: a model
-		// that says `pure` leaves the body alone to say what happens.
+		// The function may also be code of the project: one that is called directly, or an implementation of a method of
+		// an interface or trait that the model describes (Iterator::next, io.Writer.Write, http.Handler.ServeHTTP of a type
+		// of the project). The model says what it says of the function (of the implementations outside the code), and the
+		// code of the project's own is read (a sanitizer's with its result dropped: noResult; not that of its dependencies:
+		// the model is what says what they do). The two are joined, so what the model gives is never lost: a model that says
+		// `pure` leaves the body alone to say what happens.
 		fns, _ := s.callees(ci)
-		s.noteDepBodies(ci, cc, fns)
+		if ci.Callee.Kind == ir.CalleeDynamic || staticImplOfModelledTrait(ci) {
+			s.noteDepBodies(ci, cc, fns)
+		}
 		if ci.Callee.Kind == ir.CalleeDynamic && len(fns) == 0 && ir.LangOf(s.fn.IR.ID) == ir.LangGo {
 			// The call has no candidate (the value came out of a library whose body is not read: errors.Unwrap): the model is
 			// all that says what happens, and the place says that the callee is not known, as for a call that has no model.

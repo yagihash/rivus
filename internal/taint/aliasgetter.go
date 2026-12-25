@@ -18,11 +18,14 @@ func (s *state) fieldGetterAliases() []AliasOut {
 	})
 }
 
-// rowStandsForBody says whether a model row is what a call of fn does, so that what the body of fn says of the result is not read
-// (callBody applies the row and not the summary): a static call, and a call through an interface that reaches the code of a dependency.
+// rowStandsForBody says whether a model row is what a call of fn says of the result, so that what the body of fn says of it is not read
+// (callBody): a function of a dependency, and a direct call of a sanitizer of the project's own (noResult: the row says the result is
+// clean). What a call through an interface reaches in the project's own code is read.
 func (s *state) rowStandsForBody(in *sg.Instr, fn *sg.Func) bool {
-	if !s.eng.rules.HasModel(in.Callee.Symbol) || ownImplStandsForModel(in) {
+	rules, sym := s.eng.rules, in.Callee.Symbol
+	if !rules.HasModel(sym) || ownImplStandsForModel(in) {
 		return false
 	}
-	return fn.Dep || (in.Callee.Kind != ir.CalleeDynamic && !staticImplOfModelledTrait(in))
+	direct := in.Callee.Kind != ir.CalleeDynamic && !staticImplOfModelledTrait(in)
+	return fn.Dep || (direct && len(rules.Sanitizers[sym]) > 0 && !rules.ReadsImpls(sym))
 }

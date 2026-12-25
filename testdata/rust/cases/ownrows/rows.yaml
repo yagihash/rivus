@@ -1,0 +1,6 @@
+# A model row for that function: it adds to what the body does.
+ruleset: rivus/rust-ownrows-rows@1
+
+propagators:
+  - symbol: ownrows::take
+    flows: [{from: args, to: result}]
