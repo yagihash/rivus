@@ -72,7 +72,8 @@ class SignatureIndex {
     for (final x in exportedNames([lib])) {
       final el = x.element;
       for (final f in [
-        if (el is ExecutableElement) el,
+        // the namespace has the getter and the setter under two names, and exportedNames gives the first: take both
+        if (el is PropertyAccessorElement) ...[?el.variable.getter, ?el.variable.setter] else if (el is ExecutableElement) el,
         if (el is InstanceElement) ..._members(el),
       ]) {
         final symbol = symbolOf(f);
