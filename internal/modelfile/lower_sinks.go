@@ -238,7 +238,7 @@ func (lw *lowering) sinks(row *Row) {
 			uses = append(uses, ruledAt{by: u.by, at: u.at, part: u.part})
 		}
 	}
-	if row.Type {
+	if row.Kind == RowType {
 		for _, u := range uses {
 			lw.no(u.part.Ref, "used_as", "a type is not a use")
 		}
@@ -255,7 +255,9 @@ func (lw *lowering) sinks(row *Row) {
 func (lw *lowering) namedSinks(file string) {
 	rows := map[string]bool{}
 	for _, row := range lw.l.Rows {
-		rows[row.Name] = true
+		if row.Kind != RowField { // a field row makes no sinks
+			rows[row.Name] = true
+		}
 	}
 	uses := map[string][]ruledAt{}
 	for _, u := range lw.l.namedUses() {
