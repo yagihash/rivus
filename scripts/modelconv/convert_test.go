@@ -75,7 +75,7 @@ func TestConvertedMeansTheSame(t *testing.T) {
 	}
 	var want, got []*model.RuleSet
 	for _, c := range all {
-		rs, err := layered.RuleSet(c.name)
+		rs, err := layered.RuleSet(modelfile.FileID{Name: c.name, Bundled: true})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -190,7 +190,7 @@ func TestRuleSetOfAFunctionNamedByTwoFiles(t *testing.T) {
 	}, Options{})
 	var sets []*model.RuleSet
 	for _, file := range []string{"bundled-rules.yaml", "r.yaml"} {
-		rs, err := l.RuleSet(file)
+		rs, err := l.RuleSet(FileID{file, strings.HasPrefix(file, "bundled")})
 		if err != nil {
 			t.Fatal(err)
 		}

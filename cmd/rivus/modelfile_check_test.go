@@ -30,7 +30,7 @@ entries:
 	if err != nil {
 		t.Fatal(err)
 	}
-	rs, err := layered.RuleSet("m.yaml")
+	rs, err := layered.RuleSet(modelfile.FileID{Name: "m.yaml"})
 	if err != nil {
 		t.Fatal(err)
 	}

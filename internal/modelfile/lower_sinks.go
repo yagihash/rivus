@@ -258,7 +258,7 @@ func (lw *lowering) sinks(row *Row) {
 // namedSinks are the sinks of the functions that rules name and no row is about. They are made from the uses of every
 // rule file, since the sources are taken together. All the sinks of a function are in the set of one file, so that
 // model.Merge keeps their order: the file of its first use, a user's before a bundled one.
-func (lw *lowering) namedSinks(file string) {
+func (lw *lowering) namedSinks(file FileID) {
 	rows := map[string]bool{}
 	for _, row := range lw.l.Rows {
 		if row.Kind < RowField { // a field row and a marker row make no sinks
@@ -273,12 +273,12 @@ func (lw *lowering) namedSinks(file string) {
 	}
 	for _, function := range slices.Sorted(maps.Keys(uses)) {
 		of := uses[function]
-		home := of[max(0, slices.IndexFunc(of, func(u ruledAt) bool { return !u.part.Bundled }))].part
+		home := of[max(0, slices.IndexFunc(of, func(u ruledAt) bool { return !u.part.File.Bundled }))].part
 		for _, s := range lw.sinksOf(function, of) {
 			if home.Ref.File != file {
 				continue
 			}
-			if s.from.Bundled && !home.Bundled && s.Origin == "" {
+			if s.from.File.Bundled && !home.File.Bundled && s.Origin == "" {
 				s.Origin = model.OriginBuiltin // the set of a user's file would mark it as the user's
 			}
 			lw.rs.Sinks = append(lw.rs.Sinks, s.Sink)
@@ -317,7 +317,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 			x = &ofRule{at: map[sinkPlace]accepted{}, from: u.part, when: u.when}
 			byID[id] = x
 			ids = append(ids, id)
-		} else if x.from.Bundled && !u.part.Bundled {
+		} else if x.from.File.Bundled && !u.part.File.Bundled {
 			x.from = u.part
 		}
 		if !reflect.DeepEqual(x.when, u.when) {

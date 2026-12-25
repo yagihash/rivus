@@ -42,9 +42,9 @@ type bodyKey struct {
 // files that differ read the body.
 func (l *Layered) layerBodies(m *Model) {
 	if l.models == nil {
-		l.models = map[string]*Model{}
+		l.models = map[FileID]*Model{}
 	}
-	l.models[m.File] = m
+	l.models[m.id()] = m
 	by := m.by()
 	set := func(k bodyKey, value string, line int) {
 		old, ok := l.bodies[k]
@@ -54,7 +54,7 @@ func (l *Layered) layerBodies(m *Model) {
 		default:
 			return
 		}
-		l.bodies[k] = BodySetting{Value: value, By: by, Ref: Ref{m.File, line}}
+		l.bodies[k] = BodySetting{Value: value, By: by, Ref: Ref{m.id(), line}}
 	}
 	if m.Bodies.Default != "" {
 		for _, module := range m.Modules {
