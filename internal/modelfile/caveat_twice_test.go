@@ -30,7 +30,7 @@ func TestCheckWithAndWithoutCaveat(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rs, err := l.RuleSet("m.yaml")
+		rs, err := l.RuleSet(FileID{Name: "m.yaml"})
 		if err != nil {
 			return "", err
 		}
