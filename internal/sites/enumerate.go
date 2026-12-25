@@ -278,11 +278,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 					if key == "" {
 						continue
 					}
-					srcs := fields[key]
-					if i := strings.LastIndexByte(key, '.'); i > 0 {
-						// "pkg.Type.*": any field of the type
-						srcs = append(append([]model.Source(nil), srcs...), fields[key[:i]+".*"]...)
-					}
+					srcs := model.FieldSources(fields, key)
 					if len(srcs) > 0 {
 						pos := in.Pos
 						if !in.AddrPos.IsZero() {

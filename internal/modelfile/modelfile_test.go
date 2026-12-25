@@ -26,6 +26,9 @@ func (c codeCase) files() []File {
 	return out
 }
 
+// id is the file of the case that has the name.
+func (c codeCase) id(name string) FileID { return FileID{name, strings.HasPrefix(name, "bundled")} }
+
 const head = "model: a/b\nlanguage: go\n"
 
 func userModel(rest string) codeCase    { return codeCase{"m.yaml", head + rest} }
@@ -73,7 +76,7 @@ var codeCases = map[Code]codeCase{
 	CodeMovesConflict:           userModel("entries:\n- function: a.F\n  moves: [none, {from: arg0, to: result0}]\n"),
 	CodeValueFromConflict:       userModel("entries:\n- function: a.F\n  value_from: [none, {label: http.request, at: result0}]\n"),
 	CodeVersionRange:            bundledModel("checked: [{package: p, versions: \">=two\", checked_with: \"1.0.0\", how: snippets, on: 2026-01-01}]\nentries: []\n"),
-	CodeBundledReplaceUnchecked: bundledModel("bodies: {default: replaced_by_rows}\nentries: []\n"),
+	CodeBundledReplaceUnchecked: bundledModel("library: {module: a}\nbodies: {default: replaced_by_rows}\nentries: []\n"),
 	CodeUserOnly:                bundledModel("entries:\n- cancel: a.F\n"),
 	CodeBundledOnly:             userModel("record_only: {}\nentries: []\n"),
 	CodeNoCurrentForm:           userModel("entries:\n- function: a.F\n  removes_check: [{label: html.escaped, at: result0}]\n"),
@@ -130,7 +133,7 @@ func TestErrorCodes(t *testing.T) {
 				if lerr != nil {
 					t.Fatal(lerr)
 				}
-				_, err = l.RuleSet(codeCases[code][0])
+				_, err = l.RuleSet(codeCases[code].id(codeCases[code][0]))
 				set = nil
 			}
 			var es Errors

@@ -43,7 +43,7 @@ func TestDeterministicOnlyLeavesOutLLMRows(t *testing.T) {
 		"m.yaml", ownRow + llm,
 		"n.yaml", userHead + "entries:\n- function: a.G\n  moves: none\n" + llm + "- extend: a.G\n  add: {used_as: [{label: file.path, at: arg0}]}\n",
 	}, Options{DeterministicOnly: true})
-	if len(l.Rows) != 1 || !l.Rows[0].Parts[0].Bundled || len(l.Overridden) != 0 {
+	if len(l.Rows) != 1 || !l.Rows[0].Parts[0].File.Bundled || len(l.Overridden) != 0 {
 		t.Errorf("the bundled row is not the one in use: %+v", l.Rows)
 	}
 	if len(l.Unused) != 3 || slices.ContainsFunc(l.Unused, func(u Unused) bool { return u.Why != ExcludedByFlag }) {
@@ -80,11 +80,11 @@ func TestRepeatedAnyExceptIsRedundant(t *testing.T) {
 }
 
 func TestExcludedRuleFile(t *testing.T) {
-	l := layered(t, withBaseRule("- extend: sql\n  add: {not_reported_when_checked: [html.escaped]}\n"), Options{Excluded: []string{"bundled-rules.yaml"}})
+	l := layered(t, withBaseRule("- extend: sql\n  add: {not_reported_when_checked: [html.escaped]}\n"), Options{Excluded: []FileID{{"bundled-rules.yaml", true}}})
 	if len(l.Rules) != 0 || len(l.Unused) != 1 || l.Unused[0].Why != ExcludedByFlag {
 		t.Errorf("rules %+v, unused %+v", l.Rules, l.Unused)
 	}
-	if want := (LoadedFile{Name: "bundled-rules.yaml", Bundled: true, Out: ExcludedByFlag}); l.Files[0] != want {
+	if want := (LoadedFile{FileID: FileID{"bundled-rules.yaml", true}, Out: ExcludedByFlag}); l.Files[0] != want {
 		t.Errorf("files = %+v", l.Files)
 	}
 }
@@ -126,7 +126,7 @@ func TestExtendWithALostPair(t *testing.T) {
 		onlyLost = "rules:\n- extend: sql\n  add: {to_pair: {own: {used_as: [{label: sql.statement}]}}}\n"
 	)
 	files := codeCase{"bundled-rules.yaml", baseRule, "a.yaml", own, "b.yaml", both, "c.yaml", onlyLost}
-	o := Options{Excluded: []string{"a.yaml"}}
+	o := Options{Excluded: []FileID{files.id("a.yaml")}}
 	// Twice on one Set: layering leaves the loaded files as they are.
 	_, set, err := layer(t, files, o)
 	if err != nil {
@@ -145,13 +145,13 @@ func TestExtendWithALostPair(t *testing.T) {
 			!slices.Equal(r.NotReported, []string{"html.escaped"}) {
 			t.Errorf("rule = %+v", r)
 		}
-		if len(l.Extended) != 1 || len(l.Extended[0].By) != 1 || l.Extended[0].By[0].File != "b.yaml" {
+		if len(l.Extended) != 1 || len(l.Extended[0].By) != 1 || l.Extended[0].By[0].File != files.id("b.yaml") {
 			t.Errorf("extended = %+v", l.Extended)
 		}
 		var lost []string
 		for _, u := range l.Unused {
-			if u.Ref.File != "a.yaml" {
-				lost = append(lost, u.Ref.File+" "+u.Pair+" "+u.Why)
+			if u.Ref.File != files.id("a.yaml") {
+				lost = append(lost, u.Ref.File.Name+" "+u.Pair+" "+u.Why)
 			}
 		}
 		if want := []string{"b.yaml own " + ExcludedByFlag, "c.yaml own " + ExcludedByFlag}; !slices.Equal(lost, want) {
@@ -191,7 +191,7 @@ func TestItemsLeftOutByAFlag(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			layered(t, c.files, Options{}) // all of it goes together
-			o := Options{Excluded: []string{c.out}}
+			o := Options{Excluded: []FileID{c.files.id(c.out)}}
 			if c.code != "" {
 				wantCode(t, c.files, o, string(c.code))
 				return

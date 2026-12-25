@@ -190,7 +190,7 @@ func lowerRow(t *testing.T, use, row string) (pairResult, error) {
 	if err != nil {
 		return pairResult{}, err
 	}
-	rs, err := l.RuleSet("m.yaml")
+	rs, err := l.RuleSet(FileID{Name: "m.yaml"})
 	if err != nil {
 		return pairResult{}, err
 	}

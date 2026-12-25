@@ -65,7 +65,7 @@ var precedenceCases = map[string]precedenceCase{
 	"extend-row":      {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, on: funcF},
 	"extend-missing":  {files: codeCase{"m.yaml", extendF}},
 	"extend-unloaded": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, opts: Options{NotLoaded: []string{"bundled.yaml"}}, on: funcF},
-	"extend-excluded": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, opts: Options{Excluded: []string{"bundled.yaml"}}, on: funcF},
+	"extend-excluded": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, opts: Options{Excluded: []FileID{{"bundled.yaml", true}}}, on: funcF},
 	"extend-many": {
 		files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF, "n.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: network.address, at: arg2}]}\n"},
 		on:    funcF,
@@ -85,6 +85,11 @@ var precedenceCases = map[string]precedenceCase{
 	"extend-none": {
 		files: codeCase{"bundled.yaml", bundledRow, "m.yaml", userHead + "entries:\n- extend: a.F\n  add: {value_from: none}\n"},
 		on:    funcF,
+	},
+	"field-specific": {files: codeCase{"bundled.yaml", fieldRows("a/b", "a.T.*", fromRequest, "a.T.F", fromFile)}},
+	"field-specific-across": {
+		files: codeCase{"bundled.yaml", fieldRows("a/b", "a.T.F", fromFile), "m.yaml", fieldRows("c/d", "a.T.*", fromRequest)},
+		also:  codeCase{"bundled.yaml", fieldRows("a/b", "a.T.*", fromRequest, "a.T.F", fromRequest), "m.yaml", fieldRows("c/d", "a.T.F", fromFile)},
 	},
 	"bodies-user": {files: codeCase{"bundled.yaml", bodiesRead, "m.yaml", bodiesByOwn}, ask: BodyQuery{Language: "go", Module: "a", Function: "a.F"}},
 	"bodies-flag": {
@@ -128,8 +133,8 @@ func precedenceTable(t *testing.T) []precedenceRow {
 
 func TestPrecedence(t *testing.T) {
 	rows := precedenceTable(t)
-	if len(rows) != 32 {
-		t.Errorf("the table has %d rows, want 32", len(rows))
+	if len(rows) != 34 {
+		t.Errorf("the table has %d rows, want 34", len(rows))
 	}
 	seen := map[string]bool{}
 	for i, r := range rows {
@@ -217,6 +222,22 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 			t.Fatalf("not accepted: %v", err)
 		}
 		wantCode(t, c.also, c.opts, code)
+		return
+	}
+	// the reads of `T.F` of these rows give what the row of `T.F` in use says, a file
+	fieldReads := func(files codeCase) {
+		t.Helper()
+		if got := readAt(t, files, c.opts, "a.T.F"); !slices.Equal(got, []string{"file_content"}) {
+			t.Errorf("a.T.F is read as %q", got)
+		}
+	}
+	switch outcome {
+	case "the row of `T.F` alone":
+		fieldReads(c.files)
+		return
+	case "the bundled `T.F` over your `T.*`; your `T.F` over the bundled one":
+		fieldReads(c.files)
+		fieldReads(c.also)
 		return
 	}
 	l, set, err := layer(t, c.files, c.opts)

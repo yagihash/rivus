@@ -1,5 +1,6 @@
 model: rivus/go/net-http
 language: go
+library: {module: std}
 checked: [{package: std, versions: ">=1.27 <1.28", checked_with: "1.27.1", how: compared_with_bodies, on: 2026-12-25}]
 bodies: {default: read}
 entries:

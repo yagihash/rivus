@@ -132,7 +132,7 @@ func TestValueFromNoneWithAFlag(t *testing.T) {
 	if _, _, err := layer(t, files, Options{}); err != nil {
 		t.Fatal(err)
 	}
-	wantCode(t, files, Options{Excluded: []string{"m.yaml"}}, string(CodeValueFromConflict))
+	wantCode(t, files, Options{Excluded: []FileID{files.id("m.yaml")}}, string(CodeValueFromConflict))
 }
 
 func TestValueFromNoneIsNotTurnedIntoRules(t *testing.T) {
@@ -141,7 +141,6 @@ func TestValueFromNoneIsNotTurnedIntoRules(t *testing.T) {
 		file  string
 		line  int
 	}{
-		{userModel("entries:\n- field: a.T.F\n  value_from: none\n"), "m.yaml", 5},
 		{userModel("entries:\n- function: a.F\n  value_from: none\n  moves: none\n"), "m.yaml", 5},
 		{codeCase{"bundled.yaml", bundledRow, "m.yaml", extendNone}, "bundled.yaml", 5},
 	} {
@@ -149,7 +148,7 @@ func TestValueFromNoneIsNotTurnedIntoRules(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = l.RuleSet(c.file)
+		_, err = l.RuleSet(c.files.id(c.file))
 		var es Errors
 		// the line is in the file that says `none`, which for an extend is not the file of the row
 		if !errors.As(err, &es) || len(es) != 1 || es[0].Code != CodeNoCurrentForm || es[0].Line != c.line || !strings.HasPrefix(es[0].What, "value_from: ") {

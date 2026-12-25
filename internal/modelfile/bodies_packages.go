@@ -94,14 +94,14 @@ type replacedScope struct {
 // holds, bundled or user, replace together. whole says that one of them replaces all of the module.
 func (l *Layered) replacedScopes(language, module string) (scopes []replacedScope, whole bool) {
 	by := l.bodies[bodyKey{language, true, module}].By
-	for _, file := range slices.Sorted(maps.Keys(l.models)) {
+	for _, file := range slices.SortedFunc(maps.Keys(l.models), compareFiles) {
 		m := l.models[file]
 		if m.Language != language || m.by() != by || m.Bodies.Default != BodiesReplaced || !slices.Contains(m.Modules, module) {
 			continue
 		}
 		whole = whole || len(m.Bodies.Packages) == 0
 		for _, pkg := range m.replacedIn(module) {
-			scopes = append(scopes, replacedScope{pkg, Ref{m.File, m.Bodies.Line}})
+			scopes = append(scopes, replacedScope{pkg, Ref{m.id(), m.Bodies.Line}})
 		}
 	}
 	return scopes, whole
