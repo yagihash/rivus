@@ -187,11 +187,12 @@ func (m *matcher) named(e ast.Expr, args []ast.Expr, t types.Type) bool {
 }
 
 // constraint matches the constraint of a type parameter, which can be written without `interface{}` (`~[]E`).
+// `[T ~int]` and `[T interface{ ~int }]` are the same type, however the program writes it.
 func (m *matcher) constraint(e ast.Expr, t types.Type) bool {
 	iface, ok := types.Unalias(t).(*types.Interface)
-	if ok && iface.IsImplicit() && iface.NumEmbeddeds() == 1 {
-		if _, written := e.(*ast.InterfaceType); !written {
-			return m.term(e, iface.EmbeddedType(0))
+	if ok && iface.NumExplicitMethods() == 0 && iface.NumEmbeddeds() == 1 {
+		if _, written := e.(*ast.InterfaceType); !written && m.term(e, iface.EmbeddedType(0)) {
+			return true
 		}
 	}
 	return m.match(e, t)

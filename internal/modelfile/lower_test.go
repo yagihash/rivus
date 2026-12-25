@@ -33,6 +33,22 @@ func rules(rs *model.RuleSet) model.RuleSet {
 		p.Provenance = model.Provenance{}
 		out.Propagators = append(out.Propagators, p)
 	}
+	for _, g := range rs.Globals {
+		g.Provenance = model.Provenance{}
+		out.Globals = append(out.Globals, g)
+	}
+	for _, r := range rs.Runs {
+		r.Provenance = model.Provenance{}
+		out.Runs = append(out.Runs, r)
+	}
+	for _, r := range rs.Roles {
+		r.Provenance = model.Provenance{}
+		out.Roles = append(out.Roles, r)
+	}
+	for _, c := range rs.ConfigReads {
+		c.Provenance = model.Provenance{}
+		out.ConfigReads = append(out.ConfigReads, c)
+	}
 	return out
 }
 
@@ -185,6 +201,8 @@ func TestRuleSetRefusesWhatItCannotSay(t *testing.T) {
 		{"a store", userModel(entry + "value_from: [{label: store.read, at: result0, store: {name: db, key: {fixed: k}}}]\n"), "value_from.store"},
 		{"a check without a move", userModel(entry + "adds_check: [{label: html.escaped, at: result0}]\n"), "adds_check.at"},
 		{"a check on a part of a move", userModel(entry + "moves: [{from: arg0, to: result0}]\n  adds_check: [{label: html.escaped, at: \"result0[]\"}]\n"), "adds_check.at"},
+		{"a check on what a call returns", userModel(entry + move + "adds_check: [{label: checked.for_every_rule, at: result0}]\n  calls: [{function_at: arg1, with: [arg0], return_to: result0}]\n"), "adds_check.at"},
+		{"a check on what a call without with returns", userModel(entry + move + "adds_check: [{label: checked.for_every_rule, at: result0}]\n  calls: [{function_at: arg1, return_to: result0}]\n"), "adds_check.at"},
 		{"a check on some labels of one name", userModel(entry + move + "adds_check: [{label: checked.for_every_rule, at: result0, only_on_values_from: [http.request.query]}]\n"), "adds_check.only_on_values_from"},
 		{"a reserved check", userModel(entry + move + "adds_check: [{label: url.host_fixed, at: result0}]\n"), "adds_check.label"},
 		{"checks on different values", userModel(entry + move + "adds_check: [{label: html.escaped, at: result0}, {label: js.string_escaped, at: result0, only_on_values_from: [file.content]}]\n"), "adds_check"},
@@ -240,7 +258,7 @@ func TestRuleSetOfSamples(t *testing.T) {
 	// user-app.yaml moves a value from what a writer was given
 	refused := map[string]string{"validator.yaml": "bodies.read_anyway", "user-app.yaml": "moves.from"}
 	dir := "testdata/samples/"
-	for _, name := range []string{"echo.yaml", "net-http.yaml", "others.yaml", "user-app.yaml", "validator.yaml"} {
+	for _, name := range []string{"echo.yaml", "facts.yaml", "function-facts.yaml", "net-http.yaml", "others.yaml", "user-app.yaml", "validator.yaml"} {
 		t.Run(name, func(t *testing.T) {
 			var files []File
 			add := func(name string, bundled bool) {

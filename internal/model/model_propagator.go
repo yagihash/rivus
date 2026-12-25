@@ -13,6 +13,9 @@ import (
 type Sanitizer struct {
 	Provenance `yaml:",inline"`
 	Symbol     string `yaml:"symbol"`
+	// Signature is the type that the row is for, as sigcheck reads it ("": the name alone). No key of a rule file sets it
+	// yet; see Rules.DropMismatched.
+	Signature string `yaml:"-"`
 	// Drops lists the removed labels. "*" removes every label.
 	Drops []string `yaml:"drops"`
 	// Adds lists labels attached to values that had a dropped label, e.g.
@@ -40,7 +43,9 @@ type Sanitizer struct {
 type Propagator struct {
 	Provenance `yaml:",inline"`
 	Symbol     string `yaml:"symbol"`
-	Flows      []Flow `yaml:"flows"`
+	// Signature is the type that the row is for, as Sanitizer.Signature.
+	Signature string `yaml:"-"`
+	Flows     []Flow `yaml:"flows"`
 	// Pure says that no taint flows through the function: it neither
 	// returns nor stores anything derived from its arguments (a mutex lock,
 	// the clock). It replaces the guess that everything flows, and the
