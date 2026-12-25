@@ -120,11 +120,13 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 			return bad("not a position that a flow can start from")
 		}
 	case slotTo:
-		if !destination(s) {
-			if fields {
-				return p, CodePositionUnimplemented, "a flow into a field of an argument or of the receiver is not implemented yet"
-			}
+		// model.ParseDest takes any last name as a part, so a name that is meant as a field would load and do nothing
+		sel, err := model.ParseDest(s)
+		if err != nil && !fields {
 			return bad("not a position that a flow can go to")
+		}
+		if err != nil || (sel.Part != "" && isField("."+sel.Part)) {
+			return p, CodePositionUnimplemented, "a flow into a field cannot be written yet: after a dot, `to` takes the parts .content, .value and .wrapped, and the fields of a result that are written as result.0 or result.Some.0.1"
 		}
 	case slotFunctionAt:
 		if fields {
@@ -149,7 +151,8 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 	return p, "", ""
 }
 
-// The parts that a model names are not fields of the value (model.Selector.Part); every other name after a dot is one.
+// The parts that the engine and the bundled rows give a meaning to (.content, .value, .wrapped) are not fields of the
+// value; every other name after a dot is one.
 func isField(step string) bool {
 	switch step {
 	case ".content", ".value", ".wrapped":
@@ -159,8 +162,8 @@ func isField(step string) bool {
 }
 
 // quotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at) means something else than the field of
-// that name. In moves[].to the quotes matter for any name (model.ParseDest reads an unquoted one in its own way, as in
-// `arg0.Foo`, the part Foo), and a quoted one is refused.
+// that name. In moves[].to a flow cannot go to a field by name yet: a name that isField takes for a field is refused,
+// quoted or not, and so is a quoted .content, .value or .wrapped.
 func quotedOnly(name string) bool {
 	switch name {
 	case "content", "value", "wrapped", "yield", "return":
