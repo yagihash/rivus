@@ -52,6 +52,7 @@ name), and the rest of the `extend` applies.
 | P37 | A function row with `as: parameter` for an argument, and a type or marker row that makes it a source | the function row alone for that argument | param-specific |
 | P38 | `value_from: none` on a function row, and a type or marker row | no parameter of the function is a source | param-none |
 | P39 | A bundled function row with `as: parameter`, and your type row | the function row alone for that argument | param-specific-across |
+| P40 | A function row with `value_from` (`none` or a label at `result0`), and a row that makes the receiver a source as a whole | the results the row speaks of do not take the labels of the receiver | method-own |
 
 ## Which row is more specific
 
@@ -73,6 +74,16 @@ function a source. An item without `as` is about what a call gives, its result o
 says nothing of the parameter, so the broad rows stay. Both may name one argument. A value that the program hands to a
 parameter from another source is followed as before. The values that a callback receives are not parameters in this
 sense.
+
+The same holds for what a method gives back. Where the receiver of `(T).M` is a source as a whole (a `type` row, the
+result of a function, a field) and the `function` row of the method says `value_from` of a result (`result`, `results`,
+`result0`) or `value_from: none`, that result does not take the labels of the receiver: it has the labels of the row, or
+none. A result that the row does not name (`result0` of two) keeps them, and so does every result of a row that only
+moves, or whose items are at an argument or `as: parameter`. What comes from an argument, what the program writes into
+the receiver, and what the method reads elsewhere is followed as before. It is conservative where the value is not known
+to be the receiver itself: a method called on a field (a promoted method of an embedded value), what a method that is not
+read or a model made of the receiver, and a pointer into the receiver that the method returns (reading through it reads
+the receiver's memory) keep the labels.
 
 ## Extending
 

@@ -89,6 +89,8 @@ type RuleSet struct {
 	Globals []GlobalRule `yaml:"globals"`
 	// Runs say which operand a library function runs (RunsRow).
 	Runs []RunsRow `yaml:"runs"`
+	// OwnResults are made of model files only (OwnResult).
+	OwnResults []OwnResult `yaml:"-"`
 	// Roles say which part of a family of functions a library function plays (RoleRow).
 	Roles []RoleRow `yaml:"roles"`
 	// ConfigReads are functions that read configuration: files, the

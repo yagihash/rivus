@@ -116,7 +116,8 @@ func checkRecord(t *testing.T, rs *model.RuleSet, c *converted) {
 }
 
 // merged is what model.Merge makes of the sets, field by field. Where a rule comes from, the order of rows and the mark
-// that lets a more specific rule of a model file win (model.Source.BySpecificity, which a rule file cannot write) are
+// that lets a more specific rule of a model file win (model.Source.BySpecificity, and model.RuleSet.OwnResults, which a
+// rule file cannot write) are
 // left out: the rows are sorted before they are merged.
 func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 	t.Helper()
@@ -124,6 +125,7 @@ func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 	for _, rs := range sets {
 		p := *rs
 		p.DefaultOrigin = ""
+		p.OwnResults = nil
 		p.Sources = slices.Clone(p.Sources)
 		for i := range p.Sources {
 			p.Sources[i].Provenance = model.Provenance{}

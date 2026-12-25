@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -310,7 +311,7 @@ func modelRef(symbol, role string, p model.Provenance) *ModelRef {
 }
 
 func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, mref *ModelRef) {
-	for _, fl := range flows {
+	for _, fl := range s.splitOwnResults(cc, flows) {
 		from, err1 := model.ParseSource(fl.From)
 		to, err2 := model.ParseDest(fl.To)
 		if err1 != nil || err2 != nil {
@@ -334,6 +335,10 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		var keepSkip func(f found) bool // what the copy of the shape leaves out (readCell)
 		var viaIndex *sg.Instr          // the index call that a model stands for, whose result a source is (state_notes.go)
 		mapRead := false                // a value that is read is a map (mapkeyalias.go)
+		var own *sg.Value               // the receiver whose labels this flow's result does not take
+		if to.Kind == model.SelResult {
+			own = s.ownReceiver(cc, "", to.Index)
+		}
 		for _, v := range s.selectVals(cc, from) {
 			if isMapType(v.Type) {
 				mapRead = true
@@ -341,7 +346,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if c := indexModelCall(v); c != nil {
 				viaIndex = c
 			}
-			if fl.KeepShape && o == nil && to.Kind == model.SelResult {
+			if fl.KeepShape && o == nil && to.Kind == model.SelResult && v != own {
 				l, skip := s.readCell(cc, from, v, s.locs(v))
 				views := elemViews(l)
 				if skip != nil {
@@ -363,7 +368,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				keepSkip = skip
 				continue
 			}
-			if keepsShape && o == nil {
+			if keepsShape && o == nil && v != own { // (the receiver's own are told apart element by element, not copied as cells)
 				// moved as it is: the cells of the argument are copied to the same places of the destination, with what a parameter
 				// holds there (copyLocFiltered), so nothing is collected into the root
 				l, skip := s.readCell(cc, from, v, s.locs(v))
@@ -391,6 +396,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if s.order != nil && s.bodilessStaticCall(cc.in) {
 				// the call reads the cells of the function that it is given the address of where it is (cellorder.go: addressStays)
 				fs = s.unseenAtCall(fs, cc.in)
+			}
+			if v == own && own != nil {
+				fs = s.ownFounds(fs, v)
 			}
 			src = append(src, fs...)
 			if from.Cell == "" && to.Kind == model.SelResult && isMapType(v.Type) {
@@ -628,6 +636,11 @@ func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
 	src := s.flatten(valuesLocs(s, cc.argv()))
 	s.countUnmodeled(cc, func() bool { return len(src) > 0 })
 	for _, d := range dsts {
+		src := src
+		if own := s.ownReceiver(cc, "", slices.Index(cc.roots, d.Root)); own != nil {
+			others := slices.DeleteFunc(cc.argv(), func(v *sg.Value) bool { return v == own })
+			src = append(s.flatten(valuesLocs(s, others)), s.ownFounds(s.flatten(s.locs(own)), own)...)
+		}
 		s.put(d, src, s.whyNote(cc.in, unmodeledDesc(cc), note))
 	}
 }

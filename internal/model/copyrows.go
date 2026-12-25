@@ -12,6 +12,14 @@ func (r *Rules) copyRows(names func(key string) []string) {
 			}
 		}
 	}
+	for key, v := range r.OwnResults {
+		for _, c := range names(key) {
+			for _, o := range v {
+				o.Symbol = c
+				r.OwnResults[c] = append(r.OwnResults[c], o)
+			}
+		}
+	}
 	for key, v := range r.ParamFuncs {
 		for _, c := range names(key) {
 			for _, s := range v {
