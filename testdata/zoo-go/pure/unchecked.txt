@@ -1292,7 +1292,6 @@ go.opentelemetry.io/otel/attribute.EmptySet  # OpenTelemetry: not in the zoo; th
 (*go.opentelemetry.io/otel/attribute.Set).Len  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
 (*go.opentelemetry.io/otel/attribute.Set).HasValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
 (*go.opentelemetry.io/otel/attribute.Set).Equals  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
-(*go.opentelemetry.io/otel/attribute.Set).Equivalent  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
 (*go.opentelemetry.io/otel/attribute.Sortable).Len  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
 (*go.opentelemetry.io/otel/attribute.Sortable).Less  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
 (*go.opentelemetry.io/otel/attribute.Sortable).Swap  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe

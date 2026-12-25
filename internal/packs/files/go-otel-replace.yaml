@@ -772,8 +772,9 @@ propagators:
     rationale: "what the receiver holds"
   - symbol: (go.opentelemetry.io/otel/baggage.Baggage).Len
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a count"
+    rationale: "the number of members of the receiver"
   - symbol: go.opentelemetry.io/otel/attribute.BoolValue
     pure: true
     numeric_flows: [{from: arg0, to: result}]
@@ -867,8 +868,9 @@ propagators:
     rationale: "the type and the value written out; the error of encoding/json holds no string of v"
   - symbol: (go.opentelemetry.io/otel/attribute.Type).String
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a constant name of the kind"
+    rationale: "a constant name of the kind, or the number of an unknown kind"
   - symbol: (go.opentelemetry.io/otel/attribute.Key).Defined
     pure: true
     origin: human
@@ -940,11 +942,12 @@ propagators:
   - symbol: (*go.opentelemetry.io/otel/attribute.Iterator).Next
     pure: true
     origin: human
-    rationale: "a position or a count"
+    rationale: "a position"
   - symbol: (*go.opentelemetry.io/otel/attribute.Iterator).Len
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a position or a count"
+    rationale: "the number of attributes of the set the iterator (recv) reads"
   - symbol: go.opentelemetry.io/otel/attribute.NewMergeIterator
     flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
@@ -967,20 +970,21 @@ propagators:
     rationale: "the empty set"
   - symbol: (*go.opentelemetry.io/otel/attribute.Set).Len
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a count, a comparison or a hash"
+    rationale: "the number of attributes of the set (recv)"
   - symbol: (*go.opentelemetry.io/otel/attribute.Set).HasValue
     pure: true
     origin: human
-    rationale: "a count, a comparison or a hash"
+    rationale: "a comparison"
   - symbol: (*go.opentelemetry.io/otel/attribute.Set).Equals
     pure: true
     origin: human
-    rationale: "a count, a comparison or a hash"
+    rationale: "a comparison"
   - symbol: (*go.opentelemetry.io/otel/attribute.Set).Equivalent
-    pure: true
+    flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a count, a comparison or a hash"
+    rationale: "a Distinct of the set (recv): a hash in v1.48.0, the attributes themselves in older versions (v1.24.0)"
   - symbol: (*go.opentelemetry.io/otel/attribute.Set).Get
     flows: [{from: recv, to: result0}]
     origin: human
@@ -1028,8 +1032,9 @@ propagators:
     rationale: "the attributes (arg0) split by the filter (arg2), which is called with each"
   - symbol: (*go.opentelemetry.io/otel/attribute.Sortable).Len
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "compares or swaps elements of the receiver among themselves"
+    rationale: "the number of elements of the receiver"
   - symbol: (*go.opentelemetry.io/otel/attribute.Sortable).Less
     pure: true
     origin: human
@@ -1040,9 +1045,9 @@ propagators:
     rationale: "compares or swaps elements of the receiver among themselves"
   - symbol: (*go.opentelemetry.io/otel/codes.Code).MarshalJSON
     pure: true
-    numeric_flows: [{from: recv, to: result0}]
+    numeric_flows: [{from: recv, to: result1}]
     origin: human
-    rationale: "a fixed word, or an error with the number of the code"
+    rationale: "the bytes are a fixed word; the error says the number of a code that is not known"
   - symbol: (*go.opentelemetry.io/otel/codes.Code).UnmarshalJSON
     flows: [{from: arg0, to: result}]
     numeric_flows: [{from: arg0, to: recv}]

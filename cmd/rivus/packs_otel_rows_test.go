@@ -38,7 +38,15 @@ type Sortable []KeyValue
 
 type Set struct{}
 
+type Distinct struct{ h uint64 }
+
+type Type int
+
 type Iterator struct{}
+
+func (s *Set) Len() int      { return 0 }
+func (i *Iterator) Len() int { return 0 }
+func (s *Sortable) Len() int { return 0 }
 
 type MergeIterator struct{}
 
@@ -60,6 +68,8 @@ func (s *Set) Get(i int) (KeyValue, bool)                { return KeyValue{}, fa
 func (s *Set) Filter(f Filter) (Set, []KeyValue)         { return Set{}, nil }
 func (s *Set) ToSlice() []KeyValue                      { return nil }
 func (s *Set) Iter() Iterator                            { return Iterator{} }
+func (s *Set) Equivalent() Distinct                      { return Distinct{} }
+func (t Type) String() string                            { return "" }
 func (s *Set) String() string                            { return "" }
 func (s *Set) MarshalJSON() ([]byte, error)              { return nil, nil }
 func (s Set) MarshalLog() any                            { return nil }
@@ -83,6 +93,8 @@ func (p Property) Key() string                          { return "" }
 func (p Property) Value() (string, bool)                { return "", false }
 func (p Property) String() string                       { return "" }
 func (b Baggage) Member(k string) Member                { return Member{} }
+func (b Baggage) Len() int                              { return 0 }
+func Parse(s string) (Baggage, error)                   { return Baggage{}, nil }
 func (m Member) Key() string                            { return "" }
 `,
 		v + "/codes/codes.go": `package codes
@@ -90,6 +102,7 @@ func (m Member) Key() string                            { return "" }
 type Code uint32
 
 func (c *Code) UnmarshalJSON(b []byte) error { return nil }
+func (c *Code) MarshalJSON() ([]byte, error) { return nil, nil }
 `,
 		"main.go": main,
 	})
@@ -167,6 +180,10 @@ func TestOtelCoreRows(t *testing.T) {
 			`so := attribute.Sortable{attribute.String("k", q)}
 		s := attribute.NewSetWithSortable(nil, &so)
 		exec.Command(s.String()).Run()`, false},
+		{"a distinct of a set", `"fmt"
+	"go.opentelemetry.io/otel/attribute"`,
+			`s := attribute.NewSet(attribute.String("k", q))
+		exec.Command(fmt.Sprint(s.Equivalent())).Run()`, true},
 		{"the key of a property", bag,
 			`p, _ := baggage.NewKeyProperty(q)
 		exec.Command(p.Key()).Run()`, true},
@@ -210,4 +227,55 @@ func TestOtelNewSetFilterNotesTheLimit(t *testing.T) {
 		}
 	}
 	t.Error("no model_approximation at NewSetWithFiltered")
+}
+
+// With -numeric-taint, a number comes out only where the body writes it: into the name of an unknown kind, and into the
+// error of a code, not into its bytes.
+func TestOtelCoreNumericRows(t *testing.T) {
+	const codes = `"strconv"
+	"go.opentelemetry.io/otel/codes"`
+	cases := []struct {
+		name, imports, body string
+		want                bool
+	}{
+		{"the name of an unknown kind", `"strconv"
+	"go.opentelemetry.io/otel/attribute"`,
+			`n, _ := strconv.Atoi(q)
+		exec.Command(attribute.Type(n).String()).Run()`, true},
+		{"the length of a set", `"fmt"
+	"go.opentelemetry.io/otel/attribute"`,
+			`s := attribute.NewSet(attribute.String("k", q))
+		exec.Command(fmt.Sprint(s.Len())).Run()`, true},
+		{"the length of an iterator", `"fmt"
+	"go.opentelemetry.io/otel/attribute"`,
+			`s := attribute.NewSet(attribute.String("k", q))
+		it := s.Iter()
+		exec.Command(fmt.Sprint(it.Len())).Run()`, true},
+		{"the length of a sortable", `"fmt"
+	"go.opentelemetry.io/otel/attribute"`,
+			`so := attribute.Sortable{attribute.String("k", q)}
+		exec.Command(fmt.Sprint(so.Len())).Run()`, true},
+		{"the length of a baggage", `"fmt"
+	"go.opentelemetry.io/otel/baggage"`,
+			`b, _ := baggage.Parse(q)
+		exec.Command(fmt.Sprint(b.Len())).Run()`, true},
+		{"the error of a code says its number", codes,
+			`n, _ := strconv.Atoi(q)
+		c := codes.Code(n)
+		_, err := c.MarshalJSON()
+		exec.Command(err.Error()).Run()`, true},
+		{"the bytes of a code are a fixed word", codes,
+			`n, _ := strconv.Atoi(q)
+		c := codes.Code(n)
+		b, _ := c.MarshalJSON()
+		exec.Command(string(b)).Run()`, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rep := analyzeAt(t, writeOtelCoreProject(t, otelMain(c.imports, "		"+c.body)), "-numeric-taint")
+			if got := len(rep.Findings) > 0; got != c.want {
+				t.Errorf("finding = %v, want %v", got, c.want)
+			}
+		})
+	}
 }
