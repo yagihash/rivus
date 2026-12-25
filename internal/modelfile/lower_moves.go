@@ -97,16 +97,29 @@ func (lw *lowering) everyOrigin() []string {
 
 // moves are the moves and the checks of a function. A flow that a check covers is a flow of a sanitizer, the others are
 // those of a propagator: each sanitizer and propagator of a function passes on what its own flows carry, so no flow is
-// in two of them.
+// in two of them. A check on a place that a call returns to, or on a part of it, is refused: the rules have no check for
+// what a call returns.
 func (lw *lowering) moves(row *Row, none *RowPart) {
 	flows := gather(row.Parts, func(e Effects) []Flow { return e.Moves.Flows })
 	on := make([]*modelCheck, len(flows))
+	returning := gather(row.Parts, func(e Effects) []Call { return e.Calls })
 	for _, s := range gather(row.Parts, func(e Effects) []CheckUse { return e.AddsCheck }) {
 		c, ok := lw.checkOf(s)
 		if !ok {
 			continue
 		}
 		reached := false
+		for _, call := range returning {
+			to := call.v.ReturnTo
+			if to == nil {
+				continue
+			}
+			if whole, part := covers(s.v.At, *to); whole || part {
+				reached = true
+				lw.no(s.part.Ref, "adds_check.at", "what a call returns to "+to.Text+" cannot be checked")
+				break
+			}
+		}
 		for i, f := range flows {
 			whole, part := covers(s.v.At, f.v.To)
 			if part {
