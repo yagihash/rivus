@@ -220,6 +220,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	fp[fingerprint.Path] = e.pathFingerprint(src.Func, funcs, rf.site.Func)
 	f.Fingerprint = fp
 	f.ID = "f1:" + fp[fingerprint.Structural]
+	f.Flow = FlowID(f.Source, f.Sink)
 	return f
 }
 

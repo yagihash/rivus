@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/39"
+const SchemaVersion = "rivus.result/40"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -111,6 +111,8 @@ type AccessPathDepth struct {
 // share of depth_limit is the number that should go down.
 type Summary struct {
 	Findings int `json:"findings"`
+	// Flows is the number of different flows among the findings (taint.Finding.Flow).
+	Flows int `json:"flows"`
 	// Incomplete is true when the analysis did not finish: the whole-run time limit was reached, the
 	// summaries did not converge, a package was read and not built (a type error), or a Dart project has no package_config.json. The findings are then a part of what a complete run would give, and rivus ends with
 	// the exit code of an incomplete analysis. IncompleteReasons says which ("timeout", "not_converged", "func_timeout", "budget", "unread_package:<package>:<kind>"; the stop of

@@ -49,10 +49,20 @@ type DispatchNarrowed struct {
 	After  int `json:"candidates_after"`
 }
 
+// CountFlows is the number of different flows among findings (taint.Finding.Flow).
+func CountFlows(findings []*taint.Finding) int {
+	flows := map[string]bool{}
+	for _, f := range findings {
+		flows[f.Flow] = true
+	}
+	return len(flows)
+}
+
 func summarize(r *Report) Summary {
 	s := Summary{Findings: len(r.Findings), OnFindings: map[string]int{},
 		Program:            Counts{ByKind: map[string]int{}, ByAttribution: map[string]int{}},
 		DispatchCandidates: map[string]int{}, TopSymbols: map[string][]SymbolCount{}}
+	s.Flows = CountFlows(r.Findings)
 	tally := map[string]map[string]int{}
 	count := func(group, symbol string) {
 		if tally[group] == nil {

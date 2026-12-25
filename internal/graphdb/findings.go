@@ -561,6 +561,7 @@ func (d *DB) readSites(fs []*taint.Finding) error {
 		if f.Sink, err = site(f.ID, f.Sink.ID); err != nil {
 			return err
 		}
+		f.Flow = taint.FlowID(f.Source, f.Sink) // made of the two places, so it is not stored
 	}
 	rows, err := d.db.Query(`SELECT finding_id, seq, site_id, path_steps, uncertainties, dispatch_widened, dispatch_candidates, reachability
 		FROM finding_other_sources ORDER BY finding_id, seq`)
