@@ -87,11 +87,14 @@ func (l *Layered) namedUses() []namedUse {
 	return out
 }
 
-// named says whether a rule names the place of the function, by itself or with every argument.
+// named says whether a rule names the place of the function, by itself or with a place that takes it: `args` takes every
+// argument, named argument and variadic argument with what is in them (not the receiver), and `varargs` takes `varargN`.
 func (l *Layered) named(function string, at Position) bool {
 	return slices.ContainsFunc(l.namedUses(), func(u namedUse) bool {
-		every := u.at.Base == BaseArgs && len(u.at.Steps) == 0 && at.Base == BaseArg
-		return u.function == function && (every || u.at.Base == at.Base && u.at.Index == at.Index) && slices.Equal(u.at.Steps, at.Steps)
+		every := u.at.Base == BaseArgs && len(u.at.Steps) == 0 && (at.Base == BaseArg || at.Base == BaseNamed || at.Base == BaseVarargs)
+		variadic := u.at.Base == BaseVarargs && u.at.Index < 0 && len(u.at.Steps) == 0 && at.Base == BaseVarargs && len(at.Steps) == 0
+		same := u.at.Base == at.Base && u.at.Index == at.Index && u.at.Name == at.Name && slices.Equal(u.at.Steps, at.Steps)
+		return u.function == function && (every || variadic || same)
 	})
 }
 

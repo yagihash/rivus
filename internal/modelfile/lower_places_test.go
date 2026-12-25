@@ -36,20 +36,28 @@ func TestRuleSetOfAPlace(t *testing.T) {
 		{"all and one of the variadic arguments", []string{"vararg1", "varargs"}, "varargs: all"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			var uses []string
+			// the places are said by the row, by its label, or by the rule, by the function
+			var byLabel, byName []string
 			for _, at := range c.at {
-				uses = append(uses, fmt.Sprintf("{label: sql.statement, at: '%s'}", at))
-			}
-			rs, err := lower(t, ruled(oneRule(everySource, sqlUse, ""), "used_as: ["+strings.Join(uses, ", ")+"]\n"), "m.yaml", Options{})
-			if err != nil {
-				t.Fatal(err)
+				byLabel = append(byLabel, fmt.Sprintf("{label: sql.statement, at: '%s'}", at))
+				byName = append(byName, fmt.Sprintf("{function: a.F, at: '%s'}", at))
 			}
 			current, err := model.Parse(strings.NewReader("ruleset: c\nsinks:\n- {symbol: a.F, category: sql, "+c.current+"}\n"), "c.yaml")
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, want := positions(rs.Sinks), positions(current.Sinks); !reflect.DeepEqual(got, want) {
-				t.Errorf("got %+v, want %+v", got, want)
+			for who, files := range map[string]codeCase{
+				"row": ruled(oneRule(everySource, sqlUse, ""), "used_as: ["+strings.Join(byLabel, ", ")+"]\n"),
+				// the row is there for another use, which no rule is about
+				"rule": ruled(oneRule(everySource, strings.Join(byName, ", "), ""), "used_as: [{label: file.path, at: arg9}]\n"),
+			} {
+				rs, err := lower(t, files, "m.yaml", Options{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, want := positions(rs.Sinks), positions(current.Sinks); !reflect.DeepEqual(got, want) {
+					t.Errorf("said by the %s: got %+v, want %+v", who, got, want)
+				}
 			}
 		})
 	}
