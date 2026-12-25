@@ -23,7 +23,7 @@ Each code has one row here and one case in `TestErrorCodes`.
 | E-unknown-pair | `to_pair` names a pair that the rule does not have |
 | E-duplicate-pair | two pairs of a rule have one name |
 | E-duplicate-rule | two rules have one id |
-| E-duplicate-row | two rows for one function or type |
+| E-duplicate-row | two rows for one function or type, or two facts about one thing |
 | E-no-extend-target | `extend` of something that is not there |
 | E-no-cancel-target | `cancel` of something that is not there |
 | E-extend-cancelled | `extend` of something that is cancelled |

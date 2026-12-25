@@ -21,6 +21,7 @@ type Model struct {
 	Labels   map[Role][]Label // the user's own
 	Bodies   Bodies
 	Entries  []Entry
+	Facts    []Fact // bundled files only
 }
 
 // Checked is what a model file was compared with.
@@ -201,6 +202,9 @@ func (r *reader) model(o *object) *Model {
 	}
 	if v := o.get("bodies"); v != nil {
 		m.Bodies = r.bodies(v)
+	}
+	if v := r.sideKey(o, "facts", true); v != nil {
+		m.Facts = r.facts(v)
 	}
 	if v := o.need("entries"); v != nil {
 		for _, n := range r.list(v, "entries", false) {

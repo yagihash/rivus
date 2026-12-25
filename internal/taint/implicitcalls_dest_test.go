@@ -3,11 +3,12 @@ package taint
 import (
 	"testing"
 
+	"github.com/yagihash/rivus/internal/libfacts"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
-// implicitRetDest is written by hand beside the `flows` of the same functions in the built-in model. Where the model
+// The destinations of libfacts.Functions are written by hand beside the `flows` of the same functions in the built-in model. Where the model
 // has flows for a function, one of them must go to the same place (result and result0 are the same selector).
 func TestImplicitRetDestAgreesWithModel(t *testing.T) {
 	sets, err := builtin.Load()
@@ -22,8 +23,8 @@ func TestImplicitRetDestAgreesWithModel(t *testing.T) {
 			}
 		}
 	}
-	for sym, dest := range implicitRetDest {
-		want, err := model.ParseDest(dest)
+	for sym, fact := range libfacts.Functions {
+		want, err := model.ParseDest(fact.To)
 		if err != nil {
 			t.Errorf("%s: %v", sym, err)
 			continue
@@ -39,7 +40,7 @@ func TestImplicitRetDestAgreesWithModel(t *testing.T) {
 			}
 		}
 		if !ok {
-			t.Errorf("%s: implicitRetDest says %q, the flows of the model go to %v", sym, dest, tos)
+			t.Errorf("%s: libfacts says %q, the flows of the model go to %v", sym, fact.To, tos)
 		}
 	}
 }
