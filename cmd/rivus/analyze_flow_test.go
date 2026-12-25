@@ -2,8 +2,31 @@ package main
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/taint"
 )
+
+// The count of findings names the flows only when findings share one.
+func TestFindingsCount(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		flows []string
+		want  string
+	}{
+		{[]string{"fl:a", "fl:b"}, "2 findings"},
+		{[]string{"fl:a", "fl:a"}, "2 findings (1 flows)"},
+	} {
+		var findings []*taint.Finding
+		for _, id := range c.flows {
+			findings = append(findings, &taint.Finding{Flow: id})
+		}
+		if got := findingsCount(findings); got != c.want {
+			t.Errorf("findingsCount(%v) = %q, want %q", c.flows, got, c.want)
+		}
+	}
+}
 
 // The findings over one source and one sink share flow whatever their category, another place gives another number, and the
 // number is the same in another run over a copy of the project in another directory.
@@ -42,6 +65,10 @@ func main() { http.HandleFunc("/", h); http.ListenAndServe(":0", nil) }
     accepts: [user_input]
 `)
 		rep := checkFindingsInGraph(t, dir, "-rules", "rules.yaml", "./...")
+		code, _, stderr := runEmptyIn(t, dir, nil, "index", "-flow", "-rules", "rules.yaml", "-db", filepath.Join(t.TempDir(), "i.db"), "./...")
+		if code != 0 || !strings.Contains(stderr, "wrote 3 findings (2 flows) and ") {
+			t.Errorf("index -flow: exit code %d, stderr %s", code, stderr)
+		}
 		flows = map[string][]string{}
 		for _, f := range rep.Findings {
 			flows[f.Flow] = append(flows[f.Flow], f.Sink.Symbol+" "+f.Category)
