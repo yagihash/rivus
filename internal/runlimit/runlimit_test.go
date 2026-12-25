@@ -29,7 +29,7 @@ func TestGate(t *testing.T) {
 		if c.byMemory {
 			mem, clock = clock, no
 		}
-		g := Gate(mem, clock, c.grace, time.Hour)
+		g := Gate(mem, clock, c.grace, time.Hour, nil)
 		if stop, _ := g(); stop != c.stopBefore {
 			t.Errorf("%s: before the limit is looked at again, stop = %v", c.name, stop)
 		}
@@ -55,10 +55,38 @@ func TestGateMemoryLineInTheGraceOfTheClock(t *testing.T) {
 		{name: "no longer than what is left", grace: -time.Second, memoryGrace: time.Hour, stop: true},
 	} {
 		line := false
-		g := Gate(func() bool { return line }, func() bool { return true }, c.grace, c.memoryGrace)
+		g := Gate(func() bool { return line }, func() bool { return true }, c.grace, c.memoryGrace, nil)
 		line = true
 		if stop, byMemory := g(); stop != c.stop || byMemory != c.stop {
 			t.Errorf("%s: stop, byMemory = %v, %v, want %v, %v", c.name, stop, byMemory, c.stop, c.stop)
+		}
+	}
+}
+
+// The latest end that the line sets shortens a grace, never lengthens it, and counts only once the line was reached.
+func TestGateLatestEndFromTheLine(t *testing.T) {
+	t.Parallel()
+	past := func() time.Time { return time.Now().Add(-time.Second) }
+	later := func() time.Time { return time.Now().Add(time.Hour) }
+	for _, c := range []struct {
+		name          string
+		before, after bool // the line is reached before the gate is made, or after
+		grace         time.Duration
+		by            func() time.Time
+		stop          bool
+	}{
+		{name: "passed", before: true, grace: time.Hour, by: past, stop: true},
+		{name: "not yet", before: true, grace: time.Hour, by: later},
+		{name: "no longer than the grace", before: true, grace: -time.Second, by: later, stop: true},
+		{name: "not known", before: true, grace: time.Hour, by: func() time.Time { return time.Time{} }},
+		{name: "passed, in the grace of the clock", after: true, grace: time.Hour, by: past, stop: true},
+		{name: "the clock alone", grace: time.Hour, by: past},
+	} {
+		line := c.before
+		g := Gate(func() bool { return line }, func() bool { return true }, c.grace, time.Hour, c.by)
+		line = line || c.after
+		if stop, _ := g(); stop != c.stop {
+			t.Errorf("%s: stop = %v, want %v", c.name, stop, c.stop)
 		}
 	}
 }

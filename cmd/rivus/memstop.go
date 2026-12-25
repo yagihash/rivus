@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"sync/atomic"
+	"time"
 
 	"github.com/yagihash/rivus/internal/lastguard"
 )
@@ -18,7 +19,8 @@ import (
 // the IR is not analysed.
 //
 // The findings are built after the analysis (internal/taint/engine_build.go): the flag is looked at before each one, and what
-// was not built is told in a note. A run whose analysis the limit had already stopped builds them for a fixed time more.
+// was not built is told in a note. A run whose analysis the limit had already stopped builds them for a fixed time more,
+// and no step goes on past its own time after the line (internal/runlimit).
 // Their writing, into the graph file and into the JSON, looks at it in the same way (latewrite.go, internal/runlimit).
 //
 // The check is the memory monitor's sample (runtime/metrics, no stop of the world; a few microseconds) every memSampleEvery and at the end of
@@ -40,6 +42,8 @@ type memoryStop struct {
 	Flag  atomic.Bool
 	// at is the memory in use that was read when the flag was set (0: not set)
 	at atomic.Int64
+	// lineAt is when the flag was set (nil: not set)
+	lineAt atomic.Pointer[time.Time]
 	// stage is the stage the run is at, and firedAt the one it was at when the flag was set (strings)
 	stage, firedAt atomic.Value
 	// ctx is cancelled when the flag is set
@@ -50,6 +54,17 @@ type memoryStop struct {
 func (s *memoryStop) firedStage() string {
 	v, _ := s.firedAt.Load().(string)
 	return v
+}
+
+// reachedAt is when the line was reached; zero when it was not, or with no -stop-memory.
+func (s *memoryStop) reachedAt() time.Time {
+	if s == nil {
+		return time.Time{}
+	}
+	if t := s.lineAt.Load(); t != nil {
+		return *t
+	}
+	return time.Time{}
 }
 
 // parseStopMemory reads the value of -stop-memory: "" and "off" are no limit (0).
@@ -74,6 +89,8 @@ func (s *memoryStop) check(inUse int64) {
 	}
 	if float64(inUse) >= float64(s.Bytes)*stopMemoryShare {
 		s.at.Store(inUse)
+		now := time.Now()
+		s.lineAt.CompareAndSwap(nil, &now)
 		if v := s.stage.Load(); v != nil {
 			s.firedAt.Store(v)
 		}

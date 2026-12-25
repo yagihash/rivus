@@ -37,6 +37,9 @@ type Options struct {
 	// of the process (cmd/rivus: -stop-memory); the engine only reads it, so the result up to the stop does not depend on how
 	// it was decided.
 	MemoryStop *atomic.Bool
+	// MemoryStopAt, when set, says when MemoryStop was set (zero: it was not): the building of the findings ends
+	// runlimit.BuildWithin after that at the latest.
+	MemoryStopAt func() time.Time
 	// TimeUp, when set and true, stops the run as the end of Timeout does, and AfterFunc is called each time the analysis of a
 	// function is published: with them a test stops a run at a chosen point, not by the clock or the memory of the machine
 	// (cmd/rivus, RIVUS_INTERNAL_STOP_AFTER_FUNCS; no flag).

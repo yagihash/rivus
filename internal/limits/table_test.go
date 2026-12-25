@@ -31,6 +31,18 @@ var constants = []limit{
 		past:  "after -stop-memory was reached in the grace of the clock or before a writing, the flows not yet made into findings, or the findings not yet written into the graph file or the report, are left out",
 		note:  "depth_limit: \"were not made into findings\" or \"were not written into\"",
 		tests: []string{"cmd/rivus/late_write_test.go:TestWritingAfterTheMemoryLineHasAShorterGrace"}},
+	{file: "internal/runlimit/runlimit.go", name: "BuildWithin", value: "30 * time.Second", class: 'b',
+		past:  "that long after -stop-memory was reached, the flows not yet made into findings are left out",
+		note:  "depth_limit: \"were not made into findings\"",
+		tests: []string{"internal/taint/late_build_test.go:TestFindingsAreNotBuiltLongAfterTheMemoryLine"}},
+	{file: "internal/runlimit/runlimit.go", name: "StoreWithin", value: "40 * time.Second", class: 'b',
+		past:  "that long after -stop-memory was reached, the findings not yet written into the graph file are left out",
+		note:  "depth_limit: \"were not written into\"",
+		tests: []string{"cmd/rivus/late_write_test.go:TestWritingsEndAtTheirTimeAfterTheMemoryLine"}},
+	{file: "internal/runlimit/runlimit.go", name: "ReportWithin", value: "50 * time.Second", class: 'b',
+		past:  "that long after -stop-memory was reached, the findings not yet written into the report are left out",
+		note:  "depth_limit: \"were not written into\"",
+		tests: []string{"cmd/rivus/late_write_test.go:TestWritingsEndAtTheirTimeAfterTheMemoryLine"}},
 	// internal/taint
 	{file: "internal/taint/aliassum.go", name: "maxAliasOuts", value: "32", class: 'b',
 		past:  "the last entries of what a function makes reachable from what are dropped (outputs and global roots go first)",
@@ -400,5 +412,5 @@ var notLimits = map[string]string{
 }
 
 // notLimitOptions are the fields of taint.Options that bound nothing that a flow goes through.
-var notLimitOptions = []string{"KGiven", "TimeUp", "AfterFunc", "AfterFinding", "BeforeFindings", "Workers", "NumericTaint", "CharTaint", "PassStats", "TraceElement",
+var notLimitOptions = []string{"KGiven", "TimeUp", "MemoryStopAt", "AfterFunc", "AfterFinding", "BeforeFindings", "Workers", "NumericTaint", "CharTaint", "PassStats", "TraceElement",
 	"PassStatsTop", "PassStatsSort", "FlowStops", "SlowFunc", "SlowThreshold", "TrackUnread"}

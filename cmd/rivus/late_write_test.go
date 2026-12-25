@@ -170,6 +170,58 @@ func TestWritingThatFindsTheMemoryLineHasTheShorterGrace(t *testing.T) {
 	}
 }
 
+// However much of the minute of the last guard the building and the writing before took, the report is still written:
+// the graph file has its findings no later than a time counted from the line of -stop-memory, the report later than that,
+// and a writing that comes too late leaves its findings out and says so.
+func TestWritingsEndAtTheirTimeAfterTheMemoryLine(t *testing.T) {
+	t.Parallel()
+	dir := threeFlows(t)
+	db := filepath.Join(t.TempDir(), "g.db")
+	if r := runPartial(t, dir, nil, "-db", db, "./..."); r.code != 0 {
+		t.Fatalf("exit %d\n%s", r.code, r.stderr)
+	}
+	stoppedAgo := func(ago time.Duration) *analyzeOpts {
+		o := &analyzeOpts{memStop: &memoryStop{Bytes: 1 << 40}, graphPath: db}
+		o.memStop.check(o.memStop.Bytes)
+		at := time.Now().Add(-ago)
+		o.memStop.lineAt.Store(&at)
+		return o
+	}
+	newReport := func() *report.Report {
+		rep := &report.Report{Findings: []*taint.Finding{{ID: "a"}, {ID: "b"}}}
+		rep.Summary.Program.ByKind, rep.Summary.Program.ByAttribution = map[string]int{}, map[string]int{}
+		return rep
+	}
+	for _, c := range []struct {
+		ago              time.Duration
+		stored, reported int
+	}{
+		{ago: 0, stored: 2, reported: 2},
+		{ago: runlimit.StoreWithin + time.Second, stored: 0, reported: 2},
+		{ago: runlimit.ReportWithin + time.Second, stored: 0, reported: 0},
+	} {
+		o := stoppedAgo(c.ago)
+		rep := newReport()
+		if err := o.writeFindings(rep); err != nil {
+			t.Fatal(err)
+		}
+		if got := 2 - o.unstored; got != c.stored {
+			t.Errorf("%v after the line: %d findings in the graph file, want %d", c.ago, got, c.stored)
+		}
+		var out bytes.Buffer
+		if err := o.writeResult(&out, newReport()); err != nil {
+			t.Fatal(err)
+		}
+		var got report.Report
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+			t.Fatalf("output is not JSON: %v\n%s", err, out.Bytes())
+		}
+		if len(got.Findings) != c.reported || got.Summary.Incomplete != (c.reported < 2) {
+			t.Errorf("%v after the line: %d findings in the report (incomplete %v), want %d", c.ago, len(got.Findings), got.Summary.Incomplete, c.reported)
+		}
+	}
+}
+
 // savedAnswer is what the graph file db holds of the findings.
 func savedAnswer(t *testing.T, dir, db string) report.QueryResult {
 	t.Helper()

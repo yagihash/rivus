@@ -21,6 +21,7 @@ import (
 	"github.com/yagihash/rivus/internal/lastguard"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/runlimit"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/taint"
 )
@@ -159,6 +160,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	opts.Timeout = o.timeout
 	if stop != nil {
 		opts.MemoryStop = &stop.Flag
+		opts.MemoryStopAt = stop.reachedAt
 	}
 	opts.FuncTimeout = o.funcTimeout
 	if o.limits.budget > 0 {
@@ -478,7 +480,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 // writeFindings puts the findings of rep and the state of its run into the graph file, in place of what it has of them. A
 // limit of the run that is reached while they are written leaves the rest of them out, which rep and the file then say.
 func (o *analyzeOpts) writeFindings(rep *report.Report) error {
-	gate, done := o.writeGate(o.limits.stopAfterStored)
+	gate, done := o.writeGate(o.limits.stopAfterStored, runlimit.StoreWithin)
 	defer done()
 	g := &graphdb.Findings{Findings: rep.Findings, Flags: o.categories.recorded()}
 	record := func() {
