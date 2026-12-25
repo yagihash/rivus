@@ -109,6 +109,8 @@ type Effects struct {
 	UsedAs       []Use
 	Moves        Moves
 	NumericMoves []NumericFlow
+	Reorders     bool  // the function moves the elements of the collections it is given (model.Propagator.Reorders)
+	SharedFields []int // results that are the same memory, by position (model.Propagator.SharedFields)
 	Callbacks    []Callback
 	Calls        []Call
 }
@@ -412,7 +414,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		}
 		row.Effects = r.effects(o, sourceOfFunction)
 		if !saysSomething(o) {
-			r.errorf(CodeMissingField, n, "add value_from, adds_check, removes_check, used_as, moves, numeric_moves, callbacks or calls (`moves: none` for a function that moves nothing)", "the row of %q says nothing about it", name)
+			r.errorf(CodeMissingField, n, "add value_from, adds_check, removes_check, used_as, moves, numeric_moves, reorders, shared_fields, callbacks or calls (`moves: none` for a function that moves nothing)", "the row of %q says nothing about it", name)
 		}
 		out = row
 	case "type":
@@ -452,7 +454,11 @@ func saysSomething(o *object) bool {
 			return true
 		}
 	}
-	return false
+	if _, ok := o.vals["shared_fields"]; ok {
+		return true
+	}
+	v, ok := o.vals["reorders"]
+	return ok && !strings.EqualFold(v.Value, "false") // false is what a row without the key says
 }
 
 func (r *reader) provenance(o *object) Provenance {
@@ -495,6 +501,10 @@ func (r *reader) effects(o *object, form sourceForm) Effects {
 	}
 	if v := o.get("numeric_moves"); v != nil {
 		e.NumericMoves = r.numericMoves(v)
+	}
+	e.Reorders = o.flag("reorders")
+	if v := o.get("shared_fields"); v != nil {
+		e.SharedFields = r.sharedFields(v)
 	}
 	if v := o.get("callbacks"); v != nil {
 		for _, n := range r.list(v, "callbacks", true) {

@@ -3,6 +3,7 @@ package modelfile
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 )
 
 // fact is one thing that a row says about its function. Two facts are the same when every field of theirs is; text is
@@ -47,6 +48,12 @@ func facts(e Effects) []fact {
 	}
 	for _, f := range e.NumericMoves {
 		add("numeric_moves", f.From.Text+" -> "+f.To.Text, f)
+	}
+	if e.Reorders {
+		add("reorders", "true", true)
+	}
+	for _, f := range e.SharedFields { // one fact each: the parts of a row take the union of the fields
+		add("shared_fields", strconv.Itoa(f), f)
 	}
 	for _, c := range e.Callbacks {
 		add("callbacks", "at "+c.FunctionAt.Text, c)
