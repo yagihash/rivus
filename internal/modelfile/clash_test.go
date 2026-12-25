@@ -71,7 +71,7 @@ func TestQuotedFields(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", at, got, want)
 		}
 	}
-	// a field cannot be a place of a flow yet, quoted or not
+	// a quoted step is a field by name, which a flow cannot go to yet; an unquoted name is read by model.ParseDest, and may load
 	to := userModel("entries:\n- function: a.F\n  moves: [{from: arg0, to: 'result.\"value\"'}]\n")
 	if got := loadText(t, to); !strings.Contains(got, string(CodePositionUnimplemented)) {
 		t.Errorf("a flow into a quoted field: %q", got)

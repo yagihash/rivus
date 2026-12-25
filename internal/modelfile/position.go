@@ -135,7 +135,9 @@ func isField(step string) bool {
 	return strings.HasPrefix(step, ".")
 }
 
-// quotedOnly says whether an unquoted `.name` means something else than the field of that name.
+// quotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at) means something else than the field of
+// that name. In moves[].to the quotes matter for any name (model.ParseDest reads an unquoted one in its own way, as in
+// `arg0.Foo`, the part Foo), and a quoted one is refused.
 func quotedOnly(name string) bool {
 	switch name {
 	case "content", "value", "wrapped", "yield", "return":
