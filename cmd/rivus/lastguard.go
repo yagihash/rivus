@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/yagihash/rivus/internal/lastguard"
+	"github.com/yagihash/rivus/internal/taint"
 )
 
 // guardRun puts the run of a command that analyses under the last guard (internal/lastguard) when it has a limit, and
@@ -61,6 +62,11 @@ func guardStage(stop *memoryStop, name string) {
 	default:
 		time.Sleep(time.Hour)
 	}
+}
+
+// guardFindings has the building of the findings, which the engine does at the end of its run, said as a stage of its own.
+func guardFindings(opts *taint.Options, stop *memoryStop) {
+	opts.BeforeFindings = func() { guardStage(stop, "analyze: findings") }
 }
 
 // guardGraphFile has the guard remove the temporary file of the graph at path (graphdb.Write makes it beside the file),

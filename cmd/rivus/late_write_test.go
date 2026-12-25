@@ -122,8 +122,8 @@ func TestWritingAfterTheMemoryLineHasAShorterGrace(t *testing.T) {
 	}
 	o := &analyzeOpts{memStop: &memoryStop{Bytes: 1 << 40}}
 	o.memStop.check(o.memStop.Bytes)
-	if g := o.writeGrace(); g != runlimit.WriteMemoryGrace {
-		t.Errorf("after the memory line: grace %v, want %v", g, runlimit.WriteMemoryGrace)
+	if g := o.writeGrace(); g != runlimit.MemoryGrace {
+		t.Errorf("after the memory line: grace %v, want %v", g, runlimit.MemoryGrace)
 	}
 
 	o.memWriteGrace = -time.Second // over before the first finding
@@ -149,6 +149,24 @@ func TestWritingAfterTheMemoryLineHasAShorterGrace(t *testing.T) {
 	}
 	if len(rep.Uncertainties) != 1 || rep.Uncertainties[0].Kind != taint.KindDepthLimit || !strings.Contains(rep.Uncertainties[0].Detail, want) {
 		t.Errorf("uncertainties %+v", rep.Uncertainties)
+	}
+}
+
+// A line of -stop-memory that the first sample of the writing's own monitor finds was reached before the writing: it has
+// the short grace.
+func TestWritingThatFindsTheMemoryLineHasTheShorterGrace(t *testing.T) {
+	t.Parallel()
+	o := &analyzeOpts{memStop: &memoryStop{Bytes: 1}, memWriteGrace: -time.Second}
+	var out bytes.Buffer
+	if err := o.writeResult(&out, &report.QueryResult{Findings: []*taint.Finding{{ID: "a"}, {ID: "b"}}}); err != nil {
+		t.Fatal(err)
+	}
+	var got report.QueryResult
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out.Bytes())
+	}
+	if len(got.Findings) != 0 || !got.Incomplete {
+		t.Errorf("findings %d, incomplete %v, notes %q", len(got.Findings), got.Incomplete, got.Notes)
 	}
 }
 

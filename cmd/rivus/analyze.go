@@ -167,6 +167,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	opts.DepFuncTimeout = o.limits.depFuncTimeout
 	o.limits.stopAfterFuncsOf(&opts, stop)
 	o.limits.stopAfterFindingsOf(&opts, stop)
+	guardFindings(&opts, stop)
 	opts.MaxPasses = o.passes
 	opts.NumericTaint = o.numeric
 	opts.CharTaint = o.charTaintOn(o.knownLangs())

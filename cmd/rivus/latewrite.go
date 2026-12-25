@@ -16,10 +16,15 @@ func (o *analyzeOpts) writeGrace() time.Duration {
 	if !o.memStop.fired() {
 		return runlimit.Grace
 	}
+	return o.memoryGrace()
+}
+
+// memoryGrace is the grace that the line of -stop-memory leaves a writing.
+func (o *analyzeOpts) memoryGrace() time.Duration {
 	if o.memWriteGrace != 0 {
 		return o.memWriteGrace
 	}
-	return runlimit.WriteMemoryGrace
+	return runlimit.MemoryGrace
 }
 
 // writeGate is the gate of one writing of the findings; nil when the run has no limit. done ends what it started. A test
@@ -30,14 +35,15 @@ func (o *analyzeOpts) writeGate(after int) (gate runlimit.Check, done func()) {
 	if stop == nil && deadline.IsZero() {
 		return nil, done
 	}
-	grace := o.writeGrace()
 	if stop != nil && !stop.fired() {
 		// the monitor of the analysis has ended or is between two phases: this one samples while the findings are written
 		mon := startMemMonitor(stop)
 		done = func() { mon.stop() }
 	}
+	// after the monitor's first sample: the line that it finds there was reached before the writing
+	grace := o.writeGrace()
 	testUp, asked := false, 0
-	look := runlimit.Gate(stop.fired, func() bool { return testUp || !deadline.IsZero() && time.Now().After(deadline) }, grace)
+	look := runlimit.Gate(stop.fired, func() bool { return testUp || !deadline.IsZero() && time.Now().After(deadline) }, grace, o.memoryGrace())
 	return func() (bool, bool) {
 		if after > 0 {
 			if asked++; asked == after+1 {
