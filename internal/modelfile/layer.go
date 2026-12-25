@@ -55,7 +55,7 @@ type Ref struct {
 	Line int
 }
 
-// ChangeTarget is what a change is about: a function or a type of a language, or a rule (no language).
+// ChangeTarget is what a change is about: a function, a type or a field of a language, or a rule (no language).
 type ChangeTarget struct {
 	Language, Name string
 }
@@ -89,13 +89,22 @@ type Unused struct {
 	Why  string
 }
 
-// Row is what is in use for one function or type. What it says is the union of its parts: the user's row or else the
-// bundled ones, then every `extend`.
+// Row is what is in use for one function, type or field. What it says is the union of its parts: the user's row or
+// else the bundled ones, then every `extend`.
 type Row struct {
 	ChangeTarget
-	Type  bool
+	Kind  RowKind
 	Parts []RowPart
 }
+
+// RowKind is what the name of a row is the name of.
+type RowKind int
+
+const (
+	RowFunction RowKind = iota
+	RowType
+	RowField
+)
 
 // RowPart is one item that a Row is made of.
 type RowPart struct {
@@ -159,6 +168,8 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 			case *FunctionRow:
 				p = e.Provenance
 			case *TypeRow:
+				p = e.Provenance
+			case *FieldRow:
 				p = e.Provenance
 			case *ExtendRow:
 				p = e.Provenance
@@ -310,7 +321,7 @@ func record[E interface{ line() int }](l *Layered, t ChangeTarget, g *group[E]) 
 func (l *Layered) layerRows(entries []entry[Entry]) {
 	type key struct {
 		ChangeTarget
-		isType bool
+		kind RowKind
 	}
 	groups := map[key]*group[Entry]{}
 	at := func(k key) *group[Entry] {
@@ -322,12 +333,14 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 	for _, x := range entries {
 		switch e := x.e.(type) {
 		case *FunctionRow:
-			at(key{ChangeTarget{x.language, e.Function}, false}).add(x, "row")
+			at(key{ChangeTarget{x.language, e.Function}, RowFunction}).add(x, "row")
 		case *TypeRow:
-			at(key{ChangeTarget{x.language, e.Type}, true}).add(x, "row")
+			at(key{ChangeTarget{x.language, e.Type}, RowType}).add(x, "row")
+		case *FieldRow:
+			at(key{ChangeTarget{x.language, e.Field}, RowField}).add(x, "row")
 		}
 	}
-	// `extend` and `cancel` name a function or a type: they go to the group that has the name.
+	// `extend` and `cancel` name a function, a type or a field: they go to the first of these that has the name.
 	for _, x := range entries {
 		kind, name := "", ""
 		switch e := x.e.(type) {
@@ -348,9 +361,12 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 			}
 			continue
 		}
-		k := key{t, false}
-		if groups[k] == nil && groups[key{t, true}] != nil {
-			k.isType = true
+		k := key{t, RowFunction}
+		for _, rk := range []RowKind{RowFunction, RowType, RowField} {
+			if groups[key{t, rk}] != nil {
+				k.kind = rk
+				break
+			}
 		}
 		at(k).add(x, kind)
 	}
@@ -360,7 +376,7 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 		if len(base) == 0 {
 			continue
 		}
-		row := &Row{ChangeTarget: k.ChangeTarget, Type: k.isType}
+		row := &Row{ChangeTarget: k.ChangeTarget, Kind: k.kind}
 		have := map[string]bool{}
 		for _, x := range base {
 			p := rowPart(x)
@@ -422,6 +438,8 @@ func rowTarget(x entry[Entry]) ChangeTarget {
 		return ChangeTarget{x.language, e.Function}
 	case *TypeRow:
 		return ChangeTarget{x.language, e.Type}
+	case *FieldRow:
+		return ChangeTarget{x.language, e.Field}
 	}
 	return ChangeTarget{Language: x.language}
 }
@@ -432,6 +450,8 @@ func rowPart(x entry[Entry]) RowPart {
 	case *FunctionRow:
 		p.Signature, p.Effects, p.Provenance = e.Signature, e.Effects, e.Provenance
 	case *TypeRow:
+		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
+	case *FieldRow:
 		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
 	case *ExtendRow:
 		p.Extend, p.Effects, p.Provenance = true, e.Add, e.Provenance

@@ -52,7 +52,7 @@ type Target struct {
 	Type     string
 }
 
-// Entry is one item of `entries`: *FunctionRow, *TypeRow, *ExtendRow or *CancelRow.
+// Entry is one item of `entries`: *FunctionRow, *TypeRow, *FieldRow, *ExtendRow or *CancelRow.
 type Entry interface{ line() int }
 
 // FunctionRow says what a function does with values.
@@ -72,7 +72,15 @@ type TypeRow struct {
 	Provenance
 }
 
-// ExtendRow adds to the rows of a function or a type that another file has.
+// FieldRow says that reading a field gives values from outside.
+type FieldRow struct {
+	Line      int
+	Field     string
+	ValueFrom []SourceUse
+	Provenance
+}
+
+// ExtendRow adds to the rows of a function, a type or a field that another file has.
 type ExtendRow struct {
 	Line   int
 	Target string
@@ -80,7 +88,7 @@ type ExtendRow struct {
 	Provenance
 }
 
-// CancelRow takes the rows of a function or a type out.
+// CancelRow takes the rows of a function, a type or a field out.
 type CancelRow struct {
 	Line   int
 	Target string
@@ -89,6 +97,7 @@ type CancelRow struct {
 
 func (e *FunctionRow) line() int { return e.Line }
 func (e *TypeRow) line() int     { return e.Line }
+func (e *FieldRow) line() int    { return e.Line }
 func (e *ExtendRow) line() int   { return e.Line }
 func (e *CancelRow) line() int   { return e.Line }
 
@@ -114,7 +123,7 @@ type Moves struct {
 // SourceUse is one item of `value_from`.
 type SourceUse struct {
 	Label string
-	At    *Position // nil for a type row
+	At    *Position // nil for a type row and a field row
 	As    string    // of a type row: parameter or subtype_parameter
 	Store *Store
 	// Of subtype_parameter only: the row's type is the base type, and the values are the other parameters of
@@ -122,6 +131,7 @@ type SourceUse struct {
 	WithParamType  string
 	ExcludeMethods []string // globs of method names that are left out
 	MarkerCall     string   // a function whose call says that there should be such methods
+	line           int      // where the item is written
 }
 
 // CheckUse is one item of `adds_check` or `removes_check`.
@@ -369,7 +379,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		return nil
 	}
 	var kinds []string
-	for _, k := range []string{"function", "type", "extend", "cancel"} {
+	for _, k := range []string{"function", "type", "field", "extend", "cancel"} {
 		if _, ok := o.vals[k]; ok {
 			kinds = append(kinds, k)
 		}
@@ -379,7 +389,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		return nil
 	}
 	if len(kinds) != 1 {
-		r.errorf(CodeMissingField, n, "give each entry one of function, type, extend or cancel", "an entry has %d of function, type, extend and cancel", len(kinds))
+		r.errorf(CodeMissingField, n, "give each entry one of function, type, field, extend or cancel", "an entry has %d of function, type, field, extend and cancel", len(kinds))
 		return nil
 	}
 	if r.userOnly(o, kinds[0]) {
@@ -400,7 +410,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 				r.signature(v, s, language)
 			}
 		}
-		row.Effects = r.effects(o)
+		row.Effects = r.effects(o, sourceOfFunction)
 		if !saysSomething(o) {
 			r.errorf(CodeMissingField, n, "add value_from, adds_check, removes_check, used_as, moves, numeric_moves, callbacks or calls (`moves: none` for a function that moves nothing)", "the row of %q says nothing about it", name)
 		}
@@ -408,14 +418,20 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	case "type":
 		row := &TypeRow{Line: n.Line, Type: name, Provenance: prov}
 		if v := o.need("value_from"); v != nil {
-			row.ValueFrom = r.sourceUses(v, true)
+			row.ValueFrom = r.sourceUses(v, sourceOfType)
+		}
+		out = row
+	case "field":
+		row := &FieldRow{Line: n.Line, Field: name, Provenance: prov}
+		if v := o.need("value_from"); v != nil {
+			row.ValueFrom = r.sourceUses(v, sourceOfField)
 		}
 		out = row
 	case "extend":
 		row := &ExtendRow{Line: n.Line, Target: name, Provenance: prov}
 		if v := o.need("add"); v != nil {
 			if a, ok := r.object(v, "add"); ok {
-				row.Add = r.effects(a)
+				row.Add = r.effects(a, sourceOfExtend)
 				a.done()
 				if !saysSomething(a) {
 					r.errorf(CodeEmptyList, v, "write what to add", "`add` adds nothing")
@@ -460,10 +476,10 @@ func (r *reader) provenance(o *object) Provenance {
 	return p
 }
 
-func (r *reader) effects(o *object) Effects {
+func (r *reader) effects(o *object, form sourceForm) Effects {
 	var e Effects
 	if v := o.get("value_from"); v != nil {
-		e.ValueFrom = r.sourceUses(v, false)
+		e.ValueFrom = r.sourceUses(v, form)
 	}
 	e.AddsCheck = r.checkUses(o.get("adds_check"), "adds_check")
 	e.RemovesCheck = r.checkUses(o.get("removes_check"), "removes_check")
@@ -529,20 +545,40 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 	return &p
 }
 
-func (r *reader) sourceUses(v *yaml.Node, ofType bool) []SourceUse {
+// sourceForm is what an item of value_from says of where the value is.
+type sourceForm int
+
+const (
+	sourceOfFunction sourceForm = iota // `at`
+	sourceOfType                       // `as`
+	sourceOfField                      // nothing: the value is what is read
+	// `add` of `extend`: `at` where the target is a function or a type and none where it is a field, which only the
+	// files together say (checker.extendsSources).
+	sourceOfExtend
+)
+
+func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 	var out []SourceUse
 	for _, n := range r.list(v, "value_from", true) {
 		o, ok := r.object(n, "an item of value_from")
 		if !ok {
 			continue
 		}
-		var u SourceUse
+		u := SourceUse{line: n.Line}
 		u.Label = r.labelAt(o, RoleSource, false)
-		if ofType {
+		switch form {
+		case sourceOfFunction:
+			u.At = r.position(o.need("at"), "at", slotSourceAt)
+		case sourceOfType:
 			u.As = r.oneOf(o.need("as"), "as", "parameter", "subtype_parameter")
 			r.subtypeKeys(o, &u)
-		} else if p := r.position(o.need("at"), "at", slotSourceAt); p != nil {
-			u.At = p
+		case sourceOfExtend:
+			if v := o.get("at"); v != nil {
+				// a wrong `at` has its error and counts as written
+				if u.At = r.position(v, "at", slotSourceAt); u.At == nil {
+					u.At = &Position{}
+				}
+			}
 		}
 		u.Store = r.store(o, u.Label, "store.read")
 		o.done()
