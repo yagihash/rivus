@@ -91,6 +91,8 @@ type Propagator struct {
 	ReadsBody bool `yaml:"reads_body,omitempty"`
 	// replacing is set on a row that stands for bodies (RuleSet.markReplacing).
 	replacing *ReplacingRow
+	// readImpls and selfFirst are what the set of the row says (Rules.AddSets): the marks of a symbol are those of its rows.
+	readImpls, selfFirst bool
 }
 
 // Holds values of a global rule.
