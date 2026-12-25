@@ -178,7 +178,7 @@ propagators:
 - `{Self}` in `method` is the name of the class (Go: the type) that declares the method that the call runs, as written there. `self_strip_suffix` takes that ending off the class name first (`LitImpl` gives `visitLit`). It needs `{Self}`.
 - The methods are looked for in the type of the operand. Dart: the class and its subtypes, or what they get from a superclass, mixin or interface (every line of supertypes is followed to the first class that has the method, and all found are called). Go: the methods of the type (a value that is not a pointer does not have those of a pointer receiver); for a parameter of an interface type whose value is not seen, those of every implementation of the interface. That last one needs the Go code to be loaded (with `-ir` only the values of a concrete type are found).
 - Only methods of the code under analysis are called. When no method has the name, nothing is called, an `unresolved_callee` uncertainty says it (the detail starts with `calls_on_unresolved:`), and `summary.calls_on_unresolved` counts the calls. The types of the parameters are not used to guess, and not every method is called.
-- As any row of `propagators`, it stands for the body of the function it names. It takes the place of the default that rivus applies to a package whose body it does not read.
+- As any row of `propagators`, it stands for the body of a function of a dependency that it names, and takes the place of the default that rivus applies to a package whose body it does not read. A function of the project is analysed from its body as well ("Rows that stand for a body").
 
 ## Roles of library functions (`roles:`)
 
@@ -247,3 +247,5 @@ propagators:
 Rules that another tool or an LLM made are also passed to `-rules` in the same form. The `origin` of that file says who decided (`llm` can be taken off with `-deterministic-only`). `origin: builtin` can be said only by rivus itself (a file from outside is refused). Before giving them, check with `rivus sites -rules` where they match, and look up the functions that have no model with `rivus models coverage` (`references/models.md`).
 
 A sanitizer takes the taint off a value that went through that function. The moment it is written in a rule, findings may disappear, so write a sanitizer after checking it (the project's rules sit next to the code under analysis, so when you read, look at their content too).
+
+On a function of the project whose body is read, a sanitizer says only that its result is clean, and, in a direct call, what arrives at the places its `flows` write (`to`; a variadic one, and a writer named by its `.content`, as a whole; a named part such as `.value` covers no field): what the body returns and what it writes there is dropped. The sinks in the body and its writes to other places are reported.

@@ -325,7 +325,7 @@ func (r *Rules) CallRowsOf(symbol string) []CallRowAt {
 }
 
 // HasModel reports whether the symbol has a sanitizer or propagator model,
-// which replaces the analysis of the function body.
+// which replaces the analysis of the body of a function of a dependency (a function of the project is read as well).
 func (r *Rules) HasModel(symbol string) bool {
 	return len(r.Sanitizers[symbol]) > 0 || len(r.Propagators[symbol]) > 0
 }

@@ -516,46 +516,15 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 		} else {
 			for _, v := range s.selectVals(cc, to) {
-				here := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
-				if fl.Channel {
-					here = s.writeThroughHandle(here)
-				}
-				if to.Content && s.contentOnly(to, v, s.eng.rules.SelfFirst[cc.sym]) {
-					// what was written goes below the writer, in a step of its own: a field of the
-					// writer (a file name, a setting) is not what was written to it, and a read of the
-					// whole writer (`from: recv`) still sees it
-					for i := range here {
-						here[i].Path = pathJoin(here[i].Path, model.ContentStep)
+				dsts = append(dsts, s.argDests(cc, fl.Channel, to, v)...)
+				// (a destination that names a cell or a part is not written by the pointer it was loaded from)
+				if to.Cell == "" && to.Part == "" && len(src) > 0 {
+					s.noteWriterFieldWrite(cc.in, cc.sym, v)
+					s.noteUnknownDest(cc.in, v)
+					for _, e := range s.variadicElems(v) {
+						s.noteUnknownDest(cc.in, e)
 					}
 				}
-				if toCell := s.modelCell(cc, to, v); toCell != "" {
-					if pointsToContainerVar(s, v) {
-						// a pointer to a variable that holds the container (a Rust `&mut`, a Go `&m` of a slice or a map): the value of the
-						// variable is what the pointer points to ("/*"), and a move, an assignment or a read of the variable (load, store)
-						// reads only that, so a cell written beside it would be left behind
-						here = append(suffix(here, toCell), suffix(suffix(here, "*"), toCell)...)
-					} else {
-						here = suffix(here, toCell)
-					}
-				}
-				if to.Part != "" {
-					here = suffix(here, model.PartStep(to.Part)) // a named part of the position (`recv.value`)
-				}
-				dsts = append(dsts, here...)
-				// a pointer that was loaded out of a container, as it is written (no cell and no part of the model)
-				if to.Cell == "" && to.Part == "" {
-					dsts = append(dsts, s.loadedPointees(v)...)
-					if len(src) > 0 {
-						s.noteWriterFieldWrite(cc.in, cc.sym, v)
-						s.noteUnknownDest(cc.in, v)
-						for _, e := range s.variadicElems(v) {
-							s.noteUnknownDest(cc.in, e)
-						}
-					}
-				}
-				// a variadic destination: the pointers that were stored in the slice the call was given
-				// (row.Columns(&a, &b)) are where the data goes, as for a source that fills its arguments
-				dsts = append(dsts, s.sliceElemDests(v)...)
 			}
 		}
 		for _, d := range dsts {

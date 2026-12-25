@@ -94,7 +94,8 @@ func analyzeChi(t *testing.T, imports []string, appBody string, args ...string) 
 	t.Helper()
 	root := t.TempDir()
 	writeTree(t, root, chiFiles(imports, appBody))
-	cmd := exec.Command(binary, append([]string{"analyze", "-C", filepath.Join(root, "app")}, args...)...)
+	// the stub stands for a library that is a dependency; a directory that a replace points to is otherwise the project
+	cmd := exec.Command(binary, append([]string{"analyze", "-C", filepath.Join(root, "app"), "-dep-dir", "../chi"}, args...)...)
 	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOTOOLCHAIN=local")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

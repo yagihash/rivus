@@ -1,0 +1,112 @@
+package taint
+
+import (
+	"slices"
+
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// sanitizesBody says whether the sanitizer rows of the symbol say that what the body of the function gives out is clean: what it
+// returns is dropped (callCtx.noResult), and so is what a direct call writes where the rows write (callCtx.clean).
+func (s *state) sanitizesBody(sym string) bool {
+	return len(s.eng.rules.Sanitizers[sym]) > 0 && !s.eng.rules.ReadsImpls(sym)
+}
+
+// sanitizedPlaces are the places of the operands that the sanitizer rows of the call write (the `to` of their flows): the row says
+// that what arrives there is clean, so what the body writes there is not followed. A row without flows writes only the result.
+func (s *state) sanitizedPlaces(cc *callCtx) []Loc {
+	var out []Loc
+	for _, san := range s.eng.rules.Sanitizers[cc.sym] {
+		for _, fl := range san.Flows {
+			to, err := model.ParseDest(fl.To)
+			if err != nil {
+				continue
+			}
+			if to.Kind == model.SelVararg {
+				// the body writes through the slice of the variadic parameter, whichever place the row names: all of it
+				out = append(out, s.varargDests(cc, to)...)
+				if len(cc.args) > 0 {
+					out = append(out, s.writeLocs(cc.args[len(cc.args)-1])...)
+				}
+				continue
+			}
+			// a writer's content is a name of the model: the body writes it into the fields of the writer, so the whole writer is meant
+			to.Content = false
+			for _, v := range s.selectVals(cc, to) {
+				out = append(out, s.argDests(cc, fl.Channel, to, v)...)
+			}
+		}
+	}
+	return out
+}
+
+// writesSanitized says whether a write of the body to path below the argument v is wholly at or below places that are clean.
+func (s *state) writesSanitized(cc *callCtx, v *sg.Value, path string) bool {
+	if len(cc.clean) == 0 {
+		return false
+	}
+	dsts := s.ifaceTargets(v, path)
+	for _, l := range s.writeLocs(v) {
+		dsts = append(dsts, Loc{l.Root, l.Path + path})
+	}
+	for _, d := range dsts {
+		if !slices.ContainsFunc(cc.clean, func(c Loc) bool { return c.Root == d.Root && pathCovers(c.Path, d.Path) }) {
+			return false
+		}
+	}
+	return len(dsts) > 0
+}
+
+// pathCovers says whether p is at or below place, where "[]" in place (the row names the elements) is also any one element or key.
+// One way only: a place of one key does not cover a write to any key.
+func pathCovers(place, p string) bool {
+	for i, j := 0, 0; i < len(place); {
+		if j >= len(p) {
+			return false
+		}
+		a, n := segAt(place, i)
+		b, m := segAt(p, j)
+		if a != b && (a != "[]" || !isCellSeg(b)) {
+			return false
+		}
+		i, j = n, m
+	}
+	return true
+}
+
+// argDests are the places of the argument v that a flow to the position `to` writes.
+func (s *state) argDests(cc *callCtx, channel bool, to model.Selector, v *sg.Value) []Loc {
+	here := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
+	if channel {
+		here = s.writeThroughHandle(here)
+	}
+	if to.Content && s.contentOnly(to, v, s.eng.rules.SelfFirst[cc.sym]) {
+		// what was written goes below the writer, in a step of its own: a field of the
+		// writer (a file name, a setting) is not what was written to it, and a read of the
+		// whole writer (`from: recv`) still sees it
+		for i := range here {
+			here[i].Path = pathJoin(here[i].Path, model.ContentStep)
+		}
+	}
+	if toCell := s.modelCell(cc, to, v); toCell != "" {
+		if pointsToContainerVar(s, v) {
+			// a pointer to a variable that holds the container (a Rust `&mut`, a Go `&m` of a slice or a map): the value of the
+			// variable is what the pointer points to ("/*"), and a move, an assignment or a read of the variable (load, store)
+			// reads only that, so a cell written beside it would be left behind
+			here = append(suffix(here, toCell), suffix(suffix(here, "*"), toCell)...)
+		} else {
+			here = suffix(here, toCell)
+		}
+	}
+	if to.Part != "" {
+		here = suffix(here, model.PartStep(to.Part)) // a named part of the position (`recv.value`)
+	}
+	// a pointer that was loaded out of a container, as it is written (no cell and no part of the model)
+	if to.Cell == "" && to.Part == "" {
+		here = append(here, s.loadedPointees(v)...)
+	}
+	// a variadic destination: the pointers that were stored in the slice the call was given
+	// (row.Columns(&a, &b)) are where the data goes, as for a source that fills its arguments
+	return append(here, s.sliceElemDests(v)...)
+}
