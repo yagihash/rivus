@@ -65,6 +65,8 @@ func TestLoadRefusesSubtypeKeys(t *testing.T) {
 		{subtypeRow + "{label: rpc.request.message, as: parameter, marker_call: a.F}\n", CodeKeyConflict, "marker_call"},
 		{subtypeRow + "{label: rpc.request.message, as: subtype_parameter, at: arg0, " + withCall + "}\n", CodeUnknownField, "\"at\""},
 		{subtypeRow + "{label: rpc.request.message, as: subtype_parameter, " + withCall + ", exclude_methods: []}\n", CodeEmptyList, "exclude_methods"},
+		{subtypeRow + "{label: rpc.request.message, as: subtype_parameter, " + withCall + ", exclude_methods: [\"[*_Pre\"]}\n", CodeValue, "exclude_methods"},
+		{subtypeRow + "{label: rpc.request.message, as: subtype_parameter, " + withCall + ", exclude_methods: [\"x*[\"]}\n", CodeValue, "exclude_methods"},
 		{subtypeRow + "{label: rpc.request.message, as: subtype, " + withCall + "}\n", CodeValue, "subtype"},
 		{"entries:\n- function: a.F\n  value_from: [{label: rpc.request.message, at: result0, " + withCall + "}]\n", CodeUnknownField, "with_param_type"},
 	} {

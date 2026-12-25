@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -568,6 +569,11 @@ func (r *reader) subtypeKeys(o *object, u *SourceUse) {
 	}
 	for _, n := range r.list(o.get("exclude_methods"), "exclude_methods", true) {
 		if s, ok := r.str(n, "exclude_methods"); ok {
+			// The expansion takes a glob that does not parse as one that matches nothing.
+			if _, err := path.Match(s, ""); err != nil {
+				r.errorf(CodeValue, n, "write a glob of method names, such as `*_Pre`", "exclude_methods %q is not a glob: %s", s, err)
+				continue
+			}
 			u.ExcludeMethods = append(u.ExcludeMethods, s)
 		}
 	}
