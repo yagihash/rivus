@@ -43,6 +43,8 @@ const (
 	bodiesByOwn = userHead + "library: {module: a}\nbodies: {default: replaced_by_rows}\nentries: []\n"
 )
 
+const typeF = "- type: a.F\n  value_from: [{label: http.request, as: parameter}]\n"
+
 var funcF = ChangeTarget{"go", "a.F"}
 
 var precedenceCases = map[string]precedenceCase{
@@ -52,12 +54,14 @@ var precedenceCases = map[string]precedenceCase{
 		also:  codeCase{"bundled.yaml", bundledRow, "m.yaml", userHead + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0}]\n  moves: [{from: arg0, to: result0}]\n  adds_check: [{label: html.escaped, at: result0}]\n"},
 		on:    funcF,
 	},
-	"cancel":           {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", cancelF}, on: funcF},
-	"cancel-and-write": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", ownRow + "- cancel: a.F\n"}, on: funcF},
-	"cancel-missing":   {files: codeCase{"m.yaml", cancelF}},
-	"cancel-twice":     {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", cancelF, "n.yaml", cancelF}, on: funcF},
-	"rule-dup":         {files: withBaseRule("- rule: sql\n  pairs: [{pair: p, value_from: [{label: http.request}], used_as: [{label: sql.statement}]}]\n")},
-	"row-dup":          {files: codeCase{"m.yaml", ownRow, "n.yaml", ownRow}},
+	"cancel":               {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", cancelF}, on: funcF},
+	"cancel-function-type": {files: codeCase{"bundled.yaml", bundledRow + typeF, "m.yaml", cancelF}, on: funcF},
+	"extend-function-type": {files: codeCase{"bundled.yaml", bundledRow + typeF, "m.yaml", userHead + "entries:\n- extend: a.F\n  add: {value_from: [{label: file.content, at: result0}]}\n"}, on: funcF},
+	"cancel-and-write":     {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", ownRow + "- cancel: a.F\n"}, on: funcF},
+	"cancel-missing":       {files: codeCase{"m.yaml", cancelF}},
+	"cancel-twice":         {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", cancelF, "n.yaml", cancelF}, on: funcF},
+	"rule-dup":             {files: withBaseRule("- rule: sql\n  pairs: [{pair: p, value_from: [{label: http.request}], used_as: [{label: sql.statement}]}]\n")},
+	"row-dup":              {files: codeCase{"m.yaml", ownRow, "n.yaml", ownRow}},
 	"extend-rule": {
 		files: withBaseRule("- extend: sql\n  add: {to_pair: {input: {used_as: [{function: a.F, at: arg0}]}}, not_reported_when_checked: [html.escaped]}\n"),
 		on:    ChangeTarget{Name: "sql"},
@@ -128,8 +132,8 @@ func precedenceTable(t *testing.T) []precedenceRow {
 
 func TestPrecedence(t *testing.T) {
 	rows := precedenceTable(t)
-	if len(rows) != 32 {
-		t.Errorf("the table has %d rows, want 32", len(rows))
+	if len(rows) != 34 {
+		t.Errorf("the table has %d rows, want 34", len(rows))
 	}
 	seen := map[string]bool{}
 	for i, r := range rows {
@@ -288,6 +292,20 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		if outcome == "union of all" && (len(l.Extended) != 1 || len(l.Extended[0].By) < 2) {
 			t.Errorf("one extend only: %+v", l.Extended)
 		}
+	case outcome == "both rows; E-no-current-form":
+		if len(l.Rows) != 2 || changed(l.Extended) != 1 {
+			t.Fatalf("rows %+v, extended %+v", l.Rows, l.Extended)
+		}
+		for _, r := range l.Rows {
+			if !slices.ContainsFunc(r.Parts, func(p RowPart) bool { return p.Extend }) {
+				t.Errorf("the %v row has no extend: %+v", r.Kind, r.Parts)
+			}
+		}
+		_, err := l.RuleSet(FileID{"bundled.yaml", true})
+		var es Errors
+		if !errors.As(err, &es) || es[0].Code != CodeNoCurrentForm {
+			t.Errorf("err = %v", err)
+		}
 	case outcome == "listed: redundant":
 		same(union(written.bundled, written.user))
 		if len(l.Redundant) != 1 || l.Redundant[0].ChangeTarget != c.on || !slices.Contains(written.extends, l.Redundant[0].Fact) {
@@ -344,6 +362,15 @@ func writtenFacts(set *Set, on ChangeTarget) written {
 					w.bundled = union(w.bundled, factTexts(e.Effects))
 				} else {
 					w.user = union(w.user, factTexts(e.Effects))
+				}
+			case *TypeRow:
+				if m.Language != on.Language || e.Type != on.Name {
+					continue
+				}
+				if m.Bundled {
+					w.bundled = union(w.bundled, factTexts(Effects{ValueFrom: e.ValueFrom}))
+				} else {
+					w.user = union(w.user, factTexts(Effects{ValueFrom: e.ValueFrom}))
 				}
 			case *ExtendRow:
 				if m.Language == on.Language && e.Target == on.Name {

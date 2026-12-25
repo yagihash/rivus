@@ -68,9 +68,12 @@ type lowering struct {
 	pairs map[ruledBy]accepted // the sources of the pairs that a use has asked for
 }
 
-// no records a key that the rule set cannot say.
+// no records a key that the rule set cannot say, once.
 func (lw *lowering) no(at Ref, key, why string) {
-	lw.errs = append(lw.errs, &Error{CodeNoCurrentForm, at.File.Name, at.Line, key + ": " + why, "take it out: the analysis cannot express it yet"})
+	e := Error{CodeNoCurrentForm, at.File.Name, at.Line, key + ": " + why, "take it out: the analysis cannot express it yet"}
+	if !slices.ContainsFunc(lw.errs, func(have *Error) bool { return *have == e }) {
+		lw.errs = append(lw.errs, &e)
+	}
 }
 
 // onlyKnown refuses the keys of v that are set and not among the fields that the lowering reads, so that a key that is
@@ -134,6 +137,9 @@ func (lw *lowering) row(row *Row) {
 	for i, p := range row.Parts {
 		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "ValueFromNone", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
 		lw.onlyKnown(p.Ref, p.Moves, "Line", "None", "Flows")
+		if row.Kind == RowType {
+			lw.typeKeys(p)
+		}
 		if p.ValueFromNone > 0 {
 			lw.no(Ref{p.File, p.ValueFromNone}, "value_from", "`none` does not take a place out of the sources yet")
 		}
@@ -164,6 +170,19 @@ func (lw *lowering) row(row *Row) {
 	lw.rowKeys(row)
 	lw.storedData(row)
 	lw.numericMoves(row)
+}
+
+// typeKeys refuses what a type row cannot say. Only an `extend` brings it: one written for a function of the same name
+// goes to the type too. value_from and used_as are read, and refused, where they are lowered.
+func (lw *lowering) typeKeys(p RowPart) {
+	rest := p.Effects
+	rest.ValueFrom, rest.ValueFromNone, rest.UsedAs = nil, 0, nil
+	v := reflect.ValueOf(rest)
+	for i := range v.NumField() {
+		if !v.Field(i).IsZero() {
+			lw.no(p.Ref, keyName(v.Type().Field(i).Name), "a type cannot say it, and the name is a type")
+		}
+	}
 }
 
 // sourceLabel is the current name of a label of value_from, "" where it has none.

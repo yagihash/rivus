@@ -56,14 +56,10 @@ func TestRuleSetOfMarkerRows(t *testing.T) {
 			codeCase{"bundled.yaml", head + markerRow + "- marker: \"mustEmbed*\"\n  value_from: [{label: file.content, as: parameter}]\n",
 				"m.yaml", cancel("mustEmbed*")},
 			one},
-		// of a function, a type and a marker of one name, the function is what is cancelled or extended
+		// a function and a type of one name are cancelled together, and the marker of the name stays
 		{"cancel of a shared name",
 			codeCase{"bundled.yaml", head + markerRow + sameName, "m.yaml", cancel("mustEmbedUnimplemented*")},
-			set + "sources: [" + markerSource(withServer, "user_input") + ", {kind: param_type, type: \"mustEmbedUnimplemented*\", labels: [user_input]}]\n"},
-		{"extend of a shared name",
-			codeCase{"bundled.yaml", head + markerRow + sameName, "m.yaml", extend("{label: file.content, at: result}")},
-			set + "sources: [" + markerSource(withServer, "user_input") + ", {kind: call_result, symbol: \"mustEmbedUnimplemented*\", labels: [file_content, user_input]}, " +
-				"{kind: param_type, type: \"mustEmbedUnimplemented*\", labels: [user_input]}]\n"},
+			one},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) { same(t, c.file, c.current) })
