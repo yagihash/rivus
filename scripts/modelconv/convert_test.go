@@ -78,6 +78,10 @@ func TestConvertedMeansTheSame(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// Merge does not read the library that loads a file
+		if !reflect.DeepEqual(rs.Pack, c.done.Pack) {
+			t.Errorf("%s: library:\nwant %+v\n got %+v", c.name, c.done.Pack, rs.Pack)
+		}
 		want, got = append(want, c.done), append(got, rs)
 	}
 	w, g := merged(t, want), merged(t, got)
