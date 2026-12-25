@@ -119,7 +119,7 @@ func gather[T any](parts []RowPart, of func(Effects) []T) []said[T] {
 func (lw *lowering) row(row *Row) {
 	var none *RowPart
 	for i, p := range row.Parts {
-		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks")
+		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "NumericMoves")
 		lw.onlyKnown(p.Ref, p.Moves, "Line", "None", "Flows")
 		for range p.RemovesCheck {
 			lw.no(p.Ref, "removes_check", "no rule takes a check off a value")
@@ -135,6 +135,7 @@ func (lw *lowering) row(row *Row) {
 	lw.sources(row)
 	lw.callbacks(row)
 	lw.moves(row, none)
+	lw.numericMoves(row)
 }
 
 // sourceLabel is the current name of a label of value_from, "" where it has none.

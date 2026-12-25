@@ -1,0 +1,26 @@
+package modelfile
+
+import (
+	"slices"
+
+	"github.com/yagihash/rivus/internal/model"
+)
+
+// numericMoves are the numeric_flows of the propagator of a function: the analysis has no rule for them alone, so the
+// row needs `moves: none` or a move that no check covers. It reads the propagator that moves made.
+func (lw *lowering) numericMoves(row *Row) {
+	items := gather(row.Parts, func(e Effects) []NumericFlow { return e.NumericMoves })
+	if len(items) == 0 {
+		return
+	}
+	i := slices.IndexFunc(lw.rs.Propagators, func(p model.Propagator) bool { return p.Symbol == row.Name })
+	if i < 0 {
+		lw.no(items[0].part.Ref, "numeric_moves", "a function needs `moves: none` or a move that no check covers beside them")
+		return
+	}
+	for _, s := range items {
+		lw.onlyKnown(s.part.Ref, s.v, "From", "To", "Approximate")
+		lw.rs.Propagators[i].NumericFlows = append(lw.rs.Propagators[i].NumericFlows,
+			model.Flow{From: s.v.From.Text, To: s.v.To.Text, Approximate: s.v.Approximate})
+	}
+}
