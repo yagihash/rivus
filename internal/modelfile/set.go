@@ -25,10 +25,13 @@ func (r *reader) ref(n *yaml.Node, name string, role Role, prefix bool) {
 
 // checker makes the checks that need every file. It only asks whether a target is there and whether two things clash:
 // it applies nothing. Set.Layer words with it the clashes that show only once flags leave items out.
-type checker struct{ errs Errors }
+type checker struct {
+	errs Errors
+	note string // ends the message of the next errors
+}
 
 func (c *checker) errorf(code Code, file string, line int, fix, format string, args ...any) {
-	c.errs = append(c.errs, &Error{Code: code, File: file, Line: line, What: fmt.Sprintf(format, args...), Fix: fix})
+	c.errs = append(c.errs, &Error{Code: code, File: file, Line: line, What: fmt.Sprintf(format, args...) + c.note, Fix: fix})
 }
 
 func (c *checker) movesConflict(file string, line int) {
@@ -304,8 +307,15 @@ func (c *checker) extendsSources(file string, e *ExtendRow, kind RowKind) {
 		if !takesAt && u.At != nil {
 			unknown(u, "at")
 		}
+		if kind == RowFunction {
+			if u.As != "" && u.As != "parameter" {
+				c.errorf(CodeValue, file, u.line, "write `as: parameter`, or take `as` out", "%q is a function: `as` is parameter", e.Target)
+			} else if code, fix, what := parameterKeys(u); code != "" {
+				c.errorf(code, file, u.line, fix, "%q: %s", e.Target, what)
+			}
+		}
 		if kind != RowMarker {
-			if u.As != "" {
+			if u.As != "" && kind != RowFunction {
 				unknown(u, "as")
 			}
 			if u.MarkerCall != "" {

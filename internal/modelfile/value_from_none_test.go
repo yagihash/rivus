@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/model"
 )
 
 const (
@@ -135,24 +137,22 @@ func TestValueFromNoneWithAFlag(t *testing.T) {
 	wantCode(t, files, Options{Excluded: []FileID{files.id("m.yaml")}}, string(CodeValueFromConflict))
 }
 
-func TestValueFromNoneIsNotTurnedIntoRules(t *testing.T) {
+// `none` of a function row, written whole or added, is a rule of its parameters without labels and no other source.
+func TestValueFromNoneOfAFunction(t *testing.T) {
 	for _, c := range []struct {
 		files codeCase
 		file  string
-		line  int
 	}{
-		{userModel("entries:\n- function: a.F\n  value_from: none\n  moves: none\n"), "m.yaml", 5},
-		{codeCase{"bundled.yaml", bundledRow, "m.yaml", extendNone}, "bundled.yaml", 5},
+		{userModel("entries:\n- function: a.F\n  value_from: none\n  moves: none\n"), "m.yaml"},
+		{codeCase{"bundled.yaml", bundledRow, "m.yaml", extendNone}, "bundled.yaml"},
 	} {
-		l, _, err := layer(t, c.files, Options{})
+		rs, err := lower(t, c.files, c.file, Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = l.RuleSet(c.files.id(c.file))
-		var es Errors
-		// the line is in the file that says `none`, which for an extend is not the file of the row
-		if !errors.As(err, &es) || len(es) != 1 || es[0].Code != CodeNoCurrentForm || es[0].Line != c.line || !strings.HasPrefix(es[0].What, "value_from: ") {
-			t.Errorf("%v: err = %v", c.files, err)
+		if len(rs.Sources) != 1 || rs.Sources[0].Kind != model.KindParam || rs.Sources[0].Symbol != "a.F" ||
+			!rs.Sources[0].BySpecificity || len(rs.Sources[0].Labels)+len(rs.Sources[0].Params) != 0 || rs.Sources[0].Recv {
+			t.Errorf("%v: sources = %+v", c.files, rs.Sources)
 		}
 	}
 }

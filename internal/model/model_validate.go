@@ -51,8 +51,11 @@ func (s *Source) checkFields(what string) error {
 		has("from", s.From != nil)
 		has("to", s.To != nil)
 	}
-	if s.Kind != KindField {
+	if s.Kind != KindField && s.Kind != KindParam && s.Kind != KindParamType {
 		has("by_specificity", s.BySpecificity)
+	}
+	if s.Kind != KindParam || !s.BySpecificity {
+		has("args_count_recv", s.ArgsCountRecv)
 	}
 	if s.Kind != KindParamType {
 		has("siblings", s.Siblings)
@@ -161,7 +164,7 @@ func (rs *RuleSet) validate() error {
 		if err := checkMatch(s.Match, s.Symbol, what); err != nil {
 			return err
 		}
-		if len(s.Labels) == 0 && !(s.Kind == KindField && s.BySpecificity) {
+		if len(s.Labels) == 0 && !(s.BySpecificity && (s.Kind == KindField || s.Kind == KindParam)) {
 			return fmt.Errorf("%s: labels is required", what)
 		}
 		if err := checkLabelNames(s.Labels, what+": labels"); err != nil {
@@ -233,7 +236,7 @@ func (rs *RuleSet) validate() error {
 			if err := checkSymbol(s.Symbol, what); err != nil {
 				return err
 			}
-			if len(s.Params) == 0 && !s.Recv {
+			if len(s.Params) == 0 && !s.Recv && !(s.BySpecificity && len(s.Labels) == 0) {
 				return fmt.Errorf("%s: kind %s needs params or recv", what, s.Kind)
 			}
 			for _, o := range s.Params {
