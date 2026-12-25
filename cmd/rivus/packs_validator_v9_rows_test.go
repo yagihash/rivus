@@ -118,7 +118,10 @@ func TestValidatorV9PackSubpackagesCarryNothing(t *testing.T) {
 	t.Parallel()
 	l := validatorLib{"go/validator-v9", validatorV9Module, "v9.31.0"}
 	imports := "\tnv \"" + validatorV9Module + "/non-standard/validators\"\n\t\"" + validatorV9Module + "/translations/en\"\n"
-	got := analyzeValidatorV9(t, l, imports, `_ = en.RegisterDefaultTranslations(validator.New(), r.FormValue("a"))
+	// The error goes to a command, so that a row that carried the translator would be a finding. NotBlank returns a bool,
+	// which shows nothing at a sink: of its row only the note is checked.
+	got := analyzeValidatorV9(t, l, imports, `err := en.RegisterDefaultTranslations(validator.New(), r.FormValue("a"))
+	exec.Command(err.Error()).Run()
 	if nv.NotBlank(r.FormValue("b")) {
 		return
 	}`)

@@ -609,36 +609,36 @@ propagators:
   - symbol: gopkg.in/go-playground/validator.v9/translations/en.RegisterDefaultTranslations
     pure: true
     origin: human
-    rationale: "registers constant tags and texts of the library in the validator and the translator; the error names a tag of the library"
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
   - symbol: gopkg.in/go-playground/validator.v9/translations/fr.RegisterDefaultTranslations
     pure: true
     origin: human
-    rationale: "registers constant tags and texts of the library in the validator and the translator; the error names a tag of the library"
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
   - symbol: gopkg.in/go-playground/validator.v9/translations/id.RegisterDefaultTranslations
     pure: true
     origin: human
-    rationale: "registers constant tags and texts of the library in the validator and the translator; the error names a tag of the library"
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
   - symbol: gopkg.in/go-playground/validator.v9/translations/ja.RegisterDefaultTranslations
     pure: true
     origin: human
-    rationale: "registers constant tags and texts of the library in the validator and the translator; the error names a tag of the library"
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
   - symbol: gopkg.in/go-playground/validator.v9/translations/nl.RegisterDefaultTranslations
     pure: true
     origin: human
-    rationale: "registers constant tags and texts of the library in the validator and the translator; the error names a tag of the library"
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
   - symbol: gopkg.in/go-playground/validator.v9/translations/pt_BR.RegisterDefaultTranslations
     pure: true
     origin: human
-    rationale: "registers constant tags and texts of the library in the validator and the translator; the error names a tag of the library"
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
   - symbol: gopkg.in/go-playground/validator.v9/translations/tr.RegisterDefaultTranslations
     pure: true
     origin: human
-    rationale: "registers constant tags and texts of the library in the validator and the translator; the error names a tag of the library"
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
   - symbol: gopkg.in/go-playground/validator.v9/translations/zh.RegisterDefaultTranslations
     pure: true
     origin: human
-    rationale: "registers constant tags and texts of the library in the validator and the translator; the error names a tag of the library"
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
   - symbol: gopkg.in/go-playground/validator.v9/translations/zh_tw.RegisterDefaultTranslations
     pure: true
     origin: human
-    rationale: "registers constant tags and texts of the library in the validator and the translator; the error names a tag of the library"
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
