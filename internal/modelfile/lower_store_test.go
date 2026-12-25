@@ -86,6 +86,8 @@ func TestStoredDataInRules(t *testing.T) {
 	const row = head + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0}]\n  moves: none\n  value_from: [" + storedItem + "]\n"
 	const current = "ruleset: a/b\npropagators: [{symbol: a.F, pure: true, boundary: stored_data}]\nsinks: [{symbol: a.F, args: [0], category: sql"
 	for name, c := range map[string]struct{ from, accepts string }{
+		"every label":                            {"[{label: \"*\"}]", ""},
+		"every source but a prefix":              {"{any_except: [store.*]}", ""},
 		"every source but it":                    {everySource, ""},
 		"every source but the content of a file": {"{any_except: [file.content]}", ", accepts: [user_input]"},
 	} {
@@ -104,8 +106,9 @@ func TestStoredDataInRules(t *testing.T) {
 		})
 	}
 	for name, from := range map[string]string{
-		"named":        "[{label: store.read}]",
-		"named beside": "[{label: http.request}, {label: store.read}]",
+		"named":                         "[{label: store.read}]",
+		"named beside":                  "[{label: http.request}, {label: store.read}]",
+		"a prefix beside another label": "[{label: file.content}, {label: store.*}]",
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := lower(t, codeCase{"m.yaml", row, "bundled-rules.yaml", oneRule(from, sqlUse, "")}, "m.yaml", Options{})
