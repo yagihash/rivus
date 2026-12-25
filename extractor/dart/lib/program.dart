@@ -129,6 +129,8 @@ class Program {
   final overriddenEq = <String, bool>{}; // whether an SDK `==` is overridden by the program, by (operator, class): exprs.dart `_overriddenHere`
   final unitsByPath = <String, UnitInfo>{}; // the units read, by the full path of their file
   final bodies = <String>{}; // the symbols of what has a body here
+  /// The names of the packages of --body-rowed.
+  var rowed = const <String>{};
   /// The constructors that are written out: the ones that have something to do, and the ones that a
   /// constructor which has something to do calls (the implicit `super()` runs the field initializers
   /// of the base class, even when the base constructor itself is empty).

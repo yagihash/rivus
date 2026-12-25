@@ -151,3 +151,7 @@ file_content]`, so that the label a sanitizer adds does not make it fire.
   hierarchy (`type`), the candidates of dynamic calls, and the constructors that have something to do, made from the
   elements, not from the files. A `body_not_read` record (`unit`, `functions`) says how many functions the package
   declares. A name that is no package of the dependencies does nothing.
+- `--body-rowed package:<name>` (repeatable): a package whose functions rows of rivus may stand for. It is read and
+  lowered as any dependency, and rivus leaves out the functions that have a row afterwards. One difference: an external
+  constructor, which has no body to read, is not written, so a call of it stays a call into a library. `rivus analyze`
+  passes it only with an internal option that no flag sets.
