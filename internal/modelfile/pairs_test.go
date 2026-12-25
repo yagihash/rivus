@@ -52,7 +52,7 @@ var pairSamples = []pairSample{
 	{name: "used_as.not_when", refusedWith: "by function", keys: "used_as: [{label: sql.statement, at: arg0, not_when: [{fact: argument_constant_is, of: arg1, values: [x]}]}]"},
 	// a place that the rule which names the function is not about
 	{name: "used_as elsewhere", keys: "used_as: [{label: sql.statement, at: arg1}]"},
-	{name: "used_as.store", keys: "used_as: [{label: store.write, at: arg0, store: {name: db, key: {fixed: k}}}]"},
+	{name: "used_as.store", refusedWith: "by function", keys: "used_as: [{label: store.write, at: arg0, store: {name: db, key: {fixed: k}}}]"},
 	flowSample("moves", "{from: arg0, to: result0}"),
 	{name: "moves none", keys: "moves: none"},
 	flowSample("moves.alias", "{from: arg0, to: result0, alias: true}"),
@@ -95,7 +95,6 @@ var pairRules = []struct{ name, use string }{
 var sameAsOne = []struct{ rules, without, with, why string }{
 	{"", "signature", "", "RuleSet leaves signature out, as its comment says"},
 	{"by function", "used_as", "", "the rule names the function at arg0 and makes the sink without the row's use"},
-	{"by function", "used_as.store", "", "bug: the store of a use at a place that a rule names by the function is dropped"},
 	{"", "adds_check", "adds_check.caveat", "bug: of a check written with and without a caveat at one place, the one without is dropped"},
 }
 

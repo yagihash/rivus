@@ -24,7 +24,7 @@ import (
 // The reserved checks are left to the analysis, which decides where they hide by itself (a fixed host only for the
 // categories ssrf and open_redirect, whatever uses the rule is about).
 
-// UnruledUse is a use of a row that no rule is about: it makes no sink.
+// UnruledUse is a use of a row that no rule is about (ruled): it makes no sink.
 type UnruledUse struct {
 	ChangeTarget
 	Ref       Ref
@@ -36,7 +36,7 @@ func (l *Layered) UnruledUses() []UnruledUse {
 	var out []UnruledUse
 	for _, row := range l.Rows {
 		for _, s := range gather(row.Parts, usedAs) {
-			if len(l.rulesOf(s.v.Label)) == 0 && !l.named(row.Name, s.v.At) {
+			if !l.ruled(row.Name, s.v) {
 				out = append(out, UnruledUse{row.ChangeTarget, s.part.Ref, s.v.Label, s.v.At.Text})
 			}
 		}
@@ -45,6 +45,12 @@ func (l *Layered) UnruledUses() []UnruledUse {
 }
 
 func usedAs(e Effects) []Use { return e.UsedAs }
+
+// ruled says whether a rule is about a use of the function: by its label, or by naming the function and the place. What
+// such a use says that no sink can is refused.
+func (l *Layered) ruled(function string, u Use) bool {
+	return len(l.rulesOf(u.Label)) > 0 || l.named(function, u.At)
+}
 
 // ruledBy is a pair of a rule.
 type ruledBy struct {
@@ -221,8 +227,7 @@ func (lw *lowering) sinks(row *Row) {
 			lw.no(s.part.Ref, "used_as", "a use with conditions cannot be at a place that a rule names by the function")
 			continue
 		}
-		by := lw.l.rulesOf(s.v.Label)
-		if len(by) == 0 {
+		if !lw.l.ruled(row.Name, s.v) {
 			continue // UnruledUses lists it
 		}
 		lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "OnlyWhen", "NotWhen")
@@ -230,7 +235,7 @@ func (lw *lowering) sinks(row *Row) {
 		if !ok {
 			continue
 		}
-		for _, b := range by {
+		for _, b := range lw.l.rulesOf(s.v.Label) {
 			uses = append(uses, ruledAt{b, s.v.At, s.part, when})
 		}
 	}
