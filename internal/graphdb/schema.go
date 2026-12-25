@@ -21,7 +21,8 @@ package graphdb
 // Version 7 made the taint layer hold all that a finding of the report holds, so that the report can be made from the file.
 // Version 8 added sink_rules (the symbols and categories of the sink rules), so that query -db can tell that a symbol already has a rule.
 // Version 9 added finding_guards (the checks on the path of a finding).
-const SchemaVersion = 9
+// Version 10 added uncertainties.dependency (a note about code of a dependency).
+const SchemaVersion = 10
 
 // SchemaName is the name of the JSON that the graph commands print.
 const SchemaName = "rivus.graph/1"
@@ -460,7 +461,8 @@ CREATE TABLE uncertainties (
 	scc_id         TEXT,
 	scc_packages_count INTEGER,
 	scc_functions_group INTEGER,
-	scc_functions_dependencies INTEGER
+	scc_functions_dependencies INTEGER,
+	dependency     INTEGER NOT NULL
 );
 
 CREATE TABLE uncertainty_candidates (
