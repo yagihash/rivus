@@ -490,6 +490,11 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 						redundant("value_from " + label)
 					}
 				}
+				// An `any_except` is one selection, not a fact for each name; the order of the names says nothing.
+				set := func(names []string) []string { return slices.Compact(slices.Sorted(slices.Values(names))) }
+				if not := set(p.From.AnyExcept); len(not) > 0 && slices.Equal(not, set(rule.Pairs[j].From.AnyExcept)) {
+					redundant("value_from any_except " + strings.Join(not, ", "))
+				}
 				for _, u := range p.UsedAs {
 					if slices.ContainsFunc(rule.Pairs[j].UsedAs, func(v RuleUse) bool { return canonical(u) == canonical(v) }) {
 						redundant("used_as " + u.Label + u.Function)
