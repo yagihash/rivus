@@ -31,6 +31,9 @@ func facts(e Effects) []fact {
 	for _, u := range e.ValueFrom {
 		add("value_from", u.Label+at(u.At), u)
 	}
+	if e.ValueFromNone > 0 {
+		add("value_from", "none", "none") // not the line: the same said twice is one fact
+	}
 	for _, c := range e.AddsCheck {
 		add("adds_check", c.Label+at(&c.At), c)
 	}

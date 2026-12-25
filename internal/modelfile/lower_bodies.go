@@ -42,7 +42,7 @@ func (lw *lowering) bodies() {
 	// wins is whether the entry of this file for a function or a type is the one that holds
 	wins := func(name, value string, line int) bool {
 		s, ok := lw.l.bodies[bodyKey{m.Language, false, name}]
-		return ok && s.Value == value && s.Ref == Ref{m.File, line}
+		return ok && s.Value == value && s.Ref == Ref{m.id(), line}
 	}
 	reason := cmp.Or(m.Bodies.Reason, "bodies of "+m.File+" says replaced_by_rows")
 	for _, module := range m.Modules {
@@ -52,7 +52,7 @@ func (lw *lowering) bodies() {
 			continue
 		}
 		if module == "std" {
-			lw.no(Ref{m.File, m.Bodies.Line}, "bodies.default", "the standard library is not one package path")
+			lw.no(Ref{m.id(), m.Bodies.Line}, "bodies.default", "the standard library is not one package path")
 		} else {
 			for _, pkg := range m.replacedIn(module) {
 				lw.rs.BodyReplaced = append(lw.rs.BodyReplaced, model.BodyReplaced{Package: pkg, OwnCode: !m.Bundled, Reason: reason})
@@ -71,7 +71,7 @@ func (lw *lowering) bodies() {
 	}
 	var replaced []string
 	for _, t := range m.Bodies.ReplacedByRows {
-		at := Ref{m.File, t.Line}
+		at := Ref{m.id(), t.Line}
 		switch {
 		case !wins(t.Function+t.Type, BodiesReplaced, t.Line):
 		case t.Type != "":
@@ -103,7 +103,7 @@ func (lw *lowering) bodies() {
 				lw.rs.Propagators[i].ReadsBody = true
 			}
 		case lw.l.underReplaced(m.Language, name):
-			lw.no(Ref{m.File, t.Line}, "bodies.read_anyway", name+" is in a module or of a type that is replaced, and only a function that a user's file has a row with moves for can be kept")
+			lw.no(Ref{m.id(), t.Line}, "bodies.read_anyway", name+" is in a module or of a type that is replaced, and only a function that a user's file has a row with moves for can be kept")
 		}
 	}
 }

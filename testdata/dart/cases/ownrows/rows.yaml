@@ -1,0 +1,6 @@
+# A model row for that function: it adds to what the body does.
+ruleset: rivus/dart-ownrows-rows@1
+
+propagators:
+  - symbol: package:ownrows/lib.dart#take
+    flows: [{from: args, to: result}]

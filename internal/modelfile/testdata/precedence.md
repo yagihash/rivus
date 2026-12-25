@@ -43,6 +43,17 @@ name), and the rest of the `extend` applies.
 | P28 | One label declared twice for the same role / for two roles | accepted / error E-label-role-conflict | label-dup |
 | P29 | A row or rule of yours matched nothing | listed: unused | unused |
 | P30 | One flow matches two rules | two findings, one flow number | two-rules |
+| P31 | You write `value_from: none` for a function a bundled file makes a source | your-row-whole; warns if a bundled fact is dropped | override-none |
+| P32 | `extend` with `value_from: none` a row that says nothing of sources | union | extend-none |
+| P33 | A `field: T.F` row and a `field: T.*` row | the row of `T.F` alone | field-specific |
+| P34 | Rows of `T.F` and `T.*` in several files: the more specific first, then yours | the bundled `T.F` over your `T.*`; your `T.F` over the bundled one | field-specific-across |
+
+## Which row is more specific
+
+A row that names a field is more specific than a row of every field of its type (`field: T.*`). Where both say
+`value_from`, the row of the field alone says where its reads come from: they do not add up, and `value_from: none`
+there takes the field out of what `T.*` makes a source. Which file is bundled and which is yours matters only between
+rows of the same name. With the row of the field cancelled or left out by a flag, `T.*` holds again.
 
 ## Extending
 
@@ -53,6 +64,9 @@ The same holds for rules and for model rows.
 - `cancel` applies first, then your row replaces the bundled one, then every `extend` is added. The result of several
   `extend`s is their union.
 - Uses with the same label and position and different conditions stand together: the value is used so when any one holds.
+- `value_from: none` says that the place is not a source. An `extend` cannot add it where the row has sources, nor
+  add sources where it is said (E-value-from-conflict): `cancel` the row and write it whole. A `type` or `marker` row
+  cannot say it: `cancel` the row.
 - An `extend` cannot be extended, and `extend` does not change `bodies`.
 
 ## What the output lists

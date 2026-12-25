@@ -91,6 +91,8 @@ type Propagator struct {
 	ReadsBody bool `yaml:"reads_body,omitempty"`
 	// replacing is set on a row that stands for bodies (RuleSet.markReplacing).
 	replacing *ReplacingRow
+	// readImpls and selfFirst are what the set of the row says (Rules.AddSets): the marks of a symbol are those of its rows.
+	readImpls, selfFirst bool
 }
 
 // Holds values of a global rule.
@@ -148,7 +150,7 @@ const (
 // or the Stream it made is consumed: `runs: receiver` on `dart:core#Iterable.toList` says that the call asks its receiver
 // for every element, so the edge to the body of the generator is the edge of that call. For Go, `runs: operands` on
 // `fmt.Println` says that the call runs the String, Error, ... methods of what it prints. A row of its own, not a field
-// of a propagator: a propagator is a model that replaces the analysis of the function, and a function that only runs
+// of a propagator: a propagator is a model of what the function does with values, and a function that only runs
 // what it is given has none to give.
 type RunsRow struct {
 	Provenance `yaml:",inline"`

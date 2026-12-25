@@ -14,7 +14,7 @@ package model
 const (
 	KindCallResult = "call_result" // the result of calling Symbol
 	KindParamType  = "param_type"  // every parameter whose type is Type, and what is received of that type from a stream (`await for`, `first`)
-	KindField      = "field"       // reads of the struct field Field ("pkg.Type.*": any field of the type)
+	KindField      = "field"       // reads of the struct field Field ("pkg.Type.*": any field of the type; FieldSources)
 	// KindCallbackParam: the parameters From..To of the function that a call of Symbol is given as its operand
 	// Operand (a handler that a router calls: the parameters of the path).
 	KindCallbackParam = "callback_param"
@@ -68,8 +68,8 @@ type RuleSet struct {
 	// ReadImpls says that the propagators of this set are for the methods of traits,
 	// which the code of the project also implements (Iterator::next of a type of
 	// its own): the model says what the implementations outside the code do, and the
-	// code of the project's own implementations is read as well. Off, a model replaces
-	// the analysis of every implementation (what a Go interface method with a model gets).
+	// code of the project's own implementations is read as well. Off, it is read too, but
+	// what an implementation of a sanitizer's method returns is dropped.
 	ReadImpls bool `yaml:"read_impls"`
 	// SelfFirst says that the positions of the rules of this set count every operand of a call, the receiver
 	// first (`arg0`): the models of Rust name the arguments with `self` first. A call through a trait (a
@@ -200,4 +200,8 @@ type Source struct {
 	Match      string   `yaml:"match"`
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int `yaml:"max_implementations"`
+	// BySpecificity, with kind: field, makes the rule of one field win over the rule of every field of its type
+	// (FieldSources), and lets a rule have no labels: the field is then not a source. A rule file cannot write it: it
+	// is for the rules made of model files.
+	BySpecificity bool `yaml:"-"`
 }

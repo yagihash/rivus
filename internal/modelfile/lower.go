@@ -21,16 +21,16 @@ import (
 // facts (lower_facts.go) and the uses that a rule of the layered files is about (lower_sinks.go; UnruledUses has the
 // others) are carried over. Left out: signature, record_only and how the file was compared, which the analysis does not
 // read. Any other key or value that the rule set cannot say is an error with a line of a file.
-func (l *Layered) RuleSet(file string) (*model.RuleSet, error) {
+func (l *Layered) RuleSet(file FileID) (*model.RuleSet, error) {
 	m, rf := l.models[file], l.ruleFiles[file]
 	if m == nil && rf == nil {
-		return nil, fmt.Errorf("modelfile: %s is not a loaded file", printable(file))
+		return nil, fmt.Errorf("modelfile: %s is not a loaded file", printable(file.Name))
 	}
 	lw := &lowering{l: l, m: m}
 	lw.refuseRules()
 	var bundled bool
 	if rf != nil {
-		lw.rs.Name, bundled = cmp.Or(rf.Name, file), rf.Bundled
+		lw.rs.Name, bundled = cmp.Or(rf.Name, file.Name), rf.Bundled
 		lw.namedSinks(file)
 	} else {
 		lw.rs.Name, bundled = m.Name, m.Bundled
@@ -48,13 +48,13 @@ func (l *Layered) RuleSet(file string) (*model.RuleSet, error) {
 		slices.SortStableFunc(lw.errs, func(a, b *Error) int { return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line)) })
 		return nil, lw.errs
 	}
-	origin := file
+	origin := file.Name
 	if bundled {
-		origin = "builtin:" + file
+		origin = "builtin:" + file.Name
 	}
 	rs, err := model.Build(lw.rs, origin, bundled)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", printable(file), err)
+		return nil, fmt.Errorf("%s: %w", printable(file.Name), err)
 	}
 	return rs, nil
 }
@@ -70,7 +70,7 @@ type lowering struct {
 
 // no records a key that the rule set cannot say.
 func (lw *lowering) no(at Ref, key, why string) {
-	lw.errs = append(lw.errs, &Error{CodeNoCurrentForm, at.File, at.Line, key + ": " + why, "take it out: the analysis cannot express it yet"})
+	lw.errs = append(lw.errs, &Error{CodeNoCurrentForm, at.File.Name, at.Line, key + ": " + why, "take it out: the analysis cannot express it yet"})
 }
 
 // onlyKnown refuses the keys of v that are set and not among the fields that the lowering reads, so that a key that is
@@ -102,7 +102,7 @@ func (lw *lowering) origin(p RowPart) model.Provenance {
 		lw.no(p.Ref, "decision", "is for generated rows")
 	}
 	out := model.Provenance{Origin: p.Provenance.Origin, DecidedAt: p.Provenance.DecidedAt, Rationale: p.Provenance.Rationale, ModelVersion: p.Provenance.ModelVersion}
-	if out.Origin == "" && !p.Bundled {
+	if out.Origin == "" && !p.File.Bundled {
 		out.Origin = model.OriginHuman // a user's extend of a bundled row
 	}
 	return out
@@ -132,8 +132,11 @@ func gather[T any](parts []RowPart, of func(Effects) []T) []said[T] {
 func (lw *lowering) row(row *Row) {
 	var none *RowPart
 	for i, p := range row.Parts {
-		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
+		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "ValueFromNone", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
 		lw.onlyKnown(p.Ref, p.Moves, "Line", "None", "Flows")
+		if p.ValueFromNone > 0 && row.Kind != RowField {
+			lw.no(Ref{p.File, p.ValueFromNone}, "value_from", "`none` does not take a place out of the sources yet")
+		}
 		for range p.RemovesCheck {
 			lw.no(p.Ref, "removes_check", "no rule takes a check off a value")
 		}
@@ -219,6 +222,8 @@ func (lw *lowering) typeSources(row *Row) {
 	}
 }
 
+// fieldSources makes the rule of a field row. It is BySpecificity: the row of a field wins over the row of every field of
+// its type, and a row that says `value_from: none` is a rule without labels.
 func (lw *lowering) fieldSources(row *Row) {
 	var labels []string
 	var first RowPart
@@ -232,9 +237,15 @@ func (lw *lowering) fieldSources(row *Row) {
 		}
 		labels = append(labels, name)
 	}
-	if len(labels) > 0 {
-		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(first), Kind: model.KindField, Field: row.Name, Labels: sortedSet(labels)})
+	none := slices.IndexFunc(row.Parts, func(p RowPart) bool { return p.ValueFromNone > 0 })
+	if len(labels) == 0 {
+		if none < 0 {
+			return
+		}
+		first = row.Parts[none]
 	}
+	lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(first), Kind: model.KindField, Field: row.Name,
+		Labels: sortedSet(labels), BySpecificity: true})
 }
 
 // markerSources makes one rule for each marker_call of the items.

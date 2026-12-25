@@ -108,7 +108,7 @@ func TestBodiesPackagesOfTwoFiles(t *testing.T) {
 	files := codeCase(append(file("m.yaml", "example.com/v/x"), file("n.yaml", "example.com/v/y")...))
 	l := layered(t, files, Options{})
 	for name, pkg := range map[string]string{"m.yaml": "example.com/v/x", "n.yaml": "example.com/v/y"} {
-		if s := l.BodiesOf(BodyQuery{Language: "go", Module: "example.com/v", Package: pkg}); s.Value != BodiesReplaced || s.Ref.File != name {
+		if s := l.BodiesOf(BodyQuery{Language: "go", Module: "example.com/v", Package: pkg}); s.Value != BodiesReplaced || s.Ref.File != files.id(name) {
 			t.Errorf("BodiesOf %s = %+v", pkg, s)
 		}
 		rs, err := lower(t, files, name, Options{})

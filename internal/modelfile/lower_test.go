@@ -12,17 +12,18 @@ import (
 
 func lower(t *testing.T, c codeCase, file string, o Options) (*model.RuleSet, error) {
 	t.Helper()
-	return layered(t, c, o).RuleSet(file)
+	return layered(t, c, o).RuleSet(c.id(file))
 }
 
-// rules is a rule set without what two ways of writing it can differ in: where it comes from and the order of its rules.
+// rules is a rule set without what two ways of writing it can differ in: where it comes from, the order of its rules
+// and BySpecificity, which a rule file cannot write (TestFieldSpecificity has it).
 func rules(rs *model.RuleSet) model.RuleSet {
 	out := model.RuleSet{
 		Name: strings.TrimSuffix(rs.Name, "@1"), SelfFirst: rs.SelfFirst, Pack: rs.Pack, ReplacesBodies: rs.ReplacesBodies,
 		BodyReplaced: rs.BodyReplaced, BodyReplacedTypes: rs.BodyReplacedTypes, VerifiedVersions: rs.VerifiedVersions,
 	}
 	for _, s := range rs.Sources {
-		s.Provenance = model.Provenance{}
+		s.Provenance, s.BySpecificity = model.Provenance{}, false
 		out.Sources = append(out.Sources, s)
 	}
 	for _, s := range rs.Sanitizers {
@@ -293,7 +294,7 @@ func TestRuleSetOfSamples(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, f := range files {
-				rs, err := l.RuleSet(f.Name)
+				rs, err := l.RuleSet(FileID{f.Name, f.Bundled})
 				if key := refused[f.Name]; key != "" {
 					if err == nil || !strings.Contains(err.Error(), ": E-no-current-form: "+key+": ") {
 						t.Errorf("%s: %v, want %s refused", f.Name, err, key)

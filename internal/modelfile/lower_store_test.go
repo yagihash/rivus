@@ -131,3 +131,57 @@ func TestStoredDataCancelled(t *testing.T) {
 		t.Errorf("overridden = %+v", l.Overridden)
 	}
 }
+
+// The `store` of a use that a rule is about is refused at the line of the row that writes it, whether the rule picks the
+// use by its label or by naming the function and a place that takes the one of the use. A use that no rule is about is
+// listed as unruled.
+func TestStoreOfAUse(t *testing.T) {
+	const (
+		stored = "used_as: [{label: store.write, at: arg0, store: {name: db, key: {fixed: k}}}]"
+		row    = "entries:\n- function: a.F\n  " + stored + "\n"
+		extend = "entries:\n- extend: a.F\n  add: {" + stored + "}\n"
+		base   = "entries:\n- function: a.F\n  moves: none\n"
+	)
+	bundled := func(body string) []string { return []string{"bundled.yaml", head + body} }
+	user := func(body string) []string { return []string{"m.yaml", userHead + body} }
+	for name, at := range map[string]struct {
+		rule  string
+		files [][]string
+		at    string // the line that the error points to
+	}{
+		"by function, a bundled row":    {"{function: a.F, at: arg0}", [][]string{bundled(row)}, "bundled.yaml:4"},
+		"by function, a user's row":     {"{function: a.F, at: arg0}", [][]string{user(row)}, "m.yaml:4"},
+		"by function, an extend":        {"{function: a.F, at: arg0}", [][]string{bundled(base), user(extend)}, "m.yaml:4"},
+		"by function, every argument":   {"{function: a.F, at: args}", [][]string{user(row)}, "m.yaml:4"},
+		"by label":                      {"{label: store.write}", [][]string{user(row)}, "m.yaml:4"},
+		"by label and by function":      {"{label: store.write}, {function: a.F, at: arg0}", [][]string{user(row)}, "m.yaml:4"},
+		"another place":                 {"{function: a.F, at: arg1}", [][]string{user(row)}, ""},
+		"a part of the place":           {"{function: a.F, at: arg0.Name}", [][]string{user(row)}, ""},
+		"another function at the place": {"{function: a.G, at: arg0}", [][]string{user(row)}, ""},
+	} {
+		files := codeCase{"bundled-rules.yaml", oneRule(everySource, at.rule, "")}
+		for _, f := range at.files {
+			files = append(files, f...)
+		}
+		l, _, err := layer(t, files, Options{})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		// the file of the row, which an extend adds to
+		_, err = l.RuleSet(FileID{Name: at.files[0][0], Bundled: strings.HasPrefix(at.files[0][0], "bundled")})
+		if at.at == "" {
+			u := l.UnruledUses()
+			if err != nil || len(u) != 1 || u[0].Label != "store.write" {
+				t.Errorf("%s: the use is not left to UnruledUses: %v, %+v", name, err, u)
+			}
+			continue
+		}
+		want := at.at + ": E-no-current-form: store: "
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want %q", name, err, want)
+		}
+		if u := l.UnruledUses(); len(u) != 0 {
+			t.Errorf("%s: a use that a rule is about is listed as unruled: %+v", name, u)
+		}
+	}
+}

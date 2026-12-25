@@ -1,0 +1,12 @@
+# Rules of the ownrows fixture: the parameter of a function of the project is a source.
+ruleset: rivus/rust-ownrows@1
+
+sources:
+  - symbol: ownrows::take
+    kind: param
+    params: [0]
+    labels: [user_input]
+
+sinks:
+  - symbol: ownrows::sink
+    category: test

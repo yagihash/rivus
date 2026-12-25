@@ -247,14 +247,15 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 		}
 		rs.markReplacing()
 		for _, p := range rs.Propagators {
+			p.readImpls, p.selfFirst = rs.ReadImpls, rs.SelfFirst
 			r.Propagators[p.Symbol] = append(r.Propagators[p.Symbol], p)
 			if len(p.Calls) > 0 {
 				r.Calls[p.Symbol] = true
 			}
-			if rs.ReadImpls {
+			if p.readImpls {
 				r.ReadImpls[p.Symbol] = true
 			}
-			if rs.SelfFirst {
+			if p.selfFirst {
 				r.SelfFirst[p.Symbol] = true
 			}
 		}
@@ -325,7 +326,7 @@ func (r *Rules) CallRowsOf(symbol string) []CallRowAt {
 }
 
 // HasModel reports whether the symbol has a sanitizer or propagator model,
-// which replaces the analysis of the function body.
+// which replaces the analysis of the body of a function of a dependency (a function of the project is read as well).
 func (r *Rules) HasModel(symbol string) bool {
 	return len(r.Sanitizers[symbol]) > 0 || len(r.Propagators[symbol]) > 0
 }
