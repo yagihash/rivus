@@ -51,6 +51,9 @@ func (s *Source) checkFields(what string) error {
 		has("from", s.From != nil)
 		has("to", s.To != nil)
 	}
+	if s.Kind != KindField {
+		has("by_specificity", s.BySpecificity)
+	}
 	if s.Kind != KindParamType {
 		has("siblings", s.Siblings)
 	}
@@ -158,7 +161,7 @@ func (rs *RuleSet) validate() error {
 		if err := checkMatch(s.Match, s.Symbol, what); err != nil {
 			return err
 		}
-		if len(s.Labels) == 0 {
+		if len(s.Labels) == 0 && !(s.Kind == KindField && s.BySpecificity) {
 			return fmt.Errorf("%s: labels is required", what)
 		}
 		if err := checkLabelNames(s.Labels, what+": labels"); err != nil {
