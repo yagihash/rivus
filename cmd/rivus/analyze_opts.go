@@ -48,8 +48,10 @@ type analyzeOpts struct {
 	memProf   string
 	// the diagnostics
 	passStats bool
-	// heavy, set by "models heavy", takes the costs of the functions of every analysis of the run (taint.Options.FuncCosts)
-	heavy *heavyRun
+	// funcCosts is taint.Options.FuncCosts, set by "models heavy": analyze returns the costs in Report.Costed. No result
+	// of an analysis is kept in analyzeOpts: its value would flow to every function that takes the options, which makes
+	// rivus's analysis of itself much more work.
+	funcCosts bool
 	// flowStops is taint.Options.FlowStops: set by the command that reports it ("models coverage"), no flag of its own
 	flowStops     bool
 	passStatsTop  int

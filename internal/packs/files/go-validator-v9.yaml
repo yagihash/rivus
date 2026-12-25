@@ -9,7 +9,12 @@
 # parameter in v9.30 (the function stays operand 1); the Ctx forms, StructFiltered and Translate came in v9.1 to v9.5, the
 # GetStructFieldOK2 / Advanced forms in v9.30, GetTag in v9.31: on older versions their rows do not match anything. Checked
 # with snippets on v9.31.0 (both paths) and on v9.0.0 but the 18 that use functions v9.0.0 does not have. The patches between
-# the minors were not read.
+# the minors were not read. The rows of RegisterTranslation, of the translations and of NotBlank were read on v9.31.0 only.
+#
+# RegisterTranslation runs its register function, so it is a row of calls; the translation function is run later by
+# Translate and is not called from a row. The subpackages (non-standard/validators, translations/*) have rows under the
+# gopkg.in path only: it is the path they import, and under github.com/go-playground/validator only the root package is
+# body-replaced (a `/...` there would take v10 in too), so their bodies are read.
 ruleset: rivus/go/validator-v9@1
 pack:
   name: validator-v9
@@ -26,11 +31,11 @@ verified_versions:
   - package: gopkg.in/go-playground/validator.v9
     versions: ">=9.0.0 <10.0.0"
     checked_with: v9.31.0
-    checked: 2026-12-21
+    checked: 2026-12-26
   - package: github.com/go-playground/validator
     versions: ">=9.0.0 <10.0.0"
     checked_with: v9.31.0
-    checked: 2026-12-21
+    checked: 2026-12-26
 
 sources:
   # validator_instance.go RegisterValidation(tag string, fn Func, ...bool): Func is func(fl FieldLevel) bool
@@ -128,7 +133,7 @@ propagators:
   - symbol: gopkg.in/go-playground/validator.v9.New
     pure: true
     origin: human
-    rationale: "a new validator: holds nothing of the program's values"
+    rationale: "a new validator: holds nothing of the program's values. New has no option in v9"
   - symbol: (*gopkg.in/go-playground/validator.v9.Validate).Struct
     flows: [{from: arg0, to: "result[].value"}]
     origin: human
@@ -231,11 +236,11 @@ propagators:
   - symbol: (gopkg.in/go-playground/validator.v9.FieldError).Translate
     pure: true
     origin: human
-    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field). The body runs the translation function kept by RegisterTranslation: what that function returns is not carried (see the head)"
   - symbol: (gopkg.in/go-playground/validator.v9.ValidationErrors).Translate
     pure: true
     origin: human
-    rationale: "the translations of the errors, keyed by namespace: as FieldError.Translate"
+    rationale: "the translations of the errors, keyed by namespace: as FieldError.Translate. The body runs the translation function kept by RegisterTranslation: what that function returns is not carried (see the head)"
   - symbol: (*gopkg.in/go-playground/validator.v9.InvalidValidationError).Error
     pure: true
     origin: human
@@ -244,21 +249,21 @@ propagators:
   - symbol: (*gopkg.in/go-playground/validator.v9.Validate).SetTagName
     pure: true
     origin: human
-    rationale: "keeps the names or tags given in the validator; what it validates does not come from them"
+    rationale: "keeps the names or tags given in the validator; what it validates does not come from them. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
   - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterAlias
     pure: true
     origin: human
-    rationale: "keeps the names or tags given in the validator; what it validates does not come from them"
+    rationale: "keeps the names or tags given in the validator; what it validates does not come from them. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
 
   # Registering keeps the function in the validator; its parameters are the sources of go-validator.yaml.
   - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidation
     pure: true
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
   - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidationCtx
     pure: true
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
   - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidation
     pure: true
     origin: human
@@ -266,19 +271,21 @@ propagators:
   - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidationCtx
     pure: true
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
   - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterCustomTypeFunc
     pure: true
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
   - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterTagNameFunc
     pure: true
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
+  # RegisterTranslation(tag, trans, registerFn, translationFn) runs registerFn(trans) and returns its error; it keeps tag and
+  # translationFn in the validator.
   - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterTranslation
-    pure: true
+    calls: [{fn: arg2, params: 1, with: [arg1], ret: result0}]
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "registerFn is run with the translator and its error returned (validator_instance.go). translationFn is kept and run later by Translate: not called from this row, noted as func_value_into_dependency. The tag stays in the receiver, which no method hands back"
   # FieldLevel and StructLevel (field_level.go, struct_level.go; implemented by the unexported validate): what a
   # registered function reads of the value under validation.
   - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).Top
@@ -360,7 +367,7 @@ propagators:
   - symbol: github.com/go-playground/validator.New
     pure: true
     origin: human
-    rationale: "a new validator: holds nothing of the program's values"
+    rationale: "a new validator: holds nothing of the program's values. New has no option in v9"
   - symbol: (*github.com/go-playground/validator.Validate).Struct
     flows: [{from: arg0, to: "result[].value"}]
     origin: human
@@ -463,11 +470,11 @@ propagators:
   - symbol: (github.com/go-playground/validator.FieldError).Translate
     pure: true
     origin: human
-    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field). The body runs the translation function kept by RegisterTranslation: what that function returns is not carried (see the head)"
   - symbol: (github.com/go-playground/validator.ValidationErrors).Translate
     pure: true
     origin: human
-    rationale: "the translations of the errors, keyed by namespace: as FieldError.Translate"
+    rationale: "the translations of the errors, keyed by namespace: as FieldError.Translate. The body runs the translation function kept by RegisterTranslation: what that function returns is not carried (see the head)"
   - symbol: (*github.com/go-playground/validator.InvalidValidationError).Error
     pure: true
     origin: human
@@ -476,21 +483,21 @@ propagators:
   - symbol: (*github.com/go-playground/validator.Validate).SetTagName
     pure: true
     origin: human
-    rationale: "keeps the names or tags given in the validator; what it validates does not come from them"
+    rationale: "keeps the names or tags given in the validator; what it validates does not come from them. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
   - symbol: (*github.com/go-playground/validator.Validate).RegisterAlias
     pure: true
     origin: human
-    rationale: "keeps the names or tags given in the validator; what it validates does not come from them"
+    rationale: "keeps the names or tags given in the validator; what it validates does not come from them. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
 
   # Registering keeps the function in the validator; its parameters are the sources of go-validator.yaml.
   - symbol: (*github.com/go-playground/validator.Validate).RegisterValidation
     pure: true
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
   - symbol: (*github.com/go-playground/validator.Validate).RegisterValidationCtx
     pure: true
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
   - symbol: (*github.com/go-playground/validator.Validate).RegisterStructValidation
     pure: true
     origin: human
@@ -498,19 +505,21 @@ propagators:
   - symbol: (*github.com/go-playground/validator.Validate).RegisterStructValidationCtx
     pure: true
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
   - symbol: (*github.com/go-playground/validator.Validate).RegisterCustomTypeFunc
     pure: true
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
   - symbol: (*github.com/go-playground/validator.Validate).RegisterTagNameFunc
     pure: true
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most. The body keeps it in the receiver; the row does not carry it there, as no method of Validate hands it back"
+  # RegisterTranslation(tag, trans, registerFn, translationFn) runs registerFn(trans) and returns its error; it keeps tag and
+  # translationFn in the validator.
   - symbol: (*github.com/go-playground/validator.Validate).RegisterTranslation
-    pure: true
+    calls: [{fn: arg2, params: 1, with: [arg1], ret: result0}]
     origin: human
-    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+    rationale: "registerFn is run with the translator and its error returned (validator_instance.go). translationFn is kept and run later by Translate: not called from this row, noted as func_value_into_dependency. The tag stays in the receiver, which no method hands back"
   # FieldLevel and StructLevel (field_level.go, struct_level.go; implemented by the unexported validate): what a
   # registered function reads of the value under validation.
   - symbol: (github.com/go-playground/validator.FieldLevel).Top
@@ -589,3 +598,47 @@ propagators:
     pure: true
     origin: human
     rationale: "adds an error to the result of Struct; what it reports is not carried"
+
+  # The subpackages below are body-replaced under the gopkg.in path only.
+  # non-standard/validators: a validation function the program registers.
+  - symbol: gopkg.in/go-playground/validator.v9/non-standard/validators.NotBlank
+    pure: true
+    origin: human
+    rationale: "returns whether the value under validation is blank; keeps and writes nothing"
+  # translations/*: each registers the library's own translations of the built-in tags with RegisterTranslation.
+  - symbol: gopkg.in/go-playground/validator.v9/translations/en.RegisterDefaultTranslations
+    pure: true
+    origin: human
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
+  - symbol: gopkg.in/go-playground/validator.v9/translations/fr.RegisterDefaultTranslations
+    pure: true
+    origin: human
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
+  - symbol: gopkg.in/go-playground/validator.v9/translations/id.RegisterDefaultTranslations
+    pure: true
+    origin: human
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
+  - symbol: gopkg.in/go-playground/validator.v9/translations/ja.RegisterDefaultTranslations
+    pure: true
+    origin: human
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
+  - symbol: gopkg.in/go-playground/validator.v9/translations/nl.RegisterDefaultTranslations
+    pure: true
+    origin: human
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
+  - symbol: gopkg.in/go-playground/validator.v9/translations/pt_BR.RegisterDefaultTranslations
+    pure: true
+    origin: human
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
+  - symbol: gopkg.in/go-playground/validator.v9/translations/tr.RegisterDefaultTranslations
+    pure: true
+    origin: human
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
+  - symbol: gopkg.in/go-playground/validator.v9/translations/zh.RegisterDefaultTranslations
+    pure: true
+    origin: human
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
+  - symbol: gopkg.in/go-playground/validator.v9/translations/zh_tw.RegisterDefaultTranslations
+    pure: true
+    origin: human
+    rationale: "registers constant tags and texts of the library in the validator and the translator. The error is the one the translator's Add methods return: with universal-translator it holds the tag and text of the library and the locale of the translator; the locale is not carried"
