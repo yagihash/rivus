@@ -106,16 +106,65 @@ func TestBodiesSettings(t *testing.T) {
 	}
 }
 
+// An extend that adds to a pair which a flag took away keeps the rest of what it says.
+func TestExtendWithALostPair(t *testing.T) {
+	const (
+		own = "rules:\n- cancel: sql\n- rule: sql\n  pairs: [{pair: own, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}, " +
+			"{pair: input, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}]\n"
+		both = "rules:\n- extend: sql\n  add: {to_pair: {own: {used_as: [{label: sql.statement}]}, input: {value_from: [{label: cli.stdin}]}}, " +
+			"pairs: [{pair: more, value_from: [{label: cli.stdin}], used_as: [{label: file.path}]}], not_reported_when_checked: [html.escaped]}\n"
+		onlyLost = "rules:\n- extend: sql\n  add: {to_pair: {own: {used_as: [{label: sql.statement}]}}}\n"
+	)
+	files := codeCase{"bundled-rules.yaml", baseRule, "a.yaml", own, "b.yaml", both, "c.yaml", onlyLost}
+	o := Options{Excluded: []string{"a.yaml"}}
+	// Twice on one Set: layering leaves the loaded files as they are.
+	_, set, err := layer(t, files, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		l, err := set.Layer(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(l.Rules) != 1 {
+			t.Fatalf("rules = %+v", l.Rules)
+		}
+		r := l.Rules[0]
+		if len(r.Pairs) != 2 || r.Pairs[0].Name != "input" || len(r.Pairs[0].From) != 2 || r.Pairs[1].Name != "more" ||
+			!slices.Equal(r.NotReported, []string{"html.escaped"}) {
+			t.Errorf("rule = %+v", r)
+		}
+		if len(l.Extended) != 1 || len(l.Extended[0].By) != 1 || l.Extended[0].By[0].File != "b.yaml" {
+			t.Errorf("extended = %+v", l.Extended)
+		}
+		var lost []string
+		for _, u := range l.Unused {
+			if u.Ref.File != "a.yaml" {
+				lost = append(lost, u.Ref.File+" "+u.Pair+" "+u.Why)
+			}
+		}
+		if want := []string{"b.yaml own " + ExcludedByFlag, "c.yaml own " + ExcludedByFlag}; !slices.Equal(lost, want) {
+			t.Errorf("unused = %q, want %q", lost, want)
+		}
+	}
+	all := layered(t, files, Options{})
+	if len(all.Unused) != 0 || len(all.Extended) != 1 {
+		t.Errorf("with every file: unused %+v, extended %+v", all.Unused, all.Extended)
+	}
+}
+
 // Load looks at every item of the files. What a flag then leaves out can have been what kept two other items apart.
 func TestItemsLeftOutByAFlag(t *testing.T) {
 	const (
-		rulesOwn   = "rules:\n- cancel: sql\n- rule: sql\n  pairs: [{pair: own, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}]\n"
-		toOwn      = "rules:\n- extend: sql\n  add: {to_pair: {own: {used_as: [{label: sql.statement}]}}}\n"
-		morePairs  = "rules:\n- extend: sql\n  add: {pairs: [{pair: input, value_from: [{label: cli.stdin}], used_as: [{label: file.path}]}]}\n"
-		sqlOwn     = "rules:\n- rule: sql\n  pairs: [{pair: own, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}]\n"
-		cancelSQL  = "rules:\n- cancel: sql\n"
-		noneRow    = head + "entries:\n- function: a.F\n  moves: none\n"
-		extendFlow = userHead + "entries:\n- extend: a.F\n  add: {moves: [{from: arg0, to: result0}]}\n"
+		rulesOwn    = "rules:\n- cancel: sql\n- rule: sql\n  pairs: [{pair: own, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}]\n"
+		toOwn       = "rules:\n- extend: sql\n  add: {to_pair: {own: {used_as: [{label: sql.statement}]}}}\n"
+		morePairs   = "rules:\n- extend: sql\n  add: {pairs: [{pair: input, value_from: [{label: cli.stdin}], used_as: [{label: file.path}]}]}\n"
+		lostAndMore = "rules:\n- extend: sql\n  add: {to_pair: {own: {used_as: [{label: sql.statement}]}}, pairs: [{pair: input, value_from: [{label: cli.stdin}], used_as: [{label: file.path}]}]}\n"
+		sqlOwn      = "rules:\n- rule: sql\n  pairs: [{pair: own, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}]\n"
+		cancelSQL   = "rules:\n- cancel: sql\n"
+		noneRow     = head + "entries:\n- function: a.F\n  moves: none\n"
+		extendFlow  = userHead + "entries:\n- extend: a.F\n  add: {moves: [{from: arg0, to: result0}]}\n"
 	)
 	for _, c := range []struct {
 		name  string
@@ -124,6 +173,7 @@ func TestItemsLeftOutByAFlag(t *testing.T) {
 		code  Code   // the clash, or ""
 	}{
 		{"a pair of a rule left out", codeCase{"bundled-rules.yaml", baseRule, "a.yaml", rulesOwn, "b.yaml", toOwn}, "a.yaml", ""},
+		{"the rest of an extend with a lost pair", codeCase{"bundled-rules.yaml", baseRule, "a.yaml", rulesOwn, "b.yaml", lostAndMore}, "a.yaml", CodeDuplicatePair},
 		{"a row left out under a cancel and an extend", codeCase{"bundled.yaml", bundledRow, "a.yaml", ownRow, "b.yaml", cancelF, "c.yaml", extendF}, "a.yaml", ""},
 		{"a pair that the bundled rule has too", codeCase{"bundled-rules.yaml", baseRule, "a.yaml", rulesOwn, "b.yaml", morePairs}, "a.yaml", CodeDuplicatePair},
 		{"a row that hid `moves: none`", codeCase{"bundled.yaml", noneRow, "a.yaml", ownRow + "  moves: [{from: arg1, to: result0}]\n", "b.yaml", extendFlow}, "a.yaml", CodeMovesConflict},

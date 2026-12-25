@@ -26,7 +26,7 @@ type Layered struct {
 	Cancelled  []Change   // what was taken out, once for each target
 	Extended   []Change
 	Redundant  []Redundant // what an `extend` adds that is there already
-	Unused     []Unused    // entries of the user's that did nothing
+	Unused     []Unused    // entries of the user's, or parts of them, that did nothing
 
 	bodies  map[bodyKey]BodySetting
 	models  map[string]*Model // the loaded model files, by name
@@ -80,11 +80,12 @@ type Redundant struct {
 	Fact string
 }
 
-// Unused is an entry that did nothing.
+// Unused is an entry that did nothing, or a part of one.
 type Unused struct {
 	ChangeTarget
-	Ref Ref
-	Why string
+	Ref  Ref
+	Pair string // set when only what an `extend` adds to this pair did nothing, or "" for a whole entry
+	Why  string
 }
 
 // Row is what is in use for one function or type. What it says is the union of its parts: the user's row or else the
@@ -283,7 +284,7 @@ func record[E interface{ line() int }](l *Layered, t ChangeTarget, g *group[E]) 
 				why = NoBundledRow
 			}
 			for _, x := range g.cancels {
-				l.Unused = append(l.Unused, Unused{t, x.ref(), why})
+				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Why: why})
 			}
 		}
 	}
@@ -292,7 +293,7 @@ func record[E interface{ line() int }](l *Layered, t ChangeTarget, g *group[E]) 
 	}
 	if len(g.base()) == 0 {
 		for _, x := range g.extends {
-			l.Unused = append(l.Unused, Unused{t, x.ref(), g.why()})
+			l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Why: g.why()})
 		}
 		return nil
 	}
@@ -332,14 +333,14 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 			kind, name = "cancel", e.Target
 		default:
 			if x.out != "" && !x.bundled {
-				l.Unused = append(l.Unused, Unused{rowTarget(x), x.ref(), x.out})
+				l.Unused = append(l.Unused, Unused{ChangeTarget: rowTarget(x), Ref: x.ref(), Why: x.out})
 			}
 			continue
 		}
 		t := ChangeTarget{x.language, name}
 		if x.out != "" {
 			if !x.bundled {
-				l.Unused = append(l.Unused, Unused{t, x.ref(), x.out})
+				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Why: x.out})
 			}
 			continue
 		}
@@ -447,7 +448,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 			id, kind = e.Target, "cancel"
 		}
 		if x.out != "" && !x.bundled {
-			l.Unused = append(l.Unused, Unused{ChangeTarget{Name: id}, x.ref(), x.out})
+			l.Unused = append(l.Unused, Unused{ChangeTarget: ChangeTarget{Name: id}, Ref: x.ref(), Why: x.out})
 		}
 		if groups[id] == nil {
 			groups[id] = &group[RuleEntry]{}
@@ -481,7 +482,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 			out.From = append(out.From, x.ref())
 			redundant := func(fact string) { l.Redundant = append(l.Redundant, Redundant{t, x.ref(), fact}) }
 			for _, p := range e.ToPair {
-				// dropLostPairs has left the extends whose pairs the rule has.
+				// dropLostPairs has left only the pairs that the rule has.
 				i := slices.IndexFunc(out.Pairs, func(q LayeredPair) bool { return q.Name == p.Name })
 				j := slices.IndexFunc(rule.Pairs, func(q Pair) bool { return q.Name == p.Name })
 				for _, label := range p.From.Labels {
@@ -522,23 +523,32 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 	}
 }
 
-// dropLostPairs takes out the extends that add to a pair which the rule in use does not have: a flag left out the rule
-// that has it.
+// dropLostPairs takes out of the extends what they add to a pair which the rule in use does not have: a flag left out
+// the rule that has it. The rest of such an extend applies; one with nothing left is taken out.
 func (l *Layered) dropLostPairs(t ChangeTarget, g *group[RuleEntry]) {
 	base := g.base()
 	if len(base) == 0 {
 		return // no rule: record lists every extend
 	}
 	rule := base[0].e.(*Rule)
-	g.extends = slices.DeleteFunc(g.extends, func(x entry[RuleEntry]) bool {
-		lost := slices.ContainsFunc(x.e.(*ExtendRule).ToPair, func(p Pair) bool {
-			return !slices.ContainsFunc(rule.Pairs, func(q Pair) bool { return q.Name == p.Name })
-		})
-		if lost && !x.bundled {
-			l.Unused = append(l.Unused, Unused{t, x.ref(), g.why()})
+	var extends []entry[RuleEntry]
+	for _, x := range g.extends {
+		e := *x.e.(*ExtendRule) // a copy: the Set is not changed
+		e.ToPair = nil
+		for _, p := range x.e.(*ExtendRule).ToPair {
+			switch {
+			case slices.ContainsFunc(rule.Pairs, func(q Pair) bool { return q.Name == p.Name }):
+				e.ToPair = append(e.ToPair, p)
+			case !x.bundled:
+				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Pair: p.Name, Why: g.why()})
+			}
 		}
-		return lost
-	})
+		if len(e.ToPair)+len(e.Pairs)+len(e.NotReported)+len(e.AlsoReport) > 0 {
+			x.e = &e
+			extends = append(extends, x)
+		}
+	}
+	g.extends = extends
 }
 
 // add takes what p says into the pair, each thing once.
@@ -583,5 +593,7 @@ func (l *Layered) sort() {
 	slices.SortStableFunc(l.Redundant, func(a, b Redundant) int {
 		return cmp.Or(byTarget(a.ChangeTarget, b.ChangeTarget), byRef(a.Ref, b.Ref), strings.Compare(a.Fact, b.Fact))
 	})
-	slices.SortFunc(l.Unused, func(a, b Unused) int { return cmp.Or(byRef(a.Ref, b.Ref), byTarget(a.ChangeTarget, b.ChangeTarget)) })
+	slices.SortFunc(l.Unused, func(a, b Unused) int {
+		return cmp.Or(byRef(a.Ref, b.Ref), byTarget(a.ChangeTarget, b.ChangeTarget), strings.Compare(a.Pair, b.Pair))
+	})
 }
