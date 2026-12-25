@@ -69,7 +69,7 @@ func runModelsCoverage(args []string) error {
 		inc = incomplete(rep)
 	}
 	if *yaml {
-		if _, err := fmt.Fprint(os.Stdout, cov.YAML(*top)); err != nil {
+		if _, err := fmt.Fprint(lastguard.Output(os.Stdout), cov.YAML(*top)); err != nil {
 			return err
 		}
 		return inc

@@ -167,9 +167,11 @@ func (g *guard) end(why string) {
 	os.Exit(g.cfg.Code)
 }
 
-// Output is w for the result of the run. When w is a file and the guard ends the process while the result is being
-// written, the file is cut back to what it was, so that no part of a JSON document is left in it. (What a pipe was
-// given cannot be taken back.)
+// Output is w for the result of the run. Once the guard has begun to end the process, a write of a file that it returned
+// does not return and writes nothing: what the guard does there (killing a process that the run waits for) can wake the
+// run up, which would then write a result. A write that was under way already is not stopped. When w is a regular file,
+// it is cut back to what it was, so that no part of a JSON document is left in it. (What a pipe was given cannot be taken
+// back.)
 func Output(w io.Writer) io.Writer {
 	g := current.Load()
 	f, ok := w.(*os.File)
@@ -178,24 +180,34 @@ func Output(w io.Writer) io.Writer {
 	}
 	fi, err := f.Stat()
 	if err != nil || !fi.Mode().IsRegular() {
-		return w
+		return &output{g: g, f: f}
 	}
 	g.out.Lock()
 	defer g.out.Unlock()
 	g.outFile, g.outSize = f, fi.Size()
-	return &output{g: g, f: f}
+	return &output{g: g, f: f, cut: true}
 }
 
 type output struct {
-	g *guard
-	f *os.File
+	g   *guard
+	f   *os.File
+	cut bool // f is cut back by the guard
 }
 
 func (o *output) Write(p []byte) (int, error) {
-	o.g.out.Lock()
-	defer o.g.out.Unlock()
+	// A write that the guard cuts back is not to run beside the cut. Another one can wait for its reader for good, and
+	// the guard is not to wait for it.
+	if o.cut {
+		o.g.out.Lock()
+	}
 	if o.g.state.Load() == firing {
-		return len(p), nil // the process is ending: nothing more is written
+		if o.cut {
+			o.g.out.Unlock() // the cut takes it
+		}
+		select {} // the guard ends the process
+	}
+	if o.cut {
+		defer o.g.out.Unlock()
 	}
 	return o.f.Write(p)
 }
