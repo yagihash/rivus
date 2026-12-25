@@ -71,6 +71,10 @@ func TestRuleSetRefusesConditions(t *testing.T) {
 		value = `{fact: argument_constant_is, of: arg0, values: [x]}`
 		typ   = `{fact: argument_type_is, of: arg0, types: [a.W]}`
 	)
+	const atNamed = "a place that a rule names"
+	named := func(rule, at string) codeCase {
+		return ruled(oneRule(everySource, rule, ""), "used_as: [{label: sql.statement, at: "+at+", only_when: ["+typ+"]}]\n")
+	}
 	two := "used_as: [{label: sql.statement, at: arg0, only_when: [" + typ + "]}, {label: sql.statement, at: arg1}]\n"
 	for _, c := range []struct {
 		name  string
@@ -87,8 +91,14 @@ func TestRuleSetRefusesConditions(t *testing.T) {
 		{"a header on a named argument", conditioned("not_when: [{fact: earlier_header_is, on: named.a, via: a.V, set: a.S, key: k, values: [v]}]"), "named argument"},
 		{"a prefix", conditioned(`not_when: [{fact: argument_constant_is, of: arg0, values: ["application/json*"]}]`), "cannot end in `*`"},
 		{"conditions at one of two places", ruled(oneRule(everySource, sqlUse, ""), two), "different conditions"},
-		{"a condition and a rule that names the function", ruled(oneRule(everySource, "{label: sql.statement}, {function: a.F, at: arg0}", ""),
-			"used_as: [{label: sql.statement, at: arg0, only_when: ["+typ+"]}]\n"), "different conditions"},
+		{"a rule that matches the label and names the function", named("{label: sql.statement}, {function: a.F, at: arg1}", "arg1"), atNamed},
+		{"a rule that only names the function", named("{function: a.F, at: arg1}", "arg1"), atNamed},
+		{"a second rule that names the function", codeCase{"bundled-rules.yaml",
+			oneRule(everySource, sqlUse, "- rule: other\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{function: a.F, at: arg1}]}]\n"),
+			"m.yaml", head + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg1, only_when: [" + typ + "]}]\n"}, atNamed},
+		{"a rule that names every argument", named("{function: a.F, at: args}", "arg1"), atNamed},
+		{"a rule that names one of the arguments of the use", named("{function: a.F, at: arg1}", "args"), atNamed},
+		{"a condition and a rule that names another place", named("{label: sql.statement}, {function: a.F, at: arg1}", "arg0"), "different conditions"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := lower(t, c.files, "m.yaml", Options{})
