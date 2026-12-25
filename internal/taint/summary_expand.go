@@ -177,6 +177,14 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 	for fi, found := range founds {
 		for i := range found {
 			f := &found[i]
+			own := false
+			if e.own {
+				held, left := ownHeld(*f, locs)
+				if left {
+					continue
+				}
+				own = held
+			}
 			enclosing := pathDepth(f.Cell.Path) < read[fi]
 			if f.E.Kind == Real {
 				for _, x := range applyCheck(e.checks(), f.E, s.eng.rules) {
@@ -198,6 +206,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 				x = x.WithBare()
 			}
 			x = x.withChecks(thenCheck(f.E.checks(), e.checks(), s.eng.rules)).WithChar(f.E.char || e.char)
+			x.own = x.own || own
 			if k := seen.at(x); k < 0 || keepAll {
 				seen.add(x, len(out))
 				out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel})

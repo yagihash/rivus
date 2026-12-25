@@ -280,6 +280,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		}
 		// the destinations that mirror adds depend on what the cut of the write of an element dropped (capCutMirror): they are made
 		// once for each set of names
+		var ownSeed map[string]bool // the result is a row's own (ownReceiver): the sources of the callee's receiver that it does not take
+		if o.Kind == OutResult && cc.rd == nil && s.ownReceiver(cc, fn, o.Index) != nil {
+			ownSeed = s.seededReceiver(fn)
+		}
 		baseDsts := dsts
 		var byNames map[string]dstSet
 		var ptrCut map[Loc]bool
@@ -325,6 +329,15 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				continue
 			}
 			selfCopy := o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index) && oe.E.Path() == o.Path
+			if ownSeed != nil {
+				// argv[0] is the receiver
+				if oe.E.Kind == Real && ownSeed[oe.E.Origin()] {
+					continue
+				}
+				if oe.E.Kind == Param && oe.E.Param == 0 {
+					oe.E.own = true
+				}
+			}
 			var xs []expanded
 			if oe.KeepShape && !s.guarded && len(extra) == 0 && len(oe.Guards) == 0 {
 				xs = s.expandOnce(oe.E, argv)

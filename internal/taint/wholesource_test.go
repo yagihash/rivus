@@ -20,6 +20,31 @@ import (
 // functions of package zz that have a finding, with the labels of what reaches it.
 func wholeSourceRun(t *testing.T, files map[string]string, file string, patterns ...string) []string {
 	t.Helper()
+	var got []string
+	for _, f := range wholeSourceResult(t, files, file, patterns...).Findings {
+		got = append(got, enclosingName(files["zz.go"], f.Sink.Position.Line))
+	}
+	slices.Sort(got)
+	return slices.Compact(got)
+}
+
+// enclosingName is the name of the function that holds the line of src.
+func enclosingName(src string, line int) string {
+	lines := strings.Split(src, "\n")
+	for i := line - 1; i >= 0; i-- {
+		if rest, ok := strings.CutPrefix(lines[i], "func "); ok {
+			if strings.HasPrefix(rest, "(") { // a method
+				_, rest, _ = strings.Cut(rest, ") ")
+			}
+			name, _, _ := strings.Cut(rest, "(")
+			return name
+		}
+	}
+	return ""
+}
+
+func wholeSourceResult(t *testing.T, files map[string]string, file string, patterns ...string) *Result {
+	t.Helper()
 	set, err := modelfile.Load([]modelfile.File{{Name: "m.yaml", Data: []byte(file)}})
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +57,7 @@ func wholeSourceRun(t *testing.T, files map[string]string, file string, patterns
 	if err != nil {
 		t.Fatal(err)
 	}
-	sink, err := model.Parse(strings.NewReader("ruleset: t/sink\nsinks: [{symbol: zz.Out, args: [0], category: injection, accepts: [user_input]}]\n"+
+	sink, err := model.Parse(strings.NewReader("ruleset: t/sink\nsinks: [{symbol: zz.Out, args: [0], category: injection, accepts: [user_input, file_content]}]\n"+
 		"propagators: [{symbol: zz.Fill, flows: [{from: arg0, to: arg1}], calls: [{fn: arg0, params: 0, ret: arg1}]}]\n"), "sink.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -66,22 +91,7 @@ func wholeSourceRun(t *testing.T, files map[string]string, file string, patterns
 		t.Fatal(err)
 	}
 	l := &loaded{gossa: p, ir: prog, texts: goir.NewTexts(p), sg: g}
-	res := l.engine(l.sites(rules), rules, DefaultOptions()).Run()
-	var got []string
-	for _, f := range res.Findings {
-		line := f.Sink.Position.Line
-		src := strings.Split(files["zz.go"], "\n")
-		name := ""
-		for i := line - 1; i >= 0; i-- {
-			if rest, ok := strings.CutPrefix(src[i], "func "); ok {
-				name, _, _ = strings.Cut(rest, "(")
-				break
-			}
-		}
-		got = append(got, name)
-	}
-	slices.Sort(got)
-	return slices.Compact(got)
+	return l.engine(l.sites(rules), rules, DefaultOptions()).Run()
 }
 
 // A value that a rule makes a source as a whole (a type row, a result of a function, a field) does not give its labels to

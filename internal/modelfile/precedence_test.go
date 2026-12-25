@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/model"
 )
 
 // The rows of testdata/precedence.md that cannot be checked yet, by their Test column, and the stage that will.
@@ -101,6 +103,9 @@ var precedenceCases = map[string]precedenceCase{
 		"bundled.yaml", paramRows("a/b", "- function: a.F\n  value_from: "+atArg0),
 		"m.yaml", paramRows("c/d", "- type: a.T\n  value_from: "+asParameter),
 	}},
+	"method-own": {files: codeCase{"bundled.yaml", paramRows("a/b", "- function: (a.T).M\n  value_from: none", "- function: (a.T).N\n  value_from: [{label: file.content, at: result0}]",
+		"- function: (a.T).O\n  value_from: [{label: file.content, at: result}]", "- function: (a.T).P\n  moves: [{from: recv, to: result}]",
+		"- function: (a.T).Q\n  value_from: [{label: file.content, at: arg0}]", "- function: (a.T).R\n  value_from: [{label: file.content, at: recv, as: parameter}]")}},
 	"bodies-user": {files: codeCase{"bundled.yaml", bodiesRead, "m.yaml", bodiesByOwn}, ask: BodyQuery{Language: "go", Module: "a", Function: "a.F"}},
 	"bodies-flag": {
 		files: codeCase{"bundled.yaml", bodiesRead, "m.yaml", userHead + "bodies: {read_anyway: [{function: a.F}]}\nentries: []\n"},
@@ -143,8 +148,8 @@ func precedenceTable(t *testing.T) []precedenceRow {
 
 func TestPrecedence(t *testing.T) {
 	rows := precedenceTable(t)
-	if len(rows) != 39 {
-		t.Errorf("the table has %d rows, want 39", len(rows))
+	if len(rows) != 40 {
+		t.Errorf("the table has %d rows, want 40", len(rows))
 	}
 	seen := map[string]bool{}
 	for i, r := range rows {
@@ -249,6 +254,9 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		}
 	}
 	switch outcome {
+	case "the results the row speaks of do not take the labels of the receiver":
+		ownResults(t, c.files, c.opts)
+		return
 	case "the function row alone for that argument":
 		param([]string{"file_content"})
 		return
@@ -497,4 +505,35 @@ func union(lists ...[]string) []string {
 	out := slices.Concat(lists...)
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// ownResults checks which of two results of each method take the labels of the receiver, under the rules of the files.
+func ownResults(t *testing.T, files codeCase, o Options) {
+	t.Helper()
+	l, _, err := layer(t, files, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sets []*model.RuleSet
+	for _, f := range l.Files {
+		rs, err := l.RuleSet(f.FileID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sets = append(sets, rs)
+	}
+	r := model.Merge(sets...)
+	for symbol, rows := range r.OwnResults {
+		if len(rows) != 1 {
+			t.Errorf("%s has %d rows of its results", symbol, len(rows))
+		}
+	}
+	got := map[string][2]bool{}
+	for _, m := range []string{"M", "N", "O", "P", "Q", "R"} {
+		got[m] = [2]bool{r.ReceiverDropped("(a.T)."+m, 0), r.ReceiverDropped("(a.T)."+m, 1)}
+	}
+	want := map[string][2]bool{"M": {true, true}, "N": {true, false}, "O": {true, true}, "P": {}, "Q": {}, "R": {}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("results that do not take the receiver's labels: %v, want %v", got, want)
+	}
 }

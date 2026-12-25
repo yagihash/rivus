@@ -104,9 +104,10 @@ type CallbackParam struct {
 type Rules struct {
 	Sets []*RuleSet
 
-	CallSources map[string][]Source // by symbol
-	ParamTypes  []Source            // param_type sources
-	ParamFuncs  map[string][]Source // param sources, by function symbol
+	CallSources map[string][]Source    // by symbol
+	ParamTypes  []Source               // param_type sources
+	ParamFuncs  map[string][]Source    // param sources, by function symbol
+	OwnResults  map[string][]OwnResult // by symbol (ownresults.go)
 	// CallbackParams are the callback_param sources, by the symbol of the call that is given the function.
 	CallbackParams map[string][]CallbackParam
 	Fields         map[string][]Source // by "pkg.Type.Field"
@@ -188,6 +189,7 @@ func Merge(sets ...*RuleSet) *Rules {
 		CallSources:    map[string][]Source{},
 		Fields:         map[string][]Source{},
 		ParamFuncs:     map[string][]Source{},
+		OwnResults:     map[string][]OwnResult{},
 		CallbackParams: map[string][]CallbackParam{},
 		Sinks:          map[string][]Sink{},
 		Sanitizers:     map[string][]Sanitizer{},
@@ -237,6 +239,9 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 			case KindCallbackParam:
 				r.CallbackParams[s.Symbol] = append(r.CallbackParams[s.Symbol], CallbackParam{Source: s, SelfFirst: rs.SelfFirst})
 			}
+		}
+		for _, o := range rs.OwnResults {
+			r.OwnResults[o.Symbol] = append(r.OwnResults[o.Symbol], o)
 		}
 		for _, s := range rs.Sinks {
 			r.Sinks[s.Symbol] = append(r.Sinks[s.Symbol], s)

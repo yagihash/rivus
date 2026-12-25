@@ -165,6 +165,7 @@ func (lw *lowering) row(row *Row) {
 		return
 	}
 	lw.sources(row)
+	lw.ownResults(row)
 	lw.callbacks(row)
 	lw.moves(row, none)
 	lw.rowKeys(row)

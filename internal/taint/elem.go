@@ -53,6 +53,9 @@ type Elem struct {
 	// mods is, for a Param element, the checkID of the sanitizer operations applied since; for a Real element, the label it had before a sanitizer with neutralises replaced it (0: none did, or another sanitizer
 	// replaced that one's label after it). See sanitize.
 	mods strID
+	// own: Param: the element is in a result of a method whose row says by itself where it comes from: the labels of a
+	// receiver that is a source as a whole are left out when the caller's labels are known (wholesource.go).
+	own bool
 }
 
 // Label is, for a Real element, the label name.
@@ -172,7 +175,10 @@ func lessElem(a, b Elem) bool {
 	if a.whole != b.whole {
 		return !a.whole && b.whole
 	}
-	return !a.bare && b.bare
+	if a.bare != b.bare {
+		return !a.bare && b.bare
+	}
+	return !a.own && b.own
 }
 
 func (e Elem) String() string {
@@ -191,6 +197,9 @@ func (e Elem) String() string {
 	}
 	if e.bare {
 		c += "#b"
+	}
+	if e.own {
+		c += "#o"
 	}
 	return "param" + strconv.Itoa(int(e.Param)) + e.Path() + "[" + checkText(e.checks()) + "]" + c
 }

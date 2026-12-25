@@ -20,6 +20,7 @@ func (r *Rules) Canonicalize(c PathCanonicalizer) {
 	sym := c.CanonPath
 	r.CallSources = canonKeys(r.CallSources, sym, func(s Source, to string) Source { s.Symbol = to; return s })
 	r.ParamFuncs = canonKeys(r.ParamFuncs, sym, func(s Source, to string) Source { s.Symbol = to; return s })
+	r.OwnResults = canonKeys(r.OwnResults, sym, func(o OwnResult, to string) OwnResult { o.Symbol = to; return o })
 	r.CallbackParams = canonKeys(r.CallbackParams, sym, func(s CallbackParam, to string) CallbackParam { s.Symbol = to; return s })
 	r.Sinks = canonKeys(r.Sinks, sym, func(s Sink, to string) Sink { s.Symbol = to; return s })
 	r.Sanitizers = canonKeys(r.Sanitizers, sym, func(s Sanitizer, to string) Sanitizer { s.Symbol = to; return s })
