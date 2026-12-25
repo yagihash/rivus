@@ -46,6 +46,12 @@ type Box[T any] struct{}
 
 func (b *Box[T]) Load() *T { return nil }
 
+type Pair[K comparable, V any] struct{}
+
+func (p Pair[K, V]) Get(k K) V { var v V; return v }
+
+type Store[T any] interface{ Put(v T) error }
+
 func Run(name string, args ...string) error { return nil }
 func Map[S ~[]E, E comparable, R any](s S, f func(E) R) []R { return nil }
 func Sum[N ~int | ~int64](n ...N) N { return 0 }
@@ -122,6 +128,34 @@ func TestCheck(t *testing.T) {
 		{"constraint without the tilde", "example.com/lib.Long", "func[T int](T)", Mismatch},
 		{"generic receiver", "(*example.com/lib.Box[T]).Load", "func() *T", Match},
 		{"generic receiver, type", "(*example.com/lib.Box[T]).Load", "func() T", Mismatch},
+
+		{"type argument", "(*example.com/lib.Box[string]).Load", "func() *string", Match},
+		{"type argument, another type", "(*example.com/lib.Box[string]).Load", "func() *int", Mismatch},
+		{"type argument count", "(*example.com/lib.Box[string,int]).Load", "func() *string", Mismatch},
+		{"type argument, name only", "(*example.com/lib.Box[string]).Load", "", Match},
+		{"type argument count, name only", "(*example.com/lib.Box[string,int]).Load", "", NotFound},
+		{"empty type arguments", "(*example.com/lib.Box[]).Load", "func() *string", Mismatch},
+		{"empty type arguments of a function that has none", "example.com/lib.Run[]", "func(string, ...string) error", Mismatch},
+		{"empty type arguments of a function that has none, name only", "example.com/lib.Run[]", "", NotFound},
+		{"type argument the program does not have", "(*example.com/lib.Box[example.com/other.T]).Load", "func() *example.com/other.T", Mismatch},
+		{"named in the value", "(*example.com/lib.Box[x int]).Load", "func() *int", Mismatch},
+		{"type argument of a dependency", "(*example.com/lib.Box[example.com/dep/v2.Request]).Load", "func() *example.com/dep/v2.Request", Match},
+		{"alias as type argument", "(*example.com/lib.Box[example.com/lib.Request]).Load", "func() *example.com/dep/v2.Request", Match},
+		{"composite type argument", "(*example.com/lib.Box[map[string][]*example.com/c++/plus.A]).Load", "func() *map[string][]*example.com/c++/plus.A", Match},
+		{"func type argument", "(*example.com/lib.Box[func(int, ...string) (byte, error)]).Load", "func() *func(int, ...string) (uint8, error)", Match},
+		{"chan, array and empty types", "(*example.com/lib.Box[<-chan [2]struct{}]).Load", "func() *<-chan [2]struct{}", Match},
+		{"nested generic argument", "(*example.com/lib.Box[example.com/lib.Box[interface {}]]).Load", "func() *example.com/lib.Box[any]", Match},
+		{"struct type argument is not read", "(*example.com/lib.Box[struct{ A int }]).Load", "func() *struct{ A int }", Mismatch},
+		{"two type arguments", "(example.com/lib.Pair[string,int]).Get", "func(string) int", Match},
+		{"two type arguments, swapped", "(example.com/lib.Pair[string,int]).Get", "func(int) string", Mismatch},
+		{"constraint not satisfied", "(example.com/lib.Pair[[]int,int]).Get", "func([]int) int", Mismatch},
+		{"type argument of an interface", "(example.com/lib.Store[int]).Put", "func(int) error", Match},
+		{"type argument of an interface, another type", "(example.com/lib.Store[int]).Put", "func(string) error", Mismatch},
+		{"type argument of a function", "example.com/lib.Sum[int]", "func(...int) int", Match},
+		{"type argument of a function, another type", "example.com/lib.Sum[int]", "func(...int64) int64", Mismatch},
+		{"type argument of a function that has none", "example.com/lib.Run[int]", "func(string, ...string) error", Mismatch},
+		{"unclosed bracket", "example.com/lib.Sum[int", "", NotFound},
+		{"type arguments of no function", "(*example.com/lib.Box[string]).Store", "func()", NotFound},
 
 		{"pointer receiver, alias", do, "func(*example.com/lib.Request, ...example.com/dep/v2.Option) (int, error)", Match},
 		{"pointer receiver, aliased type", do, "func(*example.com/dep/v2.Request, ...example.com/dep/v2.Option) (int, error)", Match},

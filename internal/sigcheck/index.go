@@ -58,8 +58,8 @@ func NewIndex(roots []*types.Package) *Index {
 // Check holds the signature that a row writes for symbol (a go/types FullName) against the program. An empty
 // signature asks only for the name. One that does not read as a type matches nothing.
 func (ix *Index) Check(symbol, signature string) Result {
-	fns := ix.functions(symbol)
-	if len(fns) == 0 {
+	sigs, declared := ix.functions(symbol)
+	if !declared || signature == "" && len(sigs) == 0 {
 		return NotFound
 	}
 	if signature == "" {
@@ -69,29 +69,36 @@ func (ix *Index) Check(symbol, signature string) Result {
 	if err != nil {
 		return Mismatch
 	}
-	for _, f := range fns {
-		if s.matches(f.Signature()) {
+	for _, sig := range sigs {
+		if s.matches(sig) {
 			return Match
 		}
 	}
 	return Mismatch
 }
 
-// functions gives the functions whose FullName is symbol: `path.Name`, `(path.T).Name` or `(*path.T).Name`. A method of a
-// generic type is also found without the type parameters of its receiver.
-func (ix *Index) functions(symbol string) []*types.Func {
-	owner, typ, name := symbol, "", ""
+// functions gives the types of the functions that symbol names: `path.Name`, `(path.T).Name` or `(*path.T).Name`, the
+// FullName of go/types. A method of a generic type is also found without the type parameters of its receiver. Type
+// arguments (`path.Name[int]`, `(*path.T[string]).Name`) are put in the declaration. declared is true when the program
+// declares the function; there is no type then if the arguments cannot be put in it.
+func (ix *Index) functions(symbol string) (sigs []*types.Signature, declared bool) {
+	owner, typ, name, list := symbol, "", "", ""
 	if rest, ok := strings.CutPrefix(symbol, "("); ok {
 		at := strings.LastIndex(rest, ").")
 		if at < 0 {
-			return nil
+			return nil, false
 		}
 		owner, name = strings.TrimPrefix(rest[:at], "*"), rest[at+2:]
-		owner, _, _ = strings.Cut(owner, "[") // the type parameters of a generic type
+	}
+	owner, list, generic := strings.Cut(owner, "[")
+	if generic {
+		if list, generic = strings.CutSuffix(list, "]"); !generic {
+			return nil, false
+		}
 	}
 	at := strings.LastIndex(owner, ".")
 	if at < 0 {
-		return nil
+		return nil, false
 	}
 	path, last := owner[:at], owner[at+1:]
 	if name == "" {
@@ -99,28 +106,61 @@ func (ix *Index) functions(symbol string) []*types.Func {
 	} else {
 		typ = last
 	}
-	var out []*types.Func
 	for _, p := range ix.packages[path] {
-		var obj types.Object
-		if typ == "" {
-			obj = p.Scope().Lookup(name)
-		} else if tn, ok := p.Scope().Lookup(typ).(*types.TypeName); ok {
-			t := tn.Type()
-			if !types.IsInterface(t) {
-				t = types.NewPointer(t)
-			}
-			obj, _, _ = types.LookupFieldOrMethod(t, false, p, name)
+		f, t := lookup(p, typ, name, nil)
+		if f == nil {
+			continue
 		}
 		// the FullName tells the receivers apart, and leaves out a method that another type declares
-		if f, ok := obj.(*types.Func); ok && (f.FullName() == symbol || bareReceiver(f.FullName()) == symbol) {
-			out = append(out, f)
+		switch full := f.FullName(); {
+		case full == symbol || bareReceiver(full) == symbol:
+			sigs, declared = append(sigs, f.Signature()), true
+		case generic && bareReceiver(full) == bareReceiver(symbol):
+			declared = true
+			targs, ok := ix.typeArgs(list)
+			if !ok {
+				continue
+			}
+			if typ == "" {
+				if sig, ok := instantiate(f.Signature(), targs); ok {
+					sigs = append(sigs, sig.(*types.Signature))
+				}
+			} else if inst, ok := instantiate(t, targs); ok {
+				if m, _ := lookup(p, typ, name, inst); m != nil {
+					sigs = append(sigs, m.Signature())
+				}
+			}
 		}
 	}
-	return out
+	return sigs, declared
 }
 
-// bareReceiver is the FullName of a method without the type parameters of its receiver: `(*path.T).Name` for
-// `(*path.T[V]).Name`. A name without them is given as it is.
+// lookup finds the function name of the package, or the method name of its type typ, and gives that type too. An instance
+// of the type, when given, is looked in instead.
+func lookup(p *types.Package, typ, name string, instance types.Type) (*types.Func, types.Type) {
+	if typ == "" {
+		f, _ := p.Scope().Lookup(name).(*types.Func)
+		return f, nil
+	}
+	tn, ok := p.Scope().Lookup(typ).(*types.TypeName)
+	if !ok {
+		return nil, nil
+	}
+	t := tn.Type()
+	if instance != nil {
+		t = instance
+	}
+	recv := t
+	if !types.IsInterface(recv) {
+		recv = types.NewPointer(recv)
+	}
+	obj, _, _ := types.LookupFieldOrMethod(recv, false, p, name)
+	f, _ := obj.(*types.Func)
+	return f, t
+}
+
+// bareReceiver is a FullName without its type parameters or arguments: `(*path.T).Name` for `(*path.T[V]).Name`. A name
+// without them is given as it is.
 func bareReceiver(name string) string {
 	from, to := strings.Index(name, "["), strings.LastIndex(name, "]")
 	if from < 0 || to < from {
