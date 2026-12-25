@@ -22,6 +22,7 @@ import 'irjson.dart';
 import 'lower.dart';
 import 'names.dart';
 import 'program.dart';
+import 'signature.dart';
 import 'stats.dart';
 
 /// A --read-dep that cannot be followed: the run stops.
@@ -38,6 +39,8 @@ Future<void> extract(String root, StringSink sink,
     List<String> allowDepsUnder = const [],
     List<String> bodyReplaced = const [],
     List<String> bodyRowed = const [],
+    List<(String, String)> rowSignatures = const [],
+    void Function(String symbol, String signature)? onMismatch,
     List<String> depDirs = const [],
     bool ownPackagesOnly = false,
     List<String> readDeps = const [],
@@ -335,11 +338,19 @@ Future<void> extract(String root, StringSink sink,
     out.type(id, prog.types[id]!.toList()..sort(), prog.typeFields[id] ?? const []);
   }
   // the libraries that were read: their files, and the ones of the packages that are not read (--body-replaced)
-  writeExportAliases(out, [
+  final libs = <LibraryElement>[
     for (final u in units)
       if (u.unit.declaredFragment?.element case final lib?) lib,
     ...replacedLibs,
-  ]);
+  ];
+  writeExportAliases(out, libs);
+  // --row-signature: the rows that are for another signature than the one the program has are said to the core
+  if (rowSignatures.isNotEmpty) {
+    final index = SignatureIndex(libs);
+    for (final (symbol, signature) in rowSignatures) {
+      if (index.check(symbol, signature) == SignatureCheck.mismatch) onMismatch?.call(symbol, signature);
+    }
+  }
   prog.funcTypes.write(out);
   prog.texts.write(out);
   await byteStore?.flush(); // the cache is written in the background: the process must not end before

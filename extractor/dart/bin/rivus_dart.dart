@@ -1,6 +1,8 @@
-// rivus_dart [--no-deps] [--own-packages-only [--read-dep PACKAGE]...] [--include-tests] [--allow-deps-under DIR]... [--dep-dir DIR]... [--body-replaced PACKAGE]... [--body-rowed PACKAGE]... [directory]: writes the neutral IR of the Dart code under the
+// rivus_dart [--no-deps] [--own-packages-only [--read-dep PACKAGE]...] [--include-tests] [--allow-deps-under DIR]... [--dep-dir DIR]... [--body-replaced PACKAGE]... [--body-rowed PACKAGE]... [--row-signature SYMBOL SIGNATURE]... [directory]: writes the neutral IR of the Dart code under the
 // directory (the current one by default) to the standard output, as JSON
 // Lines (--no-deps leaves out the dependencies).
+// A --row-signature that the program's function does not have is said on the standard error, one line each.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:rivus_dart/extract.dart';
@@ -20,6 +22,8 @@ Future<void> main(List<String> args) async {
   // --body-rowed PACKAGE (repeatable): package:name whose functions the caller's rows may stand for: it is read, and a
   // function without a body that can be read stays without one
   final rowed = <String>[];
+  // --row-signature SYMBOL SIGNATURE (repeatable): the function type that a row of the caller writes for a symbol
+  final rowSignatures = <(String, String)>[];
   // --own-packages-only: the dependencies are not read; --read-dep PACKAGE (repeatable): package:name, read all the same
   final ownOnly = args.contains('--own-packages-only');
   final readDeps = <String>[];
@@ -30,12 +34,18 @@ Future<void> main(List<String> args) async {
   // both stop with the status 2 (the usage), not read as the directory to analyse.
   Never usage(String why) {
     stderr.writeln('rivus_dart: $why');
-    stderr.writeln('usage: rivus_dart [--no-deps] [--own-packages-only [--read-dep PACKAGE]...] [--include-tests] [--allow-deps-under DIR]... [--dep-dir DIR]... [--body-replaced PACKAGE]... [--body-rowed PACKAGE]... [directory]');
+    stderr.writeln('usage: rivus_dart [--no-deps] [--own-packages-only [--read-dep PACKAGE]...] [--include-tests] [--allow-deps-under DIR]... [--dep-dir DIR]... [--body-replaced PACKAGE]... [--body-rowed PACKAGE]... [--row-signature SYMBOL SIGNATURE]... [directory]');
     exit(2);
   }
 
   for (var i = 0; i < args.length; i++) {
     if (args[i] == '--no-deps' || args[i] == '--include-tests' || args[i] == '--own-packages-only') continue;
+    if (args[i] == '--row-signature') {
+      if (i + 2 >= args.length) usage('${args[i]} needs two values');
+      rowSignatures.add((args[i + 1], args[i + 2]));
+      i += 2;
+      continue;
+    }
     if (args[i] == '--allow-deps-under' || args[i] == '--dep-dir' || args[i] == '--body-replaced' || args[i] == '--body-rowed' || args[i] == '--read-dep') {
       if (i + 1 >= args.length) usage('${args[i]} needs a value');
       final v = args[++i];
@@ -60,7 +70,7 @@ Future<void> main(List<String> args) async {
   final sink = _Stdout();
   final stats = ExtractStats();
   try {
-    await extract(root, sink, deps: deps, includeTests: includeTests, allowDepsUnder: allow, bodyReplaced: replaced, bodyRowed: rowed, ownPackagesOnly: ownOnly, readDeps: readDeps, depDirs: depDirs, drain: sink.drain, stats: stats, written: () => sink.written, failIn: Platform.environment['RIVUS_DART_FAIL_IN'], cacheDir: Platform.environment['RIVUS_DART_CACHE_DIR']); // RIVUS_DART_FAIL_IN: for the tests only (a function that fails)
+    await extract(root, sink, deps: deps, includeTests: includeTests, allowDepsUnder: allow, bodyReplaced: replaced, bodyRowed: rowed, rowSignatures: rowSignatures, onMismatch: (symbol, signature) => stderr.writeln('rivus-row-mismatch: ${jsonEncode({'symbol': symbol, 'signature': signature})}'), ownPackagesOnly: ownOnly, readDeps: readDeps, depDirs: depDirs, drain: sink.drain, stats: stats, written: () => sink.written, failIn: Platform.environment['RIVUS_DART_FAIL_IN'], cacheDir: Platform.environment['RIVUS_DART_CACHE_DIR']); // RIVUS_DART_FAIL_IN: for the tests only (a function that fails)
   } on ReadDepError catch (e) {
     stderr.writeln('rivus_dart: --read-dep ${e.message}');
     exit(2);

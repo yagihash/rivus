@@ -155,3 +155,7 @@ file_content]`, so that the label a sanitizer adds does not make it fire.
   lowered as any dependency, and rivus leaves out the functions that have a row afterwards. One difference: an external
   constructor, which has no body to read, is not written, so a call of it stays a call into a library. `rivus analyze`
   passes it only with an internal option that no flag sets.
+- `--row-signature <symbol> <signature>` (repeatable): the function type that a row writes for a symbol
+  (`lib/signature.dart`). A function that the program has with another type is said on the standard error, one line
+  `rivus-row-mismatch: {"symbol":…,"signature":…}` each, and rivus does not use that row. The same internal option
+  passes it.

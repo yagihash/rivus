@@ -37,11 +37,15 @@ propagators:
     flows: [{from: arg0, to: result}]
   - symbol: package:tele/tele.dart#fixed
     flows: [{from: arg0, to: result}]
+  - symbol: package:tele/tele.dart#moved
+    flows: [{from: arg0, to: result}]
 `
 
 // Each function of the library drops what it is given, unless its name or comment says otherwise: a finding through one
 // says that it was assumed to pass it, and its body was not read.
-const dartUnmodeledLib = `String tagged(String s) => '';
+const dartUnmodeledLib = `export 'src/moved.dart';
+
+String tagged(String s) => '';
 String bare(String s) => '';
 String fixed(String s) => '';
 
@@ -101,6 +105,8 @@ func writeDartUnmodeledProject(t *testing.T, body string) (dir, cache string) {
 	writeTree(t, root, map[string]string{
 		"pubcache/hosted/pub.dev/tele-1.2.0/pubspec.yaml":  "name: tele\nversion: 1.2.0\nenvironment:\n  sdk: ^3.10.0\n",
 		"pubcache/hosted/pub.dev/tele-1.2.0/lib/tele.dart": dartUnmodeledLib,
+		// declared here, named by the rows as the library exports it
+		"pubcache/hosted/pub.dev/tele-1.2.0/lib/src/moved.dart": "String moved(String s) => '';\n",
 		"app/pubspec.yaml": "name: app\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\ndependencies:\n  tele: ^1.0.0\n",
 		"app/pubspec.lock": "packages:\n  tele:\n    dependency: \"direct main\"\n    source: hosted\n    version: \"1.2.0\"\n",
 		"app/.dart_tool/package_config.json": `{"configVersion":2,"packages":[{"name":"tele","rootUri":"file://` + filepath.ToSlash(dep) +
@@ -269,5 +275,75 @@ func TestReadUnmodeledDartLeftOut(t *testing.T) {
 		}) {
 			t.Errorf("%s: no note says that bare is assumed: %+v", name, rep.Uncertainties)
 		}
+	}
+}
+
+// A row whose signature is not the function's is not used, so the body is read; one that names a function or a type to
+// read anyway has its body read although the row stands for it. Without the option neither changes anything.
+func TestReadUnmodeledDartSignaturesAndReadAnyway(t *testing.T) {
+	const tagged, moved = "package:tele/tele.dart#tagged", "package:tele/tele.dart#moved"
+	const shown, put, made = "package:tele/tele.dart#Box.shown", "package:tele/tele.dart#Box.put", "package:tele/tele.dart#Made.new"
+	const boxBody = "final b = Box()..put = q; sink(b.shown);"
+	for _, c := range []struct {
+		name          string
+		body          string
+		signature     map[string]string
+		anyway, types []string
+		// later puts the rows with a signature in a pack that is added after the code is read
+		later bool
+		// left is how many bodies the rows stand for
+		findings, left int
+	}{
+		{name: "signature of the version", body: "sink(tagged(q));", signature: map[string]string{tagged: "String Function(String)"}, findings: 1, left: 1},
+		{name: "another signature", body: "sink(tagged(q));", signature: map[string]string{tagged: "String Function(int)"}, findings: 0, left: 0},
+		{name: "signature that is no type", body: "sink(tagged(q));", signature: map[string]string{tagged: "not a type"}, findings: 0, left: 0},
+		{name: "another signature, by the exported name", body: "sink(moved(q));", signature: map[string]string{moved: "String Function(int)"}, findings: 0, left: 0},
+		{name: "signature of the version, by the exported name", body: "sink(moved(q));", signature: map[string]string{moved: "String Function(String)"}, findings: 1, left: 1},
+		{name: "getter with another signature", body: boxBody, signature: map[string]string{shown: "int Function()"}, findings: 0, left: 1},
+		{name: "getter and setter with their signatures", body: boxBody,
+			signature: map[string]string{shown: "String Function()", put: "void Function(String)"}, findings: 1, left: 2},
+		{name: "constructor with another signature", body: "sink(Made(q).v);", signature: map[string]string{made: "Made Function(int)"}, findings: 0, left: 0},
+		{name: "another signature in a pack added after the read", body: "sink(bare(q));",
+			signature: map[string]string{"package:tele/tele.dart#bare": "String Function(int)"}, later: true, findings: 0, left: 0},
+		{name: "signature of the version in a pack added after the read", body: "sink(bare(q));",
+			signature: map[string]string{"package:tele/tele.dart#bare": "String Function(String)"}, later: true, findings: 1, left: 1},
+		{name: "function read anyway", body: "sink(tagged(q));", anyway: []string{tagged}, findings: 1, left: 0},
+		{name: "type read anyway", body: boxBody, types: []string{"package:tele/tele.dart#Box"}, findings: 1, left: 0},
+		{name: "external constructor of a type read anyway", body: "sink(Far(q));", types: []string{"package:tele/tele.dart#Far"}, findings: 1, left: 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			packs := []string{dartUnmodeledPack}
+			if c.later {
+				rows := "ruleset: rivus/dart/tele-rows@1\npack:\n  name: tele-rows\n  lang: dart\n  dependencies: [tele]\n" +
+					"verified_versions:\n  - package: tele\n    versions: \">=1.0.0 <2.0.0\"\n    checked_with: 1.2.0\n    checked: 2026-01-01\npropagators:\n"
+				for sym := range c.signature {
+					rows += "  - symbol: " + sym + "\n    flows: [{from: arg0, to: result}]\n"
+				}
+				packs = append(packs, rows)
+			}
+			shipPacks(t, packs...)
+			all, err := loadShippedPacks()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range all {
+				for i := range p.RuleSet.Propagators {
+					p.RuleSet.Propagators[i].Signature = c.signature[p.RuleSet.Propagators[i].Symbol]
+				}
+				if p.RuleSet.BodyReplaced != nil {
+					p.RuleSet.ReadAnyway, p.RuleSet.ReadAnywayTypes = c.anyway, c.types
+				}
+			}
+			dir, cache := writeDartUnmodeledProject(t, c.body)
+			dartReadingEnv(t, cache)
+			rep := analyzeDartReading(t, dir, true)
+			if got, left := len(rep.Findings), bodiesLeftOut(rep); got != c.findings || left != c.left {
+				t.Errorf("with the option: %d findings and %d bodies left out, want %d and %d", got, left, c.findings, c.left)
+			}
+			// every row and every external function passes what it is given
+			if got := len(analyzeDartReading(t, dir, false).Findings); got != 1 {
+				t.Errorf("without the option: %d findings, want 1", got)
+			}
+		})
 	}
 }
