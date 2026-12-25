@@ -69,6 +69,16 @@ func TestRuleCancelledAndWrittenAgain(t *testing.T) {
 	}
 }
 
+// An `any_except` that the pair has is redundant; one that excepts other names is not.
+func TestRepeatedAnyExceptIsRedundant(t *testing.T) {
+	l := layered(t, withBaseRule("- cancel: sql\n- rule: sql\n  pairs: [{pair: own, value_from: {any_except: [store.read, cli.stdin]}, used_as: [{label: file.path}]}]\n"+
+		"- extend: sql\n  add: {to_pair: {own: {value_from: {any_except: [cli.stdin, store.read]}}}}\n"+
+		"- extend: sql\n  add: {to_pair: {own: {value_from: {any_except: [store.read]}}}}\n"), Options{})
+	if len(l.Redundant) != 1 || l.Redundant[0].Fact != "value_from any_except cli.stdin, store.read" {
+		t.Errorf("redundant = %+v", l.Redundant)
+	}
+}
+
 func TestExcludedRuleFile(t *testing.T) {
 	l := layered(t, withBaseRule("- extend: sql\n  add: {not_reported_when_checked: [html.escaped]}\n"), Options{Excluded: []string{"bundled-rules.yaml"}})
 	if len(l.Rules) != 0 || len(l.Unused) != 1 || l.Unused[0].Why != ExcludedByFlag {
