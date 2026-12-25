@@ -84,6 +84,7 @@ func (s *state) analyze() {
 			s.unboundCaptures()
 			s.unfilledReads()
 			s.lostWrites()
+			s.sayUnknownDests()
 			return
 		}
 	}
@@ -95,6 +96,7 @@ func (s *state) analyze() {
 	s.unboundCaptures()
 	s.unfilledReads()
 	s.lostWrites()
+	s.sayUnknownDests()
 }
 
 // seed gives every parameter its symbolic taint, and the real taint of
@@ -242,6 +244,7 @@ func (s *state) transfer(in *sg.Instr) {
 		field := in.IR.Field
 		s.fieldSources(in, base, field)
 		s.noteElemPtrStore(in)
+		s.noteUnknownStore(in)
 		s.storeAlias(in, suffix(s.writeLocs(in.Args[0]), field), in.Args[1], s.aliasSuffix(in.Args[0], field))
 
 	case ir.OpAddrOf:
@@ -289,6 +292,7 @@ func (s *state) transfer(in *sg.Instr) {
 		if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 			defer s.seqFor(in, true)() // a Dart collection that is written to, and a `yield` (seqmark.go)
 		}
+		s.noteUnknownStore(in)
 		base := s.writeLocs(in.Args[0])
 		if in.IR.Keyed {
 			for _, l := range base {
@@ -303,6 +307,7 @@ func (s *state) transfer(in *sg.Instr) {
 		s.store(in, dst, in.Args[2], "", nil)
 
 	case ir.OpStore:
+		s.noteUnknownStore(in)
 		s.storeAlias(in, s.writeLocs(in.Args[0]), in.Args[1], s.writeAlias(in.Args[0]))
 	case ir.OpGlobalStore:
 		s.store(in, s.locs(s.eng.prog.Global(in.IR.Global)), in.Args[0], "", nil)

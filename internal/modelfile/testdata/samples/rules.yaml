@@ -1,0 +1,18 @@
+rule_set: rivus/default
+rules:
+  - rule: sql_injection
+    pairs:
+      - pair: input
+        value_from: {any_except: [file.content]}
+        used_as: [{label: sql.statement}]
+      - pair: file_content
+        value_from: [{label: file.content}]
+        used_as:          # a place can be named by its function too
+          - {function: "package:googleapis/bigquery/v2.dart#JobsResource.query", at: arg0.query}
+    not_reported_when_checked: [converted.number]
+  - rule: xss
+    pairs:
+      - pair: input
+        value_from: [{label: "http.*"}, {label: "rpc.*"}, {label: "cli.*"}, {label: "vcs.*"}, {label: archive.entry_name}, {label: validation.target}]
+        used_as: [{label: "html.*"}]
+    not_reported_when_checked: [converted.number]

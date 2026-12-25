@@ -22,15 +22,20 @@ type limit struct {
 
 // constants are the limits that have a name.
 var constants = []limit{
+	// internal/runlimit
+	{file: "internal/runlimit/runlimit.go", name: "Grace", value: "30 * time.Second", class: 'b',
+		past:  "after a limit of the run that was already reached, the flows not yet made into findings, or the findings not yet written, are left out",
+		note:  "depth_limit: \"were not made into findings\" or \"were not written into\"",
+		tests: []string{"internal/taint/late_build_test.go:TestFindingsOfAStoppedRunAreBuiltForAGraceOnly", "internal/runlimit/runlimit_test.go:TestGate"}},
+	{file: "internal/runlimit/runlimit.go", name: "WriteMemoryGrace", value: "10 * time.Second", class: 'b',
+		past:  "after -stop-memory was already reached, the findings not yet written into the graph file or the report are left out",
+		note:  "depth_limit: \"were not written into\"",
+		tests: []string{"cmd/rivus/late_write_test.go:TestWritingAfterTheMemoryLineHasAShorterGrace"}},
 	// internal/taint
-	{file: "internal/taint/engine_build.go", name: "lateBuildGrace", value: "30 * time.Second", class: 'b',
-		past:  "after a limit that the analysis reached, the flows not yet made into findings are left out",
-		note:  "depth_limit: \"were not made into findings\"",
-		tests: []string{"internal/taint/late_build_test.go:TestFindingsOfAStoppedRunAreBuiltForAGraceOnly"}},
-	{file: "internal/taint/aliassum.go", name: "maxAliasOuts", value: "32", class: 'c',
+	{file: "internal/taint/aliassum.go", name: "maxAliasOuts", value: "32", class: 'b',
 		past:  "the last entries of what a function makes reachable from what are dropped (outputs and global roots go first)",
-		why:   "pick(i) returns &g00 ... &g32 (33 package variables) by a switch; pick(i).v = r.FormValue(\"x\"), then a sink on each gNN.v: 32 findings, none for g32, and no note",
-		tests: []string{"internal/taint/aliasbound_test.go:TestBoundAliasesCutsTheLastEntries"}},
+		note:  "depth_limit: \"alias_limit:\"",
+		tests: []string{"cmd/rivus/limitpointers_test.go:TestLimitNoteAliases", "internal/taint/aliasbound_test.go:TestBoundAliasesCutsTheLastEntries"}},
 	{file: "internal/taint/bodyreplaced.go", name: "maxImplMethods", value: "8", class: 'b',
 		past:  "no method of a type of the project given to a package that is not read is followed; a method with a value receiver counts twice (its pointer wrapper), so 4 of those",
 		note:  "unresolved_callee: \"the methods that it may call on it are not followed\"",
@@ -124,9 +129,10 @@ var constants = []limit{
 	{file: "internal/taint/provenance.go", name: "maxProvResults", value: "20", class: 'd',
 		past: "only this many places are told",
 		why:  "only the provenance that a note shows (provenance.go)"},
-	{file: "internal/taint/ptrcut.go", name: "maxPtrCutHops", value: "3", class: 'c',
-		past: "a path cut at depth k is not followed through more pointers that hold what is below the cut",
-		why:  "with -k 4: func set(ws []*S, m string) { ws[0].f6.f5.f4.f3.f2.f1.last = m } and a sink on a read of that field: no finding, and only path_limit (which says never fewer flows)"},
+	{file: "internal/taint/ptrcut.go", name: "maxPtrCutHops", value: "3", class: 'b',
+		past:  "a path cut at depth k is not followed through more pointers that hold what is below the cut",
+		note:  "depth_limit: \"ptr_cut_limit:\"",
+		tests: []string{"cmd/rivus/limitpointers_test.go:TestLimitNoteWriteBelowACut"}},
 	{file: "internal/taint/result.go", name: "maxPathSteps", value: "200", class: 'd',
 		past: "the steps of a longer path are not shown (path_steps_omitted), and fewer of its guards are read",
 		why:  "the finding is kept (result.go); fewer guards exclude less (guards.go)"},
@@ -238,7 +244,7 @@ var constants = []limit{
 // options are the limits that are fields of taint.Options; value is the default, as fmt prints it.
 var options = []limit{
 	{name: "K", value: "3", class: 'b', past: "a path is cut at this depth",
-		note:  "path_limit / depth_limit; it says \"never fewer\" flows, which a path through pointers can break (maxPtrCutHops)",
+		note:  "path_limit / depth_limit; it says that a path through pointers can lose flows (maxPtrCutHops)",
 		tests: []string{"internal/taint/elemtrunc_table_test.go:TestElemTruncTable"}},
 	{name: "DepK", value: "2", class: 'b', past: "a path is cut at this depth in the functions of the dependencies",
 		note:  "path_limit / depth_limit",
@@ -300,9 +306,22 @@ var bounds = []limit{
 	{file: "internal/sites/headerset.go", name: "keyDepth: depth", value: "8", class: 'a',
 		past: "a key is not told to be constant",
 		why:  "not constant keeps the sink (headerset.go)"},
-	{file: "internal/taint/aliassum.go", name: "capCutMirror: entries", value: "64", class: 'a',
-		past: "no more mirrored entries are made for a cut path",
-		why:  "the cut path itself stays and stands for what is below (aliassum.go)"},
+	{file: "internal/taint/aliassum.go", name: "capCutMirror: entries", value: "64", class: 'c',
+		past: "the objects that are only reached by expanding the captured objects past the 64th are not written (Dart)",
+		why:  "read from the code, not reproduced: closures held below a cut path that captured more than 64 objects, one past the 64th holding by pointer the object that is read"},
+	{file: "internal/taint/ptrcells.go", name: "mirror: cells", value: "64", class: 'b',
+		past:  "where a write through pointers also lands is not followed further",
+		note:  "depth_limit: \"mirror_limit:\"",
+		tests: []string{"cmd/rivus/limitpointers_test.go:TestLimitNoteMirroredCells"}},
+	{file: "internal/taint/callscovered.go", name: "containersStay: depth", value: "16", class: 'a',
+		past: "a container is taken to leave the function",
+		why:  "a container that leaves is not narrowed (callscovered.go)"},
+	{file: "internal/taint/cellorder.go", name: "maxOrderBlocks", value: "4096", class: 'a',
+		past: "the order of the writes and reads of a cell is not looked at",
+		why:  "every order is kept (cellorder.go)"},
+	{file: "internal/taint/heldelem.go", name: "reachContainers: depth", value: "4", class: 'c',
+		past: "the pointers held in a container further than that are not held by what is made of it (Rust)",
+		why:  "read from the code, not reproduced: a Vec of structs with a reference field, behind more than four boxes or references, and a Vec made from it; a write through the field of an element of the new one"},
 	{file: "internal/taint/guards.go", name: "condParams and evalValue: depth", value: "10, 8", class: 'a',
 		past: "a condition is not evaluated",
 		why:  "a condition that is not evaluated excludes nothing (guards.go)"},
@@ -362,6 +381,7 @@ var bounds = []limit{
 
 // notLimits are the constants that the test finds which bound nothing that a flow goes through, with the reason.
 var notLimits = map[string]string{
+	"internal/taint/capdropped.go:maxDepCandidates":       "how far the note on a dropped capture is passed up inside a dependency: no flow is cut by it",
 	"internal/taint/capcut.go:uncutFew":                   "the size at which a set turns from a list into a map",
 	"internal/taint/summary_expand.go:elemSeenList":       "the size at which a set turns from a list into a map",
 	"internal/taint/summary_expand.go:elemSeenKeep":       "the largest map that is kept for reuse",
@@ -377,4 +397,4 @@ var notLimits = map[string]string{
 
 // notLimitOptions are the fields of taint.Options that bound nothing that a flow goes through.
 var notLimitOptions = []string{"KGiven", "TimeUp", "AfterFunc", "AfterFinding", "Workers", "NumericTaint", "CharTaint", "PassStats", "TraceElement",
-	"PassStatsTop", "PassStatsSort", "FlowStops", "SlowFunc", "SlowThreshold"}
+	"PassStatsTop", "PassStatsSort", "FlowStops", "SlowFunc", "SlowThreshold", "TrackUnread"}

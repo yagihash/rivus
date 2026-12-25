@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"iter"
 	"slices"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -22,6 +23,37 @@ import (
 type unfilledRead struct {
 	site string
 	cell Loc
+}
+
+// unfilledList is the reads kept, each once, in the order they were first kept. It can hold tens of thousands, so add looks a
+// read up in the set, never in the list. all is how the list is read: it counts the entries it gives out in looked, so that a
+// search of the list shows as a count that grows with the square of the reads, which a test sees without a clock.
+type unfilledList struct {
+	list   []unfilledRead
+	seen   map[unfilledRead]bool // the reads that list holds
+	looked int
+}
+
+func (u *unfilledList) add(p unfilledRead) {
+	if u.seen[p] {
+		return
+	}
+	if u.seen == nil {
+		u.seen = map[unfilledRead]bool{}
+	}
+	u.seen[p] = true
+	u.list = append(u.list, p)
+}
+
+func (u *unfilledList) all() iter.Seq[unfilledRead] {
+	return func(yield func(unfilledRead) bool) {
+		for _, p := range u.list {
+			u.looked++
+			if !yield(p) {
+				return
+			}
+		}
+	}
 }
 
 // pendUnfilled keeps the cells of an object made in this function that the sink reach sr of a callee reads below the object.
@@ -55,14 +87,7 @@ func (s *state) pendUnfilled(sr *SinkReach, argv []*sg.Value) {
 		default:
 			continue
 		}
-		p := unfilledRead{sr.Site, cell}
-		if !s.unfilledSeen[p] {
-			if s.unfilledSeen == nil {
-				s.unfilledSeen = map[unfilledRead]bool{}
-			}
-			s.unfilledSeen[p] = true
-			s.unfilled = append(s.unfilled, p)
-		}
+		s.unfilled.add(unfilledRead{sr.Site, cell})
 	}
 }
 
@@ -128,12 +153,12 @@ func (s *state) handedOut() map[Root]bool {
 
 // unfilledReads says the reads that pendUnfilled kept and that nothing filled, once the cells are final.
 func (s *state) unfilledReads() {
-	if s.inDep() || len(s.unfilled) == 0 {
-		s.unfilled, s.unfilledSeen = nil, nil
+	if s.inDep() || len(s.unfilled.list) == 0 {
+		s.unfilled = unfilledList{}
 		return
 	}
 	out := s.handedOut()
-	for _, p := range s.unfilled {
+	for p := range s.unfilled.all() {
 		if !out[p.cell.Root] || len(s.collect(p.cell)) > 0 {
 			continue
 		}
@@ -150,5 +175,5 @@ func (s *state) unfilledReads() {
 		u.pos = site.Pos()
 		s.uncertain = append(s.uncertain, u)
 	}
-	s.unfilled, s.unfilledSeen = nil, nil
+	s.unfilled = unfilledList{}
 }

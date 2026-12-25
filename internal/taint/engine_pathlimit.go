@@ -6,7 +6,7 @@ import (
 
 // pathLimitRecords are the records of the functions whose cells are coarser than the code, each with the list of its
 // functions. A function whose merge dropped the part of a captured value is in the second record only: what it can
-// lose is said there, so the first can say that there are never fewer flows.
+// lose is said there. The first says that a cut can lose flows too (ptrcut.go).
 func (e *Engine) pathLimitRecords() []*Uncertainty {
 	var coarser, lossy []string
 	for fn := range e.coarsened {
@@ -29,7 +29,7 @@ func (e *Engine) pathLimitRecords() []*Uncertainty {
 		out = append(out, u)
 	}
 	add(coarser, " functions the access paths were cut "+depth+
-		", or the cells of a parameter were merged into the whole of it: what is told apart in the code is not told apart here (more flows than there are, never fewer)")
+		", or the cells of a parameter were merged into the whole of it: what is told apart in the code is not told apart here. This mostly adds flows, but it can also lose some (a value written below a cut through several pointers is not followed): it does not say that no flow is missing")
 	add(lossy, " functions the cells of a parameter were merged into the whole of it, the parts of captured values with them, "+
 		"and the whole does not carry what a function value captured: flows of captured values can be lost here (not only added). "+
 		"Access paths may have been cut in these functions too, "+depth)

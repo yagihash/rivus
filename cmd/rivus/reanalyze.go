@@ -17,6 +17,9 @@ type internalLimits struct {
 	depFuncTimeout time.Duration // RIVUS_INTERNAL_DEP_FUNC_TIMEOUT: -func-timeout of the functions of dependencies only (0: none)
 	stopAfter      int           // RIVUS_INTERNAL_STOP_AFTER_FUNCS: the limit of the whole run is reached after this many analyses (0: none)
 	stopAfterBuilt int           // RIVUS_INTERNAL_STOP_AFTER_FINDINGS: the same after this many findings are built (0: none)
+	// RIVUS_INTERNAL_STOP_AFTER_STORED and _WRITTEN: the same after this many findings are written into the graph file and
+	// into the JSON (0: none)
+	stopAfterStored, stopAfterWritten int
 }
 
 // readInternalLimits reads them, once for a run. A value that is not one is ignored and said in one line on w.
@@ -48,6 +51,15 @@ func readInternalLimits(getenv func(string) string, w io.Writer) internalLimits 
 			l.stopAfterBuilt = n
 		} else {
 			fmt.Fprintf(w, "rivus: RIVUS_INTERNAL_STOP_AFTER_FINDINGS: %q is not a number of 0 or more; ignored\n", v)
+		}
+	}
+	for name, to := range map[string]*int{"RIVUS_INTERNAL_STOP_AFTER_STORED": &l.stopAfterStored, "RIVUS_INTERNAL_STOP_AFTER_WRITTEN": &l.stopAfterWritten} {
+		if v := getenv(name); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+				*to = n
+			} else {
+				fmt.Fprintf(w, "rivus: %s: %q is not a number of 0 or more; ignored\n", name, v)
+			}
 		}
 	}
 	return l
@@ -86,7 +98,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		if err != nil {
 			return nil, err
 		}
-		if prev != nil && rep != nil && rep.Stats.MemoryStopped && rep.Stats.MemoryStoppedStage != stageTaint {
+		if prev != nil && rep != nil && rep.Stats.MemoryStopped && rep.Stats.MemoryStoppedStage != stageTaint && rep.Stats.MemoryStoppedStage != stageWrite {
 			// -stop-memory stopped this analysis before it analysed anything: the one before stands, with what it found
 			prev.MarkMemoryStopped(rep.Stats.MemoryStoppedStage)
 			o.adopt(prevOpts, prev, earlier[:len(earlier)-1])

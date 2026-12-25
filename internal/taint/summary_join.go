@@ -165,6 +165,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 		}
 	}
 	sort.Ints(out.UnresolvedParams)
+	out.Unsure = unionSorted(old.Unsure, cur.Unsure)
 	funcCalls := map[int]bool{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, i := range sum.FuncCallParams {
@@ -194,7 +195,9 @@ func joinSummaries(old, cur *Summary) *Summary {
 			}
 		}
 	}
-	out.Aliases = boundAliases(out.Aliases)
+	var cut bool
+	out.Aliases, cut = boundAliases(out.Aliases)
+	out.AliasesCut = cut || old.AliasesCut || cur.AliasesCut
 	stopped := map[int]string{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, c := range sum.CharStopped {

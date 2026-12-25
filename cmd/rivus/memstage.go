@@ -19,6 +19,7 @@ const (
 	stageExtract = "extract" // the code is read into the IR: the extractors run, their IR is read; Go is loaded and lowered
 	stageLoad    = "load"    // the IR is made into the graph: preparation, function values, sites, graph
 	stageTaint   = "taint"   // the analysis
+	stageWrite   = "write"   // the findings are written into the graph file and the JSON
 )
 
 // stopStageEnv names a stage at whose start the limit of -stop-memory counts as reached: a stop at a chosen stage does not

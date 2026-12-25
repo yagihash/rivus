@@ -8,6 +8,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/yagihash/rivus/internal/runlimit"
 	"github.com/yagihash/rivus/internal/sg"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -38,7 +39,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 	aliasArgs, _ := rules.AliasArgs()
 	e := &Engine{
 		prog: p, texts: texts, sites: st, rules: rules, opts: opts,
-		lateGrace:       lateBuildGrace,
+		lateGrace:       runlimit.Grace,
 		summaries:       map[*sg.Func]*Summary{},
 		states:          map[*sg.Func]*state{},
 		degraded:        map[*sg.Func]uint8{},
@@ -47,6 +48,9 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		guardLimit:      map[*sg.Func]bool{},
 		coarsened:       map[*sg.Func]string{},
 		capMerged:       map[*sg.Func]bool{},
+		aliasCut:        map[*sg.Func]bool{},
+		mirrorCut:       map[*sg.Func]bool{},
+		ptrCut:          map[*sg.Func]bool{},
 		coarse:          map[*sg.Func]*coarseSCC{},
 		globals:         newGlobalStore(),
 		aliasArgs:       aliasArgs,
@@ -54,6 +58,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 
 		sharedFields: rules.SharedFields(),
 		namedParts:   writesNamedParts(rules),
+		table:        newRuleTable(rules, st),
 	}
 	if st != nil {
 		e.root = st.ProjectRoot
@@ -119,6 +124,7 @@ func (e *Engine) Run() *Result {
 		return out
 	}
 	sccs, callers := order(fns, callees)
+	e.called = calledByOthers(fns)
 	e.recursive = recursiveFuncs(sccs, callees)
 	e.usingResults = usingResults(e.recursive, callees)
 	levels := levelsOf(sccs, callees)
@@ -429,6 +435,9 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	sum.clip()
 	e.ropes.share(sum)
 	e.columns.share(sum)
+	if sum.AliasesCut {
+		e.noteAliasCut(fn)
+	}
 	if c := e.coarse[fn]; c != nil {
 		sum.Coarse = c
 	}

@@ -1,0 +1,20 @@
+# The facts that rivus knows of the standard library of Go.
+model: go-library-facts
+language: go
+facts:
+  - {type: "*os.File", keeps_writes: true}
+  - {type: "*bytes.Buffer", keeps_writes: true}
+  - {type: "*strings.Builder", keeps_writes: true}
+  - {function: fmt.Sprint, operand_methods_to: result}
+  - {function: fmt.Sprintln, operand_methods_to: result}
+  - {function: fmt.Sprintf, operand_methods_to: result}
+  - {function: fmt.Errorf, operand_methods_to: result}
+  - {function: fmt.Append, operand_methods_to: result}
+  - {function: fmt.Appendln, operand_methods_to: result}
+  - {function: fmt.Appendf, operand_methods_to: result}
+  - {function: fmt.Fprint, operand_methods_to: arg0.content}
+  - {function: fmt.Fprintln, operand_methods_to: arg0.content}
+  - {function: fmt.Fprintf, operand_methods_to: arg0.content}
+  - {function: errors.Unwrap, operand_methods_to: result, only_operand_methods: true}
+  - {package: fmt, recovers_panics: true}
+entries: []

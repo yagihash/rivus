@@ -36,6 +36,10 @@ type Options struct {
 	// Implementations lists the interface methods (rule symbols) whose
 	// implementations go into the stream.
 	Implementations []string
+	// Roots, when it is set (with All), says which functions the conversion starts from in place of the functions of the
+	// loaded packages: only they and what they can reach are converted. Which functions are of a dependency stays as it
+	// is, and so do the candidates of a call, which come from the call graph of the whole program.
+	Roots func(*ssa.Function) bool
 	// Emit, when it is set, is given each function as it is converted, and Extract does not keep it: the program it
 	// returns has no Funcs. The functions come in the order of the conversion, not sorted by ID (the caller that
 	// needs the order sorts what it keeps: irspill.Builder.SortByID).
@@ -109,7 +113,11 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 			continue
 		}
 		byID[id] = fn
-		if p.Own[fn] || !opts.All {
+		if opts.All && opts.Roots != nil {
+			if opts.Roots(fn) {
+				push(id, fn)
+			}
+		} else if p.Own[fn] || !opts.All {
 			push(id, fn)
 		}
 	}

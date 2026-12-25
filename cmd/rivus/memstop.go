@@ -19,6 +19,7 @@ import (
 //
 // The findings are built after the analysis (internal/taint/engine_build.go): the flag is looked at before each one, and what
 // was not built is told in a note. A run whose analysis the limit had already stopped builds them for a fixed time more.
+// Their writing, into the graph file and into the JSON, looks at it in the same way (latewrite.go, internal/runlimit).
 //
 // The check is the memory monitor's sample (runtime/metrics, no stop of the world; a few microseconds) every memSampleEvery and at the end of
 // each phase, and the engine looks at the flag of it before each function. So the run can go on for one sample, or for the function in

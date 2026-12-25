@@ -103,6 +103,8 @@ type state struct {
 	spec      *specCtx
 	// calledEnv is what the closure that is applied now captured (funcorigin.go)
 	calledEnv []*originSet
+	// unsure are the parameters whose data is passed to a call that is not read (Options.TrackUnread; Summary.Unsure)
+	unsure map[int]bool
 	// charStopped are the parameters whose data stopped here at a character read, and the function (Summary.CharStopped)
 	charStopped map[int]string
 	// numStopped are the parameters whose data stopped here at a number or a bool (a comparison, a parse, a length that a model
@@ -173,12 +175,14 @@ type state struct {
 	// lost: the writes of closure values that may have no variable to take them (lostwrite.go)
 	lost     []lostWrite
 	lostSeen map[lostWrite]bool
+	// unknownWrites are the writes whose destination is not told (unknowndest.go), one for each instruction of unknownDests
+	unknownWrites []unknownWrite
+	unknownDests  map[*sg.Instr]bool
 	// capTargets keeps the sorted objects of a closure until capAlias grows (capcells.go)
 	capAliasGen  int
 	capTargetsOf map[string]capTargetList
 	// unfilled: the sink reads of a callee that no cell of the caller could carry (unfilled.go)
-	unfilled     []unfilledRead
-	unfilledSeen map[unfilledRead]bool // the reads that unfilled holds
+	unfilled unfilledList
 	// unfilledLeft: the ones that nothing filled (said, and the reason to seed the results: resultseed.go); resultSeeds: what is seeded
 	unfilledLeft []unfilledRead
 	resultSeeds  []resultSeed

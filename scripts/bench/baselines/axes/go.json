@@ -38,7 +38,7 @@
     },
     "alias--held-global-list": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -56,7 +56,7 @@
     },
     "alias--held-static": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -155,7 +155,7 @@
     },
     "alias--ret-arg": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -164,7 +164,7 @@
     },
     "alias--ret-chain": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -173,7 +173,7 @@
     },
     "alias--ret-check": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -191,7 +191,7 @@
     },
     "alias--ret-other": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -1649,7 +1649,7 @@
     },
     "options--into-const": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -1658,7 +1658,7 @@
     },
     "options--into-other": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,

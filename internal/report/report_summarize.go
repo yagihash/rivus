@@ -49,10 +49,20 @@ type DispatchNarrowed struct {
 	After  int `json:"candidates_after"`
 }
 
+// CountFlows is the number of different flows among findings (taint.Finding.Flow).
+func CountFlows(findings []*taint.Finding) int {
+	flows := map[string]bool{}
+	for _, f := range findings {
+		flows[f.Flow] = true
+	}
+	return len(flows)
+}
+
 func summarize(r *Report) Summary {
 	s := Summary{Findings: len(r.Findings), OnFindings: map[string]int{},
 		Program:            Counts{ByKind: map[string]int{}, ByAttribution: map[string]int{}},
 		DispatchCandidates: map[string]int{}, TopSymbols: map[string][]SymbolCount{}}
+	s.Flows = CountFlows(r.Findings)
 	tally := map[string]map[string]int{}
 	count := func(group, symbol string) {
 		if tally[group] == nil {
@@ -157,10 +167,7 @@ func summarize(r *Report) Summary {
 		s.LoadDependentNote = loadDependentNote(&st)
 	}
 	s.Unread = unreadOf(r.LoadErrors)
-	if s.Program.Total > 0 {
-		s.RivusShare = float64(s.Program.ByAttribution[taint.AttributableRivus]) / float64(s.Program.Total)
-		s.DepthLimitShare = float64(s.Program.ByKind[taint.KindDepthLimit]) / float64(s.Program.Total)
-	}
+	s.setShares()
 	return s
 }
 
@@ -176,4 +183,12 @@ func loadDependentNote(st *taint.Stats) string {
 		return clock + "; " + memory
 	}
 	return "this result depends on the load of the machine: " + memory
+}
+
+// setShares sets the shares of the uncertainties of the program from their counts.
+func (s *Summary) setShares() {
+	if s.Program.Total > 0 {
+		s.RivusShare = float64(s.Program.ByAttribution[taint.AttributableRivus]) / float64(s.Program.Total)
+		s.DepthLimitShare = float64(s.Program.ByKind[taint.KindDepthLimit]) / float64(s.Program.Total)
+	}
 }

@@ -30,6 +30,9 @@ type Findings struct {
 	// Flags are the analysis flags that only the findings know (-categories and -skip-categories narrow what is reported, after the
 	// graph was written): they are added to meta.flags, so that a reader can tell a narrowed list from the whole one.
 	Flags map[string]string
+	// Next, when it is not nil, is asked before each finding with how many were added: false ends the findings there.
+	// It may then change Run and Uncertainties, which are added after them.
+	Next func(written int) bool `json:"-"`
 }
 
 // Run is what the report says of the run as a whole.
@@ -82,7 +85,12 @@ func WriteFindings(path string, f *Findings) error {
 	if err := fw.load(); err != nil {
 		return err
 	}
+	written := 0
 	for i, fd := range f.Findings {
+		if f.Next != nil && !f.Next(written) {
+			break
+		}
+		written++
 		if err := fw.finding(i, fd); err != nil {
 			return err
 		}
@@ -99,7 +107,7 @@ func WriteFindings(path string, f *Findings) error {
 	if err := fw.run(&f.Run); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)`, MetaFindings, fmt.Sprint(len(f.Findings))); err != nil {
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)`, MetaFindings, fmt.Sprint(written)); err != nil {
 		return err
 	}
 	if err := addMetaFlags(tx, f.Flags); err != nil {
@@ -553,6 +561,7 @@ func (d *DB) readSites(fs []*taint.Finding) error {
 		if f.Sink, err = site(f.ID, f.Sink.ID); err != nil {
 			return err
 		}
+		f.Flow = taint.FlowID(f.Source, f.Sink) // made of the two places, so it is not stored
 	}
 	rows, err := d.db.Query(`SELECT finding_id, seq, site_id, path_steps, uncertainties, dispatch_widened, dispatch_candidates, reachability
 		FROM finding_other_sources ORDER BY finding_id, seq`)

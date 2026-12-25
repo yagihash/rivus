@@ -13,6 +13,9 @@ import (
 
 // Options tunes the analysis.
 type Options struct {
+	// TrackUnread records in each summary the parameters whose data is passed to a call that is not read
+	// (Summary.Unsure), for a caller that has to tell "there is no flow" from "the flow cannot be told".
+	TrackUnread bool
 	// K is the maximum access path depth.
 	K int
 	// KGiven: K was chosen by the user (-k). Without it a Dart function of the project cuts its paths one step deeper than
@@ -130,6 +133,11 @@ type Engine struct {
 	capBases sync.Map
 	// capFresh caches handsOnlyMade: freshKey -> bool
 	capFresh sync.Map
+	// madeResults caches returnsMade: freshKey -> bool
+	madeResults sync.Map
+	// shared is the result of sharedGlobals
+	sharedOnce sync.Once
+	shared     map[string]bool
 	// strongPlaces caches strongPlacesOf by function.
 	strongPlaces sync.Map // *sg.Func -> []strongPlace
 	// ctorKept caches ctorKeepsThis by function.
@@ -223,9 +231,12 @@ type Engine struct {
 	// returned are the closures of Go dependencies that carry what they captured (capreturned.go).
 	returnedOnce sync.Once
 	returned     *returnedCaps
-	// dropped are the parameters of the functions of the Go dependencies whose values a closure does not carry (capdropped.go)
+	// dropped are the parameters of the functions of the Go and Dart dependencies whose values a closure does not carry (capdropped.go)
 	droppedOnce sync.Once
 	dropped     map[string]uint64
+	// written are the parameters of the functions of the Go dependencies through which an escaping closure writes (capwritten.go)
+	writtenOnce sync.Once
+	written     map[string]uint64
 
 	// makers says where each closure is made (the function and the place): made once, when first asked.
 	makersOnce sync.Once
@@ -269,6 +280,8 @@ type Engine struct {
 	sharedFields map[string]map[string]bool
 	// namedParts: a flow of the rules writes a named part (partiface.go: writesNamedParts).
 	namedParts bool
+	// table says which values that reach which sink are a finding (ruletable.go). Read only.
+	table *ruleTable
 
 	// mu guards what the analyses of the functions of one level write together:
 	// the summaries, the states, the marks of the functions to analyse again,
@@ -315,6 +328,8 @@ type Engine struct {
 	// capMerged lists the functions among them where such a merge took in the part of a captured value, whose flows
 	// can be lost by it.
 	capMerged map[*sg.Func]bool
+	// aliasCut, mirrorCut and ptrCut are the functions where a limit left flows out (limitcuts.go).
+	aliasCut, mirrorCut, ptrCut map[*sg.Func]bool
 	// coarse are the dependency functions that are solved at depth 0 (coarse.go), coarseList the components they are in.
 	// Both are made before the run and not changed during it.
 	coarse     map[*sg.Func]*coarseSCC
@@ -333,7 +348,7 @@ type Engine struct {
 	funcOvershoot time.Duration
 	// deadline is when the whole run has to stop (zero: no limit).
 	deadline time.Time
-	// lateGrace is how long the findings are built for after a limit that the analysis already reached (lateBuildGrace).
+	// lateGrace is how long the findings are built for after a limit that the analysis already reached (runlimit.Grace).
 	lateGrace time.Duration
 	// writers lists, for each package variable, the functions that store to it.
 	writers map[*sg.Value][]string
@@ -344,6 +359,8 @@ type Engine struct {
 	loadOnce    sync.Once                // indexLoadErrors runs once (buildFinding may run in several goroutines)
 	recovered   map[string]string        // recoveredFiles
 	errFuncs    map[string]string        // errorFunctions, made once
+	// called is the functions that a call of another function may reach (calledByOthers), read-only after Run sets it.
+	called map[*sg.Func]bool
 	// callSites lists, for each function, the calls that may reach it.
 	callSites map[*sg.Func][]*sg.Instr
 	// heldNothing: for each package variable that holds nothing, the functions that wrote to it.

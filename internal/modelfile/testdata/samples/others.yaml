@@ -1,0 +1,13 @@
+model: rivus/go/others
+language: go
+entries:
+  - function: html.EscapeString
+    moves: [{from: arg0, to: result0}]
+    adds_check:
+      - label: html.escaped
+        at: result0
+        caveat: {when_used_as: ["html.*"], says: "safe only in element text and quoted attribute values", confirm: "the value is not placed in a URL, script or unquoted attribute"}
+  - function: (*net/http.Client).Do
+    moves: none
+  - function: example.com/legacy.Unused
+    moves: none

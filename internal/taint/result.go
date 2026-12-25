@@ -270,7 +270,9 @@ type OtherSource struct {
 
 // Finding is the fact that data from a source site can reach a sink site.
 type Finding struct {
-	ID          string            `json:"id"`
+	ID string `json:"id"`
+	// Flow is the same for the findings over the same source and sink places (FlowID).
+	Flow        string            `json:"flow"`
 	Fingerprint map[string]string `json:"fingerprint"`
 	Source      SiteRef           `json:"source"`
 	Sink        SiteRef           `json:"sink"`

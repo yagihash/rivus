@@ -255,6 +255,10 @@ func (s *state) callBody(cc *callCtx) {
 					// variadic destinations: the pointers are the elements of
 					// the slice the call was given (rows.Scan(&a, &b))
 					dsts = append(dsts, s.sliceElemDests(v)...)
+					s.noteUnknownDest(ci, v)
+					for _, e := range s.variadicElems(v) {
+						s.noteUnknownDest(ci, e)
+					}
 					for _, d := range dsts {
 						for _, l := range site.Labels {
 							s.add(d, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))
@@ -386,6 +390,7 @@ func (s *state) callBody(cc *callCtx) {
 		notes = append(notes[:len(notes):len(notes)], n)
 	}
 	s.droppedNote(cc, withBody)
+	s.writtenNote(cc, withBody)
 	for i, fn := range withBody {
 		b := bindings
 		if cb, ok := ci.CandidateBindings[fn]; ok {

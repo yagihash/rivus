@@ -150,6 +150,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 		}
 	}
+	s.markUnreadThrough(sum, argv)
 	for _, cs := range sum.CharStopped {
 		if cs.Param >= len(argv) {
 			continue
@@ -330,8 +331,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			} else {
 				xs = s.expandElem(oe.E, argv)
 			}
-			if o.Kind == OutParam && anyData(xs) && !capturedOnly(sum, o, oe.E) {
+			if o.Kind == OutParam && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
 				s.pendLostWrite(cc.in, dsts)
+			}
+			if o.Kind == OutParam && o.Index < len(argv) && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
+				s.noteUnknownDest(cc.in, argv[o.Index])
 			}
 			for _, x := range xs {
 				if s.outOfTime() {
@@ -505,7 +509,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 			switch x.E.Kind {
 			case Real:
-				if !s.acceptedAt(sr.Accepts, x.E.Label(), sr.Site) {
+				if !s.eng.table.finds(sr.Site, x.E.Label()) {
 					continue
 				}
 				// A flow that is not shorter is dropped, unless the guards of
@@ -547,7 +551,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 			switch x.E.Kind {
 			case Real:
-				if s.acceptedAt(sr.Accepts, x.E.Label(), sr.Site) {
+				if s.eng.table.finds(sr.Site, x.E.Label()) {
 					s.recordFinding(x.E.Origin(), s.eng.sites.ByID[sr.Site], x.E.Label(), steps, gs, unsure, writer.decided)
 				}
 			case Param:

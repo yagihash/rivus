@@ -1,0 +1,20 @@
+model: rivus/go/validator
+language: go
+library: {module: github.com/go-playground/validator/v10}
+checked: [{package: github.com/go-playground/validator/v10, versions: ">=10.0.1 <11.0.0", checked_with: v10.30.6, how: compared_with_bodies, on: 2026-12-25}]
+bodies:
+  default: replaced_by_rows          # a bundled file needs how: compared_with_bodies for this
+  reason: "traverseField goes over the work limit"
+  read_anyway:
+    - {type: github.com/go-playground/validator/v10.ValidationErrors}
+    - {function: github.com/go-playground/validator/v10.New}
+entries:
+  - function: (*github.com/go-playground/validator/v10.Validate).Struct
+    signature: "func(any) error"
+    moves: [{from: arg0, to: "result0[].value"}]
+  - function: (*github.com/go-playground/validator/v10.Validate).RegisterValidation
+    signature: "func(string, github.com/go-playground/validator/v10.Func, ...bool) error"
+    callbacks:
+      - {function_at: arg1, value_from: [{label: validation.target, at: arg0}]}
+  - function: (*github.com/go-playground/validator/v10.Validate).RegisterAlias
+    moves: none

@@ -350,6 +350,10 @@ func TestSelfAnalysisConverges(t *testing.T) {
 				cut = append(cut, c.Func)
 			}
 		}
+		kinds := map[string]int{}
+		for _, u := range rep.Uncertainties {
+			kinds[u.Kind]++
+		}
 		b, err := json.Marshal(map[string]any{
 			"summary_elems": rep.Stats["summary_elems"], "functions": rep.Stats["functions"],
 			"passes": rep.Stats["passes"], "seconds": time.Since(start).Seconds(),
@@ -361,6 +365,8 @@ func TestSelfAnalysisConverges(t *testing.T) {
 			"adds_max_single_run": rep.Stats["adds_max_single_run"],
 			// the work of the whole run: the largest single analysis can fall while the total rises
 			"adds_total": rep.Stats["adds_total"], "reanalyses": rep.Stats["reanalyses"], "cell_paths_total": rep.Stats["cell_paths_total"],
+			// the entries of the report's uncertainties, in all and of each kind
+			"uncertainties": len(rep.Uncertainties), "uncertainty_kinds": kinds,
 		})
 		if err == nil {
 			err = os.MkdirAll(filepath.Dir(path), 0o755)

@@ -15,14 +15,24 @@ import (
 //
 // Which parameters do is read from the form of the program alone (droppedCaps): a value made from a parameter (the
 // result of a call that is given it, a composite value that holds it) counts as the parameter, and so does a parameter
-// that is passed on, by a static call, to such a parameter of another function of a dependency. A call through an
-// interface or a function value inside a dependency is not followed, and the note is not made for it.
+// that is passed on to such a parameter of another function of a dependency, by a static call, or by a call through an
+// interface or a function value with few candidates (depCallees). In a Dart dependency, a closure that carries a value
+// drops it too when the call it is given to keeps it, and a closure that is captured by another closure carries nothing
+// (dartDropped).
 
 const capDroppedDetail = "capture_unbound: what is passed to this function of a dependency is captured by a closure that the function stores, returns or passes on, and the closure does not carry it: the flows that go through it are not followed"
 
 // droppedNote says capDroppedDetail for the call, when one of the functions it reaches drops a value that it is given.
 func (s *state) droppedNote(cc *callCtx, fns []*sg.Func) {
-	if s.eng.prog.HasEnv || s.inDep() || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo {
+	detail := capDroppedDetail
+	switch ir.LangOf(ir.FuncID(s.fn.ID)) {
+	case ir.LangGo:
+	case ir.LangDart:
+		detail = dartDroppedDetail
+	default:
+		return
+	}
+	if s.eng.prog.HasEnv || s.inDep() {
 		return
 	}
 	if k := cc.in.Callee.Kind; k != ir.CalleeStatic && k != ir.CalleeDynamic {
@@ -30,13 +40,13 @@ func (s *state) droppedNote(cc *callCtx, fns []*sg.Func) {
 	}
 	args := cc.argv()
 	for _, fn := range fns {
-		if !fn.Dep || !isGoDepFunc(fn.ID) || len(args) != len(fn.Params) {
+		if !fn.Dep || !dropsCaps(fn.ID) || len(args) != len(fn.Params) {
 			continue
 		}
 		mask := s.eng.droppedCaps()[fn.ID]
 		for i, a := range args {
 			if i < 64 && mask&(1<<i) != 0 && a != nil && s.holdsInput(a) {
-				s.newNote(cc.in, KindDepthLimit, capDroppedDetail, s.eng.funcID(fn))
+				s.newNote(cc.in, KindDepthLimit, detail, s.eng.funcID(fn))
 				break
 			}
 		}
@@ -48,8 +58,8 @@ func (s *state) holdsInput(v *sg.Value) bool {
 	return slices.ContainsFunc(s.flatten(s.locs(v)), func(f found) bool { return !isFuncElem(f.E) })
 }
 
-// droppedCaps are, by the ID of each function of the Go dependencies, the parameters (the bit of each, the first 64)
-// whose values are captured by a closure that does not carry them.
+// droppedCaps are, by the ID of each function of the Go and Dart dependencies, the parameters (the bit of each, the
+// first 64) whose values are captured by a closure that does not carry them.
 func (e *Engine) droppedCaps() map[string]uint64 {
 	e.droppedOnce.Do(func() {
 		carried := e.returnedCaps().makes
@@ -58,18 +68,21 @@ func (e *Engine) droppedCaps() map[string]uint64 {
 		callers := map[string][]*sg.Func{}
 		var work []*sg.Func
 		for _, f := range e.prog.Funcs {
-			if !f.Dep || !isGoDepFunc(f.ID) || len(f.Params) == 0 {
+			if !f.Dep || !dropsCaps(f.ID) || len(f.Params) == 0 {
 				continue
 			}
 			work = append(work, f)
 			for _, b := range f.Blocks {
 				for _, in := range b.Instrs {
-					if in.Op == ir.OpCall && in.Callee != nil && in.Callee.Kind == ir.CalleeStatic && isGoDepFunc(string(in.Callee.Func)) {
-						callers[string(in.Callee.Func)] = append(callers[string(in.Callee.Func)], f)
+					to, _ := depCallees(in)
+					for _, id := range to {
+						callers[id] = append(callers[id], f)
 					}
 				}
 			}
 		}
+		dart := map[*sg.Func]*state{}
+		keeps := map[*sg.Func]uint64{}
 		for len(work) > 0 {
 			f := work[len(work)-1]
 			work = work[:len(work)-1]
@@ -82,6 +95,13 @@ func (e *Engine) droppedCaps() map[string]uint64 {
 			for _, b := range f.Blocks {
 				for _, in := range b.Instrs {
 					switch {
+					case in.Op == ir.OpMakeClosure && len(in.Dsts) == 1 && ir.LangOf(ir.FuncID(f.ID)) == ir.LangDart:
+						st := dart[f]
+						if st == nil {
+							st = &state{eng: e, fn: f}
+							dart[f] = st
+						}
+						mask |= st.dartDropped(o, in, keeps)
 					case in.Op == ir.OpMakeClosure && len(in.Dsts) == 1 && escapes(o.use, in.Dsts[0]):
 						c := carried[in]
 						for i, a := range in.Args {
@@ -89,11 +109,14 @@ func (e *Engine) droppedCaps() map[string]uint64 {
 								mask |= o.of(a)
 							}
 						}
-					case in.Op == ir.OpCall && in.Callee != nil && in.Callee.Kind == ir.CalleeStatic:
-						to := out[string(in.Callee.Func)]
-						for i, a := range in.Args {
-							if i < 64 && to&(1<<i) != 0 {
-								mask |= o.of(a)
+					case in.Op == ir.OpCall:
+						callees, args := depCallees(in)
+						for _, id := range callees {
+							to := out[id]
+							for i, a := range args {
+								if i < 64 && to&(1<<i) != 0 {
+									mask |= o.of(a)
+								}
 							}
 						}
 					}
@@ -107,6 +130,42 @@ func (e *Engine) droppedCaps() map[string]uint64 {
 		e.dropped = out
 	})
 	return e.dropped
+}
+
+// maxDepCandidates is the most functions that a call inside a dependency through an interface or a function value may
+// reach for the parameters that one of them drops or writes through to count for the caller: a call with more candidates
+// is not looked at, or one method that many types have would mark every function that calls it.
+const maxDepCandidates = 4
+
+// depCallees are the functions of the Go and Dart dependencies that the call in may reach, and the arguments of the call at the
+// positions of their parameters.
+func depCallees(in *sg.Instr) ([]string, []*sg.Value) {
+	if in.Op != ir.OpCall || in.Callee == nil {
+		return nil, nil
+	}
+	args := in.Args
+	var ids []ir.FuncID
+	switch in.Callee.Kind {
+	case ir.CalleeStatic:
+		ids = []ir.FuncID{in.Callee.Func}
+	case ir.CalleeDynamic, ir.CalleeValue:
+		if len(in.Candidates) > maxDepCandidates {
+			return nil, nil
+		}
+		ids = in.Candidates
+		if in.Callee.Kind == ir.CalleeValue && len(args) > 0 {
+			args = args[1:]
+		}
+	default:
+		return nil, nil
+	}
+	var out []string
+	for _, id := range ids {
+		if dropsCaps(string(id)) {
+			out = append(out, string(id))
+		}
+	}
+	return out, args
 }
 
 // escapes reports whether the closure v is used otherwise than by calling it where it is: stored, returned, or passed to
