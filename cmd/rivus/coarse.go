@@ -2,7 +2,9 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"strconv"
+	"strings"
 )
 
 // coarseSettings are the flags of a coarse run: one that finds what is expensive and ends soon, at the price of the result.
@@ -24,6 +26,15 @@ var coarseSettings = []struct {
 	{"workers", "2", func(o *analyzeOpts) string { return strconv.Itoa(o.workers) }},
 	// the run stops before the memory of the machine does
 	{"stop-memory", "6GiB", func(o *analyzeOpts) string { return o.stopMemory }},
+}
+
+// coarseUsage says, in the -h of a command that runs coarsely, which defaults it has in place of the ones in the texts of the flags.
+func coarseUsage() string {
+	var b strings.Builder
+	for _, s := range coarseSettings {
+		fmt.Fprintf(&b, " -%s %s", s.name, s.value)
+	}
+	return "The defaults of these flags are not the ones their text says (a flag that is given wins):" + b.String() + "\n"
 }
 
 // applyCoarse sets the coarse settings on fs, the parsed flags of o, except the flags that were given, and returns the

@@ -46,11 +46,12 @@ func goHeavyDir(t *testing.T) string {
 	args := strings.Repeat("s, ", 39) + "s"
 	// the dependency is vendored: a module that a replace directive points to a directory would be the project's own
 	return writeFiles(t, map[string]string{
-		"go.mod":                        "module heavy\n\ngo 1.27\n\nrequire example.org/dep v1.0.0\n",
-		"vendor/modules.txt":            "# example.org/dep v1.0.0\n## explicit; go 1.27\nexample.org/dep\n",
-		"vendor/example.org/dep/dep.go": "package dep\n\n" + fn("Churn") + "\nfunc Small(s string) string { return s }\n",
+		"go.mod":             "module heavy\n\ngo 1.27\n\nrequire example.org/dep v1.0.0\n",
+		"vendor/modules.txt": "# example.org/dep v1.0.0\n## explicit; go 1.27\nexample.org/dep\n",
+		"vendor/example.org/dep/dep.go": "package dep\n\n" + fn("Churn") + "\nfunc Small(s string) string { return s }\n" +
+			"\nfunc Gen[T any](x T) T { return x }\n\ntype B[T any] struct{ v T }\n\nfunc (b *B[T]) Put(x T) T {\n\tb.v = x\n\treturn b.v\n}\n",
 		"main.go": "package main\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\n\t\"example.org/dep\"\n)\n\n" + fn("churn") +
-			"\nfunc small(s string) string { return s }\n\nfunc main() {\n\ts := os.Getenv(\"X\")\n\texec.Command(small(churn(" + args + "))).Run()\n\texec.Command(dep.Small(dep.Churn(" + args + "))).Run()\n}\n",
+			"\nfunc small(s string) string { return s }\n\nfunc main() {\n\ts := os.Getenv(\"X\")\n\texec.Command(small(churn(" + args + "))).Run()\n\texec.Command(dep.Small(dep.Churn(" + args + "))).Run()\n\tprintln(dep.Gen(s), (&dep.B[int]{}).Put(1), (&dep.B[string]{}).Put(s))\n}\n",
 		"rules.yaml": `ruleset: test/heavy@1
 sources:
   - symbol: os.Getenv
@@ -60,6 +61,12 @@ sinks:
     category: command_injection
 propagators:
   - symbol: example.org/dep.Small
+    flows:
+      - {from: arg0, to: result}
+  - symbol: example.org/dep.Gen
+    flows:
+      - {from: arg0, to: result}
+  - symbol: (*example.org/dep.B[int]).Put
     flows:
       - {from: arg0, to: result}
 `,
@@ -139,8 +146,20 @@ func TestModelsHeavy(t *testing.T) {
 	if own.HasModel || dep.HasModel || !small.HasModel || !pkg.HasModel {
 		t.Errorf("has_model: own %v, dep.Churn %v, dep.Small %v, package %v", own.HasModel, dep.HasModel, small.HasModel, pkg.HasModel)
 	}
-	if pkg.Adds != dep.Adds+small.Adds {
-		t.Errorf("the package has %d adds, its functions %d and %d", pkg.Adds, dep.Adds, small.Adds)
+	var sum int64
+	for _, r := range rep.Heavy {
+		if r.Kind == "function" && r.Package == "example.org/dep" {
+			sum += r.Adds
+		}
+	}
+	if pkg.Adds != sum || sum <= dep.Adds+small.Adds {
+		t.Errorf("the package has %d adds, its functions %d", pkg.Adds, sum)
+	}
+	// a row of a generic function covers its instances, a row for one instance no other
+	for key, want := range map[string]bool{"example.org/dep.Gen[string]": true, "(*example.org/dep.B[int]).Put": true, "(*example.org/dep.B[string]).Put": false} {
+		if r := rowOf(t, rep, "function "+key); r.HasModel != want {
+			t.Errorf("has_model of %s: %v, want %v", key, r.HasModel, want)
+		}
 	}
 	if own.Cut || dep.Cut || pkg.Cut {
 		t.Errorf("cut without a limit reached: %+v %+v %+v", own, dep, pkg)
@@ -259,5 +278,22 @@ sinks:
 	}
 	if again := runHeavy(t, fx.dir, args2...); !slices.Equal(rowKeys(again.Heavy), keys) {
 		t.Errorf("the second run orders the rows otherwise:\n%v\n%v", keys, rowKeys(again.Heavy))
+	}
+}
+
+// -h says the values that the command has in place of the defaults of the flags.
+func TestModelsHeavyHelpSaysTheCoarseSettings(t *testing.T) {
+	t.Parallel()
+	for _, extra := range [][]string{{"-h"}, {"-h", "-help-all"}} {
+		out, err := exec.Command(binary, append([]string{"models", "heavy"}, extra...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", extra, err, out)
+		}
+		header, _, _ := strings.Cut(string(out), "\n  -")
+		for _, s := range coarseSettings {
+			if !strings.Contains(header+" ", " -"+s.name+" "+s.value) {
+				t.Errorf("%v does not say -%s %s:\n%s", extra, s.name, s.value, header)
+			}
+		}
 	}
 }

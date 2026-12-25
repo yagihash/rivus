@@ -22,6 +22,7 @@ func heavyFlags(fs *flag.FlagSet) *heavyCmd {
 	c.o.register(fs)
 	c.top = fs.Int("top", 30, "list only the n rows with the most work (0: all)")
 	usual(fs, "top")
+	sidesOf(fs).header = "Usage of " + fs.Name() + ":\n" + coarseUsage()
 	return c
 }
 

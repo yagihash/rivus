@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/taint"
 )
 
@@ -77,6 +78,8 @@ func (h *HeavyCosts) Add(costs []taint.FuncCost, cuts []CutFunction) {
 // (equal work: packages first, then the name). symbols are the names that the rules mention, and hasModel says whether a
 // model has a row for one.
 func (h *HeavyCosts) Rows(symbols []string, hasModel func(string) bool) []*HeavyRow {
+	// the row of a generic function of Go is kept under the name without type arguments, the function is an instance
+	has := func(id string) bool { return hasModel(id) || hasModel(model.StripTypeArgs(id)) }
 	modelled := map[string]bool{} // packages
 	for _, s := range symbols {
 		if hasModel(s) {
@@ -93,7 +96,7 @@ func (h *HeavyCosts) Rows(symbols []string, hasModel func(string) bool) []*Heavy
 		}
 		unit := taint.UnitOf(id)
 		row := &HeavyRow{Kind: heavyFunction, Symbol: id, Package: unit, Dependency: c.Dep, Adds: c.Adds,
-			TimeMilli: c.Spent.Milliseconds(), HasModel: hasModel(id), Cut: cut, Limit: limit}
+			TimeMilli: c.Spent.Milliseconds(), HasModel: has(id), Cut: cut, Limit: limit}
 		rows = append(rows, row)
 		if row.HasModel {
 			modelled[unit] = true
