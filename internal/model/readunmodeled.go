@@ -1,0 +1,95 @@
+package model
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/sigcheck"
+)
+
+// By default a declaration of a package or a type takes out the bodies of all its functions, and a function of it that has no
+// row is assumed to pass what it is given (with a note). With ReadUnmodeled, a declaration that is shipped with rivus takes out
+// only the bodies that a row stands for: a Go function with no sanitizer and no propagator row is read, and so is one whose rows
+// are all for another signature than the one that the version in use has. What the user declared, by a rule file or by a flag,
+// is left out as before, and so is what cannot be read (cgo, assembly, a dependency that the flags leave out).
+
+// ReadUnmodeled switches the reading of the functions that no row stands for on. It is for Go; call it before the code is read.
+func (r *Rules) ReadUnmodeled() { r.readUnmodeled = true }
+
+// ReadsUnmodeled reports whether ReadUnmodeled was called.
+func (r *Rules) ReadsUnmodeled() bool { return r != nil && r.readUnmodeled }
+
+// HoldSignatures takes the types of the program that was loaded: DropMismatched asks them.
+func (r *Rules) HoldSignatures(ix *sigcheck.Index) {
+	r.signatures = ix
+	r.DropMismatched()
+}
+
+// DropMismatched takes out of the index the sanitizer and propagator rows whose signature is not the one that the function of
+// their symbol has, so that the function has no model and its body is read. A row without a signature, or for a function that
+// the program does not have, stays. Sources and sinks stay. Call it again when rows were added (AddSets, Expand, ExpandMajors).
+// Without HoldSignatures it does nothing.
+func (r *Rules) DropMismatched() {
+	if r.signatures == nil {
+		return
+	}
+	differs := func(symbol, signature string) bool {
+		return signature != "" && r.signatures.Check(symbol, signature) == sigcheck.Mismatch
+	}
+	for sym, rows := range r.Sanitizers {
+		bad := func(s Sanitizer) bool { return differs(sym, s.Signature) }
+		if !slices.ContainsFunc(rows, bad) {
+			continue
+		}
+		if kept := slices.DeleteFunc(slices.Clone(rows), bad); len(kept) > 0 {
+			r.Sanitizers[sym] = kept
+		} else {
+			delete(r.Sanitizers, sym)
+		}
+	}
+	for sym, rows := range r.Propagators {
+		bad := func(p Propagator) bool { return differs(sym, p.Signature) }
+		if !slices.ContainsFunc(rows, bad) {
+			continue
+		}
+		kept := slices.DeleteFunc(slices.Clone(rows), bad)
+		if !slices.ContainsFunc(kept, func(p Propagator) bool { return len(p.Calls) > 0 }) {
+			delete(r.Calls, sym)
+		}
+		if len(kept) > 0 {
+			r.Propagators[sym] = kept
+		} else {
+			delete(r.Propagators, sym)
+			delete(r.ReadImpls, sym)
+			delete(r.SelfFirst, sym)
+		}
+	}
+	r.keptUnits = keptUnits(r.Propagators)
+}
+
+// userDeclares reports whether a declaration that the user gave covers the unit.
+func (r *Rules) userDeclares(unit string) bool {
+	return slices.ContainsFunc(r.Declared, func(d Declaration) bool { return d.User && d.Covers(unit) })
+}
+
+// ReadsAnyway reports whether a set names the function, or its type, as one whose body is read although a row stands for it
+// (only with ReadUnmodeled).
+func (r *Rules) ReadsAnyway(name string) bool {
+	for _, rs := range r.Sets {
+		if slices.Contains(rs.ReadAnyway, name) {
+			return true
+		}
+		if slices.ContainsFunc(rs.ReadAnywayTypes, func(t string) bool {
+			return TypeDeclaration{name: typeName(t)}.Matches(name)
+		}) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsGoFuncID reports whether the ID is of a Go function: those of Dart start with "package:" or "file:", and those of Rust
+// have "::".
+func IsGoFuncID(id string) bool {
+	return !strings.HasPrefix(id, "package:") && !strings.HasPrefix(id, "file:") && !strings.Contains(id, "::")
+}

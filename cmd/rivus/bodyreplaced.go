@@ -195,7 +195,32 @@ func (c declarationCover) function(h ir.Head) (idx []int, leftOut bool) {
 			}
 		}
 	}
-	return idx, len(idx) > 0 && !keepsBody(c.rules, id, name) && (h.Dep || len(c.rules.Replacing(name)) == 0)
+	leftOut = len(idx) > 0 && !keepsBody(c.rules, id, name) && (h.Dep || len(c.rules.Replacing(name)) == 0)
+	if leftOut && c.rules.ReadsUnmodeled() && model.IsGoFuncID(id) && !c.userDeclared(idx) {
+		leftOut = rowStandsFor(c.rules, id, name)
+	}
+	return idx, leftOut
+}
+
+// userDeclared reports whether one of the declarations (indexes as function gives them) is the user's.
+func (c declarationCover) userDeclared(idx []int) bool {
+	n := len(c.rules.Declared)
+	return slices.ContainsFunc(idx, func(i int) bool {
+		if i < n {
+			return c.rules.Declared[i].User
+		}
+		return c.rules.DeclaredTypes[i-n].User
+	})
+}
+
+// rowStandsFor reports whether a model row stands for the body of the function, or of one that the closure is made in, and
+// none of them is one to be read anyway (model.Rules.ReadUnmodeled).
+func rowStandsFor(rules *model.Rules, id, name string) bool {
+	names := []string{name}
+	for _, p := range ir.ParentFuncIDs(id)[1:] {
+		names = append(names, model.ClosureName(p))
+	}
+	return slices.ContainsFunc(names, rules.HasModel) && !slices.ContainsFunc(names, rules.ReadsAnyway)
 }
 
 // ownCodeDeclaredOut is the functions of the project that the declarations with own_code take out. It reads nothing when

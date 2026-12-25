@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"go/types"
 	"io"
 	"io/fs"
 	"os"
@@ -26,8 +27,10 @@ import (
 	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/sigcheck"
 	"github.com/yagihash/rivus/internal/taint"
 	"github.com/yagihash/rivus/internal/vcs"
+	"golang.org/x/tools/go/packages"
 )
 
 // multiFlag collects a repeatable string flag.
@@ -98,6 +101,9 @@ type common struct {
 	memStop *memoryStop
 	// replacing decides the replacement packs of the reading under way (packsreplace.go); nil: there is nothing to decide.
 	replacing *replacing
+	// readUnmodeled reads the bodies of the Go functions that no row stands for, in the packages that a shipped declaration
+	// names (model.Rules.ReadUnmodeled). No flag sets it.
+	readUnmodeled bool
 }
 
 func (c *common) register(fs *flag.FlagSet) {
@@ -368,6 +374,18 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 				return err
 			}
 			return c.addPackSets(rules, sets)
+		}
+	}
+	if c.readUnmodeled {
+		rules.ReadUnmodeled()
+		opts.OnTypes = func(pkgs []*packages.Package) {
+			roots := make([]*types.Package, 0, len(pkgs))
+			for _, pkg := range pkgs {
+				if pkg.Types != nil {
+					roots = append(roots, pkg.Types)
+				}
+			}
+			rules.HoldSignatures(sigcheck.NewIndex(roots))
 		}
 	}
 	// with a replacement pack to decide, the declarations are not all known yet: the two functions ask the rules as they are then

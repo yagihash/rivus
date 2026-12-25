@@ -51,6 +51,8 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 				fmt.Fprintf(os.Stderr, "rivus: %s\n", e)
 			}
 		}
+		// the rows that were added above may be for another signature than the program's (model.Rules.ReadUnmodeled)
+		rules.DropMismatched()
 		// after the methods of the implementations, which are named by the interface: a row without type arguments is made
 		// for each instance
 		rules.ExpandInstances(l.source().Header().InstancesWithCanonical())
