@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -34,20 +35,47 @@ func TestRuleSetOfRowKeys(t *testing.T) {
 	}
 }
 
+// A user's row that shares more fields than the bundled one it replaces drops none of them.
+func TestDroppedRowKeys(t *testing.T) {
+	const row = "entries:\n- function: a.F\n  moves: none\n  "
+	l := layered(t, codeCase{
+		"bundled.yaml", head + row + "reorders: true\n  shared_fields: [0, 1]\n",
+		"m.yaml", userHead + row + "shared_fields: [0, 1, 2]\n",
+	}, Options{})
+	if len(l.Overridden) != 1 || !slices.Equal(l.Overridden[0].Dropped, []string{"reorders true"}) {
+		t.Errorf("overridden = %+v", l.Overridden)
+	}
+}
+
+// What an extend repeats of the keys is redundant field by field, in any order.
+func TestRedundantRowKeys(t *testing.T) {
+	l := layered(t, codeCase{
+		"bundled.yaml", head + "entries:\n- function: a.F\n  moves: none\n  reorders: true\n  shared_fields: [0, 1, 2]\n",
+		"m.yaml", userHead + "entries:\n- extend: a.F\n  add: {reorders: true, shared_fields: [1, 0]}\n",
+	}, Options{})
+	var got []string
+	for _, r := range l.Redundant {
+		got = append(got, r.Fact)
+	}
+	if want := []string{"reorders true", "shared_fields 0", "shared_fields 1"}; !slices.Equal(got, want) {
+		t.Errorf("redundant = %q; want %q", got, want)
+	}
+}
+
 func TestRowKeysRefused(t *testing.T) {
 	const entry = "entries:\n- function: a.F\n  "
 	for name, c := range map[string]struct{ row, want string }{
-		"reorders not a bool":     {"moves: none\n  reorders: yes please\n", "E-value"},
-		"one shared field":        {"moves: none\n  shared_fields: [0]\n", "it needs two or more"},
-		"no shared field":         {"moves: none\n  shared_fields: []\n", "E-empty-list"},
-		"a field twice":           {"moves: none\n  shared_fields: [1, 1]\n", "named once"},
-		"a negative field":        {"moves: none\n  shared_fields: [-1, 0]\n", "a number from 0"},
-		"a field that is a text":  {"moves: none\n  shared_fields: [\"0\", 1]\n", "not a whole number"},
-		"not a list":              {"moves: none\n  shared_fields: 0\n", "E-value"},
-		"reorders alone":          {"reorders: true\n", ": E-no-current-form: reorders: "},
-		"shared_fields alone":     {"shared_fields: [0, 1]\n", ": E-no-current-form: shared_fields: "},
-		"every move is a checked": {"moves: [{from: arg0, to: result0}]\n  adds_check: [{label: html.escaped, at: result0}]\n  reorders: true\n", ": E-no-current-form: reorders: "},
-		"nothing but false":       {"reorders: false\n", "says nothing"},
+		"reorders not a bool":    {"moves: none\n  reorders: yes please\n", "E-value"},
+		"one shared field":       {"moves: none\n  shared_fields: [0]\n", "it needs two or more"},
+		"no shared field":        {"moves: none\n  shared_fields: []\n", "E-empty-list"},
+		"a field twice":          {"moves: none\n  shared_fields: [1, 1]\n", "named once"},
+		"a negative field":       {"moves: none\n  shared_fields: [-1, 0]\n", "a number from 0"},
+		"a field that is a text": {"moves: none\n  shared_fields: [\"0\", 1]\n", "not a whole number"},
+		"not a list":             {"moves: none\n  shared_fields: 0\n", "E-value"},
+		"reorders alone":         {"reorders: true\n", ": E-no-current-form: reorders: "},
+		"shared_fields alone":    {"shared_fields: [0, 1]\n", ": E-no-current-form: shared_fields: "},
+		"every move checked":     {"moves: [{from: arg0, to: result0}]\n  adds_check: [{label: html.escaped, at: result0}]\n  reorders: true\n", ": E-no-current-form: reorders: "},
+		"nothing but false":      {"reorders: false\n", "says nothing"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			// a value is refused when the file is loaded, a row that no rule can say when it is turned into rules
