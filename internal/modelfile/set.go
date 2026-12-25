@@ -111,9 +111,8 @@ type rowKey struct{ language, name string }
 
 type rowState struct {
 	found, userRow, cancelled bool
-	// takesAt: a function or a type has the name, so an `extend` says where the values are. It does not for a name
-	// that only fields have.
-	takesAt     bool
+	// kind is what an `extend` of the name goes to: of the kinds that have it, the first (as in Layered.layerRows).
+	kind        RowKind
 	none, flows bool // of moves
 }
 
@@ -150,14 +149,17 @@ func (c *checker) rows(set *Set) {
 	for _, m := range set.Models {
 		for _, e := range m.Entries {
 			var kind, name string
+			var rowKind RowKind
 			var mv Moves
 			switch e := e.(type) {
 			case *FunctionRow:
-				kind, name, mv = "function", e.Function, e.Moves
+				kind, rowKind, name, mv = "function", RowFunction, e.Function, e.Moves
 			case *TypeRow:
-				kind, name = "type", e.Type
+				kind, rowKind, name = "type", RowType, e.Type
 			case *FieldRow:
-				kind, name = "field", e.Field
+				kind, rowKind, name = "field", RowField, e.Field
+			case *MarkerRow:
+				kind, rowKind, name = "marker", RowMarker, e.Marker
 			default:
 				continue
 			}
@@ -171,8 +173,10 @@ func (c *checker) rows(set *Set) {
 			}
 			seen[id] = true
 			s := at(rowKey{m.Language, name})
+			if !s.found || rowKind < s.kind {
+				s.kind = rowKind
+			}
 			s.found = true
-			s.takesAt = s.takesAt || kind != "field"
 			s.userRow = s.userRow || !m.Bundled
 			if !m.Bundled || !gone[rowKey{m.Language, name}] {
 				moves(s, mv, m.File)
@@ -201,7 +205,7 @@ func (c *checker) rows(set *Set) {
 				case s.cancelled && !s.userRow:
 					c.errorf(CodeExtendCancelled, m.File, e.Line, "write your own row, or take the cancel or the extend out", "%q is cancelled and extended", e.Target)
 				default:
-					c.extendsSources(m.File, e, s.takesAt)
+					c.extendsSources(m.File, e, s.kind)
 					moves(s, e.Add.Moves, m.File)
 				}
 			}
@@ -210,20 +214,44 @@ func (c *checker) rows(set *Set) {
 }
 
 // extendsSources checks what `add` says against the kind of its target.
-func (c *checker) extendsSources(file string, e *ExtendRow, takesAt bool) {
+func (c *checker) extendsSources(file string, e *ExtendRow, kind RowKind) {
+	takesAt := kind == RowFunction || kind == RowType
+	what := "field"
+	if kind == RowMarker {
+		what = "marker"
+	}
 	if !takesAt {
 		rest := e.Add
 		rest.ValueFrom = nil
 		if canonical(rest) != canonical(Effects{}) {
-			c.errorf(CodeUnknownField, file, e.Line, "keep only value_from in `add`", "%q is a field: only value_from can be added to it", e.Target)
+			c.errorf(CodeUnknownField, file, e.Line, "keep only value_from in `add`", "%q is a %s: only value_from can be added to it", e.Target, what)
 		}
 	}
+	unknown := func(u SourceUse, key string) {
+		c.errorf(CodeUnknownField, file, u.line, "take `"+key+"` out", "%q: an item of value_from has no key %q", e.Target, key)
+	}
 	for _, u := range e.Add.ValueFrom {
-		switch {
-		case takesAt && u.At == nil:
+		if takesAt && u.At == nil {
 			c.errorf(CodeMissingField, file, u.line, "add `at:`", "an item of value_from has no %q", "at")
-		case !takesAt && u.At != nil:
-			c.errorf(CodeUnknownField, file, u.line, "take `at` out", "%q is a field: an item of value_from has no key %q", e.Target, "at")
+		}
+		if !takesAt && u.At != nil {
+			unknown(u, "at")
+		}
+		if kind != RowMarker {
+			if u.As != "" {
+				unknown(u, "as")
+			}
+			if u.MarkerCall != "" {
+				unknown(u, "marker_call")
+			}
+			continue
+		}
+		switch u.As {
+		case "parameter":
+		case "":
+			c.errorf(CodeMissingField, file, u.line, "add `as: parameter`", "an item of value_from has no %q", "as")
+		default:
+			c.errorf(CodeValue, file, u.line, "write `as: parameter`", "%q is a marker: `as` is parameter", e.Target)
 		}
 	}
 }

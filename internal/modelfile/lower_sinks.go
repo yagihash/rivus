@@ -256,7 +256,7 @@ func (lw *lowering) sinks(row *Row) {
 func (lw *lowering) namedSinks(file string) {
 	rows := map[string]bool{}
 	for _, row := range lw.l.Rows {
-		if row.Kind != RowField { // a field row makes no sinks
+		if row.Kind < RowField { // a field row and a marker row make no sinks
 			rows[row.Name] = true
 		}
 	}
