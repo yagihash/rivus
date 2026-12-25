@@ -18,7 +18,7 @@ func lower(t *testing.T, c codeCase, file string, o Options) (*model.RuleSet, er
 // rules is a rule set without what two ways of writing it can differ in: where it comes from and the order of its rules.
 func rules(rs *model.RuleSet) model.RuleSet {
 	out := model.RuleSet{
-		Name: strings.TrimSuffix(rs.Name, "@1"), Pack: rs.Pack, ReplacesBodies: rs.ReplacesBodies,
+		Name: strings.TrimSuffix(rs.Name, "@1"), SelfFirst: rs.SelfFirst, Pack: rs.Pack, ReplacesBodies: rs.ReplacesBodies,
 		BodyReplaced: rs.BodyReplaced, BodyReplacedTypes: rs.BodyReplacedTypes, VerifiedVersions: rs.VerifiedVersions,
 	}
 	for _, s := range rs.Sources {
@@ -154,17 +154,17 @@ func TestRuleSetOfEachKey(t *testing.T) {
 		{"a trait method of a replaced Rust type",
 			codeCase{"m.yaml", "model: a/b\nlanguage: rust\nbodies: {replaced_by_rows: [{type: foo::T}, {function: other::x}], reason: r}\n" +
 				"entries:\n- function: other::x\n  moves: none\n- function: \"<foo::T as std::io::Read>::read\"\n  moves: none\n- function: foo::free\n  moves: none\n"},
-			set + "replaces_bodies: true\nbody_replaced_types: [{type: \"foo::T\", own_code: true, reason: r}]\n" +
+			set + "self_first: true\nreplaces_bodies: true\nbody_replaced_types: [{type: \"foo::T\", own_code: true, reason: r}]\n" +
 				"propagators: [{symbol: \"<foo::T as std::io::Read>::read\", pure: true}, {symbol: \"foo::free\", pure: true, reads_body: true}, {symbol: \"other::x\", pure: true}]\n"},
 		{"a replaced crate with a hyphen",
 			codeCase{"m.yaml", "model: a/b\nlanguage: rust\nlibrary: {module: actix-web}\nbodies: {default: replaced_by_rows, reason: r, replaced_by_rows: [{function: other::x}]}\n" +
 				"entries:\n- function: other::x\n  moves: none\n- function: actix_web::y\n  moves: none\n"},
-			set + "replaces_bodies: true\nbody_replaced_packages: [{package: actix-web, own_code: true, reason: r}]\n" +
+			set + "self_first: true\nreplaces_bodies: true\nbody_replaced_packages: [{package: actix-web, own_code: true, reason: r}]\n" +
 				"propagators: [{symbol: \"actix_web::y\", pure: true}, {symbol: \"other::x\", pure: true}]\n"},
 		{"crates that only share a name with the replaced one",
 			codeCase{"m.yaml", "model: a/b\nlanguage: rust\nlibrary: {module: http}\nbodies: {default: replaced_by_rows, reason: r, replaced_by_rows: [{function: other::x}]}\n" +
 				"entries:\n- function: other::x\n  moves: none\n- function: tower_http::y\n  moves: none\n- function: \"<mine::T as http::X>::m\"\n  moves: none\n"},
-			set + "replaces_bodies: true\nbody_replaced_packages: [{package: http, own_code: true, reason: r}]\n" +
+			set + "self_first: true\nreplaces_bodies: true\nbody_replaced_packages: [{package: http, own_code: true, reason: r}]\n" +
 				"propagators: [{symbol: \"<mine::T as http::X>::m\", pure: true, reads_body: true}, {symbol: \"other::x\", pure: true}, {symbol: \"tower_http::y\", pure: true, reads_body: true}]\n"},
 		{"a replaced type",
 			userModel("bodies: {replaced_by_rows: [{type: a.T}], reason: r}\nentries: []\n"),

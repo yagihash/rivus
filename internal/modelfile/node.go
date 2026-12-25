@@ -15,6 +15,7 @@ type reader struct {
 	bundled bool
 	errs    Errors
 	refs    []labelRef
+	rust    bool // a model file of Rust: `recv` is read as arg0 (receiverAsArg0)
 }
 
 func (r *reader) errorf(code Code, n *yaml.Node, fix, format string, args ...any) {

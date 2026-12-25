@@ -98,6 +98,7 @@ func TestRuleSetRefusesConditions(t *testing.T) {
 			"m.yaml", head + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg1, only_when: [" + typ + "]}]\n"}, atNamed},
 		{"a rule that names every argument", named("{function: a.F, at: args}", "arg1"), atNamed},
 		{"a rule that names one of the arguments of the use", named("{function: a.F, at: arg1}", "args"), atNamed},
+		{"a rule that names every argument, and a use at a named one", named("{function: a.F, at: args}", "named.q"), atNamed},
 		{"a condition and a rule that names another place", named("{label: sql.statement}, {function: a.F, at: arg1}", "arg0"), "different conditions"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
