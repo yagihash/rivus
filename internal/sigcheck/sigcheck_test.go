@@ -135,6 +135,8 @@ func TestCheck(t *testing.T) {
 		{"type argument, name only", "(*example.com/lib.Box[string]).Load", "", Match},
 		{"type argument count, name only", "(*example.com/lib.Box[string,int]).Load", "", NotFound},
 		{"empty type arguments", "(*example.com/lib.Box[]).Load", "func() *string", Mismatch},
+		{"empty type arguments of a function that has none", "example.com/lib.Run[]", "func(string, ...string) error", Mismatch},
+		{"empty type arguments of a function that has none, name only", "example.com/lib.Run[]", "", NotFound},
 		{"type argument the program does not have", "(*example.com/lib.Box[example.com/other.T]).Load", "func() *example.com/other.T", Mismatch},
 		{"named in the value", "(*example.com/lib.Box[x int]).Load", "func() *int", Mismatch},
 		{"type argument of a dependency", "(*example.com/lib.Box[example.com/dep/v2.Request]).Load", "func() *example.com/dep/v2.Request", Match},

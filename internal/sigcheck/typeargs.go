@@ -11,11 +11,11 @@ import (
 // A symbol can write the type arguments of a generic function or type, `(*path.Box[string]).Get`: they are read as types of
 // the program and put in place of the type parameters of the declaration.
 
-// typeArgs reads the type arguments of a symbol, without their brackets. It is false for a list that does not read as
-// types, or that has a type that the program does not have or that typeOf does not build.
+// typeArgs reads the type arguments of a symbol, without their brackets. It is false for a list that is empty or does not
+// read as types, or that has a type that the program does not have or that typeOf does not build.
 func (ix *Index) typeArgs(list string) ([]types.Type, bool) {
 	s, err := Parse("func(" + list + ")")
-	if err != nil || s.fn.TypeParams != nil || s.fn.Results != nil {
+	if err != nil || s.fn.TypeParams != nil || s.fn.Results != nil || len(s.fn.Params.List) == 0 {
 		return nil, false
 	}
 	var out []types.Type
