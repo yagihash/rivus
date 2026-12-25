@@ -63,6 +63,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 	}
 	if st != nil {
 		e.root = st.ProjectRoot
+		e.namedFields = model.FieldsNamed(st.Fields)
 	}
 	return e
 }

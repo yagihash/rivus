@@ -13,7 +13,7 @@ func (s *state) receivedSources(in *sg.Instr) {
 			continue
 		}
 		for _, l := range site.Labels {
-			s.add(Loc{own(in.Dsts[2]), ""}, RealElem(l, site.ID), s.origin(in.Pos, "source: received "+site.Symbol))
+			s.add(Loc{own(in.Dsts[2]), ""}, s.sourceElem(l, site.ID, typeOf(in.Dsts[2])), s.origin(in.Pos, "source: received "+site.Symbol))
 		}
 	}
 }

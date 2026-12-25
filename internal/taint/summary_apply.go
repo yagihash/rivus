@@ -349,6 +349,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					// cell would make every key read them (`s.files = append(s.files, f)` is such an output: keyindex.go)
 					continue
 				}
+				if o.Widened {
+					x.E = x.E.anyType() // merged with what may not be the value itself
+				}
 				// Most of what a summary says is already known here: then adding
 				// it changes nothing, and its reason (the largest thing made) is
 				// not needed.

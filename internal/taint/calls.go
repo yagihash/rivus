@@ -171,7 +171,7 @@ func (s *state) callBody(cc *callCtx) {
 			// a source that the call is given and calls: what the function returns is put where the row sends it
 			for _, d := range s.callRowDests(cc, site.RetTo) {
 				for _, l := range site.Labels {
-					s.add(d, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol))
+					s.add(d, s.sourceElem(l, site.ID, typeOf(d.Root.V)), s.origin(ci.Pos, "source: "+site.Symbol))
 				}
 			}
 			continue
@@ -243,7 +243,7 @@ func (s *state) callBody(cc *callCtx) {
 						continue
 					}
 					for _, l := range site.Labels {
-						s.add(Loc{r, ""}, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol))
+						s.add(Loc{r, ""}, s.sourceElem(l, site.ID, typeOf(r.V)), s.origin(ci.Pos, "source: "+site.Symbol))
 					}
 				}
 			}
@@ -264,7 +264,7 @@ func (s *state) callBody(cc *callCtx) {
 					}
 					for _, d := range dsts {
 						for _, l := range site.Labels {
-							s.add(d, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))
+							s.add(d, s.sourceElem(l, site.ID, typeOf(v)), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))
 						}
 					}
 				}

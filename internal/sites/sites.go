@@ -107,6 +107,8 @@ type Result struct {
 	SuppressedByCondition []Suppressed
 	// Canon are the type aliases of the program.
 	Canon ir.TypeCanon
+	// Fields are the field rules by the type behind its aliases: the ones that the sites of field reads are made of.
+	Fields map[string][]model.Source
 	// headerKept are the operands of calls that are given a response whose Content-Type keeps a sink off (writerwrap.go).
 	headerKept map[IRInstr]uint64
 }
