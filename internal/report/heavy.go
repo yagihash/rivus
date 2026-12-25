@@ -2,6 +2,7 @@ package report
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"time"
 
@@ -72,6 +73,53 @@ func (h *HeavyCosts) Add(costs []taint.FuncCost, cuts []CutFunction) {
 			h.cuts[c.Func] = c.Limit
 		}
 	}
+}
+
+// Costed is what the functions cost in each analysis of one run. It keeps names and not the rules: a Report that held
+// the rules would make rivus's analysis of itself much more work.
+type Costed struct {
+	analyses []costedAnalysis // the earliest first
+}
+
+type costedAnalysis struct {
+	costs []taint.FuncCost
+	cuts  []CutFunction
+	// modelled are the names that a model has a sanitizer or propagator row for.
+	modelled []string
+}
+
+// CostedOf is what the functions cost in the analysis that made res (taint.Options.FuncCosts) with rules.
+func CostedOf(res *taint.Result, rules *model.Rules) *Costed {
+	a := costedAnalysis{costs: res.FuncCosts, cuts: CutFunctionsOf(res.Uncertainties)}
+	for _, s := range rules.Symbols() {
+		if rules.HasModel(s) {
+			a.modelled = append(a.modelled, s)
+		}
+	}
+	return &Costed{analyses: []costedAnalysis{a}}
+}
+
+// Keep puts the analyses that ran before those of c in front of them (nil: none).
+func (c *Costed) Keep(earlier *Costed) {
+	if earlier != nil {
+		c.analyses = append(slices.Clip(earlier.analyses), c.analyses...)
+	}
+}
+
+// Rows is HeavyCosts.Rows of all the analyses. nil has none: no analysis ran (-stop-memory).
+func (c *Costed) Rows() []*HeavyRow {
+	if c == nil {
+		return nil
+	}
+	var h HeavyCosts
+	modelled := map[string]bool{}
+	for _, a := range c.analyses {
+		h.Add(a.costs, a.cuts)
+		for _, name := range a.modelled {
+			modelled[name] = true
+		}
+	}
+	return h.Rows(slices.Collect(maps.Keys(modelled)), func(name string) bool { return modelled[name] })
 }
 
 // Rows are the functions that cost anything or were stopped, and the dependency packages they are in, the most work first
