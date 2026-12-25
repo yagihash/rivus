@@ -114,8 +114,13 @@ type Moves struct {
 type SourceUse struct {
 	Label string
 	At    *Position // nil for a type row
-	As    string    // of a type row: parameter
+	As    string    // of a type row: parameter or subtype_parameter
 	Store *Store
+	// Of subtype_parameter only: the row's type is the base type, and the values are the other parameters of
+	// the methods of its subtypes that take a WithParamType.
+	WithParamType  string
+	ExcludeMethods []string // globs of method names that are left out
+	MarkerCall     string   // a function whose call says that there should be such methods
 }
 
 // CheckUse is one item of `adds_check` or `removes_check`.
@@ -533,7 +538,8 @@ func (r *reader) sourceUses(v *yaml.Node, ofType bool) []SourceUse {
 		var u SourceUse
 		u.Label = r.labelAt(o, RoleSource, false)
 		if ofType {
-			u.As = r.oneOf(o.need("as"), "as", "parameter")
+			u.As = r.oneOf(o.need("as"), "as", "parameter", "subtype_parameter")
+			r.subtypeKeys(o, &u)
 		} else if p := r.position(o.need("at"), "at", slotSourceAt); p != nil {
 			u.At = p
 		}
@@ -542,6 +548,30 @@ func (r *reader) sourceUses(v *yaml.Node, ofType bool) []SourceUse {
 		out = append(out, u)
 	}
 	return out
+}
+
+// subtypeKeys reads the keys that go with `as: subtype_parameter` and no other.
+func (r *reader) subtypeKeys(o *object, u *SourceUse) {
+	if u.As == "parameter" {
+		for _, key := range []string{"with_param_type", "exclude_methods", "marker_call"} {
+			if v := o.get(key); v != nil {
+				r.errorf(CodeKeyConflict, v, "take it out, or write `as: subtype_parameter`", "%q goes only with `as: subtype_parameter`", key)
+			}
+		}
+		return
+	}
+	// With no readable `as`, the keys are still read, so that they are not reported as unknown.
+	if u.As == "subtype_parameter" {
+		u.WithParamType, _ = o.needText("with_param_type")
+	} else {
+		u.WithParamType = o.text("with_param_type")
+	}
+	for _, n := range r.list(o.get("exclude_methods"), "exclude_methods", true) {
+		if s, ok := r.str(n, "exclude_methods"); ok {
+			u.ExcludeMethods = append(u.ExcludeMethods, s)
+		}
+	}
+	u.MarkerCall = o.text("marker_call")
 }
 
 func (r *reader) callbackSources(v *yaml.Node) []SourceUse {
