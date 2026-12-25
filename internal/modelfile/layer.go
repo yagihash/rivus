@@ -406,6 +406,7 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 			row.Parts = append(row.Parts, p)
 		}
 		l.checkMoves(row)
+		l.checkSources(row)
 		l.Rows = append(l.Rows, row)
 		if len(g.user) > 0 && len(g.cancels) == 0 && len(g.bundled) > 0 {
 			o := Override{ChangeTarget: k.ChangeTarget}
@@ -438,6 +439,17 @@ func (l *Layered) checkMoves(row *Row) {
 	}
 }
 
+// checkSources finds a row that says both `value_from: none` and sources.
+func (l *Layered) checkSources(row *Row) {
+	var said sourcesSaid
+	for _, p := range row.Parts {
+		if line := said.add(p.Effects); line > 0 {
+			l.clashes.valueFromConflict(p.File, line)
+			return
+		}
+	}
+}
+
 func rowTarget(x entry[Entry]) ChangeTarget {
 	switch e := x.e.(type) {
 	case *FunctionRow:
@@ -460,7 +472,7 @@ func rowPart(x entry[Entry]) RowPart {
 	case *TypeRow:
 		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
 	case *FieldRow:
-		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
+		p.ValueFrom, p.ValueFromNone, p.Provenance = e.ValueFrom, e.ValueFromNone, e.Provenance
 	case *MarkerRow:
 		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
 	case *ExtendRow:

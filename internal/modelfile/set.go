@@ -35,6 +35,28 @@ func (c *checker) movesConflict(file string, line int) {
 	c.errorf(CodeMovesConflict, file, line, "cancel the row and write it whole", "`moves: none` and flows are both said about one function")
 }
 
+func (c *checker) valueFromConflict(file string, line int) {
+	c.errorf(CodeValueFromConflict, file, line, "cancel the row and write it whole", "`value_from: none` and sources are both said about one place")
+}
+
+// sourcesSaid is what the items put together so far say of the sources of one place.
+type sourcesSaid struct{ none, some bool }
+
+// add takes what one more item says. It returns the line of what the item says where that contradicts the others, and 0
+// where it does not.
+func (s *sourcesSaid) add(e Effects) int {
+	s.none, s.some = s.none || e.ValueFromNone > 0, s.some || len(e.ValueFrom) > 0
+	switch {
+	case !s.none || !s.some:
+		return 0
+	case e.ValueFromNone > 0:
+		return e.ValueFromNone
+	case len(e.ValueFrom) > 0:
+		return e.ValueFrom[0].line
+	}
+	return 0
+}
+
 func (c *checker) duplicateRule(file string, line int, id string) {
 	c.errorf(CodeDuplicateRule, file, line, "extend the rule, or cancel it and write it whole", "there is another rule %q", id)
 }
@@ -146,20 +168,47 @@ func (c *checker) rows(set *Set) {
 			}
 		}
 	}
+	// The sources are of a row, so a kind has its own: a row of the user's replaces the bundled ones of its kind.
+	type place struct {
+		rowKey
+		kind RowKind
+	}
+	type rowSources struct {
+		place
+		file    string
+		bundled bool
+		effects Effects
+	}
+	var sourceRows []rowSources
+	userRows := map[place]bool{}
+	sources := map[place]*sourcesSaid{}
+	addSources := func(p place, e Effects, file string) {
+		if sources[p] == nil {
+			sources[p] = &sourcesSaid{}
+		}
+		if line := sources[p].add(e); line > 0 {
+			c.valueFromConflict(file, line)
+		}
+	}
 	for _, m := range set.Models {
 		for _, e := range m.Entries {
 			var kind, name string
 			var rowKind RowKind
 			var mv Moves
+			var from Effects
 			switch e := e.(type) {
 			case *FunctionRow:
 				kind, rowKind, name, mv = "function", RowFunction, e.Function, e.Moves
+				from = e.Effects
 			case *TypeRow:
 				kind, rowKind, name = "type", RowType, e.Type
+				from.ValueFrom = e.ValueFrom
 			case *FieldRow:
 				kind, rowKind, name = "field", RowField, e.Field
+				from.ValueFrom, from.ValueFromNone = e.ValueFrom, e.ValueFromNone
 			case *MarkerRow:
 				kind, rowKind, name = "marker", RowMarker, e.Marker
+				from.ValueFrom = e.ValueFrom
 			default:
 				continue
 			}
@@ -178,6 +227,9 @@ func (c *checker) rows(set *Set) {
 			}
 			s.found = true
 			s.userRow = s.userRow || !m.Bundled
+			p := place{rowKey{m.Language, name}, rowKind}
+			userRows[p] = userRows[p] || !m.Bundled
+			sourceRows = append(sourceRows, rowSources{p, m.File, m.Bundled, from})
 			if !m.Bundled || !gone[rowKey{m.Language, name}] {
 				moves(s, mv, m.File)
 			}
@@ -195,6 +247,13 @@ func (c *checker) rows(set *Set) {
 			}
 		}
 	}
+	for _, x := range sourceRows {
+		s := targets[x.rowKey]
+		if x.bundled && (userRows[x.place] || s.cancelled && x.kind == s.kind) {
+			continue
+		}
+		addSources(x.place, x.effects, x.file)
+	}
 	for _, m := range set.Models {
 		for _, e := range m.Entries {
 			if e, ok := e.(*ExtendRow); ok {
@@ -207,6 +266,10 @@ func (c *checker) rows(set *Set) {
 				default:
 					c.extendsSources(m.File, e, s.kind)
 					moves(s, e.Add.Moves, m.File)
+					// a type and a marker refuse `none` itself (extendsSources)
+					if s.kind == RowFunction || s.kind == RowField {
+						addSources(place{rowKey{m.Language, e.Target}, s.kind}, e.Add, m.File)
+					}
 				}
 			}
 		}
@@ -222,13 +285,16 @@ func (c *checker) extendsSources(file string, e *ExtendRow, kind RowKind) {
 	}
 	if !takesAt {
 		rest := e.Add
-		rest.ValueFrom = nil
+		rest.ValueFrom, rest.ValueFromNone = nil, 0
 		if canonical(rest) != canonical(Effects{}) {
 			c.errorf(CodeUnknownField, file, e.Line, "keep only value_from in `add`", "%q is a %s: only value_from can be added to it", e.Target, what)
 		}
 	}
 	unknown := func(u SourceUse, key string) {
 		c.errorf(CodeUnknownField, file, u.line, "take `"+key+"` out", "%q: an item of value_from has no key %q", e.Target, key)
+	}
+	if e.Add.ValueFromNone > 0 && (kind == RowType || kind == RowMarker) {
+		c.errorf(CodeValue, file, e.Add.ValueFromNone, "write `cancel: "+e.Target+"` to take the row out", "`value_from: none` cannot be added to %q", e.Target)
 	}
 	for _, u := range e.Add.ValueFrom {
 		if takesAt && u.At == nil {

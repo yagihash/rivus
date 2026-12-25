@@ -77,6 +77,8 @@ type FieldRow struct {
 	Line      int
 	Field     string
 	ValueFrom []SourceUse
+	// ValueFromNone is the line of `value_from: none`, as in Effects.
+	ValueFromNone int
 	Provenance
 }
 
@@ -113,16 +115,19 @@ func (e *CancelRow) line() int   { return e.Line }
 
 // Effects is what a row says about its function.
 type Effects struct {
-	ValueFrom    []SourceUse
-	AddsCheck    []CheckUse
-	RemovesCheck []CheckUse
-	UsedAs       []Use
-	Moves        Moves
-	NumericMoves []NumericFlow
-	Reorders     bool  // the function moves the elements of the collections it is given (model.Propagator.Reorders)
-	SharedFields []int // results that are the same memory, by position (model.Propagator.SharedFields)
-	Callbacks    []Callback
-	Calls        []Call
+	ValueFrom []SourceUse
+	// ValueFromNone is the line of `value_from: none`, which says that the place is not a source; 0 where it is not
+	// said. It cannot come with ValueFrom.
+	ValueFromNone int
+	AddsCheck     []CheckUse
+	RemovesCheck  []CheckUse
+	UsedAs        []Use
+	Moves         Moves
+	NumericMoves  []NumericFlow
+	Reorders      bool  // the function moves the elements of the collections it is given (model.Propagator.Reorders)
+	SharedFields  []int // results that are the same memory, by position (model.Propagator.SharedFields)
+	Callbacks     []Callback
+	Calls         []Call
 }
 
 // Moves are the flows of a function. None says that there are none (the function is pure): it cannot come with flows.
@@ -434,13 +439,13 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	case "type":
 		row := &TypeRow{Line: n.Line, Type: name, Provenance: prov}
 		if v := o.need("value_from"); v != nil {
-			row.ValueFrom = r.sourceUses(v, sourceOfType)
+			row.ValueFrom = r.sourcesOnly(v, sourceOfType, "write `cancel: "+name+"` to take the row out")
 		}
 		out = row
 	case "field":
 		row := &FieldRow{Line: n.Line, Field: name, Provenance: prov}
 		if v := o.need("value_from"); v != nil {
-			row.ValueFrom = r.sourceUses(v, sourceOfField)
+			row.ValueFrom, row.ValueFromNone = r.valueFrom(v, sourceOfField)
 		}
 		out = row
 	case "marker":
@@ -455,7 +460,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		}
 		row := &MarkerRow{Line: n.Line, Marker: name, Provenance: prov}
 		if v := o.need("value_from"); v != nil {
-			row.ValueFrom = r.sourceUses(v, sourceOfMarker)
+			row.ValueFrom = r.sourcesOnly(v, sourceOfMarker, "write `cancel: "+name+"` to take the row out")
 		}
 		out = row
 	case "extend":
@@ -514,7 +519,7 @@ func (r *reader) provenance(o *object) Provenance {
 func (r *reader) effects(o *object, form sourceForm) Effects {
 	var e Effects
 	if v := o.get("value_from"); v != nil {
-		e.ValueFrom = r.sourceUses(v, form)
+		e.ValueFrom, e.ValueFromNone = r.valueFrom(v, form)
 	}
 	e.AddsCheck = r.checkUses(o.get("adds_check"), "adds_check")
 	e.RemovesCheck = r.checkUses(o.get("removes_check"), "removes_check")
@@ -597,9 +602,49 @@ const (
 	sourceOfExtend
 )
 
+// valueFrom reads `value_from` where `none` can be written instead of the list: the items, or the line of `none`.
+func (r *reader) valueFrom(v *yaml.Node, form sourceForm) ([]SourceUse, int) {
+	if isNone(v) {
+		return nil, v.Line
+	}
+	if v.ShortTag() == "!!null" || v.Kind == yaml.SequenceNode && len(v.Content) == 0 {
+		code := CodeValue
+		if v.Kind == yaml.SequenceNode {
+			code = CodeEmptyList
+		}
+		r.errorf(code, v, "write `value_from: none` for a place that is not a source, or a list of sources", "%q is empty", "value_from")
+		return nil, 0
+	}
+	return r.sourceUses(v, form), 0
+}
+
+// sourcesOnly reads `value_from` of a row that cannot say `none`; fix is what to write instead.
+func (r *reader) sourcesOnly(v *yaml.Node, form sourceForm, fix string) []SourceUse {
+	if isNone(v) {
+		r.errorf(CodeValue, v, fix, "`value_from: none` cannot be written here")
+		return nil
+	}
+	return r.sourceUses(v, form)
+}
+
+func isNone(n *yaml.Node) bool { return n.Kind == yaml.ScalarNode && n.Value == "none" }
+
+// sourceItems is the items of a list of `value_from`, without a `none` among them, which is an error.
+func (r *reader) sourceItems(v *yaml.Node) []*yaml.Node {
+	var out []*yaml.Node
+	for _, n := range r.list(v, "value_from", true) {
+		if isNone(n) {
+			r.errorf(CodeValueFromConflict, n, "take `none` out of the list", "`none` is in a list of sources")
+			continue
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
 func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 	var out []SourceUse
-	for _, n := range r.list(v, "value_from", true) {
+	for _, n := range r.sourceItems(v) {
 		o, ok := r.object(n, "an item of value_from")
 		if !ok {
 			continue
@@ -696,8 +741,12 @@ func (r *reader) markerCall(o *object) string {
 }
 
 func (r *reader) callbackSources(v *yaml.Node) []SourceUse {
+	if isNone(v) {
+		r.errorf(CodeValue, v, "take the item of `callbacks` out", "`value_from: none` cannot be written in `callbacks`")
+		return nil
+	}
 	var out []SourceUse
-	for _, n := range r.list(v, "value_from", true) {
+	for _, n := range r.sourceItems(v) {
 		o, ok := r.object(n, "an item of value_from")
 		if !ok {
 			continue
