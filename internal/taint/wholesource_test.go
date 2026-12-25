@@ -32,7 +32,8 @@ func wholeSourceRun(t *testing.T, files map[string]string, file string, patterns
 	if err != nil {
 		t.Fatal(err)
 	}
-	sink, err := model.Parse(strings.NewReader("ruleset: t/sink\nsinks: [{symbol: zz.Out, args: [0], category: injection, accepts: [user_input]}]\n"), "sink.yaml")
+	sink, err := model.Parse(strings.NewReader("ruleset: t/sink\nsinks: [{symbol: zz.Out, args: [0], category: injection, accepts: [user_input]}]\n"+
+		"propagators: [{symbol: zz.Fill, flows: [{from: arg0, to: arg1}], calls: [{fn: arg0, params: 0, ret: arg1}]}]\n"), "sink.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,6 +95,7 @@ func TestWholeSourceDoesNotReachNamedFields(t *testing.T) {
 type Req struct {
 	Host, Tag, Path, Alt string
 	URL             *URL
+	U               URL
 	In              Inner
 }
 
@@ -284,6 +286,17 @@ func pick(m *Many, i int) dep.URL {
 
 func keptWidened() { Out(pick(GetMany(), 1).Host) }
 
+func GetURL() dep.URL { return dep.URL{} }
+
+// what f returns is put into dst, a field of the value: it is not a value of the type of r
+func Fill(f func() dep.URL, dst *dep.URL) {}
+
+func keptFilledField() {
+	r := &Req{}
+	Fill(GetURL, &r.U)
+	Out(r.U.Host)
+}
+
 type Many struct {
 	Host string
 ` + fields + `}
@@ -303,6 +316,8 @@ entries:
   value_from: [{label: http.request, at: result0}]
 - field: zz.Holder.R
   value_from: [{label: http.request}]
+- function: zz.GetURL
+  value_from: [{label: http.request, at: result0}]
 - function: zz.GetMany
   value_from: [{label: http.request, at: result0}]
 - field: zz.Many.Host
@@ -322,7 +337,7 @@ entries:
 	}
 	got := wholeSourceRun(t, files, file, ".")
 	// otherLabel: the field's own label is user_input too (llm.response), so it is found there
-	want := []string{"keptAnyURL", "keptBoxedURL", "keptCut", "keptDepPath", "keptField", "keptOpaque", "keptOpaqueResult", "keptOpaqueURL", "keptPassedURL", "keptPath", "keptURL", "keptWidened", "keptWrappedOpaque", "keptWrappedValue", "keptWritten", "keptWrittenOwn", "otherLabel"}
+	want := []string{"keptAnyURL", "keptBoxedURL", "keptCut", "keptDepPath", "keptField", "keptFilledField", "keptOpaque", "keptOpaqueResult", "keptOpaqueURL", "keptPassedURL", "keptPath", "keptURL", "keptWidened", "keptWrappedOpaque", "keptWrappedValue", "keptWritten", "keptWrittenOwn", "otherLabel"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings in %q, want %q", got, want)
 	}

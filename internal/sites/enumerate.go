@@ -316,8 +316,6 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 	return res
 }
 
-// fieldKeyOf is the key of a field in the rules, "pkg/path.Type.field" (Rust: "crate::module::Type.field"), from
-// the type of the base (a struct or a pointer to one) as the IR writes it.
 // TypeKey is the name of the type typ (canonical) as the field rules write it ("pkg.Type"), and "" for a type that has no
 // fields of its own to name: a pointer and a reference are the type they point to, the arguments of a generic type are
 // left out.
@@ -326,6 +324,8 @@ func TypeKey(typ string) string {
 	return strings.TrimSuffix(key, ".*")
 }
 
+// fieldKeyOf is the key of a field in the rules, "pkg/path.Type.field" (Rust: "crate::module::Type.field"), from
+// the type of the base (a struct or a pointer to one) as the IR writes it.
 func fieldKeyOf(typ, field string) string {
 	typ = strings.TrimPrefix(typ, "*")
 	if typ == "" || field == "" {
