@@ -269,6 +269,13 @@ type capKey struct {
 	fn *sg.Func
 }
 
+// capturedValue and cellValue name the values that no instruction makes and that are arguments of an applied function
+// (notFollowed tells them apart): one that a closure captured, and one that fills a parameter of a callback with a cell.
+const (
+	capturedValue = "capture"
+	cellValue     = "cell"
+)
+
 // capBindings are the values that the closure fn captured, as the called value carries them: one value for each,
 // whose locations are the steps of the closure in the cells of the called value. They are made once for the call and
 // the closure (the memos of the call know them).
@@ -290,7 +297,7 @@ func (s *state) capBindings(cc *callCtx, fn *sg.Func, called *sg.Value) []*sg.Va
 		for _, l := range base {
 			ls = append(ls, capSlot(l, s.nameOfClosure(fn), i))
 		}
-		v := &sg.Value{Kind: sg.KResult, Func: s.fn, Name: "capture"}
+		v := &sg.Value{Kind: sg.KResult, Func: s.fn, Name: capturedValue}
 		if s.capLocs == nil {
 			s.capLocs = map[*sg.Value][]Loc{}
 		}

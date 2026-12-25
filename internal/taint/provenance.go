@@ -219,6 +219,11 @@ func (t *tracer) walk(v *sg.Value, fn *sg.Func, chain []string, site ir.Pos, dep
 	}
 
 	in := v.Instr
+	if in == nil {
+		// made for a call that is applied, not by an instruction: there is nothing to follow back
+		t.stop(KindDepthLimit, "not followed: "+notFollowed(v), "", v.Pos, chain, nil)
+		return
+	}
 	switch in.Op {
 	case ir.OpConvert:
 		switch in.IR.Operator {
@@ -391,6 +396,12 @@ func notFollowed(v *sg.Value) string {
 		return "*ssa.Function"
 	}
 	if v.Instr == nil {
+		switch {
+		case v.Kind == sg.KResult && v.Name == capturedValue:
+			return "a value that a closure captured"
+		case v.Kind == sg.KResult && v.Name == cellValue:
+			return "an element that a library call hands to the function"
+		}
 		return "value"
 	}
 	switch v.Instr.Op {

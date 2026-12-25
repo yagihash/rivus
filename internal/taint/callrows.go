@@ -323,7 +323,7 @@ func (s *state) cellOperand(cc *callCtx, param int, operand *sg.Value, cell stri
 	k := cellWithKey{cc.in, param}
 	v := s.cellWiths[k]
 	if v == nil {
-		v = &sg.Value{Kind: sg.KResult, Func: s.fn, Name: "cell"}
+		v = &sg.Value{Kind: sg.KResult, Func: s.fn, Name: cellValue}
 		if s.cellWiths == nil {
 			s.cellWiths = map[cellWithKey]*sg.Value{}
 		}

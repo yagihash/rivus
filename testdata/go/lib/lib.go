@@ -84,6 +84,12 @@ func Each(xs []string, f func(string)) {
 	}
 }
 
+// Pick returns what f returns for an element of xs.
+func Pick(xs []any, f func(any) string) string { return "" }
+
+// EachElem calls f with each element of xs.
+func EachElem(xs []any, f func(any)) {}
+
 // EachValue calls f with every value of m (the model has calls, with the cell of the values: `with: ["arg0[]"]`).
 func EachValue(m map[string]string, f func(string)) {
 	for _, v := range m {
