@@ -75,6 +75,7 @@ var codeCases = map[Code]codeCase{
 	CodeBundledReplaceUnchecked: bundledModel("bodies: {default: replaced_by_rows}\nentries: []\n"),
 	CodeUserOnly:                bundledModel("entries:\n- cancel: a.F\n"),
 	CodeBundledOnly:             userModel("record_only: {}\nentries: []\n"),
+	CodeNoCurrentForm:           userModel("entries:\n- function: a.F\n  removes_check: [{label: html.escaped, at: result0}]\n"),
 }
 
 // TestErrorCodes holds together the codes that the package declares, the table of testdata/errors.md and the cases:
@@ -120,6 +121,17 @@ func TestErrorCodes(t *testing.T) {
 	for _, code := range table {
 		t.Run(string(code), func(t *testing.T) {
 			set, err := Load(codeCases[code].files())
+			if code == CodeNoCurrentForm { // a file that loads, and cannot be turned into rules
+				if err != nil {
+					t.Fatal(err)
+				}
+				l, lerr := set.Layer(Options{})
+				if lerr != nil {
+					t.Fatal(lerr)
+				}
+				_, err = l.RuleSet(codeCases[code][0])
+				set = nil
+			}
 			var es Errors
 			if set != nil || !errors.As(err, &es) {
 				t.Fatalf("Load = %v, %v; want errors", set, err)

@@ -1,0 +1,22 @@
+# What a label of labels.yaml is called where the analysis reads and reports it: the values of `labels` of the rule
+# files and of the output. A label that is not here has no such name yet. A user's own label keeps its name.
+value_from:
+  http.request: user_input
+  http.request.body: user_input
+  http.request.query: user_input
+  http.request.path: user_input
+  http.request.header: user_input
+  rpc.request.message: user_input
+  rpc.request.metadata: user_input
+  cli.argument: user_input
+  cli.stdin: user_input
+  file.content: file_content
+  archive.entry_name: user_input
+  vcs.post_text: user_input
+  vcs.file_content: user_input
+  validation.target: user_input
+checks:
+  html.escaped: html_escaped
+  js.string_escaped: js_escaped
+  json.encoded: json_escaped
+  url.percent_encoded: url_encoded

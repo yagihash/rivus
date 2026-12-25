@@ -41,6 +41,7 @@ const (
 	CodeBundledReplaceUnchecked Code = "E-bundled-replace-unchecked"
 	CodeUserOnly                Code = "E-user-only"
 	CodeBundledOnly             Code = "E-bundled-only"
+	CodeNoCurrentForm           Code = "E-no-current-form"
 )
 
 // Error is one thing that is wrong in one file.
