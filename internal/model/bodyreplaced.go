@@ -97,6 +97,9 @@ type Declaration struct {
 	Source string
 	// User says that the user wrote it (a rule file or a flag: not a built-in rule or a pack).
 	User bool
+	// From and Pack are RuleSet.From of that set, and the pack it is ("" for none).
+	From SetFrom
+	Pack string
 }
 
 // declaredSet answers whether a unit is named by any declaration.
@@ -154,7 +157,7 @@ func mergeDeclarations(sets []*RuleSet) []Declaration {
 	var out []Declaration
 	for _, rs := range sets {
 		for _, b := range rs.BodyReplaced {
-			out = append(out, Declaration{BodyReplaced: b, Source: rs.Origin, User: rs.userWritten()})
+			out = append(out, Declaration{BodyReplaced: b, Source: rs.Origin, User: rs.userWritten(), From: rs.From, Pack: rs.packRef()})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {

@@ -70,11 +70,54 @@ func TestConvertedAnalysesTheSame(t *testing.T) {
 	compareLines(t, "finding", wantFindings, gotFindings)
 	compareLines(t, "uncertainty", wantUncertainties, gotUncertainties)
 
+	// The ids of the findings are what users keep them by. An id is made of what the sink accepts, so a row without
+	// accepts that the rule file does not name for file.content gives the same findings other ids.
+	wantIDs := ids(t, wantFindings)
+	if got := ids(t, gotFindings); !slices.Equal(got, wantIDs) {
+		t.Errorf("finding ids: got %v, want %v", got, wantIDs)
+	}
+	const named = "net/http.Get"
+	dropped := 0
+	_, without := convertAndRead(t, embedded, func(all []*converted) {
+		for _, c := range all {
+			before := len(c.fileContent)
+			c.fileContent = slices.DeleteFunc(slices.Clone(c.fileContent), func(u fileContentUse) bool { return u.function == named })
+			dropped += before - len(c.fileContent)
+		}
+	})
+	if dropped != 1 {
+		t.Fatalf("%d places of %s named, want 1", dropped, named)
+	}
+	otherFindings, _ := analyze(without)
+	if got := ids(t, otherFindings); len(got) != len(wantIDs) || slices.Equal(got, wantIDs) {
+		t.Errorf("without %s named: got ids %v, want %d of which some differ from %v", named, got, len(wantIDs), wantIDs)
+	}
+
 	// the comparison says something only if there are findings that the converted rows make
 	alone, _ := analyze(nil)
 	if !slices.ContainsFunc(wantFindings, func(f string) bool { return !slices.Contains(alone, f) }) {
 		t.Errorf("%d findings, none of which needs a converted row", len(wantFindings))
 	}
+}
+
+// ids are the ids of the findings, sorted.
+func ids(t *testing.T, findings []string) []string {
+	t.Helper()
+	var out []string
+	for _, line := range findings {
+		var f struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal([]byte(line), &f); err != nil {
+			t.Fatal(err)
+		}
+		if f.ID == "" {
+			t.Fatalf("a finding without an id: %s", line)
+		}
+		out = append(out, f.ID)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // unconverted is the sink and sanitizer rows of rs that done does not have, in a set that has nothing else.

@@ -285,3 +285,35 @@ func TestReplacementPackWithThePackOfTheLibrary(t *testing.T) {
 		t.Errorf("bodies replaced = %+v, findings = %d, want the library's sink and the program's", rep.Summary.BodyReplacedPackages, len(rep.Findings))
 	}
 }
+
+// A rule file of the user may have a `pack:` block (an edited copy of a shipped pack): it is still the user's file, and what
+// its declarations leave out is not counted as the shipped pack's.
+func TestUserFileWithPackBlockIsNotThePack(t *testing.T) {
+	shipPacks(t, telePack)
+	bodies := func(t *testing.T, dir string, args ...string) int {
+		t.Helper()
+		l, _ := packOf(analyzeAt(t, dir, args...), "go/tele-replace")
+		if l == nil {
+			t.Fatal("the pack is not loaded")
+		}
+		return l.BodiesReplaced
+	}
+	want := bodies(t, writeTeleProject(t, "v1.2.0"))
+	if want == 0 {
+		t.Fatal("the pack left nothing out")
+	}
+	t.Run("-rules", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "mine.yaml")
+		writeTree(t, filepath.Dir(file), map[string]string{"mine.yaml": telePack})
+		if got := bodies(t, writeTeleProject(t, "v1.2.0"), "-rules", file); got != want {
+			t.Errorf("bodies_replaced = %d, want %d as without the file", got, want)
+		}
+	})
+	t.Run("project rules", func(t *testing.T) {
+		dir := writeTeleProject(t, "v1.2.0")
+		writeTree(t, dir, map[string]string{".rivus/rules/mine.yaml": telePack})
+		if got := bodies(t, dir); got != want {
+			t.Errorf("bodies_replaced = %d, want %d as without the file", got, want)
+		}
+	})
+}

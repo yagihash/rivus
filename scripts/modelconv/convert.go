@@ -27,6 +27,8 @@ type converted struct {
 	// done is what of the rule set the model file says, in the current form.
 	done *model.RuleSet
 	left counts
+	// fileContent is what the rule file has to name of the sinks of this file.
+	fileContent []fileContentUse
 }
 
 // labelNames are the labels of the new format for the current ones. The current files do not say which kind of input a
@@ -50,6 +52,7 @@ func setKeys(v any, known ...string) []string {
 
 type converter struct {
 	rs        *model.RuleSet
+	lang      string
 	done      model.RuleSet
 	left      counts
 	functions []map[string]any
@@ -57,6 +60,8 @@ type converter struct {
 	byName    map[string]map[string]any
 	whys      map[string][]string // the rationales of each entry of byName
 	err       error
+
+	fileContent []fileContentUse
 }
 
 // fieldOf is the field of the struct v that the YAML key names.
@@ -271,8 +276,8 @@ func convert(rs *model.RuleSet) (*converted, error) {
 	name := strings.TrimPrefix(rs.Origin, "builtin:")
 	language, _, _ := strings.Cut(name, "-")
 	id, _, _ := strings.Cut(rs.Name, "@")
-	c := &converter{rs: rs, left: counts{}, byName: map[string]map[string]any{}, whys: map[string][]string{}, done: model.RuleSet{Name: id, Origin: rs.Origin, DefaultOrigin: rs.DefaultOrigin}}
-	for _, key := range setKeys(*rs, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "body_replaced_packages") {
+	c := &converter{rs: rs, lang: language, left: counts{}, byName: map[string]map[string]any{}, whys: map[string][]string{}, done: model.RuleSet{Name: id, Origin: rs.Origin, DefaultOrigin: rs.DefaultOrigin}}
+	for _, key := range setKeys(*rs, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "sinks", "body_replaced_packages") {
 		n := 1
 		for i, v := 0, reflect.ValueOf(*rs); i < v.NumField(); i++ {
 			if tag, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("yaml"), ","); tag == key && v.Field(i).Kind() == reflect.Slice {
@@ -287,6 +292,9 @@ func convert(rs *model.RuleSet) (*converted, error) {
 	for _, p := range rs.Propagators {
 		c.propagator(p)
 	}
+	for _, s := range rs.Sinks {
+		c.sink(s)
+	}
 	doc := map[string]any{"model": id, "language": language}
 	c.file(doc)
 	doc["entries"] = append(append([]map[string]any{}, c.types...), c.functions...)
@@ -297,5 +305,5 @@ func convert(rs *model.RuleSet) (*converted, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	return &converted{name: name, data: data, done: &c.done, left: c.left}, nil
+	return &converted{name: name, data: data, done: &c.done, left: c.left, fileContent: c.fileContent}, nil
 }

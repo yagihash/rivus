@@ -20,7 +20,7 @@ import (
 var notYet = counts{
 	"body_replaced_packages":                 18,
 	"boundary":                               2,
-	"calls":                                  153,
+	"calls":                                  154,
 	"config_reads":                           30,
 	"context_dependent":                      2,
 	"flows_unless_body":                      10,
@@ -28,7 +28,7 @@ var notYet = counts{
 	"globals":                                2,
 	"kind: field":                            39,
 	"kind: param":                            2,
-	"numeric_flows":                          108,
+	"numeric_flows":                          120,
 	"pack.dependencies after the first":      43,
 	"read_impls":                             2,
 	"reorders":                               3,
@@ -39,8 +39,11 @@ var notYet = counts{
 	"shared_fields":                          3,
 	"siblings":                               1,
 	"siblings_func":                          1,
-	"sinks":                                  561,
+	"unless_arg_entry":                       12,
+	"unless_arg_value":                       2,
+	"unless_header_set":                      7,
 	"verified_versions without checked_with": 1,
+	"when_arg_type":                          5,
 }
 
 // readBack is every embedded rule file, its conversion, and the rule set that rivus reads from the model file made of it.
@@ -54,8 +57,9 @@ func readBack(t *testing.T) (embedded []*model.RuleSet, all []*converted, read [
 	return embedded, all, read
 }
 
-// convertAndRead is the conversion of the sets, and what rivus reads from the model files made of them.
-func convertAndRead(t *testing.T, sets []*model.RuleSet) (all []*converted, read []*model.RuleSet) {
+// convertAndRead is the conversion of the sets, and what rivus reads from the model files made of them. edit changes
+// the conversions before the rule file is made of them.
+func convertAndRead(t *testing.T, sets []*model.RuleSet, edit ...func([]*converted)) (all []*converted, read []*model.RuleSet) {
 	t.Helper()
 	var files []modelfile.File
 	for _, rs := range sets {
@@ -66,7 +70,14 @@ func convertAndRead(t *testing.T, sets []*model.RuleSet) (all []*converted, read
 		all = append(all, c)
 		files = append(files, modelfile.File{Name: c.name, Data: c.data, Bundled: true})
 	}
-	set, err := modelfile.Load(files)
+	for _, e := range edit {
+		e(all)
+	}
+	rules, err := ruleFile(all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := modelfile.Load(append(files, rules))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +148,7 @@ func checkRecord(t *testing.T, rs *model.RuleSet, c *converted) {
 	}
 }
 
-// provenances is where the rules of each entry of a model file come from: a function or a type has one entry.
+// provenances is where the rules of each function and type come from, with the sinks of a function apart.
 func provenances(sets []*model.RuleSet) map[string][]model.Provenance {
 	out := map[string][]model.Provenance{}
 	for _, rs := range sets {
@@ -147,6 +158,10 @@ func provenances(sets []*model.RuleSet) map[string][]model.Provenance {
 				name = "type " + s.Type
 			}
 			out[name] = append(out[name], s.Provenance)
+		}
+		for _, s := range rs.Sinks {
+			// apart from the other rows: a bundled file of its own can say the sinks of a function, with its own origin
+			out["sink "+s.Symbol] = append(out["sink "+s.Symbol], s.Provenance)
 		}
 		for _, p := range rs.Propagators {
 			out["function "+p.Symbol] = append(out["function "+p.Symbol], p.Provenance)
@@ -268,6 +283,11 @@ func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 		for i := range p.Propagators {
 			p.Propagators[i].Provenance = model.Provenance{}
 		}
+		p.Sinks = slices.Clone(p.Sinks)
+		for i := range p.Sinks {
+			p.Sinks[i].Provenance = model.Provenance{}
+		}
+		p.Sinks = joinedSinks(p.Sinks)
 		p.Sources, p.VerifiedVersions = sorted(p.Sources), sorted(p.VerifiedVersions)
 		plain = append(plain, &p)
 	}
@@ -285,6 +305,39 @@ func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 		t.Fatal(err)
 	}
 	return out
+}
+
+// joinedSinks puts the sinks of one function and category together, as a model file says them: the places of a
+// function that one rule is about. The short form of a part (field) is written as a part, and the places are sorted.
+func joinedSinks(rows []model.Sink) []model.Sink {
+	var out []model.Sink
+	everyArg := map[int]bool{}
+	for _, s := range rows {
+		every := len(s.Args) == 0 && len(s.Named) == 0 && s.Field == "" && len(s.Parts) == 0 && !s.Recv && s.Varargs.Empty()
+		if s.Field != "" {
+			s.Parts, s.Field, s.Args, s.Named, s.Recv = s.PartList(), "", nil, nil, false
+		}
+		i := slices.IndexFunc(out, func(o model.Sink) bool {
+			return o.Symbol == s.Symbol && o.Category == s.Category && slices.Equal(o.Accepts, s.Accepts)
+		})
+		if i < 0 {
+			i, out = len(out), append(out, model.Sink{Symbol: s.Symbol, Category: s.Category, Accepts: s.Accepts})
+		}
+		o := &out[i]
+		everyArg[i] = everyArg[i] || every
+		o.Args = slices.Compact(sorted(append(o.Args, s.Args...)))
+		o.Named = slices.Compact(sorted(append(o.Named, s.Named...)))
+		o.Parts = sorted(append(o.Parts, s.Parts...))
+		o.Recv = o.Recv || s.Recv
+	}
+	for i := range out {
+		if everyArg[i] {
+			out[i].Args, out[i].Named, out[i].Parts = nil, nil, nil
+		}
+	}
+	// the order of the sinks of a function says which category names a finding only at the same places, and no bundled
+	// function has two categories at one
+	return sorted(out)
 }
 
 // joined puts the rows of one function together: a model file has one entry for a function, and each row passes on
