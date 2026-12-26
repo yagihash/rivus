@@ -93,7 +93,7 @@ verified_versions:
   - package: go.opentelemetry.io/otel/metric
     versions: ">=1.16.0 <1.49.0"
     checked_with: v1.48.0
-    checked: 2026-12-23
+    checked: 2026-12-26
   - package: go.opentelemetry.io/otel/sdk
     versions: ">=1.0.0 <1.49.0"
     checked_with: v1.48.0
@@ -1263,21 +1263,21 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Int64Counter
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Int64UpDownCounter
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Int64Histogram
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Int64Gauge
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Int64Counter).Add
     pure: true
     origin: human
@@ -1295,21 +1295,21 @@ propagators:
     origin: human
     rationale: "what is given goes to the telemetry backend; nothing of it comes back"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Float64Counter
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Float64UpDownCounter
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Float64Histogram
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Float64Gauge
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Float64Counter).Add
     pure: true
     origin: human
@@ -1358,6 +1358,266 @@ propagators:
     flows: [{from: arg0, to: result}]
     origin: human
     rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
+  - symbol: (go.opentelemetry.io/otel/metric.AddConfig).Attributes
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.ObserveConfig).Attributes
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.RecordConfig).Attributes
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64CounterConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64CounterConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64UpDownCounterConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64UpDownCounterConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64HistogramConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64HistogramConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64HistogramConfig).ExplicitBucketBoundaries
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the bucket boundaries that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64GaugeConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64GaugeConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64ObservableCounterConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64ObservableCounterConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64ObservableCounterConfig).Callbacks
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the callbacks that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64ObservableUpDownCounterConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64ObservableUpDownCounterConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64ObservableUpDownCounterConfig).Callbacks
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the callbacks that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64ObservableGaugeConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64ObservableGaugeConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64ObservableGaugeConfig).Callbacks
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the callbacks that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64CounterConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64CounterConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64UpDownCounterConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64UpDownCounterConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64HistogramConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64HistogramConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64HistogramConfig).ExplicitBucketBoundaries
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the bucket boundaries that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64GaugeConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64GaugeConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64ObservableCounterConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64ObservableCounterConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64ObservableCounterConfig).Callbacks
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the callbacks that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64ObservableUpDownCounterConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64ObservableUpDownCounterConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64ObservableUpDownCounterConfig).Callbacks
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the callbacks that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64ObservableGaugeConfig).Description
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the description that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64ObservableGaugeConfig).Unit
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the unit that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64ObservableGaugeConfig).Callbacks
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the callbacks that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.MeterConfig).InstrumentationAttributes
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the instrumentation attributes that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.MeterConfig).InstrumentationVersion
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the instrumentation version that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.MeterConfig).SchemaURL
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the schema URL that the config (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64Counter).Enabled
+    pure: true
+    origin: human
+    rationale: "whether the instrument records; nothing of the context (arg0) is in the bool"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64UpDownCounter).Enabled
+    pure: true
+    origin: human
+    rationale: "whether the instrument records; nothing of the context (arg0) is in the bool"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64Histogram).Enabled
+    pure: true
+    origin: human
+    rationale: "whether the instrument records; nothing of the context (arg0) is in the bool"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64Gauge).Enabled
+    pure: true
+    origin: human
+    rationale: "whether the instrument records; nothing of the context (arg0) is in the bool"
+  - symbol: (go.opentelemetry.io/otel/metric.Float64Observer).Observe
+    pure: true
+    origin: human
+    rationale: "what is given goes to the telemetry backend; nothing of it comes back"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64Counter).Enabled
+    pure: true
+    origin: human
+    rationale: "whether the instrument records; nothing of the context (arg0) is in the bool"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64UpDownCounter).Enabled
+    pure: true
+    origin: human
+    rationale: "whether the instrument records; nothing of the context (arg0) is in the bool"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64Histogram).Enabled
+    pure: true
+    origin: human
+    rationale: "whether the instrument records; nothing of the context (arg0) is in the bool"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64Gauge).Enabled
+    pure: true
+    origin: human
+    rationale: "whether the instrument records; nothing of the context (arg0) is in the bool"
+  - symbol: (go.opentelemetry.io/otel/metric.Int64Observer).Observe
+    pure: true
+    origin: human
+    rationale: "what is given goes to the telemetry backend; nothing of it comes back"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Float64Counter).Add
+    pure: true
+    origin: human
+    rationale: "the noop body is empty: what it is given is dropped"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Float64Counter).Enabled
+    pure: true
+    origin: human
+    rationale: "the noop body returns false, whatever the context is"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Float64Gauge).Record
+    pure: true
+    origin: human
+    rationale: "the noop body is empty: what it is given is dropped"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Float64Gauge).Enabled
+    pure: true
+    origin: human
+    rationale: "the noop body returns false, whatever the context is"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Float64Histogram).Record
+    pure: true
+    origin: human
+    rationale: "the noop body is empty: what it is given is dropped"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Float64Histogram).Enabled
+    pure: true
+    origin: human
+    rationale: "the noop body returns false, whatever the context is"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Float64UpDownCounter).Add
+    pure: true
+    origin: human
+    rationale: "the noop body is empty: what it is given is dropped"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Float64UpDownCounter).Enabled
+    pure: true
+    origin: human
+    rationale: "the noop body returns false, whatever the context is"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Int64Counter).Add
+    pure: true
+    origin: human
+    rationale: "the noop body is empty: what it is given is dropped"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Int64Counter).Enabled
+    pure: true
+    origin: human
+    rationale: "the noop body returns false, whatever the context is"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Int64Gauge).Record
+    pure: true
+    origin: human
+    rationale: "the noop body is empty: what it is given is dropped"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Int64Gauge).Enabled
+    pure: true
+    origin: human
+    rationale: "the noop body returns false, whatever the context is"
+  - symbol: (go.opentelemetry.io/otel/metric/noop.Float64Observer).Observe
+    pure: true
+    origin: human
+    rationale: "the noop body is empty: what it is given is dropped"
   - symbol: go.opentelemetry.io/otel/sdk/trace.NewTracerProvider
     pure: true
     origin: human
@@ -1599,17 +1859,17 @@ propagators:
     origin: human
     rationale: "attributes of the process, for the set-up of the SDK"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Int64ObservableCounter
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Int64ObservableUpDownCounter
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Int64ObservableGauge
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Observer).ObserveInt64
     pure: true
     origin: human
@@ -1620,17 +1880,17 @@ propagators:
     origin: human
     rationale: "the callback (arg0) is called later by the SDK, with a context and an Observer of its own"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Float64ObservableCounter
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Float64ObservableUpDownCounter
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Float64ObservableGauge
-    pure: true
+    flows: [{from: arg0, to: result1}]
     origin: human
-    rationale: "a new instrument; the error says the name, which the program writes"
+    rationale: "a new instrument, from which the program reads nothing back; the error quotes the name (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.Observer).ObserveFloat64
     pure: true
     origin: human
@@ -1641,10 +1901,12 @@ propagators:
     origin: human
     rationale: "the callback (arg0) is called later by the SDK, with a context and an Observer of its own"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).RegisterCallback
-    pure: true
+    # The SDK's instruments hold their name and meter, but the rows of the creators do not carry these into them: an
+    # instrument is opaque to the program, and only this error (for one of another meter) or a print of it shows them.
+    flows: [{from: arg1, to: result1}]
     calls: [{fn: arg0, params: 2, with: [{param: 0, from: none}, {param: 1, from: none}], mode: defer}]
     origin: human
-    rationale: "f (arg0) is called later by the SDK, with a context and an Observer of its own"
+    rationale: "f (arg0) is called later by the SDK, with a context and an Observer of its own; the error quotes the names of an instrument (arg1) of another meter"
   - symbol: (go.opentelemetry.io/otel/metric.Registration).Unregister
     pure: true
     origin: human
