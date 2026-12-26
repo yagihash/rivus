@@ -194,6 +194,8 @@ type Result struct {
 	Unfinished []UnfinishedFunc `json:"-"`
 	// FuncCosts is what each function cost (Options.FuncCosts). Not in the output of the engine: "models heavy" lists it.
 	FuncCosts []FuncCost `json:"-"`
+	// Cycles is the large groups of functions that call each other (Options.FuncCosts), listed beside FuncCosts.
+	Cycles []Cycle `json:"-"`
 	// FindingsNotBuilt is the number of flows that were not made into findings because a limit of the run was reached while
 	// the findings were built. Not in the output of the engine: a note of depth_limit says it.
 	FindingsNotBuilt int `json:"-"`
