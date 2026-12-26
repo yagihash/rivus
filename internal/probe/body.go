@@ -15,6 +15,23 @@ type body struct {
 	doubted map[flow]bool
 	// unread are the positions whose flows cannot all be told.
 	unread map[string]bool
+	// numbers are the positions that are a number or a bool themselves: nothing comes from them without -numeric-taint.
+	numbers map[string]bool
+	// numeric are the flows that only -numeric-taint makes (Config.Numeric).
+	numeric map[flow]bool
+}
+
+// beyond are the flows of b that only -numeric-taint makes: those that plain, the same body analysed without it, has not
+// found in any way, and those from a number or a bool. The summary of plain names flows of such a parameter too (a
+// number handed to fmt.Sprintf), but no taint starts there.
+func (b body) beyond(plain body) map[flow]bool {
+	out := map[flow]bool{}
+	for f := range b.flows {
+		if b.numbers[f.from] || !plain.flows[f] && !plain.doubted[f] {
+			out[f] = true
+		}
+	}
+	return out
 }
 
 type bodies struct {
@@ -24,7 +41,7 @@ type bodies struct {
 }
 
 func (b *bodies) of(t target) body {
-	out := body{flows: map[flow]bool{}, doubted: map[flow]bool{}, unread: map[string]bool{}}
+	out := body{flows: map[flow]bool{}, doubted: map[flow]bool{}, unread: map[string]bool{}, numbers: map[string]bool{}}
 	fn := b.graph.ByID[t.symbol]
 	if fn == nil || len(fn.Blocks) == 0 {
 		out.why = "no body is read"
@@ -34,6 +51,11 @@ func (b *bodies) of(t target) body {
 	if sum == nil {
 		out.why = "the function has no summary"
 		return out
+	}
+	for i, v := range fn.Params {
+		if p := t.position(i); p != "" && taint.IsNumberOrBool(v) {
+			out.numbers[p] = true
+		}
 	}
 	if cut := b.incomplete(fn); cut != "" {
 		out.why = "the analysis of " + cut + " was cut short or made coarse"

@@ -36,6 +36,9 @@ type Config struct {
 	// Whole analyses everything that the loaded packages reach as well as the targets. It is there to show that the
 	// narrowed analysis gives the same summaries.
 	Whole bool
+	// Numeric analyses as analyze does with -numeric-taint and compares the numeric_flows of the rows too. The flows that
+	// only -numeric-taint makes, in a body or in a row, are marked (Entry.Numeric).
+	Numeric bool
 }
 
 // Report is what was found.
@@ -122,28 +125,41 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	rep.Stats.Build = time.Since(start)
 
 	start = time.Now()
-	topts := taint.DefaultOptions()
-	topts.TrackUnread = true
-	topts.CharTaint = true // as analyze does for Go without -numeric-taint
-	eng := taint.New(graph, texts, st, analysis, topts)
-	eng.SetLoadErrors(prog.LoadErrors)
-	eng.Run()
+	analyse := func(numeric bool) *bodies {
+		topts := taint.DefaultOptions()
+		topts.TrackUnread = true
+		// as analyze does for Go: it follows one character without -numeric-taint, which follows every number
+		topts.NumericTaint, topts.CharTaint = numeric, !numeric
+		eng := taint.New(graph, texts, st, analysis, topts)
+		eng.SetLoadErrors(prog.LoadErrors)
+		eng.Run()
+		return &bodies{eng: eng, graph: graph, sites: st}
+	}
+	b := analyse(cfg.Numeric)
+	// to tell what -numeric-taint adds to a body (body.beyond)
+	var plain *bodies
+	if cfg.Numeric {
+		plain = analyse(false)
+	}
 	rep.Stats.Analyze = time.Since(start)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	rep.Stats.Functions = len(graph.Funcs)
-	if err := rep.dump(eng); err != nil {
+	if err := rep.dump(b.eng); err != nil {
 		return nil, err
 	}
 
-	b := &bodies{eng: eng, graph: graph, sites: st}
 	for _, t := range targets {
-		row := rowOf(rows, t)
+		row := rowOf(rows, t, cfg.Numeric)
 		if !row.any {
 			rep.Missing = append(rep.Missing, t.symbol)
 		}
-		rep.Funcs = append(rep.Funcs, compare(t, row, b.of(t)))
+		of := b.of(t)
+		if plain != nil {
+			of.numeric = of.beyond(plain.of(t))
+		}
+		rep.Funcs = append(rep.Funcs, compare(t, row, of))
 	}
 	return rep, nil
 }

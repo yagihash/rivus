@@ -2,6 +2,7 @@ package probe
 
 import (
 	"fmt"
+	"maps"
 	"os"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -13,6 +14,8 @@ type row struct {
 	// sanitizer), without which the flows of the body are not held against it.
 	any, flows bool
 	says       map[flow]bool
+	// numeric are those of says that only numeric_flows say.
+	numeric map[flow]bool
 }
 
 func readRules(path string) (*model.RuleSet, error) {
@@ -24,9 +27,9 @@ func readRules(path string) (*model.RuleSet, error) {
 	return model.Parse(f, path)
 }
 
-// rowOf is what the rows say of the target.
-func rowOf(rules *model.Rules, t target) row {
-	r := row{says: map[flow]bool{}}
+// rowOf is what the rows say of the target; with numeric, their numeric_flows too.
+func rowOf(rules *model.Rules, t target, numeric bool) row {
+	r := row{says: map[flow]bool{}, numeric: map[flow]bool{}}
 	add := func(flows []model.Flow) {
 		r.flows = true
 		for _, f := range flows {
@@ -79,6 +82,18 @@ func rowOf(rules *model.Rules, t target) row {
 		}
 		for _, p := range positions {
 			r.says[flow{p, sinkPrefix + s.Category}] = true
+		}
+	}
+	// last, so that what another row or a sink says without the flag is not taken for a flow of numbers
+	if numeric {
+		before := maps.Clone(r.says)
+		for _, p := range rules.Propagators[t.symbol] {
+			add(p.NumericFlows)
+		}
+		for f := range r.says {
+			if !before[f] {
+				r.numeric[f] = true
+			}
 		}
 	}
 	r.any = r.flows || len(rules.Sinks[t.symbol]) > 0 || len(rules.CallSources[t.symbol]) > 0

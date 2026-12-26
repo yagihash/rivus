@@ -2,6 +2,8 @@
 package lib
 
 import (
+	"errors"
+	"fmt"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -126,3 +128,48 @@ func (t *tag) Tag(s string) { t.v = s }
 
 // Failure embeds error, whose method belongs to no package.
 type Failure struct{ error }
+
+// Queue has a field whose length is given out.
+type Queue struct{ items []string }
+
+// Len gives the length of the field; its row says only that it is pure.
+func (q *Queue) Len() int { return len(q.items) }
+
+// Count does the same, and its row says so in numeric_flows.
+func (q *Queue) Count() int { return len(q.items) }
+
+// TypeName writes a number into a text.
+func TypeName(n int) string { return "Type(" + strconv.Itoa(n) + ")" }
+
+// Refuse writes a number into the error; its row says that it goes to the text.
+func Refuse(n int) (string, error) { return "", errors.New("bad number " + strconv.Itoa(n)) }
+
+// Version gives a constant.
+func Version(s string) string { return "1" }
+
+// Parsed makes a number of its argument.
+func Parsed(s string) int {
+	n, _ := strconv.Atoi(s)
+	return n
+}
+
+// Kill starts a program named by a number.
+func Kill(n int) error { return exec.Command(strconv.Itoa(n)).Run() }
+
+// Zero gives nothing of its argument; its row says in both lists that it does.
+func Zero(s string) int { return 0 }
+
+// Spelled writes a number into a text through fmt.
+func Spelled(n int) string { return fmt.Sprintf("Type(%d)", n) }
+
+// Same gives back its number.
+func Same(n int) int { return n }
+
+// Counted writes out what a function that its row calls pure made of the argument.
+func Counted(s string) string { return strconv.Itoa(strings.Count(s, "x")) }
+
+// Waits gives the number that a row with flows to the error only makes of the argument.
+func Waits(s string) time.Duration {
+	d, _ := time.ParseDuration(s)
+	return d
+}

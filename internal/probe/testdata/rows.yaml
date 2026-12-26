@@ -35,6 +35,34 @@ propagators:
     flows: [{from: arg0, to: recv}]
   - symbol: (*example.com/lib.Box).Set
     flows: [{from: arg0, to: recv}]
+  - symbol: (*example.com/lib.Queue).Len
+    pure: true
+  - symbol: (*example.com/lib.Queue).Count
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+  - symbol: example.com/lib.TypeName
+    pure: true
+  - symbol: example.com/lib.Refuse
+    pure: true
+    numeric_flows: [{from: arg0, to: result0}]
+  - symbol: example.com/lib.Version
+    pure: true
+  - symbol: example.com/lib.Parsed
+    pure: true
+  - symbol: example.com/lib.Kill
+    pure: true
+  - symbol: example.com/lib.Zero
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg0, to: result}]
+  - symbol: example.com/lib.Spelled
+    pure: true
+  - symbol: example.com/lib.Same
+    pure: true
+  - symbol: example.com/lib.Counted
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+  - symbol: example.com/lib.Waits
+    pure: true
 
 sinks:
   - symbol: example.com/lib.Run

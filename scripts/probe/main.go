@@ -48,6 +48,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	fs.Var((*list)(&cfg.Funcs), "func", "the symbol of one function to probe (repeatable)")
 	fs.Var((*list)(&cfg.RuleFiles), "rules", "a rule file whose rows are compared, beside the built-in ones (repeatable)")
 	fs.BoolVar(&cfg.Whole, "whole", false, "analyse what the loaded packages reach too, not only what the probed functions reach")
+	fs.BoolVar(&cfg.Numeric, "numeric", false, "analyse as rivus analyze -numeric-taint does and compare the numeric_flows of the rows too")
 	matches := fs.Bool("matches", false, "print the flows that agree too")
 	summaries := fs.String("summaries", "", "write one line for the summary of each analysed function to this file")
 	if err := fs.Parse(args); err != nil {
@@ -82,7 +83,11 @@ func print(out io.Writer, r *probe.Report, matches bool) error {
 		for _, e := range f.Entries {
 			counts[e.Verdict]++
 			if matches || e.Verdict != probe.Match {
-				fmt.Fprintf(out, "%s: %s -> %s: %s%s\n", f.Symbol, e.From, orNothing(e.To), e.Verdict, why)
+				mark := ""
+				if e.Numeric {
+					mark = " (numeric flow)"
+				}
+				fmt.Fprintf(out, "%s: %s -> %s: %s%s%s\n", f.Symbol, e.From, orNothing(e.To), e.Verdict, mark, why)
 			}
 		}
 	}

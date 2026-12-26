@@ -26,6 +26,9 @@ const (
 type Entry struct {
 	From, To string
 	Verdict  Verdict
+	// Numeric says of a NotInRow or a NotInBody, with Config.Numeric, that the flow is one of numbers: the body has it,
+	// or the row says it (in numeric_flows alone), only for -numeric-taint.
+	Numeric bool
 }
 
 // FuncReport is the verdicts of one target.
@@ -63,7 +66,8 @@ func compare(t target, r row, b body) FuncReport {
 			v = NotInBody
 		}
 		named[f.from] = true
-		rep.Entries = append(rep.Entries, Entry{f.from, f.to, v})
+		numeric := v == NotInRow && b.numeric[f] || v == NotInBody && r.numeric[f]
+		rep.Entries = append(rep.Entries, Entry{From: f.from, To: f.to, Verdict: v, Numeric: numeric})
 	}
 	for _, from := range t.froms() {
 		switch {
