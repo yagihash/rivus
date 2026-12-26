@@ -197,6 +197,7 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 			return nil, withPaths(err, back)
 		}
 		restorePaths(rs, back)
+		rs.Removals = y.Removals(number(f.path))
 		if l.noBuiltinSS {
 			// the set holds what a shipped rule or row makes of the user's rows too; its name does not say "left out"
 			rs = rs.WithoutSourcesSinks()

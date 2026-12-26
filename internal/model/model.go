@@ -139,6 +139,8 @@ type RuleSet struct {
 	// (<dir>/.rivus/rules): it is part of the code being analysed, and says what that code wants
 	// to have said about itself. The report counts what such a file removes.
 	Project bool `yaml:"-"`
+	// Removals are what a user's file takes out of what rivus ships.
+	Removals Removals `yaml:"-"`
 	// SourcesSinksLeftOut is true for a copy made by WithoutSourcesSinks: the report names such a set so.
 	SourcesSinksLeftOut bool `yaml:"-"`
 }

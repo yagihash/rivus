@@ -39,6 +39,15 @@ func diffWarnings(old, cur *Report) []string {
 			var files []string
 			for _, p := range r.ProjectRules {
 				files = append(files, p.File)
+				for _, n := range p.CancelledRows {
+					files = append(files, p.File+" cancels "+n.Language+" "+n.Name)
+				}
+				for _, id := range p.CancelledRules {
+					files = append(files, p.File+" cancels rule "+id)
+				}
+				for _, n := range p.ReplacedRows {
+					files = append(files, p.File+" replaces "+n.Language+" "+n.Name+" (drops: "+strings.Join(n.Dropped, "; ")+")")
+				}
 			}
 			return files
 		}},
