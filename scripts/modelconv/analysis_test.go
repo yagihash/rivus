@@ -1,0 +1,132 @@
+package main
+
+import (
+	"encoding/json"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/yagihash/rivus/internal/frontend/goir"
+	"github.com/yagihash/rivus/internal/frontend/gossa"
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/sites"
+	"github.com/yagihash/rivus/internal/taint"
+	"github.com/yagihash/rivus/internal/testutil"
+)
+
+// A fixed case analysed with the model files that the embedded files are converted to gives the findings and the
+// uncertainties that the same rows give in the current form. The sinks and sanitizers that are not converted yet are
+// added to both in the current form.
+func TestConvertedAnalysesTheSame(t *testing.T) {
+	embedded, all, read := readBack(t)
+	var done, rest []*model.RuleSet
+	for i, c := range all {
+		done = append(done, c.done)
+		rest = append(rest, unconverted(embedded[i], c.done))
+	}
+	// Without the dependencies: what a function of the standard library passes on is then what its row says.
+	prog, err := goir.Load(testutil.Testdata(), []string{"./cases/fixedhost"}, gossa.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prog.LoadErrors) != 0 {
+		t.Fatalf("load errors: %v", prog.LoadErrors)
+	}
+	code, err := goir.Extract(prog, goir.Options{All: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	analyze := func(sets []*model.RuleSet) (findings, uncertainties []string) {
+		t.Helper()
+		// as analyze makes the rules fit the program that was loaded
+		rules := model.Merge(slices.Concat(sets, rest)...)
+		rules.ExpandMajors(prog.PackagePaths())
+		rules.Expand(prog, model.DefaultMaxImplementations)
+		rules.ExpandInstances(code.InstancesWithCanonical())
+		if len(code.TypeAliases) > 0 {
+			rules.Canonicalize(code.CanonType())
+		}
+		if err := rules.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		src := ir.MemSource(code)
+		texts := goir.NewTexts(prog)
+		st := sites.Enumerate(src, texts, rules)
+		graph, err := sg.Build(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts := taint.DefaultOptions()
+		opts.CharTaint = true // as analyze does for Go without -numeric-taint
+		opts.Workers = 1
+		res := taint.New(graph, texts, st, rules, opts).Run()
+		return lines(t, res.Findings), lines(t, res.Uncertainties)
+	}
+
+	wantFindings, wantUncertainties := analyze(done)
+	gotFindings, gotUncertainties := analyze(read)
+	compareLines(t, "finding", wantFindings, gotFindings)
+	compareLines(t, "uncertainty", wantUncertainties, gotUncertainties)
+
+	// the comparison says something only if there are findings that the converted rows make
+	alone, _ := analyze(nil)
+	if !slices.ContainsFunc(wantFindings, func(f string) bool { return !slices.Contains(alone, f) }) {
+		t.Errorf("%d findings, none of which needs a converted row", len(wantFindings))
+	}
+}
+
+// unconverted is the sink and sanitizer rows of rs that done does not have, in a set that has nothing else.
+func unconverted(rs, done *model.RuleSet) *model.RuleSet {
+	out := *rs
+	v := reflect.ValueOf(&out).Elem()
+	for i := range v.NumField() {
+		if f := v.Field(i); f.CanSet() && f.Kind() == reflect.Slice {
+			f.SetZero()
+		}
+	}
+	out.Sinks, out.Sanitizers = without(rs.Sinks, done.Sinks), without(rs.Sanitizers, done.Sanitizers)
+	return &out
+}
+
+// without is the rows of all but for one for each row of done.
+func without[T any](all, done []T) []T {
+	out := slices.Clone(all)
+	for _, d := range done {
+		if i := slices.IndexFunc(out, func(x T) bool { return reflect.DeepEqual(x, d) }); i >= 0 {
+			out = slices.Delete(out, i, i+1)
+		}
+	}
+	return out
+}
+
+// lines is each of the values as one line, sorted.
+func lines[T any](t *testing.T, values []T) []string {
+	t.Helper()
+	var out []string
+	for _, v := range values {
+		data, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, string(data))
+	}
+	slices.Sort(out)
+	return out
+}
+
+// compareLines names each line that only one side has.
+func compareLines(t *testing.T, what string, want, got []string) {
+	t.Helper()
+	if slices.Equal(want, got) {
+		return
+	}
+	t.Errorf("%s: %d in the current form, %d from the model files", what, len(want), len(got))
+	for _, l := range without(want, got) {
+		t.Errorf("%s only in the current form: %.600s", what, l)
+	}
+	for _, l := range without(got, want) {
+		t.Errorf("%s only from the model files: %.600s", what, l)
+	}
+}

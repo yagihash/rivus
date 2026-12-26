@@ -17,7 +17,7 @@ import (
 var notYet = counts{
 	"body_replaced_packages":                 18,
 	"boundary":                               2,
-	"calls":                                  152,
+	"calls":                                  153,
 	"config_reads":                           30,
 	"context_dependent":                      2,
 	"flows_unless_body":                      10,
@@ -40,30 +40,21 @@ var notYet = counts{
 	"verified_versions without checked_with": 1,
 }
 
-// The embedded files and their conversion mean the same to the analysis, but for what is in notYet.
-func TestConvertedMeansTheSame(t *testing.T) {
-	sets, err := bundled()
+// readBack is every embedded rule file, its conversion, and the rule set that rivus reads from the model file made of it.
+func readBack(t *testing.T) (embedded []*model.RuleSet, all []*converted, read []*model.RuleSet) {
+	t.Helper()
+	embedded, err := bundled()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sets) != 64 {
-		t.Errorf("%d embedded files, want 64", len(sets))
-	}
 	var files []modelfile.File
-	var all []*converted
-	left := counts{}
-	for _, rs := range sets {
+	for _, rs := range embedded {
 		c, err := convert(rs)
 		if err != nil {
 			t.Fatal(err)
 		}
 		all = append(all, c)
-		left.add(c.left)
 		files = append(files, modelfile.File{Name: c.name, Data: c.data, Bundled: true})
-		checkRecord(t, rs, c)
-	}
-	if !reflect.DeepEqual(left, notYet) {
-		t.Errorf("not converted:\n got %v\nwant %v", left, notYet)
 	}
 	set, err := modelfile.Load(files)
 	if err != nil {
@@ -73,21 +64,39 @@ func TestConvertedMeansTheSame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var want, got []*model.RuleSet
 	for _, c := range all {
 		rs, err := layered.RuleSet(modelfile.FileID{Name: c.name, Bundled: true})
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Merge does not read the library that loads a file
-		if !reflect.DeepEqual(rs.Pack, c.done.Pack) {
-			t.Errorf("%s: library:\nwant %+v\n got %+v", c.name, c.done.Pack, rs.Pack)
-		}
 		// a model file of Rust counts self as arg0 whether or not the current file says self_first
 		if strings.HasPrefix(c.name, "rust-") {
 			c.done.SelfFirst = true
 		}
-		want, got = append(want, c.done), append(got, rs)
+		read = append(read, rs)
+	}
+	return embedded, all, read
+}
+
+// The embedded files and their conversion mean the same to the analysis, but for what is in notYet.
+func TestConvertedMeansTheSame(t *testing.T) {
+	embedded, all, got := readBack(t)
+	if len(embedded) != 64 {
+		t.Errorf("%d embedded files, want 64", len(embedded))
+	}
+	var want []*model.RuleSet
+	left := counts{}
+	for i, c := range all {
+		left.add(c.left)
+		checkRecord(t, embedded[i], c)
+		// Merge does not read the library that loads a file
+		if !reflect.DeepEqual(got[i].Pack, c.done.Pack) {
+			t.Errorf("%s: library:\nwant %+v\n got %+v", c.name, c.done.Pack, got[i].Pack)
+		}
+		want = append(want, c.done)
+	}
+	if !reflect.DeepEqual(left, notYet) {
+		t.Errorf("not converted:\n got %v\nwant %v", left, notYet)
 	}
 	w, g := merged(t, want), merged(t, got)
 	for k := range w {
