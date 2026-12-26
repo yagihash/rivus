@@ -1,0 +1,139 @@
+# Rust functions through which no taint flows: sizes, predicates, comparisons,
+# printing (see go-pure.yaml).
+# the positions count the receiver (arg0), also for a call through a trait
+
+model: rivus/rust/pure
+language: rust
+bodies:
+    read_anyway:
+        - function: std::cmp::PartialEq::eq
+        - function: std::cmp::PartialEq::ne
+        - function: std::cmp::PartialOrd::partial_cmp
+        - function: std::cmp::PartialOrd::lt
+        - function: std::cmp::PartialOrd::le
+        - function: std::cmp::PartialOrd::gt
+        - function: std::cmp::PartialOrd::ge
+        - function: std::cmp::Ord::cmp
+entries:
+    # The length of a text is a number that the text decides: with -numeric-taint it carries what the text carries (as len does in Go).
+    - function: std::string::String::len
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+    - function: std::string::String::is_empty
+      moves: none
+    - function: std::str::len
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+    - function: std::str::is_empty
+      moves: none
+    - function: std::str::contains
+      moves: none
+    - function: std::str::starts_with
+      moves: none
+    - function: std::str::ends_with
+      moves: none
+    - function: std::str::eq_ignore_ascii_case
+      moves: none
+    - function: std::vec::Vec::len
+      moves: none
+    - function: std::vec::Vec::is_empty
+      moves: none
+    - function: std::vec::Vec::contains
+      moves: none
+    - function: std::vec::Vec::capacity
+      moves: none
+    - function: std::slice::len
+      moves: none
+    - function: std::slice::is_empty
+      moves: none
+    - function: std::slice::contains
+      moves: none
+    - function: std::collections::HashMap::len
+      moves: none
+    - function: std::collections::HashMap::is_empty
+      moves: none
+    - function: std::collections::HashMap::contains_key
+      moves: none
+    - function: std::option::Option::is_some
+      moves: none
+    - function: std::option::Option::is_none
+      moves: none
+    - function: std::result::Result::is_ok
+      moves: none
+    - function: std::result::Result::is_err
+      moves: none
+    # a comparison makes a bool of its arguments: with -numeric-taint the bool is followed (`(a < b) as i64`), without it a bool is not
+    # (as for the comparison of two numbers, a BinaryOp, in internal/taint/transfer.go). A type of the project that implements the trait says it by
+    # its own body (flows_unless_body); the model is for the types whose body is not read (String, &str, Vec)
+    - function: std::cmp::PartialEq::eq
+      moves:
+        - from: args
+          to: result
+    - function: std::cmp::PartialEq::ne
+      moves:
+        - from: args
+          to: result
+    # partial_cmp and cmp are different from the others: their result is an Ordering (Option<Ordering>), not a bool, so it flows with the
+    # default flags too. That is intended: an Ordering is a value of the arguments' order, and it is followed like any other value.
+    - function: std::cmp::PartialOrd::partial_cmp
+      moves:
+        - from: args
+          to: result
+    - function: std::cmp::PartialOrd::lt
+      moves:
+        - from: args
+          to: result
+    - function: std::cmp::PartialOrd::le
+      moves:
+        - from: args
+          to: result
+    - function: std::cmp::PartialOrd::gt
+      moves:
+        - from: args
+          to: result
+    - function: std::cmp::PartialOrd::ge
+      moves:
+        - from: args
+          to: result
+    # (an Ordering, as for partial_cmp above: it flows with the default flags)
+    - function: std::cmp::Ord::cmp
+      moves:
+        - from: args
+          to: result
+    # min and max give one of their arguments (an Ord: a String as well as a number): the result is made of the arguments (a
+    # number that comes out stops where a number does)
+    - function: std::cmp::min
+      moves:
+        - from: args
+          to: result
+    - function: std::cmp::max
+      moves:
+        - from: args
+          to: result
+    - function: std::fmt::Arguments::new_const
+      moves: none
+    - function: std::io::_print
+      moves: none
+    - function: std::io::_eprint
+      moves: none
+    - function: std::time::Instant::now
+      moves: none
+    - function: std::time::Instant::elapsed
+      moves: none
+    - function: std::time::SystemTime::now
+      moves: none
+    - function: std::time::Duration::from_secs
+      moves: none
+    - function: std::time::Duration::from_millis
+      moves: none
+    - function: std::thread::sleep
+      moves: none
+    # the name of the type of a value says nothing of the value
+    - function: std::any::type_name_of_val
+      moves: none
+    - function: std::mem::drop
+      moves: none

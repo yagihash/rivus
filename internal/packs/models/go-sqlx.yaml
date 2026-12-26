@@ -1,0 +1,385 @@
+# sqlx (github.com/jmoiron/sqlx): the query-string sinks of the wrapper over database/sql. The rows of database/sql itself
+# (`(*database/sql.DB).Query` and the others) are in go-stdlib.yaml and are not repeated: `sqlx.DB`, `sqlx.Tx` and `sqlx.Conn`
+# embed the database/sql types, so Query/Exec/Prepare and their Context forms are the rows there. This file has the methods and
+# functions that sqlx adds, each with the query string as the only dangerous argument (the bound args are not).
+#
+# Checked against sqlx v1.4.0 (range >=1.4.0 <2.0.0), 2026-11-23, by reading the published source. Hand written rows
+# (origin: human); the generator does not exist yet.
+#
+# Not modelled, on purpose: `NamedStmt` and `Stmt` methods (the query was fixed when the statement was prepared: the sink is
+# `Preparex` / `PrepareNamed`), `Named`, `BindNamed`, `Rebind`, `In` (they build a string but run nothing; the string reaches
+# a sink below if it is used), `LoadFile` (the argument is a path to a file, not a query), the interfaces `Queryer`, `Execer`,
+# `Ext` and the Context forms (the call through an interface has no symbol of its own to put a row on; the call is a call of
+# the concrete method when the type is known), and the sources: sqlx has no source (the values of a row come from the stored
+# data, which is a boundary the user sets, as for database/sql).
+
+model: rivus/go/sqlx
+language: go
+library:
+    module: github.com/jmoiron/sqlx
+checked:
+    - package: github.com/jmoiron/sqlx
+      versions: '>=1.4.0 <2.0.0'
+      checked_with: v1.4.0
+      how: snippets
+      "on": "2026-11-23"
+entries:
+    # (*sqlx.DB)
+    - function: (*github.com/jmoiron/sqlx.DB).NamedQuery
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).NamedQueryContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).NamedExec
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).NamedExecContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).Select
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).SelectContext
+      used_as:
+        - at: arg2
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).Get
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).GetContext
+      used_as:
+        - at: arg2
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).Queryx
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).QueryxContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).QueryRowx
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).QueryRowxContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).MustExec
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).MustExecContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).Preparex
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).PreparexContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).PrepareNamed
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.DB).PrepareNamedContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    # (*sqlx.Tx)
+    - function: (*github.com/jmoiron/sqlx.Tx).NamedQuery
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).NamedExec
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).NamedExecContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).Select
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).SelectContext
+      used_as:
+        - at: arg2
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).Get
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).GetContext
+      used_as:
+        - at: arg2
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).Queryx
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).QueryxContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).QueryRowx
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).QueryRowxContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).MustExec
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).MustExecContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).Preparex
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).PreparexContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).PrepareNamed
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Tx).PrepareNamedContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    # (*sqlx.Conn)
+    - function: (*github.com/jmoiron/sqlx.Conn).SelectContext
+      used_as:
+        - at: arg2
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Conn).GetContext
+      used_as:
+        - at: arg2
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Conn).PreparexContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Conn).QueryxContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: (*github.com/jmoiron/sqlx.Conn).QueryRowxContext
+      used_as:
+        - at: arg1
+          label: sql.statement
+    # package functions (the first argument is the Queryer, Execer, Preparer or Ext)
+    - function: github.com/jmoiron/sqlx.Select
+      used_as:
+        - at: arg2
+          label: sql.statement
+    - function: github.com/jmoiron/sqlx.SelectContext
+      used_as:
+        - at: arg3
+          label: sql.statement
+    - function: github.com/jmoiron/sqlx.Get
+      used_as:
+        - at: arg2
+          label: sql.statement
+    - function: github.com/jmoiron/sqlx.GetContext
+      used_as:
+        - at: arg3
+          label: sql.statement
+    - function: github.com/jmoiron/sqlx.MustExec
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: github.com/jmoiron/sqlx.MustExecContext
+      used_as:
+        - at: arg2
+          label: sql.statement
+    - function: github.com/jmoiron/sqlx.Preparex
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: github.com/jmoiron/sqlx.PreparexContext
+      used_as:
+        - at: arg2
+          label: sql.statement
+    - function: github.com/jmoiron/sqlx.NamedQuery
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: github.com/jmoiron/sqlx.NamedQueryContext
+      used_as:
+        - at: arg2
+          label: sql.statement
+    - function: github.com/jmoiron/sqlx.NamedExec
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: github.com/jmoiron/sqlx.NamedExecContext
+      used_as:
+        - at: arg2
+          label: sql.statement
+record_only:
+    rejected:
+        # Candidates of layer 1 that were looked at and not adopted (bench/model-author; docs/MODELING.md, "Rejected candidates"). A record: the analysis does not read it.
+        - symbol: (*github.com/jmoiron/sqlx.Conn).Rebind
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only rewrites the query string into a form such as `?` and returns it; it executes nothing. The query is seen on the rows that execute it (Query, Exec and the like)
+        - symbol: (*github.com/jmoiron/sqlx.DB).BindNamed
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only rewrites a named-form query and returns it; it executes nothing. The query is seen on the rows that execute it
+        - symbol: (*github.com/jmoiron/sqlx.DB).Rebind
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only rewrites the query string into a form such as `?` and returns it; it executes nothing. The query is seen on the rows that execute it (Query, Exec and the like)
+        - symbol: (*github.com/jmoiron/sqlx.Tx).BindNamed
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only rewrites a named-form query and returns it; it executes nothing. The query is seen on the rows that execute it
+        - symbol: (*github.com/jmoiron/sqlx.Tx).NamedStmt
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only makes a prepared statement belong to this transaction. The query is fixed when it is prepared (the sinks are Preparex and PrepareNamed)
+        - symbol: (*github.com/jmoiron/sqlx.Tx).NamedStmtContext
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only makes a prepared statement belong to this transaction. The query is fixed when it is prepared (the sinks are Preparex and PrepareNamed)
+        - symbol: (*github.com/jmoiron/sqlx.Tx).Rebind
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only rewrites the query string into a form such as `?` and returns it; it executes nothing. The query is seen on the rows that execute it (Query, Exec and the like)
+        - symbol: github.com/jmoiron/sqlx.BindNamed
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only rewrites a named-form query and returns it; it executes nothing. The query is seen on the rows that execute it
+        - symbol: github.com/jmoiron/sqlx.In
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only rewrites a named-form query and returns it; it executes nothing. The query is seen on the rows that execute it
+        - symbol: github.com/jmoiron/sqlx.LoadFile
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: An argument that is a file path, not a query. Whether it is a path_traversal sink is decided separately (the rows are not changed here)
+        - symbol: github.com/jmoiron/sqlx.LoadFileContext
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: An argument that is a file path, not a query. Whether it is a path_traversal sink is decided separately (the rows are not changed here)
+        - symbol: github.com/jmoiron/sqlx.Named
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only rewrites a named-form query and returns it; it executes nothing. The query is seen on the rows that execute it
+        - symbol: github.com/jmoiron/sqlx.NamedStmt.QueryString
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: A field that holds the query string given when it was prepared. It is not a place where a user's input enters; the sinks are Preparex and PrepareNamed
+        - symbol: github.com/jmoiron/sqlx.Rebind
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only rewrites the query string into a form such as `?` and returns it; it executes nothing. The query is seen on the rows that execute it (Query, Exec and the like)
+        - symbol: (github.com/jmoiron/sqlx.Execer).Exec
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: 'A method of an interface: the call has no symbol of its own (once the type is known, the call is a call of the concrete method). The sinks are on the rows of the concrete methods such as `*DB` and `*Tx` (as the note at the top says)'
+        - symbol: (github.com/jmoiron/sqlx.ExecerContext).ExecContext
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: 'A method of an interface: the call has no symbol of its own (once the type is known, the call is a call of the concrete method). The sinks are on the rows of the concrete methods such as `*DB` and `*Tx` (as the note at the top says)'
+        - symbol: (github.com/jmoiron/sqlx.Preparer).Prepare
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: 'A method of an interface: the call has no symbol of its own (once the type is known, the call is a call of the concrete method). The sinks are on the rows of the concrete methods such as `*DB` and `*Tx` (as the note at the top says)'
+        - symbol: (github.com/jmoiron/sqlx.PreparerContext).PrepareContext
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: 'A method of an interface: the call has no symbol of its own (once the type is known, the call is a call of the concrete method). The sinks are on the rows of the concrete methods such as `*DB` and `*Tx` (as the note at the top says)'
+        - symbol: (github.com/jmoiron/sqlx.Queryer).Query
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: 'A method of an interface: the call has no symbol of its own (once the type is known, the call is a call of the concrete method). The sinks are on the rows of the concrete methods such as `*DB` and `*Tx` (as the note at the top says)'
+        - symbol: (github.com/jmoiron/sqlx.Queryer).QueryRowx
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: 'A method of an interface: the call has no symbol of its own (once the type is known, the call is a call of the concrete method). The sinks are on the rows of the concrete methods such as `*DB` and `*Tx` (as the note at the top says)'
+        - symbol: (github.com/jmoiron/sqlx.Queryer).Queryx
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: 'A method of an interface: the call has no symbol of its own (once the type is known, the call is a call of the concrete method). The sinks are on the rows of the concrete methods such as `*DB` and `*Tx` (as the note at the top says)'
+        - symbol: (github.com/jmoiron/sqlx.QueryerContext).QueryContext
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: 'A method of an interface: the call has no symbol of its own (once the type is known, the call is a call of the concrete method). The sinks are on the rows of the concrete methods such as `*DB` and `*Tx` (as the note at the top says)'
+        - symbol: (github.com/jmoiron/sqlx.QueryerContext).QueryRowxContext
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: 'A method of an interface: the call has no symbol of its own (once the type is known, the call is a call of the concrete method). The sinks are on the rows of the concrete methods such as `*DB` and `*Tx` (as the note at the top says)'
+        - symbol: (github.com/jmoiron/sqlx.QueryerContext).QueryxContext
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: 'A method of an interface: the call has no symbol of its own (once the type is known, the call is a call of the concrete method). The sinks are on the rows of the concrete methods such as `*DB` and `*Tx` (as the note at the top says)'

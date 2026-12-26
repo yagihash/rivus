@@ -1,0 +1,130 @@
+# Google Cloud clients for Go.
+#
+# These clients are built in because the maintainer uses them: it is the maintainer's choice. It is not a
+# criterion, and it is not a reason to build in any other library (README, the section on what is built in; ADR-077). They
+# are kept in a file of their own so that the boundary stays visible.
+#
+# What is here is the first slice: Cloud Spanner and BigQuery, the SQL they run. The dangerous part of a
+# request is one field of a value (`spanner.Statement{SQL, Params}`: the SQL, not the bind parameters), so the
+# sinks use `parts` (docs/MODELING.md, section 4). The keys are the symbols that the IR names: a method that the
+# library declares on an unexported type (`txReadOnly`, which `ReadOnlyTransaction` and `ReadWriteTransaction`
+# embed) is named by that type. bench/gcp holds a case for every row that must hit it
+# (TestGCPRows in cmd/rivus), and `Params`, `Parameters` and the labels stay safe.
+
+model: rivus/go/gcp
+language: go
+library:
+    modules:
+        - cloud.google.com/go/spanner
+        - cloud.google.com/go/bigquery
+checked:
+    # The rows were not checked against a range of versions. The one version of each that is known is the one that the fixture of the
+    # rows (testdata/gcp/go.mod) is built with; it is written as that one version, not as a range.
+    - package: cloud.google.com/go/spanner
+      versions: 1.96.1
+      checked_with: v1.96.1
+      how: snippets
+      "on": "2026-12-05"
+    - package: cloud.google.com/go/bigquery
+      versions: 1.86.3
+      checked_with: v1.86.3
+      how: snippets
+      "on": "2026-12-05"
+entries:
+    # Cloud Spanner: the rows that a query returns are read into the arguments (the data that comes back is a
+    # stored-data boundary, which is not set here: it is a choice of the user, as for database/sql).
+    # model-diff: miss-reviewed (*cloud.google.com/go/spanner.Row).Columns@arg0 type-only only the type of each destination (`%T`) goes into the error (spanner/value.go:errTypeMismatch)
+    - function: (*cloud.google.com/go/spanner.Row).Columns
+      moves:
+        - from: recv
+          to: arg0
+        - from: recv
+          to: result0
+    # model-diff: miss-reviewed (*cloud.google.com/go/spanner.Row).ColumnByName@arg1 type-only only the type of the destination (`%T`) goes into the error (spanner/value.go:errTypeMismatch)
+    - function: (*cloud.google.com/go/spanner.Row).ColumnByName
+      moves:
+        - from: recv
+          to: arg1
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result0
+    # model-diff: miss-reviewed (*cloud.google.com/go/spanner.Row).ToStruct@arg0 type-only only the type of the destination (`%T`) goes into the error (spanner/row.go:errToStructArgType)
+    - function: (*cloud.google.com/go/spanner.Row).ToStruct
+      moves:
+        - from: recv
+          to: arg0
+        - from: recv
+          to: result0
+    # model-diff: miss-reviewed (*cloud.google.com/go/spanner.Row).ToStructLenient@arg0 type-only only the type of the destination (`%T`) goes into the error (spanner/row.go:errToStructArgType)
+    - function: (*cloud.google.com/go/spanner.Row).ToStructLenient
+      moves:
+        - from: recv
+          to: arg0
+        - from: recv
+          to: result0
+    # Cloud Spanner: the SQL of a statement. The text is the dangerous field; the Params are bound by the server.
+    - function: (*cloud.google.com/go/spanner.txReadOnly).Query
+      used_as:
+        - at: arg1.SQL
+          label: sql.statement
+    - function: (*cloud.google.com/go/spanner.txReadOnly).QueryWithOptions
+      used_as:
+        - at: arg1.SQL
+          label: sql.statement
+    - function: (*cloud.google.com/go/spanner.txReadOnly).QueryWithStats
+      used_as:
+        - at: arg1.SQL
+          label: sql.statement
+    - function: (*cloud.google.com/go/spanner.txReadOnly).AnalyzeQuery
+      used_as:
+        - at: arg1.SQL
+          label: sql.statement
+    - function: (*cloud.google.com/go/spanner.ReadWriteTransaction).Update
+      used_as:
+        - at: arg1.SQL
+          label: sql.statement
+    - function: (*cloud.google.com/go/spanner.ReadWriteTransaction).UpdateWithOptions
+      used_as:
+        - at: arg1.SQL
+          label: sql.statement
+    - function: (*cloud.google.com/go/spanner.ReadWriteTransaction).BatchUpdate
+      used_as:
+        - at: arg1[].SQL
+          label: sql.statement
+    - function: (*cloud.google.com/go/spanner.ReadWriteTransaction).BatchUpdateWithOptions
+      used_as:
+        - at: arg1[].SQL
+          label: sql.statement
+    - function: (*cloud.google.com/go/spanner.Client).PartitionedUpdate
+      used_as:
+        - at: arg1.SQL
+          label: sql.statement
+    - function: (*cloud.google.com/go/spanner.Client).PartitionedUpdateWithOptions
+      used_as:
+        - at: arg1.SQL
+          label: sql.statement
+    - function: (*cloud.google.com/go/spanner.BatchReadOnlyTransaction).PartitionQuery
+      used_as:
+        - at: arg1.SQL
+          label: sql.statement
+    - function: (*cloud.google.com/go/spanner.BatchReadOnlyTransaction).PartitionQueryWithOptions
+      used_as:
+        - at: arg1.SQL
+          label: sql.statement
+    # BigQuery: the text of a query is the argument of Client.Query and then the Q of the Query (an embedded
+    # QueryConfig). Both are sinks: Client.Query(q) reports the text where it is handed over, and Run / Read
+    # report the Q that is set on the Query by a later assignment (q.Q = x), which Client.Query never sees. One
+    # flow can be reported twice (docs/DESIGN-field-sinks.md, section 6). The parameters and the labels are safe.
+    - function: (*cloud.google.com/go/bigquery.Client).Query
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: (*cloud.google.com/go/bigquery.Query).Run
+      used_as:
+        - at: recv.QueryConfig.Q
+          label: sql.statement
+    - function: (*cloud.google.com/go/bigquery.Query).Read
+      used_as:
+        - at: recv.QueryConfig.Q
+          label: sql.statement

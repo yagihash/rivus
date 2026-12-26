@@ -1,0 +1,52 @@
+# package:sqflite (and sqflite_common, which it is built on): the text of a SQL statement is `sql_injection` (the bound arguments are not).
+# Hand written rows (origin: human); no record of the versions they were checked against.
+
+model: rivus/dart/sqflite
+language: dart
+library:
+    modules:
+        - sqflite
+        - sqflite_common
+        - sqflite_common_ffi
+entries:
+    # SQL injection: only the query text is dangerous, not the bound arguments
+    - function: package:sqflite_common/src/database_mixin.dart#SqfliteDatabaseMixin.rawQuery
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: package:sqflite_common/src/database_mixin.dart#SqfliteDatabaseMixin.rawInsert
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: package:sqflite_common/src/database_mixin.dart#SqfliteDatabaseMixin.rawUpdate
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: package:sqflite_common/src/database_mixin.dart#SqfliteDatabaseMixin.rawDelete
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: package:sqflite_common/src/database_mixin.dart#SqfliteDatabaseMixin.execute
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: package:sqflite_common/sqlite_api.dart#DatabaseExecutor.rawQuery
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: package:sqflite_common/sqlite_api.dart#DatabaseExecutor.rawInsert
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: package:sqflite_common/sqlite_api.dart#DatabaseExecutor.rawUpdate
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: package:sqflite_common/sqlite_api.dart#DatabaseExecutor.rawDelete
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: package:sqflite_common/sqlite_api.dart#DatabaseExecutor.execute
+      used_as:
+        - at: arg0
+          label: sql.statement

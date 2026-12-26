@@ -1,0 +1,420 @@
+# net/http: where untrusted requests come from, how data moves through the
+# request, and the dangerous operations.
+
+model: rivus/go/net-http
+language: go
+entries:
+    # Every parameter of type *http.Request is attacker controlled. This covers
+    # handlers however they are registered.
+    - type: '*net/http.Request'
+      value_from:
+        - as: parameter
+          label: http.request
+    # model-diff: extra (*net/http.Request).FormValue the model takes the request as one value (what is in it reaches what it returns); the probe puts the source in the argument of NewRequest that makes one field (the method or the URL), which this one does not read
+    - function: (*net/http.Request).FormValue
+      moves:
+        - from: recv
+          to: result
+    # model-diff: extra (*net/http.Request).PostFormValue the model takes the request as one value (what is in it reaches what it returns); the probe puts the source in the argument of NewRequest that makes one field (the method or the URL), which this one does not read
+    - function: (*net/http.Request).PostFormValue
+      moves:
+        - from: recv
+          to: result
+    # model-diff: extra (*net/http.Request).Cookie the model takes the request as one value (what is in it reaches what it returns); the probe puts the source in the argument of NewRequest that makes one field (the method or the URL), which this one does not read
+    - function: (*net/http.Request).Cookie
+      moves:
+        - from: recv
+          to: result0
+    # model-diff: extra (*net/http.Request).Cookies the model takes the request as one value (what is in it reaches what it returns); the probe puts the source in the argument of NewRequest that makes one field (the method or the URL), which this one does not read
+    - function: (*net/http.Request).Cookies
+      moves:
+        - from: recv
+          to: result
+    # model-diff: extra (*net/http.Request).PathValue the model takes the request as one value (what is in it reaches what it returns); the probe puts the source in the argument of NewRequest that makes one field (the method or the URL), which this one does not read
+    - function: (*net/http.Request).PathValue
+      moves:
+        - from: recv
+          to: result
+    # model-diff: extra (*net/http.Request).BasicAuth the model takes the request as one value (what is in it reaches what it returns); the probe puts the source in the argument of NewRequest that makes one field (the method or the URL), which this one does not read
+    - function: (*net/http.Request).BasicAuth
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+    - function: (*net/http.Request).ParseForm
+      moves:
+        - from: recv
+          to: recv
+    # model-diff: miss-reviewed (net/http.Header).Get@arg0 body-default #155 the key of a lookup in a map is taken as flowing to the value it finds; the value is not made of the key
+    - function: (net/http.Header).Get
+      moves:
+        - from: recv
+          to: result
+    # model-diff: miss-reviewed (net/http.Header).Values@arg0 body-default #155 the same as Get
+    - function: (net/http.Header).Values
+      moves:
+        - from: recv
+          to: result
+    # model-diff: extra (net/http.Header).Set #154 the header is a map that `textproto.MIMEHeader(h)` converts; the reading of the body does not follow the write through the converted map. The value is stored in the header
+    - function: (net/http.Header).Set
+      moves:
+        - from: arg1
+          to: recv
+    # model-diff: extra (net/http.Header).Add #154 the same as Set
+    - function: (net/http.Header).Add
+      moves:
+        - from: arg1
+          to: recv
+    # model-diff: extra (*net/http.Request).Context the model takes the request as one value (what is in it reaches what it returns); the probe puts the source in the argument of NewRequest that makes one field (the method or the URL), which this one does not read
+    - function: (*net/http.Request).Context
+      moves:
+        - from: recv
+          to: result
+    - function: (net/http.ResponseWriter).Header
+      moves:
+        - from: recv
+          to: result
+    - function: (*net/http.Client).Do
+      moves:
+        - from: arg0
+          to: result0
+    - function: net/http.MaxBytesReader
+      moves:
+        - from: arg1
+          to: result
+    - function: net/http.NewRequest
+      moves:
+        - from: args
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+      used_as:
+        - at: arg1
+          label: url.request_target
+    - function: net/http.NewRequestWithContext
+      moves:
+        - from: args
+          to: result0
+        - from: arg1
+          to: result1
+        - from: arg2
+          to: result1
+      used_as:
+        - at: arg2
+          label: url.request_target
+    # SSRF: outgoing requests to attacker controlled URLs.
+    - function: net/http.Get
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: net/http.Head
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: net/http.Post
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: net/http.PostForm
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: (*net/http.Client).Get
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: (*net/http.Client).Head
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: (*net/http.Client).Post
+      used_as:
+        - at: arg0
+          label: url.request_target
+    # go1.27.5 src/net/http/client.go (*Client).PostForm(url, data) = c.Post(url, ...); the form values are the body. As (*Client).Post.
+    - function: (*net/http.Client).PostForm
+      used_as:
+        - at: arg0
+          label: url.request_target
+      rationale: the URL of the request; the form values are the body
+    # go1.27.5 src/net/http/httputil/reverseproxy.go NewSingleHostReverseProxy: every request is sent to target (scheme, host, path prefix).
+    # The sending side (Client.Do, Transport.RoundTrip) stays a flow only, so a request that did not come from NewRequest is not a sink there.
+    - function: net/http/httputil.NewSingleHostReverseProxy
+      used_as:
+        - at: arg0
+          label: url.request_target
+      rationale: the proxy sends every request to target
+    # go1.27.5 src/net/http/httputil/reverseproxy.go (*ProxyRequest).SetURL: the outgoing request goes to target (scheme, host, path); Out.Host is set from it.
+    - function: (*net/http/httputil.ProxyRequest).SetURL
+      used_as:
+        - at: arg0
+          label: url.request_target
+      rationale: the outgoing request is sent to target
+    # Open redirect.
+    - function: net/http.Redirect
+      used_as:
+        - at: arg2
+          label: http.redirect_location
+    # XSS: only data that has not been HTML-escaped.
+    # A response whose Content-Type was set to a constant that a browser does not run as HTML (`unless_header_set`) is not a place for
+    # xss: JSON, text/plain, text/csv, octet-stream, a raster image. It is read only when `w.Header().Set("Content-Type", <constant>)` is
+    # in the same function, on every path before the write, with no call that is given `w` (another function) between the two or
+    # before the Set, and no WriteHeader before the Set (`seal`: a WriteHeader after the Set sends the headers as set, so it does not
+    # change the type; one before it makes the Set useless). net/http does not give a Content-Type of its own to a body that has none (it guesses from the bytes: `<html>`
+    # becomes text/html), so a write without such a Set is a sink as before, and so are text/html, image/svg+xml, xml, an unknown type, a
+    # value that is not a constant, a Set under a condition or in another function. The other writers below carry the same condition;
+    # where they are given the response as an io.Writer, it is followed back to the response inside the function.
+    - function: (net/http.ResponseWriter).Write
+      used_as:
+        - at: arg0
+          label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": recv
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+              via: (net/http.ResponseWriter).Header
+    # The same, written with fmt or io: only when the writer is a response (not
+    # os.Stderr or a buffer).
+    - function: fmt.Fprint
+      used_as:
+        - at: arg1
+          label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+              via: (net/http.ResponseWriter).Header
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+    - function: fmt.Fprintln
+      used_as:
+        - at: arg1
+          label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+              via: (net/http.ResponseWriter).Header
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+    - function: fmt.Fprintf
+      used_as:
+        - at: arg1
+          label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+              via: (net/http.ResponseWriter).Header
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+        - at: arg2
+          label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+              via: (net/http.ResponseWriter).Header
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+    - function: io.WriteString
+      used_as:
+        - at: arg1
+          label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+              via: (net/http.ResponseWriter).Header
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+    # The Write of an io.Writer that is made of a response in the function.
+    - function: (io.Writer).Write
+      used_as:
+        - at: arg0
+          label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": recv
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+              via: (net/http.ResponseWriter).Header
+          only_when:
+            - fact: argument_type_is
+              of: recv
+              types:
+                - net/http.ResponseWriter
+    # go1.27.5 src/net/http/fs.go serveContent: writes the content (arg4) to w; the Content-Type is the one already set, or mime.TypeByExtension of
+    # the name (arg2), or DetectContentType of the content, so a name that ends in .html (or HTML content) is served as text/html. The name is not written.
+    # Like the other writers, a constant non-HTML Content-Type set before is not a place for xss.
+    - function: net/http.ServeContent
+      used_as:
+        - at: arg4
+          label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+              via: (net/http.ResponseWriter).Header
+      rationale: the content is written as the body, with a type that can be text/html

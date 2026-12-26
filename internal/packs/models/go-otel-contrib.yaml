@@ -1,0 +1,38 @@
+# otelhttp (go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp): Get, Head, Post and PostForm, which send a request
+# to the URL of the caller, as the functions of net/http with the same names (go-net-http.yaml). Only the URL is a sink, as
+# there; what is sent and what comes back are in go-otel-contrib-replace.yaml, which stands for the bodies and has no sink.
+#
+# The four functions are in the versions before v0.65. Checked by reading the published source of v0.61.0 and v0.64.0
+# (client.go). Hand written rows (origin: human).
+
+model: rivus/go/otel-contrib
+language: go
+library:
+    module: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+checked:
+    - package: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+      versions: '>=0.61.0 <0.74.0'
+      checked_with: v0.64.0
+      how: snippets
+      "on": "2026-12-24"
+entries:
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Get
+      used_as:
+        - at: arg1
+          label: url.request_target
+      rationale: the URL of the request
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Head
+      used_as:
+        - at: arg1
+          label: url.request_target
+      rationale: the URL of the request
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Post
+      used_as:
+        - at: arg1
+          label: url.request_target
+      rationale: the URL of the request
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.PostForm
+      used_as:
+        - at: arg1
+          label: url.request_target
+      rationale: the URL of the request; the form values are the body

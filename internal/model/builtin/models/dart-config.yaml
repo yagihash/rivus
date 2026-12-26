@@ -1,0 +1,40 @@
+# Dart functions that read configuration (see go-config.yaml).
+
+model: rivus/dart/config
+language: dart
+facts:
+    - function: dart:io#Platform.environment
+      reads_config: true
+    - function: dart:core#String.fromEnvironment
+      reads_config: true
+    - function: dart:core#bool.fromEnvironment
+      reads_config: true
+    - function: dart:core#int.fromEnvironment
+      reads_config: true
+    - function: dart:io#File.readAsString
+      reads_config: true
+    - function: dart:io#File.readAsStringSync
+      reads_config: true
+    - function: dart:io#Directory.current
+      reads_config: true
+    - function: dart:io#Platform.executable
+      reads_config: true
+    - function: dart:io#Platform.script
+      reads_config: true
+entries:
+    # What a call of these rows returns: the deployment's value, which no argument carries (pure). File.readAsString* has its
+    # row in dart-io.yaml (a source).
+    - function: dart:io#Platform.environment
+      moves: none
+    - function: dart:core#String.fromEnvironment
+      moves: none
+    - function: dart:core#bool.fromEnvironment
+      moves: none
+    - function: dart:core#int.fromEnvironment
+      moves: none
+    - function: dart:io#Directory.current
+      moves: none
+    - function: dart:io#Platform.executable
+      moves: none
+    - function: dart:io#Platform.script
+      moves: none
