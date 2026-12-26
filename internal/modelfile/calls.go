@@ -2,6 +2,7 @@ package modelfile
 
 import (
 	"errors"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -45,6 +46,23 @@ func (c Call) row() model.CallRow {
 		row.With = append(row.With, text)
 	}
 	return row
+}
+
+// CallKey is the key under which an item of `calls` says what a row of calls of package model says by key, false where
+// no key of an item says it.
+func CallKey(key string) (string, bool) {
+	switch key {
+	case "fn":
+		key = "function_at"
+	case "ret":
+		key = "return_to"
+	}
+	for f := range reflect.TypeFor[Call]().Fields() {
+		if keyName(f.Name) == key {
+			return key, true
+		}
+	}
+	return "", false
 }
 
 // The words of package model for the keys of a row of calls, as they are written here.

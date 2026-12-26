@@ -18,8 +18,8 @@ var caveatChecks = map[string]string{
 // escaped is what the analysis calls the values that the check of a caveat is added to.
 const escaped = "user_input"
 
-// propagator converts a row of flows. Its calls are counted and left out; a key that cannot be converted leaves the
-// whole row out, since it can change what the flows mean.
+// propagator converts a row of flows. A key that cannot be converted leaves the whole row out, since it can change what
+// the flows mean.
 func (c *converter) propagator(p model.Propagator) {
 	said, unknown := provenance(p.Provenance)
 	unknown = append(unknown, setKeys(p, "symbol", "flows", "pure", "calls", "numeric_flows", "flows_unless_body",
@@ -35,6 +35,8 @@ func (c *converter) propagator(p model.Propagator) {
 			unknown = append(unknown, "numeric_flows with "+key)
 		}
 	}
+	calls, unsaid := callItems(p.Calls)
+	unknown = append(unknown, unsaid...)
 	plain, checked, ok := c.splitCaveats(p)
 	if !ok {
 		unknown = append(unknown, "context_dependent")
@@ -60,11 +62,7 @@ func (c *converter) propagator(p model.Propagator) {
 		}
 		return
 	}
-	if len(p.Calls) > 0 {
-		c.left["calls"]++
-		p.Calls = nil
-	}
-	if len(p.Flows) == 0 && !p.Pure {
+	if len(p.Flows) == 0 && !p.Pure && len(p.Calls) == 0 {
 		return
 	}
 	row := c.row("function", p.Symbol, said)
@@ -72,7 +70,7 @@ func (c *converter) propagator(p model.Propagator) {
 		c.caveats(row, p, checked)
 	}
 	p.Flows = plain
-	if len(plain) > 0 || p.Pure {
+	if len(plain) > 0 || p.Pure || len(p.Calls) > 0 {
 		c.done.Propagators = append(c.done.Propagators, p)
 	}
 	// a flow of another row of the function says more than that nothing moves
@@ -85,6 +83,9 @@ func (c *converter) propagator(p model.Propagator) {
 	}
 	for _, f := range p.NumericFlows {
 		push(row, "numeric_moves", keys(f, setKeys(f)))
+	}
+	for _, item := range calls {
+		push(row, "calls", item)
 	}
 	if p.Reorders {
 		row["reorders"] = true
@@ -126,6 +127,12 @@ func (c *converter) splitCaveats(p model.Propagator) (plain, checked []model.Flo
 		for _, o := range p.Flows {
 			whole, part := modelfile.CheckCovers(f.To, o.To)
 			if part || whole && o.ContextDependent != f.ContextDependent {
+				return nil, nil, false
+			}
+		}
+		// what a call returns cannot be checked
+		for _, call := range p.Calls {
+			if whole, part := modelfile.CheckCovers(f.To, call.Ret); whole || part {
 				return nil, nil, false
 			}
 		}
