@@ -1,0 +1,1662 @@
+# Sentry for Go (github.com/getsentry/sentry-go and the packages and modules under it: http, httpclient, attribute, gin, echo,
+# fasthttp, grpc, logrus, slog, zap, sql, otel): a replacement pack, the rows that stand for its bodies (body_replaced_packages
+# below), so that they are not read. No source and no sink: sending a value to Sentry is not reported. Hand written rows
+# (origin: human), checked by reading the published source (v0.50.1: hub, scope, tracing, log, http; for the set-up functions
+# and the integration modules the signatures) and with snippets of the root module, which were read with v0.20.0, v0.28.1,
+# v0.33.0 and v0.42.0 too. In the last patch of every minor version from v0.20 no row says another thing about the types of
+# its function. Functions that v0.50.1 does not have any more have rows too. v1.0.0 (beta) is not covered.
+#
+# How the rows were decided:
+#   - what is only sent (Capture*, Scope.Set*, breadcrumbs, logs, metrics) and the set-up is pure;
+#   - an id that the program set on an event or a check-in comes back from Capture*, so it is carried (the whole argument, as a
+#     row cannot name a field: a random id is reported as coming from the event too);
+#   - what a getter gives back is carried: the span of a scope, the client of a hub, the options and the SDK identifier of a
+#     client. So a value that a getter of the configuration returns, the options included, keeps its flow;
+#   - an error that can hold an argument (a DSN that does not parse, a driver name) keeps its flow;
+#   - Span.SetTag and Span.SetData are pure too, although Span.Tags and Span.Data hold what is given: a program that reads them
+#     back misses that path silently. Carried to the span, it would taint what is read from its Context;
+#   - the context keeps its flow through StartSpan, StartTransaction, Span.Context, NewLogger and the hub on a context;
+#   - the operation, the name and the options of a span are not carried. A program that reads them back from the fields of
+#     Span misses that path; carried, a query given as the description would taint every context after it. The baggage that a
+#     ContinueFrom* option takes from a request is not carried either, nor is a sampling context given to
+#     Scope.SetPropagationContext or Span.SetDynamicSamplingContext: carried, it would reach the context of the span;
+#   - functions given: WithScope, ConfigureScope, WithMonitor (its error comes back) and HandleFunc are called (calls). The
+#     scope that Hub.WithScope and Hub.ConfigureScope give carries all that the hub holds, so what the hub holds only in its
+#     client may be reported as read from the span of that scope. The scope of the package functions is that of the global
+#     hub, which carries nothing;
+# A function of the declared packages with no row is guessed (arguments to results, with a note).
+#
+# Not written: the functions that the program puts in a field of ClientOptions (BeforeSend, TracesSampler) are called by the
+# SDK with an event, and no row can say it; DataCollection.Filter*, the getters of Dsn, the values of attribute, the other types of internal.
+# The pack does not apply to a program that has another module under the declared tree (zerolog, or fiber, iris, negroni or
+# martini as modules of their own): it has no checked version.
+
+model: rivus/go/sentry-replace
+language: go
+library:
+    modules:
+        - github.com/getsentry/sentry-go
+        - github.com/getsentry/sentry-go/gin
+        - github.com/getsentry/sentry-go/echo
+        - github.com/getsentry/sentry-go/fasthttp
+        - github.com/getsentry/sentry-go/grpc
+        - github.com/getsentry/sentry-go/logrus
+        - github.com/getsentry/sentry-go/slog
+        - github.com/getsentry/sentry-go/zap
+        - github.com/getsentry/sentry-go/sql
+        - github.com/getsentry/sentry-go/otel
+bodies:
+    default: replaced_by_rows
+    packages:
+        - github.com/getsentry/sentry-go/...
+    reason: the rows of go-sentry-replace.yaml stand for sentry-go
+checked:
+    - package: github.com/getsentry/sentry-go
+      versions: '>=0.20.0 <0.51.0'
+      checked_with: v0.50.1
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: github.com/getsentry/sentry-go/gin
+      versions: '>=0.20.0 <0.51.0'
+      checked_with: v0.50.1
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: github.com/getsentry/sentry-go/echo
+      versions: '>=0.20.0 <0.51.0'
+      checked_with: v0.50.1
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: github.com/getsentry/sentry-go/fasthttp
+      versions: '>=0.20.0 <0.51.0'
+      checked_with: v0.50.1
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: github.com/getsentry/sentry-go/grpc
+      versions: '>=0.46.0 <0.51.0'
+      checked_with: v0.50.1
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: github.com/getsentry/sentry-go/logrus
+      versions: '>=0.20.0 <0.51.0'
+      checked_with: v0.50.1
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: github.com/getsentry/sentry-go/slog
+      versions: '>=0.30.0 <0.51.0'
+      checked_with: v0.50.1
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: github.com/getsentry/sentry-go/zap
+      versions: '>=0.43.0 <0.51.0'
+      checked_with: v0.50.1
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: github.com/getsentry/sentry-go/sql
+      versions: '>=0.47.0 <0.51.0'
+      checked_with: v0.50.1
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: github.com/getsentry/sentry-go/otel
+      versions: '>=0.20.0 <0.51.0'
+      checked_with: v0.50.1
+      how: compared_with_bodies
+      "on": "2026-12-23"
+entries:
+    - function: github.com/getsentry/sentry-go.CaptureMessage
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: github.com/getsentry/sentry-go.CaptureException
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: github.com/getsentry/sentry-go.CaptureEvent
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: github.com/getsentry/sentry-go.CaptureCheckIn
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: github.com/getsentry/sentry-go.Recover
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: github.com/getsentry/sentry-go.RecoverWithContext
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: (*github.com/getsentry/sentry-go.Hub).CaptureMessage
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: (*github.com/getsentry/sentry-go.Hub).CaptureException
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: (*github.com/getsentry/sentry-go.Hub).CaptureEvent
+      moves:
+        - from: arg0
+          to: result
+      rationale: the result is the id of the event (arg0), which the program may have set
+    - function: (*github.com/getsentry/sentry-go.Hub).CaptureCheckIn
+      moves:
+        - from: arg0
+          to: result
+      rationale: the result is the id of the check-in (arg0), which the program may have set
+    - function: (*github.com/getsentry/sentry-go.Hub).CaptureEventWithHint
+      moves:
+        - from: arg0
+          to: result
+      rationale: the result is the id of the event (arg0), which the program may have set
+    - function: (*github.com/getsentry/sentry-go.Hub).Recover
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: (*github.com/getsentry/sentry-go.Hub).RecoverWithContext
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: (*github.com/getsentry/sentry-go.Client).CaptureMessage
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: (*github.com/getsentry/sentry-go.Client).CaptureException
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: (*github.com/getsentry/sentry-go.Client).CaptureEvent
+      moves:
+        - from: arg0
+          to: result
+      rationale: the result is the id of the event (arg0), which the program may have set
+    - function: (*github.com/getsentry/sentry-go.Client).CaptureCheckIn
+      moves:
+        - from: arg0
+          to: result
+      rationale: the result is the id of the check-in (arg0), which the program may have set
+    - function: (*github.com/getsentry/sentry-go.Client).Recover
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: (*github.com/getsentry/sentry-go.Client).RecoverWithContext
+      moves: none
+      rationale: what is given goes to Sentry; the result is a random id
+    - function: github.com/getsentry/sentry-go.AddBreadcrumb
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Hub).AddBreadcrumb
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    # The setters of a scope other than SetSpan and SetPropagationContext (see their rows) write to fields that only
+    # ApplyToEvent gives back. Not carried: a scope would give its span,
+    # the baggage and the client all that was set on it. Reading a set value back from the event of ApplyToEvent is missed.
+    - function: (*github.com/getsentry/sentry-go.Scope).AddBreadcrumb
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).ClearBreadcrumbs
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).AddAttachment
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).ClearAttachments
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).SetUser
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).SetRequest
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).SetRequestBody
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).SetAttributes
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).RemoveAttribute
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).SetTag
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).SetTags
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).RemoveTag
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).SetContext
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).SetContexts
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).RemoveContext
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).SetFingerprint
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).SetLevel
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Scope).SetPropagationContext
+      moves: none
+      rationale: 'not carried, although Hub.GetBaggage gives back its sampling context: carried to the scope, it would taint the context of its span'
+    - function: (*github.com/getsentry/sentry-go.Scope).SetSpan
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the span (arg0), which GetSpan gives back
+    - function: (*github.com/getsentry/sentry-go.Scope).Clear
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: github.com/getsentry/sentry-go.LastEventID
+      moves: none
+      rationale: a random id
+    # Not carried although CaptureEvent keeps the id of its event in the hub: that would taint the whole hub with the event.
+    # Reading back an id that the program set on an event is missed.
+    - function: (*github.com/getsentry/sentry-go.Hub).LastEventID
+      moves: none
+      rationale: a random id
+    - function: github.com/getsentry/sentry-go.Flush
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: (*github.com/getsentry/sentry-go.Hub).Flush
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: (*github.com/getsentry/sentry-go.Client).Flush
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: github.com/getsentry/sentry-go.FlushWithContext
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: (*github.com/getsentry/sentry-go.Hub).FlushWithContext
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: (*github.com/getsentry/sentry-go.Client).FlushWithContext
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: github.com/getsentry/sentry-go.NewScope
+      moves: none
+      rationale: a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed
+    - function: github.com/getsentry/sentry-go.PushScope
+      moves: none
+      rationale: a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed
+    - function: github.com/getsentry/sentry-go.PopScope
+      moves: none
+      rationale: a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed
+    - function: github.com/getsentry/sentry-go.CurrentHub
+      moves: none
+      rationale: a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed
+    - function: (*github.com/getsentry/sentry-go.Hub).PushScope
+      moves:
+        - from: recv
+          to: result
+      rationale: a copy of the scope on top of the hub (recv), with the span that GetSpan gives back
+    - function: (*github.com/getsentry/sentry-go.Hub).PopScope
+      moves: none
+      rationale: a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed
+    - function: (*github.com/getsentry/sentry-go.Hub).BindClient
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the hub keeps the client (arg0), which Client gives back
+    - function: github.com/getsentry/sentry-go.NewHub
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a hub of the client (arg0) and the scope (arg1)
+    - function: (*github.com/getsentry/sentry-go.Hub).Clone
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds (its span may hold the context and the baggage of a request)
+    - function: (*github.com/getsentry/sentry-go.Hub).Scope
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds (its span may hold the context and the baggage of a request)
+    - function: (*github.com/getsentry/sentry-go.Scope).Clone
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds (its span may hold the context and the baggage of a request)
+    - function: (*github.com/getsentry/sentry-go.Scope).GetSpan
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds (its span may hold the context and the baggage of a request)
+    - function: (*github.com/getsentry/sentry-go.Hub).Client
+      moves:
+        - from: recv
+          to: result
+      rationale: the client that the hub was made with or that was bound to it
+    - function: github.com/getsentry/sentry-go.WithScope
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: f (arg0) is called with the scope, which is not an argument of the call
+    - function: github.com/getsentry/sentry-go.ConfigureScope
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: f (arg0) is called with the scope, which is not an argument of the call
+    - function: (*github.com/getsentry/sentry-go.Hub).WithScope
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - recv
+      rationale: f (arg0) is called with a scope of the hub (recv), with the span that GetSpan gives back
+    - function: (*github.com/getsentry/sentry-go.Hub).ConfigureScope
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - recv
+      rationale: f (arg0) is called with a scope of the hub (recv), with the span that GetSpan gives back
+    - function: github.com/getsentry/sentry-go.WithMonitor
+      moves:
+        - from: arg2
+          to: result
+      calls:
+        - function_at: arg2
+          params: 0
+          return_to: result
+      rationale: fn (arg2) is called and its error comes back; the slug and the configuration go to Sentry
+    - function: (*github.com/getsentry/sentry-go.Hub).WithMonitor
+      moves:
+        - from: arg2
+          to: result
+      calls:
+        - function_at: arg2
+          params: 0
+          return_to: result
+      rationale: fn (arg2) is called and its error comes back; the slug and the configuration go to Sentry
+    - function: github.com/getsentry/sentry-go.AddGlobalEventProcessor
+      moves: none
+      rationale: the event processor is kept and called later with events of the SDK
+    - function: (*github.com/getsentry/sentry-go.Client).AddEventProcessor
+      moves: none
+      rationale: the event processor is kept and called later with events of the SDK
+    - function: (*github.com/getsentry/sentry-go.Scope).AddEventProcessor
+      moves: none
+      rationale: the event processor is kept and called later with events of the SDK
+    - function: github.com/getsentry/sentry-go.Init
+      moves:
+        - from: arg0
+          to: result
+      rationale: the error of a DSN that does not parse holds its text
+    - function: github.com/getsentry/sentry-go.NewClient
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: a client that gives the options (arg0) back with Options; the error of a DSN that does not parse holds its text
+    - function: github.com/getsentry/sentry-go.NewNoopClient
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go.NewHTTPTransport
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go.NewHTTPSyncTransport
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go.CrontabSchedule
+      moves:
+        - from: arg0
+          to: result
+      rationale: a schedule that holds the expression (arg0)
+    - function: github.com/getsentry/sentry-go.IntervalSchedule
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a schedule that holds the value (arg0) and the unit (arg1)
+    - function: github.com/getsentry/sentry-go.NewPropagationContext
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*github.com/getsentry/sentry-go.Client).IsEnabled
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*github.com/getsentry/sentry-go.Client).Close
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*github.com/getsentry/sentry-go.Client).Options
+      moves:
+        - from: recv
+          to: result
+      rationale: the options that the client was made with
+    - function: (*github.com/getsentry/sentry-go.Client).SetSDKIdentifier
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the client keeps the identifier (arg0), which GetSDKIdentifier gives back
+    - function: (*github.com/getsentry/sentry-go.Client).GetSDKIdentifier
+      moves:
+        - from: recv
+          to: result
+      rationale: the identifier set on the client
+    - function: github.com/getsentry/sentry-go.SetHubOnContext
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: ctx (arg0) with the hub (arg1) in it
+    - function: github.com/getsentry/sentry-go.GetHubFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: the hub that ctx (arg0) holds
+    - function: github.com/getsentry/sentry-go.HasHubOnContext
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: github.com/getsentry/sentry-go.SpanFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: the span that ctx (arg0) holds, with its context
+    - function: github.com/getsentry/sentry-go.TransactionFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: the span that ctx (arg0) holds, with its context
+    - function: github.com/getsentry/sentry-go.StartSpan
+      moves:
+        - from: arg0
+          to: result
+      rationale: a span that keeps ctx (arg0) for Context; the operation, the name and the options go to Sentry (its fields Op, Name, Description are not followed)
+    - function: github.com/getsentry/sentry-go.StartTransaction
+      moves:
+        - from: arg0
+          to: result
+      rationale: a span that keeps ctx (arg0) for Context; the operation, the name and the options go to Sentry (its fields Op, Name, Description are not followed)
+    - function: (*github.com/getsentry/sentry-go.Span).Context
+      moves:
+        - from: recv
+          to: result
+      rationale: the context that the span was started with, and the span in it
+    - function: (*github.com/getsentry/sentry-go.Span).StartChild
+      moves:
+        - from: recv
+          to: result
+      rationale: a span with the context of s (recv); the operation and the options go to Sentry
+    - function: (*github.com/getsentry/sentry-go.Span).GetTransaction
+      moves:
+        - from: recv
+          to: result
+      rationale: the root span of s (recv)
+    - function: (*github.com/getsentry/sentry-go.Span).Finish
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    # Span.SetTag, SetData, SetContext and SetDynamicSamplingContext write to the span and stay pure: carried, what they are
+    # given would taint what is read from the Context of the span.
+    - function: (*github.com/getsentry/sentry-go.Span).SetTag
+      moves: none
+      rationale: 'kept in Span.Tags; not carried, or every context of the span would carry it: reading the field back is missed'
+    - function: (*github.com/getsentry/sentry-go.Span).SetData
+      moves: none
+      rationale: 'kept in Span.Data; not carried, or every context of the span would carry it: reading the field back is missed'
+    - function: (*github.com/getsentry/sentry-go.Span).SetContext
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Span).SetDynamicSamplingContext
+      moves: none
+      rationale: 'not carried, although ToBaggage and GetBaggage give it back: carried to the span, it would taint what is read from its Context'
+    - function: (*github.com/getsentry/sentry-go.Span).ToSentryTrace
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (*github.com/getsentry/sentry-go.Span).ToTraceparent
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (*github.com/getsentry/sentry-go.Span).IsTransaction
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (*github.com/getsentry/sentry-go.Hub).GetTraceparent
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (*github.com/getsentry/sentry-go.Hub).GetTraceparentW3C
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (github.com/getsentry/sentry-go.TraceID).String
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (github.com/getsentry/sentry-go.TraceID).Hex
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (github.com/getsentry/sentry-go.SpanID).String
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (github.com/getsentry/sentry-go.SpanID).Hex
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (github.com/getsentry/sentry-go.SpanStatus).String
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (github.com/getsentry/sentry-go.Sampled).String
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (github.com/getsentry/sentry-go.Sampled).Bool
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: github.com/getsentry/sentry-go.HTTPtoSpanStatus
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (*github.com/getsentry/sentry-go.Span).ToBaggage
+      moves:
+        - from: recv
+          to: result
+      rationale: the sampling context of the transaction, which may have come from the baggage header of a request
+    - function: (*github.com/getsentry/sentry-go.Hub).GetBaggage
+      moves:
+        - from: recv
+          to: result
+      rationale: the sampling context of the span or the scope, which may have come from the baggage header of a request
+    - function: github.com/getsentry/sentry-go.MergeBaggage
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+      rationale: both headers in one; the error is that of the parser of baggage
+    - function: github.com/getsentry/sentry-go.WithTransactionName
+      moves: none
+      rationale: 'an option of a span: the values go to Sentry (carried, they would reach Context of the span)'
+    - function: github.com/getsentry/sentry-go.WithDescription
+      moves: none
+      rationale: 'an option of a span: the values go to Sentry (carried, they would reach Context of the span)'
+    - function: github.com/getsentry/sentry-go.WithOpName
+      moves: none
+      rationale: 'an option of a span: the values go to Sentry (carried, they would reach Context of the span)'
+    - function: github.com/getsentry/sentry-go.WithTransactionSource
+      moves: none
+      rationale: 'an option of a span: the values go to Sentry (carried, they would reach Context of the span)'
+    - function: github.com/getsentry/sentry-go.WithSpanSampled
+      moves: none
+      rationale: 'an option of a span: the values go to Sentry (carried, they would reach Context of the span)'
+    - function: github.com/getsentry/sentry-go.WithSpanOrigin
+      moves: none
+      rationale: 'an option of a span: the values go to Sentry (carried, they would reach Context of the span)'
+    - function: github.com/getsentry/sentry-go.ContinueTrace
+      moves: none
+      rationale: 'an option of a span: trace ids, and the baggage of the headers, which goes to Sentry and to outgoing headers only (not followed)'
+    - function: github.com/getsentry/sentry-go.ContinueFromRequest
+      moves: none
+      rationale: 'an option of a span: trace ids, and the baggage of the headers, which goes to Sentry and to outgoing headers only (not followed)'
+    - function: github.com/getsentry/sentry-go.ContinueFromHeaders
+      moves: none
+      rationale: 'an option of a span: trace ids, and the baggage of the headers, which goes to Sentry and to outgoing headers only (not followed)'
+    - function: github.com/getsentry/sentry-go.ContinueFromTrace
+      moves: none
+      rationale: 'an option of a span: trace ids, and the baggage of the headers, which goes to Sentry and to outgoing headers only (not followed)'
+    - function: github.com/getsentry/sentry-go.NewEvent
+      moves: none
+      rationale: an empty event or stack trace
+    - function: github.com/getsentry/sentry-go.NewStacktrace
+      moves: none
+      rationale: an empty event or stack trace
+    - function: github.com/getsentry/sentry-go.NewRequest
+      moves:
+        - from: arg0
+          to: result
+      rationale: the url, the headers and the cookies of r (arg0), in fields that a program can read
+    - function: (*github.com/getsentry/sentry-go.Client).EventFromMessage
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: an event with the message or the error (arg0) and the level (arg1), in fields that a program can read
+    - function: (*github.com/getsentry/sentry-go.Client).EventFromException
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: an event with the message or the error (arg0) and the level (arg1), in fields that a program can read
+    - function: (*github.com/getsentry/sentry-go.Event).SetException
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the text of the error (arg0) is written to the event (recv)
+    - function: github.com/getsentry/sentry-go.ExtractStacktrace
+      moves: none
+      rationale: frames of the program
+    - function: github.com/getsentry/sentry-go.Pointer
+      moves:
+        - from: arg0
+          to: result
+      rationale: a pointer to v (arg0)
+    - function: github.com/getsentry/sentry-go.Set
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds v (arg0)
+    - function: github.com/getsentry/sentry-go.NewLogger
+      moves:
+        - from: arg0
+          to: result
+      rationale: a logger that keeps ctx (arg0) for GetCtx
+    - function: (github.com/getsentry/sentry-go.Logger).GetCtx
+      moves:
+        - from: recv
+          to: result
+      rationale: the context that the logger was made with
+    - function: (github.com/getsentry/sentry-go.Logger).Write
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Logger).SetAttributes
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Logger).Trace
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Logger).Debug
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Logger).Info
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Logger).Warn
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Logger).Error
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Logger).Fatal
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Logger).Panic
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Logger).LFatal
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).WithCtx
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).StringSlice
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).String
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).Int
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).Int64Slice
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).Int64
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).Float64Slice
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).Float64
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).BoolSlice
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).Bool
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).Emit
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.LogEntry).Emitf
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: github.com/getsentry/sentry-go.NewMeter
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Meter).WithCtx
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Meter).SetAttributes
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Meter).Count
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Meter).Gauge
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.Meter).Distribution
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: github.com/getsentry/sentry-go.WithUnit
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: github.com/getsentry/sentry-go.WithScopeOverride
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: github.com/getsentry/sentry-go.WithAttributes
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: github.com/getsentry/sentry-go/attribute.String
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a pair of key (arg0) and value (arg1)
+    - function: github.com/getsentry/sentry-go/attribute.StringSlice
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a pair of key (arg0) and value (arg1)
+    - function: github.com/getsentry/sentry-go/attribute.Bool
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a pair of key (arg0) and the number or bool (arg1)
+    - function: github.com/getsentry/sentry-go/attribute.Int
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a pair of key (arg0) and the number or bool (arg1)
+    - function: github.com/getsentry/sentry-go/attribute.Int64
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a pair of key (arg0) and the number or bool (arg1)
+    - function: github.com/getsentry/sentry-go/attribute.Float64
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a pair of key (arg0) and the number or bool (arg1)
+    - function: github.com/getsentry/sentry-go/attribute.BoolSlice
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a pair of key (arg0) and the number or bool (arg1)
+    - function: github.com/getsentry/sentry-go/attribute.IntSlice
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a pair of key (arg0) and the number or bool (arg1)
+    - function: github.com/getsentry/sentry-go/attribute.Int64Slice
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a pair of key (arg0) and the number or bool (arg1)
+    - function: github.com/getsentry/sentry-go/attribute.Float64Slice
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a pair of key (arg0) and the number or bool (arg1)
+    - function: github.com/getsentry/sentry-go/http.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/httpclient.WithTracePropagationTargets
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    # The body wraps the handler in a closure; the flow says that the result calls handler (arg0).
+    - function: (*github.com/getsentry/sentry-go/http.Handler).Handle
+      moves:
+        - from: arg0
+          to: result
+      rationale: a handler that calls handler (arg0) with the request, a hub and a span on its context
+    - function: (*github.com/getsentry/sentry-go/http.Handler).HandleFunc
+      moves:
+        - from: arg0
+          to: result
+      calls:
+        - function_at: arg0
+          mode: defer
+          params: 2
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+      rationale: a handler that calls handler (arg0) with the request, a hub and a span on its context
+    - function: github.com/getsentry/sentry-go/httpclient.NewSentryRoundTripper
+      moves:
+        - from: arg0
+          to: result
+      rationale: a RoundTripper around the original (arg0)
+    - function: github.com/getsentry/sentry-go/gin.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/gin.SetHubOnContext
+      moves:
+        - from: arg1
+          to: arg0
+      rationale: the context of the request (arg0) keeps the hub (arg1), which GetHubFromContext gives back
+    - function: github.com/getsentry/sentry-go/gin.GetHubFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: what the context (arg0) holds
+    - function: github.com/getsentry/sentry-go/gin.GetSpanFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: what the context (arg0) holds
+    - function: github.com/getsentry/sentry-go/echo.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/echo.SetHubOnContext
+      moves:
+        - from: arg1
+          to: arg0
+      rationale: the context of the request (arg0) keeps the hub (arg1), which GetHubFromContext gives back
+    - function: github.com/getsentry/sentry-go/echo.GetHubFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: what the context (arg0) holds
+    - function: github.com/getsentry/sentry-go/echo.GetSpanFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: what the context (arg0) holds
+    - function: github.com/getsentry/sentry-go/fasthttp.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/fasthttp.SetHubOnContext
+      moves:
+        - from: arg1
+          to: arg0
+      rationale: the context of the request (arg0) keeps the hub (arg1), which GetHubFromContext gives back
+    - function: github.com/getsentry/sentry-go/fasthttp.GetHubFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: what the context (arg0) holds
+    - function: github.com/getsentry/sentry-go/fasthttp.GetSpanFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: what the context (arg0) holds
+    # Nothing from recv: the closure holds only the bools and the durations of the options.
+    - function: (*github.com/getsentry/sentry-go/fasthttp.Handler).Handle
+      moves:
+        - from: arg0
+          to: result
+      calls:
+        - function_at: arg0
+          mode: defer
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: a handler that calls handler (arg0) with the request
+    - function: github.com/getsentry/sentry-go/grpc.UnaryServerInterceptor
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/grpc.StreamServerInterceptor
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/grpc.UnaryClientInterceptor
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/grpc.StreamClientInterceptor
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/logrus.NewLogHook
+      moves:
+        - from: arg1
+          to: result1
+      rationale: the error of a DSN (arg1) that does not parse holds its text
+    - function: github.com/getsentry/sentry-go/logrus.NewLogHookFromClient
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/otel.NewOtelIntegration
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (github.com/getsentry/sentry-go/slog.Option).NewSentryHandler
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/zap.NewSentryCore
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/zap.Context
+      moves:
+        - from: arg0
+          to: result
+      rationale: a field that holds ctx (arg0)
+    - function: github.com/getsentry/sentry-go/sql.Open
+      moves:
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+      rationale: the error of database/sql.Open and of the driver can hold the name (arg0) and the data source (arg1)
+    - function: github.com/getsentry/sentry-go/sql.OpenDB
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/sql.WrapDriver
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/sql.WrapConnector
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/sql.Register
+      moves:
+        - from: arg0
+          to: result
+      rationale: the error of a driver name (arg0) that no database system is known for holds it
+    - function: github.com/getsentry/sentry-go/sql.WithDatabaseSystem
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/sql.WithDatabaseName
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/sql.WithDatabaseUser
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/sql.WithDriverName
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/sql.WithServerAddress
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/sql.WithServerSocketAddress
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*github.com/getsentry/sentry-go.Scope).SetExtra
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back (before v0.46)
+    - function: (*github.com/getsentry/sentry-go.Scope).SetExtras
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back (before v0.46)
+    - function: (*github.com/getsentry/sentry-go.Scope).RemoveExtra
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back (before v0.46)
+    - function: (github.com/getsentry/sentry-go.Logger).Tracef
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)
+    - function: (github.com/getsentry/sentry-go.Logger).Debugf
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)
+    - function: (github.com/getsentry/sentry-go.Logger).Infof
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)
+    - function: (github.com/getsentry/sentry-go.Logger).Warnf
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)
+    - function: (github.com/getsentry/sentry-go.Logger).Errorf
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)
+    - function: (github.com/getsentry/sentry-go.Logger).Fatalf
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)
+    - function: (github.com/getsentry/sentry-go.Logger).Panicf
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back (v0.33, v0.34)
+    - function: github.com/getsentry/sentry-go.OpName
+      moves: none
+      rationale: 'an option of a span: the values go to Sentry (before v0.26)'
+    - function: github.com/getsentry/sentry-go.TransactionName
+      moves: none
+      rationale: 'an option of a span: the values go to Sentry (before v0.26)'
+    - function: github.com/getsentry/sentry-go.TransctionSource
+      moves: none
+      rationale: 'an option of a span: the values go to Sentry (before v0.26)'
+    - function: github.com/getsentry/sentry-go.SpanSampled
+      moves: none
+      rationale: 'an option of a span: the values go to Sentry (before v0.26)'
+    - function: github.com/getsentry/sentry-go.NewCounterMetric
+      moves: none
+      rationale: a metric or its unit, which goes to Sentry (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.NewDistributionMetric
+      moves: none
+      rationale: a metric or its unit, which goes to Sentry (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.NewGaugeMetric
+      moves: none
+      rationale: a metric or its unit, which goes to Sentry (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.NewSetMetric
+      moves: none
+      rationale: a metric or its unit, which goes to Sentry (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.CustomUnit
+      moves: none
+      rationale: a metric or its unit, which goes to Sentry (v0.27 to v0.30)
+    - function: (*github.com/getsentry/sentry-go.CounterMetric).Add
+      moves: none
+      rationale: a metric or its unit, which goes to Sentry (v0.27 to v0.30)
+    - function: (*github.com/getsentry/sentry-go.DistributionMetric).Add
+      moves: none
+      rationale: a metric or its unit, which goes to Sentry (v0.27 to v0.30)
+    - function: (*github.com/getsentry/sentry-go.GaugeMetric).Add
+      moves: none
+      rationale: a metric or its unit, which goes to Sentry (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.NanoSecond
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.MicroSecond
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.MilliSecond
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.Second
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.Minute
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.Hour
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.Day
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.Week
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.Bit
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.Byte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.KiloByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.KibiByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.MegaByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.MebiByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.GigaByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.GibiByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.TeraByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.TebiByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.PetaByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.PebiByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.ExaByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.ExbiByte
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.Ratio
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go.Percent
+      moves: none
+      rationale: a fixed name of a unit (v0.27 to v0.30)
+    - function: github.com/getsentry/sentry-go/logrus.New
+      moves:
+        - from: arg1
+          to: result1
+      rationale: the error of a DSN (arg1) that does not parse holds its text (before v0.48)
+    - function: github.com/getsentry/sentry-go/logrus.NewFromClient
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back (before v0.48)'
+    - function: github.com/getsentry/sentry-go/logrus.NewEventHook
+      moves:
+        - from: arg1
+          to: result1
+      rationale: the error of a DSN (arg1) that does not parse holds its text (before v0.48)
+    - function: github.com/getsentry/sentry-go/logrus.NewEventHookFromClient
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back (before v0.48)'
+    - function: github.com/getsentry/sentry-go/otel.NewSentryPropagator
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back (before v0.48)'
+    - function: github.com/getsentry/sentry-go/otel.NewSentrySpanProcessor
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back (before v0.48)'
+    - function: (*github.com/getsentry/sentry-go/logrus.Hook).AddTags
+      moves: none
+      rationale: 'a hook of logrus: what is given goes to Sentry (before v0.34)'
+    - function: (*github.com/getsentry/sentry-go/logrus.Hook).SetKey
+      moves: none
+      rationale: 'a hook of logrus: what is given goes to Sentry (before v0.34)'
+    - function: (*github.com/getsentry/sentry-go/logrus.Hook).Levels
+      moves: none
+      rationale: 'a hook of logrus: what is given goes to Sentry (before v0.34)'
+    - function: (*github.com/getsentry/sentry-go/logrus.Hook).Fire
+      moves: none
+      rationale: 'a hook of logrus: what is given goes to Sentry (before v0.34)'
+    - function: (*github.com/getsentry/sentry-go/logrus.Hook).Flush
+      moves: none
+      rationale: 'a hook of logrus: what is given goes to Sentry (before v0.34)'
+    - function: (*github.com/getsentry/sentry-go/logrus.Hook).SetFallback
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: the function (arg0) is called with an entry that could not be sent (before v0.34)
+    - function: (*github.com/getsentry/sentry-go/logrus.Hook).SetHubProvider
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 0
+      rationale: the function (arg0) is called for each entry (before v0.34)
+    - function: github.com/getsentry/sentry-go/fiber.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/fiber.GetHubFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: what the context (arg0) holds
+    - function: github.com/getsentry/sentry-go/fiber.GetSpanFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: what the context (arg0) holds
+    - function: github.com/getsentry/sentry-go/iris.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/iris.GetHubFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: what the context (arg0) holds
+    - function: github.com/getsentry/sentry-go/iris.GetSpanFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: what the context (arg0) holds
+    - function: github.com/getsentry/sentry-go/negroni.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/martini.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: github.com/getsentry/sentry-go/negroni.PanicHandlerFunc
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Client).EventFromCheckIn
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: an event with the check-in (arg0) and the configuration (arg1), in fields that a program can read
+    - function: (*github.com/getsentry/sentry-go.Client).GetDataCollection
+      moves:
+        - from: recv
+          to: result
+      rationale: a copy of the data collection of the options
+    - function: (*github.com/getsentry/sentry-go.Client).SetExternalContextTraceResolver
+      moves: none
+      rationale: the resolver is kept and called later by the SDK; its ids go to Sentry
+    - function: (*github.com/getsentry/sentry-go.DataCollection).CollectCookies
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (*github.com/getsentry/sentry-go.DataCollection).CollectHTTPBody
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (*github.com/getsentry/sentry-go.Event).GetCategory
+      moves: none
+      rationale: a fixed name of a category
+    - function: (*github.com/getsentry/sentry-go.Event).GetDynamicSamplingContext
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds
+    - function: (*github.com/getsentry/sentry-go.Event).GetEventID
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds
+    - function: (*github.com/getsentry/sentry-go.Event).GetLogByteSize
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a number made of the lengths of what the receiver holds
+    - function: (*github.com/getsentry/sentry-go.Event).GetSdkInfo
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds
+    - function: (*github.com/getsentry/sentry-go.Event).GetSpanCount
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a number made of the lengths of what the receiver holds
+    - function: (*github.com/getsentry/sentry-go.Event).MakeSerializationSafe
+      moves: none
+      rationale: keeps a JSON form of the receiver's own fields in it
+    - function: (*github.com/getsentry/sentry-go.Event).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: the JSON of the receiver; the error of a value that cannot be encoded can quote it
+    - function: (*github.com/getsentry/sentry-go.Event).ToEnvelope
+      moves:
+        - from: arg0
+          to: result0
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: an envelope of the header (arg0) and the JSON of the event; the error is that of the encoding
+    - function: (*github.com/getsentry/sentry-go.Event).ToEnvelopeItem
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: the JSON of the receiver; the error of a value that cannot be encoded can quote it
+    - function: (*github.com/getsentry/sentry-go.HTTPSyncTransport).Close
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*github.com/getsentry/sentry-go.HTTPSyncTransport).Configure
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*github.com/getsentry/sentry-go.HTTPSyncTransport).Flush
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: (*github.com/getsentry/sentry-go.HTTPSyncTransport).FlushWithContext
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: (*github.com/getsentry/sentry-go.HTTPSyncTransport).SendEvent
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.HTTPSyncTransport).SendEventWithContext
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.HTTPTransport).Close
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*github.com/getsentry/sentry-go.HTTPTransport).Configure
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*github.com/getsentry/sentry-go.HTTPTransport).Flush
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: (*github.com/getsentry/sentry-go.HTTPTransport).FlushWithContext
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: (*github.com/getsentry/sentry-go.HTTPTransport).SendEvent
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.HTTPTransport).SendEventWithContext
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.Log).ApproximateSize
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a number made of the lengths of what the receiver holds
+    - function: (*github.com/getsentry/sentry-go.Log).GetCategory
+      moves: none
+      rationale: a fixed name of a category
+    - function: (*github.com/getsentry/sentry-go.Log).MakeSerializationSafe
+      moves: none
+      rationale: does nothing
+    - function: (*github.com/getsentry/sentry-go.Mechanism).SetUnhandled
+      moves: none
+      rationale: sets a bool of the receiver
+    - function: (*github.com/getsentry/sentry-go.Metric).GetCategory
+      moves: none
+      rationale: a fixed name of a category
+    - function: (*github.com/getsentry/sentry-go.Metric).MakeSerializationSafe
+      moves: none
+      rationale: does nothing
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).Bool
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: recv
+        - from: arg1
+          to: result
+      rationale: the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).BoolSlice
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: recv
+        - from: arg1
+          to: result
+      rationale: the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).Emit
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).Emitf
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).Float64
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: recv
+        - from: arg1
+          to: result
+      rationale: the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).Float64Slice
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: recv
+        - from: arg1
+          to: result
+      rationale: the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).Int
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: recv
+        - from: arg1
+          to: result
+      rationale: the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).Int64
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: recv
+        - from: arg1
+          to: result
+      rationale: the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).Int64Slice
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: recv
+        - from: arg1
+          to: result
+      rationale: the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).String
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+        - from: arg1
+          to: recv
+        - from: arg1
+          to: result
+      rationale: the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).StringSlice
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+        - from: arg1
+          to: recv
+        - from: arg1
+          to: result
+      rationale: the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned
+    - function: (*github.com/getsentry/sentry-go.MockLogEntry).WithCtx
+      moves:
+        - from: recv
+          to: result
+      rationale: the entry itself (recv); the context is dropped
+    - function: (*github.com/getsentry/sentry-go.MockScope).AddBreadcrumb
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (*github.com/getsentry/sentry-go.MockScope).ApplyToEvent
+      moves:
+        - from: arg0
+          to: result
+      rationale: the event (arg0) itself
+    - function: (*github.com/getsentry/sentry-go.MockTransport).Close
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*github.com/getsentry/sentry-go.MockTransport).Configure
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*github.com/getsentry/sentry-go.MockTransport).Events
+      moves:
+        - from: recv
+          to: result
+      rationale: the events that were sent to the transport
+    - function: (*github.com/getsentry/sentry-go.MockTransport).Flush
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: (*github.com/getsentry/sentry-go.MockTransport).FlushWithContext
+      moves: none
+      rationale: 'whether the queue was sent in time: a bool'
+    - function: (*github.com/getsentry/sentry-go.MockTransport).SendEvent
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the transport (recv) keeps the event (arg0), which Events gives back
+    - function: (*github.com/getsentry/sentry-go.Scope).ApplyToEvent
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: arg0
+        - from: recv
+          to: result
+        - from: arg2
+          to: arg0
+        - from: arg2
+          to: result
+      rationale: the event (arg0) with what the scope holds and the sampling context of the client (arg2; not in every version)
+    - function: (*github.com/getsentry/sentry-go.Span).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: the JSON of the receiver; the error of a value that cannot be encoded can quote it
+    - function: (*github.com/getsentry/sentry-go/attribute.Builder).Valid
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (*github.com/getsentry/sentry-go/httpclient.SentryRoundTripper).RoundTrip
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: the response of the wrapped RoundTripper (recv) to the request (arg0); the error can quote the request
+    - function: (*github.com/getsentry/sentry-go/internal/protocol.Dsn).SetOrgID
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: recv
+      rationale: the receiver keeps the number (arg0), which GetOrgID gives back
+    - function: (*github.com/getsentry/sentry-go/internal/protocol.Dsn).UnmarshalJSON
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+      rationale: the DSN is parsed from data (arg0); the error can quote it
+    - function: (*github.com/getsentry/sentry-go/report.Aggregator).AttachToEnvelope
+      moves:
+        - from: recv
+          to: arg0
+      rationale: the report of what was recorded is added to the envelope (arg0)
+    - function: (*github.com/getsentry/sentry-go/report.Aggregator).Record
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+      numeric_moves:
+        - from: arg2
+          to: recv
+      rationale: the reason and the category are kept with the count, which TakeReport gives back
+    - function: (*github.com/getsentry/sentry-go/report.Aggregator).RecordForEnvelope
+      moves:
+        - from: arg0
+          to: recv
+      numeric_moves:
+        - from: arg1
+          to: recv
+      rationale: the reason and the category are kept with the count, which TakeReport gives back
+    - function: (*github.com/getsentry/sentry-go/report.Aggregator).RecordItem
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+      rationale: the reason and the category are kept with the count, which TakeReport gives back
+    - function: (*github.com/getsentry/sentry-go/report.Aggregator).RecordOne
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+      rationale: the reason and the category are kept with the count, which TakeReport gives back
+    - function: (*github.com/getsentry/sentry-go/report.Aggregator).TakeReport
+      moves:
+        - from: recv
+          to: result
+      rationale: the report of what was recorded
+    - function: (*github.com/getsentry/sentry-go/report.ClientReport).ToEnvelopeItem
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: the JSON of the receiver; the error of a value that cannot be encoded can quote it
+    - function: (*github.com/getsentry/sentry-go/slog.SentryHandler).Enabled
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (*github.com/getsentry/sentry-go/slog.SentryHandler).Handle
+      moves: none
+      rationale: the handler holds what goes to Sentry, and Handle returns no error of it
+    - function: (*github.com/getsentry/sentry-go/slog.SentryHandler).WithAttrs
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: a handler with what the receiver holds and what is given (arg0), which printing it shows before v0.42
+    - function: (*github.com/getsentry/sentry-go/slog.SentryHandler).WithGroup
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: a handler with what the receiver holds and what is given (arg0), which printing it shows before v0.42
+    - function: (*github.com/getsentry/sentry-go/zap.SentryCore).Check
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+        - from: recv
+          to: result
+      rationale: the checked entry (arg1, or a new one) holds the entry (arg0) and the core (recv)
+    - function: (*github.com/getsentry/sentry-go/zap.SentryCore).Enabled
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (*github.com/getsentry/sentry-go/zap.SentryCore).Sync
+      moves:
+        - from: recv
+          to: result
+      rationale: the error of a flush that did not end formats the client of the hub on the ctx of the core, with its options
+    - function: (*github.com/getsentry/sentry-go/zap.SentryCore).With
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: a core with the fields (arg0); a Context field replaces the ctx that Sync takes the client from
+    - function: (*github.com/getsentry/sentry-go/zap.SentryCore).Write
+      moves: none
+      rationale: what is given goes to Sentry; nothing of it comes back

@@ -1,0 +1,459 @@
+rule_set: rivus/default
+rules:
+    - rule: sql_injection
+      pairs:
+        - pair: input
+          value_from:
+            any_except:
+                - file.content
+          used_as:
+            - label: sql.statement
+        - pair: file_content
+          value_from:
+            - label: file.content
+          used_as:
+            - function: (*database/sql.DB).Query
+              at: arg0
+            - function: (*database/sql.DB).QueryRow
+              at: arg0
+            - function: (*database/sql.DB).Exec
+              at: arg0
+            - function: (*database/sql.DB).Prepare
+              at: arg0
+            - function: (*database/sql.DB).QueryContext
+              at: arg1
+            - function: (*database/sql.DB).QueryRowContext
+              at: arg1
+            - function: (*database/sql.DB).ExecContext
+              at: arg1
+            - function: (*database/sql.DB).PrepareContext
+              at: arg1
+            - function: (*database/sql.Tx).Query
+              at: arg0
+            - function: (*database/sql.Tx).QueryRow
+              at: arg0
+            - function: (*database/sql.Tx).Exec
+              at: arg0
+            - function: (*database/sql.Tx).QueryContext
+              at: arg1
+            - function: (*database/sql.Tx).QueryRowContext
+              at: arg1
+            - function: (*database/sql.Tx).ExecContext
+              at: arg1
+            - function: (*database/sql.Tx).Prepare
+              at: arg0
+            - function: (*database/sql.Tx).PrepareContext
+              at: arg1
+            - function: (*database/sql.Conn).QueryContext
+              at: arg1
+            - function: (*database/sql.Conn).QueryRowContext
+              at: arg1
+            - function: (*database/sql.Conn).ExecContext
+              at: arg1
+            - function: (*database/sql.Conn).PrepareContext
+              at: arg1
+            - function: package:googleapis/bigquery/v2.dart#JobsResource.query
+              at: arg0.query
+            - function: package:googleapis/bigquery/v2.dart#JobsResource.insert
+              at: arg0.configuration.query.query
+            - function: package:googleapis/bigquery/v2.dart#TablesResource.insert
+              at: arg0.view.query
+            - function: package:googleapis/bigquery/v2.dart#TablesResource.insert
+              at: arg0.materializedView.query
+            - function: package:googleapis/bigquery/v2.dart#TablesResource.patch
+              at: arg0.view.query
+            - function: package:googleapis/bigquery/v2.dart#TablesResource.patch
+              at: arg0.materializedView.query
+            - function: package:googleapis/bigquery/v2.dart#TablesResource.update
+              at: arg0.view.query
+            - function: package:googleapis/bigquery/v2.dart#TablesResource.update
+              at: arg0.materializedView.query
+            - function: package:googleapis/bigquery/v2.dart#RoutinesResource.insert
+              at: arg0.definitionBody
+            - function: package:googleapis/bigquery/v2.dart#RoutinesResource.update
+              at: arg0.definitionBody
+            - function: package:googleapis/datastore/v1.dart#ProjectsResource.runQuery
+              at: arg0.gqlQuery.queryString
+            - function: package:googleapis/datastore/v1.dart#ProjectsResource.runAggregationQuery
+              at: arg0.gqlQuery.queryString
+            - function: (*cloud.google.com/go/spanner.txReadOnly).Query
+              at: arg1.SQL
+            - function: (*cloud.google.com/go/spanner.txReadOnly).QueryWithOptions
+              at: arg1.SQL
+            - function: (*cloud.google.com/go/spanner.txReadOnly).QueryWithStats
+              at: arg1.SQL
+            - function: (*cloud.google.com/go/spanner.txReadOnly).AnalyzeQuery
+              at: arg1.SQL
+            - function: (*cloud.google.com/go/spanner.ReadWriteTransaction).Update
+              at: arg1.SQL
+            - function: (*cloud.google.com/go/spanner.ReadWriteTransaction).UpdateWithOptions
+              at: arg1.SQL
+            - function: (*cloud.google.com/go/spanner.ReadWriteTransaction).BatchUpdate
+              at: arg1[].SQL
+            - function: (*cloud.google.com/go/spanner.ReadWriteTransaction).BatchUpdateWithOptions
+              at: arg1[].SQL
+            - function: (*cloud.google.com/go/spanner.Client).PartitionedUpdate
+              at: arg1.SQL
+            - function: (*cloud.google.com/go/spanner.Client).PartitionedUpdateWithOptions
+              at: arg1.SQL
+            - function: (*cloud.google.com/go/spanner.BatchReadOnlyTransaction).PartitionQuery
+              at: arg1.SQL
+            - function: (*cloud.google.com/go/spanner.BatchReadOnlyTransaction).PartitionQueryWithOptions
+              at: arg1.SQL
+            - function: (*cloud.google.com/go/bigquery.Client).Query
+              at: arg0
+            - function: (*cloud.google.com/go/bigquery.Query).Run
+              at: recv.QueryConfig.Q
+            - function: (*cloud.google.com/go/bigquery.Query).Read
+              at: recv.QueryConfig.Q
+            - function: (*github.com/jmoiron/sqlx.DB).NamedQuery
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.DB).NamedQueryContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.DB).NamedExec
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.DB).NamedExecContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.DB).Select
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.DB).SelectContext
+              at: arg2
+            - function: (*github.com/jmoiron/sqlx.DB).Get
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.DB).GetContext
+              at: arg2
+            - function: (*github.com/jmoiron/sqlx.DB).Queryx
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.DB).QueryxContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.DB).QueryRowx
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.DB).QueryRowxContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.DB).MustExec
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.DB).MustExecContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.DB).Preparex
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.DB).PreparexContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.DB).PrepareNamed
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.DB).PrepareNamedContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.Tx).NamedQuery
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.Tx).NamedExec
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.Tx).NamedExecContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.Tx).Select
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.Tx).SelectContext
+              at: arg2
+            - function: (*github.com/jmoiron/sqlx.Tx).Get
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.Tx).GetContext
+              at: arg2
+            - function: (*github.com/jmoiron/sqlx.Tx).Queryx
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.Tx).QueryxContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.Tx).QueryRowx
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.Tx).QueryRowxContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.Tx).MustExec
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.Tx).MustExecContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.Tx).Preparex
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.Tx).PreparexContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.Tx).PrepareNamed
+              at: arg0
+            - function: (*github.com/jmoiron/sqlx.Tx).PrepareNamedContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.Conn).SelectContext
+              at: arg2
+            - function: (*github.com/jmoiron/sqlx.Conn).GetContext
+              at: arg2
+            - function: (*github.com/jmoiron/sqlx.Conn).PreparexContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.Conn).QueryxContext
+              at: arg1
+            - function: (*github.com/jmoiron/sqlx.Conn).QueryRowxContext
+              at: arg1
+            - function: github.com/jmoiron/sqlx.Select
+              at: arg2
+            - function: github.com/jmoiron/sqlx.SelectContext
+              at: arg3
+            - function: github.com/jmoiron/sqlx.Get
+              at: arg2
+            - function: github.com/jmoiron/sqlx.GetContext
+              at: arg3
+            - function: github.com/jmoiron/sqlx.MustExec
+              at: arg1
+            - function: github.com/jmoiron/sqlx.MustExecContext
+              at: arg2
+            - function: github.com/jmoiron/sqlx.Preparex
+              at: arg1
+            - function: github.com/jmoiron/sqlx.PreparexContext
+              at: arg2
+            - function: github.com/jmoiron/sqlx.NamedQuery
+              at: arg1
+            - function: github.com/jmoiron/sqlx.NamedQueryContext
+              at: arg2
+            - function: github.com/jmoiron/sqlx.NamedExec
+              at: arg1
+            - function: github.com/jmoiron/sqlx.NamedExecContext
+              at: arg2
+      not_reported_when_checked:
+        - converted.number
+    - rule: ssrf
+      pairs:
+        - pair: input
+          value_from:
+            any_except:
+                - file.content
+          used_as:
+            - label: url.request_target
+            - label: network.address
+        - pair: file_content
+          value_from:
+            - label: file.content
+          used_as:
+            - function: net/http.Get
+              at: arg0
+            - function: net/http.Head
+              at: arg0
+            - function: net/http.Post
+              at: arg0
+            - function: net/http.PostForm
+              at: arg0
+            - function: (*net/http.Client).Get
+              at: arg0
+            - function: (*net/http.Client).Head
+              at: arg0
+            - function: (*net/http.Client).Post
+              at: arg0
+            - function: net/http.NewRequest
+              at: arg1
+            - function: (*net/http.Client).PostForm
+              at: arg0
+            - function: net/http/httputil.NewSingleHostReverseProxy
+              at: arg0
+            - function: (*net/http/httputil.ProxyRequest).SetURL
+              at: arg0
+            - function: net/http.NewRequestWithContext
+              at: arg2
+            - function: net.Dial
+              at: arg1
+            - function: net.DialTimeout
+              at: arg1
+            - function: (*net.Dialer).Dial
+              at: arg1
+            - function: (*net.Dialer).DialContext
+              at: arg2
+            - function: crypto/tls.Dial
+              at: arg1
+            - function: net/smtp.Dial
+              at: arg0
+            - function: package:gcloud/pubsub.dart#Subscription.updatePushConfiguration
+              at: arg0
+            - function: package:googleapis/pubsub/v1.dart#ProjectsSubscriptionsResource.modifyPushConfig
+              at: arg0.pushConfig.pushEndpoint
+            - function: package:googleapis/pubsub/v1.dart#ProjectsSubscriptionsResource.create
+              at: arg0.pushConfig.pushEndpoint
+            - function: package:googleapis/pubsub/v1.dart#ProjectsSubscriptionsResource.patch
+              at: arg0.subscription.pushConfig.pushEndpoint
+            - function: github.com/google/go-github/v*/github.WithEnterpriseURLs
+              at: arg0
+            - function: github.com/google/go-github/v*/github.WithEnterpriseURLs
+              at: arg1
+            - function: google.golang.org/grpc.NewClient
+              at: arg0
+            - function: google.golang.org/grpc.Dial
+              at: arg0
+            - function: google.golang.org/grpc.DialContext
+              at: arg1
+            - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Get
+              at: arg1
+            - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Head
+              at: arg1
+            - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Post
+              at: arg1
+            - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.PostForm
+              at: arg1
+      not_reported_when_checked:
+        - converted.number
+        - url.host_fixed
+    - rule: path_traversal
+      pairs:
+        - pair: input
+          value_from:
+            any_except:
+                - file.content
+          used_as:
+            - label: file.path
+        - pair: file_content
+          value_from:
+            - label: file.content
+          used_as:
+            - function: net/http.ServeFile
+              at: arg2
+            - function: os.Open
+              at: arg0
+            - function: os.OpenFile
+              at: arg0
+            - function: os.ReadFile
+              at: arg0
+            - function: os.WriteFile
+              at: arg0
+            - function: os.Create
+              at: arg0
+            - function: os.Remove
+              at: arg0
+            - function: os.RemoveAll
+              at: arg0
+            - function: os.Mkdir
+              at: arg0
+            - function: os.MkdirAll
+              at: arg0
+            - function: os.Rename
+              at: arg0
+            - function: os.Rename
+              at: arg1
+            - function: os.ReadDir
+              at: arg0
+            - function: os.Chmod
+              at: arg0
+            - function: os.Truncate
+              at: arg0
+            - function: os.Symlink
+              at: arg0
+            - function: os.Symlink
+              at: arg1
+            - function: os.Link
+              at: arg0
+            - function: os.Link
+              at: arg1
+            - function: os.Chdir
+              at: arg0
+            - function: os.Chown
+              at: arg0
+            - function: os.Lchown
+              at: arg0
+            - function: os.Chtimes
+              at: arg0
+            - function: os.CreateTemp
+              at: arg0
+            - function: os.DirFS
+              at: arg0
+            - function: os.CopyFS
+              at: arg0
+            - function: os.OpenRoot
+              at: arg0
+            - function: os.OpenInRoot
+              at: arg0
+            - function: archive/zip.OpenReader
+              at: arg0
+            - function: path/filepath.Glob
+              at: arg0
+            - function: io/ioutil.ReadFile
+              at: arg0
+            - function: io/ioutil.WriteFile
+              at: arg0
+            - function: io/ioutil.ReadDir
+              at: arg0
+            - function: io/ioutil.TempFile
+              at: arg0
+            - function: (github.com/labstack/echo/v4.Context).File
+              at: arg0
+            - function: (github.com/labstack/echo/v4.Context).Attachment
+              at: arg0
+            - function: (github.com/labstack/echo/v4.Context).Inline
+              at: arg0
+            - function: (*github.com/gin-gonic/gin.Context).File
+              at: arg0
+            - function: (*github.com/gin-gonic/gin.Context).FileFromFS
+              at: arg0
+            - function: (*github.com/gin-gonic/gin.Context).FileAttachment
+              at: arg0
+            - function: (*github.com/gin-gonic/gin.Context).SaveUploadedFile
+              at: arg1
+      not_reported_when_checked:
+        - converted.number
+    - rule: open_redirect
+      pairs:
+        - pair: input
+          value_from:
+            any_except:
+                - file.content
+          used_as:
+            - label: http.redirect_location
+        - pair: file_content
+          value_from:
+            - label: file.content
+          used_as:
+            - function: net/http.Redirect
+              at: arg2
+            - function: (github.com/labstack/echo/v4.Context).Redirect
+              at: arg1
+            - function: (*github.com/gin-gonic/gin.Context).Redirect
+              at: arg1
+      not_reported_when_checked:
+        - converted.number
+        - url.host_fixed
+    - rule: command_injection
+      pairs:
+        - pair: input
+          value_from:
+            any_except:
+                - file.content
+          used_as:
+            - label: process.program
+            - label: process.arguments
+        - pair: file_content
+          value_from:
+            - label: file.content
+          used_as:
+            - function: os/exec.Command
+              at: args
+            - function: os/exec.CommandContext
+              at: arg1
+            - function: os/exec.CommandContext
+              at: arg2
+            - function: os.StartProcess
+              at: arg0
+            - function: os.StartProcess
+              at: arg1
+      not_reported_when_checked:
+        - converted.number
+    - rule: xss
+      pairs:
+        - pair: input
+          value_from:
+            - label: http.*
+            - label: rpc.*
+            - label: cli.*
+            - label: vcs.*
+            - label: archive.entry_name
+            - label: validation.target
+          used_as:
+            - label: html.response_body
+            - label: html.markup
+      not_reported_when_checked:
+        - converted.number
+    - rule: resource_name
+      pairs:
+        - pair: input
+          value_from:
+            any_except:
+                - store.read
+          used_as:
+            - label: api.resource_name
+      not_reported_when_checked:
+        - converted.number

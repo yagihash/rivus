@@ -46,6 +46,9 @@ func Load() ([]*model.RuleSet, error) {
 	return out, nil
 }
 
+// Source is the text of the file that is named so, for the tools that need what parsing drops (comments).
+func Source(name string) ([]byte, error) { return files.ReadFile(name) }
+
 // Hash is the SHA-256 of the built-in rule files (their names and contents):
 // what a saved result needs to know to tell that the built-in rules changed.
 func Hash() (string, error) {

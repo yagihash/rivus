@@ -1,0 +1,42 @@
+# Web frameworks other than axum and actix-web (hyper, rocket, tide, rouille, warp): the request a handler is given is attacker
+# controlled. The types are the paths of the structs (without type arguments), `&` kept.
+# actix-web and axum have their own files: rust-actix-web.yaml, rust-axum.yaml.
+
+model: rivus/rust/web
+language: rust
+library:
+    modules:
+        - hyper
+        - rocket
+        - tide
+        - rouille
+        - warp
+entries:
+    - type: hyper::Request
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: rocket::Request
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: '&rocket::Request'
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: tide::Request
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: rouille::Request
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: '&rouille::Request'
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: warp::filters::query::Query
+      value_from:
+        - as: parameter
+          label: http.request

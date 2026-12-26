@@ -1,0 +1,107 @@
+# The crates of the HTTP types and URLs that a handler reads the request through (`http`, `url`, `serde_urlencoded`,
+# `urlencoding`): what their getters return comes from the value they are called on. The types are the paths of the structs
+# (without type arguments), `&` kept. It was a part of rust-web.yaml.
+
+model: rivus/rust/http
+language: rust
+entries:
+    - type: http::request::Request
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: '&http::request::Request'
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: http::Uri
+      value_from:
+        - as: parameter
+          label: http.request
+    - function: http::request::Request::uri
+      moves:
+        - from: args
+          to: result
+    - function: http::request::Request::headers
+      moves:
+        - from: args
+          to: result
+    - function: http::request::Request::body
+      moves:
+        - from: args
+          to: result
+    - function: http::request::Request::into_body
+      moves:
+        - from: args
+          to: result
+    - function: http::request::Request::into_parts
+      moves:
+        - from: args
+          to: result
+    - function: http::Uri::path
+      moves:
+        - from: args
+          to: result
+    - function: http::Uri::query
+      moves:
+        - from: args
+          to: result
+    - function: http::Uri::host
+      moves:
+        - from: args
+          to: result
+    - function: http::Uri::to_string
+      moves:
+        - from: args
+          to: result
+    - function: http::HeaderMap::get
+      moves:
+        - from: args
+          to: result
+    - function: http::HeaderValue::to_str
+      moves:
+        - from: args
+          to: result
+    - function: http::HeaderValue::as_bytes
+      moves:
+        - from: args
+          to: result
+    - function: url::Url::parse
+      moves:
+        - from: args
+          to: result
+    - function: url::Url::path
+      moves:
+        - from: args
+          to: result
+    - function: url::Url::query
+      moves:
+        - from: args
+          to: result
+    - function: url::Url::query_pairs
+      moves:
+        - from: args
+          to: result
+    - function: url::Url::host_str
+      moves:
+        - from: args
+          to: result
+    - function: url::Url::as_str
+      moves:
+        - from: args
+          to: result
+    - function: url::Url::join
+      moves:
+        - from: args
+          to: result
+    - function: serde_urlencoded::from_str
+      moves:
+        - from: args
+          to: result
+    - function: serde_urlencoded::to_string
+      moves:
+        - from: args
+          to: result
+    - function: urlencoding::decode
+      moves:
+        - from: args
+          to: result

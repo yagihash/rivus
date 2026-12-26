@@ -229,7 +229,12 @@ func ruleFile(all []*converted) (modelfile.File, error) {
 		}
 		rules = append(rules, map[string]any{"rule": r.id, "pairs": pairs, "not_reported_when_checked": r.notReported})
 	}
-	data, err := yaml.Marshal(map[string]any{"rule_set": "rivus/default", "rules": rules})
+	var doc yaml.Node
+	if err := doc.Encode(map[string]any{"rule_set": "rivus/default", "rules": rules}); err != nil {
+		return modelfile.File{}, fmt.Errorf("%s: %w", ruleFileName, err)
+	}
+	orderKeys(&doc)
+	data, err := yaml.Marshal(&doc)
 	if err != nil {
 		return modelfile.File{}, fmt.Errorf("%s: %w", ruleFileName, err)
 	}
