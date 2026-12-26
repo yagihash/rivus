@@ -78,10 +78,7 @@ var pairSamples = []pairSample{
 	callSample("calls.mode", "{function_at: arg1, mode: go}"),
 	callSample("calls.checked_by", "{function_at: arg1, checked_by: cell}"),
 	{name: "signature", needs: carried, keys: "signature: func(string) string"},
-	{name: "origin", needs: carried, keys: "origin: llm\ndecided_at: 2026-01-02\nrationale: why\nmodel_version: m1"},
-	{name: "decided_at", needs: carried, keys: "decided_at: 2026-01-02"},
 	{name: "rationale", needs: carried, keys: "rationale: why"},
-	{name: "model_version", needs: carried, keys: "model_version: m1"},
 	{name: "decision", needs: carried, keys: "decision: d1", refused: true},
 }
 

@@ -99,16 +99,33 @@ func keyName(field string) string {
 	return b.String()
 }
 
-// origin is where the rules that a part of a row says come from.
+// origin is where the rules that a part of a row or of a rule says come from: the file that holds the part says it.
 func (lw *lowering) origin(p RowPart) model.Provenance {
 	if p.Provenance.Decision != "" {
 		lw.no(p.Ref, "decision", "is for generated rows")
 	}
-	out := model.Provenance{Origin: p.Provenance.Origin, DecidedAt: p.Provenance.DecidedAt, Rationale: p.Provenance.Rationale, ModelVersion: p.Provenance.ModelVersion}
-	if out.Origin == "" && !p.File.Bundled {
-		out.Origin = model.OriginHuman // a user's extend of a bundled row
+	out := model.Provenance{Origin: model.OriginHuman, Rationale: p.Provenance.Rationale}
+	if p.File.Bundled {
+		out.Origin = model.OriginBuiltin
 	}
 	return out
+}
+
+// join is for the parts that add to a rule which another part made: what a user's file adds makes the rule the user's.
+func (lw *lowering) join(into *model.Provenance, parts ...RowPart) {
+	for _, p := range parts {
+		if !p.File.Bundled {
+			into.Origin = lw.origin(p).Origin
+		}
+	}
+}
+
+// preferUser is p where it is the first part, or a user's and have is not; else have.
+func preferUser(have, p RowPart) RowPart {
+	if have.File == (FileID{}) || have.File.Bundled && !p.File.Bundled {
+		return p
+	}
+	return have
 }
 
 // said is one item of a row and the part that says it.
@@ -245,6 +262,7 @@ func (lw *lowering) typeSources(row *Row) {
 // its type, and a row that says `value_from: none` is a rule without labels.
 func (lw *lowering) fieldSources(row *Row) {
 	var labels []string
+	var parts []RowPart
 	var first RowPart
 	for _, s := range gather(row.Parts, valueFrom) {
 		name := lw.sourceLabel(s)
@@ -255,6 +273,7 @@ func (lw *lowering) fieldSources(row *Row) {
 			first = s.part
 		}
 		labels = append(labels, name)
+		parts = append(parts, s.part)
 	}
 	none := slices.IndexFunc(row.Parts, func(p RowPart) bool { return p.ValueFromNone > 0 })
 	if len(labels) == 0 {
@@ -263,8 +282,10 @@ func (lw *lowering) fieldSources(row *Row) {
 		}
 		first = row.Parts[none]
 	}
-	lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(first), Kind: model.KindField, Field: row.Name,
-		Labels: sortedSet(labels), BySpecificity: true})
+	src := model.Source{Provenance: lw.origin(first), Kind: model.KindField, Field: row.Name,
+		Labels: sortedSet(labels), BySpecificity: true}
+	lw.join(&src.Provenance, parts...)
+	lw.rs.Sources = append(lw.rs.Sources, src)
 }
 
 // markerSources makes one rule for each marker_call of the items.
@@ -293,13 +314,14 @@ func (lw *lowering) markerSources(row *Row) {
 // labelled is the labels that a place of a function gets.
 type labelled struct {
 	labels []string
-	part   RowPart
+	parts  []RowPart // that say them
 }
 
 func (lw *lowering) add(at map[int]*labelled, i int, name string, p RowPart) {
 	if at[i] == nil {
-		at[i] = &labelled{part: p}
+		at[i] = &labelled{}
 	}
+	at[i].parts = append(at[i].parts, p)
 	at[i].labels = sortedSet(append(at[i].labels, name))
 }
 
@@ -343,10 +365,12 @@ func (lw *lowering) sources(row *Row) {
 	defer lw.paramSources(row, params, received)
 	if r := at[result]; r != nil {
 		if len(at) > 1 {
-			lw.no(r.part.Ref, "value_from.at", "a function cannot give values both at a result and at an argument")
+			lw.no(r.parts[0].Ref, "value_from.at", "a function cannot give values both at a result and at an argument")
 			return
 		}
-		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(r.part), Kind: model.KindCallResult, Symbol: row.Name, Labels: r.labels})
+		src := model.Source{Provenance: lw.origin(r.parts[0]), Kind: model.KindCallResult, Symbol: row.Name, Labels: r.labels}
+		lw.join(&src.Provenance, r.parts...)
+		lw.rs.Sources = append(lw.rs.Sources, src)
 		return
 	}
 	// one rule for the arguments that get the same labels
@@ -355,10 +379,13 @@ func (lw *lowering) sources(row *Row) {
 		k := strings.Join(at[i].labels, ",")
 		if n, ok := rules[k]; ok {
 			lw.rs.Sources[n].Out = append(lw.rs.Sources[n].Out, i)
+			lw.join(&lw.rs.Sources[n].Provenance, at[i].parts...)
 			continue
 		}
 		rules[k] = len(lw.rs.Sources)
-		lw.rs.Sources = append(lw.rs.Sources, model.Source{Provenance: lw.origin(at[i].part), Kind: model.KindCallResult, Symbol: row.Name, Out: []int{i}, Labels: at[i].labels})
+		src := model.Source{Provenance: lw.origin(at[i].parts[0]), Kind: model.KindCallResult, Symbol: row.Name, Out: []int{i}, Labels: at[i].labels}
+		lw.join(&src.Provenance, at[i].parts...)
+		lw.rs.Sources = append(lw.rs.Sources, src)
 	}
 }
 
@@ -388,17 +415,19 @@ func (lw *lowering) callbacks(row *Row) {
 				continue
 			}
 			if at[k] == nil {
-				at[k] = &labelled{part: c.part}
+				at[k] = &labelled{}
 				order = append(order, k)
 			}
+			at[k].parts = append(at[k].parts, c.part)
 			at[k].labels = sortedSet(append(at[k].labels, name))
 		}
 	}
 	for _, k := range order {
-		src := model.Source{Provenance: lw.origin(at[k].part), Kind: model.KindCallbackParam, Symbol: row.Name, Operand: &k.operand, Labels: at[k].labels}
+		src := model.Source{Provenance: lw.origin(at[k].parts[0]), Kind: model.KindCallbackParam, Symbol: row.Name, Operand: &k.operand, Labels: at[k].labels}
 		if k.arg >= 0 {
 			src.From, src.To = &k.arg, &k.arg
 		}
+		lw.join(&src.Provenance, at[k].parts...)
 		lw.rs.Sources = append(lw.rs.Sources, src)
 	}
 }
@@ -416,7 +445,8 @@ func (lw *lowering) paramSources(row *Row, args map[int]*labelled, recv *labelle
 		return
 	}
 	if recv != nil {
-		src := param(recv.part, recv.labels)
+		src := param(recv.parts[0], recv.labels)
+		lw.join(&src.Provenance, recv.parts...)
 		src.Recv = true
 		lw.rs.Sources = append(lw.rs.Sources, src)
 	}
@@ -426,10 +456,12 @@ func (lw *lowering) paramSources(row *Row, args map[int]*labelled, recv *labelle
 		k := strings.Join(args[i].labels, ",")
 		if n, ok := rules[k]; ok {
 			lw.rs.Sources[n].Params = append(lw.rs.Sources[n].Params, i)
+			lw.join(&lw.rs.Sources[n].Provenance, args[i].parts...)
 			continue
 		}
 		rules[k] = len(lw.rs.Sources)
-		src := param(args[i].part, args[i].labels)
+		src := param(args[i].parts[0], args[i].labels)
+		lw.join(&src.Provenance, args[i].parts...)
 		src.Params = []int{i}
 		lw.rs.Sources = append(lw.rs.Sources, src)
 	}

@@ -168,7 +168,8 @@ func provenances(sets []*model.RuleSet) map[string][]model.Provenance {
 
 // provenanceDiffs is how where the rules come from differs between the rows that were converted and the rows that were
 // read back, over all the files: a function that two bundled files say is read from one of them. origin, decided_at and
-// model_version of what is read have to be those of each row of the entry. An entry has one rationale, so that one is not
+// model_version are not compared: a model file does not hold them, and what is read gets its origin from its file.
+// An entry has one rationale, so that one is not
 // compared row by row: every rationale of the rows has to be in what is read, and what is read has to be made of them.
 func provenanceDiffs(want, got []*model.RuleSet) []string {
 	var out []string
@@ -197,9 +198,9 @@ func provenanceDiffs(want, got []*model.RuleSet) []string {
 			if strings.Trim(rest, "; ") != "" {
 				out = append(out, fmt.Sprintf("%s: rationale %q says more than the rows: %q", name, read.Rationale, rest))
 			}
-			read.Rationale = ""
+			read.Rationale, read.Origin, read.DecidedAt, read.ModelVersion = "", "", "", ""
 			for _, p := range w[name] {
-				p.Rationale = ""
+				p.Rationale, p.Origin, p.DecidedAt, p.ModelVersion = "", "", "", ""
 				if !reflect.DeepEqual(p, read) {
 					out = append(out, fmt.Sprintf("%s: want %+v, got %+v", name, p, read))
 				}
@@ -209,8 +210,8 @@ func provenanceDiffs(want, got []*model.RuleSet) []string {
 	return out
 }
 
-// Each column of where a rule comes from is written, all of them together and for every kind of row that is converted.
-// The embedded files have no decided_at and no model_version, so these rows are made here.
+// A row that says who wrote it, when and with which model is written without that, which the reader would refuse, and keeps
+// its rationale, for every kind of row that is converted. The embedded files have no such rows, so these are made here.
 func TestProvenanceIsCopied(t *testing.T) {
 	p := model.Provenance{Origin: "llm", DecidedAt: "2000-01-02", Rationale: "reads the reply", ModelVersion: "m-1"}
 	other := p

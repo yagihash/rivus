@@ -38,21 +38,6 @@ func TestDroppedConditionIsWarned(t *testing.T) {
 	}
 }
 
-func TestDeterministicOnlyLeavesOutLLMRows(t *testing.T) {
-	llm := "  origin: llm\n  decided_at: \"2026-01-01\"\n  rationale: x\n  model_version: y\n"
-	l := layered(t, codeCase{
-		"bundled.yaml", bundledRow,
-		"m.yaml", ownRow + llm,
-		"n.yaml", userHead + "entries:\n- function: a.G\n  moves: none\n" + llm + "- extend: a.G\n  add: {used_as: [{label: file.path, at: arg0}]}\n",
-	}, Options{DeterministicOnly: true})
-	if len(l.Rows) != 1 || !l.Rows[0].Parts[0].File.Bundled || len(l.Overridden) != 0 {
-		t.Errorf("the bundled row is not the one in use: %+v", l.Rows)
-	}
-	if len(l.Unused) != 3 || slices.ContainsFunc(l.Unused, func(u Unused) bool { return u.Why != ExcludedByFlag }) {
-		t.Errorf("unused = %+v", l.Unused)
-	}
-}
-
 func TestCancelThatTakesNoBundledRowIsListed(t *testing.T) {
 	l := layered(t, codeCase{"m.yaml", ownRow, "n.yaml", cancelF}, Options{})
 	if len(l.Rows) != 1 || len(l.Added) != 1 || len(l.Cancelled) != 0 || len(l.Unused) != 1 || l.Unused[0].Why != NoBundledRow {
@@ -177,11 +162,10 @@ func TestClashNamesWhatAFlagLeftOut(t *testing.T) {
 		ownField   = userHead + "entries:\n- field: a.T.F\n  value_from: [{label: http.request}]\n"
 		extendSrc  = userHead + "entries:\n- extend: a.T.F\n  add: {value_from: [{label: cli.argument}]}\n"
 		cancelSQL  = "rules:\n- cancel: sql\n"
+		moreExtend = "rules:\n- extend: sql\n  add: {not_reported_when_checked: [html.escaped]}\n"
 		sqlOwn     = "rules:\n- rule: sql\n  pairs: [{pair: input, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}]\n"
 		rulesOwn   = "rules:\n- cancel: sql\n- rule: sql\n  pairs: [{pair: own, value_from: [{label: cli.argument}], used_as: [{label: file.path}]}]\n"
 		morePairs  = "rules:\n- extend: sql\n  add: {pairs: [{pair: input, value_from: [{label: cli.stdin}], used_as: [{label: file.path}]}]}\n"
-		llm        = "  origin: llm\n  decided_at: \"2026-01-01\"\n  rationale: x\n  model_version: y\n"
-		llmExtend  = "rules:\n- extend: sql\n  origin: llm\n  decided_at: \"2026-01-01\"\n  rationale: x\n  model_version: y\n  add: {not_reported_when_checked: [html.escaped]}\n"
 	)
 	for _, c := range []struct {
 		name  string
@@ -195,18 +179,18 @@ func TestClashNamesWhatAFlagLeftOut(t *testing.T) {
 		{"sources", codeCase{"bundled.yaml", noneField, "a.yaml", ownField, "b.yaml", extendSrc},
 			Options{Excluded: []FileID{{"a.yaml", false}}},
 			[]string{"about one place (a flag leaves out the row at a.yaml:4)"}},
-		{"a rule", codeCase{"bundled-rules.yaml", baseRule, "a.yaml", cancelSQL, "b.yaml", sqlOwn, "c.yaml", llmExtend},
-			Options{Excluded: []FileID{{"a.yaml", false}}, DeterministicOnly: true},
-			[]string{`there is another rule "sql" (a flag leaves out the cancel at a.yaml:2, the extend at c.yaml:2)`}},
+		{"a rule", codeCase{"bundled-rules.yaml", baseRule, "a.yaml", cancelSQL, "b.yaml", sqlOwn},
+			Options{Excluded: []FileID{{"a.yaml", false}}},
+			[]string{`there is another rule "sql" (a flag leaves out the cancel at a.yaml:2)`}},
 		{"a pair", codeCase{"bundled-rules.yaml", baseRule, "a.yaml", rulesOwn, "b.yaml", morePairs},
 			Options{Excluded: []FileID{{"a.yaml", false}}},
 			[]string{`already has a pair "input" (a flag leaves out the cancel at a.yaml:2, the row at a.yaml:3)`}},
-		{"a bundled item", codeCase{"bundled.yaml", noneRow, "bundled-more.yaml", head + "entries:\n- function: a.F\n  moves: none\n" + llm,
+		{"a bundled item", codeCase{"bundled.yaml", noneRow,
 			"a.yaml", ownRow, "b.yaml", extendFlow,
 			// neither is named: a row of another language, and one of a file whose library is not used
 			"c.yaml", "model: c/d\nlanguage: rust\nentries:\n- function: a.F\n  moves: none\n", "bundled-unused.yaml", noneRow},
-			Options{Excluded: []FileID{{"a.yaml", false}, {"c.yaml", false}}, NotLoaded: []string{"bundled-unused.yaml"}, DeterministicOnly: true},
-			[]string{"(a flag leaves out the row at a.yaml:4, the row at bundled bundled-more.yaml:4)"}},
+			Options{Excluded: []FileID{{"a.yaml", false}, {"c.yaml", false}}, NotLoaded: []string{"bundled-unused.yaml"}},
+			[]string{"(a flag leaves out the row at a.yaml:4)"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, _, err := layer(t, c.files, c.o)

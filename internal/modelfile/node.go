@@ -110,6 +110,16 @@ func (o *object) done() {
 	}
 }
 
+// refuse is an error for a key that the object must not have. done does not report it again, nor list it as a key.
+func (o *object) refuse(key, fix, format string, args ...any) {
+	i := slices.IndexFunc(o.keys, func(k *yaml.Node) bool { return k.Value == key })
+	if i < 0 {
+		return
+	}
+	o.r.errorf(CodeUnknownField, o.keys[i], fix, format, args...)
+	o.keys = slices.Delete(o.keys, i, i+1)
+}
+
 // str is a scalar with something in it and no space around it.
 func (r *reader) str(n *yaml.Node, what string) (string, bool) {
 	if n.Kind != yaml.ScalarNode || n.Tag == "!!null" {
