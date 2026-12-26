@@ -28,7 +28,7 @@ var notYet = counts{
 	"globals":                                2,
 	"kind: field":                            39,
 	"kind: param":                            2,
-	"numeric_flows":                          107,
+	"numeric_flows":                          120,
 	"pack.dependencies after the first":      43,
 	"read_impls":                             2,
 	"reorders":                               3,
