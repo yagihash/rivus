@@ -299,16 +299,11 @@ func TestConvertedSanitizersAnswerTheSame(t *testing.T) {
 
 	sets := append(slices.Clone(embedded), made)
 	all, read := convertAndRead(t, sets)
-	var rest []*model.RuleSet
-	for i, c := range all {
-		left := unconverted(sets[i], c.done)
-		if len(left.Sanitizers) > 0 {
-			t.Fatalf("%s: sanitizers not converted: %+v", c.name, left.Sanitizers)
-		}
-		rest = append(rest, left)
+	if left := all[len(all)-1].left; len(left) > 0 {
+		t.Fatalf("not converted: %v", left)
 	}
 	before, beforeNotes := analyzed(t, prog, code, sets)
-	after, afterNotes := analyzed(t, prog, code, slices.Concat(read, rest))
+	after, afterNotes := analyzed(t, prog, code, read)
 
 	const prefix = `"func":"example.com/app.indentPrefix"`
 	others := func(lines []string) []string {

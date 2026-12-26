@@ -80,17 +80,13 @@ func main() {}
 // value has passed, which is how JSEscapeString answers already.
 func TestConvertedEscapersAnswerTheSame(t *testing.T) {
 	prog, code := loaded(t, escapers)
-	embedded, all, read := readBack(t)
-	var rest []*model.RuleSet
-	for i, c := range all {
-		rest = append(rest, unconverted(embedded[i], c.done))
-	}
+	embedded, _, read := readBack(t)
 	// no bundled row of Go reads a file as file_content, so a user's row does
 	files := &model.RuleSet{Name: "files", Sources: []model.Source{{Provenance: model.Provenance{Origin: model.OriginHuman},
 		Kind: model.KindCallResult, Symbol: "os.ReadFile", Labels: []string{"file_content"}}}}
 
 	before, beforeNotes := analyzed(t, prog, code, append(slices.Clone(embedded), files))
-	after, afterNotes := analyzed(t, prog, code, slices.Concat(read, rest, []*model.RuleSet{files}))
+	after, afterNotes := analyzed(t, prog, code, append(slices.Clone(read), files))
 	for i, f := range before {
 		for _, symbol := range []string{"html/template.JSEscaper", "text/template.JSEscaper"} {
 			if strings.Contains(f, `"desc":"propagated by `+symbol+`"`) {
