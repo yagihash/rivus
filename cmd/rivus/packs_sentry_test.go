@@ -654,6 +654,20 @@ func TestSentryReplacementPack(t *testing.T) {
 			}
 		})
 	}
+	// The modules of the library are under one another: the functions that are left out are counted once.
+	t.Run("the count of bodies left out", func(t *testing.T) {
+		rep := analyzeAt(t, writeSentryProject(t, "v0.50.1", otelMain(`"context"
+	sentryzap "github.com/getsentry/sentry-go/zap"`, `		f := sentryzap.Context(context.WithValue(r.Context(), "k", q))
+		c := (&sentryzap.SentryCore{}).With([]sentryzap.Field{f})
+		exec.Command(c.Sync().Error()).Run()`)))
+		l, not := packOf(rep, ref)
+		if l == nil {
+			t.Fatalf("the pack is not loaded: %+v", not)
+		}
+		if l.BodiesReplaced != 3 || len(rep.Summary.BodyReplacedPackages) != 1 {
+			t.Errorf("bodies_replaced = %d, packages = %+v, want 3 functions of one declared tree", l.BodiesReplaced, rep.Summary.BodyReplacedPackages)
+		}
+	})
 	t.Run("a program that does not use the library", func(t *testing.T) {
 		dir := t.TempDir()
 		writeTree(t, dir, map[string]string{

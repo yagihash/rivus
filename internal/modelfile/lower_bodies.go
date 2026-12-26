@@ -33,6 +33,20 @@ func (l *Layered) underReplaced(language, name string) bool {
 	return model.Merge(&declared).ReplacedBy(name, name) != ""
 }
 
+// Outermost drops the declarations that a tree of the same list, with the same reason and own_code, covers. They replace
+// nothing more, and each would be counted as leaving out the functions under it once again.
+func Outermost(in []model.BodyReplaced) []model.BodyReplaced {
+	var out []model.BodyReplaced
+	for _, b := range in {
+		if !slices.ContainsFunc(in, func(o model.BodyReplaced) bool {
+			return o.Package != b.Package && o.Tree() && o.Covers(b.Root()) && o.OwnCode == b.OwnCode && o.Reason == b.Reason
+		}) {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
 // bodies are the settings of the file that hold after layering. For the rows of a rule file a function's body is not
 // followed at a call of it, so "read" matters only against a declaration that takes bodies away.
 func (lw *lowering) bodies() {
@@ -61,6 +75,8 @@ func (lw *lowering) bodies() {
 			}
 		}
 	}
+	// a module of the library under another one has declared its own tree a second time
+	lw.rs.BodyReplaced = Outermost(lw.rs.BodyReplaced)
 
 	rowOf := func(symbol string) []int {
 		var out []int
