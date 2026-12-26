@@ -143,7 +143,7 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			all = append(all, shipped[0].RuleSet, shipped[1].RuleSet)
+			all = append(all, shipped[0].RuleSet(), shipped[1].RuleSet())
 			for _, rs := range all {
 				switch {
 				case rs.From != 0:
