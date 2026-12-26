@@ -6,6 +6,9 @@
 # last patch of every minor version from v1.0 the types of every function that has a row are the same. log and sdk/log had
 # value types of their own before v0.21; those have rows as well. The exporter of prometheus is covered from v0.33.0 (before
 # that it had another API).
+# Every exported function and method of the root package, attribute, baggage, codes and propagation has a row, compared with
+# the bodies of v1.48.0 with scripts/probe (the older versions were not read for all of them); where a row and the probe
+# differ, the reason is beside the row.
 #
 # How the rows were decided:
 #   - what is only sent (Span, the instruments) and the set-up (providers, exporters) is pure;
@@ -81,7 +84,7 @@ verified_versions:
   - package: go.opentelemetry.io/otel
     versions: ">=1.0.0 <1.49.0"
     checked_with: v1.48.0
-    checked: 2026-12-23
+    checked: 2026-12-26
   - package: go.opentelemetry.io/otel/trace
     versions: ">=1.0.0 <1.49.0"
     checked_with: v1.48.0
@@ -196,6 +199,7 @@ propagators:
     pure: true
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
+  # The body keeps the logger in a variable of internal/global, which only the SDK reads: no flow is written.
   - symbol: go.opentelemetry.io/otel.SetLogger
     pure: true
     origin: human
@@ -647,6 +651,7 @@ propagators:
     flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
     rationale: "ctx (arg0) with what the carrier (arg1: the headers of a request) says in it"
+  # The body writes through carrier.Set, a method of an interface; the flow is kept though the body alone does not show it.
   - symbol: (go.opentelemetry.io/otel/propagation.TraceContext).Inject
     flows: [{from: arg0, to: arg1}]
     origin: human
@@ -667,6 +672,7 @@ propagators:
     pure: true
     origin: human
     rationale: "the names of the headers: constants"
+  # The body returns p as the composite, whose methods give nothing of it back: no flow is written.
   - symbol: go.opentelemetry.io/otel/propagation.NewCompositeTextMapPropagator
     pure: true
     origin: human
@@ -675,6 +681,7 @@ propagators:
     flows: [{from: recv, to: result}]
     origin: human
     rationale: "the value under key; key only picks it"
+  # http.Header.Set keeps the canonical form of key: the flow from arg0 is kept though the rows of net/http do not show it.
   - symbol: (go.opentelemetry.io/otel/propagation.HeaderCarrier).Set
     flows: [{from: arg0, to: recv}, {from: arg1, to: recv}]
     origin: human
@@ -728,9 +735,9 @@ propagators:
     origin: human
     rationale: "the members of bStr (arg0); the error quotes the member that is not valid"
   - symbol: (go.opentelemetry.io/otel/baggage.Baggage).Member
-    flows: [{from: recv, to: result}]
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
     origin: human
-    rationale: "the member under key; key only picks it"
+    rationale: "the member under key (recv); the member that is found holds key (arg0) as its own"
   - symbol: (go.opentelemetry.io/otel/baggage.Baggage).SetMember
     flows: [{from: recv, to: result0}, {from: arg0, to: result0}]
     origin: human
@@ -765,8 +772,316 @@ propagators:
     rationale: "what the receiver holds"
   - symbol: (go.opentelemetry.io/otel/baggage.Baggage).Len
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a count"
+    rationale: "the number of members of the receiver"
+  - symbol: go.opentelemetry.io/otel/attribute.BoolValue
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds the number or bool v (arg0)"
+  - symbol: go.opentelemetry.io/otel/attribute.BoolSliceValue
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds the number or bool v (arg0)"
+  - symbol: go.opentelemetry.io/otel/attribute.IntValue
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds the number or bool v (arg0)"
+  - symbol: go.opentelemetry.io/otel/attribute.IntSliceValue
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds the number or bool v (arg0)"
+  - symbol: go.opentelemetry.io/otel/attribute.Int64Value
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds the number or bool v (arg0)"
+  - symbol: go.opentelemetry.io/otel/attribute.Int64SliceValue
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds the number or bool v (arg0)"
+  - symbol: go.opentelemetry.io/otel/attribute.Float64Value
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds the number or bool v (arg0)"
+  - symbol: go.opentelemetry.io/otel/attribute.Float64SliceValue
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds the number or bool v (arg0)"
+  - symbol: go.opentelemetry.io/otel/attribute.SliceValue
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds the elements (arg0)"
+  - symbol: go.opentelemetry.io/otel/attribute.MapValue
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a Value that holds the elements (arg0)"
+  - symbol: go.opentelemetry.io/otel/attribute.Slice
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "a KeyValue of k (arg0) and the elements (arg1)"
+  - symbol: (go.opentelemetry.io/otel/attribute.Key).Slice
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
+    origin: human
+    rationale: "a KeyValue of k (recv) and the elements (arg0)"
+  - symbol: go.opentelemetry.io/otel/attribute.Map
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "a KeyValue of k (arg0) and the elements (arg1)"
+  - symbol: (go.opentelemetry.io/otel/attribute.Key).Map
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
+    origin: human
+    rationale: "a KeyValue of k (recv) and the elements (arg0)"
+  - symbol: (go.opentelemetry.io/otel/attribute.Value).AsSlice
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the elements that v (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/attribute.Value).AsMap
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the elements that v (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/attribute.Value).AsBoolSlice
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the numbers or bools that v (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/attribute.Value).AsInt64Slice
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the numbers or bools that v (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/attribute.Value).AsFloat64Slice
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the numbers or bools that v (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/attribute.Value).MarshalJSON
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the type and the value written out; the error of encoding/json holds no string of v"
+  - symbol: (go.opentelemetry.io/otel/attribute.Type).String
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a constant name of the kind, or the number of an unknown kind"
+  - symbol: (go.opentelemetry.io/otel/attribute.Key).Defined
+    pure: true
+    origin: human
+    rationale: "a comparison with the zero value"
+  - symbol: (go.opentelemetry.io/otel/attribute.KeyValue).Valid
+    pure: true
+    origin: human
+    rationale: "a comparison with the zero value"
+  - symbol: (go.opentelemetry.io/otel/attribute.EncoderID).Valid
+    pure: true
+    origin: human
+    rationale: "a comparison with the zero value"
+  - symbol: (go.opentelemetry.io/otel/attribute.Distinct).Valid
+    pure: true
+    origin: human
+    rationale: "a comparison with the zero value"
+  - symbol: go.opentelemetry.io/otel/attribute.DefaultEncoder
+    pure: true
+    origin: human
+    rationale: "the encoder of the package, which holds nothing of the program"
+  - symbol: go.opentelemetry.io/otel/attribute.NewEncoderID
+    pure: true
+    origin: human
+    rationale: "a counter"
+  - symbol: go.opentelemetry.io/otel/attribute.NewAllowKeysFilter
+    pure: true
+    origin: human
+    rationale: "the filter only compares a key with the keys (arg0) and answers a bool"
+  - symbol: go.opentelemetry.io/otel/attribute.NewDenyKeysFilter
+    pure: true
+    origin: human
+    rationale: "the filter only compares a key with the keys (arg0) and answers a bool"
+  - symbol: go.opentelemetry.io/otel/attribute.NewHasher
+    pure: true
+    origin: human
+    rationale: "only a hash of what was written is kept"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Hasher).Reset
+    pure: true
+    origin: human
+    rationale: "only a hash of what was written is kept"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Hasher).Write
+    pure: true
+    origin: human
+    rationale: "only a hash of what was written is kept"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Hasher).Distinct
+    pure: true
+    origin: human
+    rationale: "only a hash of what was written is kept"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Iterator).Label
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes of the set the iterator (recv) reads"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Iterator).Attribute
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes of the set the iterator (recv) reads"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Iterator).ToSlice
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes of the set the iterator (recv) reads"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Iterator).IndexedLabel
+    flows: [{from: recv, to: result1}]
+    origin: human
+    rationale: "an index, and the attribute there of the set the iterator (recv) reads"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Iterator).IndexedAttribute
+    flows: [{from: recv, to: result1}]
+    origin: human
+    rationale: "an index, and the attribute there of the set the iterator (recv) reads"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Iterator).Next
+    pure: true
+    origin: human
+    rationale: "a position"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Iterator).Len
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number of attributes of the set the iterator (recv) reads"
+  - symbol: go.opentelemetry.io/otel/attribute.NewMergeIterator
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "an iterator over the attributes of both sets (arg0, arg1)"
+  - symbol: (*go.opentelemetry.io/otel/attribute.MergeIterator).Next
+    pure: true
+    origin: human
+    rationale: "moves one attribute of the receiver to its current one"
+  - symbol: (*go.opentelemetry.io/otel/attribute.MergeIterator).Label
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the current attribute of the iterator (recv)"
+  - symbol: (*go.opentelemetry.io/otel/attribute.MergeIterator).Attribute
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the current attribute of the iterator (recv)"
+  - symbol: go.opentelemetry.io/otel/attribute.EmptySet
+    pure: true
+    origin: human
+    rationale: "the empty set"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Set).Len
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number of attributes of the set (recv)"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Set).HasValue
+    pure: true
+    origin: human
+    rationale: "a comparison"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Set).Equals
+    pure: true
+    origin: human
+    rationale: "a comparison"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Set).Equivalent
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a Distinct of the set (recv): a hash in v1.48.0, the attributes themselves in older versions (v1.24.0)"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Set).Get
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the attribute at idx of the set (recv)"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Set).Iter
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes of the set (recv)"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Set).String
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes of the set (recv)"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Set).MarshalJSON
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the attributes of the set (recv) written out; the error of encoding/json holds no string of them"
+  - symbol: (go.opentelemetry.io/otel/attribute.Set).MarshalLog
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes of the set (recv) as a map"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Set).Encoded
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
+    origin: human
+    rationale: "what the encoder (arg0) makes of the attributes (recv)"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Set).Filter
+    flows: [{from: recv, to: result0}, {from: recv, to: result1}]
+    calls: [{fn: arg0, params: 1, with: [recv]}]
+    origin: human
+    rationale: "the set (recv) split by the filter (arg0), which is called with each attribute"
+  - symbol: go.opentelemetry.io/otel/attribute.NewSetWithSortable
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a set of the attributes (arg0); the second argument is not used"
+  # The calls row gives the filter the slice whole: a value put in one element of a slice literal does not reach the fields
+  # of the filter's parameter through it (the same holds for the rows of slices.ContainsFunc and the like).
+  - symbol: go.opentelemetry.io/otel/attribute.NewSetWithFiltered
+    flows: [{from: arg0, to: result0, approximate: "the filter is given the slice whole: a value put in one element of a slice literal may not be followed into it"}, {from: arg0, to: result1}]
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+    origin: human
+    rationale: "the attributes (arg0) split by the filter (arg1), which is called with each"
+  - symbol: go.opentelemetry.io/otel/attribute.NewSetWithSortableFiltered
+    flows: [{from: arg0, to: result0, approximate: "the filter is given the slice whole: a value put in one element of a slice literal may not be followed into it"}, {from: arg0, to: result1}]
+    calls: [{fn: arg2, params: 1, with: [arg0]}]
+    origin: human
+    rationale: "the attributes (arg0) split by the filter (arg2), which is called with each"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Sortable).Len
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number of elements of the receiver"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Sortable).Less
+    pure: true
+    origin: human
+    rationale: "compares or swaps elements of the receiver among themselves"
+  - symbol: (*go.opentelemetry.io/otel/attribute.Sortable).Swap
+    pure: true
+    origin: human
+    rationale: "compares or swaps elements of the receiver among themselves"
+  - symbol: (*go.opentelemetry.io/otel/codes.Code).MarshalJSON
+    pure: true
+    numeric_flows: [{from: recv, to: result1}]
+    origin: human
+    rationale: "the bytes are a fixed word; the error says the number of a code that is not known"
+  - symbol: (*go.opentelemetry.io/otel/codes.Code).UnmarshalJSON
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg0, to: recv}]
+    origin: human
+    rationale: "the code read from b (arg0) is a number; the error quotes b"
+  - symbol: go.opentelemetry.io/otel/baggage.NewKeyProperty
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "a property of key; the error quotes a key that is not valid"
+  - symbol: go.opentelemetry.io/otel/baggage.NewKeyValueProperty
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}, {from: arg0, to: result1}, {from: arg1, to: result1}]
+    origin: human
+    rationale: "a property of key and value; the error quotes the one that is not valid"
+  - symbol: go.opentelemetry.io/otel/baggage.NewKeyValuePropertyRaw
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}, {from: arg0, to: result1}, {from: arg1, to: result1}]
+    origin: human
+    rationale: "a property of key and value; the error quotes the one that is not valid"
+  - symbol: (go.opentelemetry.io/otel/baggage.Property).Key
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the receiver holds"
+  - symbol: (go.opentelemetry.io/otel/baggage.Property).Value
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "what the receiver holds; the second result says whether there is a value"
+  - symbol: (go.opentelemetry.io/otel/baggage.Property).String
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the receiver holds"
+  - symbol: (go.opentelemetry.io/otel.ErrorHandlerFunc).Handle
+    pure: true
+    calls: [{fn: recv, params: 1, with: [arg0]}]
+    origin: human
+    rationale: "the function (recv) is called with the error (arg0)"
   - symbol: (go.opentelemetry.io/otel/metric.MeterProvider).Meter
     pure: true
     origin: human
