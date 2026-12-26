@@ -27,6 +27,10 @@ type CallShape struct {
 // arg0 is Arg0 for a row of the call.
 func (c CallShape) arg0(selfFirst bool) int { return Arg0(c.Dynamic, c.HasRecv, selfFirst) }
 
+// sameArg0 says whether two rows count their positions from the same operand of the call: without it, equal positions
+// are not the same operands.
+func (c CallShape) sameArg0(a, b model.Sink) bool { return c.arg0(a.SelfFirst) == c.arg0(b.SelfFirst) }
+
 // SinkArgOperands are the places among the operands of the call of the arguments that the sinks read whole (SinkArgs),
 // each row counting from its own arg0.
 func SinkArgOperands(sinks []model.Sink, c CallShape) []int {

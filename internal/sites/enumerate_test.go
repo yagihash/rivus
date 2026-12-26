@@ -11,11 +11,11 @@ func TestUncoveredDropsTheSinkThatTheInterfaceSaysTheSameOf(t *testing.T) {
 	own := []model.Sink{{Symbol: "I.m", Args: []int{0}, Category: "ssrf", Accepts: []string{"user_input"}}}
 	same := model.Sink{Symbol: "C.m", Args: []int{0}, Category: "ssrf", Accepts: []string{"user_input"}}
 	other := model.Sink{Symbol: "C.m", Args: []int{1}, Category: "ssrf", Accepts: []string{"user_input"}}
-	got := uncovered([]model.Sink{same, other}, own)
+	got := uncovered(CallShape{}, []model.Sink{same, other}, own)
 	if len(got) != 1 || got[0].Args[0] != 1 {
 		t.Fatalf("uncovered = %+v, want only the sink of another position", got)
 	}
-	if got := uncovered([]model.Sink{same}, nil); len(got) != 1 {
+	if got := uncovered(CallShape{}, []model.Sink{same}, nil); len(got) != 1 {
 		t.Fatalf("with no sink on the interface the sink of the implementation stays: %+v", got)
 	}
 }
@@ -26,14 +26,14 @@ func TestUncoveredComparesTheConditionOfTheTypeByValue(t *testing.T) {
 	cond := func() *model.ArgTypeCond { return &model.ArgTypeCond{Arg: 0, Types: []string{"net/http.Request"}} }
 	own := []model.Sink{{Symbol: "I.m", Args: []int{0}, Category: "ssrf", WhenArgType: cond()}}
 	same := model.Sink{Symbol: "C.m", Args: []int{0}, Category: "ssrf", WhenArgType: cond()}
-	if got := uncovered([]model.Sink{same}, own); len(got) != 0 {
+	if got := uncovered(CallShape{}, []model.Sink{same}, own); len(got) != 0 {
 		t.Fatalf("the same condition of two rows is not covered: %+v", got)
 	}
 	other := model.Sink{Symbol: "C.m", Args: []int{0}, Category: "ssrf", WhenArgType: &model.ArgTypeCond{Arg: 0, Types: []string{"os.File"}}}
-	if got := uncovered([]model.Sink{other}, own); len(got) != 1 {
+	if got := uncovered(CallShape{}, []model.Sink{other}, own); len(got) != 1 {
 		t.Fatalf("another condition stays: %+v", got)
 	}
-	if got := uncovered([]model.Sink{{Symbol: "C.m", Args: []int{0}, Category: "ssrf"}}, own); len(got) != 1 {
+	if got := uncovered(CallShape{}, []model.Sink{{Symbol: "C.m", Args: []int{0}, Category: "ssrf"}}, own); len(got) != 1 {
 		t.Fatalf("a sink with no condition is not the one with a condition: %+v", got)
 	}
 }
@@ -66,14 +66,35 @@ func TestResolveNamedFindsTheParameterByItsName(t *testing.T) {
 }
 
 func TestByCategoryKeepsTheOrderAndTheRowsOfACategoryTogether(t *testing.T) {
-	got := byCategory([]model.Sink{{Category: "a", Args: []int{0}}, {Category: "b", Args: []int{1}}, {Category: "a", Args: []int{1}}})
+	got := byCategory(CallShape{}, []model.Sink{{Category: "a", Args: []int{0}}, {Category: "b", Args: []int{1}}, {Category: "a", Args: []int{1}}})
 	if len(got) != 2 || len(got[0]) != 2 || got[0][0].Category != "a" || got[1][0].Category != "b" {
 		t.Fatalf("byCategory = %+v", got)
 	}
 	// the same positions under another category: one sink, as it was
-	got = byCategory([]model.Sink{{Category: "a", Args: []int{1}}, {Category: "b", Args: []int{1}}})
+	got = byCategory(CallShape{}, []model.Sink{{Category: "a", Args: []int{1}}, {Category: "b", Args: []int{1}}})
 	if len(got) != 1 || len(got[0]) != 2 || got[0][0].Category != "a" {
 		t.Fatalf("the same positions are one site: %+v", got)
+	}
+}
+
+// Rows with and without self_first and equal positions read one operand on a direct call and two through a trait.
+func TestRowsThatCountFromAnotherArg0AreNotTheSameSink(t *testing.T) {
+	self := model.Sink{Args: []int{0}, Category: "a", SelfFirst: true}
+	plain := model.Sink{Args: []int{0}, Category: "a"}
+	other := model.Sink{Args: []int{0}, Category: "b"}
+	for name, tc := range map[string]struct {
+		call            CallShape
+		uncovered, site int
+	}{
+		"direct": {CallShape{}, 0, 1},
+		"trait":  {CallShape{Dynamic: true, HasRecv: true}, 1, 2},
+	} {
+		if got := uncovered(tc.call, []model.Sink{plain}, []model.Sink{self}); len(got) != tc.uncovered {
+			t.Errorf("%s: uncovered = %+v, want %d rows", name, got, tc.uncovered)
+		}
+		if got := byCategory(tc.call, []model.Sink{self, other}); len(got) != tc.site {
+			t.Errorf("%s: byCategory = %+v, want %d sites", name, got, tc.site)
+		}
 	}
 }
 

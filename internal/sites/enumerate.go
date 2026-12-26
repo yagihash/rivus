@@ -197,7 +197,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 							if srcs := rules.CallSources[sym]; len(srcs) > 0 {
 								add(&Site{Role: RoleSource, Kind: model.KindCallResult, Symbol: sym, Labels: labelsOf(srcs), IR: at, Src: srcs, irpos: in.Pos, Callee: string(c.ID)})
 							}
-							for _, sinks := range byCategory(sinksAt(fn, vin, c.Recv, rules.Sinks[sym], canon, known, entries, at, sym)) {
+							for _, sinks := range byCategory(CallShape{HasRecv: c.Recv}, sinksAt(fn, vin, c.Recv, rules.Sinks[sym], canon, known, entries, at, sym)) {
 								add(&Site{Role: RoleSink, Kind: "call", Symbol: sym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos, Callee: string(c.ID)})
 							}
 						}
@@ -218,8 +218,10 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 					if (len(rules.Sinks) > 0 || len(rules.CallSources) > 0) && hasFuncOperand(fn, in) && !implOnly {
 						rowCalls = append(rowCalls, rowCall{at: at, in: in, sym: sym})
 					}
-					ownSinks := sinksAt(fn, in, in.Callee.Kind == ir.CalleeDynamic || (in.Callee.Kind == ir.CalleeStatic && in.Callee.Recv), rules.Sinks[sym], canon, known, entries, at, sym)
-					for _, sinks := range byCategory(ownSinks) {
+					hasRecv := in.Callee.Kind == ir.CalleeDynamic || (in.Callee.Kind == ir.CalleeStatic && in.Callee.Recv)
+					shape := CallShape{Dynamic: in.Callee.Kind == ir.CalleeDynamic, HasRecv: hasRecv}
+					ownSinks := sinksAt(fn, in, hasRecv, rules.Sinks[sym], canon, known, entries, at, sym)
+					for _, sinks := range byCategory(shape, ownSinks) {
 						add(&Site{Role: RoleSink, Kind: "call", Symbol: sym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos})
 					}
 					if in.Callee.Kind == ir.CalleeDynamic || direct {
@@ -262,7 +264,8 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 							// a sink of the implementation that says what the sink of the interface method says (the same
 							// positions, category and labels) adds no site: the call has one finding, not one for each
 							// name it is written under
-							for _, sinks := range byCategory(uncovered(sinksAt(fn, in, true, rules.Sinks[csym], canon, known, entries, at, csym, sym), ownSinks)) {
+							implShape := CallShape{Dynamic: shape.Dynamic, HasRecv: true}
+							for _, sinks := range byCategory(implShape, uncovered(implShape, sinksAt(fn, in, true, rules.Sinks[csym], canon, known, entries, at, csym, sym), ownSinks)) {
 								add(&Site{Role: RoleSink, Kind: "call", Symbol: csym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos, Callee: string(id)})
 							}
 						}
@@ -642,10 +645,10 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 }
 
 // byCategory splits the sinks of a call by category: a symbol that has rows of several categories has a site for each (the
-// rows of one category are one site). A row that reads the same positions as one of an earlier category is not a sink of
+// rows of one category are one site). A row that reads the same operands as one of an earlier category is not a sink of
 // its own (a project row for a symbol that a built-in row already names is the same sink, reported under the first
 // category, as it always was): its category does not make a second finding of the same flow. The order of first appearance.
-func byCategory(sinks []model.Sink) [][]model.Sink {
+func byCategory(call CallShape, sinks []model.Sink) [][]model.Sink {
 	var out [][]model.Sink
 next:
 	for _, s := range sinks {
@@ -657,7 +660,7 @@ next:
 		}
 		for i := range out {
 			for _, o := range out[i] {
-				if o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Named, s.Named) &&
+				if call.sameArg0(o, s) && o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Named, s.Named) &&
 					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.Varargs, s.Varargs) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && sameConditions(o, s) {
 					out[i] = append(out[i], s)
 					continue next
@@ -799,8 +802,8 @@ func resolveNamed(s model.Sink, in ir.Instr, off int, known namedNames, syms []s
 }
 
 // uncovered are the sinks of an implementation that no sink of the interface method (own) says the same of: the same
-// positions, the same part of the value, the same category and labels.
-func uncovered(sinks, own []model.Sink) []model.Sink {
+// operands, the same part of the value, the same category and labels.
+func uncovered(call CallShape, sinks, own []model.Sink) []model.Sink {
 	if len(own) == 0 {
 		return sinks
 	}
@@ -808,7 +811,7 @@ func uncovered(sinks, own []model.Sink) []model.Sink {
 next:
 	for _, s := range sinks {
 		for _, o := range own {
-			if o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && o.UndecidedArg == s.UndecidedArg && o.HeaderUnread == s.HeaderUnread && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
+			if call.sameArg0(o, s) && o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && o.UndecidedArg == s.UndecidedArg && o.HeaderUnread == s.HeaderUnread && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
 				sameConditions(o, s) &&
 				reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Accepts, s.Accepts) && reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.Varargs, s.Varargs) {
 				continue next
@@ -950,7 +953,7 @@ func givenSinks(irsrc ir.Source, fn *ir.Func, rc rowCall, rules *model.Rules, ca
 				vin.Args[k] = in.Args[o]
 			}
 		}
-		for _, sinks := range byCategory(sinksAt(fn, vin, false, rules.Sinks[csym], canon, known, entries, rc.at, csym)) {
+		for _, sinks := range byCategory(CallShape{}, sinksAt(fn, vin, false, rules.Sinks[csym], canon, known, entries, rc.at, csym)) {
 			dup := false
 			for _, h := range append(append([]*Site(nil), have...), out...) {
 				dup = dup || (h.Role == RoleSink && h.Symbol == csym && h.irpos == in.Pos && h.Category == sinks[0].Category)
