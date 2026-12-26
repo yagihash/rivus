@@ -45,15 +45,6 @@ var absorbExceptions = []absorbException{{
 			return y.coversButType(l.missing)
 		})
 	},
-}, {
-	name: "dereference steps in dropRepeatedParts",
-	reason: "not fixed yet: dropRepeatedParts tells the parts apart without their dereference steps (fieldSteps), so an " +
-		"element that does not read the cells of a part can take it (/*/a takes /a/a)",
-	is: func(l absorbLoss, _ []absorbAnswer) bool {
-		return l.by == "dropRepeatedParts" && slices.ContainsFunc(l.list, func(oe OutElem) bool {
-			return strings.Contains(oe.E.Path()+"/", "/*/")
-		})
-	},
 }}
 
 // absorbCaller is a caller with a source in each cell of one parameter.
@@ -246,7 +237,7 @@ func TestRemovedElementsAreReadByWhatStaysMade(t *testing.T) {
 	steps := []string{"/a", "/[]", "/#value", "/*", "/cap:h:0", "/cap:g:0"}
 	paths := absorbPaths(steps, 3)
 	c := newAbsorbCheck(t, paths)
-	byFields := map[string][]string{} // by fieldSteps, what dropRepeatedParts tells the parts apart by
+	byFields := map[string][]string{} // by fieldSteps, what dropRepeatedParts counts the steps of a part by
 	for _, p := range paths {
 		k := strings.Join(fieldSteps(p), "/")
 		byFields[k] = append(byFields[k], p)

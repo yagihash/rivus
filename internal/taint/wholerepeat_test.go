@@ -31,9 +31,10 @@ func TestDropRepeatedPartsByWhatTheRestReads(t *testing.T) {
 		{"plain below elements", "/L", ParamElem(0, "/L/[]"), []string{"plain", "char", "collected"}},
 		{"character", "/L", char(ParamElem(0, "/L/L")), []string{"char"}},
 		{"collected", "/L", collected(ParamElem(0, "/L/L")), []string{"collected"}},
-		// the steps are compared without the dereferences
-		{"bare, the short part through a pointer", "/*/L", bare(ParamElem(0, "/L/*/[]")), []string{"plain", "bare", "char", "collected"}},
-		{"bare named step, the short part through a pointer", "/*/L", bare(ParamElem(0, "/L/#value")), []string{"plain", "char", "collected"}},
+		{"bare through pointers, below the short part", "/*/L", bare(ParamElem(0, "/*/L/*/[]")), []string{"plain", "bare", "char", "collected"}},
+		// the short part says that L repeats, and reads none of the cells of the long one: only the whole can take it
+		{"bare, the short part through another pointer", "/*/L", bare(ParamElem(0, "/L/*/[]")), []string{"plain", "bare", "char", "collected"}},
+		{"bare named step, the short part through another pointer", "/*/L", bare(ParamElem(0, "/L/#value")), []string{"plain", "char", "collected"}},
 	}
 	keep := func(e Elem) OutElem { return OutElem{E: e, KeepShape: true} }
 	for _, w := range marks {
@@ -42,7 +43,8 @@ func TestDropRepeatedPartsByWhatTheRestReads(t *testing.T) {
 				name := fmt.Sprintf("%s whole, %s short, %s long", w.name, s.name, l.name)
 				list := []OutElem{keep(w.make(ParamElem(0, ""))), keep(s.make(ParamElem(0, l.short))), keep(l.long)}
 				list[2].CutNames = []string{"x"}
-				want := slices.Contains(l.readBy, w.name) || slices.Contains(l.readBy, s.name)
+				shortReads := pathHasPrefix(l.long.Path(), l.short) && slices.Contains(l.readBy, s.name)
+				want := slices.Contains(l.readBy, w.name) || shortReads
 				for _, order := range []string{"whole first", "long first"} {
 					got := dropRepeatedParts(list)
 					if dropped := len(got) == 2; dropped != want {

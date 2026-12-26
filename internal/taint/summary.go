@@ -547,13 +547,7 @@ func (sum *Summary) signature() string {
 // The other fields of an OutElem do not narrow what is read: Guards are told apart by the callers, and KeepShape says where
 // the data is written, not what is read.
 func readingToo(w, p Elem) Elem {
-	return readingBelow(w, p, p.Path()[len(w.Path()):])
-}
-
-// readingBelow is readingToo for a caller that has the path from w down to p already, and need not have it as the end of
-// p's own: dropRepeatedParts tells the parts apart without their dereferences (fieldSteps).
-func readingBelow(w, p Elem, below string) Elem {
-	if w.bare && (!p.bare || hasPartSeg(below)) {
+	if w.bare && (!p.bare || hasPartSeg(p.Path()[len(w.Path()):])) {
 		w.bare = false
 	}
 	w.char = w.char || p.char
