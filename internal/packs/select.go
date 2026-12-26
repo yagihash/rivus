@@ -139,10 +139,6 @@ type Use struct {
 
 // Select decides which of the packs a run loads.
 func Select(all []*Pack, req Request) (*Selection, error) {
-	byRef := map[string]*Pack{}
-	for _, p := range all {
-		byRef[p.Pack.Ref()] = p
-	}
 	include, err := resolve(all, req.Include, "-rules")
 	if err != nil {
 		return nil, err
@@ -164,13 +160,13 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 	sel := &Selection{}
 	sum := &Summary{DepsUnread: mergeUnread(deps.Unread, req.Manifest)}
 	for _, p := range all {
-		ref := p.Pack.Ref()
-		uses := usesOf(p, deps)
+		ref := p.Ref()
+		uses := usesOf(&p.profile, deps)
 		var refused *Use
 		if p.Replaces() && !exclude[ref] && (req.Auto || include[ref]) {
 			d, ok := req.Decided[ref]
 			if !ok {
-				d = decide(p, deps)
+				d = decide(&p.profile, deps)
 			}
 			if u, no := d.Refused(); no {
 				refused = &u
@@ -196,15 +192,15 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 		}
 		if how == "" {
 			if req.Auto && req.Manifest != nil {
-				if n := notLoadedOf(p, req, exclude[ref], uses); n != nil {
+				if n := notLoadedOf(&p.profile, req, exclude[ref], uses); n != nil {
 					sum.NotLoaded = append(sum.NotLoaded, *n)
 				}
 			}
 			continue
 		}
 		l := Loaded{Pack: ref, How: how, Dependencies: uses, VerifiedVersions: []string{}}
-		l.UsedIn, l.ExampleCaller = usedIn(p, deps, uses)
-		for _, v := range p.VerifiedVersions {
+		l.UsedIn, l.ExampleCaller = usedIn(&p.profile, deps, uses)
+		for _, v := range p.profile.verified {
 			l.VerifiedVersions = append(l.VerifiedVersions, v.Package+" "+v.Versions)
 		}
 		for _, u := range uses {
@@ -213,8 +209,8 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 			}
 		}
 		sum.Loaded = append(sum.Loaded, l)
-		sum.DepsUnread = mergeUnread(sum.DepsUnread, &Manifest{Unread: replacedOf(p, req.Manifest)})
-		sel.Sets = append(sel.Sets, p.RuleSet)
+		sum.DepsUnread = mergeUnread(sum.DepsUnread, &Manifest{Unread: replacedOf(&p.profile, req.Manifest)})
+		sel.Sets = append(sel.Sets, p.RuleSet())
 	}
 	// A lock file that is not there changes what a run says only when a pack of the language was loaded (its version is then not known).
 	// With no pack loaded from that language the note says nothing about the result: many projects do not commit pubspec.lock or Cargo.lock.
@@ -249,15 +245,15 @@ func resolve(all []*Pack, names []string, flag string) (map[string]bool, error) 
 		want := strings.TrimPrefix(n, Prefix)
 		found := false
 		for _, p := range all {
-			if want == p.Pack.Ref() || want == p.Pack.Name {
-				out[p.Pack.Ref()] = true
+			if want == p.Ref() || want == p.profile.name {
+				out[p.Ref()] = true
 				found = true
 			}
 		}
 		if !found {
 			var refs []string
 			for _, p := range all {
-				refs = append(refs, Prefix+p.Pack.Ref())
+				refs = append(refs, Prefix+p.Ref())
 			}
 			have := "there is no pack"
 			if len(refs) > 0 {
@@ -270,12 +266,12 @@ func resolve(all []*Pack, names []string, flag string) (map[string]bool, error) 
 }
 
 // usesOf lists the libraries of the pack that the program uses, sorted by name and version.
-func usesOf(p *Pack, deps *Deps) []Use {
-	match := model.DependencyMatcher(p.Pack.Lang)
-	have := deps.ByLang[p.Pack.Lang]
+func usesOf(p *profile, deps *Deps) []Use {
+	match := model.DependencyMatcher(p.lang)
+	have := deps.ByLang[p.lang]
 	var names []string
 	for name := range have {
-		for _, want := range p.Pack.Dependencies {
+		for _, want := range p.libraries {
 			if match(want, name) {
 				names = append(names, name)
 				break
@@ -294,11 +290,11 @@ func usesOf(p *Pack, deps *Deps) []Use {
 	return out
 }
 
-func rangeOf(p *Pack, match func(pattern, name string) bool, name, version string) string {
+func rangeOf(p *profile, match func(pattern, name string) bool, name, version string) string {
 	if version == "" {
 		return UnknownVersion
 	}
-	for _, rec := range p.VerifiedVersions {
+	for _, rec := range p.verified {
 		if match(rec.Package, name) && rec.Holds(version) {
 			return InRange
 		}
@@ -307,14 +303,14 @@ func rangeOf(p *Pack, match func(pattern, name string) bool, name, version strin
 }
 
 // usedIn says where the program uses the libraries of the pack from, with one caller as an example.
-func usedIn(p *Pack, deps *Deps, uses []Use) (in, caller string) {
+func usedIn(p *profile, deps *Deps, uses []Use) (in, caller string) {
 	if len(uses) == 0 {
 		return "", ""
 	}
 	var best Via
 	found := false
 	for _, u := range uses {
-		v, ok := deps.Via[p.Pack.Lang][u.Name]
+		v, ok := deps.Via[p.lang][u.Name]
 		if !ok {
 			continue
 		}
@@ -335,13 +331,13 @@ func usedIn(p *Pack, deps *Deps, uses []Use) (in, caller string) {
 }
 
 // notLoadedOf says why a pack that the run did not load is one that the project names: nil when the project does not name its library.
-func notLoadedOf(p *Pack, req Request, excluded bool, uses []Use) *NotLoaded {
-	lang := p.Pack.Lang
+func notLoadedOf(p *profile, req Request, excluded bool, uses []Use) *NotLoaded {
+	lang := p.lang
 	match := model.DependencyMatcher(lang)
 	named := func(set map[string]bool) []string {
 		var out []string
 		for name := range set {
-			for _, want := range p.Pack.Dependencies {
+			for _, want := range p.libraries {
 				if match(want, name) {
 					out = append(out, name)
 					break
@@ -352,7 +348,7 @@ func notLoadedOf(p *Pack, req Request, excluded bool, uses []Use) *NotLoaded {
 		return out
 	}
 	direct, wide := named(req.Manifest.Direct[lang]), named(req.Manifest.Wide[lang])
-	n := &NotLoaded{Pack: p.Pack.Ref()}
+	n := &NotLoaded{Pack: p.ref}
 	switch {
 	case excluded && len(uses) > 0:
 		n.Library, n.Reason = uses[0].Name, Excluded
@@ -369,13 +365,13 @@ func notLoadedOf(p *Pack, req Request, excluded bool, uses []Use) *NotLoaded {
 }
 
 // replacedOf notes the modules of the pack that go.work replaces: the version that the build names is then not the code that runs.
-func replacedOf(p *Pack, m *Manifest) []Unread {
-	if m == nil || p.Pack.Lang != model.LangGo {
+func replacedOf(p *profile, m *Manifest) []Unread {
+	if m == nil || p.lang != model.LangGo {
 		return nil
 	}
 	var out []Unread
 	for _, mod := range m.Replaced {
-		for _, want := range p.Pack.Dependencies {
+		for _, want := range p.libraries {
 			if model.MatchMajor(want, mod) {
 				out = append(out, Unread{Lang: model.LangGo, Module: printable(mod), Reason: reasonReplaced})
 				break

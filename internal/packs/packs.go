@@ -18,10 +18,17 @@ import (
 //go:embed all:files
 var embedded embed.FS
 
-// Pack is a rule set that is a pack.
+// Pack is a pack: what it is chosen by, and the rule set that a run which chose it uses.
 type Pack struct {
-	*model.RuleSet
+	profile profile
+	rules   *model.RuleSet
 }
+
+// Ref is how the pack is named in a flag after `builtin:`: lang/name.
+func (p *Pack) Ref() string { return p.profile.ref }
+
+// RuleSet is the rules of the pack.
+func (p *Pack) RuleSet() *model.RuleSet { return p.rules }
 
 // Load parses the packs that rivus ships, in the order of their names.
 func Load() ([]*Pack, error) {
@@ -54,17 +61,17 @@ func LoadFS(fsys fs.FS) ([]*Pack, error) {
 		if rs.Pack == nil {
 			return nil, fmt.Errorf("a built-in pack is invalid: %s has no pack: block", n)
 		}
-		if prev, dup := seen[rs.Pack.Ref()]; dup {
-			return nil, fmt.Errorf("a built-in pack is invalid: %s and %s are both the pack %s", prev, n, rs.Pack.Ref())
+		pack := &Pack{profile: profileOf(rs), rules: rs}
+		if prev, dup := seen[pack.Ref()]; dup {
+			return nil, fmt.Errorf("a built-in pack is invalid: %s and %s are both the pack %s", prev, n, pack.Ref())
 		}
-		seen[rs.Pack.Ref()] = n
-		pack := &Pack{rs}
-		if err := checkReplacement(pack); err != nil {
+		seen[pack.Ref()] = n
+		if err := checkReplacement(&pack.profile); err != nil {
 			return nil, fmt.Errorf("a built-in pack is invalid: %s: %w", n, err)
 		}
 		out = append(out, pack)
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Pack.Ref() < out[j].Pack.Ref() })
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Ref() < out[j].Ref() })
 	return out, nil
 }
 
@@ -114,7 +121,7 @@ func AllSets() ([]*model.RuleSet, error) {
 	}
 	out := make([]*model.RuleSet, 0, len(all))
 	for _, p := range all {
-		out = append(out, p.RuleSet)
+		out = append(out, p.RuleSet())
 	}
 	return out, nil
 }
