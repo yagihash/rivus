@@ -2,6 +2,7 @@ package taint
 
 import (
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -195,8 +196,13 @@ type Suppression struct {
 	Labels  []string `json:"labels"`
 	Origins []string `json:"origins"`
 
-	pos    ir.Pos
-	listed bool // a row of Result.Suppressions; every record counts in Result.ModelStops
+	pos ir.Pos
+}
+
+// listed reports whether the record is a row of Result.Suppressions (every record counts in Result.ModelStops):
+// every cut of a result is, a sanitizer only when an LLM decided it.
+func (sp *Suppression) listed() bool {
+	return sp.Model.Role != model.RoleSanitizer || sp.Model.Origin == model.OriginLLM
 }
 
 // ModelStop counts the places where one model took a label off the data that reached it: the same fact as a
