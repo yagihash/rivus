@@ -11,11 +11,13 @@ import (
 // function. The analysis is monotone in the summaries of the callees, so the
 // join normally changes nothing; its job is to make termination certain when
 // widening or mutual recursion would otherwise make a summary flip back and
-// forth: the result can only grow, and the set of possible elements is finite.
-// (A widened output joined with one that is not has the whole (or the step of a captured value) and the parts: the parts
-// that reading it reads are dropped before widen (absorbWhole, dropRepeatedParts), or the elements would go up and down
-// for ever. A part below a further captured-value step stays, so widen may fold it in one join and the next keep it
-// again; joined with the same summary once more, the output no longer changes.)
+// forth: what a caller reads with the result only grows (but for what
+// dropRepeats leaves out: out_trimmed), and the set of possible elements is
+// finite. The number of elements can go down: of the union of old and cur,
+// those that one that stays stands for are dropped (dropRepeats, absorbWhole),
+// and an output of more than maxOutElems has parts merged (widen). Without the
+// drop, a widened output joined with one that is not has the merged elements
+// and their parts, is widened again, and the elements go up and down for ever.
 func joinSummaries(old, cur *Summary) *Summary {
 	if old == nil {
 		return cur

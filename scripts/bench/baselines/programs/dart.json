@@ -155,8 +155,8 @@
         "implicit_no_edge": 0,
         "edge": 480,
         "implicit_edge": 5,
-        "extra": 128,
-        "extra_context": 23
+        "extra": 123,
+        "extra_context": 18
       },
       "flow_default": {
         "silent_miss": 0,
