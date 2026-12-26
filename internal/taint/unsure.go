@@ -12,7 +12,8 @@ import (
 // not followed. With Options.TrackUnread a summary says which parameters that happens to, in the function or in what it
 // calls, so that the absence of a flow from them is not read as a fact. The notes of the analysis do not say it: they are not kept for the functions of dependencies.
 
-// IsNumberOrBool says whether the value is a number or a bool as a whole: without -numeric-taint no taint starts there.
+// IsNumberOrBool says whether the value is a number or a bool as a whole: without -numeric-taint taint stops there, but
+// for a character (IsCharacterType), which -char-taint follows.
 func IsNumberOrBool(v *sg.Value) bool { return v.Class == ir.ClassNumber || v.Class == ir.ClassBool }
 
 // unsureParams is Summary.Unsure: with Options.TrackUnread, what markUnread and markUnreadThrough recorded, the

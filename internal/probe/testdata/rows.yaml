@@ -63,6 +63,10 @@ propagators:
     numeric_flows: [{from: arg0, to: result}]
   - symbol: example.com/lib.Waits
     pure: true
+  - symbol: example.com/lib.Letter
+    pure: true
+  - symbol: example.com/lib.Octet
+    pure: true
 
 sinks:
   - symbol: example.com/lib.Run

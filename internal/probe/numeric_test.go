@@ -27,6 +27,9 @@ func TestNumericVerdicts(t *testing.T) {
 		// a flow that the summary names without the flag too, from a number
 		{"Spelled", []string{"arg0>result0: cannot confirm"}, []string{"arg0>result0: not in the row (numeric)"}},
 		{"Same", []string{"arg0>result0: cannot confirm"}, []string{"arg0>result0: not in the row (numeric)"}},
+		// a character is followed without the flag too: its flow is not one of numbers
+		{"Letter", []string{"arg0>result0: cannot confirm"}, []string{"arg0>result0: not in the row"}},
+		{"Octet", []string{"arg0>result0: cannot confirm"}, []string{"arg0>result0: not in the row"}},
 		// a number that a bundled row gives nothing: with the flag it is not denied either
 		{"Counted", []string{"arg0>: cannot confirm"}, []string{"arg0>result0: cannot confirm"}},
 		{"Waits", []string{"arg0>: cannot confirm"}, []string{"arg0>: cannot confirm"}},

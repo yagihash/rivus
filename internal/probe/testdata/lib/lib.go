@@ -173,3 +173,9 @@ func Waits(s string) time.Duration {
 	d, _ := time.ParseDuration(s)
 	return d
 }
+
+// Letter writes out the character that it is given.
+func Letter(c rune) string { return string(c) }
+
+// Octet does the same with a byte.
+func Octet(c byte) string { return string([]byte{c}) }

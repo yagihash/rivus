@@ -15,15 +15,16 @@ type body struct {
 	doubted map[flow]bool
 	// unread are the positions whose flows cannot all be told.
 	unread map[string]bool
-	// numbers are the positions that are a number or a bool themselves: nothing comes from them without -numeric-taint.
+	// numbers are the positions that are a number or a bool themselves and no character: nothing comes from them without
+	// -numeric-taint.
 	numbers map[string]bool
 	// numeric are the flows that only -numeric-taint makes (Config.Numeric).
 	numeric map[flow]bool
 }
 
 // beyond are the flows of b that only -numeric-taint makes: those that plain, the same body analysed without it, has not
-// found in any way, and those from a number or a bool. The summary of plain names flows of such a parameter too (a
-// number handed to fmt.Sprintf), but no taint starts there.
+// found in any way, and those from a number or a bool that is no character. The summary of plain names flows of such a
+// parameter too (a number handed to fmt.Sprintf), but no character of a text is passed as it.
 func (b body) beyond(plain body) map[flow]bool {
 	out := map[flow]bool{}
 	for f := range b.flows {
@@ -53,7 +54,7 @@ func (b *bodies) of(t target) body {
 		return out
 	}
 	for i, v := range fn.Params {
-		if p := t.position(i); p != "" && taint.IsNumberOrBool(v) {
+		if p := t.position(i); p != "" && taint.IsNumberOrBool(v) && !taint.IsCharacterType(v.Type) {
 			out.numbers[p] = true
 		}
 	}
