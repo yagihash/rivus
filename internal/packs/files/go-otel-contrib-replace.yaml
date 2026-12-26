@@ -429,7 +429,8 @@ propagators:
     pure: true
     origin: human
     rationale: "a middleware: holds the service and the options only; the handlers of gin are called by gin"
-  # the status code (arg1) has no flow, as c.HTML of gin has none when its body is read
+  # the status code (arg1) has no flow, as c.HTML of gin has none when its body is read. No row can name the field
+  # c.Errors: the flows go to the whole context, as they do when rivus reads c.HTML
   - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.HTML
     flows: [{from: arg2, to: arg0}, {from: arg3, to: arg0}]
     origin: human
