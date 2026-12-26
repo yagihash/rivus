@@ -14,10 +14,11 @@ func TestDropRepeatedPartsByWhatTheRestReads(t *testing.T) {
 	bare := func(e Elem) Elem { return e.WithBare() }
 	char := func(e Elem) Elem { return e.WithChar(true) }
 	plain := func(e Elem) Elem { return e }
+	collected := func(e Elem) Elem { return e.WithWhole() }
 	marks := []struct {
 		name string
 		make func(Elem) Elem
-	}{{"plain", plain}, {"bare", bare}, {"char", char}}
+	}{{"plain", plain}, {"bare", bare}, {"char", char}, {"collected", collected}}
 	longs := []struct {
 		name  string
 		short string
@@ -25,13 +26,14 @@ func TestDropRepeatedPartsByWhatTheRestReads(t *testing.T) {
 		// the marks of a whole or a short part that reads it
 		readBy []string
 	}{
-		{"bare below a named step", "/L", bare(ParamElem(0, "/L/#value")), []string{"plain", "char"}},
-		{"bare below elements", "/L", bare(ParamElem(0, "/L/[]")), []string{"plain", "bare", "char"}},
-		{"plain below elements", "/L", ParamElem(0, "/L/[]"), []string{"plain", "char"}},
+		{"bare below a named step", "/L", bare(ParamElem(0, "/L/#value")), []string{"plain", "char", "collected"}},
+		{"bare below elements", "/L", bare(ParamElem(0, "/L/[]")), []string{"plain", "bare", "char", "collected"}},
+		{"plain below elements", "/L", ParamElem(0, "/L/[]"), []string{"plain", "char", "collected"}},
 		{"character", "/L", char(ParamElem(0, "/L/L")), []string{"char"}},
+		{"collected", "/L", collected(ParamElem(0, "/L/L")), []string{"collected"}},
 		// the steps are compared without the dereferences
-		{"bare, the short part through a pointer", "/*/L", bare(ParamElem(0, "/L/*/[]")), []string{"plain", "bare", "char"}},
-		{"bare named step, the short part through a pointer", "/*/L", bare(ParamElem(0, "/L/#value")), []string{"plain", "char"}},
+		{"bare, the short part through a pointer", "/*/L", bare(ParamElem(0, "/L/*/[]")), []string{"plain", "bare", "char", "collected"}},
+		{"bare named step, the short part through a pointer", "/*/L", bare(ParamElem(0, "/L/#value")), []string{"plain", "char", "collected"}},
 	}
 	keep := func(e Elem) OutElem { return OutElem{E: e, KeepShape: true} }
 	for _, w := range marks {
