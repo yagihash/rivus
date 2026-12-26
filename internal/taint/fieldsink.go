@@ -66,8 +66,8 @@ func (s *state) checkPart(cc *callCtx, site *sites.Site, p model.SinkPart) {
 	switch {
 	case p.Recv:
 		v = cc.recv
-	case p.Arg != nil && *p.Arg < len(cc.args):
-		v = cc.args[*p.Arg]
+	case p.Arg != nil && *p.Arg < len(cc.argv()):
+		v = cc.argv()[*p.Arg] // a place among the operands (sites.SinkPartsAt)
 	}
 	if v == nil {
 		return

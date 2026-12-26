@@ -50,6 +50,23 @@ func (c *callCtx) argv() []*sg.Value {
 	return append(out, c.args...)
 }
 
+// shape is the call as sites.Arg0 counts its operands (argv).
+func (c *callCtx) shape() sites.CallShape {
+	s := sites.CallShape{N: len(c.args), Dynamic: c.in.Callee != nil && c.in.Callee.Kind == ir.CalleeDynamic, HasRecv: c.recv != nil}
+	if c.recv != nil {
+		s.N++
+	}
+	return s
+}
+
+// argsAs are the arguments of the call as a row counts them, from its arg0: with self first where the row says so.
+func (c *callCtx) argsAs(selfFirst bool) []*sg.Value {
+	if c.recv != nil && sites.Arg0(c.shape().Dynamic, true, selfFirst) == 0 {
+		return c.argv()
+	}
+	return c.args
+}
+
 // builtinName is the name of the builtin a call is of, or "".
 func builtinName(ci *sg.Instr) string {
 	if ci.Callee.Kind == ir.CalleeStatic && ci.Callee.Func == "" && strings.HasPrefix(ci.Callee.Symbol, "builtin.") {
@@ -253,11 +270,12 @@ func (s *state) callBody(cc *callCtx) {
 				}
 			}
 			for _, src := range site.Src {
+				args := sc.argsAs(src.SelfFirst)
 				for _, i := range src.Out {
-					if i >= len(sc.args) {
+					if i >= len(args) {
 						continue
 					}
-					v := sc.args[i]
+					v := args[i]
 					dsts := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
 					dsts = append(dsts, s.loadedPointees(v)...)
 					// variadic destinations: the pointers are the elements of
