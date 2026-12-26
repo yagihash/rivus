@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"reflect"
+	"regexp"
 	"slices"
 	"testing"
 
@@ -177,5 +178,13 @@ func analyzed(t *testing.T, prog *gossa.Program, code *ir.Program, sets []*model
 	opts.CharTaint = true // as analyze does for Go without -numeric-taint
 	opts.Workers = 1
 	res := taint.New(graph, texts, st, rules, opts).Run()
-	return lines(t, res.Findings), lines(t, res.Uncertainties)
+	findings = lines(t, res.Findings)
+	// a model file does not say who wrote a row, so the origin of the models on a path is not compared
+	for i := range findings {
+		findings[i] = modelOrigin.ReplaceAllString(findings[i], `"origin":""`)
+	}
+	slices.Sort(findings)
+	return findings, lines(t, res.Uncertainties)
 }
+
+var modelOrigin = regexp.MustCompile(`"origin":"(builtin|human)"`)

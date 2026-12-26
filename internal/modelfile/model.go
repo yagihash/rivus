@@ -209,11 +209,8 @@ type Condition struct {
 
 // Provenance is where a row or a rule comes from.
 type Provenance struct {
-	Origin       string // human, llm, or "" (not said)
-	DecidedAt    string
-	Rationale    string
-	ModelVersion string
-	Decision     string
+	Rationale string
+	Decision  string
 }
 
 var languages = []string{"go", "dart", "rust"}
@@ -509,24 +506,15 @@ func saysSomething(o *object) bool {
 }
 
 func (r *reader) provenance(o *object) Provenance {
-	var p Provenance
-	if v := o.get("origin"); v != nil {
-		if r.bundled {
-			p.Origin = r.oneOf(v, "origin", "human", "llm", "builtin")
-		} else if v.Value == "builtin" {
-			r.errorf(CodeBundledOnly, v, "write human or llm, or leave it out", "`origin: builtin` is only for bundled files")
-		} else {
-			p.Origin = r.oneOf(v, "origin", "human", "llm")
+	// Who wrote a row or a rule cannot be checked, so no key says it: the file that holds it does (lowering.origin).
+	for _, k := range []string{"origin", "decided_at", "model_version"} {
+		fix := "take it out"
+		if r.bundled && r.language != "" { // only a bundled model file has `checked`
+			fix += "; if you checked it, say how in `checked`"
 		}
+		o.refuse(k, fix, "`%s` is not a key of this format", k)
 	}
-	p.DecidedAt = o.text("decided_at")
-	p.Rationale = o.text("rationale")
-	p.ModelVersion = o.text("model_version")
-	p.Decision = o.text("decision")
-	if p.Origin == "llm" && (p.DecidedAt == "" || p.Rationale == "" || p.ModelVersion == "") {
-		r.errorf(CodeMissingField, o.node, "add decided_at, rationale and model_version", "%s with `origin: llm` does not say all of when, why and by which model", o.what)
-	}
-	return p
+	return Provenance{Rationale: o.text("rationale"), Decision: o.text("decision")}
 }
 
 func (r *reader) effects(o *object, form sourceForm) Effects {
