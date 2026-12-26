@@ -3,7 +3,7 @@
 source "$(dirname "$0")/lib.sh"
 d=$(mktemp -d "$TMP_DIR/self-check-test.XXXXXX")
 trap 'rm -rf "$d"' EXIT
-mk() { printf '{"summary_elems": %s, "functions": %s, "passes": 5, "seconds": 80}\n' "$2" "$3" >"$d/$1.json"; }
+mk() { printf '{"summary_elems": %s, "functions": %s, "passes": 5, "seconds": 80, "adds_total": 1000000}\n' "$2" "$3" >"$d/$1.json"; }
 mkdir "$d/approved"
 echo '{"pr": 7, "max_elems": 150000, "reason": "x"}' >"$d/approved/7.json"
 echo '{"pr": 7, "max_elems": 150000, "reason": "x"}' >"$d/approved/9.json"
@@ -37,7 +37,7 @@ mk zero 1000 0;        want 1 "functions is missing" "zero functions fails" $S "
 mk fine 150000 4000;   want 0 "no base" "no base: only the limit" $S "$d/fine.json" "$d/missing.json"
 want 1 "is over the limit" "the limit is not approvable" PR_NUMBER=7 SELF_MAX_PER_FUNC=20 $S "$d/appr.json" "$d/base.json"
 # no base: the first line of the report is the notice, and it does not fail
-out=$($S "$d/fine.json" "$d/missing.json"); [ "$(head -1 <<<"$out")" = "> **⚠ no base: the ratio (+5% / +15%) was not judged. Only the limit was.**" ] || die "no base: not on top: $out"; n=$((n + 1))
+out=$($S "$d/fine.json" "$d/missing.json"); [ "$(head -1 <<<"$out")" = "> **⚠ no base: the ratios (summary_elems +5% / +15%, adds_total +5% / +10%) were not judged. Only the limits were.**" ] || die "no base: not on top: $out"; n=$((n + 1))
 # the report, with the ratio, is kept beside the stats (the artifact holds it for from-ci.sh)
 $S "$d/warn.json" "$d/base.json" >/dev/null; grep -qF '| summary_elems | 108000 | 100000 | 8.0% |' "$d/self-check.md" || die "the report is not beside the stats"; n=$((n + 1))
 # the note of a base taken from an earlier run is in the report
@@ -48,7 +48,7 @@ want 0 "the 3 commits that entered main after it" "warn names the commits since 
 want 1 "the 3 commits that entered main after it" "fail names the commits since the base" PR_NUMBER=1 SELF_BASE_SHA=bbb SELF_BASE_AHEAD=3 $S "$d/big.json" "$d/base.json"
 
 # the limits: the rows beside the base's, and a warning with the names (never a failure) only when the work limit cut a function
-cuts() { printf '{"summary_elems": 100000, "functions": 4000, "seconds": 80, "budget": 400000, "budget_exhausted": %s, "budget_funcs": %s, "func_timeouts": %s, "adds_max_single_run": %s}\n' "$2" "$3" "$4" "$5" >"$d/$1.json"; }
+cuts() { printf '{"summary_elems": 100000, "functions": 4000, "seconds": 80, "adds_total": 1000000, "budget": 400000, "budget_exhausted": %s, "budget_funcs": %s, "func_timeouts": %s, "adds_max_single_run": %s}\n' "$2" "$3" "$4" "$5" >"$d/$1.json"; }
 cuts whole 0 null 0 100000
 cuts cut 2 '["p.analyzeOnce", "(*p.T).a%b\n::error::x`"]' 1 400004
 out=$($S "$d/whole.json" "$d/cut.json") || die "no cut: $out"
@@ -66,6 +66,7 @@ grep -q '^::warning title=self-analysis::budget_exhausted is 2.*`p.analyzeOnce`,
 # a base from before these values, and no base at all
 out=$($S "$d/cut.json" "$d/base.json") || die "old base: $out"
 grep -qxF '| budget_exhausted | 2 | ? | |' <<<"$out" && grep -qxF '| adds_max_single_run | 400004 (100.0% of 400000) | ? | |' <<<"$out" || die "old base: $out"
+grep -qF -- '- WARN: func_timeouts is 1: the clock cut functions' <<<"$out" && grep -q '^::warning title=self-analysis::func_timeouts is 1' <<<"$out" || die "func_timeouts: no warning: $out"
 out=$($S "$d/cut.json") || die "cut without a base: $out"
 grep -qxF '| budget_exhausted | 2 |  | |' <<<"$out" && grep -q '^::warning ' <<<"$out" || die "cut without a base: $out"
 n=$((n + 4))
@@ -74,12 +75,13 @@ n=$((n + 4))
 work() { printf '{"summary_elems": 100000, "functions": 4000, "seconds": 80, "adds_total": %s, "reanalyses": %s, "cell_paths_total": %s}\n' "$2" "$3" "$4" >"$d/$1.json"; }
 work before 9101593 20000 500000
 work after 10836619 19000 1000000
-out=$($S "$d/after.json" "$d/before.json") || die "more work failed the check: $out"
+out=$($S "$d/after.json" "$d/before.json" 2>&1) && die "+19% more work passed: $out"
 for row in '| adds_total | 10836619 | 9101593 | 19.1% |' '| reanalyses | 19000 | 20000 | -5.0% |' '| cell_paths_total | 1000000 | 500000 | 100.0% |'; do
   grep -qxF "$row" "$d/self-check.md" || die "work: no row '$row' in: $out"
 done
-case "$out" in *WARN*|*FAIL*) die "work: judged: $out" ;; esac
-for b in "$d/base.json" "$d/missing.json"; do
+case "$out" in *"FAIL: adds_total grew by 19.06%"*) ;; *) die "work: not judged: $out" ;; esac
+printf '{"summary_elems": 100000, "functions": 4000, "seconds": 80}\n' >"$d/oldbase.json"
+for b in "$d/oldbase.json" "$d/missing.json"; do
   out=$($S "$d/after.json" "$b") || die "work, base $b: $out"
   for row in '| adds_total | 10836619 | - | - |' '| reanalyses | 19000 | - | - |' '| cell_paths_total | 1000000 | - | - |'; do
     grep -qxF "$row" <<<"$out" || die "work, base $b: no row '$row' in: $out"
@@ -88,7 +90,7 @@ done
 n=$((n + 3))
 
 # the uncertainties: one row with the total and the five largest kinds (ties by name), beside the base's total, never judged
-unc() { printf '{"summary_elems": 100000, "functions": 4000, "uncertainties": %s, "uncertainty_kinds": %s}\n' "$2" "$3" >"$d/$1.json"; }
+unc() { printf '{"summary_elems": 100000, "functions": 4000, "adds_total": 1000000, "uncertainties": %s, "uncertainty_kinds": %s}\n' "$2" "$3" >"$d/$1.json"; }
 unc few 100 '{"a": 100}'
 unc many 250 '{"f": 5, "b": 60, "a": 60, "c": 100, "e": 10, "d": 14, "x|y": 900}'
 out=$($S "$d/many.json" "$d/few.json") || die "more uncertainties failed the check: $out"
@@ -99,6 +101,48 @@ grep -qxF '| uncertainties | 100 (a 100) | - | - |' <<<"$out" || die "uncertaint
 out=$($S "$d/base.json") || die "stats without uncertainties: $out"
 grep -qxF '| uncertainties | ? | - | - |' <<<"$out" || die "stats without uncertainties: $out"
 n=$((n + 3))
+
+# adds_total: the limit that does not move, with a base and without one, and the growth against the base
+adds() { printf '{"summary_elems": 100000, "functions": 4000, "adds_total": %s}\n' "$2" >"$d/$1.json"; }
+adds atlimit 14000000; adds overlimit 14000001; adds atnear 13300000; adds overnear 13300001
+want 0 "WARN: adds_total 14000000 is over 95%" "exactly the limit passes" $S "$d/atlimit.json"
+want 1 "base none, now 14000001, limit 14000000" "one over the limit fails without a base" $S "$d/overlimit.json"
+want 1 "base 14000000, now 14000001, limit 14000000" "one over the limit fails with a base, and says the three numbers" $S "$d/overlimit.json" "$d/atlimit.json"
+want 1 "analysed one more round" "the failure names the common cause" $S "$d/overlimit.json"
+out=$($S "$d/atnear.json"); case "$out" in *WARN*) die "exactly 95% warned: $out" ;; esac; n=$((n + 1))
+want 0 "is over 95% of the limit" "one over 95% warns" $S "$d/overnear.json"
+want 0 "its growth (+5% / +10%) was not judged" "no base: the growth is said to be not judged" $S "$d/atnear.json"
+printf '{"summary_elems": 100000, "functions": 4000}\n' >"$d/noadds.json"
+want 0 "The base has no adds_total" "a base without adds_total" $S "$d/atnear.json" "$d/noadds.json"
+want 1 "adds_total is missing" "stats without adds_total fail" $S "$d/noadds.json"
+adds a100 10000000; adds a105 10500000; adds a105x 10500001; adds a110 11000000; adds a110x 11000001
+out=$($S "$d/a105.json" "$d/a100.json"); case "$out" in *WARN*|*FAIL*) die "exactly +5% judged: $out" ;; esac; n=$((n + 1))
+want 0 "WARN: adds_total grew by 5.00%" "just over +5% warns" $S "$d/a105x.json" "$d/a100.json"
+want 0 "WARN: adds_total grew by 10.00%" "exactly +10% only warns" $S "$d/a110.json" "$d/a100.json"
+want 1 "base 10000000, now 11000001, limit 11000000" "just over +10% fails" PR_NUMBER=1 $S "$d/a110x.json" "$d/a100.json"
+want 1 "the 3 commits that entered main after it" "the growth names the commits since the base" SELF_BASE_SHA=bbb SELF_BASE_AHEAD=3 $S "$d/a110x.json" "$d/a100.json"
+approve() { echo "$2" >"$d/approved/$1.json"; }
+approve 20 '{"pr": 20, "max_adds": 11000001, "reason": "x"}'
+approve 21 '{"pr": 21, "max_adds": 11000000, "reason": "x"}'
+approve 22 '{"pr": 22, "max_elems": 99999999, "reason": "x"}'
+approve 23 '{"pr": 23, "max_adds": "1", "reason": "x"}'
+approve 24 '{"pr": 24, "max_elems": "1", "reason": "x"}'
+approve 25 '{"pr": 25, "max_adds": 99999999, "reason": "x"} {"pr": 25}'
+approve 26 ''
+approve 27 '{"pr": 27, "max_adds": 99999999, "reason": "x"}'
+want 0 "approves it" "a max_adds that covers it" PR_NUMBER=20 $S "$d/a110x.json" "$d/a100.json"
+want 1 "FAIL: adds_total grew" "a max_adds under it" PR_NUMBER=21 $S "$d/a110x.json" "$d/a100.json"
+want 1 "FAIL: adds_total grew" "a file without max_adds does not approve adds_total" PR_NUMBER=22 $S "$d/a110x.json" "$d/a100.json"
+for pr in 23 24 25 26; do
+  want 1 "is invalid" "approval file $pr is invalid" PR_NUMBER=$pr $S "$d/a110x.json" "$d/a100.json"
+done
+want 1 "is invalid" "a quoted max_elems does not approve summary_elems" PR_NUMBER=24 $S "$d/appr.json" "$d/base.json"
+want 1 "No approval file raises it" "an approval does not raise the limit" PR_NUMBER=27 $S "$d/overlimit.json" "$d/atlimit.json"
+# three pull requests of +9% each: every one passes against its base, and the third is stopped by the limit
+adds g0 11000000; adds g1 11990000; adds g2 13069100; adds g3 14245319
+want 0 "WARN" "first +9%" $S "$d/g1.json" "$d/g0.json"
+want 0 "WARN" "second +9%" $S "$d/g2.json" "$d/g1.json"
+want 1 "over the limit: base 13069100, now 14245319, limit 14000000" "third +9%" $S "$d/g3.json" "$d/g2.json"
 
 # test.sh self-check with a fake gh and git: the base run of the commit is not there, the previous successful main run is used; the mismatch of the bases is logged
 mkdir -p "$d/bin"
