@@ -50,12 +50,7 @@ func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// quiet: pipeThenNameKnownC is quiet at -k 8 only: the depth is what makes it a false positive
-	for _, tc := range []struct {
-		flags []string
-		quiet bool
-	}{{nil, false}, {[]string{"-numeric-taint"}, false}, {[]string{"-k", "4", "-dep-k", "4"}, false}, {[]string{"-k", "8", "-dep-k", "8"}, true}} {
-		flags := tc.flags
+	for _, flags := range [][]string{nil, {"-numeric-taint"}, {"-k", "4", "-dep-k", "4"}, {"-k", "8", "-dep-k", "8"}} {
 		args := append([]string{"analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml")}, flags...)
 		c := exec.Command(binary, args...)
 		c.Dir = dir
@@ -76,19 +71,14 @@ func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 				t.Errorf("%v: %s: a finding where nothing flows", flags, name)
 			}
 		}
-		for _, n := range []string{"returnedF", "returnedTwiceF", "argApplyF", "argTwiceF", "localFnArgF", "writeByRefF", "flowThenF", "holderF", "holderFnF", "listParamF", "listFnsF", "fnListF", "directTagF", "twiceTagF", "loopTagF", "listTagF", "mapKeyFnsF"} {
+		for _, n := range []string{"returnedF", "returnedTwiceF", "argApplyF", "argTwiceF", "localFnArgF", "writeByRefF", "flowThenF", "holderF", "holderFnF", "listParamF", "listFnsF", "fnListF", "directTagF", "twiceTagF", "loopTagF", "listTagF", "mapKeyFnsF", "flowF", "flowSingleF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}
 		}
 		// false positives that are known (lib/fields.dart says why): when one is fixed, rename the case to C
 		for _, n := range []string{"listNameKnownC", "pipeThenNameKnownC"} {
-			switch {
-			case n == "pipeThenNameKnownC" && tc.quiet:
-				if seen[n] {
-					t.Errorf("%v: %s: found now: say so in lib/fields.dart", flags, n)
-				}
-			case !seen[n]:
+			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case is a known false positive; if it is fixed, rename it to end in C", flags, n)
 			}
 		}
