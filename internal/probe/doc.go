@@ -7,6 +7,12 @@
 // read, a parameter that is a number or a bool or whose data becomes one (a parse, a conversion), text that a model reads
 // into a struct without saying where it goes (time.Parse), a summary that was cut short and the like are "cannot confirm", which is neither agreement nor disagreement.
 //
+// With Config.Numeric the bodies are analysed as analyze does with -numeric-taint, and the numeric_flows of the rows are
+// compared as well as their flows. What a body or a row has only for that flag is marked as a flow of numbers. Numbers,
+// bools, lengths and comparisons are then followed; data that becomes a number or a bool by a call whose built-in row
+// says nothing of it (strings.Count) is still "cannot confirm". The next paragraph is about the comparison without the
+// flag.
+//
 // The length of a value (len) and a comparison with == are not its data, as in analyze without -numeric-taint: what is made
 // of them is "not in the body", and a "pure" row agrees. A comparison made by a call of a library (strings.HasPrefix) is
 // "cannot confirm". One character read out of a text is followed, as in analyze for Go.
