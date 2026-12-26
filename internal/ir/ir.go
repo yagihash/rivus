@@ -284,7 +284,8 @@ type Func struct {
 	Roots []BlockID `json:"roots,omitempty"`
 	Pos   Pos       `json:"pos,omitempty"`
 	// End is just past the last character of the source of the function. It is not set for a function
-	// that has no source of its own (one that the compiler or the extractor made).
+	// that has no source of its own (one that the compiler or the extractor made). When it is set, Pos
+	// has a line, and End is in the file of Pos, on that line or a later one (Validate refuses the rest).
 	End Pos `json:"end,omitzero"`
 	// File is the file the positions of the function are in, unless one
 	// says otherwise: a position that says where (an offset, a line, a column

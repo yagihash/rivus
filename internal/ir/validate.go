@@ -67,6 +67,10 @@ func (f *Func) Validate() error {
 	if len(f.Blocks) == 0 {
 		return fmt.Errorf("no blocks")
 	}
+	// the graph keeps only the line and the column of the end, so what they are relative to is checked here
+	if e := f.End; !e.IsZero() && (f.Pos.Line < 1 || e.File != f.Pos.File || e.Line < f.Pos.Line || e.Col < 0) {
+		return fmt.Errorf("the end (%s:%d:%d) is not in the file of the start (%s:%d:%d) on its line or a later one", e.File, e.Line, e.Col, f.Pos.File, f.Pos.Line, f.Pos.Col)
+	}
 	roots := map[BlockID]bool{}
 	for _, r := range f.Roots {
 		if r < 0 || int(r) >= len(f.Blocks) {
