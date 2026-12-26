@@ -1,0 +1,49 @@
+# Each row counts self as arg0 and names a method of a trait of std, which the fixture calls on a concrete type and through
+# the trait. The test also reads the file without the self_first line: then a call through a trait counts from the operand
+# after the receiver, as before.
+ruleset: rivus/rust-self-trait@1
+self_first: true
+
+sources:
+  - symbol: rust_self_trait::source
+    labels: [user_input]
+  - symbol: std::io::Read::read_to_string # the call fills buf
+    out: [1]
+    labels: [user_input]
+  - symbol: std::io::Read::read_exact # the call fills self
+    out: [0]
+    labels: [user_input]
+
+sinks:
+  - symbol: rust_self_trait::sink
+    category: test
+  - symbol: std::io::Write::write # self
+    args: [0]
+    category: test
+  - symbol: std::iter::Extend::extend # the last argument of a generic method
+    args: [1]
+    category: test
+  - symbol: std::convert::From::from # an associated function without a receiver
+    args: [0]
+    category: test
+  - symbol: std::ops::Add::add # a condition counts as the positions do
+    args: [0]
+    category: test
+    when_arg_type: {arg: 1, types: ["&str"]}
+
+sanitizers:
+  # checked moves only: no propagator row marks these symbols
+  - symbol: std::cmp::PartialOrd::partial_cmp
+    drops: [other]
+    flows: [{from: arg0, to: result}]
+  - symbol: std::cmp::Ord::max
+    drops: [other]
+    flows: [{from: arg1, to: result}]
+  # beside an unchecked move
+  - symbol: std::cmp::Ord::clamp
+    drops: [other]
+    flows: [{from: arg2, to: result}]
+
+propagators:
+  - symbol: std::cmp::Ord::clamp
+    flows: [{from: arg0, to: result}]

@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 )
@@ -93,11 +94,30 @@ func (r *Rules) SharedFields() map[string]map[string]bool {
 	return out
 }
 
-// CallbackParam is a callback_param source with what the set it is in says of how its operand is counted.
-type CallbackParam struct {
-	Source
-	// SelfFirst: the set counts the receiver of the call as arg0, so Operand counts it too.
-	SelfFirst bool
+// sources, sinks and sanitizers are the rows of the set with what the set says of how their positions are counted
+// (SelfFirst), as Merge and Expand index them. The rows of the set are not changed.
+func (rs *RuleSet) sources() []Source {
+	out := slices.Clone(rs.Sources)
+	for i := range out {
+		out[i].SelfFirst = rs.SelfFirst
+	}
+	return out
+}
+
+func (rs *RuleSet) sinks() []Sink {
+	out := slices.Clone(rs.Sinks)
+	for i := range out {
+		out[i].SelfFirst = rs.SelfFirst
+	}
+	return out
+}
+
+func (rs *RuleSet) sanitizers() []Sanitizer {
+	out := slices.Clone(rs.Sanitizers)
+	for i := range out {
+		out[i].SelfFirst = rs.SelfFirst
+	}
+	return out
 }
 
 // Rules is the merged, indexed view of several rule sets.
@@ -108,7 +128,7 @@ type Rules struct {
 	ParamTypes  []Source            // param_type sources
 	ParamFuncs  map[string][]Source // param sources, by function symbol
 	// CallbackParams are the callback_param sources, by the symbol of the call that is given the function.
-	CallbackParams map[string][]CallbackParam
+	CallbackParams map[string][]Source
 	Fields         map[string][]Source // by "pkg.Type.Field"
 	Sinks          map[string][]Sink
 	Sanitizers     map[string][]Sanitizer
@@ -186,7 +206,7 @@ func Merge(sets ...*RuleSet) *Rules {
 		CallSources:    map[string][]Source{},
 		Fields:         map[string][]Source{},
 		ParamFuncs:     map[string][]Source{},
-		CallbackParams: map[string][]CallbackParam{},
+		CallbackParams: map[string][]Source{},
 		Sinks:          map[string][]Sink{},
 		Sanitizers:     map[string][]Sanitizer{},
 		Derived:        map[string]*DerivedLabel{},
@@ -219,7 +239,7 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 				everything[g.Symbol] = true
 			}
 		}
-		for _, s := range rs.Sources {
+		for _, s := range rs.sources() {
 			switch s.Kind {
 			case KindCallResult:
 				r.CallSources[s.Symbol] = append(r.CallSources[s.Symbol], s)
@@ -233,13 +253,13 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 			case KindField:
 				r.Fields[s.Field] = append(r.Fields[s.Field], s)
 			case KindCallbackParam:
-				r.CallbackParams[s.Symbol] = append(r.CallbackParams[s.Symbol], CallbackParam{Source: s, SelfFirst: rs.SelfFirst})
+				r.CallbackParams[s.Symbol] = append(r.CallbackParams[s.Symbol], s)
 			}
 		}
-		for _, s := range rs.Sinks {
+		for _, s := range rs.sinks() {
 			r.Sinks[s.Symbol] = append(r.Sinks[s.Symbol], s)
 		}
-		for _, s := range rs.Sanitizers {
+		for _, s := range rs.sanitizers() {
 			r.Sanitizers[s.Symbol] = append(r.Sanitizers[s.Symbol], s)
 			r.addDerived(s)
 		}

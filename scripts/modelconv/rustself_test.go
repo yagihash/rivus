@@ -26,6 +26,67 @@ var notTraits = []string{
 	"tonic::metadata::MetadataValue", "tonic::metadata::value::MetadataValue",
 }
 
+// rowsNotTraits are the modules and types (no traits) whose sinks are in rule files that do not say self_first.
+var rowsNotTraits = []string{"tokio::fs", "tokio::fs::File", "axum::response::Redirect"}
+
+// checkRowSelfFirst compares, row by row, the mark of the rows that have positions (sinks, checks, sources that name
+// an argument) as checkSelfFirst does for the functions, with rowsNotTraits, and takes the mark out of every row.
+func checkRowSelfFirst(t *testing.T, want, got map[string]any) {
+	t.Helper()
+	marks := func(section any, out map[string]bool) {
+		var walk func(v any)
+		walk = func(v any) {
+			switch v := v.(type) {
+			case []any:
+				for _, x := range v {
+					walk(x)
+				}
+			case map[string]any:
+				if self, ok := v["SelfFirst"].(bool); ok {
+					symbol, _ := v["Symbol"].(string)
+					positions := v["Kind"] == nil || v["Out"] != nil || v["Params"] != nil || v["Operand"] != nil || v["Recv"] == true
+					if positions && self {
+						out[symbol] = true
+					}
+					delete(v, "SelfFirst")
+					return
+				}
+				for _, x := range v {
+					walk(x)
+				}
+			}
+		}
+		walk(section)
+	}
+	unused := slices.Clone(rowsNotTraits)
+	for k := range want {
+		if k == "SelfFirst" {
+			continue
+		}
+		w, g := map[string]bool{}, map[string]bool{}
+		marks(want[k], w)
+		marks(got[k], g)
+		for symbol := range w {
+			if !g[symbol] {
+				t.Errorf("%s: %s: self_first of the row is lost", k, symbol)
+			}
+		}
+		for symbol := range g {
+			if w[symbol] {
+				continue
+			}
+			owner := symbol[:max(0, strings.LastIndex(symbol, "::"))]
+			if !slices.Contains(rowsNotTraits, owner) {
+				t.Errorf("%s: %s: a model file counts self as arg0 and its rule file does not, and it may be the method of a trait", k, symbol)
+			}
+			unused = slices.DeleteFunc(unused, func(o string) bool { return o == owner })
+		}
+	}
+	if len(unused) > 0 {
+		t.Errorf("rowsNotTraits that no row needs: %v", unused)
+	}
+}
+
 // checkSelfFirst compares which functions count self as arg0, and takes that out of want and got. A model file of Rust
 // says so of every function; the files that do not say self_first may differ only on the functions of notTraits.
 func checkSelfFirst(t *testing.T, want, got map[string]any) {

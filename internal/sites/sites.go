@@ -152,12 +152,12 @@ func sinkOperands(sinks []model.Sink, n int) []int {
 	return out
 }
 
-// SinkPartsAt are the parts of the sinks of a call with nargs arguments: the
-// position and the field below it that is dangerous. A position that a sink takes whole is not among
-// them (whole says more); a position out of the arguments is not either.
-func SinkPartsAt(sinks []model.Sink, nargs int) []model.SinkPart {
+// SinkPartsAt are the parts of the sinks of a call: the position and the field below it that is dangerous. Arg of a part
+// that is returned is the place among the operands of the call (each row counts from its own arg0, Arg0). A position that
+// a sink takes whole is not among them (whole says more); a position out of the arguments is not either.
+func SinkPartsAt(sinks []model.Sink, c CallShape) []model.SinkPart {
 	whole := map[int]bool{}
-	for _, a := range SinkArgs(sinks, nargs) {
+	for _, a := range SinkArgOperands(sinks, c) {
 		whole[a] = true
 	}
 	wholeRecv := false
@@ -166,10 +166,19 @@ func SinkPartsAt(sinks []model.Sink, nargs int) []model.SinkPart {
 	}
 	var out []model.SinkPart
 	for i := range sinks {
+		first := c.arg0(sinks[i].SelfFirst)
 		for _, p := range sinks[i].PartList() {
 			switch {
-			case p.Recv && wholeRecv, !p.Recv && p.Arg != nil && (whole[*p.Arg] || *p.Arg >= nargs):
-				continue
+			case p.Recv:
+				if wholeRecv {
+					continue
+				}
+			case p.Arg != nil:
+				at := first + *p.Arg
+				if at >= c.N || whole[at] {
+					continue
+				}
+				p.Arg = &at
 			}
 			out = append(out, p)
 		}

@@ -44,23 +44,23 @@ func TestResolveNamedFindsTheParameterByItsName(t *testing.T) {
 	known := namedNames{"C.m": {"kind": true, "limit": true}}
 	sink := func(names ...string) model.Sink { return model.Sink{Symbol: "C.m", Named: names, Category: "c"} }
 
-	got, ok := resolveNamed(sink("limit", "kind"), in, true, known, []string{"C.m"})
+	got, ok := resolveNamed(sink("limit", "kind"), in, 1, known, []string{"C.m"})
 	if !ok || len(got.Args) != 2 || got.Args[0] != 2 || got.Args[1] != 1 || len(got.NamedUnresolved) != 0 {
 		t.Fatalf("named: [limit, kind] = %+v, %v; want the positions 2 and 1 (the receiver is not counted)", got, ok)
 	}
-	if _, ok := resolveNamed(sink("other"), in, true, namedNames{"C.m": {"kind": true, "other": true}}, []string{"C.m"}); ok {
+	if _, ok := resolveNamed(sink("other"), in, 1, namedNames{"C.m": {"kind": true, "other": true}}, []string{"C.m"}); ok {
 		t.Fatal("a name that the call does not pass (another call has it) is no site")
 	}
-	got, ok = resolveNamed(sink("kind", "kidn"), in, true, known, []string{"C.m"})
+	got, ok = resolveNamed(sink("kind", "kidn"), in, 1, known, []string{"C.m"})
 	if !ok || len(got.Args) != 0 || len(got.NamedUnresolved) != 1 || got.NamedUnresolved[0] != "kidn" {
 		t.Fatalf("a name no call has = %+v, %v; want the sink read whole, with the name said", got, ok)
 	}
 	part := model.Sink{Symbol: "C.m", Category: "c", Parts: []model.SinkPart{{Named: "kind", Field: "url"}}}
-	got, ok = resolveNamed(part, in, true, known, []string{"C.m"})
+	got, ok = resolveNamed(part, in, 1, known, []string{"C.m"})
 	if !ok || len(got.Parts) != 1 || got.Parts[0].Arg == nil || *got.Parts[0].Arg != 1 || got.Parts[0].Field != "url" {
 		t.Fatalf("a part by name = %+v, %v", got, ok)
 	}
-	if got, ok := resolveNamed(model.Sink{Symbol: "C.m", Args: []int{0}}, in, true, known, nil); !ok || len(got.Args) != 1 {
+	if got, ok := resolveNamed(model.Sink{Symbol: "C.m", Args: []int{0}}, in, 1, known, nil); !ok || len(got.Args) != 1 {
 		t.Fatalf("a sink without a name is as it was: %+v, %v", got, ok)
 	}
 }

@@ -89,6 +89,7 @@ func TestConvertedMeansTheSame(t *testing.T) {
 	}
 	w, g := merged(t, want), merged(t, got)
 	checkSelfFirst(t, w, g)
+	checkRowSelfFirst(t, w, g)
 	for k := range w {
 		if !reflect.DeepEqual(w[k], g[k]) {
 			diff(t, k, w[k], g[k])

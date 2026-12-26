@@ -221,13 +221,9 @@ const (
 )
 
 // headerSetHolds reports whether the condition holds at the call. typ is the sink's when_arg_type, or nil.
-func (e *entryEnv) headerSetHolds(fn *ir.Func, in ir.Instr, hasRecv bool, c *model.HeaderSetCond, typ *model.ArgTypeCond, canon ir.TypeCanon) headerRead {
+func (e *entryEnv) headerSetHolds(fn *ir.Func, in ir.Instr, hasRecv bool, off int, c *model.HeaderSetCond, typ *model.ArgTypeCond, canon ir.TypeCanon) headerRead {
 	if e == nil || in.Op != ir.OpCall {
 		return headerNotSet
-	}
-	off := 0
-	if hasRecv {
-		off = 1
 	}
 	obj := -1
 	if c.Recv {
@@ -430,13 +426,9 @@ func constStringOf(h *headerFn, l ir.LocalID) (string, bool) {
 }
 
 // argValueHolds reports whether the argument of the call is a constant of the list.
-func (e *entryEnv) argValueHolds(fn *ir.Func, in ir.Instr, hasRecv bool, c *model.ArgValueCond) bool {
+func (e *entryEnv) argValueHolds(fn *ir.Func, in ir.Instr, off int, c *model.ArgValueCond) bool {
 	if e == nil {
 		return false
-	}
-	off := 0
-	if hasRecv {
-		off = 1
 	}
 	at := c.Arg + off
 	if at >= len(in.Args) {

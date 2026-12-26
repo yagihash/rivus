@@ -129,7 +129,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 			for _, t := range ts {
 				from, to := t.span(len(idx))
 				for k := from; k <= to; k++ {
-					add(&Site{Role: RoleSource, Kind: model.KindCallbackParam, Symbol: t.symbol, Labels: t.src.Labels, Src: []model.Source{t.src.Source}, irpos: paramPos(idx[k]), IR: &IRRef{Func: fnRef, Param: idx[k]}})
+					add(&Site{Role: RoleSource, Kind: model.KindCallbackParam, Symbol: t.symbol, Labels: t.src.Labels, Src: []model.Source{t.src}, irpos: paramPos(idx[k]), IR: &IRRef{Func: fnRef, Param: idx[k]}})
 				}
 			}
 		}
@@ -489,16 +489,20 @@ func literalOnlyIR(form *irssa.Form, s *Site) bool {
 		}
 		return checked > 0
 	}
-	nargs := len(in.Args) - argStart
+	base := argStart // where the operands of the call begin: after the function value that is called
+	if hasRecv {
+		base--
+	}
+	shape := CallShape{N: len(in.Args) - base, Dynamic: in.Callee.Kind == ir.CalleeDynamic, HasRecv: hasRecv}
 	for i := range s.Sink {
 		if s.Sink[i].HasParts() {
 			return false // a part of a value is not told apart from a constant here: not literal only
 		}
 	}
 	var checked int
-	for _, i := range sinkOperands(s.Sink, nargs) {
+	for _, i := range operandsOf(s.Sink, shape, sinkOperands) {
 		checked++
-		if !isConstantRef(form, form.Operand(at.Block, at.Instr, argStart+i), 0) {
+		if !isConstantRef(form, form.Operand(at.Block, at.Instr, base+i), 0) {
 			return false
 		}
 	}
@@ -577,12 +581,13 @@ func isConstantRef(form *irssa.Form, r irssa.Ref, depth int) bool {
 
 // sinksAt keeps the sinks whose condition on the type of an argument holds at
 // this call. hasRecv says that the first of in.Args is the receiver: when_arg_type counts the arguments
-// without it, as args does, and recv: true is the condition on it.
+// from the arg0 of the row (Arg0), as args does, and recv: true is the condition on the receiver.
 func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon ir.TypeCanon, known namedNames, entries *entryEnv, at *IRRef, syms ...string) []model.Sink {
 	var out []model.Sink
 	for _, s := range sinks {
 		// A sink whose names the call does not pass is none, so a condition has nothing to take away from it.
-		rs, ok := resolveNamed(s, in, hasRecv, known, syms)
+		first := Arg0(in.Callee.Kind == ir.CalleeDynamic, hasRecv, s.SelfFirst)
+		rs, ok := resolveNamed(s, in, first, known, syms)
 		if !ok {
 			continue
 		}
@@ -594,8 +599,8 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 				if !hasRecv {
 					continue
 				}
-			case hasRecv:
-				pos++
+			default:
+				pos += first
 			}
 			if pos < 0 || pos >= len(in.Args) {
 				continue
@@ -611,23 +616,23 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 				rs.UndecidedArg = true
 			}
 		}
-		if c := s.UnlessArgEntry; c != nil && entries.holds(fn, in, hasRecv, c) {
+		if c := s.UnlessArgEntry; c != nil && entries.holds(fn, in, first, c) {
 			entries.suppress(fn, at, in, s, "arg_entry")
 			continue
 		}
-		if c := s.UnlessArgValue; c != nil && entries.argValueHolds(fn, in, hasRecv, c) {
+		if c := s.UnlessArgValue; c != nil && entries.argValueHolds(fn, in, first, c) {
 			entries.suppress(fn, at, in, s, "arg_value")
 			continue
 		}
 		if c := s.UnlessHeaderSet; c != nil {
-			read := entries.headerSetHolds(fn, in, hasRecv, c, s.WhenArgType, canon)
+			read := entries.headerSetHolds(fn, in, hasRecv, first, c, s.WhenArgType, canon)
 			if read == headerSet {
 				entries.suppress(fn, at, in, s, "header_set")
 				continue
 			}
 			rs.HeaderUnread = read == headerUnread
 		}
-		if entries.fixedHostHolds(fn, in, at, hasRecv, rs) {
+		if entries.fixedHostHolds(fn, in, at, first, rs) {
 			entries.suppress(fn, at, in, s, "fixed_url_host")
 			continue
 		}
@@ -724,17 +729,13 @@ func namedKnown(irsrc ir.Source, rules *model.Rules) namedNames {
 // resolveNamed turns the names of a sink into the positions of this call (the arguments after the receiver). A name
 // that the call does not pass has no argument: it adds none, and a sink with nothing left is not a site. A name that no
 // call of the symbol in the program has (known) makes the sink read the whole call, with NamedUnresolved to say why.
-func resolveNamed(s model.Sink, in ir.Instr, hasRecv bool, known namedNames, syms []string) (model.Sink, bool) {
+func resolveNamed(s model.Sink, in ir.Instr, off int, known namedNames, syms []string) (model.Sink, bool) {
 	named := len(s.Named) > 0
 	for _, p := range s.Parts {
 		named = named || p.Named != ""
 	}
 	if !named {
 		return s, true
-	}
-	off := 0
-	if hasRecv {
-		off = 1
 	}
 	at := func(name string) (int, bool) {
 		for i, n := range in.ArgNames {
