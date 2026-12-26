@@ -99,14 +99,7 @@ func (s *state) applyModel(cc *callCtx) {
 		cc = &c2
 	}
 	for _, san := range rules.Sanitizers[cc.sym] {
-		flows := san.Flows
-		if len(flows) == 0 {
-			flows = []model.Flow{{From: "args", To: "result"}}
-			if cc.recv != nil {
-				// a method: what it is called on is data too (`text.Clean()`), and what the sanitizer does not drop goes on
-				flows = append(flows, model.Flow{From: "recv", To: "result"})
-			}
-		}
+		flows := san.FlowsFor(cc.recv != nil)
 		o := op{drops: san.Drops, adds: san.Adds, scoped: san.Neutralises != nil}
 		s.applyFlows(cc, flows, &o, "sanitized by "+cc.sym, modelRef(cc.sym, model.RoleSanitizer, san.Provenance))
 	}
@@ -620,7 +613,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 // so the data must reach the fields it is stored in (`w.data`, `rec.Body`) through the whole writer.
 func (s *state) contentOnly(to model.Selector, v *sg.Value, selfFirst bool) bool {
 	// in a set with self_first (Rust) the receiver is arg0
-	if to.Kind == model.SelRecv || (selfFirst && to.Kind == model.SelArg && to.Index == 0) {
+	if to.AtReceiver(selfFirst) {
 		// a writer of the Rust standard library (`Vec<u8>`, `String`, `File`) has no body to apply, and its
 		// models read the whole writer
 		if isStdType(string(v.Type)) {

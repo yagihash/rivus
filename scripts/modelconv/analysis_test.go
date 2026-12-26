@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"regexp"
 	"slices"
@@ -108,7 +109,23 @@ func unconverted(rs, done *model.RuleSet) *model.RuleSet {
 			f.SetZero()
 		}
 	}
-	out.Sinks, out.Sanitizers = without(rs.Sinks, done.Sinks), without(rs.Sanitizers, done.Sanitizers)
+	out.Sinks = without(rs.Sinks, done.Sinks)
+	// a converted sanitizer says its flows and caveats in full, and its labels in order, so it is told by its function and
+	// its labels and the places of its flows
+	labels := func(s model.Sanitizer) string {
+		var places []string
+		for _, f := range s.FlowsFor(true) {
+			places = append(places, f.From+" "+f.To)
+		}
+		return fmt.Sprint(s.Symbol, slices.Sorted(slices.Values(s.Drops)), slices.Sorted(slices.Values(s.Adds)), places)
+	}
+	converted := []string{}
+	for _, d := range done.Sanitizers {
+		converted = append(converted, labels(d))
+	}
+	out.Sanitizers = slices.DeleteFunc(slices.Clone(rs.Sanitizers), func(s model.Sanitizer) bool {
+		return slices.Contains(converted, labels(s))
+	})
 	return &out
 }
 
@@ -161,6 +178,13 @@ func analyzed(t *testing.T, prog *gossa.Program, code *ir.Program, sets []*model
 	rules.ExpandMajors(prog.PackagePaths())
 	rules.Expand(prog, model.DefaultMaxImplementations)
 	rules.ExpandInstances(code.InstancesWithCanonical())
+	return analyzedProgram(t, code, goir.NewTexts(prog), rules, true)
+}
+
+// analyzedProgram is analyzed for rules that already fit the program, of any language. charTaint is on for Go only, as
+// analyze has it without -numeric-taint.
+func analyzedProgram(t *testing.T, code *ir.Program, texts ir.Texts, rules *model.Rules, charTaint bool) (findings, uncertainties []string) {
+	t.Helper()
 	if len(code.TypeAliases) > 0 {
 		rules.Canonicalize(code.CanonType())
 	}
@@ -168,14 +192,13 @@ func analyzed(t *testing.T, prog *gossa.Program, code *ir.Program, sets []*model
 		t.Fatal(err)
 	}
 	src := ir.MemSource(code)
-	texts := goir.NewTexts(prog)
 	st := sites.Enumerate(src, texts, rules)
 	graph, err := sg.Build(src)
 	if err != nil {
 		t.Fatal(err)
 	}
 	opts := taint.DefaultOptions()
-	opts.CharTaint = true // as analyze does for Go without -numeric-taint
+	opts.CharTaint = charTaint
 	opts.Workers = 1
 	res := taint.New(graph, texts, st, rules, opts).Run()
 	findings = lines(t, res.Findings)

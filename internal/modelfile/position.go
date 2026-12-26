@@ -17,7 +17,7 @@ import (
 // calls or numeric_moves: there `arg0` is still the argument after `self`. In Go and Dart the receiver is `recv` and is
 // not one of the `argN`.
 type Position struct {
-	Text  string // as written, but a leading `recv` that was read as arg0 (receiverAsArg0) is arg0 here
+	Text  string // as written, but a leading `recv` that was read as arg0 (ReceiverAsArg0) is arg0 here
 	Base  Base
 	Index int      // of argN, argN..., resultN and varargN; -1 for the others
 	Name  string   // of named.x
@@ -56,8 +56,8 @@ const (
 	slotCallReturn               // calls[].return_to
 )
 
-// receiverAsArg0 writes a position that starts at the receiver as one that starts at arg0.
-func receiverAsArg0(s string) string {
+// ReceiverAsArg0 writes a position that starts at the receiver as one that starts at arg0.
+func ReceiverAsArg0(s string) string {
 	if rest, ok := strings.CutPrefix(s, "recv"); ok && (rest == "" || rest[0] == '.' || rest[0] == '[') {
 		return "arg0" + rest
 	}

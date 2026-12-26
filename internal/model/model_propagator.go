@@ -40,6 +40,20 @@ type Sanitizer struct {
 	AllowSanitizerExpansion bool `yaml:"allow_sanitizer_expansion"`
 }
 
+// FlowsFor are the flows that the row moves values along in a call with or without a receiver: its Flows, and without
+// any, every argument to the result, and the receiver too for a method: what it is called on is data as well
+// (`text.Clean()`), and what the sanitizer does not drop goes on.
+func (s Sanitizer) FlowsFor(receiver bool) []Flow {
+	if len(s.Flows) > 0 {
+		return s.Flows
+	}
+	flows := []Flow{{From: "args", To: "result"}}
+	if receiver {
+		flows = append(flows, Flow{From: "recv", To: "result"})
+	}
+	return flows
+}
+
 // Propagator describes how taint moves through a function without a body.
 type Propagator struct {
 	Provenance `yaml:",inline"`
@@ -583,6 +597,11 @@ func ParseSelector(s string) (Selector, error) {
 		}
 	}
 	return Selector{}, fmt.Errorf("invalid selector %q (want recv, argN, args, result, resultN or results)", s)
+}
+
+// AtReceiver reports whether the position is the receiver: `recv`, or `arg0` in a set with self_first.
+func (s Selector) AtReceiver(selfFirst bool) bool {
+	return s.Kind == SelRecv || selfFirst && s.Kind == SelArg && s.Index == 0
 }
 
 // Operand is the place that the selector names among the operands of a call, as the instruction lists them

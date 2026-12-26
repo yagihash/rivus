@@ -1,6 +1,7 @@
 # Rust functions through which no taint flows: sizes, predicates, comparisons,
 # printing (see go-pure.yaml).
 ruleset: rivus/rust/pure@1
+self_first: true     # the positions count the receiver (arg0), also for a call through a trait
 
 propagators:
   # The length of a text is a number that the text decides: with -numeric-taint it carries what the text carries (as len does in Go).

@@ -129,67 +129,13 @@ func push(row map[string]any, key string, v any) {
 	row[key] = append(list, v)
 }
 
-// file says what is about the file: the library that loads it, the bodies that it replaces and what it was compared with.
-func (c *converter) file(doc map[string]any) {
-	module, how := "", "snippets"
-	if p := c.rs.Pack; p != nil {
-		module = p.Dependencies[0]
-		doc["library"] = map[string]any{"module": module}
-		if n := len(p.Dependencies) - 1; n > 0 {
-			c.left["pack.dependencies after the first"] += n
-		}
-		c.done.Pack = &model.Pack{Name: p.Name, Lang: p.Lang, Dependencies: []string{module}}
-	}
-	if c.rs.ReadImpls {
-		doc["read_impls"], c.done.ReadImpls = true, true
-	}
-	bodies := map[string]any{}
-	// a model file replaces all of its module, not packages that are chosen
-	if b := c.rs.BodyReplaced; len(b) == 1 && module != "" && b[0].Package == module+model.Subpackages && !b[0].OwnCode {
-		bodies["default"], bodies["reason"] = "replaced_by_rows", b[0].Reason
-		c.done.BodyReplaced, how = b, "compared_with_bodies"
-	} else if len(b) > 0 {
-		c.left["body_replaced_packages"] += len(b)
-		how = "compared_with_bodies"
-	}
-	if c.readAnyway != nil {
-		bodies["read_anyway"] = c.readAnyway
-	}
-	if len(bodies) > 0 {
-		doc["bodies"] = bodies
-	}
-	var checked []any
-	for _, v := range c.rs.VerifiedVersions {
-		if v.CheckedWith == "" {
-			c.left["verified_versions without checked_with"]++
-			continue
-		}
-		c.done.VerifiedVersions = append(c.done.VerifiedVersions, v)
-		// the current files do not say how the rows were compared
-		checked = append(checked, map[string]any{"package": v.Package, "versions": v.Versions, "checked_with": v.CheckedWith, "how": how, "on": v.Checked})
-	}
-	if checked != nil {
-		doc["checked"] = checked
-	}
-	record := map[string]any{}
-	if len(c.rs.Rejected) > 0 {
-		record["rejected"] = c.rs.Rejected
-	}
-	if len(c.rs.Deferred) > 0 {
-		record["deferred"] = c.rs.Deferred
-	}
-	if len(record) > 0 {
-		doc["record_only"] = record
-	}
-}
-
 // convert turns one rule file that rivus embeds into a model file.
 func convert(rs *model.RuleSet) (*converted, error) {
 	name := strings.TrimPrefix(rs.Origin, "builtin:")
 	language, _, _ := strings.Cut(name, "-")
 	id, _, _ := strings.Cut(rs.Name, "@")
 	c := &converter{rs: rs, lang: language, left: counts{}, byName: map[string]map[string]any{}, whys: map[string][]string{}, done: model.RuleSet{Name: id, Origin: rs.Origin, DefaultOrigin: rs.DefaultOrigin}}
-	for _, key := range setKeys(*rs, append(factKeys, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "sinks", "body_replaced_packages", "read_impls")...) {
+	for _, key := range setKeys(*rs, append(factKeys, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "sanitizers", "sinks", "body_replaced_packages", "read_impls", "self_first")...) {
 		n := 1
 		for i, v := 0, reflect.ValueOf(*rs); i < v.NumField(); i++ {
 			if tag, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("yaml"), ","); tag == key && v.Field(i).Kind() == reflect.Slice {
@@ -198,11 +144,15 @@ func convert(rs *model.RuleSet) (*converted, error) {
 		}
 		c.left[key] += n
 	}
+	c.selfFirst()
 	for _, s := range rs.Sources {
 		c.source(s)
 	}
 	for _, p := range rs.Propagators {
 		c.propagator(p)
+	}
+	for i := range rs.Sanitizers {
+		c.sanitizer(i)
 	}
 	for _, s := range rs.Sinks {
 		c.sink(s)
