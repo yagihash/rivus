@@ -42,6 +42,9 @@ func builtinCallRows(t *testing.T) []deadRow {
 		file := strings.TrimPrefix(rs.Origin, "builtin:")
 		var lang string
 		switch {
+		// the rule file is of no language, and has no row of its own: a sink of it would be a function that no row is about
+		case file == "default-rules.yaml" && len(rs.Sinks) == 0:
+			continue
 		case strings.HasPrefix(file, "go-"):
 			lang = "go"
 		case strings.HasPrefix(file, "dart-"):
