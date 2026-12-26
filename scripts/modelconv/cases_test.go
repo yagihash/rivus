@@ -14,6 +14,7 @@ import (
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/testutil"
 )
 
 // The fixed cases of testdata that are analysed with the bundled models alone give, line for line, the same findings
@@ -62,7 +63,7 @@ func TestConvertedCasesAnalyseTheSame(t *testing.T) {
 		command := strings.Fields(os.Getenv("RIVUS_DART_EXTRACTOR"))
 		dart := strings.Fields(os.Getenv("RIVUS_DART"))
 		if len(command) == 0 && len(dart) == 0 {
-			t.Skip("RIVUS_DART_EXTRACTOR and RIVUS_DART are not set")
+			testutil.SkipOrFail(t, "RIVUS_DART", "RIVUS_DART_EXTRACTOR is not set either")
 		}
 		cases, own := caseDirs(t, "dart/cases/*")
 		// closuredrop and depclosures have no pubspec.yaml: their tests make a package of them, with rules
@@ -92,7 +93,7 @@ func TestConvertedCasesAnalyseTheSame(t *testing.T) {
 	t.Run("rust", func(t *testing.T) {
 		bin := os.Getenv("RIVUS_RUST")
 		if bin == "" {
-			t.Skip("RIVUS_RUST is not set")
+			testutil.SkipOrFail(t, "RIVUS_RUST")
 		}
 		cases, own := caseDirs(t, "rust/cases/*", "rust-*")
 		t.Logf("rust: %d cases, %d with rules of their own left out", len(cases), own)
