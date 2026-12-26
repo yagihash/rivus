@@ -164,7 +164,7 @@ type CheckUse struct {
 	OnlyOnValuesFrom []string
 }
 
-// Caveat is where a check is not enough.
+// Caveat is where a check is not enough. Confirm, what to look at to know that it is enough, may be left out.
 type Caveat struct {
 	WhenUsedAs    []string
 	Says, Confirm string
@@ -832,7 +832,7 @@ func (r *reader) checkUses(v *yaml.Node, key string) []CheckUse {
 					}
 				}
 				u.Caveat.Says, _ = c.needText("says")
-				u.Caveat.Confirm, _ = c.needText("confirm")
+				u.Caveat.Confirm = c.text("confirm")
 				c.done()
 			}
 		}

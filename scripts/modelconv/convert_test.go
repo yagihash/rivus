@@ -19,24 +19,18 @@ import (
 // notYet is what of the embedded files is not converted yet, by key. Converting more lowers it, until it is empty.
 var notYet = counts{
 	"body_replaced_packages":                 18,
-	"boundary":                               2,
-	"calls":                                  154,
+	"calls":                                  155,
 	"config_reads":                           30,
-	"context_dependent":                      2,
-	"flows_unless_body":                      10,
 	"from and to that differ":                9,
 	"globals":                                2,
 	"kind: field":                            39,
 	"kind: param":                            2,
-	"numeric_flows":                          120,
 	"pack.dependencies after the first":      43,
 	"read_impls":                             2,
-	"reorders":                               3,
 	"roles":                                  6,
 	"runs":                                   52,
 	"sanitizers":                             12,
 	"self_first":                             5,
-	"shared_fields":                          3,
 	"siblings":                               1,
 	"siblings_func":                          1,
 	"unless_arg_entry":                       12,
@@ -163,6 +157,9 @@ func provenances(sets []*model.RuleSet) map[string][]model.Provenance {
 			// apart from the other rows: a bundled file of its own can say the sinks of a function, with its own origin
 			out["sink "+s.Symbol] = append(out["sink "+s.Symbol], s.Provenance)
 		}
+		for _, s := range rs.Sanitizers {
+			out["function "+s.Symbol] = append(out["function "+s.Symbol], s.Provenance)
+		}
 		for _, p := range rs.Propagators {
 			out["function "+p.Symbol] = append(out["function "+p.Symbol], p.Provenance)
 		}
@@ -283,6 +280,10 @@ func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 		for i := range p.Propagators {
 			p.Propagators[i].Provenance = model.Provenance{}
 		}
+		p.Sanitizers = slices.Clone(p.Sanitizers)
+		for i := range p.Sanitizers {
+			p.Sanitizers[i].Provenance = model.Provenance{}
+		}
 		p.Sinks = slices.Clone(p.Sinks)
 		for i := range p.Sinks {
 			p.Sinks[i].Provenance = model.Provenance{}
@@ -350,6 +351,16 @@ func joined(rows []model.Propagator) []model.Propagator {
 		one.Pure = one.Pure && row.Pure
 	}
 	one.Flows = slices.Compact(sorted(one.Flows))
+	one.NumericFlows, one.SharedFields = nil, nil
+	for _, row := range rows {
+		one.NumericFlows = append(one.NumericFlows, row.NumericFlows...)
+		one.SharedFields = append(one.SharedFields, row.SharedFields...)
+		one.Reorders = one.Reorders || row.Reorders
+		one.FlowsUnlessBody = one.FlowsUnlessBody || row.FlowsUnlessBody
+		one.Boundary = cmp.Or(one.Boundary, row.Boundary)
+	}
+	one.NumericFlows = slices.Compact(sorted(one.NumericFlows))
+	one.SharedFields = slices.Compact(sorted(one.SharedFields))
 	return []model.Propagator{one}
 }
 

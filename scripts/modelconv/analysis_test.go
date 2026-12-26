@@ -40,29 +40,7 @@ func TestConvertedAnalysesTheSame(t *testing.T) {
 	}
 	analyze := func(sets []*model.RuleSet) (findings, uncertainties []string) {
 		t.Helper()
-		// as analyze makes the rules fit the program that was loaded
-		rules := model.Merge(slices.Concat(sets, rest)...)
-		rules.ExpandMajors(prog.PackagePaths())
-		rules.Expand(prog, model.DefaultMaxImplementations)
-		rules.ExpandInstances(code.InstancesWithCanonical())
-		if len(code.TypeAliases) > 0 {
-			rules.Canonicalize(code.CanonType())
-		}
-		if err := rules.Validate(); err != nil {
-			t.Fatal(err)
-		}
-		src := ir.MemSource(code)
-		texts := goir.NewTexts(prog)
-		st := sites.Enumerate(src, texts, rules)
-		graph, err := sg.Build(src)
-		if err != nil {
-			t.Fatal(err)
-		}
-		opts := taint.DefaultOptions()
-		opts.CharTaint = true // as analyze does for Go without -numeric-taint
-		opts.Workers = 1
-		res := taint.New(graph, texts, st, rules, opts).Run()
-		return lines(t, res.Findings), lines(t, res.Uncertainties)
+		return analyzed(t, prog, code, slices.Concat(sets, rest))
 	}
 
 	wantFindings, wantUncertainties := analyze(done)
@@ -172,4 +150,32 @@ func compareLines(t *testing.T, what string, want, got []string) {
 	for _, l := range without(got, want) {
 		t.Errorf("%s only from the model files: %.600s", what, l)
 	}
+}
+
+// analyzed are the findings and the uncertainties that the rules of the sets make of the program, a line for each.
+func analyzed(t *testing.T, prog *gossa.Program, code *ir.Program, sets []*model.RuleSet) (findings, uncertainties []string) {
+	t.Helper()
+	// as analyze makes the rules fit the program that was loaded
+	rules := model.Merge(sets...)
+	rules.ExpandMajors(prog.PackagePaths())
+	rules.Expand(prog, model.DefaultMaxImplementations)
+	rules.ExpandInstances(code.InstancesWithCanonical())
+	if len(code.TypeAliases) > 0 {
+		rules.Canonicalize(code.CanonType())
+	}
+	if err := rules.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	src := ir.MemSource(code)
+	texts := goir.NewTexts(prog)
+	st := sites.Enumerate(src, texts, rules)
+	graph, err := sg.Build(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := taint.DefaultOptions()
+	opts.CharTaint = true // as analyze does for Go without -numeric-taint
+	opts.Workers = 1
+	res := taint.New(graph, texts, st, rules, opts).Run()
+	return lines(t, res.Findings), lines(t, res.Uncertainties)
 }

@@ -62,6 +62,8 @@ type converter struct {
 	err       error
 
 	fileContent []fileContentUse
+	// readAnyway are the functions whose rows stand only where their bodies are not read.
+	readAnyway []map[string]any
 }
 
 // fieldOf is the field of the struct v that the YAML key names.
@@ -182,51 +184,6 @@ func (c *converter) source(s model.Source) {
 	}
 }
 
-// propagator converts the flows of a row. Its calls and numeric flows are counted and left out; any other key that is
-// not converted leaves the whole row out, since it can change what the flows mean.
-func (c *converter) propagator(p model.Propagator) {
-	said, unknown := provenance(p.Provenance)
-	unknown = append(unknown, setKeys(p, "symbol", "flows", "pure", "calls", "numeric_flows")...)
-	for _, f := range p.Flows {
-		if f.ContextDependent != "" {
-			unknown = append(unknown, "context_dependent")
-		}
-		// a flow can be written to what a writer was given, not read from it
-		if strings.HasSuffix(f.From, model.ContentSuffix) {
-			unknown = append(unknown, "flows from .content")
-		}
-	}
-	if len(unknown) > 0 {
-		for _, k := range slices.Compact(unknown) {
-			c.left[k]++
-		}
-		return
-	}
-	if len(p.Calls) > 0 {
-		c.left["calls"]++
-		p.Calls = nil
-	}
-	if len(p.NumericFlows) > 0 {
-		c.left["numeric_flows"]++
-		p.NumericFlows = nil
-	}
-	if len(p.Flows) == 0 && !p.Pure {
-		return
-	}
-	c.done.Propagators = append(c.done.Propagators, p)
-	row := c.row("function", p.Symbol, said)
-	if p.Pure {
-		row["moves"] = "none"
-	}
-	for _, f := range p.Flows {
-		flow := map[string]any{}
-		for _, key := range setKeys(f) {
-			flow[key] = fieldOf(f, key)
-		}
-		push(row, "moves", flow)
-	}
-}
-
 // file says what is about the file: the library that loads it, the bodies that it replaces and what it was compared with.
 func (c *converter) file(doc map[string]any) {
 	module, how := "", "snippets"
@@ -238,13 +195,20 @@ func (c *converter) file(doc map[string]any) {
 		}
 		c.done.Pack = &model.Pack{Name: p.Name, Lang: p.Lang, Dependencies: []string{module}}
 	}
+	bodies := map[string]any{}
 	// a model file replaces all of its module, not packages that are chosen
 	if b := c.rs.BodyReplaced; len(b) == 1 && module != "" && b[0].Package == module+model.Subpackages && !b[0].OwnCode {
-		doc["bodies"] = map[string]any{"default": "replaced_by_rows", "reason": b[0].Reason}
+		bodies["default"], bodies["reason"] = "replaced_by_rows", b[0].Reason
 		c.done.BodyReplaced, how = b, "compared_with_bodies"
 	} else if len(b) > 0 {
 		c.left["body_replaced_packages"] += len(b)
 		how = "compared_with_bodies"
+	}
+	if c.readAnyway != nil {
+		bodies["read_anyway"] = c.readAnyway
+	}
+	if len(bodies) > 0 {
+		doc["bodies"] = bodies
 	}
 	var checked []any
 	for _, v := range c.rs.VerifiedVersions {

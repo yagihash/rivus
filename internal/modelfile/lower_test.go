@@ -178,7 +178,7 @@ func TestRuleSetOfEachKey(t *testing.T) {
 			set + "body_replaced_types: [{type: a.T, own_code: true, reason: r}]\n"},
 		{"read_anyway in a replaced module",
 			codeCase{"m.yaml", "model: a/b\nlanguage: go\nlibrary: {module: example.com/v}\nbodies: {default: replaced_by_rows, reason: r, read_anyway: [{function: example.com/v.F}]}\nentries:\n- function: example.com/v.F\n  moves: [{from: arg0, to: result0}]\n"},
-			set + "body_replaced_packages: [{package: example.com/v/..., own_code: true, reason: r}]\npropagators: [{symbol: example.com/v.F, reads_body: true, flows: [{from: arg0, to: result0}]}]\n"},
+			set + "body_replaced_packages: [{package: example.com/v/..., own_code: true, reason: r}]\npropagators: [{symbol: example.com/v.F, reads_body: true, flows_unless_body: true, flows: [{from: arg0, to: result0}]}]\n"},
 		{"what extend adds",
 			codeCase{"bundled.yaml", head + entry + "moves: [{from: arg0, to: result0}]\n",
 				"m.yaml", "model: c/d\nlanguage: go\nentries:\n- extend: a.F\n  add: {adds_check: [{label: url.percent_encoded, at: result0}]}\n"},
