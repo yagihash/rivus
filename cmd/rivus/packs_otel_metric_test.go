@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/report"
 )
 
 // writeOtelMetricProject is a program that vendors stubs of the metric packages of OpenTelemetry Go. The bodies of the stubs
@@ -291,6 +293,12 @@ func checkOtelMetric(t *testing.T, imports, body string, want bool, row string, 
 	if got := len(rep.Findings) > 0; got != want {
 		t.Errorf("finding = %v, want %v", got, want)
 	}
+	checkNotGuessed(t, rep, row)
+}
+
+// checkNotGuessed fails when the report says that the function of row was guessed for want of a row.
+func checkNotGuessed(t *testing.T, rep *report.Report, row string) {
+	t.Helper()
 	for _, u := range rep.Uncertainties {
 		// A call of an interface method with no implementation in the program says that a model would resolve it.
 		missing := u.Kind == "unmodeled_library_call" ||
