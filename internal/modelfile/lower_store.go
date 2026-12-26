@@ -23,6 +23,9 @@ func (lw *lowering) storedData(row *Row) {
 			continue
 		}
 		lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "line")
+		if i < 0 && row.Alone {
+			continue // the flag left out the moves: nothing is carried that could be marked
+		}
 		if i < 0 {
 			lw.no(s.part.Ref, "value_from", storedRead+" needs `moves: none`, a move that no check covers, or `calls` beside it")
 			continue

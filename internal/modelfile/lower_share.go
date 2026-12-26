@@ -56,7 +56,7 @@ func shareOf(row *Row, file FileID) (share, bool) {
 	own := map[FileID][]RowPart{}
 	said := map[FileID]*[factKinds]bool{}
 	for _, p := range row.Parts {
-		if p.Extend {
+		if p.Extend && !row.Alone {
 			continue
 		}
 		if said[p.File] == nil {
@@ -85,14 +85,17 @@ func shareOf(row *Row, file FileID) (share, bool) {
 		}
 		return out
 	}
-	out := share{Row: Row{ChangeTarget: row.ChangeTarget, Kind: row.Kind, Parts: own[file]},
+	out := share{Row: Row{ChangeTarget: row.ChangeTarget, Kind: row.Kind, Parts: own[file], Alone: row.Alone},
 		named: takers(sinkFacts)[0] == file, shared: true}
 	for _, p := range row.Parts {
-		if !p.Extend {
+		if !p.Extend || row.Alone && p.File == file {
 			continue
 		}
 		var taken Effects
 		for k, e := range byKind(p.Effects) {
+			if row.Alone {
+				e = Effects{AddsCheck: e.AddsCheck} // the file has its own parts; a check of another covers its moves too
+			}
 			if says(e) && slices.Contains(takers(factKind(k)), file) {
 				add(&taken, e)
 			}

@@ -268,7 +268,9 @@ func (lw *lowering) sinks(row *Row, named bool) {
 	}
 	if named {
 		for _, u := range lw.l.named[row.Name] {
-			uses = append(uses, u.ruled())
+			if u.asks(row.Alone) {
+				uses = append(uses, u.ruled())
+			}
 		}
 	}
 	if row.Kind == RowType {
@@ -281,6 +283,10 @@ func (lw *lowering) sinks(row *Row, named bool) {
 		lw.rs.Sinks = append(lw.rs.Sinks, s.Sink)
 	}
 }
+
+// asks says whether a use that a rule names asks for a sink, where rowsOut says that the rows of the function are out:
+// a bundled use is about those rows, a user's asks all the same.
+func (u namedUse) asks(rowsOut bool) bool { return !rowsOut || !u.part.File.Bundled }
 
 // namedSinks are the sinks of the functions that rules name and no row is about. They are made from the uses of every
 // rule file, since the sources are taken together. All the sinks of a function are in the set of one file, so that
@@ -298,8 +304,7 @@ func (lw *lowering) namedSinks(file FileID) {
 			continue
 		}
 		for _, u := range of {
-			// a bundled use of a function whose rows are out is about those rows; a user's asks for the sink
-			if !lw.l.outRows[function] || !u.part.File.Bundled {
+			if u.asks(lw.l.outRows[function]) {
 				uses[function] = append(uses[function], u.ruled())
 			}
 		}
@@ -332,6 +337,10 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 	}
 	var ids []string
 	byID := map[string]*ofRule{}
+	if lw.l.options.NoBundledSourcesSinks {
+		// a use stays where the user says it, or the rule's side of it: the place of a bundled one is not added to a sink
+		uses = slices.DeleteFunc(slices.Clone(uses), func(u ruledAt) bool { return u.part.File.Bundled && u.rule.File.Bundled })
+	}
 	for _, u := range uses {
 		at, why := placeOf(u.at)
 		if why != "" {

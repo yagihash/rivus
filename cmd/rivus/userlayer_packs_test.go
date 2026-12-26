@@ -206,7 +206,7 @@ func TestPackSetsAreOnceEach(t *testing.T) {
 	}
 }
 
-// A pack that a flag leaves out stays out beside the user's files, whose rows of it then do nothing.
+// A pack that a flag leaves out stays out beside the user's files: an `extend` of a row of it brings back nothing of the pack.
 func TestExcludedPackBesideUserFiles(t *testing.T) {
 	t.Parallel()
 	w := userPackWorkspace(t)

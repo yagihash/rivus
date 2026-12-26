@@ -14,6 +14,9 @@ type Options struct {
 	Excluded           []FileID
 	ReplacedBodies     []string // packages whose bodies a flag keeps from being read
 	ReadDeclaredBodies bool     // a flag reads every body, whatever the files say
+	// NoBundledSourcesSinks is set where a flag leaves out the sources and the sinks that are bundled: those that the
+	// user's files add stay (RuleSet).
+	NoBundledSourcesSinks bool
 }
 
 // Layered is the files of one run put together. Its order does not depend on the order in which the files were loaded.
@@ -119,6 +122,9 @@ type Row struct {
 	ChangeTarget
 	Kind  RowKind
 	Parts []RowPart
+	// Alone is a row that is made of what `extend`s add and nothing else, because a flag left out the rows that they add
+	// to. It is each file's own, as a row that the file writes is.
+	Alone bool
 }
 
 // RowKind is what the name of a row is the name of.
@@ -164,7 +170,8 @@ func (r *LayeredRule) Hiding() []Hiding { return HidingChecks(r.NotReported, r.A
 
 // Layer puts the files of a Set together. The set has to be one that Load accepted. Load looks at every item, so the
 // items that the flags leave can still clash, for want of the `cancel` or the row that kept two apart: the error is then
-// an Errors. An `extend` or `cancel` whose target or pair a flag took away is not an error but unused.
+// an Errors. A `cancel` whose target a flag took away is not an error but unused, and so is what a rule's `extend` adds to
+// a rule or pair that is gone that way. An `extend` of a model row that a flag left out applies by itself (Row.Alone).
 func (s *Set) Layer(o Options) (*Layered, error) {
 	l := &Layered{options: o, bodies: map[bodyKey]BodySetting{}, ruleFiles: map[FileID]*RuleFile{},
 		leftOut: leftOut{}, outRows: map[string]bool{}}
@@ -271,6 +278,12 @@ func (g *group[E]) base() []entry[E] {
 	return g.bundled
 }
 
+// alone is whether the `extend`s stand by themselves: a flag left out what they add to. A bundled file whose library
+// the program does not use leaves them unused instead.
+func (g *group[E]) alone() bool {
+	return len(g.base()) == 0 && len(g.cancels) == 0 && g.outBundled == ExcludedByFlag && len(g.extends) > 0
+}
+
 // why says why an entry whose target has nothing in use did nothing.
 func why[E interface{ line() int }](gs ...*group[E]) string {
 	for _, g := range gs {
@@ -295,7 +308,7 @@ func record[E interface{ line() int }](l *Layered, t ChangeTarget, gs ...*group[
 	var added []Ref // the user's rows of the groups that replace nothing
 	for _, g := range gs {
 		bundled = bundled || len(g.bundled) > 0
-		inUse = inUse || len(g.base()) > 0
+		inUse = inUse || len(g.base()) > 0 || t.Language != "" && g.alone() // not a rule, which is not a row of parts
 		out = out || g.outBundled != "" || g.outUser
 		if len(g.bundled) == 0 {
 			added = append(added, refs(g.user)...)
@@ -429,10 +442,10 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 // layerRow puts the row of one group in use, if the group has anything.
 func (l *Layered) layerRow(t ChangeTarget, kind RowKind, g *group[Entry]) {
 	base := g.base()
-	if len(base) == 0 {
+	if len(base) == 0 && !g.alone() {
 		return
 	}
-	row := &Row{ChangeTarget: t, Kind: kind}
+	row := &Row{ChangeTarget: t, Kind: kind, Alone: g.alone()}
 	have := map[string]bool{}
 	for _, x := range base {
 		p := rowPart(x)
