@@ -88,6 +88,12 @@ func TestOtelSDKRows(t *testing.T) {
 	add(".PeriodicReader).ForceFlush", 1, exported+sdkSink("rd.ForceFlush(context.Background())"))
 	add(".PeriodicReader).MarshalLog", 1, exported+sdkSink("rd.MarshalLog()"))
 	add(".PeriodicReader).Shutdown", 1, exported+sdkSink("rd.Shutdown(context.Background())"))
+	// The producers and the exporter are given ctx, so their errors and metrics can hold what it holds.
+	collected := "var rm metricdata.ResourceMetrics\n\t\terr := rd.Collect(ctx, &rm)\n\t\t" + sdkSink("rm.ScopeMetrics") + sdkSink("err")
+	add(".ManualReader).Collect", 2, sdkContext+"rd := sdkmetric.NewManualReader()\n\t\t"+collected)
+	add(".PeriodicReader).Collect", 2, sdkContext+"rd := sdkmetric.NewPeriodicReader(nil)\n\t\t"+collected)
+	add(".PeriodicReader).ForceFlush", 1, sdkContext+"rd := sdkmetric.NewPeriodicReader(nil)\n\t\t"+sdkSink("rd.ForceFlush(ctx)"))
+	add(".PeriodicReader).Shutdown", 1, sdkContext+"rd := sdkmetric.NewPeriodicReader(nil)\n\t\t"+sdkSink("rd.Shutdown(ctx)"))
 	for _, option := range []string{"WithInterval", "WithTimeout"} {
 		body := sdkNumber + "rd := sdkmetric.NewPeriodicReader(nil, sdkmetric." + option + "(time.Duration(n)))\n\t\t" + sdkSink("rd.MarshalLog()")
 		add("metric."+option, 1, body, numeric)

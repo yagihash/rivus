@@ -1867,9 +1867,9 @@ propagators:
     origin: human
     rationale: "attributes of the process, for the set-up of the SDK"
   - symbol: (*go.opentelemetry.io/otel/sdk/metric.ManualReader).Collect
-    flows: [{from: recv, to: arg1}, {from: recv, to: result0}]
+    flows: [{from: arg0, to: arg1}, {from: arg0, to: result0}, {from: recv, to: arg1}, {from: recv, to: result0}]
     origin: human
-    rationale: "rm (arg1) gets the metrics of the external producers that the reader (recv) holds; the error of a producer is returned"
+    rationale: "rm (arg1) gets the metrics of the external producers that the reader (recv) holds and their errors are returned; the producers are given ctx (arg0)"
   - symbol: (*go.opentelemetry.io/otel/sdk/metric.ManualReader).MarshalLog
     pure: true
     origin: human
@@ -1879,21 +1879,21 @@ propagators:
     origin: human
     rationale: "ErrReaderShutdown or nil"
   - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).Collect
-    flows: [{from: recv, to: arg1}, {from: recv, to: result0}]
+    flows: [{from: arg0, to: arg1}, {from: arg0, to: result0}, {from: recv, to: arg1}, {from: recv, to: result0}]
     origin: human
-    rationale: "rm (arg1) gets the metrics of the external producers that the reader (recv) holds; the error of a producer is returned"
+    rationale: "rm (arg1) gets the metrics of the external producers that the reader (recv) holds and their errors are returned; the producers are given ctx (arg0)"
   - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).ForceFlush
-    flows: [{from: recv, to: result0}]
+    flows: [{from: arg0, to: result0}, {from: recv, to: result0}]
     origin: human
-    rationale: "the error of the exporter that the reader (recv) holds"
+    rationale: "the errors of the exporter and of the producers that the reader (recv) holds, which are given ctx (arg0)"
   - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).MarshalLog
     flows: [{from: recv, to: result}]
     origin: human
     rationale: "the exporter, the interval and the timeout that the reader (recv) holds"
   - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).Shutdown
-    flows: [{from: recv, to: result0}]
+    flows: [{from: arg0, to: result0}, {from: recv, to: result0}]
     origin: human
-    rationale: "the errors of the exporter and of the producers that the reader (recv) holds"
+    rationale: "the errors of the exporter and of the producers that the reader (recv) holds, which are given ctx (arg0)"
   - symbol: (*go.opentelemetry.io/otel/sdk/metric/exemplar.FixedSizeReservoir).Collect
     flows: [{from: recv, to: arg0}]
     origin: human
@@ -2095,6 +2095,7 @@ propagators:
     pure: true
     origin: human
     rationale: "a provider that holds only the size and the bounds of the aggregation"
+  # The options that take a function are opaque: nothing gives the function back, and the SDK calls it (calls).
   - symbol: go.opentelemetry.io/otel/sdk/metric.WithAggregationSelector
     pure: true
     calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}], mode: defer}]
