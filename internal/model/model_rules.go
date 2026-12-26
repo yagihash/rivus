@@ -158,8 +158,6 @@ type Rules struct {
 	readUnmodeled bool
 	// leftOut: see NoteLeftOut.
 	leftOut map[string]string
-	// everything are the package variables that a rule of some set says hold everything (AddSets keeps them for the sets that come later).
-	everything map[string]bool
 	// majorsDone: ExpandMajors has been run (a second run would add the rows again).
 	majorsDone bool
 }
@@ -202,17 +200,17 @@ func Merge(sets ...*RuleSet) *Rules {
 		Roles:          map[string]RoleRow{},
 
 		GlobalsHoldNothing: map[string]bool{},
-		everything:         map[string]bool{},
 	}
-	r.AddSets(sets...)
+	r.addSets(sets...)
 	return r
 }
 
-// AddSets indexes more rule sets into r, as if they had been given to Merge with the others. It is for the sets that are known only
-// after the code is read (the packs): call it before Expand, ExpandMajors and Canonicalize, which work on what is indexed.
-func (r *Rules) AddSets(sets ...*RuleSet) {
+// addSets indexes the rule sets into the empty r, for Merge. Rules are not added to later: which rows win can depend on all the
+// sets, so who learns of more sets merges all of them again.
+func (r *Rules) addSets(sets ...*RuleSet) {
 	r.Sets = append(r.Sets, sets...)
-	everything := r.everything
+	// the package variables that a rule of some set says hold everything
+	everything := map[string]bool{}
 	for _, rs := range sets {
 		for _, g := range rs.Globals {
 			if g.Holds == HoldsNothing {
