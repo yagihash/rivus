@@ -14,8 +14,8 @@ import (
 
 // RuleSet is one layered file as the rule set that the analysis reads: model.Merge and what follows it take
 // it as they take a rule file. Of a rule file it has only the sinks of the functions that rules name and no row is about
-// (namedSinks). Of a model file it has the rows whose base row is in the file, with what the extend rows of any file add
-// to them, so the files that are chosen can be turned one at a time.
+// (namedSinks). Of a model file it has what the file's own rows in use say, with what the extend rows of any file add to
+// them (shareOf), so the files that are chosen can be turned one at a time.
 //
 // Where values come from, how they move, what checks them, which bodies are read, what the file was compared with, its
 // facts (lower_facts.go) and the uses that a rule of the layered files is about (lower_sinks.go; UnruledUses has the
@@ -39,8 +39,11 @@ func (l *Layered) RuleSet(file FileID) (*model.RuleSet, error) {
 		lw.rs.Name, bundled = m.Name, m.Bundled
 		lw.rs.SelfFirst = m.Language == "rust"
 		for _, row := range l.Rows {
-			if row.Language == m.Language && row.Parts[0].File == file {
-				lw.row(row)
+			if row.Language != m.Language {
+				continue
+			}
+			if s, ok := shareOf(row, file); ok {
+				lw.row(s)
 			}
 		}
 		if m.ReadImpls {
@@ -159,7 +162,8 @@ func gather[T any](parts []RowPart, of func(Effects) []T) []said[T] {
 	return out
 }
 
-func (lw *lowering) row(row *Row) {
+func (lw *lowering) row(s share) {
+	row := &s.Row
 	var none *RowPart
 	for i, p := range row.Parts {
 		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "ValueFromNone", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
@@ -186,7 +190,7 @@ func (lw *lowering) row(row *Row) {
 		lw.markerSources(row)
 		return
 	}
-	lw.sinks(row)
+	lw.sinks(row, s.named)
 	if row.Kind == RowType {
 		lw.typeSources(row)
 		return
