@@ -101,15 +101,22 @@ func dump(u userConversion) string {
 	return b.String()
 }
 
-// same compares the rule bundle of the bundled files and the kept rows of a user's file with the one of their
-// conversions.
-func (b bench) same(t *testing.T, path string, u userConversion) {
+// same compares the rule bundle of the bundled files and the kept rows of a user's files with the one of their
+// conversions, all read together.
+func (b bench) same(t *testing.T, path string, converted ...userConversion) {
 	t.Helper()
-	// A model file of Rust counts self as arg0 in every row. A rule file without self_first means the same by a
-	// position, but on a call through a trait, and the names do not tell a method of a trait from one of a type.
-	kept := *u.kept
-	kept.SelfFirst = languageOf(u.kept) == model.LangRust
-	want := merged(t, takingOwn(append(slices.Clone(b.old), &kept), u))
+	u := userConversion{renamed: map[string]string{}}
+	old := slices.Clone(b.old)
+	for _, one := range converted {
+		u.files = append(u.files, one.files...)
+		maps.Copy(u.renamed, one.renamed)
+		// A model file of Rust counts self as arg0 in every row. A rule file without self_first means the same by a
+		// position, but on a call through a trait, and the names do not tell a method of a trait from one of a type.
+		kept := *one.kept
+		kept.SelfFirst = languageOf(one.kept) == model.LangRust
+		old = append(old, &kept)
+	}
+	want := merged(t, takingOwn(old, u))
 	read := b.read(t, u)
 	got := merged(t, read)
 	// which functions count self as arg0, on the map and on each row: a model file of Rust says it of every row, and the
