@@ -9,16 +9,19 @@ import (
 
 // dropRepeatedParts drops a part that goes further down than another part of the list (Lo/Eq when Lo is there, Lo/Lo)
 // when the whole parameter is there, all three keep the shape, with the same operations (mods), the whole is under no
-// condition or under the same ones, and the whole or a shorter part, under no condition or under the same ones, reads all
-// that the part reads (readingBelow): a part that reads more than all of them (the named parts, or a character) stays. A
-// recursion that returns what it returns for a child makes parts anew each round, every child below every other, and
-// with three children or more they pass maxOutElems: widen would then take the shape of the whole away, and every field
-// of the argument would reach every field of the output. So the parts that are read already go, and what is below a longer
-// part is then only where the whole and the shorter part put it: a flow from there to another place of the output is
-// missed. Those that stay may still pass maxOutElems, and widen merges them (more flows than there are, never fewer).
-// A part with a step of its own (Eq/Hi when Eq is not there) stays, as do parts below a step that holds a captured value,
-// and parts without a shape. dropRepeats says when they are dropped; a join also drops every part under a flat whole.
-// Which parts the code wrote itself is not told apart from those the recursion made.
+// condition or under the same ones, and an element that is above the part, under no condition or under the same ones, reads
+// all that the part reads (readingToo): a part that reads more than all of them (the named parts, a character, or a source
+// whose type is forgotten: Elem.whole) stays. "Goes further down" and "shorter" count the steps without the dereferences
+// (fieldSteps), so that a recursion through pointers is seen to repeat a step; what takes the part is one whose path, with
+// its dereferences, is a prefix of the part's, as only that reads the part's cells (/*/L says that L repeats in /L/L, and
+// does not read it). A recursion that returns what it returns for a child makes parts anew each round, every child below
+// every other, and with three children or more they pass maxOutElems: widen would then take the shape of the whole away,
+// and every field of the argument would reach every field of the output. So the parts that are read already go, and what is
+// below a longer part is then only where the element that takes it puts it: a flow from there to another place of the
+// output is missed. Those that stay may still pass maxOutElems, and widen merges them (more flows than there are, never
+// fewer). A part with a step of its own (Eq/Hi when Eq is not there) stays, as do parts below a step that holds a captured
+// value, and parts without a shape. dropRepeats says when they are dropped; a join also drops every part under a flat
+// whole. Which parts the code wrote itself is not told apart from those the recursion made.
 func dropRepeatedParts(list []OutElem) []OutElem {
 	type key struct {
 		param  int32
@@ -51,7 +54,6 @@ func dropRepeatedParts(list []OutElem) []OutElem {
 		oe := list[p.at]
 		whole, shorter, taker := false, false, -1
 		for n := range len(p.steps) {
-			below := "/" + strings.Join(p.steps[n:], "/") // of an element of n steps, without the dereferences
 			for _, i := range kept[key{oe.E.Param, oe.E.Mods(), strings.Join(p.steps[:n], "/")}] {
 				if dropped[i] {
 					continue
@@ -63,7 +65,7 @@ func dropRepeatedParts(list []OutElem) []OutElem {
 					continue
 				}
 				whole = whole || n == 0
-				if taker < 0 && readingBelow(w.E, oe.E, below) == w.E {
+				if taker < 0 && pathHasPrefix(oe.E.Path(), w.E.Path()) && readingToo(w.E, oe.E) == w.E {
 					taker = i
 				}
 			}
