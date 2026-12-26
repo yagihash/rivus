@@ -25,7 +25,6 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/irspill"
 	"github.com/yagihash/rivus/internal/model"
-	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/report"
@@ -100,9 +99,6 @@ type common struct {
 	packSummary *packs.Summary
 	// bundles are the rule sets of the reading under way (rulebundles.go).
 	bundles *ruleBundles
-	// layered says that rule files of the new format were layered into the rules. What they made is not kept here: the
-	// rule sets in a field of the options would be in every summary that rivus makes of itself.
-	layered bool
 	// declIgnored is how many declarations readDeclared left out (rebuildRules sets it).
 	declIgnored int
 	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
@@ -324,57 +320,50 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		}
 		users = append(users, file)
 	}
-	layered, err := c.layerUser(users)
+	excluded, err := excludedPacks(c.rulesExclude)
 	if err != nil {
 		return nil, err
 	}
-	c.layered = layered != nil
-	bundles := &ruleBundles{warned: map[string]bool{}}
-	if !c.noBuiltin {
-		var b []*model.RuleSet
-		if layered != nil {
-			b = layered.standard
-		} else if b, err = builtin.Load(); err != nil {
+	l := layerer{noBuiltin: c.noBuiltin, noBuiltinSS: c.noBuiltinSS, excluded: excluded}
+	// the packs that the flags name, which the user's files of the new format are layered with from the start
+	var named []string
+	if slices.ContainsFunc(users, userFile.newFormat) {
+		sel, err := c.selectPacks(nil, nil)
+		if err != nil {
 			return nil, err
 		}
-		if c.noBuiltinSS {
-			for i, rs := range b {
-				b[i] = rs.WithoutSourcesSinks()
-			}
+		for _, rs := range sel.Sets {
+			named = append(named, rs.Pack.Ref())
 		}
-		bundles.add(model.FromBuiltin, b...)
 	}
+	layered, err := l.layerUser(users, named)
+	if err != nil {
+		return nil, err
+	}
+	var packSets []*model.RuleSet
 	if withPacks {
-		packSets, err := c.loadPacks(nil, nil)
-		if err != nil {
+		if packSets, err = c.loadPacks(nil, nil); err != nil {
 			return nil, err
 		}
 		if layered != nil {
 			// these are the packs that the flags name, each of which was layered
-			for i, rs := range packSets {
-				packSets[i] = layered.packs[rs.Pack.Ref()]
-			}
+			packSets = layered.packSets(named)
 		}
-		bundles.add(model.FromPack, packSets...)
 	}
-	for _, u := range users {
-		if u.set == nil {
-			u.set = layered.users[u.path]
-		}
-		u.set.Project = u.project
-		from := model.FromUser
-		if u.project {
-			from = model.FromProject
-		}
-		bundles.add(from, u.set)
-	}
-	bundles.all = append(bundles.all, extra...) // made by their callers, From included
+	tail := slices.Clone(extra) // made by their callers, From included
 	flagSet, err := c.bodyReplacedSet()
 	if err != nil {
 		return nil, err
 	}
 	if flagSet != nil {
-		bundles.all = append(bundles.all, flagSet)
+		tail = append(tail, flagSet)
+	}
+	bundles, err := l.bundle(layered, packSets, users, tail)
+	if err != nil {
+		return nil, err
+	}
+	if layered != nil {
+		bundles.keepForLater(l, users, len(tail))
 	}
 	c.bundles = bundles
 	rules := &model.Rules{}
