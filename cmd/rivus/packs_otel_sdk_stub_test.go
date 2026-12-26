@@ -36,6 +36,7 @@ import (
 
 	"go.opentelemetry.io/otel/sdk/metric/exemplar"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+	"go.opentelemetry.io/otel/sdk/resource"
 )
 
 var _ exemplar.Filter
@@ -51,6 +52,24 @@ func (InstrumentKind) String() string { return "" }
 type Aggregation interface{ aggregation() }
 
 type Option interface{ option() }
+
+type Reader interface{ reader() }
+
+type View func()
+
+type Stream struct{ Name string }
+
+func NewView(Instrument, Stream) View { return nil }
+
+type MeterProvider struct{}
+
+func NewMeterProvider(...Option) *MeterProvider { return nil }
+
+func WithReader(Reader) Option { return nil }
+
+func WithResource(*resource.Resource) Option { return nil }
+
+func WithView(...View) Option { return nil }
 
 type ManualReaderOption interface{ manual() }
 
@@ -75,6 +94,8 @@ type ManualReader struct{}
 
 func NewManualReader(...ManualReaderOption) *ManualReader { return nil }
 
+func (*ManualReader) reader() {}
+
 func (*ManualReader) Collect(context.Context, *metricdata.ResourceMetrics) error { return nil }
 
 func (*ManualReader) MarshalLog() any { return nil }
@@ -84,6 +105,8 @@ func (*ManualReader) Shutdown(context.Context) error { return nil }
 type PeriodicReader struct{}
 
 func NewPeriodicReader(Exporter, ...PeriodicReaderOption) *PeriodicReader { return nil }
+
+func (*PeriodicReader) reader() {}
 
 func (*PeriodicReader) Collect(context.Context, *metricdata.ResourceMetrics) error { return nil }
 
@@ -183,7 +206,12 @@ func HistogramReservoirProvider([]float64) ReservoirProvider { return nil }
 `,
 		"vendor/" + otel + "/sdk/metric/metricdata/metricdata.go": `package metricdata
 
-type ResourceMetrics struct{ ScopeMetrics []string }
+import "go.opentelemetry.io/otel/sdk/resource"
+
+type ResourceMetrics struct {
+	Resource     *resource.Resource
+	ScopeMetrics []string
+}
 
 type Metrics struct{ Name string }
 
@@ -266,7 +294,9 @@ func (*Resource) String() string { return "" }
 `,
 		"vendor/" + otel + "/sdk/trace/trace.go": `package trace
 
-type SpanProcessor interface{ processor() }
+import "context"
+
+type SpanProcessor interface{ OnEnd(ReadOnlySpan) }
 
 type ReadOnlySpan interface{ Name() string }
 
@@ -276,6 +306,28 @@ type ReadWriteSpan interface {
 }
 
 type TracerProvider struct{}
+
+type TracerProviderOption interface{ option() }
+
+type SpanExporter interface {
+	ExportSpans(context.Context, []ReadOnlySpan) error
+}
+
+func NewTracerProvider(...TracerProviderOption) *TracerProvider { return nil }
+
+func WithSpanProcessor(SpanProcessor) TracerProviderOption { return nil }
+
+func WithSyncer(SpanExporter) TracerProviderOption { return nil }
+
+type Tracer struct{}
+
+type Span struct{}
+
+func (*TracerProvider) Tracer(string) Tracer { return Tracer{} }
+
+func (Tracer) Start(ctx context.Context, name string) (context.Context, Span) { return ctx, Span{} }
+
+func (Span) End() {}
 
 func (*TracerProvider) UnregisterSpanProcessor(SpanProcessor) {}
 `,

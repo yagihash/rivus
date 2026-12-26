@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/report"
 )
 
 // The names that the cases of the SDK's rows import, so that a case says only what its body uses.
@@ -39,13 +41,7 @@ func sdkSink(expr string) string { return strings.Replace(sdkPrint, "%s", expr, 
 // value holds a second sink that the same value reaches.
 func checkOtelSDK(t *testing.T, body string, want int, row string, args ...string) {
 	t.Helper()
-	var imports []string
-	for name, path := range otelSDKImports {
-		if strings.Contains(body, name) {
-			imports = append(imports, "\t"+path)
-		}
-	}
-	rep := analyzeAt(t, writeOtelSDKProject(t, otelMain(strings.Join(imports, "\n"), "\t\t"+body)), args...)
+	rep := analyzeOtelSDK(t, body, args...)
 	if got := len(rep.Findings); got != want {
 		t.Errorf("findings = %d, want %d", got, want)
 	}
@@ -56,10 +52,23 @@ func checkOtelSDK(t *testing.T, body string, want int, row string, args ...strin
 			t.Errorf("%s has no row of calls: the call is assumed", u.Symbol)
 		}
 	}
+}
+
+// analyzeOtelSDK analyses a program with this body over the stubs of the SDK.
+func analyzeOtelSDK(t *testing.T, body string, args ...string) *report.Report {
+	t.Helper()
+	var imports []string
+	for name, path := range otelSDKImports {
+		if strings.Contains(body, name) {
+			imports = append(imports, "\t"+path)
+		}
+	}
+	rep := analyzeAt(t, writeOtelSDKProject(t, otelMain(strings.Join(imports, "\n"), "\t\t"+body)), args...)
 	// A program that does not type-check is not analysed, and would pass a case that expects no finding.
 	if rep.Summary.Unread != nil {
 		t.Errorf("the program was not read whole: %+v", *rep.Summary.Unread)
 	}
+	return rep
 }
 
 func TestOtelSDKRows(t *testing.T) {
@@ -77,23 +86,12 @@ func TestOtelSDKRows(t *testing.T) {
 		}{row, body, want, args})
 	}
 
-	// The readers give back what their producers and exporter hold.
-	manual := sdkProducer + "rd := sdkmetric.NewManualReader(sdkmetric.WithProducer(p))\n\t\tvar rm metricdata.ResourceMetrics\n\t\terr := rd.Collect(context.Background(), &rm)\n\t\t"
-	add(".ManualReader).Collect", 2, manual+sdkSink("rm.ScopeMetrics")+sdkSink("err"))
-	add(".ManualReader).MarshalLog", 1, manual+sdkSink("err")+sdkSink("rd.MarshalLog()"))
-	add(".ManualReader).Shutdown", 1, manual+sdkSink("err")+sdkSink("rd.Shutdown(context.Background())"))
-	periodic := sdkProducer + "rd := sdkmetric.NewPeriodicReader(nil, sdkmetric.WithProducer(p))\n\t\tvar rm metricdata.ResourceMetrics\n\t\terr := rd.Collect(context.Background(), &rm)\n\t\t"
-	add(".PeriodicReader).Collect", 2, periodic+sdkSink("rm.ScopeMetrics")+sdkSink("err"))
+	// The readers hold their producers and exporter.
+	manual := sdkProducer + "rd := sdkmetric.NewManualReader(sdkmetric.WithProducer(p))\n\t\t" + sdkSink("rd")
+	add(".ManualReader).MarshalLog", 1, manual+sdkSink("rd.MarshalLog()"))
+	add(".ManualReader).Shutdown", 1, manual+sdkSink("rd.Shutdown(context.Background())"))
 	exported := sdkExporter + "rd := sdkmetric.NewPeriodicReader(e)\n\t\t"
-	add(".PeriodicReader).ForceFlush", 1, exported+sdkSink("rd.ForceFlush(context.Background())"))
 	add(".PeriodicReader).MarshalLog", 1, exported+sdkSink("rd.MarshalLog()"))
-	add(".PeriodicReader).Shutdown", 1, exported+sdkSink("rd.Shutdown(context.Background())"))
-	// The producers and the exporter are given ctx, so their errors and metrics can hold what it holds.
-	collected := "var rm metricdata.ResourceMetrics\n\t\terr := rd.Collect(ctx, &rm)\n\t\t" + sdkSink("rm.ScopeMetrics") + sdkSink("err")
-	add(".ManualReader).Collect", 2, sdkContext+"rd := sdkmetric.NewManualReader()\n\t\t"+collected)
-	add(".PeriodicReader).Collect", 2, sdkContext+"rd := sdkmetric.NewPeriodicReader(nil)\n\t\t"+collected)
-	add(".PeriodicReader).ForceFlush", 1, sdkContext+"rd := sdkmetric.NewPeriodicReader(nil)\n\t\t"+sdkSink("rd.ForceFlush(ctx)"))
-	add(".PeriodicReader).Shutdown", 1, sdkContext+"rd := sdkmetric.NewPeriodicReader(nil)\n\t\t"+sdkSink("rd.Shutdown(ctx)"))
 	for _, option := range []string{"WithInterval", "WithTimeout"} {
 		body := sdkNumber + "rd := sdkmetric.NewPeriodicReader(nil, sdkmetric." + option + "(time.Duration(n)))\n\t\t" + sdkSink("rd.MarshalLog()")
 		add("metric."+option, 1, body, numeric)
@@ -107,16 +105,15 @@ func TestOtelSDKRows(t *testing.T) {
 		}
 		var (
 			offer = func(ctx, at, value, attrs string) string {
-				return build + "rs.Offer(" + ctx + ", " + at + ", " + value + ", " + attrs + ")\n\t\tvar dest []exemplar.Exemplar\n\t\trs.Collect(&dest)\n\t\t"
+				return build + "rs.Offer(" + ctx + ", " + at + ", " + value + ", " + attrs + ")\n\t\t"
 			}
 			attrs = "[]attribute.KeyValue{attribute.String(\"k\", q)}"
 		)
 		row := "." + kind + "Reservoir)."
-		add(row+"Offer", 1, offer("context.Background()", "time.Time{}", "exemplar.Value{}", attrs)+sdkSink("dest[0].Value"))
-		add(row+"Offer", 1, sdkContext+offer("ctx", "time.Time{}", "exemplar.Value{}", "nil")+"exec.Command(string(dest[0].TraceID)).Run()")
-		add(row+"Offer", 1, "at := time.Time{}.In(time.FixedZone(q, 0))\n\t\t"+offer("context.Background()", "at", "exemplar.Value{}", "nil")+sdkSink("dest"))
-		add(row+"Offer", 1, sdkNumber+offer("context.Background()", "time.Time{}", "exemplar.NewValue(int64(n))", "nil")+sdkSink("dest"), numeric)
-		add(row+"Collect", 1, offer("context.Background()", "time.Time{}", "exemplar.Value{}", attrs)+sdkSink("dest"))
+		add(row+"Offer", 1, offer("context.Background()", "time.Time{}", "exemplar.Value{}", attrs)+sdkSink("rs"))
+		add(row+"Offer", 1, sdkContext+offer("ctx", "time.Time{}", "exemplar.Value{}", "nil")+sdkSink("rs"))
+		add(row+"Offer", 1, "at := time.Time{}.In(time.FixedZone(q, 0))\n\t\t"+offer("context.Background()", "at", "exemplar.Value{}", "nil")+sdkSink("rs"))
+		add(row+"Offer", 1, sdkNumber+offer("context.Background()", "time.Time{}", "exemplar.NewValue(int64(n))", "nil")+sdkSink("rs"), numeric)
 	}
 
 	add(".Extrema[N]).MarshalJSON", 1, sdkNumber+"x := metricdata.NewExtrema(int64(n))\n\t\tb, _ := x.MarshalJSON()\n\t\texec.Command(string(b)).Run()", numeric)
@@ -143,21 +140,18 @@ func TestOtelSDKRows(t *testing.T) {
 	// The span processors and exporters of tracetest keep the spans.
 	add(".TracerProvider).UnregisterSpanProcessor", 1, sdkSpan+"tp := &sdktrace.TracerProvider{}\n\t\tp := struct {\n\t\t\tsdktrace.SpanProcessor\n\t\t\tv string\n\t\t}{v: q}\n\t\ttp.UnregisterSpanProcessor(p)\n\t\t"+sdkSink("p")+sdkSink("tp"))
 	memory := sdkSpan + "x := &tracetest.InMemoryExporter{}\n\t\terr := x.ExportSpans(context.Background(), ss)\n\t\t_ = err\n\t\t"
-	add(".InMemoryExporter).ExportSpans", 1, memory+sdkSink("x.GetSpans()")+sdkSink("err"))
-	add(".InMemoryExporter).GetSpans", 1, memory+sdkSink("x.GetSpans()"))
-	add(".InMemoryExporter).Reset", 1, memory+"x.Reset()\n\t\t"+sdkSink("x.GetSpans()"))
-	add(".InMemoryExporter).Shutdown", 1, memory+sdkSink("x.Shutdown(context.Background())")+sdkSink("x.GetSpans()"))
+	add(".InMemoryExporter).ExportSpans", 1, memory+sdkSink("x")+sdkSink("err"))
+	add(".InMemoryExporter).Reset", 1, memory+"x.Reset()\n\t\t"+sdkSink("x"))
+	add(".InMemoryExporter).Shutdown", 1, memory+sdkSink("x.Shutdown(context.Background())")+sdkSink("x"))
 	add(".NoopExporter).ExportSpans", 1, sdkSpan+"x := &tracetest.NoopExporter{}\n\t\t"+sdkSink("x.ExportSpans(context.Background(), ss)")+sdkSink("ss"))
 	add(".NoopExporter).Shutdown", 1, sdkSpan+"x := &tracetest.NoopExporter{}\n\t\tx.ExportSpans(context.Background(), ss)\n\t\t"+sdkSink("x.Shutdown(context.Background())")+sdkSink("ss"))
 	started := sdkSpan + "x := &tracetest.SpanRecorder{}\n\t\tx.OnStart(context.Background(), s)\n\t\t"
-	add(".SpanRecorder).OnStart", 1, started+sdkSink("x.Started()"))
-	add(".SpanRecorder).Started", 1, started+sdkSink("x.Started()"))
+	add(".SpanRecorder).OnStart", 1, started+sdkSink("x"))
 	ended := sdkSpan + "x := &tracetest.SpanRecorder{}\n\t\tx.OnEnd(s)\n\t\t"
-	add(".SpanRecorder).OnEnd", 1, ended+sdkSink("x.Ended()"))
-	add(".SpanRecorder).Ended", 1, ended+sdkSink("x.Ended()"))
-	add(".SpanRecorder).ForceFlush", 1, started+sdkSink("x.ForceFlush(context.Background())")+sdkSink("x.Started()"))
-	add(".SpanRecorder).Shutdown", 1, started+sdkSink("x.Shutdown(context.Background())")+sdkSink("x.Started()"))
-	add(".SpanRecorder).Reset", 1, started+"x.Reset()\n\t\t"+sdkSink("x.Started()"))
+	add(".SpanRecorder).OnEnd", 1, ended+sdkSink("x"))
+	add(".SpanRecorder).ForceFlush", 1, started+sdkSink("x.ForceFlush(context.Background())")+sdkSink("x"))
+	add(".SpanRecorder).Shutdown", 1, started+sdkSink("x.Shutdown(context.Background())")+sdkSink("x"))
+	add(".SpanRecorder).Reset", 1, started+"x.Reset()\n\t\t"+sdkSink("x"))
 	add(".SpanStub).Snapshot", 1, "s := tracetest.SpanStub{Name: q}\n\t\t"+sdkSink("s.Snapshot()"))
 	add(".SpanStubs).Snapshots", 1, "s := tracetest.SpanStubs{{Name: q}}\n\t\t"+sdkSink("s.Snapshots()"))
 
@@ -218,6 +212,52 @@ func TestOtelSDKRows(t *testing.T) {
 		t.Run(c.row+" "+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()
 			checkOtelSDK(t, c.body, c.want, c.row, c.args...)
+		})
+	}
+}
+
+// What a provider is given comes back from the reader, the reservoir, the recorder or the exporter registered with it, and
+// no row carries it there: the function that reads it back has to keep the note of the guess.
+func TestOtelSDKReadBackIsNoted(t *testing.T) {
+	const (
+		resourced = "sdkmetric.WithResource(resource.NewWithAttributes(q))"
+		viewed    = "sdkmetric.WithView(sdkmetric.NewView(sdkmetric.Instrument{}, sdkmetric.Stream{Name: q}))"
+		collect   = "var rm metricdata.ResourceMetrics\n\t\t_ = rd.Collect(context.Background(), &rm)\n\t\t"
+		traced    = "_, sp := tp.Tracer(\"t\").Start(context.Background(), q)\n\t\tsp.End()\n\t\t"
+	)
+	manual := func(option string) string {
+		return "rd := sdkmetric.NewManualReader()\n\t\t_ = sdkmetric.NewMeterProvider(sdkmetric.WithReader(rd), " + option + ")\n\t\t"
+	}
+	periodic := "rd := sdkmetric.NewPeriodicReader(nil)\n\t\t_ = sdkmetric.NewMeterProvider(sdkmetric.WithReader(rd), " + resourced + ")\n\t\t"
+	reservoir := func(build string) string {
+		return "rs := exemplar." + build + "\n\t\t" + manual(viewed) + "var dest []exemplar.Exemplar\n\t\trs.Collect(&dest)\n\t\t" + sdkSink("dest")
+	}
+	recorder := "x := &tracetest.SpanRecorder{}\n\t\ttp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(x))\n\t\t" + traced
+	memory := "x := &tracetest.InMemoryExporter{}\n\t\ttp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(x))\n\t\t" + traced
+
+	schema := collect + "exec.Command(rm.Resource.SchemaURL()).Run()"
+	for _, c := range []struct{ row, body string }{
+		{".ManualReader).Collect", manual(resourced) + schema},
+		{".ManualReader).Collect", manual(viewed) + collect + sdkSink("rm.ScopeMetrics")},
+		{".PeriodicReader).Collect", periodic + schema},
+		{".PeriodicReader).ForceFlush", periodic + sdkSink("rd.ForceFlush(context.Background())")},
+		{".PeriodicReader).Shutdown", periodic + sdkSink("rd.Shutdown(context.Background())")},
+		{".FixedSizeReservoir).Collect", reservoir("NewFixedSizeReservoir(1)")},
+		{".HistogramReservoir).Collect", reservoir("NewHistogramReservoir(nil)")},
+		{".SpanRecorder).Ended", recorder + sdkSink("x.Ended()")},
+		{".SpanRecorder).Started", recorder + sdkSink("x.Started()")},
+		{".InMemoryExporter).GetSpans", memory + sdkSink("x.GetSpans()")},
+	} {
+		t.Run(c.row, func(t *testing.T) {
+			t.Parallel()
+			rep := analyzeOtelSDK(t, c.body)
+			noted := false
+			for _, u := range rep.Uncertainties {
+				noted = noted || u.Kind == "unmodeled_library_call" && strings.HasSuffix(u.Symbol, c.row)
+			}
+			if !noted {
+				t.Errorf("no note at %s, where what the provider is given is lost", c.row)
+			}
 		})
 	}
 }

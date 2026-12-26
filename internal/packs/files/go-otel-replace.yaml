@@ -1623,31 +1623,31 @@ propagators:
   - symbol: go.opentelemetry.io/otel/sdk/trace.NewTracerProvider
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that"
   - symbol: go.opentelemetry.io/otel/sdk/trace.NewBatchSpanProcessor
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that"
   - symbol: go.opentelemetry.io/otel/sdk/trace.NewSimpleSpanProcessor
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that"
   - symbol: go.opentelemetry.io/otel/sdk/trace.WithSyncer
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that"
   - symbol: go.opentelemetry.io/otel/sdk/trace.WithBatcher
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that"
   - symbol: go.opentelemetry.io/otel/sdk/trace.WithSpanProcessor
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that"
   - symbol: go.opentelemetry.io/otel/sdk/trace.WithResource
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that"
   - symbol: go.opentelemetry.io/otel/sdk/trace.WithIDGenerator
     pure: true
     origin: human
@@ -1724,11 +1724,11 @@ propagators:
     pure: true
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
-  # The provider keeps the processor and has no method that gives it back.
+  # The provider keeps the processor and has no method that gives it back; the spans reach the processor.
   - symbol: (*go.opentelemetry.io/otel/sdk/trace.TracerProvider).RegisterSpanProcessor
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that"
   - symbol: (*go.opentelemetry.io/otel/sdk/trace.TracerProvider).Shutdown
     pure: true
     origin: human
@@ -1745,12 +1745,13 @@ propagators:
     pure: true
     origin: human
     rationale: "the errors of the exporters"
-  # The provider gives back nothing of its options: NewMeterProvider, WithReader, WithResource and WithView are pure. The errors of
-  # Shutdown and ForceFlush of the providers are those of the exporters and processors that the set-up made, and are not carried.
+  # The resource, the views and the recorded measurements come back through Collect of a registered reader; these rows do
+  # not carry them. The errors of Shutdown and ForceFlush of the providers are those of the exporters and processors that the
+  # set-up made, and are not carried either.
   - symbol: go.opentelemetry.io/otel/sdk/metric.NewMeterProvider
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: what it is given comes back through Collect of the registered reader, and this row does not carry it"
   - symbol: go.opentelemetry.io/otel/sdk/metric.NewPeriodicReader
     flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
@@ -1762,20 +1763,20 @@ propagators:
   - symbol: go.opentelemetry.io/otel/sdk/metric.WithReader
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: what it is given comes back through Collect of the registered reader, and this row does not carry it"
   - symbol: go.opentelemetry.io/otel/sdk/metric.WithResource
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: what it is given comes back through Collect of the registered reader, and this row does not carry it"
   - symbol: go.opentelemetry.io/otel/sdk/metric.WithView
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: what it is given comes back through Collect of the registered reader, and this row does not carry it"
   # The View that NewView returns is for the SDK to call; a program that calls it itself gets nothing from this row.
   - symbol: go.opentelemetry.io/otel/sdk/metric.NewView
     pure: true
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "configuration of the SDK: what it is given comes back through Collect of the registered reader, and this row does not carry it"
   - symbol: go.opentelemetry.io/otel/sdk/metric.WithInterval
     pure: true
     numeric_flows: [{from: arg0, to: result}]
@@ -1866,10 +1867,10 @@ propagators:
     pure: true
     origin: human
     rationale: "attributes of the process, for the set-up of the SDK"
-  - symbol: (*go.opentelemetry.io/otel/sdk/metric.ManualReader).Collect
-    flows: [{from: arg0, to: arg1}, {from: arg0, to: result0}, {from: recv, to: arg1}, {from: recv, to: result0}]
-    origin: human
-    rationale: "rm (arg1) gets the metrics of the external producers that the reader (recv) holds and their errors are returned; the producers are given ctx (arg0)"
+  # What a provider is given (the resource, the views, what is recorded, the spans) reaches the readers, the reservoirs and
+  # the span processors and exporters that are registered with it, and a row cannot say so. The functions that give it back or
+  # hand it to the program's exporter have no row, so that the note of the guess stays: Collect of the readers and of the
+  # reservoirs, ForceFlush and Shutdown of PeriodicReader, GetSpans of InMemoryExporter, Ended and Started of SpanRecorder.
   - symbol: (*go.opentelemetry.io/otel/sdk/metric.ManualReader).MarshalLog
     pure: true
     origin: human
@@ -1878,34 +1879,14 @@ propagators:
     pure: true
     origin: human
     rationale: "ErrReaderShutdown or nil"
-  - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).Collect
-    flows: [{from: arg0, to: arg1}, {from: arg0, to: result0}, {from: recv, to: arg1}, {from: recv, to: result0}]
-    origin: human
-    rationale: "rm (arg1) gets the metrics of the external producers that the reader (recv) holds and their errors are returned; the producers are given ctx (arg0)"
-  - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).ForceFlush
-    flows: [{from: arg0, to: result0}, {from: recv, to: result0}]
-    origin: human
-    rationale: "the errors of the exporter and of the producers that the reader (recv) holds, which are given ctx (arg0)"
   - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).MarshalLog
     flows: [{from: recv, to: result}]
     origin: human
     rationale: "the exporter, the interval and the timeout that the reader (recv) holds"
-  - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).Shutdown
-    flows: [{from: arg0, to: result0}, {from: recv, to: result0}]
-    origin: human
-    rationale: "the errors of the exporter and of the producers that the reader (recv) holds, which are given ctx (arg0)"
-  - symbol: (*go.opentelemetry.io/otel/sdk/metric/exemplar.FixedSizeReservoir).Collect
-    flows: [{from: recv, to: arg0}]
-    origin: human
-    rationale: "the measurements that the reservoir (recv) holds are written to dest (arg0)"
   - symbol: (*go.opentelemetry.io/otel/sdk/metric/exemplar.FixedSizeReservoir).Offer
     flows: [{from: arg0, to: recv}, {from: arg1, to: recv}, {from: arg2, to: recv}, {from: arg3, to: recv}]
     origin: human
     rationale: "the reservoir (recv) keeps the ids of the span of ctx (arg0), the time (arg1), the value (arg2) and the attributes (arg3)"
-  - symbol: (*go.opentelemetry.io/otel/sdk/metric/exemplar.HistogramReservoir).Collect
-    flows: [{from: recv, to: arg0}]
-    origin: human
-    rationale: "the measurements that the reservoir (recv) holds are written to dest (arg0)"
   - symbol: (*go.opentelemetry.io/otel/sdk/metric/exemplar.HistogramReservoir).Offer
     flows: [{from: arg0, to: recv}, {from: arg1, to: recv}, {from: arg2, to: recv}, {from: arg3, to: recv}]
     origin: human
@@ -1968,10 +1949,6 @@ propagators:
     flows: [{from: arg1, to: recv}]
     origin: human
     rationale: "the exporter (recv) keeps a copy of the spans (arg1)"
-  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).GetSpans
-    flows: [{from: recv, to: result}]
-    origin: human
-    rationale: "the spans that the exporter (recv) holds"
   - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).Reset
     pure: true
     origin: human
@@ -1988,10 +1965,6 @@ propagators:
     pure: true
     origin: human
     rationale: "the body returns nil, whatever it is given"
-  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Ended
-    flows: [{from: recv, to: result}]
-    origin: human
-    rationale: "the spans that the recorder (recv) holds"
   - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).ForceFlush
     pure: true
     origin: human
@@ -2012,10 +1985,6 @@ propagators:
     pure: true
     origin: human
     rationale: "the body returns nil, whatever it is given"
-  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Started
-    flows: [{from: recv, to: result}]
-    origin: human
-    rationale: "the spans that the recorder (recv) holds"
   - symbol: (go.opentelemetry.io/otel/sdk/metric.Instrument).IsEmpty
     pure: true
     origin: human
