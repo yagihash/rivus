@@ -43,6 +43,9 @@ func (l *Layered) RuleSet(file FileID) (*model.RuleSet, error) {
 				continue
 			}
 			if s, ok := shareOf(row, file); ok {
+				if s.shared {
+					lw.judge(row)
+				}
 				lw.row(s)
 			}
 		}
@@ -83,7 +86,11 @@ type lowering struct {
 
 // no records a key that the rule set cannot say, once.
 func (lw *lowering) no(at Ref, key, why string) {
-	e := Error{CodeNoCurrentForm, at.File.Name, at.Line, key + ": " + why, "take it out: the analysis cannot express it yet"}
+	lw.refuse(Error{CodeNoCurrentForm, at.File.Name, at.Line, key + ": " + why, "take it out: the analysis cannot express it yet"})
+}
+
+// refuse records an error once.
+func (lw *lowering) refuse(e Error) {
 	if !slices.ContainsFunc(lw.errs, func(have *Error) bool { return *have == e }) {
 		lw.errs = append(lw.errs, &e)
 	}
@@ -160,6 +167,17 @@ func gather[T any](parts []RowPart, of func(Effects) []T) []said[T] {
 		}
 	}
 	return out
+}
+
+// judge refuses what the parts of a row cannot say together. The analysis takes the sinks of a call, and the moves and
+// checks of a function, whatever files they come from, so a row that several files have is judged whole; its rules are
+// made of the shares.
+func (lw *lowering) judge(row *Row) {
+	whole := &lowering{l: lw.l, m: lw.m}
+	whole.row(share{Row: *row, named: true})
+	for _, e := range whole.errs {
+		lw.refuse(*e)
+	}
 }
 
 func (lw *lowering) row(s share) {

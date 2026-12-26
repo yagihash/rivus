@@ -188,3 +188,37 @@ func TestSharedRowCheckOnNumericMoveOfAnotherFile(t *testing.T) {
 		t.Errorf("error = %v", err)
 	}
 }
+
+// What the files of a shared function cannot say together is refused as what one file says is: the analysis takes the
+// sinks of a call together, and the moves and checks of a function, whatever file they come from.
+func TestSharedRowIsRefusedAsAWhole(t *testing.T) {
+	rules := sharedRules + "- rule: other\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: file.path}]}]\n"
+	const a, b = head, "model: a/c\nlanguage: go\n"
+	row := func(model, effects string) string { return model + "entries:\n- function: a.F\n  " + effects + "\n" }
+	for _, tc := range []struct{ name, a, b, user, want string }{
+		{name: "sources of two rules at one place", want: "take different sources at the same places",
+			a: row(a, "used_as: [{label: sql.statement, at: arg0}]"), b: row(b, "used_as: [{label: file.path, at: arg0}]")},
+		{name: "a user's rule at the place of the other file", want: "take different sources at the same places",
+			a: row(a, "used_as: [{label: sql.statement, at: arg1}]"), b: row(b, "used_as: [{label: file.path, at: arg0}]"),
+			user: "rules:\n- rule: mine\n  pairs: [{pair: input, value_from: [{label: file.content}], used_as: [{function: a.F, at: arg0}]}]\n"},
+		{name: "a condition in one file", want: "different conditions at two uses",
+			a: row(a, "used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: [string]}]}]"),
+			b: row(b, "used_as: [{label: sql.statement, at: arg1}]")},
+		{name: "a check and a numeric move", want: "cannot be put on a numeric flow",
+			a: row(a, "moves: [{from: arg0, to: result0}]\n  adds_check: [{label: html.escaped, at: result0}]"),
+			b: row(b, "moves: [{from: arg1, to: result1}]\n  numeric_moves: [{from: arg1, to: result0}]")},
+		{name: "a result and an argument", want: "cannot give values both at a result and at an argument",
+			a: row(a, "value_from: [{label: http.request, at: result0}]"), b: row(b, "value_from: [{label: http.request, at: arg0}]")},
+	} {
+		c := codeCase{"bundled-rules.yaml", rules, "bundled-a.yaml", tc.a, "bundled-b.yaml", tc.b}
+		if tc.user != "" {
+			c = append(c, "r.yaml", tc.user)
+		}
+		l := layered(t, c, Options{})
+		for _, file := range []string{"bundled-a.yaml", "bundled-b.yaml"} {
+			if _, err := l.RuleSet(c.id(file)); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("%s, %s: error = %v, want %q", tc.name, file, err, tc.want)
+			}
+		}
+	}
+}

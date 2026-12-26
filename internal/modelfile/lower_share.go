@@ -43,7 +43,8 @@ func says(e Effects) bool { return !reflect.ValueOf(e).IsZero() }
 // share is what the rules of one file are made of, of a row.
 type share struct {
 	Row
-	named bool // the sinks that rules name by the function are of this file
+	named  bool // the sinks that rules name by the function are of this file
+	shared bool // several files have the row, so this is not the whole of it
 }
 
 // shareOf is the share of the file in the row, or false where none of the rows in use is the file's. The file has its
@@ -70,7 +71,7 @@ func shareOf(row *Row, file FileID) (share, bool) {
 		return share{}, false
 	}
 	if len(files) == 1 {
-		return share{*row, true}, true
+		return share{Row: *row, named: true}, true
 	}
 	takers := func(k factKind) []FileID {
 		var out []FileID
@@ -84,7 +85,8 @@ func shareOf(row *Row, file FileID) (share, bool) {
 		}
 		return out
 	}
-	out := share{Row{ChangeTarget: row.ChangeTarget, Kind: row.Kind, Parts: own[file]}, takers(sinkFacts)[0] == file}
+	out := share{Row: Row{ChangeTarget: row.ChangeTarget, Kind: row.Kind, Parts: own[file]},
+		named: takers(sinkFacts)[0] == file, shared: true}
 	for _, p := range row.Parts {
 		if !p.Extend {
 			continue
@@ -96,7 +98,7 @@ func shareOf(row *Row, file FileID) (share, bool) {
 			}
 		}
 		taken.AddsCheck = slices.DeleteFunc(slices.Clone(taken.AddsCheck), func(c CheckUse) bool {
-			return !checkBelongs(row, c, file, takers(moveFacts))
+			return !checkBelongs(row, c, file)
 		})
 		if len(taken.AddsCheck) == 0 {
 			taken.AddsCheck = nil
@@ -123,21 +125,12 @@ func add(into *Effects, from Effects) {
 }
 
 // checkBelongs says whether a check that an `extend` adds goes to the file: a move of the row in the file, its own or an
-// added one, reaches the place; a numeric move counts, so that the file that has it refuses the check. A check that reaches no move of any file goes to the first one, which refuses it.
-func checkBelongs(row *Row, c CheckUse, file FileID, movers []FileID) bool {
-	reaches := func(f FileID) bool {
-		return slices.ContainsFunc(row.Parts, func(p RowPart) bool {
-			if !p.Extend && p.File != f {
-				return false
-			}
-			reached := func(to Position) bool { whole, part := covers(c.At, to); return whole || part }
-			return slices.ContainsFunc(p.Moves.Flows, func(fl Flow) bool { return reached(fl.To) }) ||
-				slices.ContainsFunc(p.NumericMoves, func(n NumericFlow) bool { return reached(n.To) }) ||
-				slices.ContainsFunc(p.Calls, func(call Call) bool { return call.ReturnTo != nil && reached(*call.ReturnTo) })
-		})
-	}
-	if !slices.Contains(movers, file) {
-		return false
-	}
-	return reaches(file) || file == movers[0] && !slices.ContainsFunc(movers, reaches)
+// added one, reaches the place. A check that reaches no move of any file is refused with the whole row (lowering.judge).
+func checkBelongs(row *Row, c CheckUse, file FileID) bool {
+	reached := func(to Position) bool { whole, part := covers(c.At, to); return whole || part }
+	return slices.ContainsFunc(row.Parts, func(p RowPart) bool {
+		return (p.Extend || p.File == file) &&
+			(slices.ContainsFunc(p.Moves.Flows, func(f Flow) bool { return reached(f.To) }) ||
+				slices.ContainsFunc(p.Calls, func(call Call) bool { return call.ReturnTo != nil && reached(*call.ReturnTo) }))
+	})
 }
