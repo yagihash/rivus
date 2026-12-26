@@ -13,8 +13,10 @@ html.EscapeString function sha256:1efceca34a9608e9 # xss: not claimed; a context
 html/template.HTMLEscapeString function sha256:2ff7f30b1c337cd3 # xss: the same as html.EscapeString
 html/template.JSEscapeString function sha256:28e0728020380aa6 # xss: not claimed; a note: it is for the inside of a JavaScript string only
 html/template.HTMLEscaper function sha256:c3aa320fc16880cf # xss: the same as html.EscapeString (HTMLEscapeString of the arguments printed)
+html/template.JSEscaper function sha256:b79941e4cd7f8c7e # xss: not claimed; the same as html/template.JSEscapeString (of the arguments printed)
 text/template.HTMLEscapeString function sha256:8f55415f4d0dfe5e # xss: the same as html.EscapeString
 text/template.HTMLEscaper function sha256:81b8f568e01f6c7a # xss: the same as html.EscapeString (HTMLEscapeString of the arguments printed)
+text/template.JSEscaper function sha256:27cd9dbbdeff057e # xss: the same as html/template.JSEscaper
 text/template.JSEscapeString function sha256:4c80f7b549cc5ebf # xss: the same as html/template.JSEscapeString
 dart:core#Uri.encodeComponent static sha256:412a8a52c6ed8333 # neutralises nothing: it keeps ' .. and $(), and where the value lands (host, path, query) decides, so no category is claimed
 dart:core#Uri.encodeQueryComponent static sha256:7cabf12b3f7679cb # neutralises nothing: same as encodeComponent
