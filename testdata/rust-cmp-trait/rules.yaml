@@ -1,0 +1,11 @@
+# Rules of the comparison fixture: the source and the sink are plain functions of the crate, so that what is looked at is
+# which operands of a comparison reach its result.
+ruleset: rivus/rust-cmp-trait@1
+
+sources:
+  - symbol: rust_cmp_trait::source
+    labels: [user_input]
+
+sinks:
+  - symbol: rust_cmp_trait::sink
+    category: test
