@@ -66,6 +66,7 @@ func positions(sinks []model.Sink) []model.Sink {
 	out := slices.Clone(sinks)
 	for i := range out {
 		out[i].Provenance = model.Provenance{}
+		out[i].UsersUse = false
 		if len(out[i].Args) == 0 {
 			out[i].Args = nil
 		}

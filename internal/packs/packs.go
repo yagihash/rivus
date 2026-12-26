@@ -19,6 +19,16 @@ import (
 type Pack struct {
 	profile profile
 	rules   *model.RuleSet
+	file    string
+}
+
+// File is the name of the model file of the pack.
+func (p *Pack) File() string { return p.file }
+
+// Named reports whether name, a value of a flag with or without `builtin:`, means the pack: by lang/name or by name.
+func (p *Pack) Named(name string) bool {
+	want := strings.TrimPrefix(name, Prefix)
+	return want == p.Ref() || want == p.profile.name
 }
 
 // Ref is how the pack is named in a flag after `builtin:`: lang/name.
@@ -87,7 +97,7 @@ func packsOf(names []string, ruleSet func(name string) (*model.RuleSet, error)) 
 		if rs.Pack == nil {
 			return nil, fmt.Errorf("a built-in pack is invalid: %s has no library", n)
 		}
-		pack := &Pack{profile: profileOf(rs), rules: rs}
+		pack := &Pack{profile: profileOf(rs), rules: rs, file: n}
 		if prev, dup := seen[pack.Ref()]; dup {
 			return nil, fmt.Errorf("a built-in pack is invalid: %s and %s are both the pack %s", prev, n, pack.Ref())
 		}

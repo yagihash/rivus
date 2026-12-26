@@ -64,6 +64,29 @@ func Load(files []File) (*Set, error) {
 // oldKeys are the top-level keys of the format that these files replace.
 var oldKeys = []string{"ruleset", "sources", "sinks", "sanitizers", "propagators", "globals", "config_reads", "runs", "roles", "adopt_rules", "replaces_bodies", "verified_versions"}
 
+// headerKeys are the other top-level keys that a file of the old format can start with. `rules` is one of the old format
+// too, and not here: a rule file of the new format starts with it, and an old file never does.
+var headerKeys = []string{"read_impls", "self_first", "pack", "origin", "body_replaced_packages", "body_replaced_types", "rejected", "deferred", "generator", "input", "decisions"}
+
+var firstLineKey = regexp.MustCompile(`(?m)^([a-z_]+):`)
+
+// OldFormat reports whether a file is of the format that these files replace, which its first top-level key alone says.
+// Every other file is to be read by Load, which says what is wrong with it.
+func OldFormat(data []byte) bool {
+	var doc yaml.Node
+	key := ""
+	switch err := yaml.NewDecoder(bytes.NewReader(data)).Decode(&doc); {
+	case err != nil:
+		// a broken file of the old format keeps the error that its reader gives
+		if m := firstLineKey.FindSubmatch(data); m != nil {
+			key = string(m[1])
+		}
+	case len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode && len(doc.Content[0].Content) > 0:
+		key = doc.Content[0].Content[0].Value
+	}
+	return slices.Contains(oldKeys, key) || slices.Contains(headerKeys, key)
+}
+
 func (r *reader) read(data []byte) (*Model, *RuleFile) {
 	doc, ok := r.document(data)
 	if !ok {

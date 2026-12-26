@@ -1,0 +1,177 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
+	"github.com/yagihash/rivus/internal/packs"
+)
+
+// userFile is a rule file of -rules or of the project.
+type userFile struct {
+	path    string
+	data    []byte
+	project bool
+	set     *model.RuleSet // of a file of the old format; nil for the new one, which is layered
+}
+
+// layeredRules are the rule sets that the user's files of the new format change: they are layered with what rivus ships,
+// so that they can add to it, take from it and replace it.
+type layeredRules struct {
+	standard []*model.RuleSet
+	packs    map[string]*model.RuleSet // by ref: the packs that the flags name
+	users    map[string]*model.RuleSet // by path
+}
+
+// layerUser layers the user's files of the new format with the standard files and the packs that the flags name (nil:
+// there is no such file). The error of a file of the project does not quote it.
+func (c *common) layerUser(files []userFile) (*layeredRules, error) {
+	files = slices.DeleteFunc(slices.Clone(files), func(f userFile) bool { return f.set != nil })
+	if len(files) == 0 {
+		return nil, nil
+	}
+	// what is wrong with the flags is not an error of a file, and is said as it is
+	all, err := loadShippedPacks()
+	if err != nil {
+		return nil, err
+	}
+	sel, err := c.selectPacks(nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.layer(files, all, sel)
+	if err == nil {
+		return out, nil
+	}
+	i := slices.IndexFunc(files, func(f userFile) bool { return f.project })
+	if i < 0 {
+		return nil, err
+	}
+	// an error that the other files have without the project's cannot quote one of those
+	others := slices.DeleteFunc(slices.Clone(files), func(f userFile) bool { return f.project })
+	if len(others) > 0 {
+		if _, err := c.layer(others, all, sel); err != nil {
+			return nil, err
+		}
+	}
+	// the file and the line of the first error in a file of the project, else its first file without a line
+	path, at := files[i].path, errors.New("") // no line
+	var errs modelfile.Errors
+	errors.As(err, &errs)
+	for _, e := range errs {
+		if slices.ContainsFunc(files, func(f userFile) bool { return f.project && f.path == e.File }) {
+			path, at = e.File, fmt.Errorf("line %d", e.Line)
+			break
+		}
+	}
+	return nil, projectRuleError(path, at)
+}
+
+func (c *common) layer(files []userFile, all []*packs.Pack, sel *packs.Selection) (*layeredRules, error) {
+	var o modelfile.Options
+	out := &layeredRules{packs: map[string]*model.RuleSet{}, users: map[string]*model.RuleSet{}}
+	var named []string // the files of the packs that the flags name
+	for _, p := range all {
+		switch {
+		case slices.ContainsFunc(sel.Sets, func(rs *model.RuleSet) bool { return rs.Pack.Ref() == p.Ref() }):
+			named = append(named, p.File())
+		case slices.ContainsFunc(c.rulesExclude, p.Named):
+			o.Excluded = append(o.Excluded, modelfile.FileID{Name: p.File(), Bundled: true})
+		default:
+			o.NotLoaded = append(o.NotLoaded, p.File())
+		}
+	}
+	if c.noBuiltin {
+		// the standard rule file stays in the layering: the packs that the flags name take their sinks from it
+		standard, err := builtin.StandardModels()
+		if err != nil {
+			return nil, err
+		}
+		o.Excluded = append(o.Excluded, standard...)
+	}
+	// The layering knows a file by a number, not by its path: what it makes is every rule set of the run, and with a path
+	// that a flag gave in it, the flag's value would be in all of them in rivus's own summaries. The numbers are in the
+	// order of the paths, which is the order the layering puts files in.
+	paths := make([]string, len(files))
+	for i, f := range files {
+		paths[i] = f.path
+	}
+	slices.Sort(paths)
+	paths = slices.Compact(paths)
+	number := func(path string) string {
+		i, _ := slices.BinarySearch(paths, path)
+		return fmt.Sprintf("#file%06d", i)
+	}
+	var input []modelfile.File
+	var pairs []string // each number, then its path
+	for _, f := range files {
+		input = append(input, modelfile.File{Name: number(f.path), Data: f.data})
+		pairs = append(pairs, number(f.path), f.path)
+	}
+	back := strings.NewReplacer(pairs...)
+	y, err := builtin.Layer(input, o)
+	if err != nil {
+		return nil, withPaths(err, back)
+	}
+	if !c.noBuiltin {
+		if out.standard, err = y.Load(); err != nil {
+			return nil, withPaths(err, back)
+		}
+	}
+	for _, name := range named {
+		rs, err := y.RuleSet(name)
+		if err != nil {
+			return nil, withPaths(err, back)
+		}
+		if c.noBuiltinSS {
+			rs = rs.WithoutSourcesSinks()
+		}
+		out.packs[rs.Pack.Ref()] = rs
+	}
+	for _, f := range files {
+		rs, err := y.UserRuleSet(number(f.path))
+		if err != nil {
+			return nil, withPaths(err, back)
+		}
+		restorePaths(rs, back)
+		if c.noBuiltinSS {
+			// the set holds what a shipped rule or row makes of the user's rows too; its name does not say "left out"
+			rs = rs.WithoutSourcesSinks()
+			rs.SourcesSinksLeftOut = false
+		}
+		out.users[f.path] = rs
+	}
+	return out, nil
+}
+
+// restorePaths puts the paths back where a user's set names its file: its origin, the name of a rule file, and the
+// reason of a declaration that gives none of its own.
+func restorePaths(rs *model.RuleSet, back *strings.Replacer) {
+	rs.Name, rs.Origin = back.Replace(rs.Name), back.Replace(rs.Origin)
+	for i := range rs.BodyReplaced {
+		rs.BodyReplaced[i].Reason = back.Replace(rs.BodyReplaced[i].Reason)
+	}
+	for i := range rs.BodyReplacedTypes {
+		rs.BodyReplacedTypes[i].Reason = back.Replace(rs.BodyReplacedTypes[i].Reason)
+	}
+}
+
+// withPaths puts the paths of the user's files back into an error of the layering.
+func withPaths(err error, back *strings.Replacer) error {
+	var errs modelfile.Errors
+	if !errors.As(err, &errs) {
+		return errors.New(back.Replace(err.Error()))
+	}
+	out := make(modelfile.Errors, len(errs))
+	for i, e := range errs {
+		c := *e
+		c.File, c.What = back.Replace(c.File), back.Replace(c.What)
+		out[i] = &c
+	}
+	return out
+}

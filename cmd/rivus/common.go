@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -25,6 +26,7 @@ import (
 	"github.com/yagihash/rivus/internal/irspill"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/sigcheck"
@@ -98,6 +100,9 @@ type common struct {
 	packSummary *packs.Summary
 	// bundles are the rule sets of the reading under way (rulebundles.go).
 	bundles *ruleBundles
+	// layered says that rule files of the new format were layered into the rules. What they made is not kept here: the
+	// rule sets in a field of the options would be in every summary that rivus makes of itself.
+	layered bool
 	// declIgnored is how many declarations readDeclared left out (rebuildRules sets it).
 	declIgnored int
 	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
@@ -259,26 +264,8 @@ func (c *common) loadRulesBeforeRead(extra ...*model.RuleSet) (*model.Rules, err
 }
 
 func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rules, error) {
-	bundles := &ruleBundles{warned: map[string]bool{}}
-	if !c.noBuiltin {
-		b, err := builtin.Load()
-		if err != nil {
-			return nil, err
-		}
-		if c.noBuiltinSS {
-			for i, rs := range b {
-				b[i] = rs.WithoutSourcesSinks()
-			}
-			fmt.Fprintln(os.Stderr, "rivus: the sources and the sinks of the built-in rules are not loaded (-no-builtin-sources-sinks); the other sections are")
-		}
-		bundles.add(model.FromBuiltin, b...)
-	}
-	if withPacks {
-		packSets, err := c.loadPacks(nil, nil)
-		if err != nil {
-			return nil, err
-		}
-		bundles.add(model.FromPack, packSets...)
+	if !c.noBuiltin && c.noBuiltinSS {
+		fmt.Fprintln(os.Stderr, "rivus: the sources and the sinks of the built-in rules are not loaded (-no-builtin-sources-sinks); the other sections are")
 	}
 	// The rules of the project: the sources, sinks and sanitizers of its own
 	// code, and the models of the libraries it uses that the built-in ones do
@@ -296,6 +283,7 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		}
 		paths = append(found, paths...)
 	}
+	var users []userFile
 	for _, path := range paths {
 		// A rule file that the analysed directory brings is not read through a link: it would be the file
 		// of another place (its content shows in the message of an error, and is read as rules).
@@ -321,8 +309,12 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		} else if f, err = os.Open(path); err != nil {
 			return nil, err
 		}
-		rs, err := model.Parse(f, path)
+		data, err := io.ReadAll(f)
 		f.Close()
+		file := userFile{path: path, data: data, project: project[path]}
+		if err == nil && modelfile.OldFormat(data) {
+			file.set, err = model.Parse(bytes.NewReader(data), path)
+		}
 		if err != nil {
 			if project[path] {
 				// Not the message of the decoder: it quotes keys and values of the file.
@@ -330,12 +322,51 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 			}
 			return nil, err
 		}
-		rs.Project = project[path]
+		users = append(users, file)
+	}
+	layered, err := c.layerUser(users)
+	if err != nil {
+		return nil, err
+	}
+	c.layered = layered != nil
+	bundles := &ruleBundles{warned: map[string]bool{}}
+	if !c.noBuiltin {
+		var b []*model.RuleSet
+		if layered != nil {
+			b = layered.standard
+		} else if b, err = builtin.Load(); err != nil {
+			return nil, err
+		}
+		if c.noBuiltinSS {
+			for i, rs := range b {
+				b[i] = rs.WithoutSourcesSinks()
+			}
+		}
+		bundles.add(model.FromBuiltin, b...)
+	}
+	if withPacks {
+		packSets, err := c.loadPacks(nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		if layered != nil {
+			// these are the packs that the flags name, each of which was layered
+			for i, rs := range packSets {
+				packSets[i] = layered.packs[rs.Pack.Ref()]
+			}
+		}
+		bundles.add(model.FromPack, packSets...)
+	}
+	for _, u := range users {
+		if u.set == nil {
+			u.set = layered.users[u.path]
+		}
+		u.set.Project = u.project
 		from := model.FromUser
-		if rs.Project {
+		if u.project {
 			from = model.FromProject
 		}
-		bundles.add(from, rs)
+		bundles.add(from, u.set)
 	}
 	bundles.all = append(bundles.all, extra...) // made by their callers, From included
 	flagSet, err := c.bodyReplacedSet()

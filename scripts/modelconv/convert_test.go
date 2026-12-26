@@ -201,7 +201,7 @@ func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 		}
 		p.Sinks = slices.Clone(p.Sinks)
 		for i := range p.Sinks {
-			p.Sinks[i].Provenance = model.Provenance{}
+			p.Sinks[i].Provenance, p.Sinks[i].UsersUse = model.Provenance{}, false
 		}
 		p.Sinks = joinedSinks(p.Sinks)
 		p.BodyReplaced = modelfile.Outermost(p.BodyReplaced)

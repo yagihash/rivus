@@ -294,8 +294,12 @@ func (lw *lowering) namedSinks(file FileID) {
 	}
 	uses := map[string][]ruledAt{}
 	for function, of := range lw.l.named {
-		if !rows[function] {
-			for _, u := range of {
+		if rows[function] {
+			continue
+		}
+		for _, u := range of {
+			// a bundled use of a function whose rows are out is about those rows; a user's asks for the sink
+			if !lw.l.outRows[function] || !u.part.File.Bundled {
 				uses[function] = append(uses[function], u.ruled())
 			}
 		}
@@ -384,6 +388,8 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 		}
 		s.Provenance, s.Symbol, s.Category, s.Accepts = lw.origin(x.from), function, id, all.labels
 		s.Origin = lw.origin(x.rule).Origin
+		// from is a user's where any use is
+		s.UsersUse = s.Origin == model.OriginBuiltin && !x.from.File.Bundled
 		x.when.set(&s)
 		out = append(out, madeSink{s, x.from})
 	}
