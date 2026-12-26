@@ -58,6 +58,8 @@ func TestSinkOriginOfAnExtendedRule(t *testing.T) {
 		{"a named use", "{to_pair: {input: {used_as: [{function: a.H, at: arg0}]}}}", map[string]string{"a.F": model.OriginBuiltin, "a.H": model.OriginHuman}},
 		{"a source", "{to_pair: {input: {value_from: [{label: file.content}]}}}", map[string]string{"a.F": model.OriginHuman}},
 		{"what is there already", "{to_pair: {input: {used_as: [{label: sql.statement}]}}}", map[string]string{"a.F": model.OriginBuiltin}},
+		{"a source that is taken already", "{to_pair: {input: {value_from: [{label: http.request}]}}}", map[string]string{"a.F": model.OriginBuiltin}},
+		{"the same exceptions", "{to_pair: {input: {value_from: {any_except: [file.content, file.content]}}}}", map[string]string{"a.F": model.OriginBuiltin}},
 	} {
 		files := codeCase{"bundled-rules.yaml", base, "r.yaml", "rules:\n- extend: sql\n  add: " + c.add + "\n", "bundled.yaml", row}
 		got := map[string]string{}
@@ -81,8 +83,8 @@ func TestSinkOriginOfAnExtendedRule(t *testing.T) {
 	}
 }
 
-// A bundled rule of the analysis that a user's `extend` of a bundled row adds to is the user's; one that it leaves alone
-// stays bundled.
+// A source, sanitizer or propagator that a user's `extend` of a bundled row adds to is the user's; one that it leaves
+// alone stays bundled. (A sink is of its rule file.)
 func TestOriginOfWhatAnExtendAdds(t *testing.T) {
 	const (
 		move    = "{from: arg0, to: result0}"
@@ -99,6 +101,8 @@ func TestOriginOfWhatAnExtendAdds(t *testing.T) {
 		{"a second label at one parameter", "function: a.F\n  value_from: [{label: http.request, as: parameter, at: arg0}]",
 			"{value_from: [{label: cli.argument, as: parameter, at: arg0}]}"},
 		{"a field", "field: a.T.F\n  value_from: [{label: http.request}]", "{value_from: [{label: cli.argument}]}"},
+		{"a marker", "marker: \"mustEmbed*\"\n  value_from: [{label: http.request, as: parameter, marker_call: \"x*\"}]",
+			"{value_from: [{label: file.content, as: parameter, marker_call: \"x*\"}]}"},
 		{"a callback", "function: a.F\n  callbacks: [{function_at: arg0, value_from: [{label: http.request, at: arg0}]}]",
 			"{callbacks: [{function_at: arg0, value_from: [{label: cli.argument, at: arg0}]}]}"},
 		{"a checked move", "function: a.F\n  moves: [" + move + ", {from: arg1, to: result1}]\n  adds_check: [{label: html.escaped, at: result0}]",
@@ -186,7 +190,8 @@ func TestProvenanceKeysAreRefused(t *testing.T) {
 				es, _ := err.(Errors)
 				found := false
 				for _, e := range es {
-					found = found || e.Code == CodeUnknownField && e.File == c.file && e.Line == line && strings.Contains(e.Fix, "`checked`")
+					found = found || e.Code == CodeUnknownField && e.File == c.file && e.Line == line && strings.HasPrefix(e.Fix, "take it out") &&
+						strings.Contains(e.Fix, "`checked`") == (side == "bundled" && c.file == modelFile)
 				}
 				if !found {
 					t.Errorf("%s %s, %s: %v, want an error at %s:%d", side, name, key, err, c.file, line)

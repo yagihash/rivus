@@ -653,8 +653,10 @@ func (q *LayeredPair) add(p Pair, by RowPart) {
 	if len(p.From.Labels)+len(p.From.AnyExcept) > 0 {
 		have := func(s Selection) bool { return canonical(s) == canonical(p.From) }
 		if !slices.ContainsFunc(q.From, have) {
+			if addsSources(q.From, p.From) {
+				q.sourced = preferUser(q.sourced, by)
+			}
 			q.From = append(q.From, p.From)
-			q.sourced = preferUser(q.sourced, by)
 		}
 	}
 	for _, u := range p.UsedAs {
@@ -698,4 +700,13 @@ func (l *Layered) sort() {
 	slices.SortFunc(l.Unused, func(a, b Unused) int {
 		return cmp.Or(byRef(a.Ref, b.Ref), byTarget(a.ChangeTarget, b.ChangeTarget), strings.Compare(a.Pair, b.Pair))
 	})
+}
+
+// addsSources says whether the selection takes what those of a pair do not: a label that none of them picks, or an
+// `any_except` of other names than theirs.
+func addsSources(have []Selection, s Selection) bool {
+	set := func(names []string) []string { return slices.Compact(slices.Sorted(slices.Values(names))) }
+	sameExcept := func(h Selection) bool { return slices.Equal(set(h.AnyExcept), set(s.AnyExcept)) }
+	return slices.ContainsFunc(s.Labels, func(label string) bool { return !picks(have, label) }) ||
+		len(s.AnyExcept) > 0 && !slices.ContainsFunc(have, sameExcept)
 }

@@ -166,14 +166,6 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 		lw.no(r.From[0], "value_from", fmt.Sprintf("rule %q, pair %q: ", r.ID, p.Name)+fmt.Sprintf(format, args...))
 		return accepted{}
 	}
-	matches := func(names []string, label string) bool {
-		return slices.ContainsFunc(names, func(n string) bool { return labelMatches(n, label) })
-	}
-	picks := func(label string) bool {
-		return slices.ContainsFunc(p.From, func(s Selection) bool {
-			return matches(s.Labels, label) || len(s.AnyExcept) > 0 && !matches(s.AnyExcept, label)
-		})
-	}
 	var named []string // by a selection
 	for _, s := range p.From {
 		named = append(named, s.Labels...)
@@ -193,7 +185,7 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 			if slices.ContainsFunc(named, func(n string) bool { return n != "*" && labelMatches(n, label.Name) }) {
 				return no("%s has no name in the analysis", label.Name)
 			}
-		case picks(label.Name):
+		case picks(p.From, label.Name):
 			picked[name] = label.Name
 		default:
 			missed[name] = label.Name
@@ -213,6 +205,16 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 		return accepted{ok: true}
 	}
 	return accepted{sortedSet(out), true}
+}
+
+// picks says whether one of the selections takes the source label.
+func picks(from []Selection, label string) bool {
+	matches := func(names []string) bool {
+		return slices.ContainsFunc(names, func(n string) bool { return labelMatches(n, label) })
+	}
+	return slices.ContainsFunc(from, func(s Selection) bool {
+		return matches(s.Labels) || len(s.AnyExcept) > 0 && !matches(s.AnyExcept)
+	})
 }
 
 // ruledAt is a use of a function that a pair of a rule is about.

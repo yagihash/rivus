@@ -508,7 +508,11 @@ func saysSomething(o *object) bool {
 func (r *reader) provenance(o *object) Provenance {
 	// Who wrote a row or a rule cannot be checked, so no key says it: the file that holds it does (lowering.origin).
 	for _, k := range []string{"origin", "decided_at", "model_version"} {
-		o.refuse(k, "take it out; if you checked it, say how in `checked`", "`%s` is not a key of this format", k)
+		fix := "take it out"
+		if r.bundled && r.language != "" { // only a bundled model file has `checked`
+			fix += "; if you checked it, say how in `checked`"
+		}
+		o.refuse(k, fix, "`%s` is not a key of this format", k)
 	}
 	return Provenance{Rationale: o.text("rationale"), Decision: o.text("decision")}
 }

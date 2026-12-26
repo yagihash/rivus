@@ -77,7 +77,8 @@ func fieldOf(v any, key string) any {
 }
 
 // provenance is what an entry says of where a rule comes from, and what of it a model file cannot say. A rule with any
-// of that is left out: a model file would say that it comes from somewhere else.
+// of that is left out: a model file would say that it comes from somewhere else. origin, decided_at and model_version
+// are not among it: they are dropped, since the file that holds a row says whose it is. Generated rows are left out.
 func provenance(p model.Provenance) (said map[string]any, unknown []string) {
 	said = map[string]any{}
 	for _, key := range setKeys(p) {

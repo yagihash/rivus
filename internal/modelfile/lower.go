@@ -263,14 +263,10 @@ func (lw *lowering) typeSources(row *Row) {
 func (lw *lowering) fieldSources(row *Row) {
 	var labels []string
 	var parts []RowPart
-	var first RowPart
 	for _, s := range gather(row.Parts, valueFrom) {
 		name := lw.sourceLabel(s)
 		if name == "" {
 			continue
-		}
-		if len(labels) == 0 {
-			first = s.part
 		}
 		labels = append(labels, name)
 		parts = append(parts, s.part)
@@ -280,9 +276,9 @@ func (lw *lowering) fieldSources(row *Row) {
 		if none < 0 {
 			return
 		}
-		first = row.Parts[none]
+		parts = row.Parts[none : none+1]
 	}
-	src := model.Source{Provenance: lw.origin(first), Kind: model.KindField, Field: row.Name,
+	src := model.Source{Provenance: lw.origin(parts[0]), Kind: model.KindField, Field: row.Name,
 		Labels: sortedSet(labels), BySpecificity: true}
 	lw.join(&src.Provenance, parts...)
 	lw.rs.Sources = append(lw.rs.Sources, src)
@@ -304,6 +300,7 @@ func (lw *lowering) markerSources(row *Row) {
 			byCall[s.v.MarkerCall] = src
 			rules = append(rules, src)
 		}
+		lw.join(&src.Provenance, s.part)
 		src.Labels = sortedSet(append(src.Labels, name))
 	}
 	for _, src := range rules {
