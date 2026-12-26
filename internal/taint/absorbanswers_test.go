@@ -11,8 +11,8 @@ import (
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-// An element that a summary loses (absorbWhole, dropRepeatedParts) must add nothing: what a caller reads with it must
-// be read with the elements that stay. The check reads both with expandParam itself, against cells that hold a source at
+// An element that a summary loses (absorbWhole, dropRepeatedParts, widen) must add nothing: what a caller reads with it
+// must be read with the elements that stay. The check reads both with expandParam itself, against cells that hold a source at
 // every path, so that no rule of what an element reads is written here a second time.
 
 // absorbAnswer is one source that a caller finds with an element of a summary.
@@ -137,6 +137,23 @@ func newAbsorbCheck(t *testing.T, cells []string) *absorbCheck {
 func (c *absorbCheck) list(list []OutElem) {
 	c.one("absorbWhole", list, absorbWhole(list))
 	c.one("dropRepeatedParts", list, dropRepeatedParts(list))
+	c.widened(list)
+}
+
+// widenPad are parts of another parameter, enough for widen to merge: they take nothing from the list beside them, as
+// what stands for a part is of its parameter.
+var widenPad = func() []OutElem {
+	var out []OutElem
+	for i := range maxOutElems + 1 {
+		out = append(out, OutElem{E: ParamElem(1, "/pad"+itoa(i))})
+	}
+	return out
+}()
+
+func (c *absorbCheck) widened(list []OutElem) {
+	padded := append(slices.Clip(list), widenPad...)
+	got, _, _ := widen(padded, false, false)
+	c.one("widen", padded, got)
 }
 
 func (c *absorbCheck) one(by string, list, got []OutElem) {
@@ -252,6 +269,9 @@ func TestRemovedElementsAreReadByWhatStaysMade(t *testing.T) {
 					for keep := range 4 {
 						list := []OutElem{{E: we, KeepShape: keep&1 != 0}, {E: pe, KeepShape: keep&2 != 0}}
 						c.one("absorbWhole", list, absorbWhole(list))
+						if keep == 0 {
+							c.widened(list)
+						}
 					}
 				}
 			}

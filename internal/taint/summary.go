@@ -296,7 +296,8 @@ func (s *state) summarize() *Summary {
 // maxOutElems bounds the elements of one output. Beyond it, the symbolic
 // elements that stand for different parts of the same parameter are merged
 // into one that stands for the whole parameter, or, below a step that holds a captured value (/cap:), into one that
-// stands for everything below that step (so the number of elements may pass maxOutElems by the number of such steps).
+// stands for everything below the last such step (capScope; so the number of elements may pass maxOutElems by the number
+// of paths that end at such a step).
 // That says "may come from anywhere in this parameter (or below that step)", which is more than the truth and never
 // less, and it keeps the summaries of pointer-heavy code from growing with the number of fields. In a function of a call
 // cycle, and when summaries are joined, dropRepeats comes first and can say less than the truth (the record
@@ -333,11 +334,11 @@ func widen(elems []OutElem, recursive, descends bool) (out []OutElem, merged, tr
 			out = append(out, oe)
 			continue
 		}
-		// the parts below a step that holds a captured value are merged into that step (not into the whole parameter, so
-		// the number of elements is bounded by the number of such steps, not by maxOutElems):
-		// a read of the whole parameter leaves out what is below such a step (dropCaps), so the merge would lose
-		// the flow of what the closure captured
-		cp := capPrefix(oe.E.Path())
+		// the parts below a step that holds a captured value are merged into the last such step, not into the whole
+		// parameter or an earlier step (the number of elements is bounded by the number of paths that end at such a
+		// step, not by maxOutElems): a read of those leaves out what is below a later one (dropCaps), so the merge would
+		// lose the flow of what a closure captured
+		cp := capScope(oe.E.Path())
 		k := key{int(oe.E.Param), oe.E.Mods(), cp}
 		if oe.E.Path() != cp {
 			stands[k] = true
@@ -411,20 +412,7 @@ func (o Output) standsForMerged(oe OutElem) bool {
 		return false
 	}
 	p := oe.E.Path()
-	return p == "" || capPrefix(p) == p
-}
-
-// capPrefix is the path up to and including its first step that holds a captured value, and "" for a path without one.
-func capPrefix(p string) string {
-	i := strings.Index(p, "/cap:")
-	if i < 0 {
-		return ""
-	}
-	j := strings.Index(p[i+1:], "/")
-	if j < 0 {
-		return p
-	}
-	return p[:i+1+j]
+	return capScope(p) == p
 }
 
 // capScope is the path up to and including its last step that holds a captured value, and "" for a path without one:

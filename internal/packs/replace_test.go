@@ -118,3 +118,32 @@ func TestLockedVersions(t *testing.T) {
 		t.Errorf("Locked = %v", got)
 	}
 }
+
+// A pack that replaces bodies and has a source or a sink of its own is no replacement pack: it is chosen as every pack is, so a
+// version that is not checked does not refuse it.
+func TestPackWithSourcesOrSinksIsNoReplacementPack(t *testing.T) {
+	for name, c := range map[string]struct {
+		rows     string
+		replaces bool
+	}{
+		"nothing of its own": {"", true},
+		"a source":           {"sources:\n  - kind: param_type\n    type: \"*example.com/x.Context\"\n    labels: [user_input]\n", false},
+		"a sink":             {"sinks:\n  - symbol: example.com/x.Run\n    category: command\n    args: [0]\n", false},
+	} {
+		fs := replacementPack("example.com/x", "example.com/x", "example.com/x")
+		fs["p.yaml"].Data = append(fs["p.yaml"].Data, c.rows...)
+		all, err := LoadFS(fs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		deps := &Deps{}
+		deps.add("go", "example.com/x", "v9.0.0")
+		sel, err := Select(all, Request{Auto: true, Libraries: deps})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := all[0].Replaces(); got != c.replaces || (len(sel.Sets) == 0) != c.replaces {
+			t.Errorf("%s: replaces %v, loaded %d sets, want replaces %v", name, got, len(sel.Sets), c.replaces)
+		}
+	}
+}

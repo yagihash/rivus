@@ -158,7 +158,7 @@ func TestReadUnmodeled(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rs := all[0].RuleSet
+			rs := all[0].RuleSet()
 			for i := range rs.Propagators {
 				rs.Propagators[i].Signature = c.signature[rs.Propagators[i].Symbol]
 			}

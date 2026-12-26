@@ -82,8 +82,8 @@ void listTagF() {
   sink(runList([markStage(source())], Rec('a', 'b')).tag);
 }
 
-// A Pipe of a stage made by `then` that writes `name`, read at `.tag`: nothing flows, and the default depth, -k 2 to -k 5 and
-// -numeric-taint report it (a known false positive; -k 8 does not). Its name ends in KnownC, and the test says at which depths it is found.
+// A Pipe of a stage made by `then` that writes `name`, read at `.tag`: nothing flows, and it is reported at every depth (a known
+// false positive): its path goes through a widened output of `run`, where the fields are not told apart. Its name ends in KnownC.
 void pipeThenNameKnownC() {
   final p = Pipe<Rec>([trimStage().then(markNameStage(source()))]);
   sink(p.run(Rec('a', 'b')).tag);

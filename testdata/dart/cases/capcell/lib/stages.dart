@@ -1,7 +1,6 @@
 // Closures that are kept in a list or a field of an object, passed to a function that calls each of them in a loop on a
 // record (a copy of it each time) and read at `.tag`: the summary of the callee has more elements than a summary keeps
-// apart (widen), and what the closure captured must still be found. A function whose name ends in F has a flow; flowF and
-// flowSingleF have one that is not found yet (the test does not ask for them).
+// apart (widen), and what the closure captured must still be found. A function whose name ends in F has a flow.
 import 'lib.dart' show source, sink;
 
 class Rec {
