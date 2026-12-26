@@ -8,7 +8,7 @@ import (
 
 // Position is a place of a call or of a callback, as a file writes it: `recv`, `argN`, `args`, `result`, `resultN`,
 // `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`). A field whose
-// name is one that the grammar reads otherwise (quotedOnly) is written quoted: `arg0."value"`. There is one
+// name is one that the grammar reads otherwise (QuotedOnly) is written quoted: `arg0."value"`. There is one
 // grammar for every section; which shapes a section takes is what slot says.
 // The arguments of a model file of Rust count `self` as `arg0`, and `recv` is read there as another name of `arg0`,
 // except in callbacks[].value_from[].at, which is about the callback. On a call through a trait the analysis does not do
@@ -20,7 +20,7 @@ type Position struct {
 	Base  Base
 	Index int      // of argN, resultN and varargN; -1 for the others
 	Name  string   // of named.x
-	Steps []string // quotes are kept only on a field that needs them (quotedOnly)
+	Steps []string // quotes are kept only on a field that needs them (QuotedOnly)
 }
 
 // Base is what a position starts from.
@@ -161,10 +161,10 @@ func isField(step string) bool {
 	return strings.HasPrefix(step, ".")
 }
 
-// quotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at) means something else than the field of
+// QuotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at) means something else than the field of
 // that name. In moves[].to a flow cannot go to a field by name yet: a name that isField takes for a field is refused,
 // quoted or not, and so is a quoted .content, .value or .wrapped.
-func quotedOnly(name string) bool {
+func QuotedOnly(name string) bool {
 	switch name {
 	case "content", "value", "wrapped", "yield", "return":
 		return true
@@ -244,7 +244,7 @@ func splitPosition(s string) (Position, bool) {
 					return p, false
 				}
 				step := "." + rest[2:2+n]
-				if quotedOnly(rest[2 : 2+n]) {
+				if QuotedOnly(rest[2 : 2+n]) {
 					step = rest[:n+3]
 				}
 				p.Steps = append(p.Steps, step)

@@ -1,4 +1,5 @@
-// Command modelconv writes the rule files that rivus embeds as model files of package modelfile.
+// Command modelconv writes the rule files that rivus embeds as model files of package modelfile, and one rule file
+// for their sinks.
 // It is a one-off for moving to the new format: its output is not committed.
 //
 // What it does not convert yet is counted by key and left out; the test beside it lists those counts and checks that
@@ -53,6 +54,7 @@ func run(dir string) error {
 		return err
 	}
 	left := counts{}
+	var all []*converted
 	for _, rs := range sets {
 		c, err := convert(rs)
 		if err != nil {
@@ -62,6 +64,14 @@ func run(dir string) error {
 			return err
 		}
 		left.add(c.left)
+		all = append(all, c)
+	}
+	rules, err := ruleFile(all)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, rules.Name), rules.Data, 0o644); err != nil {
+		return err
 	}
 	for _, k := range slices.Sorted(maps.Keys(left)) {
 		fmt.Printf("not converted: %s: %d\n", k, left[k])
