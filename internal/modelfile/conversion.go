@@ -43,3 +43,9 @@ func NumericMoveKeys() []string {
 	}
 	return out
 }
+
+// CanCheckAt says whether adds_check can be at the position: a move may write where a check cannot be.
+func CanCheckAt(s string) bool {
+	_, code, _ := parsePosition(s, slotCheckAt)
+	return code == ""
+}

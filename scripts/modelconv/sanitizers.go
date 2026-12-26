@@ -52,6 +52,9 @@ func (c *converter) sanitizer(i int) {
 			}
 			caveats[j] = o.ContextDependent
 		}
+		if !modelfile.CanCheckAt(f.To) {
+			unknown = append(unknown, "flows to a place without a check")
+		}
 		// the check of a place inside another one would not be of the whole of what moves there
 		if slices.ContainsFunc(flows, func(o model.Flow) bool { _, part := modelfile.CheckCovers(f.To, o.To); return part }) {
 			unknown = append(unknown, "flows to a part of another")
@@ -69,6 +72,11 @@ func (c *converter) sanitizer(i int) {
 				unknown = append(unknown, "flows where another sanitizer of the function moves")
 			}
 		}
+	}
+	// a model file of such a language reads the implementations of every function that has moves, a rule file those of
+	// the functions that have a propagator: a sanitizer alone would no longer say that the bodies are clean
+	if c.rs.ReadImpls && !slices.ContainsFunc(c.rs.Propagators, func(p model.Propagator) bool { return p.Symbol == s.Symbol }) {
+		unknown = append(unknown, "read_impls")
 	}
 	// `moves: none` would be lost beside moves
 	if slices.ContainsFunc(c.rs.Propagators, func(p model.Propagator) bool { return p.Symbol == s.Symbol && p.Pure }) {

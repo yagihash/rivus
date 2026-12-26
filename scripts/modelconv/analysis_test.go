@@ -111,9 +111,13 @@ func unconverted(rs, done *model.RuleSet) *model.RuleSet {
 	}
 	out.Sinks = without(rs.Sinks, done.Sinks)
 	// a converted sanitizer says its flows and caveats in full, and its labels in order, so it is told by its function and
-	// its labels
+	// its labels and the places of its flows
 	labels := func(s model.Sanitizer) string {
-		return fmt.Sprint(s.Symbol, slices.Sorted(slices.Values(s.Drops)), slices.Sorted(slices.Values(s.Adds)))
+		var places []string
+		for _, f := range s.FlowsFor(true) {
+			places = append(places, f.From+" "+f.To)
+		}
+		return fmt.Sprint(s.Symbol, slices.Sorted(slices.Values(s.Drops)), slices.Sorted(slices.Values(s.Adds)), places)
 	}
 	converted := []string{}
 	for _, d := range done.Sanitizers {

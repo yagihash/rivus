@@ -120,6 +120,22 @@ func TestSanitizerCaveatStaysAtItsPlace(t *testing.T) {
 	}
 }
 
+// In a file that reads implementations, a model file marks every function with moves so, and a rule file those with a
+// propagator: a sanitizer without one cannot be said, and one beside a propagator can.
+func TestSanitizerOfAFileThatReadsImpls(t *testing.T) {
+	rs := madeSanitizers("rust", mark("a::alone", model.Flow{From: "arg0", To: "result"}), mark("a::beside", model.Flow{From: "arg0", To: "result"}))
+	rs.ReadImpls = true
+	rs.Propagators = []model.Propagator{{Provenance: model.Provenance{Origin: model.OriginBuiltin}, Symbol: "a::beside",
+		Flows: []model.Flow{{From: "arg1", To: "arg2"}}}}
+	all, _ := convertAndRead(t, []*model.RuleSet{rs})
+	if want := (counts{"read_impls": 1}); !reflect.DeepEqual(all[0].left, want) {
+		t.Errorf("not converted: got %v, want %v", all[0].left, want)
+	}
+	if done := all[0].done.Sanitizers; len(done) != 1 || done[0].Symbol != "a::beside" {
+		t.Errorf("converted: %+v", done)
+	}
+}
+
 // A sanitizer that a model file cannot say is counted by what stops it and left out as a whole.
 func TestSanitizersThatCannotBeSaid(t *testing.T) {
 	flow := model.Flow{From: "arg0", To: "result"}
@@ -155,8 +171,10 @@ func TestSanitizersThatCannotBeSaid(t *testing.T) {
 			model.Flow{From: "arg1", To: "result", ContextDependent: "b"})}, want: counts{"context_dependent": 1}},
 		"a flow from content": {rows: []model.Sanitizer{mark("a.F", model.Flow{From: "recv.content", To: "result"})},
 			want: counts{"flows from .content": 1}},
-		"a place inside another": {rows: []model.Sanitizer{mark("a.F", flow, model.Flow{From: "arg1", To: "result.x"})},
+		"a place inside another": {rows: []model.Sanitizer{mark("a.F", flow, model.Flow{From: "arg1", To: "result[]"})},
 			want: counts{"flows to a part of another": 1}},
+		"a place where no check can be": {rows: []model.Sanitizer{mark("a.F", model.Flow{From: "arg0", To: "result.Some.0.1"})},
+			want: counts{"flows to a place without a check": 1}},
 		"a propagator writes there": {rows: []model.Sanitizer{mark("a.F", flow)},
 			propagators: propagator(model.Propagator{Flows: []model.Flow{{From: "arg1", To: "result"}}}),
 			want:        counts{"flows where a propagator of the function moves": 1}},
