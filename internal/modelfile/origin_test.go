@@ -45,6 +45,22 @@ func TestSinkOriginIsThatOfTheRuleFile(t *testing.T) {
 	}
 }
 
+// A label that no sink takes (store.read) is not a source that a user's file adds.
+func TestSinkOriginBesideALabelWithoutAName(t *testing.T) {
+	files := codeCase{
+		"bundled-rules.yaml", oneRule("{any_except: [file.content, store.read]}", sqlUse, ""),
+		"r.yaml", "rules:\n- extend: sql\n  add: {to_pair: {input: {value_from: {any_except: [file.content]}}}}\n",
+		"bundled.yaml", head + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0}]\n",
+	}
+	rs, err := lower(t, files, "bundled.yaml", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rs.Sinks) != 1 || rs.Sinks[0].Origin != model.OriginBuiltin {
+		t.Errorf("sinks %+v, want one of origin builtin", rs.Sinks)
+	}
+}
+
 // What a user's `extend` of a bundled rule brings to a sink makes the sink the user's: a use, or a source of the pair.
 func TestSinkOriginOfAnExtendedRule(t *testing.T) {
 	base := oneRule("{any_except: [file.content]}", sqlUse, "")
@@ -59,6 +75,10 @@ func TestSinkOriginOfAnExtendedRule(t *testing.T) {
 		{"a source", "{to_pair: {input: {value_from: [{label: file.content}]}}}", map[string]string{"a.F": model.OriginHuman}},
 		{"what is there already", "{to_pair: {input: {used_as: [{label: sql.statement}]}}}", map[string]string{"a.F": model.OriginBuiltin}},
 		{"a source that is taken already", "{to_pair: {input: {value_from: [{label: http.request}]}}}", map[string]string{"a.F": model.OriginBuiltin}},
+		{"a source by a pattern", "{to_pair: {input: {value_from: [{label: \"file.*\"}]}}}", map[string]string{"a.F": model.OriginHuman}},
+		{"every source", "{to_pair: {input: {value_from: [{label: \"*\"}]}}}", map[string]string{"a.F": model.OriginHuman}},
+		{"a pattern of what is taken", "{to_pair: {input: {value_from: [{label: \"http.*\"}]}}}", map[string]string{"a.F": model.OriginBuiltin}},
+		{"exceptions that take nothing new", "{to_pair: {input: {value_from: {any_except: [file.content, http.request]}}}}", map[string]string{"a.F": model.OriginBuiltin}},
 		{"the same exceptions", "{to_pair: {input: {value_from: {any_except: [file.content, file.content]}}}}", map[string]string{"a.F": model.OriginBuiltin}},
 	} {
 		files := codeCase{"bundled-rules.yaml", base, "r.yaml", "rules:\n- extend: sql\n  add: " + c.add + "\n", "bundled.yaml", row}

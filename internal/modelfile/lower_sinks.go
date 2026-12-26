@@ -170,11 +170,7 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 	for _, s := range p.From {
 		named = append(named, s.Labels...)
 	}
-	// every label that a source can give: the bundled ones and those that the model files declare
-	labels := slices.Clone(vocabulary[RoleSource])
-	for _, m := range lw.l.models {
-		labels = append(labels, m.Labels[RoleSource]...)
-	}
+	labels := lw.l.sourceLabels()
 	picked, missed := map[string]string{}, map[string]string{} // current name: a label of it
 	for _, label := range labels {
 		name, ok := currentName(RoleSource, label.Name)
@@ -205,6 +201,15 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 		return accepted{ok: true}
 	}
 	return accepted{sortedSet(out), true}
+}
+
+// sourceLabels are every label that a source can give: the bundled ones and those that the model files declare.
+func (l *Layered) sourceLabels() []Label {
+	labels := slices.Clone(vocabulary[RoleSource])
+	for _, m := range l.models {
+		labels = append(labels, m.Labels[RoleSource]...)
+	}
+	return labels
 }
 
 // picks says whether one of the selections takes the source label.

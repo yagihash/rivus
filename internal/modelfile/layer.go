@@ -521,6 +521,7 @@ func rowPart(x entry[Entry]) RowPart {
 }
 
 func (l *Layered) layerRules(entries []entry[RuleEntry]) {
+	labels := l.sourceLabels() // of the model files in use, which layerBodies has taken
 	groups := map[string]*group[RuleEntry]{}
 	for _, x := range entries {
 		id, kind := "", ""
@@ -559,7 +560,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 		out := &LayeredRule{ID: id, From: []Ref{base[0].ref()}}
 		for _, p := range rule.Pairs {
 			pair := LayeredPair{Name: p.Name}
-			pair.add(p, rulePart(base[0], rule.Provenance))
+			pair.add(p, rulePart(base[0], rule.Provenance), labels)
 			out.Pairs = append(out.Pairs, pair)
 		}
 		out.NotReported = appendNew(nil, rule.NotReported...)
@@ -587,7 +588,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 						redundant("used_as " + u.Label + u.Function)
 					}
 				}
-				out.Pairs[i].add(p, rulePart(x, e.Provenance))
+				out.Pairs[i].add(p, rulePart(x, e.Provenance), labels)
 			}
 			for _, p := range e.Pairs {
 				if slices.ContainsFunc(out.Pairs, func(q LayeredPair) bool { return q.Name == p.Name }) {
@@ -595,7 +596,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 					continue
 				}
 				pair := LayeredPair{Name: p.Name}
-				pair.add(p, rulePart(x, e.Provenance))
+				pair.add(p, rulePart(x, e.Provenance), labels)
 				out.Pairs = append(out.Pairs, pair)
 			}
 			for _, c := range e.NotReported {
@@ -649,11 +650,11 @@ func rulePart(x entry[RuleEntry], p Provenance) RowPart {
 }
 
 // add takes what p, which by says, takes into the pair, each thing once.
-func (q *LayeredPair) add(p Pair, by RowPart) {
+func (q *LayeredPair) add(p Pair, by RowPart, labels []Label) {
 	if len(p.From.Labels)+len(p.From.AnyExcept) > 0 {
 		have := func(s Selection) bool { return canonical(s) == canonical(p.From) }
 		if !slices.ContainsFunc(q.From, have) {
-			if addsSources(q.From, p.From) {
+			if addsSources(q.From, p.From, labels) {
 				q.sourced = preferUser(q.sourced, by)
 			}
 			q.From = append(q.From, p.From)
@@ -702,11 +703,11 @@ func (l *Layered) sort() {
 	})
 }
 
-// addsSources says whether the selection takes what those of a pair do not: a label that none of them picks, or an
-// `any_except` of other names than theirs.
-func addsSources(have []Selection, s Selection) bool {
-	set := func(names []string) []string { return slices.Compact(slices.Sorted(slices.Values(names))) }
-	sameExcept := func(h Selection) bool { return slices.Equal(set(h.AnyExcept), set(s.AnyExcept)) }
-	return slices.ContainsFunc(s.Labels, func(label string) bool { return !picks(have, label) }) ||
-		len(s.AnyExcept) > 0 && !slices.ContainsFunc(have, sameExcept)
+// addsSources says whether the selection takes a source label that none of those of a pair picks. It goes by what they
+// take of the labels, not by how they are written: a pattern or an `any_except` may take more or less than it seems to.
+func addsSources(have []Selection, s Selection, labels []Label) bool {
+	return slices.ContainsFunc(labels, func(label Label) bool {
+		_, named := currentName(RoleSource, label.Name) // else no sink takes it
+		return named && picks([]Selection{s}, label.Name) && !picks(have, label.Name)
+	})
 }
