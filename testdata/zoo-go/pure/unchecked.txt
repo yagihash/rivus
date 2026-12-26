@@ -148,6 +148,10 @@
 (*github.com/getsentry/sentry-go/logrus.Hook).SetFallback  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/logrus.Hook).SetHubProvider  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/logrus.Hook).SetKey  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*go.opentelemetry.io/otel/trace.EventConfig).StackTrace  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(*go.opentelemetry.io/otel/trace.SpanConfig).NewRoot  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(*go.opentelemetry.io/otel/trace.SpanConfig).SpanKind  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(*go.opentelemetry.io/otel/trace.SpanConfig).StackTrace  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 (*go/ast.CallExpr).End  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*go/ast.CallExpr).Pos  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*go/ast.CommentGroup).Pos  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -308,6 +312,22 @@
 (github.com/getsentry/sentry-go/slog.Option).NewSentryHandler  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/labstack/echo/v4.Context).ParamNames  # echo: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_echo_test.go
 (github.com/labstack/echo/v4.Context).Path  # echo: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_echo_test.go
+(go.opentelemetry.io/otel/trace.SpanID).MarshalJSON  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace.TraceFlags).IsRandom  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace.TraceFlags).MarshalJSON  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace.TraceFlags).WithRandom  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace.TraceID).MarshalJSON  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace.TraceState).Walk  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).AddEvent  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).AddLink  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).End  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).IsRecording  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).RecordError  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).SetAttributes  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).SetName  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).SetStatus  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).TracerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.TracerProvider).Tracer  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 (go/ast.Node).End  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (go/ast.Node).Pos  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (go/token.Pos).IsValid  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -551,6 +571,9 @@ github.com/getsentry/sentry-go/sql.WrapConnector  # Sentry: not in the zoo; the 
 github.com/getsentry/sentry-go/sql.WrapDriver  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/zap.NewSentryCore  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/go-chi/chi/v5.RouteContext  # chi: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_chi_test.go
+go.opentelemetry.io/otel/trace.NewNoopTracerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+go.opentelemetry.io/otel/trace.ValidateSpanKind  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+go.opentelemetry.io/otel/trace/noop.NewTracerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 go/ast.Inspect  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/ast.Print  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/constant.BoolVal  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -1287,12 +1310,9 @@ go.opentelemetry.io/otel/sdk/trace.WithSampler  # OpenTelemetry: not in the zoo;
 go.opentelemetry.io/otel/sdk/trace.WithSpanLimits  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/trace.WithSpanProcessor  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/trace.WithSyncer  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/otel/trace.SpanIDFromHex  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/otel/trace.TraceIDFromHex  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/trace.WithNewRoot  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/trace.WithSpanKind  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/trace.WithStackTrace  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/otel/trace.WithTimestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/attribute.BoolValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
 go.opentelemetry.io/otel/attribute.BoolSliceValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
 go.opentelemetry.io/otel/attribute.IntValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe

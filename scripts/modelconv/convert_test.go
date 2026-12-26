@@ -20,7 +20,7 @@ import (
 var notYet = counts{
 	"body_replaced_packages":                 18,
 	"boundary":                               2,
-	"calls":                                  153,
+	"calls":                                  154,
 	"config_reads":                           30,
 	"context_dependent":                      2,
 	"flows_unless_body":                      10,
@@ -28,7 +28,7 @@ var notYet = counts{
 	"globals":                                2,
 	"kind: field":                            39,
 	"kind: param":                            2,
-	"numeric_flows":                          95,
+	"numeric_flows":                          107,
 	"pack.dependencies after the first":      43,
 	"read_impls":                             2,
 	"reorders":                               3,
