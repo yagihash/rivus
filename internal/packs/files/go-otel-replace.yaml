@@ -6,9 +6,9 @@
 # last patch of every minor version from v1.0 the types of every function that has a row are the same. log and sdk/log had
 # value types of their own before v0.21; those have rows as well. The exporter of prometheus is covered from v0.33.0 (before
 # that it had another API).
-# Every exported function and method of the root package, attribute, baggage, codes and propagation has a row, compared with
-# the bodies of v1.48.0 with scripts/probe (the older versions were not read for all of them); where a row and the probe
-# differ, the reason is beside the row.
+# Every exported function and method of the root package, attribute, baggage, codes, propagation, trace and trace/noop has a
+# row, compared with the bodies of v1.48.0 with scripts/probe (the older versions were not read for all of them); where a row
+# and the probe differ, the reason is beside the row.
 #
 # How the rows were decided:
 #   - what is only sent (Span, the instruments) and the set-up (providers, exporters) is pure;
@@ -17,7 +17,8 @@
 #     zipkin.SpanModels makes of spans, since the program reads them back);
 #   - what a read of a configuration gives back, the options included, keeps its flow, and so does an error that can hold an
 #     argument;
-#   - the text of a trace id or a span id is pure: 32 or 16 hex digits, whatever the header said.
+#   - the text of a trace id or a span id is pure: 32 or 16 hex digits, whatever the header said; the bytes that
+#     TraceIDFromHex and SpanIDFromHex read out of such digits are not, and keep their flow.
 # A function of the declared packages with no row is guessed (arguments to results, with a note).
 #
 # semconv is not declared, and is read: its functions make an attribute in one line, there are more than 50,000 of them in all
@@ -88,7 +89,7 @@ verified_versions:
   - package: go.opentelemetry.io/otel/trace
     versions: ">=1.0.0 <1.49.0"
     checked_with: v1.48.0
-    checked: 2026-12-23
+    checked: 2026-12-26
   - package: go.opentelemetry.io/otel/metric
     versions: ">=1.16.0 <1.49.0"
     checked_with: v1.48.0
@@ -217,9 +218,9 @@ propagators:
     origin: human
     rationale: "a fixed word"
   - symbol: (go.opentelemetry.io/otel/trace.Tracer).Start
-    flows: [{from: arg0, to: result0}]
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
     origin: human
-    rationale: "the context is ctx (arg0) with the new span in it; the name and the options go to the span, which gives nothing of them back"
+    rationale: "the context is ctx (arg0) with the new span in it, and the span has the trace id and the trace state of the span of ctx; the name and the options go to the span, which gives nothing of them back"
   - symbol: (go.opentelemetry.io/otel/trace.TracerProvider).Tracer
     pure: true
     origin: human
@@ -280,6 +281,7 @@ propagators:
     flows: [{from: arg0, to: result}]
     origin: human
     rationale: "the span that ctx (arg0) holds"
+  # The span goes through context.Value, which the probe does not follow: the flows of this and of LinkFromContext stay.
   - symbol: go.opentelemetry.io/otel/trace.SpanContextFromContext
     flows: [{from: arg0, to: result}]
     origin: human
@@ -350,12 +352,14 @@ propagators:
     rationale: "a number, a bool, or hex digits of an id"
   - symbol: (go.opentelemetry.io/otel/trace.SpanContext).TraceFlags
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a number, a bool, or hex digits of an id"
+    rationale: "the number of the receiver, or a number made from it"
   - symbol: (go.opentelemetry.io/otel/trace.SpanContext).Equal
     pure: true
     origin: human
     rationale: "a number, a bool, or hex digits of an id"
+  # The probe sees the id's bytes in its hex digits: String and MarshalJSON of TraceID and SpanID write hex digits only, pure.
   - symbol: (go.opentelemetry.io/otel/trace.TraceID).String
     pure: true
     origin: human
@@ -378,28 +382,31 @@ propagators:
     rationale: "a number, a bool, or hex digits of an id"
   - symbol: (go.opentelemetry.io/otel/trace.TraceFlags).WithSampled
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a number, a bool, or hex digits of an id"
+    rationale: "the number of the receiver, or a number made from it"
   - symbol: (go.opentelemetry.io/otel/trace.TraceFlags).String
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a number, a bool, or hex digits of an id"
+    rationale: "the number of the receiver, or a number made from it"
   - symbol: (go.opentelemetry.io/otel/trace.SpanKind).String
     pure: true
     origin: human
-    rationale: "a number, a bool, or hex digits of an id"
+    rationale: "one of a few fixed words; the number is not written"
   - symbol: (go.opentelemetry.io/otel/trace.TraceState).Len
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a number, a bool, or hex digits of an id"
+    rationale: "the number of members of the receiver"
   - symbol: go.opentelemetry.io/otel/trace.TraceIDFromHex
-    pure: true
+    flows: [{from: arg0, to: result0}]
     origin: human
-    rationale: "16 or 8 bytes decoded from hex digits; the errors are constants"
+    rationale: "the bytes that the hex digits (arg0) spell: any bytes, not the digits; the errors are constants"
   - symbol: go.opentelemetry.io/otel/trace.SpanIDFromHex
-    pure: true
+    flows: [{from: arg0, to: result0}]
     origin: human
-    rationale: "16 or 8 bytes decoded from hex digits; the errors are constants"
+    rationale: "the bytes that the hex digits (arg0) spell: any bytes, not the digits; the errors are constants"
   - symbol: go.opentelemetry.io/otel/trace.ParseTraceState
     flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
     origin: human
@@ -413,9 +420,9 @@ propagators:
     origin: human
     rationale: "the value under key; key only picks it"
   - symbol: (go.opentelemetry.io/otel/trace.TraceState).Insert
-    flows: [{from: recv, to: result0}, {from: arg0, to: result0}, {from: arg1, to: result0}]
+    flows: [{from: recv, to: result0}, {from: arg0, to: result0}, {from: arg1, to: result0}, {from: arg0, to: result1}, {from: arg1, to: result1}]
     origin: human
-    rationale: "ts (recv) with key and value (arg0, arg1) in front; the errors are constants"
+    rationale: "ts (recv) with key and value (arg0, arg1) in front; older versions quote the key or the value in the error"
   - symbol: (go.opentelemetry.io/otel/trace.TraceState).Delete
     flows: [{from: recv, to: result}]
     origin: human
@@ -430,20 +437,22 @@ propagators:
     rationale: "an option that holds the attributes or the links (arg0); Start and AddEvent take it and give nothing back"
   - symbol: go.opentelemetry.io/otel/trace.WithSpanKind
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/trace.WithTimestamp
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/trace.WithNewRoot
     pure: true
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: go.opentelemetry.io/otel/trace.WithStackTrace
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
   - symbol: go.opentelemetry.io/otel/trace.WithInstrumentationVersion
     flows: [{from: arg0, to: result}]
     origin: human
@@ -456,6 +465,173 @@ propagators:
     flows: [{from: arg0, to: result}]
     origin: human
     rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
+  - symbol: (*go.opentelemetry.io/otel/trace.SpanConfig).Attributes
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the config (recv) holds, which the options put there"
+  - symbol: (*go.opentelemetry.io/otel/trace.SpanConfig).Links
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the config (recv) holds, which the options put there"
+  - symbol: (*go.opentelemetry.io/otel/trace.SpanConfig).Timestamp
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the config (recv) holds, which the options put there"
+  - symbol: (*go.opentelemetry.io/otel/trace.EventConfig).Attributes
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the config (recv) holds, which the options put there"
+  - symbol: (*go.opentelemetry.io/otel/trace.EventConfig).Timestamp
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the config (recv) holds, which the options put there"
+  - symbol: (*go.opentelemetry.io/otel/trace.TracerConfig).InstrumentationVersion
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the config (recv) holds, which the options put there"
+  - symbol: (*go.opentelemetry.io/otel/trace.TracerConfig).InstrumentationAttributes
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the config (recv) holds, which the options put there"
+  - symbol: (*go.opentelemetry.io/otel/trace.TracerConfig).SchemaURL
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the config (recv) holds, which the options put there"
+  - symbol: (*go.opentelemetry.io/otel/trace.SpanConfig).SpanKind
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number of the receiver, or a number made from it"
+  - symbol: (*go.opentelemetry.io/otel/trace.SpanConfig).StackTrace
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number of the receiver, or a number made from it"
+  - symbol: (*go.opentelemetry.io/otel/trace.EventConfig).StackTrace
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number of the receiver, or a number made from it"
+  - symbol: (*go.opentelemetry.io/otel/trace.SpanConfig).NewRoot
+    pure: true
+    origin: human
+    rationale: "a bool that only WithNewRoot, which takes nothing, sets"
+  - symbol: go.opentelemetry.io/otel/trace.NewTracerConfig
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a config that holds what the options (arg0) hold"
+  - symbol: go.opentelemetry.io/otel/trace.NewSpanStartConfig
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a config that holds what the options (arg0) hold"
+  - symbol: go.opentelemetry.io/otel/trace.NewSpanEndConfig
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a config that holds what the options (arg0) hold"
+  - symbol: go.opentelemetry.io/otel/trace.NewEventConfig
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a config that holds what the options (arg0) hold"
+  - symbol: go.opentelemetry.io/otel/trace.WithInstrumentationAttributeSet
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "an option that holds the value (arg0), which an accessor of the config gives back"
+  - symbol: go.opentelemetry.io/otel/trace.ValidateSpanKind
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the kind (arg0) when it is a valid one, else SpanKindInternal"
+  - symbol: (go.opentelemetry.io/otel/trace.SpanContext).MarshalJSON
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the ids, the flags and the trace state of sc (recv) as JSON; the error holds nothing of them"
+  - symbol: (go.opentelemetry.io/otel/trace.TraceID).MarshalJSON
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (go.opentelemetry.io/otel/trace.SpanID).MarshalJSON
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (go.opentelemetry.io/otel/trace.TraceFlags).MarshalJSON
+    pure: true
+    numeric_flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the number of the receiver, or a number made from it"
+  - symbol: (go.opentelemetry.io/otel/trace.TraceFlags).WithRandom
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number of the receiver, or a number made from it"
+  - symbol: (go.opentelemetry.io/otel/trace.TraceFlags).IsRandom
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (go.opentelemetry.io/otel/trace.TraceState).MarshalJSON
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the members written out"
+  - symbol: (go.opentelemetry.io/otel/trace.TraceState).Walk
+    pure: true
+    calls: [{fn: arg0, params: 2, with: [recv, recv]}]
+    origin: human
+    rationale: "f (arg0) is called with the key and the value of each member (recv)"
+  - symbol: go.opentelemetry.io/otel/trace.NewNoopTracerProvider
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: go.opentelemetry.io/otel/trace/noop.NewTracerProvider
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.TracerProvider).Tracer
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.Tracer).Start
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the context is ctx (arg0), and the span has the span context of the span of ctx"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.Span).End
+    pure: true
+    origin: human
+    rationale: "what is given is dropped or goes to the telemetry backend; nothing of it comes back"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.Span).AddEvent
+    pure: true
+    origin: human
+    rationale: "what is given is dropped or goes to the telemetry backend; nothing of it comes back"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.Span).AddLink
+    pure: true
+    origin: human
+    rationale: "what is given is dropped or goes to the telemetry backend; nothing of it comes back"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.Span).RecordError
+    pure: true
+    origin: human
+    rationale: "what is given is dropped or goes to the telemetry backend; nothing of it comes back"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.Span).SetStatus
+    pure: true
+    origin: human
+    rationale: "what is given is dropped or goes to the telemetry backend; nothing of it comes back"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.Span).SetName
+    pure: true
+    origin: human
+    rationale: "what is given is dropped or goes to the telemetry backend; nothing of it comes back"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.Span).SetAttributes
+    pure: true
+    origin: human
+    rationale: "what is given is dropped or goes to the telemetry backend; nothing of it comes back"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.Span).IsRecording
+    pure: true
+    origin: human
+    rationale: "always false"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.Span).TracerProvider
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (go.opentelemetry.io/otel/trace/noop.Span).SpanContext
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the span context that the span (recv) was made with"
   - symbol: go.opentelemetry.io/otel/attribute.String
     flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
