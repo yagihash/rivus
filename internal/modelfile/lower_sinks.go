@@ -250,8 +250,8 @@ func (b ruledBy) said(label string) RowPart {
 	return out
 }
 
-// sinks are the uses of a row that a rule is about, by its label or by naming the function.
-func (lw *lowering) sinks(row *Row) {
+// sinks are the uses of a row that a rule is about, by its label or, where named is set, by naming the function.
+func (lw *lowering) sinks(row *Row, named bool) {
 	var uses []ruledAt
 	for _, s := range gather(row.Parts, usedAs) {
 		// a rule that names the function has no conditions, so it would take those of the use away
@@ -271,8 +271,10 @@ func (lw *lowering) sinks(row *Row) {
 			uses = append(uses, ruledAt{by: b, at: s.v.At, part: s.part, rule: b.said(s.v.Label), when: when})
 		}
 	}
-	for _, u := range lw.l.named[row.Name] {
-		uses = append(uses, u.ruled())
+	if named {
+		for _, u := range lw.l.named[row.Name] {
+			uses = append(uses, u.ruled())
+		}
 	}
 	if row.Kind == RowType {
 		for _, u := range uses {

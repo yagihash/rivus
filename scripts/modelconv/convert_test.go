@@ -160,8 +160,8 @@ func provenances(sets []*model.RuleSet) map[string][]model.Provenance {
 }
 
 // provenanceDiffs is how where the rules come from differs between the rows that were converted and the rows that were
-// read back, over all the files: a function that two bundled files say is read from one of them. origin, decided_at and
-// model_version are not compared: a model file does not hold them, and what is read gets its origin from its file.
+// read back, over all the files (TestConvertedRowsStayInTheirFile checks which file a row is read from). origin,
+// decided_at and model_version are not compared: a model file does not hold them, and what is read gets its origin from its file.
 // An entry has one rationale, so that one is not compared row by row: every rationale of the rows has to be in what is
 // read, and what is read has to be made of them.
 func provenanceDiffs(want, got []*model.RuleSet) []string {
