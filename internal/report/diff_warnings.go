@@ -92,7 +92,7 @@ func diffWarnings(old, cur *Report) []string {
 			return hashes
 		}},
 	} {
-		a, b := canonical(c.of(old)), canonical(c.of(cur))
+		a, b := canonical(c.of(old), ""), canonical(c.of(cur), "")
 		if a == b {
 			continue
 		}
