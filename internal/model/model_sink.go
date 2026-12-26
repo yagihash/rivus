@@ -24,6 +24,9 @@ type Sink struct {
 	HeaderUnread bool `yaml:"-"`
 	// Recv marks the receiver as dangerous too.
 	Recv bool `yaml:"recv"`
+	// SelfFirst is what the set of the row says (RuleSet.SelfFirst): the positions count the receiver as arg0. Not a
+	// field of the rules: Merge and Expand set it.
+	SelfFirst bool `yaml:"-"`
 	// Varargs are the variadic elements that are dangerous (VarargSet). A sink that names them does not
 	// take every argument for having no args.
 	Varargs VarargSet `yaml:"varargs"`

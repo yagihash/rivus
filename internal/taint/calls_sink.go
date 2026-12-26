@@ -83,8 +83,9 @@ type SinkReach struct {
 func (s *state) checkSink(cc *callCtx, site *sites.Site) {
 	s.sinkInside = true
 	var vals []*sg.Value
-	for _, i := range sites.SinkArgs(site.Sink, len(cc.args)) {
-		vals = append(vals, cc.args[i])
+	ops, shape := cc.argv(), cc.shape()
+	for _, i := range sites.SinkArgOperands(site.Sink, shape) {
+		vals = append(vals, ops[i])
 	}
 	for i := range site.Sink {
 		if site.Sink[i].WholeRecv() && cc.recv != nil {
@@ -111,7 +112,7 @@ func (s *state) checkSink(cc *callCtx, site *sites.Site) {
 			s.reach(site, f, cc.in, note, "")
 		}
 	}
-	for _, p := range sites.SinkPartsAt(site.Sink, len(cc.args)) {
+	for _, p := range sites.SinkPartsAt(site.Sink, shape) {
 		s.checkPart(cc, site, p)
 	}
 }

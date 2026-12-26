@@ -28,7 +28,7 @@ func TestSinksAtDoesNotCountUnresolvedNamedSink(t *testing.T) {
 	fn := &ir.Func{ID: "p.F", Blocks: []ir.Block{{Instrs: []ir.Instr{
 		{Op: ir.OpConst, Dsts: []ir.LocalID{0}, Const: &ir.Const{Kind: ir.ConstString, Value: "text/plain"}},
 	}}}}
-	in := ir.Instr{Op: ir.OpCall, Args: []ir.LocalID{0}}
+	in := ir.Instr{Op: ir.OpCall, Args: []ir.LocalID{0}, Callee: &ir.Callee{Kind: ir.CalleeStatic}}
 	cond := &model.ArgValueCond{Arg: 0, Values: []string{"text/plain"}}
 	at := &IRRef{Block: 0, Instr: 1}
 

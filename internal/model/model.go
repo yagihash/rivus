@@ -77,7 +77,8 @@ type RuleSet struct {
 	// SelfFirst says that the positions of the rules of this set count every operand of a call, the receiver
 	// first (`arg0`): the models of Rust name the arguments with `self` first. A call through a trait (a
 	// dynamic call), whose receiver is not one of its arguments for the engine, is then given the positions
-	// the rule means: `from: args` is the receiver and the arguments.
+	// the rule means: `from: args` is the receiver and the arguments. The same holds for the positions of
+	// sinks, of checks and of the arguments that a source fills (sites.Arg0).
 	SelfFirst bool `yaml:"self_first"`
 	// Pack, when set, says that this file is the model of one library, loaded when the program uses it (pack.go).
 	Pack *Pack `yaml:"pack"`
@@ -154,6 +155,8 @@ type Source struct {
 	// an entry point of a framework: what the framework hands to the code.
 	Params []int `yaml:"params"`
 	Recv   bool  `yaml:"recv"`
+	// SelfFirst is as Sink.SelfFirst: Operand and Out count the receiver as arg0.
+	SelfFirst bool `yaml:"-"`
 	// Siblings, with kind: param_type, adds the other parameters of the function that takes the type, when their type is a
 	// string, as sources with the same labels: what a framework hands to a handler besides the request that it hands in
 	// (dart_frog's `onRequest(RequestContext context, String id)`: the segments of the route's path come as strings after the context).

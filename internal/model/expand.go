@@ -127,7 +127,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 		out = append(out, e)
 	}
 	for _, rs := range r.Sets {
-		for _, s := range rs.Sources {
+		for _, s := range rs.sources() {
 			if s.Marker != "" && s.Kind == KindParam {
 				mr, ok := res.(MarkerResolver)
 				if !ok {
@@ -162,7 +162,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				})
 			}
 		}
-		for _, s := range rs.Sinks {
+		for _, s := range rs.sinks() {
 			if s.Match == MatchImplementations {
 				s := s
 				expand(RoleSink, s.Symbol, s.MaxImplementations, func(c string) {
@@ -172,7 +172,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				})
 			}
 		}
-		for _, s := range rs.Sanitizers {
+		for _, s := range rs.sanitizers() {
 			if s.Match == MatchImplementations {
 				s := s
 				expand(RoleSanitizer, s.Symbol, s.MaxImplementations, func(c string) {

@@ -91,18 +91,26 @@ func (s *state) builtin(cc *callCtx, name string) {
 func (s *state) applyModel(cc *callCtx) {
 	s.noteStreamCall(cc)
 	rules := s.eng.rules
-	if cc.in.Callee != nil && cc.in.Callee.Kind == ir.CalleeDynamic && cc.recv != nil && rules.SelfFirst[cc.sym] {
-		// a call through a trait whose model names the receiver arg0 (Rust): the receiver is the first of the
-		// operands, as it is for a call of the function itself (Iterator::next, IntoIterator::into_iter)
+	// a call through a trait whose model names the receiver arg0 (Rust): the receiver is the first of the
+	// operands, as it is for a call of the function itself (Iterator::next, IntoIterator::into_iter). A row of
+	// checks counts so by its own set too: a function that only has checks has no flow row that marks it.
+	counted := func(selfFirst bool) *callCtx {
+		args := cc.argsAs(selfFirst)
+		if len(args) == len(cc.args) {
+			return cc
+		}
 		c2 := *cc
-		c2.recv, c2.args = nil, append([]*sg.Value{cc.recv}, cc.args...)
-		cc = &c2
+		c2.recv, c2.args = nil, args
+		return &c2
 	}
+	flowsCtx := counted(rules.SelfFirst[cc.sym])
 	for _, san := range rules.Sanitizers[cc.sym] {
+		cc := counted(san.SelfFirst || rules.SelfFirst[cc.sym])
 		flows := san.FlowsFor(cc.recv != nil)
 		o := op{drops: san.Drops, adds: san.Adds, scoped: san.Neutralises != nil}
 		s.applyFlows(cc, flows, &o, "sanitized by "+cc.sym, modelRef(cc.sym, model.RoleSanitizer, san.Provenance))
 	}
+	cc = flowsCtx
 	for _, p := range rules.Propagators[cc.sym] {
 		p := p
 		if p.Boundary != "" {

@@ -32,6 +32,8 @@ type Sanitizer struct {
 	// Flows overrides the default "all arguments flow to result0".
 	Flows []Flow `yaml:"flows"`
 	Match string `yaml:"match"`
+	// SelfFirst is as Sink.SelfFirst.
+	SelfFirst bool `yaml:"-"`
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int `yaml:"max_implementations"`
 	// AllowSanitizerExpansion must be set to expand a sanitizer over the
