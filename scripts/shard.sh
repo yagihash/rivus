@@ -6,14 +6,13 @@
 # every shard has the extractors when the change can affect them). `make shard-check` runs it for every index and compares the union with
 # `go test -list`.
 # The heavy tests are placed by hand (PIN, "<name>:<shard>", the shard taken modulo <total>), the rest by their places in the sorted list,
-# over all the shards but the last (the last one takes only what is pinned to it: TestSelfAnalysisConverges alone, which runs rivus over
-# rivus once, so it is by far the longest test). The pins were chosen from the times of the shards in CI
-# (the heavy ones of a pull request, which runs with -short, and the ones that only a push to main runs: TestDeterministic*, TestGCPRows),
-# so that both the pull request and main have shards of about the same time. Shard 2 also runs the checks of the Dart and Rust extractors
-# (ci.yml), so it has less here.
+# over all the shards but the last (the last one takes only what is pinned to it; in PIN that is TestSelfAnalysisConverges alone, which runs rivus over
+# rivus once, so it is by far the longest test). The pins of PIN were chosen from the times of the shards of a push to main, which runs every
+# test (some, such as TestGCPRows, a run with -short skips). Shard 2 also runs the checks of the Dart and Rust extractors (ci.yml), so it has less
+# test time here.
 # The tests that compare against the same analysis in memory (acceptMemory in cmd/rivus/accept_test.go: the Accept tests of go-curated, and the two of the zoo)
 # are pinned to one shard each, since the analysis is shared only inside one process.
-# A pull request runs 3 shards and uses PIN3 (below) in place of PIN; change that one for it.
+# A pull request runs 4 shards and uses PIN4 (below) in place of PIN; change that one for it.
 # When the times drift, move a name to another shard here: nothing else depends on the place of a test. A name that is no longer a test
 # is ignored.
 # TestRustExtractorSaysItsSourceHash is never in shard 2: that shard runs `cargo test` of the extractor (ci.yml), which builds the extractor again without the hash.
@@ -43,40 +42,44 @@ PIN=${PIN:-"
   TestNoBuiltinSourcesSinks:3 TestNoBuiltinSourcesSinksCategories:3 TestReadDeclaredBodiesIsTheRunWithoutTheDeclaration:3
   TestScaleSynth:3 TestWorkspaceAndReplacedModulesAreTheProject:3 TestZooExecDart:3 TestZooGo:3 TestZooMarkIndependentRust:3
   TestRustExtractorSaysItsSourceHash:0"}
-# TestSelfAnalysisConverges is skipped by -short unless RIVUS_SELF_ANALYSIS is set (a pull request that touches what moves the summary: filter `self` of ci.yml); then it is the longest test, pinned to shard 1 in PIN3.
-# PIN3 is the same for 3 shards, which is what a pull request runs (a run with -short never gets to the tests that only main runs, so the last shard is
-# not kept for them). The first lines (down to TestZooPkgGo) are the slow tests of a run with -short, placed by hand (longest first, to the shard
-# with the least time so far, with shard 2 starting behind for the extractor checks); the tests of a package run in parallel (t.Parallel), so the
-# times of the tests in a shard do not add up to the time of the shard, and a place that was measured wins over the order. The lines after
-# them are tests moved to shard 0 later because the measured times of the shards asked for it, each on a line of its own. Some were moved in place instead
-# (they keep their old line): TestNarrowedRunIsTheSameEveryTime and TestScaleSynth from shard 0 to 1, since shard 0 ran 204 s of tests against 72 s on each of
-# the other two; then TestMemoryLimitExceededReport and TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers from shard 2 to 0, and
-# TestMemoryLimitExceededKeepsResult from shard 2 to 1, because shard 2 also runs the extractor checks. The rest goes over
-# shards 0 and 1 as above. Another count uses PIN.
-PIN3=${PIN3:-"
-  TestAcceptCurated:2 TestAcceptSeesAMissingFinding:1 TestAcceptSpillCurated:2 TestAcceptSpillFunctionValues:0
-  TestAcceptSpillLoadOrder:2 TestAcceptSpillZoo:2 TestAcceptZoo:2 TestAnalyzeCategoryFilter:0
-  TestBodyReplacedCallbacksAreTakenToBeCalled:0 TestBodyReplacedCallsAreTheRowOrUnmodeled:2
-  TestBodyReplacedFunctionGivenIsASinkAtTheCall:2 TestBodyReplacedGenericsInTheExtractor:2
-  TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:2 TestBodyReplacedIsDeterministic:0 TestBodyReplacedIsInTheIndexKey:0
-  TestBodyReplacedNamesThePackageAndNoOtherUnlessSaid:2 TestBodyReplacedOfAProjectRuleFile:2 TestBuiltinRowsAreHitByTheZoo:2
-  TestCharReadHandedToCallInCalleeNote:1 TestCharReadInCalleeNote:2 TestCharTaint:0 TestDepthBoundaryGo:2 TestDepthSummaryValues:0
-  TestDeterministicGlobalWriters:0 TestDeterministicLargeSCC:0 TestGoGraphKeepsFindingPaths:2 TestGraphIgnoresWhatWasNotRead:1
-  TestGraphIsStaleForAnotherRivus:1 TestGraphSitesAreTheSitesOfTheSitesCommand:0 TestIRInputHasNoTargetUnlessDirIsGiven:1
-  TestIRSpillReadFailureStopsTheRun:0 TestIRSpillRoundTripPrograms:0 TestMajorWildcardRowMeetsEveryMajor:0
-  TestMaxMemoryKeepsResult:2 TestMemoryLimitExceededKeepsResult:1 TestMemoryLimitExceededReport:0
-  TestModelsCoverageStubsLoseNoFinding:0 TestNarrowedRunIsTheSameEveryTime:1 TestNoBuiltinSourcesSinks:2
-  TestNoBuiltinSourcesSinksSites:2 TestPassStatsChangeNothing:2 TestPassStatsSummarySizes:1 TestScaleSynth:1
-  TestSitesCommandAgreesWithAnalyze:0 TestSkillExamples:0 TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:0
-  TestWidenedOutputStepNoteOrder:0 TestZooExecGo:2 TestZooGo:0 TestZooMarkIndependent:1 TestZooPkgGo:2
+# TestSelfAnalysisConverges is skipped by -short unless RIVUS_SELF_ANALYSIS is set (a pull request that touches what moves the summary: filter `self` of ci.yml); then it is the longest test, pinned to shard 1 in PIN4.
+# PIN4 is the same for 4 shards, which is what a pull request runs. It pins the tests that took about 5 s or more in a run with -short when the pins were chosen,
+# each to the shard whose job would be the shortest with it (longest test first). The job of a shard is its setup (shard 2 also runs the extractor checks, about 2 minutes), then the tests
+# without t.Parallel one after the other, then the parallel ones together: only the first ones add up to the time of the shard, and TestSelfAnalysisConverges is one
+# of them, so no other test runs beside it. A test that is not pinned goes over the shards 0 to 2. Another count uses PIN.
+PIN4=${PIN4:-"
+  TestAcceptCurated:2 TestAcceptSpillCurated:2 TestAcceptSpillLoadOrder:2 TestAcceptSpillZoo:3 TestAcceptZoo:3
+  TestAnalyzeCategoryFilter:0
+  TestBodyReplacedCallbacksAreTakenToBeCalled:2 TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:3
+  TestBodyReplacedIsDeterministic:0 TestBodyReplacedNamesThePackageAndNoOtherUnlessSaid:3 TestBodyReplacedOfADartPackage:0
+  TestBodyReplacedTypesAndPackagesOfTheProject:3 TestBuiltinRowsAreHitByTheZoo:2 TestCharTaint:3 TestDartClosedWorldIsSaid:2
+  TestDartExeSameIR:0 TestDartTestsAreNotReadUnlessAsked:2 TestDepthBoundaryGo:2 TestDepthSummaryValues:0
+  TestDeterministicCuratedDart:0 TestDeterministicCuratedRust:3 TestDeterministicGlobalWriters:3 TestDeterministicWideLevel:3
+  TestDriftGoHandlerFunc:2 TestDriftRatchetDart:3 TestDriftRatchetGo:3 TestFindingFlow:2
+  TestFindingsInGraphConditionalNodes:0 TestFindingsInGraphDart:3 TestFindingsInGraphGuardedBy:0 TestFindingsInGraphRust:0
+  TestGoGraphKeepsFindingPaths:3 TestGoKeyEmbeddedHiddenFiles:0 TestGraphFlowLayer:3 TestGraphFromTheIROfOtherLanguages:3
+  TestGraphIndexIsFreshUntilSomethingChanges:0 TestGraphSitesAreTheSitesOfTheSitesCommand:3
+  TestIRSpillReadFailureStopsTheRun:3 TestIRSpillRoundTripPrograms:2 TestIndexAndAnalyzeDoNotDriftWithRowsForBodies:0
+  TestLastGuardEndsAStuckExtractor:3 TestLongPathSaysWhatItOmitted:0 TestMemoryLimitExceededKeepsResult:3
+  TestMemoryLimitExceededReport:3 TestNarrowedRunIsTheSameEveryTime:3 TestNoBuiltinSourcesSinks:3
+  TestNoBuiltinSourcesSinksSites:2 TestNoReanalysisWhenTheRunsTimeIsUsedUp:2 TestOtelCoreNumericRows:2 TestOtelCoreRows:0
+  TestOtelHTTPSinks:0 TestOtelReplacementPacks:2 TestOtelTraceRows:3 TestPackagesOfTheSameModuleAreTheProject:3
+  TestReadUnmodeled:3 TestReadUnmodeledDart:2 TestReadUnmodeledDartSignaturesAndReadAnyway:0
+  TestReanalysisAfterADependencyFunctionIsStoppedByTheWorkLimit:0 TestReanalysisStopsAtTheLastRound:2 TestReplacementPack:3
+  TestResolveAFirstCallThatWasRemovedIsNotGivenTheOtherCall:3 TestResolveLinesAddedAndCallsSwappedAndAnArgumentChanged:0
+  TestRowsStandForTheBodiesOfTheProject:2 TestRustAliasHeldOutputIsStable:3 TestScaleHeavyCtxsccDart:3
+  TestScaleHeavyTreewalkDart:0 TestScaleHeavyTreewalkGo:2 TestScaleSynth:3 TestSentryReplacementPack:0
+  TestSiteIDsAreTheSameInEveryCommandAndTheQueryAddsNoSite:0 TestSitesCommandAgreesWithAnalyze:3 TestSkillExamples:0
+  TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:3 TestStatsSayWhatTheExtractionOfGoCost:3 TestStopMemory:3
+  TestStopMemoryBeforeTheAnswer:3 TestStopMemoryDoesNotWaitForAStalledStep:3 TestStopMemoryStages:3
+  TestStopMemoryWritesNoDatabase:0 TestStoppedDartRunWritesWhatWasFinished:0 TestStoppedRunWritesWhatWasFinished:3
+  TestStoppedWhileBuildingFindings:3 TestStoppedWhileWritingTheGraphFile:0 TestStoppedWhileWritingTheReport:0
+  TestSummaryHasMemoryPhasesAndCellCounts:2 TestValidatorPackRegisterTranslation:0
+  TestValidatorPackValidateMapErrorsHoldTheData:3 TestValidatorV9PackRegisterTranslation:3 TestWidenedOutputStepNoteOrder:0
+  TestWorkspaceAndReplacedModulesAreTheProject:2 TestZooCharReadsRust:2 TestZooExecDart:3 TestZooPkgGo:0 TestZooPkgRust:3
   TestSelfAnalysisConverges:1
-  TestDeterministicCuratedRust:0
-  TestLongPathSaysWhatItOmitted:0
-  TestDartClosedWorldIsSaid:0
-  TestGraphIndexIsFreshUntilSomethingChanges:0
-  TestPassStatsTopAndSort:0
   TestRustExtractorSaysItsSourceHash:0"}
-if [ "$n" = 3 ]; then PIN=$PIN3; fi
+if [ "$n" = 4 ]; then PIN=$PIN4; fi
 if [ -n "${ALL:-}" ]; then
   all=$ALL
 else
