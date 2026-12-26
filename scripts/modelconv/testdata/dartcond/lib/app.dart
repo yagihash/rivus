@@ -3,7 +3,7 @@
 // (Unread). `found` has two categories.
 //
 // app.jsonl is what the Dart extractor writes for this package (after `dart pub get`), so that the test runs without
-// Dart: `rivus-dart . > app.jsonl`, run here.
+// Dart: `rivus-dart . > app.jsonl`, run in testdata/dartcond. Write it again after a change to this file.
 import 'package:shelf/shelf.dart';
 
 String q(Request r) => r.url.queryParameters['q']!;
