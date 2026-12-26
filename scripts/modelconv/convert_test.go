@@ -1,7 +1,10 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -47,8 +50,15 @@ func readBack(t *testing.T) (embedded []*model.RuleSet, all []*converted, read [
 	if err != nil {
 		t.Fatal(err)
 	}
+	all, read = convertAndRead(t, embedded)
+	return embedded, all, read
+}
+
+// convertAndRead is the conversion of the sets, and what rivus reads from the model files made of them.
+func convertAndRead(t *testing.T, sets []*model.RuleSet) (all []*converted, read []*model.RuleSet) {
+	t.Helper()
 	var files []modelfile.File
-	for _, rs := range embedded {
+	for _, rs := range sets {
 		c, err := convert(rs)
 		if err != nil {
 			t.Fatal(err)
@@ -75,7 +85,7 @@ func readBack(t *testing.T) (embedded []*model.RuleSet, all []*converted, read [
 		}
 		read = append(read, rs)
 	}
-	return embedded, all, read
+	return all, read
 }
 
 // The embedded files and their conversion mean the same to the analysis, but for what is in notYet.
@@ -97,6 +107,9 @@ func TestConvertedMeansTheSame(t *testing.T) {
 	}
 	if !reflect.DeepEqual(left, notYet) {
 		t.Errorf("not converted:\n got %v\nwant %v", left, notYet)
+	}
+	for _, e := range provenanceDiffs(want, got) {
+		t.Error(e)
 	}
 	w, g := merged(t, want), merged(t, got)
 	for k := range w {
@@ -124,7 +137,119 @@ func checkRecord(t *testing.T, rs *model.RuleSet, c *converted) {
 	}
 }
 
-// merged is what model.Merge makes of the sets, field by field. Where a rule comes from, the order of rows and the mark
+// provenances is where the rules of each entry of a model file come from: a function or a type has one entry.
+func provenances(sets []*model.RuleSet) map[string][]model.Provenance {
+	out := map[string][]model.Provenance{}
+	for _, rs := range sets {
+		for _, s := range rs.Sources {
+			name := "function " + s.Symbol
+			if s.Symbol == "" {
+				name = "type " + s.Type
+			}
+			out[name] = append(out[name], s.Provenance)
+		}
+		for _, p := range rs.Propagators {
+			out["function "+p.Symbol] = append(out["function "+p.Symbol], p.Provenance)
+		}
+	}
+	return out
+}
+
+// provenanceDiffs is how where the rules come from differs between the rows that were converted and the rows that were
+// read back, over all the files: a function that two bundled files say is read from one of them. origin, decided_at and
+// model_version of what is read have to be those of each row of the entry. An entry has one rationale, so that one is not
+// compared row by row: every rationale of the rows has to be in what is read, and what is read has to be made of them.
+func provenanceDiffs(want, got []*model.RuleSet) []string {
+	var out []string
+	w, g := provenances(want), provenances(got)
+	for _, name := range slices.Sorted(maps.Keys(w)) {
+		var whys []string
+		for _, p := range w[name] {
+			whys = append(whys, p.Rationale)
+		}
+		// the longest first, so that one that is a part of another does not cut it
+		slices.SortFunc(whys, func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
+		whys = slices.Compact(whys)
+		for _, why := range whys {
+			if !slices.ContainsFunc(g[name], func(p model.Provenance) bool { return strings.Contains(p.Rationale, why) }) {
+				out = append(out, fmt.Sprintf("%s: rationale %q is not read", name, why))
+			}
+		}
+		if len(g[name]) == 0 {
+			out = append(out, name+": not read")
+		}
+		for _, read := range g[name] {
+			rest := read.Rationale
+			for _, why := range whys {
+				rest = strings.ReplaceAll(rest, why, "")
+			}
+			if strings.Trim(rest, "; ") != "" {
+				out = append(out, fmt.Sprintf("%s: rationale %q says more than the rows: %q", name, read.Rationale, rest))
+			}
+			read.Rationale = ""
+			for _, p := range w[name] {
+				p.Rationale = ""
+				if !reflect.DeepEqual(p, read) {
+					out = append(out, fmt.Sprintf("%s: want %+v, got %+v", name, p, read))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Each column of where a rule comes from is written, all of them together and for every kind of row that is converted.
+// The embedded files have no decided_at and no model_version, so these rows are made here.
+func TestProvenanceIsCopied(t *testing.T) {
+	p := model.Provenance{Origin: "llm", DecidedAt: "2000-01-02", Rationale: "reads the reply", ModelVersion: "m-1"}
+	other := p
+	other.Rationale = "reads" // a part of the other one, and still a rationale of its own
+	operand := 0
+	rs := &model.RuleSet{Name: "rivus/go/made@1", Origin: "builtin:go-made.yaml",
+		Sources: []model.Source{
+			{Provenance: p, Kind: model.KindCallResult, Symbol: "a.Read", Labels: []string{"user_input"}},
+			{Provenance: p, Kind: model.KindCallbackParam, Symbol: "a.Each", Operand: &operand, Labels: []string{"user_input"}},
+			{Provenance: p, Kind: model.KindParamType, Type: "*a.Request", Labels: []string{"user_input"}},
+		},
+		Propagators: []model.Propagator{
+			{Provenance: other, Symbol: "a.Read", Flows: []model.Flow{{From: "arg0", To: "result"}}},
+			{Provenance: model.Provenance{Origin: model.OriginBuiltin}, Symbol: "a.Lock", Pure: true},
+		},
+	}
+	all, read := convertAndRead(t, []*model.RuleSet{rs})
+	if len(all[0].left) > 0 {
+		t.Fatalf("not converted: %v", all[0].left)
+	}
+	for _, e := range provenanceDiffs([]*model.RuleSet{rs}, read) {
+		t.Error(e)
+	}
+	for _, got := range provenances(read)["function a.Read"] {
+		if want := "reads the reply; reads"; got.Rationale != want {
+			t.Errorf("rationale of a.Read: got %q, want %q", got.Rationale, want)
+		}
+	}
+}
+
+// A rule with what a model file cannot say of where it comes from is counted and left out, not written without it.
+func TestProvenanceThatCannotBeSaid(t *testing.T) {
+	generated := model.Provenance{Origin: model.OriginGenerated, Decision: model.DecisionIDs{"d"}}
+	rs := &model.RuleSet{Name: "rivus/go/made@1", Origin: "builtin:go-made.yaml",
+		Sources: []model.Source{
+			{Provenance: generated, Kind: model.KindCallResult, Symbol: "a.Read", Labels: []string{"user_input"}},
+			{Provenance: model.Provenance{Origin: "human"}, Kind: model.KindCallResult, Symbol: "a.Kept", Labels: []string{"user_input"}},
+		},
+		Propagators: []model.Propagator{{Provenance: generated, Symbol: "a.Copy", Flows: []model.Flow{{From: "arg0", To: "result"}}}},
+	}
+	all, read := convertAndRead(t, []*model.RuleSet{rs})
+	if want := (counts{"decision": 2, "origin generated": 2}); !reflect.DeepEqual(all[0].left, want) {
+		t.Errorf("not converted: got %v, want %v", all[0].left, want)
+	}
+	if got := slices.Sorted(maps.Keys(provenances(read))); !slices.Equal(got, []string{"function a.Kept"}) {
+		t.Errorf("rows read: %v", got)
+	}
+}
+
+// merged is what model.Merge makes of the sets, field by field. Where a rule comes from (provenanceDiffs compares it), the order of rows and the mark
 // that lets a more specific rule of a model file win (model.Source.BySpecificity, which a rule file cannot write) are
 // left out: the rows are sorted before they are merged.
 func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
