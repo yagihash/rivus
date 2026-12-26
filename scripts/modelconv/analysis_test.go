@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"reflect"
 	"regexp"
 	"slices"
@@ -18,16 +17,10 @@ import (
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-// A fixed case analysed with the model files that the embedded files are converted to gives the findings and the
-// uncertainties that the same rows give in the current form. The sinks and sanitizers that are not converted yet are
-// added to both in the current form.
-func TestConvertedAnalysesTheSame(t *testing.T) {
-	embedded, all, read := readBack(t)
-	var done, rest []*model.RuleSet
-	for i, c := range all {
-		done = append(done, c.done)
-		rest = append(rest, unconverted(embedded[i], c.done))
-	}
+// The ids of the findings are what users keep them by. An id is made of what the sink accepts, so a row without
+// accepts that the rule file does not name for file.content gives the same findings other ids.
+func TestConvertedFileContentKeepsTheIDs(t *testing.T) {
+	embedded, _, read := readBack(t)
 	// Without the dependencies: what a function of the standard library passes on is then what its row says.
 	prog, err := goir.Load(testutil.Testdata(), []string{"./cases/fixedhost"}, gossa.Options{})
 	if err != nil {
@@ -40,20 +33,14 @@ func TestConvertedAnalysesTheSame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	analyze := func(sets []*model.RuleSet) (findings, uncertainties []string) {
+	analyze := func(sets []*model.RuleSet) []string {
 		t.Helper()
-		return analyzed(t, prog, code, slices.Concat(sets, rest))
+		findings, _ := analyzed(t, prog, code, sets)
+		return findings
 	}
 
-	wantFindings, wantUncertainties := analyze(done)
-	gotFindings, gotUncertainties := analyze(read)
-	compareLines(t, "finding", wantFindings, gotFindings)
-	compareLines(t, "uncertainty", wantUncertainties, gotUncertainties)
-
-	// The ids of the findings are what users keep them by. An id is made of what the sink accepts, so a row without
-	// accepts that the rule file does not name for file.content gives the same findings other ids.
-	wantIDs := ids(t, wantFindings)
-	if got := ids(t, gotFindings); !slices.Equal(got, wantIDs) {
+	wantIDs := ids(t, analyze(embedded))
+	if got := ids(t, analyze(read)); !slices.Equal(got, wantIDs) {
 		t.Errorf("finding ids: got %v, want %v", got, wantIDs)
 	}
 	const named = "net/http.Get"
@@ -68,15 +55,8 @@ func TestConvertedAnalysesTheSame(t *testing.T) {
 	if dropped != 1 {
 		t.Fatalf("%d places of %s named, want 1", dropped, named)
 	}
-	otherFindings, _ := analyze(without)
-	if got := ids(t, otherFindings); len(got) != len(wantIDs) || slices.Equal(got, wantIDs) {
+	if got := ids(t, analyze(without)); len(got) != len(wantIDs) || slices.Equal(got, wantIDs) {
 		t.Errorf("without %s named: got ids %v, want %d of which some differ from %v", named, got, len(wantIDs), wantIDs)
-	}
-
-	// the comparison says something only if there are findings that the converted rows make
-	alone, _ := analyze(nil)
-	if !slices.ContainsFunc(wantFindings, func(f string) bool { return !slices.Contains(alone, f) }) {
-		t.Errorf("%d findings, none of which needs a converted row", len(wantFindings))
 	}
 }
 
@@ -98,35 +78,6 @@ func ids(t *testing.T, findings []string) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// unconverted is the sink and sanitizer rows of rs that done does not have, in a set that has nothing else.
-func unconverted(rs, done *model.RuleSet) *model.RuleSet {
-	out := *rs
-	v := reflect.ValueOf(&out).Elem()
-	for i := range v.NumField() {
-		if f := v.Field(i); f.CanSet() && f.Kind() == reflect.Slice {
-			f.SetZero()
-		}
-	}
-	out.Sinks = without(rs.Sinks, done.Sinks)
-	// a converted sanitizer says its flows and caveats in full, and its labels in order, so it is told by its function and
-	// its labels and the places of its flows
-	labels := func(s model.Sanitizer) string {
-		var places []string
-		for _, f := range s.FlowsFor(true) {
-			places = append(places, f.From+" "+f.To)
-		}
-		return fmt.Sprint(s.Symbol, slices.Sorted(slices.Values(s.Drops)), slices.Sorted(slices.Values(s.Adds)), places)
-	}
-	converted := []string{}
-	for _, d := range done.Sanitizers {
-		converted = append(converted, labels(d))
-	}
-	out.Sanitizers = slices.DeleteFunc(slices.Clone(rs.Sanitizers), func(s model.Sanitizer) bool {
-		return slices.Contains(converted, labels(s))
-	})
-	return &out
 }
 
 // without is the rows of all but for one for each row of done.

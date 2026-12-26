@@ -2,8 +2,8 @@
 // for their sinks.
 // It is a one-off for moving to the new format: its output is not committed.
 //
-// What it does not convert yet is counted by key and left out; the test beside it lists those counts and checks that
-// everything else means the same after the conversion.
+// What it cannot convert is counted by key and left out; the test beside it checks that nothing of the embedded files
+// is, and that they mean the same after the conversion.
 package main
 
 import (

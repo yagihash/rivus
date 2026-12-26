@@ -15,16 +15,11 @@ import (
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-// bothForms are the embedded rule sets, and what rivus reads of them after the conversion, with the rows that are not
-// converted beside it.
+// bothForms are the embedded rule sets, and what rivus reads of them after the conversion.
 func bothForms(t *testing.T) (current, converted []*model.RuleSet) {
 	t.Helper()
-	embedded, all, read := readBack(t)
-	converted = read
-	for i, c := range all {
-		converted = append(converted, unconverted(embedded[i], c.done))
-	}
-	return embedded, converted
+	embedded, _, read := readBack(t)
+	return embedded, read
 }
 
 // sinkFunctions are the names of the functions that have an xss finding, without their package.

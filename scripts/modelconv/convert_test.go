@@ -16,11 +16,6 @@ import (
 	"github.com/yagihash/rivus/internal/modelfile"
 )
 
-// notYet is what of the embedded files is not converted yet, by key. Converting more lowers it, until it is empty.
-var notYet = counts{
-	"verified_versions without checked_with": 1,
-}
-
 // readBack is every embedded rule file, its conversion, and the rule set that rivus reads from the model file made of it.
 func readBack(t *testing.T) (embedded []*model.RuleSet, all []*converted, read []*model.RuleSet) {
 	t.Helper()
@@ -70,25 +65,24 @@ func convertAndRead(t *testing.T, sets []*model.RuleSet, edit ...func([]*convert
 	return all, read
 }
 
-// The embedded files and their conversion mean the same to the analysis, but for what is in notYet.
+// Nothing of an embedded file is left out of its conversion, and what is read back means the same as its rows, with a
+// flow that has a caveat said as a check (converted.done).
 func TestConvertedMeansTheSame(t *testing.T) {
 	embedded, all, got := readBack(t)
 	if len(embedded) != 64 {
 		t.Errorf("%d embedded files, want 64", len(embedded))
 	}
 	var want []*model.RuleSet
-	left := counts{}
 	for i, c := range all {
-		left.add(c.left)
+		if len(c.left) > 0 {
+			t.Errorf("%s: not converted: %v", c.name, c.left)
+		}
 		checkRecord(t, embedded[i], c)
 		// Merge does not read the library that loads a file
 		if !reflect.DeepEqual(got[i].Pack, c.done.Pack) {
 			t.Errorf("%s: library:\nwant %+v\n got %+v", c.name, c.done.Pack, got[i].Pack)
 		}
 		want = append(want, c.done)
-	}
-	if !reflect.DeepEqual(left, notYet) {
-		t.Errorf("not converted:\n got %v\nwant %v", left, notYet)
 	}
 	for _, e := range provenanceDiffs(want, got) {
 		t.Error(e)

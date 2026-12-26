@@ -48,6 +48,7 @@ func TestFileParts(t *testing.T) {
 		packages []string
 		reads    []string // what of the declarations is read back, the covered ones apart
 		left     counts
+		noRead   bool // verified_versions does not say which version was read
 	}{
 		{name: "one module, all of it", modules: []string{"a.dev/x"}, replaced: replaced("r", "a.dev/x/..."),
 			library: "module", reads: []string{"a.dev/x/..."}},
@@ -77,6 +78,8 @@ func TestFileParts(t *testing.T) {
 		{name: "a type beside a package", modules: []string{"a.dev/x", "a.dev/y"}, replaced: replaced("r", "a.dev/x/..."),
 			types:   []model.BodyReplacedType{{Type: "a.dev/y.T", Reason: "r"}},
 			library: "modules", packages: []string{"a.dev/x/..."}, reads: []string{"a.dev/x/..."}, left: counts{"body_replaced_types": 1}},
+		{name: "no version that was read", modules: []string{"a.dev/x"}, noRead: true,
+			library: "module", left: counts{"verified_versions without checked_with": 1}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			lang := tc.lang
@@ -89,11 +92,17 @@ func TestFileParts(t *testing.T) {
 				Rejected:         []model.Rejected{{Symbol: "a.dev/x.No"}},
 				Propagators:      []model.Propagator{{Symbol: "a.dev/x.Copy", Flows: []model.Flow{{From: "arg0", To: "result"}}}},
 			}
+			if tc.noRead {
+				rs.VerifiedVersions[0].CheckedWith = ""
+			}
 			if tc.modules != nil {
 				rs.Pack = &model.Pack{Name: "made", Lang: lang, Dependencies: tc.modules}
 			}
 			all, read := convertAndRead(t, []*model.RuleSet{rs})
 			c := all[0]
+			if got, want := len(read[0].VerifiedVersions), len(c.done.VerifiedVersions); got != want || (want == 0) != tc.noRead {
+				t.Errorf("verified_versions: %d read, %d converted", got, want)
+			}
 			if tc.left == nil {
 				tc.left = counts{}
 			}
