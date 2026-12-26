@@ -245,7 +245,11 @@ func (c *common) projectRuleFiles() ([]string, error) {
 // every pack for allPacks). A command that reads code calls loadRulesBeforeRead, and the packs come after the code is read
 // (finishRules).
 func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
-	return c.buildRules(true, extra)
+	rules, err := c.buildRules(true, extra)
+	if err == nil {
+		noteRemovals(os.Stderr, rules)
+	}
+	return rules, err
 }
 
 // loadRulesBeforeRead loads the rules without any pack: which of them a run needs is decided by what the program uses, and the

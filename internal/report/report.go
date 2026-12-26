@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/42"
+const SchemaVersion = "rivus.result/43"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -59,7 +59,7 @@ type Report struct {
 	Costed *Costed `json:"-"`
 }
 
-// ProjectRules counts what a rule file of the analysed project holds.
+// ProjectRules counts what a rule file of the analysed project holds, and names what it takes out of what rivus ships.
 type ProjectRules struct {
 	File        string `json:"file"`
 	Sources     int    `json:"sources"`
@@ -72,6 +72,8 @@ type ProjectRules struct {
 	DropAll int `json:"drop_all_sanitizers"`
 	// Unscoped are the sanitizers without `neutralises`: each hides the value from the sinks of every category.
 	Unscoped int `json:"sanitizers_without_neutralises,omitempty"`
+	// Removals are the built-in rows and rules that the file cancels or replaces.
+	model.Removals
 }
 
 // projectRules summarizes the rule files that were found in the analysed directory.
@@ -81,7 +83,7 @@ func projectRules(rules *model.Rules) []ProjectRules {
 		if !rs.Project {
 			continue
 		}
-		p := ProjectRules{File: rs.Origin, Sources: len(rs.Sources), Sinks: len(rs.Sinks), Sanitizers: len(rs.Sanitizers), Propagators: len(rs.Propagators)}
+		p := ProjectRules{File: rs.Origin, Sources: len(rs.Sources), Sinks: len(rs.Sinks), Sanitizers: len(rs.Sanitizers), Propagators: len(rs.Propagators), Removals: rs.Removals}
 		for _, pr := range rs.Propagators {
 			if pr.Pure {
 				p.PureModels++

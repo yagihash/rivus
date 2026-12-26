@@ -111,6 +111,11 @@ func (y Layering) UserRuleSet(name string) (*model.RuleSet, error) {
 	return y.l.RuleSet(modelfile.FileID{Name: name})
 }
 
+// Removals are what the user's file of that name takes out of what rivus ships.
+func (y Layering) Removals(name string) model.Removals {
+	return y.l.Removals(modelfile.FileID{Name: name})
+}
+
 // Load is the rule sets that every run has: the built-in model files in file name order, then the rule file.
 func Load() ([]*model.RuleSet, error) {
 	y, err := shipped()

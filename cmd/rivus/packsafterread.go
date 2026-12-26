@@ -63,6 +63,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	if l.gossa != nil {
 		l.gossa.ReleaseSSA()
 	}
+	noteRemovals(os.Stderr, rules)
 	return nil
 }
 
