@@ -1,5 +1,113 @@
 # Changelog
 
+## [v0.4.8](https://github.com/yagihash/rivus/compare/v0.4.7...v0.4.8) - 2026-12-26
+
+### Features
+- feat(modelfile): turn a layered model file into a rule set by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2035
+- feat(modelfile): turn the facts of a model file into the current form by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2044
+- feat(modelfile): turn the flow keys and calls into the current form by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2045
+- feat(modelfile): turn a use with one rule into a sink by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2043
+- feat(modelfile): let rules take the sources that a user declares by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2054
+- feat(modelfile): take what a field read gives as a source by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2058
+- feat(modelfile): add reorders and shared_fields to function rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2059
+- feat(modelfile): pick origin parameters with siblings on type rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2060
+- feat(modelfile): read marker rows for the parameters of implementations by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2062
+- feat(modelfile): read `value_from: none` for a place that is no source by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2069
+- feat(sites): let a model file's field: T.F row win over its T.* row by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2074
+- feat(taint): keep a named field out of a whole value's source labels by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2081
+- feat(modelfile): refuse `already_checked` in value_from as not usable yet by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2070
+- feat(sites): let a function row that receives a value win over broad rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2082
+- feat(cli): add rivus diff to compare two analysis results by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2087
+- feat(extractor/dart): check row signatures under the read-unmodeled option by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2088
+- feat(cli): add rivus models heavy for expensive functions and deps by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2086
+- feat(graph): store function ends and answer the enclosing function by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2092
+- feat(cli): list large call cycles in rivus models heavy by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2093
+- feat(probe): compare numeric_flows of model rows with -numeric by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2112
+- feat(modelfile): let a bundled Rust model say read_impls by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2114
+- feat(modelfile): take argN... for the arguments a callback receives by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2116
+### Bug Fixes
+- fix(cli): close five holes in how a run at a limit is ended by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2028
+- fix(modelfile): tell a file's side by its flag and refuse missed errors by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2031
+- fix(cli): keep the JSON of a run stopped by -stop-memory from being lost by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2032
+- fix(taint): cap the depth of summary aliases so a cycle of objects ends by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2033
+- fix(cli): take the Dart SDK version from dart --version for a wrapper by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2037
+- fix(probe): stop wrong "not in the body" and add promoted methods by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2036
+- fix(modelfile): apply the rest of an extend that lost a pair by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2042
+- fix(modelfile): list a repeated any_except of to_pair as redundant by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2047
+- fix(taint): user sanitizer rows now hide more values, fewer findings by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2052
+- fix(taint): no panic on a value that no instruction makes by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2064
+- fix(modelfile): refuse an unknown name after a dot in moves[].to by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2066
+- fix(taint): more findings: read own bodies that have a model row by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2063
+- fix(modelfile): refuse the store of a use a rule names by function by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2071
+- fix(modelfile): say which side a file is on where a flag leaves it out by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2067
+- fix(model): drop the marks of a propagator row that is taken out by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2078
+- fix(modelfile): refuse bodies.default in a file without library by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2079
+- fix(modelfile): reach the function row and the type row of one name by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2083
+- fix(modelfile): refuse a check written with and without a caveat by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2073
+- fix(extractor/dart): match a raw generic name with its bounds by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2076
+- fix(sigcheck): check signatures of rows that write type arguments by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2077
+- fix(modelfile): name what a flag left out in a clash it causes by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2084
+- fix(extractor/dart): read an empty signature as no signature by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2085
+- fix(cli): return models heavy costs as a result, not through analyzeOpts by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2097
+- fix(packs): fill and check validator v9 rows (findings can change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2094
+- fix(packs): fill and check validator v10 rows (findings can change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2091
+- fix(packs): fill and check otel root rows (findings can change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2095
+- fix(packs): add and check the otel trace rows (findings can change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2103
+- fix(packs): fill and check sentry rows (findings can change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2105
+- fix(rust): read self in comparisons through a trait (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2119
+- fix(taint): keep parts a whole does not read; findings can increase by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2120
+- fix(taint): keep longer parts that the rest of a summary cannot read by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2123
+- fix(taint): keep collected parts of a parameter; findings can increase by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2124
+- fix(taint): keep nested captured values in summaries (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2127
+- fix(packs): keep what otel-contrib rows dropped (findings can change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2130
+- fix(packs): add and check otel metric rows (findings can change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2131
+- fix(taint): drop a part only for a reader above it (findings can increase) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2134
+- fix(packs): add and check otel sdk rows (findings can change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2133
+### Dependencies
+- chore(deps): update songmu/tagpr action to v1.22.1 by @renovate[bot] in https://github.com/yagihash/rivus/pull/2072
+### Other changes
+- feat(modelfile): read the keys of facts, flows and calls by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2034
+- refactor(taint): add the pair of removed and added check marks (not used yet) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2040
+- test(bench): raise rivus-bench to v0.68.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2041
+- feat(frontend): option to read Go bodies that no model row stands for by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2039
+- feat(modelfile): turn numeric_moves into numeric_flows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2046
+- feat(modelfile): turn uses of several rules and pairs into sinks by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2048
+- feat(modelfile): let a model file name several libraries by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2050
+- test(modelfile): convert the embedded files' sources and flows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2049
+- feat(modelfile): let bodies name the packages it replaces by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2051
+- feat(modelfile): count self as arg0 in model files of Rust by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2053
+- feat(modelfile): lower uses at parts, named and variadic arguments by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2055
+- feat(modelfile): turn the conditions of a use into sink conditions by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2056
+- feat(modelfile): take parameters of subtype methods as sources by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2057
+- feat(modelfile): turn store.read without a store into stored_data by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2061
+- test(modelfile): check that no pair of row keys is dropped in silence by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2065
+- test(modelfile): keep built-in escapes beside model file checks by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2068
+- fix(modelfile): pass FileID in tests so that main compiles again by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2075
+- feat(extractor/dart): option to read Dart bodies no row stands for by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2080
+- docs(cli): cut the analysis flag descriptions to one or two lines by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2090
+- test(modelfile): analyse a fixed case with the converted model files by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2098
+- test(modelfile): copy and compare every provenance column by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2099
+- refactor(cli): build the rules from one list of the run's rule sets by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2100
+- refactor(taint): drop the unused SinkReach.Accepts by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2102
+- test(modelfile): convert the sinks without conditions to uses and rules by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2101
+- refactor(cli): tell where a rule set came from by its kind, not its name by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2104
+- chore(deps): stop Renovate from raising rivus-bench by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2106
+- ci: judge the self-analysis by its work (adds_total), not the clock by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2107
+- test(modelfile): convert the remaining keys of the flow rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2108
+- test(modelfile): convert the calls of the flow rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2109
+- ci: run the tests of a pull request in 4 shards by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2110
+- refactor(modelfile): decide the origin of rows and sinks by their file by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2111
+- test(modelfile): convert the fact sections of a rule file by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2113
+- test(modelfile): convert the rows of sources by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2115
+- test(modelfile): convert several libraries and replaced packages by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2117
+- test(modelfile): convert self_first of the Rust rule files by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2121
+- test(modelfile): convert the bundled sanitizers to checks by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2122
+- test(modelfile): convert the sinks that have conditions by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2125
+- refactor(model): fit the rules to the program in one function by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2126
+- test(modelfile): analyse the fixed cases with the converted model files by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2128
+- test(taint): check removed summary elements against what a caller reads by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2129
+- feat(report): record where built-in models stop a value too by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2132
+
 ## [v0.4.7](https://github.com/yagihash/rivus/compare/v0.4.6...v0.4.7) - 2026-12-25
 
 ### Features
