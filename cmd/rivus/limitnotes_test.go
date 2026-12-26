@@ -259,7 +259,16 @@ func TestLimitNoteCallbackParamCopies(t *testing.T) {
 func limitCallbackParam(t *testing.T, src string) limitReport {
 	t.Helper()
 	rules := filepath.Join(t.TempDir(), "cb.yaml")
-	write(t, rules, "sources:\n  - kind: callback_param\n    symbol: example.com/app.Route\n    operand: 0\n    from: 0\n    labels: [user_input]\n")
+	write(t, rules, `entries:
+    - callbacks:
+        - function_at: arg0
+          value_from:
+            - at: args
+              label: http.request
+      function: example.com/app.Route
+language: go
+model: migrated/limitnotes-262
+`)
 	return limitAnalyze(t, src, "-rules", rules)
 }
 
