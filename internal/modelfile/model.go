@@ -595,7 +595,7 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 	written := s
 	// a value that a callback receives is at a position of the callback, which has no self
 	if r.language == "rust" && at != slotCallbackArg {
-		written = receiverAsArg0(s)
+		written = ReceiverAsArg0(s)
 	}
 	p, code, why := parsePosition(written, at)
 	if code != "" {
@@ -656,7 +656,7 @@ func parameterKeys(u SourceUse) (code Code, fix, what string) {
 func HasMarkers(language string) bool { return language == "go" }
 
 // writtenAtRecv reports whether `at` is written as the receiver: in a model file of Rust it is read as arg0.
-func writtenAtRecv(at *yaml.Node) bool { return at != nil && receiverAsArg0(at.Value) != at.Value }
+func writtenAtRecv(at *yaml.Node) bool { return at != nil && ReceiverAsArg0(at.Value) != at.Value }
 
 // sourcesOnly reads `value_from` of a row that cannot say `none`; fix is what to write instead.
 func (r *reader) sourcesOnly(v *yaml.Node, form sourceForm, fix string) []SourceUse {

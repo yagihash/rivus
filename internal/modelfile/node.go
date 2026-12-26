@@ -15,7 +15,7 @@ type reader struct {
 	bundled bool
 	errs    Errors
 	refs    []labelRef
-	// language is that of a model file; in one of Rust, `recv` is read as arg0 (receiverAsArg0)
+	// language is that of a model file; in one of Rust, `recv` is read as arg0 (ReceiverAsArg0)
 	language string
 }
 

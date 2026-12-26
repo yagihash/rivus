@@ -35,6 +35,7 @@ func (c *converter) propagator(p model.Propagator) {
 			unknown = append(unknown, "numeric_flows with "+key)
 		}
 	}
+	unknown = append(unknown, c.cannotSayOfSelf(p)...)
 	calls, unsaid := callItems(p.Calls)
 	unknown = append(unknown, unsaid...)
 	plain, checked, ok := c.splitCaveats(p)
