@@ -55,7 +55,7 @@ var ruleKeys = func() []string {
 var (
 	topLine    = regexp.MustCompile(`(?m)^(` + strings.Join(ruleKeys, "|") + `):`)
 	rowLine    = regexp.MustCompile(`(?m)^\s*-\s*\{?\s*(symbol|field|marker|kind):\s`)
-	formatVerb = regexp.MustCompile(`%[-+# 0-9.*]*[sdqvw]`)
+	formatVerb = regexp.MustCompile(`%[-+# 0-9.*\[\]]*[vTtbcdoOqxXUeEfFgGspw]`)
 )
 
 // isRules says whether a string looks like rules of the current format. It takes too much rather than too little: what

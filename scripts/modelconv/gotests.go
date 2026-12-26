@@ -54,7 +54,7 @@ func goTestsCommand(args []string, stdout, stderr io.Writer) int {
 		err = rewrite(found)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "modelconv gotests:", err)
+		fmt.Fprintln(stderr, "modelconv gotests:", printable(err.Error()))
 		return 1
 	}
 	report(stdout, found, *write)

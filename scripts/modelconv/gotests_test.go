@@ -49,6 +49,8 @@ func grown(more string) string {
 	doc += more
 	return doc
 }
+
+var indexed = "propagators:\n  - symbol: example.com/%[1]s.Run\n    pure: true\n"
 `
 
 func writeGoTest(t *testing.T) string {
@@ -89,8 +91,9 @@ func TestGoTestsListsAndRewrites(t *testing.T) {
 		":24: not converted: comments, which would be lost",
 		":25: not converted: says nothing",
 		"strings not converted, to be moved by hand: rivus has rows of the target: 1",
-		"files: 1, strings: 12, converted: 2 (9 lines, ",
-		"not converted: 10 (",
+		"files: 1, strings: 13, converted: 2 (9 lines, ",
+		"not converted: 11 (",
+		":36: not converted: a format string",
 		":31: not converted: joined with other strings",
 	} {
 		if !strings.Contains(out, want) {
@@ -133,6 +136,15 @@ func TestGoTestsEscapesWhatItPrints(t *testing.T) {
 	report(&out, []*testString{{path: "a\x1b_test.go", reasons: []reason{{"c\u202e", "d\x1b[31m"}}}}, false)
 	if strings.ContainsAny(out.String(), "\x1b\u202e") || !strings.Contains(out.String(), `d\u001b[31m`) {
 		t.Errorf("%q", out.String())
+	}
+	// an error holds the path and what the Go parser says of the file
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a\x1b[31m_test.go"), []byte("not Go"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errs := runGoTests(t, dir)
+	if code == 0 || strings.Contains(errs, "\x1b") || !strings.Contains(errs, `a\u001b[31m_test.go`) {
+		t.Errorf("exit %d: %q", code, errs)
 	}
 }
 
