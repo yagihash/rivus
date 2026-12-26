@@ -96,7 +96,9 @@ type common struct {
 	allPacks bool
 	// packSummary is what loadRules decided about the packs (nil: nothing to say); summary.packs of the result.
 	packSummary *packs.Summary
-	// declIgnored is how many declarations readDeclared left out (loadRules sets it).
+	// bundles are the rule sets of the reading under way (rulebundles.go).
+	bundles *ruleBundles
+	// declIgnored is how many declarations readDeclared left out (rebuildRules sets it).
 	declIgnored int
 	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
 	extractor *accept.Extractor
@@ -241,13 +243,13 @@ func (c *common) projectRuleFiles() ([]string, error) {
 // loadRules loads the rules of a command that reads no program: the packs are the ones the flags name (-rules builtin:NAME, and
 // every pack for allPacks). A command that reads code calls loadRulesBeforeRead, and the packs come after the code is read
 // (finishRules).
-func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
+func (c *common) loadRules(extra ...ruleBundle) (*model.Rules, error) {
 	return c.buildRules(true, extra)
 }
 
 // loadRulesBeforeRead loads the rules without any pack: which of them a run needs is decided by what the program uses, and the
 // program is not read yet.
-func (c *common) loadRulesBeforeRead(extra ...*model.RuleSet) (*model.Rules, error) {
+func (c *common) loadRulesBeforeRead(extra ...ruleBundle) (*model.Rules, error) {
 	c.packSummary = nil
 	// a name of a pack that does not exist is refused now, not after the code is read
 	if _, err := c.selectPacks(nil, nil); err != nil {
@@ -256,8 +258,8 @@ func (c *common) loadRulesBeforeRead(extra ...*model.RuleSet) (*model.Rules, err
 	return c.buildRules(false, extra)
 }
 
-func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rules, error) {
-	var sets []*model.RuleSet
+func (c *common) buildRules(withPacks bool, extra []ruleBundle) (*model.Rules, error) {
+	bundles := &ruleBundles{warned: map[string]bool{}}
 	if !c.noBuiltin {
 		b, err := builtin.Load()
 		if err != nil {
@@ -269,14 +271,14 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 			}
 			fmt.Fprintln(os.Stderr, "rivus: the sources and the sinks of the built-in rules are not loaded (-no-builtin-sources-sinks); the other sections are")
 		}
-		sets = append(sets, b...)
+		bundles.add(fromBuiltin, b...)
 	}
 	if withPacks {
 		packSets, err := c.loadPacks(nil, nil)
 		if err != nil {
 			return nil, err
 		}
-		sets = append(sets, packSets...)
+		bundles.add(fromPack, packSets...)
 	}
 	// The rules of the project: the sources, sinks and sanitizers of its own
 	// code, and the models of the libraries it uses that the built-in ones do
@@ -329,32 +331,24 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 			return nil, err
 		}
 		rs.Project = project[path]
-		sets = append(sets, rs)
+		source := fromUser
+		if rs.Project {
+			source = fromProject
+		}
+		bundles.add(source, rs)
 	}
-	sets = append(sets, extra...)
+	bundles.all = append(bundles.all, extra...)
 	flagSet, err := c.bodyReplacedSet()
 	if err != nil {
 		return nil, err
 	}
 	if flagSet != nil {
-		sets = append(sets, flagSet)
+		bundles.add(fromFlag, flagSet)
 	}
-	var rules *model.Rules
-	if c.deterministic {
-		rules = model.WithoutOrigin(model.OriginLLM, sets...)
-	} else {
-		rules = model.Merge(sets...)
-	}
-	if err := rules.Validate(); err != nil {
+	c.bundles = bundles
+	rules := &model.Rules{}
+	if err := c.rebuildRules(rules); err != nil {
 		return nil, err
-	}
-	if c.readDeclared {
-		c.declIgnored = len(rules.Declared) + len(rules.DeclaredTypes)
-		rules = rules.WithDeclarations(nil, nil)
-		rules.ReadAllBodies()
-	}
-	for _, w := range rules.CallWarnings() {
-		fmt.Fprintf(os.Stderr, "rivus: warning: %s\n", w)
 	}
 	return rules, nil
 }
@@ -383,7 +377,6 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 		}
 	}
 	if c.readUnmodeled {
-		rules.ReadUnmodeled()
 		opts.OnTypes = func(pkgs []*packages.Package) {
 			roots := make([]*types.Package, 0, len(pkgs))
 			for _, pkg := range pkgs {
