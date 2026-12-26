@@ -11,23 +11,26 @@ func TestAbsorbWholeByWhatItReads(t *testing.T) {
 	bare := func(e Elem) Elem { return e.WithBare() }
 	char := func(e Elem) Elem { return e.WithChar(true) }
 	plain := func(e Elem) Elem { return e }
+	collected := func(e Elem) Elem { return e.WithWhole() }
 	wholes := []struct {
 		name string
 		make func(Elem) Elem
-	}{{"plain", plain}, {"bare", bare}, {"char", char}, {"bare char", func(e Elem) Elem { return char(bare(e)) }}}
+	}{{"plain", plain}, {"bare", bare}, {"char", char}, {"bare char", func(e Elem) Elem { return char(bare(e)) }},
+		{"collected", collected}}
 	parts := []struct {
 		name string
 		e    Elem
 		// by the name of the whole
 		taken map[string]bool
 	}{
-		{"field", ParamElem(0, "/a"), map[string]bool{"plain": true, "char": true}},
-		{"named step", ParamElem(0, "/#value"), map[string]bool{"plain": true, "char": true}},
-		{"elements", ParamElem(0, "/[]"), map[string]bool{"plain": true, "char": true}},
-		{"named below elements", ParamElem(0, "/[]/#value"), map[string]bool{"plain": true, "char": true}},
-		{"bare field", bare(ParamElem(0, "/a")), map[string]bool{"plain": true, "bare": true, "char": true, "bare char": true}},
-		{"bare elements", bare(ParamElem(0, "/[]")), map[string]bool{"plain": true, "bare": true, "char": true, "bare char": true}},
-		{"bare named step", bare(ParamElem(0, "/#value")), map[string]bool{"plain": true, "char": true}},
+		{"field", ParamElem(0, "/a"), map[string]bool{"plain": true, "collected": true, "char": true}},
+		{"named step", ParamElem(0, "/#value"), map[string]bool{"plain": true, "collected": true, "char": true}},
+		{"elements", ParamElem(0, "/[]"), map[string]bool{"plain": true, "collected": true, "char": true}},
+		{"named below elements", ParamElem(0, "/[]/#value"), map[string]bool{"plain": true, "collected": true, "char": true}},
+		{"bare field", bare(ParamElem(0, "/a")), map[string]bool{"plain": true, "collected": true, "bare": true, "char": true, "bare char": true}},
+		{"bare elements", bare(ParamElem(0, "/[]")), map[string]bool{"plain": true, "collected": true, "bare": true, "char": true, "bare char": true}},
+		{"bare named step", bare(ParamElem(0, "/#value")), map[string]bool{"plain": true, "collected": true, "char": true}},
+		{"collected field", collected(ParamElem(0, "/a")), map[string]bool{"collected": true}},
 		{"character", char(ParamElem(0, "/a")), map[string]bool{"char": true}},
 		{"character elements", char(ParamElem(0, "/[]")), map[string]bool{"char": true}},
 		{"bare character", char(bare(ParamElem(0, "/a"))), map[string]bool{"char": true, "bare char": true}},
@@ -87,6 +90,7 @@ func TestWidenReadsWhatItsPartsRead(t *testing.T) {
 		{"all bare", ParamElem(0, "/z").WithBare(), ParamElem(0, "").WithBare()},
 		{"one reads named parts", ParamElem(0, "/z"), ParamElem(0, "")},
 		{"one is below a named step", ParamElem(0, "/#value").WithBare(), ParamElem(0, "")},
+		{"one is collected", ParamElem(0, "/z").WithBare().WithWhole(), ParamElem(0, "").WithBare().WithWhole()},
 		{"one is a character", ParamElem(0, "/z").WithBare().WithChar(true), ParamElem(0, "").WithBare().WithChar(true)},
 	}
 	for _, c := range cases {
