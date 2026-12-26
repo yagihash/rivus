@@ -19,7 +19,6 @@ import (
 // notYet is what of the embedded files is not converted yet, by key. Converting more lowers it, until it is empty.
 var notYet = counts{
 	"sanitizers":                             12,
-	"self_first":                             6,
 	"unless_arg_entry":                       12,
 	"unless_arg_value":                       2,
 	"unless_header_set":                      7,
@@ -71,10 +70,6 @@ func convertAndRead(t *testing.T, sets []*model.RuleSet, edit ...func([]*convert
 		if err != nil {
 			t.Fatal(err)
 		}
-		// a model file of Rust counts self as arg0 whether or not the current file says self_first
-		if strings.HasPrefix(c.name, "rust-") {
-			c.done.SelfFirst = true
-		}
 		read = append(read, rs)
 	}
 	return all, read
@@ -104,6 +99,7 @@ func TestConvertedMeansTheSame(t *testing.T) {
 		t.Error(e)
 	}
 	w, g := merged(t, want), merged(t, got)
+	checkSelfFirst(t, w, g)
 	for k := range w {
 		if !reflect.DeepEqual(w[k], g[k]) {
 			diff(t, k, w[k], g[k])
