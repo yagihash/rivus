@@ -1,6 +1,9 @@
 package taint
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // A join of a widened output (the whole parameter, and the step of a captured value) with one that has a part below
 // that step: the part is not the whole's, because a read of the whole leaves out what is below a step that holds a
@@ -35,5 +38,25 @@ func TestJoinKeepsPartBelowCapStep(t *testing.T) {
 	j = joinSummaries(mk(""), mk("f0"))
 	if has(j, "f0") || !has(j, "") {
 		t.Errorf("join of the whole and a plain part: %v", j.Outputs[0].Elems)
+	}
+}
+
+// widen folds a part below a second captured-value step into the first step, which does not read it (absorbWhole), so a
+// join can give it back. Joined with the same summary over and over, the output must still come to rest.
+func TestJoinSettlesWithNestedCapParts(t *testing.T) {
+	for _, nested := range []int{1, maxOutElems - 2, maxOutElems, maxOutElems + 5} {
+		cur := &Summary{Func: "m.f", Outputs: []Output{{Kind: OutParam, Index: 1, Elems: []OutElem{{E: ParamElem(0, "/cap:X:0")}}}}}
+		for i := range nested {
+			cur.Outputs[0].Elems = append(cur.Outputs[0].Elems, OutElem{E: ParamElem(0, fmt.Sprintf("/cap:X:0/cap:Y%d:0", i))})
+		}
+		j := cur
+		var seen []string
+		for range 6 {
+			j = joinSummaries(j, cur)
+			seen = append(seen, j.signature())
+		}
+		if seen[len(seen)-1] != seen[2] || seen[2] != seen[3] {
+			t.Errorf("%d nested parts: the join does not settle: %q", nested, seen)
+		}
 	}
 }

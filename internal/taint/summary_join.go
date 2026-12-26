@@ -12,8 +12,10 @@ import (
 // join normally changes nothing; its job is to make termination certain when
 // widening or mutual recursion would otherwise make a summary flip back and
 // forth: the result can only grow, and the set of possible elements is finite.
-// (A widened output joined with one that is not has the whole (or the step of a captured value) and the parts: the parts are
-// dropped before widen (absorbWhole, dropRepeatedParts), or the elements would go up and down for ever.)
+// (A widened output joined with one that is not has the whole (or the step of a captured value) and the parts: the parts
+// that reading it reads are dropped before widen (absorbWhole, dropRepeatedParts), or the elements would go up and down
+// for ever. A part below a further captured-value step stays, so widen may fold it in one join and the next keep it
+// again; joined with the same summary once more, the output no longer changes.)
 func joinSummaries(old, cur *Summary) *Summary {
 	if old == nil {
 		return cur
