@@ -50,14 +50,14 @@ func (r *replacing) decide(lang string, present *packs.Deps) ([]*model.RuleSet, 
 	}
 	var sets []*model.RuleSet
 	for _, p := range all {
-		d, ok := got[p.Pack.Ref()]
+		d, ok := got[p.Ref()]
 		if !ok {
 			continue
 		}
-		r.decided[p.Pack.Ref()] = d
-		if d.Apply && !r.added[p.Pack.Ref()] {
-			r.added[p.Pack.Ref()] = true
-			sets = append(sets, p.RuleSet)
+		r.decided[p.Ref()] = d
+		if d.Apply && !r.added[p.Ref()] {
+			r.added[p.Ref()] = true
+			sets = append(sets, p.RuleSet())
 		}
 	}
 	return sets, nil

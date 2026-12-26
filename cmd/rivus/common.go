@@ -195,7 +195,7 @@ func (c *common) packRequest(all []*packs.Pack) packs.Request {
 	include := c.packRefs()
 	if c.allPacks && !c.noBuiltin {
 		for _, p := range all {
-			include = append(include, packs.Prefix+p.Pack.Ref())
+			include = append(include, packs.Prefix+p.Ref())
 		}
 	}
 	return packs.Request{Auto: !c.noBuiltin, Include: include, Exclude: c.rulesExclude}

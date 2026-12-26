@@ -15,32 +15,30 @@ import (
 )
 
 // Replaces says whether the pack is a replacement pack.
-func (p *Pack) Replaces() bool {
-	return len(p.BodyReplaced)+len(p.BodyReplacedTypes) > 0 && len(p.Sources) == 0 && len(p.Sinks) == 0
-}
+func (p *Pack) Replaces() bool { return p.profile.onlyReplaces }
 
 // checkReplacement refuses a replacement pack that could never apply, or that leaves out the code of a library it does not check
 // the version of.
-func checkReplacement(p *Pack) error {
-	if !p.Replaces() {
+func checkReplacement(p *profile) error {
+	if !p.onlyReplaces {
 		return nil
 	}
-	match := model.DependencyMatcher(p.Pack.Lang)
-	for _, dep := range p.Pack.Dependencies {
+	match := model.DependencyMatcher(p.lang)
+	for _, dep := range p.libraries {
 		ok := false
-		for _, rec := range p.VerifiedVersions {
+		for _, rec := range p.verified {
 			ok = ok || match(rec.Package, dep) || rec.Package == dep
 		}
 		if !ok {
 			return fmt.Errorf("pack.dependencies: %s has no record in verified_versions (a replacement pack applies only at a checked version)", dep)
 		}
 	}
-	for _, b := range p.BodyReplaced {
+	for _, b := range p.packages {
 		if !underDependency(p, b.Root()) {
 			return fmt.Errorf("body_replaced_packages: %s is not of a library of pack.dependencies", b.Package)
 		}
 	}
-	for _, t := range p.BodyReplacedTypes {
+	for _, t := range p.types {
 		if !underDependency(p, t.Package()) {
 			return fmt.Errorf("body_replaced_types: %s is not of a library of pack.dependencies", t.Type)
 		}
@@ -48,16 +46,16 @@ func checkReplacement(p *Pack) error {
 	return nil
 }
 
-func underDependency(p *Pack, root string) bool {
-	if p.Pack.Lang == model.LangDart {
+func underDependency(p *profile, root string) bool {
+	if p.lang == model.LangDart {
 		name, ok := strings.CutPrefix(root, "package:")
 		if !ok {
 			return false
 		}
 		root = name
 	}
-	match := model.DependencyMatcher(p.Pack.Lang)
-	for _, dep := range p.Pack.Dependencies {
+	match := model.DependencyMatcher(p.lang)
+	for _, dep := range p.libraries {
 		for at := root; at != ""; at = at[:max(strings.LastIndexByte(at, '/'), 0)] {
 			if match(dep, at) {
 				return true
@@ -101,11 +99,11 @@ func Decide(all []*Pack, lang string, present *Deps, req Request) (Decisions, er
 	}
 	out := Decisions{}
 	for _, p := range all {
-		ref := p.Pack.Ref()
-		if !p.Replaces() || p.Pack.Lang != lang || exclude[ref] || !(req.Auto || include[ref]) {
+		ref := p.Ref()
+		if !p.Replaces() || p.profile.lang != lang || exclude[ref] || !(req.Auto || include[ref]) {
 			continue
 		}
-		if d := decide(p, present); len(d.Libraries) > 0 {
+		if d := decide(&p.profile, present); len(d.Libraries) > 0 {
 			out[ref] = d
 		}
 	}
@@ -115,26 +113,26 @@ func Decide(all []*Pack, lang string, present *Deps, req Request) (Decisions, er
 // decide gates the pack on the version of every library of the program that is one of its dependencies, or that a declaration of it
 // would leave out (a module under a declared tree, or one that has a declared package or type, can be one that the pack does not
 // name and has no checked version of).
-func decide(p *Pack, present *Deps) Decision {
-	match := model.DependencyMatcher(p.Pack.Lang)
+func decide(p *profile, present *Deps) Decision {
+	match := model.DependencyMatcher(p.lang)
 	holders := map[string]bool{}
-	for _, b := range p.BodyReplaced {
-		holders[holder(p.Pack.Lang, present, b.Root())] = true
+	for _, b := range p.packages {
+		holders[holder(p.lang, present, b.Root())] = true
 	}
-	for _, t := range p.BodyReplacedTypes {
-		holders[holder(p.Pack.Lang, present, t.Package())] = true
+	for _, t := range p.types {
+		holders[holder(p.lang, present, t.Package())] = true
 	}
 	var names []string
-	for name := range present.ByLang[p.Pack.Lang] {
+	for name := range present.ByLang[p.lang] {
 		unit := name
-		if p.Pack.Lang == model.LangDart {
+		if p.lang == model.LangDart {
 			unit = "package:" + name
 		}
 		of := holders[name]
-		for _, dep := range p.Pack.Dependencies {
+		for _, dep := range p.libraries {
 			of = of || match(dep, name)
 		}
-		for _, b := range p.BodyReplaced {
+		for _, b := range p.packages {
 			of = of || b.Covers(unit)
 		}
 		if of {
@@ -144,7 +142,7 @@ func decide(p *Pack, present *Deps) Decision {
 	sort.Strings(names)
 	d := Decision{}
 	for _, name := range names {
-		vers := append([]string(nil), present.ByLang[p.Pack.Lang][name]...)
+		vers := append([]string(nil), present.ByLang[p.lang][name]...)
 		sort.Strings(vers)
 		for _, v := range vers {
 			d.Libraries = append(d.Libraries, Use{Name: name, Version: v, Range: rangeOf(p, match, name, v)})

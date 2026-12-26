@@ -327,11 +327,11 @@ func TestReadUnmodeledDartSignaturesAndReadAnyway(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, p := range all {
-				for i := range p.RuleSet.Propagators {
-					p.RuleSet.Propagators[i].Signature = c.signature[p.RuleSet.Propagators[i].Symbol]
+				for i := range p.RuleSet().Propagators {
+					p.RuleSet().Propagators[i].Signature = c.signature[p.RuleSet().Propagators[i].Symbol]
 				}
-				if p.RuleSet.BodyReplaced != nil {
-					p.RuleSet.ReadAnyway, p.RuleSet.ReadAnywayTypes = c.anyway, c.types
+				if p.RuleSet().BodyReplaced != nil {
+					p.RuleSet().ReadAnyway, p.RuleSet().ReadAnywayTypes = c.anyway, c.types
 				}
 			}
 			dir, cache := writeDartUnmodeledProject(t, c.body)
