@@ -427,6 +427,20 @@ func capPrefix(p string) string {
 	return p[:i+1+j]
 }
 
+// capScope is the path up to and including its last step that holds a captured value, and "" for a path without one:
+// the shortest path whose value, read whole, reads what is at p (no such step is between them).
+func capScope(p string) string {
+	i := strings.LastIndex(p, "/cap:")
+	if i < 0 {
+		return ""
+	}
+	j := strings.Index(p[i+1:], "/")
+	if j < 0 {
+		return p
+	}
+	return p[:i+1+j]
+}
+
 func (s *state) isParamRoot(r Root) bool {
 	_, ok := s.paramRoot[r]
 	return ok
@@ -554,19 +568,19 @@ func readingBelow(w, p Elem, below string) Elem {
 // (OutElem.KeepShape) puts arg.L.A at output.L.A, where the part arg.L puts it at output.A, so the part stays. Without
 // the drop, a summary that was widened (its merged whole has no shape) and is joined with one that was not has both, is
 // widened again, and the elements go up and down for ever.
-// "All of it" for a part below a step that holds a captured value (/cap:) is the element that ends at that step (what
-// widen makes there), never the element of the whole parameter: a read of the whole leaves out what is below such a
-// step (dropCaps), so absorbing it there would lose the flow of what the closure captured.
+// A read of the whole leaves out what is below a step that holds a captured value (/cap:, dropCaps), so "all of it"
+// for a part below such steps is the element that ends at the last of them (capScope): never the element of the whole
+// parameter or of an earlier step, or the flow of what a closure captured would be lost.
 // Under a whole that keeps the shape, no part goes here (see dropRepeatedParts for what goes when there are too many).
 func absorbWhole(list []OutElem) []OutElem {
 	type key struct {
 		param int32
 		mods  string
-		path  string // "" for the whole parameter, or the path that ends at a step that holds a captured value
+		path  string // capScope: "" for the whole parameter, or a path that ends at a step that holds a captured value
 	}
 	isWhole := func(e Elem) bool {
 		p := e.Path()
-		return e.Kind == Param && (p == "" || capPrefix(p) == p)
+		return e.Kind == Param && capScope(p) == p
 	}
 	wholes := map[key][]int{} // the places of the wholes in list: several may differ in their marks
 	for i, oe := range list {
@@ -584,7 +598,7 @@ func absorbWhole(list []OutElem) []OutElem {
 		if oe.E.Kind != Param || isWhole(oe.E) {
 			continue
 		}
-		for _, j := range wholes[key{oe.E.Param, oe.E.Mods(), capPrefix(oe.E.Path())}] {
+		for _, j := range wholes[key{oe.E.Param, oe.E.Mods(), capScope(oe.E.Path())}] {
 			w := list[j]
 			if w.KeepShape || len(w.Guards) != 0 && !sameGuards(w.Guards, oe.Guards) || readingToo(w.E, oe.E) != w.E {
 				continue
