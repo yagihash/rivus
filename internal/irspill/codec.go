@@ -180,7 +180,7 @@ func (e *encoder) ids(v []ir.LocalID) {
 
 func (e *encoder) fn(f *ir.Func) {
 	var fl uint64
-	for i, set := range []bool{f.Exported, f.Entry, f.Init, f.Recv, f.Dep, f.Private, f.ExternalEntry, !f.Pos.IsZero()} {
+	for i, set := range []bool{f.Exported, f.Entry, f.Init, f.Recv, f.Dep, f.Private, f.ExternalEntry, !f.Pos.IsZero(), !f.End.IsZero()} {
 		if set {
 			fl |= 1 << i
 		}
@@ -191,6 +191,9 @@ func (e *encoder) fn(f *ir.Func) {
 	e.s(f.Symbol)
 	if fl&(1<<7) != 0 {
 		e.pos(f.Pos)
+	}
+	if fl&(1<<8) != 0 {
+		e.pos(f.End)
 	}
 	e.u(uint64(len(f.Overrides)))
 	for _, o := range f.Overrides {
@@ -587,6 +590,9 @@ func (d *decoder) fn() *ir.Func {
 	f.Symbol = d.str()
 	if fl&(1<<7) != 0 {
 		f.Pos = d.pos()
+	}
+	if fl&(1<<8) != 0 {
+		f.End = d.pos()
 	}
 	if n := d.count(); n > 0 {
 		f.Overrides = make([]string, n)

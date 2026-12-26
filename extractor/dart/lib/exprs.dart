@@ -1350,6 +1350,7 @@ int lowerClosure(FnLower f, FunctionExpression fe, {String? name, Object? selfKe
     ..symbol = ''
     ..dep = f.out.dep; // a closure of a dependency is a function of the dependency
   out.pos = f.pos(fe);
+  out.end = f.unit.at(fe.end);
   final child = FnLower(f.prog, f.unit, out, parent: f, cells: f.cells, assigned: f.assigned);
   if (selfKey != null) {
     child.selfKey = selfKey;

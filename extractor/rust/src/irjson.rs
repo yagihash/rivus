@@ -1,10 +1,10 @@
 //! The neutral IR as the Go side reads it (internal/ir: JSON Lines,
-//! "rivus.ir/5"). Only what the extractor writes is here.
+//! "rivus.ir/6"). Only what the extractor writes is here.
 
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const SCHEMA_VERSION: &str = "rivus.ir/5";
+pub const SCHEMA_VERSION: &str = "rivus.ir/6";
 
 /// A position. Rust spans give lines and columns, not byte offsets, so the
 /// offset is a number made of the two (the core only compares offsets of the
@@ -86,6 +86,8 @@ pub struct Func {
     /// Parameter 0 is the receiver of a method (for a closure, the closure itself).
     pub recv: bool,
     pub pos: Pos,
+    /// Just past the source of the function.
+    pub end: Pos,
     pub params: Vec<Value>,
     pub results: Vec<String>,
     pub locals: Vec<Local>,
@@ -107,6 +109,9 @@ impl Func {
         m.insert("roots".into(), json!([0]));
         if !self.pos.is_none() {
             m.insert("pos".into(), self.pos.to_json());
+            if !self.end.is_none() {
+                m.insert("end".into(), self.end.to_json());
+            }
             m.insert("file".into(), json!(self.pos.file));
         }
         if self.recv {

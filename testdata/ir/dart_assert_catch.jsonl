@@ -1,4 +1,4 @@
-{"schema_version":"rivus.ir/5"}
+{"schema_version":"rivus.ir/6"}
 {"kind":"tests_skipped","tests_skipped":{"files":0,"dev_dependencies":0}}
 {"kind":"func","func":{"id":"package:sample/lib.dart#source","locals":[{"type":"dart:core#int","class":"number"}],"blocks":[{"id":0,"instrs":[{"op":"const","dsts":[0],"pos":{"file":"lib/lib.dart","offset":16,"line":1,"col":17},"const":{"kind":"int","value":"1"}}],"term":{"kind":"return","values":[0],"pos":{"file":"lib/lib.dart","offset":16,"line":1,"col":17}}}],"roots":[0],"pos":{"file":"lib/lib.dart","offset":0,"line":1,"col":1},"exported":true,"symbol":"package:sample/lib.dart#source"}}
 {"kind":"func","func":{"id":"package:sample/lib.dart#sink","params":[{"name":"x","type":"dart:core#int","class":"number","display":"int"}],"locals":[{"name":"x","type":"dart:core#int","class":"number"}],"blocks":[{"id":0,"instrs":[{"op":"param","dsts":[0],"pos":{"file":"lib/lib.dart","offset":19,"line":2,"col":1},"index":0}],"term":{"kind":"return"}}],"roots":[0],"pos":{"file":"lib/lib.dart","offset":19,"line":2,"col":1},"exported":true,"symbol":"package:sample/lib.dart#sink"}}
