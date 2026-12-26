@@ -281,6 +281,12 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 			f.Close()
 		}
 	}
+	// Internal, for the self-analysis test: a run fails when a summary it kept is not a fixed point of the join (no flag, not in -h)
+	if os.Getenv("RIVUS_INTERNAL_CHECK_SUMMARIES") != "" {
+		if u := eng.UnstableSummaries(); len(u) > 0 {
+			return nil, fmt.Errorf("RIVUS_INTERNAL_CHECK_SUMMARIES: %d summaries change when joined with themselves: %s", len(u), strings.Join(u[:min(len(u), 20)], "; "))
+		}
+	}
 	if ts := l.testsSkipped(); ts != nil {
 		// the directories that were not read are not tests: they are in summary.skipped_dirs, not here
 		stats := *ts
