@@ -1,0 +1,294 @@
+# Rows of the Go standard library whose result carries none of the arguments: a number, a bool, nothing, or a value the
+# arguments do not make (`pure`).
+# Every row was read against the source of the standard library (go1.27.5; the place is in the comment above it).
+
+model: rivus/go/std-extra-pure
+language: go
+entries:
+    # --- debug-elf ---
+    # go1.27.5 src/debug/elf/file.go File.Close: f.closer.Close() (the *os.File of Open).
+    - function: (*debug/elf.File).Close
+      moves: none
+      rationale: the error of closing the file
+    # --- debug-macho ---
+    # go1.27.5 src/debug/macho/file.go File.Close: f.closer.Close() (the *os.File of Open).
+    - function: (*debug/macho.File).Close
+      moves: none
+      rationale: the error of closing the file
+    # --- go-ast ---
+    # go1.27.5 src/go/ast/ast.go ForStmt.Pos: a token.Pos.
+    - function: (*go/ast.ForStmt).Pos
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/ast/ast.go FuncDecl.End: a token.Pos.
+    - function: (*go/ast.FuncDecl).End
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/ast/ast.go FuncDecl.Pos: d.Type.Pos() (a Pos).
+    - function: (*go/ast.FuncDecl).Pos
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/ast/ast.go IfStmt.Pos: a token.Pos.
+    - function: (*go/ast.IfStmt).Pos
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/ast/ast.go RangeStmt.Pos: a token.Pos.
+    - function: (*go/ast.RangeStmt).Pos
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/ast/ast.go SelectStmt.Pos: a token.Pos.
+    - function: (*go/ast.SelectStmt).Pos
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/ast/ast.go SwitchStmt.Pos: a token.Pos.
+    - function: (*go/ast.SwitchStmt).Pos
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/ast/ast.go TypeSwitchStmt.Pos: a token.Pos.
+    - function: (*go/ast.TypeSwitchStmt).Pos
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/ast/ast.go ValueSpec.End: a token.Pos.
+    - function: (*go/ast.ValueSpec).End
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/ast/ast.go ValueSpec.Pos: a token.Pos.
+    - function: (*go/ast.ValueSpec).Pos
+      moves: none
+      rationale: a bool or a number
+    # --- go-constant ---
+    # go1.27.5 src/go/constant/value.go BoolVal: a bool.
+    - function: go/constant.BoolVal
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/constant/value.go Compare: a bool.
+    - function: go/constant.Compare
+      moves: none
+      rationale: a bool or a number
+    # --- go-token ---
+    # go1.27.5 src/go/token/position.go File.LineCount: len(f.lines).
+    - function: (*go/token.File).LineCount
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/token/position.go File.LineStart: a Pos (f.base + f.lines[line-1]).
+    - function: (*go/token.File).LineStart
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/token/position.go File.Offset: f.fixOffset(int(p) - f.base).
+    - function: (*go/token.File).Offset
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/token/position.go File.Pos: Pos(f.base + f.fixOffset(offset)).
+    - function: (*go/token.File).Pos
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/token/position.go File.Size: f.size.
+    - function: (*go/token.File).Size
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/token/position.go FileSet.Base: s.base.
+    - function: (*go/token.FileSet).Base
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/token/position.go Pos.IsValid: p != NoPos.
+    - function: (go/token.Pos).IsValid
+      moves: none
+      rationale: a bool or a number
+    # --- go-types ---
+    # go1.27.5 src/go/types/array.go Array.Len: a.len.
+    - function: (*go/types.Array).Len
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/basic.go Basic.Info: b.info (flags).
+    - function: (*go/types.Basic).Info
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/basic.go Basic.Kind: b.kind.
+    - function: (*go/types.Basic).Kind
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/chan.go Chan.Dir: c.dir.
+    - function: (*go/types.Chan).Dir
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/api_predicates.go Identical: a bool.
+    - function: go/types.Identical
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/api_predicates.go Implements: a bool.
+    - function: go/types.Implements
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/interface.go Interface.NumMethods: t.typeSet().NumMethods().
+    - function: (*go/types.Interface).NumMethods
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/predicates.go IsInterface: a bool.
+    - function: go/types.IsInterface
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/scope.go Scope.NumChildren: len(s.children).
+    - function: (*go/types.Scope).NumChildren
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/struct.go Struct.NumFields: len(s.fields).
+    - function: (*go/types.Struct).NumFields
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/tuple.go Tuple.Len: len(t.vars).
+    - function: (*go/types.Tuple).Len
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/typelists.go TypeList.Len: len(l.types).
+    - function: (*go/types.TypeList).Len
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/object.go TypeName.IsAlias: a bool.
+    - function: (*go/types.TypeName).IsAlias
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/typelists.go TypeParamList.Len: len(l.list()).
+    - function: (*go/types.TypeParamList).Len
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/go/types/object.go object.Exported: a bool.
+    - function: (*go/types.object).Exported
+      moves: none
+      rationale: a bool or a number
+    # --- io ---
+    # go1.27.5 src/io/pipe.go PipeWriter.Close: w.p.closeWrite(nil): nil.
+    - function: (*io.PipeWriter).Close
+      moves: none
+      rationale: nil
+    # --- math-big ---
+    # go1.27.5 src/math/big/int.go Int.Cmp: -1, 0 or +1.
+    - function: (*math/big.Int).Cmp
+      moves: none
+      rationale: a bool or a number
+    # --- math-bits ---
+    # go1.27.5 src/math/bits/bits.go OnesCount64: a number.
+    - function: math/bits.OnesCount64
+      moves: none
+      rationale: a bool or a number
+    # --- math ---
+    # go1.27.5 src/math/floor.go Round: a number, as math.Floor and math.Abs.
+    - function: math.Round
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a bool or a number
+    # --- os ---
+    # go1.27.5 src/os/file.go UserCacheDir: Getenv("XDG_CACHE_HOME") or Getenv("HOME") + "/.cache" (by GOOS). As os.UserConfigDir.
+    - function: os.UserCacheDir
+      moves: none
+      rationale: 'an environment variable (as os.Getenv of the builtin: pure); the errors are constants'
+    # go1.27.5 src/os/file.go UserConfigDir: Getenv("XDG_CONFIG_HOME") or Getenv("HOME") + "/.config" (by GOOS); errors.New of fixed text.
+    - function: os.UserConfigDir
+      moves: none
+      rationale: 'an environment variable (as os.Getenv of the builtin: pure); the errors are constants'
+    # --- path ---
+    # go1.27.5 src/path/match.go Match: a bool, and ErrBadPattern (a constant).
+    - function: path.Match
+      moves: none
+      rationale: a bool and a constant error
+    # --- runtime-debug ---
+    # go1.27.5 src/runtime/debug/garbage.go SetGCPercent: the previous setting.
+    - function: runtime/debug.SetGCPercent
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/runtime/debug/garbage.go SetMemoryLimit: the previous limit.
+    - function: runtime/debug.SetMemoryLimit
+      moves: none
+      rationale: a bool or a number
+    # --- runtime-metrics ---
+    # go1.27.5 src/runtime/metrics/sample.go Read: runtime_readMetrics fills each m[i].Value with what the runtime measures; the names are only looked up.
+    - function: runtime/metrics.Read
+      moves: none
+      rationale: the values written into m come from the runtime; the names are only keys
+    # go1.27.5 src/runtime/metrics/value.go Value.Kind: v.kind.
+    - function: (runtime/metrics.Value).Kind
+      moves: none
+      rationale: a bool or a number
+    # --- runtime-pprof ---
+    # go1.27.5 src/runtime/pprof/pprof.go Lookup: profiles.m[name].
+    - function: runtime/pprof.Lookup
+      moves: none
+      rationale: a profile of the registry; name (arg0) is only a key
+    # go1.27.5 src/runtime/pprof/pprof.go StartCPUProfile: writes the profile that the runtime measures to w; the errors are constants.
+    - function: runtime/pprof.StartCPUProfile
+      moves: none
+      rationale: the profile written to w is measured by the runtime; the errors are constants
+    # go1.27.5 src/runtime/pprof/pprof.go StopCPUProfile: returns nothing.
+    - function: runtime/pprof.StopCPUProfile
+      moves: none
+      rationale: returns nothing that could carry the value
+    # --- runtime ---
+    # go1.27.5 src/runtime/extern.go Callers: fills pc with the program counters of the stack; the count.
+    - function: runtime.Callers
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/runtime/mgc.go GC: returns nothing.
+    - function: runtime.GC
+      moves: none
+      rationale: returns nothing that could carry the value
+    # go1.27.5 src/runtime/extern.go GOROOT: the GOROOT environment variable or the default.
+    - function: runtime.GOROOT
+      moves: none
+      rationale: an environment variable or a constant
+    # go1.27.5 src/runtime/proc.go LockOSThread: returns nothing.
+    - function: runtime.LockOSThread
+      moves: none
+      rationale: returns nothing that could carry the value
+    # go1.27.5 src/runtime/mstats.go ReadMemStats: fills m with the runtime's numbers.
+    - function: runtime.ReadMemStats
+      moves: none
+      rationale: fills m with numbers that the runtime measures
+    # go1.27.5 src/runtime/mprof.go SetBlockProfileRate: returns nothing.
+    - function: runtime.SetBlockProfileRate
+      moves: none
+      rationale: returns nothing that could carry the value
+    # go1.27.5 src/runtime/mfinal.go SetFinalizer: records finalizer for obj; the runtime calls finalizer(obj) later, on another goroutine.
+    - function: runtime.SetFinalizer
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+      rationale: finalizer (arg1) is called with obj (arg0) when obj is unreachable
+    # go1.27.5 src/runtime/mprof.go SetMutexProfileFraction: the previous rate.
+    - function: runtime.SetMutexProfileFraction
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/runtime/proc.go UnlockOSThread: returns nothing.
+    - function: runtime.UnlockOSThread
+      moves: none
+      rationale: returns nothing that could carry the value
+    # --- strings ---
+    # go1.27.5 src/strings/builder.go Builder.Reset: b.addr = nil; b.buf = nil.
+    - function: (*strings.Builder).Reset
+      moves: none
+      rationale: returns nothing that could carry the value
+    # go1.27.5 src/strings/strings.go LastIndexAny: an index.
+    - function: strings.LastIndexAny
+      moves: none
+      rationale: a bool or a number
+    # --- syscall ---
+    # go1.27.5 src/syscall/zsyscall Close: an Errno.
+    - function: syscall.Close
+      moves: none
+      rationale: an Errno (a number)
+    # go1.27.5 src/syscall/zsyscall Setsid: a pid and an Errno.
+    - function: syscall.Setsid
+      moves: none
+      rationale: a bool or a number
+    # go1.27.5 src/syscall/zsyscall Statfs: the kernel fills stat for path; an Errno.
+    - function: syscall.Statfs
+      moves: none
+      rationale: stat is filled from the file system; the error is an Errno
+    # --- testing ---
+    # go1.27.5 src/testing/testing.go Testing: a bool (set by the test binary).
+    - function: testing.Testing
+      moves: none
+      rationale: a bool

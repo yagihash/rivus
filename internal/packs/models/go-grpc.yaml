@@ -1,0 +1,55 @@
+# gRPC (google.golang.org/grpc) on the server side: where what a client sent comes
+# from, and the calls that go out to an address a client names.
+#
+# What a client sent to a service of the project. The generated code (protoc-gen-go-grpc)
+# has to exist when the analysis runs: it is what says which methods are the handlers
+# of a service. Every interface that has a method named mustEmbedUnimplemented...
+# is a service, and what its methods are given in parameters that are messages is
+# input. (The request reaches the handler through a function value and an interface
+# that the call graph does not connect, so the handlers are declared here.) A
+# service generated with require_unimplemented_servers=false has no such method:
+# declare its handlers in the rules of the project.
+
+model: rivus/go/grpc
+language: go
+library:
+    module: google.golang.org/grpc
+entries:
+    - value_from:
+        - as: parameter
+          label: http.request
+          marker_call: google.golang.org/grpc.NewServer
+      marker: mustEmbedUnimplemented*
+    # The metadata (the headers) of the call: what the client wrote.
+    - function: google.golang.org/grpc/metadata.FromIncomingContext
+      value_from:
+        - at: result
+          label: http.request
+    - function: google.golang.org/grpc/metadata.ValueFromIncomingContext
+      value_from:
+        - at: result
+          label: http.request
+    # A stream of requests: RecvMsg fills the message it is given with what the
+    # client sent. The generated Recv() of a client-streaming or bidirectional
+    # service calls it, and so does a handler that takes the stream.
+    - function: (google.golang.org/grpc.ServerStream).RecvMsg
+      value_from:
+        - at: arg0
+          label: http.request
+    - function: (*google.golang.org/grpc.serverStream).RecvMsg
+      value_from:
+        - at: arg0
+          label: http.request
+    # SSRF: a connection to an address the caller chose.
+    - function: google.golang.org/grpc.NewClient
+      used_as:
+        - at: arg0
+          label: network.address
+    - function: google.golang.org/grpc.Dial
+      used_as:
+        - at: arg0
+          label: network.address
+    - function: google.golang.org/grpc.DialContext
+      used_as:
+        - at: arg1
+          label: network.address

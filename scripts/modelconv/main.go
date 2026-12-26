@@ -1,6 +1,7 @@
 // Command modelconv writes the rule files that rivus embeds as model files of package modelfile, and one rule file
 // for their sinks.
-// It is a one-off for moving to the new format: its output is not committed.
+// It is a one-off for moving to the new format: nothing reads its output yet. The output is committed, in the
+// directories of places.go.
 //
 // The comments of the rows go with what is made of them; those that are not copied are counted, with their places.
 //
@@ -13,7 +14,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -22,13 +22,13 @@ import (
 )
 
 func main() {
-	out := flag.String("out", "", "the directory to write the model files to")
+	root := flag.String("root", "", "the root of the repository to write the model files in")
 	flag.Parse()
-	if *out == "" {
-		fmt.Fprintln(os.Stderr, "modelconv: -out is required")
+	if *root == "" {
+		fmt.Fprintln(os.Stderr, "modelconv: -root is required")
 		os.Exit(2)
 	}
-	if err := run(*out); err != nil {
+	if err := run(*root); err != nil {
 		fmt.Fprintln(os.Stderr, "modelconv:", err)
 		os.Exit(1)
 	}
@@ -47,50 +47,61 @@ func bundled() ([]*model.RuleSet, error) {
 	return append(sets, packed...), nil
 }
 
-func run(dir string) error {
+// conversion is the converted files, by their paths from the root of the repository, and what of the embedded files
+// is not in them.
+type conversion struct {
+	files map[string][]byte
+	left  counts
+	said  comments
+}
+
+func generate() (conversion, error) {
+	out := conversion{files: map[string][]byte{}, left: counts{}}
 	sets, err := bundled()
 	if err != nil {
-		return err
+		return out, err
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	left := counts{}
-	var said comments
 	var all []*converted
 	for _, rs := range sets {
 		c, err := convert(rs)
 		if err != nil {
-			return err
+			return out, err
 		}
 		source, err := ruleSource(c.name)
 		if err != nil {
-			return err
+			return out, err
 		}
 		got, err := c.copyComments(source)
 		if err != nil {
-			return err
+			return out, err
 		}
-		said.add(got)
-		if err := os.WriteFile(filepath.Join(dir, c.name), c.data, 0o644); err != nil {
-			return err
-		}
-		left.add(c.left)
+		out.said.add(got)
+		out.files[placeOf(c.name)] = c.data
+		out.left.add(c.left)
 		all = append(all, c)
 	}
 	rules, err := ruleFile(all)
 	if err != nil {
+		return out, err
+	}
+	out.files[rulesDir+"/"+rules.Name] = rules.Data
+	return out, nil
+}
+
+func run(root string) error {
+	made, err := generate()
+	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, rules.Name), rules.Data, 0o644); err != nil {
+	if err := write(root, made.files); err != nil {
 		return err
 	}
-	for _, k := range slices.Sorted(maps.Keys(left)) {
-		fmt.Printf("not converted: %s: %d\n", k, left[k])
+	for _, k := range slices.Sorted(maps.Keys(made.left)) {
+		fmt.Printf("not converted: %s: %d\n", k, made.left[k])
 	}
-	for _, place := range said.lost {
+	for _, place := range made.said.lost {
 		fmt.Printf("comment not copied: %s\n", place)
 	}
-	fmt.Printf("comment lines: %d, copied: %d, not copied: %d\n", said.total, said.copied, said.total-said.copied)
+	fmt.Printf("comment lines: %d, copied: %d, not copied: %d\n", made.said.total, made.said.copied, made.said.total-made.said.copied)
 	return nil
 }

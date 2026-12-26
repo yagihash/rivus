@@ -58,6 +58,7 @@ func TestEmbeddedCommentsCopied(t *testing.T) {
 func TestCommentShapes(t *testing.T) {
 	const source = `# about the file
 ruleset: rivus/go/made@1
+read_impls: true # beside a key of the file
 # the section of sources
 sources:
   # above the first row
@@ -96,30 +97,32 @@ rejected:
 	}
 	const want = `# about the file
 
+model: rivus/go/made
+language: go
+# beside a key of the file
+read_impls: true
+facts:
+    # about a fact
+    - function: a.Env
+      reads_config: true
 entries:
     # the section of sources
     # above the first row
     # beside the first row
     # joined with the source of the same function
     - function: a.Read
+      value_from:
+        - at: result
+          label: http.request
       moves:
         - from: arg0
           to: result
       rationale: 'keeps # and more'
-      value_from:
-        - at: result
-          label: http.request
     # above a key
     - function: a.Get
       value_from:
         - at: result
           label: http.request
-facts:
-    # about a fact
-    - function: a.Env
-      reads_config: true
-language: go
-model: rivus/go/made
 record_only:
     rejected:
         # about a record
@@ -127,14 +130,14 @@ record_only:
           type: ""
           covers: null
           kind: sink
-          why: 'not one # of them'
           position: ""
+          why: 'not one # of them'
 `
 	if string(c.data) != want {
 		t.Errorf("model file:\n%s", c.data)
 	}
-	lost := []string{"go-made.yaml:12: 1 lines", "go-made.yaml:14: 1 lines"}
-	if got.total != 10 || got.copied != 8 || !slices.Equal(got.lost, lost) {
-		t.Errorf("got %+v, want 8 of 10 lines copied and lost %v", got, lost)
+	lost := []string{"go-made.yaml:13: 1 lines", "go-made.yaml:15: 1 lines"}
+	if got.total != 11 || got.copied != 9 || !slices.Equal(got.lost, lost) {
+		t.Errorf("got %+v, want 9 of 11 lines copied and lost %v", got, lost)
 	}
 }

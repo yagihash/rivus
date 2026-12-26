@@ -1,0 +1,369 @@
+# Rows of the Go standard library that carry the arguments into the result, the receiver or the error.
+# Every row was read against the source of the standard library (go1.27.5; the place is in the comment above it).
+
+model: rivus/go/std-extra-args
+language: go
+entries:
+    # --- bufio ---
+    # go1.27.5 src/bufio/bufio.go NewReaderSize: rd itself if it is a *Reader of the size, or a new Reader of rd. As bufio.NewReader.
+    - function: bufio.NewReaderSize
+      moves:
+        - from: arg0
+          to: result
+      rationale: a Reader that reads rd (arg0)
+    # --- bytes ---
+    # go1.27.5 src/bytes/bytes.go Clone: append([]byte{}, b...).
+    - function: bytes.Clone
+      moves:
+        - from: arg0
+          to: result
+      rationale: a copy of b (arg0)
+    # --- debug-elf ---
+    # go1.27.5 src/debug/elf/file.go Open: os.Open(name) and NewFile(f). elf.File has no accessor that returns the path: it goes to the error only.
+    - function: debug/elf.Open
+      moves:
+        - from: arg0
+          to: result1
+      rationale: the error is a *PathError with the path; the file is not made of the path
+    # --- debug-macho ---
+    # go1.27.5 src/debug/macho/file.go Open: os.Open(name) and NewFile(f). macho.File has no accessor that returns the path: it goes to the error only.
+    - function: debug/macho.Open
+      moves:
+        - from: arg0
+          to: result1
+      rationale: the error is a *PathError with the path; the file is not made of the path
+    # --- embed ---
+    # go1.27.5 src/embed/embed.go FS.Open: f.lookup(name) (a *PathError with name) and an openFile / openDir of the embedded file. As (embed.FS).ReadDir.
+    - function: (embed.FS).Open
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: a file of f (recv); the error is a *PathError with name (arg0)
+    # go1.27.5 src/embed/embed.go FS.ReadDir: f.lookup(name) (a *PathError with name) or the entries of the embedded directory.
+    - function: (embed.FS).ReadDir
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: the entries are files of f (recv); the error is a *PathError with name (arg0)
+    # --- flag ---
+    # go1.27.5 src/flag/flag.go FlagSet.Set -> set: fmt.Errorf("no such flag -%v", name), or flag.Value.Set(value) and its error.
+    - function: (*flag.FlagSet).Set
+      moves:
+        - from: arg1
+          to: recv
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: value (arg1) is set into the flag of f (recv); the error names the flag (arg0) or is the Value's own (which may quote value)
+    # go1.27.5 src/flag/flag.go UnquoteUsage: usage = flag.Usage; the back-quoted word becomes name, or name is "value" and the like by the Value's type.
+    - function: flag.UnquoteUsage
+      moves:
+        - from: arg0
+          to: results
+      rationale: the name and the usage are taken out of flag.Usage (arg0); the name may be a fixed word
+    # --- go-constant ---
+    # go1.27.5 src/go/constant/value.go MakeFromLiteral: makeInt / makeFloat / makeImag / MakeString(strconv.Unquote(lit)) by tok, or unknownVal.
+    - function: go/constant.MakeFromLiteral
+      moves:
+        - from: arg0
+          to: result
+      rationale: the value written in lit (arg0); tok and zero are a kind and 0
+    # go1.27.5 src/go/constant/value.go MakeString: &stringVal{s: s}.
+    - function: go/constant.MakeString
+      moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds s (arg0)
+    # go1.27.5 src/go/constant/value.go StringVal: x.string() of a *stringVal.
+    - function: go/constant.StringVal
+      moves:
+        - from: arg0
+          to: result
+      rationale: the string that x (arg0) holds
+    # --- go-format ---
+    # go1.27.5 src/go/format/format.go Source: parse(fset, "", src, true) and format(...); the parser's errors say what was found (p.lit).
+    - function: go/format.Source
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: the formatted src (arg0); the parse errors quote pieces of src
+    # --- go-token ---
+    # go1.27.5 src/go/token/position.go FileSet.AddFile: f := &File{name: filename, ...}; s.tree.add(f); return f.
+    - function: (*go/token.FileSet).AddFile
+      moves:
+        - from: arg0
+          to: result
+        - from: arg0
+          to: recv
+      rationale: a File named filename (arg0), which s (recv) keeps too; base and size are numbers
+    # --- go-types ---
+    # go1.27.5 src/go/types/methodset.go NewMethodSet: the methods of T and of its embedded fields.
+    - function: go/types.NewMethodSet
+      moves:
+        - from: arg0
+          to: result
+      rationale: 'the method set of T (arg0): selections of its methods'
+    # go1.27.5 src/go/types/pointer.go NewPointer: &Pointer{base: elem}.
+    - function: go/types.NewPointer
+      moves:
+        - from: arg0
+          to: result
+      rationale: a pointer type to elem (arg0)
+    # go1.27.5 src/go/types/tuple.go NewTuple: &Tuple{vars: x}.
+    - function: go/types.NewTuple
+      moves:
+        - from: arg0
+          to: result
+      rationale: a tuple of the variables x (arg0, the variadic slice)
+    # go1.27.5 src/go/types/alias.go Unalias: t, or t0.actual of an *Alias.
+    - function: go/types.Unalias
+      moves:
+        - from: arg0
+          to: result
+      rationale: t (arg0), or the type that the alias t stands for
+    # --- io-fs ---
+    # go1.27.5 src/io/fs/readdir.go ReadDir: fsys.ReadDir(name), or fsys.Open(name) and its ReadDir(-1); &PathError{Op: "readdir", Path: name}.
+    - function: io/fs.ReadDir
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result1
+      rationale: the entries of fsys (arg0); the error is fsys's, a *PathError with name (arg1)
+    # go1.27.5 src/io/fs/readfile.go ReadFile: fsys.ReadFile(name), or fsys.Open(name) and its Read. The contents are read from fsys; the name is not put in them.
+    - function: io/fs.ReadFile
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result1
+      rationale: the contents read out of fsys (arg0); the error is fsys's, which says name (arg1)
+    # go1.27.5 src/io/fs/sub.go Sub: &subFS{fsys, dir}, fsys.Sub(dir), or &PathError{Op: "sub", Path: dir}.
+    - function: io/fs.Sub
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+        - from: arg1
+          to: result1
+      rationale: a FS of fsys (arg0) below dir (arg1); the error is a *PathError with dir
+    # --- math-big ---
+    # go1.27.5 src/math/big/int.go Int.Add: z is computed from x and y; return z. As (*math/big.Int).Sub.
+    - function: (*math/big.Int).Add
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: z (recv, also the result) is set to x + y (arg0, arg1)
+    # go1.27.5 src/math/big/int.go Int.And: z is computed from x and y; return z. As (*math/big.Int).Sub.
+    - function: (*math/big.Int).And
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: z (recv, also the result) is set to x & y (arg0, arg1)
+    # go1.27.5 src/math/big/int.go Int.AndNot: z is computed from x and y; return z. As (*math/big.Int).Sub.
+    - function: (*math/big.Int).AndNot
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: z (recv, also the result) is set to x &^ y (arg0, arg1)
+    # go1.27.5 src/math/big/int.go Int.Mod: z is computed from x and y; return z. As (*math/big.Int).Sub.
+    - function: (*math/big.Int).Mod
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: z (recv, also the result) is set to x mod y (arg0, arg1)
+    # go1.27.5 src/math/big/int.go Int.Mul: z.abs is computed from x.abs and y.abs; return z. As (*math/big.Int).Sub.
+    - function: (*math/big.Int).Mul
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: z (recv, also the result) is set to x * y (arg0, arg1)
+    # go1.27.5 src/math/big/int.go Int.Neg: z.Set(x); z.neg = ...; return z. As (*math/big.Int).Lsh.
+    - function: (*math/big.Int).Neg
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+      rationale: z (recv, also the result) is set to -x (arg0)
+    # go1.27.5 src/math/big/int.go Int.Not: z is computed from x; return z. As (*math/big.Int).Lsh.
+    - function: (*math/big.Int).Not
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+      rationale: z (recv, also the result) is set to ^x (arg0)
+    # go1.27.5 src/math/big/int.go Int.Or: z is computed from x and y; return z. As (*math/big.Int).Sub.
+    - function: (*math/big.Int).Or
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: z (recv, also the result) is set to x | y (arg0, arg1)
+    # go1.27.5 src/math/big/int.go Int.Quo: z is computed from x and y; return z. As (*math/big.Int).Sub.
+    - function: (*math/big.Int).Quo
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: z (recv, also the result) is set to x / y (arg0, arg1)
+    # go1.27.5 src/math/big/int.go Int.Rem: z is computed from x and y; return z. As (*math/big.Int).Sub.
+    - function: (*math/big.Int).Rem
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: z (recv, also the result) is set to x % y (arg0, arg1)
+    # go1.27.5 src/math/big/int.go Int.Rsh: z is computed from x; return z. As (*math/big.Int).Lsh.
+    - function: (*math/big.Int).Rsh
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg0
+          to: result
+      rationale: z (recv, also the result) is set to x >> n (arg0)
+    # go1.27.5 src/math/big/int.go Int.Sub: z.abs = z.abs.add / sub(x.abs, y.abs); return z. As (*math/big.Int).Lsh: the old z is overwritten.
+    - function: (*math/big.Int).Sub
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: z (recv, also the result) is set to x (arg0) - y (arg1)
+    # go1.27.5 src/math/big/int.go Int.Xor: z.abs is computed from x.abs and y.abs; return z. As (*math/big.Int).Sub.
+    - function: (*math/big.Int).Xor
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: z (recv, also the result) is set to x ^ y (arg0, arg1)
+    # --- os-exec ---
+    # go1.27.5 src/os/exec/exec.go Command: &Cmd{Path: name, Args: append([]string{name}, arg...)}; LookPath(name) may set Path and Err.
+    - function: os/exec.Command
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: the command holds name (arg0) in Path and Args, and arg (arg1) in Args
+    # go1.27.5 src/os/exec/exec.go CommandContext: cmd := Command(name, arg...); cmd.ctx = ctx.
+    - function: os/exec.CommandContext
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+        - from: arg2
+          to: result
+      rationale: as os/exec.Command; ctx (arg0) is kept in the command too
+    # --- os ---
+    # go1.27.5 src/os/file.go Chmod -> file_posix.go chmod: &PathError{Op: "chmod", Path: name, Err: e}.
+    - function: os.Chmod
+      moves:
+        - from: arg0
+          to: result
+      rationale: the error is a *PathError with the path
+    # go1.27.5 src/os/file.go Create: OpenFile(name, O_RDWR|O_CREATE|O_TRUNC, 0666). As os.Open (go-config.yaml): (*File).Name returns name.
+    - function: os.Create
+      moves:
+        - from: arg0
+          to: results
+      rationale: the file is opened by the path and keeps it as its name; the error is a *PathError with the path
+    # go1.27.5 src/os/dir.go ReadDir: openDir(name) (*PathError with name) and f.ReadDir(-1) (*PathError with f.name). The entries keep the
+    # directory as their parent (for Info), but Name gives the entry's own name: the path is not followed into the entries.
+    - function: os.ReadDir
+      moves:
+        - from: arg0
+          to: result1
+      rationale: the error is a *PathError with the path; the entries are read from the directory
+    # go1.27.5 src/os/file.go Readlink -> file_unix.go readlink: syscall.Readlink(name, b); &PathError{Op: "readlink", Path: name}.
+    - function: os.Readlink
+      moves:
+        - from: arg0
+          to: result1
+      rationale: the error is a *PathError with the path; the target is read from the file system
+    # go1.27.5 src/os/file.go Rename -> file_unix.go rename: &LinkError{"rename", oldname, newname, err}.
+    - function: os.Rename
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: the error is a *LinkError with both paths
+    # --- runtime ---
+    # go1.27.5 src/runtime/symtab.go CallersFrames: &Frames{callers: callers}.
+    - function: runtime.CallersFrames
+      moves:
+        - from: arg0
+          to: result
+      rationale: frames of the program counters callers (arg0)
+    # --- syscall ---
+    # go1.27.5 src/syscall/syscall.go BytePtrFromString: ByteSliceFromString(s) -> &a[0].
+    - function: syscall.BytePtrFromString
+      moves:
+        - from: arg0
+          to: result0
+      rationale: a pointer to a NUL-terminated copy of s (arg0); the error is EINVAL

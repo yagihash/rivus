@@ -1,0 +1,96 @@
+# Functions of the standard library that call methods of the program on what they are given: fmt calls Error, String,
+# Format and GoString on its operands, errors.Is calls Is and Unwrap on the errors of a chain, sort.Sort calls Len, Less
+# and Swap. The body of such a function is not read, so the call graph has no edge for the call it makes: the extractor
+# reads which method, of which type, the call gives them from these rows (Callee.Implicit; internal/frontend/goir/stdcalls.go).
+# A function that is not here is not known to call anything on what it is given.
+#
+# `at` is the argument that holds what is asked (for `operands`, the slice of the variadic parameter); `format` is the
+# argument of the format string of an `operands` function (the verbs say which methods are called). The functions that call
+# a function value they are given (sort.Search, strings.Map, ...) are rows of `calls` in go-callbacks.yaml.
+# Whether a function recovers the panic of the method it calls is told by ir.StdCallRecoversPanic.
+
+model: rivus/go/runs
+language: go
+facts:
+    - function: fmt.Print
+      at: arg0
+      runs: operands
+    - function: fmt.Println
+      at: arg0
+      runs: operands
+    - function: fmt.Printf
+      at: arg1
+      format: arg0
+      runs: operands
+    - function: fmt.Sprint
+      at: arg0
+      runs: operands
+    - function: fmt.Sprintln
+      at: arg0
+      runs: operands
+    - function: fmt.Sprintf
+      at: arg1
+      format: arg0
+      runs: operands
+    - function: fmt.Fprint
+      at: arg1
+      runs: operands
+    - function: fmt.Fprintln
+      at: arg1
+      runs: operands
+    - function: fmt.Fprintf
+      at: arg2
+      format: arg1
+      runs: operands
+    - function: fmt.Append
+      at: arg1
+      runs: operands
+    - function: fmt.Appendln
+      at: arg1
+      runs: operands
+    - function: fmt.Appendf
+      at: arg2
+      format: arg1
+      runs: operands
+    - function: fmt.Errorf
+      at: arg1
+      format: arg0
+      runs: operands
+    - function: errors.Is
+      at: arg0
+      methods:
+        - Is
+        - Unwrap
+      runs: chain
+    - function: errors.As
+      at: arg0
+      methods:
+        - As
+        - Unwrap
+      runs: chain
+    - function: errors.Unwrap
+      at: arg0
+      methods:
+        - Unwrap
+      runs: chain
+    - function: sort.Sort
+      at: arg0
+      methods:
+        - Len
+        - Less
+        - Swap
+      runs: methods
+    - function: sort.Stable
+      at: arg0
+      methods:
+        - Len
+        - Less
+        - Swap
+      runs: methods
+    - function: sort.IsSorted
+      at: arg0
+      methods:
+        - Len
+        - Less
+      runs: methods
+entries: []

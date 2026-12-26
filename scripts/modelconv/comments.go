@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"reflect"
 	"strings"
@@ -125,6 +126,17 @@ func nodeAt(doc *yaml.Node, path outPath) *yaml.Node {
 	return n
 }
 
+// keyAt is the node of the key of the top mapping of the document, nil where it has no such key.
+func keyAt(doc *yaml.Node, key string) *yaml.Node {
+	top := doc.Content[0].Content
+	for i := 0; i+1 < len(top); i += 2 {
+		if top[i].Value == key {
+			return top[i]
+		}
+	}
+	return nil
+}
+
 // ruleSource is the text of a rule file that rivus embeds.
 func ruleSource(name string) ([]byte, error) {
 	if data, err := builtin.Source(name); err == nil {
@@ -134,7 +146,7 @@ func ruleSource(name string) ([]byte, error) {
 }
 
 // copyComments writes the comments of source, the rule file that c was made of, into its model file. The comments of
-// the file as a whole go to its head, those of a section above the first row of it that was converted, and those of a
+// the file as a whole go to its head, those of a key of the file that the model file has too above that key, those of a section above the first row of it that was converted, and those of a
 // row above what was made of it: rows that are joined keep each of theirs. What has nowhere to go is listed.
 func (c *converted) copyComments(source []byte) (comments, error) {
 	var from, to yaml.Node
@@ -166,7 +178,8 @@ func (c *converted) copyComments(source []byte) (comments, error) {
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		key, value := root.Content[i], root.Content[i+1]
 		if value.Kind != yaml.SequenceNode {
-			put(&to, append(commentsIn(key), commentsIn(value)...))
+			// above the same key where the model file has it, at its head where it has not
+			put(cmp.Or(keyAt(&to, key.Value), &to), append(commentsIn(key), commentsIn(value)...))
 			continue
 		}
 		rows := make([]*yaml.Node, len(value.Content))
@@ -187,6 +200,7 @@ func (c *converted) copyComments(source []byte) (comments, error) {
 	for n, lines := range above {
 		n.HeadComment = strings.Join(lines, "\n")
 	}
+	orderKeys(&to)
 	data, err := yaml.Marshal(&to)
 	if err != nil {
 		return got, fmt.Errorf("%s: %w", c.name, err)

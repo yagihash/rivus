@@ -1,0 +1,325 @@
+# Functions of the standard library that call a function they are given (a callback): `calls` says which
+# argument is called, with what, and where its result goes (docs/MODELING.md). Where the function that is
+# given is not one that rivus can tell (a parameter, read from memory), the flows that `calls` stand for
+# are used, and each use is an assumed_call. What the rows say is held to what the functions do by
+# TestZooCallbacksGo (bench/zoo-go/callbacks).
+#
+# `params` is the number of parameters of the callback (0: it has none), for the warning of a `with` that does
+# not fit it (CallWarnings). TestCallbackParamsKnown holds it to the signature in go/types.
+
+model: rivus/go/callbacks
+language: go
+entries:
+    - function: (*sync.Once).Do
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 0
+    - function: sort.Slice
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 2
+    - function: sort.SliceStable
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 2
+    - function: sort.Search
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 1
+    - function: slices.SortFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 2
+          with:
+            - arg0
+            - arg0
+    - function: slices.SortStableFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 2
+          with:
+            - arg0
+            - arg0
+    - function: slices.IndexFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: slices.ContainsFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: strings.IndexFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: os.Expand
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          return_to: result0
+          with:
+            - arg0
+    - function: strings.Map
+      calls:
+        - function_at: arg0
+          params: 1
+          return_to: result0
+          with:
+            - arg1
+    - function: strings.TrimFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: strings.FieldsFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    # the match is given to the function, and what it returns is put in place of the match
+    - function: (*regexp.Regexp).ReplaceAllStringFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          return_to: result0
+          with:
+            - arg0
+    - function: (*regexp.Regexp).ReplaceAllFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          return_to: result0
+          with:
+            - arg0
+    - function: sort.SliceIsSorted
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 2
+    - function: sort.Find
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 1
+    - function: slices.BinarySearchFunc
+      moves: none
+      calls:
+        - function_at: arg2
+          params: 2
+          with:
+            - arg0
+            - arg1
+    - function: slices.CompactFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 2
+          with:
+            - arg0
+            - arg0
+    # Not made exact on purpose (the same for slices.MaxFunc below; slices.Delete, slices.Compact's length and slices.Reverse have no row
+    # and are read from their source, with the same result). What is kept or dropped depends on the position, the range or the order of the elements, and the
+    # container of rivus holds the elements as one value: it cannot say which element is gone, so what the slice held goes on to the
+    # result whole. rivus-bench's rows of these functions that keep a different element than the one asked about are false positives
+    # and stay so; a model that said otherwise would have to track positions.
+    # slices.Sort is of another kind: whether the value moves is decided by the values (the order they compare in), so it cannot be told
+    # statically either.
+    - function: slices.DeleteFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: slices.EqualFunc
+      moves: none
+      calls:
+        - function_at: arg2
+          params: 2
+          with:
+            - arg0
+            - arg1
+    - function: slices.IsSortedFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 2
+          with:
+            - arg0
+            - arg0
+    - function: slices.MaxFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 2
+          with:
+            - arg0
+            - arg0
+    - function: slices.MinFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 2
+          with:
+            - arg0
+            - arg0
+    - function: slices.CompareFunc
+      moves: none
+      calls:
+        - function_at: arg2
+          params: 2
+          with:
+            - arg0
+            - arg1
+    - function: maps.DeleteFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 2
+          with:
+            - arg0
+            - arg0
+    - function: maps.EqualFunc
+      moves: none
+      calls:
+        - function_at: arg2
+          params: 2
+          with:
+            - arg0
+            - arg1
+    - function: strings.ContainsFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: strings.LastIndexFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: strings.TrimLeftFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: strings.TrimRightFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: bytes.ContainsFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: bytes.IndexFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: bytes.LastIndexFunc
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: bytes.FieldsFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: bytes.TrimFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: bytes.TrimLeftFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: bytes.TrimRightFunc
+      moves:
+        - from: arg0
+          to: result0
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+    - function: bytes.Map
+      calls:
+        - function_at: arg0
+          params: 1
+          return_to: result0
+          with:
+            - arg1

@@ -1,0 +1,73 @@
+# chi v5 (github.com/go-chi/chi/v5): an HTTP router. Hand written rows (origin: human), checked by reading the published
+# source (context.go, mux.go) and with snippets in a module that requires chi, on v5.5.0 and v5.0.0. The body is small and
+# is read.
+#
+# chi keeps its routing Context in the request's context (ctx.Value(RouteCtxKey)). Read with the body, the builtin
+# (context.Context).Value (recv to result) carries the taint of the request (the builtin *net/http.Request source of a
+# handler) to the whole routing Context: the URL parameters, but also the route patterns and the names of the
+# parameters, which the program wrote (false findings, with or without the body). So RouteContext is cut here (pure), and
+# what comes from the request is said as sources: the value of a URL parameter (URLParam, URLParamFromCtx,
+# Context.URLParam, the fields Context.URLParams and RouteParams.Values), the path of a sub-router (Context.RoutePath, set
+# from the parameter "*" in mux.go nextRoutePath) and the method (Context.RouteMethod).
+#
+# URLParams is a source as a whole, so that fmt or encoding/json of the struct is found; so its Keys, names the program
+# wrote, are reported too. The whole Context handed on without reading a field (fmt.Sprint(rctx)) is not found.
+#
+# Not sources, on purpose: RoutePattern() and the field RoutePatterns.
+
+model: rivus/go/chi
+language: go
+library:
+    module: github.com/go-chi/chi/v5
+checked:
+    # The lower end of the range: v5.0.0 was checked too; between v5.0.0 and v5.5.0 URLParam and Context.URLParam were
+    # rewritten with the same behaviour.
+    - package: github.com/go-chi/chi/v5
+      versions: '>=5.0.0 <6.0.0'
+      checked_with: v5.5.0
+      how: snippets
+      "on": "2026-12-19"
+entries:
+    # context.go URLParam(r *http.Request, key string) string: URLParamFromCtx(r.Context(), key)
+    - function: github.com/go-chi/chi/v5.URLParam
+      value_from:
+        - at: result
+          label: http.request
+      rationale: the value of a URL parameter of the request's path
+    # context.go URLParamFromCtx(ctx, key) string: RouteContext(ctx).URLParam(key)
+    - function: github.com/go-chi/chi/v5.URLParamFromCtx
+      value_from:
+        - at: result
+          label: http.request
+      rationale: the value of a URL parameter of the request's path
+    # context.go (*Context).URLParam(key) string: x.URLParams.Values[i] for the key
+    - function: (*github.com/go-chi/chi/v5.Context).URLParam
+      value_from:
+        - at: result
+          label: http.request
+      rationale: the value of a URL parameter of the request's path
+    # context.go Context.URLParams RouteParams: the struct that holds the values, also when it is used as a whole
+    - value_from:
+        - label: http.request
+      field: github.com/go-chi/chi/v5.Context.URLParams
+      rationale: the URL parameters
+    # context.go RouteParams{Keys, Values []string}: Values are the parts of the path (Keys are the names in the patterns)
+    - value_from:
+        - label: http.request
+      field: github.com/go-chi/chi/v5.RouteParams.Values
+      rationale: the values of the URL parameters
+    # mux.go nextRoutePath: the path left for a sub-router, "/" + the value of the parameter "*"
+    - value_from:
+        - label: http.request
+      field: github.com/go-chi/chi/v5.Context.RoutePath
+      rationale: the path of the request that a sub-router routes
+    # mux.go routeHTTP: r.Method as it came; a method chi does not know reaches the MethodNotAllowed handler
+    - value_from:
+        - label: http.request
+      field: github.com/go-chi/chi/v5.Context.RouteMethod
+      rationale: the method of the request, not checked when the MethodNotAllowed handler runs
+    # context.go RouteContext(ctx) *Context: ctx.Value(RouteCtxKey).(*Context). What of it comes from the request is said by
+    # the sources above; the rest (route patterns, names of the parameters) was written by the program.
+    - function: github.com/go-chi/chi/v5.RouteContext
+      moves: none
+      rationale: the routing context; its values from the request are the sources of this file

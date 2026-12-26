@@ -1,0 +1,101 @@
+# Dart functions through which no taint flows (see go-pure.yaml).
+
+model: rivus/dart/pure
+language: dart
+entries:
+    - function: dart:core#print
+      moves: none
+    - function: dart:core#Object.hashCode
+      moves: none
+    - function: dart:core#Object.runtimeType
+      moves: none
+    - function: dart:core#DateTime.now
+      moves: none
+    - function: dart:core#Stopwatch.start
+      moves: none
+    - function: dart:core#Stopwatch.stop
+      moves: none
+    - function: dart:core#List.length
+      moves: none
+    # The length of a text is a number that the text decides: with -numeric-taint it carries what the text carries (as len does in Go).
+    - function: dart:core#String.length
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.length
+      moves: none
+    - function: dart:core#Map.length
+      moves: none
+    - function: dart:core#String.isEmpty
+      moves: none
+    - function: dart:core#String.isNotEmpty
+      moves: none
+    - function: dart:core#String.contains
+      moves: none
+    - function: dart:core#String.startsWith
+      moves: none
+    - function: dart:core#String.endsWith
+      moves: none
+    - function: dart:core#Map.containsKey
+      moves: none
+    - function: dart:core#List.contains
+      moves: none
+    - function: dart:core#int.isEven
+      moves: none
+    - function: dart:core#int.isOdd
+      moves: none
+    - function: dart:core#int.sign
+      moves: none
+    - function: dart:core#int.isNegative
+      moves: none
+    - function: dart:core#Iterable.isEmpty
+      moves: none
+    - function: dart:core#Iterable.isNotEmpty
+      moves: none
+    - function: dart:core#Map.isEmpty
+      moves: none
+    - function: dart:core#Map.isNotEmpty
+      moves: none
+    - function: dart:core#String.compareTo
+      moves: none
+    - function: dart:core#identical
+      moves: none
+    - function: dart:core#Duration.new
+      moves: none
+    - function: dart:core#Duration.inMilliseconds
+      moves: none
+    - function: dart:core#Duration.inSeconds
+      moves: none
+    - function: dart:core#DateTime.millisecondsSinceEpoch
+      moves: none
+    - function: dart:core#StringBuffer.isEmpty
+      moves: none
+    - function: dart:core#StringBuffer.length
+      moves: none
+    - function: dart:core#StringBuffer.clear
+      moves: none
+    - function: dart:core#RangeError.checkValidRange
+      moves: none
+    - function: dart:core#RangeError.checkNotNegative
+      moves: none
+    - function: dart:core#RangeError.checkValueInInterval
+      moves: none
+    - function: dart:core#Stopwatch.elapsed
+      moves: none
+    - function: dart:core#Stopwatch.elapsedMilliseconds
+      moves: none
+    - function: dart:math#Random.new
+      moves: none
+    - function: dart:math#Random.nextInt
+      moves: none
+    - function: dart:math#Random.nextDouble
+      moves: none
+    - function: dart:math#Random.secure
+      moves: none
+    - function: dart:convert#Encoding.name
+      moves: none
+    - function: dart:io#HttpServer.port
+      moves: none
+    - function: dart:io#HttpServer.close
+      moves: none
