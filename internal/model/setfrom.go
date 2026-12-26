@@ -15,9 +15,10 @@ const (
 	FromQuery                           // made by a one-sided query
 )
 
-// packRef is the pack the set is, "" for a set that is not a pack.
+// packRef is the pack the set is, "" for a set that is not a pack. A user's file may have a `pack:` block too, which does not
+// make it one.
 func (rs *RuleSet) packRef() string {
-	if rs.Pack == nil {
+	if rs.From != FromPack {
 		return ""
 	}
 	return rs.Pack.Ref()
