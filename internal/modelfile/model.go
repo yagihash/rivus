@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -279,18 +280,26 @@ func (r *reader) readImpls(n *yaml.Node, language string) bool {
 // only written the short way: it is always loaded, so it does not go with others.
 func (r *reader) modules(lib *object) []string {
 	one, many := lib.get("module"), lib.get("modules")
+	// a Dart library is written by its name alone: WholeModule makes the package of it
+	prefixed := func(n *yaml.Node, s string) bool {
+		name, ok := strings.CutPrefix(s, "package:")
+		if ok = ok && r.language == "dart"; ok {
+			r.errorf(CodeValue, n, fmt.Sprintf("write %q", name), "%q is not the name of a library", s)
+		}
+		return ok
+	}
 	switch {
 	case one != nil && many != nil:
 		r.errorf(CodeKeyConflict, many, "keep `modules` and put the name of `module` in it", "library has both `module` and `modules`")
 	case one != nil:
-		if s, ok := r.str(one, "module"); ok {
+		if s, ok := r.str(one, "module"); ok && !prefixed(one, s) {
 			return []string{s}
 		}
 	case many != nil:
 		var out []string
 		for _, n := range r.list(many, "modules", true) {
 			switch s, ok := r.str(n, "modules"); {
-			case !ok:
+			case !ok, prefixed(n, s):
 			case s == "std":
 				r.errorf(CodeValue, n, "write `module: std` alone", "`std` cannot be an item of `modules`")
 			case slices.Contains(out, s):
