@@ -16,10 +16,14 @@ func (m *Model) by() string {
 	return ByUser
 }
 
-// WholeModule is the package of body_replaced_packages that names all of a module.
+// WholeModule is the package of body_replaced_packages that names all of a module: a module of `library` is written
+// by its own name, and the analysis names the Go packages under it and the Dart package `package:name`.
 func WholeModule(language, module string) string {
-	if language == "go" {
+	switch language {
+	case "go":
 		return module + model.Subpackages
+	case "dart":
+		return "package:" + module
 	}
 	return module
 }
