@@ -1,7 +1,8 @@
 # The integration modules of OpenTelemetry Go: otelhttp, otelgin and otelgrpc (go.opentelemetry.io/contrib/instrumentation/...):
 # a replacement pack, the rows that stand for their bodies (body_replaced_packages below), so that they are not read. No source
-# and no sink. Hand written rows (origin: human), checked by reading the published source of v0.73.0 (the functions that are
-# gone from it were read in v0.61.0) and with snippets of v0.73.0.
+# and no sink. Hand written rows (origin: human), checked by reading the published source of v0.73.0 and of the oldest
+# verified versions (otelhttp v0.61.0, otelgrpc v0.60.0, otelgin v0.70.0; the functions that are gone from v0.73.0 are
+# there), and with snippets.
 #
 # How the rows were decided:
 #   - a wrapper gives back what it wraps (handler, transport); the names and the options are pure;
@@ -30,17 +31,20 @@ verified_versions:
   - package: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
     versions: ">=0.61.0 <0.74.0"
     checked_with: v0.73.0
-    checked: 2026-12-23
+    checked: 2026-12-26
   - package: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin
     versions: ">=0.70.0 <0.74.0"
     checked_with: v0.73.0
-    checked: 2026-12-23
+    checked: 2026-12-26
   - package: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc
     versions: ">=0.60.0 <0.74.0"
     checked_with: v0.73.0
-    checked: 2026-12-23
+    checked: 2026-12-26
 
 propagators:
+  # NewHandler and RouteMiddleware: the probe does not find the handler in the result, which is a closure that holds it.
+  # What it cannot confirm of NewHandler, NewMiddleware and NewTransport is the options, which go to a pool of the
+  # metrics and to the transport that is returned
   - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewHandler
     flows: [{from: arg0, to: result}]
     origin: human
@@ -62,9 +66,9 @@ propagators:
     origin: human
     rationale: "the transport (arg0) in a span"
   - symbol: (*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Transport).RoundTrip
-    flows: [{from: arg0, to: result0}]
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
     origin: human
-    rationale: "the response to the request (arg0), as the RoundTrip of net/http (before v0.73)"
+    rationale: "the response to the request (arg0), and the error of the base transport, which can name its host; as the RoundTrip of net/http (before v0.73)"
   - symbol: (*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Labeler).Add
     flows: [{from: arg0, to: recv}]
     origin: human
@@ -90,29 +94,29 @@ propagators:
     origin: human
     rationale: "the labeler that ctx (arg0) holds"
   - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithStartTime
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "ctx (arg0) with the time (arg1) in it, which StartTimeFromContext gives back"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.StartTimeFromContext
     flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "ctx (arg0) with a time in it"
-  - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.StartTimeFromContext
-    pure: true
-    origin: human
-    rationale: "a time"
+    rationale: "the time that ctx (arg0) holds; a time.Time carries the name of its zone, which may come from a parsed text"
   - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Get
-    flows: [{from: arg1, to: result0}]
+    flows: [{from: arg1, to: result0}, {from: arg1, to: result1}]
     origin: human
-    rationale: "sends the request; the response is that of the URL and of what is sent, as in net/http (before v0.65)"
+    rationale: "sends the request; the response is that of the URL and of what is sent, and the error names the URL, as in net/http (before v0.65)"
   - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Head
-    flows: [{from: arg1, to: result0}]
+    flows: [{from: arg1, to: result0}, {from: arg1, to: result1}]
     origin: human
-    rationale: "sends the request; the response is that of the URL and of what is sent, as in net/http (before v0.65)"
+    rationale: "sends the request; the response is that of the URL and of what is sent, and the error names the URL, as in net/http (before v0.65)"
   - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Post
-    flows: [{from: arg1, to: result0}, {from: arg3, to: result0}]
+    flows: [{from: arg1, to: result0}, {from: arg3, to: result0}, {from: arg1, to: result1}]
     origin: human
-    rationale: "sends the request; the response is that of the URL and of what is sent, as in net/http (before v0.65)"
+    rationale: "sends the request; the response is that of the URL and of what is sent, and the error names the URL, as in net/http (before v0.65)"
   - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.PostForm
-    flows: [{from: arg1, to: result0}, {from: arg2, to: result0}]
+    flows: [{from: arg1, to: result0}, {from: arg2, to: result0}, {from: arg1, to: result1}]
     origin: human
-    rationale: "sends the request; the response is that of the URL and of what is sent, as in net/http (before v0.65)"
+    rationale: "sends the request; the response is that of the URL and of what is sent, and the error names the URL, as in net/http (before v0.65)"
   - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Version
     pure: true
     origin: human
@@ -121,6 +125,13 @@ propagators:
     pure: true
     origin: human
     rationale: "a fixed text"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.SemVersion
+    pure: true
+    origin: human
+    rationale: "a fixed text, as Version (before v0.67)"
+  # The options: the probe finds the argument in the result, a closure that holds it. The program reads nothing back from
+  # an option (its interface has no exported method), and it goes to the handler or the transport, then to the telemetry
+  # backend; so does the number of otelgrpc.WithSpanKind, a flow of numbers
   - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMessageEvents
     pure: true
     origin: human
@@ -277,6 +288,9 @@ propagators:
     calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}]}]
     origin: human
     rationale: "an option: the function (arg0) is called by the instrumentation for each request"
+  # The filters: the probe finds the argument in the result, a function that gives a bool and holds it.
+  # All, Any, None and Not of the three filter packages hold functions of the program: a filter that the program calls
+  # itself does not reach them, and no row can say that it does (reading the bodies does)
   - symbol: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.All
     pure: true
     origin: human
@@ -369,14 +383,58 @@ propagators:
     pure: true
     origin: human
     rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.All
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.Any
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.None
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.Not
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.FullMethodName
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.HealthCheck
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.MethodName
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.MethodPrefix
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.ServiceName
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.ServicePrefix
+    pure: true
+    origin: human
+    rationale: "a filter: a function that gives a bool"
+  # What the probe cannot confirm of Middleware and of the two handlers of statistics: the options and the service go to
+  # the telemetry backend
   - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.Middleware
     pure: true
     origin: human
     rationale: "a middleware: holds the service and the options only; the handlers of gin are called by gin"
+  # the status code (arg1) has no flow, as c.HTML of gin has none when its body is read. No row can name the field
+  # c.Errors: the flows go to the whole context, as they do when rivus reads c.HTML
   - symbol: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.HTML
-    pure: true
+    flows: [{from: arg2, to: arg0}, {from: arg3, to: arg0}]
     origin: human
-    rationale: "writes the page as c.HTML of gin does (html/template escapes the data); nothing comes back"
+    rationale: "renders as c.HTML does: an error of the template, which names it (arg2) or what its data (arg3) holds, is kept in c.Errors; html/template escapes the page"
   - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewServerHandler
     pure: true
     origin: human
@@ -385,6 +443,8 @@ propagators:
     pure: true
     origin: human
     rationale: "a handler of statistics: calls no code of the program but the options"
+  # An interceptor that the program calls itself does not reach the handler or the invoker that it is given, which no row
+  # can say; grpc calls it in the ordinary use
   - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryClientInterceptor
     pure: true
     origin: human
@@ -406,6 +466,6 @@ propagators:
     origin: human
     rationale: "the baggage of ctx (arg0) is written to the metadata (arg1) (before v0.67)"
   - symbol: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Extract
-    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}]
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}, {from: arg0, to: result1}, {from: arg1, to: result1}]
     origin: human
-    rationale: "the baggage of the metadata (arg1) (before v0.67)"
+    rationale: "the baggage (result0) and the span context (result1, with its trace state) of the metadata (arg1) (before v0.67)"
