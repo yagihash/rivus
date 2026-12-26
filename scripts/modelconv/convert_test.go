@@ -57,8 +57,9 @@ func readBack(t *testing.T) (embedded []*model.RuleSet, all []*converted, read [
 	return embedded, all, read
 }
 
-// convertAndRead is the conversion of the sets, and what rivus reads from the model files made of them.
-func convertAndRead(t *testing.T, sets []*model.RuleSet) (all []*converted, read []*model.RuleSet) {
+// convertAndRead is the conversion of the sets, and what rivus reads from the model files made of them. edit changes
+// the conversions before the rule file is made of them.
+func convertAndRead(t *testing.T, sets []*model.RuleSet, edit ...func([]*converted)) (all []*converted, read []*model.RuleSet) {
 	t.Helper()
 	var files []modelfile.File
 	for _, rs := range sets {
@@ -68,6 +69,9 @@ func convertAndRead(t *testing.T, sets []*model.RuleSet) (all []*converted, read
 		}
 		all = append(all, c)
 		files = append(files, modelfile.File{Name: c.name, Data: c.data, Bundled: true})
+	}
+	for _, e := range edit {
+		e(all)
 	}
 	rules, err := ruleFile(all)
 	if err != nil {
