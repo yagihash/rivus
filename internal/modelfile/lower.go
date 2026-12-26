@@ -14,8 +14,8 @@ import (
 
 // RuleSet is one layered file as the rule set that the analysis reads: model.Merge and what follows it take
 // it as they take a rule file. Of a rule file it has only the sinks of the functions that rules name and no row is about
-// (namedSinks). Of a model file it has the rows whose base row is in the file, with what the extend rows of any file add
-// to them, so the files that are chosen can be turned one at a time.
+// (namedSinks). Of a model file it has what the file's own rows in use say, with what the extend rows of any file add to
+// them (shareOf), so the files that are chosen can be turned one at a time.
 //
 // Where values come from, how they move, what checks them, which bodies are read, what the file was compared with, its
 // facts (lower_facts.go) and the uses that a rule of the layered files is about (lower_sinks.go; UnruledUses has the
@@ -39,8 +39,14 @@ func (l *Layered) RuleSet(file FileID) (*model.RuleSet, error) {
 		lw.rs.Name, bundled = m.Name, m.Bundled
 		lw.rs.SelfFirst = m.Language == "rust"
 		for _, row := range l.Rows {
-			if row.Language == m.Language && row.Parts[0].File == file {
-				lw.row(row)
+			if row.Language != m.Language {
+				continue
+			}
+			if s, ok := shareOf(row, file); ok {
+				if s.shared {
+					lw.judge(row)
+				}
+				lw.row(s)
 			}
 		}
 		if m.ReadImpls {
@@ -80,7 +86,11 @@ type lowering struct {
 
 // no records a key that the rule set cannot say, once.
 func (lw *lowering) no(at Ref, key, why string) {
-	e := Error{CodeNoCurrentForm, at.File.Name, at.Line, key + ": " + why, "take it out: the analysis cannot express it yet"}
+	lw.refuse(Error{CodeNoCurrentForm, at.File.Name, at.Line, key + ": " + why, "take it out: the analysis cannot express it yet"})
+}
+
+// refuse records an error once.
+func (lw *lowering) refuse(e Error) {
 	if !slices.ContainsFunc(lw.errs, func(have *Error) bool { return *have == e }) {
 		lw.errs = append(lw.errs, &e)
 	}
@@ -159,7 +169,19 @@ func gather[T any](parts []RowPart, of func(Effects) []T) []said[T] {
 	return out
 }
 
-func (lw *lowering) row(row *Row) {
+// judge refuses what the parts of a row cannot say together. The analysis takes the sinks of a call, and the moves and
+// checks of a function, whatever files they come from, so a row that several files have is judged whole; its rules are
+// made of the shares.
+func (lw *lowering) judge(row *Row) {
+	whole := &lowering{l: lw.l, m: lw.m}
+	whole.row(share{Row: *row, named: true})
+	for _, e := range whole.errs {
+		lw.refuse(*e)
+	}
+}
+
+func (lw *lowering) row(s share) {
+	row := &s.Row
 	var none *RowPart
 	for i, p := range row.Parts {
 		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "ValueFromNone", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
@@ -186,7 +208,7 @@ func (lw *lowering) row(row *Row) {
 		lw.markerSources(row)
 		return
 	}
-	lw.sinks(row)
+	lw.sinks(row, s.named)
 	if row.Kind == RowType {
 		lw.typeSources(row)
 		return
