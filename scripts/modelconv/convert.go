@@ -20,6 +20,15 @@ func (c counts) add(o counts) {
 	}
 }
 
+// rowRef is the row at index of a section of a rule file.
+type rowRef struct {
+	section string
+	index   int
+}
+
+// note says that something was made of the current row (converter.from).
+func (c *converter) note() { c.made[c.from] = true }
+
 // converted is one rule file as a model file.
 type converted struct {
 	name string // of the file
@@ -29,8 +38,6 @@ type converted struct {
 	left counts
 	// fileContent is what the rule file has to name of the sinks of this file.
 	fileContent []fileContentUse
-	// made is where each row of the rule file is said in data.
-	made map[rowRef]outPath
 }
 
 // labelNames are the labels of the new format for the current ones. The current files do not say which kind of input a
@@ -66,9 +73,9 @@ type converter struct {
 	// readAnyway are the functions whose rows stand only where their bodies are not read.
 	readAnyway []map[string]any
 
-	// from is the row that is being converted, and made what each row was made into (note).
+	// from is the row that is being converted, and made the rows that something was made of (note).
 	from rowRef
-	made map[rowRef]any
+	made map[rowRef]bool
 }
 
 // fieldOf is the field of the struct v that the YAML key names.
@@ -120,10 +127,10 @@ func (c *converter) row(kind, name string, said map[string]any) map[string]any {
 		} else {
 			c.functions = append(c.functions, row)
 		}
-		c.note(row)
+		c.note()
 		return row
 	}
-	c.note(row)
+	c.note()
 	// an entry has one rationale: rows that are joined keep each of theirs
 	if why, ok := said["rationale"].(string); ok && !slices.Contains(c.whys[kind+" "+name], why) {
 		c.whys[kind+" "+name] = append(c.whys[kind+" "+name], why)
@@ -137,12 +144,12 @@ func push(row map[string]any, key string, v any) {
 	row[key] = append(list, v)
 }
 
-// convert turns one rule file that rivus embeds into a model file.
+// convert turns one rule set, of a file named `<lang>-<name>.yaml`, into a model file.
 func convert(rs *model.RuleSet) (*converted, error) {
 	name := strings.TrimPrefix(rs.Origin, "builtin:")
 	language, _, _ := strings.Cut(name, "-")
 	id, _, _ := strings.Cut(rs.Name, "@")
-	c := &converter{rs: rs, lang: language, left: counts{}, byName: map[string]map[string]any{}, whys: map[string][]string{}, made: map[rowRef]any{}, done: model.RuleSet{Name: id, Origin: rs.Origin, DefaultOrigin: rs.DefaultOrigin}}
+	c := &converter{rs: rs, lang: language, left: counts{}, byName: map[string]map[string]any{}, whys: map[string][]string{}, made: map[rowRef]bool{}, done: model.RuleSet{Name: id, Origin: rs.Origin, DefaultOrigin: rs.DefaultOrigin}}
 	for _, key := range setKeys(*rs, append(factKeys, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "sanitizers", "sinks", "body_replaced_packages", "read_impls", "self_first")...) {
 		n := 1
 		for i, v := 0, reflect.ValueOf(*rs); i < v.NumField(); i++ {
@@ -175,10 +182,9 @@ func convert(rs *model.RuleSet) (*converted, error) {
 		doc["facts"] = facts
 	}
 	doc["entries"] = append(append([]map[string]any{}, c.types...), c.functions...)
-	made := c.paths(doc)
 	data, err := yaml.Marshal(doc)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	return &converted{name: name, data: data, done: &c.done, left: c.left, fileContent: c.fileContent, made: made}, nil
+	return &converted{name: name, data: data, done: &c.done, left: c.left, fileContent: c.fileContent}, nil
 }

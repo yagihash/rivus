@@ -34,14 +34,12 @@ func (c *converter) file(doc map[string]any) {
 		doc["bodies"] = bodies
 	}
 	var checked []any
-	for i, v := range c.rs.VerifiedVersions {
+	for _, v := range c.rs.VerifiedVersions {
 		if v.CheckedWith == "" {
 			c.left["verified_versions without checked_with"]++
 			continue
 		}
 		c.done.VerifiedVersions = append(c.done.VerifiedVersions, v)
-		c.from = rowRef{"verified_versions", i}
-		c.note(outPath{"checked", len(checked)})
 		// the current files do not say how the rows were compared
 		checked = append(checked, map[string]any{"package": v.Package, "versions": v.Versions, "checked_with": v.CheckedWith, "how": how, "on": v.Checked})
 	}
@@ -55,14 +53,6 @@ func (c *converter) file(doc map[string]any) {
 	if len(c.rs.Deferred) > 0 {
 		record["deferred"] = c.rs.Deferred
 	}
-	for i := range c.rs.Rejected {
-		c.from = rowRef{"rejected", i}
-		c.note(outPath{"record_only", "rejected", i})
-	}
-	for i := range c.rs.Deferred {
-		c.from = rowRef{"deferred", i}
-		c.note(outPath{"record_only", "deferred", i})
-	}
 	if len(record) > 0 {
 		doc["record_only"] = record
 	}
@@ -74,15 +64,12 @@ func (c *converter) file(doc map[string]any) {
 func (c *converter) replacedPackages(modules []string) map[string]any {
 	library := modelfile.Model{Language: c.lang, Modules: modules}
 	var said []model.BodyReplaced
-	for i, b := range c.rs.BodyReplaced {
+	for _, b := range c.rs.BodyReplaced {
 		if _, ok := library.ModuleOf(b.Package); !ok || b.OwnCode {
 			c.left["body_replaced_packages"]++
 			continue
 		}
 		said = append(said, b)
-		// one part says all of the rows
-		c.from = rowRef{"body_replaced_packages", i}
-		c.note(outPath{"bodies"})
 	}
 	if len(said) == 0 {
 		return map[string]any{}

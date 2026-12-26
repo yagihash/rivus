@@ -31,18 +31,6 @@ func factRows(rs *model.RuleSet) model.RuleSet {
 	return out
 }
 
-// The rows of those sections are read from the model files as the embedded files say them. The merged rules do not show
-// every key of a row (the arguments of runs), and a section that is neither converted nor counted shows in no other
-// comparison.
-func TestEmbeddedFactRowsAreRead(t *testing.T) {
-	embedded, _, read := readBack(t)
-	for i, rs := range embedded {
-		if want, got := factRows(rs), factRows(read[i]); !reflect.DeepEqual(want, got) {
-			t.Errorf("%s: facts read:\nwant %+v\n got %+v", rs.Origin, want, got)
-		}
-	}
-}
-
 // Each section has two rows or more, and one function has a row in every section that names functions, beside its
 // sources, sinks and flows.
 func TestFactSectionsTogether(t *testing.T) {

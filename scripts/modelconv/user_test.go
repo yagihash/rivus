@@ -17,8 +17,8 @@ import (
 	"github.com/yagihash/rivus/internal/modelfile"
 )
 
-// bench is the two sides of the comparison that do not depend on the user's file: the embedded rule files as they are
-// in the current format, and their model files.
+// bench is the two sides of the comparison that do not depend on the user's file: the shipped rule sets, and the files
+// that they are read from.
 type bench struct {
 	targets  map[string]bool
 	old      []*model.RuleSet
@@ -28,19 +28,28 @@ type bench struct {
 
 func newBench(t *testing.T) bench {
 	t.Helper()
-	embedded, all, _ := readBack(t)
-	b := bench{targets: targets(embedded...)}
-	for _, c := range all {
-		b.old = append(b.old, c.done)
-		b.files = append(b.files, modelfile.File{Name: c.name, Data: c.data, Bundled: true})
-		b.bundleID = append(b.bundleID, modelfile.FileID{Name: c.name, Bundled: true})
-	}
-	rules, err := ruleFile(all)
+	shipped, err := shippedSets()
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.files = append(b.files, rules)
-	b.bundleID = append(b.bundleID, modelfile.FileID{Name: rules.Name, Bundled: true})
+	b := bench{targets: targets(shipped...), old: shipped}
+	for _, dir := range []string{"internal/model/builtin/models", "internal/packs/models", "internal/model/builtin/rules"} {
+		names, err := filepath.Glob(filepath.Join("../..", dir, "*.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(names) == 0 {
+			t.Fatalf("no file in %s", dir)
+		}
+		for _, n := range names {
+			data, err := os.ReadFile(n)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b.files = append(b.files, modelfile.File{Name: filepath.Base(n), Data: data, Bundled: true})
+			b.bundleID = append(b.bundleID, modelfile.FileID{Name: filepath.Base(n), Bundled: true})
+		}
+	}
 	return b
 }
 
@@ -241,7 +250,7 @@ sinks:
 // hand. The files that rivus refuses are wrong on purpose and are left out. With -v the list and the sizes are printed.
 func TestUserFilesMeanTheSame(t *testing.T) {
 	if testing.Short() {
-		t.Skip("loads every embedded file once for each rule file")
+		t.Skip("loads every shipped file once for each rule file")
 	}
 	b := newBench(t)
 	files, whole, oldLines, newLines, rows := 0, 0, 0, 0, 0

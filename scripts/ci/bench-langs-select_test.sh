@@ -20,14 +20,14 @@ want '[]' testdata/ir/a.json testdata/zoo/a testdata/scc/a.go testdata/examples/
 want '["dart"]' testdata/go/a.go extractor/dart/a.dart
 # a package of one language only
 want '["go"]' internal/frontend/gossa/load.go internal/frontend/goir/ops.go internal/frontend/accept/diff.go internal/callgraph/callgraph.go internal/ssacheck/a.go
-want '["go"]' internal/model/builtin/go-stdlib.yaml internal/model/builtin/go-pure.dead-allow
-want '["dart"]' internal/model/builtin/dart-core.yaml internal/model/builtin/dart-dio.dead-allow
-want '["rust"]' internal/model/builtin/rust-core.yaml
+want '["go"]' internal/model/builtin/models/go-stdlib.yaml internal/model/builtin/models/go-pure.dead-allow
+want '["dart"]' internal/model/builtin/models/dart-core.yaml internal/model/builtin/models/dart-dio.dead-allow
+want '["rust"]' internal/model/builtin/models/rust-core.yaml
 want '["go"]' internal/model/builtin/models/go-stdlib.yaml internal/packs/models/go-gin.yaml
 want '["dart"]' internal/model/builtin/models/dart-core.yaml internal/packs/models/dart-dio.yaml
 want '["rust"]' internal/model/builtin/models/rust-std.yaml internal/packs/models/rust-web.yaml
 want '["go","dart","rust"]' internal/model/builtin/rules/default-rules.yaml
-want '["go","dart"]' internal/frontend/gossa/load.go internal/model/builtin/dart-core.yaml
+want '["go","dart"]' internal/frontend/gossa/load.go internal/model/builtin/models/dart-core.yaml
 # a test file in them runs no bench; a package or file that is not named runs every language
 want '[]' internal/frontend/gossa/load_test.go internal/callgraph/a_test.go
 want '["go","dart","rust"]' internal/frontend/newlang/a.go internal/frontend/a.go internal/irssa/a.go internal/ssabuild/a.go internal/model/builtin/builtin.go internal/model/builtin/other.yaml internal/taint/a.go cmd/rivus/main.go
@@ -117,7 +117,7 @@ for p in README.md internal/taint/x_test.go internal/taint/doc.go internal/taint
   [ "$(ky bench_combos "$p")" = false ] || die "$p ran the combos"
 done
 # the code of the analysis runs the combos, for the languages the path picks
-for p in internal/taint/x.go cmd/rivus/analyze.go extractor/dart/lib/a.dart extractor/rust/src/a.rs internal/model/builtin/go-a.yaml; do
+for p in internal/taint/x.go cmd/rivus/analyze.go extractor/dart/lib/a.dart extractor/rust/src/a.rs internal/model/builtin/models/go-a.yaml; do
   [ "$(ky bench_combos "$p")" = true ] || die "$p did not run the combos"
 done
 # a path under extractor/ of no language picks no language, and so no combos either

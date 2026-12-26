@@ -111,4 +111,4 @@ receiver apart from the arguments), and a sink's `args: [1]` is the first argume
 - Models: `internal/model/builtin/rust-*.yaml` cover the common part of `std`. Others
   (`reqwest`, `sqlx`) have their sinks in `rust-std.yaml`, and `rust-axum.yaml` and `rust-web.yaml` have sources for
   `axum` and some other web frameworks (which frameworks are built in is decided one by one). actix-web is built in
-  (`internal/model/builtin/rust-actix-web.yaml`).
+  (`internal/packs/models/rust-actix-web.yaml`).

@@ -22,47 +22,6 @@ func mark(symbol string, flows ...model.Flow) model.Sanitizer {
 	return model.Sanitizer{Symbol: symbol, Drops: []string{"user_input"}, Adds: []string{"html_escaped"}, Neutralises: &[]string{}, Flows: flows}
 }
 
-// Every bundled sanitizer is converted, and says what it says now. The one difference is a place that two flows write to,
-// of which one has no caveat: a check is at a place, so that flow gets the caveat of the other one too.
-func TestBundledSanitizersSayTheSame(t *testing.T) {
-	embedded, all, _ := readBack(t)
-	rows := 0
-	var gained []string
-	for i, rs := range embedded {
-		for _, s := range rs.Sanitizers {
-			rows++
-			j := slices.IndexFunc(all[i].done.Sanitizers, func(d model.Sanitizer) bool { return d.Symbol == s.Symbol })
-			if j < 0 {
-				t.Errorf("%s: not converted", s.Symbol)
-				continue
-			}
-			d := all[i].done.Sanitizers[j]
-			d.Flows = slices.Clone(d.Flows)
-			want := s
-			want.Flows = slices.Clone(s.FlowsFor(true))
-			if len(want.Flows) == len(d.Flows) {
-				for k, f := range want.Flows {
-					if f.ContextDependent == "" && d.Flows[k].ContextDependent != "" {
-						gained = append(gained, s.Symbol+" "+f.From)
-						d.Flows[k].ContextDependent = ""
-					}
-				}
-			}
-			if !reflect.DeepEqual(want, d) {
-				t.Errorf("%s:\nwant %+v\n got %+v", s.Symbol, want, d)
-			}
-		}
-	}
-	if rows != 12 {
-		t.Errorf("%d sanitizers, want 12", rows)
-	}
-	want := []string{"dart:convert#HtmlEscape.convert recv", "encoding/json.MarshalIndent arg1", "encoding/json.MarshalIndent arg2"}
-	slices.Sort(gained)
-	if !slices.Equal(gained, want) {
-		t.Errorf("flows that gain a caveat: %v, want %v", gained, want)
-	}
-}
-
 // The keys of a sanitizer, together and beside the other rows of its function, mean the same after the conversion.
 func TestSanitizerKeysMeanTheSame(t *testing.T) {
 	const note = "safe in a string only"
@@ -275,56 +234,31 @@ func indentPrefix(w http.ResponseWriter, r *http.Request) {
 ` + handlers.String() + "func main() {}\n"
 }
 
-// A value that passed a converted sanitizer makes the findings that it makes now, with the same ids and notes: no rule
-// hides it, as none hides the value that passed none. The one difference is the caveat on the prefix of MarshalIndent.
+// A value that passed a converted sanitizer makes the findings that it makes with its current row, with the same ids
+// and notes: no rule hides it, as none hides the value that passed none.
 func TestConvertedSanitizersAnswerTheSame(t *testing.T) {
 	prog, code := loaded(t, sanitizedProgram())
-	embedded, _, _ := readBack(t)
-	// the two bundled rows without flows are of Dart: the same rows, of a Go function and of a method
-	var plain []model.Sanitizer
-	for _, rs := range embedded {
-		for _, s := range rs.Sanitizers {
-			if len(s.Flows) == 0 {
-				plain = append(plain, s)
-			}
-		}
+	shipped, err := shippedSets()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(plain) != 2 {
-		t.Fatalf("%d bundled rows without flows, want 2", len(plain))
-	}
-	plain[0].Symbol, plain[1].Symbol = "example.com/app.encode", "(example.com/app.text).Clean"
-	made := madeSanitizers("go", append(plain, mark("example.com/app.both", model.Flow{From: "arg0", To: "result"}))...)
+	made := madeSanitizers("go", mark("example.com/app.encode"), mark("(example.com/app.text).Clean"),
+		mark("example.com/app.both", model.Flow{From: "arg0", To: "result"}))
 	made.Propagators = []model.Propagator{{Provenance: model.Provenance{Origin: model.OriginBuiltin}, Symbol: "example.com/app.both",
 		Flows: []model.Flow{{From: "arg0", To: "arg1"}}}}
 
-	sets := append(slices.Clone(embedded), made)
-	all, read := convertAndRead(t, sets)
-	if left := all[len(all)-1].left; len(left) > 0 {
+	all, read := convertAndRead(t, []*model.RuleSet{made})
+	if left := all[0].left; len(left) > 0 {
 		t.Fatalf("not converted: %v", left)
 	}
-	before, beforeNotes := analyzed(t, prog, code, sets)
-	after, afterNotes := analyzed(t, prog, code, read)
+	before, beforeNotes := analyzed(t, prog, code, slices.Concat(shipped, []*model.RuleSet{made}))
+	after, afterNotes := analyzed(t, prog, code, slices.Concat(shipped, read))
 
-	const prefix = `"func":"example.com/app.indentPrefix"`
-	others := func(lines []string) []string {
-		return slices.DeleteFunc(slices.Clone(lines), func(l string) bool { return strings.Contains(l, "indentPrefix") })
-	}
-	compareLines(t, "finding", others(before), others(after))
-	noted := func(findings []string) (n int) {
-		for _, f := range findings {
-			if strings.Contains(f, prefix) && strings.Contains(f, "context_dependent_sanitizer") {
-				n++
-			}
-		}
-		return n
-	}
-	if noted(before) != 0 || noted(after) != 1 {
-		t.Errorf("caveats on the prefix: %d now and %d after, want 0 and 1", noted(before), noted(after))
-	}
+	compareLines(t, "finding", before, after)
 	if got, want := ids(t, after), ids(t, before); !slices.Equal(got, want) {
 		t.Errorf("finding ids: got %v, want %v", got, want)
 	}
-	compareLines(t, "uncertainty", others(beforeNotes), others(afterNotes))
+	compareLines(t, "uncertainty", beforeNotes, afterNotes)
 	// every value reaches both sinks, the checked ones as the unchecked one
 	for name := range sanitizedCalls {
 		for _, suffix := range []string{"Response", "Path"} {
@@ -335,7 +269,7 @@ func TestConvertedSanitizersAnswerTheSame(t *testing.T) {
 		}
 	}
 	// and the rows are what the checked ones are told by
-	for _, symbol := range []string{"html.EscapeString", "encoding/json.MarshalIndent", "example.com/app.encode", "(example.com/app.text).Clean", "example.com/app.both"} {
+	for _, symbol := range []string{"example.com/app.encode", "(example.com/app.text).Clean", "example.com/app.both"} {
 		if !slices.ContainsFunc(after, func(f string) bool { return strings.Contains(f, "sanitized by "+symbol+`"`) }) {
 			t.Errorf("no path through %s", symbol)
 		}

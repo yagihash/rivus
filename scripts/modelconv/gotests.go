@@ -27,13 +27,6 @@ import (
 // see (a value of a map, a field of an unkeyed struct) is converted as if it stood alone, so the tests of a rewritten
 // package have to be run.
 
-// The command is told apart here, before main reads its own flags.
-func init() {
-	if len(os.Args) > 1 && os.Args[1] == "gotests" {
-		os.Exit(goTestsCommand(os.Args[2:], os.Stdout, os.Stderr))
-	}
-}
-
 // inputsOfConversion are the directories whose tests hold rules of the current format as what is converted or compared:
 // a walk leaves them out, and they are converted only when they are named.
 var inputsOfConversion = []string{"internal/modelfile", "scripts/modelconv"}
@@ -144,7 +137,7 @@ func convertGoTests(args []string) ([]*testString, error) {
 	if err != nil {
 		return nil, err
 	}
-	sets, err := bundled()
+	sets, err := shippedSets()
 	if err != nil {
 		return nil, err
 	}

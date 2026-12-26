@@ -6,7 +6,7 @@ import (
 )
 
 // The functions that call a function they are given are the rows of calls of the built-in model
-// (internal/model/builtin/go-callbacks.yaml): the call graph reads which argument is called from the same
+// (internal/model/builtin/models/go-callbacks.yaml): the call graph reads which argument is called from the same
 // rows that `rivus analyze` reads. A function of the rows has an implicit edge to the function it is given, a
 // method of them as well (the receiver is not counted by the row), and one that has no row has none.
 func TestGraphCallsModelRowsImplicit(t *testing.T) {

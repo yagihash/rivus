@@ -28,7 +28,7 @@ import (
 // RIVUS_DEAD_ROWS_PRINT=1 prints the rows that are not hit, in the form of the allow file.
 
 // the .dead-allow of a row sits next to the file of the row: in the engine's built-in rules or in the packs
-var deadAllowDirs = []string{"../../internal/model/builtin", "../../internal/packs/files"}
+var deadAllowDirs = []string{"../../internal/model/builtin/models", "../../internal/packs/models"}
 
 type deadRow struct{ lang, symbol, file string }
 
@@ -224,7 +224,7 @@ func rustZooIR(t *testing.T, visit func(dir string, p *ir.Program)) {
 	visit(cur, deadReadIR(t, zooRustStream(t, cur)))
 }
 
-// readDeadAllow reads internal/model/builtin/<model file>.dead-allow (next to <model file>.yaml): "symbol | reason", and "#"
+// readDeadAllow reads internal/model/builtin/models/<model file>.dead-allow (next to <model file>.yaml): "symbol | reason", and "#"
 // for a comment. The language is the one of the file name (go-, dart-, rust-). It returns "lang symbol" -> the file of the
 // row (the .yaml name) and the reason.
 func readDeadAllow(t *testing.T) (reasons, files map[string]string) {

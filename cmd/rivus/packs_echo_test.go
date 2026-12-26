@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// The fixed cases of the pack of echo (internal/packs/files/go-echo.yaml). The library is a stub module that a replace points
+// The fixed cases of the pack of echo (internal/packs/models/go-echo.yaml). The library is a stub module that a replace points
 // to, so nothing is fetched; the names and signatures are those of echo v4.16.6 (echo.go, context.go, context_fs.go), and as
 // there Context is an interface whose implementation reads the request, the registered path and the names of the parameters.
 
