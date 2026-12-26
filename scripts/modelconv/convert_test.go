@@ -23,7 +23,6 @@ var notYet = counts{
 	"kind: field":                            39,
 	"kind: param":                            2,
 	"pack.dependencies after the first":      43,
-	"read_impls":                             2,
 	"sanitizers":                             12,
 	"self_first":                             5,
 	"siblings":                               1,

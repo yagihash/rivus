@@ -103,22 +103,18 @@ func TestFactWithProvenanceIsCounted(t *testing.T) {
 	}
 }
 
-// read_impls is not converted: the set that says it counts it, and its rows are converted as those of one that does not.
-func TestReadImplsIsCounted(t *testing.T) {
+// read_impls is written where the set says it, and the functions of the file are read as marked.
+func TestReadImplsIsConverted(t *testing.T) {
 	for _, on := range []bool{true, false} {
 		rs := &model.RuleSet{Name: "rivus/rust/made@1", Origin: "builtin:rust-made.yaml", ReadImpls: on,
-			ConfigReads: []model.ConfigRead{{Symbol: "std::env::var"}},
-		}
-		want := counts{}
-		if on {
-			want["read_impls"] = 1
+			Propagators: []model.Propagator{{Symbol: "a::T::f", Flows: []model.Flow{{From: "arg0", To: "result"}}}},
 		}
 		all, read := convertAndRead(t, []*model.RuleSet{rs})
-		if !reflect.DeepEqual(all[0].left, want) {
-			t.Errorf("read_impls %v: not converted %v, want %v", on, all[0].left, want)
+		if len(all[0].left) > 0 {
+			t.Errorf("read_impls %v: not converted %v", on, all[0].left)
 		}
-		if len(read[0].ConfigReads) != 1 {
-			t.Errorf("read_impls %v: config reads %+v", on, read[0].ConfigReads)
+		if got := model.Merge(read[0]).ReadsImpls("a::T::f"); got != on {
+			t.Errorf("read_impls %v: read as %v", on, got)
 		}
 	}
 }
