@@ -49,6 +49,7 @@ propagators:
 			want := []model.Sink{{Symbol: "a::T::exec", Args: []int{0}, Category: "sql"}}
 			for i := range rs.Sinks {
 				rs.Sinks[i].Provenance = model.Provenance{}
+				rs.Sinks[i].UsersUse = false
 			}
 			if !reflect.DeepEqual(rs.Sinks, want) {
 				t.Errorf("sinks: got %+v, want %+v", rs.Sinks, want)

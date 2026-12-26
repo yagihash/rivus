@@ -27,7 +27,28 @@ const (
 
 // shipped is every file that rivus ships, the packs' too, read and layered once: a rule may name a function of a pack,
 // so none of them can be read without the others.
-var shipped = sync.OnceValues(func() (*modelfile.Layered, error) {
+var shipped = sync.OnceValues(func() (Layering, error) { return Layer(nil, modelfile.Options{}) })
+
+// Layering is the shipped files, layered with the files of a user.
+type Layering struct{ l *modelfile.Layered }
+
+// Layer layers the files that rivus ships with the user's, as the options of the run say. The error is about the user's
+// files: what rivus ships reads alone.
+func Layer(user []modelfile.File, o modelfile.Options) (Layering, error) {
+	all, err := shippedFiles()
+	if err != nil {
+		return Layering{}, err
+	}
+	set, err := modelfile.Load(append(all, user...))
+	if err != nil {
+		return Layering{}, err
+	}
+	l, err := set.Layer(o)
+	return Layering{l}, err
+}
+
+// shippedFiles are the files that rivus ships, the packs' too.
+func shippedFiles() ([]modelfile.File, error) {
 	var all []modelfile.File
 	for _, in := range []struct {
 		fsys fs.FS
@@ -46,12 +67,21 @@ var shipped = sync.OnceValues(func() (*modelfile.Layered, error) {
 			all = append(all, modelfile.File{Name: path.Base(n), Data: data, Bundled: true})
 		}
 	}
-	set, err := modelfile.Load(all)
+	return all, nil
+}
+
+// StandardModels are the model files that every run has.
+func StandardModels() ([]modelfile.FileID, error) {
+	names, err := fs.Glob(files, path.Join(modelsDir, "*.yaml"))
 	if err != nil {
 		return nil, err
 	}
-	return set.Layer(modelfile.Options{})
-})
+	out := make([]modelfile.FileID, 0, len(names))
+	for _, n := range names {
+		out = append(out, modelfile.FileID{Name: path.Base(n), Bundled: true})
+	}
+	return out, nil
+}
 
 // version is what follows the name of a shipped rule set where it is shown (`rivus/go/stdlib@1`): the name that a
 // file says has none.
@@ -59,11 +89,16 @@ const version = "@1"
 
 // RuleSet is the rule set of the shipped file of that name. Every call makes its own, so the caller may change it.
 func RuleSet(name string) (*model.RuleSet, error) {
-	l, err := shipped()
+	y, err := shipped()
 	if err != nil {
 		return nil, err
 	}
-	rs, err := l.RuleSet(modelfile.FileID{Name: name, Bundled: true})
+	return y.RuleSet(name)
+}
+
+// RuleSet is the rule set of the shipped file of that name, with what the user's files make of it.
+func (y Layering) RuleSet(name string) (*model.RuleSet, error) {
+	rs, err := y.l.RuleSet(modelfile.FileID{Name: name, Bundled: true})
 	if err != nil {
 		return nil, err
 	}
@@ -71,17 +106,35 @@ func RuleSet(name string) (*model.RuleSet, error) {
 	return rs, nil
 }
 
+// UserRuleSet is the rule set of the user's file of that name.
+func (y Layering) UserRuleSet(name string) (*model.RuleSet, error) {
+	return y.l.RuleSet(modelfile.FileID{Name: name})
+}
+
 // Load is the rule sets that every run has: the built-in model files in file name order, then the rule file.
 func Load() ([]*model.RuleSet, error) {
+	y, err := shipped()
+	if err != nil {
+		return nil, err
+	}
+	out, err := y.Load()
+	if err != nil {
+		return nil, fmt.Errorf("built-in rules are invalid: %w", err)
+	}
+	return out, nil
+}
+
+// Load is Load of this layering.
+func (y Layering) Load() ([]*model.RuleSet, error) {
 	names, err := builtinFiles()
 	if err != nil {
 		return nil, err
 	}
 	out := make([]*model.RuleSet, 0, len(names))
 	for _, n := range names {
-		rs, err := RuleSet(path.Base(n))
+		rs, err := y.RuleSet(path.Base(n))
 		if err != nil {
-			return nil, fmt.Errorf("built-in rules are invalid: %w", err)
+			return nil, err
 		}
 		out = append(out, rs)
 	}

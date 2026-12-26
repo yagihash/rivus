@@ -110,6 +110,11 @@ func (c *common) addPackSets(rules *model.Rules, sets []*model.RuleSet) error {
 	if len(sets) == 0 {
 		return nil
 	}
+	// what the files of the new format say of these packs would be left out in silence
+	if c.layered {
+		ref := sets[0].Pack.Ref()
+		return fmt.Errorf("the pack %s is added after the rules are read, which rule files of the new format (`model:`, `rules:`) do not support yet (-rules-exclude builtin:%s leaves out one that the program uses; drop -rules builtin:%s for one that you named)", ref, ref, ref)
+	}
 	c.bundles.add(model.FromPack, sets...)
 	return c.rebuildRules(rules)
 }

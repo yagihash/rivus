@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -177,11 +178,12 @@ func (rs *RuleSet) fillOrigins() {
 	}
 }
 
-// WithoutSourcesSinks returns a copy of the rule set without its sources and its sinks: the sections that decide what is
-// checked. The others (sanitizers, propagators, globals and so on) are the same, shared with rs, which is not changed.
+// WithoutSourcesSinks returns a copy of a rule set without the sources and the sinks that are rivus's own: the ones that
+// a user's file adds to a row or a rule of the set stay, a sink also where only its use is the user's.
 func (rs *RuleSet) WithoutSourcesSinks() *RuleSet {
 	out := *rs
-	out.Sources, out.Sinks = nil, nil
+	out.Sources = slices.DeleteFunc(slices.Clone(rs.Sources), func(s Source) bool { return s.Origin == OriginBuiltin })
+	out.Sinks = slices.DeleteFunc(slices.Clone(rs.Sinks), func(s Sink) bool { return s.Origin == OriginBuiltin && !s.UsersUse })
 	out.SourcesSinksLeftOut = true
 	return &out
 }

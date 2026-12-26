@@ -2,9 +2,12 @@ package modelfile
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/model"
 )
 
 func layered(t *testing.T, c codeCase, o Options) *Layered {
@@ -244,5 +247,25 @@ func TestItemsLeftOutByAFlag(t *testing.T) {
 				t.Errorf("unused = %+v", l.Unused)
 			}
 		})
+	}
+}
+
+// The first key alone says which format a file is of, and every key that an old file can start with says the old one.
+func TestOldFormat(t *testing.T) {
+	old := []string{"# c\nruleset: a\n", "sinks: []\nmodel: a\n", "ruleset: [\n"}
+	for f := range reflect.TypeFor[model.RuleSet]().Fields() {
+		if key, _, _ := strings.Cut(f.Tag.Get("yaml"), ","); key != "" && key != "-" && key != "rules" {
+			old = append(old, key+": x\n")
+		}
+	}
+	for _, s := range old {
+		if !OldFormat([]byte(s)) {
+			t.Errorf("%q is of the old format", s)
+		}
+	}
+	for _, s := range []string{"", "# c\n", "- a\n", "model: a\nsinks: []\n", "rules: []\n", "language: go\nmodel: a\n", "sink: []\n", "model: [\n"} {
+		if OldFormat([]byte(s)) {
+			t.Errorf("%q is not of the old format", s)
+		}
 	}
 }

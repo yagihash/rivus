@@ -35,7 +35,9 @@ type Layered struct {
 	options   Options
 	clashes   checker // between the items that the flags leave
 	leftOut   leftOut
-	named     map[string][]namedUse // namedUses of the rules in use, made once: lowering asks for them for every row
+	// outRows are the functions and types that rows of files that are out are about.
+	outRows map[string]bool
+	named   map[string][]namedUse // namedUses of the rules in use, made once: lowering asks for them for every row
 }
 
 // Why a file or an entry was not used.
@@ -165,7 +167,7 @@ func (r *LayeredRule) Hiding() []Hiding { return HidingChecks(r.NotReported, r.A
 // an Errors. An `extend` or `cancel` whose target or pair a flag took away is not an error but unused.
 func (s *Set) Layer(o Options) (*Layered, error) {
 	l := &Layered{options: o, bodies: map[bodyKey]BodySetting{}, ruleFiles: map[FileID]*RuleFile{},
-		leftOut: leftOut{}}
+		leftOut: leftOut{}, outRows: map[string]bool{}}
 	models := slices.SortedFunc(slices.Values(s.Models), func(a, b *Model) int { return compareFiles(a.id(), b.id()) })
 	rules := slices.SortedFunc(slices.Values(s.Rules), func(a, b *RuleFile) int { return compareFiles(a.id(), b.id()) })
 	out := func(file FileID) string {
@@ -370,6 +372,12 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 		case *CancelRow:
 			kind, name = "cancel", e.Target
 		default:
+			switch x.e.(type) {
+			case *FunctionRow, *TypeRow: // the rows that make sinks
+				if x.out != "" {
+					l.outRows[rowTarget(x).Name] = true
+				}
+			}
 			l.leftOut.add(rowTarget(x), "row", x.out, x.ref())
 			if x.out != "" && !x.file.Bundled {
 				l.Unused = append(l.Unused, Unused{ChangeTarget: rowTarget(x), Ref: x.ref(), Why: x.out})

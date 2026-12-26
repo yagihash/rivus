@@ -242,10 +242,9 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 func resolve(all []*Pack, names []string, flag string) (map[string]bool, error) {
 	out := map[string]bool{}
 	for _, n := range names {
-		want := strings.TrimPrefix(n, Prefix)
 		found := false
 		for _, p := range all {
-			if want == p.Ref() || want == p.profile.name {
+			if p.Named(n) {
 				out[p.Ref()] = true
 				found = true
 			}

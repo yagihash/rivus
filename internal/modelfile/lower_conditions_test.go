@@ -57,6 +57,7 @@ func TestRuleSetOfConditions(t *testing.T) {
 			for _, sinks := range [][]model.Sink{got.Sinks, want.Sinks} {
 				for i := range sinks {
 					sinks[i].Provenance = model.Provenance{}
+					sinks[i].UsersUse = false
 				}
 			}
 			if !reflect.DeepEqual(got.Sinks, want.Sinks) {

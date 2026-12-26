@@ -27,6 +27,9 @@ type Sink struct {
 	// SelfFirst is what the set of the row says (RuleSet.SelfFirst): the positions count the receiver as arg0. Not a
 	// field of the rules: Merge and Expand set it.
 	SelfFirst bool `yaml:"-"`
+	// UsersUse says of a sink of a shipped rule (Origin) that a user's file has a use that it is made of. Not a field of
+	// the rules: the layering sets it.
+	UsersUse bool `yaml:"-"`
 	// Varargs are the variadic elements that are dangerous (VarargSet). A sink that names them does not
 	// take every argument for having no args.
 	Varargs VarargSet `yaml:"varargs"`
