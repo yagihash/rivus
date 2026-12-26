@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"cmp"
+	"slices"
 	"sort"
 
 	"github.com/yagihash/rivus/internal/sg"
@@ -60,7 +62,7 @@ func (e *Engine) collect(st Stats) *Result {
 		for _, sp := range s.suppressions {
 			sp.Position = position(sp.pos)
 			sp.Snippet = e.texts.Snippet(sp.pos)
-			if sp.listed {
+			if sp.listed() {
 				res.Suppressions = append(res.Suppressions, sp)
 			}
 			stops.add(sp)
@@ -223,12 +225,16 @@ func (e *Engine) collect(st Stats) *Result {
 	case !st.Converged:
 		res.Uncertainties = append(res.Uncertainties, newUncertainty(KindRecursionApproximation, "the summaries did not stabilise within the pass limit", ""))
 	}
-	sort.SliceStable(res.Suppressions, func(i, j int) bool {
-		a, b := res.Suppressions[i], res.Suppressions[j]
-		if a.Position.File != b.Position.File {
-			return a.Position.File < b.Position.File
-		}
-		return a.Position.Offset < b.Position.Offset
+	// the records of one function come from a map: the order is total, so that the output does not depend on it
+	slices.SortFunc(res.Suppressions, func(a, b *Suppression) int {
+		return cmp.Or(
+			cmp.Compare(a.Position.File, b.Position.File),
+			cmp.Compare(a.Position.Offset, b.Position.Offset),
+			cmp.Compare(a.Model.Symbol, b.Model.Symbol),
+			cmp.Compare(a.Model.Role, b.Model.Role),
+			cmp.Compare(a.Model.Origin, b.Model.Origin),
+			cmp.Compare(a.Func, b.Func),
+		)
 	})
 
 	e.suppressions = res.Suppressions
