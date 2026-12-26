@@ -135,11 +135,6 @@ func (lw *lowering) refuseRules() {
 		if len(r.AlsoReport) > 0 {
 			lw.no(r.From[0], "also_report_when_checked", fmt.Sprintf("rule %q: the analysis cannot report past a reserved check yet", r.ID))
 		}
-		for _, c := range r.NotReported {
-			if strings.Contains(c, "/") {
-				lw.no(r.From[0], "not_reported_when_checked", fmt.Sprintf("rule %q: a user's check (%s) cannot be named by a rule yet", r.ID, c))
-			}
-		}
 	}
 }
 
