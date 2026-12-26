@@ -3,20 +3,17 @@ package main
 import (
 	"cmp"
 	"fmt"
-	"go/types"
 	"io"
 	"os"
 
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/packs"
-	"github.com/yagihash/rivus/internal/sigcheck"
 )
 
 // finishRules is what the rules need of the program that was read. The packs are decided here: a pack is loaded when the program
 // uses its library (packs.UsedUnits: the code of the project and the code of the dependencies that was read), not when a manifest
 // lists it, so a library that only a framework calls is found, and one that nothing reaches is not loaded. The packs the flags
-// name are loaded here as well. Then the rules that need the Go packages are made: the rows of a module that names its major by
-// /v* and the rows of match: implementations (the go/ssa program is let go of after that).
+// name are loaded here as well. Then the rules are fitted to the program (model.Rules.Fit), and the go/ssa program is let go of.
 //
 // The packs come after the code is read, except the replacement packs that could be decided before it (packsreplace.go), whose
 // bodies are then not read at all. What any other pack declares as replaced (body_replaced_packages) is left out of the program
@@ -49,30 +46,21 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	// after the packs are added (a rebuild brings the dropped rows back), and before the names are read through the aliases
 	// (Rules.DropReported)
 	rules.DropReported(o.rowMismatches)
+	// a nil *gossa.Program in the interface would not be nil
+	var prog model.GoProgram
 	if l.gossa != nil {
-		// the rows of a module that name it by /v* (any major) are made for the majors the program has
-		rules.ExpandMajors(l.gossa.PackagePaths())
-		for _, e := range rules.Expand(l.gossa, o.maxImpl) {
-			if e.Limited || e.Note != "" {
-				fmt.Fprintf(os.Stderr, "rivus: %s\n", e)
-			}
+		prog = l.gossa
+	}
+	expansions, err := rules.Fit(l.source().Header(), prog, o.maxImpl)
+	for _, e := range expansions {
+		if e.Limited || e.Note != "" {
+			fmt.Fprintf(os.Stderr, "rivus: %s\n", e)
 		}
-		// the rows that were added above may be for another signature than the program's (model.Rules.ReadUnmodeled)
-		if rules.ReadsUnmodeled() {
-			// the index is made again and not kept from the load: see model.Rules.DropMismatched
-			var pkgs []*types.Package
-			for _, p := range l.gossa.SSA.AllPackages() {
-				pkgs = append(pkgs, p.Pkg)
-			}
-			rules.DropMismatched(sigcheck.NewIndex(pkgs))
-		}
-		// after the methods of the implementations, which are named by the interface: a row without type arguments is made
-		// for each instance
-		rules.ExpandInstances(l.source().Header().InstancesWithCanonical())
-		// the expansion copies the rules to the methods: what is wrong in the merged rules shows only now
-		if err := rules.Validate(); err != nil {
-			return err
-		}
+	}
+	if err != nil {
+		return err
+	}
+	if l.gossa != nil {
 		l.gossa.ReleaseSSA()
 	}
 	return nil

@@ -24,7 +24,7 @@ const roleSanitizer = "sanitizer"
 // A rule that does not name a function or a type (a field, a marker, extends) is not judged, and neither is one with `match:`
 // (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
 // stands for a major of a Go module (`/v2` and up; none is not one).
-// The names are read through the aliases of the program, as the rules are (canonicalizeRules). replaced are the names in
+// The names are read through the aliases of the program, as the rules are (model.Rules.Fit). replaced are the names in
 // the bodies of the project that were left out: a row that has only those to meet is marked as such.
 func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames) []report.UnmatchedRule {
 	type row struct {

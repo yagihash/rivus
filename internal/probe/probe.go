@@ -88,12 +88,6 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, r := range []*model.Rules{analysis, rows} {
-		if err := expand(r, prog); err != nil {
-			return nil, err
-		}
-	}
-
 	opts := goir.Options{All: true, Roots: rootsOf(targets)}
 	if cfg.Whole {
 		narrow := opts.Roots
@@ -103,17 +97,11 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	// after the conversion, which names the instances: a row without type arguments is made for each, as analyze does
+	// after the conversion, which names the instances and the aliases
 	for _, r := range []*model.Rules{analysis, rows} {
-		r.ExpandInstances(converted.InstancesWithCanonical())
-		if err := r.Validate(); err != nil {
+		if _, err := r.Fit(converted, prog, model.DefaultMaxImplementations); err != nil {
 			return nil, err
 		}
-	}
-	if len(converted.TypeAliases) > 0 {
-		c := converted.CanonType()
-		analysis.Canonicalize(c)
-		rows.Canonicalize(c)
 	}
 	texts := goir.NewTexts(prog)
 	src := ir.MemSource(converted)
@@ -204,11 +192,4 @@ func rules(files []string) (*model.Rules, error) {
 		return nil, err
 	}
 	return r, nil
-}
-
-// expand makes the rows that stand for implementations, major versions and instances, as analyze does.
-func expand(r *model.Rules, prog *gossa.Program) error {
-	r.ExpandMajors(prog.PackagePaths())
-	r.Expand(prog, model.DefaultMaxImplementations)
-	return r.Validate()
 }

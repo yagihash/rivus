@@ -173,11 +173,10 @@ func compareLines(t *testing.T, what string, want, got []string) {
 // analyzed are the findings and the uncertainties that the rules of the sets make of the program, a line for each.
 func analyzed(t *testing.T, prog *gossa.Program, code *ir.Program, sets []*model.RuleSet) (findings, uncertainties []string) {
 	t.Helper()
-	// as analyze makes the rules fit the program that was loaded
 	rules := model.Merge(sets...)
-	rules.ExpandMajors(prog.PackagePaths())
-	rules.Expand(prog, model.DefaultMaxImplementations)
-	rules.ExpandInstances(code.InstancesWithCanonical())
+	if _, err := rules.Fit(code, prog, model.DefaultMaxImplementations); err != nil {
+		t.Fatal(err)
+	}
 	return analyzedProgram(t, code, goir.NewTexts(prog), rules, true)
 }
 
@@ -185,9 +184,6 @@ func analyzed(t *testing.T, prog *gossa.Program, code *ir.Program, sets []*model
 // analyze has it without -numeric-taint.
 func analyzedProgram(t *testing.T, code *ir.Program, texts ir.Texts, rules *model.Rules, charTaint bool) (findings, uncertainties []string) {
 	t.Helper()
-	if len(code.TypeAliases) > 0 {
-		rules.Canonicalize(code.CanonType())
-	}
 	if err := rules.Validate(); err != nil {
 		t.Fatal(err)
 	}

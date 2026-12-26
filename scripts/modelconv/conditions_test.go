@@ -181,8 +181,16 @@ func TestConvertedEntryConditionsAnswerTheSame(t *testing.T) {
 	}
 	current, converted := bothForms(t)
 	texts := ir.NewStreamTexts(code)
-	want, wantNotes := analyzedProgram(t, code, texts, model.Merge(current...), false)
-	got, gotNotes := analyzedProgram(t, code, texts, model.Merge(converted...), false)
+	analyze := func(sets []*model.RuleSet) (findings, uncertainties []string) {
+		t.Helper()
+		rules := model.Merge(sets...)
+		if _, err := rules.Fit(code, nil, 0); err != nil {
+			t.Fatal(err)
+		}
+		return analyzedProgram(t, code, texts, rules, false)
+	}
+	want, wantNotes := analyze(current)
+	got, gotNotes := analyze(converted)
 	compareLines(t, "finding", want, got)
 	compareLines(t, "uncertainty", wantNotes, gotNotes)
 	if f := sinkFunctions(t, got); !slices.Equal(f, []string{"argHtml", "argUnread", "foundHtml", "namedHtml", "namedUnread"}) {
