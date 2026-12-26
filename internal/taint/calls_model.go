@@ -99,14 +99,7 @@ func (s *state) applyModel(cc *callCtx) {
 		cc = &c2
 	}
 	for _, san := range rules.Sanitizers[cc.sym] {
-		flows := san.Flows
-		if len(flows) == 0 {
-			flows = []model.Flow{{From: "args", To: "result"}}
-			if cc.recv != nil {
-				// a method: what it is called on is data too (`text.Clean()`), and what the sanitizer does not drop goes on
-				flows = append(flows, model.Flow{From: "recv", To: "result"})
-			}
-		}
+		flows := san.FlowsFor(cc.recv != nil)
 		o := op{drops: san.Drops, adds: san.Adds, scoped: san.Neutralises != nil}
 		s.applyFlows(cc, flows, &o, "sanitized by "+cc.sym, modelRef(cc.sym, model.RoleSanitizer, san.Provenance))
 	}

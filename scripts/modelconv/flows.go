@@ -131,16 +131,8 @@ func (c *converter) splitCaveats(p model.Propagator) (plain, checked []model.Flo
 				return nil, nil, false
 			}
 		}
-		// what a call returns cannot be checked
-		for _, call := range p.Calls {
-			if whole, part := modelfile.CheckCovers(f.To, call.Ret); whole || part {
-				return nil, nil, false
-			}
-		}
-		for _, n := range p.NumericFlows {
-			if whole, part := modelfile.CheckCovers(f.To, n.To); whole || part {
-				return nil, nil, false
-			}
+		if checkReachesBeside(f.To, p) {
+			return nil, nil, false
 		}
 	}
 	for _, f := range p.Flows {
@@ -165,8 +157,7 @@ func (c *converter) caveats(row map[string]any, p model.Propagator, checked []mo
 	for _, f := range checked {
 		if !at[f.To] {
 			at[f.To] = true
-			push(row, "adds_check", map[string]any{"label": label, "at": f.To, "only_on_values_from": modelfile.LabelsCalled(escaped),
-				"caveat": map[string]any{"when_used_as": []string{"html.*"}, "says": f.ContextDependent}})
+			push(row, "adds_check", checkItem(label, f.To, modelfile.LabelsCalled(modelfile.RoleSource, escaped), f.ContextDependent))
 		}
 	}
 	c.done.Sanitizers = append(c.done.Sanitizers, model.Sanitizer{Provenance: p.Provenance, Symbol: p.Symbol, Flows: checked,

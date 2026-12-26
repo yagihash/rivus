@@ -11,11 +11,11 @@ import (
 // CurrentName is the name that the analysis has for a label.
 func CurrentName(role Role, label string) (string, bool) { return currentName(role, label) }
 
-// LabelsCalled are the bundled labels of value_from that the analysis calls name, so that a check on the values that
-// the analysis calls so names every one of them (CheckUse.OnlyOnValuesFrom).
-func LabelsCalled(name string) []string {
+// LabelsCalled are the bundled labels of the role that the analysis calls name, so that a check on the values that
+// the analysis calls so names every one of them (CheckUse.OnlyOnValuesFrom), and a check that adds it is named.
+func LabelsCalled(role Role, name string) []string {
 	var out []string
-	for label, current := range currentNames[RoleSource] {
+	for label, current := range currentNames[role] {
 		if current == name {
 			out = append(out, label)
 		}
@@ -42,4 +42,10 @@ func NumericMoveKeys() []string {
 		out = append(out, keyName(f.Name))
 	}
 	return out
+}
+
+// CanCheckAt says whether adds_check can be at the position: a move may write where a check cannot be.
+func CanCheckAt(s string) bool {
+	_, code, _ := parsePosition(s, slotCheckAt)
+	return code == ""
 }

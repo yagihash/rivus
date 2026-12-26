@@ -54,12 +54,7 @@ func rowOf(rules *model.Rules, t target, numeric bool) row {
 		add(p.Flows)
 	}
 	for _, s := range rules.Sanitizers[t.symbol] {
-		flows := s.Flows
-		if len(flows) == 0 {
-			// what the engine does with a sanitizer that names no flows (applyModel)
-			flows = []model.Flow{{From: "args", To: "result"}, {From: "recv", To: "result"}}
-		}
-		add(flows)
+		add(s.FlowsFor(true))
 	}
 	for _, s := range rules.Sinks[t.symbol] {
 		var positions []string
