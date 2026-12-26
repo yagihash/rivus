@@ -23,7 +23,17 @@ func readBack(t *testing.T) (embedded []*model.RuleSet, all []*converted, read [
 	if err != nil {
 		t.Fatal(err)
 	}
-	all, read = convertAndRead(t, embedded)
+	all, read = convertAndRead(t, embedded, func(all []*converted) {
+		for _, c := range all {
+			source, err := ruleSource(c.name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := c.copyComments(source); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
 	return embedded, all, read
 }
 
@@ -38,10 +48,12 @@ func convertAndRead(t *testing.T, sets []*model.RuleSet, edit ...func([]*convert
 			t.Fatal(err)
 		}
 		all = append(all, c)
-		files = append(files, modelfile.File{Name: c.name, Data: c.data, Bundled: true})
 	}
 	for _, e := range edit {
 		e(all)
+	}
+	for _, c := range all {
+		files = append(files, modelfile.File{Name: c.name, Data: c.data, Bundled: true})
 	}
 	rules, err := ruleFile(all)
 	if err != nil {

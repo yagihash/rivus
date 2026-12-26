@@ -2,6 +2,8 @@
 // for their sinks.
 // It is a one-off for moving to the new format: its output is not committed.
 //
+// The comments of the rows go with what is made of them; those that are not copied are counted, with their places.
+//
 // What it cannot convert is counted by key and left out; the test beside it checks that nothing of the embedded files
 // is, and that they mean the same after the conversion.
 package main
@@ -54,12 +56,22 @@ func run(dir string) error {
 		return err
 	}
 	left := counts{}
+	var said comments
 	var all []*converted
 	for _, rs := range sets {
 		c, err := convert(rs)
 		if err != nil {
 			return err
 		}
+		source, err := ruleSource(c.name)
+		if err != nil {
+			return err
+		}
+		got, err := c.copyComments(source)
+		if err != nil {
+			return err
+		}
+		said.add(got)
 		if err := os.WriteFile(filepath.Join(dir, c.name), c.data, 0o644); err != nil {
 			return err
 		}
@@ -76,5 +88,9 @@ func run(dir string) error {
 	for _, k := range slices.Sorted(maps.Keys(left)) {
 		fmt.Printf("not converted: %s: %d\n", k, left[k])
 	}
+	for _, place := range said.lost {
+		fmt.Printf("comment not copied: %s\n", place)
+	}
+	fmt.Printf("comment lines: %d, copied: %d, not copied: %d\n", said.total, said.copied, said.total-said.copied)
 	return nil
 }

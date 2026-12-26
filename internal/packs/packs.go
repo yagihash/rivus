@@ -83,6 +83,9 @@ func yamlNames(fsys fs.FS) ([]string, error) {
 	return names, nil
 }
 
+// Source is the text of the file that is named so, for the tools that need what parsing drops (comments).
+func Source(name string) ([]byte, error) { return embedded.ReadFile("files/" + name) }
+
 // Hash is the SHA-256 of the pack files (their names and contents): what a saved result needs to know to tell that the packs changed.
 func Hash() (string, error) {
 	sub, err := fs.Sub(embedded, "files")
