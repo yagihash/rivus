@@ -12,6 +12,7 @@ package ir
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -923,6 +924,15 @@ const (
 	ValuePartial = "partial"
 )
 
+// ValueCallerDepth is how many calls up the arguments of a function value are followed (internal/valuecalls).
+const ValueCallerDepth = 3
+
+// CallersCut reports that callers of the function value were left out because they are further up than ValueCallerDepth,
+// whether or not some functions were found nearer.
+func (c *Callee) CallersCut() bool {
+	return c.ValueLimit == ValueCallerDepthLimit || c.ValueLimit == ValuePartial && slices.Contains(c.ValueWhy, ValueWhyDepth)
+}
+
 // The causes in Callee.ValueWhy.
 const (
 	ValueWhyUntraced = "untraced_value" // a caller passes a value that is not a function or a copy of one (a field, a result, a global, ...)
@@ -940,7 +950,7 @@ func (c *Callee) ValueLimitDetail() string {
 	case ValuePartial:
 		return fmt.Sprintf("partial: the callers that pass the function value were followed only in part (%s); %d functions were found and are followed, others may be called (rivus' limit: the candidates are not known to be all of them)", strings.Join(c.ValueWhy, ", "), c.ValueFound)
 	case ValueCallerDepthLimit:
-		return "caller_depth_limit: the callers that pass the function value were followed 3 calls up and no function was found; the value may be one beyond that (rivus' limit)"
+		return fmt.Sprintf("caller_depth_limit: the callers that pass the function value were followed %d calls up and no function was found; the value may be one beyond that (rivus' limit)", ValueCallerDepth)
 	}
 	return ""
 }

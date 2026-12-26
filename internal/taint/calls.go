@@ -381,7 +381,9 @@ func (s *state) callBody(cc *callCtx) {
 	}
 	if ci.Callee.Kind == ir.CalleeValue && ci.Callee.ValueLimit == ir.ValuePartial {
 		// one function was found (several are told by valueCandidates): followed, and said not to be all
-		notes = append(notes, s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), ""))
+		n := s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), "")
+		s.keepDepCallers(n, ci.Callee)
+		notes = append(notes, n)
 	}
 	if ci.Callee.Kind == ir.CalleeValue && ci.Callee.ValueElems {
 		notes = append(notes, s.newNote(ci, KindContainerImprecision, valueElemsDetail, ""))
@@ -425,9 +427,7 @@ func (s *state) callBody(cc *callCtx) {
 		// the functions are known and rivus left them out: its limit, not the code's
 		note := s.newNote(ci, KindDepthLimit, ci.Callee.ValueLimitDetail(), cc.sym)
 		s.unmodeled(cc, note)
-		if ci.Callee.ValueLimit == ir.ValueCallerDepthLimit {
-			s.keepDepCallers(note)
-		}
+		s.keepDepCallers(note, ci.Callee)
 		if ci.Callee.ValueLimit == ir.ValueCandidateLimit {
 			s.keepDepLimit(note, ci.Callee.ValueFound)
 			// the callers of this function that pass a function there are told (applySummary)
@@ -515,7 +515,9 @@ func (s *state) valueCandidates(cc *callCtx) {
 	notes := []*Uncertainty{dispatch}
 	if ci.Callee.ValueLimit == ir.ValuePartial {
 		// the candidates found are followed, and said not to be all of them
-		notes = append(notes, s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), ""))
+		n := s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), "")
+		s.keepDepCallers(n, ci.Callee)
+		notes = append(notes, n)
 	}
 	if ci.Callee.ValueElems {
 		notes = append(notes, s.newNote(ci, KindContainerImprecision, valueElemsDetail, ""))

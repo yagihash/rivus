@@ -2,7 +2,7 @@ package taint
 
 // Uncertainties of a dependency are not in the output (newNote). Two of them are: a call of a function value that was not
 // followed because more functions reach it than rivus keeps, and (Dart) one that was not followed because its callers
-// were not followed far enough. The project passes those functions, and without the note their flows are missing with
+// were not followed far enough (also when nearer callers gave functions, which are followed). The project passes those functions, and without the note their flows are missing with
 // nothing said. Each is told once for each function of a dependency that has such a call.
 
 import (
@@ -21,9 +21,10 @@ func (s *state) keepDepLimit(n *Uncertainty, found int) {
 	s.uncertain = append(s.uncertain, n)
 }
 
-// keepDepCallers is keepDepLimit for the note of a call whose callers were not followed far enough. It is kept for Dart only.
-func (s *state) keepDepCallers(n *Uncertainty) {
-	if !s.inDep() || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
+// keepDepCallers is keepDepLimit for the note n of the call c, when callers of the called value were not followed far
+// enough (with or without functions found nearer). It is kept for Dart only.
+func (s *state) keepDepCallers(n *Uncertainty, c *ir.Callee) {
+	if !c.CallersCut() || !s.inDep() || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return
 	}
 	n.depCallers = true
@@ -82,8 +83,11 @@ func (d depLimits) notes(e *Engine) []*Uncertainty {
 		u.Dependency = true
 		number := ""
 		if k.callers {
-			u.Detail = "caller_depth_limit: " + k.fn + ", a function of a dependency, calls a function value whose callers were followed " +
-				"3 calls up and no function was found; what is passed from further up is not followed (rivus' limit, not the code's)"
+			// a new note: the first may be that of a call that found some functions, which is of another kind
+			n := newUncertainty(KindDepthLimit, "caller_depth_limit: "+k.fn+", a function of a dependency, calls a function value whose callers were followed only "+
+				itoa(ir.ValueCallerDepth)+" calls up; what is passed from further up is not followed (rivus' limit, not the code's)", u.Symbol)
+			n.Func, n.pos, n.Dependency = u.Func, u.pos, true
+			u = *n
 		} else {
 			u.Detail = "candidate_limit: " + k.fn + ", a function of a dependency, calls a function value that " + itoa(l.most) +
 				" functions are passed to, more than the " + itoa(ir.ValueEnumerateMost) + " that rivus keeps; none of them is followed (rivus' limit, not the code's)"
