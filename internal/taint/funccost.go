@@ -24,16 +24,17 @@ func (e *Engine) funcCosts() []FuncCost {
 	return out
 }
 
-// Cycle is a group of functions that call each other (a strongly connected component of the call graph).
+// Cycle is a group of functions that call each other (a strongly connected component of the call graph). Result.Cycles
+// has only the large ones, of 8 functions (heavyCycle) or more.
 type Cycle struct {
 	Funcs []string
 	Deps  int // how many of them are of a dependency
 }
 
 // heavyCycle is the number of functions from which a cycle is large enough to matter for the work, and is listed. It is
-// the size from which the engine treats a component as large (parallelSCC): all of its functions are analysed again, round
-// after round, while their summaries change. A smaller one (two functions that call each other) is ordinary recursion,
-// and what it costs is already in the rows of its functions.
+// the size from which the engine treats a component as large (parallelSCC): the functions of a round are analysed
+// together, each against the summaries that the last round left. A smaller one (two functions that call each other) is
+// ordinary recursion and would only make the list longer.
 const heavyCycle = parallelSCC
 
 // largeCycles is the components of heavyCycle functions or more.

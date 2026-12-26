@@ -282,15 +282,19 @@ sinks:
 	}
 }
 
-// cycleDir has two cycles: one of 9 functions across the dependency example.org/walk and the project (the dependency
-// calls back through an interface), and one of 2 functions.
+// cycleDir has three cycles, on both sides of the size from which one is listed: one of 8 functions across the
+// dependency example.org/walk and the project (the dependency calls back through an interface), one of 7 and one of 2.
 func cycleDir(t *testing.T) string {
 	t.Helper()
 	walk := "package walk\n\ntype Visitor interface{ Visit(s string, n int) string }\n"
-	for i := range 7 {
+	for i := range 6 {
 		walk += fmt.Sprintf("\nfunc W%d(v Visitor, s string, n int) string { return W%d(v, s, n) }\n", i, i+1)
 	}
-	walk += "\nfunc W7(v Visitor, s string, n int) string {\n\tif n == 0 {\n\t\treturn s\n\t}\n\treturn v.Visit(s+s, n-1)\n}\n"
+	walk += "\nfunc W6(v Visitor, s string, n int) string {\n\tif n == 0 {\n\t\treturn s\n\t}\n\treturn v.Visit(s+s, n-1)\n}\n"
+	var seven string
+	for i := range 7 {
+		seven += fmt.Sprintf("func r%d(s string, n int) string {\n\tif n == 0 {\n\t\treturn s\n\t}\n\treturn r%d(s, n-1)\n}\n\n", i, (i+1)%7)
+	}
 	return writeFiles(t, map[string]string{
 		"go.mod":                          "module cyc\n\ngo 1.27\n\nrequire example.org/walk v1.0.0\n",
 		"vendor/modules.txt":              "# example.org/walk v1.0.0\n## explicit; go 1.27\nexample.org/walk\n",
@@ -298,8 +302,8 @@ func cycleDir(t *testing.T) string {
 		"main.go": "package main\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\n\t\"example.org/walk\"\n)\n\n" +
 			"type v struct{}\n\nfunc (x v) Visit(s string, n int) string { return walk.W0(x, s, n) }\n\n" +
 			"func ping(s string, n int) string {\n\tif n == 0 {\n\t\treturn s\n\t}\n\treturn pong(s, n-1)\n}\n\n" +
-			"func pong(s string, n int) string { return ping(s, n) }\n\n" +
-			"func main() {\n\texec.Command(walk.W0(v{}, os.Getenv(\"X\"), 3)).Run()\n\texec.Command(ping(os.Getenv(\"X\"), 3)).Run()\n}\n",
+			"func pong(s string, n int) string { return ping(s, n) }\n\n" + seven +
+			"func main() {\n\texec.Command(walk.W0(v{}, os.Getenv(\"X\"), 3)).Run()\n\texec.Command(ping(os.Getenv(\"X\"), 3)).Run()\n\texec.Command(r0(os.Getenv(\"X\"), 3)).Run()\n}\n",
 		"rules.yaml": `ruleset: test/cycle@1
 sources:
   - symbol: os.Getenv
@@ -311,7 +315,8 @@ sinks:
 	})
 }
 
-// A large cycle across two packages is a row with both of them and its functions; a cycle of two functions is none.
+// A cycle of 8 functions across two packages is a row with both of them and its functions; cycles of 7 and of 2 functions
+// are none.
 func TestModelsHeavyCycle(t *testing.T) {
 	t.Parallel()
 	rep := runHeavy(t, cycleDir(t), "-rules", "rules.yaml", "-top", "0", "./...")
@@ -325,21 +330,22 @@ func TestModelsHeavyCycle(t *testing.T) {
 		t.Fatalf("%d cycle rows, want 1: %v", len(cycles), rowKeys(rep.Heavy))
 	}
 	c := cycles[0]
-	want := []taint.SCCPackage{{Package: "example.org/walk", Functions: 8}, {Package: "cyc", Functions: 1}}
-	if c.Functions != 9 || !slices.Equal(c.Packages, want) || c.PackagesCount != 2 || c.Package != "example.org/walk" || c.Symbol != "" || c.Dependency {
+	want := []taint.SCCPackage{{Package: "example.org/walk", Functions: 7}, {Package: "cyc", Functions: 1}}
+	if c.Functions != 8 || !slices.Equal(c.Packages, want) || c.PackagesCount != 2 || c.Package != "example.org/walk" || c.Symbol != "" || c.Dependency {
 		t.Errorf("cycle row %+v", c)
 	}
 	var sum int64
 	for _, r := range c.Top {
 		sum += r.Adds
-		if r.Kind != "function" || r.Symbol == "cyc.ping" || r.Symbol == "cyc.pong" {
+		if r.Kind != "function" || r.Symbol == "cyc.ping" || r.Symbol == "cyc.pong" || strings.HasPrefix(r.Symbol, "cyc.r") {
 			t.Errorf("top has %s %s", r.Kind, r.Symbol)
 		}
 	}
-	if len(c.Top) != 9 || sum != c.Adds || c.Adds == 0 {
+	if len(c.Top) != 8 || sum != c.Adds || c.Adds == 0 {
 		t.Errorf("adds %d, %d functions in top with %d", c.Adds, len(c.Top), sum)
 	}
 	rowOf(t, rep, "function cyc.ping")
+	rowOf(t, rep, "function cyc.r0")
 }
 
 // -h says the values that the command has in place of the defaults of the flags.
