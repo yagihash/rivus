@@ -169,11 +169,12 @@ func lastCapStep(p string) string {
 // What else a call in the callee wrote into a captured object stays a write: pendLostWrite leaves a write below a
 // parameter to the caller.
 func capturedOnly(sum *Summary, o Output, e Elem, cut func(string) string) bool {
-	i := strings.LastIndex(o.Path, "/cap:")
-	if i < 0 {
+	at := capScope(o.Path) // the place of the captured value that o is at or below
+	if at == "" {
 		return false
 	}
-	step := lastCapStep(o.Path)
+	i := strings.LastIndexByte(at, '/')
+	parent, step := at[:i], at[i+1:]
 	holds := func(kind string, index int, at func(string) bool, is func(Elem) bool) bool {
 		return slices.ContainsFunc(sum.Outputs, func(h Output) bool {
 			return h.Kind == kind && h.Index == index && at(h.Path) &&
@@ -181,9 +182,8 @@ func capturedOnly(sum *Summary, o Output, e Elem, cut func(string) string) bool 
 		})
 	}
 	isE := func(x Elem) bool { return x == e }
-	at := o.Path[:i] + "/" + step
 	is := func(path string) func(string) bool { return func(p string) bool { return p == path } }
-	return holds(o.Kind, o.Index, is(o.Path[:i]+"/"+capBaseOfSeg(step)), isFuncElem) &&
+	return holds(o.Kind, o.Index, is(parent+"/"+capBaseOfSeg(step)), isFuncElem) &&
 		(holds(o.Kind, o.Index, is(at), isE) || holds(o.Kind, o.Index, is(at), func(x Elem) bool {
 			if x.Kind != Param {
 				return false
@@ -193,7 +193,7 @@ func capturedOnly(sum *Summary, o Output, e Elem, cut func(string) string) bool 
 			followed := func(p string) bool {
 				return p == obj || pathHasPrefix(p, x.Path()) && cut(at+p[len(x.Path()):]) == o.Path
 			}
-			return int(x.Param) == o.Index && obj == o.Path[:i] || holds(OutParam, int(x.Param), followed, isE)
+			return int(x.Param) == o.Index && obj == parent || holds(OutParam, int(x.Param), followed, isE)
 		}))
 }
 
