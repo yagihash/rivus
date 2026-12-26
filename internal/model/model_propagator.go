@@ -40,6 +40,20 @@ type Sanitizer struct {
 	AllowSanitizerExpansion bool `yaml:"allow_sanitizer_expansion"`
 }
 
+// FlowsFor are the flows that the row moves values along in a call with or without a receiver: its Flows, and without
+// any, every argument to the result, and the receiver too for a method: what it is called on is data as well
+// (`text.Clean()`), and what the sanitizer does not drop goes on.
+func (s Sanitizer) FlowsFor(receiver bool) []Flow {
+	if len(s.Flows) > 0 {
+		return s.Flows
+	}
+	flows := []Flow{{From: "args", To: "result"}}
+	if receiver {
+		flows = append(flows, Flow{From: "recv", To: "result"})
+	}
+	return flows
+}
+
 // Propagator describes how taint moves through a function without a body.
 type Propagator struct {
 	Provenance `yaml:",inline"`
