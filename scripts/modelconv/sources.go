@@ -101,8 +101,8 @@ func (c *converter) callResult(s model.Source) sourceShape {
 	return shape
 }
 
-// callbackParam writes a range that ends as each of its arguments. One that does not end can be said only from the
-// first argument, as `args`.
+// callbackParam writes a range that ends as each of its arguments, and one that does not end as `argN...`, or `args`
+// where it starts at the first argument.
 func (c *converter) callbackParam(s model.Source) sourceShape {
 	shape := sourceShape{known: []string{"symbol", "operand", "from", "to"}}
 	from := 0
@@ -118,7 +118,7 @@ func (c *converter) callbackParam(s model.Source) sourceShape {
 	case from == 0:
 		places = []string{"args"}
 	default:
-		shape.cannot = []string{"from and to that differ"}
+		places = []string{fmt.Sprintf("arg%d...", from)}
 	}
 	shape.write = func(label string, said map[string]any) {
 		var uses []any

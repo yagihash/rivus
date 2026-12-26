@@ -152,6 +152,8 @@ func TestConvertSourceShapes(t *testing.T) {
 		{"a range to an argument", sourceSet("go", callback("a.Each", nil, num(1)))},
 		{"a range from the first", sourceSet("go", callback("a.Each", num(0), nil))},
 		{"every argument", sourceSet("go", callback("a.Each", nil, nil))},
+		{"an open range after the first", sourceSet("go", callback("a.Each", num(1), nil))},
+		{"an open range beside its first argument", sourceSet("go", callback("a.Each", nil, num(0)), callback("a.Each", num(1), nil))},
 		{"parameters and the receiver", sourceSet("go", param("(a.T).M", true, 0, 2))},
 		{"the receiver", sourceSet("go", param("(a.T).M", true))},
 		{"out", sourceSet("go", result("a.Read", 0, 1))},
@@ -186,8 +188,6 @@ func TestConvertSourceThatCannotBeSaid(t *testing.T) {
 		left counts
 		kept int
 	}{
-		{"an open range after the first", sourceSet("go", model.Source{Kind: model.KindCallbackParam, Symbol: "a.F", Operand: num(0), From: num(1), Labels: user}),
-			counts{"from and to that differ": 1}, 0},
 		{"a parameter of rust", sourceSet("rust", param), counts{"kind: param of rust": 1}, 0},
 		{"a parameter beside a type of another label", sourceSet("go", param,
 			model.Source{Kind: model.KindParamType, Type: "a.T", Labels: []string{"file_content"}}),

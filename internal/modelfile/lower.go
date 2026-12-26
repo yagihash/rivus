@@ -396,9 +396,13 @@ func (lw *lowering) sources(row *Row) {
 	}
 }
 
-// callbacks are the values that a function calls its argument with: one rule for each argument of the callback.
+// callbacks are the values that a function calls its argument with: one rule for each argument of the callback, and
+// one for each range of arguments that does not end (argN..., and args, which is the range from the first).
 func (lw *lowering) callbacks(row *Row) {
-	type place struct{ operand, arg int } // arg -1: every argument of the callback
+	type place struct {
+		operand, from int
+		open          bool // every argument from from on, else that one alone
+	}
 	at := map[place]*labelled{}
 	var order []place
 	for _, c := range gather(row.Parts, func(e Effects) []Callback { return e.Callbacks }) {
@@ -413,12 +417,16 @@ func (lw *lowering) callbacks(row *Row) {
 			if name == "" {
 				continue
 			}
-			k := place{f.Index, -1}
+			k := place{operand: f.Index}
 			switch {
 			case u.At != nil && u.At.Base == BaseArg && len(u.At.Steps) == 0:
-				k.arg = u.At.Index
-			case u.At == nil || u.At.Base != BaseArgs || len(u.At.Steps) > 0:
-				lw.no(c.part.Ref, "callbacks.value_from.at", "the callback gets values at argN or args")
+				k.from = u.At.Index
+			case u.At != nil && u.At.Base == BaseArgsFrom:
+				k.from, k.open = u.At.Index, true
+			case u.At != nil && u.At.Base == BaseArgs && len(u.At.Steps) == 0:
+				k.open = true
+			default:
+				lw.no(c.part.Ref, "callbacks.value_from.at", "the callback gets values at argN, argN... or args")
 				continue
 			}
 			if at[k] == nil {
@@ -431,8 +439,11 @@ func (lw *lowering) callbacks(row *Row) {
 	}
 	for _, k := range order {
 		src := model.Source{Provenance: lw.origin(at[k].parts[0]), Kind: model.KindCallbackParam, Symbol: row.Name, Operand: &k.operand, Labels: at[k].labels}
-		if k.arg >= 0 {
-			src.From, src.To = &k.arg, &k.arg
+		// a range from the first argument says no From, as args does
+		if !k.open {
+			src.From, src.To = &k.from, &k.from
+		} else if k.from > 0 {
+			src.From = &k.from
 		}
 		lw.join(&src.Provenance, at[k].parts...)
 		lw.rs.Sources = append(lw.rs.Sources, src)
