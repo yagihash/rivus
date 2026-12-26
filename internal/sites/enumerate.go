@@ -2,6 +2,7 @@ package sites
 
 import (
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -647,7 +648,10 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 // byCategory splits the sinks of a call by category: a symbol that has rows of several categories has a site for each (the
 // rows of one category are one site). A row that reads the same operands as one of an earlier category is not a sink of
 // its own (a project row for a symbol that a built-in row already names is the same sink, reported under the first
-// category, as it always was): its category does not make a second finding of the same flow. The order of first appearance.
+// category, as it always was): its category does not make a second finding of the same flow. Two sinks that read the
+// whole call because no call has their names (NamedUnresolved) are not the same operands when the names and the sources
+// that they take differ: one finding would give a category a source that its rule does not take. The order of first
+// appearance.
 func byCategory(call CallShape, sinks []model.Sink) [][]model.Sink {
 	var out [][]model.Sink
 next:
@@ -661,7 +665,8 @@ next:
 		for i := range out {
 			for _, o := range out[i] {
 				if call.sameArg0(o, s) && o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Named, s.Named) &&
-					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.Varargs, s.Varargs) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && sameConditions(o, s) {
+					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.Varargs, s.Varargs) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && sameConditions(o, s) &&
+					(slices.Equal(o.Accepts, s.Accepts) || slices.Equal(o.NamedUnresolved, s.NamedUnresolved)) {
 					out[i] = append(out[i], s)
 					continue next
 				}
