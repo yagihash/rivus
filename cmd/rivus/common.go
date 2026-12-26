@@ -243,13 +243,13 @@ func (c *common) projectRuleFiles() ([]string, error) {
 // loadRules loads the rules of a command that reads no program: the packs are the ones the flags name (-rules builtin:NAME, and
 // every pack for allPacks). A command that reads code calls loadRulesBeforeRead, and the packs come after the code is read
 // (finishRules).
-func (c *common) loadRules(extra ...ruleBundle) (*model.Rules, error) {
+func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
 	return c.buildRules(true, extra)
 }
 
 // loadRulesBeforeRead loads the rules without any pack: which of them a run needs is decided by what the program uses, and the
 // program is not read yet.
-func (c *common) loadRulesBeforeRead(extra ...ruleBundle) (*model.Rules, error) {
+func (c *common) loadRulesBeforeRead(extra ...*model.RuleSet) (*model.Rules, error) {
 	c.packSummary = nil
 	// a name of a pack that does not exist is refused now, not after the code is read
 	if _, err := c.selectPacks(nil, nil); err != nil {
@@ -258,7 +258,7 @@ func (c *common) loadRulesBeforeRead(extra ...ruleBundle) (*model.Rules, error) 
 	return c.buildRules(false, extra)
 }
 
-func (c *common) buildRules(withPacks bool, extra []ruleBundle) (*model.Rules, error) {
+func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rules, error) {
 	bundles := &ruleBundles{warned: map[string]bool{}}
 	if !c.noBuiltin {
 		b, err := builtin.Load()
@@ -271,14 +271,14 @@ func (c *common) buildRules(withPacks bool, extra []ruleBundle) (*model.Rules, e
 			}
 			fmt.Fprintln(os.Stderr, "rivus: the sources and the sinks of the built-in rules are not loaded (-no-builtin-sources-sinks); the other sections are")
 		}
-		bundles.add(fromBuiltin, b...)
+		bundles.add(model.FromBuiltin, b...)
 	}
 	if withPacks {
 		packSets, err := c.loadPacks(nil, nil)
 		if err != nil {
 			return nil, err
 		}
-		bundles.add(fromPack, packSets...)
+		bundles.add(model.FromPack, packSets...)
 	}
 	// The rules of the project: the sources, sinks and sanitizers of its own
 	// code, and the models of the libraries it uses that the built-in ones do
@@ -331,19 +331,19 @@ func (c *common) buildRules(withPacks bool, extra []ruleBundle) (*model.Rules, e
 			return nil, err
 		}
 		rs.Project = project[path]
-		source := fromUser
+		from := model.FromUser
 		if rs.Project {
-			source = fromProject
+			from = model.FromProject
 		}
-		bundles.add(source, rs)
+		bundles.add(from, rs)
 	}
-	bundles.all = append(bundles.all, extra...)
+	bundles.all = append(bundles.all, extra...) // made by their callers, From included
 	flagSet, err := c.bodyReplacedSet()
 	if err != nil {
 		return nil, err
 	}
 	if flagSet != nil {
-		bundles.add(fromFlag, flagSet)
+		bundles.all = append(bundles.all, flagSet)
 	}
 	c.bundles = bundles
 	rules := &model.Rules{}

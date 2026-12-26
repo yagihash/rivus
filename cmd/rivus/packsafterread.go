@@ -122,6 +122,6 @@ func (c *common) addPackSets(rules *model.Rules, sets []*model.RuleSet) error {
 	if len(sets) == 0 {
 		return nil
 	}
-	c.bundles.add(fromPack, sets...)
+	c.bundles.add(model.FromPack, sets...)
 	return c.rebuildRules(rules)
 }

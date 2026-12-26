@@ -21,7 +21,7 @@ var loadShippedPacks = packs.Load
 // summaries.
 type replacing struct {
 	req packs.Request
-	// decided are the decisions made so far, added the origins of the rule sets that are in the rules already.
+	// decided are the decisions made so far, added the packs (by ref) whose rule sets are in the rules already.
 	decided packs.Decisions
 	added   map[string]bool
 }
@@ -55,8 +55,8 @@ func (r *replacing) decide(lang string, present *packs.Deps) ([]*model.RuleSet, 
 			continue
 		}
 		r.decided[p.Pack.Ref()] = d
-		if d.Apply && !r.added[p.Origin] {
-			r.added[p.Origin] = true
+		if d.Apply && !r.added[p.Pack.Ref()] {
+			r.added[p.Pack.Ref()] = true
 			sets = append(sets, p.RuleSet)
 		}
 	}
@@ -76,7 +76,7 @@ func (c *common) notAdded(sets []*model.RuleSet) []*model.RuleSet {
 	if c.replacing == nil {
 		return sets
 	}
-	return slices.DeleteFunc(sets, func(rs *model.RuleSet) bool { return c.replacing.added[rs.Origin] })
+	return slices.DeleteFunc(sets, func(rs *model.RuleSet) bool { return rs.Pack != nil && c.replacing.added[rs.Pack.Ref()] })
 }
 
 // noteBodiesReplaced says, for each pack that was loaded, how many functions its declarations left out.
@@ -88,12 +88,12 @@ func noteBodiesReplaced(s *packs.Summary, pkgs []report.BodyReplacedPackage, typ
 		l := &s.Loaded[i]
 		l.BodiesReplaced = 0
 		for _, p := range pkgs {
-			if p.DeclaredIn == l.Origin {
+			if p.Pack == l.Pack {
 				l.BodiesReplaced += p.Functions + p.FunctionsDeclared
 			}
 		}
 		for _, t := range types {
-			if t.DeclaredIn == l.Origin {
+			if t.Pack == l.Pack {
 				l.BodiesReplaced += t.Functions
 			}
 		}

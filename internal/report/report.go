@@ -326,7 +326,9 @@ type UnmatchedRule struct {
 type BodyReplacedType struct {
 	Type       string `json:"type"`
 	DeclaredIn string `json:"declared_in"`
-	Reason     string `json:"reason"`
+	// Pack is the pack that declares it, "" when no pack does: what summary.packs counts by.
+	Pack   string `json:"-"`
+	Reason string `json:"reason"`
 	// OwnCode says that the declaration takes the code of the project too.
 	OwnCode bool `json:"own_code,omitempty"`
 	// Functions is how many functions (the closures made in the methods included) were left out of the program.
@@ -346,7 +348,9 @@ type BodyReplacedPackage struct {
 	Package string `json:"package"`
 	// DeclaredIn is the rule set that declares it: its file, "builtin:..." or "-body-replaced".
 	DeclaredIn string `json:"declared_in"`
-	Reason     string `json:"reason"`
+	// Pack is the pack that declares it, "" when no pack does: what summary.packs counts by.
+	Pack   string `json:"-"`
+	Reason string `json:"reason"`
 	// OwnCode says that the declaration takes the code of the project too.
 	OwnCode bool `json:"own_code,omitempty"`
 	// Functions is how many functions were read and then left out of the program (the core drops them after the extractor

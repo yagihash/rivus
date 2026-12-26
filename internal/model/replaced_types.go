@@ -39,6 +39,9 @@ type TypeDeclaration struct {
 	Source string
 	// User says that the user wrote it (not a built-in rule or a pack).
 	User bool
+	// From and Pack are as in Declaration.
+	From SetFrom
+	Pack string
 	// name is the type as the program names it (Canonicalize renames it, the report keeps Type as written).
 	name string
 }
@@ -206,7 +209,7 @@ func mergeTypeDeclarations(sets []*RuleSet) []TypeDeclaration {
 	var out []TypeDeclaration
 	for _, rs := range sets {
 		for _, t := range rs.BodyReplacedTypes {
-			out = append(out, TypeDeclaration{BodyReplacedType: t, Source: rs.Origin, User: rs.userWritten(), name: typeName(t.Type)})
+			out = append(out, TypeDeclaration{BodyReplacedType: t, Source: rs.Origin, User: rs.userWritten(), From: rs.From, Pack: rs.packRef(), name: typeName(t.Type)})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {

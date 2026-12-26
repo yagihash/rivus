@@ -121,8 +121,6 @@ type Loaded struct {
 	OutsideVerifiedVersions bool `json:"outside_verified_versions,omitempty"`
 	// BodiesReplaced is the number of functions whose body the declarations of the pack left out.
 	BodiesReplaced int `json:"bodies_replaced,omitempty"`
-	// Origin is what the declarations of the pack name as their source (summary.body_replaced_packages[].declared_in).
-	Origin string `json:"-"`
 }
 
 // Ranges of a version in use (Use.Range).
@@ -204,7 +202,7 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 			}
 			continue
 		}
-		l := Loaded{Pack: ref, How: how, Dependencies: uses, VerifiedVersions: []string{}, Origin: p.Origin}
+		l := Loaded{Pack: ref, How: how, Dependencies: uses, VerifiedVersions: []string{}}
 		l.UsedIn, l.ExampleCaller = usedIn(p, deps, uses)
 		for _, v := range p.VerifiedVersions {
 			l.VerifiedVersions = append(l.VerifiedVersions, v.Package+" "+v.Versions)
