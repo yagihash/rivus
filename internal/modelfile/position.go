@@ -41,16 +41,17 @@ const (
 type slot int
 
 const (
-	slotSourceAt    slot = iota // value_from[].at
-	slotCheckAt                 // adds_check[].at, removes_check[].at
-	slotUseAt                   // used_as[].at
-	slotFrom                    // moves[].from
-	slotTo                      // moves[].to
-	slotFunctionAt              // callbacks[].function_at
-	slotCallbackArg             // callbacks[].value_from[].at
-	slotConditionOn             // of, on
-	slotCallWith                // calls[].with[]
-	slotCallReturn              // calls[].return_to
+	slotSourceAt     slot = iota // value_from[].at
+	slotCheckAt                  // adds_check[].at, removes_check[].at
+	slotUseAt                    // used_as[].at
+	slotFrom                     // moves[].from
+	slotTo                       // moves[].to
+	slotFunctionAt               // callbacks[].function_at, and the positions of a fact that are one argument
+	slotCallFunction             // calls[].function_at
+	slotCallbackArg              // callbacks[].value_from[].at
+	slotConditionOn              // of, on
+	slotCallWith                 // calls[].with[]
+	slotCallReturn               // calls[].return_to
 )
 
 // receiverAsArg0 writes a position that starts at the receiver as one that starts at arg0.
@@ -134,6 +135,14 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 		}
 		if p.Base != BaseArg || len(p.Steps) > 0 {
 			return bad("the function of a callback is one argument: argN")
+		}
+	case slotCallFunction:
+		// a method of a function type calls its receiver
+		if fields {
+			return p, CodePositionUnimplemented, "a function held in a field (`argN.Field`) cannot be called yet"
+		}
+		if (p.Base != BaseArg && p.Base != BaseRecv) || len(p.Steps) > 0 {
+			return bad("the function that is called is the receiver or one argument: recv or argN")
 		}
 	case slotConditionOn:
 		if (p.Base != BaseArg && p.Base != BaseRecv && p.Base != BaseNamed) || len(p.Steps) > 0 {

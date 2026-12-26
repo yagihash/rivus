@@ -57,6 +57,14 @@ propagators:
 	}
 }
 
+// A function that is called can be named recv too: it is the same operand as arg0.
+func TestRustCallsSelf(t *testing.T) {
+	const current = "ruleset: a/b\nself_first: true\npropagators: [{symbol: \"a::T::call\", calls: [{fn: arg0, with: [arg1]}]}]\n"
+	for _, self := range []string{"arg0", "recv"} {
+		same(t, codeCase{"m.yaml", "model: a/b\nlanguage: rust\nentries:\n- function: a::T::call\n  calls: [{function_at: " + self + ", with: [arg1]}]\n"}, current)
+	}
+}
+
 // A callback has no self: recv is no position of what it receives, in Rust as in the other languages.
 func TestRustCallbackHasNoRecv(t *testing.T) {
 	c := codeCase{"m.yaml", "model: a/b\nlanguage: rust\nentries:\n- function: a::f\n" +

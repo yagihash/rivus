@@ -83,7 +83,7 @@ func (r *reader) call(n *yaml.Node) (Call, bool) {
 		return Call{}, false
 	}
 	c := Call{}
-	c.FunctionAt = r.position(o.get("function_at"), "function_at", slotFunctionAt)
+	c.FunctionAt = r.position(o.get("function_at"), "function_at", slotCallFunction)
 	if v := o.get("method"); v != nil {
 		if s, ok := r.str(v, "method"); ok {
 			if identLen(s) != len(s) {
