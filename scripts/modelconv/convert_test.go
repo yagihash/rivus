@@ -19,15 +19,11 @@ import (
 // notYet is what of the embedded files is not converted yet, by key. Converting more lowers it, until it is empty.
 var notYet = counts{
 	"body_replaced_packages":                 18,
-	"config_reads":                           30,
 	"from and to that differ":                9,
-	"globals":                                2,
 	"kind: field":                            39,
 	"kind: param":                            2,
 	"pack.dependencies after the first":      43,
 	"read_impls":                             2,
-	"roles":                                  6,
-	"runs":                                   52,
 	"sanitizers":                             12,
 	"self_first":                             5,
 	"siblings":                               1,
