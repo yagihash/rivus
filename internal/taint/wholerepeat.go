@@ -36,7 +36,7 @@ func dropRepeatedParts(list []OutElem) []OutElem {
 	kept := map[key][]int{}
 	var parts []part
 	for i, oe := range list {
-		if p := oe.E.Path(); oe.E.Kind == Param && oe.KeepShape && capPrefix(p) == "" {
+		if p := oe.E.Path(); oe.E.Kind == Param && oe.KeepShape && capScope(p) == "" {
 			steps := fieldSteps(p)
 			k := key{oe.E.Param, oe.E.Mods(), strings.Join(steps, "/")}
 			kept[k] = append(kept[k], i)

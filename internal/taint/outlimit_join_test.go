@@ -41,8 +41,8 @@ func TestJoinKeepsPartBelowCapStep(t *testing.T) {
 	}
 }
 
-// widen folds a part below a second captured-value step into the first step, which does not read it (absorbWhole), so a
-// join can give it back. Joined with the same summary over and over, the output must still come to rest.
+// Parts below a second captured-value step stay beside the first step, and widen merges those below the second into it.
+// Joined with the same summary over and over, the output must still come to rest.
 func TestJoinSettlesWithNestedCapParts(t *testing.T) {
 	for _, nested := range []int{1, maxOutElems - 2, maxOutElems, maxOutElems + 5} {
 		cur := &Summary{Func: "m.f", Outputs: []Output{{Kind: OutParam, Index: 1, Elems: []OutElem{{E: ParamElem(0, "/cap:X:0")}}}}}
