@@ -18,7 +18,6 @@ import (
 
 // notYet is what of the embedded files is not converted yet, by key. Converting more lowers it, until it is empty.
 var notYet = counts{
-	"sanitizers":                             12,
 	"unless_arg_entry":                       12,
 	"unless_arg_value":                       2,
 	"unless_header_set":                      7,

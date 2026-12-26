@@ -135,7 +135,7 @@ func convert(rs *model.RuleSet) (*converted, error) {
 	language, _, _ := strings.Cut(name, "-")
 	id, _, _ := strings.Cut(rs.Name, "@")
 	c := &converter{rs: rs, lang: language, left: counts{}, byName: map[string]map[string]any{}, whys: map[string][]string{}, done: model.RuleSet{Name: id, Origin: rs.Origin, DefaultOrigin: rs.DefaultOrigin}}
-	for _, key := range setKeys(*rs, append(factKeys, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "sinks", "body_replaced_packages", "read_impls", "self_first")...) {
+	for _, key := range setKeys(*rs, append(factKeys, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "sanitizers", "sinks", "body_replaced_packages", "read_impls", "self_first")...) {
 		n := 1
 		for i, v := 0, reflect.ValueOf(*rs); i < v.NumField(); i++ {
 			if tag, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("yaml"), ","); tag == key && v.Field(i).Kind() == reflect.Slice {
@@ -150,6 +150,9 @@ func convert(rs *model.RuleSet) (*converted, error) {
 	}
 	for _, p := range rs.Propagators {
 		c.propagator(p)
+	}
+	for i := range rs.Sanitizers {
+		c.sanitizer(i)
 	}
 	for _, s := range rs.Sinks {
 		c.sink(s)

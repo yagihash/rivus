@@ -108,7 +108,11 @@ func unconverted(rs, done *model.RuleSet) *model.RuleSet {
 			f.SetZero()
 		}
 	}
-	out.Sinks, out.Sanitizers = without(rs.Sinks, done.Sinks), without(rs.Sanitizers, done.Sanitizers)
+	out.Sinks = without(rs.Sinks, done.Sinks)
+	// a converted sanitizer says its flows and caveats in full, so it is told by its function
+	out.Sanitizers = slices.DeleteFunc(slices.Clone(rs.Sanitizers), func(s model.Sanitizer) bool {
+		return slices.ContainsFunc(done.Sanitizers, func(d model.Sanitizer) bool { return d.Symbol == s.Symbol })
+	})
 	return &out
 }
 
