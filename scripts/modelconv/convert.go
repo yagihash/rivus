@@ -55,20 +55,41 @@ type converter struct {
 	functions []map[string]any
 	types     []map[string]any
 	byName    map[string]map[string]any
+	whys      map[string][]string // the rationales of each entry of byName
 	err       error
 }
 
-// row is the entry of a function or of a type, one for each name, with where its rules come from.
-func (c *converter) row(kind, name string, p model.Provenance) map[string]any {
-	said := map[string]any{}
-	if p.Origin != model.OriginBuiltin {
-		said["origin"] = p.Origin
-	}
-	for k, v := range map[string]string{"decided_at": p.DecidedAt, "rationale": p.Rationale, "model_version": p.ModelVersion} {
-		if v != "" {
-			said[k] = v
+// fieldOf is the field of the struct v that the YAML key names.
+func fieldOf(v any, key string) any {
+	rv := reflect.ValueOf(v)
+	for i := range rv.NumField() {
+		if tag, _, _ := strings.Cut(rv.Type().Field(i).Tag.Get("yaml"), ","); tag == key {
+			return rv.Field(i).Interface()
 		}
 	}
+	return nil
+}
+
+// provenance is what an entry says of where a rule comes from, and what of it a model file cannot say. A rule with any
+// of that is left out: a model file would say that it comes from somewhere else.
+func provenance(p model.Provenance) (said map[string]any, unknown []string) {
+	said = map[string]any{}
+	for _, key := range setKeys(p) {
+		switch {
+		// the origin of generated rows goes with their decisions, which a model file does not hold
+		case key == "origin" && p.Origin == model.OriginGenerated:
+			unknown = append(unknown, "origin "+p.Origin)
+		case key == "origin", key == "decided_at", key == "rationale", key == "model_version":
+			said[key] = fieldOf(p, key)
+		default:
+			unknown = append(unknown, key)
+		}
+	}
+	return said, unknown
+}
+
+// row is the entry of a function or of a type, one for each name, with where its rules come from.
+func (c *converter) row(kind, name string, said map[string]any) map[string]any {
 	row := c.byName[kind+" "+name]
 	if row == nil {
 		row = map[string]any{kind: name}
@@ -76,6 +97,9 @@ func (c *converter) row(kind, name string, p model.Provenance) map[string]any {
 			row[k] = v
 		}
 		c.byName[kind+" "+name] = row
+		if why, ok := said["rationale"].(string); ok {
+			c.whys[kind+" "+name] = []string{why}
+		}
 		if kind == "type" {
 			c.types = append(c.types, row)
 		} else {
@@ -84,8 +108,9 @@ func (c *converter) row(kind, name string, p model.Provenance) map[string]any {
 		return row
 	}
 	// an entry has one rationale: rows that are joined keep each of theirs
-	if was, _ := row["rationale"].(string); p.Rationale != "" && !strings.Contains(was, p.Rationale) {
-		row["rationale"] = strings.TrimPrefix(was+"; "+p.Rationale, "; ")
+	if why, ok := said["rationale"].(string); ok && !slices.Contains(c.whys[kind+" "+name], why) {
+		c.whys[kind+" "+name] = append(c.whys[kind+" "+name], why)
+		row["rationale"] = strings.Join(c.whys[kind+" "+name], "; ")
 	}
 	for _, k := range []string{"origin", "decided_at", "model_version"} {
 		if row[k] != said[k] {
@@ -113,7 +138,8 @@ func (c *converter) source(s model.Source) {
 		c.left["kind: "+s.Kind]++
 		return
 	}
-	unknown := setKeys(s, append(known, "kind", "labels")...)
+	said, unknown := provenance(s.Provenance)
+	unknown = append(unknown, setKeys(s, append(known, "kind", "labels")...)...)
 	if s.Kind == model.KindCallbackParam && (s.From == nil) != (s.To == nil) || s.From != nil && s.To != nil && *s.From != *s.To {
 		unknown = append(unknown, "from and to that differ")
 	}
@@ -133,19 +159,19 @@ func (c *converter) source(s model.Source) {
 		use := func(at string) map[string]any { return map[string]any{"label": labelNames[l], "at": at} }
 		switch {
 		case s.Kind == model.KindParamType:
-			push(c.row("type", s.Type, s.Provenance), "value_from", map[string]any{"label": labelNames[l], "as": "parameter"})
+			push(c.row("type", s.Type, said), "value_from", map[string]any{"label": labelNames[l], "as": "parameter"})
 		case s.Kind == model.KindCallbackParam:
 			at := "args"
 			if s.From != nil {
 				at = fmt.Sprintf("arg%d", *s.From)
 			}
-			push(c.row("function", s.Symbol, s.Provenance), "callbacks",
+			push(c.row("function", s.Symbol, said), "callbacks",
 				map[string]any{"function_at": fmt.Sprintf("arg%d", *s.Operand), "value_from": []any{use(at)}})
 		case len(s.Out) == 0:
-			push(c.row("function", s.Symbol, s.Provenance), "value_from", use("result"))
+			push(c.row("function", s.Symbol, said), "value_from", use("result"))
 		default:
 			for _, i := range s.Out {
-				push(c.row("function", s.Symbol, s.Provenance), "value_from", use(fmt.Sprintf("arg%d", i)))
+				push(c.row("function", s.Symbol, said), "value_from", use(fmt.Sprintf("arg%d", i)))
 			}
 		}
 	}
@@ -154,7 +180,8 @@ func (c *converter) source(s model.Source) {
 // propagator converts the flows of a row. Its calls and numeric flows are counted and left out; any other key that is
 // not converted leaves the whole row out, since it can change what the flows mean.
 func (c *converter) propagator(p model.Propagator) {
-	unknown := setKeys(p, "symbol", "flows", "pure", "calls", "numeric_flows")
+	said, unknown := provenance(p.Provenance)
+	unknown = append(unknown, setKeys(p, "symbol", "flows", "pure", "calls", "numeric_flows")...)
 	for _, f := range p.Flows {
 		if f.ContextDependent != "" {
 			unknown = append(unknown, "context_dependent")
@@ -182,19 +209,14 @@ func (c *converter) propagator(p model.Propagator) {
 		return
 	}
 	c.done.Propagators = append(c.done.Propagators, p)
-	row := c.row("function", p.Symbol, p.Provenance)
+	row := c.row("function", p.Symbol, said)
 	if p.Pure {
 		row["moves"] = "none"
 	}
 	for _, f := range p.Flows {
 		flow := map[string]any{}
-		v := reflect.ValueOf(f)
 		for _, key := range setKeys(f) {
-			for i := range v.NumField() {
-				if tag, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("yaml"), ","); tag == key {
-					flow[key] = v.Field(i).Interface()
-				}
-			}
+			flow[key] = fieldOf(f, key)
 		}
 		push(row, "moves", flow)
 	}
@@ -249,7 +271,7 @@ func convert(rs *model.RuleSet) (*converted, error) {
 	name := strings.TrimPrefix(rs.Origin, "builtin:")
 	language, _, _ := strings.Cut(name, "-")
 	id, _, _ := strings.Cut(rs.Name, "@")
-	c := &converter{rs: rs, left: counts{}, byName: map[string]map[string]any{}, done: model.RuleSet{Name: id, Origin: rs.Origin, DefaultOrigin: rs.DefaultOrigin}}
+	c := &converter{rs: rs, left: counts{}, byName: map[string]map[string]any{}, whys: map[string][]string{}, done: model.RuleSet{Name: id, Origin: rs.Origin, DefaultOrigin: rs.DefaultOrigin}}
 	for _, key := range setKeys(*rs, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "body_replaced_packages") {
 		n := 1
 		for i, v := 0, reflect.ValueOf(*rs); i < v.NumField(); i++ {
