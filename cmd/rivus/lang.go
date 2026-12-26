@@ -742,7 +742,7 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 		}
 		merged.Impls = append(merged.Impls, p.Impls...)
 		merged.Types = append(merged.Types, p.Types...)
-		// the other names an extractor gives an item besides where it is defined: the rules are read through them (canonicalizeRules)
+		// the other names an extractor gives an item besides where it is defined: the rules are read through them (model.Rules.Fit)
 		merged.TypeAliases = append(merged.TypeAliases, p.TypeAliases...)
 		merged.Instances = append(merged.Instances, p.Instances...)
 		merged.Globals = append(merged.Globals, p.Globals...)

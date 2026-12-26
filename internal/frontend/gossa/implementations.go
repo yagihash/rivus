@@ -163,6 +163,18 @@ func (p *Program) PackagePaths() []string {
 	return out
 }
 
+// TypesPackages are the packages of PackagePaths with their types (model.GoProgram).
+func (p *Program) TypesPackages() []*types.Package {
+	if p == nil || p.SSA == nil {
+		return nil
+	}
+	var out []*types.Package
+	for _, pkg := range p.SSA.AllPackages() {
+		out = append(out, pkg.Pkg)
+	}
+	return out
+}
+
 // OnImplementations implements model.OnResolver: for the methods for which match is true of the interface that is the
 // declared type of the operand on (recv or argN) of the function symbol, the implementations of each.
 func (p *Program) OnImplementations(symbol, on string, match func(string) bool) map[string][]string {

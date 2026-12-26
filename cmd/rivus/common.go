@@ -498,17 +498,6 @@ func readIR(path string, stop *memoryStop) (*loaded, error) {
 	return &loaded{ir: prog, texts: ir.NewStreamTexts(prog)}, nil
 }
 
-// canonicalizeRules renames what the rules name to the names that the program uses (the aliases the extractor wrote: a Rust crate
-// names an item by the path it shows, `pub use` and all, and the extractor by where it is defined). Without aliases nothing changes.
-func canonicalizeRules(rules *model.Rules, src ir.Source) {
-	if src == nil {
-		return
-	}
-	if p := src.Header(); p != nil && len(p.TypeAliases) > 0 {
-		rules.Canonicalize(p.CanonType())
-	}
-}
-
 // expandSubtypes makes the rules that speak of the subtypes of a class
 // (extends:) from the class hierarchy the extractor wrote, if there is one.
 func expandSubtypes(rules *model.Rules, src ir.Source) {

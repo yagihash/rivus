@@ -66,7 +66,6 @@ func runSites(args []string) error {
 		return err
 	}
 	src := l.source()
-	canonicalizeRules(rules, src)
 	expandSubtypes(rules, src)
 	noteLeftOutBodies(src, rules)
 	res := sites.Enumerate(src, l.texts, rules)
