@@ -55,6 +55,8 @@ type Report struct {
 	// FlowStopsMeasured says that the analysis marked the calls with no model that stop a flow (taint.Options.FlowStops);
 	// a report read from a saved index has no marks. For Coverage; not part of the report.
 	FlowStopsMeasured bool `json:"-"`
+	// Costed is what the functions cost, when it was asked for (nil: not asked, or no analysis ran).
+	Costed *Costed `json:"-"`
 }
 
 // ProjectRules counts what a rule file of the analysed project holds.

@@ -6,9 +6,7 @@ import (
 	"os"
 
 	"github.com/yagihash/rivus/internal/lastguard"
-	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/report"
-	"github.com/yagihash/rivus/internal/taint"
 )
 
 // heavyCmd is "rivus models heavy".
@@ -42,13 +40,13 @@ func runModelsHeavy(args []string) error {
 	if *c.top < 0 {
 		return fmt.Errorf("-top %d: it is a number of rows, or 0 for all", *c.top)
 	}
-	o.heavy = &heavyRun{}
+	o.funcCosts = true
 	rep, err := o.analyze(pats)
 	if err != nil {
 		return err
 	}
 	rep.Sites = nil
-	rows := o.heavy.rows()
+	rows := rep.Costed.Rows()
 	rep.Summary.Coarse = &report.Coarse{Settings: used, HeavyTotal: len(rows)}
 	if *c.top > 0 && len(rows) > *c.top {
 		rows = rows[:*c.top]
@@ -59,22 +57,4 @@ func runModelsHeavy(args []string) error {
 		return err
 	}
 	return incomplete(rep)
-}
-
-// heavyRun is what "models heavy" keeps of the analyses of its run (analyzeOpts.heavy).
-type heavyRun struct {
-	costs report.HeavyCosts
-	rules *model.Rules // of the last analysis that ran
-}
-
-func (h *heavyRun) add(res *taint.Result, rules *model.Rules) {
-	h.costs.Add(res.FuncCosts, res.Cycles, report.CutFunctionsOf(res.Uncertainties))
-	h.rules = rules
-}
-
-func (h *heavyRun) rows() []*report.HeavyRow {
-	if h.rules == nil { // no analysis ran (-stop-memory)
-		return nil
-	}
-	return h.costs.Rows(h.rules.Symbols(), h.rules.HasModel)
 }

@@ -2,8 +2,10 @@ package report
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/taint"
 )
 
@@ -17,11 +19,17 @@ func TestHeavyCycleOverAnalyses(t *testing.T) {
 		all = append(all, id)
 		costs = append(costs, taint.FuncCost{Func: id, Dep: true, Adds: int64(i + 1)})
 	}
-	var h HeavyCosts
-	h.Add(costs, []taint.Cycle{{Funcs: all, Deps: 12}}, []CutFunction{{Func: all[0], Limit: "budget"}})
-	h.Add(costs[1:], []taint.Cycle{{Funcs: all[1:], Deps: 11}}, nil)
+	rs, err := model.Parse(strings.NewReader("ruleset: t/cycle@1\nsanitizers:\n  - symbol: example.org/p.F03\n    drops: ['*']\n"), "rules.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := model.Merge(rs)
+	first := CostedOf(&taint.Result{FuncCosts: costs, Cycles: []taint.Cycle{{Funcs: all, Deps: 12}},
+		Uncertainties: []*taint.Uncertainty{{Kind: taint.KindDepthLimit, Func: all[0], Detail: "budget: stopped"}}}, rules)
+	again := CostedOf(&taint.Result{FuncCosts: costs[1:], Cycles: []taint.Cycle{{Funcs: all[1:], Deps: 11}}}, rules)
+	again.Keep(first)
 	var cycles []*HeavyRow
-	for _, r := range h.Rows(nil, func(id string) bool { return id == all[3] }) {
+	for _, r := range again.Rows() {
 		if r.Kind == heavyCycle {
 			cycles = append(cycles, r)
 		}
