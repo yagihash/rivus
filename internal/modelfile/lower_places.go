@@ -81,7 +81,9 @@ func sinkAt(places []sinkPlace) (model.Sink, string) {
 //
 // checked says that both sinks are of bundled rows. Those are written from the signature of the function: argN is a
 // parameter that every call passes, so no name becomes that position. Then two sinks that share no name are apart,
-// unless what is left of both without the names is the same place, since a call may leave the names out.
+// unless what is left of both without the names is the same place, since a call may leave the names out. Two names that
+// no call has make both sinks read the whole call: the analysis (sites.byCategory) keeps those apart by their names and
+// sources.
 func mayReadTheSame(a, b model.Sink, checked bool) bool {
 	an, ar := splitNames(a)
 	bn, br := splitNames(b)

@@ -114,3 +114,29 @@ func TestFieldKeyOf(t *testing.T) {
 		}
 	}
 }
+
+// Two sinks whose names no call has both read the whole call. They are one site only while that gives no category a
+// source that its rule does not take.
+func TestByCategoryOfNamesThatNoCallHas(t *testing.T) {
+	whole := func(category, name string, accepts ...string) model.Sink {
+		s, ok := resolveNamed(model.Sink{Category: category, Named: []string{name}, Accepts: accepts}, ir.Instr{}, 0, namedNames{}, []string{"a.F"})
+		if !ok || len(s.NamedUnresolved) != 1 {
+			t.Fatalf("resolveNamed(%s) = %+v, %v", name, s, ok)
+		}
+		return s
+	}
+	for _, c := range []struct {
+		name  string
+		a, b  model.Sink
+		sites int
+	}{
+		{"two names, different sources", whole("a", "x", "one"), whole("b", "y", "one", "two"), 2},
+		{"two names, the same sources", whole("a", "x", "one"), whole("b", "y", "one"), 1},
+		{"one name, different sources", whole("a", "x", "one"), whole("b", "x", "two"), 1},
+		{"positions, different sources", model.Sink{Category: "a", Args: []int{0}, Accepts: []string{"one"}}, model.Sink{Category: "b", Args: []int{0}}, 1},
+	} {
+		if got := byCategory(CallShape{}, []model.Sink{c.a, c.b}); len(got) != c.sites {
+			t.Errorf("%s: byCategory = %+v, want %d", c.name, got, c.sites)
+		}
+	}
+}

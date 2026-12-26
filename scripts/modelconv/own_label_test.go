@@ -96,3 +96,59 @@ entries:
 		}
 	}
 }
+
+// The redirect of dart_frog through a function value: no call writes the names of its sinks, so both read the whole
+// call. They stay one finding while no label is declared. A user's label is reported for the redirect only, and then a
+// value that both rules take is a finding of each.
+func TestOwnSourceLabelAtDartFrogValue(t *testing.T) {
+	b := newBench(t)
+	f, err := os.Open("testdata/dartvalue/app.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	code, err := ir.Read(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const declared = "labels:\n  value_from: [{name: acme/store.row, means: a row read from a store}]\n"
+	for _, c := range []struct {
+		name, labels, label string
+		want                []string // category, categories and labels of each finding, then its id
+	}{
+		{"no label declared", "", "http.request", []string{
+			// the id that the rows gave before two sinks could be kept apart
+			"xss [xss open_redirect] [user_input] f1:62e2cec972caff1c7c14",
+		}},
+		{"a source of the user's label", declared, "acme/store.row", []string{
+			"open_redirect [] [acme/store.row] f1:",
+		}},
+		{"a value that both rules take, a label declared", declared, "http.request", []string{
+			"open_redirect [] [user_input] f1:",
+			"xss [] [user_input] f1:",
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			u := userConversion{files: []modelfile.File{{Name: "own.yaml", Data: []byte("model: acme/app\nlanguage: dart\n" + c.labels +
+				"entries:\n  - function: package:dartvalue/app.dart#own\n    value_from: [{label: " + c.label + ", at: result0}]\n")}}}
+			findings, _ := analyzedProgram(t, code, ir.NewStreamTexts(code), model.Merge(b.read(t, u)...), false)
+			var got []string
+			for _, line := range findings {
+				var x struct {
+					ID         string   `json:"id"`
+					Category   string   `json:"category"`
+					Categories []string `json:"categories"`
+					Labels     []string `json:"labels"`
+				}
+				if err := json.Unmarshal([]byte(line), &x); err != nil {
+					t.Fatal(err)
+				}
+				got = append(got, fmt.Sprintf("%s %v %v %s", x.Category, x.Categories, x.Labels, x.ID))
+			}
+			slices.Sort(got)
+			if !slices.EqualFunc(got, c.want, strings.HasPrefix) {
+				t.Errorf("findings = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
