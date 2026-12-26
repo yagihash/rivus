@@ -12,20 +12,6 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// outermost drops the declarations that a tree of the same list, with the same reason and own_code, covers. Where one
-// module of a library is under another, a model file declares it a second time on its own, which covers nothing more.
-func outermost(in []model.BodyReplaced) []model.BodyReplaced {
-	var out []model.BodyReplaced
-	for _, b := range in {
-		if !slices.ContainsFunc(in, func(o model.BodyReplaced) bool {
-			return o.Package != b.Package && o.Tree() && o.Covers(b.Root()) && o.OwnCode == b.OwnCode && o.Reason == b.Reason
-		}) {
-			out = append(out, b)
-		}
-	}
-	return out
-}
-
 // The libraries and the replaced packages of a file, in the shapes that they take, each with the other parts of a file
 // that are converted: what is read back means the same, and what a model file cannot say is counted.
 func TestFileParts(t *testing.T) {
@@ -134,7 +120,7 @@ func TestFileParts(t *testing.T) {
 				t.Errorf("library: got %+v, want %+v", read[0].Pack, rs.Pack)
 			}
 			var reads []string
-			for _, b := range outermost(read[0].BodyReplaced) {
+			for _, b := range read[0].BodyReplaced {
 				if b.OwnCode || b.Reason != "r" {
 					t.Errorf("read %+v", b)
 				}

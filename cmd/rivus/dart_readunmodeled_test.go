@@ -13,32 +13,27 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-const dartUnmodeledPack = `ruleset: rivus/dart/tele-replace@1
-pack:
-  name: tele-replace
-  lang: dart
-  dependencies: [tele]
-body_replaced_packages:
-  - package: package:tele
-    reason: "the rows stand for tele"
-verified_versions:
-  - package: tele
-    versions: ">=1.0.0 <2.0.0"
-    checked_with: 1.2.0
-    checked: 2026-01-01
-propagators:
-  - symbol: package:tele/tele.dart#tagged
-    flows: [{from: arg0, to: result}]
-  - symbol: package:tele/tele.dart#Box.shown
-    flows: [{from: recv, to: result}]
-  - symbol: package:tele/tele.dart#Box.put
-    flows: [{from: arg0, to: recv}]
-  - symbol: package:tele/tele.dart#Made.new
-    flows: [{from: arg0, to: result}]
-  - symbol: package:tele/tele.dart#fixed
-    flows: [{from: arg0, to: result}]
-  - symbol: package:tele/tele.dart#moved
-    flows: [{from: arg0, to: result}]
+const dartUnmodeledPack = `model: rivus/dart/tele-replace
+language: dart
+library: {module: tele}
+bodies:
+  default: replaced_by_rows
+  packages: ["package:tele"]
+  reason: the rows stand for tele
+checked: [{package: tele, versions: ">=1.0.0 <2.0.0", checked_with: 1.2.0, how: compared_with_bodies, "on": "2026-01-01"}]
+entries:
+  - function: "package:tele/tele.dart#tagged"
+    moves: [{from: arg0, to: result}]
+  - function: "package:tele/tele.dart#Box.shown"
+    moves: [{from: recv, to: result}]
+  - function: "package:tele/tele.dart#Box.put"
+    moves: [{from: arg0, to: recv}]
+  - function: "package:tele/tele.dart#Made.new"
+    moves: [{from: arg0, to: result}]
+  - function: "package:tele/tele.dart#fixed"
+    moves: [{from: arg0, to: result}]
+  - function: "package:tele/tele.dart#moved"
+    moves: [{from: arg0, to: result}]
 `
 
 // Each function of the library drops what it is given, unless its name or comment says otherwise: a finding through one
@@ -232,10 +227,9 @@ func dartNotes(rep *report.Report) []string {
 
 // A declaration of a type leaves the external constructor of the type assumed too.
 func TestReadUnmodeledDartType(t *testing.T) {
-	pack := strings.Replace(dartUnmodeledPack, `body_replaced_packages:
-  - package: package:tele
-`, `body_replaced_types:
-  - type: package:tele/tele.dart#Far
+	pack := strings.Replace(dartUnmodeledPack, `  default: replaced_by_rows
+  packages: ["package:tele"]
+`, `  replaced_by_rows: [{type: "package:tele/tele.dart#Far"}]
 `, 1)
 	shipPacks(t, pack)
 	dir, cache := writeDartUnmodeledProject(t, "sink(Far(q));")
@@ -314,10 +308,10 @@ func TestReadUnmodeledDartSignaturesAndReadAnyway(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			packs := []string{dartUnmodeledPack}
 			if c.later {
-				rows := "ruleset: rivus/dart/tele-rows@1\npack:\n  name: tele-rows\n  lang: dart\n  dependencies: [tele]\n" +
-					"verified_versions:\n  - package: tele\n    versions: \">=1.0.0 <2.0.0\"\n    checked_with: 1.2.0\n    checked: 2026-01-01\npropagators:\n"
+				rows := "model: rivus/dart/tele-rows\nlanguage: dart\nlibrary: {module: tele}\n" +
+					"checked: [{package: tele, versions: \">=1.0.0 <2.0.0\", checked_with: 1.2.0, how: snippets, \"on\": \"2026-01-01\"}]\nentries:\n"
 				for sym := range c.signature {
-					rows += "  - symbol: " + sym + "\n    flows: [{from: arg0, to: result}]\n"
+					rows += "  - function: \"" + sym + "\"\n    moves: [{from: arg0, to: result}]\n"
 				}
 				packs = append(packs, rows)
 			}

@@ -277,7 +277,7 @@ func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 			p.Sinks[i].Provenance = model.Provenance{}
 		}
 		p.Sinks = joinedSinks(p.Sinks)
-		p.BodyReplaced = outermost(p.BodyReplaced)
+		p.BodyReplaced = modelfile.Outermost(p.BodyReplaced)
 		p.VerifiedVersions = sorted(p.VerifiedVersions)
 		plain = append(plain, &p)
 	}

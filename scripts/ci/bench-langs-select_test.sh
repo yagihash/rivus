@@ -23,6 +23,10 @@ want '["go"]' internal/frontend/gossa/load.go internal/frontend/goir/ops.go inte
 want '["go"]' internal/model/builtin/go-stdlib.yaml internal/model/builtin/go-pure.dead-allow
 want '["dart"]' internal/model/builtin/dart-core.yaml internal/model/builtin/dart-dio.dead-allow
 want '["rust"]' internal/model/builtin/rust-core.yaml
+want '["go"]' internal/model/builtin/models/go-stdlib.yaml internal/packs/models/go-gin.yaml
+want '["dart"]' internal/model/builtin/models/dart-core.yaml internal/packs/models/dart-dio.yaml
+want '["rust"]' internal/model/builtin/models/rust-std.yaml internal/packs/models/rust-web.yaml
+want '["go","dart","rust"]' internal/model/builtin/rules/default-rules.yaml
 want '["go","dart"]' internal/frontend/gossa/load.go internal/model/builtin/dart-core.yaml
 # a test file in them runs no bench; a package or file that is not named runs every language
 want '[]' internal/frontend/gossa/load_test.go internal/callgraph/a_test.go

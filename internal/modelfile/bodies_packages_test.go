@@ -122,10 +122,10 @@ func TestBodiesPackagesOfNestedModules(t *testing.T) {
 		replaced map[string]bool // a module of the library, asked of the package of the same path
 		declared []string
 	}{
-		{v + "/...", map[string]bool{v: true, sdk: true, metric: true}, []string{v + "/...", sdk + "/...", metric + "/..."}},
-		{sdk + "/...", map[string]bool{v: false, sdk: true, metric: true}, []string{sdk + "/...", metric + "/..."}},
+		{v + "/...", map[string]bool{v: true, sdk: true, metric: true}, []string{v + "/..."}},
+		{sdk + "/...", map[string]bool{v: false, sdk: true, metric: true}, []string{sdk + "/..."}},
 		{sdk, map[string]bool{v: false, sdk: true, metric: false}, []string{sdk}},
-		{sdk + "/..., " + metric, map[string]bool{v: false, sdk: true, metric: true}, []string{sdk + "/...", metric + "/..."}},
+		{sdk + "/..., " + metric, map[string]bool{v: false, sdk: true, metric: true}, []string{sdk + "/..."}},
 	} {
 		t.Run(c.packages, func(t *testing.T) {
 			files := codeCase{"m.yaml", "model: a/b\nlanguage: go\nlibrary: {modules: [" + v + ", " + sdk + ", " + metric + "]}\n" +

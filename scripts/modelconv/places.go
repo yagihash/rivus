@@ -33,7 +33,8 @@ func stale(root string, files map[string][]byte) ([]string, error) {
 			return nil, err
 		}
 		for _, f := range found {
-			if _, ok := files[dir+"/"+f.Name()]; !ok {
+			// the .go files of a directory embed it; they are not made
+			if _, ok := files[dir+"/"+f.Name()]; !ok && filepath.Ext(f.Name()) == ".yaml" {
 				out = append(out, dir+"/"+f.Name())
 			}
 		}

@@ -2,21 +2,18 @@ package packs
 
 import (
 	"crypto/sha256"
-	"embed"
 	"encoding/hex"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
+	packmodels "github.com/yagihash/rivus/internal/packs/models"
 )
-
-// The directory holds the pack files (`<lang>-<name>.yaml`). `all:` lets a file that starts with a dot keep the directory in the embed when no pack
-// is in it.
-//
-//go:embed all:files
-var embedded embed.FS
 
 // Pack is a pack: what it is chosen by, and the rule set that a run which chose it uses.
 type Pack struct {
@@ -30,36 +27,65 @@ func (p *Pack) Ref() string { return p.profile.ref }
 // RuleSet is the rules of the pack.
 func (p *Pack) RuleSet() *model.RuleSet { return p.rules }
 
-// Load parses the packs that rivus ships, in the order of their names.
+// Load reads the packs that rivus ships, in the order of their names.
 func Load() ([]*Pack, error) {
-	sub, err := fs.Sub(embedded, "files")
+	names, err := yamlNames(packmodels.Files)
 	if err != nil {
 		return nil, err
 	}
-	return LoadFS(sub)
+	return packsOf(names, builtin.RuleSet)
 }
 
-// LoadFS parses the `*.yaml` files at the top of fsys as packs. A file without a `pack:` block, or two packs of the same language
-// and name, are errors.
+// LoadFS reads the `*.yaml` files at the top of fsys as packs: model files, and the rule files that say what their rows
+// are used as. A model file without a `library`, or two packs of the same language and name, are errors, as is a rule
+// that names a function which no row of a model file is about: no pack would hold its sink.
 func LoadFS(fsys fs.FS) ([]*Pack, error) {
 	names, err := yamlNames(fsys)
 	if err != nil {
 		return nil, err
 	}
-	var out []*Pack
-	seen := map[string]string{}
+	var files []modelfile.File
 	for _, n := range names {
-		f, err := fsys.Open(n)
+		data, err := fs.ReadFile(fsys, n)
 		if err != nil {
 			return nil, err
 		}
-		rs, err := model.ParseBuiltin(f, n)
-		f.Close()
+		files = append(files, modelfile.File{Name: n, Data: data, Bundled: true})
+	}
+	set, err := modelfile.Load(files)
+	if err != nil {
+		return nil, fmt.Errorf("a built-in pack is invalid: %w", err)
+	}
+	layered, err := set.Layer(modelfile.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("a built-in pack is invalid: %w", err)
+	}
+	ruleSet := func(n string) (*model.RuleSet, error) {
+		return layered.RuleSet(modelfile.FileID{Name: n, Bundled: true})
+	}
+	for _, f := range set.Rules {
+		rs, err := ruleSet(f.File)
+		if err != nil {
+			return nil, fmt.Errorf("a built-in pack is invalid: %w", err)
+		}
+		if len(rs.Sinks) > 0 {
+			return nil, fmt.Errorf("a built-in pack is invalid: %s names %s, which no row is about", f.File, rs.Sinks[0].Symbol)
+		}
+		names = slices.DeleteFunc(names, func(n string) bool { return n == f.File })
+	}
+	return packsOf(names, ruleSet)
+}
+
+func packsOf(names []string, ruleSet func(name string) (*model.RuleSet, error)) ([]*Pack, error) {
+	var out []*Pack
+	seen := map[string]string{}
+	for _, n := range names {
+		rs, err := ruleSet(n)
 		if err != nil {
 			return nil, fmt.Errorf("a built-in pack is invalid: %w", err)
 		}
 		if rs.Pack == nil {
-			return nil, fmt.Errorf("a built-in pack is invalid: %s has no pack: block", n)
+			return nil, fmt.Errorf("a built-in pack is invalid: %s has no library", n)
 		}
 		pack := &Pack{profile: profileOf(rs), rules: rs}
 		if prev, dup := seen[pack.Ref()]; dup {
@@ -90,22 +116,15 @@ func yamlNames(fsys fs.FS) ([]string, error) {
 	return names, nil
 }
 
-// Source is the text of the file that is named so, for the tools that need what parsing drops (comments).
-func Source(name string) ([]byte, error) { return embedded.ReadFile("files/" + name) }
-
-// Hash is the SHA-256 of the pack files (their names and contents): what a saved result needs to know to tell that the packs changed.
+// Hash is the SHA-256 of the model files of the packs (their names and contents): what a saved result needs to know to tell that the packs changed.
 func Hash() (string, error) {
-	sub, err := fs.Sub(embedded, "files")
-	if err != nil {
-		return "", err
-	}
-	names, err := yamlNames(sub)
+	names, err := yamlNames(packmodels.Files)
 	if err != nil {
 		return "", err
 	}
 	h := sha256.New()
 	for _, n := range names {
-		b, err := fs.ReadFile(sub, n)
+		b, err := fs.ReadFile(packmodels.Files, n)
 		if err != nil {
 			return "", err
 		}

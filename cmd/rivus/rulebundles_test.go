@@ -16,27 +16,15 @@ import (
 
 // A pack for the same library as telePack that replaces no body, so it is added after the code is read. Its row has a `with`
 // that does not fill the callback.
-const teleRowsPack = `ruleset: rivus/go/tele-rows@1
-pack:
-  name: tele-rows
-  lang: go
-  dependencies: [example.com/tele]
-verified_versions:
-  - package: example.com/tele
-    versions: ">=1.0.0 <2.0.0"
-    checked_with: v1.2.0
-    checked: 2026-01-01
-sinks:
-  - symbol: example.com/tele.Exec
-    category: command_injection
-    args: [0]
-    origin: llm
-    decided_at: 2026-01-01
-    rationale: r
-    model_version: m
-propagators:
-  - symbol: example.com/tele.Each
-    calls: [{fn: arg0, with: [recv], params: 2}]
+const teleRowsPack = `model: rivus/go/tele-rows
+language: go
+library: {module: example.com/tele}
+checked: [{package: example.com/tele, versions: ">=1.0.0 <2.0.0", checked_with: v1.2.0, how: snippets, "on": "2026-01-01"}]
+entries:
+  - function: example.com/tele.Exec
+    used_as: [{label: process.program, at: arg0}]
+  - function: example.com/tele.Each
+    calls: [{function_at: arg0, with: [recv], params: 2}]
 `
 
 const userRows = `ruleset: user@1
@@ -98,6 +86,23 @@ func stagedRules(t *testing.T, c *common) (*model.Rules, []model.SetFrom) {
 // What the three stages make is what the same rule sets make when they are all given from the start.
 func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 	shipPacks(t, telePack, teleRowsPack)
+	// no model file can say that an LLM wrote a row, so the test says it of the sink
+	all, err := loadShippedPacks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	llm := 0
+	for _, p := range all {
+		for i := range p.RuleSet().Sinks {
+			if p.RuleSet().Sinks[i].Symbol == "example.com/tele.Exec" {
+				p.RuleSet().Sinks[i].Origin = model.OriginLLM
+				llm++
+			}
+		}
+	}
+	if llm != 1 {
+		t.Fatalf("sinks of the row = %d, want 1", llm)
+	}
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{".rivus/rules/proj.yaml": "ruleset: proj@1\n", "user.yaml": userRows})
 	user := filepath.Join(dir, "user.yaml")

@@ -1,7 +1,7 @@
 // Command modelconv writes the rule files that rivus embeds as model files of package modelfile, and one rule file
 // for their sinks.
-// It is a one-off for moving to the new format: nothing reads its output yet. The output is committed, in the
-// directories of places.go.
+// It is a one-off for moving to the new format. The output is committed, in the directories of places.go, and rivus
+// reads what it ships from there.
 //
 // The comments of the rows go with what is made of them; those that are not copied are counted, with their places.
 //
@@ -34,13 +34,13 @@ func main() {
 	}
 }
 
-// bundled is every rule file that rivus embeds.
+// bundled is every rule file that rivus embeds and converts.
 func bundled() ([]*model.RuleSet, error) {
-	sets, err := builtin.Load()
+	sets, err := builtin.LoadRuleFiles()
 	if err != nil {
 		return nil, err
 	}
-	packed, err := packs.AllSets()
+	packed, err := packs.LoadRuleFiles()
 	if err != nil {
 		return nil, err
 	}

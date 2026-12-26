@@ -54,7 +54,7 @@ func usedAs(e Effects) []Use { return e.UsedAs }
 // ruled says whether a rule is about a use of the function: by its label, or by naming the function and the place. What
 // such a use says that no sink can is refused.
 func (l *Layered) ruled(function string, u Use) bool {
-	return len(l.rulesOf(u.Label)) > 0 || l.named(function, u.At)
+	return len(l.rulesOf(u.Label)) > 0 || l.namesByRule(function, u.At)
 }
 
 // ruledBy is a pair of a rule.
@@ -84,14 +84,14 @@ type namedUse struct {
 	part     RowPart
 }
 
-// namedUses are the uses that the rules in use name by their function.
-func (l *Layered) namedUses() []namedUse {
-	var out []namedUse
+// namedUses are the uses that the rules in use name by their function, by that function.
+func (l *Layered) namedUses() map[string][]namedUse {
+	out := map[string][]namedUse{}
 	for _, r := range l.Rules {
 		for i, p := range r.Pairs {
 			for _, u := range p.UsedAs {
 				if u.Function != "" {
-					out = append(out, namedUse{ruledBy{r, i}, u.Function, *u.At, p.said[canonical(u)]})
+					out[u.Function] = append(out[u.Function], namedUse{ruledBy{r, i}, u.Function, *u.At, p.said[canonical(u)]})
 				}
 			}
 		}
@@ -99,10 +99,10 @@ func (l *Layered) namedUses() []namedUse {
 	return out
 }
 
-// named says whether a rule names the place of the function, by itself or with a place that takes it: `args` takes every
+// namesByRule says whether a rule names the place of the function, by itself or with a place that takes it: `args` takes every
 // argument, named argument and variadic argument with what is in them (not the receiver), and `varargs` takes `varargN`.
-func (l *Layered) named(function string, at Position) bool {
-	return slices.ContainsFunc(l.namedUses(), func(u namedUse) bool { return u.function == function && namesPlace(u.at, at) })
+func (l *Layered) namesByRule(function string, at Position) bool {
+	return slices.ContainsFunc(l.named[function], func(u namedUse) bool { return namesPlace(u.at, at) })
 }
 
 // namesPlace says whether naming the place `named` names the place `at`: the same one, or one that `named` takes.
@@ -115,8 +115,8 @@ func namesPlace(named, at Position) bool {
 
 // namedAmong says whether a rule names a place of the function that takes the place `at` or that `at` takes.
 func (l *Layered) namedAmong(function string, at Position) bool {
-	return slices.ContainsFunc(l.namedUses(), func(u namedUse) bool {
-		return u.function == function && (namesPlace(u.at, at) || namesPlace(at, u.at))
+	return slices.ContainsFunc(l.named[function], func(u namedUse) bool {
+		return namesPlace(u.at, at) || namesPlace(at, u.at)
 	})
 }
 
@@ -271,8 +271,8 @@ func (lw *lowering) sinks(row *Row, named bool) {
 			uses = append(uses, ruledAt{by: b, at: s.v.At, part: s.part, rule: b.said(s.v.Label), when: when})
 		}
 	}
-	for _, u := range lw.l.namedUses() {
-		if named && u.function == row.Name {
+	if named {
+		for _, u := range lw.l.named[row.Name] {
 			uses = append(uses, u.ruled())
 		}
 	}
@@ -298,9 +298,11 @@ func (lw *lowering) namedSinks(file FileID) {
 		}
 	}
 	uses := map[string][]ruledAt{}
-	for _, u := range lw.l.namedUses() {
-		if !rows[u.function] {
-			uses[u.function] = append(uses[u.function], u.ruled())
+	for function, of := range lw.l.named {
+		if !rows[function] {
+			for _, u := range of {
+				uses[function] = append(uses[function], u.ruled())
+			}
 		}
 	}
 	for _, function := range slices.Sorted(maps.Keys(uses)) {

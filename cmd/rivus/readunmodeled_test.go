@@ -10,30 +10,25 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-const unmodeledPack = `ruleset: rivus/go/tele-replace@1
-pack:
-  name: tele-replace
-  lang: go
-  dependencies: [example.com/tele]
-body_replaced_packages:
-  - package: example.com/tele/...
-    reason: "the rows stand for tele"
-verified_versions:
-  - package: example.com/tele
-    versions: ">=1.0.0 <2.0.0"
-    checked_with: v1.2.0
-    checked: 2026-01-01
-propagators:
-  - symbol: example.com/tele.Tag
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/tele.Fixed
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/tele.Run
-    flows: [{from: arg0, to: result}]
-  - symbol: (*example.com/tele.Client).Send
-    flows: [{from: arg0, to: result}]
-  - symbol: (*example.com/tele.Box).Get
-    flows: [{from: arg0, to: result}]
+const unmodeledPack = `model: rivus/go/tele-replace
+language: go
+library: {module: example.com/tele}
+bodies:
+  default: replaced_by_rows
+  packages: [example.com/tele/...]
+  reason: the rows stand for tele
+checked: [{package: example.com/tele, versions: ">=1.0.0 <2.0.0", checked_with: v1.2.0, how: compared_with_bodies, "on": "2026-01-01"}]
+entries:
+  - function: "example.com/tele.Tag"
+    moves: [{from: arg0, to: result}]
+  - function: "example.com/tele.Fixed"
+    moves: [{from: arg0, to: result}]
+  - function: "example.com/tele.Run"
+    moves: [{from: arg0, to: result}]
+  - function: "(*example.com/tele.Client).Send"
+    moves: [{from: arg0, to: result}]
+  - function: "(*example.com/tele.Box).Get"
+    moves: [{from: arg0, to: result}]
 `
 
 // writeUnmodeledProject vendors a package whose functions keep no taint: a finding through one says that it was

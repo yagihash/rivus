@@ -35,6 +35,7 @@ type Layered struct {
 	options   Options
 	clashes   checker // between the items that the flags leave
 	leftOut   leftOut
+	named     map[string][]namedUse // namedUses of the rules in use, made once: lowering asks for them for every row
 }
 
 // Why a file or an entry was not used.
@@ -210,6 +211,7 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 		return nil, errs
 	}
 	l.sort()
+	l.named = l.namedUses()
 	return l, nil
 }
 

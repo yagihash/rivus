@@ -203,6 +203,7 @@ sinks:
 import 'lib.dart';
 void escapeToHtml() { sinkHtml(const HtmlEscape().convert(source())); }
 void escapeToCmd() { sinkCmd(const HtmlEscape().convert(source())); }
+void converterToHtml() { sinkHtml(HtmlEscape(HtmlEscapeMode(name: source())).convert('x')); }
 void componentToHtml() { sinkHtml(Uri.encodeComponent(source())); }
 void queryToCmd() { sinkCmd(Uri.encodeQueryComponent(source())); }
 void fullToCmd() { sinkCmd(Uri.encodeFull(source())); }
@@ -227,16 +228,16 @@ void fullToCmd() { sinkCmd(Uri.encodeFull(source())); }
 	for _, f := range rep.Findings {
 		name := f.Source.Func[strings.LastIndex(f.Source.Func, "#")+1:]
 		got[name] = strings.Join(f.Labels, ",")
-		// the note is a caveat of the xss findings only
+		// the note is a caveat of the xss findings only; a value that reaches the result through the converter carries it too
 		var noted bool
 		for _, u := range f.Uncertainties {
 			noted = noted || u.Kind == "context_dependent_sanitizer"
 		}
-		if noted != (name == "escapeToHtml") {
+		if noted != (name == "escapeToHtml" || name == "converterToHtml") {
 			t.Errorf("%s: context_dependent_sanitizer note = %v", name, noted)
 		}
 	}
-	want := map[string]string{"escapeToHtml": "html_escaped", "escapeToCmd": "html_escaped", "componentToHtml": "url_encoded", "queryToCmd": "url_encoded", "fullToCmd": "user_input"}
+	want := map[string]string{"escapeToHtml": "html_escaped", "converterToHtml": "html_escaped", "escapeToCmd": "html_escaped", "componentToHtml": "url_encoded", "queryToCmd": "url_encoded", "fullToCmd": "user_input"}
 	if len(got) != len(want) {
 		t.Errorf("findings %v, want %v", got, want)
 	}
