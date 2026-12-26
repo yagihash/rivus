@@ -52,6 +52,15 @@ name), and the rest of the `extend` applies.
 | P37 | A function row with `as: parameter` for an argument, and a type or marker row that makes it a source | the function row alone for that argument | param-specific |
 | P38 | `value_from: none` on a function row, and a type or marker row | no parameter of the function is a source | param-none |
 | P39 | A bundled function row with `as: parameter`, and your type row | the function row alone for that argument | param-specific-across |
+| P40 | `cancel` a name of a function row and a `field` row | the function row removed; the `field` row stays | cancel-function-field |
+| P41 | `cancel` a name of a type row and a `field` row | the type row removed; the `field` row stays | cancel-type-field |
+| P42 | `extend` a name of a function row and a `field` row | the function row alone takes it | extend-function-field |
+| P43 | `extend` a name of a type row and a `field` row | the type row alone takes it | extend-type-field |
+| P44 | A bundled `read_anyway` names a function, or its type, and you write its row | your row stands for the function | read-anyway-own-row |
+| P45 | A bundled `read_anyway` names a function, or its type, and you `extend` its row | the extended row stands only where the body is not read | read-anyway-extend |
+| P46 | A bundled type row, and your function row with `as: parameter` | the function row alone for that argument | param-specific-type-across |
+| P47 | A bundled type row, and your function row with `value_from: none` | no parameter of the function is a source | param-none-across |
+| P48 | A bundled type row, and your function row that says nothing of the parameter | the type row stays; no warning | param-kept-across |
 
 ## Which row is more specific
 
