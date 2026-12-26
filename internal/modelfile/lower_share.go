@@ -123,7 +123,7 @@ func add(into *Effects, from Effects) {
 }
 
 // checkBelongs says whether a check that an `extend` adds goes to the file: a move of the row in the file, its own or an
-// added one, reaches the place. A check that reaches no move of any file goes to the first one, which refuses it.
+// added one, reaches the place; a numeric move counts, so that the file that has it refuses the check. A check that reaches no move of any file goes to the first one, which refuses it.
 func checkBelongs(row *Row, c CheckUse, file FileID, movers []FileID) bool {
 	reaches := func(f FileID) bool {
 		return slices.ContainsFunc(row.Parts, func(p RowPart) bool {
@@ -132,6 +132,7 @@ func checkBelongs(row *Row, c CheckUse, file FileID, movers []FileID) bool {
 			}
 			reached := func(to Position) bool { whole, part := covers(c.At, to); return whole || part }
 			return slices.ContainsFunc(p.Moves.Flows, func(fl Flow) bool { return reached(fl.To) }) ||
+				slices.ContainsFunc(p.NumericMoves, func(n NumericFlow) bool { return reached(n.To) }) ||
 				slices.ContainsFunc(p.Calls, func(call Call) bool { return call.ReturnTo != nil && reached(*call.ReturnTo) })
 		})
 	}

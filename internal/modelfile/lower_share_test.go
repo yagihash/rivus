@@ -177,3 +177,14 @@ func TestSharedRowCheckThatReachesNothing(t *testing.T) {
 		t.Errorf("error = %v", err)
 	}
 }
+
+// A check cannot be put on a numeric flow, also where the flow is in another file than the move that the check covers.
+func TestSharedRowCheckOnNumericMoveOfAnotherFile(t *testing.T) {
+	numeric := strings.Replace(sharedFlow2, "to: result0}]", "to: result1}]\n  numeric_moves: [{from: arg1, to: result0}]", 1)
+	c := codeCase{"bundled-a.yaml", sharedFlow, "bundled-b.yaml", numeric,
+		"m.yaml", userHead + "entries:\n- extend: a.F\n  add: {adds_check: [{label: html.escaped, at: result0}]}\n"}
+	_, err := layered(t, c, Options{}).RuleSet(c.id("bundled-b.yaml"))
+	if err == nil || !strings.Contains(err.Error(), "cannot be put on a numeric flow") {
+		t.Errorf("error = %v", err)
+	}
+}
