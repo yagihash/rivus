@@ -178,11 +178,12 @@ func analyzed(t *testing.T, prog *gossa.Program, code *ir.Program, sets []*model
 	rules.ExpandMajors(prog.PackagePaths())
 	rules.Expand(prog, model.DefaultMaxImplementations)
 	rules.ExpandInstances(code.InstancesWithCanonical())
-	return analyzedProgram(t, code, goir.NewTexts(prog), rules)
+	return analyzedProgram(t, code, goir.NewTexts(prog), rules, true)
 }
 
-// analyzedProgram is analyzed for rules that already fit the program, of any language.
-func analyzedProgram(t *testing.T, code *ir.Program, texts ir.Texts, rules *model.Rules) (findings, uncertainties []string) {
+// analyzedProgram is analyzed for rules that already fit the program, of any language. charTaint is on for Go only, as
+// analyze has it without -numeric-taint.
+func analyzedProgram(t *testing.T, code *ir.Program, texts ir.Texts, rules *model.Rules, charTaint bool) (findings, uncertainties []string) {
 	t.Helper()
 	if len(code.TypeAliases) > 0 {
 		rules.Canonicalize(code.CanonType())
@@ -197,7 +198,7 @@ func analyzedProgram(t *testing.T, code *ir.Program, texts ir.Texts, rules *mode
 		t.Fatal(err)
 	}
 	opts := taint.DefaultOptions()
-	opts.CharTaint = true // as analyze does without -numeric-taint
+	opts.CharTaint = charTaint
 	opts.Workers = 1
 	res := taint.New(graph, texts, st, rules, opts).Run()
 	findings = lines(t, res.Findings)

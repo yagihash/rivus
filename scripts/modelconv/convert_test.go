@@ -331,8 +331,8 @@ func everyArgument(s model.Sink) bool {
 	return len(s.Args) == 0 && len(s.Named) == 0 && s.Field == "" && len(s.Parts) == 0 && !s.Recv && s.Varargs.Empty()
 }
 
-// atOnePlace says whether two sinks of a function name the same position: an argument, a named argument (which is never
-// one at a position) or the receiver.
+// atOnePlace says whether two sinks of a function may name the same position: an argument, a named argument (which is
+// never one at a position) or the receiver. Variadic arguments are taken to be at any.
 func atOnePlace(a, b model.Sink) bool {
 	places := func(s model.Sink) (out []string) {
 		for _, i := range s.Args {
@@ -350,7 +350,7 @@ func atOnePlace(a, b model.Sink) bool {
 		return out
 	}
 	of := places(a)
-	return everyArgument(a) || everyArgument(b) ||
+	return everyArgument(a) || everyArgument(b) || !a.Varargs.Empty() || !b.Varargs.Empty() ||
 		slices.ContainsFunc(places(b), func(p string) bool { return slices.Contains(of, p) })
 }
 

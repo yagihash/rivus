@@ -101,7 +101,7 @@ func TestSinkNotConverted(t *testing.T) {
 	rustSet := &model.RuleSet{Name: "rivus/rust/made@1", Origin: "builtin:rust-made.yaml",
 		Sinks: []model.Sink{
 			row("a::B::c", "sql_injection", model.Sink{Accepts: input, Recv: true, Field: "q"}),
-			row("a::B::d", "xss", model.Sink{Accepts: input, Args: []int{0}, WhenArgType: &model.ArgTypeCond{Recv: true, Types: []string{"a::W"}}}),
+			row("a::B::d", "xss", model.Sink{Accepts: input, Recv: true, Field: "q", WhenArgType: &model.ArgTypeCond{Recv: true, Types: []string{"a::W"}}}),
 			row("a::B::e", "xss", model.Sink{Accepts: input, Args: []int{0}, UnlessHeaderSet: &model.HeaderSetCond{Recv: true, Via: "a::H", Set: "a::S", Key: "k", Values: []string{"v"}}}),
 		},
 	}

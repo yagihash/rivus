@@ -189,7 +189,8 @@ func (c *converter) sink(s model.Sink) {
 		unknown = append(unknown, "conditions without accepts")
 	}
 	if len(unknown) > 0 {
-		for _, k := range unknown {
+		slices.Sort(unknown) // a key stops the row once
+		for _, k := range slices.Compact(unknown) {
 			c.left[k]++
 		}
 		return

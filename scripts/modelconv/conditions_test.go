@@ -77,8 +77,14 @@ func TestConvertedHeaderAndTypeConditionsAnswerTheSame(t *testing.T) {
 					t.Errorf("functions with a finding: %v", functions)
 				}
 			}
-			if len(wantNotes) == 0 && !slices.ContainsFunc(want, func(f string) bool { return strings.Contains(f, `"notes"`) }) {
-				t.Error("no note of a condition that cannot be decided")
+			if fixture == "xsswriter" {
+				// the note of a type that cannot be decided, and of a header that may be set on another response
+				has := func(lines []string, text string) bool {
+					return slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, text) })
+				}
+				if !has(gotNotes, "was not taken as a sink") || !has(got, "made elsewhere: the Content-Type") {
+					t.Error("a note of a condition that cannot be decided is missing")
+				}
 			}
 		})
 	}
@@ -175,8 +181,8 @@ func TestConvertedEntryConditionsAnswerTheSame(t *testing.T) {
 	}
 	current, converted := bothForms(t)
 	texts := ir.NewStreamTexts(code)
-	want, wantNotes := analyzedProgram(t, code, texts, model.Merge(current...))
-	got, gotNotes := analyzedProgram(t, code, texts, model.Merge(converted...))
+	want, wantNotes := analyzedProgram(t, code, texts, model.Merge(current...), false)
+	got, gotNotes := analyzedProgram(t, code, texts, model.Merge(converted...), false)
 	compareLines(t, "finding", want, got)
 	compareLines(t, "uncertainty", wantNotes, gotNotes)
 	if f := sinkFunctions(t, got); !slices.Equal(f, []string{"argHtml", "argUnread", "foundHtml", "namedHtml", "namedUnread"}) {
