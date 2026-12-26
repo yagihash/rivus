@@ -48,4 +48,12 @@ func TestRuleTableFinds(t *testing.T) {
 			t.Errorf("from %v to %v: finds(%s) = %v, want %v", c.from, c.ids, c.label, got, c.want)
 		}
 	}
+	// Nothing is known of a site that is not in the table, so nothing hides it: the label that the known site stops is a finding.
+	known := &sites.Site{ID: "s", Role: sites.RoleSink, Labels: ui, Category: "xss"}
+	table := newRuleTable(rules, &sites.Result{Sites: []*sites.Site{known}})
+	for site, want := range map[string]bool{"s": false, "not_in_the_table": true} {
+		if got := table.finds(site, "html_escaped"); got != want {
+			t.Errorf("site %s: finds(html_escaped) = %v, want %v", site, got, want)
+		}
+	}
 }

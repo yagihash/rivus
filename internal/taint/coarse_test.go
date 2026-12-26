@@ -379,7 +379,7 @@ func TestCoarseNoteOnHops(t *testing.T) {
 		if sum.Coarse != nil {
 			continue
 		}
-		if txt, _, _ := summaryText(sum); strings.Contains(txt, "scc_coarsened:") {
+		if txt, _, _ := e.summaryText(sum); strings.Contains(txt, "scc_coarsened:") {
 			found = true
 		}
 	}

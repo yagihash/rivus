@@ -21,8 +21,8 @@ import (
 // its own (the outputs, the elements of an output, the sinks) is sorted inside, so the file does not depend on the
 // order of the work, the threads or the machine. It is for the comparison of the representation before and after a
 // change that is meant to change only memory or cost (the graph check): it is read from the
-// fields that a summary has, not from how they are stored, so a change of the storage that keeps the summaries
-// keeps the file. Internal: no flag; cmd/rivus writes it when RIVUS_INTERNAL_SUMMARY_DUMP names a file.
+// fields that a summary has (and, for the origins that a sink takes, from its site), not from how they are stored,
+// so a change of the storage that keeps the summaries keeps the file. Internal: no flag; cmd/rivus writes it when RIVUS_INTERNAL_SUMMARY_DUMP names a file.
 func (e *Engine) WriteSummaryDump(w io.Writer) error {
 	type row struct{ id, line string }
 	rows := make([]row, 0, len(e.summaries))
@@ -31,7 +31,7 @@ func (e *Engine) WriteSummaryDump(w io.Writer) error {
 			continue
 		}
 		id := e.funcID(fn)
-		text, elems, steps := summaryText(sum)
+		text, elems, steps := e.summaryText(sum)
 		h := sha256.Sum256([]byte(text))
 		rows = append(rows, row{id, fmt.Sprintf("%s\telems=%d\tsteps=%d\t%s", id, elems, steps, hex.EncodeToString(h[:]))})
 	}
@@ -46,7 +46,7 @@ func (e *Engine) WriteSummaryDump(w io.Writer) error {
 
 // summaryText is the canonical text of a summary, and its number of elements and steps (the same count as the
 // stats summary_elems and summary_steps).
-func summaryText(sum *Summary) (string, int, int) {
+func (e *Engine) summaryText(sum *Summary) (string, int, int) {
 	elems, steps := 0, 0
 	var outs []string
 	for _, o := range sum.Outputs {
@@ -66,7 +66,7 @@ func summaryText(sum *Summary) (string, int, int) {
 	sort.Strings(outs)
 	var sinks []string
 	for _, k := range sum.Sinks {
-		acc := append([]string(nil), k.Accepts...)
+		acc := append([]string(nil), e.sites.ByID[k.Site].Labels...)
 		sort.Strings(acc)
 		sinks = append(sinks, fmt.Sprintf("sink %q %s guards[%s] field=%q unsure=%t %s accepts[%s] steps[%s]",
 			k.Site, k.Elem.String(), guardsKey(k.Guards), k.Field, k.Unsure, k.Writer, strings.Join(acc, ","), stepsText(k.Steps)))
@@ -173,7 +173,7 @@ func (e *Engine) dumpRound(scc []*sg.Func, pass, analysed int, changed map[*sg.F
 	rows := make([][2]string, 0, len(snaps))
 	for _, s := range snaps {
 		id := e.funcID(s.fn)
-		text, elems, steps := summaryText(s.sum)
+		text, elems, steps := e.summaryText(s.sum)
 		h := sha256.Sum256([]byte(text))
 		chg, coarse := 0, 0
 		if changed[s.fn] {

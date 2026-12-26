@@ -66,11 +66,10 @@ func lessSinkKey(a, b sinkKey) bool {
 
 // SinkReach says: taint coming from the symbolic element reaches a sink site.
 type SinkReach struct {
-	Elem    Elem
-	Site    string
-	Accepts []string
-	Steps   *rope
-	Guards  []Guard
+	Elem   Elem
+	Site   string
+	Steps  *rope
+	Guards []Guard
 	// Field is the part of the value that the sink reads, below Elem, still to be matched against the
 	// cells of the caller (names separated by dots; "" for all of it). The
 	// summary does not know the steps of the path of the caller (the pointers), so the caller matches.
@@ -140,7 +139,7 @@ func (s *state) reach(site *sites.Site, f found, in *sg.Instr, note *Uncertainty
 	case Param:
 		w := s.writerAtSink(site, in)
 		k := sinkKeyOf(f.E, site.ID, field, note != nil, w, gs)
-		s.noteSinkReach(k, &SinkReach{Elem: f.E, Site: site.ID, Accepts: site.Labels, Steps: steps, Guards: gs, Field: field, Unsure: note != nil, Writer: w})
+		s.noteSinkReach(k, &SinkReach{Elem: f.E, Site: site.ID, Steps: steps, Guards: gs, Field: field, Unsure: note != nil, Writer: w})
 	}
 }
 
