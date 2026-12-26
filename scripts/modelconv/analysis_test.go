@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"regexp"
 	"slices"
@@ -109,9 +110,17 @@ func unconverted(rs, done *model.RuleSet) *model.RuleSet {
 		}
 	}
 	out.Sinks = without(rs.Sinks, done.Sinks)
-	// a converted sanitizer says its flows and caveats in full, so it is told by its function
+	// a converted sanitizer says its flows and caveats in full, and its labels in order, so it is told by its function and
+	// its labels
+	labels := func(s model.Sanitizer) string {
+		return fmt.Sprint(s.Symbol, slices.Sorted(slices.Values(s.Drops)), slices.Sorted(slices.Values(s.Adds)))
+	}
+	converted := []string{}
+	for _, d := range done.Sanitizers {
+		converted = append(converted, labels(d))
+	}
 	out.Sanitizers = slices.DeleteFunc(slices.Clone(rs.Sanitizers), func(s model.Sanitizer) bool {
-		return slices.ContainsFunc(done.Sanitizers, func(d model.Sanitizer) bool { return d.Symbol == s.Symbol })
+		return slices.Contains(converted, labels(s))
 	})
 	return &out
 }

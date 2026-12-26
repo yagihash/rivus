@@ -105,6 +105,21 @@ func TestSanitizerKeysMeanTheSame(t *testing.T) {
 	}
 }
 
+// A flow to a place that no flow with a caveat writes to gets none.
+func TestSanitizerCaveatStaysAtItsPlace(t *testing.T) {
+	const note = "safe in a string only"
+	rs := madeSanitizers("go", mark("a.F", model.Flow{From: "arg0", To: "result0", ContextDependent: note},
+		model.Flow{From: "arg1", To: "result"}, model.Flow{From: "arg1", To: "arg2"}))
+	_, read := convertAndRead(t, []*model.RuleSet{rs})
+	got := map[string]string{}
+	for _, f := range read[0].Sanitizers[0].Flows {
+		got[f.From+" "+f.To] = f.ContextDependent
+	}
+	if want := (map[string]string{"arg0 result0": note, "arg1 result": note, "arg1 arg2": ""}); !reflect.DeepEqual(got, want) {
+		t.Errorf("caveats: got %q, want %q", got, want)
+	}
+}
+
 // A sanitizer that a model file cannot say is counted by what stops it and left out as a whole.
 func TestSanitizersThatCannotBeSaid(t *testing.T) {
 	flow := model.Flow{From: "arg0", To: "result"}
@@ -135,6 +150,8 @@ func TestSanitizersThatCannotBeSaid(t *testing.T) {
 		"neither drops nor adds": {rows: []model.Sanitizer{with(func(s *model.Sanitizer) { s.Drops, s.Adds = nil, nil })},
 			want: counts{"no drops": 1, "no adds": 1}},
 		"two caveats": {rows: []model.Sanitizer{mark("a.F", model.Flow{From: "arg0", To: "result", ContextDependent: "a"},
+			model.Flow{From: "arg1", To: "result", ContextDependent: "b"})}, want: counts{"context_dependent": 1}},
+		"two caveats on result and result0": {rows: []model.Sanitizer{mark("a.F", model.Flow{From: "arg0", To: "result0", ContextDependent: "a"},
 			model.Flow{From: "arg1", To: "result", ContextDependent: "b"})}, want: counts{"context_dependent": 1}},
 		"a flow from content": {rows: []model.Sanitizer{mark("a.F", model.Flow{From: "recv.content", To: "result"})},
 			want: counts{"flows from .content": 1}},
@@ -294,9 +311,7 @@ func TestConvertedSanitizersAnswerTheSame(t *testing.T) {
 	if got, want := ids(t, after), ids(t, before); !slices.Equal(got, want) {
 		t.Errorf("finding ids: got %v, want %v", got, want)
 	}
-	if len(afterNotes) < len(beforeNotes) {
-		t.Errorf("notes: %d, want at least %d", len(afterNotes), len(beforeNotes))
-	}
+	compareLines(t, "uncertainty", others(beforeNotes), others(afterNotes))
 	// every value reaches both sinks, the checked ones as the unchecked one
 	for name := range sanitizedCalls {
 		for _, suffix := range []string{"Response", "Path"} {

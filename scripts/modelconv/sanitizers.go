@@ -13,7 +13,7 @@ import (
 // file cannot say the same way is counted and left out whole.
 //
 // A check is at a place, so it is on every move that writes there, and so is its caveat: a flow without the caveat of
-// another flow to the same place gets it too.
+// another flow to the same place gets it too. A flow to another place does not.
 func (c *converter) sanitizer(i int) {
 	s := c.rs.Sanitizers[i]
 	said, unknown := provenance(s.Provenance)
@@ -37,19 +37,21 @@ func (c *converter) sanitizer(i int) {
 	// the method of a row without flows also moves its receiver
 	flows := slices.Clone(s.FlowsFor(true))
 	unknown = append(unknown, c.cannotSayOfSelf(model.Propagator{Flows: flows})...)
-	caveat := ""
-	for _, f := range flows {
+	// the caveat of the check at the place of each flow
+	caveats := make([]string, len(flows))
+	for j, f := range flows {
 		if strings.HasSuffix(f.From, model.ContentSuffix) {
 			unknown = append(unknown, "flows from .content")
 		}
-		if f.ContextDependent != "" {
-			if caveat != "" && caveat != f.ContextDependent {
+		for _, o := range flows {
+			if o.ContextDependent == "" || !reaches(f.To, o.To) {
+				continue
+			}
+			if caveats[j] != "" && caveats[j] != o.ContextDependent {
 				unknown = append(unknown, "context_dependent")
 			}
-			caveat = f.ContextDependent
+			caveats[j] = o.ContextDependent
 		}
-	}
-	for _, f := range flows {
 		// the check of a place inside another one would not be of the whole of what moves there
 		if slices.ContainsFunc(flows, func(o model.Flow) bool { _, part := modelfile.CheckCovers(f.To, o.To); return part }) {
 			unknown = append(unknown, "flows to a part of another")
@@ -82,13 +84,13 @@ func (c *converter) sanitizer(i int) {
 	row := c.row("function", s.Symbol, said)
 	checked := map[string]bool{}
 	for j, f := range flows {
-		flows[j].ContextDependent = caveat
+		flows[j].ContextDependent = caveats[j]
 		f.ContextDependent = "" // the check says it
 		push(row, "moves", keys(f, setKeys(f)))
 		if !checked[f.To] {
 			checked[f.To] = true
 			for _, label := range added {
-				push(row, "adds_check", checkItem(label, f.To, only, caveat))
+				push(row, "adds_check", checkItem(label, f.To, only, caveats[j]))
 			}
 		}
 	}
