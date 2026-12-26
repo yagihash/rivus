@@ -19,7 +19,6 @@ import (
 // notYet is what of the embedded files is not converted yet, by key. Converting more lowers it, until it is empty.
 var notYet = counts{
 	"body_replaced_packages":                 18,
-	"calls":                                  155,
 	"config_reads":                           30,
 	"from and to that differ":                9,
 	"globals":                                2,
@@ -351,10 +350,11 @@ func joined(rows []model.Propagator) []model.Propagator {
 		one.Pure = one.Pure && row.Pure
 	}
 	one.Flows = slices.Compact(sorted(one.Flows))
-	one.NumericFlows, one.SharedFields = nil, nil
+	one.NumericFlows, one.SharedFields, one.Calls = nil, nil, nil
 	for _, row := range rows {
 		one.NumericFlows = append(one.NumericFlows, row.NumericFlows...)
 		one.SharedFields = append(one.SharedFields, row.SharedFields...)
+		one.Calls = append(one.Calls, row.Calls...)
 		one.Reorders = one.Reorders || row.Reorders
 		one.FlowsUnlessBody = one.FlowsUnlessBody || row.FlowsUnlessBody
 		one.Boundary = cmp.Or(one.Boundary, row.Boundary)
