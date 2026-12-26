@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"flag"
 	"maps"
 	"os/exec"
 	"path/filepath"
@@ -111,41 +110,8 @@ func TestUserFilesLayeredWithBuiltin(t *testing.T) {
 	}
 }
 
-// A pack that the files of the new format were not layered with is not added past them: the run fails. The files of the
-// old format alone do as before.
-func TestPackAddedBesideUserFiles(t *testing.T) {
-	shipPacks(t, teleSinkPack)
-	project := writeTeleProject(t, "v1.2.0")
-	writeTree(t, project, map[string]string{"new.yaml": userRunIsSQL, "old.yaml": userOldRun})
-	analyze := func(args ...string) (*report.Report, error) {
-		fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
-		o := &analyzeOpts{}
-		o.register(fs)
-		if err := fs.Parse(append([]string{"-C", project}, args...)); err != nil {
-			t.Fatal(err)
-		}
-		return o.analyze([]string{"./..."})
-	}
-	const ref = "go/tele"
-	if _, err := analyze("-rules", filepath.Join(project, "new.yaml")); err == nil || !strings.Contains(err.Error(), "the pack "+ref+" is added after the rules are read") {
-		t.Errorf("new format: %v, want an error that names the pack", err)
-	}
-	for name, args := range map[string][]string{
-		"old format":    {"-rules", filepath.Join(project, "old.yaml")},
-		"pack left out": {"-rules", filepath.Join(project, "new.yaml"), "-rules-exclude", ref},
-	} {
-		rep, err := analyze(args...)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if l, _ := packOf(rep, ref); (l != nil) != (name == "old format") {
-			t.Errorf("%s: loaded %v", name, l != nil)
-		}
-	}
-}
-
-// A shipped pack that -rules names is layered with the user's files where no code is read; where code is, it is added
-// after the read, which fails as for any other pack.
+// A shipped pack that -rules names is layered with the user's files, both where no code is read and where it is added
+// after the read.
 func TestUserFilesBesideNamedPack(t *testing.T) {
 	t.Parallel()
 	w := userLayerWorkspace(t)
@@ -159,10 +125,10 @@ func TestUserFilesBesideNamedPack(t *testing.T) {
 	if !slices.ContainsFunc(rules.Sinks[sink], func(s model.Sink) bool { return s.Category == "own_html" }) {
 		t.Errorf("sinks of %s: %+v, want one of the user's rule", sink, rules.Sinks[sink])
 	}
-	cmd := exec.Command(binary, "analyze", "-rules", "builtin:gin", "-rules", "r.yaml", "./main")
-	cmd.Dir, cmd.Stdin = w.dir, noInput()
-	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "the pack go/gin is added after the rules are read") {
-		t.Errorf("analyze with a named pack: %v\n%s", err, out)
+	// the rule of the user's takes the program's XSS, which the shipped rule finds too
+	got := found(t, w.run("analyze", "-rules", "builtin:gin", "-rules", "r.yaml", "./main"))
+	if want := []string{"Cleaned", "Cmd", "XSS"}; !slices.Equal(got, want) {
+		t.Errorf("findings in %v, want %v", got, want)
 	}
 }
 

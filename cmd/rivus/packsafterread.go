@@ -105,16 +105,22 @@ func noteNotLoaded(w io.Writer, s *packs.Summary) {
 	}
 }
 
-// addPackSets adds the rule sets of packs to the ones the run uses, and makes rules anew from all of them.
+// addPackSets adds the rule sets of packs to the ones the run uses, and makes rules anew from all of them. Rule files of
+// the new format are layered again with all the packs then in use, so that what they say of one that comes in here takes
+// effect.
 func (c *common) addPackSets(rules *model.Rules, sets []*model.RuleSet) error {
 	if len(sets) == 0 {
 		return nil
 	}
-	// what the files of the new format say of these packs would be left out in silence
-	if c.layered {
-		ref := sets[0].Pack.Ref()
-		return fmt.Errorf("the pack %s is added after the rules are read, which rule files of the new format (`model:`, `rules:`) do not support yet (-rules-exclude builtin:%s leaves out one that the program uses; drop -rules builtin:%s for one that you named)", ref, ref, ref)
-	}
 	c.bundles.add(model.FromPack, sets...)
-	return c.rebuildRules(rules)
+	if c.bundles.relayer == nil {
+		return c.rebuildRules(rules)
+	}
+	// What this layering makes goes into the rules and is not kept: in c.bundles it would be in every summary that rivus
+	// makes of itself. c.bundles says which packs are in use.
+	y, err := c.bundles.relayer(c.bundles.packRefs())
+	if err != nil {
+		return c.bundles.named(err)
+	}
+	return c.buildFrom(rules, c.bundles.with(y))
 }

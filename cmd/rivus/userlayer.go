@@ -20,18 +20,77 @@ type userFile struct {
 	set     *model.RuleSet // of a file of the old format; nil for the new one, which is layered
 }
 
+func (f userFile) newFormat() bool { return f.set == nil }
+
 // layeredRules are the rule sets that the user's files of the new format change: they are layered with what rivus ships,
 // so that they can add to it, take from it and replace it.
 type layeredRules struct {
 	standard []*model.RuleSet
-	packs    map[string]*model.RuleSet // by ref: the packs that the flags name
+	packs    map[string]*model.RuleSet // by ref: the packs in use
 	users    map[string]*model.RuleSet // by path
 }
 
-// layerUser layers the user's files of the new format with the standard files and the packs that the flags name (nil:
-// there is no such file). The error of a file of the project does not quote it.
-func (c *common) layerUser(files []userFile) (*layeredRules, error) {
-	files = slices.DeleteFunc(slices.Clone(files), func(f userFile) bool { return f.set != nil })
+// layerer is what of the flags a layering reads. A type of its own, with no way back to the options: it is held by what
+// the options hold (ruleBundles.relayer), and a pointer back would make rivus's own summaries of them recursive.
+type layerer struct {
+	noBuiltin, noBuiltinSS bool
+	excluded               []string // the packs that -rules-exclude names, as builtin:ref
+}
+
+// bundle puts the rule sets of a reading together: the built-in ones, the packs, the user's, then tail. With layered
+// (nil: no file of the new format), the sets are what the layering made of them.
+func (l layerer) bundle(layered *layeredRules, packSets []*model.RuleSet, users []userFile, tail []*model.RuleSet) (*ruleBundles, error) {
+	bundles := &ruleBundles{warned: map[string]bool{}}
+	if !l.noBuiltin {
+		var b []*model.RuleSet
+		var err error
+		if layered != nil {
+			b = layered.standard
+		} else {
+			if b, err = builtin.Load(); err != nil {
+				return nil, err
+			}
+			if l.noBuiltinSS {
+				leaveOutSourcesSinks(b)
+			}
+		}
+		bundles.add(model.FromBuiltin, b...)
+	}
+	bundles.add(model.FromPack, packSets...)
+	for _, u := range users {
+		if u.set == nil {
+			u.set = layered.users[u.path]
+		}
+		u.set.Project = u.project
+		from := model.FromUser
+		if u.project {
+			from = model.FromProject
+		}
+		bundles.add(from, u.set)
+	}
+	bundles.all = append(bundles.all, tail...)
+	return bundles, nil
+}
+
+func leaveOutSourcesSinks(sets []*model.RuleSet) {
+	for i, rs := range sets {
+		sets[i] = rs.WithoutSourcesSinks()
+	}
+}
+
+// packSets are the sets that the layering made of the packs of these refs, in their order.
+func (y *layeredRules) packSets(refs []string) []*model.RuleSet {
+	out := make([]*model.RuleSet, 0, len(refs))
+	for _, ref := range refs {
+		out = append(out, y.packs[ref])
+	}
+	return out
+}
+
+// layerUser layers the user's files of the new format with the standard files and the packs in use (nil: there is no
+// such file). The error of a file of the project does not quote it.
+func (l layerer) layerUser(files []userFile, inUse []string) (*layeredRules, error) {
+	files = slices.DeleteFunc(slices.Clone(files), func(f userFile) bool { return !f.newFormat() })
 	if len(files) == 0 {
 		return nil, nil
 	}
@@ -40,11 +99,7 @@ func (c *common) layerUser(files []userFile) (*layeredRules, error) {
 	if err != nil {
 		return nil, err
 	}
-	sel, err := c.selectPacks(nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	out, err := c.layer(files, all, sel)
+	out, err := l.layer(files, all, inUse)
 	if err == nil {
 		return out, nil
 	}
@@ -55,7 +110,7 @@ func (c *common) layerUser(files []userFile) (*layeredRules, error) {
 	// an error that the other files have without the project's cannot quote one of those
 	others := slices.DeleteFunc(slices.Clone(files), func(f userFile) bool { return f.project })
 	if len(others) > 0 {
-		if _, err := c.layer(others, all, sel); err != nil {
+		if _, err := l.layer(others, all, inUse); err != nil {
 			return nil, err
 		}
 	}
@@ -72,22 +127,22 @@ func (c *common) layerUser(files []userFile) (*layeredRules, error) {
 	return nil, projectRuleError(path, at)
 }
 
-func (c *common) layer(files []userFile, all []*packs.Pack, sel *packs.Selection) (*layeredRules, error) {
+func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*layeredRules, error) {
 	var o modelfile.Options
 	out := &layeredRules{packs: map[string]*model.RuleSet{}, users: map[string]*model.RuleSet{}}
-	var named []string // the files of the packs that the flags name
+	var used []string // the files of the packs in use
 	for _, p := range all {
 		switch {
-		case slices.ContainsFunc(sel.Sets, func(rs *model.RuleSet) bool { return rs.Pack.Ref() == p.Ref() }):
-			named = append(named, p.File())
-		case slices.ContainsFunc(c.rulesExclude, p.Named):
+		case slices.Contains(inUse, p.Ref()):
+			used = append(used, p.File())
+		case slices.ContainsFunc(l.excluded, p.Named):
 			o.Excluded = append(o.Excluded, modelfile.FileID{Name: p.File(), Bundled: true})
 		default:
 			o.NotLoaded = append(o.NotLoaded, p.File())
 		}
 	}
-	if c.noBuiltin {
-		// the standard rule file stays in the layering: the packs that the flags name take their sinks from it
+	if l.noBuiltin {
+		// the standard rule file stays in the layering: the packs in use take their sinks from it
 		standard, err := builtin.StandardModels()
 		if err != nil {
 			return nil, err
@@ -118,17 +173,20 @@ func (c *common) layer(files []userFile, all []*packs.Pack, sel *packs.Selection
 	if err != nil {
 		return nil, withPaths(err, back)
 	}
-	if !c.noBuiltin {
+	if !l.noBuiltin {
 		if out.standard, err = y.Load(); err != nil {
 			return nil, withPaths(err, back)
 		}
+		if l.noBuiltinSS {
+			leaveOutSourcesSinks(out.standard)
+		}
 	}
-	for _, name := range named {
+	for _, name := range used {
 		rs, err := y.RuleSet(name)
 		if err != nil {
 			return nil, withPaths(err, back)
 		}
-		if c.noBuiltinSS {
+		if l.noBuiltinSS {
 			rs = rs.WithoutSourcesSinks()
 		}
 		out.packs[rs.Pack.Ref()] = rs
@@ -139,7 +197,7 @@ func (c *common) layer(files []userFile, all []*packs.Pack, sel *packs.Selection
 			return nil, withPaths(err, back)
 		}
 		restorePaths(rs, back)
-		if c.noBuiltinSS {
+		if l.noBuiltinSS {
 			// the set holds what a shipped rule or row makes of the user's rows too; its name does not say "left out"
 			rs = rs.WithoutSourcesSinks()
 			rs.SourcesSinksLeftOut = false
@@ -174,4 +232,19 @@ func withPaths(err error, back *strings.Replacer) error {
 		out[i] = &c
 	}
 	return out
+}
+
+// excludedPacks are the refs of the shipped packs that -rules-exclude names.
+func excludedPacks(names []string) ([]string, error) {
+	all, err := loadShippedPacks()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, p := range all {
+		if slices.ContainsFunc(names, p.Named) {
+			out = append(out, packs.Prefix+p.Ref())
+		}
+	}
+	return out, nil
 }
