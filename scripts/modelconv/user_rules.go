@@ -45,6 +45,7 @@ func (o ownSinks) sink(c *converter, s model.Sink) {
 // bundled rule says by naming the function.
 func (o ownSinks) write(c *converter, path string, out *userConversion) error {
 	var rules, uses, sources []map[string]any
+	stem := strings.TrimSuffix(path, ".yaml")
 	for _, category := range slices.Sorted(maps.Keys(o)) {
 		uses = append(uses, map[string]any{"name": o.label(category), "means": "a sink of " + category})
 		rules = append(rules, map[string]any{"rule": category, "pairs": []map[string]any{{
@@ -59,8 +60,9 @@ func (o ownSinks) write(c *converter, path string, out *userConversion) error {
 			}
 		}
 		if named != nil {
+			// a rule names each pair once, so the name is the file's own: two converted files are read together
 			rules = append(rules, map[string]any{"extend": r.id, "add": map[string]any{"pairs": []map[string]any{{
-				"pair": "migrated_file_content", "value_from": labelList("file.content"), "used_as": named,
+				"pair": "migrated_file_content/" + stem, "value_from": labelList("file.content"), "used_as": named,
 			}}}})
 		}
 	}
@@ -68,7 +70,6 @@ func (o ownSinks) write(c *converter, path string, out *userConversion) error {
 		sources = append(sources, map[string]any{"name": out.renamed[old], "means": "a value of " + old})
 	}
 
-	stem := strings.TrimSuffix(path, ".yaml")
 	add := func(suffix string, doc map[string]any) error {
 		data, err := yaml.Marshal(doc)
 		if err != nil {
