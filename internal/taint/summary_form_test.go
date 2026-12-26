@@ -92,3 +92,21 @@ func TestRepeatedPartsOfAFirstSummary(t *testing.T) {
 		}
 	}
 }
+
+// A join that widens an output leaves its elements in the order a later join gives them.
+func TestAJoinThatWidensIsAFixedPoint(t *testing.T) {
+	half := func(prefix string) *Summary {
+		var elems []OutElem
+		for i := range maxOutElems/2 + 4 {
+			elems = append(elems, OutElem{E: ParamElem(0, prefix+strconv.Itoa(i))})
+		}
+		return outputsOf([]string{""}, elems...)
+	}
+	j := joinSummaries(half("/cap:X:0/f"), half("/z"))
+	if !j.Outputs[0].Widened {
+		t.Fatalf("the join did not widen: %q", elemPaths(j.Outputs[0]))
+	}
+	if diff := joinChanges(j); len(diff) > 0 {
+		t.Errorf("a second join changes %v: %q then %q", diff, elemPaths(j.Outputs[0]), elemPaths(joinSummaries(j, j).Outputs[0]))
+	}
+}

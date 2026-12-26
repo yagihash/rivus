@@ -91,6 +91,10 @@ func joinSummaries(old, cur *Summary) *Summary {
 		list, trimmed := dropRepeats(list, wasTrimmed[k] || out.Descends)
 		trimmed = trimmed || wasTrimmed[k]
 		w, merged, _ := widen(absorbWhole(list), false, false)
+		if merged {
+			// widen puts the merged elements last: in the order of a join, or a second one would give another signature
+			sort.Slice(w, func(i, j int) bool { return lessElem(w[i].E, w[j].E) })
+		}
 		merged = merged || wasWidened[k]
 		if merged {
 			out.WidenedOutputs++
