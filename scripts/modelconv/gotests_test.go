@@ -233,7 +233,7 @@ func TestGoTestsOneFileNamedTwice(t *testing.T) {
 // printed.
 func TestGoTestStringsMeanTheSame(t *testing.T) {
 	if testing.Short() {
-		t.Skip("loads every embedded file once for each string")
+		t.Skip("loads every shipped file once for each string")
 	}
 	fixture := writeGoTest(t)
 	found, err := convertGoTests([]string{"../..", fixture})

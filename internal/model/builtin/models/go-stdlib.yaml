@@ -495,7 +495,6 @@ entries:
           to: result0
     # encoding/base64, encoding/hex
     # model-diff: extra (*encoding/base64.Encoding).DecodeString #151 the reading of the body works on bytes one by one (numbers), which the analysis stops; the result is the input recoded
-    # encoding/json.Marshal and MarshalIndent are sanitizers (with a context_dependent note for xss), at the top of this file
     - function: (*encoding/base64.Encoding).DecodeString
       moves:
         - from: arg0
@@ -790,6 +789,7 @@ entries:
             - vcs.file_content
             - vcs.post_text
       rationale: 'JSEscapeString escapes  '' " < > & = and control characters: it keeps the value inside a quoted JavaScript string, and is no help in HTML text, an attribute value, a URL or a script outside a string, so xss is not claimed and the flow carries a note'
+    # encoding/json.Marshal and MarshalIndent are sanitizers (with a context_dependent note for xss).
     # encoding/json.Marshal and MarshalIndent escape `<`, `>` and `&` (as \u003c ...) and U+2028/2029 in every string they write, and leave
     # `"` (as \", which HTML reads as `"`) and `'` as they are: safe in HTML text and in a script, not in an attribute value (the quote
     # closes it) and not in a URL (`javascript:`). Only the default of those two functions: `(*Encoder).SetEscapeHTML(false)` has no

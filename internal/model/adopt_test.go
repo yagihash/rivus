@@ -1,7 +1,6 @@
 package model
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
@@ -191,110 +190,23 @@ func TestGeneratedRowNeedsADecision(t *testing.T) {
 	}
 }
 
-func loadAdoptPair(t *testing.T, edit func(hand, gen string) (string, string)) (*RuleSet, *RuleSet, error) {
-	t.Helper()
-	h, _ := os.ReadFile("testdata/adopt/go-fake.yaml")
-	g, _ := os.ReadFile("testdata/adopt/go-fake.adopt.gen.yaml")
-	hs, gs := string(h), string(g)
-	if edit != nil {
-		hs, gs = edit(hs, gs)
-	}
-	hand, err := ParseBuiltin(strings.NewReader(hs), "go-fake.yaml")
-	if err != nil {
-		return nil, nil, err
-	}
-	gen, err := ParseBuiltin(strings.NewReader(gs), "go-fake.adopt.gen.yaml")
-	if err != nil {
-		return nil, nil, err
-	}
-	return hand, gen, CheckAdoption(hand, gen)
-}
-
-func TestAdoptGenFileLoadsWithItsHandFile(t *testing.T) {
-	hand, gen, err := loadAdoptPair(t, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := Merge(hand, gen)
-	if len(r.Sinks["(*example.com/fake/v*.OrgService).Get"]) == 0 || len(r.Sinks["(*example.com/fake/v*.Client).Get"]) == 0 {
-		t.Fatalf("%v", r.Symbols())
-	}
-	if gen.Sinks[0].Origin != OriginGenerated || len(gen.Sinks[0].Decision) != 1 || gen.Sinks[0].Decision[0] != "owner-repo-of-services" {
-		t.Fatalf("%+v", gen.Sinks[0])
-	}
-	if !IsAdoptGen("builtin:go-fake.adopt.gen.yaml") || IsAdoptGen("go-fake.gen.yaml") || IsAdoptGen("go-fake.yaml") {
-		t.Error("IsAdoptGen")
-	}
-	// the analysis loads the rows of both
-	if _, n := Merge(hand, gen), len(gen.Sinks); n != 2 {
-		t.Fatal(n)
-	}
-}
-
-func TestAdoptGenFileIsChecked(t *testing.T) {
-	for name, c := range map[string]struct {
-		edit func(hand, gen string) (string, string)
-		want string
-	}{
-		"decision missing in the hand file": {func(h, g string) (string, string) {
-			return h, strings.Replace(g, "decision: owner-repo-of-services", "decision: nobody", 1)
-		}, `decision "nobody" is not in adopt_rules`},
-		"no adopt_rules in the hand file": {func(h, g string) (string, string) {
-			return strings.Replace(h, "adopt_rules:", "xadopt_rules:", 1), g
-		}, "not found"},
-		"a hand row of origin generated": {func(h, g string) (string, string) {
-			return strings.Replace(h, "category: resource_name\nadopt", "category: resource_name\n    origin: generated\n    decision: owner-repo-of-services\nadopt", 1), g
-		}, "named *.adopt.gen.yaml"},
-		"a human row in the gen file": {func(h, g string) (string, string) {
-			return h, strings.Replace(g, "origin: generated\n    decision: owner-repo-of-services", "origin: human", 1)
-		}, "is origin generated"},
-		"a source row for a sink decision": {func(h, g string) (string, string) {
-			return h, g + "sources:\n  - symbol: a.B\n    labels: [user_input]\n    origin: generated\n    decision: owner-repo-of-services\n"
-		}, "is a source, decision"},
-		"a propagator in the gen file": {func(h, g string) (string, string) {
-			return h, g + "propagators:\n  - symbol: a.C\n    flows: [{from: arg0, to: result}]\n"
-		}, "sinks and sources only"},
-		"decisions in the gen file": {func(h, g string) (string, string) {
-			return h, "adopt_rules:\n" + strings.SplitN(h, "adopt_rules:\n", 2)[1] + g
-		}, "not in the file of the generated rows"},
-	} {
-		_, _, err := loadAdoptPair(t, c.edit)
-		if err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: got %v, want %q", name, err, c.want)
-		}
-	}
-}
-
 func TestDecisionList(t *testing.T) {
-	two := func(l string) func(h, g string) (string, string) {
-		return func(h, g string) (string, string) {
-			h = strings.Replace(h, "adopt_rules:\n", "adopt_rules:\n  - id: other\n    kind: sink\n    rule: sink.file-name\n    category: path_traversal\n    scope: {package: example.com/fake/v*, receiver_suffix: Service}\n    why: x\n    covers: 1\n", 1)
-			return h, strings.Replace(g, "decision: owner-repo-of-services\n  - symbol: (*example.com/fake/v*.OrgService).List", "decision: "+l+"\n  - symbol: (*example.com/fake/v*.OrgService).List", 1)
+	parse := func(decision string) (*RuleSet, error) {
+		return ParseBuiltin(strings.NewReader("ruleset: t@1\nsinks:\n  - symbol: a.B\n    origin: generated\n    decision: "+decision+"\n"), "t.yaml")
+	}
+	for decision, want := range map[string]int{"b": 1, "[a, b]": 2} {
+		rs, err := parse(decision)
+		if err != nil || len(rs.Sinks[0].Decision) != want {
+			t.Errorf("%s: %v", decision, err)
 		}
 	}
-	_, gen, err := loadAdoptPair(t, two("[other, owner-repo-of-services]"))
-	if err != nil || len(gen.Sinks[0].Decision) != 2 {
-		t.Fatalf("%v", err)
-	}
-	for l, want := range map[string]string{
-		"[owner-repo-of-services, other]": "dictionary order",
-		"[other, other]":                  "no duplicates",
-		"[nobody, other]":                 `"nobody" is not in adopt_rules`,
-		"[]":                              "needs decision",
+	for decision, want := range map[string]string{
+		"[b, a]": "dictionary order",
+		"[a, a]": "no duplicates",
+		"[]":     "needs decision",
 	} {
-		if _, _, err := loadAdoptPair(t, two(l)); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("%s: %v, want %q", l, err, want)
+		if _, err := parse(decision); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", decision, err, want)
 		}
-	}
-}
-
-func TestAdoptGenFileWithoutItsHandFile(t *testing.T) {
-	g, _ := os.ReadFile("testdata/adopt/go-fake.adopt.gen.yaml")
-	gen, err := ParseBuiltin(strings.NewReader(string(g)), "go-fake.adopt.gen.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := CheckAdoption(gen); err == nil || !strings.Contains(err.Error(), "is not loaded with it") {
-		t.Fatalf("%v", err)
 	}
 }

@@ -10,7 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// TestZooPathDart holds the rows of package:path (internal/model/builtin/dart-path.yaml) to a run: the package of
+// TestZooPathDart holds the rows of package:path (internal/model/builtin/models/dart-path.yaml) to a run: the package of
 // testdata/zoo-dart/pure calls each function with a marker, in two variants (two markers of the same length), and writes
 // what came out. A function whose row says that its arguments flow to its result has to give another text for the
 // other marker; the part of the call that has the marker is in the result. The answer is the run, not the model.

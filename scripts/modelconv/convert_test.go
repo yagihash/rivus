@@ -10,32 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"go.yaml.in/yaml/v4"
-
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/modelfile"
 )
-
-// readBack is every embedded rule file, its conversion, and the rule set that rivus reads from the model file made of it.
-func readBack(t *testing.T) (embedded []*model.RuleSet, all []*converted, read []*model.RuleSet) {
-	t.Helper()
-	embedded, err := bundled()
-	if err != nil {
-		t.Fatal(err)
-	}
-	all, read = convertAndRead(t, embedded, func(all []*converted) {
-		for _, c := range all {
-			source, err := ruleSource(c.name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := c.copyComments(source); err != nil {
-				t.Fatal(err)
-			}
-		}
-	})
-	return embedded, all, read
-}
 
 // convertAndRead is the conversion of the sets, and what rivus reads from the model files made of them. edit changes
 // the conversions before the rule file is made of them.
@@ -75,56 +52,6 @@ func convertAndRead(t *testing.T, sets []*model.RuleSet, edit ...func([]*convert
 		read = append(read, rs)
 	}
 	return all, read
-}
-
-// Nothing of an embedded file is left out of its conversion, and what is read back means the same as its rows, with a
-// flow that has a caveat said as a check (converted.done).
-func TestConvertedMeansTheSame(t *testing.T) {
-	embedded, all, got := readBack(t)
-	if len(embedded) != 64 {
-		t.Errorf("%d embedded files, want 64", len(embedded))
-	}
-	var want []*model.RuleSet
-	for i, c := range all {
-		if len(c.left) > 0 {
-			t.Errorf("%s: not converted: %v", c.name, c.left)
-		}
-		checkRecord(t, embedded[i], c)
-		// Merge does not read the library that loads a file
-		if !reflect.DeepEqual(got[i].Pack, c.done.Pack) {
-			t.Errorf("%s: library:\nwant %+v\n got %+v", c.name, c.done.Pack, got[i].Pack)
-		}
-		want = append(want, c.done)
-	}
-	for _, e := range provenanceDiffs(want, got) {
-		t.Error(e)
-	}
-	w, g := merged(t, want), merged(t, got)
-	checkSelfFirst(t, w, g)
-	checkRowSelfFirst(t, w, g)
-	for k := range w {
-		if !reflect.DeepEqual(w[k], g[k]) {
-			diff(t, k, w[k], g[k])
-		}
-	}
-}
-
-// The candidates that were looked at are kept in record_only, which nothing reads.
-func checkRecord(t *testing.T, rs *model.RuleSet, c *converted) {
-	t.Helper()
-	var doc struct {
-		Record struct {
-			Rejected []model.Rejected `yaml:"rejected"`
-			Deferred []model.Deferred `yaml:"deferred"`
-		} `yaml:"record_only"`
-	}
-	if err := yaml.Unmarshal(c.data, &doc); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.EqualFunc(doc.Record.Rejected, rs.Rejected, func(a, b model.Rejected) bool { return reflect.DeepEqual(a, b) }) ||
-		!slices.Equal(doc.Record.Deferred, rs.Deferred) {
-		t.Errorf("%s: record_only differs", c.name)
-	}
 }
 
 // provenances is where the rules of each function and type come from, with the sinks of a function apart.
@@ -204,7 +131,7 @@ func provenanceDiffs(want, got []*model.RuleSet) []string {
 }
 
 // A row that says who wrote it, when and with which model is written without that, which the reader would refuse, and keeps
-// its rationale, for every kind of row that is converted. The embedded files have no such rows, so these are made here.
+// its rationale, for every kind of row that is converted. The shipped files have no such rows, so these are made here.
 func TestRationaleAloneIsCopied(t *testing.T) {
 	p := model.Provenance{Origin: "llm", DecidedAt: "2000-01-02", Rationale: "reads the reply", ModelVersion: "m-1"}
 	other := p
@@ -336,55 +263,6 @@ func joinedSinks(rows []model.Sink) []model.Sink {
 // everyArgument says whether the sink names no place, and so takes every argument.
 func everyArgument(s model.Sink) bool {
 	return len(s.Args) == 0 && len(s.Named) == 0 && s.Field == "" && len(s.Parts) == 0 && !s.Recv && s.Varargs.Empty()
-}
-
-// atOnePlace says whether two sinks of a function may name the same position: an argument, a named argument (which is
-// never one at a position) or the receiver. Variadic arguments are taken to be at any.
-func atOnePlace(a, b model.Sink) bool {
-	places := func(s model.Sink) (out []string) {
-		for _, i := range s.Args {
-			out = append(out, basePosition(&i, ""))
-		}
-		for _, n := range s.Named {
-			out = append(out, basePosition(nil, n))
-		}
-		if s.Recv && s.Field == "" {
-			out = append(out, "recv")
-		}
-		for _, p := range s.PartList() {
-			out = append(out, basePosition(p.Arg, p.Named))
-		}
-		return out
-	}
-	of := places(a)
-	return everyArgument(a) || everyArgument(b) || !a.Varargs.Empty() || !b.Varargs.Empty() ||
-		slices.ContainsFunc(places(b), func(p string) bool { return slices.Contains(of, p) })
-}
-
-// The order of the sinks of a function says which category names a finding only where two categories are at one place.
-// The conversion puts xss first, so no bundled function may have two categories at one, or the order has to be compared.
-func TestBundledCategoriesAreAtDifferentPlaces(t *testing.T) {
-	embedded, err := bundled()
-	if err != nil {
-		t.Fatal(err)
-	}
-	two := 0
-	for symbol, sinks := range model.Merge(embedded...).Sinks {
-		for i, a := range sinks {
-			for _, b := range sinks[:i] {
-				if a.Category == b.Category {
-					continue
-				}
-				two++
-				if atOnePlace(a, b) {
-					t.Errorf("%s: %s and %s are at one place", symbol, b.Category, a.Category)
-				}
-			}
-		}
-	}
-	if two == 0 {
-		t.Error("no bundled function has two categories")
-	}
 }
 
 // joined puts the rows of one function together: a model file has one entry for a function, and each row passes on

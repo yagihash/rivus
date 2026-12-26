@@ -118,7 +118,7 @@ func rowLines(data []byte) (keys map[string]int, items map[rowRef]int, err error
 }
 
 func userConverter(rs *model.RuleSet) *converter {
-	return &converter{rs: rs, lang: languageOf(rs), left: counts{}, byName: map[string]map[string]any{}, whys: map[string][]string{}, made: map[rowRef]any{}}
+	return &converter{rs: rs, lang: languageOf(rs), left: counts{}, byName: map[string]map[string]any{}, whys: map[string][]string{}, made: map[rowRef]bool{}}
 }
 
 // refused is why modelfile refuses the entry of a row of flows, "" where it reads it: the current format has positions
@@ -143,7 +143,7 @@ func refused(rs *model.RuleSet, p model.Propagator) string {
 	return ""
 }
 
-// convertUser converts the user's rule file that rs was read from. bundled is what the embedded files have rows of.
+// convertUser converts the user's rule file that rs was read from. bundled is what the shipped files have rows of.
 func convertUser(path string, data []byte, rs *model.RuleSet, bundled map[string]bool) (userConversion, error) {
 	c := userConverter(rs)
 	out := userConversion{renamed: map[string]string{}, kept: &model.RuleSet{Name: rs.Name, Origin: rs.Origin}}
@@ -176,7 +176,7 @@ func convertUser(path string, data []byte, rs *model.RuleSet, bundled map[string
 			}
 			slices.Sort(stopped)
 			reason = strings.Join(stopped, ", ")
-			if _, ok := c.made[c.from]; reason == "" && !ok {
+			if reason == "" && !c.made[c.from] {
 				reason = "says nothing"
 			}
 		}

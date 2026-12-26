@@ -61,7 +61,7 @@ func WholeToValue() {
 	}
 }
 
-// maps.Clone is modelled the same way (internal/model/builtin/go-stdlib.yaml).
+// maps.Clone is modelled the same way (internal/model/builtin/models/go-stdlib.yaml).
 func CloneValue() {
 	m := map[string]string{"k": lib.Source()} // @source(cloneval)
 	c := maps.Clone(m)

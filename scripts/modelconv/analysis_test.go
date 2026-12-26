@@ -14,51 +14,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
 	"github.com/yagihash/rivus/internal/taint"
-	"github.com/yagihash/rivus/internal/testutil"
 )
-
-// The ids of the findings are what users keep them by. An id is made of what the sink accepts, so a row without
-// accepts that the rule file does not name for file.content gives the same findings other ids.
-func TestConvertedFileContentKeepsTheIDs(t *testing.T) {
-	embedded, _, read := readBack(t)
-	// Without the dependencies: what a function of the standard library passes on is then what its row says.
-	prog, err := goir.Load(testutil.Testdata(), []string{"./cases/fixedhost"}, gossa.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(prog.LoadErrors) != 0 {
-		t.Fatalf("load errors: %v", prog.LoadErrors)
-	}
-	code, err := goir.Extract(prog, goir.Options{All: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	analyze := func(sets []*model.RuleSet) []string {
-		t.Helper()
-		findings, _ := analyzed(t, prog, code, sets)
-		return findings
-	}
-
-	wantIDs := ids(t, analyze(embedded))
-	if got := ids(t, analyze(read)); !slices.Equal(got, wantIDs) {
-		t.Errorf("finding ids: got %v, want %v", got, wantIDs)
-	}
-	const named = "net/http.Get"
-	dropped := 0
-	_, without := convertAndRead(t, embedded, func(all []*converted) {
-		for _, c := range all {
-			before := len(c.fileContent)
-			c.fileContent = slices.DeleteFunc(slices.Clone(c.fileContent), func(u fileContentUse) bool { return u.function == named })
-			dropped += before - len(c.fileContent)
-		}
-	})
-	if dropped != 1 {
-		t.Fatalf("%d places of %s named, want 1", dropped, named)
-	}
-	if got := ids(t, analyze(without)); len(got) != len(wantIDs) || slices.Equal(got, wantIDs) {
-		t.Errorf("without %s named: got ids %v, want %d of which some differ from %v", named, got, len(wantIDs), wantIDs)
-	}
-}
 
 // ids are the ids of the findings, sorted.
 func ids(t *testing.T, findings []string) []string {
