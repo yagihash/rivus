@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The fixed cases of the validator packs (internal/packs/files/go-validator.yaml for v10, go-validator-v9.yaml for v9, over two
+// The fixed cases of the validator packs (internal/packs/models/go-validator.yaml for v10, go-validator-v9.yaml for v9, over two
 // import paths). The library is a stub module that a replace points to, so nothing is fetched. Its Struct has a body that reaches a
 // sink: with the pack, the body is replaced by the rows, so the value given to Struct does not reach that sink; read with the
 // body (-rules-exclude), it is a finding. With the pack the error holds the value given as what FieldError.Value reads, and

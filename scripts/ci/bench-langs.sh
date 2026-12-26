@@ -79,9 +79,9 @@ else
       # a package or a file of one language only (found with `go list` imports): that language's bench only. The frontends are named one by one, so a new package under
       # internal/frontend is not known and runs every language. A malformed builtin model fails `go test`, which a pull request always runs; a mistake that reaches across languages is seen on main.
       internal/frontend/gossa/* | internal/frontend/goir/* | internal/frontend/accept/* | internal/callgraph/* | internal/ssacheck/*) go=1 ;;
-      internal/model/builtin/go-*.yaml | internal/model/builtin/go-*.dead-allow) go=1 ;;
-      internal/model/builtin/dart-*.yaml | internal/model/builtin/dart-*.dead-allow) dart=1 ;;
-      internal/model/builtin/rust-*.yaml | internal/model/builtin/rust-*.dead-allow) rust=1 ;;
+      internal/model/builtin/go-*.yaml | internal/model/builtin/go-*.dead-allow | internal/model/builtin/models/go-*.yaml | internal/packs/models/go-*.yaml) go=1 ;;
+      internal/model/builtin/dart-*.yaml | internal/model/builtin/dart-*.dead-allow | internal/model/builtin/models/dart-*.yaml | internal/packs/models/dart-*.yaml) dart=1 ;;
+      internal/model/builtin/rust-*.yaml | internal/model/builtin/rust-*.dead-allow | internal/model/builtin/models/rust-*.yaml | internal/packs/models/rust-*.yaml) rust=1 ;;
       go.mod | go.sum | Makefile | cmd/* | internal/* | scripts/* | make/* | testdata/* | .github/workflows/ci.yml | .github/workflows/pages.yml) go=1 dart=1 rust=1 ;;
       # what no bench reads (the other workflows and settings, the documents, the skills)
       .github/* | README.md | */README.md | CHANGELOG.md | LICENSE | renovate.json | skills/* | docs/*) ;;
