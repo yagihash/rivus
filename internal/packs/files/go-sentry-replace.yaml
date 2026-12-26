@@ -27,7 +27,7 @@
 # A function of the declared packages with no row is guessed (arguments to results, with a note).
 #
 # Not written: the functions that the program puts in a field of ClientOptions (BeforeSend, TracesSampler) are called by the
-# SDK with an event, and no row can say it; DataCollection.Filter*, Dsn, the values of attribute, the types of internal.
+# SDK with an event, and no row can say it; DataCollection.Filter*, the getters of Dsn, the values of attribute, the other types of internal.
 # The pack does not apply to a program that has another module under the declared tree (zerolog, or fiber, iris, negroni or
 # martini as modules of their own): it has no checked version.
 ruleset: rivus/go/sentry-replace@1
@@ -177,7 +177,8 @@ propagators:
     pure: true
     origin: human
     rationale: "what is given goes to Sentry; nothing of it comes back"
-  # The setters of a scope write to its fields, which only ApplyToEvent gives back. Not carried: a scope would give its span,
+  # The setters of a scope other than SetSpan and SetPropagationContext (see their rows) write to fields that only
+  # ApplyToEvent gives back. Not carried: a scope would give its span,
   # the baggage and the client all that was set on it. Reading a set value back from the event of ApplyToEvent is missed.
   - symbol: (*github.com/getsentry/sentry-go.Scope).AddBreadcrumb
     pure: true
@@ -1289,16 +1290,18 @@ propagators:
     rationale: "what the receiver holds"
   - symbol: (*github.com/getsentry/sentry-go.Event).GetLogByteSize
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a number, a bool, or hex digits of an id"
+    rationale: "a number made of the lengths of what the receiver holds"
   - symbol: (*github.com/getsentry/sentry-go.Event).GetSdkInfo
     flows: [{from: recv, to: result}]
     origin: human
     rationale: "what the receiver holds"
   - symbol: (*github.com/getsentry/sentry-go.Event).GetSpanCount
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a number, a bool, or hex digits of an id"
+    rationale: "a number made of the lengths of what the receiver holds"
   - symbol: (*github.com/getsentry/sentry-go.Event).MakeSerializationSafe
     pure: true
     origin: human
@@ -1365,8 +1368,9 @@ propagators:
     rationale: "what is given goes to Sentry; nothing of it comes back"
   - symbol: (*github.com/getsentry/sentry-go.Log).ApproximateSize
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
-    rationale: "a number, a bool, or hex digits of an id"
+    rationale: "a number made of the lengths of what the receiver holds"
   - symbol: (*github.com/getsentry/sentry-go.Log).GetCategory
     pure: true
     origin: human

@@ -154,7 +154,15 @@ type EventID string
 type Event struct {
 	EventID EventID
 	Message string
+	Spans   []string
+	Logs    []Log
 }
+
+type Log struct{ Body string }
+
+func (e *Event) GetSpanCount() int   { return 0 }
+func (e *Event) GetLogByteSize() int { return 0 }
+func (l *Log) ApproximateSize() int  { return 0 }
 
 func (e *Event) GetCategory() string { return e.Message }
 
@@ -628,6 +636,24 @@ func TestSentryReplacementPack(t *testing.T) {
 			t.Errorf("findings = %d without -numeric-taint", len(rep.Findings))
 		}
 	})
+	for _, c := range []struct{ name, count string }{
+		{"the spans of an event counted", `(&sentry.Event{Spans: strings.Split(q, ",")}).GetSpanCount()`},
+		{"the bytes of the logs of an event", `(&sentry.Event{Logs: []sentry.Log{{Body: q}}}).GetLogByteSize()`},
+		{"the size of a log", `(&sentry.Log{Body: q}).ApproximateSize()`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := writeSentryProject(t, "v0.50.1", otelMain(sentry+`
+	"strconv"
+	"strings"`, `		_ = strings.Split
+		exec.Command(strconv.Itoa(`+c.count+`)).Run()`))
+			if rep := analyzeAt(t, dir, "-numeric-taint"); len(rep.Findings) == 0 {
+				t.Error("no finding with -numeric-taint")
+			}
+			if rep := analyzeAt(t, dir); len(rep.Findings) != 0 {
+				t.Errorf("findings = %d without -numeric-taint", len(rep.Findings))
+			}
+		})
+	}
 	t.Run("a program that does not use the library", func(t *testing.T) {
 		dir := t.TempDir()
 		writeTree(t, dir, map[string]string{
