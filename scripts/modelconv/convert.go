@@ -238,7 +238,7 @@ func convert(rs *model.RuleSet) (*converted, error) {
 	language, _, _ := strings.Cut(name, "-")
 	id, _, _ := strings.Cut(rs.Name, "@")
 	c := &converter{rs: rs, lang: language, left: counts{}, byName: map[string]map[string]any{}, whys: map[string][]string{}, done: model.RuleSet{Name: id, Origin: rs.Origin, DefaultOrigin: rs.DefaultOrigin}}
-	for _, key := range setKeys(*rs, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "sinks", "body_replaced_packages") {
+	for _, key := range setKeys(*rs, append(factKeys, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "sinks", "body_replaced_packages")...) {
 		n := 1
 		for i, v := 0, reflect.ValueOf(*rs); i < v.NumField(); i++ {
 			if tag, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("yaml"), ","); tag == key && v.Field(i).Kind() == reflect.Slice {
@@ -258,6 +258,9 @@ func convert(rs *model.RuleSet) (*converted, error) {
 	}
 	doc := map[string]any{"model": id, "language": language}
 	c.file(doc)
+	if facts := c.facts(); facts != nil {
+		doc["facts"] = facts
+	}
 	doc["entries"] = append(append([]map[string]any{}, c.types...), c.functions...)
 	data, err := yaml.Marshal(doc)
 	if err != nil {
