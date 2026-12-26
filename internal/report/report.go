@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/43"
+const SchemaVersion = "rivus.result/44"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -59,7 +59,7 @@ type Report struct {
 	Costed *Costed `json:"-"`
 }
 
-// ProjectRules counts what a rule file of the analysed project holds, and names what it takes out of what rivus ships.
+// ProjectRules counts what a rule file of the analysed project holds, and names what it takes out of what rivus ships, or may.
 type ProjectRules struct {
 	File        string `json:"file"`
 	Sources     int    `json:"sources"`
@@ -72,7 +72,7 @@ type ProjectRules struct {
 	DropAll int `json:"drop_all_sanitizers"`
 	// Unscoped are the sanitizers without `neutralises`: each hides the value from the sinks of every category.
 	Unscoped int `json:"sanitizers_without_neutralises,omitempty"`
-	// Removals are the built-in rows and rules that the file cancels or replaces.
+	// Removals are what the file takes out of what rivus ships, or may (model.Removals).
 	model.Removals
 }
 
