@@ -29,6 +29,7 @@ func (lw *lowering) numericMoves(row *Row) {
 	}
 	for _, s := range items {
 		lw.onlyKnown(s.part.Ref, s.v, "From", "To", "Approximate")
+		lw.join(&lw.rs.Propagators[i].Provenance, s.part)
 		lw.rs.Propagators[i].NumericFlows = append(lw.rs.Propagators[i].NumericFlows,
 			model.Flow{From: s.v.From.Text, To: s.v.To.Text, Approximate: s.v.Approximate})
 	}

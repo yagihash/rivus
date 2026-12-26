@@ -59,7 +59,6 @@ type converter struct {
 	types     []map[string]any
 	byName    map[string]map[string]any
 	whys      map[string][]string // the rationales of each entry of byName
-	err       error
 
 	fileContent []fileContentUse
 	// readAnyway are the functions whose rows stand only where their bodies are not read.
@@ -78,7 +77,8 @@ func fieldOf(v any, key string) any {
 }
 
 // provenance is what an entry says of where a rule comes from, and what of it a model file cannot say. A rule with any
-// of that is left out: a model file would say that it comes from somewhere else.
+// of that is left out: a model file would say that it comes from somewhere else. origin, decided_at and model_version
+// are not among it: they are dropped, since the file that holds a row says whose it is. Generated rows are left out.
 func provenance(p model.Provenance) (said map[string]any, unknown []string) {
 	said = map[string]any{}
 	for _, key := range setKeys(p) {
@@ -86,8 +86,10 @@ func provenance(p model.Provenance) (said map[string]any, unknown []string) {
 		// the origin of generated rows goes with their decisions, which a model file does not hold
 		case key == "origin" && p.Origin == model.OriginGenerated:
 			unknown = append(unknown, "origin "+p.Origin)
-		case key == "origin", key == "decided_at", key == "rationale", key == "model_version":
-			said[key] = fieldOf(p, key)
+		// a model file does not say who wrote a row: the file that holds it does
+		case key == "origin", key == "decided_at", key == "model_version":
+		case key == "rationale":
+			said[key] = p.Rationale
 		default:
 			unknown = append(unknown, key)
 		}
@@ -118,11 +120,6 @@ func (c *converter) row(kind, name string, said map[string]any) map[string]any {
 	if why, ok := said["rationale"].(string); ok && !slices.Contains(c.whys[kind+" "+name], why) {
 		c.whys[kind+" "+name] = append(c.whys[kind+" "+name], why)
 		row["rationale"] = strings.Join(c.whys[kind+" "+name], "; ")
-	}
-	for _, k := range []string{"origin", "decided_at", "model_version"} {
-		if row[k] != said[k] {
-			c.err = fmt.Errorf("%s: the rows of %s differ in %s", c.rs.Origin, name, k)
-		}
 	}
 	return row
 }
@@ -262,9 +259,6 @@ func convert(rs *model.RuleSet) (*converted, error) {
 	doc := map[string]any{"model": id, "language": language}
 	c.file(doc)
 	doc["entries"] = append(append([]map[string]any{}, c.types...), c.functions...)
-	if c.err != nil {
-		return nil, c.err
-	}
 	data, err := yaml.Marshal(doc)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)

@@ -12,7 +12,6 @@ type Options struct {
 	// Excluded are the files that a flag leaves out. A flag that leaves out what rivus brings names bundled files only,
 	// so that a user's file of the same name stays.
 	Excluded           []FileID
-	DeterministicOnly  bool     // rows and rules with `origin: llm` are left out
 	ReplacedBodies     []string // packages whose bodies a flag keeps from being read
 	ReadDeclaredBodies bool     // a flag reads every body, whatever the files say
 }
@@ -153,7 +152,8 @@ type LayeredPair struct {
 	From   []Selection
 	UsedAs []RuleUse
 
-	named map[string]RowPart // who first said each use that names a function, by its canonical form
+	said    map[string]RowPart // who first said each use, by its canonical form
+	sourced RowPart            // who said the sources; a user's part, where one added to them
 }
 
 // Hiding are the checks that keep the rule from reporting, written and reserved.
@@ -186,22 +186,6 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 		}
 		for _, e := range m.Entries {
 			x := entry[Entry]{e: e, file: m.id(), language: m.Language, out: why}
-			var p Provenance
-			switch e := e.(type) {
-			case *FunctionRow:
-				p = e.Provenance
-			case *TypeRow:
-				p = e.Provenance
-			case *FieldRow:
-				p = e.Provenance
-			case *MarkerRow:
-				p = e.Provenance
-			case *ExtendRow:
-				p = e.Provenance
-			case *CancelRow:
-				p = e.Provenance
-			}
-			x.flagged(o, p)
 			rows = append(rows, x)
 		}
 	}
@@ -211,16 +195,6 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 		why := out(f.id())
 		for _, e := range f.Rules {
 			x := entry[RuleEntry]{e: e, file: f.id(), out: why}
-			var p Provenance
-			switch e := e.(type) {
-			case *Rule:
-				p = e.Provenance
-			case *ExtendRule:
-				p = e.Provenance
-			case *CancelRule:
-				p = e.Provenance
-			}
-			x.flagged(o, p)
 			ruleEntries = append(ruleEntries, x)
 		}
 	}
@@ -245,12 +219,6 @@ type entry[E interface{ line() int }] struct {
 	file     FileID
 	language string
 	out      string // why it is not used, or ""
-}
-
-func (x *entry[E]) flagged(o Options, p Provenance) {
-	if x.out == "" && o.DeterministicOnly && p.Origin == "llm" {
-		x.out = ExcludedByFlag
-	}
 }
 
 func (x *entry[E]) ref() Ref { return Ref{x.file, x.e.line()} }
@@ -553,6 +521,7 @@ func rowPart(x entry[Entry]) RowPart {
 }
 
 func (l *Layered) layerRules(entries []entry[RuleEntry]) {
+	labels := l.sourceLabels() // of the model files in use, which layerBodies has taken
 	groups := map[string]*group[RuleEntry]{}
 	for _, x := range entries {
 		id, kind := "", ""
@@ -591,7 +560,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 		out := &LayeredRule{ID: id, From: []Ref{base[0].ref()}}
 		for _, p := range rule.Pairs {
 			pair := LayeredPair{Name: p.Name}
-			pair.add(p, rulePart(base[0], rule.Provenance))
+			pair.add(p, rulePart(base[0], rule.Provenance), labels)
 			out.Pairs = append(out.Pairs, pair)
 		}
 		out.NotReported = appendNew(nil, rule.NotReported...)
@@ -619,7 +588,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 						redundant("used_as " + u.Label + u.Function)
 					}
 				}
-				out.Pairs[i].add(p, rulePart(x, e.Provenance))
+				out.Pairs[i].add(p, rulePart(x, e.Provenance), labels)
 			}
 			for _, p := range e.Pairs {
 				if slices.ContainsFunc(out.Pairs, func(q LayeredPair) bool { return q.Name == p.Name }) {
@@ -627,7 +596,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 					continue
 				}
 				pair := LayeredPair{Name: p.Name}
-				pair.add(p, rulePart(x, e.Provenance))
+				pair.add(p, rulePart(x, e.Provenance), labels)
 				out.Pairs = append(out.Pairs, pair)
 			}
 			for _, c := range e.NotReported {
@@ -675,28 +644,29 @@ func (l *Layered) dropLostPairs(t ChangeTarget, g *group[RuleEntry]) {
 	g.extends = extends
 }
 
-// rulePart is what a use that a rule names by its function keeps of the entry that says it.
+// rulePart is what a use or a source of a pair keeps of the entry that says it.
 func rulePart(x entry[RuleEntry], p Provenance) RowPart {
 	return RowPart{Ref: x.ref(), Provenance: p}
 }
 
 // add takes what p, which by says, takes into the pair, each thing once.
-func (q *LayeredPair) add(p Pair, by RowPart) {
+func (q *LayeredPair) add(p Pair, by RowPart, labels []Label) {
 	if len(p.From.Labels)+len(p.From.AnyExcept) > 0 {
 		have := func(s Selection) bool { return canonical(s) == canonical(p.From) }
 		if !slices.ContainsFunc(q.From, have) {
+			if addsSources(q.From, p.From, labels) {
+				q.sourced = preferUser(q.sourced, by)
+			}
 			q.From = append(q.From, p.From)
 		}
 	}
 	for _, u := range p.UsedAs {
 		if !slices.ContainsFunc(q.UsedAs, func(v RuleUse) bool { return canonical(u) == canonical(v) }) {
 			q.UsedAs = append(q.UsedAs, u)
-			if u.Function != "" {
-				if q.named == nil {
-					q.named = map[string]RowPart{}
-				}
-				q.named[canonical(u)] = by
+			if q.said == nil {
+				q.said = map[string]RowPart{}
 			}
+			q.said[canonical(u)] = by
 		}
 	}
 }
@@ -730,5 +700,14 @@ func (l *Layered) sort() {
 	})
 	slices.SortFunc(l.Unused, func(a, b Unused) int {
 		return cmp.Or(byRef(a.Ref, b.Ref), byTarget(a.ChangeTarget, b.ChangeTarget), strings.Compare(a.Pair, b.Pair))
+	})
+}
+
+// addsSources says whether the selection takes a source label that none of those of a pair picks. It goes by what they
+// take of the labels, not by how they are written: a pattern or an `any_except` may take more or less than it seems to.
+func addsSources(have []Selection, s Selection, labels []Label) bool {
+	return slices.ContainsFunc(labels, func(label Label) bool {
+		_, named := currentName(RoleSource, label.Name) // else no sink takes it
+		return named && picks([]Selection{s}, label.Name) && !picks(have, label.Name)
 	})
 }

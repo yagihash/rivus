@@ -91,7 +91,7 @@ func (l *Layered) namedUses() []namedUse {
 		for i, p := range r.Pairs {
 			for _, u := range p.UsedAs {
 				if u.Function != "" {
-					out = append(out, namedUse{ruledBy{r, i}, u.Function, *u.At, p.named[canonical(u)]})
+					out = append(out, namedUse{ruledBy{r, i}, u.Function, *u.At, p.said[canonical(u)]})
 				}
 			}
 		}
@@ -166,23 +166,11 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 		lw.no(r.From[0], "value_from", fmt.Sprintf("rule %q, pair %q: ", r.ID, p.Name)+fmt.Sprintf(format, args...))
 		return accepted{}
 	}
-	matches := func(names []string, label string) bool {
-		return slices.ContainsFunc(names, func(n string) bool { return labelMatches(n, label) })
-	}
-	picks := func(label string) bool {
-		return slices.ContainsFunc(p.From, func(s Selection) bool {
-			return matches(s.Labels, label) || len(s.AnyExcept) > 0 && !matches(s.AnyExcept, label)
-		})
-	}
 	var named []string // by a selection
 	for _, s := range p.From {
 		named = append(named, s.Labels...)
 	}
-	// every label that a source can give: the bundled ones and those that the model files declare
-	labels := slices.Clone(vocabulary[RoleSource])
-	for _, m := range lw.l.models {
-		labels = append(labels, m.Labels[RoleSource]...)
-	}
+	labels := lw.l.sourceLabels()
 	picked, missed := map[string]string{}, map[string]string{} // current name: a label of it
 	for _, label := range labels {
 		name, ok := currentName(RoleSource, label.Name)
@@ -193,7 +181,7 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 			if slices.ContainsFunc(named, func(n string) bool { return n != "*" && labelMatches(n, label.Name) }) {
 				return no("%s has no name in the analysis", label.Name)
 			}
-		case picks(label.Name):
+		case picks(p.From, label.Name):
 			picked[name] = label.Name
 		default:
 			missed[name] = label.Name
@@ -215,12 +203,51 @@ func (lw *lowering) sourcesOf(r *LayeredRule, p LayeredPair) accepted {
 	return accepted{sortedSet(out), true}
 }
 
+// sourceLabels are every label that a source can give: the bundled ones and those that the model files declare.
+func (l *Layered) sourceLabels() []Label {
+	labels := slices.Clone(vocabulary[RoleSource])
+	for _, m := range l.models {
+		labels = append(labels, m.Labels[RoleSource]...)
+	}
+	return labels
+}
+
+// picks says whether one of the selections takes the source label.
+func picks(from []Selection, label string) bool {
+	matches := func(names []string) bool {
+		return slices.ContainsFunc(names, func(n string) bool { return labelMatches(n, label) })
+	}
+	return slices.ContainsFunc(from, func(s Selection) bool {
+		return matches(s.Labels) || len(s.AnyExcept) > 0 && !matches(s.AnyExcept)
+	})
+}
+
 // ruledAt is a use of a function that a pair of a rule is about.
 type ruledAt struct {
 	by   ruledBy
 	at   Position
-	part RowPart
+	part RowPart // that says the use of the function, or names it
+	rule RowPart // of the rule file: that says the use of the pair, or what the pair takes
 	when conditions
+}
+
+// ruled is the use of a function that a rule names.
+func (u namedUse) ruled() ruledAt {
+	pair := u.by.rule.Pairs[u.by.pair]
+	return ruledAt{by: u.by, at: u.at, part: u.part, rule: preferUser(pair.sourced, u.part)}
+}
+
+// said is the part of the rule files that makes a use with the label one of the pair's: a user's, where one added the
+// use or a source of the pair.
+func (b ruledBy) said(label string) RowPart {
+	pair := b.rule.Pairs[b.pair]
+	out := pair.sourced
+	for _, u := range pair.UsedAs {
+		if u.Function == "" && labelMatches(u.Label, label) {
+			out = preferUser(out, pair.said[canonical(u)])
+		}
+	}
+	return out
 }
 
 // sinks are the uses of a row that a rule is about, by its label or by naming the function.
@@ -241,12 +268,12 @@ func (lw *lowering) sinks(row *Row) {
 			continue
 		}
 		for _, b := range lw.l.rulesOf(s.v.Label) {
-			uses = append(uses, ruledAt{b, s.v.At, s.part, when})
+			uses = append(uses, ruledAt{by: b, at: s.v.At, part: s.part, rule: b.said(s.v.Label), when: when})
 		}
 	}
 	for _, u := range lw.l.namedUses() {
 		if u.function == row.Name {
-			uses = append(uses, ruledAt{by: u.by, at: u.at, part: u.part})
+			uses = append(uses, u.ruled())
 		}
 	}
 	if row.Kind == RowType {
@@ -273,7 +300,7 @@ func (lw *lowering) namedSinks(file FileID) {
 	uses := map[string][]ruledAt{}
 	for _, u := range lw.l.namedUses() {
 		if !rows[u.function] {
-			uses[u.function] = append(uses[u.function], ruledAt{by: u.by, at: u.at, part: u.part})
+			uses[u.function] = append(uses[u.function], u.ruled())
 		}
 	}
 	for _, function := range slices.Sorted(maps.Keys(uses)) {
@@ -283,9 +310,6 @@ func (lw *lowering) namedSinks(file FileID) {
 			if home.Ref.File != file {
 				continue
 			}
-			if s.from.File.Bundled && !home.File.Bundled && s.Origin == "" {
-				s.Origin = model.OriginBuiltin // the set of a user's file would mark it as the user's
-			}
 			lw.rs.Sinks = append(lw.rs.Sinks, s.Sink)
 		}
 	}
@@ -293,7 +317,7 @@ func (lw *lowering) namedSinks(file FileID) {
 
 type madeSink struct {
 	model.Sink
-	from RowPart // whose provenance it has
+	from RowPart // whose rationale it has, and where its errors are
 }
 
 // sinksOf makes one sink for each rule that the uses of a function are of.
@@ -301,6 +325,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 	type ofRule struct {
 		at     map[sinkPlace]accepted // the sources at each place that a use is at
 		from   RowPart
+		rule   RowPart    // whose file the sink is of
 		when   conditions // of every use
 		refuse bool
 	}
@@ -322,9 +347,8 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 			x = &ofRule{at: map[sinkPlace]accepted{}, from: u.part, when: u.when}
 			byID[id] = x
 			ids = append(ids, id)
-		} else if x.from.File.Bundled && !u.part.File.Bundled {
-			x.from = u.part
 		}
+		x.from, x.rule = preferUser(x.from, u.part), preferUser(x.rule, u.rule)
 		if !reflect.DeepEqual(x.when, u.when) {
 			// the analysis reads the type condition of the sinks of one category at a call from one of them; a difference in
 			// any condition is refused, to keep one sink for each rule
@@ -362,6 +386,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 			continue
 		}
 		s.Provenance, s.Symbol, s.Category, s.Accepts = lw.origin(x.from), function, id, all.labels
+		s.Origin = lw.origin(x.rule).Origin
 		x.when.set(&s)
 		out = append(out, madeSink{s, x.from})
 	}
