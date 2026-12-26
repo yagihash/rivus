@@ -190,22 +190,17 @@ func TestReplacementPackNotesHeldFunc(t *testing.T) {
 	}
 }
 
-const dartTelePack = `ruleset: rivus/dart/tele-replace@1
-pack:
-  name: tele-replace
-  lang: dart
-  dependencies: [tele]
-body_replaced_packages:
-  - package: package:tele/...
-    reason: "the rows stand for tele"
-verified_versions:
-  - package: tele
-    versions: ">=1.0.0 <2.0.0"
-    checked_with: 1.2.0
-    checked: 2026-01-01
-propagators:
-  - symbol: package:tele/tele.dart::tag
-    flows: [{from: arg0, to: result}]
+const dartTelePack = `model: rivus/dart/tele-replace
+language: dart
+library: {module: tele}
+bodies:
+  default: replaced_by_rows
+  packages: ["package:tele"]
+  reason: the rows stand for tele
+checked: [{package: tele, versions: ">=1.0.0 <2.0.0", checked_with: 1.2.0, how: compared_with_bodies, "on": "2026-01-01"}]
+entries:
+  - function: "package:tele/tele.dart#tag"
+    moves: [{from: arg0, to: result}]
 `
 
 // Dart: the version is that of pubspec.lock, known before the extractor runs. In the range, the package is not read and a
