@@ -16,21 +16,21 @@ func (m *Model) by() string {
 	return ByUser
 }
 
-// wholeModule is the package of body_replaced_packages that names all of a module.
-func wholeModule(language, module string) string {
+// WholeModule is the package of body_replaced_packages that names all of a module.
+func WholeModule(language, module string) string {
 	if language == "go" {
 		return module + model.Subpackages
 	}
 	return module
 }
 
-// moduleOf is the module of the library that pkg, a package of body_replaced_packages, belongs to: the longest one, as
+// ModuleOf is the module of the library that pkg, a package of body_replaced_packages, belongs to: the longest one, as
 // one module can be under another. The standard library is not one path, so it takes every package.
-func (m *Model) moduleOf(pkg string) (string, bool) {
+func (m *Model) ModuleOf(pkg string) (string, bool) {
 	root := model.BodyReplaced{Package: pkg}.Root()
 	found, ok := "", false
 	for _, module := range m.Modules {
-		if module != "std" && !(model.BodyReplaced{Package: wholeModule(m.Language, module)}).Covers(root) {
+		if module != "std" && !(model.BodyReplaced{Package: WholeModule(m.Language, module)}).Covers(root) {
 			continue
 		}
 		if len(module) > len(found) {
@@ -44,14 +44,14 @@ func (m *Model) moduleOf(pkg string) (string, bool) {
 // belong to it, or all of it when a listed tree holds the module itself, as a module under another is.
 func (m *Model) replacedIn(module string) []string {
 	if len(m.Bodies.Packages) == 0 {
-		return []string{wholeModule(m.Language, module)}
+		return []string{WholeModule(m.Language, module)}
 	}
 	var out []string
 	for _, pkg := range m.Bodies.Packages {
-		if in, _ := m.moduleOf(pkg); in == module {
+		if in, _ := m.ModuleOf(pkg); in == module {
 			out = append(out, pkg)
 		} else if b := (model.BodyReplaced{Package: pkg}); b.Tree() && b.Covers(module) {
-			return []string{wholeModule(m.Language, module)}
+			return []string{WholeModule(m.Language, module)}
 		}
 	}
 	return out
@@ -73,7 +73,7 @@ func (r *reader) bodiesPackages(v *yaml.Node, byDefault string, m *Model) []stri
 		}
 		if err := model.CheckPackage(s); err != nil {
 			r.errorf(CodeValue, n, "write a package, or a package followed by /...", "%s", err)
-		} else if _, in := m.moduleOf(s); !in {
+		} else if _, in := m.ModuleOf(s); !in {
 			r.errorf(CodeValue, n, "name a package of `library`, or add its module there", "%q is not in the library of this file", s)
 		} else if slices.Contains(out, s) {
 			r.errorf(CodeValue, n, "write each name once", "%q is in `packages` twice", s)

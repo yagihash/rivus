@@ -18,8 +18,6 @@ import (
 
 // notYet is what of the embedded files is not converted yet, by key. Converting more lowers it, until it is empty.
 var notYet = counts{
-	"body_replaced_packages":                 18,
-	"pack.dependencies after the first":      43,
 	"sanitizers":                             12,
 	"self_first":                             5,
 	"unless_arg_entry":                       12,
@@ -281,6 +279,7 @@ func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 			p.Sinks[i].Provenance = model.Provenance{}
 		}
 		p.Sinks = joinedSinks(p.Sinks)
+		p.BodyReplaced = outermost(p.BodyReplaced)
 		p.VerifiedVersions = sorted(p.VerifiedVersions)
 		plain = append(plain, &p)
 	}
