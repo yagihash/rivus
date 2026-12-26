@@ -398,8 +398,8 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 	slices.SortStableFunc(out, func(a, b madeSink) int { return cmp.Compare(rank(a), rank(b)) })
 	for i, x := range out {
 		for _, o := range out[:i] {
-			if mayReadTheSame(o.Sink, x.Sink) && !slices.Equal(o.Accepts, x.Accepts) {
-				lw.no(x.from.Ref, "used_as", fmt.Sprintf("rules %q and %q take different sources at the same places of one function (or at a named argument, which may be any place), and the analysis cannot keep them apart yet", o.Category, x.Category))
+			if mayReadTheSame(o.Sink, x.Sink, o.from.File.Bundled && x.from.File.Bundled) && !slices.Equal(o.Accepts, x.Accepts) {
+				lw.no(x.from.Ref, "used_as", fmt.Sprintf("rules %q and %q take different sources at the same places of one function (or at a named argument of a user's row, which may be any place), and the analysis cannot keep them apart yet", o.Category, x.Category))
 				break
 			}
 		}

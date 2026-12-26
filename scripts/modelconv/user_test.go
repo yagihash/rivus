@@ -66,11 +66,6 @@ func (b bench) convert(t *testing.T, path, data string) userConversion {
 	return u
 }
 
-// refusedBesideOwnLabel are the bundled files that cannot be read beside a source label of a user's own: their rules
-// xss and open_redirect are at one place, and only the second one takes that label.
-// TestOwnSourceLabelStopsBundledFiles says that they are these.
-var refusedBesideOwnLabel = []string{"dart-dart_frog.yaml", "dart-shelf.yaml"}
-
 // read is what rivus reads of the bundled model files and the files of a user.
 func (b bench) read(t *testing.T, u userConversion) []*model.RuleSet {
 	t.Helper()
@@ -78,17 +73,11 @@ func (b bench) read(t *testing.T, u userConversion) []*model.RuleSet {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, dump(u))
 	}
-	var o modelfile.Options
-	if len(u.renamed) > 0 {
-		for _, name := range refusedBesideOwnLabel {
-			o.Excluded = append(o.Excluded, modelfile.FileID{Name: name, Bundled: true})
-		}
-	}
-	layered, err := set.Layer(o)
+	layered, err := set.Layer(modelfile.Options{})
 	if err != nil {
 		t.Fatalf("%v\n%s", err, dump(u))
 	}
-	ids := slices.DeleteFunc(slices.Clone(b.bundleID), func(id modelfile.FileID) bool { return slices.Contains(o.Excluded, id) })
+	ids := slices.Clone(b.bundleID)
 	for _, f := range u.files {
 		ids = append(ids, modelfile.FileID{Name: f.Name})
 	}
@@ -116,14 +105,11 @@ func dump(u userConversion) string {
 // conversions.
 func (b bench) same(t *testing.T, path string, u userConversion) {
 	t.Helper()
-	old := slices.DeleteFunc(slices.Clone(b.old), func(rs *model.RuleSet) bool {
-		return len(u.renamed) > 0 && slices.Contains(refusedBesideOwnLabel, strings.TrimPrefix(rs.Origin, "builtin:"))
-	})
 	// A model file of Rust counts self as arg0 in every row. A rule file without self_first means the same by a
 	// position, but on a call through a trait, and the names do not tell a method of a trait from one of a type.
 	kept := *u.kept
 	kept.SelfFirst = languageOf(u.kept) == model.LangRust
-	want := merged(t, takingOwn(append(old, &kept), u))
+	want := merged(t, takingOwn(append(slices.Clone(b.old), &kept), u))
 	read := b.read(t, u)
 	got := merged(t, read)
 	// which functions count self as arg0, on the map and on each row: a model file of Rust says it of every row, and the
@@ -289,37 +275,6 @@ func TestUserFilesMeanTheSame(t *testing.T) {
 	t.Logf("files: %d, converted whole: %d (%d lines, %d after), rows by hand: %d", files, whole, oldLines, newLines, rows)
 	if files < 150 || whole < 100 {
 		t.Errorf("%d rule files, %d of them converted whole: the files were not found, or the conversion lost them", files, whole)
-	}
-}
-
-// The exception that read makes is still needed, and is all of it.
-func TestOwnSourceLabelStopsBundledFiles(t *testing.T) {
-	b := newBench(t)
-	u := b.convert(t, "made.yaml", `
-ruleset: t
-sources:
-  - {kind: call_result, symbol: example.com/a.Load, labels: [stored]}
-`)
-	set, err := modelfile.Load(append(slices.Clone(b.files), u.files...))
-	if err != nil {
-		t.Fatal(err)
-	}
-	layered, err := set.Layer(modelfile.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	for _, id := range b.bundleID {
-		if _, err := layered.RuleSet(id); err != nil {
-			if !strings.Contains(err.Error(), "take different sources at the same places") {
-				t.Fatal(err)
-			}
-			got = append(got, id.Name)
-		}
-	}
-	slices.Sort(got)
-	if !slices.Equal(got, refusedBesideOwnLabel) {
-		t.Errorf("got %q, want %q", got, refusedBesideOwnLabel)
 	}
 }
 
