@@ -243,16 +243,8 @@ func listedRules(un []report.UnmatchedRule) string {
 	return strings.Join(parts, "; ")
 }
 
-// userRuleSet: the rule set is a file that the user gave with -rules, or one that the project brings. The built-in sets and the
-// sets that rivus makes from flags are not.
-func (c *common) userRuleSet(rs *model.RuleSet) bool {
-	if rs.Project {
-		return true
-	}
-	for _, p := range c.rules {
-		if rs.Origin == p {
-			return true
-		}
-	}
-	return false
+// userRuleSet: the rule set is a file that the user gave with -rules, or one that the project brings. The built-in sets, the
+// packs and the sets that rivus makes from flags or a query are not.
+func userRuleSet(rs *model.RuleSet) bool {
+	return rs.From == model.FromUser || rs.From == model.FromProject
 }

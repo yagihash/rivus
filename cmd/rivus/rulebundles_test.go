@@ -49,15 +49,15 @@ propagators:
 
 // stagedRules adds the rule sets of one run in the stages a run has: the base before the code is read (with the sets that
 // flags make), the replacement pack during the read, the other packs after it.
-func stagedRules(t *testing.T, c *common) (*model.Rules, []ruleSource) {
+func stagedRules(t *testing.T, c *common) (*model.Rules, []model.SetFrom) {
 	t.Helper()
-	dep := &model.RuleSet{Origin: flagDepDepth, DefaultOrigin: model.OriginHuman,
+	dep := &model.RuleSet{Origin: flagDepDepth, From: model.FromDepDepth, DefaultOrigin: model.OriginHuman,
 		BodyReplaced: []model.BodyReplaced{{Package: "example.com/deep", Reason: "r"}}}
 	o := &analyzeOpts{common: *c}
 	if err := o.startReplacing(); err != nil {
 		t.Fatal(err)
 	}
-	rules, err := o.loadRulesBeforeRead(newRuleBundle(fromFlag, dep))
+	rules, err := o.loadRulesBeforeRead(dep)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,13 +85,10 @@ func stagedRules(t *testing.T, c *common) (*model.Rules, []ruleSource) {
 	if err := o.addPackSets(rules, o.notAdded(after)); err != nil {
 		t.Fatal(err)
 	}
-	var sources []ruleSource
-	for _, b := range o.bundles.all {
-		if b.name != b.set.Origin {
-			t.Errorf("bundle %q has the name %q", b.set.Origin, b.name)
-		}
-		if b.source != fromBuiltin {
-			sources = append(sources, b.source)
+	var sources []model.SetFrom
+	for _, set := range o.bundles.all {
+		if set.From != model.FromBuiltin {
+			sources = append(sources, set.From)
 		}
 	}
 	*c = o.common
@@ -115,7 +112,7 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 			c := common{dir: dir, rules: multiFlag{user}, bodyReplaced: multiFlag{"example.com/flagged"}}
 			set(&c)
 			got, sources := stagedRules(t, &c)
-			if want := []ruleSource{fromProject, fromUser, fromFlag, fromFlag, fromPack, fromPack}; !slices.Equal(sources, want) {
+			if want := []model.SetFrom{model.FromProject, model.FromUser, model.FromDepDepth, model.FromBodyReplaced, model.FromPack, model.FromPack}; !slices.Equal(sources, want) {
 				t.Errorf("sources of the bundles = %v, want %v", sources, want)
 			}
 
@@ -140,13 +137,26 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			all = append(all, &model.RuleSet{Origin: flagDepDepth, DefaultOrigin: model.OriginHuman,
+			all = append(all, &model.RuleSet{Origin: flagDepDepth, From: model.FromDepDepth, DefaultOrigin: model.OriginHuman,
 				BodyReplaced: []model.BodyReplaced{{Package: "example.com/deep", Reason: "r"}}}, flagged)
 			shipped, err := loadShippedPacks()
 			if err != nil {
 				t.Fatal(err)
 			}
 			all = append(all, shipped[0].RuleSet, shipped[1].RuleSet)
+			for _, rs := range all {
+				switch {
+				case rs.From != 0:
+				case rs.Pack != nil:
+					rs.From = model.FromPack
+				case rs.Project:
+					rs.From = model.FromProject
+				case rs.Origin == user:
+					rs.From = model.FromUser
+				default:
+					rs.From = model.FromBuiltin
+				}
+			}
 			var want *model.Rules
 			if c.deterministic {
 				want = model.WithoutOrigin(model.OriginLLM, all...)

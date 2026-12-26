@@ -7,40 +7,20 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// ruleSource says where a rule set that a run uses came from.
-type ruleSource int
-
-const (
-	fromBuiltin ruleSource = iota + 1 // shipped with rivus, always read
-	fromPack                          // a pack
-	fromUser                          // a file of -rules
-	fromProject                       // a file of <dir>/.rivus/rules
-	fromFlag                          // made by a flag (-body-replaced, -dep-depth)
-	fromQuery                         // made by a one-sided query
-)
-
-// ruleBundle is one rule set that a run uses, where it came from, and the name it is shown by.
-type ruleBundle struct {
-	set    *model.RuleSet
-	source ruleSource
-	name   string
-}
-
-func newRuleBundle(source ruleSource, set *model.RuleSet) ruleBundle {
-	return ruleBundle{set: set, source: source, name: set.Origin}
-}
-
 // ruleBundles are all the rule sets that one run uses, in the order they were added, which is the order they are indexed in.
+// Each says where it came from (RuleSet.From).
 // The rules are made of all of them by rebuildRules alone: nothing is added to rules that exist.
 type ruleBundles struct {
-	all []ruleBundle
+	all []*model.RuleSet
 	// warned are the warnings that an earlier build has printed.
 	warned map[string]bool
 }
 
-func (b *ruleBundles) add(source ruleSource, sets ...*model.RuleSet) {
+// add adds rule sets that were read or loaded, and says on them where they came from.
+func (b *ruleBundles) add(from model.SetFrom, sets ...*model.RuleSet) {
 	for _, set := range sets {
-		b.all = append(b.all, newRuleBundle(source, set))
+		set.From = from
+		b.all = append(b.all, set)
 	}
 }
 
@@ -48,10 +28,7 @@ func (b *ruleBundles) add(source ruleSource, sets ...*model.RuleSet) {
 // value of it, as the loader does) reads the new index; a map or a slice taken out of rules before is of the old one. What was
 // done to rules since the last build (Expand, Canonicalize, DropMismatched and the like, a change of the maps) is gone.
 func (c *common) rebuildRules(rules *model.Rules) error {
-	sets := make([]*model.RuleSet, len(c.bundles.all))
-	for i, b := range c.bundles.all {
-		sets[i] = b.set
-	}
+	sets := c.bundles.all
 	var built *model.Rules
 	if c.deterministic {
 		built = model.WithoutOrigin(model.OriginLLM, sets...)

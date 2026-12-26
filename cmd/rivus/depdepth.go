@@ -43,7 +43,7 @@ func (o *analyzeOpts) depDepthSet(patterns []string) (*model.RuleSet, error) {
 	if err != nil {
 		return nil, fmt.Errorf("-dep-depth: %w", err)
 	}
-	rs := &model.RuleSet{Origin: flagDepDepth, DefaultOrigin: model.OriginHuman}
+	rs := &model.RuleSet{Origin: flagDepDepth, From: model.FromDepDepth, DefaultOrigin: model.OriginHuman}
 	reason := fmt.Sprintf("%d or more imports away from the project (-dep-depth %d): the model is taken to stand for the body; nothing was checked", c.depLimit, c.depLimit)
 	for _, p := range pkgs {
 		if err := model.CheckPackage(p); err != nil {
@@ -54,7 +54,7 @@ func (o *analyzeOpts) depDepthSet(patterns []string) (*model.RuleSet, error) {
 	return rs, nil
 }
 
-// flagDepDepth is the origin of the declarations that -dep-depth makes.
+// flagDepDepth is the name of the declarations that -dep-depth makes.
 const flagDepDepth = "-dep-depth"
 
 func hasGoLang(langs []string) bool {

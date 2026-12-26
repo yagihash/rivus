@@ -127,6 +127,8 @@ type RuleSet struct {
 
 	// Origin is where the rule set came from (file name or "builtin:...").
 	Origin string `yaml:"-"`
+	// From is the kind of the place the set came from.
+	From SetFrom `yaml:"-"`
 	// builtin says that ParseBuiltin read the set. Origin is only the name that is shown.
 	builtin bool
 	// Project is true for a rule file that was found in the directory under analysis
