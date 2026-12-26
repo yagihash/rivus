@@ -1,86 +1,97 @@
 # The rows of go-otel-contrib-replace.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
-(*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Labeler).Add | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Labeler).Get | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Transport).RoundTrip | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.HTML | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.Middleware | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithFilter | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinFilter | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinMetricAttributeFn | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMeterProvider | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMetricAttributeFn | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithPropagators | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanNameFormatter | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanStartOptions | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithTracerProvider | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Extract | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Inject | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewClientHandler | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewServerHandler | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamClientInterceptor | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamServerInterceptor | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryClientInterceptor | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryServerInterceptor | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Version | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithFilter | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithInterceptorFilter | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMessageEvents | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMeterProvider | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributes | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributesFn | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithNonErrorCodes | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPropagators | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpoint | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpointFn | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanAttributes | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanKind | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanOptions | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithTracerProvider | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.All | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Any | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.FullMethodName | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.HealthCheck | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodName | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodPrefix | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.None | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Not | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServiceName | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServicePrefix | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ClientLabelerFromContext | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithClientLabeler | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithLabeler | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithStartTime | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.LabelerFromContext | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewHandler | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewMiddleware | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewTransport | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.RouteMiddleware | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.StartTimeFromContext | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Version | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithClientTrace | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithFilter | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMessageEvents | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMeterProvider | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMetricAttributesFn | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPropagators | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpoint | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpointFn | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithRouteTag | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithRouteTracking | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithServerName | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanNameFormatter | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanOptions | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithTracerProvider | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.All | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Any | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Header | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.HeaderContains | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Hostname | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Method | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Methods | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.None | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Not | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Path | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.PathPrefix | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Query | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.QueryContains | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
+(*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Labeler).Add | dependency | OpenTelemetry is not in the zoo; run on stubs by cmd/rivus/packs_otel_test.go
+(*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Labeler).Get | dependency | OpenTelemetry is not in the zoo; run on stubs by cmd/rivus/packs_otel_test.go
+(*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Transport).RoundTrip | dependency | OpenTelemetry is not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_rows_test.go
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.HTML | dependency | OpenTelemetry is not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_rows_test.go
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.Middleware | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithFilter | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinFilter | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinMetricAttributeFn | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMeterProvider | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMetricAttributeFn | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithPropagators | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanNameFormatter | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanStartOptions | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithTracerProvider | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Extract | dependency | OpenTelemetry is not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_rows_test.go
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Inject | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewClientHandler | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewServerHandler | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamClientInterceptor | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamServerInterceptor | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryClientInterceptor | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryServerInterceptor | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Version | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithFilter | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithInterceptorFilter | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMessageEvents | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMeterProvider | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributes | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributesFn | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithNonErrorCodes | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPropagators | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpoint | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpointFn | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanAttributes | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanKind | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanOptions | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithTracerProvider | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.All | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Any | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.FullMethodName | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.HealthCheck | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodName | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodPrefix | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.None | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Not | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServiceName | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServicePrefix | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ClientLabelerFromContext | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithClientLabeler | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithLabeler | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithStartTime | dependency | OpenTelemetry is not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_rows_test.go
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.LabelerFromContext | dependency | OpenTelemetry is not in the zoo; run on stubs by cmd/rivus/packs_otel_test.go
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewHandler | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewMiddleware | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewTransport | dependency | OpenTelemetry is not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_rows_test.go
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.RouteMiddleware | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.StartTimeFromContext | dependency | OpenTelemetry is not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_rows_test.go
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Version | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithClientTrace | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithFilter | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMessageEvents | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMeterProvider | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMetricAttributesFn | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPropagators | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpoint | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpointFn | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithRouteTag | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithRouteTracking | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithServerName | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanNameFormatter | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanOptions | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithTracerProvider | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.All | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Any | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Header | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.HeaderContains | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Hostname | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Method | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Methods | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.None | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Not | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Path | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.PathPrefix | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Query | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.QueryContains | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.SemVersion | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.All | dependency | OpenTelemetry is not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_rows_test.go
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.Any | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.None | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.Not | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.FullMethodName | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.HealthCheck | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.MethodName | dependency | OpenTelemetry is not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_rows_test.go
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.MethodPrefix | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.ServiceName | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.ServicePrefix | dependency | OpenTelemetry is not in the zoo; checked against the bodies, no case runs it
