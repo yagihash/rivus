@@ -129,58 +129,6 @@ func push(row map[string]any, key string, v any) {
 	row[key] = append(list, v)
 }
 
-func (c *converter) source(s model.Source) {
-	var known []string
-	switch s.Kind {
-	case model.KindCallResult:
-		known = []string{"symbol", "out"}
-	case model.KindCallbackParam:
-		known = []string{"symbol", "operand", "from", "to"}
-	case model.KindParamType:
-		known = []string{"type"}
-	default:
-		c.left["kind: "+s.Kind]++
-		return
-	}
-	said, unknown := provenance(s.Provenance)
-	unknown = append(unknown, setKeys(s, append(known, "kind", "labels")...)...)
-	if s.Kind == model.KindCallbackParam && (s.From == nil) != (s.To == nil) || s.From != nil && s.To != nil && *s.From != *s.To {
-		unknown = append(unknown, "from and to that differ")
-	}
-	for _, l := range s.Labels {
-		if labelNames[l] == "" {
-			unknown = append(unknown, "label "+l)
-		}
-	}
-	if len(unknown) > 0 {
-		for _, k := range unknown {
-			c.left[k]++
-		}
-		return
-	}
-	c.done.Sources = append(c.done.Sources, s)
-	for _, l := range s.Labels {
-		use := func(at string) map[string]any { return map[string]any{"label": labelNames[l], "at": at} }
-		switch {
-		case s.Kind == model.KindParamType:
-			push(c.row("type", s.Type, said), "value_from", map[string]any{"label": labelNames[l], "as": "parameter"})
-		case s.Kind == model.KindCallbackParam:
-			at := "args"
-			if s.From != nil {
-				at = fmt.Sprintf("arg%d", *s.From)
-			}
-			push(c.row("function", s.Symbol, said), "callbacks",
-				map[string]any{"function_at": fmt.Sprintf("arg%d", *s.Operand), "value_from": []any{use(at)}})
-		case len(s.Out) == 0:
-			push(c.row("function", s.Symbol, said), "value_from", use("result"))
-		default:
-			for _, i := range s.Out {
-				push(c.row("function", s.Symbol, said), "value_from", use(fmt.Sprintf("arg%d", i)))
-			}
-		}
-	}
-}
-
 // file says what is about the file: the library that loads it, the bodies that it replaces and what it was compared with.
 func (c *converter) file(doc map[string]any) {
 	module, how := "", "snippets"

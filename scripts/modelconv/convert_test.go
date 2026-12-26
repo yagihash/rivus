@@ -19,14 +19,9 @@ import (
 // notYet is what of the embedded files is not converted yet, by key. Converting more lowers it, until it is empty.
 var notYet = counts{
 	"body_replaced_packages":                 18,
-	"from and to that differ":                9,
-	"kind: field":                            39,
-	"kind: param":                            2,
 	"pack.dependencies after the first":      43,
 	"sanitizers":                             12,
 	"self_first":                             5,
-	"siblings":                               1,
-	"siblings_func":                          1,
 	"unless_arg_entry":                       12,
 	"unless_arg_value":                       2,
 	"unless_header_set":                      7,
@@ -142,8 +137,15 @@ func provenances(sets []*model.RuleSet) map[string][]model.Provenance {
 	for _, rs := range sets {
 		for _, s := range rs.Sources {
 			name := "function " + s.Symbol
-			if s.Symbol == "" {
+			switch {
+			case s.Type != "":
 				name = "type " + s.Type
+			case s.Extends != "":
+				name = "type " + s.Extends
+			case s.Field != "":
+				name = "field " + s.Field
+			case s.Marker != "":
+				name = "marker " + s.Marker
 			}
 			out[name] = append(out[name], s.Provenance)
 		}
@@ -265,12 +267,7 @@ func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 	for _, rs := range sets {
 		p := *rs
 		p.DefaultOrigin = ""
-		p.Sources = slices.Clone(p.Sources)
-		for i := range p.Sources {
-			p.Sources[i].Provenance = model.Provenance{}
-			p.Sources[i].BySpecificity = false
-			p.Sources[i].Labels = slices.Sorted(slices.Values(p.Sources[i].Labels))
-		}
+		p.Sources = nil // sourceAtoms compares them
 		p.Propagators = slices.Clone(p.Propagators)
 		for i := range p.Propagators {
 			p.Propagators[i].Provenance = model.Provenance{}
@@ -284,7 +281,7 @@ func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 			p.Sinks[i].Provenance = model.Provenance{}
 		}
 		p.Sinks = joinedSinks(p.Sinks)
-		p.Sources, p.VerifiedVersions = sorted(p.Sources), sorted(p.VerifiedVersions)
+		p.VerifiedVersions = sorted(p.VerifiedVersions)
 		plain = append(plain, &p)
 	}
 	r := model.Merge(plain...)
@@ -300,6 +297,7 @@ func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 	if err := json.Unmarshal(data, &out); err != nil {
 		t.Fatal(err)
 	}
+	out["sources"] = sourceAtoms(t, sets)
 	return out
 }
 

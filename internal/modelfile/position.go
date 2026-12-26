@@ -7,7 +7,8 @@ import (
 )
 
 // Position is a place of a call or of a callback, as a file writes it: `recv`, `argN`, `args`, `result`, `resultN`,
-// `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`). A field whose
+// `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`), or
+// `argN...` (the argument N and every one after it), which takes no steps. A field whose
 // name is one that the grammar reads otherwise (QuotedOnly) is written quoted: `arg0."value"`. There is one
 // grammar for every section; which shapes a section takes is what slot says.
 // The arguments of a model file of Rust count `self` as `arg0`, and `recv` is read there as another name of `arg0`,
@@ -18,7 +19,7 @@ import (
 type Position struct {
 	Text  string // as written, but a leading `recv` that was read as arg0 (receiverAsArg0) is arg0 here
 	Base  Base
-	Index int      // of argN, resultN and varargN; -1 for the others
+	Index int      // of argN, argN..., resultN and varargN; -1 for the others
 	Name  string   // of named.x
 	Steps []string // quotes are kept only on a field that needs them (QuotedOnly)
 }
@@ -35,6 +36,7 @@ const (
 	BaseResults
 	BaseNamed
 	BaseVarargs
+	BaseArgsFrom // argN...
 )
 
 // slot is where a position is written.
@@ -80,6 +82,10 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 			return p, CodePositionUnimplemented, "what a callback returns (`argN.return`) cannot be named as a position yet"
 		}
 	}
+	// only the lowering of callbacks reads a range of arguments: anywhere else it would be read as something else
+	if p.Base == BaseArgsFrom && at != slotCallbackArg {
+		return p, CodePosition, "a range of arguments (`argN...`) is read only in callbacks[].value_from[].at"
+	}
 	if p.Base == BaseNamed && at != slotUseAt && at != slotConditionOn {
 		return p, CodePositionUnimplemented, "a named argument (`named.x`) can only be named by used_as and by a condition for now"
 	}
@@ -104,8 +110,8 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 		if fields {
 			return p, CodePositionUnimplemented, "selecting a field here (`argN.Field`) is not implemented yet"
 		}
-		if at == slotCallbackArg && p.Base != BaseArg && p.Base != BaseArgs {
-			return bad("a value that a callback receives is at argN or args of the callback")
+		if at == slotCallbackArg && p.Base != BaseArg && p.Base != BaseArgs && p.Base != BaseArgsFrom {
+			return bad("a value that a callback receives is at argN, argN... or args of the callback")
 		}
 		if at == slotSourceAt && len(p.Steps) > 0 {
 			return bad("a source is at a whole position, without steps")
@@ -242,6 +248,10 @@ func splitPosition(s string) (Position, bool) {
 			return p, false
 		}
 		p.Index = n
+	}
+	if rest == "..." && p.Base == BaseArg {
+		p.Base = BaseArgsFrom
+		return p, true
 	}
 	for rest != "" {
 		var n int

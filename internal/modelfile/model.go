@@ -478,7 +478,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		}
 		out = row
 	case "marker":
-		if language != "go" {
+		if !HasMarkers(language) {
 			// The expansion finds nothing by a marker in the other languages, and says nothing of it.
 			r.errorf(CodeValue, nn, "write `type:` with `as: subtype_parameter`", "`marker` is only for Go")
 		}
@@ -651,6 +651,9 @@ func parameterKeys(u SourceUse) (code Code, fix, what string) {
 	}
 	return "", "", ""
 }
+
+// HasMarkers reports whether a model file of the language can have a `marker` row.
+func HasMarkers(language string) bool { return language == "go" }
 
 // writtenAtRecv reports whether `at` is written as the receiver: in a model file of Rust it is read as arg0.
 func writtenAtRecv(at *yaml.Node) bool { return at != nil && receiverAsArg0(at.Value) != at.Value }
