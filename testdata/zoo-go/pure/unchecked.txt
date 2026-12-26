@@ -181,6 +181,19 @@
 (*github.com/getsentry/sentry-go/slog.SentryHandler).Handle  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/zap.SentryCore).Enabled  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/zap.SentryCore).Write  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*go.opentelemetry.io/otel/sdk/metric.ManualReader).MarshalLog  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/metric.ManualReader).Shutdown  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).MarshalJSON  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/resource.Resource).Equal  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/resource.Resource).Len  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace.TracerProvider).UnregisterSpanProcessor  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).Reset  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).Shutdown  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.NoopExporter).ExportSpans  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.NoopExporter).Shutdown  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).ForceFlush  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Reset  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Shutdown  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
 (*go.opentelemetry.io/otel/trace.EventConfig).StackTrace  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 (*go.opentelemetry.io/otel/trace.SpanConfig).NewRoot  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 (*go.opentelemetry.io/otel/trace.SpanConfig).SpanKind  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
@@ -368,6 +381,15 @@
 (go.opentelemetry.io/otel/metric/noop.Int64Counter).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
 (go.opentelemetry.io/otel/metric/noop.Int64Gauge).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
 (go.opentelemetry.io/otel/metric/noop.Int64Gauge).Record  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/sdk/metric.Instrument).IsEmpty  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric.InstrumentKind).String  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Float64  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Int64  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Type  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).MarshalText  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).Value  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/metricdata.Temporality).MarshalText  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/metricdata.Temporality).String  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
 (go.opentelemetry.io/otel/trace.SpanID).MarshalJSON  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 (go.opentelemetry.io/otel/trace.TraceFlags).IsRandom  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 (go.opentelemetry.io/otel/trace.TraceFlags).MarshalJSON  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
@@ -638,6 +660,30 @@ go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filt
 go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.Not  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
 go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.ServiceName  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
 go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.ServicePrefix  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/otel/sdk.Version  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.CumulativeTemporalitySelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.DefaultAggregationSelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.DefaultExemplarReservoirProviderSelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.DefaultTemporalitySelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.DeltaTemporalitySelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.LowMemoryTemporalitySelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithAggregationSelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithCardinalityLimit  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithCardinalityLimitSelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithExemplarFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithMaxExportBatchSize  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithTemporalitySelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.AlwaysOffFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.AlwaysOnFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.FixedSizeReservoirProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.HistogramReservoirProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.NewFixedSizeReservoir  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.NewHistogramReservoir  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.NewValue  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.TraceBasedFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/metricdata.NewExtrema  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.IgnoreExemplars  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.IgnoreTimestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
 go.opentelemetry.io/otel/trace.NewNoopTracerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 go.opentelemetry.io/otel/trace.ValidateSpanKind  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 go.opentelemetry.io/otel/trace/noop.NewTracerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
@@ -1315,9 +1361,7 @@ go.opentelemetry.io/otel/sdk/log.WithExportTimeout  # OpenTelemetry: not in the 
 go.opentelemetry.io/otel/sdk/log.WithMaxQueueSize  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/log.WithProcessor  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/log.WithResource  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/otel/sdk/metric.NewManualReader  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/metric.NewMeterProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/otel/sdk/metric.NewPeriodicReader  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/metric.NewView  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/metric.WithInterval  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/metric.WithReader  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go

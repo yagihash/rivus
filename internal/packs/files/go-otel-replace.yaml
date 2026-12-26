@@ -6,6 +6,8 @@
 # last patch of every minor version from v1.0 the types of every function that has a row are the same. log and sdk/log had
 # value types of their own before v0.21; those have rows as well. The exporter of prometheus is covered from v0.33.0 (before
 # that it had another API).
+# sdk and sdk/metric: the rows that have flows, calls or numbers for the readers, the exemplars, metricdata, resource and
+# tracetest were read from the bodies of v1.48.0, those of resource and tracetest with v1.0.0 and of the readers with v0.41.0 too.
 # Every exported function and method of the root package, attribute, baggage, codes, propagation, trace and trace/noop has a
 # row, compared with the bodies of v1.48.0 with scripts/probe (the older versions were not read for all of them); where a row
 # and the probe differ, the reason is beside the row.
@@ -97,11 +99,11 @@ verified_versions:
   - package: go.opentelemetry.io/otel/sdk
     versions: ">=1.0.0 <1.49.0"
     checked_with: v1.48.0
-    checked: 2026-12-23
+    checked: 2026-12-26
   - package: go.opentelemetry.io/otel/sdk/metric
     versions: ">=0.41.0 <1.49.0"
     checked_with: v1.48.0
-    checked: 2026-12-23
+    checked: 2026-12-26
   - package: go.opentelemetry.io/otel/log
     versions: ">=0.3.0 <1.49.0"
     checked_with: v1.48.0
@@ -1722,6 +1724,7 @@ propagators:
     pure: true
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
+  # The provider keeps the processor and has no method that gives it back.
   - symbol: (*go.opentelemetry.io/otel/sdk/trace.TracerProvider).RegisterSpanProcessor
     pure: true
     origin: human
@@ -1742,18 +1745,20 @@ propagators:
     pure: true
     origin: human
     rationale: "the errors of the exporters"
+  # The provider gives back nothing of its options: NewMeterProvider, WithReader, WithResource and WithView are pure. The errors of
+  # Shutdown and ForceFlush of the providers are those of the exporters and processors that the set-up made, and are not carried.
   - symbol: go.opentelemetry.io/otel/sdk/metric.NewMeterProvider
     pure: true
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: go.opentelemetry.io/otel/sdk/metric.NewPeriodicReader
-    pure: true
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the reader holds the exporter (arg0) and what the options (arg1) hold, which its methods give back"
   - symbol: go.opentelemetry.io/otel/sdk/metric.NewManualReader
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "the reader holds the producers of the options (arg0), whose metrics and error Collect gives back"
   - symbol: go.opentelemetry.io/otel/sdk/metric.WithReader
     pure: true
     origin: human
@@ -1766,18 +1771,21 @@ propagators:
     pure: true
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
+  # The View that NewView returns is for the SDK to call; a program that calls it itself gets nothing from this row.
   - symbol: go.opentelemetry.io/otel/sdk/metric.NewView
     pure: true
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: go.opentelemetry.io/otel/sdk/metric.WithInterval
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the duration (arg0), which MarshalLog of the reader gives back"
   - symbol: go.opentelemetry.io/otel/sdk/metric.WithTimeout
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "configuration of the SDK: holds nothing that the program reads back"
+    rationale: "an option that holds the duration (arg0), which MarshalLog of the reader gives back"
   - symbol: (*go.opentelemetry.io/otel/sdk/metric.MeterProvider).Meter
     pure: true
     origin: human
@@ -1858,6 +1866,325 @@ propagators:
     pure: true
     origin: human
     rationale: "attributes of the process, for the set-up of the SDK"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric.ManualReader).Collect
+    flows: [{from: recv, to: arg1}, {from: recv, to: result0}]
+    origin: human
+    rationale: "rm (arg1) gets the metrics of the external producers that the reader (recv) holds; the error of a producer is returned"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric.ManualReader).MarshalLog
+    pure: true
+    origin: human
+    rationale: "the name of the type and two bools"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric.ManualReader).Shutdown
+    pure: true
+    origin: human
+    rationale: "ErrReaderShutdown or nil"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).Collect
+    flows: [{from: recv, to: arg1}, {from: recv, to: result0}]
+    origin: human
+    rationale: "rm (arg1) gets the metrics of the external producers that the reader (recv) holds; the error of a producer is returned"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).ForceFlush
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the error of the exporter that the reader (recv) holds"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).MarshalLog
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the exporter, the interval and the timeout that the reader (recv) holds"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).Shutdown
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the errors of the exporter and of the producers that the reader (recv) holds"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric/exemplar.FixedSizeReservoir).Collect
+    flows: [{from: recv, to: arg0}]
+    origin: human
+    rationale: "the measurements that the reservoir (recv) holds are written to dest (arg0)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric/exemplar.FixedSizeReservoir).Offer
+    flows: [{from: arg0, to: recv}, {from: arg1, to: recv}, {from: arg2, to: recv}, {from: arg3, to: recv}]
+    origin: human
+    rationale: "the reservoir (recv) keeps the ids of the span of ctx (arg0), the time (arg1), the value (arg2) and the attributes (arg3)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric/exemplar.HistogramReservoir).Collect
+    flows: [{from: recv, to: arg0}]
+    origin: human
+    rationale: "the measurements that the reservoir (recv) holds are written to dest (arg0)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric/exemplar.HistogramReservoir).Offer
+    flows: [{from: arg0, to: recv}, {from: arg1, to: recv}, {from: arg2, to: recv}, {from: arg3, to: recv}]
+    origin: human
+    rationale: "the reservoir (recv) keeps the ids of the span of ctx (arg0), the time (arg1), the value (arg2) and the attributes (arg3)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).MarshalJSON
+    pure: true
+    numeric_flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the number that the extrema (recv) holds, or its text"
+  - symbol: (*go.opentelemetry.io/otel/sdk/resource.Resource).Attributes
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes of the resource (recv)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/resource.Resource).Encoded
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
+    origin: human
+    rationale: "what the encoder (arg0) makes of the attributes of the resource (recv)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/resource.Resource).Equal
+    pure: true
+    origin: human
+    rationale: "a comparison"
+  - symbol: (*go.opentelemetry.io/otel/sdk/resource.Resource).Equivalent
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a Distinct of the attributes (recv): a hash in v1.48.0, which older versions make of the attributes themselves"
+  - symbol: (*go.opentelemetry.io/otel/sdk/resource.Resource).Iter
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes of the resource (recv)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/resource.Resource).Len
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number of attributes of the resource (recv)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/resource.Resource).MarshalJSON
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the attributes of the resource (recv) written out; the error of encoding/json holds no string of them"
+  - symbol: (*go.opentelemetry.io/otel/sdk/resource.Resource).MarshalLog
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes and the schema URL of the resource (recv)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/resource.Resource).SchemaURL
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the schema URL of the resource (recv)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/resource.Resource).Set
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes of the resource (recv)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/resource.Resource).String
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the attributes of the resource (recv)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace.TracerProvider).UnregisterSpanProcessor
+    pure: true
+    origin: human
+    rationale: "nothing is returned: the error of the processor goes to the error handler of otel"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).ExportSpans
+    flows: [{from: arg1, to: recv}]
+    origin: human
+    rationale: "the exporter (recv) keeps a copy of the spans (arg1)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).GetSpans
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the spans that the exporter (recv) holds"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).Reset
+    pure: true
+    origin: human
+    rationale: "drops the spans held"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).Shutdown
+    pure: true
+    origin: human
+    rationale: "drops the spans held and returns nil"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.NoopExporter).ExportSpans
+    pure: true
+    origin: human
+    rationale: "the body returns nil, whatever it is given"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.NoopExporter).Shutdown
+    pure: true
+    origin: human
+    rationale: "the body returns nil, whatever it is given"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Ended
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the spans that the recorder (recv) holds"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).ForceFlush
+    pure: true
+    origin: human
+    rationale: "the body returns nil, whatever it is given"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).OnEnd
+    flows: [{from: arg0, to: recv}]
+    origin: human
+    rationale: "the recorder (recv) keeps the span (arg0)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).OnStart
+    flows: [{from: arg1, to: recv}]
+    origin: human
+    rationale: "the recorder (recv) keeps the span (arg1)"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Reset
+    pure: true
+    origin: human
+    rationale: "drops the spans held"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Shutdown
+    pure: true
+    origin: human
+    rationale: "the body returns nil, whatever it is given"
+  - symbol: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Started
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the spans that the recorder (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/sdk/metric.Instrument).IsEmpty
+    pure: true
+    origin: human
+    rationale: "a comparison"
+  - symbol: (go.opentelemetry.io/otel/sdk/metric.InstrumentKind).String
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the name of the kind, or the number (recv) written out when it has none"
+  - symbol: (go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Float64
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number that the value (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Int64
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the number that the value (recv) holds"
+  - symbol: (go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Type
+    pure: true
+    origin: human
+    rationale: "which of int64 and float64 NewValue was given, not the number"
+  - symbol: (go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).MarshalText
+    pure: true
+    numeric_flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the number that the extrema (recv) holds, or its text"
+  - symbol: (go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).Value
+    pure: true
+    numeric_flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the number that the extrema (recv) holds; the bool says that it has one"
+  - symbol: (go.opentelemetry.io/otel/sdk/metric/metricdata.Temporality).MarshalText
+    pure: true
+    numeric_flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the name of the temporality, or the number (recv) written out when it has none"
+  - symbol: (go.opentelemetry.io/otel/sdk/metric/metricdata.Temporality).String
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the name of the temporality, or the number (recv) written out when it has none"
+  - symbol: (go.opentelemetry.io/otel/sdk/trace/tracetest.SpanStub).Snapshot
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a span that holds the fields of the stub (recv)"
+  - symbol: (go.opentelemetry.io/otel/sdk/trace/tracetest.SpanStubs).Snapshots
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "spans that hold the fields of the stubs (recv)"
+  - symbol: go.opentelemetry.io/otel/sdk.Version
+    pure: true
+    origin: human
+    rationale: "a constant"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.CumulativeTemporalitySelector
+    pure: true
+    origin: human
+    rationale: "one of two constants, picked by the kind"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.DefaultTemporalitySelector
+    pure: true
+    origin: human
+    rationale: "one of two constants, picked by the kind"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.DeltaTemporalitySelector
+    pure: true
+    origin: human
+    rationale: "one of two constants, picked by the kind"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.LowMemoryTemporalitySelector
+    pure: true
+    origin: human
+    rationale: "one of two constants, picked by the kind"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.DefaultAggregationSelector
+    pure: true
+    origin: human
+    rationale: "a fixed aggregation, picked by the kind"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.DefaultExemplarReservoirProviderSelector
+    pure: true
+    origin: human
+    rationale: "a provider that holds only the size and the bounds of the aggregation"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.WithAggregationSelector
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}], mode: defer}]
+    origin: human
+    rationale: "the selector (arg0) is called later by the SDK, with arguments of its own"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.WithCardinalityLimit
+    pure: true
+    origin: human
+    rationale: "a number that only the SDK reads"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.WithCardinalityLimitSelector
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}], mode: defer}]
+    origin: human
+    rationale: "the selector (arg0) is called later by the SDK, with arguments of its own"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.WithExemplarFilter
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}], mode: defer}]
+    origin: human
+    rationale: "the filter (arg0) is called later by the SDK, with arguments of its own"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.WithMaxExportBatchSize
+    pure: true
+    origin: human
+    rationale: "a number that only the SDK reads"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.WithProducer
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "an option that holds the producer (arg0), whose metrics and error Collect of the reader gives back"
+  - symbol: go.opentelemetry.io/otel/sdk/metric.WithTemporalitySelector
+    pure: true
+    calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}], mode: defer}]
+    origin: human
+    rationale: "the selector (arg0) is called later by the SDK, with arguments of its own"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/exemplar.AlwaysOffFilter
+    pure: true
+    origin: human
+    rationale: "a bool; the context only decides it"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/exemplar.AlwaysOnFilter
+    pure: true
+    origin: human
+    rationale: "a bool; the context only decides it"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/exemplar.TraceBasedFilter
+    pure: true
+    origin: human
+    rationale: "a bool; the context only decides it"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/exemplar.FixedSizeReservoirProvider
+    pure: true
+    origin: human
+    rationale: "a provider that holds the size only"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/exemplar.HistogramReservoirProvider
+    pure: true
+    origin: human
+    rationale: "a provider that holds the bounds, which nothing gives back"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/exemplar.NewFixedSizeReservoir
+    pure: true
+    origin: human
+    rationale: "an empty reservoir of the size (arg0)"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/exemplar.NewHistogramReservoir
+    pure: true
+    origin: human
+    rationale: "an empty reservoir; the bounds only pick a bucket and nothing gives them back"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/exemplar.NewValue
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a value that holds the number (arg0)"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/metricdata.NewExtrema
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "an extrema that holds the number (arg0)"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.AssertAggregationsEqual
+    flows: [{from: arg1, to: arg0}, {from: arg2, to: arg0}]
+    origin: human
+    rationale: "the report of what differs, which quotes expected and actual, is written to t (arg0); the result is a bool"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.AssertEqual
+    flows: [{from: arg1, to: arg0}, {from: arg2, to: arg0}]
+    origin: human
+    rationale: "the report of what differs, which quotes expected and actual, is written to t (arg0); the result is a bool"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.AssertHasAttributes
+    flows: [{from: arg1, to: arg0}, {from: arg2, to: arg0}]
+    origin: human
+    rationale: "the report of a missing attribute, which quotes actual and the attributes, is written to t (arg0); the result is a bool"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.IgnoreExemplars
+    pure: true
+    origin: human
+    rationale: "an option that takes nothing"
+  - symbol: go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.IgnoreTimestamp
+    pure: true
+    origin: human
+    rationale: "an option that takes nothing"
   - symbol: (go.opentelemetry.io/otel/metric.Meter).Int64ObservableCounter
     flows: [{from: arg0, to: result1}]
     origin: human
