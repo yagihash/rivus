@@ -239,32 +239,30 @@ func (s *state) selectVals(cc *callCtx, sel model.Selector) []*sg.Value {
 	return nil
 }
 
-// suppressed records that a model removed a label. Every such place feeds the counts of Result.ModelStops; only
-// a place that Result.Suppressions lists (listed: a sanitizer decided by an LLM, or a cut by a model that is not
-// built-in; the callers decide) is also a row of it.
-func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem, listed bool) {
+// suppressed records that a model removed a label, one record for each model (symbol, role and origin) and place.
+// Every record feeds the counts of Result.ModelStops; Suppression.listed says which are rows of
+// Result.Suppressions too.
+func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem) {
 	if s.suppressions == nil {
 		s.suppressions = map[string]*Suppression{}
 	}
-	key := m.Symbol + "|" + posKey(cc.in.Pos)
+	key := m.Symbol + "|" + m.Role + "|" + m.Origin + "|" + posKey(cc.in.Pos)
 	sp := s.suppressions[key]
 	if sp == nil {
 		sp = &Suppression{Model: *m, Func: s.eng.funcID(s.fn), pos: cc.in.Pos}
 		s.suppressions[key] = sp
 	}
-	sp.listed = sp.listed || listed
 	sp.Labels = addSorted(sp.Labels, e.Label())
 	sp.Origins = addSorted(sp.Origins, e.Origin())
 }
 
-// suppressedByCut records what a model that is not a built-in one (decided by an LLM, or written by a person in
-// a rule file) does not let through to a result of a call: with `pure`, or with flows that leave an operand out
-// of a result, what the call would have returned from that operand (the guess of a call that is not modelled)
-// is gone. The finding that this removes cannot say so; the record can. A built-in model is not recorded: it
-// is checked by a person and by the tests, and recording every one of them would fill the output. A result that is
-// a number or a bool is the business of the numeric stop, not of this record.
+// suppressedByCut records what a model, whatever its origin (built-in ones included), does not let through to a
+// result of a call: with `pure`, or with flows that leave an operand out of a result, what the call would have
+// returned from that operand (the guess of a call that is not modelled) is gone. The finding that this removes
+// cannot say so; the record can. A result that is a number or a bool is the business of the numeric stop, not of
+// this record, and only the data of a source is recorded (not that of a parameter).
 func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef) {
-	if mref == nil || mref.Origin == model.OriginBuiltin || len(cc.in.Dsts) == 0 {
+	if len(cc.in.Dsts) == 0 {
 		return
 	}
 	for i, d := range cc.in.Dsts {
@@ -291,7 +289,7 @@ func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef
 			}
 			for _, f := range s.flatten(s.locs(v)) {
 				if f.E.Kind == Real {
-					s.suppressed(cc, mref, f.E, true)
+					s.suppressed(cc, mref, f.E)
 				}
 			}
 		}
@@ -566,7 +564,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					elems = sanitize(elems, *o, s.eng.rules)
 					kind = desc
 					if mref != nil && f.E.Kind == Real && o.drops1(f.E.Label()) {
-						s.suppressed(cc, mref, f.E, mref.Origin == model.OriginLLM)
+						s.suppressed(cc, mref, f.E)
 					}
 				}
 				for _, e := range elems {

@@ -33,8 +33,8 @@ type Report struct {
 	Sites         []*sites.Site        `json:"sites,omitempty"`
 	Findings      []*taint.Finding     `json:"findings"`
 	Uncertainties []*taint.Uncertainty `json:"uncertainties"`
-	// Suppressions are the places where a model decided by an LLM removed
-	// taint: findings that exist only without the model.
+	// Suppressions are the places where a model removed taint (taint.Result.Suppressions): a sanitizer decided
+	// by an LLM, and a result that a model of any origin does not let the data through to.
 	Suppressions []*taint.Suppression `json:"suppressions,omitempty"`
 	LoadErrors   []ir.LoadError       `json:"load_errors,omitempty"`
 	// Expansions says what happened to the rules with match: implementations.
@@ -158,8 +158,7 @@ type Summary struct {
 	// built and applied too, in the function where each happens. Not the same as the numeric_stop notes (one per source).
 	NumericStops NumericStops `json:"numeric_stops"`
 	// ModelStops is, for each model that took a label off data that reached it (a sanitizer, a model that says nothing flows, a flow that
-	// leaves an operand out), the number of calls, the labels and the source sites. A model of any origin is counted, a built-in pure model is
-	// not. The findings are not changed by it. Sorted by symbol. Absent when none.
+	// leaves an operand out), the number of calls, the labels and the source sites. A model of any origin is counted. The findings are not changed by it. Sorted by symbol. Absent when none.
 	ModelStops []taint.ModelStop `json:"model_stops,omitempty"`
 	// MemoryLimitBytes is the soft memory limit the run had (the Go runtime's, as GOMEMLIMIT); absent (0) when there was none.
 	// MemoryLimitSource says where it came from: flag (-max-memory), env (GOMEMLIMIT), default (a quarter of the memory of the

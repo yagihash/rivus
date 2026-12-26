@@ -182,10 +182,9 @@ type Result struct {
 	Findings      []*Finding     `json:"findings"`
 	Uncertainties []*Uncertainty `json:"uncertainties"`
 	// Suppressions are the places where a model removed taint that the output lists: a sanitizer decided by an LLM, and a cut of
-	// a result (a pure model, or flows that leave an operand out) by any model that is not built in, one that a person wrote
-	// in a rule file included.
+	// a result (a pure model, or flows that leave an operand out) by a model of any origin, a built-in one included.
 	Suppressions []*Suppression `json:"suppressions,omitempty"`
-	// ModelStops is where models of any origin (a built-in sanitizer included, a built-in pure model not) removed taint, counted for each model
+	// ModelStops is where models of any origin (built-in ones included) removed taint, counted for each model
 	// (summary.model_stops). Not in the output of the engine: the report makes it.
 	ModelStops []ModelStop `json:"-"`
 	Stats      Stats       `json:"stats"`
