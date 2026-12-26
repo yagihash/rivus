@@ -524,9 +524,13 @@ func (sum *Summary) signature() string {
 // readingToo is the element w, which stands for all of what is at its path, made to read all that p (at that path or
 // below it) reads as well: w itself when it does already. This is the one decision of whether a whole may stand for a
 // part (absorbWhole) and of what the element that widen makes of parts reads.
-// Two marks of an element change what a caller reads with it (expandParam): a bare element does not read the cells below a
-// named part (`#value`), and only a character element (-char-taint) makes its data a character, which alone enters a
-// number. The other fields of an OutElem do not narrow it: Guards are told apart by absorbWhole, and KeepShape says where
+// Two marks of an element change which cells a caller reads with it, or whether their data enters a number (expandParam):
+// a bare element does not read the cells below a named part (`#value`), and only a character element (-char-taint) makes
+// its data a character, which alone enters a number.
+// A third mark, Elem.whole, is not looked at here: it does not change which cells are read, but it makes a source found
+// there forget its type (anyType), so a whole without it that takes a part with it can lose a later read of a field that
+// has a rule of its own (wholesource.go). Keeping such parts would keep the parts under most wholes.
+// The other fields of an OutElem do not narrow what is read: Guards are told apart by absorbWhole, and KeepShape says where
 // the data is written, not what is read.
 func readingToo(w, p Elem) Elem {
 	if w.bare && (!p.bare || hasPartSeg(p.Path()[len(w.Path()):])) {
