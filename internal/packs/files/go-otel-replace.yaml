@@ -540,7 +540,7 @@ propagators:
     pure: true
     numeric_flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "the number of the receiver, or a number made from it"
+    rationale: "the kind (arg0) when it is a valid one, else SpanKindInternal"
   - symbol: (go.opentelemetry.io/otel/trace.SpanContext).MarshalJSON
     flows: [{from: recv, to: result0}]
     origin: human
@@ -623,7 +623,7 @@ propagators:
   - symbol: (go.opentelemetry.io/otel/trace/noop.Span).IsRecording
     pure: true
     origin: human
-    rationale: "what is given is dropped or goes to the telemetry backend; nothing of it comes back"
+    rationale: "always false"
   - symbol: (go.opentelemetry.io/otel/trace/noop.Span).TracerProvider
     pure: true
     origin: human

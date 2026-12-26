@@ -33,7 +33,10 @@ type TraceState struct{}
 
 type SpanContext struct{}
 
-type SpanContextConfig struct{ TraceState TraceState }
+type SpanContextConfig struct {
+	TraceFlags TraceFlags
+	TraceState TraceState
+}
 
 type Span interface{ SpanContext() SpanContext }
 
@@ -58,6 +61,8 @@ func TraceIDFromHex(h string) (TraceID, error)                 { return TraceID{
 func SpanIDFromHex(h string) (SpanID, error)                   { return SpanID{}, nil }
 func (t TraceID) String() string                               { return "" }
 func (f TraceFlags) String() string                            { return "" }
+func (f TraceFlags) WithSampled(b bool) TraceFlags            { return 0 }
+func (sc SpanContext) TraceFlags() TraceFlags                  { return 0 }
 func (k SpanKind) String() string                              { return "" }
 func ValidateSpanKind(k SpanKind) SpanKind                     { return 0 }
 func ParseTraceState(s string) (TraceState, error)             { return TraceState{}, nil }
@@ -75,6 +80,9 @@ func ContextWithSpanContext(ctx context.Context, sc SpanContext) context.Context
 func SpanContextFromContext(ctx context.Context) SpanContext { return SpanContext{} }
 func WithTimestamp(t time.Time) SpanStartEventOption         { return nil }
 func WithSpanKind(k SpanKind) SpanStartOption                { return nil }
+func WithStackTrace(b bool) SpanStartEventOption             { return nil }
+func (c *SpanConfig) StackTrace() bool                       { return false }
+func (c *EventConfig) StackTrace() bool                      { return false }
 func NewSpanStartConfig(o ...SpanStartOption) SpanConfig     { return SpanConfig{} }
 func NewEventConfig(o ...EventOption) EventConfig            { return EventConfig{} }
 func (c *SpanConfig) Timestamp() time.Time                   { return time.Time{} }
@@ -108,6 +116,9 @@ func TestOtelTraceRows(t *testing.T) {
 	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/noop"`
 		number = `"strconv"
+	"go.opentelemetry.io/otel/trace"`
+		flag = `"fmt"
+	"strconv"
 	"go.opentelemetry.io/otel/trace"`
 		remote = `ts, _ := trace.ParseTraceState(q)
 		ctx := trace.ContextWithSpanContext(context.Background(), trace.NewSpanContext(trace.SpanContextConfig{TraceState: ts}))
@@ -174,6 +185,20 @@ func TestOtelTraceRows(t *testing.T) {
 			`n, _ := strconv.Atoi(q)
 		c := trace.NewSpanStartConfig(trace.WithSpanKind(trace.SpanKind(n)))
 		exec.Command(string(rune(c.SpanKind()))).Run()`, true, true},
+		{"a span context gives back its flags", number,
+			`n, _ := strconv.Atoi(q)
+		exec.Command(trace.NewSpanContext(trace.SpanContextConfig{TraceFlags: trace.TraceFlags(n)}).TraceFlags().String()).Run()`, true, true},
+		{"sampled flags keep the other bits", number,
+			`n, _ := strconv.Atoi(q)
+		exec.Command(trace.TraceFlags(n).WithSampled(true).String()).Run()`, true, true},
+		{"a config gives back the stack trace flag of an option", flag,
+			`b, _ := strconv.ParseBool(q)
+		c := trace.NewSpanStartConfig(trace.WithStackTrace(b))
+		exec.Command(fmt.Sprint(c.StackTrace())).Run()`, true, true},
+		{"an event config gives back the stack trace flag of an option", flag,
+			`b, _ := strconv.ParseBool(q)
+		c := trace.NewEventConfig(trace.WithStackTrace(b))
+		exec.Command(fmt.Sprint(c.StackTrace())).Run()`, true, true},
 		{"the number of members of a trace state", imports,
 			`ts, _ := trace.ParseTraceState(q)
 		exec.Command(string(rune(ts.Len()))).Run()`, true, true},
