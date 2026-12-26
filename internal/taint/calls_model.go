@@ -186,9 +186,20 @@ func (s *state) noteNumericStopOfUncovered(cc *callCtx, flows []model.Flow) {
 		s.countNumericStop(numeric, f.E)
 		if f.E.Kind == Real {
 			s.noteNumericStop(f.E, nil, numeric)
-		} else if f.E.Kind == Param && !s.eng.opts.NumericTaint {
-			s.noteNumStopped(int(f.E.Param), s.eng.funcID(s.fn))
+		} else if f.E.Kind == Param {
+			s.paramStoppedAtModel(int(f.E.Param))
 		}
+	}
+}
+
+// paramStoppedAtModel records that the data of the parameter p went into a number or a bool that a model gives nothing.
+// Without -numeric-taint that is a stop at a number like any other. With it, the callers are not told, but with
+// TrackUnread the absence of a flow from p is still not one the body was seen to have.
+func (s *state) paramStoppedAtModel(p int) {
+	if !s.eng.opts.NumericTaint {
+		s.noteNumStopped(p, s.eng.funcID(s.fn))
+	} else if s.eng.opts.TrackUnread {
+		s.addUnsure(p)
 	}
 }
 
@@ -209,8 +220,8 @@ func (s *state) noteNumericStopOfPure(cc *callCtx) {
 		s.countNumericStop(numeric, f.E)
 		if f.E.Kind == Real {
 			s.noteNumericStop(f.E, nil, numeric)
-		} else if f.E.Kind == Param && !s.eng.opts.NumericTaint {
-			s.noteNumStopped(int(f.E.Param), s.eng.funcID(s.fn))
+		} else if f.E.Kind == Param {
+			s.paramStoppedAtModel(int(f.E.Param))
 		}
 	}
 }
