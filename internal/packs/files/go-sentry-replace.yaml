@@ -8,6 +8,8 @@
 #
 # How the rows were decided:
 #   - what is only sent (Capture*, Scope.Set*, breadcrumbs, logs, metrics) and the set-up is pure;
+#   - an id that the program set on an event or a check-in comes back from Capture*, so it is carried (the whole argument, as a
+#     row cannot name a field: a random id is reported as coming from the event too);
 #   - what a getter gives back is carried: the span of a scope, the client of a hub, the options and the SDK identifier of a
 #     client. So a value that a getter of the configuration returns, the options included, keeps its flow;
 #   - an error that can hold an argument (a DSN that does not parse, a driver name) keeps its flow;
@@ -124,17 +126,17 @@ propagators:
     origin: human
     rationale: "what is given goes to Sentry; the result is a random id"
   - symbol: (*github.com/getsentry/sentry-go.Hub).CaptureEvent
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "what is given goes to Sentry; the result is a random id"
+    rationale: "the result is the id of the event (arg0), which the program may have set"
   - symbol: (*github.com/getsentry/sentry-go.Hub).CaptureCheckIn
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "what is given goes to Sentry; the result is a random id"
+    rationale: "the result is the id of the check-in (arg0), which the program may have set"
   - symbol: (*github.com/getsentry/sentry-go.Hub).CaptureEventWithHint
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "what is given goes to Sentry; the result is a random id"
+    rationale: "the result is the id of the event (arg0), which the program may have set"
   - symbol: (*github.com/getsentry/sentry-go.Hub).Recover
     pure: true
     origin: human
@@ -152,13 +154,13 @@ propagators:
     origin: human
     rationale: "what is given goes to Sentry; the result is a random id"
   - symbol: (*github.com/getsentry/sentry-go.Client).CaptureEvent
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "what is given goes to Sentry; the result is a random id"
+    rationale: "the result is the id of the event (arg0), which the program may have set"
   - symbol: (*github.com/getsentry/sentry-go.Client).CaptureCheckIn
-    pure: true
+    flows: [{from: arg0, to: result}]
     origin: human
-    rationale: "what is given goes to Sentry; the result is a random id"
+    rationale: "the result is the id of the check-in (arg0), which the program may have set"
   - symbol: (*github.com/getsentry/sentry-go.Client).Recover
     pure: true
     origin: human
@@ -175,6 +177,8 @@ propagators:
     pure: true
     origin: human
     rationale: "what is given goes to Sentry; nothing of it comes back"
+  # The setters of a scope write to its fields, which only ApplyToEvent gives back. Not carried: a scope would give its span,
+  # the baggage and the client all that was set on it. Reading a set value back from the event of ApplyToEvent is missed.
   - symbol: (*github.com/getsentry/sentry-go.Scope).AddBreadcrumb
     pure: true
     origin: human
@@ -259,6 +263,8 @@ propagators:
     pure: true
     origin: human
     rationale: "a random id"
+  # Not carried although CaptureEvent keeps the id of its event in the hub: that would taint the whole hub with the event.
+  # Reading back an id that the program set on an event is missed.
   - symbol: (*github.com/getsentry/sentry-go.Hub).LastEventID
     pure: true
     origin: human
@@ -477,6 +483,8 @@ propagators:
     pure: true
     origin: human
     rationale: "what is given goes to Sentry; nothing of it comes back"
+  # Span.SetTag, SetData, SetContext and SetDynamicSamplingContext write to the span and stay pure: carried, what they are
+  # given would taint what is read from the Context of the span.
   - symbol: (*github.com/getsentry/sentry-go.Span).SetTag
     pure: true
     origin: human
@@ -821,6 +829,7 @@ propagators:
     pure: true
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
+  # The body wraps the handler in a closure; the flow says that the result calls handler (arg0).
   - symbol: (*github.com/getsentry/sentry-go/http.Handler).Handle
     flows: [{from: arg0, to: result}]
     origin: human
@@ -882,6 +891,7 @@ propagators:
     flows: [{from: arg0, to: result}]
     origin: human
     rationale: "what the context (arg0) holds"
+  # Nothing from recv: the closure holds only the bools and the durations of the options.
   - symbol: (*github.com/getsentry/sentry-go/fasthttp.Handler).Handle
     flows: [{from: arg0, to: result}]
     calls: [{fn: arg0, params: 1, with: [{param: 0, from: none}], mode: defer}]
@@ -1242,6 +1252,316 @@ propagators:
     origin: human
     rationale: "configuration of the SDK: holds nothing that the program reads back"
   - symbol: github.com/getsentry/sentry-go/negroni.PanicHandlerFunc
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Client).EventFromCheckIn
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "an event with the check-in (arg0) and the configuration (arg1), in fields that a program can read"
+  - symbol: (*github.com/getsentry/sentry-go.Client).GetDataCollection
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a copy of the data collection of the options"
+  - symbol: (*github.com/getsentry/sentry-go.Client).SetExternalContextTraceResolver
+    pure: true
+    origin: human
+    rationale: "the resolver is kept and called later by the SDK; its ids go to Sentry"
+  - symbol: (*github.com/getsentry/sentry-go.DataCollection).CollectCookies
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go.DataCollection).CollectHTTPBody
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go.Event).GetCategory
+    pure: true
+    origin: human
+    rationale: "a fixed name of a category"
+  - symbol: (*github.com/getsentry/sentry-go.Event).GetDynamicSamplingContext
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the receiver holds"
+  - symbol: (*github.com/getsentry/sentry-go.Event).GetEventID
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the receiver holds"
+  - symbol: (*github.com/getsentry/sentry-go.Event).GetLogByteSize
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go.Event).GetSdkInfo
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "what the receiver holds"
+  - symbol: (*github.com/getsentry/sentry-go.Event).GetSpanCount
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go.Event).MakeSerializationSafe
+    pure: true
+    origin: human
+    rationale: "keeps a JSON form of the receiver's own fields in it"
+  - symbol: (*github.com/getsentry/sentry-go.Event).MarshalJSON
+    flows: [{from: recv, to: result0}, {from: recv, to: result1}]
+    origin: human
+    rationale: "the JSON of the receiver; the error of a value that cannot be encoded can quote it"
+  - symbol: (*github.com/getsentry/sentry-go.Event).ToEnvelope
+    flows: [{from: arg0, to: result0}, {from: recv, to: result0}, {from: recv, to: result1}]
+    origin: human
+    rationale: "an envelope of the header (arg0) and the JSON of the event; the error is that of the encoding"
+  - symbol: (*github.com/getsentry/sentry-go.Event).ToEnvelopeItem
+    flows: [{from: recv, to: result0}, {from: recv, to: result1}]
+    origin: human
+    rationale: "the JSON of the receiver; the error of a value that cannot be encoded can quote it"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPSyncTransport).Close
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPSyncTransport).Configure
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPSyncTransport).Flush
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPSyncTransport).FlushWithContext
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPSyncTransport).SendEvent
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPSyncTransport).SendEventWithContext
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPTransport).Close
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPTransport).Configure
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPTransport).Flush
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPTransport).FlushWithContext
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPTransport).SendEvent
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.HTTPTransport).SendEventWithContext
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.Log).ApproximateSize
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go.Log).GetCategory
+    pure: true
+    origin: human
+    rationale: "a fixed name of a category"
+  - symbol: (*github.com/getsentry/sentry-go.Log).MakeSerializationSafe
+    pure: true
+    origin: human
+    rationale: "does nothing"
+  - symbol: (*github.com/getsentry/sentry-go.Mechanism).SetUnhandled
+    pure: true
+    origin: human
+    rationale: "sets a bool of the receiver"
+  - symbol: (*github.com/getsentry/sentry-go.Metric).GetCategory
+    pure: true
+    origin: human
+    rationale: "a fixed name of a category"
+  - symbol: (*github.com/getsentry/sentry-go.Metric).MakeSerializationSafe
+    pure: true
+    origin: human
+    rationale: "does nothing"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).Bool
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}, {from: recv, to: result}]
+    numeric_flows: [{from: arg1, to: recv}, {from: arg1, to: result}]
+    origin: human
+    rationale: "the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).BoolSlice
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}, {from: recv, to: result}]
+    numeric_flows: [{from: arg1, to: recv}, {from: arg1, to: result}]
+    origin: human
+    rationale: "the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).Emit
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).Emitf
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).Float64
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}, {from: recv, to: result}]
+    numeric_flows: [{from: arg1, to: recv}, {from: arg1, to: result}]
+    origin: human
+    rationale: "the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).Float64Slice
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}, {from: recv, to: result}]
+    numeric_flows: [{from: arg1, to: recv}, {from: arg1, to: result}]
+    origin: human
+    rationale: "the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).Int
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}, {from: recv, to: result}]
+    numeric_flows: [{from: arg1, to: recv}, {from: arg1, to: result}]
+    origin: human
+    rationale: "the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).Int64
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}, {from: recv, to: result}]
+    numeric_flows: [{from: arg1, to: recv}, {from: arg1, to: result}]
+    origin: human
+    rationale: "the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).Int64Slice
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}, {from: recv, to: result}]
+    numeric_flows: [{from: arg1, to: recv}, {from: arg1, to: result}]
+    origin: human
+    rationale: "the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).String
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}, {from: recv, to: result}, {from: arg1, to: recv}, {from: arg1, to: result}]
+    origin: human
+    rationale: "the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).StringSlice
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}, {from: recv, to: result}, {from: arg1, to: recv}, {from: arg1, to: result}]
+    origin: human
+    rationale: "the key (arg0) and the value (arg1) are kept in the Attributes of the entry (recv), which is returned"
+  - symbol: (*github.com/getsentry/sentry-go.MockLogEntry).WithCtx
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the entry itself (recv); the context is dropped"
+  - symbol: (*github.com/getsentry/sentry-go.MockScope).AddBreadcrumb
+    pure: true
+    origin: human
+    rationale: "what is given goes to Sentry; nothing of it comes back"
+  - symbol: (*github.com/getsentry/sentry-go.MockScope).ApplyToEvent
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the event (arg0) itself"
+  - symbol: (*github.com/getsentry/sentry-go.MockTransport).Close
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (*github.com/getsentry/sentry-go.MockTransport).Configure
+    pure: true
+    origin: human
+    rationale: "configuration of the SDK: holds nothing that the program reads back"
+  - symbol: (*github.com/getsentry/sentry-go.MockTransport).Events
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the events that were sent to the transport"
+  - symbol: (*github.com/getsentry/sentry-go.MockTransport).Flush
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: (*github.com/getsentry/sentry-go.MockTransport).FlushWithContext
+    pure: true
+    origin: human
+    rationale: "whether the queue was sent in time: a bool"
+  - symbol: (*github.com/getsentry/sentry-go.MockTransport).SendEvent
+    flows: [{from: arg0, to: recv}]
+    origin: human
+    rationale: "the transport (recv) keeps the event (arg0), which Events gives back"
+  - symbol: (*github.com/getsentry/sentry-go.Scope).ApplyToEvent
+    flows: [{from: arg0, to: result}, {from: recv, to: arg0}, {from: recv, to: result}, {from: arg2, to: arg0}, {from: arg2, to: result}]
+    origin: human
+    rationale: "the event (arg0) with what the scope holds and the sampling context of the client (arg2; not in every version)"
+  - symbol: (*github.com/getsentry/sentry-go.Span).MarshalJSON
+    flows: [{from: recv, to: result0}, {from: recv, to: result1}]
+    origin: human
+    rationale: "the JSON of the receiver; the error of a value that cannot be encoded can quote it"
+  - symbol: (*github.com/getsentry/sentry-go/attribute.Builder).Valid
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go/httpclient.SentryRoundTripper).RoundTrip
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}, {from: recv, to: result0}, {from: recv, to: result1}]
+    origin: human
+    rationale: "the response of the wrapped RoundTripper (recv) to the request (arg0); the error can quote the request"
+  - symbol: (*github.com/getsentry/sentry-go/internal/protocol.Dsn).SetOrgID
+    pure: true
+    numeric_flows: [{from: arg0, to: recv}]
+    origin: human
+    rationale: "the receiver keeps the number (arg0), which GetOrgID gives back"
+  - symbol: (*github.com/getsentry/sentry-go/internal/protocol.Dsn).UnmarshalJSON
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}]
+    origin: human
+    rationale: "the DSN is parsed from data (arg0); the error can quote it"
+  - symbol: (*github.com/getsentry/sentry-go/report.Aggregator).AttachToEnvelope
+    flows: [{from: recv, to: arg0}]
+    origin: human
+    rationale: "the report of what was recorded is added to the envelope (arg0)"
+  - symbol: (*github.com/getsentry/sentry-go/report.Aggregator).Record
+    flows: [{from: arg0, to: recv}, {from: arg1, to: recv}]
+    numeric_flows: [{from: arg2, to: recv}]
+    origin: human
+    rationale: "the reason and the category are kept with the count, which TakeReport gives back"
+  - symbol: (*github.com/getsentry/sentry-go/report.Aggregator).RecordForEnvelope
+    flows: [{from: arg0, to: recv}]
+    numeric_flows: [{from: arg1, to: recv}]
+    origin: human
+    rationale: "the reason and the category are kept with the count, which TakeReport gives back"
+  - symbol: (*github.com/getsentry/sentry-go/report.Aggregator).RecordItem
+    flows: [{from: arg0, to: recv}, {from: arg1, to: recv}]
+    origin: human
+    rationale: "the reason and the category are kept with the count, which TakeReport gives back"
+  - symbol: (*github.com/getsentry/sentry-go/report.Aggregator).RecordOne
+    flows: [{from: arg0, to: recv}, {from: arg1, to: recv}]
+    origin: human
+    rationale: "the reason and the category are kept with the count, which TakeReport gives back"
+  - symbol: (*github.com/getsentry/sentry-go/report.Aggregator).TakeReport
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the report of what was recorded"
+  - symbol: (*github.com/getsentry/sentry-go/report.ClientReport).ToEnvelopeItem
+    flows: [{from: recv, to: result0}, {from: recv, to: result1}]
+    origin: human
+    rationale: "the JSON of the receiver; the error of a value that cannot be encoded can quote it"
+  - symbol: (*github.com/getsentry/sentry-go/slog.SentryHandler).Enabled
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go/slog.SentryHandler).Handle
+    pure: true
+    origin: human
+    rationale: "the handler holds what goes to Sentry, and Handle returns no error of it"
+  - symbol: (*github.com/getsentry/sentry-go/slog.SentryHandler).WithAttrs
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
+    origin: human
+    rationale: "a handler with what the receiver holds and what is given (arg0), which printing it shows before v0.42"
+  - symbol: (*github.com/getsentry/sentry-go/slog.SentryHandler).WithGroup
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
+    origin: human
+    rationale: "a handler with what the receiver holds and what is given (arg0), which printing it shows before v0.42"
+  - symbol: (*github.com/getsentry/sentry-go/zap.SentryCore).Check
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}, {from: recv, to: result}]
+    origin: human
+    rationale: "the checked entry (arg1, or a new one) holds the entry (arg0) and the core (recv)"
+  - symbol: (*github.com/getsentry/sentry-go/zap.SentryCore).Enabled
+    pure: true
+    origin: human
+    rationale: "a number, a bool, or hex digits of an id"
+  - symbol: (*github.com/getsentry/sentry-go/zap.SentryCore).Sync
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the error of a flush that did not end formats the client of the hub on the ctx of the core, with its options"
+  - symbol: (*github.com/getsentry/sentry-go/zap.SentryCore).With
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
+    origin: human
+    rationale: "a core with the fields (arg0); a Context field replaces the ctx that Sync takes the client from"
+  - symbol: (*github.com/getsentry/sentry-go/zap.SentryCore).Write
     pure: true
     origin: human
     rationale: "what is given goes to Sentry; nothing of it comes back"

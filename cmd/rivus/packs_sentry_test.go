@@ -50,11 +50,22 @@ func Register(name string, drv any) error                   { return nil }
 `,
 		"vendor/" + sentry + "/zap/zap.go": `package zap
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 type Field struct{ Interface any }
 
 func Context(ctx context.Context) Field { return Field{} }
+
+type Entry struct{ Message string }
+
+type SentryCore struct{}
+
+func (c *SentryCore) With(f []Field) *SentryCore  { return &SentryCore{} }
+func (c *SentryCore) Sync() error                 { return errors.New("") }
+func (c *SentryCore) Write(e Entry, f []Field) error { return errors.New(e.Message) }
 `,
 		"vendor/" + sentry + "/echo/echo.go": `package echo
 
@@ -138,7 +149,25 @@ func Last() string                     { return last }
 
 func WithMonitor(slug string, c *int, f func() error) error { return nil }
 
-type Event struct{ Message string }
+type EventID string
+
+type Event struct {
+	EventID EventID
+	Message string
+}
+
+func (e *Event) GetCategory() string { return e.Message }
+
+type CheckIn struct{ ID EventID }
+
+func (c *Client) CaptureEvent(e *Event, hint any, scope any) *EventID        { return nil }
+func (h *Hub) CaptureCheckIn(c *CheckIn, monitorConfig any) *EventID         { return nil }
+func (s *Scope) ApplyToEvent(e *Event, hint any, client *Client) *Event      { return &Event{} }
+
+type MockLogEntry struct{ Attributes map[string]any }
+
+func (m *MockLogEntry) String(k, v string) *MockLogEntry     { return &MockLogEntry{} }
+func (m *MockLogEntry) Int(k string, v int) *MockLogEntry    { return &MockLogEntry{} }
 
 type ClientOptions struct {
 	BeforeSend func(e *Event) *Event
@@ -404,6 +433,57 @@ func TestSentryReplacementPack(t *testing.T) {
 			rows: true,
 		},
 		{
+			name:    "the id that the program set on an event comes back",
+			imports: sentry,
+			body: `		var c *sentry.Client
+		exec.Command(string(*c.CaptureEvent(&sentry.Event{EventID: sentry.EventID(q)}, nil, nil))).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the id of a check-in comes back",
+			imports: sentry,
+			body:    `		exec.Command(string(*(&sentry.Hub{}).CaptureCheckIn(&sentry.CheckIn{ID: sentry.EventID(q)}, nil))).Run()`,
+			rows:    true,
+		},
+		{
+			name:    "a mock entry keeps what is given",
+			imports: sentry,
+			body: `		m := &sentry.MockLogEntry{}
+		m.String("k", q)
+		exec.Command(m.Attributes["k"].(string)).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope applies the client of an event to it",
+			imports: sentry,
+			body: `		c, _ := sentry.NewClient(sentry.ClientOptions{Release: q})
+		e := &sentry.Event{}
+		sentry.NewScope().ApplyToEvent(e, nil, c)
+		exec.Command(e.Message).Run()`,
+			rows: true,
+		},
+		{
+			name: "the error of a flush of a core holds the client of its context",
+			imports: `"context"
+	sentryzap "github.com/getsentry/sentry-go/zap"`,
+			body: `		f := sentryzap.Context(context.WithValue(r.Context(), "k", q))
+		c := (&sentryzap.SentryCore{}).With([]sentryzap.Field{f})
+		exec.Command(c.Sync().Error()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a write of a core gives no error of the entry",
+			imports: `sentryzap "github.com/getsentry/sentry-go/zap"`,
+			body:    `		exec.Command((&sentryzap.SentryCore{}).Write(sentryzap.Entry{Message: q}, nil).Error()).Run()`,
+			bodies:  true,
+		},
+		{
+			name:    "the category of an event is a fixed name",
+			imports: sentry,
+			body:    `		exec.Command((&sentry.Event{Message: q}).GetCategory()).Run()`,
+			bodies:  true,
+		},
+		{
 			name:    "a message ends the value",
 			imports: sentry,
 			body: `		sentry.CaptureMessage(q)
@@ -535,6 +615,19 @@ func TestSentryReplacementPack(t *testing.T) {
 			}
 		})
 	}
+	t.Run("a number that a mock entry keeps", func(t *testing.T) {
+		dir := writeSentryProject(t, "v0.50.1", otelMain(sentry+`
+	"strconv"`, `		n, _ := strconv.Atoi(q)
+		m := &sentry.MockLogEntry{}
+		m.Int("k", n)
+		exec.Command(strconv.Itoa(m.Attributes["k"].(int))).Run()`))
+		if rep := analyzeAt(t, dir, "-numeric-taint"); len(rep.Findings) == 0 {
+			t.Error("no finding with -numeric-taint")
+		}
+		if rep := analyzeAt(t, dir); len(rep.Findings) != 0 {
+			t.Errorf("findings = %d without -numeric-taint", len(rep.Findings))
+		}
+	})
 	t.Run("a program that does not use the library", func(t *testing.T) {
 		dir := t.TempDir()
 		writeTree(t, dir, map[string]string{
