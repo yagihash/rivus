@@ -9,6 +9,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/modelfile"
 )
@@ -66,16 +67,37 @@ func targetOf(s model.Source) string {
 	return "function " + s.Symbol
 }
 
-// languageOf is the language of a user's file, which does not say it, by how its names are written.
+// languageOf is the language of a user's file, which does not say it: that of its first row that names one, sources
+// first, then propagators, sanitizers and sinks. The rows of another language are not converted with them.
 func languageOf(rs *model.RuleSet) string {
-	names := strings.Join(slices.Collect(maps.Keys(targets(rs))), " ")
-	switch {
-	case strings.Contains(names, "::"):
-		return model.LangRust
-	case strings.Contains(names, "package:") || strings.Contains(names, "dart:") || strings.Contains(names, "#"):
-		return model.LangDart
+	var names []string
+	for _, s := range rs.Sources {
+		names = append(names, targetOf(s))
+	}
+	for _, p := range rs.Propagators {
+		names = append(names, "function "+p.Symbol)
+	}
+	for _, s := range rs.Sanitizers {
+		names = append(names, "function "+s.Symbol)
+	}
+	for _, s := range rs.Sinks {
+		names = append(names, "function "+s.Symbol)
+	}
+	for _, n := range names {
+		if l := languageOfTarget(n); l != "" {
+			return l
+		}
 	}
 	return model.LangGo
+}
+
+// languageOfTarget is "" for a marker, which is a pattern of method names and names no language.
+func languageOfTarget(target string) string {
+	kind, name, _ := strings.Cut(target, " ")
+	if kind == "marker" {
+		return ""
+	}
+	return string(ir.LangOf(ir.FuncID(name)))
 }
 
 // rowLines are the lines of the keys of a rule file, and of each item of those that are lists.
@@ -141,7 +163,9 @@ func convertUser(path string, data []byte, rs *model.RuleSet, bundled map[string
 	row := func(section string, i int, target string, write func()) bool {
 		c.from = rowRef{section, i}
 		reason := "rivus has rows of " + target
-		if !bundled[target] {
+		if l := languageOfTarget(target); l != "" && l != c.lang {
+			reason = "a row of " + l + " in a file of " + c.lang
+		} else if !bundled[target] {
 			before := maps.Clone(c.left)
 			write()
 			var stopped []string

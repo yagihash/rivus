@@ -184,7 +184,7 @@ func withoutSelfFirst(v any) {
 func userRuleFiles(t *testing.T) []string {
 	t.Helper()
 	var out []string
-	for _, dir := range []string{"testdata", "extractor/rust/test", "scripts/benchcmp"} {
+	for _, dir := range []string{"testdata", "extractor/dart/test", "extractor/rust/test", "scripts/benchcmp"} {
 		err := filepath.WalkDir(filepath.Join("../..", dir), func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || filepath.Ext(path) != ".yaml" {
 				return err
@@ -210,6 +210,31 @@ func userRuleFiles(t *testing.T) []string {
 		}
 	}
 	return out
+}
+
+// A file has no language of its own: the rows of another one than that of its first row are moved by hand.
+func TestUserRowsOfTwoLanguagesByHand(t *testing.T) {
+	b := newBench(t)
+	u := b.convert(t, "made.yaml", `ruleset: t
+propagators:
+  - {symbol: '(*example.com/a.T).M', flows: [{from: recv, to: result}]}
+sinks:
+  - {symbol: example.com/a.L, category: sql_injection, args: [0]}
+  - {symbol: 'package:a/a.dart#C.m', category: sql_injection, args: [0]}
+  - {symbol: 'a::b', category: sql_injection, args: [0]}
+`)
+	var got []string
+	for _, h := range u.byHand {
+		got = append(got, h.String())
+	}
+	want := []string{"made.yaml:6: a row of dart in a file of go", "made.yaml:7: a row of rust in a file of go"}
+	if !slices.Equal(got, want) {
+		t.Errorf("by hand:\n got %q\nwant %q", got, want)
+	}
+	if len(u.kept.Propagators) != 1 || len(u.kept.Sinks) != 1 {
+		t.Errorf("kept: %+v", u.kept)
+	}
+	b.same(t, "made.yaml", u)
 }
 
 // Every rule file of the repository means the same after the conversion, but for the rows that are listed to be moved by
