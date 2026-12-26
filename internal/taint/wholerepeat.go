@@ -1,17 +1,21 @@
 package taint
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/sg"
 )
 
 // dropRepeatedParts drops a part that goes further down than another part of the list (Lo/Eq when Lo is there, Lo/Lo)
-// when both, and the whole parameter, keep the shape, with the same operations (mods), and the whole is under no condition
-// or under the same ones. A recursion that returns what it returns for a child makes such parts anew each round, every
-// child below every other, and with three children or more they pass maxOutElems: widen would then take the shape of the
-// whole away, and every field of the argument would reach every field of the output. Without them, what is below a longer
-// part is only where the whole and the shorter part put it: a flow from there to another place of the output is missed.
+// when the whole parameter is there, all three keep the shape, with the same operations (mods), the whole is under no
+// condition or under the same ones, and the whole or a shorter part, under no condition or under the same ones, reads all
+// that the part reads (readingBelow): a part that reads more than all of them (the named parts, or a character) stays. A
+// recursion that returns what it returns for a child makes parts anew each round, every child below every other, and
+// with three children or more they pass maxOutElems: widen would then take the shape of the whole away, and every field
+// of the argument would reach every field of the output. So the parts that are read already go, and what is below a longer
+// part is then only where the whole and the shorter part put it: a flow from there to another place of the output is
+// missed. Those that stay may still pass maxOutElems, and widen merges them (more flows than there are, never fewer).
 // A part with a step of its own (Eq/Hi when Eq is not there) stays, as do parts below a step that holds a captured value,
 // and parts without a shape. dropRepeats says when they are dropped; a join also drops every part under a flat whole.
 // Which parts the code wrote itself is not told apart from those the recursion made.
@@ -21,46 +25,70 @@ func dropRepeatedParts(list []OutElem) []OutElem {
 		mods   string
 		fields string // fieldSteps of the path, "" for the whole parameter
 	}
-	kept := map[key]OutElem{}
-	for _, oe := range list {
-		if p := oe.E.Path(); oe.E.Kind == Param && oe.KeepShape && capPrefix(p) == "" {
-			kept[key{oe.E.Param, oe.E.Mods(), strings.Join(fieldSteps(p), "/")}] = oe
-		}
+	type part struct {
+		at    int // in list
+		steps []string
 	}
-	repeated := func(oe OutElem) (key, bool) {
-		p := oe.E.Path()
-		if oe.E.Kind != Param || !oe.KeepShape || capPrefix(p) != "" {
-			return key{}, false
-		}
-		whole := key{param: oe.E.Param, mods: oe.E.Mods()}
-		if w, ok := kept[whole]; !ok || len(w.Guards) != 0 && !sameGuards(w.Guards, oe.Guards) {
-			return key{}, false
-		}
-		steps := fieldSteps(p)
-		for i := 1; i < len(steps); i++ {
-			// the shorter part only says that the step repeats: its flow is another one, whatever its conditions
-			if _, ok := kept[key{oe.E.Param, oe.E.Mods(), strings.Join(steps[:i], "/")}]; ok {
-				return whole, true
+	// every element of a key: those that differ in their marks read different things
+	kept := map[key][]int{}
+	var parts []part
+	for i, oe := range list {
+		if p := oe.E.Path(); oe.E.Kind == Param && oe.KeepShape && capPrefix(p) == "" {
+			steps := fieldSteps(p)
+			k := key{oe.E.Param, oe.E.Mods(), strings.Join(steps, "/")}
+			kept[k] = append(kept[k], i)
+			if len(steps) > 0 {
+				parts = append(parts, part{i, steps})
 			}
 		}
-		return key{}, false
 	}
-	out := list[:0:0]
-	cut := map[key][]string{} // what the cuts of the dropped parts dropped, the cut of the whole may have dropped too
-	for _, oe := range list {
-		if k, ok := repeated(oe); ok {
-			cut[k] = unionNames(cut[k], oe.CutNames)
+	// the shorter first, so that what takes a part is an element that stays (what a dropped one reads, what took it reads)
+	slices.SortStableFunc(parts, func(a, b part) int { return len(a.steps) - len(b.steps) })
+	dropped := make([]bool, len(list))
+	took := map[int][]string{} // by the place of what reads a dropped part: what the part's cut dropped
+	cut := map[key][]string{}  // the same for the whole parameter: its cut may have dropped it too
+	for _, p := range parts {
+		oe := list[p.at]
+		whole, shorter, taker := false, false, -1
+		for n := range len(p.steps) {
+			below := "/" + strings.Join(p.steps[n:], "/") // of an element of n steps, without the dereferences
+			for _, i := range kept[key{oe.E.Param, oe.E.Mods(), strings.Join(p.steps[:n], "/")}] {
+				if dropped[i] {
+					continue
+				}
+				// a shorter part says that the step repeats whatever its conditions: its flow is another one
+				shorter = shorter || n > 0
+				w := list[i]
+				if len(w.Guards) != 0 && !sameGuards(w.Guards, oe.Guards) {
+					continue
+				}
+				whole = whole || n == 0
+				if taker < 0 && readingBelow(w.E, oe.E, below) == w.E {
+					taker = i
+				}
+			}
+		}
+		if !whole || !shorter || taker < 0 {
 			continue
 		}
-		out = append(out, oe)
+		dropped[p.at] = true
+		took[taker] = unionNames(took[taker], oe.CutNames)
+		k := key{param: oe.E.Param, mods: oe.E.Mods()}
+		cut[k] = unionNames(cut[k], oe.CutNames)
 	}
-	if len(out) == len(list) {
+	if !slices.Contains(dropped, true) {
 		return list
 	}
-	for i, oe := range out {
-		if oe.E.Kind == Param && oe.E.Path() == "" {
-			out[i].CutNames = unionNames(oe.CutNames, cut[key{param: oe.E.Param, mods: oe.E.Mods()}])
+	out := list[:0:0]
+	for i, oe := range list {
+		if dropped[i] {
+			continue
 		}
+		oe.CutNames = unionNames(oe.CutNames, took[i])
+		if oe.E.Kind == Param && oe.E.Path() == "" {
+			oe.CutNames = unionNames(oe.CutNames, cut[key{param: oe.E.Param, mods: oe.E.Mods()}])
+		}
+		out = append(out, oe)
 	}
 	return out
 }
