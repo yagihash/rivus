@@ -21,6 +21,9 @@ import (
 // facts (lower_facts.go) and the uses that a rule of the layered files is about (lower_sinks.go; UnruledUses has the
 // others) are carried over. Left out: signature, record_only and how the file was compared, which the analysis does not
 // read. Any other key or value that the rule set cannot say is an error with a line of a file.
+//
+// With `read_impls` the set marks the functions whose row in the file says how values pass (saysMoves), whether
+// that row is the one in use or not: the mark holds where a user's row replaces it, follows a `cancel` or extends it.
 func (l *Layered) RuleSet(file FileID) (*model.RuleSet, error) {
 	m, rf := l.models[file], l.ruleFiles[file]
 	if m == nil && rf == nil {
@@ -38,6 +41,13 @@ func (l *Layered) RuleSet(file FileID) (*model.RuleSet, error) {
 		for _, row := range l.Rows {
 			if row.Language == m.Language && row.Parts[0].File == file {
 				lw.row(row)
+			}
+		}
+		if m.ReadImpls {
+			for _, e := range m.Entries {
+				if f, ok := e.(*FunctionRow); ok && saysMoves(f.Effects) {
+					lw.rs.ReadImplsOf = append(lw.rs.ReadImplsOf, f.Function)
+				}
 			}
 		}
 		lw.fileFacts()

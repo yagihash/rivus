@@ -119,7 +119,7 @@ type Rules struct {
 	Propagators map[string][]Propagator
 	// Calls are the symbols that have a row of calls in a propagator.
 	Calls map[string]bool
-	// ReadImpls are the symbols of the propagators of a set with read_impls.
+	// ReadImpls are the symbols of the propagators of a set with read_impls, and those of RuleSet.ReadImplsOf.
 	ReadImpls map[string]bool
 	// SelfFirst are the symbols of the propagators of a set with self_first.
 	SelfFirst   map[string]bool
@@ -244,6 +244,9 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 			r.addDerived(s)
 		}
 		rs.markReplacing()
+		for _, sym := range rs.ReadImplsOf {
+			r.ReadImpls[sym] = true
+		}
 		for _, p := range rs.Propagators {
 			p.readImpls, p.selfFirst = rs.ReadImpls, rs.SelfFirst
 			r.Propagators[p.Symbol] = append(r.Propagators[p.Symbol], p)
@@ -296,7 +299,7 @@ func (r *Rules) RunsRustRows() []RunsRow {
 }
 
 // ReadsImpls reports whether the code of the project's own implementations of the
-// method is read as well as the model applied (a set with read_impls).
+// method is read as well as the model applied (read_impls).
 func (r *Rules) ReadsImpls(symbol string) bool { return r.ReadImpls[symbol] }
 
 // CallRowAt is a row of calls of a model: the propagator that has it, and its place in the propagator.

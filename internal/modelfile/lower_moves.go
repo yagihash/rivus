@@ -99,6 +99,9 @@ func (lw *lowering) everyOrigin() []string {
 	return sortedSet(names)
 }
 
+// saysMoves says whether moves makes a sanitizer or a propagator of a row that says these effects.
+func saysMoves(e Effects) bool { return len(e.Moves.Flows) > 0 || e.Moves.None || len(e.Calls) > 0 }
+
 // moves are the moves and the checks of a function. A flow that a check covers is a flow of a sanitizer, the others are
 // those of a propagator: each sanitizer and propagator of a function passes on what its own flows carry, so no flow is
 // in two of them. A check on a place that a call returns to, or on a part of it, is refused: the rules have no check for

@@ -89,16 +89,21 @@ func (o *object) needText(key string) (string, *yaml.Node) {
 	return "", nil
 }
 
+// isBool says whether the node is true or false, and isTrue whether it is true.
+func isBool(v *yaml.Node) bool { return v.Kind == yaml.ScalarNode && v.Tag == "!!bool" }
+
+func isTrue(v *yaml.Node) bool { return isBool(v) && strings.EqualFold(v.Value, "true") }
+
 func (o *object) flag(key string) bool {
 	v := o.get(key)
 	if v == nil {
 		return false
 	}
-	if v.Kind != yaml.ScalarNode || v.Tag != "!!bool" {
+	if !isBool(v) {
 		o.r.errorf(CodeValue, v, "write true or false", "%q is not true or false", key)
 		return false
 	}
-	return strings.EqualFold(v.Value, "true")
+	return isTrue(v)
 }
 
 // done reports every key that was not asked for.

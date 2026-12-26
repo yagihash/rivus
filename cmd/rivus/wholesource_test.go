@@ -21,7 +21,13 @@ import (
 // files yet), and gives the names of the functions, found in src by head, that have a finding.
 func wholeSourceFindings(t *testing.T, stream []byte, src, head, file, sinks string) []string {
 	t.Helper()
-	set, err := modelfile.Load([]modelfile.File{{Name: "m.yaml", Data: []byte(file)}})
+	return modelFindings(t, stream, src, head, []modelfile.File{{Name: "m.yaml", Data: []byte(file)}}, sinks)
+}
+
+// modelFindings is wholeSourceFindings for several model files, which are layered.
+func modelFindings(t *testing.T, stream []byte, src, head string, files []modelfile.File, sinks string) []string {
+	t.Helper()
+	set, err := modelfile.Load(files)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,15 +35,19 @@ func wholeSourceFindings(t *testing.T, stream []byte, src, head, file, sinks str
 	if err != nil {
 		t.Fatal(err)
 	}
-	rs, err := layered.RuleSet(modelfile.FileID{Name: "m.yaml"})
-	if err != nil {
-		t.Fatal(err)
+	var sets []*model.RuleSet
+	for _, f := range files {
+		rs, err := layered.RuleSet(modelfile.FileID{Name: f.Name, Bundled: f.Bundled})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sets = append(sets, rs)
 	}
 	sink, err := model.Parse(strings.NewReader(sinks), "sink.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules := model.Merge(rs, sink)
+	rules := model.Merge(append(sets, sink)...)
 	if err := rules.Validate(); err != nil {
 		t.Fatal(err)
 	}

@@ -62,7 +62,7 @@ func Load(files []File) (*Set, error) {
 }
 
 // oldKeys are the top-level keys of the format that these files replace.
-var oldKeys = []string{"ruleset", "sources", "sinks", "sanitizers", "propagators", "globals", "config_reads", "runs", "roles", "adopt_rules", "replaces_bodies", "verified_versions", "read_impls"}
+var oldKeys = []string{"ruleset", "sources", "sinks", "sanitizers", "propagators", "globals", "config_reads", "runs", "roles", "adopt_rules", "replaces_bodies", "verified_versions"}
 
 func (r *reader) read(data []byte) (*Model, *RuleFile) {
 	doc, ok := r.document(data)
