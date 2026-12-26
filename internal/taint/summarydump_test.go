@@ -44,7 +44,7 @@ func TestSummaryDumpIsOrderedAndStable(t *testing.T) {
 	// the counts of the lines are the ones of the stats
 	elems, steps := 0, 0
 	for _, sum := range e.summaries {
-		_, n, s := summaryText(sum)
+		_, n, s := e.summaryText(sum)
 		elems, steps = elems+n, steps+s
 	}
 	if st := e.Run().Stats; st.SummaryElems != elems || st.SummarySteps != steps {
