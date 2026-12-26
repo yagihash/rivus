@@ -141,7 +141,7 @@ const queryCategory = "query"
 // adHocRules lets a one-sided query name a symbol that no rule mentions: a
 // sink query makes the symbol a sink for any label, a source query makes
 // its result a source.
-func adHocRules(q report.Query) []*model.RuleSet {
+func adHocRules(q report.Query) []ruleBundle {
 	rs := &model.RuleSet{Name: "query", Origin: "query"}
 	if q.Sink != "" {
 		rs.Sinks = append(rs.Sinks, model.Sink{Symbol: q.Sink, Category: queryCategory})
@@ -152,7 +152,7 @@ func adHocRules(q report.Query) []*model.RuleSet {
 	if len(rs.Sinks) == 0 && len(rs.Sources) == 0 {
 		return nil
 	}
-	return []*model.RuleSet{rs}
+	return []ruleBundle{newRuleBundle(fromQuery, rs)}
 }
 
 // resolveCmd is "rivus resolve".

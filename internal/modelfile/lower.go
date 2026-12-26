@@ -12,7 +12,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// RuleSet is one layered file as the rule set that the analysis reads: model.Merge, AddSets and what follows them take
+// RuleSet is one layered file as the rule set that the analysis reads: model.Merge and what follows it take
 // it as they take a rule file. Of a rule file it has only the sinks of the functions that rules name and no row is about
 // (namedSinks). Of a model file it has the rows whose base row is in the file, with what the extend rows of any file add
 // to them, so the files that are chosen can be turned one at a time.

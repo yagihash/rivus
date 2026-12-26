@@ -27,7 +27,7 @@ func (r *Rules) ReadsUnmodeled() bool { return r != nil && r.readUnmodeled }
 // their symbol has in ix (the types of the program that was loaded), so that the function has no model and its body is read. A
 // row without a signature, or for a function that the program does not have, stays. Sources and sinks stay. What a propagator
 // row marked its function with (Calls, ReadImpls, SelfFirst) goes with it, unless a row that stays says the same. Call it again when
-// rows were added (AddSets, Expand, ExpandMajors). The index is an argument and never a field: one that a long-lived value
+// rows were added (Expand, ExpandMajors). The index is an argument and never a field: one that a long-lived value
 // such as Rules holds makes the work of the self-analysis grow.
 func (r *Rules) DropMismatched(ix *sigcheck.Index) {
 	r.dropRows(func(symbol, signature string) bool {

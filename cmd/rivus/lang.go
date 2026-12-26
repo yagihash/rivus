@@ -646,10 +646,6 @@ func (o *analyzeOpts) isolation() *isolationOpts {
 func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.Rules) (*loaded, error) {
 	merged := &ir.Program{}
 	o.extractorBodyReplaced = nil
-	if o.readUnmodeled {
-		// load (of Go) does it too, but a program without Go does not go through it
-		rules.ReadUnmodeled()
-	}
 	if o.replacing != nil {
 		// the packs of Go are decided by the load of the packages (common.load)
 		for _, lang := range langs {

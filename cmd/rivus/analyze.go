@@ -28,7 +28,7 @@ import (
 
 // analyzeOnce runs the whole pipeline once. extra rule sets are added to the ones
 // loaded from the flags.
-func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (rep *report.Report, err error) {
+func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...ruleBundle) (rep *report.Report, err error) {
 	if err := enumFlags["pass-stats-sort"].check(o.passStatsSort); err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		return nil, err
 	}
 	if depSet != nil {
-		extra = append(extra[:len(extra):len(extra)], depSet)
+		extra = append(extra[:len(extra):len(extra)], newRuleBundle(fromFlag, depSet))
 	}
 	rules, err := o.loadRulesBeforeRead(extra...)
 	if err != nil {

@@ -37,7 +37,8 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		return err
 	}
 	noteNotLoaded(os.Stderr, o.packSummary)
-	// counted before notAdded, which works in place: the packs added before the read are news to onRules too
+	// counted before notAdded, which works in place: the packs added before the read are news to onRules too, and the rebuild
+	// that added them undid what onRules had changed
 	packed := len(sets) > 0
 	if err := o.addPackSets(rules, o.notAdded(sets)); err != nil {
 		return err
@@ -45,7 +46,8 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	if packed && o.onRules != nil {
 		o.onRules(rules)
 	}
-	// after the packs are added, and before the names are read through the aliases (Rules.DropReported)
+	// after the packs are added (a rebuild brings the dropped rows back), and before the names are read through the aliases
+	// (Rules.DropReported)
 	rules.DropReported(o.rowMismatches)
 	if l.gossa != nil {
 		// the rows of a module that name it by /v* (any major) are made for the majors the program has
@@ -115,37 +117,11 @@ func noteNotLoaded(w io.Writer, s *packs.Summary) {
 	}
 }
 
-// addPackSets indexes the rule sets of the packs into rules, which was made without them.
+// addPackSets adds the rule sets of packs to the ones the run uses, and makes rules anew from all of them.
 func (c *common) addPackSets(rules *model.Rules, sets []*model.RuleSet) error {
 	if len(sets) == 0 {
 		return nil
 	}
-	declared := 0
-	for i, rs := range sets {
-		declared += len(rs.BodyReplaced) + len(rs.BodyReplacedTypes)
-		if c.deterministic {
-			k, n := rs.WithoutOrigin(model.OriginLLM)
-			sets[i] = k
-			rules.IgnoredModels += n
-		}
-	}
-	had := map[string]bool{}
-	for _, w := range rules.CallWarnings() {
-		had[w] = true
-	}
-	keep, keepTypes := rules.Declared, rules.DeclaredTypes
-	rules.AddSets(sets...)
-	if c.readDeclared {
-		c.declIgnored += declared
-		*rules = *rules.WithDeclarations(keep, keepTypes)
-	}
-	if err := rules.Validate(); err != nil {
-		return err
-	}
-	for _, w := range rules.CallWarnings() {
-		if !had[w] {
-			fmt.Fprintf(os.Stderr, "rivus: warning: %s\n", w)
-		}
-	}
-	return nil
+	c.bundles.add(fromPack, sets...)
+	return c.rebuildRules(rules)
 }

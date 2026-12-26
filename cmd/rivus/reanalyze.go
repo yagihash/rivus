@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/report"
 )
 
@@ -79,7 +78,7 @@ func timeLeft(timeout, used time.Duration) (time.Duration, bool) {
 // the partial summary of a stopped function is not used, and a call of it is the model's row or unmodeled_library_call. A later
 // analysis that stops more functions of dependencies leaves those out too, up to report.MaxReanalysisRounds analyses in all; the
 // last one that still stops new ones is incomplete (the reason is the limit). The whole run's -timeout is shared by the rounds.
-func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*report.Report, error) {
+func (o *analyzeOpts) analyze(patterns []string, extra ...ruleBundle) (*report.Report, error) {
 	start := time.Now()
 	limits := readInternalLimits(os.Getenv, os.Stderr)
 	left := o.timeout
