@@ -41,7 +41,7 @@ func TestSinkShapes(t *testing.T) {
 			sink("a.Every", "command_injection", nil, model.Sink{}),
 			sink("a.Field", "sql_injection", nil, model.Sink{Args: []int{1}, Field: "SQL"}),
 			sink("a.Recv", "sql_injection", nil, model.Sink{Recv: true, Field: "Config.Q"}),
-			sink("a.Parts", "resource_name", nil, model.Sink{Parts: []model.SinkPart{{Arg: new(0), Field: "[].value"}}}),
+			sink("a.Parts", "resource_name", nil, model.Sink{Parts: []model.SinkPart{{Arg: new(0), Field: "[].value.content.wrapped.yield.return"}}}),
 			sink("a.Both", "ssrf", nil, model.Sink{Args: []int{0}}),
 			sink("a.Both", "path_traversal", nil, model.Sink{Args: []int{1}}),
 			sink("a.Twice", "resource_name", nil, model.Sink{Args: []int{0, 1}}),

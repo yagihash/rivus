@@ -106,11 +106,11 @@ type fileContentUse struct{ rule, function, at string }
 // partAt is the position of the field below a position, as a model file writes it.
 func partAt(base, field string) string {
 	for _, step := range strings.Split(field, ".") {
-		switch step {
-		case "[]":
+		switch {
+		case step == "[]":
 			base += step
 		// a field of such a name is read as something else unless it is quoted
-		case "content", "value", "wrapped", "yield", "return":
+		case modelfile.QuotedOnly(step):
 			base += `."` + step + `"`
 		default:
 			base += "." + step
