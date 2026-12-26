@@ -30,6 +30,9 @@ func TestReadAnywayLeavesTheMovesToTheBody(t *testing.T) {
 			"bundled.yaml", Options{}, []string{"(*a.U).M"}},
 		{"a user's row and a bundled setting", codeCase{"bundled.yaml", head + named("{function: (*a.T).M}") + "entries: []\n",
 			"m.yaml", "model: c/d\nlanguage: go\n" + moves}, "m.yaml", Options{}, nil},
+		{"a user's row, a bundled setting of the function and a user's of the type", codeCase{
+			"bundled.yaml", head + named("{function: (*a.T).M}") + "entries: []\n",
+			"m.yaml", "model: c/d\nlanguage: go\n" + named("{type: a.T}") + moves}, "m.yaml", Options{}, []string{"(*a.T).M"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rs, err := lower(t, c.files, c.file, c.o)

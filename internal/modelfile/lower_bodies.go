@@ -112,12 +112,12 @@ func (lw *lowering) bodies() {
 
 // flowsUnlessBody marks the rows of a function that `read_anyway` names, itself or by its type: the moves of such a row
 // stand for the function only where its body is not read. A user's row takes the place of the bundled one, so only a
-// user's `read_anyway` is about it. A check would be applied to a body that is read too, so the two are refused. It is
+// user's `read_anyway` is about it: a bundled setting is passed over for a user's row. A check would be applied to a body that is read too, so the two are refused. It is
 // about what the row means, so it holds whatever the flags say of the bodies.
 func (lw *lowering) flowsUnlessBody() {
 	read := func(symbol string) (Ref, bool) {
 		s, ok := lw.l.bodies[bodyKey{lw.m.Language, false, symbol}]
-		if !ok { // what is said of a function wins over what is said of its type
+		if !ok || !lw.m.Bundled && s.By != ByUser { // what is said of a function wins over what is said of its type
 			s, ok = lw.l.typeSetting(lw.m.Language, symbol)
 		}
 		return s.Ref, ok && s.Value == BodiesRead && (lw.m.Bundled || s.By == ByUser)
