@@ -329,6 +329,8 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	start := time.Now()
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
+	// every summary of this run is also checked to be a fixed point of the join (the run fails when one is not)
+	t.Setenv("RIVUS_INTERNAL_CHECK_SUMMARIES", "1")
 	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", selfGuardTimeout, "./...")
 	var rep struct {
 		Stats         map[string]any       `json:"stats"`

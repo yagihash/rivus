@@ -8,15 +8,19 @@ import (
 )
 
 // joinSummaries merges a new summary into the previous one of the same
-// function. The analysis is monotone in the summaries of the callees, so the
-// join normally changes nothing; its job is to make termination certain when
-// widening or mutual recursion would otherwise make a summary flip back and
-// forth: the result can only grow, and the set of possible elements is finite.
+// function; old is nil on the first analysis, and cur is then merged alone, so
+// that a summary has one form however many times its function was analysed:
+// joinSummaries(j, j) is j. The analysis is monotone in the summaries of the
+// callees, so joining a later analysis normally changes nothing; its job there
+// is to make termination certain when widening or mutual recursion would
+// otherwise make a summary flip back and forth: the result can only grow, and
+// the set of possible elements is finite.
 // (A widened output joined with one that is not has the whole (or the step of a captured value) and the parts: the parts are
 // dropped before widen (absorbWhole, dropRepeatedParts), or the elements would go up and down for ever.)
 func joinSummaries(old, cur *Summary) *Summary {
-	if old == nil {
-		return cur
+	sums := []*Summary{cur}
+	if old != nil {
+		sums = []*Summary{old, cur}
 	}
 	type okey struct {
 		kind  string
@@ -69,29 +73,15 @@ func joinSummaries(old, cur *Summary) *Summary {
 			}
 		}
 	}
-	addAll(old)
-	addAll(cur)
-	sort.Slice(keys, func(i, j int) bool {
-		a, b := keys[i], keys[j]
-		if a.kind != b.kind {
-			return a.kind < b.kind
-		}
-		if a.index != b.index {
-			return a.index < b.index
-		}
-		ga, gb := "", ""
-		if a.glob != nil {
-			ga = a.glob.Name
-		}
-		if b.glob != nil {
-			gb = b.glob.Name
-		}
-		if ga != gb {
-			return ga < gb
-		}
-		return a.path < b.path
-	})
-	out := &Summary{Func: cur.Func, Descends: old.Descends || cur.Descends}
+	for _, sum := range sums {
+		addAll(sum)
+	}
+	// The outputs stay in the order in which they first came: a caller applies them in that order, and what it follows can
+	// depend on it, so a join that put them in an order of its own would give a function solved twice another meaning.
+	out := &Summary{Func: cur.Func}
+	for _, sum := range sums {
+		out.Descends = out.Descends || sum.Descends
+	}
 	for _, k := range keys {
 		list := make([]OutElem, 0, len(elems[k]))
 		for _, oe := range elems[k] {
@@ -101,6 +91,10 @@ func joinSummaries(old, cur *Summary) *Summary {
 		list, trimmed := dropRepeats(list, wasTrimmed[k] || out.Descends)
 		trimmed = trimmed || wasTrimmed[k]
 		w, merged, _ := widen(absorbWhole(list), false, false)
+		if merged {
+			// widen puts the merged elements last: in the order of a join, or a second one would give another signature
+			sort.Slice(w, func(i, j int) bool { return lessElem(w[i].E, w[j].E) })
+		}
 		merged = merged || wasWidened[k]
 		if merged {
 			out.WidenedOutputs++
@@ -108,7 +102,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 		out.Outputs = append(out.Outputs, Output{Kind: k.kind, Index: k.index, Global: k.glob, Path: k.path, Elems: w, Widened: merged, Trimmed: trimmed})
 	}
 	sinks := map[sinkKey]*SinkReach{}
-	for _, sum := range []*Summary{old, cur} {
+	for _, sum := range sums {
 		for _, sr := range sum.Sinks {
 			k := sinkKeyOf(sr.Elem, sr.Site, sr.Field, sr.Unsure, sr.Writer, sr.Guards)
 			if have, ok := sinks[k]; !ok {
@@ -127,7 +121,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 		out.Sinks = append(out.Sinks, sinks[k])
 	}
 	seen := map[int]bool{}
-	for _, sum := range []*Summary{old, cur} {
+	for _, sum := range sums {
 		for _, i := range sum.Opaque {
 			if !seen[i] {
 				seen[i] = true
@@ -137,7 +131,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 	}
 	sort.Ints(out.Opaque)
 	limited := map[int]bool{}
-	for _, sum := range []*Summary{old, cur} {
+	for _, sum := range sums {
 		for _, i := range sum.LimitedParams {
 			if !limited[i] {
 				limited[i] = true
@@ -147,7 +141,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 	}
 	sort.Ints(out.LimitedParams)
 	reordered := map[int]bool{}
-	for _, sum := range []*Summary{old, cur} {
+	for _, sum := range sums {
 		for _, i := range sum.ReorderedParams {
 			if !reordered[i] {
 				reordered[i] = true
@@ -157,7 +151,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 	}
 	sort.Ints(out.ReorderedParams)
 	unresolved := map[int]bool{}
-	for _, sum := range []*Summary{old, cur} {
+	for _, sum := range sums {
 		for _, i := range sum.UnresolvedParams {
 			if !unresolved[i] {
 				unresolved[i] = true
@@ -166,9 +160,11 @@ func joinSummaries(old, cur *Summary) *Summary {
 		}
 	}
 	sort.Ints(out.UnresolvedParams)
-	out.Unsure = unionSorted(old.Unsure, cur.Unsure)
+	for _, sum := range sums {
+		out.Unsure = unionSorted(out.Unsure, sum.Unsure)
+	}
 	funcCalls := map[int]bool{}
-	for _, sum := range []*Summary{old, cur} {
+	for _, sum := range sums {
 		for _, i := range sum.FuncCallParams {
 			if !funcCalls[i] {
 				funcCalls[i] = true
@@ -178,7 +174,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 	}
 	sort.Ints(out.FuncCallParams)
 	keyParams := map[int]bool{}
-	for _, sum := range []*Summary{old, cur} {
+	for _, sum := range sums {
 		for _, i := range sum.KeyParams {
 			if !keyParams[i] {
 				keyParams[i] = true
@@ -188,7 +184,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 	}
 	sort.Ints(out.KeyParams)
 	aliases := map[AliasOut]bool{}
-	for _, sum := range []*Summary{old, cur} {
+	for _, sum := range sums {
 		for _, a := range sum.Aliases {
 			if !aliases[a] {
 				aliases[a] = true
@@ -199,10 +195,13 @@ func joinSummaries(old, cur *Summary) *Summary {
 	// (both lists are within aliasDepth already: only the count is left to bound)
 	var many bool
 	out.Aliases, _, many = boundAliases(out.Aliases, math.MaxInt)
-	out.AliasesCut = many || old.AliasesCut || cur.AliasesCut
-	out.AliasesDeep = old.AliasesDeep || cur.AliasesDeep
+	out.AliasesCut = many
+	for _, sum := range sums {
+		out.AliasesCut = out.AliasesCut || sum.AliasesCut
+		out.AliasesDeep = out.AliasesDeep || sum.AliasesDeep
+	}
 	stopped := map[int]string{}
-	for _, sum := range []*Summary{old, cur} {
+	for _, sum := range sums {
 		for _, c := range sum.CharStopped {
 			if f, ok := stopped[c.Param]; !ok || c.Func < f {
 				stopped[c.Param] = c.Func
@@ -214,7 +213,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 	}
 	sort.Slice(out.CharStopped, func(i, j int) bool { return out.CharStopped[i].Param < out.CharStopped[j].Param })
 	numStopped := map[int]string{}
-	for _, sum := range []*Summary{old, cur} {
+	for _, sum := range sums {
 		out.SinkInside = out.SinkInside || sum.SinkInside
 		for _, c := range sum.NumberStopped {
 			if f, ok := numStopped[c.Param]; !ok || c.Func < f {
