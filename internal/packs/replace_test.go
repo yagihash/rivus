@@ -8,26 +8,23 @@ import (
 	"testing/fstest"
 )
 
+// replacementPack is a pack of the dependencies whose rows stand for the replaced packages, checked for one of them.
 func replacementPack(dependencies, record, replaced string) fstest.MapFS {
-	return fstest.MapFS{"p.yaml": {Data: []byte(`ruleset: rivus/go/x-replace@1
-pack:
-  name: x-replace
-  lang: go
-  dependencies: [` + dependencies + `]
-body_replaced_packages:
-  - package: ` + replaced + `
-    reason: "the rows stand for x"
-verified_versions:
-  - package: ` + record + `
-    versions: ">=1.0.0 <2.0.0"
-    checked_with: v1.2.0
-    checked: 2026-01-01
+	return fstest.MapFS{"p.yaml": {Data: []byte(`model: rivus/go/x-replace
+language: go
+library: {modules: [` + dependencies + `]}
+bodies:
+  default: replaced_by_rows
+  packages: [` + replaced + `]
+  reason: "the rows stand for x"
+checked: [{package: ` + record + `, versions: ">=1.0.0 <2.0.0", checked_with: v1.2.0, how: compared_with_bodies, "on": "2026-01-01"}]
+entries: []
 `)}}
 }
 
 // withType adds a declaration of a type to the pack of replacementPack.
 func withType(fs fstest.MapFS, typ string) fstest.MapFS {
-	fs["p.yaml"].Data = append(fs["p.yaml"].Data, "body_replaced_types:\n  - type: "+typ+"\n    reason: \"the rows stand for it\"\n"...)
+	fs["p.yaml"].Data = []byte(strings.Replace(string(fs["p.yaml"].Data), "bodies:\n", "bodies:\n  replaced_by_rows: [{type: "+typ+"}]\n", 1))
 	return fs
 }
 
@@ -37,7 +34,7 @@ func TestReplacementPackIsRefusedAtLoad(t *testing.T) {
 		want string
 	}{
 		"no record":                {replacementPack("example.com/x, example.com/y", "example.com/x", "example.com/x"), "no record in verified_versions"},
-		"not of a dependency":      {replacementPack("example.com/x", "example.com/x", "example.com/z/..."), "not of a library"},
+		"not of a dependency":      {replacementPack("example.com/x", "example.com/x", "example.com/z/..."), "is not in the library of this file"},
 		"type not of a dependency": {withType(replacementPack("example.com/x", "example.com/x", "example.com/x"), "example.com/z.Options"), "body_replaced_types: example.com/z.Options is not of a library"},
 		"type of a dependency":     {withType(replacementPack("example.com/x", "example.com/x", "example.com/x"), "example.com/x/sub.Options"), ""},
 		"fine":                     {replacementPack("example.com/x", "example.com/x", "example.com/x/sub/..."), ""},
@@ -127,11 +124,14 @@ func TestPackWithSourcesOrSinksIsNoReplacementPack(t *testing.T) {
 		replaces bool
 	}{
 		"nothing of its own": {"", true},
-		"a source":           {"sources:\n  - kind: param_type\n    type: \"*example.com/x.Context\"\n    labels: [user_input]\n", false},
-		"a sink":             {"sinks:\n  - symbol: example.com/x.Run\n    category: command\n    args: [0]\n", false},
+		"a source":           {"  - type: \"*example.com/x.Context\"\n    value_from: [{as: parameter, label: http.request}]\n", false},
+		"a sink":             {"  - function: example.com/x.Run\n    used_as: [{label: process.program, at: arg0}]\n", false},
 	} {
 		fs := replacementPack("example.com/x", "example.com/x", "example.com/x")
-		fs["p.yaml"].Data = append(fs["p.yaml"].Data, c.rows...)
+		if c.rows != "" {
+			fs["p.yaml"].Data = []byte(strings.Replace(string(fs["p.yaml"].Data), "entries: []\n", "entries:\n"+c.rows, 1))
+		}
+		fs["rules.yaml"] = &fstest.MapFile{Data: []byte(rulesFile)}
 		all, err := LoadFS(fs)
 		if err != nil {
 			t.Fatal(err)

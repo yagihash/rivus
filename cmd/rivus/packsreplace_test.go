@@ -12,22 +12,24 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-const telePack = `ruleset: rivus/go/tele-replace@1
-pack:
-  name: tele-replace
-  lang: go
-  dependencies: [example.com/tele]
-body_replaced_packages:
-  - package: example.com/tele/...
-    reason: "the rows stand for tele"
-verified_versions:
-  - package: example.com/tele
-    versions: ">=1.0.0 <2.0.0"
-    checked_with: v1.2.0
-    checked: 2026-01-01
-propagators:
-  - symbol: example.com/tele.Tag
-    flows: [{from: arg0, to: result}]
+const telePack = `model: rivus/go/tele-replace
+language: go
+library: {module: example.com/tele}
+bodies:
+  default: replaced_by_rows
+  packages: [example.com/tele/...]
+  reason: the rows stand for tele
+checked: [{package: example.com/tele, versions: ">=1.0.0 <2.0.0", checked_with: v1.2.0, how: compared_with_bodies, "on": "2026-01-01"}]
+entries:
+  - function: "example.com/tele.Tag"
+    moves: [{from: arg0, to: result}]
+`
+
+const teleRulesFile = `rule_set: rivus/default
+rules:
+  - rule: command_injection
+    pairs:
+      - {pair: input, value_from: {any_except: [file.content]}, used_as: [{label: process.program}]}
 `
 
 // shipPacks puts a pack of the test in place of the shipped ones; the test must not be parallel.
@@ -39,7 +41,8 @@ func shipPacks(t *testing.T, of ...string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := fstest.MapFS{}
+	// a rule of the sinks that the rows of a test say
+	files := fstest.MapFS{"rules.yaml": {Data: []byte(teleRulesFile)}}
 	for i, pack := range of {
 		files[strconv.Itoa(i)+".yaml"] = &fstest.MapFile{Data: []byte(pack)}
 	}
@@ -258,15 +261,29 @@ func TestReplacementPackOfDart(t *testing.T) {
 	}
 }
 
-const teleSinkPack = `ruleset: rivus/go/tele@1
+const teleSinkPack = `model: rivus/go/tele
+language: go
+library: {module: example.com/tele}
+entries:
+  - function: example.com/tele.Tag
+    used_as: [{label: process.program, at: arg0}]
+    moves: [{from: arg0, to: result}]
+`
+
+// telePackFile is telePack as a user writes it in a rule file.
+const telePackFile = `ruleset: rivus/go/tele-replace@1
 pack:
-  name: tele
+  name: tele-replace
   lang: go
   dependencies: [example.com/tele]
-sinks:
-  - category: command_injection
-    symbol: example.com/tele.Tag
-    args: [0]
+body_replaced_packages:
+  - package: example.com/tele/...
+    reason: "the rows stand for tele"
+verified_versions:
+  - package: example.com/tele
+    versions: ">=1.0.0 <2.0.0"
+    checked_with: v1.2.0
+    checked: 2026-01-01
 propagators:
   - symbol: example.com/tele.Tag
     flows: [{from: arg0, to: result}]
@@ -304,14 +321,14 @@ func TestUserFileWithPackBlockIsNotThePack(t *testing.T) {
 	}
 	t.Run("-rules", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "mine.yaml")
-		writeTree(t, filepath.Dir(file), map[string]string{"mine.yaml": telePack})
+		writeTree(t, filepath.Dir(file), map[string]string{"mine.yaml": telePackFile})
 		if got := bodies(t, writeTeleProject(t, "v1.2.0"), "-rules", file); got != want {
 			t.Errorf("bodies_replaced = %d, want %d as without the file", got, want)
 		}
 	})
 	t.Run("project rules", func(t *testing.T) {
 		dir := writeTeleProject(t, "v1.2.0")
-		writeTree(t, dir, map[string]string{".rivus/rules/mine.yaml": telePack})
+		writeTree(t, dir, map[string]string{".rivus/rules/mine.yaml": telePackFile})
 		if got := bodies(t, dir); got != want {
 			t.Errorf("bodies_replaced = %d, want %d as without the file", got, want)
 		}

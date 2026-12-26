@@ -1,6 +1,7 @@
 package packs
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -9,68 +10,58 @@ import (
 	"testing/fstest"
 )
 
-const ginPack = `ruleset: rivus/go/gin@1
-pack:
-  name: gin
-  lang: go
-  dependencies: [github.com/gin-gonic/gin]
-verified_versions:
-  - package: github.com/gin-gonic/gin
-    versions: ">=1.9.0 <2.0.0"
-    checked: 2026-12-18
-sinks:
-  - symbol: (*github.com/gin-gonic/gin.Context).Data
-    category: xss
-    args: [2]
+const ginPack = `model: rivus/go/gin
+language: go
+library: {module: github.com/gin-gonic/gin}
+checked: [{package: github.com/gin-gonic/gin, versions: ">=1.9.0 <2.0.0", checked_with: 1.9.0, how: snippets, "on": "2026-12-18"}]
+entries:
+  - function: (*github.com/gin-gonic/gin.Context).Data
+    used_as: [{label: html.markup, at: arg2}]
 `
 
-const dioPack = `ruleset: rivus/dart/dio@1
-pack:
-  name: dio
-  lang: dart
-  dependencies: [dio]
-verified_versions:
-  - package: dio
-    versions: ">=5.0.0 <6.0.0"
-    checked: 2026-12-18
+const dioPack = `model: rivus/dart/dio
+language: dart
+library: {module: dio}
+checked: [{package: dio, versions: ">=5.0.0 <6.0.0", checked_with: 5.0.0, how: snippets, "on": "2026-12-18"}]
+entries: []
 `
 
-const axumPack = `ruleset: rivus/rust/axum@1
-pack:
-  name: axum
-  lang: rust
-  dependencies: [axum]
-verified_versions:
-  - package: axum
-    versions: ">=0.7.0 <0.8.0"
-    checked: 2026-12-18
+const axumPack = `model: rivus/rust/axum
+language: rust
+library: {module: axum}
+checked: [{package: axum, versions: ">=0.7.0 <0.8.0", checked_with: 0.7.0, how: snippets, "on": "2026-12-18"}]
+entries: []
 `
 
 // grpc exists for two languages: the name alone names both.
-const grpcGo = `ruleset: rivus/go/grpc@1
-pack:
-  name: grpc
-  lang: go
-  dependencies: [google.golang.org/grpc]
-verified_versions:
-  - package: google.golang.org/grpc
-    versions: ">=1.60.0 <2.0.0"
-    checked: 2026-12-18
+const grpcGo = `model: rivus/go/grpc
+language: go
+library: {module: google.golang.org/grpc}
+checked: [{package: google.golang.org/grpc, versions: ">=1.60.0 <2.0.0", checked_with: 1.60.0, how: snippets, "on": "2026-12-18"}]
+entries: []
 `
-const grpcDart = `ruleset: rivus/dart/grpc@1
-pack:
-  name: grpc
-  lang: dart
-  dependencies: [grpc]
-verified_versions:
-  - package: grpc
-    versions: ">=3.0.0 <5.0.0"
-    checked: 2026-12-18
+const grpcDart = `model: rivus/dart/grpc
+language: dart
+library: {module: grpc}
+checked: [{package: grpc, versions: ">=3.0.0 <5.0.0", checked_with: 3.0.0, how: snippets, "on": "2026-12-18"}]
+entries: []
+`
+
+// rulesFile is the rule file that makes sinks of the uses of the packs of a test.
+const rulesFile = `rule_set: rivus/default
+rules:
+  - rule: xss
+    pairs:
+      - {pair: input, value_from: {any_except: [file.content]}, used_as: [{label: html.markup}]}
+  - rule: command_injection
+    pairs:
+      - {pair: input, value_from: {any_except: [file.content]}, used_as: [{label: process.program}]}
 `
 
 func testPacks(t *testing.T) []*Pack {
 	t.Helper()
 	all, err := LoadFS(fstest.MapFS{
+		"rules.yaml":     {Data: []byte(rulesFile)},
 		"go-gin.yaml":    {Data: []byte(ginPack)},
 		"dart-dio.yaml":  {Data: []byte(dioPack)},
 		"rust-axum.yaml": {Data: []byte(axumPack)},
@@ -315,19 +306,31 @@ func TestSelectNoLockIsNotNotedWhenNoPackOfTheLanguageLoads(t *testing.T) {
 }
 
 func TestPackFileIsChecked(t *testing.T) {
-	for name, body := range map[string]string{
-		"no pack block":         "ruleset: x@1\n",
-		"a pattern":             strings.Replace(ginPack, "dependencies: [github.com/gin-gonic/gin]", "dependencies: [github.com/gin-gonic/*]", 1),
-		"bad lang":              strings.Replace(ginPack, "lang: go", "lang: java", 1),
-		"bad name":              strings.Replace(ginPack, "name: gin", "name: Gin!", 1),
-		"no dependencies":       strings.Replace(ginPack, "dependencies: [github.com/gin-gonic/gin]", "dependencies: []", 1),
-		"unknown key in a pack": strings.Replace(ginPack, "lang: go", "lang: go\n  extra: 1", 1),
+	load := func(files ...string) error {
+		fsys := fstest.MapFS{"rules.yaml": {Data: []byte(rulesFile)}}
+		for i, body := range files {
+			fsys[fmt.Sprintf("go-%d.yaml", i)] = &fstest.MapFile{Data: []byte(body)}
+		}
+		_, err := LoadFS(fsys)
+		return err
+	}
+	if err := load(ginPack); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct{ old, new, want string }{
+		"no library":               {"library: {module: github.com/gin-gonic/gin}\n", "", "has no library"},
+		"a pattern":                {"library: {module: github.com/gin-gonic/gin}", "library: {module: github.com/gin-gonic/*}", "github.com/gin-gonic/*"},
+		"bad lang":                 {"language: go", "language: java", "java"},
+		"bad name":                 {"model: rivus/go/gin", "model: rivus/go/Gin!", "Gin!"},
+		"no dependencies":          {"library: {module: github.com/gin-gonic/gin}", "library: {modules: []}", "modules"},
+		"unknown key in a library": {"library: {module: github.com/gin-gonic/gin}", "library: {module: github.com/gin-gonic/gin, extra: 1}", "extra"},
 	} {
-		if _, err := LoadFS(fstest.MapFS{"go-x.yaml": {Data: []byte(body)}}); err == nil {
-			t.Errorf("%s: no error", name)
+		body := strings.Replace(ginPack, c.old, c.new, 1)
+		if err := load(body); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want an error that says %q", name, err, c.want)
 		}
 	}
-	if _, err := LoadFS(fstest.MapFS{"go-a.yaml": {Data: []byte(ginPack)}, "go-b.yaml": {Data: []byte(ginPack)}}); err == nil {
+	if err := load(ginPack, ginPack); err == nil {
 		t.Error("two packs of the same name: no error")
 	}
 }
@@ -335,11 +338,10 @@ func TestPackFileIsChecked(t *testing.T) {
 // A library whose range nobody wrote down (no record) loads the pack, and the version in use is outside the verified ones; a Go
 // module with the major in its path is written with /v*.
 func TestPackWithNoRecordAndMajorWildcard(t *testing.T) {
-	body := `ruleset: rivus/go/x@1
-pack:
-  name: x
-  lang: go
-  dependencies: [example.com/x/v*]
+	body := `model: rivus/go/x
+language: go
+library: {module: example.com/x/v*}
+entries: []
 `
 	all, err := LoadFS(fstest.MapFS{"go-x.yaml": {Data: []byte(body)}})
 	if err != nil {
