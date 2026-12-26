@@ -153,15 +153,8 @@ func (s *state) cutPathAt(p string) string {
 
 // lastCapStep is the last step of a captured value in the path p ("cap:<hash>:<i>"), or "".
 func lastCapStep(p string) string {
-	i := strings.LastIndex(p, "/cap:")
-	if i < 0 {
-		return ""
-	}
-	step := p[i+1:]
-	if j := strings.IndexByte(step, '/'); j >= 0 {
-		step = step[:j]
-	}
-	return step
+	s := capScope(p)
+	return s[strings.LastIndexByte(s, '/')+1:]
 }
 
 // capturedOnly says whether the element e of the output o is nothing that a call in the callee of the summary lost. The
