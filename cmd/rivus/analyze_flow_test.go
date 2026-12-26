@@ -50,19 +50,19 @@ func h(w http.ResponseWriter, r *http.Request) {
 
 func main() { http.HandleFunc("/", h); http.ListenAndServe(":0", nil) }
 `)
-		write(t, filepath.Join(dir, "rules.yaml"), `sinks:
-  - symbol: example.com/c.first
-    args: [0]
-    category: command_injection
-    accepts: [user_input]
-  - symbol: example.com/c.first
-    args: [1]
-    category: path_traversal
-    accepts: [user_input]
-  - symbol: example.com/c.second
-    args: [0]
-    category: command_injection
-    accepts: [user_input]
+		write(t, filepath.Join(dir, "rules.yaml"), `entries:
+    - function: example.com/c.first
+      used_as:
+        - at: arg0
+          label: process.arguments
+        - at: arg1
+          label: file.path
+    - function: example.com/c.second
+      used_as:
+        - at: arg0
+          label: process.arguments
+language: go
+model: migrated/analyze_flow-53
 `)
 		rep := checkFindingsInGraph(t, dir, "-rules", "rules.yaml", "./...")
 		code, _, stderr := runEmptyIn(t, dir, nil, "index", "-flow", "-rules", "rules.yaml", "-db", filepath.Join(t.TempDir(), "i.db"), "./...")

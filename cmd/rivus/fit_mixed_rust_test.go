@@ -29,12 +29,19 @@ func TestRulesOfGoAndRustAreValidatedBeforeTheRenaming(t *testing.T) {
 	write(t, filepath.Join(dir, "src", "main.rs"),
 		"pub mod inner { pub fn f(s: &str) -> &str { s } }\npub use inner::f;\nfn main() { let _ = f(\"a\"); }\n")
 	rules := filepath.Join(dir, "rules.yaml")
-	write(t, rules, `ruleset: t@1
-propagators:
-  - symbol: web::f
-    flows: [{from: arg0, to: result, alias: true}]
-  - symbol: web::inner::f
-    flows: [{from: arg1, to: result, alias: true}]
+	write(t, rules, `entries:
+    - function: web::f
+      moves:
+        - alias: true
+          from: arg0
+          to: result
+    - function: web::inner::f
+      moves:
+        - alias: true
+          from: arg1
+          to: result
+language: rust
+model: migrated/fit_mixed_rust-32
 `)
 	args := []string{"analyze", "-lang", "go,rust", "-C", dir, "-rules", rules, "-no-project-rules", "-yes", "-rust-extractor", bin}
 	if runtime.GOOS != "darwin" {

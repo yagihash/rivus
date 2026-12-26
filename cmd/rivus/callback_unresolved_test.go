@@ -11,13 +11,15 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-const cbUnresolvedRules = `ruleset: t/cb@1
-sources:
-  - kind: callback_param
-    symbol: example.com/cases/cases/cbparam.Route
-    operand: 1
-    from: 1
-    labels: [user_input]
+const cbUnresolvedRules = `entries:
+    - callbacks:
+        - function_at: arg1
+          value_from:
+            - at: arg1...
+              label: http.request
+      function: example.com/cases/cases/cbparam.Route
+language: go
+model: migrated/callback_unresolved-14
 `
 
 // The registrations whose handler was not found are in summary.callback_param_unresolved (count and places), sorted, and there is
@@ -77,7 +79,16 @@ func TestCallbackParamUnresolvedInSummaryDart(t *testing.T) {
 		}
 	}
 	write("pubspec.yaml", "name: dx\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write("rules.yaml", "ruleset: t/dx@1\nsources:\n  - kind: callback_param\n    symbol: package:dx/dx.dart#Router.get\n    operand: 1\n    from: 1\n    labels: [user_input]\n")
+	write("rules.yaml", `entries:
+    - callbacks:
+        - function_at: arg1
+          value_from:
+            - at: arg1...
+              label: http.request
+      function: package:dx/dx.dart#Router.get
+language: dart
+model: migrated/callback_unresolved-80
+`)
 	if err := os.MkdirAll(filepath.Join(dir, "lib"), 0o755); err != nil {
 		t.Fatal(err)
 	}
