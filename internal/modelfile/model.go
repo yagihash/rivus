@@ -22,8 +22,11 @@ type Model struct {
 	Checked  []Checked
 	Labels   map[Role][]Label // the user's own
 	Bodies   Bodies
-	Entries  []Entry
-	Facts    []Fact // bundled files only
+	// ReadImpls says that a check on a function of the file does not drop what the project's own implementation of it
+	// returns: they are methods of traits (model.RuleSet.ReadImplsOf). Only bundled files of Rust say it.
+	ReadImpls bool
+	Entries   []Entry
+	Facts     []Fact // bundled files only
 }
 
 // Checked is what a model file was compared with.
@@ -234,6 +237,9 @@ func (r *reader) model(o *object) *Model {
 	if v := r.sideKey(o, "record_only", true); v != nil {
 		r.object(v, "record_only") // kept for people; the analysis does not read what is in it
 	}
+	if v := r.sideKey(o, "read_impls", true); v != nil {
+		m.ReadImpls = r.readImpls(v, m.Language)
+	}
 	if v := r.sideKey(o, "labels", false); v != nil {
 		r.labels(v, m)
 	}
@@ -254,6 +260,19 @@ func (r *reader) model(o *object) *Model {
 	r.checkDefaultHasLibrary(o, m)
 	r.checkBundledBodies(m)
 	return m
+}
+
+// readImpls is the value of `read_impls`, which only says something when it is true and the file is of Rust.
+func (r *reader) readImpls(n *yaml.Node, language string) bool {
+	switch {
+	case !isTrue(n):
+		r.errorf(CodeValue, n, "write `read_impls: true`, or take the key out", "`read_impls` only takes true")
+	case language != "" && language != "rust": // "" has its own error
+		r.errorf(CodeValue, n, "take it out", "`read_impls` is only for Rust")
+	default:
+		return true
+	}
+	return false
 }
 
 // modules reads the names of `library`: `module` is the short form of `modules` with one item. The standard library is

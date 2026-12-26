@@ -192,6 +192,9 @@ func (c *converter) file(doc map[string]any) {
 		}
 		c.done.Pack = &model.Pack{Name: p.Name, Lang: p.Lang, Dependencies: []string{module}}
 	}
+	if c.rs.ReadImpls {
+		doc["read_impls"], c.done.ReadImpls = true, true
+	}
 	bodies := map[string]any{}
 	// a model file replaces all of its module, not packages that are chosen
 	if b := c.rs.BodyReplaced; len(b) == 1 && module != "" && b[0].Package == module+model.Subpackages && !b[0].OwnCode {
@@ -238,7 +241,7 @@ func convert(rs *model.RuleSet) (*converted, error) {
 	language, _, _ := strings.Cut(name, "-")
 	id, _, _ := strings.Cut(rs.Name, "@")
 	c := &converter{rs: rs, lang: language, left: counts{}, byName: map[string]map[string]any{}, whys: map[string][]string{}, done: model.RuleSet{Name: id, Origin: rs.Origin, DefaultOrigin: rs.DefaultOrigin}}
-	for _, key := range setKeys(*rs, append(factKeys, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "sinks", "body_replaced_packages")...) {
+	for _, key := range setKeys(*rs, append(factKeys, "ruleset", "origin", "pack", "verified_versions", "rejected", "deferred", "sources", "propagators", "sinks", "body_replaced_packages", "read_impls")...) {
 		n := 1
 		for i, v := 0, reflect.ValueOf(*rs); i < v.NumField(); i++ {
 			if tag, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("yaml"), ","); tag == key && v.Field(i).Kind() == reflect.Slice {

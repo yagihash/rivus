@@ -71,6 +71,9 @@ type RuleSet struct {
 	// code of the project's own implementations is read as well. Off, it is read too, but
 	// what an implementation of a sanitizer's method returns is dropped.
 	ReadImpls bool `yaml:"read_impls"`
+	// ReadImplsOf are functions that are marked as ReadImpls marks the symbols of the propagators, with or without a
+	// row of them in this set: layered model files keep the mark where another file's row replaces the one that brought it.
+	ReadImplsOf []string `yaml:"-"`
 	// SelfFirst says that the positions of the rules of this set count every operand of a call, the receiver
 	// first (`arg0`): the models of Rust name the arguments with `self` first. A call through a trait (a
 	// dynamic call), whose receiver is not one of its arguments for the engine, is then given the positions
