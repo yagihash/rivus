@@ -86,8 +86,8 @@ func TestSinkNotConverted(t *testing.T) {
 	goSet := &model.RuleSet{Name: "rivus/go/made@1", Origin: "builtin:go-made.yaml",
 		Sinks: []model.Sink{
 			row("a.Kept", "sql_injection", model.Sink{Args: []int{0}}),
-			row("a.Conditions", "xss", model.Sink{Args: []int{0}, Accepts: input, WhenArgType: &model.ArgTypeCond{Arg: 0, Types: []string{"net/http.ResponseWriter"}}, UnlessHeaderSet: &model.HeaderSetCond{}}),
-			row("a.Conditions", "sql_injection", model.Sink{Args: []int{1}, UnlessArgEntry: &model.ArgEntryCond{}, UnlessArgValue: &model.ArgValueCond{}}),
+			// a use with conditions cannot be at a place that the second pair of the rule names
+			row("a.Conditions", "sql_injection", model.Sink{Args: []int{1}, UnlessArgValue: &model.ArgValueCond{Values: []string{"x"}}}),
 			row("a.Recv", "sql_injection", model.Sink{Recv: true}),
 			row("a.Field", "sql_injection", model.Sink{Args: []int{0, 1}, Field: "Q"}),
 			row("a.Varargs", "sql_injection", model.Sink{Varargs: model.VarargSet{All: true}}),
@@ -99,10 +99,14 @@ func TestSinkNotConverted(t *testing.T) {
 		},
 	}
 	rustSet := &model.RuleSet{Name: "rivus/rust/made@1", Origin: "builtin:rust-made.yaml",
-		Sinks: []model.Sink{row("a::B::c", "sql_injection", model.Sink{Accepts: input, Recv: true, Field: "q"})},
+		Sinks: []model.Sink{
+			row("a::B::c", "sql_injection", model.Sink{Accepts: input, Recv: true, Field: "q"}),
+			row("a::B::d", "xss", model.Sink{Accepts: input, Args: []int{0}, WhenArgType: &model.ArgTypeCond{Recv: true, Types: []string{"a::W"}}}),
+			row("a::B::e", "xss", model.Sink{Accepts: input, Args: []int{0}, UnlessHeaderSet: &model.HeaderSetCond{Recv: true, Via: "a::H", Set: "a::S", Key: "k", Values: []string{"v"}}}),
+		},
 	}
 	left, got := sinksRead(t, goSet, rustSet)
-	want := counts{"when_arg_type": 1, "unless_header_set": 1, "unless_arg_entry": 1, "unless_arg_value": 1, "recv": 2, "field": 1,
+	want := counts{"conditions without accepts": 1, "recv": 4, "field": 1,
 		"varargs": 1, "match": 1, "max_implementations": 1, "category made_up": 1, "accepts of sql_injection": 1,
 		"accepts of resource_name": 1, "accepts of xss": 1}
 	if !maps.Equal(left, want) {

@@ -18,11 +18,7 @@ import (
 
 // notYet is what of the embedded files is not converted yet, by key. Converting more lowers it, until it is empty.
 var notYet = counts{
-	"unless_arg_entry":                       12,
-	"unless_arg_value":                       2,
-	"unless_header_set":                      7,
 	"verified_versions without checked_with": 1,
-	"when_arg_type":                          5,
 }
 
 // readBack is every embedded rule file, its conversion, and the rule set that rivus reads from the model file made of it.
@@ -295,21 +291,25 @@ func merged(t *testing.T, sets []*model.RuleSet) map[string]any {
 	return out
 }
 
-// joinedSinks puts the sinks of one function and category together, as a model file says them: the places of a
-// function that one rule is about. The short form of a part (field) is written as a part, and the places are sorted.
+// joinedSinks puts the sinks of one function that differ only in their places together, as a model file says them: the
+// places of a function that one rule is about. The short form of a part (field) is written as a part, and the places are
+// sorted. The order of the sinks is left out: see TestBundledCategoriesAreAtDifferentPlaces.
 func joinedSinks(rows []model.Sink) []model.Sink {
 	var out []model.Sink
 	everyArg := map[int]bool{}
 	for _, s := range rows {
-		every := len(s.Args) == 0 && len(s.Named) == 0 && s.Field == "" && len(s.Parts) == 0 && !s.Recv && s.Varargs.Empty()
+		every := everyArgument(s)
 		if s.Field != "" {
 			s.Parts, s.Field, s.Args, s.Named, s.Recv = s.PartList(), "", nil, nil, false
 		}
+		rest := s // all but the places: the category, what is accepted and the conditions
+		rest.Args, rest.Named, rest.Parts, rest.Recv = nil, nil, nil, false
 		i := slices.IndexFunc(out, func(o model.Sink) bool {
-			return o.Symbol == s.Symbol && o.Category == s.Category && slices.Equal(o.Accepts, s.Accepts)
+			o.Args, o.Named, o.Parts, o.Recv = nil, nil, nil, false
+			return reflect.DeepEqual(o, rest)
 		})
 		if i < 0 {
-			i, out = len(out), append(out, model.Sink{Symbol: s.Symbol, Category: s.Category, Accepts: s.Accepts})
+			i, out = len(out), append(out, rest)
 		}
 		o := &out[i]
 		everyArg[i] = everyArg[i] || every
@@ -323,9 +323,61 @@ func joinedSinks(rows []model.Sink) []model.Sink {
 			out[i].Args, out[i].Named, out[i].Parts = nil, nil, nil
 		}
 	}
-	// the order of the sinks of a function says which category names a finding only at the same places, and no bundled
-	// function has two categories at one
 	return sorted(out)
+}
+
+// everyArgument says whether the sink names no place, and so takes every argument.
+func everyArgument(s model.Sink) bool {
+	return len(s.Args) == 0 && len(s.Named) == 0 && s.Field == "" && len(s.Parts) == 0 && !s.Recv && s.Varargs.Empty()
+}
+
+// atOnePlace says whether two sinks of a function name the same position: an argument, a named argument (which is never
+// one at a position) or the receiver.
+func atOnePlace(a, b model.Sink) bool {
+	places := func(s model.Sink) (out []string) {
+		for _, i := range s.Args {
+			out = append(out, basePosition(&i, ""))
+		}
+		for _, n := range s.Named {
+			out = append(out, basePosition(nil, n))
+		}
+		if s.Recv && s.Field == "" {
+			out = append(out, "recv")
+		}
+		for _, p := range s.PartList() {
+			out = append(out, basePosition(p.Arg, p.Named))
+		}
+		return out
+	}
+	of := places(a)
+	return everyArgument(a) || everyArgument(b) ||
+		slices.ContainsFunc(places(b), func(p string) bool { return slices.Contains(of, p) })
+}
+
+// The order of the sinks of a function says which category names a finding only where two categories are at one place.
+// The conversion puts xss first, so no bundled function may have two categories at one, or the order has to be compared.
+func TestBundledCategoriesAreAtDifferentPlaces(t *testing.T) {
+	embedded, err := bundled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	two := 0
+	for symbol, sinks := range model.Merge(embedded...).Sinks {
+		for i, a := range sinks {
+			for _, b := range sinks[:i] {
+				if a.Category == b.Category {
+					continue
+				}
+				two++
+				if atOnePlace(a, b) {
+					t.Errorf("%s: %s and %s are at one place", symbol, b.Category, a.Category)
+				}
+			}
+		}
+	}
+	if two == 0 {
+		t.Error("no bundled function has two categories")
+	}
 }
 
 // joined puts the rows of one function together: a model file has one entry for a function, and each row passes on

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -119,6 +120,17 @@ func partAt(base, field string) string {
 	return base
 }
 
+// basePosition is the position of an argument, of a named argument or, with neither, of the receiver.
+func basePosition(arg *int, named string) string {
+	switch {
+	case arg != nil:
+		return fmt.Sprintf("arg%d", *arg)
+	case named != "":
+		return "named." + named
+	}
+	return "recv"
+}
+
 // sinkPlaces are the places of a sink, or the key that no use can say.
 func (c *converter) sinkPlaces(s model.Sink) (places []string, unknown string) {
 	if s.Recv && s.Field == "" {
@@ -141,14 +153,7 @@ func (c *converter) sinkPlaces(s model.Sink) (places []string, unknown string) {
 		}
 	}
 	for _, p := range parts {
-		base := "recv"
-		switch {
-		case p.Arg != nil:
-			base = fmt.Sprintf("arg%d", *p.Arg)
-		case p.Named != "":
-			base = "named." + p.Named
-		}
-		places = append(places, partAt(base, p.Field))
+		places = append(places, partAt(basePosition(p.Arg, p.Named), p.Field))
 	}
 	if len(places) == 0 {
 		places = []string{"args"}
@@ -156,11 +161,11 @@ func (c *converter) sinkPlaces(s model.Sink) (places []string, unknown string) {
 	return places, ""
 }
 
-// sink converts a sink without conditions to the uses of its function, and keeps what the rule file has to name. A row
+// sink converts a sink to the uses of its function, and keeps what the rule file has to name. A row
 // with any key that is not converted is left out, since it can change what the places mean.
 func (c *converter) sink(s model.Sink) {
 	said, unknown := provenance(s.Provenance)
-	unknown = append(unknown, setKeys(s, "symbol", "args", "recv", "named", "field", "parts", "accepts", "category")...)
+	unknown = append(unknown, setKeys(s, append([]string{"symbol", "args", "recv", "named", "field", "parts", "accepts", "category"}, conditionKeys...)...)...)
 	i := slices.IndexFunc(sinkRules, func(r sinkRule) bool { return r.id == s.Category })
 	userInput := slices.Equal(s.Accepts, []string{"user_input"})
 	switch {
@@ -175,6 +180,14 @@ func (c *converter) sink(s model.Sink) {
 	if key != "" {
 		unknown = append(unknown, key)
 	}
+	when, key := c.useConditions(s)
+	if key != "" {
+		unknown = append(unknown, key)
+	}
+	// the second pair of the rule would name the function, and a use with conditions cannot be at such a place
+	if len(when) > 0 && i >= 0 && sinkRules[i].takes == takesEither && !userInput {
+		unknown = append(unknown, "conditions without accepts")
+	}
 	if len(unknown) > 0 {
 		for _, k := range unknown {
 			c.left[k]++
@@ -185,7 +198,9 @@ func (c *converter) sink(s model.Sink) {
 	r := sinkRules[i]
 	row := c.row("function", s.Symbol, said)
 	for _, at := range places {
-		push(row, "used_as", map[string]any{"label": useLabel(r, s.Symbol, at), "at": at})
+		use := map[string]any{"label": useLabel(r, s.Symbol, at), "at": at}
+		maps.Copy(use, when)
+		push(row, "used_as", use)
 		if r.takes == takesEither && !userInput {
 			c.fileContent = append(c.fileContent, fileContentUse{r.id, s.Symbol, at})
 		}
