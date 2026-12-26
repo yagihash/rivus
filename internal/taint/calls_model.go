@@ -620,7 +620,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 // so the data must reach the fields it is stored in (`w.data`, `rec.Body`) through the whole writer.
 func (s *state) contentOnly(to model.Selector, v *sg.Value, selfFirst bool) bool {
 	// in a set with self_first (Rust) the receiver is arg0
-	if to.Kind == model.SelRecv || (selfFirst && to.Kind == model.SelArg && to.Index == 0) {
+	if to.AtReceiver(selfFirst) {
 		// a writer of the Rust standard library (`Vec<u8>`, `String`, `File`) has no body to apply, and its
 		// models read the whole writer
 		if isStdType(string(v.Type)) {

@@ -585,6 +585,11 @@ func ParseSelector(s string) (Selector, error) {
 	return Selector{}, fmt.Errorf("invalid selector %q (want recv, argN, args, result, resultN or results)", s)
 }
 
+// AtReceiver reports whether the position is the receiver: `recv`, or `arg0` in a set with self_first.
+func (s Selector) AtReceiver(selfFirst bool) bool {
+	return s.Kind == SelRecv || selfFirst && s.Kind == SelArg && s.Index == 0
+}
+
 // Operand is the place that the selector names among the operands of a call, as the instruction lists them
 // (the receiver first when the call has one), or -1 when it names none (a result, every argument, a receiver the
 // call does not have).

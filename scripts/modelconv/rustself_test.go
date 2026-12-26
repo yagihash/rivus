@@ -9,9 +9,10 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// notTraits are what the rows of the bundled Rust files without self_first are functions of: types and modules. On
-// such a function self is arg0 in both forms. On the method of a trait it is not: a call through the trait gives self as
-// the receiver, so a model file would read more into the positions of the row than the rule file says.
+// notTraits are what the rows of the bundled Rust files without self_first are functions of: types and modules. A call
+// of such a function gives self among the arguments in both forms (the content of arg0 is apart: cannotSayOfSelf). A call
+// through a trait gives self as the receiver, so a model file would read more into the positions of a row on a method of a
+// trait than the rule file says.
 var notTraits = []string{
 	"http::HeaderMap", "http::HeaderValue", "http::Uri", "http::request::Request",
 	"url::Url", "serde_urlencoded", "urlencoding",
@@ -147,6 +148,35 @@ func TestRustRecvIsNotConverted(t *testing.T) {
 	}
 	if len(got.left) > 0 {
 		t.Errorf("go: not converted %v", got.left)
+	}
+}
+
+// A row of Rust that writes the content of arg0 means less with self_first, so without it the row is left out.
+func TestRustContentOfArg0NeedsSelfFirst(t *testing.T) {
+	write := moves("a::T::write", "arg1", "arg0.content")
+	numeric := model.Propagator{Symbol: "a::T::len", Pure: true, NumericFlows: []model.Flow{{From: "arg1", To: "arg0.content"}}}
+	other := moves("a::T::other", "arg0", "arg1.content")
+	both := moves("a::T::both", "arg1", "arg0.content")
+	both.Flows = append(both.Flows, model.Flow{From: "recv", To: "result"})
+	for name, c := range map[string]struct {
+		rs   *model.RuleSet
+		want counts
+		kept int
+	}{
+		"without self_first":        {madeRust(false, write), counts{"arg0.content without self_first": 1}, 0},
+		"a numeric move":            {madeRust(false, numeric), counts{"arg0.content without self_first": 1}, 0},
+		"with self_first":           {madeRust(true, write), counts{}, 1},
+		"the content of another":    {madeRust(false, other), counts{}, 1},
+		"beside recv":               {madeRust(false, both), counts{"recv": 1, "arg0.content without self_first": 1}, 0},
+		"in go, where recv is self": {madeSet("go", moves("a.Write", "arg1", "arg0.content")), counts{}, 1},
+	} {
+		got, err := convert(c.rs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got.left, c.want) || len(got.done.Propagators) != c.kept {
+			t.Errorf("%s: not converted %v, want %v; converted %d rows, want %d", name, got.left, c.want, len(got.done.Propagators), c.kept)
+		}
 	}
 }
 
