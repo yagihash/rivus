@@ -107,8 +107,29 @@ type U struct{}
 func (U) Mv(a string)  {}
 func (U) Via(a string) {}
 
+// sources that name an argument: what a call writes, and the function that a call is given
+func out(p *string)               {}
+func variOut(p ...*string)        {}
+func result(a string) string      { return a }
+func cbF(f func(string))          {}
+func variCb(f ...func(string))    {}
+
+type S struct{}
+
+func (S) Out(p *string)      {}
+func (S) Cb(f func(string))  {}
+
 func main() {
 	q := os.Args[1]
+	out(&q)
+	variOut(&q)
+	result(q)
+	cbF(func(string) {})
+	variCb(func(string) {})
+	S{}.Out(&q)
+	S{}.Cb(func(string) {})
+	strings.ToUpper(q)
+	strings.IndexFunc(q, func(rune) bool { return true })
 	one(q)
 	slicey(nil)
 	vari(q)
@@ -205,6 +226,34 @@ entries:
     add:
       calls: [{function_at: arg0, with: [arg1, arg5]}, {function_at: arg6}]
 `,
+		"s.yaml": `model: test/sources
+language: go
+entries:
+  - function: example.com/p.out
+    value_from: [{label: http.request, at: arg0}, {label: http.request, at: arg5}]
+  - function: (example.com/p.S).Out
+    value_from: [{label: http.request, at: arg0}, {label: http.request, at: arg1}]
+  - function: example.com/p.variOut
+    value_from: [{label: http.request, at: arg7}]
+  - function: example.com/p.result
+    value_from: [{label: http.request, at: result}]
+  - function: example.com/p.cbF
+    callbacks:
+      - {function_at: arg0, value_from: [{label: http.request, at: arg0}]}
+      - {function_at: arg5, value_from: [{label: http.request, at: arg0}]}
+  - function: (example.com/p.S).Cb
+    callbacks:
+      - {function_at: arg0, value_from: [{label: http.request, at: arg0}]}
+      - {function_at: arg1, value_from: [{label: http.request, at: arg0}]}
+  - function: example.com/p.variCb
+    callbacks: [{function_at: arg7, value_from: [{label: http.request, at: arg0}]}]
+  - extend: strings.ToUpper
+    add:
+      value_from: [{label: http.request, at: arg3}]
+  - extend: strings.IndexFunc
+    add:
+      callbacks: [{function_at: arg4, value_from: [{label: http.request, at: arg0}]}]
+`,
 		"r.yaml": `rules:
   - rule: mine
     pairs:
@@ -213,7 +262,7 @@ entries:
         used_as: [{function: example.com/p.T.nothing, at: arg0}, {function: os.Getenv, at: arg0}, {function: os.Getenv, at: arg4}, {function: example.com/p.dyn, at: arg2}, {function: os.Open, at: arg3}]
 `,
 	})
-	got, stderr := atRules(t, dir, "-rules", "m.yaml", "-rules", "v.yaml", "-rules", "x.yaml", "-rules", "r.yaml", "./...")
+	got, stderr := atRules(t, dir, "-rules", "m.yaml", "-rules", "v.yaml", "-rules", "x.yaml", "-rules", "s.yaml", "-rules", "r.yaml", "./...")
 	checkAtRules(t, got, stderr, []string{
 		"m.yaml sink example.com/p.one arg3,arg5,named.a",
 		"m.yaml sink example.com/p.slicey arg1",
@@ -246,6 +295,12 @@ entries:
 		"x.yaml propagator strconv.Quote arg3",
 		"x.yaml propagator strconv.Itoa arg4",
 		"x.yaml propagator strings.Map arg5,arg6",
+		"s.yaml source example.com/p.out arg5",
+		"s.yaml source (example.com/p.S).Out arg1",
+		"s.yaml source example.com/p.cbF arg5",
+		"s.yaml source (example.com/p.S).Cb arg1",
+		"s.yaml source strings.ToUpper arg3",
+		"s.yaml source strings.IndexFunc arg4",
 	})
 }
 
@@ -278,6 +333,8 @@ class B implements A {
 }
 String mv(String a, {String cmd = ''}) => a;
 void cb(void Function(String) f, String a) {}
+void on(String a, {void Function(String)? done}) {}
+void out(List<String> a) {}
 void viaA(A x, String q) {
   x.o(q);
 }
@@ -289,6 +346,8 @@ void main(List<String> args) {
   opt(q);
   mv(q);
   cb((s) {}, q);
+  on(q, done: (s) {});
+  out([q]);
   C(q).m(q);
   dynamic x = D();
   x.d(q);
@@ -320,6 +379,13 @@ entries:
     numeric_moves: [{from: arg7, to: result}]
   - function: package:p/p.dart#cb
     calls: [{function_at: arg0, with: [arg1, arg3]}, {function_at: arg4}]
+  # a callback in a named parameter is at the number after the others
+  - function: package:p/p.dart#on
+    callbacks:
+      - {function_at: arg1, value_from: [{label: http.request, at: arg0}]}
+      - {function_at: arg2, value_from: [{label: http.request, at: arg0}]}
+  - function: package:p/p.dart#out
+    value_from: [{label: http.request, at: arg0}, {label: http.request, at: arg1}]
 `,
 		"r.yaml": `rules:
   - rule: mine
@@ -345,6 +411,8 @@ entries:
 		"r.yaml sink package:p/p.dart#uncalled named.nope",
 		"m.yaml propagator package:p/p.dart#mv arg5,arg6,arg7",
 		"m.yaml propagator package:p/p.dart#cb arg3,arg4",
+		"m.yaml source package:p/p.dart#on arg2",
+		"m.yaml source package:p/p.dart#out arg1",
 	})
 }
 
@@ -365,6 +433,9 @@ impl S { fn p(&self, a: String) -> String { a } }
 trait Tr { fn t(&self, _a: &str); }
 impl Tr for S { fn t(&self, _a: &str) {} }
 fn through(x: &dyn Tr) { x.t("a") }
+impl S { fn o(&self, _a: &mut String) {} fn c(&self, f: fn(&str)) { f("a") } }
+fn out(_a: &mut String) {}
+fn with(f: fn(&str)) { f("a") }
 fn main() {
     through(&S);
     let q: String = std::env::args().nth(1).unwrap();
@@ -373,6 +444,11 @@ fn main() {
     let _ = mv(q.clone());
     let _ = S.p(q.clone());
     cb(noop, &q);
+    let mut b = String::new();
+    out(&mut b);
+    with(noop);
+    S.o(&mut b);
+    S.c(noop);
 }
 `,
 		"m.yaml": `model: test/mine
@@ -394,6 +470,18 @@ entries:
     moves: [{from: arg0, to: result}, {from: arg1, to: result}, {from: arg2, to: result}]
   - function: p::cb
     calls: [{function_at: arg0, with: [arg1, arg5]}, {function_at: arg6}]
+  - function: p::out
+    value_from: [{label: http.request, at: arg0}, {label: http.request, at: arg1}]
+  - function: p::S::o
+    value_from: [{label: http.request, at: arg1}, {label: http.request, at: arg2}]
+  - function: p::with
+    callbacks:
+      - {function_at: arg0, value_from: [{label: http.request, at: arg0}]}
+      - {function_at: arg1, value_from: [{label: http.request, at: arg0}]}
+  - function: p::S::c
+    callbacks:
+      - {function_at: arg1, value_from: [{label: http.request, at: arg0}]}
+      - {function_at: arg2, value_from: [{label: http.request, at: arg0}]}
 `,
 		// the set of an extend does not say that it is of Rust: self is arg0 all the same
 		"x.yaml": `model: test/extend
@@ -426,6 +514,10 @@ entries:
 		"m.yaml propagator p::mv arg3,arg4",
 		"m.yaml propagator p::S::p arg2",
 		"m.yaml propagator p::cb arg5,arg6",
+		"m.yaml source p::out arg1",
+		"m.yaml source p::S::o arg2",
+		"m.yaml source p::with arg1",
+		"m.yaml source p::S::c arg2",
 	})
 }
 
