@@ -11,7 +11,7 @@ import (
 
 // A dependency that calls the callback it was given inside a retry, as a transaction or an HTTP client does. The callers
 // are followed only a few calls up: one more wrapper and the flow through the callback's result is not found, and the
-// function of the dependency that calls it has to say so. The wrapper that is near enough has the finding and no note.
+// function of the dependency that calls it has to say so, also beside a near caller. The wrapper that is near enough has the finding and no note.
 func TestCallerDepthLimitInDartDependencyIsSaid(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")
@@ -26,10 +26,18 @@ func TestCallerDepthLimitInDartDependencyIsSaid(t *testing.T) {
 		name, call string
 		findings   int
 		note       bool
+		operands   int // of the note: a call with no function tells them, one with some does not
 	}{
-		{"near", "sink(await Tx().run((n) async => source()));", 1, false},
-		{"one wrapper more", "sink(await Db().run((n) async => source()));", 0, true},
-		{"clean callback", "source(); sink(await Tx().run((n) async => 'ok'));", 0, false},
+		{"near", "sink(await Tx().run((n) async => source()));", 1, false, 0},
+		{"one wrapper more", "sink(await Db().run((n) async => source()));", 0, true, 1},
+		{"clean callback", "source(); sink(await Tx().run((n) async => 'ok'));", 0, false, 0},
+		// the near caller gives a candidate, so the call is not left without one: the farther caller is still to be said
+		{"near beside one wrapper more", "sink(await Db().run((n) async => source())); await Tx().run((n) async => 'ok');", 0, true, 0},
+		{"two near callers", "sink(await Tx().run((n) async => source())); await Tx().run((n) async => 'ok');", 1, false, 0},
+		// the note says what was not followed, not what it carried: it is there for a far caller with no source too
+		{"one wrapper more, clean callback", "source(); sink(await Db().run((n) async => 'ok'));", 0, true, 1},
+		{"near beside one wrapper more with the clean callback", "sink(await Tx().run((n) async => source())); await Db().run((n) async => 'ok');", 1, true, 0},
+		{"two callers one wrapper more", "sink(await Db().run((n) async => source())); sink(await Db().run((n) async => 'ok'));", 0, true, 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -86,8 +94,10 @@ entries:
 			var r struct {
 				Findings      []struct{} `json:"findings"`
 				Uncertainties []struct {
-					Detail     string `json:"detail"`
-					Dependency bool   `json:"dependency"`
+					Kind       string     `json:"kind"`
+					Operands   []struct{} `json:"operands"`
+					Detail     string     `json:"detail"`
+					Dependency bool       `json:"dependency"`
 				} `json:"uncertainties"`
 			}
 			if err := json.Unmarshal(out, &r); err != nil {
@@ -100,6 +110,9 @@ entries:
 			for _, u := range r.Uncertainties {
 				if u.Dependency && strings.HasPrefix(u.Detail, "caller_depth_limit: ") {
 					told = append(told, u.Detail)
+					if u.Kind != "depth_limit" || len(u.Operands) != c.operands {
+						t.Errorf("a note of kind %q with %d operands, want depth_limit with %d", u.Kind, len(u.Operands), c.operands)
+					}
 				}
 			}
 			if c.note && (len(told) != 1 || !strings.Contains(told[0], "once")) {
