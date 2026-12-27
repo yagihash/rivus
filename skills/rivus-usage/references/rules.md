@@ -120,6 +120,8 @@ entries:
 
 `callbacks` says that the function at `function_at` receives values from outside; `calls` says that the function calls what it is given (`function_at`), or for Rust a `method` of its receiver's trait, `with` which operands, and where the result goes (`return_to`). Also `params`, `mode` (`call`, `go`, `defer`).
 
+The call graph of Go also follows your rows where they change a built-in one, with `-no-builtin-rules` too: for a function of the standard library that calls a function it is given (`slices.SortFunc`), a row of yours or a `cancel` leaves only the calls that your row and the `extend`s write. What a function runs by the type of an operand (`fmt.Sprint` calls `String`) cannot be written in your files: a `cancel` of the function takes it out, and a row of yours for the function or an `extend` leaves it. A function that no built-in file has a row for cannot be cancelled (`fmt.Append`, `sort.Stable`).
+
 ```yaml example
 model: example/calls
 language: go

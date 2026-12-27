@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
@@ -20,10 +21,9 @@ var (
 	stdFuncsRows map[string][]int
 )
 
-// stdFuncArgs says, for a function that has a row of calls in the built-in model, the positions of the arguments
-// that it calls (the `fn: argN` of its rows; the receiver is not counted, as in the model). It says false for a
-// function that has none.
-func stdFuncArgs(symbol string) ([]int, bool) {
+// stdFuncTable is the rows of calls of the built-in model, read once: for a function that has one, the positions of the
+// arguments that it calls (the `fn: argN` of its rows; the receiver is not counted, as in the model).
+func stdFuncTable() map[string][]int {
 	stdFuncsOnce.Do(func() {
 		rows, err := loadStdFuncRows()
 		if err != nil {
@@ -32,8 +32,7 @@ func stdFuncArgs(symbol string) ([]int, bool) {
 		}
 		stdFuncsRows = rows
 	})
-	idx, ok := stdFuncsRows[symbol]
-	return idx, ok
+	return stdFuncsRows
 }
 
 // loadStdFuncRows reads the rows of calls of the built-in model; it fails when the model does not load or has no
@@ -51,24 +50,29 @@ func loadStdFuncRows() (map[string][]int, error) {
 		}
 		found = true
 		for _, p := range rs.Propagators {
-			for _, row := range p.Calls {
-				n, ok := strings.CutPrefix(row.Fn, "arg")
-				if !ok {
-					continue
-				}
-				i, err := strconv.Atoi(n)
-				if err != nil {
-					continue
-				}
-				rows[p.Symbol] = append(rows[p.Symbol], i)
+			if idx := calledArgs(p.Calls); len(idx) > 0 {
+				rows[p.Symbol] = append(rows[p.Symbol], idx...)
 			}
 		}
 	}
 	if !found {
 		return nil, fmt.Errorf("no rule set %s in the built-in model", callbacksRuleSet)
 	}
-	for _, idx := range rows {
-		sort.Ints(idx)
-	}
 	return rows, nil
+}
+
+// calledArgs are the positions of the arguments that rows of calls call, in order.
+func calledArgs(rows []model.CallRow) []int {
+	var out []int
+	for _, row := range rows {
+		n, ok := strings.CutPrefix(row.Fn, "arg")
+		if !ok {
+			continue
+		}
+		if i, err := strconv.Atoi(n); err == nil {
+			out = append(out, i)
+		}
+	}
+	sort.Ints(out)
+	return out
 }

@@ -44,6 +44,9 @@ type Options struct {
 	// returns has no Funcs. The functions come in the order of the conversion, not sorted by ID (the caller that
 	// needs the order sorts what it keeps: irspill.Builder.SortByID).
 	Emit func(*ir.Func)
+	// Std is what the functions of the standard library call of what they are given, where the run's files change it
+	// (LayeredStdTable); nil: the shipped table.
+	Std *StdTable
 }
 
 // MaxConstString is the longest string constant kept whole; a longer one is
@@ -62,6 +65,10 @@ func Load(dir string, patterns []string, o gossa.Options) (*gossa.Program, error
 // have been loaded by Load (or with gossa.Options{NaiveForm: true, WithLifted: true, OnLifted: LiftedTable}), except with NoCandidates.
 func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	out := &ir.Program{}
+	std := opts.Std
+	if std == nil {
+		std = ShippedStdTable()
+	}
 	globals := map[string]ir.Global{}
 	seen := map[ir.FuncID]bool{}
 	var lifted map[string][][]liftedCall
@@ -143,7 +150,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 		if fn.Pkg != nil {
 			pkgs[fn.Pkg.Pkg] = true
 		}
-		f := convertFunc(p, fn, lifted[gossa.FuncID(fn)], globals)
+		f := convertFunc(p, fn, lifted[gossa.FuncID(fn)], globals, std)
 		releaseBody(fn)
 		instances.addFunc(f)
 		if opts.Emit != nil {
@@ -297,7 +304,7 @@ func keyOf(ci ssa.CallInstruction) (callKey, bool) {
 
 // Func converts one function.
 func Func(p *gossa.Program, fn *ssa.Function) *ir.Func {
-	return convertFunc(p, fn, nil, map[string]ir.Global{})
+	return convertFunc(p, fn, nil, map[string]ir.Global{}, ShippedStdTable())
 }
 
 type conv struct {
@@ -317,6 +324,7 @@ type conv struct {
 	// of the name).
 	liftedCall map[ssa.CallInstruction][]liftedCall
 	global     map[string]ir.Global
+	std        *StdTable
 	cur        *[]ir.Instr
 }
 
@@ -331,7 +339,7 @@ type addrInfo struct {
 	pos   ir.Pos
 }
 
-func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, globals map[string]ir.Global) *ir.Func {
+func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, globals map[string]ir.Global, std *StdTable) *ir.Func {
 	c := &conv{
 		p:       p,
 		fn:      fn,
@@ -340,6 +348,7 @@ func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, g
 		fused:   map[ssa.Value]bool{},
 		addr:    map[ssa.Value]addrInfo{},
 		global:  globals,
+		std:     std,
 		mapElem: map[ssa.Instruction]int{},
 		mapCell: map[*ssa.MakeMap]bool{},
 	}

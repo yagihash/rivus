@@ -116,6 +116,13 @@ func (y Layering) FunctionRow(language, name string) *modelfile.Row {
 	return y.l.Rows[i]
 }
 
+// Cancelled says whether a `cancel` of the user's took a shipped row of that name out.
+func (y Layering) Cancelled(language, name string) bool {
+	return slices.ContainsFunc(y.l.Cancelled, func(c modelfile.Change) bool {
+		return c.Language == language && c.Name == name
+	})
+}
+
 // RuleSet is the rule set of the shipped file of that name. Every call makes its own, so the caller may change it.
 func RuleSet(name string) (*model.RuleSet, error) {
 	y, err := shipped()
