@@ -62,7 +62,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 				var places []argPlace
 				if s.Kind == model.KindParam {
 					for _, i := range s.Params {
-						places = append(places, argPlace{index: i, selfFirst: s.ArgsCountRecv})
+						places = append(places, argPlace{index: i, selfFirst: selfFirst(s.Symbol)})
 					}
 				}
 				row(sites.RoleSource, s.Kind, s.Symbol, "", file, places)

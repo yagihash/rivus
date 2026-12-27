@@ -240,6 +240,14 @@ entries:
   - function: p::uncalled
     value_from: [{label: http.request, at: arg0, as: parameter}, {label: http.request, at: arg1, as: parameter}]
 `,
+		// the set of an extend does not say that it is of Rust: self is arg0 all the same
+		"x.yaml": `model: test/extend
+language: rust
+entries:
+  - extend: p::Tr::t
+    add:
+      value_from: [{label: http.request, at: arg1, as: parameter}]
+`,
 		"r.yaml": `rules:
   - rule: mine
     pairs:
@@ -253,7 +261,7 @@ entries:
 		t.Fatalf("the extractor failed: %v", err)
 	}
 	write(t, dir+"/p.jsonl", string(stream))
-	got, stderr := atRules(t, dir, "-ir", "p.jsonl", "-rules", "m.yaml", "-rules", "r.yaml")
+	got, stderr := atRules(t, dir, "-ir", "p.jsonl", "-rules", "m.yaml", "-rules", "x.yaml", "-rules", "r.yaml")
 	checkAtRules(t, got, stderr, []string{
 		"m.yaml sink p::one arg1,named.a",
 		"m.yaml sink p::S::m arg2",
