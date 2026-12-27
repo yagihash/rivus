@@ -116,6 +116,9 @@ type RuleSet struct {
 	Project bool
 	// Removals are what a user's file takes out of what rivus ships.
 	Removals Removals
+	// ByExtends are the sources, sinks and sanitizers that the `extend`s of a user's file add to rows of any file. The
+	// analysis reads them where the rows are, not here: they are for what is said of the rows that met nothing.
+	ByExtends *RuleSet
 	// SourcesSinksLeftOut is true for a copy made by WithoutSourcesSinks: the report names such a set so.
 	SourcesSinksLeftOut bool
 }
