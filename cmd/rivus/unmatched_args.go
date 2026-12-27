@@ -53,7 +53,9 @@ type argShape struct {
 	// sliceLast: the last argument of one of them in Go is a slice, so it may be the variadic one.
 	sliceLast bool
 	// found: a declaration or a call of the name was read. Without one there is nothing to say of its arguments.
-	found, called bool
+	// exact: a call has the name as its own symbol, so it was resolved to this function and names every named parameter of
+	// it. A call that only may reach it (dynamic dispatch, a call of the method that it overrides) does not.
+	found, exact bool
 	// callNames are the named parameters that the calls have (also those that a call leaves out), declNames the parameters
 	// of the Dart declarations, which do not say whether they are named.
 	callNames, declNames map[string]bool
@@ -68,15 +70,10 @@ func (a argShapes) each(sym string, f func(*argShape)) {
 	if len(a) == 0 || sym == "" {
 		return
 	}
-	names := []string{sym}
-	if strings.HasPrefix(sym, "(") {
-		if s := model.StripTypeArgs(sym); s != sym {
-			names = append(names, s)
-		}
-	}
+	names := symbolNames(sym)
 	for want, shape := range a {
 		for _, n := range names {
-			if want == n || strings.Contains(want, model.MajorWildcard) && model.MatchMajor(want, n) {
+			if model.MatchMajor(want, n) {
 				f(shape)
 				break
 			}
@@ -114,8 +111,9 @@ func (a argShapes) declared(f *ir.Func) {
 	}
 }
 
-// called adds a call in the function f, under the names that a row can meet it by.
-func (a argShapes) called(src ir.Source, f *ir.Func, in *ir.Instr) {
+// called adds a call in the function f, under its symbol and its function. Its candidates are not asked: they are chosen
+// to take the arguments of the call, so their declarations have every place that it could add to them.
+func (a argShapes) called(f *ir.Func, in *ir.Instr) {
 	if len(a) == 0 {
 		return
 	}
@@ -126,7 +124,7 @@ func (a argShapes) called(src ir.Source, f *ir.Func, in *ir.Instr) {
 	self := len(in.Args) - sites.Arg0(dynamic, hasRecv, true)
 	sliceLast := plain > 0 && ir.LangOf(f.ID) == ir.LangGo && isSliceType(f.Locals[in.Args[len(in.Args)-1]].Type)
 	note := func(s *argShape) {
-		s.found, s.called = true, true
+		s.found = true
 		s.plain, s.self = max(s.plain, plain), max(s.self, self)
 		s.sliceLast = s.sliceLast || sliceLast
 		for _, n := range in.ArgNames {
@@ -135,14 +133,12 @@ func (a argShapes) called(src ir.Source, f *ir.Func, in *ir.Instr) {
 			}
 		}
 	}
-	a.each(c.Symbol, note)
+	a.each(c.Symbol, func(s *argShape) {
+		note(s)
+		s.exact = true
+	})
 	if string(c.Func) != c.Symbol {
 		a.each(string(c.Func), note)
-	}
-	for _, id := range c.Candidates {
-		if h, ok := ir.HeadOf(src, id); ok && h.Symbol != c.Symbol {
-			a.each(h.Symbol, note)
-		}
 	}
 }
 
@@ -150,11 +146,7 @@ func (a argShapes) called(src ir.Source, f *ir.Func, in *ir.Instr) {
 // slice at the end of a Go function is then taken as one that may be variadic).
 func (s *argShape) has(p argPlace, variadic *bool) bool {
 	if p.name != "" {
-		// the calls of a function with named parameters name every one of them, so they are exact where there are some
-		if s.called {
-			return s.callNames[p.name]
-		}
-		return s.declNames[p.name]
+		return s.callNames[p.name] || !s.exact && s.declNames[p.name]
 	}
 	n := s.plain
 	if p.selfFirst {

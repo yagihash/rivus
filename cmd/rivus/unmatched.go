@@ -47,8 +47,6 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 		}
 	}
 	add := func(rs *model.RuleSet, file string) {
-		// as model.RuleSet counts them: every row of a set with SelfFirst, and a row on a function of Rust
-		selfFirst := func(symbol string) bool { return rs.SelfFirst || ir.LangOf(ir.FuncID(symbol)) == ir.LangRust }
 		for _, s := range rs.Sources {
 			switch s.Kind {
 			case model.KindParamType:
@@ -62,7 +60,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 				var places []argPlace
 				if s.Kind == model.KindParam {
 					for _, i := range s.Params {
-						places = append(places, argPlace{index: i, selfFirst: selfFirst(s.Symbol)})
+						places = append(places, argPlace{index: i, selfFirst: rs.CountsSelfFirst(s.Symbol)})
 					}
 				}
 				row(sites.RoleSource, s.Kind, s.Symbol, "", file, places)
@@ -70,7 +68,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 		}
 		for _, s := range rs.Sinks {
 			if s.Symbol != "" && s.Match == "" {
-				row(sites.RoleSink, "", s.Symbol, "", file, sinkPlaces(s, selfFirst(s.Symbol)))
+				row(sites.RoleSink, "", s.Symbol, "", file, sinkPlaces(s, rs.CountsSelfFirst(s.Symbol)))
 			}
 		}
 		for _, s := range rs.Sanitizers {
@@ -211,7 +209,7 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 		if f.Symbol != "" {
 			n.addSymbol(f.Symbol)
 		}
-		n.syms[string(f.ID)] = true
+		n.addSymbol(string(f.ID))
 		shapes.declared(f)
 		for _, p := range f.Params {
 			addType(p.Type)
@@ -227,9 +225,9 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 						n.addSymbol(in.Callee.Symbol)
 					}
 					if in.Callee.Func != "" {
-						n.syms[string(in.Callee.Func)] = true
+						n.addSymbol(string(in.Callee.Func))
 					}
-					shapes.called(src, f, in)
+					shapes.called(f, in)
 				}
 			}
 		}
@@ -242,12 +240,20 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 	return n
 }
 
-// addSymbol adds a symbol, and for a method of an instance of a generic Go type or interface the name without the type
-// arguments, which a row names every instance by.
-func (n progNames) addSymbol(sym string) {
-	n.syms[sym] = true
+// symbolNames are the names that a row can meet a symbol by: the symbol, and for a method of an instance of a generic Go
+// type or interface the name without the type arguments, which a row names every instance by.
+func symbolNames(sym string) []string {
 	if strings.HasPrefix(sym, "(") {
-		n.syms[model.StripTypeArgs(sym)] = true
+		if s := model.StripTypeArgs(sym); s != sym {
+			return []string{sym, s}
+		}
+	}
+	return []string{sym}
+}
+
+func (n progNames) addSymbol(sym string) {
+	for _, s := range symbolNames(sym) {
+		n.syms[s] = true
 	}
 }
 

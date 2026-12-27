@@ -96,19 +96,19 @@ func (r *Rules) SharedFields() map[string]map[string]bool {
 	return out
 }
 
-// selfFirst says whether the positions of a row on the symbol count the receiver as arg0 (Sink.SelfFirst): every row of
+// CountsSelfFirst says whether the positions of a row on the symbol count the receiver as arg0 (Sink.SelfFirst): every row of
 // a set with SelfFirst, and a row on a function of Rust of any set. The sinks of the functions that rules name are in
 // the set of a rule file, which has no language of its own, so there the name of the function says it.
-func (rs *RuleSet) selfFirst(symbol string) bool {
+func (rs *RuleSet) CountsSelfFirst(symbol string) bool {
 	return rs.SelfFirst || ir.LangOf(ir.FuncID(symbol)) == ir.LangRust
 }
 
-// sources, sinks and sanitizers are the rows of the set with how their positions are counted (selfFirst), as Merge and
+// sources, sinks and sanitizers are the rows of the set with how their positions are counted (CountsSelfFirst), as Merge and
 // Expand index them. The rows of the set are not changed.
 func (rs *RuleSet) sources() []Source {
 	out := slices.Clone(rs.Sources)
 	for i := range out {
-		out[i].SelfFirst = rs.selfFirst(out[i].Symbol)
+		out[i].SelfFirst = rs.CountsSelfFirst(out[i].Symbol)
 	}
 	return out
 }
@@ -116,7 +116,7 @@ func (rs *RuleSet) sources() []Source {
 func (rs *RuleSet) sinks() []Sink {
 	out := slices.Clone(rs.Sinks)
 	for i := range out {
-		out[i].SelfFirst = rs.selfFirst(out[i].Symbol)
+		out[i].SelfFirst = rs.CountsSelfFirst(out[i].Symbol)
 	}
 	return out
 }
@@ -124,7 +124,7 @@ func (rs *RuleSet) sinks() []Sink {
 func (rs *RuleSet) sanitizers() []Sanitizer {
 	out := slices.Clone(rs.Sanitizers)
 	for i := range out {
-		out[i].SelfFirst = rs.selfFirst(out[i].Symbol)
+		out[i].SelfFirst = rs.CountsSelfFirst(out[i].Symbol)
 	}
 	return out
 }
@@ -255,7 +255,7 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 			r.ReadImpls[sym] = true
 		}
 		for _, p := range rs.Propagators {
-			p.readImpls, p.selfFirst = rs.ReadImpls, rs.selfFirst(p.Symbol)
+			p.readImpls, p.selfFirst = rs.ReadImpls, rs.CountsSelfFirst(p.Symbol)
 			r.Propagators[p.Symbol] = append(r.Propagators[p.Symbol], p)
 			if len(p.Calls) > 0 {
 				r.Calls[p.Symbol] = true

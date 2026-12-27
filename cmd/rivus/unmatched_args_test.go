@@ -71,6 +71,10 @@ func (T) M(a string) {}
 
 type I interface{ N(a, b string) }
 
+type Box[V any] struct{}
+
+func (Box[V]) Put(a string) {}
+
 func one(a string)                 {}
 func slicey(a []string)            {}
 func vari(f string, a ...string)   {}
@@ -85,6 +89,7 @@ func main() {
 	vari(q)
 	T{}.M(q)
 	gen(q)
+	Box[int]{}.Put(q)
 	fmt.Println(q)
 	os.Getenv(q)
 }
@@ -106,6 +111,8 @@ entries:
     used_as: [{label: sql.statement, at: arg1}, {label: sql.statement, at: arg2}]
   - function: example.com/p.gen
     used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg1}]
+  - function: (example.com/p.Box).Put
+    used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg1}]
   - function: example.com/p.uncalled
     value_from: [{label: http.request, at: arg1, as: parameter}, {label: http.request, at: arg2, as: parameter}]
   - function: example.com/p.missing
@@ -126,6 +133,8 @@ entries:
 		"m.yaml sink (example.com/p.T).M arg1",
 		"m.yaml sink (example.com/p.I).N arg2",
 		"m.yaml sink example.com/p.gen arg1",
+		// a method of a generic type, written without the type arguments that the program calls it with
+		"m.yaml sink (example.com/p.Box).Put arg1",
 		"m.yaml source example.com/p.uncalled arg2",
 		// a name that the program does not have is told once, as before, whatever it names
 		"m.yaml sink example.com/p.missing",
@@ -155,7 +164,16 @@ class C {
   void m(String a) {}
 }
 class D {
-  void d(String a) {}
+  void d(String a, {String cmd = ''}) {}
+}
+abstract class A {
+  void o(String a);
+}
+class B implements A {
+  void o(String a, {String cmd = ''}) {}
+}
+void viaA(A x, String q) {
+  x.o(q);
 }
 
 void main(List<String> args) {
@@ -166,6 +184,7 @@ void main(List<String> args) {
   C(q).m(q);
   dynamic x = D();
   x.d(q);
+  viaA(B(), q);
 }
 `,
 		"m.yaml": `model: test/mine
@@ -182,7 +201,9 @@ entries:
   - function: package:p/p.dart#C.m
     used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg1}]
   - function: package:p/p.dart#D.d
-    used_as: [{label: sql.statement, at: named.a}]
+    used_as: [{label: sql.statement, at: named.cmd}, {label: sql.statement, at: named.nope}]
+  - function: package:p/p.dart#B.o
+    used_as: [{label: sql.statement, at: named.cmd}, {label: sql.statement, at: named.nope}]
   - function: package:p/p.dart#uncalled
     value_from: [{label: http.request, at: arg0, as: parameter}, {label: http.request, at: arg2, as: parameter}]
 `,
@@ -200,8 +221,10 @@ entries:
 		"m.yaml sink package:p/p.dart#named named.cmdd",
 		"m.yaml sink package:p/p.dart#C.new arg1",
 		"m.yaml sink package:p/p.dart#C.m arg1",
-		// a parameter of this name is declared, but the call that may reach the method has no named one
-		"m.yaml sink package:p/p.dart#D.d named.a",
+		// reached only by a dynamic call, or through the method that it overrides: such a call does not name the parameters
+		// of this one, so the declaration is asked too
+		"m.yaml sink package:p/p.dart#D.d named.nope",
+		"m.yaml sink package:p/p.dart#B.o named.nope",
 		"m.yaml source package:p/p.dart#uncalled arg2",
 		// the sink of a function that a model file has a row of is one, with the places of the rule: both files list it
 		"m.yaml sink package:p/p.dart#uncalled named.nope",
