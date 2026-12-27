@@ -6,10 +6,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/packs"
+	"github.com/yagihash/rivus/internal/report"
 )
 
 // userFile is a rule file of -rules or of the project.
@@ -127,10 +129,18 @@ func (l layerer) layerUser(files []userFile, inUse []string) (*layeredRules, err
 	return nil, projectRuleError(path, at)
 }
 
-func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*layeredRules, error) {
+// composed is the layering of the user's files of the new format with what rivus ships.
+type composed struct {
+	y      builtin.Layering
+	used   []string                 // the files of the packs in use
+	number func(path string) string // the name of a user's file in the layering
+	back   *strings.Replacer        // puts the paths back in what names a file by its number
+}
+
+// compose layers the files, the packs of inUse among what rivus ships.
+func (l layerer) compose(files []userFile, all []*packs.Pack, inUse []string) (composed, error) {
 	o := modelfile.Options{NoBundledSourcesSinks: l.noBuiltinSS}
-	out := &layeredRules{packs: map[string]*model.RuleSet{}, users: map[string]*model.RuleSet{}}
-	var used []string // the files of the packs in use
+	var used []string
 	for _, p := range all {
 		switch {
 		case slices.Contains(inUse, p.Ref()):
@@ -145,7 +155,7 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 		// the standard rule file stays in the layering: the packs in use take their sinks from it
 		standard, err := builtin.StandardModels()
 		if err != nil {
-			return nil, err
+			return composed{}, err
 		}
 		o.Excluded = append(o.Excluded, standard...)
 	}
@@ -171,8 +181,47 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 	back := strings.NewReplacer(pairs...)
 	y, err := builtin.Layer(input, o)
 	if err != nil {
-		return nil, withPaths(err, back)
+		return composed{}, withPaths(err, back)
 	}
+	return composed{y, used, number, back}, nil
+}
+
+// stubForms says how a stub for a function is written (report.Coverage), from the rows of the files of a run with the
+// packs of inUse.
+func (l layerer) stubForms(files []userFile, inUse []string) (report.StubForms, error) {
+	files = slices.DeleteFunc(slices.Clone(files), func(f userFile) bool { return !f.newFormat() })
+	all, err := loadShippedPacks()
+	if err != nil {
+		return nil, err
+	}
+	c, err := l.compose(files, all, inUse)
+	if err != nil {
+		return nil, err
+	}
+	return func(lang ir.Lang, function string, to []string) report.StubForm {
+		row := c.y.FunctionRow(string(lang), function)
+		if row == nil {
+			return report.StubFunction
+		}
+		switch none, replaceable := row.MovesNone(); {
+		case replaceable:
+			return report.StubFunction
+		case none:
+			return report.StubNothing
+		case row.ChecksPartOf(string(lang), to):
+			return report.StubChecked
+		}
+		return report.StubExtend
+	}, nil
+}
+
+func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*layeredRules, error) {
+	out := &layeredRules{packs: map[string]*model.RuleSet{}, users: map[string]*model.RuleSet{}}
+	c, err := l.compose(files, all, inUse)
+	if err != nil {
+		return nil, err
+	}
+	y, used, number, back := c.y, c.used, c.number, c.back
 	if !l.noBuiltin {
 		if out.standard, err = y.Load(); err != nil {
 			return nil, withPaths(err, back)

@@ -99,6 +99,8 @@ type common struct {
 	packSummary *packs.Summary
 	// bundles are the rule sets of the reading under way (rulebundles.go).
 	bundles *ruleBundles
+	// userFiles are the rule files of -rules and of the project, as buildRules read them.
+	userFiles []userFile
 	// declIgnored is how many declarations readDeclared left out (rebuildRules sets it).
 	declIgnored int
 	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
@@ -324,6 +326,7 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		}
 		users = append(users, file)
 	}
+	c.userFiles = users
 	excluded, err := excludedPacks(c.rulesExclude)
 	if err != nil {
 		return nil, err

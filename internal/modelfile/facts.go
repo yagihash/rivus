@@ -3,6 +3,7 @@ package modelfile
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 )
 
@@ -18,6 +19,44 @@ func canonical(v any) string {
 	}
 	return string(b)
 }
+
+// MovesNone says whether the row says `moves: none`, which no flow can be added to, and whether a row of a user's can
+// stand in for it and lose nothing: it comes from bundled files alone and says nothing else.
+func (r *Row) MovesNone() (said, replaceable bool) {
+	replaceable = true
+	for _, p := range r.Parts {
+		said = said || p.Moves.None
+		for _, f := range facts(p.Effects) {
+			replaceable = replaceable && f.key == stillness
+		}
+		replaceable = replaceable && p.File.Bundled
+	}
+	return said, said && replaceable
+}
+
+// ChecksPartOf says whether a check of the row is on only a part of what one of the flows that write to the places of to
+// would write, which refuses the row that such a flow is added to. to is as a model file of the language writes it.
+func (r *Row) ChecksPartOf(language string, to []string) bool {
+	for _, s := range to {
+		if language == "rust" {
+			s = ReceiverAsArg0(s)
+		}
+		dest, ok := splitPosition(s)
+		checks := r.unmoved
+		for _, p := range r.Parts {
+			checks = append(slices.Clip(checks), p.AddsCheck...)
+		}
+		for _, c := range checks {
+			if _, part := covers(c.At, dest); ok && part {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// stillness is the key of the fact that `moves: none` is.
+var stillness = facts(Effects{Moves: Moves{None: true}})[0].key
 
 func facts(e Effects) []fact {
 	var out []fact
