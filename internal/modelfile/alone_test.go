@@ -45,6 +45,23 @@ func TestExtendAlone(t *testing.T) {
 	if rs := lower(t, stored, out); len(rs.Propagators) != 0 {
 		t.Errorf("a mark of stored data without a move: %+v", rs.Propagators)
 	}
+	// The other keys that stand on a move are left out the same way, and do not fail the run.
+	for _, key := range []string{"numeric_moves: [{from: arg0, to: result0}]", "reorders: true", "shared_fields: [0, 1]"} {
+		user := userHead + "entries:\n- extend: a.F\n  add: {" + key + "}\n"
+		if rs := lower(t, user, out); len(rs.Propagators) != 0 {
+			t.Errorf("%s without a move: %+v", key, rs.Propagators)
+		}
+		// With a move that another file adds, it stands on that one.
+		moved := userHead + "entries:\n- extend: a.F\n  add: {moves: [{from: arg1, to: result0}]}\n"
+		files := codeCase{"bundled.yaml", bundled, "bundled-rules.yaml", rules, "m.yaml", moved, "n.yaml", user}
+		rs, err := layered(t, files, out).RuleSet(files.id("m.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p := rs.Propagators; len(p) != 1 || len(p[0].NumericFlows) == 0 && !p[0].Reorders && len(p[0].SharedFields) == 0 {
+			t.Errorf("%s beside the move of another file: %+v", key, p)
+		}
+	}
 	rs = lower(t, source, out)
 	if len(rs.Sources) != 1 || len(rs.Sources[0].Labels) != 1 || rs.Sources[0].Kind != model.KindCallResult || len(rs.Sinks) != 0 {
 		t.Errorf("a source alone: %+v %+v", rs.Sources, rs.Sinks)

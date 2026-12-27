@@ -94,7 +94,11 @@ func shareOf(row *Row, file FileID) (share, bool) {
 		var taken Effects
 		for k, e := range byKind(p.Effects) {
 			if row.Alone {
-				e = Effects{AddsCheck: e.AddsCheck} // the file has its own parts; a check of another covers its moves too
+				// the file has its own parts; what stands on a move (a check, a key of the row) stands on its moves too
+				if factKind(k) != moveFacts {
+					continue
+				}
+				e.Moves, e.Calls = Moves{}, nil
 			}
 			if says(e) && slices.Contains(takers(factKind(k)), file) {
 				add(&taken, e)
