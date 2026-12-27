@@ -33,6 +33,10 @@ func TestCallerDepthLimitInDartDependencyIsSaid(t *testing.T) {
 		// the near caller gives a candidate, so the call is not left without one: the farther caller is still to be said
 		{"near beside one wrapper more", "sink(await Db().run((n) async => source())); await Tx().run((n) async => 'ok');", 0, true},
 		{"two near callers", "sink(await Tx().run((n) async => source())); await Tx().run((n) async => 'ok');", 1, false},
+		// the note says what was not followed, not what it carried: it is there for a far caller with no source too
+		{"one wrapper more, clean callback", "source(); sink(await Db().run((n) async => 'ok'));", 0, true},
+		{"near beside one wrapper more with the clean callback", "sink(await Tx().run((n) async => source())); await Db().run((n) async => 'ok');", 1, true},
+		{"two callers one wrapper more", "sink(await Db().run((n) async => source())); sink(await Db().run((n) async => 'ok'));", 0, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
