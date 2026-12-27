@@ -259,3 +259,111 @@ func SortFuncSplit() {
 		return 0
 	})
 }
+
+// An element that is a slice holds its values where it points to.
+
+func ContainsFuncNested() {
+	s := [][]string{{lib.Source()}} // @source(ContainsFunc_nested)
+	slices.ContainsFunc(s, func(v []string) bool {
+		lib.Sink(v[0]) // @sink(ContainsFunc_nested)
+		return false
+	})
+}
+
+func DeleteFuncNested() {
+	s := [][]string{{lib.Source()}} // @source(DeleteFunc_nested)
+	slices.DeleteFunc(s, func(v []string) bool {
+		lib.Sink(v[0]) // @sink(DeleteFunc_nested)
+		return false
+	})
+}
+
+func IndexFuncNested() {
+	s := [][]string{{lib.Source()}} // @source(IndexFunc_nested)
+	slices.IndexFunc(s, func(v []string) bool {
+		lib.Sink(v[0]) // @sink(IndexFunc_nested)
+		return false
+	})
+}
+
+func CompactFuncNested() {
+	s := [][]string{{lib.Source()}} // @source(CompactFunc_nested)
+	slices.CompactFunc(s, func(a, b []string) bool {
+		lib.Sink(a[0]) // @sink(CompactFunc_nested)
+		lib.Sink(b[0]) // @sink(CompactFunc_nested)
+		return false
+	})
+}
+
+func IsSortedFuncNested() {
+	s := [][]string{{lib.Source()}} // @source(IsSortedFunc_nested)
+	slices.IsSortedFunc(s, func(a, b []string) int {
+		lib.Sink(a[0]) // @sink(IsSortedFunc_nested)
+		lib.Sink(b[0]) // @sink(IsSortedFunc_nested)
+		return 0
+	})
+}
+
+func MaxFuncNested() {
+	s := [][]string{{lib.Source()}} // @source(MaxFunc_nested)
+	slices.MaxFunc(s, func(a, b []string) int {
+		lib.Sink(a[0]) // @sink(MaxFunc_nested)
+		lib.Sink(b[0]) // @sink(MaxFunc_nested)
+		return 0
+	})
+}
+
+func MinFuncNested() {
+	s := [][]string{{lib.Source()}} // @source(MinFunc_nested)
+	slices.MinFunc(s, func(a, b []string) int {
+		lib.Sink(a[0]) // @sink(MinFunc_nested)
+		lib.Sink(b[0]) // @sink(MinFunc_nested)
+		return 0
+	})
+}
+
+func SortFuncNested() {
+	s := [][]string{{lib.Source()}} // @source(SortFunc_nested)
+	slices.SortFunc(s, func(a, b []string) int {
+		lib.Sink(a[0]) // @sink(SortFunc_nested)
+		lib.Sink(b[0]) // @sink(SortFunc_nested)
+		return 0
+	})
+}
+
+func SortStableFuncNested() {
+	s := [][]string{{lib.Source()}} // @source(SortStableFunc_nested)
+	slices.SortStableFunc(s, func(a, b []string) int {
+		lib.Sink(a[0]) // @sink(SortStableFunc_nested)
+		lib.Sink(b[0]) // @sink(SortStableFunc_nested)
+		return 0
+	})
+}
+
+func EqualFuncNested() {
+	x := [][]string{{lib.Source()}} // @source(EqualFunc1_nested)
+	y := [][]string{{lib.Source()}} // @source(EqualFunc2_nested)
+	slices.EqualFunc(x, y, func(a, b []string) bool {
+		lib.Sink(a[0]) // @sink(EqualFunc1_nested)
+		lib.Sink(b[0]) // @sink(EqualFunc2_nested)
+		return false
+	})
+}
+
+func CompareFuncNested() {
+	x := [][]string{{lib.Source()}} // @source(CompareFunc1_nested)
+	y := [][]string{{lib.Source()}} // @source(CompareFunc2_nested)
+	slices.CompareFunc(x, y, func(a, b []string) int {
+		lib.Sink(a[0]) // @sink(CompareFunc1_nested)
+		lib.Sink(b[0]) // @sink(CompareFunc2_nested)
+		return 0
+	})
+}
+
+func BinarySearchFuncNested() {
+	s := [][]string{{lib.Source()}} // @source(BinarySearchFunc_nested)
+	slices.BinarySearchFunc(s, "x", func(v []string, t string) int {
+		lib.Sink(v[0]) // @sink(BinarySearchFunc_nested)
+		return 0
+	})
+}
