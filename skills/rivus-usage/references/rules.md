@@ -179,7 +179,7 @@ entries:
 
 - **The findings and sources inside a body that is taken away are gone**, the project's own code too. Check what a function does first, and read `summary.replaced_bodies` afterwards (`references/output.md`).
 - A function in `replaced_by_rows` needs a row in the same file, with `calls` or with `moves` that no check covers. `packages` narrows `default` (`PATH/...` is a tree).
-- A replaced function with no row (also a closure made in a replaced function) is `unmodeled_library_call`. A closure that a replaced function returns is lost with it: keep such a wrapper in `read_anyway`.
+- A replaced function with no row (also a closure made in a replaced function) is `unmodeled_library_call`. A closure that a replaced function returns is lost with it: keep such a wrapper in `read_anyway`. A function kept under a replaced library needs a row of yours with `moves` and no check.
 - A function value given to replaced code that no row calls is noted as `func_value_into_dependency`; write `calls` for it.
 - Through an interface or trait, each implementation gives what its body does, or if that was replaced, what its own rows say. A row of the interface method itself takes the place of the rows of the replaced ones.
 - `-read-declared-bodies` reads every body, to compare.
