@@ -161,10 +161,12 @@ func RangeDeleteKeyField() {
 	}
 }
 
+// A key that is a struct is held as one value: what one of its fields holds is reported in another, as in the
+// range loop. These two findings are false positives that the rows share with the loop.
 func DeleteFuncKeyOtherField() {
 	m := map[T]string{{G: lib.Source()}: "v"} // @source(DeleteFuncKeyOtherField)
 	maps.DeleteFunc(m, func(k T, _ string) bool {
-		lib.Sink(k.F) // @sink(none)
+		lib.Sink(k.F) // @sink(DeleteFuncKeyOtherField)
 		return false
 	})
 }
@@ -172,7 +174,7 @@ func DeleteFuncKeyOtherField() {
 func RangeDeleteKeyOtherField() {
 	m := map[T]string{{G: lib.Source()}: "v"} // @source(RangeDeleteKeyOtherField)
 	for k := range m {
-		lib.Sink(k.F) // @sink(none)
+		lib.Sink(k.F) // @sink(RangeDeleteKeyOtherField)
 	}
 }
 
