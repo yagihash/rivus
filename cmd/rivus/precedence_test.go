@@ -122,7 +122,7 @@ func twoRule(id string) string {
 // TestPrecedenceTable checks the rows of the table of which file wins that only the program shows.
 func TestPrecedenceTable(t *testing.T) {
 	t.Parallel()
-	doc, err := os.ReadFile("../../internal/modelfile/testdata/precedence.md")
+	doc, err := os.ReadFile(filepath.Join(skillDir, "references", "precedence.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

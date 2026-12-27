@@ -108,7 +108,7 @@ func matchFiles(iface, own string, bundledOwn bool) codeCase {
 	return files
 }
 
-// besideMatch is a case of testdata/precedence.md with the row of the implementation in a user's file, and also in a
+// besideMatch is a case of the table of which file wins with the row of the implementation in a user's file, and also in a
 // bundled one.
 func besideMatch(iface, own string, facts ...string) precedenceCase {
 	return precedenceCase{files: matchFiles(iface, own, false), also: matchFiles(iface, own, true), facts: facts}

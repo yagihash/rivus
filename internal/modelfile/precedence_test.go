@@ -172,7 +172,7 @@ var precedenceCases = map[string]precedenceCase{
 type precedenceRow struct{ id, outcome, test string }
 
 func precedenceTable(t *testing.T) []precedenceRow {
-	doc, err := os.ReadFile("testdata/precedence.md")
+	doc, err := os.ReadFile("../../skills/rivus-usage/references/precedence.md")
 	if err != nil {
 		t.Fatal(err)
 	}
