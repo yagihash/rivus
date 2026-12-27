@@ -6,43 +6,25 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/taint"
-	"go.yaml.in/yaml/v4"
 )
 
-// The rows that a model file with a check makes leave the built-in HTML escape as it is: both escapes reach the xss sink with the
+// The rows of a model file with a check leave the built-in HTML escape as it is: both escapes reach the xss sink with the
 // label of the check, since neither says that it makes a value safe for xss.
 func TestModelFileCheckBesideBuiltinSanitizers(t *testing.T) {
 	t.Parallel()
-	set, err := modelfile.Load([]modelfile.File{{Name: "m.yaml", Data: []byte(`model: a/b
+	const check = `model: a/b
 language: go
 entries:
 - function: example.com/tmp/lib.Escape
   moves: [{from: arg0, to: result0}]
   adds_check: [{label: html.escaped, at: result0}]
-`)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	layered, err := set.Layer(modelfile.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	rs, err := layered.RuleSet(modelfile.FileID{Name: "m.yaml"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	lowered, err := yaml.Marshal(rs)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+`
 	w := newWorkspace(t)
 	w.write("lib/lib.go", "package lib\n\nfunc Source() string { return \"\" }\nfunc SinkHTML(s string) {}\nfunc Escape(s string) string { return s }\n")
 	w.write("rules.yaml", "model: test/check\nlanguage: go\nentries:\n  - function: example.com/tmp/lib.Source\n    value_from: [{label: http.request, at: result}]\n  - function: example.com/tmp/lib.SinkHTML\n    used_as: [{label: html.response_body, at: args}]\n")
-	w.write("lowered.yaml", string(lowered))
+	w.write("check.yaml", check)
 	w.write("main/main.go", `package main
 
 import (
@@ -69,7 +51,7 @@ func main() {}
 		}
 		return got
 	}
-	alone, mixed := findings(), findings("-rules", "lowered.yaml")
+	alone, mixed := findings(), findings("-rules", "check.yaml")
 
 	labels := func(got map[string]*taint.Finding) map[string]string {
 		m := map[string]string{}
@@ -85,7 +67,7 @@ func main() {}
 	}
 	want["Model"] = "xss html_escaped"
 	if got := labels(mixed); !reflect.DeepEqual(got, want) {
-		t.Errorf("with the rows of the model file: %v, want %v\n%s", got, want, lowered)
+		t.Errorf("with the rows of the model file: %v, want %v", got, want)
 	}
 	if !reflect.DeepEqual(mixed["Builtin"], alone["Builtin"]) {
 		t.Errorf("the rows changed the finding of html.EscapeString:\n%+v\nwas\n%+v", mixed["Builtin"], alone["Builtin"])
