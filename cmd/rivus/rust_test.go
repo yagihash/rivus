@@ -117,7 +117,7 @@ func TestRustToolchainHintMatches(t *testing.T) {
 	if m == nil {
 		t.Fatal("no channel in rust-toolchain.toml")
 	}
-	o := &analyzeOpts{rustExtractor: "rivus-rust-does-not-exist-xyz"}
+	o := withRun(analyzeOpts{rustExtractor: "rivus-rust-does-not-exist-xyz"})
 	_, err = o.extractorCommand(langRust)
 	if err == nil || !strings.Contains(err.Error(), string(m[1])) {
 		t.Errorf("the install hint does not name %s: %v", m[1], err)

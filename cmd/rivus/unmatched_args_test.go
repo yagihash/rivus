@@ -371,7 +371,7 @@ entries:
   - function: (example.com/p.Doer).Direct
     match: implementations
     used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg4}]
-  # not an interface of the program: that it is not expanded is all that is said
+  # not an interface of the program: that it is not expanded is all that is said on stderr
   - function: (example.com/p.Nobody).Use
     match: implementations
     used_as: [{label: sql.statement, at: arg5}]
@@ -436,6 +436,7 @@ entries:
 		"i.yaml source (example.com/p.Doer).Write arg2",
 		"i.yaml propagator (example.com/p.Doer).Move arg3",
 		"i.yaml sink (example.com/p.Doer).Direct arg4",
+		"i.yaml sink (example.com/p.Nobody).Use",
 	})
 	if n := strings.Count(stderr, "sink (example.com/p.Nobody).Use"); n != 1 || !strings.Contains(stderr, "sink (example.com/p.Nobody).Use: not expanded") {
 		t.Errorf("the row of a name that is not an interface is told %d times, want only that it is not expanded:\n%s", n, stderr)

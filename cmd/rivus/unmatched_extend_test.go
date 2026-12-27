@@ -43,7 +43,7 @@ func main() { println(use(nil)) }
 	w.write("replace.yaml", "model: test/replace\n"+head+"- function: example.com/ue.left\n  moves: none\n"+
 		"bodies:\n  reason: the row stands for the body\n  replaced_by_rows: [{function: example.com/ue.left}]\n")
 	// a library that the program does not use: its pack is not loaded, and the name is not in the program. A row of the
-	// user's own that another file extends is listed for each; one with `match: implementations` is not listed for its name, nor is what extends it
+	// user's own that another file extends is listed for each; one with `match: implementations` is listed when the program has no implementation (here no such interface), not what extends it
 	w.write("other.yaml", "model: test/other\n"+head+
 		"- extend: (*github.com/gin-gonic/gin.Context).Query\n  add: {used_as: [{label: file.path, at: arg0}]}\n"+
 		"- extend: example.com/ue.gone\n  add: {used_as: [{label: file.path, at: arg0}]}\n"+
@@ -67,6 +67,7 @@ func main() { println(use(nil)) }
 		"check.yaml sanitizer  strings.TrimSpace true",
 		"other.yaml sink  (*github.com/gin-gonic/gin.Context).Query false",
 		"other.yaml sink  example.com/ue.gone false",
+		"own.yaml sink  (example.com/ue.I).M false",
 		"own.yaml sink  example.com/ue.gone false",
 		"sink.yaml sink  strings.ToLower false",
 		"sink.yaml sink  strings.TrimSpace true",

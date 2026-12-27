@@ -33,7 +33,7 @@ func autoProject(t *testing.T, withGo bool) (dir, ran string) {
 }
 
 func autoOpts(dir string, terminal bool, in string, yes bool) (*analyzeOpts, *int) {
-	o := &analyzeOpts{}
+	o := withRun(analyzeOpts{})
 	o.dir, o.lang, o.yes = dir, "auto", yes
 	asks := 0
 	o.isTerminal = func() bool { asks++; return terminal }

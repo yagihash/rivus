@@ -22,7 +22,7 @@ func TestProjectRuleFileThatIsAPipeIsRefused(t *testing.T) {
 	if err := syscall.Mkfifo(filepath.Join(rules, "a.yaml"), 0o644); err != nil {
 		t.Skipf("no named pipe here: %v", err)
 	}
-	c := &common{dir: dir, noBuiltin: true}
+	c := withRead(common{dir: dir, noBuiltin: true})
 	done := make(chan error, 1)
 	go func() {
 		_, err := c.loadRules()
@@ -52,7 +52,7 @@ func TestProjectRuleFileThatIsRegularIsRead(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(rules, "a.yaml"), []byte("rules: []\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c := &common{dir: dir, noBuiltin: true}
+	c := withRead(common{dir: dir, noBuiltin: true})
 	if _, err := c.loadRules(); err != nil && strings.Contains(err.Error(), "not a regular file") {
 		t.Errorf("a regular file was refused: %v", err)
 	}

@@ -114,7 +114,7 @@ func TestUserFilesBesideNamedPack(t *testing.T) {
 	t.Parallel()
 	w := userLayerWorkspace(t)
 	w.write("r.yaml", "rules:\n- rule: own_html\n  pairs: [{pair: input, value_from: {any_except: [file.content]}, used_as: [{label: html.response_body}]}]\n")
-	c := &common{dir: w.dir, rules: multiFlag{"builtin:gin", filepath.Join(w.dir, "r.yaml")}}
+	c := withRead(common{dir: w.dir, rules: multiFlag{"builtin:gin", filepath.Join(w.dir, "r.yaml")}})
 	rules, err := c.loadRules()
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +191,7 @@ func TestUserFileErrors(t *testing.T) {
 	}
 	// what is wrong with a flag is not said to be wrong with the project's file
 	w.write(".rivus/rules/p.yaml", userRunIsSQL)
-	c := &common{dir: w.dir, rulesExclude: []string{"builtin:nope"}}
+	c := withRead(common{dir: w.dir, rulesExclude: []string{"builtin:nope"}})
 	if _, err := c.loadRules(); err == nil || !strings.Contains(err.Error(), "no such pack") {
 		t.Errorf("a pack that is not there: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestUserSetsAreNotNamedAsLeftOut(t *testing.T) {
 	t.Parallel()
 	w := userLayerWorkspace(t)
 	w.write("none.yaml", userModelHead+"entries:\n- function: os/exec.Command\n  moves: none\n")
-	c := &common{dir: w.dir, rules: multiFlag{filepath.Join(w.dir, "none.yaml")}, noBuiltinSS: true}
+	c := withRead(common{dir: w.dir, rules: multiFlag{filepath.Join(w.dir, "none.yaml")}, noBuiltinSS: true})
 	rules, err := c.loadRules()
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +229,7 @@ func TestUserFilesAreNamedByPath(t *testing.T) {
 	t.Parallel()
 	w := userLayerWorkspace(t)
 	load := func(files ...string) (*model.Rules, error) {
-		c := &common{dir: w.dir, rules: multiFlag{}}
+		c := withRead(common{dir: w.dir, rules: multiFlag{}})
 		for _, f := range files {
 			c.rules = append(c.rules, filepath.Join(w.dir, f))
 		}

@@ -102,7 +102,7 @@ func init() {
 			}},
 		{name: "completion", summary: "print the completion script of a shell (zsh)", sub: completionShells},
 		{name: "version", summary: "print the version, and the source each extractor was built from (also --version)",
-			flags: func(fs *flag.FlagSet) { _ = versionFlags(fs, &analyzeOpts{}) }, run: runVersionCommand},
+			flags: func(fs *flag.FlagSet) { o := newAnalyzeOpts(); _ = versionFlags(fs, &o) }, run: runVersionCommand},
 	}
 }
 

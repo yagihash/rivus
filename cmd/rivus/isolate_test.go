@@ -122,7 +122,7 @@ func TestCargoVolumeNeedsALockFile(t *testing.T) {
 // The project that is hostile on purpose is not run on this machine, whatever the flags are.
 func TestHostileProjectIsRefusedOnTheHost(t *testing.T) {
 	t.Parallel()
-	o := analyzeOpts{}
+	o := newAnalyzeOpts()
 	o.dir = "../../extractor/rust/test/hostile_sandbox"
 	o.lang = "rust"
 	o.unsafeHostExec = true

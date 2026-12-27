@@ -129,7 +129,7 @@ void main() {
 func analyzeDartReading(t *testing.T, dir string, read bool, flags ...string) *report.Report {
 	t.Helper()
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
-	o := &analyzeOpts{}
+	o := withRun(analyzeOpts{})
 	o.register(fs)
 	o.readUnmodeled = read
 	args := append([]string{"-C", dir, "-lang", "dart"}, flags...)

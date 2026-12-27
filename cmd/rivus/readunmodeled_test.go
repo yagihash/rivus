@@ -89,7 +89,7 @@ func main() {
 func analyzeReading(t *testing.T, dir string, read bool) *report.Report {
 	t.Helper()
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
-	o := &analyzeOpts{}
+	o := withRun(analyzeOpts{})
 	o.register(fs)
 	o.readUnmodeled = read
 	if err := fs.Parse([]string{"-C", dir}); err != nil {
@@ -180,7 +180,7 @@ func TestReadUnmodeledKeepsUserDeclarations(t *testing.T) {
 	dir := writeUnmodeledProject(t, "exec.Command(tele.Bare(q)).Run()")
 	writeTree(t, dir, map[string]string{"reads.yaml": "model: t/reads\nlanguage: go\nlibrary: {module: example.com/tele}\nbodies: {default: replaced_by_rows, packages: [example.com/tele], reason: mine}\nentries: []\n"})
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
-	o := &analyzeOpts{}
+	o := withRun(analyzeOpts{})
 	o.register(fs)
 	o.readUnmodeled = true
 	if err := fs.Parse([]string{"-C", dir, "-rules", dir + "/reads.yaml"}); err != nil {

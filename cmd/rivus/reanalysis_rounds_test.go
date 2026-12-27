@@ -90,7 +90,7 @@ func TestNoReanalysisWhenTheRunsTimeIsUsedUp(t *testing.T) {
 	t.Setenv("RIVUS_INTERNAL_BUDGET", "50")
 	const timeout = 10 * time.Second
 	fs := flag.NewFlagSet("reanalysis", flag.ContinueOnError)
-	o := &analyzeOpts{}
+	o := withRun(analyzeOpts{})
 	o.register(fs)
 	if err := fs.Parse([]string{"-C", app, "-dep-dir", filepath.Join(app, "..", "third"), "-timeout", timeout.String()}); err != nil {
 		t.Fatal(err)

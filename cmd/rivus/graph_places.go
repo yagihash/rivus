@@ -24,7 +24,7 @@ type graphPlacesCmd struct {
 }
 
 func graphPlacesFlags(fs *flag.FlagSet) *graphPlacesCmd {
-	c := &graphPlacesCmd{}
+	c := &graphPlacesCmd{o: newAnalyzeOpts()}
 	c.o.register(fs)
 	c.graph = registerGraphFile(fs)
 	c.stale = registerStale(fs)

@@ -104,7 +104,7 @@ type graphQueryCmd struct {
 }
 
 func graphQueryFlags(fs *flag.FlagSet, op string) *graphQueryCmd {
-	c := &graphQueryCmd{}
+	c := &graphQueryCmd{o: newAnalyzeOpts()}
 	c.o.register(fs)
 	c.graph = registerGraphFile(fs)
 	c.stale = registerStale(fs)

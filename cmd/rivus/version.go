@@ -68,8 +68,8 @@ func versionFlags(fs *flag.FlagSet, o *analyzeOpts) *string {
 // source that each extractor was built from, against the one this rivus was built with (summary.extractor says the same for a run).
 func runVersionCommand(args []string) error {
 	fs := flag.NewFlagSet("version", flag.ContinueOnError)
-	o := &analyzeOpts{}
-	expected := versionFlags(fs, o)
+	o := newAnalyzeOpts()
+	expected := versionFlags(fs, &o)
 	prepareFlags(fs, args)
 	if err := parseFlags(fs, args); err != nil {
 		return err
@@ -82,7 +82,7 @@ func runVersionCommand(args []string) error {
 		fmt.Println(h)
 		return nil
 	}
-	printVersion(os.Stdout, o)
+	printVersion(os.Stdout, &o)
 	return nil
 }
 
