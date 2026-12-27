@@ -5,7 +5,12 @@ A *row* is one entry for one function (or type, field, variable) in a model, or 
 `bodies` settings are not part of a row: replacing a row does not change them.
 Order of loading never changes the result.
 A flag that leaves a file or a row out can bring together two items that a `cancel` or a row of yours kept apart:
-that is the same error as without the flag. An `extend` whose target only a flag took away is unused, not an error.
+that is the same error as without the flag. An `extend` of a model row whose target only a flag took away applies
+alone: the row is made of what you added, as though you had written it. What stands on a move that you did not add is not
+applied, and is listed as unused: a check that no move of yours reaches, and `store.read`, `numeric_moves`, `reorders`
+and `shared_fields` where your moves make none for them to stand on. So a check added alone hides nothing: the call is
+treated as though nothing was said of its moves. An `extend` of a rule that a flag took away is unused. A flag that
+leaves out the bundled sources and sinks takes those alone: what you add to a row stays.
 When only a pair that an `extend` adds to is gone that way, what it adds to that pair is unused (listed with the pair's
 name), and the rest of the `extend` applies.
 
@@ -25,7 +30,7 @@ name), and the rest of the `extend` applies.
 | P10 | `extend` a function row | union | extend-row |
 | P11 | `extend` something no file has | error E-no-extend-target | extend-missing |
 | P12 | `extend` a row of a bundled library the program does not use | unused: target-not-loaded | extend-unloaded |
-| P13 | `extend` a row that a flag left out | unused: excluded-by-flag | extend-excluded |
+| P13 | `extend` a row that a flag left out | what you added, alone | extend-excluded |
 | P14 | Several `extend`s of one target | union of all | extend-many |
 | P15 | `extend` adds what is already there | listed: redundant | extend-redundant |
 | P16 | `cancel` a target and `extend` it, with no row of your own | error E-extend-cancelled | cancel-extend |

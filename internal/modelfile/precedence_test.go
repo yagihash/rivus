@@ -337,6 +337,11 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		if len(l.Unused) != 1 || l.Unused[0].ChangeTarget != c.on || l.Unused[0].Why != why {
 			t.Errorf("unused = %+v, want %s", l.Unused, why)
 		}
+	case outcome == "what you added, alone":
+		same(written.extends)
+		if changed(l.Extended) != 1 || len(l.Unused) != 0 || len(written.bundled) == 0 {
+			t.Errorf("extended = %+v, unused %+v", l.Extended, l.Unused)
+		}
 	case outcome == "added":
 		same(written.user)
 		if changed(l.Added) != 1 || len(written.bundled) != 0 {
