@@ -1,8 +1,6 @@
 package modelfile
 
 import (
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -71,21 +69,10 @@ func TestRuleSetOfAUsersCheck(t *testing.T) {
 	})
 }
 
-// The sanitizers of the Go zoo, written as a model file and a rule file with checks of the user's own, make the
-// sanitizers that the rule file of the zoo makes, but for the names of the checks.
+// Three checks of the user's own on functions that drop user input, each named by the rules that it hides from, make
+// three sanitizers, with the rules of each.
 func TestRuleSetOfTheZooChecks(t *testing.T) {
-	read := func(name string) string {
-		data, err := os.ReadFile(filepath.Join("../../testdata/zoo-go", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(data)
-	}
-	zoo, err := lower(t, codeCase{"bundled-rules.yaml", read("../../internal/model/builtin/rules/default-rules.yaml"), "rules.yaml", read("rules.yaml"), "rules.rules.yaml", read("rules.rules.yaml")}, "rules.yaml", Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// the name of each check in the zoo, and the function that adds it
+	// the name of each check, and the function that adds it
 	names := map[string]string{"cleaned_cmd": "CleanCmd", "cleaned_sql": "CleanSQL", "cleaned_url": "CleanURL"}
 	entries := "labels:\n  checks:\n"
 	for name := range names {
@@ -122,9 +109,16 @@ func TestRuleSetOfTheZooChecks(t *testing.T) {
 		}
 		return out
 	}
-	want := checks(zoo, func(s string) string { return strings.TrimPrefix(s, "migrated/check.") })
-	if len(want) != len(names) {
-		t.Fatalf("the zoo has %v", want)
+	want := map[string]check{}
+	for function, c := range map[string]struct {
+		name        string
+		neutralises []string
+	}{
+		"CleanCmd": {"cleaned_cmd", []string{"command_injection"}},
+		"CleanSQL": {"cleaned_sql", []string{"sql_injection"}},
+		"CleanURL": {"cleaned_url", []string{"open_redirect", "ssrf"}},
+	} {
+		want[function] = check{[]string{"user_input"}, []string{c.name}, c.neutralises, []model.Flow{{From: "args", To: "result"}}}
 	}
 	if have := checks(got, func(s string) string { return strings.TrimPrefix(s, "zoo/check.") }); !reflect.DeepEqual(have, want) {
 		t.Errorf("got %+v, want %+v", have, want)
