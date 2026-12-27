@@ -11,23 +11,8 @@ func (p Provenance) validate(what string) error {
 	switch p.Origin {
 	case OriginBuiltin, OriginHuman:
 		return nil
-	case OriginLLM:
-		var missing []string
-		if p.DecidedAt == "" {
-			missing = append(missing, "decided_at")
-		}
-		if p.Rationale == "" {
-			missing = append(missing, "rationale")
-		}
-		if p.ModelVersion == "" {
-			missing = append(missing, "model_version")
-		}
-		if len(missing) > 0 {
-			return fmt.Errorf("%s: a rule decided by an LLM needs %s", what, strings.Join(missing, ", "))
-		}
-		return nil
 	}
-	return fmt.Errorf("%s: unknown origin %q (want %s, %s or %s)", what, p.Origin, OriginBuiltin, OriginHuman, OriginLLM)
+	return fmt.Errorf("%s: unknown origin %q (want %s or %s)", what, p.Origin, OriginBuiltin, OriginHuman)
 }
 
 // checkFields refuses the fields that the kind of a source does not read.

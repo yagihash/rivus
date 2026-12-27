@@ -158,11 +158,6 @@ type Rules struct {
 	// Expansions records what Expand did with match: implementations rules.
 	Expansions []Expansion
 
-	// DeterministicOnly is set when the rules decided by an LLM were left
-	// out, and IgnoredModels says how many.
-	DeterministicOnly bool
-	IgnoredModels     int
-
 	// Declared are the packages whose body the models replace, sorted (see BodyReplaced).
 	Declared []Declaration
 	// DeclaredTypes are the types whose methods the models replace, sorted (see BodyReplacedType).
@@ -180,23 +175,6 @@ type Rules struct {
 	leftOut map[string]string
 	// majorsDone: ExpandMajors has been run (a second run would add the rows again).
 	majorsDone bool
-}
-
-// WithoutOrigin merges the rule sets after leaving out the rules of one
-// origin: with the rules decided by an LLM removed, rivus alone is
-// deterministic.
-func WithoutOrigin(origin string, sets ...*RuleSet) *Rules {
-	var kept []*RuleSet
-	ignored := 0
-	for _, rs := range sets {
-		k, n := rs.WithoutOrigin(origin)
-		ignored += n
-		kept = append(kept, k)
-	}
-	r := Merge(kept...)
-	r.DeterministicOnly = origin == OriginLLM
-	r.IgnoredModels = ignored
-	return r
 }
 
 // Merge indexes the rule sets. Order does not matter; entries for the same

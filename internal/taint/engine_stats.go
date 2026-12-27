@@ -181,7 +181,7 @@ func (e *Engine) addsStats(st *Stats) {
 type Result struct {
 	Findings      []*Finding     `json:"findings"`
 	Uncertainties []*Uncertainty `json:"uncertainties"`
-	// Suppressions are the places where a model removed taint that the output lists: a sanitizer decided by an LLM, and a cut of
+	// Suppressions are the places where a model removed taint that the output lists: a cut of
 	// a result (a pure model, or flows that leave an operand out) by a model of any origin, a built-in one included.
 	Suppressions []*Suppression `json:"suppressions,omitempty"`
 	// ModelStops is where models of any origin (built-in ones included) removed taint, counted for each model

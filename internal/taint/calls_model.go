@@ -316,7 +316,7 @@ func addSorted(list []string, v string) []string {
 }
 
 func modelRef(symbol, role string, p model.Provenance) *ModelRef {
-	return &ModelRef{Symbol: symbol, Role: role, Origin: p.Origin, DecidedAt: p.DecidedAt, ModelVersion: p.ModelVersion, Rationale: p.Rationale}
+	return &ModelRef{Symbol: symbol, Role: role, Origin: p.Origin, Rationale: p.Rationale}
 }
 
 func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, mref *ModelRef) {

@@ -44,19 +44,12 @@ const (
 const (
 	OriginBuiltin = "builtin"
 	OriginHuman   = "human"
-	OriginLLM     = "llm"
-	// OriginGenerated is listed among the values of `origin` in the output; no model or rule file says it, and Build refuses it.
-	OriginGenerated = "generated"
 )
 
-// Provenance says where a rule comes from. A rule decided by an LLM must say
-// when, why and by which model, so that it can be audited and left out
-// (WithoutOrigin).
+// Provenance says where a rule comes from, and why.
 type Provenance struct {
-	Origin       string `json:"origin,omitempty"`
-	DecidedAt    string `json:"decided_at,omitempty"`
-	Rationale    string `json:"rationale,omitempty"`
-	ModelVersion string `json:"model_version,omitempty"`
+	Origin    string `json:"origin,omitempty"`
+	Rationale string `json:"rationale,omitempty"`
 }
 
 // RuleSet is the rules of one model or rule file, or of a declaration made in code (Build).
