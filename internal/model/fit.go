@@ -38,6 +38,9 @@ func (r *Rules) Fit(code *ir.Program, prog GoProgram, maxImpl int) ([]Expansion,
 		}
 		// after Expand: its rows are named by the interface, and a row without type arguments is made for each instance
 		r.ExpandInstances(code.InstancesWithCanonical())
+		// after every copy is made and every row that does not fit is dropped, and before Validate, which would refuse a
+		// row for what a copy that does not stay says
+		r.preferOwnRows()
 		if err := r.Validate(); err != nil {
 			return out, err
 		}
