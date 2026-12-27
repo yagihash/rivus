@@ -295,7 +295,7 @@ type Summary struct {
 	// Absent when none.
 	SinksSuppressedByCondition []sites.Suppressed `json:"sinks_suppressed_by_condition,omitempty"`
 	// UnmatchedRules are the source, sink and sanitizer rules of the rule files that the user gave (-rules, the rules of the project) that
-	// met nothing in the program: no function, call or type of it has the name they write. The rule finds nothing, and the result does not
+	// met nothing in the program: no function, call, type or field of it has the name they write. The rule finds nothing, and the result does not
 	// otherwise say so (the built-in rules are not listed). Sorted by file, role and name. Absent when none.
 	UnmatchedRules []UnmatchedRule `json:"unmatched_rules,omitempty"`
 	// Packs says which packs of rivus (the models of single libraries, loaded when the program uses the library) the run loaded, at
@@ -305,7 +305,7 @@ type Summary struct {
 }
 
 // UnmatchedRule is a rule that met nothing in the program (Summary.UnmatchedRules): the role (source, sink, sanitizer), the kind of a
-// source, the symbol or (a param_type source) the type it names, and the rule file.
+// source, the symbol (a field source: the field) or (a param_type source) the type it names, and the rule file.
 type UnmatchedRule struct {
 	Role   string `json:"role"`
 	Kind   string `json:"kind,omitempty"`

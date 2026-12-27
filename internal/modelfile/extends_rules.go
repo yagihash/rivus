@@ -28,7 +28,11 @@ func (l *Layered) RulesByExtends(file FileID) *model.RuleSet {
 					only.Parts = append(only.Parts, p)
 				}
 			}
-			// a function row alone: load refuses what an `extend` could add to a type, and nothing judges a field or a marker
+			if len(only.Parts) > 0 && row.Kind == RowField {
+				lw.fieldSources(&only)
+				continue
+			}
+			// a function row beside it: load refuses what an `extend` could add to a type, and nothing judges a marker
 			if row.Kind != RowFunction || len(only.Parts) == 0 || slices.ContainsFunc(row.Parts, func(p RowPart) bool { return p.Implementations }) {
 				continue
 			}
