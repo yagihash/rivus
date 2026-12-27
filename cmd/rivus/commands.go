@@ -57,6 +57,8 @@ func init() {
 					flags: func(fs *flag.FlagSet) { graphQueryFlags(fs, "impls") }, run: func(a []string) error { return runGraphQuery("impls", a) }},
 				{name: "dispatchers", summary: "the calls through an interface (or a function value) that list the target as a candidate",
 					flags: func(fs *flag.FlagSet) { graphQueryFlags(fs, "dispatchers") }, run: func(a []string) error { return runGraphQuery("dispatchers", a) }},
+				{name: "places", summary: "the function each of a list of file:line places is in, with its code", args: "FILE",
+					flags: func(fs *flag.FlagSet) { graphPlacesFlags(fs) }, run: runGraphPlaces},
 				{name: "calls", summary: "every call edge, and the calls that reach nothing, one JSON line each (to hold against a truth)",
 					flags: func(fs *flag.FlagSet) { graphCallsFlags(fs) }, run: runGraphCalls},
 				{name: "path", summary: "up to K ways from one target to the other, shortest first",
