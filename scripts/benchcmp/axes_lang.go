@@ -42,8 +42,9 @@ func axesLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 			return Lang{}, false, err
 		}
 		return Lang{
-			Name:  "go",
-			Title: "Go",
+			Name:     "go",
+			Title:    "Go",
+			RuleFile: benchRuleFile,
 			Rules: func(bench, fixture string) (string, error) {
 				pkg := path.Join(modulePath, "axes/go/fixtures", fixture)
 				if cache.needs(fixture) {
@@ -91,8 +92,9 @@ func axesLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 			return Lang{}, false, err
 		}
 		return Lang{
-			Name:  "rust",
-			Title: "Rust",
+			Name:     "rust",
+			Title:    "Rust",
+			RuleFile: benchRuleFile,
 			Rules: func(_, fixture string) (string, error) {
 				return render("rules", rustRulesTmpl, struct{ Crate string }{rustCrate(fixture)})
 			},

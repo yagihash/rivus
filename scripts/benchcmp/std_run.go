@@ -156,8 +156,9 @@ func stdLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 	}
 	dir := func(kind string) string { return filepath.Join(stdRoot(bench, "go"), kind) }
 	return Lang{
-		Name:  "go",
-		Title: "Go",
+		Name:     "go",
+		Title:    "Go",
+		RuleFile: benchRuleFile,
 		Rules: func(_, kind string) (string, error) {
 			return render("rules", goRulesTmpl, struct{ Package string }{path.Join(modulePath, "stdlib/go", kind)})
 		},
@@ -301,9 +302,8 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 	return rows, nil
 }
 
-// xssOf turns the rules of a kind into those of the xss pass: in a whole rule file, and in a model file.
+// xssOf turns the model file of a kind into the one of the xss pass.
 var xssOf = strings.NewReplacer(
-	"category: bench", "category: xss", "labels: [bench]", "labels: [user_input]",
 	"at: arg0, label: migrated/sink.bench}", "at: arg0, label: html.markup}",
 	"at: result, label: migrated/source.bench}", "at: result, label: http.request}",
 )

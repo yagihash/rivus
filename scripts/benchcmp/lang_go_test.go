@@ -12,8 +12,8 @@ func TestRenderRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"symbol: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.source", "symbol: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.sink", "args: [0]",
-		"symbol: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.sourceString", "symbol: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.sinkString"} {
+	for _, want := range []string{"function: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.source", "function: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.sink", "at: arg0",
+		"function: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.sourceString", "function: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.sinkString"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("rules lack %q:\n%s", want, r)
 		}

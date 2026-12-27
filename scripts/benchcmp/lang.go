@@ -18,10 +18,9 @@ const modulePath = "github.com/yagihash/rivus-bench"
 type Lang struct {
 	Name  string // the directory of fixtures/ and truth/: "go", "dart"
 	Title string // the heading of the table
-	// Rules gives the rule file for the fixture of the checkout at bench.
+	// Rules gives the model file for the fixture of the checkout at bench.
 	Rules func(bench, fixture string) (string, error)
-	// RuleFile, where Rules gives a model file, is the rule file that goes with it (writeRules passes both); "" where Rules
-	// gives a whole rule file.
+	// RuleFile is the rule file that goes with what Rules gives (writeRules passes both).
 	RuleFile string
 	// Args are the arguments of `rivus analyze` that are specific to the language, for the fixture.
 	Args func(bench, fixture string) []string
