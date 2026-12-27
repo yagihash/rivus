@@ -2,9 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -14,27 +12,35 @@ import (
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-const catRules = `ruleset: t/cat@1
-sources:
-  - symbol: example.com/cases/lib.Source
-    labels: [user_input]
-  - symbol: example.com/cases/lib.SourceBytes
-    labels: [user_input]
-sinks:
-  - symbol: example.com/cases/lib.Sink
-    category: alpha
-  - symbol: example.com/cases/lib.SinkBytes
-    category: beta
-  - symbol: example.com/cases/lib.SinkAny
-    category: gamma
+const catModel = `model: test/categories
+language: go
+labels:
+  used_as: [{name: test/sink.alpha, means: a sink of alpha}, {name: test/sink.beta, means: a sink of beta}, {name: test/sink.gamma, means: a sink of gamma}]
+entries:
+- function: example.com/cases/lib.Source
+  value_from: [{at: result, label: http.request}]
+- function: example.com/cases/lib.SourceBytes
+  value_from: [{at: result, label: http.request}]
+- function: example.com/cases/lib.Sink
+  used_as: [{at: args, label: test/sink.alpha}]
+- function: example.com/cases/lib.SinkBytes
+  used_as: [{at: args, label: test/sink.beta}]
+- function: example.com/cases/lib.SinkAny
+  used_as: [{at: args, label: test/sink.gamma}]
 `
 
-func catRulesFile(t *testing.T) string {
-	p := filepath.Join(t.TempDir(), "cat.yaml")
-	if err := os.WriteFile(p, []byte(catRules), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return p
+const catRules = `rules:
+- rule: alpha
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.alpha}]}]
+- rule: beta
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.beta}]}]
+- rule: gamma
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.gamma}]}]
+`
+
+func catRulesFile(t *testing.T) []string {
+	t.Helper()
+	return modelAndRules(t, catModel, catRules)
 }
 
 func countByCategory(rep *report.Report) map[string]int {
@@ -51,7 +57,7 @@ func TestAnalyzeCategoryFilter(t *testing.T) {
 	t.Parallel()
 	rules := catRulesFile(t)
 	var all report.Report
-	rivusJSON(t, &all, "analyze", "-rules", rules, "./cases/intra")
+	rivusJSON(t, &all, append(append([]string{"analyze"}, rules...), "./cases/intra")...)
 	by := countByCategory(&all)
 	if len(by) < 2 {
 		t.Fatalf("the case must have findings of two categories at least: %v", by)
@@ -59,12 +65,12 @@ func TestAnalyzeCategoryFilter(t *testing.T) {
 	if all.Summary.CategoriesExcluded != nil {
 		t.Errorf("default: categories_excluded must be absent: %+v", all.Summary.CategoriesExcluded)
 	}
-	raw := rivus(t, "analyze", "-rules", rules, "./cases/intra")
+	raw := rivus(t, append(append([]string{"analyze"}, rules...), "./cases/intra")...)
 	if strings.Contains(string(raw), "categories_excluded") {
 		t.Error("default: the key is in the JSON")
 	}
 	var only report.Report
-	rivusJSON(t, &only, "analyze", "-rules", rules, "-categories", "alpha", "./cases/intra")
+	rivusJSON(t, &only, append(append([]string{"analyze"}, rules...), "-categories", "alpha", "./cases/intra")...)
 	if got := countByCategory(&only); len(got) != 1 || got["alpha"] != by["alpha"] {
 		t.Errorf("-categories alpha: %v (all: %v)", got, by)
 	}
@@ -94,7 +100,7 @@ func TestAnalyzeCategoryFilter(t *testing.T) {
 	}
 
 	var skip report.Report
-	rivusJSON(t, &skip, "analyze", "-rules", rules, "-skip-categories", "alpha", "./cases/intra")
+	rivusJSON(t, &skip, append(append([]string{"analyze"}, rules...), "-skip-categories", "alpha", "./cases/intra")...)
 	gs := countByCategory(&skip)
 	if gs["alpha"] != 0 || len(skip.Summary.CategoriesExcluded) != 1 || skip.Summary.CategoriesExcluded[0].Category != "alpha" || skip.Summary.CategoriesExcluded[0].Findings != by["alpha"] {
 		t.Errorf("-skip-categories alpha: %v %+v", gs, skip.Summary.CategoriesExcluded)
@@ -108,7 +114,7 @@ func TestAnalyzeCategoryFilter(t *testing.T) {
 	}
 	// everything skipped: no findings, and the one that was there is counted
 	var none report.Report
-	rivusJSON(t, &none, "analyze", "-rules", rules, "-skip-categories", "gamma,beta,alpha", "./cases/hello")
+	rivusJSON(t, &none, append(append([]string{"analyze"}, rules...), "-skip-categories", "gamma,beta,alpha", "./cases/hello")...)
 	if len(none.Findings) != 0 {
 		t.Errorf("all skipped: %d findings", len(none.Findings))
 	}
@@ -121,9 +127,9 @@ func TestAnalyzeCategoryFilter(t *testing.T) {
 func TestAnalyzeCategoryFilterKeepsAll(t *testing.T) {
 	t.Parallel()
 	rules := catRulesFile(t)
-	a := rivus(t, "analyze", "-rules", rules, "./cases/intra")
+	a := rivus(t, append(append([]string{"analyze"}, rules...), "./cases/intra")...)
 	cats := []string{"alpha", "beta", "gamma"}
-	b := rivus(t, "analyze", "-rules", rules, "-categories", strings.Join(cats, ","), "./cases/intra")
+	b := rivus(t, append(append([]string{"analyze"}, rules...), "-categories", strings.Join(cats, ","), "./cases/intra")...)
 	var ra, rb map[string]any
 	json.Unmarshal(a, &ra)
 	json.Unmarshal(b, &rb)
@@ -158,7 +164,7 @@ func TestAnalyzeCategoryErrors(t *testing.T) {
 		{[]string{"-categories", "alpha", "-skip-categories", "beta"}, "cannot be combined"},
 		{[]string{"-categories", "alpha,,beta"}, "empty category name"},
 	} {
-		args := append([]string{"analyze", "-rules", rules}, c.args...)
+		args := append(append([]string{"analyze"}, rules...), c.args...)
 		cmd := exec.Command(binary, append(args, "./cases/hello")...)
 		cmd.Dir = testutil.Testdata()
 		out, err := cmd.CombinedOutput()
@@ -224,7 +230,7 @@ func expectedByCategory(t *testing.T, all []json.RawMessage, include, skip []str
 // objects in the same order (a count alone would pass with another finding in the place of one).
 func TestAnalyzeCategoryFilterIsExactSubset(t *testing.T) {
 	rules := catRulesFile(t)
-	all := rawFindings(t, rivus(t, "analyze", "-rules", rules, "./cases/intra"))
+	all := rawFindings(t, rivus(t, append(append([]string{"analyze"}, rules...), "./cases/intra")...))
 	for _, c := range []struct {
 		flag, value   string
 		include, skip []string
@@ -238,7 +244,7 @@ func TestAnalyzeCategoryFilterIsExactSubset(t *testing.T) {
 		if len(want) == 0 || len(want) == len(all) {
 			t.Fatalf("%s %s: the case must drop some and keep some (%d of %d)", c.flag, c.value, len(want), len(all))
 		}
-		got := rawFindings(t, rivus(t, "analyze", "-rules", rules, c.flag, c.value, "./cases/intra"))
+		got := rawFindings(t, rivus(t, append(append([]string{"analyze"}, rules...), c.flag, c.value, "./cases/intra")...))
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s %s: %d findings, want the %d of the full run, as they are", c.flag, c.value, len(got), len(want))
 		}

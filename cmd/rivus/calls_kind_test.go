@@ -35,12 +35,21 @@ func TestGraphCallsKindOfDartSingleCandidate(t *testing.T) {
 	if err := os.WriteFile(irFile, []byte(stream), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	rules := filepath.Join(dir, "rules.yaml")
-	if err := os.WriteFile(rules, []byte("ruleset: t/kind@1\nsources:\n  - symbol: p:a/a.dart#nothing\n    labels: [user_input]\nsinks:\n  - symbol: p:a/a.dart#nosink\n    category: test\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	rules := modelAndRules(t, `model: test/calls_kind
+language: go
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: p:a/a.dart#nothing
+  value_from: [{at: result, label: http.request}]
+- function: p:a/a.dart#nosink
+  used_as: [{at: args, label: test/sink.test}]
+`, `rules:
+- rule: test
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.test}]}]
+`)
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db)
+	runIn(t, binary, dir, nil, append([]string{"index", "-ir", irFile, "-no-project-rules", "-db", db}, rules...)...)
 	out := runIn(t, binary, dir, nil, "graph", "calls", "-db", db)
 	want := map[string]string{"lib/a.dart:10:3": "interface", "lib/a.dart:11:3": "static"}
 	for _, l := range parseCalls(t, out) {

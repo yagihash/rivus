@@ -11,6 +11,24 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 )
 
+// the model and the rules of the package dx that these tests make: source() and sink()
+const (
+	dartSyntaxModel = `model: test/dart_syntax
+language: dart
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: package:dx/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:dx/lib.dart#sink
+  used_as: [{at: args, label: test/sink.test}]
+`
+	dartSyntaxRules = `rules:
+- rule: test
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.test}]}]
+`
+)
+
 // A Dart file with a syntax error is read on the tree that the analyzer recovers (a declaration may be missing or
 // made up): the result says so. The file is in summary.unread; a finding that goes through a function of the file
 // has a missing_source note, so it is not a clear one. A project with no syntax error is as it was.
@@ -25,6 +43,7 @@ func TestDartSyntaxErrorIsReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	words := strings.Fields(dart)
+	rules := modelAndRules(t, dartSyntaxModel, dartSyntaxRules)
 	project := func(files map[string]string) string {
 		dir := t.TempDir()
 		write := func(name, text string) {
@@ -36,7 +55,6 @@ func TestDartSyntaxErrorIsReported(t *testing.T) {
 			}
 		}
 		write("pubspec.yaml", "name: dx\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-		write("rules.yaml", "ruleset: t/dx@1\nsources:\n  - symbol: package:dx/lib.dart#source\n    labels: [user_input]\nsinks:\n  - symbol: package:dx/lib.dart#sink\n    category: test\n")
 		write("lib/lib.dart", "String source() => 'x';\nvoid sink(String s) {}\n")
 		for n, c := range files {
 			write("lib/"+n, c)
@@ -68,7 +86,7 @@ func TestDartSyntaxErrorIsReported(t *testing.T) {
 		} `json:"findings"`
 	}
 	run := func(dir string) result {
-		cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+		cmd := exec.Command(binary, append(append([]string{"analyze"}, rules...), "./...")...)
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 		out, err := cmd.Output()
@@ -142,7 +160,7 @@ func TestDartUnresolvedConstructorKeepsTheFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	write("pubspec.yaml", "name: dx\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write("rules.yaml", "ruleset: t/dx@1\nsources:\n  - symbol: package:dx/lib.dart#source\n    labels: [user_input]\nsinks:\n  - symbol: package:dx/lib.dart#sink\n    category: test\n")
+	rules := modelAndRules(t, dartSyntaxModel, dartSyntaxRules)
 	write("lib/lib.dart", "String source() => 'x';\nvoid sink(String s) {}\n")
 	write("lib/c.dart", "import 'lib.dart';\nclass Box { Box(this.v); final String v; }\nvoid made() { final a = source(); final b = new Box.nope2(a); sink('$b'); }\n")
 	get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get")...)
@@ -150,7 +168,7 @@ func TestDartUnresolvedConstructorKeepsTheFlow(t *testing.T) {
 	if out, err := get.CombinedOutput(); err != nil {
 		t.Fatalf("dart pub get: %v\n%s", err, out)
 	}
-	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, append(append([]string{"analyze"}, rules...), "./...")...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	out, err := cmd.Output()
@@ -193,7 +211,7 @@ func TestDartCompileErrorIsOnTheFindingsOfItsFunction(t *testing.T) {
 		}
 	}
 	write("pubspec.yaml", "name: dx\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write("rules.yaml", "ruleset: t/dx@1\nsources:\n  - symbol: package:dx/lib.dart#source\n    labels: [user_input]\nsinks:\n  - symbol: package:dx/lib.dart#sink\n    category: test\n")
+	rules := modelAndRules(t, dartSyntaxModel, dartSyntaxRules)
 	write("lib/lib.dart", "String source() => 'x';\nvoid sink(String s) {}\n")
 	write("lib/c.dart", "import 'lib.dart';\nclass Box { Box(this.v); final String v; }\n"+
 		"void broken() { final a = source(); final b = Box.nope(a); sink(b.v); sink(a); }\n"+
@@ -204,7 +222,7 @@ func TestDartCompileErrorIsOnTheFindingsOfItsFunction(t *testing.T) {
 	if out, err := get.CombinedOutput(); err != nil {
 		t.Fatalf("dart pub get: %v\n%s", err, out)
 	}
-	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, append(append([]string{"analyze"}, rules...), "./...")...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	out, err := cmd.Output()
@@ -341,7 +359,7 @@ func TestDartCompileErrorInAFunctionWithADollarInItsName(t *testing.T) {
 		}
 	}
 	write("pubspec.yaml", "name: dx\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write("rules.yaml", "ruleset: t/dx@1\nsources:\n  - symbol: package:dx/lib.dart#source\n    labels: [user_input]\nsinks:\n  - symbol: package:dx/lib.dart#sink\n    category: test\n")
+	rules := modelAndRules(t, dartSyntaxModel, dartSyntaxRules)
 	write("lib/lib.dart", "String source() => 'x';\nvoid sink(String s) {}\n")
 	write("lib/c.dart", "import 'lib.dart';\n"+
 		"void _$gen() { final a = source(); var z = 1 + 'x'; sink(a); }\n"+
@@ -353,7 +371,7 @@ func TestDartCompileErrorInAFunctionWithADollarInItsName(t *testing.T) {
 	if out, err := get.CombinedOutput(); err != nil {
 		t.Fatalf("dart pub get: %v\n%s", err, out)
 	}
-	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, append(append([]string{"analyze"}, rules...), "./...")...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	out, err := cmd.Output()
@@ -418,7 +436,7 @@ func TestDartCompileErrorInEveryKindOfDeclaration(t *testing.T) {
 		}
 	}
 	write("pubspec.yaml", "name: dx\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write("rules.yaml", "ruleset: t/dx@1\nsources:\n  - symbol: package:dx/lib.dart#source\n    labels: [user_input]\nsinks:\n  - symbol: package:dx/lib.dart#sink\n    category: test\n")
+	rules := modelAndRules(t, dartSyntaxModel, dartSyntaxRules)
 	write("lib/lib.dart", "String source() => 'x';\nvoid sink(String s) {}\n")
 	write("lib/c.dart", "import 'lib.dart';\n"+
 		"void localNamed() { void inner() { final a = source(); var z = 1 + 'x'; sink(a); } inner(); }\n"+
@@ -433,7 +451,7 @@ func TestDartCompileErrorInEveryKindOfDeclaration(t *testing.T) {
 	if out, err := get.CombinedOutput(); err != nil {
 		t.Fatalf("dart pub get: %v\n%s", err, out)
 	}
-	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, append(append([]string{"analyze"}, rules...), "./...")...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	out, err := cmd.Output()

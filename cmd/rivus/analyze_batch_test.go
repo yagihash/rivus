@@ -200,8 +200,21 @@ func TestBatchDirectoryAboveThePatterns(t *testing.T) {
 		}
 	}
 	write("main.go", "package main\n\nfunc source() string { return \"s\" }\nfunc sink(v string) {}\n\nfunc main() { sink(source()) }\n")
-	write("root.rules.yaml", "ruleset: t@1\nsources:\n  - symbol: example.com/bt.source\n    labels: [t]\nsinks:\n  - symbol: example.com/bt.sink\n    args: [0]\n    category: t\n")
-	args := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-rules", filepath.Join(dir, "root.rules.yaml"), "-C", dir}
+	rules := modelAndRules(t, `model: test/analyze_batch
+language: go
+labels:
+  value_from: [{name: test/source.t, means: a value of t}]
+  used_as: [{name: test/sink.t, means: a sink of t}]
+entries:
+- function: example.com/bt.source
+  value_from: [{at: result, label: test/source.t}]
+- function: example.com/bt.sink
+  used_as: [{at: arg0, label: test/sink.t}]
+`, `rules:
+- rule: t
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.t}]}]
+`)
+	args := append([]string{"-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-C", dir}, rules...)
 	outFile := filepath.Join(dir, "root.out.json")
 	spec, _ := json.Marshal(map[string]any{"root": dir, "patterns": []string{"./fx/..."}, "jobs": []map[string]any{{"args": args, "output": outFile}}})
 	specFile := filepath.Join(dir, "batch.json")

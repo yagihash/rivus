@@ -47,14 +47,18 @@ String again(String x) => spin(() => same(x), 1);
 `)
 	write("app/pubspec.yaml", "name: cc\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\ndependencies:\n  dep: ^1.0.0\n")
 	write("app/.dart_tool/package_config.json", `{"configVersion":2,"packages":[{"name":"dep","rootUri":"file://`+filepath.ToSlash(depDir)+`","packageUri":"lib/","languageVersion":"3.10"},{"name":"cc","rootUri":"../","packageUri":"lib/","languageVersion":"3.10"}],"generator":"pub","generatorVersion":"3.13.7"}`)
-	write("app/rules.yaml", `ruleset: t/cc@1
-sources:
-  - symbol: package:cc/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:cc/lib.dart#sink
-    args: [0]
-    category: cmd
+	rules := modelAndRules(t, `model: test/dart_capcycle
+language: dart
+labels:
+  used_as: [{name: test/sink.cmd, means: a sink of cmd}]
+entries:
+- function: package:cc/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:cc/lib.dart#sink
+  used_as: [{at: arg0, label: test/sink.cmd}]
+`, `rules:
+- rule: cmd
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.cmd}]}]
 `)
 	write("app/lib/lib.dart", `import 'package:dep/dep.dart';
 String source() => 'x';
@@ -63,7 +67,7 @@ void onceF() { sink(once(source())); }
 void againLostF() { sink(again(source())); }
 `)
 	run := func() []byte {
-		cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+		cmd := exec.Command(binary, append(append([]string{"analyze"}, rules...), "./...")...)
 		cmd.Dir = filepath.Join(root, "app")
 		cmd.Env = append(os.Environ(), "PUB_CACHE="+cache, "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 		out, err := cmd.Output()

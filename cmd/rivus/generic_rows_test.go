@@ -144,9 +144,18 @@ func TestRowWithoutTypeArgumentsInAProjectOfTwoLanguages(t *testing.T) {
 	write(t, filepath.Join(app, "go.mod"), "module app\n\ngo 1.24\n")
 	write(t, filepath.Join(app, "main.go"), genericRowsApp)
 	write(t, filepath.Join(app, "pubspec.yaml"), "name: app\n")
-	rules := brRules(t, app, "two.yaml", "ruleset: t@1\nsources:\n  - {symbol: (app.Stream).Recv, kind: call_result, labels: [user_input]}\n"+
-		"sinks:\n  - {symbol: app.sink, args: [0], category: command_injection}\n")
-	out := runIn(t, binary, app, []string{"RIVUS_DART_EXTRACTOR=rivus-no-such-extractor"}, "analyze", "-rules", rules)
+	rules := modelAndRules(t, `model: test/generic_rows
+language: go
+entries:
+- function: (app.Stream).Recv
+  value_from: [{at: result, label: http.request}]
+- function: app.sink
+  used_as: [{at: arg0, label: process.arguments}]
+`, `rules:
+- extend: command_injection
+  add: {pairs: [{pair: test_file_content/generic_rows, used_as: [{at: arg0, function: app.sink}], value_from: [{label: file.content}]}]}
+`)
+	out := runIn(t, binary, app, []string{"RIVUS_DART_EXTRACTOR=rivus-no-such-extractor"}, append([]string{"analyze"}, rules...)...)
 	var r struct {
 		Findings []json.RawMessage `json:"findings"`
 	}

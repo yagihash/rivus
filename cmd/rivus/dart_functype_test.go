@@ -48,12 +48,21 @@ func TestDartGraphCallsFuncType(t *testing.T) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	rules := filepath.Join(tmp, "rules.yaml")
-	if err := os.WriteFile(rules, []byte("ruleset: t/functype@1\nsources:\n  - symbol: package:functype/main.dart#nothing\n    labels: [user_input]\nsinks:\n  - symbol: package:functype/main.dart#nosink\n    category: test\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	rules := modelAndRules(t, `model: test/dart_functype
+language: dart
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: package:functype/main.dart#nothing
+  value_from: [{at: result, label: http.request}]
+- function: package:functype/main.dart#nosink
+  used_as: [{at: args, label: test/sink.test}]
+`, `rules:
+- rule: test
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.test}]}]
+`)
 	db := filepath.Join(tmp, "g.db")
-	runIn(t, binary, tmp, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db)
+	runIn(t, binary, tmp, nil, append([]string{"index", "-ir", irFile, "-no-project-rules", "-db", db}, rules...)...)
 	out := runIn(t, binary, tmp, nil, "graph", "calls", "-db", db)
 
 	// per caller (the name after #): the callees of its calls of a function value (the name after #, a closure as "closure")
