@@ -186,3 +186,63 @@ func ValueLoopWriteOther() {
 	}
 	lib.Sink(s[0].G) // @sink(none)
 }
+
+func StringsModelRead() {
+	s := [][]string{{lib.Source()}} // @source(strings-model-read)
+	lib.EachOf(s, func(v []string) {
+		lib.Sink(v[0]) // @sink(strings-model-read)
+	})
+}
+
+func StringsModelWrite() {
+	s := [][]string{{""}}
+	lib.EachOf(s, func(v []string) {
+		v[0] = lib.Source() // @source(strings-model-write)
+	})
+	lib.Sink(s[0][0]) // @sink(strings-model-write)
+}
+
+func StringsLoopRead() {
+	s := [][]string{{lib.Source()}} // @source(strings-loop-read)
+	for _, v := range s {
+		lib.Sink(v[0]) // @sink(strings-loop-read)
+	}
+}
+
+func StringsLoopWrite() {
+	s := [][]string{{""}}
+	for _, v := range s {
+		v[0] = lib.Source() // @source(strings-loop-write)
+	}
+	lib.Sink(s[0][0]) // @sink(strings-loop-write)
+}
+
+func MapsModelRead() {
+	s := []map[string]string{{"k": lib.Source()}} // @source(maps-model-read)
+	lib.EachOf(s, func(v map[string]string) {
+		lib.Sink(v["k"]) // @sink(maps-model-read)
+	})
+}
+
+func MapsModelWrite() {
+	s := []map[string]string{{"k": ""}}
+	lib.EachOf(s, func(v map[string]string) {
+		v["k"] = lib.Source() // @source(maps-model-write)
+	})
+	lib.Sink(s[0]["k"]) // @sink(maps-model-write)
+}
+
+func MapsLoopRead() {
+	s := []map[string]string{{"k": lib.Source()}} // @source(maps-loop-read)
+	for _, v := range s {
+		lib.Sink(v["k"]) // @sink(maps-loop-read)
+	}
+}
+
+func MapsLoopWrite() {
+	s := []map[string]string{{"k": ""}}
+	for _, v := range s {
+		v["k"] = lib.Source() // @source(maps-loop-write)
+	}
+	lib.Sink(s[0]["k"]) // @sink(maps-loop-write)
+}

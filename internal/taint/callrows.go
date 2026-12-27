@@ -227,7 +227,7 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 		}
 		return
 	}
-	with, cellWith := s.rowOperands(cc, row)
+	with, cellWith := s.rowOperands(cc, row, s.eng.refParams(cs))
 	background := row.Mode == model.CallModeGo || row.Mode == model.CallModeDefer
 	rd := s.rowRedirect(cc, row)
 
@@ -280,14 +280,31 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 	}
 }
 
-// rowOperands are what a row of calls calls the function with (`with`), and whether one of them is a cell of an operand.
-func (s *state) rowOperands(cc *callCtx, row model.CallRow) (with []*sg.Value, cellWith bool) {
+// refParams says, for the k-th operand of a row of calls, whether a function that the row calls takes it as a reference.
+func (e *Engine) refParams(cs []sg.Closure) func(k int) bool {
+	return func(k int) bool {
+		for _, c := range cs {
+			i := k
+			if c.Env != nil {
+				i++ // the environment comes first
+			}
+			if params := e.prog.ByID[c.ID].Params; i < len(params) && pointerLike(params[i]) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// rowOperands are what a row of calls calls the function with (`with`), and whether one of them is a cell of an operand. ref
+// (nil: the function has no body) says which of them the function takes as a reference.
+func (s *state) rowOperands(cc *callCtx, row model.CallRow, ref func(k int) bool) (with []*sg.Value, cellWith bool) {
 	with = make([]*sg.Value, len(row.With))
 	for k, t := range row.With {
 		if sel, err := model.ParseSource(t); err == nil {
 			with[k] = pick(cc.recv, cc.args, sel)
 			if sel.Cell != "" && with[k] != nil {
-				with[k], cellWith = s.cellOperand(cc, k, with[k], sel.Cell), true
+				with[k], cellWith = s.cellOperand(cc, k, with[k], sel.Cell, ref != nil && ref(k)), true
 			}
 		}
 		if with[k] == nil {
@@ -319,7 +336,7 @@ func (s *state) rowRedirect(cc *callCtx, row model.CallRow) *redirect {
 
 // cellOperand is the value that fills a parameter of a callback with a cell of what an operand holds (`with: ["recv[]"]`): one
 // value for the call and the parameter, whose locations are the cell of the operand's.
-func (s *state) cellOperand(cc *callCtx, param int, operand *sg.Value, cell string) *sg.Value {
+func (s *state) cellOperand(cc *callCtx, param int, operand *sg.Value, cell string, ref bool) *sg.Value {
 	k := cellWithKey{cc.in, param}
 	v := s.cellWiths[k]
 	if v == nil {
@@ -337,7 +354,11 @@ func (s *state) cellOperand(cc *callCtx, param int, operand *sg.Value, cell stri
 	s.capLocs[v] = slots
 	if cell == "[]" {
 		// an element that is a reference: the fields of the object are read through it, as through one that a loop read
-		s.capLocs[v] = append(s.elemRefLocs(slots), slots...)
+		refs := s.elemPointees(slots)
+		if ref {
+			refs = s.elemRefLocs(slots)
+		}
+		s.capLocs[v] = append(refs, slots...)
 	}
 	if cell == "[]" && elementsOfIterable(cc.sym) {
 		// A list keeps what the closures that were put in it captured at its own level (a summary that returns or stores the
