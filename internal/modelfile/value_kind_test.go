@@ -188,3 +188,18 @@ func TestSubtypeKeyFix(t *testing.T) {
 		}
 	}
 }
+
+// A method name and a marker of the same letters get one answer, and a position takes the same names.
+func TestIdentifierIsOneDecision(t *testing.T) {
+	for name, is := range map[string]bool{"M": true, "_a1": true, "é": true, "Überprüfen": true, "名": true, "a١": true, "1x": false, "a-b": false} {
+		for key, text := range map[string]string{
+			"method":   head + "entries:\n- function: a.F\n  calls: [{method: '" + name + "', with: [recv]}]\n",
+			"marker":   head + "entries:\n- marker: '" + name + "'\n  value_from: [{label: http.request, as: parameter}]\n",
+			"position": head + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: 'arg0." + name + "'}]\n",
+		} {
+			if _, err := Load([]File{{Name: "u.yaml", Data: []byte(text)}}); (err == nil) != is {
+				t.Errorf("%s %q: %v, want taken %v", key, name, err, is)
+			}
+		}
+	}
+}

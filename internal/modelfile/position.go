@@ -323,10 +323,10 @@ func number(s string) (int, bool) {
 	return n, true
 }
 
+// identLen is the length of the identifier that s begins with, in bytes.
 func identLen(s string) int {
 	for i, r := range s {
-		letter := r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
-		if !letter && (i == 0 || r < '0' || r > '9') {
+		if !model.IdentifierRune(r, i == 0) {
 			return i
 		}
 	}

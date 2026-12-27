@@ -121,7 +121,7 @@ func matchesIdentifier(glob string) bool {
 				i++
 			}
 			c, n := utf8.DecodeRuneInString(glob[i:])
-			if !identifierRune(c, first) {
+			if !model.IdentifierRune(c, first) {
 				return false
 			}
 			i += n
@@ -131,15 +131,10 @@ func matchesIdentifier(glob string) bool {
 	return true
 }
 
-// identifierRune reports whether an identifier of Go can have r, as its first character or after it.
-func identifierRune(r rune, first bool) bool {
-	return r == '_' || unicode.IsLetter(r) || !first && unicode.IsDigit(r)
-}
-
 // classMatchesIdentifier asks path.Match what a class of a glob takes, so that no class is read here a second way.
 func classMatchesIdentifier(class string, first bool) bool {
 	for r := range unicode.MaxRune + 1 {
-		if identifierRune(r, first) {
+		if model.IdentifierRune(r, first) {
 			if ok, _ := path.Match(class, string(r)); ok {
 				return true
 			}
