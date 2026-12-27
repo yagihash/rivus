@@ -84,7 +84,7 @@ entries:
 
 `recv`, `argN`, `args`, `result`, `resultN`, `results`; `named.x` (Dart, in `used_as` and conditions); `varargs`, `varargN` (Go). **In Rust the receiver is `arg0`**: in a rule file `at: recv.sql` is refused, so write `arg0` everywhere.
 
-- Go: `varargN` is one variadic argument and `varargs` all of them (`argN` of the variadic parameter is the whole slice). Where they cannot be told apart (`f(x...)`), all are taken, with a `model_approximation` note.
+- Go: `varargN` is one variadic argument and `varargs` all of them (`argN` of the variadic parameter is the whole slice). Where they cannot be told apart (`f(x...)`), all are taken, with a `model_approximation` note. A check (`adds_check`) at `varargN` on a move to `varargs` is refused, as one at `argN` on a move to `args` is: write `at: varargs`, or move to `varargN`.
 - Go: beside a body that is read, `adds_check` at `varargN` takes only what the body writes to that argument for clean, and at `varargs` to every one. Where the arguments cannot be told apart, or two of them may be the same place, what the body writes there is still reported.
 - `used_as` may name a part: `arg0.Query`, `arg1[].SQL`. A field named `content`, `value`, `wrapped`, `yield` or `return` is quoted: `arg0."value"`.
 - In `moves`, `.value` is a part held apart from the whole (a value that is kept but not printed), and `recv[argN]` the part that a constant argument picks (quote it). `moves: none` says that nothing moves.

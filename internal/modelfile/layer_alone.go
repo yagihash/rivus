@@ -9,7 +9,7 @@ func (l *Layered) leaveOutUnmoved(row *Row) {
 		row.unmoved = append(row.unmoved, p.AddsCheck...)
 	}
 	dropUnmoved(row.Parts, func(ref Ref, key string) {
-		l.Unused = append(l.Unused, Unused{ChangeTarget: row.ChangeTarget, Ref: ref, Key: key, Why: ExcludedByFlag})
+		l.Unused = append(l.Unused, Unused{ChangeTarget: row.ChangeTarget, Ref: ref, Extend: true, Key: key, Why: ExcludedByFlag})
 	})
 }
 
