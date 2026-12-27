@@ -13,7 +13,8 @@ import (
 // grammar for every section; which shapes a section takes is what slot says.
 // The arguments of a model file of Rust count `self` as `arg0`, and `recv` is read there as another name of `arg0`,
 // except in callbacks[].value_from[].at, which is about the callback. The analysis counts them so on a call through a
-// trait too (sites.Arg0). In Go and Dart the receiver is `recv` and is not one of the `argN`.
+// trait too (sites.Arg0), also at a place of a function of Rust that a rule file names. In Go and Dart the receiver is
+// `recv` and is not one of the `argN`.
 type Position struct {
 	Text  string // as written, but a leading `recv` that was read as arg0 (ReceiverAsArg0) is arg0 here
 	Base  Base

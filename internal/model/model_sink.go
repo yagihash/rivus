@@ -24,8 +24,8 @@ type Sink struct {
 	HeaderUnread bool
 	// Recv marks the receiver as dangerous too.
 	Recv bool
-	// SelfFirst is what the set of the row says (RuleSet.SelfFirst): the positions count the receiver as arg0. Not a
-	// field of the rules: Merge and Expand set it.
+	// SelfFirst says that the positions count the receiver as arg0 (RuleSet.selfFirst). Not a field of the rules: Merge
+	// and Expand set it.
 	SelfFirst bool
 	// UsersUse says of a sink of a shipped rule (Origin) that a user's file has a use that it is made of. Not a field of
 	// the rules: the layering sets it.
