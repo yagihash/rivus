@@ -9,9 +9,9 @@ import (
 // is a constant that is one of Values (`unless_arg_value`). It is for an API that is given the Content-Type of the
 // response as an argument. An argument that is not a constant never satisfies it, so the sink stays.
 type ArgValueCond struct {
-	Arg       int      `yaml:"arg"`
-	MediaType bool     `yaml:"media_type"`
-	Values    []string `yaml:"values"`
+	Arg       int
+	MediaType bool
+	Values    []string
 }
 
 // ValueMatches reports whether a constant is one of Values (as ArgEntryCond.ValueMatches).
@@ -38,15 +38,15 @@ func (c *ArgValueCond) ValueMatches(v string) bool {
 // path to the sink (the Set dominates the sink and no Seal is before the Set). A call of it before the Set, or on a path
 // that the Set does not come before, makes the Set useless: it stands in the way like any other call.
 type HeaderSetCond struct {
-	Recv       bool     `yaml:"recv"`
-	Arg        *int     `yaml:"arg"`
-	Via        string   `yaml:"via"`
-	Set        string   `yaml:"set"`
-	Seal       string   `yaml:"seal"`
-	Key        string   `yaml:"key"`
-	IgnoreCase bool     `yaml:"ignore_case"`
-	MediaType  bool     `yaml:"media_type"`
-	Values     []string `yaml:"values"`
+	Recv       bool
+	Arg        *int
+	Via        string
+	Set        string
+	Seal       string
+	Key        string
+	IgnoreCase bool
+	MediaType  bool
+	Values     []string
 }
 
 // Entry is the part of the condition that reads the key and the value, as ArgEntryCond does.

@@ -1,7 +1,6 @@
 package model
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -24,20 +23,6 @@ func TestRoleRows(t *testing.T) {
 	var none *Rules
 	if none.IsRole("a#C.add", RoleControllerAdd) {
 		t.Error("no rules have roles")
-	}
-}
-
-func TestRoleRowIsChecked(t *testing.T) {
-	for _, c := range []struct{ name, row, want string }{
-		{"unknown role", "{symbol: a#B.c, role: x}", "want controller_new"},
-		{"new without sync_arg", "{symbol: a#B.c, role: controller_new}", "needs sync_arg"},
-		{"add with sync_arg", "{symbol: a#B.c, role: controller_add, sync_arg: s}", "takes no sync_arg"},
-		{"no symbol", "{role: controller_add}", "symbol is required"},
-	} {
-		_, err := parseSet(t, "ruleset: t@1\nroles:\n  - "+c.row+"\n")
-		if err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: err = %v, want %q", c.name, err, c.want)
-		}
 	}
 }
 

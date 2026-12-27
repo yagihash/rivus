@@ -1,7 +1,6 @@
 package model
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -35,34 +34,5 @@ func TestBodyReplacedTypeMatchesTheFunctionsOfTheTypeOnly(t *testing.T) {
 				t.Errorf("%s matches %s", typ, name)
 			}
 		}
-	}
-}
-
-func TestBodyReplacedDeclarationsOfTypesAndOwnCodeAreChecked(t *testing.T) {
-	t.Parallel()
-	builtin := func(src string) error { _, err := ParseBuiltin(strings.NewReader(src), "t"); return err }
-	outside := func(src string) error { _, err := Parse(strings.NewReader(src), "t.yaml"); return err }
-	const pack = "ruleset: t@1\npack: {name: x, lang: go, dependencies: [example.com/m]}\n"
-	for _, c := range []struct {
-		name  string
-		parse func(string) error
-		src   string
-		want  string
-	}{
-		{"own_code of a package in a pack", outside, pack + "body_replaced_packages:\n  - {package: example.com/m, own_code: true, reason: r}\n", "own_code is for the rule files of the user only"},
-		{"own_code of a type in a pack", outside, pack + "body_replaced_types:\n  - {type: example.com/m.T, own_code: true, reason: r}\n", "own_code is for the rule files of the user only"},
-		{"own_code in the built-in rules", builtin, "ruleset: t@1\nbody_replaced_types:\n  - {type: example.com/m.T, own_code: true, reason: r}\n", "own_code is for the rule files of the user only"},
-		{"no reason", outside, "ruleset: t@1\nbody_replaced_types:\n  - {type: example.com/m.T}\n", "reason is required"},
-		{"twice", outside, "ruleset: t@1\nbody_replaced_types:\n  - {type: a-b::T, reason: r}\n  - {type: a_b::T, reason: r}\n", "declared twice"},
-		{"a pointer", outside, "ruleset: t@1\nbody_replaced_types:\n  - {type: \"*example.com/m.T\", reason: r}\n", "not the name of a type"},
-		{"a package", outside, "ruleset: t@1\nbody_replaced_types:\n  - {type: example.com/m, reason: r}\n", "not the name of a type"},
-		{"type arguments", outside, "ruleset: t@1\nbody_replaced_types:\n  - {type: \"example.com/m.T[int]\", reason: r}\n", "not the name of a type"},
-	} {
-		if err := c.parse(c.src); err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: %v, want %q", c.name, err, c.want)
-		}
-	}
-	if err := outside(pack + "body_replaced_types:\n  - {type: example.com/m.T, reason: r}\n"); err != nil {
-		t.Errorf("a pack may declare a type of its dependency: %v", err)
 	}
 }

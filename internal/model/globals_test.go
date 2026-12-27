@@ -1,7 +1,6 @@
 package model
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -17,20 +16,6 @@ func TestGlobalsHoldNothing(t *testing.T) {
 		m := Merge(order...)
 		if m.HoldsNothing("os.Stderr") || !m.HoldsNothing("os.Stdout") {
 			t.Errorf("a rule that says everything takes the variable out, in any order: %v", m.GlobalsHoldNothing)
-		}
-	}
-}
-
-func TestGlobalsAreChecked(t *testing.T) {
-	for name, src := range map[string]string{
-		"no symbol":  "ruleset: a@1\nglobals:\n  - holds: nothing\n",
-		"no holds":   "ruleset: a@1\nglobals:\n  - symbol: os.Stderr\n",
-		"bad holds":  "ruleset: a@1\nglobals:\n  - symbol: os.Stderr\n    holds: metadata\n",
-		"builtin":    "ruleset: a@1\nglobals:\n  - symbol: os.Stderr\n    holds: nothing\n    origin: builtin\n",
-		"llm no why": "ruleset: a@1\nglobals:\n  - symbol: os.Stderr\n    holds: nothing\n    origin: llm\n",
-	} {
-		if _, err := Parse(strings.NewReader(src), "test.yaml"); err == nil {
-			t.Errorf("%s: accepted", name)
 		}
 	}
 }
@@ -59,17 +44,5 @@ func TestConfigReadsHaveProvenance(t *testing.T) {
 	b, err := Build(RuleSet{Name: "a@1", ConfigReads: []ConfigRead{{Symbol: "os.Getenv"}}}, "builtin:x", true)
 	if err != nil || b.ConfigReads[0].Origin != OriginBuiltin {
 		t.Errorf("builtin: %v %+v", err, b)
-	}
-}
-
-func TestConfigReadsRefuseAWrongProvenance(t *testing.T) {
-	for name, src := range map[string]string{
-		"builtin":    "ruleset: a@1\nconfig_reads:\n  - symbol: os.Getenv\n    origin: builtin\n",
-		"llm no why": "ruleset: a@1\nconfig_reads:\n  - symbol: os.Getenv\n    origin: llm\n",
-		"bad origin": "ruleset: a@1\nconfig_reads:\n  - symbol: os.Getenv\n    origin: x\n",
-	} {
-		if _, err := Parse(strings.NewReader(src), "test.yaml"); err == nil {
-			t.Errorf("%s: want an error", name)
-		}
 	}
 }

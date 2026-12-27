@@ -12,16 +12,16 @@ import "strings"
 // is not a constant, or a value that is not one never satisfies the condition, so the sink stays (a condition on a
 // value can only take a sink away when the value is known).
 type ArgEntryCond struct {
-	Arg   *int   `yaml:"arg"`
-	Named string `yaml:"named"`
-	Key   string `yaml:"key"`
+	Arg   *int
+	Named string
+	Key   string
 	// IgnoreCase compares the key without regard to case (HTTP header names).
-	IgnoreCase bool `yaml:"ignore_case"`
+	IgnoreCase bool
 	// Values are the values that satisfy the condition. One that starts with `*` is a suffix (`*+json`).
-	Values []string `yaml:"values"`
+	Values []string
 	// MediaType reads the value as a media type: what follows the first `;` (the parameters, `charset=...`) is
 	// dropped, and the rest is compared without regard to case and to the spaces around it.
-	MediaType bool `yaml:"media_type"`
+	MediaType bool
 }
 
 // KeyMatches reports whether a key of the map is the one the condition is about.

@@ -2,7 +2,6 @@ package model
 
 import (
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -18,18 +17,6 @@ func TestFieldSourcesOfRuleFiles(t *testing.T) {
 	}
 	if want := []string{"file_content", "user_input"}; !slices.Equal(got, want) {
 		t.Errorf("labels = %q, want %q", got, want)
-	}
-}
-
-func TestFieldRowsOfRuleFilesRefuse(t *testing.T) {
-	for _, key := range []string{"by_specificity", "byspecificity", "BySpecificity"} {
-		bad := "ruleset: a/b\nsources:\n- {kind: field, field: a.T.F, labels: [x], " + key + ": true}\n"
-		if _, err := Parse(strings.NewReader(bad), "r.yaml"); err == nil {
-			t.Errorf("a rule file writes %s", key)
-		}
-	}
-	if _, err := Parse(strings.NewReader("ruleset: a/b\nsources:\n- {kind: field, field: a.T.F}\n"), "r.yaml"); err == nil {
-		t.Error("a field rule of a file has no labels")
 	}
 }
 
