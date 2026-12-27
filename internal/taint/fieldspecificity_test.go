@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
-	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/sites"
 )
 
@@ -66,23 +65,7 @@ entries:
 - field: zz.T.P
   value_from: none
 `
-	set, err := modelfile.Load([]modelfile.File{{Name: "m.yaml", Data: []byte(file)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	layered, err := set.Layer(modelfile.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	rs, err := layered.RuleSet(modelfile.FileID{Name: "m.yaml"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sink, err := model.Parse(strings.NewReader("ruleset: t/sink\nsinks: [{symbol: zz.Out, args: [0], category: injection, accepts: [user_input]}]\n"), "sink.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := model.Merge(rs, sink)
+	rules := model.Merge(layeredSets(t, map[string]string{"m.yaml": file, "sink.yaml": outSinkModel, "rules.yaml": outSinkRules})...)
 	if err := rules.Validate(); err != nil {
 		t.Fatal(err)
 	}

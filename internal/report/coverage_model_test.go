@@ -54,6 +54,12 @@ func stubCoverage(calls []stubCall, exists ...StubForms) *Coverage {
 // function, sorted and each once.
 func loadStub(t *testing.T, file string, base ...string) map[string][]string {
 	t.Helper()
+	return stubFlows(stubSets(t, file, base...)...)
+}
+
+// stubSets are the rule sets of a model file, with the files of base as the ones that rivus embeds.
+func stubSets(t *testing.T, file string, base ...string) []*model.RuleSet {
+	t.Helper()
 	files := []modelfile.File{{Name: "stub.yaml", Data: []byte(file)}}
 	for i, b := range base {
 		files = append(files, modelfile.File{Name: fmt.Sprintf("base%d.yaml", i), Data: []byte(b), Bundled: true})
@@ -74,7 +80,7 @@ func loadStub(t *testing.T, file string, base ...string) map[string][]string {
 		}
 		sets = append(sets, rs)
 	}
-	return stubFlows(sets...)
+	return sets
 }
 
 func stubFlows(sets ...*model.RuleSet) map[string][]string {
@@ -115,8 +121,8 @@ func otherFiles(file string) map[string]string {
 
 var stubCases = map[string]struct {
 	calls []stubCall
-	// old is what the rows mean, as a rule file of the old format writes it
-	old string
+	// want is what the rows mean, as a model file writes it
+	want string
 }{
 	"go": {
 		calls: []stubCall{
@@ -125,19 +131,39 @@ var stubCases = map[string]struct {
 			{caller: "m.main", symbol: "lib.Now"},
 			{caller: "m.main", symbol: "lib.Map[lib.K, lib.V]: #1", args: []string{"string"}},
 		},
-		old: `ruleset: a/b
-propagators:
-- symbol: "(*lib.T).Fill"
-  flows:
-  - {from: recv, to: results}
-  - {from: args, to: results}
-  - {from: recv, to: arg1}
-  - {from: arg1, to: arg1}
-  - {from: arg1, to: recv}
-- {symbol: lib.Pair, flows: [{from: args, to: results}]}
-- symbol: lib.Now
-  flows: [{from: recv, to: results}, {from: args, to: results}, {from: recv, to: args}, {from: args, to: args}]
-- {symbol: "lib.Map[lib.K, lib.V]: #1", flows: [{from: args, to: results}]}
+		want: `entries:
+    - function: (*lib.T).Fill
+      moves:
+        - from: recv
+          to: results
+        - from: args
+          to: results
+        - from: recv
+          to: arg1
+        - from: arg1
+          to: arg1
+        - from: arg1
+          to: recv
+    - function: lib.Pair
+      moves:
+        - from: args
+          to: results
+    - function: lib.Now
+      moves:
+        - from: recv
+          to: results
+        - from: args
+          to: results
+        - from: recv
+          to: args
+        - from: args
+          to: args
+    - function: 'lib.Map[lib.K, lib.V]: #1'
+      moves:
+        - from: args
+          to: results
+language: go
+model: migrated/coverage_model-128
 `,
 	},
 	"dart": {
@@ -147,19 +173,39 @@ propagators:
 			{caller: "package:app/a.dart.main", symbol: "dart:core.now"},
 			{caller: "package:app/a.dart.main", symbol: "package:lib/c.dart.Client.[]=", args: []string{"string"}},
 		},
-		old: `ruleset: a/b
-propagators:
-- symbol: "package:lib/c.dart.Client.send"
-  flows:
-  - {from: recv, to: results}
-  - {from: args, to: results}
-  - {from: recv, to: arg0}
-  - {from: args, to: arg0}
-  - {from: args, to: recv}
-- {symbol: "package:lib/c.dart.pair", flows: [{from: args, to: results}]}
-- symbol: "dart:core.now"
-  flows: [{from: recv, to: results}, {from: args, to: results}, {from: recv, to: args}, {from: args, to: args}]
-- {symbol: "package:lib/c.dart.Client.[]=", flows: [{from: args, to: results}]}
+		want: `entries:
+    - function: package:lib/c.dart.Client.send
+      moves:
+        - from: recv
+          to: results
+        - from: args
+          to: results
+        - from: recv
+          to: arg0
+        - from: args
+          to: arg0
+        - from: args
+          to: recv
+    - function: package:lib/c.dart.pair
+      moves:
+        - from: args
+          to: results
+    - function: dart:core.now
+      moves:
+        - from: recv
+          to: results
+        - from: args
+          to: results
+        - from: recv
+          to: args
+        - from: args
+          to: args
+    - function: package:lib/c.dart.Client.[]=
+      moves:
+        - from: args
+          to: results
+language: dart
+model: migrated/coverage_model-150
 `,
 	},
 	"rust": {
@@ -175,40 +221,55 @@ propagators:
 			{caller: "app::main", symbol: "lib::Both::run", args: []string{"ptr", "string"}},
 			{kind: taint.KindDynamicDispatch, caller: "app::main", symbol: "lib::Both::run", recv: "ptr", args: []string{"string"}},
 		},
-		old: `ruleset: a/b
-self_first: true
-propagators:
-- symbol: "lib::T::fill"
-  flows:
-  - {from: args, to: results}
-  - {from: args, to: arg0}
-- symbol: "lib::Sink::put"
-  flows:
-  - {from: arg0, to: results}
-  - {from: args, to: results}
-  - {from: arg0, to: arg2}
-  - {from: args, to: arg2}
-  - {from: args, to: arg0}
-- {symbol: "lib::pair", flows: [{from: args, to: results}]}
-- symbol: "lib::now"
-  flows: [{from: arg0, to: results}, {from: args, to: results}, {from: arg0, to: args}, {from: args, to: args}]
-- {symbol: "<lib::T as std::fmt::Display>::fmt: #1", flows: [{from: args, to: results}]}
-- symbol: "lib::Both::run"
-  flows:
-  - {from: args, to: results}
-  - {from: args, to: arg0}
-  - {from: arg0, to: results}
+		want: `entries:
+    - function: lib::T::fill
+      moves:
+        - from: args
+          to: results
+        - from: args
+          to: arg0
+    - function: lib::Sink::put
+      moves:
+        - from: arg0
+          to: results
+        - from: args
+          to: results
+        - from: arg0
+          to: arg2
+        - from: args
+          to: arg2
+        - from: args
+          to: arg0
+    - function: lib::pair
+      moves:
+        - from: args
+          to: results
+    - function: lib::now
+      moves:
+        - from: arg0
+          to: results
+        - from: args
+          to: results
+        - from: arg0
+          to: args
+        - from: args
+          to: args
+    - function: '<lib::T as std::fmt::Display>::fmt: #1'
+      moves:
+        - from: args
+          to: results
+    - function: lib::Both::run
+      moves:
+        - from: args
+          to: results
+        - from: args
+          to: arg0
+        - from: arg0
+          to: results
+language: rust
+model: migrated/coverage_model-178
 `,
 	},
-}
-
-func oldFlows(t *testing.T, old string) map[string][]string {
-	t.Helper()
-	rs, err := model.Parse(strings.NewReader(old), "old.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return stubFlows(rs)
 }
 
 func sameFlows(t *testing.T, got, want map[string][]string) {
@@ -234,7 +295,7 @@ func TestCoverageYAMLIsAModelFile(t *testing.T) {
 			if len(otherFiles(file)) != 0 {
 				t.Errorf("one language, one file:\n%s", file)
 			}
-			sameFlows(t, loadStub(t, file), oldFlows(t, c.old))
+			sameFlows(t, loadStub(t, file), loadStub(t, c.want))
 		})
 	}
 }
@@ -272,7 +333,7 @@ func TestCoverageYAMLExtendsARowThatThereIs(t *testing.T) {
 					t.Errorf("the stub of the JSON has the same form:\n%s", s.Stub)
 				}
 			}
-			sameFlows(t, loadStub(t, file, base), oldFlows(t, c.old))
+			sameFlows(t, loadStub(t, file, base), loadStub(t, c.want))
 		})
 	}
 }
@@ -315,7 +376,7 @@ func TestCoverageYAMLOfSeveralLanguages(t *testing.T) {
 	calls = append(calls, stubCases["rust"].calls[0])
 	cov := stubCoverage(calls)
 	file := cov.YAML(0)
-	sameFlows(t, loadStub(t, file), oldFlows(t, stubCases["rust"].old))
+	sameFlows(t, loadStub(t, file), loadStub(t, stubCases["rust"].want))
 	others := otherFiles(file)
 	if len(others) != 2 {
 		t.Fatalf("other files: %v\n%s", others, file)
@@ -324,7 +385,7 @@ func TestCoverageYAMLOfSeveralLanguages(t *testing.T) {
 		if !strings.Contains(other, "\nlanguage: "+lang+"\n") {
 			t.Errorf("not of %s:\n%s", lang, other)
 		}
-		sameFlows(t, loadStub(t, other), oldFlows(t, stubCases[lang].old))
+		sameFlows(t, loadStub(t, other), loadStub(t, stubCases[lang].want))
 	}
 	// the first n symbols only, whatever their language
 	if top := cov.YAML(1); len(otherFiles(top)) != 0 || len(loadStub(t, top)) != 1 {
