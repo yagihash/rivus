@@ -280,8 +280,9 @@ func TestUserFilesMeanTheSame(t *testing.T) {
 		t.Logf("by hand, %s: %d", r, reasons[r])
 	}
 	t.Logf("files: %d, converted whole: %d (%d lines, %d after), rows by hand: %d", files, whole, oldLines, newLines, rows)
-	// The files left in the old form are those with rows to move by hand (and some with no rows at all).
-	if files < 29 || rows == 0 {
+	// The bounds fail only a test that compares nothing: each removal of files of the old form lowers the numbers, and a higher
+	// bound would break with it.
+	if files == 0 || rows == 0 {
 		t.Errorf("%d rule files, %d rows by hand: the files were not found, or the conversion lost them", files, rows)
 	}
 }

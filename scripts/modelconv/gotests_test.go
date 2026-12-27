@@ -245,9 +245,10 @@ func TestGoTestStringsMeanTheSame(t *testing.T) {
 	t.Log(out.String())
 	b := newBench(t)
 	found = slices.DeleteFunc(found, func(s *testString) bool { return s.converted == nil })
-	// the switch to the new format leaves this test with fewer strings, then none
-	if len(found) < 22 {
-		t.Fatalf("%d strings are converted: the strings were not found, or the conversion lost them", len(found))
+	// the bound fails only a test that compares nothing: each removal of strings of the old form lowers the number, and a higher
+	// bound would break with it
+	if len(found) == 0 {
+		t.Fatal("no string is converted: the strings were not found, or the conversion lost them")
 	}
 	for _, s := range found {
 		name := filepath.Base(s.path) + "-" + strconv.Itoa(s.line)

@@ -9,6 +9,8 @@ import (
 // come with it (the segments of the path), are user input; the body of a `Response` is an xss sink and the `location` of a redirect an
 // open redirect, but `Response.json` is not. A function of lib/cases.dart whose name ends in Q has a finding, one that does not has none;
 // the functions whose name starts with `number` are stopped by the default numeric stop and have a finding under -numeric-taint.
+// The source (`RequestContext.request` and the path arguments of `onRequest`) and the sinks are the built-in rows of
+// dart-dart_frog.yaml: the fixture has no rules of its own, and its routes are written against those rows.
 func TestDartFrog(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "dartfrog")
