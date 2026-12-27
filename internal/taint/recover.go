@@ -150,7 +150,7 @@ func isGoWrapper(fn *sg.Func) bool {
 func (s *state) expandPanic(e Elem) []expanded {
 	switch s.panicBind {
 	case panicPass:
-		x := ParamElem(panicParam, e.Path()).withChecks(e.checks()).WithChar(e.char)
+		x := ParamElem(panicParam, e.Path()).withChecks(e.checks()).markedBy(e)
 		return []expanded{{E: x}}
 	case panicFrame:
 		// what the caller throws: both shapes, as the value a handler receives (exception_value)
@@ -161,14 +161,14 @@ func (s *state) expandPanic(e Elem) []expanded {
 				f := f
 				if f.E.Kind == Real {
 					for _, x := range applyCheck(e.checks(), f.E, s.eng.rules) {
-						if x = x.WithChar(x.char || e.char); !seen[x] {
+						if x = x.markedBy(e); !seen[x] {
 							seen[x] = true
 							out = append(out, expanded{E: x, From: &f, Rel: f.Rel})
 						}
 					}
 					continue
 				}
-				if x := f.E.withChecks(thenCheck(f.E.checks(), e.checks(), s.eng.rules)).WithChar(f.E.char || e.char); !seen[x] {
+				if x := f.E.withChecks(thenCheck(f.E.checks(), e.checks(), s.eng.rules)).markedBy(e); !seen[x] {
 					seen[x] = true
 					out = append(out, expanded{E: x, From: &f, Rel: f.Rel})
 				}

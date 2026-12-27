@@ -29,18 +29,11 @@ entries:
 		for _, part := range []string{"Collected", "Plain"} {
 			for _, form := range []string{"WholeFirst", "PartFirst", "Inline"} {
 				n := "whole" + whole + "Part" + part + form
-				want = append(want, n+"Path") // a field with no rule of its own: found whatever the marks are
-				if whole == "Collected" || part == "Collected" {
-					want = append(want, n+"Host")
-				}
+				// found whatever absorbs what: Path has no rule of its own, and each form has a whole or a part that has the mark
+				want = append(want, n+"Path", n+"Host")
 			}
 		}
 	}
-	// With the mark on neither, whether Host is found is not what this rule decides (the mark does not cross the call that
-	// gave the whole back), so nothing is expected of it either way.
-	got = slices.DeleteFunc(got, func(n string) bool {
-		return n == "wholeCalleePartPlainWholeFirstHost" || n == "wholeCalleePartPlainPartFirstHost" || n == "wholeCalleePartPlainInlineHost"
-	})
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("findings in %q, want %q", got, want)

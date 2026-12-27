@@ -108,6 +108,20 @@ func (e Elem) WithBare() Elem {
 	return e
 }
 
+// markedBy is what was found for the element e of a callee's summary, with the marks that e carries to whoever reads it in the
+// caller: the character, the whole (a source forgets its type, and a parameter's element keeps the mark, for the caller's
+// caller) and the bare. The sanitizer operations are not marks: they apply differently to a label and to a parameter.
+func (x Elem) markedBy(e Elem) Elem {
+	x = x.WithChar(x.char || e.char)
+	if e.whole {
+		x = x.WithWhole()
+	}
+	if e.bare {
+		x = x.WithBare()
+	}
+	return x
+}
+
 // withChecks is the Param element with other sanitizer operations.
 func (e Elem) withChecks(c checkID) Elem { e.mods = c; return e }
 
