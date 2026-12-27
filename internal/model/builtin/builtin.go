@@ -87,6 +87,17 @@ func StandardModels() ([]modelfile.FileID, error) {
 // file says has none.
 const version = "@1"
 
+// FunctionRow is the row in use for a function, made of the shipped files and the user's; nil where no file has one.
+func (y Layering) FunctionRow(language, name string) *modelfile.Row {
+	i := slices.IndexFunc(y.l.Rows, func(r *modelfile.Row) bool {
+		return r.Kind == modelfile.RowFunction && r.Language == language && r.Name == name
+	})
+	if i < 0 {
+		return nil
+	}
+	return y.l.Rows[i]
+}
+
 // RuleSet is the rule set of the shipped file of that name. Every call makes its own, so the caller may change it.
 func RuleSet(name string) (*model.RuleSet, error) {
 	y, err := shipped()

@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/taint"
 )
 
@@ -30,10 +31,12 @@ type SymbolCoverage struct {
 	// StoppedCalls is the number of those calls where data of a source reaches the receiver or an argument and goes no further:
 	// with no model nothing is written into them, and no result that is read carries the data on. 0 when not measured.
 	StoppedCalls int `json:"stopped_calls"`
-	// Stub is a rule file excerpt to start from. The flows are a
+	// Stub is an entry of a model file to start from. The flows are a
 	// placeholder: how taint moves through the function has to be decided by
 	// a person (or a reviewed LLM answer).
 	Stub string `json:"stub,omitempty"`
+	// lang is the language of the code that makes the calls: the one of the model file that Stub goes in.
+	lang ir.Lang
 }
 
 // PackageCoverage is the calls with no model of one package.
@@ -87,15 +90,32 @@ func modelable(u *taint.Uncertainty) bool {
 	return false
 }
 
-// Coverage computes the model coverage of the analysed code.
-func (r *Report) Coverage() *Coverage {
+// StubForm is how the entry that a stub is can be written beside the model rows that there are.
+type StubForm int
+
+const (
+	// StubFunction is a row of its own: no file has one, or one that loses nothing when it is replaced.
+	StubFunction StubForm = iota
+	// StubExtend adds to the row that there is: a row of its own would replace it, with its sources, sinks and checks.
+	StubExtend
+	// StubNothing is no entry: the row says `moves: none`, which cannot be added to, and more that a replacement would lose.
+	StubNothing
+)
+
+// StubForms says the form of the stub of a function of a language.
+type StubForms func(lang ir.Lang, function string) StubForm
+
+// Coverage computes the model coverage of the analysed code, with stubs in the forms that forms says (nil: no file has
+// a row for any function).
+func (r *Report) Coverage(forms StubForms) *Coverage {
 	type key struct{ kind, symbol string }
 	type acc struct {
 		sym   SymbolCoverage
 		funcs map[string]bool
-		shape shape
 	}
 	by := map[key]*acc{}
+	// A model file has one row for a function, so what the calls say of its operands is gathered by symbol, over the kinds.
+	shapes := map[string]*shape{}
 	inc, reasons := r.IncompleteState()
 	out := &Coverage{SchemaVersion: CoverageSchemaVersion, Incomplete: inc, IncompleteReasons: reasons, Symbols: []SymbolCoverage{},
 		Packages: []PackageCoverage{}, StoppedMeasured: r.FlowStopsMeasured, Stopped: []SymbolCoverage{}}
@@ -111,7 +131,8 @@ func (r *Report) Coverage() *Coverage {
 		k := key{u.Kind, u.Symbol}
 		a := by[k]
 		if a == nil {
-			a = &acc{sym: SymbolCoverage{Symbol: u.Symbol, Kind: u.Kind, Package: UnitOf(u.Symbol), AttributableTo: u.AttributableTo}, funcs: map[string]bool{}}
+			a = &acc{sym: SymbolCoverage{Symbol: u.Symbol, Kind: u.Kind, Package: UnitOf(u.Symbol), AttributableTo: u.AttributableTo,
+				lang: ir.LangOf(ir.FuncID(u.Func))}, funcs: map[string]bool{}}
 			by[k] = a
 		}
 		a.sym.Calls++
@@ -119,7 +140,10 @@ func (r *Report) Coverage() *Coverage {
 			a.sym.StoppedCalls++
 		}
 		a.funcs[u.Func] = true
-		a.shape.add(u)
+		if shapes[u.Symbol] == nil {
+			shapes[u.Symbol] = &shape{}
+		}
+		shapes[u.Symbol].add(u, a.sym.lang == ir.LangRust)
 	}
 	for _, f := range r.Findings {
 		seen := map[key]bool{}
@@ -133,7 +157,11 @@ func (r *Report) Coverage() *Coverage {
 	}
 	for _, a := range by {
 		a.sym.Functions = len(a.funcs)
-		a.sym.Stub = stub(a.sym.Symbol, &a.shape)
+		form := StubFunction
+		if forms != nil {
+			form = forms(a.sym.lang, a.sym.Symbol)
+		}
+		a.sym.Stub = stub(a.sym.Symbol, shapes[a.sym.Symbol], form)
 		out.Symbols = append(out.Symbols, a.sym)
 	}
 	sort.Slice(out.Symbols, func(i, j int) bool {
@@ -221,7 +249,9 @@ type shape struct {
 	known   bool // a call said the types of its operands
 	recv    bool
 	recvPtr bool
-	args    []operandShape
+	// selfFirst: the receiver is arg0 too (Rust)
+	selfFirst bool
+	args      []operandShape
 }
 
 type operandShape struct {
@@ -234,20 +264,26 @@ type operandShape struct {
 // contextType is the type of an argument that never carries data and is never written to.
 const contextType = "context.Context"
 
-func (sh *shape) add(u *taint.Uncertainty) {
+// add takes in what one call says. selfFirst is for Rust, whose model files count self as arg0: a call through a trait
+// has it apart from the other operands, so those are moved by one.
+func (sh *shape) add(u *taint.Uncertainty, selfFirst bool) {
 	if u.Recv == nil && len(u.Operands) == 0 {
 		return
 	}
 	sh.known = true
+	first := 0
 	if u.Recv != nil {
+		if selfFirst {
+			sh.selfFirst, first = true, 1
+		}
 		sh.recv = true
 		sh.recvPtr = sh.recvPtr || u.Recv.Class == "pointer" || u.Recv.Class == "interface" || u.Recv.Class == "container"
 	}
-	for len(sh.args) < len(u.Operands) {
+	for len(sh.args) < first+len(u.Operands) {
 		sh.args = append(sh.args, operandShape{})
 	}
 	for i, o := range u.Operands {
-		a := &sh.args[i]
+		a := &sh.args[first+i]
 		a.seen++
 		if string(o.Type) == contextType {
 			a.ctxSeen++
@@ -263,7 +299,7 @@ func (sh *shape) add(u *taint.Uncertainty) {
 	}
 }
 
-// stub is the start of a propagator rule for the symbol. A rule replaces what the analysis does for a call that has
+// stub is the start of an entry of a model file for the symbol, in the form that is given. Its flows replace what the analysis does for a call that has
 // no model: the receiver and the arguments flow to the result, and the memory the arguments point to is read as
 // unknown (a function that is not read may write into what it is given). The stub keeps both: the receiver and the
 // arguments flow to `results`, every result (`result` is the first result only, so a function that returns
@@ -274,9 +310,26 @@ func (sh *shape) add(u *taint.Uncertainty) {
 // function does not write there: a shared object (a mux, a client, a configuration) that is kept adds findings.
 // TestModelsCoverageStubsLoseNoFinding: the first stub left the receiver out, and then left the writes into the
 // arguments out; 3 and 2 of the 27 findings of testdata/gcp went.
-func stub(symbol string, sh *shape) string {
+func stub(symbol string, sh *shape, form StubForm) string {
+	const todo = "moves:  # TODO: check how taint moves; `results` is every result (`result` is the first only)\n"
+	switch form {
+	case StubNothing:
+		return fmt.Sprintf("  # no entry for %q: a model row says `moves: none` and more, so no flow can be added to it\n", symbol)
+	case StubFunction:
+		return fmt.Sprintf("  - function: %q\n    %s", symbol, todo) + flows(sh)
+	}
+	// under `add:`, two columns further in
 	var b strings.Builder
-	fmt.Fprintf(&b, "  - symbol: %q\n    flows:  # TODO: check how taint moves; `results` is every result (`result` is the first only)\n", symbol)
+	fmt.Fprintf(&b, "  - extend: %q\n    add:\n      %s", symbol, todo)
+	for line := range strings.Lines(flows(sh)) {
+		b.WriteString("  " + line)
+	}
+	return b.String()
+}
+
+// flows are the rows of the stub, as they stand under `moves:` of a `function:` entry.
+func flows(sh *shape) string {
+	var b strings.Builder
 	if !sh.known {
 		// the types of the operands are not known (an index of an older version): the wide row, which loses nothing
 		b.WriteString("      - {from: recv, to: results}\n      - {from: args, to: results}\n")
@@ -290,6 +343,9 @@ func stub(symbol string, sh *shape) string {
 	for i, a := range sh.args {
 		if a.ctxSeen == a.seen && a.seen > 0 {
 			ctx = true
+			continue
+		}
+		if a.seen == 0 { // the place of self, at calls that have it apart
 			continue
 		}
 		srcs = append(srcs, fmt.Sprintf("arg%d", i))
@@ -312,7 +368,7 @@ func stub(symbol string, sh *shape) string {
 			continue
 		}
 		fmt.Fprintf(&b, "      # writes into arg%d (%s): delete these lines if the function does not write into it; a shared object (router, client, configuration) kept here adds many findings\n", i, orNone(a.class))
-		if sh.recv {
+		if sh.recv && !(sh.selfFirst && i == 0) { // not the receiver into itself
 			flow("recv", fmt.Sprintf("arg%d", i), "")
 		}
 		for _, f := range srcs {
@@ -335,7 +391,27 @@ func orNone(c string) string {
 	return c
 }
 
-// YAML renders the first n symbols as a rule file to fill in.
+// stubHeader explains the file that YAML writes. The examples are keys of a model file.
+const stubHeader = `# Every flow below is a placeholder: decide how taint moves through the
+# function, then remove the TODO.
+# An "extend:" entry adds to the row that a model file already has for the function: written as "function:", it would
+# replace that row. With -db, which rows there are is judged from the flags of this command, not from those of the index.
+# A function that registers a handler (a router) and hands it what it took from the request: the parameters of the
+# handler are a source, not a flow. Add callbacks to the entry of the function, like this (function_at is the argument
+# that is the handler; at is the first of its parameters that is input, and every one after it; in an "extend:" entry
+# it goes under add:), and keep the flows below for what the function does with its arguments:
+#   callbacks:
+#     - function_at: arg1
+#       value_from: [{label: http.request, at: arg1...}]
+# A function that calls a function it is given: add calls to its entry, like this:
+#   calls:
+#     - {function_at: arg1, with: [arg0], return_to: result}
+# In a built-in model, a call of a row of a package (not the standard library) says checked_by: cell, and a test cell
+# that goes through it is the check.
+`
+
+// YAML renders the first n symbols as a model file to fill in. A model file is of one language: the file is of the
+// language of the first symbol, and each other language follows as a whole file of its own, commented out.
 func (c *Coverage) YAML(n int) string {
 	var b strings.Builder
 	b.WriteString("# Generated by \"rivus models coverage -yaml\", most useful first.\n")
@@ -345,20 +421,51 @@ func (c *Coverage) YAML(n int) string {
 			fmt.Fprintf(&b, "#   %q\n", r)
 		}
 	}
-	b.WriteString("# Every flow below is a placeholder: decide how taint moves through the\n")
-	b.WriteString("# function, then remove the TODO. Add origin: human once it is reviewed.\n")
-	b.WriteString("# A function that registers a handler (a router) and hands it what it took from the request: its parameters are\n")
-	b.WriteString("# a source, not a flow. Add a source like this one (the position of the handler among the operands, the first\n")
-	b.WriteString("# parameter that is input), and keep the flows below for what the function does with its arguments:\n")
-	b.WriteString("#   sources:\n#     - {kind: callback_param, symbol: \"<the registering function>\", operand: 1, from: 1, labels: [user_input]}\n")
-	b.WriteString("# A function that calls a function it is given (`calls:`): in a built-in model, the row of a package\n")
-	b.WriteString("# (not the standard library) says `checked_by: cell`, and a test cell that goes through it is the check.\n")
-	b.WriteString("ruleset: myorg/models@1\npropagators:\n")
-	for i, s := range c.Symbols {
-		if n > 0 && i >= n {
-			break
+	b.WriteString(stubHeader)
+	symbols := c.Symbols
+	if n > 0 {
+		symbols = symbols[:min(n, len(symbols))]
+	}
+	// the symbols of one function (one for each kind) share one entry: the counts of each, then the entry
+	var langs []ir.Lang
+	functions := map[ir.Lang][]string{}
+	counts, stubs := map[string]string{}, map[string]string{}
+	for _, s := range symbols {
+		if _, ok := stubs[s.Symbol]; !ok {
+			if functions[s.lang] == nil {
+				langs = append(langs, s.lang)
+			}
+			functions[s.lang] = append(functions[s.lang], s.Symbol)
+			stubs[s.Symbol] = s.Stub
 		}
-		fmt.Fprintf(&b, "  # %s: %d calls, %d findings\n%s", s.Kind, s.Calls, s.Findings, s.Stub)
+		counts[s.Symbol] += fmt.Sprintf("  # %s: %d calls, %d findings\n", s.Kind, s.Calls, s.Findings)
+	}
+	entries := func(l ir.Lang) string {
+		var e strings.Builder
+		for _, f := range functions[l] {
+			e.WriteString(counts[f] + stubs[f])
+		}
+		// a list of comments alone is not a list
+		if !strings.Contains("\n"+e.String(), "\n  - ") {
+			return "entries: []\n" + e.String()
+		}
+		return "entries:\n" + e.String()
+	}
+	if len(langs) == 0 {
+		b.WriteString("model: myorg/models\nlanguage: go\nentries: []\n")
+		return b.String()
+	}
+	if len(langs) > 1 {
+		b.WriteString("# The calls are of more than one language, and a model file is of one. This file is of the first; after it,\n")
+		b.WriteString("# each other language is a whole file: save its lines as a file of its own and take the leading \"# \" off.\n")
+	}
+	fmt.Fprintf(&b, "model: myorg/models\nlanguage: %s\n%s", langs[0], entries(langs[0]))
+	for _, l := range langs[1:] {
+		file := fmt.Sprintf("model: myorg/models-%s\nlanguage: %s\n%s", l, l, entries(l))
+		fmt.Fprintf(&b, "\n# ---- another file: %s ----\n", l)
+		for line := range strings.Lines(file) {
+			b.WriteString("# " + line)
+		}
 	}
 	return b.String()
 }

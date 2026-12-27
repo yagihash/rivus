@@ -19,6 +19,23 @@ func canonical(v any) string {
 	return string(b)
 }
 
+// MovesNone says whether the row says `moves: none`, which no flow can be added to, and whether a row of a user's can
+// stand in for it and lose nothing: it comes from bundled files alone and says nothing else.
+func (r *Row) MovesNone() (said, replaceable bool) {
+	replaceable = true
+	for _, p := range r.Parts {
+		said = said || p.Moves.None
+		for _, f := range facts(p.Effects) {
+			replaceable = replaceable && f.key == stillness
+		}
+		replaceable = replaceable && p.File.Bundled
+	}
+	return said, said && replaceable
+}
+
+// stillness is the key of the fact that `moves: none` is.
+var stillness = facts(Effects{Moves: Moves{None: true}})[0].key
+
 func facts(e Effects) []fact {
 	var out []fact
 	add := func(kind, text string, v any) { out = append(out, fact{kind + " " + canonical(v), kind + " " + text}) }

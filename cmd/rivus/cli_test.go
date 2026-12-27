@@ -10,7 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/testutil"
 	"github.com/yagihash/rivus/internal/testutil/memguard"
@@ -273,15 +274,15 @@ func TestModelsCoverageRanksByFindings(t *testing.T) {
 	}
 }
 
-func TestModelsCoverageYAMLIsAValidRuleFile(t *testing.T) {
+func TestModelsCoverageYAMLIsAValidModelFile(t *testing.T) {
 	t.Parallel()
 	out := rivus(t, "models", "coverage", "-rules", "rules.yaml", "-yaml", "-top", "5", "./cases/heap")
-	rs, err := model.Parse(strings.NewReader(string(out)), "generated")
-	if err != nil {
-		t.Fatalf("the generated stub must load as rules: %v\n%s", err, out)
+	// beside what rivus ships, which an entry that extends needs
+	if _, err := builtin.Layer([]modelfile.File{{Name: "generated.yaml", Data: out}}, modelfile.Options{}); err != nil {
+		t.Fatalf("the generated stub must load as a model file: %v\n%s", err, out)
 	}
-	if len(rs.Propagators) == 0 || len(rs.Propagators) > 5 {
-		t.Errorf("propagators = %d", len(rs.Propagators))
+	if n := strings.Count(string(out), "\n  - "); n == 0 || n > 5 {
+		t.Errorf("entries = %d\n%s", n, out)
 	}
 	if !strings.Contains(string(out), "TODO") {
 		t.Error("the placeholders must be marked")
