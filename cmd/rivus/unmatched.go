@@ -30,6 +30,9 @@ type userRow struct {
 	placesOnly bool
 	// implementations: the row is of `match: implementations`, so the declarations of what implements the method say its places too.
 	implementations bool
+	// saysSet: it is told here that the program has none of the set the row stands for. Not said by a row that only a rule
+	// that names the function made, and once for a function (as that the program does not have the name).
+	saysSet bool
 }
 
 // judgedRows are the rows of the user's files that name a function, a type or a field, the rows of one file that name the same as one
@@ -45,7 +48,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 		if r == nil {
 			// what a row of an interface method stands for is what it is expanded to, so its name is not judged
 			impls := match == model.MatchImplementations
-			r = &userRow{role: role, kind: kind, symbol: symbol, typ: typ, file: file, placesOnly: namesOnly || impls, implementations: impls}
+			r = &userRow{role: role, kind: kind, symbol: symbol, typ: typ, file: file, placesOnly: namesOnly || impls, implementations: impls, saysSet: impls && !namesOnly}
 			byName[k] = r
 			rows = append(rows, r)
 		}
@@ -105,7 +108,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 	}
 	for _, r := range rows {
 		if r.role == rolePropagator && said[[2]string{r.symbol, r.file}] {
-			r.placesOnly = true
+			r.placesOnly, r.saysSet = true, false
 		}
 	}
 	// after the rows of every file, so that a row that is a set's own stays one
@@ -127,16 +130,17 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 // file has the row (model.RuleSet.ByExtends). The built-in rules are not asked: most of them have nothing to meet.
 // A `moves: none` of a function of the project whose body is read is listed with BodyRead (bodyReadRows), and a
 // `value_from: none` that takes no source away with NoSource (noSourceRows).
-// A rule that does not name a function, a type or a field (a marker, extends) is not judged. Of one with `match: implementations`
-// that the program does not have the name is not said (the functions it stands for are the ones that the rules expand it to), but
-// its arguments are asked, of the calls of the interface method and of the declarations of what implements it. A `/v*` in a name
+// A rule that does not name a function, a type or a field (a marker, extends) is not judged. One with `match: implementations` is
+// not asked whether the program has the name, but whether it has a function of those the row stands for, as expansions
+// counted them (model.Rules.Expand): none is listed (EmptySet), also when the interface method is called, which the row
+// still takes. Its arguments are asked, of the calls of the interface method and of the declarations of what implements it. A `/v*` in a name
 // stands for a major of a Go module (`/v2` and up; none is not one).
 // The names are read through the aliases of the program, as the rules are (model.Rules.Fit). replaced are the names in
 // the bodies of the project that were left out: a row that has only those to meet is marked as such.
 // A row that meets a function is still listed, with At, for the arguments it names that no declaration and no call of the
 // function has (argShape): such a place takes nothing, or for a name of Dart the whole call. facts is what the types say
 // of the functions (typeFactsOf).
-func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames, facts typeFacts, withoutNone *model.Rules) []report.UnmatchedRule {
+func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames, facts typeFacts, withoutNone *model.Rules, expansions []model.Expansion) []report.UnmatchedRule {
 	rows := judgedRows(sets, user)
 	if len(rows) == 0 || src == nil {
 		return nil
@@ -151,6 +155,7 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 		}
 	}
 	names := programNames(src, nil, shapes)
+	empty := emptySets(expansions)
 	var out []report.UnmatchedRule
 	for _, r := range rows {
 		met := func(n progNames) bool {
@@ -168,7 +173,11 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 			out = append(out, u)
 			continue
 		}
-		if u.At = missingPlaces(r, shapes, facts.namesOf(r, canon), facts.variadic); len(u.At) > 0 {
+		if r.saysSet {
+			u.EmptySet = empty[r.symbol]
+		}
+		u.At = missingPlaces(r, shapes, facts.namesOf(r, canon), facts.variadic)
+		if len(u.At) > 0 || u.EmptySet != report.NotEmptySet {
 			out = append(out, u)
 		}
 	}
@@ -184,6 +193,20 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 		}
 		return a.Symbol+a.Type < b.Symbol+b.Type
 	})
+	return out
+}
+
+// emptySets are the names of the rows of match: implementations that the program has no function for.
+func emptySets(expansions []model.Expansion) map[string]report.EmptySet {
+	out := map[string]report.EmptySet{}
+	for _, e := range expansions {
+		switch {
+		case e.Note != "":
+			out[e.Symbol] = report.NotExpanded
+		case e.Count == 0:
+			out[e.Symbol] = report.NoneFits
+		}
+	}
 	return out
 }
 
@@ -399,7 +422,7 @@ func typeTokens(t string) []string {
 // had something to meet only in a body that was left out, that say `moves: none` of a body that is read, or whose
 // `value_from: none` takes no source away. The result is not changed.
 func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
-	var nothing, fields, replaced, places, read, unsourced []report.UnmatchedRule
+	var nothing, fields, replaced, places, read, unsourced, empty []report.UnmatchedRule
 	for _, u := range un {
 		if u.NoSource {
 			unsourced = append(unsourced, u)
@@ -407,6 +430,10 @@ func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
 			read = append(read, u)
 		} else if len(u.At) > 0 {
 			places = append(places, u)
+		} else if u.EmptySet == report.NoneFits {
+			empty = append(empty, u)
+		} else if u.EmptySet == report.NotExpanded {
+			continue // said where the rules were fitted
 		} else if u.OnlyInReplacedBodies {
 			replaced = append(replaced, u)
 		} else if u.Kind == model.KindField {
@@ -417,6 +444,9 @@ func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
 	}
 	if len(nothing) > 0 {
 		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): %s. They are in summary.unmatched_rules\n", len(nothing), listedRules(nothing))
+	}
+	if len(empty) > 0 {
+		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files stand for a set of functions, and no function of the program's own code fits them (a `match: implementations` row still takes the calls of the interface method itself): %s. They are in summary.unmatched_rules\n", len(empty), listedRules(empty))
 	}
 	if len(fields) > 0 {
 		fmt.Fprintf(w, "rivus: %d field rule(s) of your rule files met no field of the program (the type or its field is not in it: no declaration, read or write of that field of that type that the extractor lists): %s. They are in summary.unmatched_rules\n", len(fields), listedRules(fields))
@@ -449,6 +479,10 @@ func listedRules(un []report.UnmatchedRule) string {
 		}
 		if len(u.At) > 0 {
 			name += " " + strings.Join(u.At, ", ")
+			// the row has one line: what else is wrong with it is said there
+			if u.EmptySet == report.NoneFits {
+				name += ", and no function of the program's own code fits it"
+			}
 		}
 		parts = append(parts, fmt.Sprintf("%s %s (%s)", u.Role, name, u.File))
 	}
