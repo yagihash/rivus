@@ -314,6 +314,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				}
 				dsts, mirrored, ptrCut, counts = ds.dsts, ds.mirrored, ds.ptrCut, ds.counts
 			}
+			if o.Kind == OutParam {
+				dsts = cc.uncheckedDsts(o.Index, dsts)
+			}
 			if cc.made && o.Kind == OutGlobal && o.Path == "" && oe.E.Kind == Param && oe.E.Mods() == "" &&
 				oe.E.Param >= 0 && int(oe.E.Param) < len(argv) && identityOfGlobal(s.fn, argv[oe.E.Param], oe.E.Path(), o.Global) {
 				// The closure writes back the whole value of the variable that was read, whole, where it
