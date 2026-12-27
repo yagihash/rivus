@@ -33,13 +33,16 @@ func TestDiffTellsCategoriesAtOnePlaceApart(t *testing.T) {
 
 func TestDiffSaysWhatOfAChangedFindingDiffers(t *testing.T) {
 	for want, change := range map[string]func(*taint.Finding){
-		"path":         func(f *taint.Finding) { f.Fingerprint = map[string]string{"path": "q"} },
-		"notes":        func(f *taint.Finding) { f.Uncertainties = []*taint.Uncertainty{{Kind: "k"}} },
-		"categories":   func(f *taint.Finding) { f.Categories = []string{"sql", "path_traversal"} },
-		"labels":       func(f *taint.Finding) { f.Labels = []string{"x"} },
-		"reachability": func(f *taint.Finding) { f.Reachability = taint.ReachNotFromEntry },
-		"dispatch":     func(f *taint.Finding) { f.DispatchWidened = 1 },
-		"models":       func(f *taint.Finding) { f.Models = []taint.ModelRef{{Symbol: "m"}} },
+		"path":              func(f *taint.Finding) { f.Fingerprint = map[string]string{"path": "q"} },
+		"notes":             func(f *taint.Finding) { f.Uncertainties = []*taint.Uncertainty{{Kind: "k"}} },
+		"categories":        func(f *taint.Finding) { f.Categories = []string{"sql", "path_traversal"} },
+		"labels":            func(f *taint.Finding) { f.Labels = []string{"x"} },
+		"reachability":      func(f *taint.Finding) { f.Reachability = taint.ReachNotFromEntry },
+		"dispatch":          func(f *taint.Finding) { f.DispatchWidened = 1 },
+		"models":            func(f *taint.Finding) { f.Models = []taint.ModelRef{{Symbol: "m"}} },
+		"guarded_by":        func(f *taint.Finding) { f.GuardedBy = []taint.SinkCheck{{Check: "c"}} },
+		"conditional_nodes": func(f *taint.Finding) { f.ConditionalNodes = []taint.ConditionalNode{{Function: "f"}} },
+		"shared_state":      func(f *taint.Finding) { f.SharedState = []taint.SharedState{{Readers: 1}} },
 	} {
 		cur := diffFinding("sql", 1, 9)
 		change(cur)
@@ -82,7 +85,7 @@ func TestDiffCountsOtherSources(t *testing.T) {
 	}
 	// only the number of unnamed sources differs: still a difference
 	d = diffOf([]*taint.Finding{merged(1, 8, 2)}, []*taint.Finding{merged(1, 7, 2)})
-	if len(d.Sinks) != 1 || *d.Sinks[0].Unlisted != (DiffUnlisted{Old: 7, New: 6}) || len(d.Warnings) != 1 {
+	if len(d.Sinks) != 1 || d.Sinks[0].Unlisted.Old != 7 || d.Sinks[0].Unlisted.New != 6 || len(d.Warnings) != 1 {
 		t.Errorf("unnamed counts: %+v %v", d.Sinks, d.Warnings)
 	}
 }

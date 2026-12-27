@@ -27,6 +27,20 @@ func ProjectRootOf(src Source) ProjectRoot {
 	if files == nil {
 		files = hdr.SourceFiles()
 	}
+	var at []NameAt
+	for seq, n := 0, src.Len(); seq < n; seq++ {
+		if head := src.Head(seq); !head.Gone && !head.Dep {
+			at = append(at, NameAt{ID: string(head.ID), File: head.File})
+		}
+	}
+	return ProjectRootAt(at, files)
+}
+
+// NameAt is the ID of a function and the file of a position in it.
+type NameAt struct{ ID, File string }
+
+// ProjectRootAt is ProjectRootOf for what has no IR: the functions that are named and the files of the positions.
+func ProjectRootAt(functions []NameAt, files []string) ProjectRoot {
 	relative := map[string]bool{}
 	for _, f := range files {
 		if f != "" && !filepath.IsAbs(f) {
@@ -36,13 +50,12 @@ func ProjectRootOf(src Source) ProjectRoot {
 	var uris []string
 	var own ProjectRoot // the shortest that a function's own file gives
 	seen := map[string]bool{}
-	for seq, n := 0, src.Len(); seq < n; seq++ {
-		head := src.Head(seq)
-		uri, _, _ := strings.Cut(string(head.ID), "#")
-		if head.Gone || head.Dep || !strings.HasPrefix(uri, "file:") {
+	for _, f := range functions {
+		uri, _, _ := strings.Cut(f.ID, "#")
+		if !strings.HasPrefix(uri, "file:") {
 			continue
 		}
-		if file := filepath.ToSlash(head.File); relative[file] {
+		if file := filepath.ToSlash(f.File); relative[file] {
 			if r := shortestRoot([]string{uri}, map[string]bool{file: true}); r != "" && (own == "" || len(r) < len(own)) {
 				own = r
 			}
