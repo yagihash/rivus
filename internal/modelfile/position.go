@@ -119,7 +119,7 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 		}
 	case slotFrom:
 		if fields {
-			return p, CodePositionUnimplemented, "a flow from a field (`argN.Field`) is not implemented yet"
+			return fromPart(p, s)
 		}
 		if !flowSource(p, s) {
 			return bad("not a position that a flow can start from")
@@ -162,6 +162,19 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 		}
 	}
 	return p, "", ""
+}
+
+// fromPart reads a flow that starts at a field of the receiver or of an argument (`recv.label`, `arg0."yield"`): the
+// part that models name, which the analysis takes by its bare name (model.Selector.Part), quoted or not.
+func fromPart(p Position, s string) (Position, Code, string) {
+	if len(p.Steps) == 1 {
+		base, _, _ := strings.Cut(s, ".")
+		p.Text = base + "." + strings.Trim(p.Steps[0], `."`)
+		if _, err := model.ParseSource(p.Text); err == nil {
+			return p, "", ""
+		}
+	}
+	return p, CodePositionUnimplemented, "a flow starts from one field of the receiver or of an argument (recv.Field, argN.Field), of a name other than content, Some, Ok and Err"
 }
 
 // The parts that the engine and the bundled rows give a meaning to (.content, .value, .wrapped) are not fields of the

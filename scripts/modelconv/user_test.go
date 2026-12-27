@@ -352,7 +352,7 @@ propagators:
   - {symbol: example.com/a.Visit, calls: [{on: arg0, method: V, with: [recv]}]}
   - {symbol: strings.ToUpper, flows: [{from: arg0, to: result}]}
   - {symbol: example.com/a.Stands, flows: [{from: arg0, to: result}], flows_unless_body: true}
-  - {symbol: example.com/a.Field, flows: [{from: recv.label, to: result}]}
+  - {symbol: example.com/a.Field, flows: [{from: arg0, to: recv.label}]}
 sanitizers:
   - {symbol: example.com/a.Clean, drops: [user_input], adds: [cleaned], neutralises: [xss]}
 sinks:
@@ -370,7 +370,7 @@ sinks:
 		"made.yaml:7: calls with on",
 		"made.yaml:8: rivus has rows of function strings.ToUpper",
 		"made.yaml:9: flows_unless_body",
-		"made.yaml:10: from \"recv.label\": a flow from a field (`argN.Field`) is not implemented yet",
+		"made.yaml:10: to \"recv.label\": a flow into a field cannot be written yet: after a dot, `to` takes the parts .content, .value and .wrapped, and the fields of a result that are written as result.0 or result.Some.0.1",
 		"made.yaml:12: adds cleaned, neutralises",
 		"made.yaml:14: rivus has rows of function database/sql.Open",
 		"made.yaml:15: accepts with a category of your own",
