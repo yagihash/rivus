@@ -1,5 +1,7 @@
 # The rows of go-grpc.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*google.golang.org/grpc.serverStream).RecvMsg | debt | the standard library: no cell of the zoo calls it yet
+(google.golang.org/grpc.BidiStreamingServer).Recv | debt | the standard library: no cell of the zoo calls it yet
+(google.golang.org/grpc.ClientStreamingServer).Recv | debt | the standard library: no cell of the zoo calls it yet
 (google.golang.org/grpc.ServerStream).RecvMsg | debt | the standard library: no cell of the zoo calls it yet
 google.golang.org/grpc.Dial | debt | the standard library: no cell of the zoo calls it yet
 google.golang.org/grpc.DialContext | debt | the standard library: no cell of the zoo calls it yet

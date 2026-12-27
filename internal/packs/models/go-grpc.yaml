@@ -40,6 +40,21 @@ entries:
       value_from:
         - at: arg0
           label: http.request
+    # The code that protoc-gen-go-grpc 1.5 and later generates takes a stream of the
+    # client as one of the generic interfaces, whose Recv() returns what the client
+    # sent. Its body is not reached through the interface, so the rows above do not
+    # find it. The bare name of the interface meets every instance. The Recv of the
+    # *Client interfaces is not here: it is what a server sends to the program.
+    # A known limit: after io.EOF the message is nil, and what is read from it in
+    # that branch (req.GetName()) is reported all the same.
+    - function: (google.golang.org/grpc.ClientStreamingServer).Recv
+      value_from:
+        - at: result
+          label: http.request
+    - function: (google.golang.org/grpc.BidiStreamingServer).Recv
+      value_from:
+        - at: result
+          label: http.request
     # SSRF: a connection to an address the caller chose.
     - function: google.golang.org/grpc.NewClient
       used_as:
