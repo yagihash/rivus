@@ -7,8 +7,9 @@ import (
 )
 
 // What an `extend` of a rule adds stays with -no-builtin-sources-sinks, whether or not the bundled rule says the same.
-// Without the flag, what both say is one item, and it stays the bundled one. A row of testdata/precedence.md is a row
-// of a model or a rule, so P49 and P50 hold of both.
+// Without the flag, what both say is one item, and it stays the bundled one. A row of the table of which file wins
+// (skills/rivus-usage/references/precedence.md) is a row of
+// a model or a rule, so P49 and P50 hold of both.
 func TestExtendOfARuleThatSaysWhatIsBundled(t *testing.T) {
 	const (
 		byLabel = "{label: sql.statement}"
