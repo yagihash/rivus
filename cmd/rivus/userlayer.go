@@ -141,7 +141,9 @@ type composed struct {
 func (l layerer) compose(files []userFile, all []*packs.Pack, inUse []string) (composed, error) {
 	o := modelfile.Options{NoBundledSourcesSinks: l.noBuiltinSS}
 	var used []string
+	var models []modelfile.File
 	for _, p := range all {
+		models = append(models, p.Model())
 		switch {
 		case slices.Contains(inUse, p.Ref()):
 			used = append(used, p.File())
@@ -179,7 +181,7 @@ func (l layerer) compose(files []userFile, all []*packs.Pack, inUse []string) (c
 		pairs = append(pairs, number(f.path), f.path)
 	}
 	back := strings.NewReplacer(pairs...)
-	y, err := builtin.Layer(input, o)
+	y, err := builtin.LayerPacks(models, input, o)
 	if err != nil {
 		return composed{}, withPaths(err, back)
 	}

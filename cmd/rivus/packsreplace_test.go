@@ -124,7 +124,7 @@ func TestReplacementPack(t *testing.T) {
 	shipPacks(t, telePack)
 	inRange := writeTeleProject(t, "v1.2.0")
 	rows := filepath.Join(t.TempDir(), "reads.yaml")
-	writeTree(t, filepath.Dir(rows), map[string]string{"reads.yaml": "ruleset: t@1\npropagators:\n  - symbol: example.com/tele.Tag\n    flows: [{from: arg0, to: result}]\n    reads_body: true\n"})
+	writeTree(t, filepath.Dir(rows), map[string]string{"reads.yaml": "model: t/reads\nlanguage: go\nbodies:\n  read_anyway: [{function: example.com/tele.Tag}]\nentries:\n  - function: example.com/tele.Tag\n    moves: [{from: arg0, to: result}]\n"})
 	const ref = "go/tele-replace"
 	for _, c := range []struct {
 		name     string
@@ -287,14 +287,21 @@ propagators:
 // A pack with the sources and sinks of a library and the replacement pack of the same library are loaded together.
 func TestReplacementPackWithThePackOfTheLibrary(t *testing.T) {
 	shipPacks(t, telePack, teleSinkPack)
-	rep := analyzeAt(t, writeTeleProject(t, "v1.2.0"))
-	for _, ref := range []string{"go/tele-replace", "go/tele"} {
-		if l, not := packOf(rep, ref); l == nil {
-			t.Errorf("%s is not loaded: %+v", ref, not)
-		}
-	}
-	if len(rep.Summary.BodyReplacedPackages) == 0 || len(rep.Findings) < 2 {
-		t.Errorf("bodies replaced = %+v, findings = %d, want the library's sink and the program's", rep.Summary.BodyReplacedPackages, len(rep.Findings))
+	// with a model file of the user, the rules of the packs are those that the layering reads of the same list
+	mine := filepath.Join(t.TempDir(), "mine.yaml")
+	writeTree(t, filepath.Dir(mine), map[string]string{"mine.yaml": "model: t/mine\nlanguage: go\nentries: []\n"})
+	for name, args := range map[string][]string{"alone": nil, "with a user's file": {"-rules", mine}} {
+		t.Run(name, func(t *testing.T) {
+			rep := analyzeAt(t, writeTeleProject(t, "v1.2.0"), args...)
+			for _, ref := range []string{"go/tele-replace", "go/tele"} {
+				if l, not := packOf(rep, ref); l == nil {
+					t.Errorf("%s is not loaded: %+v", ref, not)
+				}
+			}
+			if len(rep.Summary.BodyReplacedPackages) == 0 || len(rep.Findings) < 2 {
+				t.Errorf("bodies replaced = %+v, findings = %d, want the library's sink and the program's", rep.Summary.BodyReplacedPackages, len(rep.Findings))
+			}
+		})
 	}
 }
 

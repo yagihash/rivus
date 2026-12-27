@@ -178,7 +178,7 @@ func TestReadUnmodeled(t *testing.T) {
 func TestReadUnmodeledKeepsUserDeclarations(t *testing.T) {
 	shipPacks(t, unmodeledPack)
 	dir := writeUnmodeledProject(t, "exec.Command(tele.Bare(q)).Run()")
-	writeTree(t, dir, map[string]string{"reads.yaml": "ruleset: t@1\nbody_replaced_packages:\n  - package: example.com/tele\n    reason: mine\n"})
+	writeTree(t, dir, map[string]string{"reads.yaml": "model: t/reads\nlanguage: go\nlibrary: {module: example.com/tele}\nbodies: {default: replaced_by_rows, packages: [example.com/tele], reason: mine}\nentries: []\n"})
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
 	o := &analyzeOpts{}
 	o.register(fs)
