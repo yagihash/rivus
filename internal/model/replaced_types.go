@@ -12,11 +12,11 @@ import (
 type BodyReplacedType struct {
 	// Type is `pkg.T` of Go (the import path and the name, without type arguments), `package:p/f.dart#C` of Dart, or
 	// `crate::T` of Rust.
-	Type string `yaml:"type" json:"type"`
+	Type string `json:"type"`
 	// OwnCode makes the declaration take the code of the project too; without it, only the code of the dependencies.
-	OwnCode bool `yaml:"own_code" json:"own_code,omitempty"`
+	OwnCode bool `json:"own_code,omitempty"`
 	// Reason says why the model can stand for the code (it is shown in the summary of the report).
-	Reason string `yaml:"reason" json:"reason"`
+	Reason string `json:"reason"`
 }
 
 // Package is the package (the Rust crate) that declares the type, in the spelling of Type: the import path of Go,

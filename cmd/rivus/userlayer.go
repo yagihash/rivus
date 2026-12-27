@@ -19,12 +19,9 @@ type userFile struct {
 	path    string
 	data    []byte
 	project bool
-	set     *model.RuleSet // of a file of the old format; nil for the new one, which is layered
 }
 
-func (f userFile) newFormat() bool { return f.set == nil }
-
-// layeredRules are the rule sets that the user's files of the new format change: they are layered with what rivus ships,
+// layeredRules are the rule sets that the user's files change: they are layered with what rivus ships,
 // so that they can add to it, take from it and replace it.
 type layeredRules struct {
 	standard []*model.RuleSet
@@ -40,7 +37,7 @@ type layerer struct {
 }
 
 // bundle puts the rule sets of a reading together: the built-in ones, the packs, the user's, then tail. With layered
-// (nil: no file of the new format), the sets are what the layering made of them.
+// (nil: no user's file), the sets are what the layering made of them.
 func (l layerer) bundle(layered *layeredRules, packSets []*model.RuleSet, users []userFile, tail []*model.RuleSet) (*ruleBundles, error) {
 	bundles := &ruleBundles{warned: map[string]bool{}}
 	if !l.noBuiltin {
@@ -60,15 +57,13 @@ func (l layerer) bundle(layered *layeredRules, packSets []*model.RuleSet, users 
 	}
 	bundles.add(model.FromPack, packSets...)
 	for _, u := range users {
-		if u.set == nil {
-			u.set = layered.users[u.path]
-		}
-		u.set.Project = u.project
+		rs := layered.users[u.path]
+		rs.Project = u.project
 		from := model.FromUser
 		if u.project {
 			from = model.FromProject
 		}
-		bundles.add(from, u.set)
+		bundles.add(from, rs)
 	}
 	bundles.all = append(bundles.all, tail...)
 	return bundles, nil
@@ -89,10 +84,9 @@ func (y *layeredRules) packSets(refs []string) []*model.RuleSet {
 	return out
 }
 
-// layerUser layers the user's files of the new format with the standard files and the packs in use (nil: there is no
+// layerUser layers the user's files with the standard files and the packs in use (nil: there is no
 // such file). The error of a file of the project does not quote it.
 func (l layerer) layerUser(files []userFile, inUse []string) (*layeredRules, error) {
-	files = slices.DeleteFunc(slices.Clone(files), func(f userFile) bool { return !f.newFormat() })
 	if len(files) == 0 {
 		return nil, nil
 	}
@@ -129,7 +123,7 @@ func (l layerer) layerUser(files []userFile, inUse []string) (*layeredRules, err
 	return nil, projectRuleError(path, at)
 }
 
-// composed is the layering of the user's files of the new format with what rivus ships.
+// composed is the layering of the user's files with what rivus ships.
 type composed struct {
 	y      builtin.Layering
 	used   []string                 // the files of the packs in use
@@ -191,7 +185,6 @@ func (l layerer) compose(files []userFile, all []*packs.Pack, inUse []string) (c
 // stubForms says how a stub for a function is written (report.Coverage), from the rows of the files of a run with the
 // packs of inUse.
 func (l layerer) stubForms(files []userFile, inUse []string) (report.StubForms, error) {
-	files = slices.DeleteFunc(slices.Clone(files), func(f userFile) bool { return !f.newFormat() })
 	all, err := loadShippedPacks()
 	if err != nil {
 		return nil, err

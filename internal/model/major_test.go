@@ -55,66 +55,6 @@ func TestCheckMajorWildcard(t *testing.T) {
 	}
 }
 
-func TestMajorWildcardInRules(t *testing.T) {
-	good := `ruleset: t@1
-verified_versions:
-  - package: x.org/m/v*
-    versions: ">=93.0.0 <94.0.0"
-    checked_with: v93.0.0
-    checked: 2026-11-23
-sinks:
-  - symbol: x.org/m/v*/pkg.F
-    args: [0]
-    category: command_injection
-sources:
-  - kind: field
-    field: x.org/m/v*/pkg.T.Body
-    labels: [user_input]
-  - kind: call_result
-    symbol: (*x.org/m/v*/pkg.T).Get
-    labels: [user_input]
-`
-	if _, err := Parse(strings.NewReader(good), "t.yaml"); err != nil {
-		t.Fatalf("good: %v", err)
-	}
-	for name, body := range map[string]string{
-		"sink twice":   "sinks:\n  - symbol: x.org/m/v*/pkg/v*.F\n    args: [0]\n    category: c\n",
-		"sink partial": "sinks:\n  - symbol: x.org/v*x/pkg.F\n    args: [0]\n    category: c\n",
-		"source field": "sources:\n  - kind: field\n    field: x.org/v*x/pkg.T.B\n    labels: [l]\n",
-		"verified":     "verified_versions:\n  - package: x.org/m/v*/pkg/v*\n    versions: \">=1.0.0\"\n    checked: 2026-11-23\n",
-	} {
-		if _, err := Parse(strings.NewReader("ruleset: t@1\n"+body), "t.yaml"); err == nil {
-			t.Errorf("%s: accepted", name)
-		}
-	}
-}
-
-// match: implementations finds the implementations of the symbol as it is written, and a path with /v* is no package of the program:
-// the combination is refused where the rules are read (it used to be accepted, and it expanded to no row).
-func TestMajorWildcardWithImplementations(t *testing.T) {
-	for name, body := range map[string]string{
-		"sink":       "sinks:\n  - symbol: (x.org/m/v*/pkg.I).M\n    match: implementations\n    args: [0]\n    category: c\n",
-		"sanitizer":  "sanitizers:\n  - symbol: (x.org/m/v*/pkg.I).M\n    match: implementations\n    drops: [l]\n",
-		"propagator": "propagators:\n  - symbol: (x.org/m/v*/pkg.I).M\n    match: implementations\n    pure: true\n",
-		"source":     "sources:\n  - kind: call_result\n    symbol: (x.org/m/v*/pkg.I).M\n    match: implementations\n    labels: [l]\n",
-	} {
-		if _, err := Parse(strings.NewReader("ruleset: t@1\n"+body), "t.yaml"); err == nil || !strings.Contains(err.Error(), "implementations") {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-	// the rows for one major, and /v* with the exact match, are still fine
-	for name, body := range map[string]string{
-		"major":       "sinks:\n  - symbol: (x.org/m/v2/pkg.I).M\n    match: implementations\n    args: [0]\n    category: c\n",
-		"wildcard":    "sinks:\n  - symbol: x.org/m/v*/pkg.F\n    args: [0]\n    category: c\n",
-		"exact+v*":    "sinks:\n  - symbol: (x.org/m/v*/pkg.I).M\n    match: exact\n    args: [0]\n    category: c\n",
-		"no wildcard": "sinks:\n  - symbol: (x.org/m/pkg.I).M\n    match: implementations\n    args: [0]\n    category: c\n",
-	} {
-		if _, err := Parse(strings.NewReader("ruleset: t@1\n"+body), "t.yaml"); err != nil {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-}
-
 func TestExpandMajors(t *testing.T) {
 	injection := func(symbol string) Sink { return Sink{Symbol: symbol, Args: []int{0}, Category: "command_injection"} }
 	input := []string{"user_input"}

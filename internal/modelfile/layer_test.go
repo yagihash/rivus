@@ -2,12 +2,9 @@ package modelfile
 
 import (
 	"errors"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/yagihash/rivus/internal/model"
 )
 
 func layered(t *testing.T, c codeCase, o Options) *Layered {
@@ -253,10 +250,9 @@ func TestItemsLeftOutByAFlag(t *testing.T) {
 // Every key that an old file can start with says the old format, except in a model file, which has some of them too.
 func TestOldFormat(t *testing.T) {
 	old := []string{"# c\nruleset: a\n", "sinks: []\nmodel: a\n", "model: a\nsinks: []\n", "ruleset: [\n"}
-	for f := range reflect.TypeFor[model.RuleSet]().Fields() {
-		if key, _, _ := strings.Cut(f.Tag.Get("yaml"), ","); key != "" && key != "-" && key != "rules" {
-			old = append(old, key+": x\n")
-		}
+	for _, key := range strings.Fields("ruleset read_impls self_first pack origin sources sinks sanitizers propagators globals runs roles config_reads replaces_bodies " +
+		"body_replaced_packages body_replaced_types verified_versions rejected deferred adopt_rules generator input decisions") {
+		old = append(old, key+": x\n")
 	}
 	for _, s := range old {
 		if OldFormat("f", []byte(s)) == nil {

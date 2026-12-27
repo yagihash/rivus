@@ -1,7 +1,6 @@
 package model
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -16,27 +15,6 @@ func replacesSet(replaces, keeps bool) RuleSet {
 			{Symbol: "a.Twice", Flows: flows, ReadsBody: keeps},
 		},
 		Sinks: []Sink{{Symbol: "a.Sink", Args: []int{0}, Category: "command"}},
-	}
-}
-
-func TestReplacesBodiesRefusesWhatWouldNotDoWhatItSays(t *testing.T) {
-	t.Parallel()
-	builtin := func(src string) error { _, err := ParseBuiltin(strings.NewReader(src), "t"); return err }
-	outside := func(src string) error { _, err := Parse(strings.NewReader(src), "t.yaml"); return err }
-	for _, c := range []struct {
-		name  string
-		parse func(string) error
-		src   string
-		want  string
-	}{
-		{"built-in rules", builtin, "ruleset: t@1\nreplaces_bodies: true\n", "the rule files of the user only"},
-		{"a pack", outside, "ruleset: t@1\nreplaces_bodies: true\npack: {name: x, lang: go, dependencies: [example.com/m]}\n", "the rule files of the user only"},
-		{"reads_body in the built-in rules", builtin, "ruleset: t@1\npropagators:\n  - {symbol: a.F, pure: true, reads_body: true}\n", "the rule files of the user only"},
-		{"flows_unless_body", outside, "ruleset: t@1\nreplaces_bodies: true\npropagators:\n  - {symbol: a.F, flows_unless_body: true, flows: [{from: arg0, to: result}]}\n", "flows_unless_body"},
-	} {
-		if err := c.parse(c.src); err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: %v, want %q", c.name, err, c.want)
-		}
 	}
 }
 

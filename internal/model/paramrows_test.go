@@ -2,7 +2,6 @@ package model
 
 import (
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -61,18 +60,5 @@ func TestOverriddenByRank(t *testing.T) {
 	file.BySpecificity = false
 	if file.Overridden(ranks, false, 0) {
 		t.Error("a rule of a rule file is overridden")
-	}
-}
-
-// Only rules made of model files win over others: a rule file cannot write the marks of them.
-func TestParamMarksAreNotOfRuleFiles(t *testing.T) {
-	const head = "ruleset: a/b\nsources:\n- {kind: param, symbol: a.F, params: [0], labels: [x], "
-	for _, key := range []string{"by_specificity", "args_count_recv", "copied"} {
-		if _, err := Parse(strings.NewReader(head+key+": true}\n"), "r.yaml"); err == nil {
-			t.Errorf("a rule file writes %s", key)
-		}
-	}
-	if _, err := Parse(strings.NewReader("ruleset: a/b\nsources:\n- {kind: param, symbol: a.F}\n"), "r.yaml"); err == nil {
-		t.Error("a param rule of a file has no params, recv or labels")
 	}
 }

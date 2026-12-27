@@ -134,3 +134,15 @@ func TestCallbackStore(t *testing.T) {
 		t.Errorf("a write without a store: %q", got)
 	}
 }
+
+// What follows a second "---" would be neither read nor checked, so it is refused; a trailing "---" is no second document.
+func TestSecondDocumentIsRefused(t *testing.T) {
+	if got := loadText(t, userModel("entries: []\n---\nentries: [{function: a.F, moves: none}]\n")); !strings.Contains(got, "second YAML document") {
+		t.Errorf("a second document: %q", got)
+	}
+	for name, rest := range map[string]string{"trailing": "entries: []\n---\n", "with a comment": "entries: []\n---\n# nothing\n"} {
+		if got := loadText(t, userModel(rest)); got != "" {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+}
