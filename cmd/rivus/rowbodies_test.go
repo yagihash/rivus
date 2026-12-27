@@ -71,21 +71,53 @@ func handle(w http.ResponseWriter, r *http.Request) {
 func main() { http.HandleFunc("/", handle) }
 `
 
-// marked has only rows that are places of rules: its body stays.
-const rowBodiesRows = `
-propagators:
-  - {symbol: example.com/rb.ident, flows: [{from: arg0, to: result}]}
-  - {symbol: "(*example.com/rb.Box).Set", flows: [{from: arg0, to: recv}]}
-  - {symbol: example.com/rb.each, calls: [{fn: arg1, with: [arg0]}], flows: [{from: arg0, to: result}]}
-  - {symbol: example.com/rb.inside, pure: true}
-  - {symbol: "(example.com/rb.Runner).Do", match: implementations, pure: true}
-  - {symbol: example.com/rb.generic, flows: [{from: arg1, to: result}]}
-  - {symbol: "example.com/rb.handle$2", pure: true}
-  - {symbol: example.com/rb.absent, pure: true}
-sinks:
-  - {symbol: example.com/rb.marked, args: [0], category: command}
-sanitizers:
-  - {symbol: example.com/rb.marked, drops: [user_input]}
+// The body of marked stays: rowBodiesReplaced does not name it.
+const rowBodiesModel = `model: test/rowbodies
+language: go
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries:
+- function: example.com/rb.ident
+  moves: [{from: arg0, to: result}]
+- function: (*example.com/rb.Box).Set
+  moves: [{from: arg0, to: recv}]
+- function: example.com/rb.each
+  calls: [{function_at: arg1, with: [arg0]}]
+  moves: [{from: arg0, to: result}]
+- function: example.com/rb.inside
+  moves: [{from: arg0, to: result}]
+- function: (example.com/rb.Runner).Do
+  match: implementations
+  moves: none
+- function: example.com/rb.generic
+  moves: [{from: arg1, to: result}]
+- function: example.com/rb.handle$2
+  moves: none
+- function: example.com/rb.absent
+  moves: none
+- function: example.com/rb.marked
+  used_as: [{at: arg0, label: test/sink.command}]
+  moves: [{from: args, to: result}]
+  adds_check: [{label: checked.for_every_rule, at: result}]
+`
+
+const rowBodiesRules = `rules:
+- rule: command
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.command}]}]
+`
+
+// rowBodiesReplaced makes the rows of rowBodiesModel that say what a function does stand for its body.
+const rowBodiesReplaced = `bodies:
+  reason: the rows stand for the bodies
+  replaced_by_rows:
+  - {function: example.com/rb.ident}
+  - {function: (*example.com/rb.Box).Set}
+  - {function: example.com/rb.each}
+  - {function: example.com/rb.inside}
+  - {function: (example.com/rb.Runner).Do}
+  - {function: example.com/rb.generic}
+  - {function: example.com/rb.handle$2}
+  - {function: example.com/rb.absent}
 `
 
 type rowBodiesReport struct {
@@ -115,11 +147,9 @@ func (r rowBodiesReport) sinks() []string {
 	return out
 }
 
-func rowBodies(t *testing.T, dir, rules string, args ...string) rowBodiesReport {
+func rowBodies(t *testing.T, dir, model string, args ...string) rowBodiesReport {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "r.yaml")
-	write(t, p, rules)
-	out := runIn(t, binary, dir, nil, append(append([]string{"analyze", "-rules", p}, args...), "./...")...)
+	out := runIn(t, binary, dir, nil, slices.Concat([]string{"analyze"}, modelAndRules(t, model, rowBodiesRules), args, []string{"./..."})...)
 	var r rowBodiesReport
 	if err := json.Unmarshal(out, &r); err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -127,17 +157,17 @@ func rowBodies(t *testing.T, dir, rules string, args ...string) rowBodiesReport 
 	return r
 }
 
-// A row of a file with replaces_bodies that says what a function does stands for the body of the function of the project:
-// the sinks in it are gone, the call is the row. Rows that are only places of rules do not, and reads_body keeps the body.
+// A row that a model file names in replaced_by_rows stands for the body of the function of the project: the sinks in it
+// are gone, the call is the row. Rows that are not named there keep the body.
 func TestRowsStandForTheBodiesOfTheProject(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "go.mod"), "module example.com/rb\n\ngo 1.21\n")
 	write(t, filepath.Join(dir, "main.go"), rowBodiesGo)
-	plain := rowBodies(t, dir, "ruleset: t@1\n"+rowBodiesRows)
-	replaced := rowBodies(t, dir, "ruleset: t@1\nreplaces_bodies: true\n"+rowBodiesRows)
+	plain := rowBodies(t, dir, rowBodiesModel)
+	replaced := rowBodies(t, dir, rowBodiesModel+rowBodiesReplaced)
 	if plain.Summary.Replaced != nil {
-		t.Errorf("replaced_bodies without replaces_bodies: %+v", plain.Summary.Replaced)
+		t.Errorf("replaced_bodies without bodies: %+v", plain.Summary.Replaced)
 	}
 	sum := replaced.Summary.Replaced
 	if sum == nil {
@@ -155,7 +185,7 @@ func TestRowsStandForTheBodiesOfTheProject(t *testing.T) {
 		return false
 	})
 	if got := replaced.sinks(); !reflect.DeepEqual(got, want) || len(plain.sinks())-len(got) != 6 {
-		t.Errorf("sinks: %q\nwant %q\nwithout replaces_bodies %q", got, want, plain.sinks())
+		t.Errorf("sinks: %q\nwant %q\nwithout bodies %q", got, want, plain.sinks())
 	}
 	var unmatched []string
 	for _, u := range sum.Unmatched {
@@ -164,23 +194,52 @@ func TestRowsStandForTheBodiesOfTheProject(t *testing.T) {
 	if !slices.Equal(unmatched, []string{"example.com/rb.absent"}) || sum.Functions == 0 || sum.Reached != 1 {
 		t.Errorf("replaced_bodies: %+v", sum)
 	}
-	declared := rowBodies(t, dir, "ruleset: t@1\nreplaces_bodies: true\n"+rowBodiesRows, "-read-declared-bodies")
+	declared := rowBodies(t, dir, rowBodiesModel+rowBodiesReplaced, "-read-declared-bodies")
 	if !slices.Equal(declared.sinks(), plain.sinks()) || declared.Summary.Replaced != nil {
 		t.Errorf("-read-declared-bodies: %q, %+v", declared.sinks(), declared.Summary.Replaced)
 	}
-	kept := rowBodies(t, dir, "ruleset: t@1\nreplaces_bodies: true\n"+strings.Replace(rowBodiesRows, "rb.inside, pure: true", "rb.inside, pure: true, reads_body: true", 1))
+	kept := rowBodies(t, dir, rowBodiesModel+strings.Replace(rowBodiesReplaced, "  - {function: example.com/rb.inside}\n", "", 1))
 	if !slices.ContainsFunc(kept.sinks(), func(s string) bool { return strings.Contains(s, `r.FormValue("inside")`) }) {
-		t.Errorf("reads_body: %q", kept.sinks())
+		t.Errorf("a row that is not named: %q", kept.sinks())
 	}
 }
 
-// The warning of a row that meets nothing shows the control characters of its symbol, which a rule file of the analysed
-// directory chooses, as text.
-func TestWarningOfAnUnmetRowEscapesControlCharacters(t *testing.T) {
+// A row that stands for a body and meets no function is warned of. The name is chosen by a model file, which may be one
+// of the analysed directory: a model file with control characters in it is refused, a rule file of the old format is
+// taken, and both the refusal and the warning show them as text.
+func TestWarningOfAnUnmetRowAndControlCharactersInItsName(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "go.mod"), "module example.com/rb\n\ngo 1.21\n")
 	write(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
+	run := func(function string) (string, error) {
+		write(t, filepath.Join(dir, "p.yaml"), `model: test/rowbodies
+language: go
+entries:
+- function: "`+function+`"
+  moves: none
+bodies:
+  reason: the row stands for the body
+  replaced_by_rows: [{function: "`+function+`"}]
+`)
+		cmd := exec.Command(binary, "analyze", "-rules", "p.yaml", "./...")
+		cmd.Dir = dir
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		err := cmd.Run()
+		return stderr.String(), err
+	}
+	if got, err := run("example.com/rb.absent"); err != nil || !strings.Contains(got, "the row of example.com/rb.absent stands for a body") {
+		t.Errorf("an unmet row: %v, stderr %q", err, got)
+	}
+	got, err := run(`example.com/rb.\e[31mabsent\u202e`)
+	if err == nil {
+		t.Fatalf("the file was taken: %s", got)
+	}
+	if strings.ContainsAny(got, "\x1b\u202e") || !strings.Contains(got, `example.com/rb.\x1b[31mabsent\u202e`) {
+		t.Errorf("stderr: %q", got)
+	}
+	// the old format takes such a name, and the files of the analysed directory are loaded by default: the warning escapes it
 	write(t, filepath.Join(dir, ".rivus", "rules", "p.yaml"), `ruleset: t@1
 replaces_bodies: true
 propagators:
@@ -193,8 +252,7 @@ propagators:
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("%v\n%s", err, stderr.String())
 	}
-	got := stderr.String()
-	if strings.ContainsAny(got, "\x1b\u202e") || !strings.Contains(got, `the row of example.com/rb.\x1b[31mabsent\u202e stands for a body`) {
+	if got := stderr.String(); strings.ContainsAny(got, "\x1b\u202e") || !strings.Contains(got, `the row of example.com/rb.\x1b[31mabsent\u202e stands for a body`) {
 		t.Errorf("stderr: %q", got)
 	}
 }
@@ -254,9 +312,7 @@ func TestIndexAndAnalyzeDoNotDriftWithRowsForBodies(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "go.mod"), "module example.com/rb\n\ngo 1.21\n")
 	write(t, filepath.Join(dir, "main.go"), rowBodiesGo)
-	rules := filepath.Join(t.TempDir(), "r.yaml")
-	write(t, rules, "ruleset: t@1\nreplaces_bodies: true\n"+rowBodiesRows)
-	res, err := graphcheck.Run(binary, dir, []string{"-lang", "go", "-rules", rules}, nil)
+	res, err := graphcheck.Run(binary, dir, append([]string{"-lang", "go"}, modelAndRules(t, rowBodiesModel+rowBodiesReplaced, rowBodiesRules)...), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,11 +360,28 @@ fn main() {
     sink(ident(source()));
 }
 `)
-	rows := "sources:\n  - {kind: call_result, symbol: \"rb::source\", labels: [user_input]}\nsinks:\n  - {symbol: \"rb::sink\", args: [0], category: command}\npropagators:\n  - {symbol: \"rb::S::inside\", pure: true}\n  - {symbol: \"rb::W::inside\", pure: true}\n  - {symbol: \"rb::ident\", flows: [{from: arg0, to: result}]}\n"
-	sinks := func(rules string) ([]string, *report.ReplacedBodies) {
-		p := filepath.Join(t.TempDir(), "r.yaml")
-		write(t, p, rules)
-		args := []string{"analyze", "-lang", "rust", "-rules", p, "-no-project-rules", "-yes", "-rust-extractor", bin}
+	const rows = `model: test/rowbodies
+language: rust
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries:
+- function: rb::source
+  value_from: [{at: result, label: http.request}]
+- function: rb::sink
+  used_as: [{at: arg0, label: test/sink.command}]
+- function: rb::S::inside
+  moves: none
+- function: rb::W::inside
+  moves: none
+- function: rb::ident
+  moves: [{from: arg0, to: result}]
+`
+	const replacing = `bodies:
+  reason: the rows stand for the bodies
+  replaced_by_rows: [{function: "rb::S::inside"}, {function: "rb::W::inside"}, {function: "rb::ident"}]
+`
+	sinks := func(model string) ([]string, *report.ReplacedBodies) {
+		args := append([]string{"analyze", "-lang", "rust", "-no-project-rules", "-yes", "-rust-extractor", bin}, modelAndRules(t, model, rowBodiesRules)...)
 		if runtime.GOOS != "darwin" {
 			args = append(args, "-unsafe-host-exec")
 		}
@@ -324,13 +397,13 @@ fn main() {
 		slices.Sort(lines)
 		return lines, rep.Summary.ReplacedBodies
 	}
-	plain, _ := sinks("ruleset: t@1\n" + rows)
-	replaced, sum := sinks("ruleset: t@1\nreplaces_bodies: true\n" + rows)
+	plain, _ := sinks(rows)
+	replaced, sum := sinks(rows + replacing)
 	if want := []string{"rb::S::inside", "rb::W::<T>::inside", "rb::main"}; !slices.Equal(plain, want) {
-		t.Errorf("without replaces_bodies: %q, want %q", plain, want)
+		t.Errorf("without bodies: %q, want %q", plain, want)
 	}
 	if want := []string{"rb::main"}; !slices.Equal(replaced, want) {
-		t.Errorf("with replaces_bodies: %q, want %q", replaced, want)
+		t.Errorf("with bodies: %q, want %q", replaced, want)
 	}
 	if sum == nil || sum.Functions != 3 || len(sum.UnmatchedRows) != 0 {
 		t.Fatalf("replaced_bodies: %+v", sum)

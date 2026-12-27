@@ -172,34 +172,68 @@ func quietClosure(c gen.Quieter) {
 }
 `
 
-const implRowsRules = `
-sources:
-  - {kind: call_result, symbol: example.com/ir.source, labels: [user_input]}
-  - {kind: call_result, symbol: "(example.com/ir.ReadImpl).read", labels: [user_input]}
-sinks:
-  - {symbol: example.com/ir.sink, args: [1], category: command}
-  - {symbol: example.com/ir.sinkOne, args: [0], category: command}
-  - {symbol: example.com/ir.sinkTwo, args: [0, 1], category: command}
-  - {symbol: "(example.com/ir.SinkImpl).drop", args: [0], category: command}
-propagators:
-  - {symbol: "(*example.com/ir.FlowImpl).flow", flows: [{from: arg0, to: result}]}
-  - {symbol: "(example.com/ir.PureImpl).pure", pure: true}
-  - {symbol: "(*example.com/ir.BoxImpl).put", flows: [{from: arg0, to: recv}]}
-  - {symbol: "(*example.com/ir.PartImpl).hold", flows: [{from: arg0, to: recv.v}]}
-  - {symbol: "(*example.com/ir.PartImpl).held", flows: [{from: recv.v, to: result}]}
-  - {symbol: "(example.com/ir.MixedRow).mixed", pure: true}
-  - {symbol: "(example.com/ir.OtherRow).other", flows: [{from: arg0, to: result}]}
-  - {symbol: "(example.com/ir.HalfRow).half", pure: true}
-  - {symbol: "(example.com/ir.SinkImpl).drop", pure: true}
-  - {symbol: "(example.com/ir.RunImpl).run", calls: [{fn: arg1, with: [arg0]}]}
-  - {symbol: "(example.com/ir.ReadImpl).read", pure: true}
-  - {symbol: "(example.com/ir.ValImpl).val", flows: [{from: arg0, to: result}]}
-  - {symbol: "(example.com/ir/gen.Impl).Gen", flows: [{from: arg0, to: result}]}
-  - {symbol: "(example.com/ir/gen.Quiet).Quiet", calls: [{fn: arg1, with: []}]}
-sanitizers:
-  - {symbol: "(example.com/ir.CleanImpl).clean", drops: [user_input]}
-body_replaced_types:
-  - {type: example.com/ir.HalfBare, own_code: true, reason: r}
+const implRowsModel = `model: test/implrows
+language: go
+library: {module: example.com/ir}
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries:
+- function: example.com/ir.source
+  value_from: [{at: result, label: http.request}]
+- function: example.com/ir.sink
+  used_as: [{at: arg1, label: test/sink.command}]
+- function: example.com/ir.sinkOne
+  used_as: [{at: arg0, label: test/sink.command}]
+- function: example.com/ir.sinkTwo
+  used_as: [{at: arg0, label: test/sink.command}, {at: arg1, label: test/sink.command}]
+- function: (example.com/ir.ReadImpl).read
+  value_from: [{at: result, label: http.request}]
+  moves: none
+- function: (example.com/ir.SinkImpl).drop
+  used_as: [{at: arg0, label: test/sink.command}]
+  moves: none
+- function: (*example.com/ir.FlowImpl).flow
+  moves: [{from: arg0, to: result}]
+- function: (example.com/ir.PureImpl).pure
+  moves: none
+- function: (*example.com/ir.BoxImpl).put
+  moves: [{from: arg0, to: recv}]
+- function: (*example.com/ir.PartImpl).hold
+  moves: [{from: arg0, to: recv.value}]
+- function: (*example.com/ir.PartImpl).held
+  moves: [{from: recv.value, to: result}]
+- function: (example.com/ir.MixedRow).mixed
+  moves: none
+- function: (example.com/ir.OtherRow).other
+  moves: [{from: arg0, to: result}]
+- function: (example.com/ir.HalfRow).half
+  moves: none
+- function: (example.com/ir.RunImpl).run
+  calls: [{function_at: arg1, with: [arg0]}]
+- function: (example.com/ir.ValImpl).val
+  moves: [{from: arg0, to: result}]
+- function: (example.com/ir/gen.Impl).Gen
+  moves: [{from: arg0, to: result}]
+- function: (example.com/ir/gen.Quiet).Quiet
+  calls: [{function_at: arg1, with: []}]
+- function: (example.com/ir.CleanImpl).clean
+  moves: [{from: args, to: result}]
+  adds_check: [{label: checked.for_every_rule, at: result}]
+`
+
+const implRowsPairs = `rules:
+- rule: command
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.command}]}]
+`
+
+// implRowsBodies is what every variant leaves out: the package gen and the type that has no row. What a variant lists
+// in replaced_by_rows follows it.
+const implRowsBodies = `bodies:
+  default: replaced_by_rows
+  packages: [example.com/ir/gen]
+  reason: r
+  replaced_by_rows:
+  - {type: example.com/ir.HalfBare}
 `
 
 func implRowsDir(t *testing.T) string {
@@ -212,11 +246,9 @@ func implRowsDir(t *testing.T) string {
 }
 
 // implRowsFindings are the tags of the findings, and the report.
-func implRowsFindings(t *testing.T, dir, rules string) ([]string, report.Report) {
+func implRowsFindings(t *testing.T, dir string, rules []string) ([]string, report.Report) {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "r.yaml")
-	write(t, p, rules)
-	out := runIn(t, binary, dir, nil, "analyze", "-rules", p, "-no-project-rules", "./...")
+	out := runIn(t, binary, dir, nil, slices.Concat([]string{"analyze", "-no-project-rules"}, rules, []string{"./..."})...)
 	var rep report.Report
 	if err := json.Unmarshal(out, &rep); err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -270,33 +302,43 @@ func TestRowsOfImplementationsApplyToCallsThroughInterfaces(t *testing.T) {
 		"func runNamed(c Runner) { c.run(source(), sinkOne) }",
 		"half", "method value", "mixed", "other", "package", "part", "put", "source", "wrapper",
 	}
-	for name, rules := range map[string]string{
-		"replaces_bodies": "ruleset: t@1\nreplaces_bodies: true\n" + implRowsRules,
-		"declarations": "ruleset: t@1\n" + implRowsRules + `  - {type: example.com/ir.FlowImpl, own_code: true, reason: r}
-  - {type: example.com/ir.PureImpl, own_code: true, reason: r}
-  - {type: example.com/ir.PartImpl, own_code: true, reason: r}
-  - {type: example.com/ir.MixedRow, own_code: true, reason: r}
-  - {type: example.com/ir.OtherRow, own_code: true, reason: r}
-  - {type: example.com/ir.HalfRow, own_code: true, reason: r}
-  - {type: example.com/ir.SinkImpl, own_code: true, reason: r}
-  - {type: example.com/ir.RunImpl, own_code: true, reason: r}
-  - {type: example.com/ir.ReadImpl, own_code: true, reason: r}
-  - {type: example.com/ir.CleanImpl, own_code: true, reason: r}
-  - {type: example.com/ir.ValImpl, own_code: true, reason: r}
-body_replaced_packages:
-  - {package: example.com/ir/gen, own_code: true, reason: r}
+	for name, listed := range map[string]string{
+		"rows": `  - {function: (*example.com/ir.FlowImpl).flow}
+  - {function: (example.com/ir.PureImpl).pure}
+  - {function: (*example.com/ir.BoxImpl).put}
+  - {function: (*example.com/ir.PartImpl).hold}
+  - {function: (*example.com/ir.PartImpl).held}
+  - {function: (example.com/ir.MixedRow).mixed}
+  - {function: (example.com/ir.OtherRow).other}
+  - {function: (example.com/ir.HalfRow).half}
+  - {function: (example.com/ir.SinkImpl).drop}
+  - {function: (example.com/ir.RunImpl).run}
+  - {function: (example.com/ir.ReadImpl).read}
+  - {function: (example.com/ir.ValImpl).val}
+  - {function: (example.com/ir/gen.Impl).Gen}
+  - {function: (example.com/ir/gen.Quiet).Quiet}
+`,
+		"types": `  - {type: example.com/ir.FlowImpl}
+  - {type: example.com/ir.PureImpl}
+  - {type: example.com/ir.PartImpl}
+  - {type: example.com/ir.MixedRow}
+  - {type: example.com/ir.OtherRow}
+  - {type: example.com/ir.HalfRow}
+  - {type: example.com/ir.SinkImpl}
+  - {type: example.com/ir.RunImpl}
+  - {type: example.com/ir.ReadImpl}
+  - {type: example.com/ir.CleanImpl}
+  - {type: example.com/ir.ValImpl}
 `,
 	} {
-		if name == "replaces_bodies" {
-			rules += "body_replaced_packages:\n  - {package: example.com/ir/gen, own_code: true, reason: r}\n"
-		}
 		want := want
-		if name == "replaces_bodies" {
+		if name == "rows" {
 			// a row that is only a place of a rule leaves the body in: it is read, and it returns its argument
 			want = slices.Sorted(slices.Values(append(slices.Clone(want), "sanitizer")))
 		}
+		rules := modelAndRules(t, implRowsModel+implRowsBodies+listed, implRowsPairs)
 		got, rep := implRowsFindings(t, dir, rules)
-		checkSinksListed(t, name, rep, runIn(t, binary, dir, nil, "sites", "-rules", writeTemp(t, rules), "-no-project-rules", "./..."))
+		checkSinksListed(t, name, rep, runIn(t, binary, dir, nil, slices.Concat([]string{"sites", "-no-project-rules"}, rules, []string{"./..."})...))
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: findings %q, want %q", name, got, want)
 		}
@@ -309,7 +351,7 @@ body_replaced_packages:
 		if len(guessed) != 1 || !strings.Contains(guessed[0], "(example.com/ir.HalfBare).half") || strings.Contains(guessed[0], "HalfRow") {
 			t.Errorf("%s: guesses %q", name, guessed)
 		}
-		res, err := graphcheck.Run(binary, dir, []string{"-lang", "go", "-rules", writeTemp(t, rules), "-no-project-rules"}, nil)
+		res, err := graphcheck.Run(binary, dir, append([]string{"-lang", "go", "-no-project-rules"}, rules...), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -461,29 +503,52 @@ fn main() {
     run_named();
 }
 `)
-	p := filepath.Join(t.TempDir(), "r.yaml")
-	write(t, p, `ruleset: t@1
-replaces_bodies: true
-sources:
-  - {kind: call_result, symbol: "rt::source", labels: [user_input]}
-sinks:
-  - {symbol: "rt::sink_flow", args: [0], category: command}
-  - {symbol: "rt::sink_pure", args: [0], category: command}
-  - {symbol: "rt::sink_gen", args: [0], category: command}
-  - {symbol: "rt::sink_one", args: [0], category: command}
-  - {symbol: "rt::sink_val", args: [0], category: command}
-  - {symbol: "rt::sink_direct", args: [0], category: command}
-  - {symbol: "rt::sink_quiet", args: [0], category: command}
-  - {symbol: "rt::sink_run", args: [0], category: command}
-propagators:
-  - {symbol: "<rt::A as rt::T>::flow", flows: [{from: arg0, to: result}]}
-  - {symbol: "<rt::B as rt::P>::pure", pure: true}
-  - {symbol: "<rt::B2 as rt::P>::pure", pure: true}
-  - {symbol: "<rt::O as rt::One>::one", pure: true}
-  - {symbol: "<rt::C as rt::R>::quiet", calls: [{fn: arg2, with: []}]}
-  - {symbol: "<rt::C as rt::R>::run", calls: [{fn: arg2, with: [arg1]}]}
-`)
-	args := []string{"analyze", "-lang", "rust", "-rules", p, "-no-project-rules", "-yes", "-rust-extractor", bin}
+	rules := modelAndRules(t, `model: test/implrows
+language: rust
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries:
+- function: rt::source
+  value_from: [{at: result, label: http.request}]
+- function: rt::sink_flow
+  used_as: [{at: arg0, label: test/sink.command}]
+- function: rt::sink_pure
+  used_as: [{at: arg0, label: test/sink.command}]
+- function: rt::sink_gen
+  used_as: [{at: arg0, label: test/sink.command}]
+- function: rt::sink_one
+  used_as: [{at: arg0, label: test/sink.command}]
+- function: rt::sink_val
+  used_as: [{at: arg0, label: test/sink.command}]
+- function: rt::sink_direct
+  used_as: [{at: arg0, label: test/sink.command}]
+- function: rt::sink_quiet
+  used_as: [{at: arg0, label: test/sink.command}]
+- function: rt::sink_run
+  used_as: [{at: arg0, label: test/sink.command}]
+- function: "<rt::A as rt::T>::flow"
+  moves: [{from: arg1, to: result}]
+- function: "<rt::B as rt::P>::pure"
+  moves: none
+- function: "<rt::B2 as rt::P>::pure"
+  moves: none
+- function: "<rt::O as rt::One>::one"
+  moves: none
+- function: "<rt::C as rt::R>::quiet"
+  calls: [{function_at: arg2, with: []}]
+- function: "<rt::C as rt::R>::run"
+  calls: [{function_at: arg2, with: [arg1]}]
+bodies:
+  reason: the rows stand for the bodies
+  replaced_by_rows:
+  - {function: "<rt::A as rt::T>::flow"}
+  - {function: "<rt::B as rt::P>::pure"}
+  - {function: "<rt::B2 as rt::P>::pure"}
+  - {function: "<rt::O as rt::One>::one"}
+  - {function: "<rt::C as rt::R>::quiet"}
+  - {function: "<rt::C as rt::R>::run"}
+`, implRowsPairs)
+	args := append([]string{"analyze", "-lang", "rust", "-no-project-rules", "-yes", "-rust-extractor", bin}, rules...)
 	if runtime.GOOS != "darwin" {
 		args = append(args, "-unsafe-host-exec")
 	}
@@ -498,10 +563,10 @@ propagators:
 	}
 	slices.Sort(got)
 	got = slices.Compact(got)
-	// Every row but that of A::flow says that nothing comes back. The call of the function value writes the receiver as
-	// an argument, so arg0 of the row is the receiver there, as in any call in that form, and nothing comes back either.
+	// Every row but that of A::flow says that nothing comes back. arg0 of a row of a method is the receiver in every
+	// form of the call, so its flow from arg1 reaches the sink through dyn and through the function value.
 	// the sink of a function given by name is at the call that is given it
-	if want := []string{"rt::dynamic", "rt::run_named"}; !slices.Equal(got, want) {
+	if want := []string{"rt::dynamic", "rt::run_named", "rt::value"}; !slices.Equal(got, want) {
 		t.Errorf("findings %q, want %q", got, want)
 	}
 	for _, u := range rep.Uncertainties {
@@ -511,7 +576,7 @@ propagators:
 	}
 }
 
-// The same for implementations of a dependency whose package body_replaced_packages names, without own_code.
+// The same for implementations of a dependency whose package a model file replaces.
 func TestRowsOfImplementationsApplyToCallsThatReachADependency(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -561,17 +626,26 @@ func main() {
 		write(t, filepath.Join(dir, name), text)
 	}
 	var rep report.Report
-	out := runIn(t, binary, dir, nil, "analyze", "-rules", writeTemp(t, `ruleset: t@1
-sources:
-  - {kind: call_result, symbol: example.com/app.source, labels: [user_input]}
-sinks:
-  - {symbol: example.com/app.sink, args: [1], category: command}
-propagators:
-  - {symbol: "(example.com/dep.Impl).Flow", flows: [{from: arg0, to: result}]}
-  - {symbol: "(example.com/dep.Pure).Pure", pure: true}
-body_replaced_packages:
-  - {package: example.com/dep, reason: "test"}
-`), "-no-project-rules")
+	rules := modelAndRules(t, `model: test/implrows
+language: go
+library: {module: example.com/dep}
+bodies:
+  default: replaced_by_rows
+  packages: [example.com/dep]
+  reason: test
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries:
+- function: example.com/app.source
+  value_from: [{at: result, label: http.request}]
+- function: example.com/app.sink
+  used_as: [{at: arg1, label: test/sink.command}]
+- function: (example.com/dep.Impl).Flow
+  moves: [{from: arg0, to: result}]
+- function: (example.com/dep.Pure).Pure
+  moves: none
+`, implRowsPairs)
+	out := runIn(t, binary, dir, nil, append(append([]string{"analyze", "-no-project-rules"}, rules...), "./...")...)
 	if err := json.Unmarshal(out, &rep); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}

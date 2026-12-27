@@ -49,11 +49,11 @@ func TestModelStopsShowsASanitizerThatLeftNoFinding(t *testing.T) {
 // A pure model of a rule file that a person wrote removes the flow of the result.
 func TestModelStopsShowsAPureModelThatLeftNoFinding(t *testing.T) {
 	t.Parallel()
-	rep, _ := runCut(t, "\nfunc Cut(s, t string) string { return s }\n", `
-propagators:
-  - symbol: example.com/tmp/lib.Cut
-    pure: true
-    origin: human
+	rep := runCutRows(t, "\nfunc Cut(s, t string) string { return s }\n", `- function: example.com/tmp/lib.Cut
+  moves: none
+bodies:
+  reason: the row stands for the body
+  replaced_by_rows: [{function: example.com/tmp/lib.Cut}]
 `, wsCutMain)
 	if len(rep.Findings) != 0 {
 		t.Fatalf("the model cuts the flow: %d findings", len(rep.Findings))
@@ -82,7 +82,7 @@ func TestModelStopsAbsentWithoutAStop(t *testing.T) {
 // function itself and once for each of its instances, a call in a closure once, however often they are called.
 func TestModelStopsSitesByAnalysedFunction(t *testing.T) {
 	t.Parallel()
-	rep, _ := runCut(t, "", "", `package main
+	rep := runCutRows(t, "", "", `package main
 
 import "example.com/tmp/lib"
 

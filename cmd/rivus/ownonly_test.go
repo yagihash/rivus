@@ -23,9 +23,22 @@ type ownOnlyCase struct {
 	notRead []string
 }
 
-// ownOnlyRules makes the functions source and sink of the app (prefix says how its symbols start) a source and a sink.
-func ownOnlyRules(prefix string) string {
-	return "ruleset: rivus/own-only-test@1\nsources:\n  - symbol: " + prefix + "source\n    labels: [user_input]\nsinks:\n  - symbol: " + prefix + "sink\n    category: test\n    accepts: [user_input]\n"
+// ownOnlyRules makes the functions source and sink of the app (prefix says how its symbols start) a source and a sink,
+// and returns the -rules flags.
+func ownOnlyRules(t *testing.T, lang, prefix string) []string {
+	t.Helper()
+	return modelAndRules(t, "model: test/ownonly\nlanguage: "+lang+`
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: "`+prefix+`source"
+  value_from: [{at: result, label: http.request}]
+- function: "`+prefix+`sink"
+  used_as: [{at: args, label: test/sink.test}]
+`, `rules:
+- rule: test
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.test}]}]
+`)
 }
 
 // runOwnOnly runs the cases of one project: analyze with common and the arguments of the case.
@@ -88,11 +101,10 @@ func main() {
 	sink(v)
 }
 `)
-	rules := filepath.Join(app, "rules.yaml")
-	writeTestFile(t, rules, ownOnlyRules("example.com/app."))
+	rules := ownOnlyRules(t, "go", "example.com/app.")
 	const passA, viaA, passC, passB, own = 13, 14, 15, 16, 17
 	all := []int{passA, viaA, passC, passB, own}
-	common := []string{"-lang", "go", "-C", app, "-rules", rules, "-no-project-rules"}
+	common := append([]string{"-lang", "go", "-C", app, "-no-project-rules"}, rules...)
 	runOwnOnly(t, nil, common, []string{"./..."}, []ownOnlyCase{
 		{"without the flag", nil, []int{own}, nil},
 		{"no dependency", []string{"-own-packages-only"}, all, []string{"example.com/a", "example.com/b", "example.com/c"}},
@@ -129,9 +141,8 @@ func Run() {
 	sink(source())
 }
 `)
-	rules := filepath.Join(root, "rules.yaml")
-	writeTestFile(t, rules, ownOnlyRules("example.com/m/q."))
-	common := []string{"-lang", "go", "-C", filepath.Join(root, "sub"), "-rules", rules, "-no-project-rules"}
+	rules := ownOnlyRules(t, "go", "example.com/m/q.")
+	common := append([]string{"-lang", "go", "-C", filepath.Join(root, "sub"), "-no-project-rules"}, rules...)
 	runOwnOnly(t, nil, common, []string{"example.com/m/..."}, []ownOnlyCase{
 		{"tests", []string{"-tests"}, []int{10}, nil},
 		{"own packages", []string{"-own-packages-only"}, []int{10}, nil},
@@ -184,11 +195,10 @@ fn main() {
     sink(&v);
 }
 `)
-	rules := filepath.Join(app, "rules.yaml")
-	writeTestFile(t, rules, ownOnlyRules("app::"))
+	rules := ownOnlyRules(t, "rust", "app::")
 	const passA, viaA, passC, passB, own = 6, 7, 8, 9, 10
 	all := []int{passA, viaA, passC, passB, own}
-	common := []string{"-lang", "rust", "-C", app, "-rules", rules, "-no-project-rules", "-yes", "-rust-extractor", bin}
+	common := append([]string{"-lang", "rust", "-C", app, "-no-project-rules", "-yes", "-rust-extractor", bin}, rules...)
 	if runtime.GOOS != "darwin" {
 		common = append(common, "-unsafe-host-exec")
 	}

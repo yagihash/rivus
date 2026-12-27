@@ -581,10 +581,21 @@ func TestConditionalNodeInTheBriefsExample(t *testing.T) {
 	// the built-in html.EscapeString claims no category (it is safe in some places of the HTML only): the sanitizer here is the
 	// project's own, which says that it neutralises xss, and that is what makes the branch a conditional node
 	w.write("esc/esc.go", "package esc\n\nfunc HTML(s string) string { return s }\n")
-	w.write("rules.yaml", "ruleset: mine\nsanitizers:\n  - symbol: example.com/tmp/esc.HTML\n    drops: [user_input]\n    adds: [escaped_for_html]\n    neutralises: [xss]\n")
+	rules := modelAndRules(t, `model: test/resolve
+language: go
+labels:
+  checks: [{name: test/check.html, means: escaped for HTML by esc.HTML}]
+entries:
+- function: example.com/tmp/esc.HTML
+  moves: [{from: args, to: result}]
+  adds_check: [{label: test/check.html, at: result}]
+`, `rules:
+- extend: xss
+  add: {not_reported_when_checked: [test/check.html]}
+`)
 
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run(append(append([]string{"analyze"}, rules...), "./main")...), &rep); err != nil {
 		t.Fatal(err)
 	}
 	var found bool

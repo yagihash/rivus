@@ -24,12 +24,28 @@ func TestBatchJobHasTheTracedCallsAndGraphOfTheRunAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := "package main\n\nfunc source() string { return \"s\" }\nfunc sink(v string) {}\n\nfunc apply(f func(string), v string) { f(v) }\n\nfunc main() {\n\tapply(sink, source())\n}\n"
-	rules := "ruleset: t@1\nsources:\n  - symbol: example.com/bt/fx/d.source\n    labels: [t]\nsinks:\n  - symbol: example.com/bt/fx/d.sink\n    args: [0]\n    category: t\n"
+	const model = `model: test/batch_traced
+language: go
+labels:
+  value_from: [{name: test/source.t, means: a source of t}]
+  used_as: [{name: test/sink.t, means: a sink of t}]
+entries:
+- function: example.com/bt/fx/d.source
+  value_from: [{at: result, label: test/source.t}]
+- function: example.com/bt/fx/d.sink
+  used_as: [{at: arg0, label: test/sink.t}]
+`
+	const rules = `rules:
+- rule: t
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.t}]}]
+`
 	if err := os.WriteFile(filepath.Join(dir, "fx", "d", "main.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "d.rules.yaml"), []byte(rules), 0o644); err != nil {
-		t.Fatal(err)
+	for file, text := range map[string]string{"d.rules.yaml": model, "d.pairs.yaml": rules} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	names = append(names, "d")
 	type job struct {
@@ -38,7 +54,11 @@ func TestBatchJobHasTheTracedCallsAndGraphOfTheRunAlone(t *testing.T) {
 		TracedCalls string   `json:"traced_calls"`
 	}
 	args := func(n, db string) []string {
-		return []string{"-no-builtin-sources-sinks", "-no-project-rules", "-rules", filepath.Join(dir, n+".rules.yaml"), "-db", db, "-C", filepath.Join(dir, "fx", n)}
+		out := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-rules", filepath.Join(dir, n+".rules.yaml"), "-db", db, "-C", filepath.Join(dir, "fx", n)}
+		if n == "d" {
+			out = append(out, "-rules", filepath.Join(dir, "d.pairs.yaml"))
+		}
+		return out
 	}
 	var jobs []job
 	for _, n := range names {
