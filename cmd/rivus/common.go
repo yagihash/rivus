@@ -505,9 +505,9 @@ type loaded struct {
 	// ir is the program; when src is set, it is the header of it (its Funcs are not there)
 	ir    *ir.Program
 	texts ir.Texts
-	// variadic is what the types of the Go program say of the functions that the user's rows name an argument of
-	// (variadicSymbols; nil: not asked, or the program was not read from Go)
-	variadic map[string]bool
+	// typeFacts is what the types of the Go program say of the functions that the user's rows name an argument of
+	// (typeFactsOf; empty: not asked, or the program was not read from Go)
+	typeFacts typeFacts
 	// withoutNone are the rules that say what the user's `value_from: none`s take away (sourcesWithoutNone; nil: there is none)
 	withoutNone *model.Rules
 	// src is where the functions are when they are not in ir.Funcs (nil: they are)

@@ -28,6 +28,8 @@ type userRow struct {
 	places                        []argPlace
 	// placesOnly: the row is only asked about its places; that the program does not have the name is not said of it.
 	placesOnly bool
+	// implementations: the row is of `match: implementations`, so the declarations of what implements the method say its places too.
+	implementations bool
 }
 
 // judgedRows are the rows of the user's files that name a function, a type or a field, the rows of one file that name the same as one
@@ -37,11 +39,13 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 	var rows []*userRow
 	byName := map[[5]string]*userRow{}
 	namesOnly := false
-	row := func(role, kind, symbol, typ, file string, places []argPlace) {
+	row := func(role, kind, symbol, typ, file, match string, places []argPlace) {
 		k := [5]string{role, kind, symbol, typ, file}
 		r := byName[k]
 		if r == nil {
-			r = &userRow{role: role, kind: kind, symbol: symbol, typ: typ, file: file, placesOnly: namesOnly}
+			// what a row of an interface method stands for is what it is expanded to, so its name is not judged
+			impls := match == model.MatchImplementations
+			r = &userRow{role: role, kind: kind, symbol: symbol, typ: typ, file: file, placesOnly: namesOnly || impls, implementations: impls}
 			byName[k] = r
 			rows = append(rows, r)
 		}
@@ -55,31 +59,31 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 		for _, s := range rs.Sources {
 			switch s.Kind {
 			case model.KindField:
-				row(sites.RoleSource, s.Kind, s.Field, "", file, nil)
+				row(sites.RoleSource, s.Kind, s.Field, "", file, "", nil)
 			case model.KindParamType:
 				if s.Type != "" {
-					row(sites.RoleSource, s.Kind, "", s.Type, file, nil)
+					row(sites.RoleSource, s.Kind, "", s.Type, file, "", nil)
 				}
 			case model.KindCallResult, model.KindParam, model.KindCallbackParam:
-				if s.Symbol == "" || s.Match != "" {
+				if s.Symbol == "" {
 					continue
 				}
-				row(sites.RoleSource, s.Kind, s.Symbol, "", file, sourcePlaces(s, rs.CountsSelfFirst(s.Symbol)))
+				row(sites.RoleSource, s.Kind, s.Symbol, "", file, s.Match, sourcePlaces(s, rs.CountsSelfFirst(s.Symbol)))
 			}
 		}
 		for _, s := range rs.Sinks {
-			if s.Symbol != "" && s.Match == "" {
-				row(sites.RoleSink, "", s.Symbol, "", file, sinkPlaces(s, rs.CountsSelfFirst(s.Symbol)))
+			if s.Symbol != "" {
+				row(sites.RoleSink, "", s.Symbol, "", file, s.Match, sinkPlaces(s, rs.CountsSelfFirst(s.Symbol)))
 			}
 		}
 		for _, s := range rs.Sanitizers {
-			if s.Symbol != "" && s.Match == "" {
-				row(roleSanitizer, "", s.Symbol, "", file, nil)
+			if s.Symbol != "" {
+				row(roleSanitizer, "", s.Symbol, "", file, s.Match, nil)
 			}
 		}
 		for _, p := range rs.Propagators {
-			if p.Symbol != "" && p.Match == "" {
-				row(rolePropagator, "", p.Symbol, "", file, propagatorPlaces(p, rs.CountsSelfFirst(p.Symbol)))
+			if p.Symbol != "" {
+				row(rolePropagator, "", p.Symbol, "", file, p.Match, propagatorPlaces(p, rs.CountsSelfFirst(p.Symbol)))
 			}
 		}
 	}
@@ -123,15 +127,16 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 // file has the row (model.RuleSet.ByExtends). The built-in rules are not asked: most of them have nothing to meet.
 // A `moves: none` of a function of the project whose body is read is listed with BodyRead (bodyReadRows), and a
 // `value_from: none` that takes no source away with NoSource (noSourceRows).
-// A rule that does not name a function, a type or a field (a marker, extends) is not judged, and neither is one with `match:`
-// (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
+// A rule that does not name a function, a type or a field (a marker, extends) is not judged. Of one with `match: implementations`
+// that the program does not have the name is not said (the functions it stands for are the ones that the rules expand it to), but
+// its arguments are asked, of the calls of the interface method and of the declarations of what implements it. A `/v*` in a name
 // stands for a major of a Go module (`/v2` and up; none is not one).
 // The names are read through the aliases of the program, as the rules are (model.Rules.Fit). replaced are the names in
 // the bodies of the project that were left out: a row that has only those to meet is marked as such.
 // A row that meets a function is still listed, with At, for the arguments it names that no declaration and no call of the
-// function has (argShape): such a place takes nothing, or for a name of Dart the whole call. variadic is what the types say
-// of the functions (variadicSymbols).
-func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames, variadic map[string]bool, withoutNone *model.Rules) []report.UnmatchedRule {
+// function has (argShape): such a place takes nothing, or for a name of Dart the whole call. facts is what the types say
+// of the functions (typeFactsOf).
+func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames, facts typeFacts, withoutNone *model.Rules) []report.UnmatchedRule {
 	rows := judgedRows(sets, user)
 	if len(rows) == 0 || src == nil {
 		return nil
@@ -140,7 +145,7 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 	shapes := argShapes{}
 	for _, r := range rows {
 		if len(r.places) > 0 {
-			for _, sym := range []string{r.symbol, canon.CanonPath(r.symbol)} {
+			for _, sym := range facts.namesOf(r, canon) {
 				shapes[sym] = &argShape{callNames: map[string]bool{}, declNames: map[string]bool{}}
 			}
 		}
@@ -158,15 +163,12 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 			return n.hasSymbol(r.symbol) || n.hasSymbol(canon.CanonPath(r.symbol))
 		}
 		u := report.UnmatchedRule{Role: r.role, Kind: r.kind, Symbol: r.symbol, Type: r.typ, File: r.file}
-		if !met(names) {
-			if r.placesOnly {
-				continue
-			}
+		if !r.placesOnly && !met(names) {
 			u.OnlyInReplacedBodies = met(replaced)
 			out = append(out, u)
 			continue
 		}
-		if u.At = missingPlaces(r, shapes, canon.CanonPath(r.symbol), variadic); len(u.At) > 0 {
+		if u.At = missingPlaces(r, shapes, facts.namesOf(r, canon), facts.variadic); len(u.At) > 0 {
 			out = append(out, u)
 		}
 	}
@@ -207,11 +209,11 @@ func bodyReadRows(sets []*model.RuleSet, user func(*model.RuleSet) bool, names p
 	return out
 }
 
-// missingPlaces are the arguments of the row that neither the name it writes nor the name behind the aliases has.
-func missingPlaces(r *userRow, shapes argShapes, canonical string, variadic map[string]bool) []string {
+// missingPlaces are the arguments of the row that none of its names (typeFacts.namesOf) has.
+func missingPlaces(r *userRow, shapes argShapes, names []string, variadic map[string]bool) []string {
 	var found []*argShape
 	var isVariadic *bool
-	for _, sym := range []string{r.symbol, canonical} {
+	for _, sym := range names {
 		if s := shapes[sym]; s != nil && s.found {
 			found = append(found, s)
 		}
