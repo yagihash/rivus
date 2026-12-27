@@ -187,7 +187,8 @@ func TestDriftDartFields(t *testing.T) {
 }
 
 // A closure called with a function value that the caller gives it: the path of the finding goes through that call, and the
-// graph has the edge (kind context).
+// graph has the edge (kind context). The source (the `Request` of package:shelf) and the sinks (`File.writeAsStringSync`) are
+// built-in rows: the case has no rules of its own.
 func TestDriftDartClosures(t *testing.T) {
 	t.Parallel()
 	driftWant(t, driftDart(t, "drift_closures"), nil)

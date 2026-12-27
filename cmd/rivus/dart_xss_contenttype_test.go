@@ -7,7 +7,9 @@ import (
 
 // A shelf Response whose Content-Type is a constant that a browser does not run as HTML (the `headers:` of the same call, or
 // a top-level const/final map literal that it is given) is not an xss sink; everything else is, as before
-// (testdata/dart/cases/xsscontenttype). A function whose name ends in Q has a finding, one that does not has none.
+// (testdata/dart/cases/xsscontenttype). A function whose name ends in Q has a finding, one that does not has none. The source (the
+// `Request` of package:shelf) and the sinks (the `Response` constructors) are the built-in rows of dart-shelf.yaml: the fixture has
+// no rules of its own, and its lib/app.dart is written against those rows.
 func TestDartXSSContentType(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "xsscontenttype")

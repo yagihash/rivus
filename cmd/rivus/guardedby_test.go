@@ -87,6 +87,7 @@ func TestGoGuardedBy(t *testing.T) {
 
 func TestDartGuardedBy(t *testing.T) {
 	t.Parallel()
+	// the source (the `Request` of package:shelf) and the files of dart:io are built-in rows: the fixture has no rules
 	fx := dartFixture(t, "guardedby")
 	want := guardedByWant(t, filepath.Join(fx.dir, "lib", "app.dart"), `(?m)^Object\?? (\w+)\(`, "G")
 	checkGuardedBy(t, fx.analyze(t, nil), want)
