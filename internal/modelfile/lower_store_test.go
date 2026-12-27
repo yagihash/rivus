@@ -62,8 +62,8 @@ func TestStoredDataRefused(t *testing.T) {
 	}
 }
 
-// A rule cannot name store.read, which gives no origin. One that takes every source but it takes what it took before,
-// and one that leaves another out, so picks it, makes the sink that accepts it.
+// A rule cannot name store.read, which gives no origin. One that takes every source, and one that leaves another out, so
+// picks it, are taken: the row stays a boundary of stored data.
 func TestStoredDataInRules(t *testing.T) {
 	const row = head + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0}]\n  moves: none\n  value_from: [" + storedItem + "]\n"
 	for name, from := range map[string]string{
