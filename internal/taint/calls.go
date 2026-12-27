@@ -50,6 +50,23 @@ func (c *callCtx) argv() []*sg.Value {
 	return append(out, c.args...)
 }
 
+// shape is the call as sites.Arg0 counts its operands (argv).
+func (c *callCtx) shape() sites.CallShape {
+	s := sites.CallShape{N: len(c.args), Dynamic: c.in.Callee != nil && c.in.Callee.Kind == ir.CalleeDynamic, HasRecv: c.recv != nil}
+	if c.recv != nil {
+		s.N++
+	}
+	return s
+}
+
+// argsAs are the arguments of the call as a row counts them, from its arg0: with self first where the row says so.
+func (c *callCtx) argsAs(selfFirst bool) []*sg.Value {
+	if c.recv != nil && sites.Arg0(c.shape().Dynamic, true, selfFirst) == 0 {
+		return c.argv()
+	}
+	return c.args
+}
+
 // builtinName is the name of the builtin a call is of, or "".
 func builtinName(ci *sg.Instr) string {
 	if ci.Callee.Kind == ir.CalleeStatic && ci.Callee.Func == "" && strings.HasPrefix(ci.Callee.Symbol, "builtin.") {
@@ -253,11 +270,12 @@ func (s *state) callBody(cc *callCtx) {
 				}
 			}
 			for _, src := range site.Src {
+				args := sc.argsAs(src.SelfFirst)
 				for _, i := range src.Out {
-					if i >= len(sc.args) {
+					if i >= len(args) {
 						continue
 					}
-					v := sc.args[i]
+					v := args[i]
 					dsts := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
 					dsts = append(dsts, s.loadedPointees(v)...)
 					// variadic destinations: the pointers are the elements of
@@ -305,7 +323,7 @@ func (s *state) callBody(cc *callCtx) {
 		// of the project). The model says what it says of the function (of the implementations outside the code), and the
 		// code of the project's own is read (a sanitizer's with its result dropped: noResult; not that of its dependencies:
 		// the model is what says what they do). The two are joined, so what the model gives is never lost: a model that says
-		// `pure` leaves the body alone to say what happens.
+		// `moves: none` leaves the body alone to say what happens.
 		fns, _ := s.callees(ci)
 		if ci.Callee.Kind == ir.CalleeDynamic || staticImplOfModelledTrait(ci) {
 			s.noteDepBodies(ci, cc, fns)
@@ -381,7 +399,9 @@ func (s *state) callBody(cc *callCtx) {
 	}
 	if ci.Callee.Kind == ir.CalleeValue && ci.Callee.ValueLimit == ir.ValuePartial {
 		// one function was found (several are told by valueCandidates): followed, and said not to be all
-		notes = append(notes, s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), ""))
+		n := s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), "")
+		s.keepDepCallers(n, ci.Callee)
+		notes = append(notes, n)
 	}
 	if ci.Callee.Kind == ir.CalleeValue && ci.Callee.ValueElems {
 		notes = append(notes, s.newNote(ci, KindContainerImprecision, valueElemsDetail, ""))
@@ -425,9 +445,7 @@ func (s *state) callBody(cc *callCtx) {
 		// the functions are known and rivus left them out: its limit, not the code's
 		note := s.newNote(ci, KindDepthLimit, ci.Callee.ValueLimitDetail(), cc.sym)
 		s.unmodeled(cc, note)
-		if ci.Callee.ValueLimit == ir.ValueCallerDepthLimit {
-			s.keepDepCallers(note)
-		}
+		s.keepDepCallers(note, ci.Callee)
 		if ci.Callee.ValueLimit == ir.ValueCandidateLimit {
 			s.keepDepLimit(note, ci.Callee.ValueFound)
 			// the callers of this function that pass a function there are told (applySummary)
@@ -515,7 +533,9 @@ func (s *state) valueCandidates(cc *callCtx) {
 	notes := []*Uncertainty{dispatch}
 	if ci.Callee.ValueLimit == ir.ValuePartial {
 		// the candidates found are followed, and said not to be all of them
-		notes = append(notes, s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), ""))
+		n := s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), "")
+		s.keepDepCallers(n, ci.Callee)
+		notes = append(notes, n)
 	}
 	if ci.Callee.ValueElems {
 		notes = append(notes, s.newNote(ci, KindContainerImprecision, valueElemsDetail, ""))

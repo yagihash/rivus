@@ -33,8 +33,9 @@ func rustStdWorkspace(bench, tmp string) (string, error) {
 // rustStdLang: the crate of a kind is named after it (strings, format, encoding, errors), so the rules are those of a fixture of fixtures/rust.
 func rustStdLang(ws string) Lang {
 	return Lang{
-		Name:  "rust",
-		Title: "Rust",
+		Name:     "rust",
+		Title:    "Rust",
+		RuleFile: benchRuleFile,
 		Rules: func(_, kind string) (string, error) {
 			return render("rules", rustRulesTmpl, struct{ Crate string }{rustCrate(kind)})
 		},

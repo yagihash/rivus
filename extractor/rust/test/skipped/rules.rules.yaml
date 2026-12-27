@@ -1,0 +1,10 @@
+rules:
+  - add:
+      pairs:
+        - pair: migrated_file_content/extractor/rust/test/skipped/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - function: skipped::sink
+              at: arg0
+    extend: command_injection

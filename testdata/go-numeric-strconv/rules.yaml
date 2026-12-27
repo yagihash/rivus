@@ -1,15 +1,15 @@
-ruleset: rivus/numstrconv@1
-
-sources:
-  - symbol: example.com/numstrconv.SourceInt
-    labels: [user_input]
-  - symbol: example.com/numstrconv.SourceString
-    labels: [user_input]
-
-sinks:
-  - symbol: example.com/numstrconv.SinkInt
-    args: [0]
-    category: command_injection
-  - symbol: example.com/numstrconv.SinkString
-    args: [0]
-    category: command_injection
+model: migrated/testdata/go-numeric-strconv/rules
+language: go
+entries:
+  - function: example.com/numstrconv.SourceInt
+    value_from:
+      - {at: result, label: http.request}
+  - function: example.com/numstrconv.SourceString
+    value_from:
+      - {at: result, label: http.request}
+  - function: example.com/numstrconv.SinkInt
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: example.com/numstrconv.SinkString
+    used_as:
+      - {at: arg0, label: process.arguments}

@@ -666,7 +666,7 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 	}
 	if !o.dropAfterRead {
 		for _, d := range rules.Declared {
-			// a package that has a function with a reads_body row, or that the rows are to decide, is read, and filtered after
+			// a package that has a function with a ReadsBody row, or that the rows are to decide, is read, and filtered after
 			if !rules.ReadsUnrowed(d) && rules.SkipsDeclared(d.BodyReplaced) {
 				o.extractorBodyReplaced = append(o.extractorBodyReplaced, d.Package)
 			}
@@ -742,7 +742,7 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 		}
 		merged.Impls = append(merged.Impls, p.Impls...)
 		merged.Types = append(merged.Types, p.Types...)
-		// the other names an extractor gives an item besides where it is defined: the rules are read through them (canonicalizeRules)
+		// the other names an extractor gives an item besides where it is defined: the rules are read through them (model.Rules.Fit)
 		merged.TypeAliases = append(merged.TypeAliases, p.TypeAliases...)
 		merged.Instances = append(merged.Instances, p.Instances...)
 		merged.Globals = append(merged.Globals, p.Globals...)

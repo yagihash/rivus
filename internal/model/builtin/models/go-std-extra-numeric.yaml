@@ -1,0 +1,131 @@
+# Rows of the Go standard library that carry a value only as a number (`numeric_moves`, followed under -numeric-taint only).
+# Every row was read against the source of the standard library (go1.27.5; the place is in the comment above it).
+
+model: rivus/go/std-extra-numeric
+language: go
+entries:
+    # --- encoding-binary ---
+    # go1.27.5 src/encoding/binary/varint.go AppendUvarint: append(buf, bytes of x...). As strconv.AppendInt.
+    - function: encoding/binary.AppendUvarint
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: buf (arg0) with the varint of x (arg1) after it
+    # go1.27.5 src/encoding/binary/varint.go AppendVarint: AppendUvarint(buf, zigzag of x). As AppendUvarint.
+    - function: encoding/binary.AppendVarint
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: buf (arg0) with the varint of x (arg1) after it
+    # go1.27.5 src/encoding/binary/varint.go Uvarint: the number decoded from buf and the count of bytes read.
+    - function: encoding/binary.Uvarint
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result0
+      rationale: a number read out of buf (arg0); result1 is the count of bytes read
+    # go1.27.5 src/encoding/binary/varint.go Varint: the number decoded from buf and the count of bytes read.
+    - function: encoding/binary.Varint
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result0
+      rationale: a number read out of buf (arg0); result1 is the count of bytes read
+    # go1.27.5 src/encoding/binary/binary.go littleEndian.PutUint32: b[0] = byte(v) ... b[3] = byte(v >> 24).
+    - function: (encoding/binary.littleEndian).PutUint32
+      moves: none
+      numeric_moves:
+        - from: arg1
+          to: arg0
+      rationale: the bytes of v (arg1) are written into b (arg0)
+    # go1.27.5 src/encoding/binary/binary.go littleEndian.Uint32: uint32(b[0]) | ... | uint32(b[3])<<24.
+    - function: (encoding/binary.littleEndian).Uint32
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a number read out of b (arg0)
+    # --- go-constant ---
+    # go1.27.5 src/go/constant/value.go Int64Val: int64(x) of an int64Val, or x.val.Int64() of an intVal.
+    - function: go/constant.Int64Val
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result0
+      rationale: the number that x (arg0) holds; result1 is a bool
+    # go1.27.5 src/go/constant/value.go MakeBool: boolVal(b).
+    - function: go/constant.MakeBool
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds b (arg0)
+    # go1.27.5 src/go/constant/value.go MakeInt64: int64Val(x).
+    - function: go/constant.MakeInt64
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds x (arg0)
+    # --- go-token ---
+    # go1.27.5 src/go/token/token.go Token.String: tokens[tok], or "token(" + strconv.Itoa(int(tok)) + ")".
+    - function: (go/token.Token).String
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a fixed spelling of the token, or its number in digits
+    # --- hash-crc32 ---
+    # go1.27.5 src/hash/crc32/crc32.go MakeTable: the table of poly (castagnoliTable, IEEETable or simpleMakeTable(poly)).
+    - function: hash/crc32.MakeTable
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a table computed from poly (arg0)
+    # --- runtime-metrics ---
+    # go1.27.5 src/runtime/metrics/value.go Value.Float64: math.Float64frombits(v.scalar).
+    - function: (runtime/metrics.Value).Float64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number that v (recv) holds
+    # go1.27.5 src/runtime/metrics/value.go Value.Uint64: v.scalar.
+    - function: (runtime/metrics.Value).Uint64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number that v (recv) holds
+    # --- sync-atomic ---
+    # go1.27.5 src/sync/atomic/type.go Int64.Swap: SwapInt64(&x.v, new).
+    - function: (*sync/atomic.Int64).Swap
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: recv
+      rationale: the old value of x (recv) is returned; new (arg0) is stored into x
+    # --- unicode-utf8 ---
+    # go1.27.5 src/unicode/utf8/utf8.go DecodeLastRuneInString: as DecodeRuneInString, from the end.
+    - function: unicode/utf8.DecodeLastRuneInString
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result0
+      rationale: the last character of s (arg0), as a number; result1 is its size
+    # go1.27.5 src/unicode/utf8/utf8.go DecodeRune: as DecodeRuneInString (the first rune of p and its size).
+    - function: unicode/utf8.DecodeRune
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result0
+      rationale: the first character of p (arg0), as a number; result1 is its size

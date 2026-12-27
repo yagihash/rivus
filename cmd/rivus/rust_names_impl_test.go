@@ -85,8 +85,9 @@ impl<T> Url for Req<T> {
 			write(t, filepath.Join(dir, "lib1", "src", "lib.rs"), c.lib)
 			write(t, filepath.Join(dir, "app", "Cargo.toml"), "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nlib1 = { path = \"../lib1\" }\n")
 			write(t, filepath.Join(dir, "app", "src", "main.rs"), c.main)
-			rules := filepath.Join(dir, "rules.yaml")
-			write(t, rules, fmt.Sprintf("ruleset: rivus/rust-names-impl@1\n\nsources:\n  - kind: param_type\n    type: \"%s\"\n    labels: [user_input]\n\nsinks:\n  - symbol: std::fs::File::open\n    args: [0]\n    category: path_traversal\n    accepts: [user_input]\n", c.srcType))
+			rules := modelAndRules(t, fmt.Sprintf("model: test/rust-names-impl\nlanguage: rust\nlabels: {used_as: [{name: test/sink.open, means: the file that is opened}]}\n"+
+				"entries:\n- type: \"%s\"\n  value_from: [{label: http.request, as: parameter}]\n- function: std::fs::File::open\n  used_as: [{label: test/sink.open, at: arg0}]\n", c.srcType),
+				"rules:\n- rule: impl\n  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.open}]}]\n")
 			stream, err := exec.Command(bin, dir).Output()
 			if err != nil {
 				t.Fatalf("the extractor failed: %v", err)
@@ -96,7 +97,7 @@ impl<T> Url for Req<T> {
 			}
 			irFile := filepath.Join(dir, "p.jsonl")
 			write(t, irFile, string(stream))
-			out, err := exec.Command(binary, "analyze", "-ir", irFile, "-rules", rules, "-no-builtin-sources-sinks", "-no-project-rules").Output()
+			out, err := exec.Command(binary, append([]string{"analyze", "-ir", irFile, "-no-builtin-sources-sinks", "-no-project-rules"}, rules...)...).Output()
 			if err != nil {
 				if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 1 {
 					t.Fatalf("analyze: %v", err)

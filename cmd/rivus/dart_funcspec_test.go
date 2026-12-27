@@ -35,14 +35,18 @@ func TestDartFuncSpec(t *testing.T) {
 		}
 	}
 	write("pubspec.yaml", "name: fs\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write("rules.yaml", `ruleset: t/fs@1
-sources:
-  - symbol: package:fs/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:fs/lib.dart#sink
-    args: [0]
-    category: cmd
+	rules := modelAndRules(t, `model: test/dart_funcspec
+language: dart
+labels:
+  used_as: [{name: test/sink.cmd, means: a sink of cmd}]
+entries:
+- function: package:fs/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:fs/lib.dart#sink
+  used_as: [{at: arg0, label: test/sink.cmd}]
+`, `rules:
+- rule: cmd
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.cmd}]}]
 `)
 	// more callers than any per-function limit could keep, each with a function value of its own
 	var manyB strings.Builder
@@ -83,7 +87,7 @@ void wrappedQuiet() { wrap(wrap((x) {}))(source()); }
 		t.Fatalf("dart pub get: %v\n%s", err, out)
 	}
 	run := func(workers string) []byte {
-		cmd := exec.Command(binary, "analyze", "-workers", workers, "-rules", "rules.yaml", "./...")
+		cmd := exec.Command(binary, append(append([]string{"analyze", "-workers", workers}, rules...), "./...")...)
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 		out, err := cmd.Output()

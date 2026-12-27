@@ -78,10 +78,42 @@ func sinkAt(places []sinkPlace) (model.Sink, string) {
 
 // mayReadTheSame says whether the analysis may take two sinks of one function for the same positions, and so take their
 // sources together. A name becomes a position, or is dropped, at each call, so a sink with a name may be the same as any.
-func mayReadTheSame(a, b model.Sink) bool {
-	named := func(s model.Sink) bool {
-		return len(s.Named) > 0 || slices.ContainsFunc(s.Parts, func(p model.SinkPart) bool { return p.Named != "" })
+//
+// checked says that both sinks are of bundled rows. Those are written from the signature of the function: argN is a
+// parameter that every call passes, so no name becomes that position. Then two sinks that share no name are apart,
+// unless what is left of both without the names is the same place, since a call may leave the names out. Two names that
+// no call has make both sinks read the whole call: the analysis (sites.byCategory) keeps those apart by their names and
+// sources.
+func mayReadTheSame(a, b model.Sink, checked bool) bool {
+	an, ar := splitNames(a)
+	bn, br := splitNames(b)
+	if len(an)+len(bn) == 0 {
+		return samePositions(ar, br)
 	}
-	return named(a) || named(b) ||
-		slices.Equal(a.Args, b.Args) && a.Recv == b.Recv && reflect.DeepEqual(a.Parts, b.Parts) && reflect.DeepEqual(a.Varargs, b.Varargs)
+	nowhere := func(s model.Sink) bool { return samePositions(s, model.Sink{}) }
+	// a sink of every argument is what a name that no call of the program has becomes
+	every := func(names []string, rest model.Sink) bool { return len(names) == 0 && nowhere(rest) }
+	return !checked || every(an, ar) || every(bn, br) ||
+		slices.ContainsFunc(an, func(n string) bool { return slices.Contains(bn, n) }) ||
+		!nowhere(ar) && samePositions(ar, br)
+}
+
+// samePositions says whether two sinks without names read the same positions.
+func samePositions(a, b model.Sink) bool {
+	return slices.Equal(a.Args, b.Args) && a.Recv == b.Recv && reflect.DeepEqual(a.Parts, b.Parts) && reflect.DeepEqual(a.Varargs, b.Varargs)
+}
+
+// splitNames are the named arguments that a sink reads, whole or in a part, and the sink without them: what a call
+// that passes none of them leaves of it.
+func splitNames(s model.Sink) (names []string, rest model.Sink) {
+	names = slices.Clone(s.Named)
+	rest = model.Sink{Args: s.Args, Recv: s.Recv, Varargs: s.Varargs}
+	for _, p := range s.Parts {
+		if p.Named != "" {
+			names = append(names, p.Named)
+		} else {
+			rest.Parts = append(rest.Parts, p)
+		}
+	}
+	return names, rest
 }

@@ -11,12 +11,12 @@
 - `-read-dep`: the name that no dependency has is judged per language (Go: no package which is imported has it; Dart: the `package_config.json` of the project does not; Rust: `cargo metadata` does not).
 - `-allow-deps-under`: Dart reads these packages as dependencies. The `package_config.json` of the project says where its dependencies are and is not trusted: only the project, the pub cache and the SDKs are read without being asked (a monorepo's sibling packages need this flag). Go and Rust read the packages under it only with `-own-packages-only`.
 - `-dep-dir`: without it, the packages of the main module, of `go.work` and of a module that a `replace` points to by a directory are the project (the flag is for a third-party copy put in place by a `replace`). The directories are in `summary.dep_dirs`.
-- `-body-replaced`: names the package given and no other; `PATH/...` is it and what is under it. It is for a try: a rule file declares the same with `body_replaced_packages`, with the reason (`references/rules.md`).
+- `-body-replaced`: names the package given and no other; `PATH/...` is it and what is under it. It is for a try: a model file declares the same with `library`, `bodies.default: replaced_by_rows` and `bodies.packages`, with the reason in `bodies.reason`. A model file of yours also leaves out the code of the project in these packages; the flag leaves out only dependencies and packages outside the patterns given.
 
 ## Rules
 
-- `-no-builtin-sources-sinks`: without the built-in sinks, `-categories` knows only the categories of your sinks. The built-in sanitizers drop the labels of the built-in sources (`user_input` and so on), so a source of yours with another label needs a sanitizer of yours. With `-no-builtin-rules` too, `-no-builtin-rules` wins.
-- `-read-declared-bodies`: also reads the functions that rows of `replaces_bodies` stand for. `summary.body_replaced_ignored` says how many declarations were left out.
+- `-no-builtin-sources-sinks`: without the built-in sinks, `-categories` knows only the categories of your sinks. Which of your sources a built-in check hides is said by its `only_on_values_from` and by the rules that name it (`references/rules.md`). With `-no-builtin-rules` too, `-no-builtin-rules` wins.
+- `-read-declared-bodies`: also reads the bodies that the `bodies` of model files declare `replaced_by_rows`. `summary.body_replaced_ignored` says how many declarations were left out.
 - `-drop-after-read` (development): reads the packages that are declared as if they were not, and leaves their functions out of the program afterwards. The result is the same as when the extractor does not read them; it takes more time and memory.
 
 ## The Rust build

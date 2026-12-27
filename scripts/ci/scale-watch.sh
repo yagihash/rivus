@@ -10,7 +10,7 @@
 # $SCALE_HEAVY_ONLY=1 measures and compares the heavy shapes alone (no scale.json, no ratio): a count above the baseline fails. $SCALE_HEAVY_JOBS runs of the heavy shapes at a time (default 1).
 # The ratio of a doubling of the counts of work is gated: a gate that fails fails this script (exit 1) after the files are written. A watch that measured
 # no shape fails too. SCALE_CONFIG is the file of the shapes (default: shapes.json, shapes-dart.json and shapes-rust.json, comma separated).
-# A config with Dart shapes needs the Dart SDK and the Dart extractor: $RIVUS_DART_EXTRACTOR (used as it is), or else the one scripts/bench/dart-extractor.sh picks (as bench/flow.sh does: a cached one of this source, or compiled here); a rivus-dart on PATH is never used.
+# A config with Dart shapes needs the Dart SDK and the Dart extractor: $RIVUS_DART_EXTRACTOR (used as it is), or else the one scripts/bench/dart-extractor.sh picks (as scripts/bench/flow.sh does: a cached one of this source, or compiled here); a rivus-dart on PATH is never used.
 # A watch with Dart shapes that measured none (or no time of index and graph) fails too.
 # A config with Rust shapes needs the Rust extractor ($RIVUS_RUST_EXTRACTOR, or rivus-rust on PATH: the job bench (rust) builds it) and a cargo (Cargo.lock of each input is made
 # with it), and $RIVUS_UNSAFE_HOST_EXEC=1 (the inputs are the trusted code of gen-scale; the job bench sets it). It does not build the extractor. Same check on the result as Dart.
@@ -53,7 +53,7 @@ measure_heavy() {
 }
 go build -o "$work/rivus" ./cmd/rivus
 if [ "$want_dart" -eq 1 ] && [ -z "${RIVUS_DART_EXTRACTOR:-}" ]; then
-  # the same check as bench/flow.sh: a cached extractor of another source is compiled again (scripts/bench/dart-extractor.sh)
+  # the same check as scripts/bench/flow.sh: a cached extractor of another source is compiled again (scripts/bench/dart-extractor.sh)
   command -v dart >/dev/null || die "the config has Dart shapes and there is no dart (and no extractor: RIVUS_DART_EXTRACTOR)"
   RIVUS_DART_EXTRACTOR=$("$ROOT/scripts/bench/dart-extractor.sh")
   export RIVUS_DART_EXTRACTOR

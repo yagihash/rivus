@@ -296,7 +296,8 @@ func (s *state) summarize() *Summary {
 // maxOutElems bounds the elements of one output. Beyond it, the symbolic
 // elements that stand for different parts of the same parameter are merged
 // into one that stands for the whole parameter, or, below a step that holds a captured value (/cap:), into one that
-// stands for everything below that step (so the number of elements may pass maxOutElems by the number of such steps).
+// stands for everything below the last such step (capScope; so the number of elements may pass maxOutElems by the number
+// of paths that end at such a step).
 // That says "may come from anywhere in this parameter (or below that step)", which is more than the truth and never
 // less, and it keeps the summaries of pointer-heavy code from growing with the number of fields. In a function of a call
 // cycle, and when summaries are joined, dropRepeats comes first and can say less than the truth (the record
@@ -333,11 +334,11 @@ func widen(elems []OutElem, recursive, descends bool) (out []OutElem, merged, tr
 			out = append(out, oe)
 			continue
 		}
-		// the parts below a step that holds a captured value are merged into that step (not into the whole parameter, so
-		// the number of elements is bounded by the number of such steps, not by maxOutElems):
-		// a read of the whole parameter leaves out what is below such a step (dropCaps), so the merge would lose
-		// the flow of what the closure captured
-		cp := capPrefix(oe.E.Path())
+		// the parts below a step that holds a captured value are merged into the last such step, not into the whole
+		// parameter or an earlier step (the number of elements is bounded by the number of paths that end at such a
+		// step, not by maxOutElems): a read of those leaves out what is below a later one (dropCaps), so the merge would
+		// lose the flow of what a closure captured
+		cp := capScope(oe.E.Path())
 		k := key{int(oe.E.Param), oe.E.Mods(), cp}
 		if oe.E.Path() != cp {
 			stands[k] = true
@@ -411,12 +412,13 @@ func (o Output) standsForMerged(oe OutElem) bool {
 		return false
 	}
 	p := oe.E.Path()
-	return p == "" || capPrefix(p) == p
+	return capScope(p) == p
 }
 
-// capPrefix is the path up to and including its first step that holds a captured value, and "" for a path without one.
-func capPrefix(p string) string {
-	i := strings.Index(p, "/cap:")
+// capScope is the path up to and including its last step that holds a captured value, and "" for a path without one:
+// the shortest path whose value, read whole, reads what is at p (no such step is between them).
+func capScope(p string) string {
+	i := strings.LastIndex(p, "/cap:")
 	if i < 0 {
 		return ""
 	}
@@ -533,13 +535,7 @@ func (sum *Summary) signature() string {
 // The other fields of an OutElem do not narrow what is read: Guards are told apart by the callers, and KeepShape says where
 // the data is written, not what is read.
 func readingToo(w, p Elem) Elem {
-	return readingBelow(w, p, p.Path()[len(w.Path()):])
-}
-
-// readingBelow is readingToo for a caller that has the path from w down to p already, and need not have it as the end of
-// p's own: dropRepeatedParts tells the parts apart without their dereferences (fieldSteps).
-func readingBelow(w, p Elem, below string) Elem {
-	if w.bare && (!p.bare || hasPartSeg(below)) {
+	if w.bare && (!p.bare || hasPartSeg(p.Path()[len(w.Path()):])) {
 		w.bare = false
 	}
 	w.char = w.char || p.char
@@ -554,19 +550,19 @@ func readingBelow(w, p Elem, below string) Elem {
 // (OutElem.KeepShape) puts arg.L.A at output.L.A, where the part arg.L puts it at output.A, so the part stays. Without
 // the drop, a summary that was widened (its merged whole has no shape) and is joined with one that was not has both, is
 // widened again, and the elements go up and down for ever.
-// "All of it" for a part below a step that holds a captured value (/cap:) is the element that ends at that step (what
-// widen makes there), never the element of the whole parameter: a read of the whole leaves out what is below such a
-// step (dropCaps), so absorbing it there would lose the flow of what the closure captured.
+// A read of the whole leaves out what is below a step that holds a captured value (/cap:, dropCaps), so "all of it"
+// for a part below such steps is the element that ends at the last of them (capScope): never the element of the whole
+// parameter or of an earlier step, or the flow of what a closure captured would be lost.
 // Under a whole that keeps the shape, no part goes here (see dropRepeatedParts for what goes when there are too many).
 func absorbWhole(list []OutElem) []OutElem {
 	type key struct {
 		param int32
 		mods  string
-		path  string // "" for the whole parameter, or the path that ends at a step that holds a captured value
+		path  string // capScope: "" for the whole parameter, or a path that ends at a step that holds a captured value
 	}
 	isWhole := func(e Elem) bool {
 		p := e.Path()
-		return e.Kind == Param && (p == "" || capPrefix(p) == p)
+		return e.Kind == Param && capScope(p) == p
 	}
 	wholes := map[key][]int{} // the places of the wholes in list: several may differ in their marks
 	for i, oe := range list {
@@ -584,7 +580,7 @@ func absorbWhole(list []OutElem) []OutElem {
 		if oe.E.Kind != Param || isWhole(oe.E) {
 			continue
 		}
-		for _, j := range wholes[key{oe.E.Param, oe.E.Mods(), capPrefix(oe.E.Path())}] {
+		for _, j := range wholes[key{oe.E.Param, oe.E.Mods(), capScope(oe.E.Path())}] {
 			w := list[j]
 			if w.KeepShape || len(w.Guards) != 0 && !sameGuards(w.Guards, oe.Guards) || readingToo(w.E, oe.E) != w.E {
 				continue

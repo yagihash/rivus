@@ -2,7 +2,7 @@ use crate::{sink, source};
 
 // The candidates of a call of a closure (`Fn::call`) are every closure whose arguments have the types of the
 // call, and are narrowed to the closures that flow to the receiver, when every one of them can be followed (the
-// receiver is made here, or is a parameter whose callers are all read; docs/DESIGN-capture.md). When one cannot be,
+// receiver is made here, or is a parameter whose callers are all read). When one cannot be,
 // every candidate stays, and the flows through all of them are found as before: the forms below are the ones
 // where narrowing would lose a flow, and each is a `@sink` that has to stay found. Each form has types of its own
 // (a newtype of String), so that the closures of the other files are not its candidates.

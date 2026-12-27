@@ -15,7 +15,7 @@ import (
 func TestUnwrapCasePutsAnUncertaintyAtACallWithNoCallee(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(testutil.Testdata(), "..", "go-unwrap")
-	args := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-numeric-taint", "-rules", "rules.yaml"}
+	args := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-numeric-taint", "-rules", "rules.yaml", "-rules", "rules.rules.yaml"}
 	var res struct {
 		Findings      []json.RawMessage `json:"findings"`
 		Uncertainties []struct {

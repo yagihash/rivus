@@ -1,4 +1,4 @@
-// The structures of the cells that name a field in the rule of the sink (docs/DESIGN-field-sinks.md; the same as the
+// The structures of the cells that name a field in the rule of the sink (the same as the
 // Go zoo's mark/types.go). Both the analysis and the harness read this file.
 use std::collections::HashMap;
 

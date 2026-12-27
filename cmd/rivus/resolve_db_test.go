@@ -12,9 +12,9 @@ func TestResolveDBSameAsSource(t *testing.T) {
 	bm, _ := w.bookmarks()
 	db := w.out("g.db")
 
-	w.run("index", "-flow", "-rules", "rules.yaml", "-db", db, "./main")
+	w.run("index", "-flow", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", db, "./main")
 
-	want := w.run("resolve", "-rules", "rules.yaml", "-bookmarks", bm, "./main")
+	want := w.run("resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", bm, "./main")
 	got := w.run("resolve", "-bookmarks", bm, "-db", db)
 	want, got = fixClocks(want), fixClocks(got)
 	if !bytes.Equal(want, got) {
@@ -44,9 +44,9 @@ func TestResolveDBFromAnalyze(t *testing.T) {
 	bm, _ := w.bookmarks()
 	db := w.out("a.db")
 
-	w.run("analyze", "-sites", "-rules", "rules.yaml", "-db", db, "./main")
+	w.run("analyze", "-sites", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", db, "./main")
 
-	want := w.run("resolve", "-rules", "rules.yaml", "-bookmarks", bm, "./main")
+	want := w.run("resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", bm, "./main")
 	got := w.run("resolve", "-bookmarks", bm, "-db", db)
 	want, got = fixClocks(want), fixClocks(got)
 	if !bytes.Equal(want, got) {

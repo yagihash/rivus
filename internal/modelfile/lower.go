@@ -14,8 +14,8 @@ import (
 
 // RuleSet is one layered file as the rule set that the analysis reads: model.Merge and what follows it take
 // it as they take a rule file. Of a rule file it has only the sinks of the functions that rules name and no row is about
-// (namedSinks). Of a model file it has the rows whose base row is in the file, with what the extend rows of any file add
-// to them, so the files that are chosen can be turned one at a time.
+// (namedSinks). Of a model file it has what the file's own rows in use say, with what the extend rows of any file add to
+// them (shareOf), so the files that are chosen can be turned one at a time.
 //
 // Where values come from, how they move, what checks them, which bodies are read, what the file was compared with, its
 // facts (lower_facts.go) and the uses that a rule of the layered files is about (lower_sinks.go; UnruledUses has the
@@ -39,8 +39,14 @@ func (l *Layered) RuleSet(file FileID) (*model.RuleSet, error) {
 		lw.rs.Name, bundled = m.Name, m.Bundled
 		lw.rs.SelfFirst = m.Language == "rust"
 		for _, row := range l.Rows {
-			if row.Language == m.Language && row.Parts[0].File == file {
-				lw.row(row)
+			if row.Language != m.Language {
+				continue
+			}
+			if s, ok := shareOf(row, file); ok {
+				if s.shared {
+					lw.judge(row)
+				}
+				lw.row(s)
 			}
 		}
 		if m.ReadImpls {
@@ -80,7 +86,11 @@ type lowering struct {
 
 // no records a key that the rule set cannot say, once.
 func (lw *lowering) no(at Ref, key, why string) {
-	e := Error{CodeNoCurrentForm, at.File.Name, at.Line, key + ": " + why, "take it out: the analysis cannot express it yet"}
+	lw.refuse(Error{CodeNoCurrentForm, at.File.Name, at.Line, key + ": " + why, "take it out: the analysis cannot express it yet"})
+}
+
+// refuse records an error once.
+func (lw *lowering) refuse(e Error) {
 	if !slices.ContainsFunc(lw.errs, func(have *Error) bool { return *have == e }) {
 		lw.errs = append(lw.errs, &e)
 	}
@@ -159,7 +169,22 @@ func gather[T any](parts []RowPart, of func(Effects) []T) []said[T] {
 	return out
 }
 
-func (lw *lowering) row(row *Row) {
+// judge refuses what the parts of a row cannot say together. The analysis takes the sinks of a call, and the moves and
+// checks of a function, whatever files they come from, so a row that several files have is judged whole; its rules are
+// made of the shares.
+func (lw *lowering) judge(row *Row) {
+	whole := &lowering{l: lw.l, m: lw.m}
+	whole.row(share{Row: *row, named: true})
+	for _, e := range whole.errs {
+		lw.refuse(*e)
+	}
+}
+
+func (lw *lowering) row(s share) {
+	row := &s.Row
+	if lw.l.options.NoBundledSourcesSinks {
+		row.Parts = withoutBundled(row.Parts)
+	}
 	var none *RowPart
 	for i, p := range row.Parts {
 		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "ValueFromNone", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
@@ -186,17 +211,83 @@ func (lw *lowering) row(row *Row) {
 		lw.markerSources(row)
 		return
 	}
-	lw.sinks(row)
 	if row.Kind == RowType {
+		lw.sinks(row, s.named)
 		lw.typeSources(row)
 		return
 	}
+	defer lw.matchImplementations(row)()
+	lw.sinks(row, s.named)
 	lw.sources(row)
 	lw.callbacks(row)
 	lw.moves(row, none)
 	lw.rowKeys(row)
 	lw.storedData(row)
 	lw.numericMoves(row)
+}
+
+// matchImplementations is called before a function row is lowered, and what it returns after: every rule that the row
+// made then stands for the implementations too (model.Rules.Expand), if the row says `match: implementations`. The
+// analysis does not copy a callback source or a row of calls to them, so a row that has one is refused.
+func (lw *lowering) matchImplementations(row *Row) func() {
+	if !slices.ContainsFunc(row.Parts, func(p RowPart) bool { return p.Implementations }) {
+		return func() {}
+	}
+	for _, p := range row.Parts {
+		for _, k := range []struct {
+			key  string
+			said bool
+		}{{"callbacks", len(p.Callbacks) > 0}, {"calls", len(p.Calls) > 0}} {
+			if k.said {
+				lw.no(p.Ref, k.key, "it does not reach the implementations of a row with `match: "+model.MatchImplementations+"`")
+			}
+		}
+	}
+	rs := &lw.rs
+	sources, sinks, sanitizers, propagators := len(rs.Sources), len(rs.Sinks), len(rs.Sanitizers), len(rs.Propagators)
+	return func() {
+		for i := sources; i < len(rs.Sources); i++ {
+			if rs.Sources[i].Kind != model.KindCallbackParam { // refused above
+				rs.Sources[i].Match = model.MatchImplementations
+				rs.Sources[i].BySpecificity = true // a row of an implementation itself wins (model.Source.Overridden)
+			}
+		}
+		for i := sinks; i < len(rs.Sinks); i++ {
+			rs.Sinks[i].Match = model.MatchImplementations
+		}
+		for i := sanitizers; i < len(rs.Sanitizers); i++ {
+			// the row asks for it, which is what the analysis wants to be told of a check that may hide more
+			rs.Sanitizers[i].Match, rs.Sanitizers[i].AllowSanitizerExpansion = model.MatchImplementations, true
+		}
+		for i := propagators; i < len(rs.Propagators); i++ {
+			rs.Propagators[i].Match = model.MatchImplementations
+		}
+	}
+}
+
+// withoutBundled takes out of the bundled parts, before they are put together with the user's, what a flag that leaves
+// out the bundled sources and sinks would otherwise take of the user's with them. The sources go: a rule that had both
+// would be the user's, and would stay as a whole. Of the uses only those that a user's part says too go, so that gather,
+// which takes each item once, takes the user's. The other uses are left out where the rules are known (sinksOf).
+func withoutBundled(parts []RowPart) []RowPart {
+	users := map[string]bool{}
+	for _, p := range parts {
+		if !p.File.Bundled {
+			for _, u := range p.UsedAs {
+				users[canonical(u)] = true
+			}
+		}
+	}
+	out := slices.Clone(parts)
+	for i, p := range out {
+		if p.File.Bundled {
+			of := byKind(p.Effects)
+			out[i].Effects = of[moveFacts]
+			out[i].UsedAs = slices.DeleteFunc(slices.Clone(of[sinkFacts].UsedAs), func(u Use) bool { return users[canonical(u)] })
+			out[i].ValueFromNone = of[sourceFacts].ValueFromNone
+		}
+	}
+	return out
 }
 
 // typeKeys refuses what a type row cannot say. Only an `extend` brings it: one written for a function of the same name
@@ -452,7 +543,7 @@ func (lw *lowering) callbacks(row *Row) {
 
 // paramSources makes the rules of the parameters that a function receives, as its items with `as: parameter` name them:
 // arguments (args) and the receiver (recv, nil where it is not named). They are BySpecificity, so that they win over the
-// broad rules (model.NamedParam), and `value_from: none` is a rule without labels, which names every parameter.
+// broad rules (model.Source.Overridden), and `value_from: none` is a rule without labels, which names every parameter.
 func (lw *lowering) paramSources(row *Row, args map[int]*labelled, recv *labelled) {
 	param := func(p RowPart, labels []string) model.Source {
 		return model.Source{Provenance: lw.origin(p), Kind: model.KindParam, Symbol: row.Name, Labels: labels,

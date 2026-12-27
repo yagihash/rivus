@@ -8,7 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/taint"
 )
@@ -27,12 +28,20 @@ var zooDeepParts = map[string]string{
 // field_unresolved (a name the program does not have).
 func TestZooFieldSinkRowsAreHit(t *testing.T) {
 	dir := zooRoot(t)
-	f, err := os.Open(filepath.Join(dir, "rules.yaml"))
+	var files []modelfile.File
+	for _, name := range []string{"rules.yaml", "rules.rules.yaml"} {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, modelfile.File{Name: name, Data: data})
+	}
+	layered, err := builtin.Layer(files, modelfile.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
-	rs, err := model.Parse(f, "zoo rules")
+	// the rows of the zoo's model alone, without the built-in ones
+	rs, err := layered.UserRuleSet("rules.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +54,7 @@ func TestZooFieldSinkRowsAreHit(t *testing.T) {
 	if len(rows) == 0 {
 		t.Fatal("the rules of the zoo have no sink with parts")
 	}
-	cmd := exec.Command(binary, "analyze", "-sites", "-rules", "rules.yaml", "./cells/...")
+	cmd := exec.Command(binary, "analyze", "-sites", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cells/...")
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	err = notFailed(err) // exit code 4: the zoo has cells that stop by the pass limit on purpose (F/state/global-chain); TestZoo* hold that the others converge

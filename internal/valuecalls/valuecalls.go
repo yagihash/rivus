@@ -39,7 +39,7 @@ const most = ir.ValueEnumerateMost
 // takes more calls up than this depth. Raised far enough to resolve it, the rows that differ only in the key or the
 // path of a context's slots can no longer be told apart from the ones that should be found, so a control row becomes a
 // false positive with a caveat. Finding the shape needs a way to tell paths and keys apart; until then the depth stays.
-const maxDepth = 3
+const maxDepth = ir.ValueCallerDepth
 
 // FormCacheBytes is the most that the forms of the functions read lately may take in memory (an estimate: FormBytesPerInstr
 // for each instruction). A form that was let go is made again when the walk comes back to the function.

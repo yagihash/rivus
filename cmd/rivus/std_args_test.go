@@ -14,7 +14,7 @@ import (
 func TestStdArgsCarryOnlyWhatGoesIntoTheResult(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(testutil.Testdata(), "..", "go-std-args")
-	out := runIn(t, binary, dir, nil, "analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "rules.yaml", "-detail", "summary", ".")
+	out := runIn(t, binary, dir, nil, "analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-detail", "summary", ".")
 	var res struct {
 		Findings []struct {
 			Sink struct {

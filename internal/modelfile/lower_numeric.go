@@ -6,7 +6,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// numericMoves are the numeric_flows of the propagator of a function: the analysis has no rule for them alone, so the
+// numericMoves are the NumericFlows of the propagator of a function: the analysis has no rule for them alone, so the
 // row needs `moves: none`, a move that no check covers, or `calls`. It reads the propagator that moves made. A numeric flow has no
 // check on it either, so a numeric move to a place that a check reaches is refused.
 func (lw *lowering) numericMoves(row *Row) {

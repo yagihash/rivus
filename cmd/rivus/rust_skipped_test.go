@@ -71,7 +71,7 @@ func TestRustSkipsTheFunctionsItCannotRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules := filepath.Join(root, "rules.yaml")
-	an := exec.Command(binary, "analyze", "-ir", irFile, "-rules", rules, "-no-project-rules")
+	an := exec.Command(binary, "analyze", "-ir", irFile, "-rules", rules, "-rules", rulesOf(rules), "-no-project-rules")
 	var anErr bytes.Buffer
 	an.Stderr = &anErr
 	out, err := an.Output()

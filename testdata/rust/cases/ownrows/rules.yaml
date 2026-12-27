@@ -1,12 +1,13 @@
 # Rules of the ownrows fixture: the parameter of a function of the project is a source.
-ruleset: rivus/rust-ownrows@1
-
-sources:
-  - symbol: ownrows::take
-    kind: param
-    params: [0]
-    labels: [user_input]
-
-sinks:
-  - symbol: ownrows::sink
-    category: test
+model: migrated/testdata/rust/cases/ownrows/rules
+language: rust
+labels:
+  used_as:
+    - {name: migrated/sink.test, means: a sink of test}
+entries:
+  - function: ownrows::take
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: ownrows::sink
+    used_as:
+      - {at: args, label: migrated/sink.test}

@@ -24,7 +24,7 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/irspill"
 	"github.com/yagihash/rivus/internal/model"
-	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/sigcheck"
@@ -65,8 +65,6 @@ type common struct {
 	// ownPackagesOnly leaves the dependencies out, and readDep names the ones that are read all the same (readdep.go).
 	ownPackagesOnly bool
 	readDep         multiFlag
-	// deterministic leaves out the rules decided by an LLM.
-	deterministic bool
 	// allowDepsUnder: directories outside the project whose packages may be read (Dart: as dependencies; Go and Rust:
 	// with -own-packages-only).
 	allowDepsUnder multiFlag
@@ -98,7 +96,12 @@ type common struct {
 	packSummary *packs.Summary
 	// bundles are the rule sets of the reading under way (rulebundles.go).
 	bundles *ruleBundles
-	// declIgnored is how many declarations readDeclared left out (rebuildRules sets it).
+	// userFiles are the rule files of -rules and of the project, as buildRules read them.
+	userFiles []userFile
+	// stdCalls is what the Go extractor takes the standard library to call, where the user's files change it (nil: the
+	// shipped table; buildRules sets it).
+	stdCalls *goir.StdTable
+	// declIgnored is how many declarations readDeclared left out (buildFrom sets it).
 	declIgnored int
 	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
 	extractor *accept.Extractor
@@ -124,7 +127,7 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.Var(&c.rules, "rules", "additional rule file (repeatable)")
 	fs.Var(&c.rulesExclude, "rules-exclude", "`builtin:NAME`: do not load this pack, which otherwise comes in when the program read uses its library (repeatable)")
 	fs.BoolVar(&c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules or the automatic packs (a pack named with -rules builtin:NAME is still loaded)")
-	fs.BoolVar(&c.noBuiltinSS, "no-builtin-sources-sinks", false, "do not load the built-in sources and sinks, only yours are checked; the other built-in sections are still read")
+	fs.BoolVar(&c.noBuiltinSS, "no-builtin-sources-sinks", false, "do not load the built-in sources and sinks, only yours are checked; the rest of the built-in models is still read")
 	fs.BoolVar(&c.noProject, "no-project-rules", false, "do not load the rules found in <dir>/.rivus/rules/*.yaml")
 	fs.BoolVar(&c.tests, "tests", false, "also read what the build does not ship: tests (Go: _test.go; Dart: test/ and dev dependencies; Rust: tests, examples, benches, dev-dependencies)")
 	fs.BoolVar(&c.noDeps, "no-deps", false, "do not read the source of the dependencies (read by default): lighter, but every call into one is a guess")
@@ -132,22 +135,21 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.Var(&c.readDep, "read-dep", "`PACKAGE` (with -own-packages-only): read this dependency too: a Go import path or PATH/..., package:name, or a Rust crate (repeatable)")
 	fs.Var(&c.allowDepsUnder, "allow-deps-under", "`dir`: a directory outside the project whose packages may be read; Go and Rust: only with -own-packages-only (repeatable)")
 	fs.Var(&c.depDirs, "dep-dir", "`dir` (Go; relative to -C, or absolute): its packages are dependencies, so their sources and sinks are not listed (repeatable)")
-	fs.BoolVar(&c.deterministic, "deterministic-only", false, "ignore the rules decided by an LLM (origin: llm)")
 	fs.Var(&c.bodyReplaced, "body-replaced", "`PACKAGE`: do not read this dependency's bodies, the models stand for them: a Go import path or PATH/..., package:name, a crate (repeatable)")
 	fs.IntVar(&c.depLimit, "dep-depth", 0, "Go: do not read bodies of dependencies `N` or more imports from the project; the models stand for them (0, the default: read all)")
 	fs.BoolVar(&c.dropAfterRead, "drop-after-read", false, "read the declared-away packages anyway and drop their functions afterwards, to compare the results (development)")
-	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the bodies that rule files and -body-replaced declare away, to compare with the result that leaves them out")
-	usual(fs, "C", "rules", "rules-exclude", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "own-packages-only", "read-dep", "allow-deps-under", "dep-dir", "deterministic-only", "body-replaced", "dep-depth", "read-declared-bodies")
+	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the bodies that model files and -body-replaced declare away, to compare with the result that leaves them out")
+	usual(fs, "C", "rules", "rules-exclude", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "own-packages-only", "read-dep", "allow-deps-under", "dep-dir", "body-replaced", "dep-depth", "read-declared-bodies")
 	diagnostic(fs, "drop-after-read")
 	stop := "stops a function that is on by default"
-	for _, n := range []string{"no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "no-deps", "deterministic-only"} {
+	for _, n := range []string{"no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "no-deps"} {
 		describe(fs, n, flagInfo{Not: stop})
 	}
 	for _, n := range []string{"own-packages-only", "read-dep"} {
 		describe(fs, n, flagInfo{Not: "the range of the analysis: which dependencies are read"})
 	}
 	describe(fs, "tests", flagInfo{Not: "the range of the analysis"})
-	describe(fs, "body-replaced", flagInfo{Not: "a way to try: the declaration is decided by package in the rule files"})
+	describe(fs, "body-replaced", flagInfo{Not: "a way to try: the declaration is decided by package in the model files"})
 	describe(fs, "dep-depth", flagInfo{Not: "the range of the analysis: how deep into the dependencies the bodies are read"})
 	describe(fs, "read-declared-bodies", flagInfo{Not: "a way to try: reads what the declaration leaves out, to compare"})
 	kind(fs, "dir", "C", "allow-deps-under", "dep-dir")
@@ -195,7 +197,7 @@ func (c *common) packRequest(all []*packs.Pack) packs.Request {
 	include := c.packRefs()
 	if c.allPacks && !c.noBuiltin {
 		for _, p := range all {
-			include = append(include, packs.Prefix+p.Pack.Ref())
+			include = append(include, packs.Prefix+p.Ref())
 		}
 	}
 	return packs.Request{Auto: !c.noBuiltin, Include: include, Exclude: c.rulesExclude}
@@ -244,7 +246,12 @@ func (c *common) projectRuleFiles() ([]string, error) {
 // every pack for allPacks). A command that reads code calls loadRulesBeforeRead, and the packs come after the code is read
 // (finishRules).
 func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
-	return c.buildRules(true, extra)
+	rules, err := c.buildRules(true, extra)
+	if err == nil {
+		noteRemovals(os.Stderr, rules)
+		noteUnreceivedLabels(os.Stderr, rules)
+	}
+	return rules, err
 }
 
 // loadRulesBeforeRead loads the rules without any pack: which of them a run needs is decided by what the program uses, and the
@@ -259,26 +266,8 @@ func (c *common) loadRulesBeforeRead(extra ...*model.RuleSet) (*model.Rules, err
 }
 
 func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rules, error) {
-	bundles := &ruleBundles{warned: map[string]bool{}}
-	if !c.noBuiltin {
-		b, err := builtin.Load()
-		if err != nil {
-			return nil, err
-		}
-		if c.noBuiltinSS {
-			for i, rs := range b {
-				b[i] = rs.WithoutSourcesSinks()
-			}
-			fmt.Fprintln(os.Stderr, "rivus: the sources and the sinks of the built-in rules are not loaded (-no-builtin-sources-sinks); the other sections are")
-		}
-		bundles.add(model.FromBuiltin, b...)
-	}
-	if withPacks {
-		packSets, err := c.loadPacks(nil, nil)
-		if err != nil {
-			return nil, err
-		}
-		bundles.add(model.FromPack, packSets...)
+	if !c.noBuiltin && c.noBuiltinSS {
+		fmt.Fprintln(os.Stderr, "rivus: the sources and the sinks of the built-in rules are not loaded (-no-builtin-sources-sinks); the other sections are")
 	}
 	// The rules of the project: the sources, sinks and sanitizers of its own
 	// code, and the models of the libraries it uses that the built-in ones do
@@ -296,6 +285,7 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		}
 		paths = append(found, paths...)
 	}
+	var users []userFile
 	for _, path := range paths {
 		// A rule file that the analysed directory brings is not read through a link: it would be the file
 		// of another place (its content shows in the message of an error, and is read as rules).
@@ -321,29 +311,72 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		} else if f, err = os.Open(path); err != nil {
 			return nil, err
 		}
-		rs, err := model.Parse(f, path)
+		data, err := io.ReadAll(f)
 		f.Close()
 		if err != nil {
 			if project[path] {
-				// Not the message of the decoder: it quotes keys and values of the file.
+				// Not the message of the reader: it can quote the content of the file.
 				err = projectRuleError(path, err)
 			}
 			return nil, err
 		}
-		rs.Project = project[path]
-		from := model.FromUser
-		if rs.Project {
-			from = model.FromProject
+		// said as it is for a file of the project too: it quotes nothing of the file
+		if old := modelfile.OldFormat(path, data); old != nil {
+			return nil, old
 		}
-		bundles.add(from, rs)
+		users = append(users, userFile{path: path, data: data, project: project[path]})
 	}
-	bundles.all = append(bundles.all, extra...) // made by their callers, From included
+	c.userFiles = users
+	excluded, err := excludedPacks(c.rulesExclude)
+	if err != nil {
+		return nil, err
+	}
+	l := layerer{noBuiltin: c.noBuiltin, noBuiltinSS: c.noBuiltinSS, excluded: excluded}
+	// the packs that the flags name, which the user's files are layered with from the start
+	var named []string
+	if len(users) > 0 {
+		sel, err := c.selectPacks(nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		for _, rs := range sel.Sets {
+			named = append(named, rs.Pack.Ref())
+		}
+	}
+	layered, err := l.layerUser(users, named)
+	if err != nil {
+		return nil, err
+	}
+	c.stdCalls = nil
+	if layered != nil {
+		if c.stdCalls, err = stdTable(users, named); err != nil {
+			return nil, err
+		}
+	}
+	var packSets []*model.RuleSet
+	if withPacks {
+		if packSets, err = c.loadPacks(nil, nil); err != nil {
+			return nil, err
+		}
+		if layered != nil {
+			// these are the packs that the flags name, each of which was layered
+			packSets = layered.packSets(named)
+		}
+	}
+	tail := slices.Clone(extra) // made by their callers, From included
 	flagSet, err := c.bodyReplacedSet()
 	if err != nil {
 		return nil, err
 	}
 	if flagSet != nil {
-		bundles.all = append(bundles.all, flagSet)
+		tail = append(tail, flagSet)
+	}
+	bundles, err := l.bundle(layered, packSets, users, tail)
+	if err != nil {
+		return nil, err
+	}
+	if layered != nil {
+		bundles.keepForLater(l, users, len(tail))
 	}
 	c.bundles = bundles
 	rules := &model.Rules{}
@@ -498,17 +531,6 @@ func readIR(path string, stop *memoryStop) (*loaded, error) {
 	return &loaded{ir: prog, texts: ir.NewStreamTexts(prog)}, nil
 }
 
-// canonicalizeRules renames what the rules name to the names that the program uses (the aliases the extractor wrote: a Rust crate
-// names an item by the path it shows, `pub use` and all, and the extractor by where it is defined). Without aliases nothing changes.
-func canonicalizeRules(rules *model.Rules, src ir.Source) {
-	if src == nil {
-		return
-	}
-	if p := src.Header(); p != nil && len(p.TypeAliases) > 0 {
-		rules.Canonicalize(p.CanonType())
-	}
-}
-
 // expandSubtypes makes the rules that speak of the subtypes of a class
 // (extends:) from the class hierarchy the extractor wrote, if there is one.
 func expandSubtypes(rules *model.Rules, src ir.Source) {
@@ -615,8 +637,8 @@ func (l *loaded) packages(src ir.Source) []string {
 // extract makes the IR. The analysis needs every function with a body, the
 // dependencies included, and the call graph; the listing of sites needs the
 // functions of the loaded packages only.
-func (l *loaded) extract(withGraph, spill bool) error {
-	opts := goir.Options{All: withGraph, NoCandidates: !withGraph}
+func (l *loaded) extract(withGraph, spill bool, std *goir.StdTable) error {
+	opts := goir.Options{All: withGraph, NoCandidates: !withGraph, Std: std}
 	var b *irspill.Builder
 	if spill {
 		// each function goes to the file when it is converted: the program does not hold it

@@ -56,7 +56,7 @@ type stopRun struct {
 
 func analyzeStop(t *testing.T, dir string, args ...string) stopRun {
 	t.Helper()
-	cmd := exec.Command(binary, append([]string{"analyze", "-workers", "1", "-rules", "rules.yaml"}, append(args, "./...")...)...)
+	cmd := exec.Command(binary, append([]string{"analyze", "-workers", "1", "-rules", "rules.yaml", "-rules", "rules.rules.yaml"}, append(args, "./...")...)...)
 	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	var out, errb bytes.Buffer

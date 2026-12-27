@@ -246,3 +246,22 @@ func TestItemsLeftOutByAFlag(t *testing.T) {
 		})
 	}
 }
+
+// Every key that an old file can start with says the old format, except in a model file, which has some of them too.
+func TestOldFormat(t *testing.T) {
+	old := []string{"# c\nruleset: a\n", "sinks: []\nmodel: a\n", "model: a\nsinks: []\n", "ruleset: [\n"}
+	for _, key := range strings.Fields("ruleset read_impls self_first pack origin sources sinks sanitizers propagators globals runs roles config_reads replaces_bodies " +
+		"body_replaced_packages body_replaced_types verified_versions rejected deferred adopt_rules generator input decisions") {
+		old = append(old, key+": x\n")
+	}
+	for _, s := range old {
+		if OldFormat("f", []byte(s)) == nil {
+			t.Errorf("%q is of the old format", s)
+		}
+	}
+	for _, s := range []string{"", "# c\n", "- a\n", "read_impls: {}\nmodel: a\n", "rules: []\n", "language: go\nmodel: a\n", "sink: []\n", "model: [\n"} {
+		if OldFormat("f", []byte(s)) != nil {
+			t.Errorf("%q is not of the old format", s)
+		}
+	}
+}

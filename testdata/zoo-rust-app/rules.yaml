@@ -1,12 +1,11 @@
-# Rules of the app of the Rust zoo: the functions of the crate zoo-mark, as in the cells (bench/zoo-rust/rules.yaml). The built-in
+# Rules of the app of the Rust zoo: the functions of the crate zoo-mark, as in the cells (testdata/zoo-rust/rules.yaml). The built-in
 # rules are in force as always.
-ruleset: rivus/bench-zoo-rust-app@1
-
-sources:
-  - symbol: zoo_mark::src
-    labels: [user_input]
-
-sinks:
-  - symbol: zoo_mark::sink_cmd
-    args: [0]
-    category: command_injection
+model: migrated/testdata/zoo-rust-app/rules
+language: rust
+entries:
+  - function: zoo_mark::src
+    value_from:
+      - {at: result, label: http.request}
+  - function: zoo_mark::sink_cmd
+    used_as:
+      - {at: arg0, label: process.arguments}

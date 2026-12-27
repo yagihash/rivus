@@ -39,7 +39,7 @@ func TestRulesThatNameTheReexportMeetTheDefinition(t *testing.T) {
 			}
 			ir := filepath.Join(t.TempDir(), "p.jsonl")
 			write(t, ir, text)
-			out, err := exec.Command(binary, "analyze", "-ir", ir, "-rules", "../../testdata/ir/rust_reexport_rules.yaml").Output()
+			out, err := exec.Command(binary, "analyze", "-ir", ir, "-rules", "../../testdata/ir/rust_reexport_rules.yaml", "-rules", "../../testdata/ir/rust_reexport_rules.rules.yaml").Output()
 			if err != nil {
 				if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 1 {
 					t.Fatalf("analyze: %v", err)

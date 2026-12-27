@@ -92,16 +92,16 @@ run_input() {
 }
 
 start=$(date +%s)
-run_input go go testdata/go -rules rules.yaml ./...
-run_input go-curated go testdata/go-curated -rules rules.yaml ./...
-run_input dart-ir ir testdata/ir/dart_exceptions.jsonl -rules "$root/testdata/ir/dart_exceptions_rules.yaml"
+run_input go go testdata/go -rules rules.yaml -rules rules.rules.yaml ./...
+run_input go-curated go testdata/go-curated -rules rules.yaml -rules rules.rules.yaml ./...
+run_input dart-ir ir testdata/ir/dart_exceptions.jsonl -rules "$root/testdata/ir/dart_exceptions_rules.yaml" -rules "$root/testdata/ir/dart_exceptions_rules.rules.yaml"
 if [ -f "$root/testdata/dart-curated/.dart_tool/package_config.json" ] && command -v "${RIVUS_DART_EXTRACTOR:-rivus-dart}" >/dev/null; then
-  run_input dart-curated dart testdata/dart-curated -rules rules.yaml
+  run_input dart-curated dart testdata/dart-curated -rules rules.yaml -rules rules.rules.yaml
 else
   echo "split-check: skipped dart-curated (no package_config.json or no Dart extractor)"
 fi
 if [ "${RIVUS_SPLIT_CHECK_RUST:-}" = 1 ]; then
-  run_input rust-curated rust testdata/rust-curated -yes -rules rules.yaml
+  run_input rust-curated rust testdata/rust-curated -yes -rules rules.yaml -rules rules.rules.yaml
 else
   echo "split-check: skipped rust-curated (RIVUS_SPLIT_CHECK_RUST=1 runs it)"
 fi

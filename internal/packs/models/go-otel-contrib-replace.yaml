@@ -1,0 +1,499 @@
+# The integration modules of OpenTelemetry Go: otelhttp, otelgin and otelgrpc (go.opentelemetry.io/contrib/instrumentation/...):
+# a replacement pack, the rows that stand for their bodies (`bodies` below), so that they are not read. No source
+# and no sink. Hand written rows (origin: human), checked by reading the published source of v0.73.0 and of the oldest
+# verified versions (otelhttp v0.61.0, otelgrpc v0.60.0, otelgin v0.70.0; the functions that are gone from v0.73.0 are
+# there), and with snippets.
+#
+# How the rows were decided:
+#   - a wrapper gives back what it wraps (handler, transport); the names and the options are pure;
+#   - the labeler keeps its attributes, and the context keeps its values.
+#   - a function given to an option is called (calls); WithFilter and WithGinFilter of otelgin take a list of them: no row says it.
+# A function of the declared packages with no row is guessed (arguments to results, with a note).
+# Get, Head, Post and PostForm of otelhttp (before v0.65) send a request: their sinks are in go-otel-contrib.yaml.
+
+model: rivus/go/otel-contrib-replace
+language: go
+library:
+    modules:
+        - go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+        - go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin
+        - go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc
+bodies:
+    default: replaced_by_rows
+    reason: the rows of go-otel-contrib-replace.yaml stand for the OpenTelemetry integration modules
+checked:
+    - package: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+      versions: '>=0.61.0 <0.74.0'
+      checked_with: v0.73.0
+      how: compared_with_bodies
+      "on": "2026-12-26"
+    - package: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin
+      versions: '>=0.70.0 <0.74.0'
+      checked_with: v0.73.0
+      how: compared_with_bodies
+      "on": "2026-12-26"
+    - package: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc
+      versions: '>=0.60.0 <0.74.0'
+      checked_with: v0.73.0
+      how: compared_with_bodies
+      "on": "2026-12-26"
+entries:
+    # NewHandler and RouteMiddleware: the probe does not find the handler in the result, which is a closure that holds it.
+    # What it cannot confirm of NewHandler, NewMiddleware and NewTransport is the options, which go to a pool of the
+    # metrics and to the transport that is returned
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewHandler
+      moves:
+        - from: arg0
+          to: result
+      rationale: the handler (arg0) in a span; the operation goes to the telemetry backend
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.RouteMiddleware
+      moves:
+        - from: arg0
+          to: result
+      rationale: the handler (arg0), with its route told to the span
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithRouteTag
+      moves:
+        - from: arg1
+          to: result
+      rationale: the handler (arg1), with the route told to the span (before v0.65)
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewMiddleware
+      moves: none
+      rationale: 'a function that wraps a handler: holds the operation and the options only'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewTransport
+      moves:
+        - from: arg0
+          to: result
+      rationale: the transport (arg0) in a span
+    - function: (*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Transport).RoundTrip
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: the response to the request (arg0), and the error of the base transport, which can name its host; as the RoundTrip of net/http (before v0.73)
+    - function: (*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Labeler).Add
+      moves:
+        - from: arg0
+          to: recv
+      rationale: kept in the labeler, which Get gives back
+    - function: (*go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Labeler).Get
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes that were added
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithLabeler
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: ctx (arg0) with the labeler (arg1) in it
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithClientLabeler
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: ctx (arg0) with the labeler (arg1) in it
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.LabelerFromContext
+      moves:
+        - from: arg0
+          to: result0
+      rationale: the labeler that ctx (arg0) holds
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ClientLabelerFromContext
+      moves:
+        - from: arg0
+          to: result0
+      rationale: the labeler that ctx (arg0) holds
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.ContextWithStartTime
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: ctx (arg0) with the time (arg1) in it, which StartTimeFromContext gives back
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.StartTimeFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: the time that ctx (arg0) holds; a time.Time carries the name of its zone, which may come from a parsed text
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Get
+      moves:
+        - from: arg1
+          to: result0
+        - from: arg1
+          to: result1
+      rationale: sends the request; the response is that of the URL and of what is sent, and the error names the URL, as in net/http (before v0.65)
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Head
+      moves:
+        - from: arg1
+          to: result0
+        - from: arg1
+          to: result1
+      rationale: sends the request; the response is that of the URL and of what is sent, and the error names the URL, as in net/http (before v0.65)
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Post
+      moves:
+        - from: arg1
+          to: result0
+        - from: arg3
+          to: result0
+        - from: arg1
+          to: result1
+      rationale: sends the request; the response is that of the URL and of what is sent, and the error names the URL, as in net/http (before v0.65)
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.PostForm
+      moves:
+        - from: arg1
+          to: result0
+        - from: arg2
+          to: result0
+        - from: arg1
+          to: result1
+      rationale: sends the request; the response is that of the URL and of what is sent, and the error names the URL, as in net/http (before v0.65)
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Version
+      moves: none
+      rationale: a fixed text
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Version
+      moves: none
+      rationale: a fixed text
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.SemVersion
+      moves: none
+      rationale: a fixed text, as Version (before v0.67)
+    # The options: the probe finds the argument in the result, a closure that holds it. The program reads nothing back from
+    # an option (its interface has no exported method), and it goes to the handler or the transport, then to the telemetry
+    # backend; so does the number of otelgrpc.WithSpanKind, a flow of numbers
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMessageEvents
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMeterProvider
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPropagators
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpoint
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithRouteTracking
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithServerName
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanOptions
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithTracerProvider
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithFilter
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanNameFormatter
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 2
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMetricAttributesFn
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpointFn
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithClientTrace
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    - function: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithFilter
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinFilter
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMeterProvider
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithPropagators
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanStartOptions
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithTracerProvider
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanNameFormatter
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    - function: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMetricAttributeFn
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    - function: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinMetricAttributeFn
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMessageEvents
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMeterProvider
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributes
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithNonErrorCodes
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPropagators
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpoint
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanAttributes
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanKind
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanOptions
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithTracerProvider
+      moves: none
+      rationale: 'an option of the instrumentation: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithFilter
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithInterceptorFilter
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpointFn
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 2
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributesFn
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: 'an option: the function (arg0) is called by the instrumentation for each request'
+    # The filters: the probe finds the argument in the result, a function that gives a bool and holds it.
+    # All, Any, None and Not of the three filter packages hold functions of the program: a filter that the program calls
+    # itself does not reach them, and no row can say that it does (reading the bodies does)
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.All
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Any
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.None
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Not
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Header
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.HeaderContains
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Hostname
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Method
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Methods
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Path
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.PathPrefix
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Query
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.QueryContains
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.All
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Any
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.None
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Not
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.FullMethodName
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.HealthCheck
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodName
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodPrefix
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServiceName
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServicePrefix
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.All
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.Any
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.None
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.Not
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.FullMethodName
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.HealthCheck
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.MethodName
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.MethodPrefix
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.ServiceName
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.ServicePrefix
+      moves: none
+      rationale: 'a filter: a function that gives a bool'
+    # What the probe cannot confirm of Middleware and of the two handlers of statistics: the options and the service go to
+    # the telemetry backend
+    - function: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.Middleware
+      moves: none
+      rationale: 'a middleware: holds the service and the options only; the handlers of gin are called by gin'
+    # the status code (arg1) has no flow, as c.HTML of gin has none when its body is read. No row can name the field
+    # c.Errors: the flows go to the whole context, as they do when rivus reads c.HTML
+    - function: go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.HTML
+      moves:
+        - from: arg2
+          to: arg0
+        - from: arg3
+          to: arg0
+      rationale: 'renders as c.HTML does: an error of the template, which names it (arg2) or what its data (arg3) holds, is kept in c.Errors; html/template escapes the page'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewServerHandler
+      moves: none
+      rationale: 'a handler of statistics: calls no code of the program but the options'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewClientHandler
+      moves: none
+      rationale: 'a handler of statistics: calls no code of the program but the options'
+    # An interceptor that the program calls itself does not reach the handler or the invoker that it is given, which no row
+    # can say; grpc calls it in the ordinary use
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryClientInterceptor
+      moves: none
+      rationale: 'an interceptor, given to grpc: holds the options only (before v0.67)'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryServerInterceptor
+      moves: none
+      rationale: 'an interceptor, given to grpc: holds the options only (before v0.67)'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamClientInterceptor
+      moves: none
+      rationale: 'an interceptor, given to grpc: holds the options only (before v0.67)'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamServerInterceptor
+      moves: none
+      rationale: 'an interceptor, given to grpc: holds the options only (before v0.67)'
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Inject
+      moves:
+        - from: arg0
+          to: arg1
+      rationale: the baggage of ctx (arg0) is written to the metadata (arg1) (before v0.67)
+    - function: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Extract
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+      rationale: the baggage (result0) and the span context (result1, with its trace state) of the metadata (arg1) (before v0.67)

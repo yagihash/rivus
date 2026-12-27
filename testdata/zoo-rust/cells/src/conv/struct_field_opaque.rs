@@ -1,5 +1,5 @@
 // @cell(F/conv/struct-field-opaque)
-// @shape: a sibling of the dangerous field is tainted, and the structure goes through a function that the analysis has no body and no model of (a function of a dependency), which moves it into the dangerous field (docs/DESIGN-field-sinks.md)
+// @shape: a sibling of the dangerous field is tainted, and the structure goes through a function that the analysis has no body and no model of (a function of a dependency), which moves it into the dangerous field
 use zoo_mark as m;
 
 pub fn register() {

@@ -13,7 +13,7 @@ import (
 // Only `Clone::clone`: it makes a new value out of the receiver. `Deref::deref` and `DerefMut::deref_mut` return a pointer into the
 // receiver, and a write through it (`s.last = ..` on a session that derefs to its stats) is a flow that the model carries and the
 // body does not say yet, so dropping their models loses flows (a silent miss in rivus-bench's eventloop). The other models of traits
-// (a sanitizer, a source, a sink, a `pure`) are kept beside the body (callBody).
+// (a sanitizer, a source, a sink, a `moves: none` row) are kept beside the body (callBody).
 func ownImplStandsForModel(ci *sg.Instr) bool {
 	if !staticImplOfModelledTrait(ci) {
 		return false

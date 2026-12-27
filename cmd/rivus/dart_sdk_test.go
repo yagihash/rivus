@@ -41,7 +41,7 @@ func TestDartExtractorCompiledToOneExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	findings := func(extractor string) json.RawMessage {
-		cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+		cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")
 		cmd.Dir = zoo
 		cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+extractor)
 		var out bytes.Buffer

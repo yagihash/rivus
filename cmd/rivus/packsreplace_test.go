@@ -12,22 +12,24 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-const telePack = `ruleset: rivus/go/tele-replace@1
-pack:
-  name: tele-replace
-  lang: go
-  dependencies: [example.com/tele]
-body_replaced_packages:
-  - package: example.com/tele/...
-    reason: "the rows stand for tele"
-verified_versions:
-  - package: example.com/tele
-    versions: ">=1.0.0 <2.0.0"
-    checked_with: v1.2.0
-    checked: 2026-01-01
-propagators:
-  - symbol: example.com/tele.Tag
-    flows: [{from: arg0, to: result}]
+const telePack = `model: rivus/go/tele-replace
+language: go
+library: {module: example.com/tele}
+bodies:
+  default: replaced_by_rows
+  packages: [example.com/tele/...]
+  reason: the rows stand for tele
+checked: [{package: example.com/tele, versions: ">=1.0.0 <2.0.0", checked_with: v1.2.0, how: compared_with_bodies, "on": "2026-01-01"}]
+entries:
+  - function: "example.com/tele.Tag"
+    moves: [{from: arg0, to: result}]
+`
+
+const teleRulesFile = `rule_set: rivus/default
+rules:
+  - rule: command_injection
+    pairs:
+      - {pair: input, value_from: {any_except: [file.content]}, used_as: [{label: process.program}]}
 `
 
 // shipPacks puts a pack of the test in place of the shipped ones; the test must not be parallel.
@@ -39,7 +41,8 @@ func shipPacks(t *testing.T, of ...string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := fstest.MapFS{}
+	// a rule of the sinks that the rows of a test say
+	files := fstest.MapFS{"rules.yaml": {Data: []byte(teleRulesFile)}}
 	for i, pack := range of {
 		files[strconv.Itoa(i)+".yaml"] = &fstest.MapFile{Data: []byte(pack)}
 	}
@@ -121,7 +124,7 @@ func TestReplacementPack(t *testing.T) {
 	shipPacks(t, telePack)
 	inRange := writeTeleProject(t, "v1.2.0")
 	rows := filepath.Join(t.TempDir(), "reads.yaml")
-	writeTree(t, filepath.Dir(rows), map[string]string{"reads.yaml": "ruleset: t@1\npropagators:\n  - symbol: example.com/tele.Tag\n    flows: [{from: arg0, to: result}]\n    reads_body: true\n"})
+	writeTree(t, filepath.Dir(rows), map[string]string{"reads.yaml": "model: t/reads\nlanguage: go\nbodies:\n  read_anyway: [{function: example.com/tele.Tag}]\nentries:\n  - function: example.com/tele.Tag\n    moves: [{from: arg0, to: result}]\n"})
 	const ref = "go/tele-replace"
 	for _, c := range []struct {
 		name     string
@@ -187,22 +190,17 @@ func TestReplacementPackNotesHeldFunc(t *testing.T) {
 	}
 }
 
-const dartTelePack = `ruleset: rivus/dart/tele-replace@1
-pack:
-  name: tele-replace
-  lang: dart
-  dependencies: [tele]
-body_replaced_packages:
-  - package: package:tele/...
-    reason: "the rows stand for tele"
-verified_versions:
-  - package: tele
-    versions: ">=1.0.0 <2.0.0"
-    checked_with: 1.2.0
-    checked: 2026-01-01
-propagators:
-  - symbol: package:tele/tele.dart::tag
-    flows: [{from: arg0, to: result}]
+const dartTelePack = `model: rivus/dart/tele-replace
+language: dart
+library: {module: tele}
+bodies:
+  default: replaced_by_rows
+  packages: ["package:tele"]
+  reason: the rows stand for tele
+checked: [{package: tele, versions: ">=1.0.0 <2.0.0", checked_with: 1.2.0, how: compared_with_bodies, "on": "2026-01-01"}]
+entries:
+  - function: "package:tele/tele.dart#tag"
+    moves: [{from: arg0, to: result}]
 `
 
 // Dart: the version is that of pubspec.lock, known before the extractor runs. In the range, the package is not read and a
@@ -258,62 +256,86 @@ func TestReplacementPackOfDart(t *testing.T) {
 	}
 }
 
-const teleSinkPack = `ruleset: rivus/go/tele@1
-pack:
-  name: tele
-  lang: go
-  dependencies: [example.com/tele]
-sinks:
-  - category: command_injection
-    symbol: example.com/tele.Tag
-    args: [0]
-propagators:
-  - symbol: example.com/tele.Tag
-    flows: [{from: arg0, to: result}]
+const teleSinkPack = `model: rivus/go/tele
+language: go
+library: {module: example.com/tele}
+entries:
+  - function: example.com/tele.Tag
+    used_as: [{label: process.program, at: arg0}]
+    moves: [{from: arg0, to: result}]
+`
+
+// telePackFile is telePack as a user writes it in a rule file.
+const telePackFile = `model: rivus/go/tele-replace
+language: go
+library: {module: example.com/tele}
+bodies:
+  default: replaced_by_rows
+  packages: [example.com/tele/...]
+  reason: the rows stand for tele
+entries:
+  - function: example.com/tele.Tag
+    moves: [{from: arg0, to: result}]
 `
 
 // A pack with the sources and sinks of a library and the replacement pack of the same library are loaded together.
 func TestReplacementPackWithThePackOfTheLibrary(t *testing.T) {
 	shipPacks(t, telePack, teleSinkPack)
-	rep := analyzeAt(t, writeTeleProject(t, "v1.2.0"))
-	for _, ref := range []string{"go/tele-replace", "go/tele"} {
-		if l, not := packOf(rep, ref); l == nil {
-			t.Errorf("%s is not loaded: %+v", ref, not)
-		}
-	}
-	if len(rep.Summary.BodyReplacedPackages) == 0 || len(rep.Findings) < 2 {
-		t.Errorf("bodies replaced = %+v, findings = %d, want the library's sink and the program's", rep.Summary.BodyReplacedPackages, len(rep.Findings))
+	// with a model file of the user, the rules of the packs are those that the layering reads of the same list
+	mine := filepath.Join(t.TempDir(), "mine.yaml")
+	writeTree(t, filepath.Dir(mine), map[string]string{"mine.yaml": "model: t/mine\nlanguage: go\nentries: []\n"})
+	for name, args := range map[string][]string{"alone": nil, "with a user's file": {"-rules", mine}} {
+		t.Run(name, func(t *testing.T) {
+			rep := analyzeAt(t, writeTeleProject(t, "v1.2.0"), args...)
+			for _, ref := range []string{"go/tele-replace", "go/tele"} {
+				if l, not := packOf(rep, ref); l == nil {
+					t.Errorf("%s is not loaded: %+v", ref, not)
+				}
+			}
+			if len(rep.Summary.BodyReplacedPackages) == 0 || len(rep.Findings) < 2 {
+				t.Errorf("bodies replaced = %+v, findings = %d, want the library's sink and the program's", rep.Summary.BodyReplacedPackages, len(rep.Findings))
+			}
+		})
 	}
 }
 
-// A rule file of the user may have a `pack:` block (an edited copy of a shipped pack): it is still the user's file, and what
-// its declarations leave out is not counted as the shipped pack's.
-func TestUserFileWithPackBlockIsNotThePack(t *testing.T) {
+// A model file of the user may be an edited copy of a shipped pack: it is still the user's file. Its `bodies` setting
+// stands over the pack's, so what it leaves out is named as the file's and is not counted as the shipped pack's.
+func TestUserCopyOfAPackIsNotThePack(t *testing.T) {
 	shipPacks(t, telePack)
-	bodies := func(t *testing.T, dir string, args ...string) int {
+	replaced := func(t *testing.T, dir string, args ...string) (ofPack int, declared map[string]int) {
 		t.Helper()
-		l, _ := packOf(analyzeAt(t, dir, args...), "go/tele-replace")
+		rep := analyzeAt(t, dir, args...)
+		l, _ := packOf(rep, "go/tele-replace")
 		if l == nil {
 			t.Fatal("the pack is not loaded")
 		}
-		return l.BodiesReplaced
+		declared = map[string]int{}
+		for _, p := range rep.Summary.BodyReplacedPackages {
+			declared[filepath.Base(p.DeclaredIn)] += p.Functions + p.FunctionsDeclared
+		}
+		return l.BodiesReplaced, declared
 	}
-	want := bodies(t, writeTeleProject(t, "v1.2.0"))
+	want, _ := replaced(t, writeTeleProject(t, "v1.2.0"))
 	if want == 0 {
 		t.Fatal("the pack left nothing out")
 	}
+	check := func(t *testing.T, ofPack int, declared map[string]int) {
+		t.Helper()
+		if ofPack != 0 || declared["mine.yaml"] != want {
+			t.Errorf("of the pack %d, declared %v, want none of the pack and %d of mine.yaml", ofPack, declared, want)
+		}
+	}
 	t.Run("-rules", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "mine.yaml")
-		writeTree(t, filepath.Dir(file), map[string]string{"mine.yaml": telePack})
-		if got := bodies(t, writeTeleProject(t, "v1.2.0"), "-rules", file); got != want {
-			t.Errorf("bodies_replaced = %d, want %d as without the file", got, want)
-		}
+		writeTree(t, filepath.Dir(file), map[string]string{"mine.yaml": telePackFile})
+		ofPack, declared := replaced(t, writeTeleProject(t, "v1.2.0"), "-rules", file)
+		check(t, ofPack, declared)
 	})
 	t.Run("project rules", func(t *testing.T) {
 		dir := writeTeleProject(t, "v1.2.0")
-		writeTree(t, dir, map[string]string{".rivus/rules/mine.yaml": telePack})
-		if got := bodies(t, dir); got != want {
-			t.Errorf("bodies_replaced = %d, want %d as without the file", got, want)
-		}
+		writeTree(t, dir, map[string]string{".rivus/rules/mine.yaml": telePackFile})
+		ofPack, declared := replaced(t, dir)
+		check(t, ofPack, declared)
 	})
 }

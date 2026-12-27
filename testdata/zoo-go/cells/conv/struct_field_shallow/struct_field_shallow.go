@@ -1,7 +1,7 @@
 // Package struct_field_shallow is a cell of the zoo.
 //
 // @cell(F/conv/struct-field-shallow)
-// @shape: a statement (the SQL is the dangerous field, the bind parameters are not) is given whole to the call that runs it, and the rule of the sink names the field (docs/DESIGN-field-sinks.md)
+// @shape: a statement (the SQL is the dangerous field, the bind parameters are not) is given whole to the call that runs it, and the rule of the sink names the field
 package struct_field_shallow
 
 import "zoo/mark"

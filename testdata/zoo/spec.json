@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "doc": "The marker and the judgement of 'reached' that every language of the zoo shares (docs/DESIGN-zoo.md, section 3.2). A source returns 'Z<tag>' followed, for each class in 'order', by its segment and the danger of the variant that runs. Both variants of a class have the same length and are made of characters of the class's dangerous set, so a sanitizer (which replaces every character of the set by '_') gives the same text for both; the set of a class holds no character of the danger of another class. Variant 0 and variant 1 run in different processes; a sink that gets different text in the two and has not reached is a carry.",
+  "doc": "The marker and the judgement of 'reached' that every language of the zoo shares. A source returns 'Z<tag>' followed, for each class in 'order', by its segment and the danger of the variant that runs. Both variants of a class have the same length and are made of characters of the class's dangerous set, so a sanitizer (which replaces every character of the set by '_') gives the same text for both; the set of a class holds no character of the danger of another class. Variant 0 and variant 1 run in different processes; a sink that gets different text in the two and has not reached is a carry.",
   "prefix": "Z",
   "order": ["Cmd", "SQL", "HTML", "Path"],
   "classes": {

@@ -17,9 +17,9 @@ import (
 // symbol it is. A sanitizer says only that its result is clean, so what a call through it reaches in the
 // code of the project (an implementation of the interface) is read, with its result dropped.
 // A row that is added without being read fails here, and so does one that was taken out and is still
-// listed. The content of the rows is read too: the third column is a hash of what the rows say (drops, adds, neutralises,
-// flows, match, max_implementations, allow_sanitizer_expansion; not the provenance), so a change of `match:` or of
-// `allow_sanitizer_expansion` fails here until the new content is read and the hash is written (the failure prints
+// listed. The content of the rows is read too: the third column is a hash of what the rows say (Drops, Adds, Neutralises,
+// Flows, Match, MaxImplementations, AllowSanitizerExpansion; not the provenance), so a change of `match:` or of
+// AllowSanitizerExpansion fails here until the new content is read and the hash is written (the failure prints
 // it). A row on a method of an interface or a trait is the case that the rule is for: it is counted.
 func TestSanitizersAreReviewed(t *testing.T) {
 	sets, err := builtin.Load()

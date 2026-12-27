@@ -1,0 +1,350 @@
+# More of the Dart SDK, found by "rivus models coverage" on real packages:
+# sinks of text (what is written is in the sink), typed data, dates, math.
+
+model: rivus/dart/misc
+language: dart
+entries:
+    - function: dart:core#StringSink.write
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:core#StringSink.writeln
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:core#StringSink.writeAll
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:core#StringSink.writeCharCode
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#IOSink.write
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#IOSink.writeln
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#IOSink.writeAll
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#IOSink.add
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#IOSink.addStream
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#_StdSink.write
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#_StdSink.writeln
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#_StdSink.writeAll
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:async#EventSink.add
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:async#EventSink.addError
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:convert#ChunkedConversionSink.add
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:typed_data#Uint8List.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:typed_data#Uint8List.view
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:typed_data#Uint8List.sublistView
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:typed_data#Uint32List.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:typed_data#Uint32List.fromList
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:typed_data#Uint16List.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:typed_data#Int32List.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:typed_data#ByteData.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:typed_data#ByteData.view
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:typed_data#ByteData.sublistView
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:typed_data#ByteBuffer.asUint8List
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:typed_data#TypedData.buffer
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:collection#HashMap.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:collection#HashSet.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:collection#LinkedHashMap.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:collection#LinkedHashSet.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:collection#Queue.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:convert#ChunkedConversionSink.withCallback
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:async#StreamIterator.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:math#min
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:math#max
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.scheme
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.port
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#HttpClientResponse.headers
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#HttpClientResponse.transform
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#HttpClientResponse.listen
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#HttpClientResponse.cast
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#HttpRequest.response
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:convert#Encoding.decodeStream
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#num.toStringAsFixed
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#int.toRadixString
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#int.abs
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#num.abs
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#num.toInt
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#int.toString
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#double.toString
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#bool.hashCode
+      moves: none
+    - function: dart:core#String.hashCode
+      moves: none
+    - function: dart:core#int.hashCode
+      moves: none
+    - function: dart:core#DateTime.new
+      moves: none
+    - function: dart:core#DateTime.utc
+      moves: none
+    - function: dart:core#DateTime.add
+      moves: none
+    - function: dart:core#DateTime.subtract
+      moves: none
+    - function: dart:core#DateTime.year
+      moves: none
+    - function: dart:core#DateTime.month
+      moves: none
+    - function: dart:core#DateTime.day
+      moves: none
+    - function: dart:core#DateTime.hour
+      moves: none
+    - function: dart:core#DateTime.minute
+      moves: none
+    - function: dart:core#DateTime.second
+      moves: none
+    - function: dart:core#DateTime.microsecond
+      moves: none
+    - function: dart:core#DateTime.millisecond
+      moves: none
+    - function: dart:core#DateTime.parse
+      moves: none
+    - function: dart:core#DateTime.fromMillisecondsSinceEpoch
+      moves: none
+    - function: dart:core#Stopwatch.new
+      moves: none
+    - function: dart:core#num.isNaN
+      moves: none
+    - function: dart:core#num.isFinite
+      moves: none
+    - function: dart:core#Iterable.contains
+      moves: none
+    - function: dart:async#Stream.empty
+      moves: none
+    - function: dart:async#Zone.current
+      moves: none
+    - function: dart:async#runZonedGuarded
+      moves: none
+    - function: dart:async#scheduleMicrotask
+      moves: none
+    - function: dart:io#stderr
+      moves: none
+    - function: dart:io#stdout
+      moves: none
+    - function: dart:io#HttpClientResponse.statusCode
+      moves: none
+    - function: dart:io#HttpClient.new
+      moves: none
+    - function: dart:io#HttpServer.address
+      moves: none
+    - function: dart:io#IOSink.close
+      moves: none
+    - function: dart:io#IOSink.flush
+      moves: none
+    - function: dart:core#ConcurrentModificationError.new
+      moves: none
+    - function: dart:core#RangeError.checkValidIndex
+      moves: none

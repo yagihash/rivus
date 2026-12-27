@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// The fixed cases of the pack of echo (internal/packs/files/go-echo.yaml). The library is a stub module that a replace points
+// The fixed cases of the pack of echo (internal/packs/models/go-echo.yaml). The library is a stub module that a replace points
 // to, so nothing is fetched; the names and signatures are those of echo v4.16.6 (echo.go, context.go, context_fs.go), and as
 // there Context is an interface whose implementation reads the request, the registered path and the names of the parameters.
 
@@ -98,10 +98,11 @@ func (c *context) Redirect(code int, url string) error               { return ni
 const echoImport = "github.com/labstack/echo/v4"
 
 // echoSourceOnly is the source row of the pack alone: with the pack taken off, it shows what the pure rows cut.
-const echoSourceOnly = `sources:
-  - kind: param_type
-    type: "github.com/labstack/echo/v4.Context"
-    labels: [user_input]
+const echoSourceOnly = `model: test/echo-source
+language: go
+entries:
+  - type: "github.com/labstack/echo/v4.Context"
+    value_from: [{label: http.request, as: parameter}]
 `
 
 // echoFiles is the stub, a library that calls echo (fw) and the program main.go.

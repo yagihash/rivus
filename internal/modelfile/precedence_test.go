@@ -3,6 +3,7 @@ package modelfile
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"reflect"
@@ -10,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/model"
 )
 
 // The rows of testdata/precedence.md that cannot be checked yet, by their Test column, and the stage that will.
@@ -43,7 +46,17 @@ const (
 	bodiesByOwn = userHead + "library: {module: a}\nbodies: {default: replaced_by_rows}\nentries: []\n"
 )
 
-const typeF = "- type: a.F\n  value_from: [{label: http.request, as: parameter}]\n"
+const (
+	typeF  = "- type: a.F\n  value_from: [{label: http.request, as: parameter}]\n"
+	fieldF = "- field: a.F\n  value_from: [{label: http.request}]\n"
+	extSrc = userHead + "entries:\n- extend: a.F\n  add: {value_from: [{label: file.content, at: result0}]}\n"
+
+	movesM   = "- function: (*a.T).M\n  moves: [{from: arg0, to: result0}]\n"
+	ownM     = userHead + "entries:\n" + movesM
+	extendM  = userHead + "entries:\n- extend: (*a.T).M\n  add: {moves: [{from: arg1, to: result0}]}\n"
+	readsM   = head + "bodies: {read_anyway: [{function: (*a.T).M}]}\nentries:\n" + movesM
+	readsOfT = head + "bodies: {read_anyway: [{type: a.T}]}\nentries:\n" + movesM
+)
 
 var funcF = ChangeTarget{"go", "a.F"}
 
@@ -122,6 +135,34 @@ var precedenceCases = map[string]precedenceCase{
 			"n.yaml", userHead + "labels: {used_as: [{name: a/x.y, means: x}]}\nentries: []\n",
 		},
 	},
+	"cancel-function-field": {files: codeCase{"bundled.yaml", bundledRow + fieldF, "m.yaml", cancelF}, on: funcF},
+	"cancel-type-field":     {files: codeCase{"bundled.yaml", head + "entries:\n" + typeF + fieldF, "m.yaml", cancelF}, on: funcF},
+	"extend-function-field": {files: codeCase{"bundled.yaml", bundledRow + fieldF, "m.yaml", extSrc}, on: funcF},
+	"extend-type-field":     {files: codeCase{"bundled.yaml", head + "entries:\n" + typeF + fieldF, "m.yaml", extSrc}, on: funcF},
+	"read-anyway-own-row":   {files: codeCase{"bundled.yaml", readsM, "m.yaml", ownM}, also: codeCase{"bundled.yaml", readsOfT, "m.yaml", ownM}},
+	"read-anyway-extend":    {files: codeCase{"bundled.yaml", readsM, "m.yaml", extendM}, also: codeCase{"bundled.yaml", readsOfT, "m.yaml", extendM}},
+	"param-specific-type-across": {files: codeCase{
+		"bundled.yaml", paramRows("a/b", "- type: a.T\n  value_from: "+asParameter),
+		"m.yaml", paramRows("c/d", "- function: a.F\n  value_from: "+atArg0),
+	}},
+	"param-none-across": {files: codeCase{
+		"bundled.yaml", paramRows("a/b", "- type: a.T\n  value_from: "+asParameter),
+		"m.yaml", paramRows("c/d", "- function: a.F\n  value_from: none"),
+	}},
+	"param-kept-across": {files: codeCase{
+		"bundled.yaml", paramRows("a/b", "- type: a.T\n  value_from: "+asParameter),
+		"m.yaml", paramRows("c/d", "- function: a.F\n  moves: none"),
+	}},
+	"extend-same-use": {
+		files: codeCase{"bundled-rules.yaml", oneRule(everySource, sqlUse, ""), "bundled.yaml", bundledRow,
+			"m.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: sql.statement, at: arg0}]}\n"},
+		opts: Options{NoBundledSourcesSinks: true},
+	},
+	"extend-same-source": {
+		files: codeCase{"bundled.yaml", sourceF,
+			"m.yaml", userHead + "entries:\n- extend: a.F\n  add: {value_from: [{label: http.request, at: result0}]}\n"},
+		opts: Options{NoBundledSourcesSinks: true},
+	},
 }
 
 type precedenceRow struct{ id, outcome, test string }
@@ -143,8 +184,8 @@ func precedenceTable(t *testing.T) []precedenceRow {
 
 func TestPrecedence(t *testing.T) {
 	rows := precedenceTable(t)
-	if len(rows) != 39 {
-		t.Errorf("the table has %d rows, want 39", len(rows))
+	if len(rows) != 50 {
+		t.Errorf("the table has %d rows, want 50", len(rows))
 	}
 	seen := map[string]bool{}
 	for i, r := range rows {
@@ -255,6 +296,40 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 	case "no parameter of the function is a source":
 		param(nil)
 		return
+	case "the type row stays; no warning":
+		param([]string{"user_input"})
+		if l, _, err := layer(t, c.files, c.opts); err != nil || len(l.Overridden) != 0 {
+			t.Errorf("warned, or %v", err)
+		}
+		return
+	case "what you added stays":
+		var got []bool // of each rule of a.F, whether it is there for what a user wrote
+		rs, err := lower(t, c.files, "bundled.yaml", c.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range rs.Sinks {
+			got = append(got, s.UsersUse)
+		}
+		for _, s := range rs.Sources {
+			got = append(got, s.Origin == model.OriginHuman)
+		}
+		if !slices.Equal(got, []bool{true}) {
+			t.Errorf("rules of a.F: %v, want the one you added", got)
+		}
+		return
+	case "your row stands for the function":
+		for _, files := range []codeCase{c.files, c.also} {
+			// without your row the bundled one is left to the body
+			movesLeftToBody(t, files[:2], c.opts, []bool{true}, 1)
+			movesLeftToBody(t, files, c.opts, []bool{false}, 1)
+		}
+		return
+	case "the extended row stands only where the body is not read":
+		for _, files := range []codeCase{c.files, c.also} {
+			movesLeftToBody(t, files, c.opts, []bool{true}, 2)
+		}
+		return
 	case "the row of `T.F` alone":
 		fieldReads(c.files)
 		return
@@ -289,6 +364,11 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 	case unused:
 		if len(l.Unused) != 1 || l.Unused[0].ChangeTarget != c.on || l.Unused[0].Why != why {
 			t.Errorf("unused = %+v, want %s", l.Unused, why)
+		}
+	case outcome == "what you added, alone":
+		same(written.extends)
+		if changed(l.Extended) != 1 || len(l.Unused) != 0 || len(written.bundled) == 0 {
+			t.Errorf("extended = %+v, unused %+v", l.Extended, l.Unused)
 		}
 	case outcome == "added":
 		same(written.user)
@@ -331,6 +411,22 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		}
 		if outcome == "union of all" && (len(l.Extended) != 1 || len(l.Extended[0].By) < 2) {
 			t.Errorf("one extend only: %+v", l.Extended)
+		}
+	case outcome == "the function row removed; the `field` row stays" || outcome == "the type row removed; the `field` row stays":
+		if len(l.Rows) != 1 || l.Rows[0].Kind != RowField || changed(l.Cancelled) != 1 {
+			t.Errorf("rows %+v, cancelled %+v", l.Rows, l.Cancelled)
+		}
+	case outcome == "the function row alone takes it" || outcome == "the type row alone takes it":
+		first := RowFunction
+		if outcome == "the type row alone takes it" {
+			first = RowType
+		}
+		extended := map[RowKind]bool{}
+		for _, r := range l.Rows {
+			extended[r.Kind] = slices.ContainsFunc(r.Parts, func(p RowPart) bool { return p.Extend })
+		}
+		if want := map[RowKind]bool{first: true, RowField: false}; !maps.Equal(extended, want) || changed(l.Extended) != 1 {
+			t.Errorf("extended by row kind %v, want %v", extended, want)
 		}
 	case outcome == "both rows; E-no-current-form":
 		if len(l.Rows) != 2 || changed(l.Extended) != 1 {
@@ -383,6 +479,33 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		}
 	default:
 		t.Fatalf("the test cannot read the outcome %q", outcome)
+	}
+}
+
+// movesLeftToBody checks, over the rules of every file, which propagators of (*a.T).M stand only where its body is not
+// read, and how many flows they have.
+func movesLeftToBody(t *testing.T, files codeCase, o Options, want []bool, flows int) {
+	t.Helper()
+	l, _, err := layer(t, files, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []bool
+	n := 0
+	for _, f := range l.Files {
+		rs, err := l.RuleSet(f.FileID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range rs.Propagators {
+			if p.Symbol == "(*a.T).M" {
+				got = append(got, p.FlowsUnlessBody)
+				n += len(p.Flows)
+			}
+		}
+	}
+	if !slices.Equal(got, want) || n != flows {
+		t.Errorf("flows_unless_body %v with %d flows, want %v with %d", got, n, want, flows)
 	}
 }
 

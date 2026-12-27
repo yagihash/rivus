@@ -1,26 +1,34 @@
 # Rules of the Rust flow fixture: the source and the sink are plain functions, so that what is looked at is how a value
 # goes through a syntax of the language (`?`, async, for, ...). It is read with -numeric-taint: the values are numbers.
-ruleset: rivus/rust-flow@1
-
-sources:
-  - symbol: rust_flow::source
-    labels: [user_input]
-  - symbol: rust_flow::source_str
-    labels: [user_input]
-
-sinks:
-  - symbol: rust_flow::sink
-    category: test
-  - symbol: rust_flow::sink_str
-    category: test
-  - symbol: rust_flow::sink_path
-    category: test
-  - symbol: rust_flow::sink_os
-    category: test
-  - symbol: rust_flow::sink_bool
-    category: test
-
-# A library call that writes into a cell of the container it is given (the shape of a std model that keeps keys and values apart): model_cell_move.rs
-propagators:
-  - symbol: rust_flow::model_cell_move::cell_put
-    flows: [{from: arg1, to: "arg0[]"}]
+model: migrated/testdata/rust-flow/rules
+language: rust
+entries:
+  - function: rust_flow::source
+    value_from:
+      - {at: result, label: http.request}
+  - function: rust_flow::source_str
+    value_from:
+      - {at: result, label: http.request}
+  # A library call that writes into a cell of the container it is given (the shape of a std model that keeps keys and values apart): model_cell_move.rs
+  - function: rust_flow::model_cell_move::cell_put
+    moves:
+      - {from: arg1, to: 'arg0[]'}
+  - function: rust_flow::sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+  - function: rust_flow::sink_str
+    used_as:
+      - {at: args, label: migrated/sink.test}
+  - function: rust_flow::sink_path
+    used_as:
+      - {at: args, label: migrated/sink.test}
+  - function: rust_flow::sink_os
+    used_as:
+      - {at: args, label: migrated/sink.test}
+  - function: rust_flow::sink_bool
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

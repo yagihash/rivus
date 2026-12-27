@@ -1,0 +1,571 @@
+# More of Rust, found by "rivus models coverage" on a real program (a browser
+# automation CLI, 148,000 lines): formatting machinery, serde, tokio, futures.
+# the positions count the receiver (arg0), also for a call through a trait
+
+model: rivus/rust/misc
+language: rust
+# the methods of traits are also implemented by the code of the project
+read_impls: true
+entries:
+    - function: std::future::Future::poll
+      moves:
+        - from: args
+          to: result
+    - function: futures_util::Future::poll
+      moves:
+        - from: args
+          to: result
+    - function: std::task::Poll::Ready
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::to_value
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::to_string_pretty
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::to_writer
+      moves:
+        - from: arg1
+          to: arg0
+    - function: serde_json::from_reader
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Map::new
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Value::as_bool
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Value::as_f64
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Value::as_i64
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Value::as_u64
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Value::as_array
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Value::as_object
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Value::as_str
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Value::get
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Value::pointer
+      moves:
+        - from: args
+          to: result
+    - function: serde::__private::from_utf8_lossy
+      moves:
+        - from: args
+          to: result
+    - function: serde::__private228::from_utf8_lossy
+      moves:
+        - from: args
+          to: result
+    - function: std::str::to_ascii_lowercase
+      moves:
+        - from: args
+          to: result
+    - function: std::str::to_ascii_uppercase
+      moves:
+        - from: args
+          to: result
+    - function: std::string::String::to_ascii_lowercase
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::is_some_and
+      moves:
+        - from: arg0
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::option::Option::map_or
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::map_or_else
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::zip
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::get_or_insert_with
+      moves:
+        - from: args
+          to: result
+    - function: std::result::Result::map_or
+      moves:
+        - from: args
+          to: result
+    - function: std::result::Result::map_or_else
+      moves:
+        - from: args
+          to: result
+    - function: std::result::Result::or_else
+      moves:
+        - from: args
+          to: result
+    - function: std::result::Result::unwrap_err
+      moves:
+        - from: args
+          to: result
+    - function: std::result::Result::expect_err
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::unzip
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::rposition
+      moves:
+        - from: arg0
+          to: result
+    - function: std::iter::Iterator::max_by_key
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::min_by_key
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::sum
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::product
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::step_by
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::last
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::chunks
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::windows
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::split
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::iter
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::drain
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::split_off
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::retain
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::dedup
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::sort
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::truncate
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::reverse
+      moves:
+        - from: args
+          to: result
+    - function: std::collections::HashSet::new
+      moves:
+        - from: args
+          to: result
+    - function: std::collections::HashSet::iter
+      moves:
+        - from: args
+          to: result
+    - function: std::collections::HashSet::get
+      moves:
+        - from: args
+          to: result
+    - function: std::collections::BTreeMap::get
+      moves:
+        - from: arg0[arg1]
+          to: result
+    - function: std::collections::BTreeMap::insert
+      moves:
+        - from: arg1
+          to: arg0[k]
+        - from: arg2
+          to: arg0[arg1]
+    # append moves every entry of the other map into this one: its keys to the cells of the keys and its values to the cells of the values
+    # (a key of the other map is not known here, so the value goes to the cell of any key, as for a non-constant key).
+    - function: std::collections::BTreeMap::append
+      moves:
+        - from: arg1[k]
+          to: arg0[k]
+        - from: arg1[]
+          to: arg0[]
+    - function: std::collections::BTreeMap::new
+      moves:
+        - from: args
+          to: result
+    - function: std::collections::BTreeMap::iter
+      moves:
+        - from: arg0[k]
+          to: result
+        - from: arg0[]
+          to: result
+    - function: std::collections::BTreeMap::values
+      moves:
+        - from: arg0[]
+          to: result
+    - function: std::collections::BTreeMap::keys
+      moves:
+        - from: arg0[k]
+          to: result
+    # the entry that these return is an Option of a tuple (key, value): the key goes to its first field and the value to its second,
+    # so that a read of the other one finds nothing (the field of a result: model_field.go)
+    - function: std::collections::BTreeMap::first_key_value
+      moves:
+        - from: arg0[k]
+          to: result.Some.0.0
+        - from: arg0[]
+          to: result.Some.0.1
+          approximate: 'the entry that this returns is one of the entries of the map: which one is not known'
+    - function: std::collections::BTreeMap::last_key_value
+      moves:
+        - from: arg0[k]
+          to: result.Some.0.0
+        - from: arg0[]
+          to: result.Some.0.1
+          approximate: 'the entry that this returns is one of the entries of the map: which one is not known'
+    - function: std::collections::BTreeMap::pop_first
+      moves:
+        - from: arg0[k]
+          to: result.Some.0.0
+        - from: arg0[]
+          to: result.Some.0.1
+          approximate: 'the entry that this returns is one of the entries of the map: which one is not known'
+    - function: std::collections::BTreeMap::pop_last
+      moves:
+        - from: arg0[k]
+          to: result.Some.0.0
+        - from: arg0[]
+          to: result.Some.0.1
+          approximate: 'the entry that this returns is one of the entries of the map: which one is not known'
+    - function: std::collections::BTreeMap::remove
+      moves:
+        - from: arg0[arg1]
+          to: result
+    - function: std::collections::VecDeque::pop_front
+      moves:
+        - from: args
+          to: result
+    - function: std::collections::VecDeque::pop_back
+      moves:
+        - from: args
+          to: result
+    - function: std::collections::VecDeque::front
+      moves:
+        - from: args
+          to: result
+    - function: std::collections::VecDeque::back
+      moves:
+        - from: args
+          to: result
+    - function: std::collections::VecDeque::new
+      moves:
+        - from: args
+          to: result
+    - function: std::default::Default::default
+      moves:
+        - from: args
+          to: result
+    - function: tokio::net::TcpListener::bind
+      moves:
+        - from: args
+          to: result
+    - function: tokio::net::TcpListener::accept
+      moves:
+        - from: args
+          to: result
+    - function: tokio::net::TcpStream::connect
+      moves:
+        - from: args
+          to: result
+    - function: tokio::sync::Mutex::new
+      moves:
+        - from: args
+          to: result
+    - function: tokio::sync::Mutex::lock
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: tokio::sync::RwLock::new
+      moves:
+        - from: args
+          to: result
+    - function: tokio::sync::RwLock::read
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: tokio::sync::RwLock::write
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: tokio::sync::mpsc::channel
+      moves:
+        - from: args
+          to: result
+    - function: tokio::sync::oneshot::channel
+      moves:
+        - from: args
+          to: result
+    - function: tokio::spawn
+      moves:
+        - from: args
+          to: result
+    - function: tokio::task::spawn
+      moves:
+        - from: args
+          to: result
+    - function: tokio::task::spawn_blocking
+      moves:
+        - from: args
+          to: result
+    - function: tokio::process::Command::new
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Map::insert
+      moves:
+        - from: arg1
+          to: arg0
+        - from: arg2
+          to: arg0
+    - function: tokio::io::AsyncWriteExt::write_all
+      moves:
+        - from: arg1
+          to: arg0
+    - function: tokio::io::AsyncWriteExt::write
+      moves:
+        - from: arg1
+          to: arg0
+    - function: tokio::io::AsyncReadExt::read_to_string
+      moves:
+        - from: arg0
+          to: arg1
+    - function: tokio::io::AsyncReadExt::read_to_end
+      moves:
+        - from: arg0
+          to: arg1
+    - function: tokio::io::AsyncReadExt::read
+      moves:
+        - from: arg0
+          to: arg1
+    - function: tokio::sync::mpsc::Sender::send
+      moves:
+        - from: arg1
+          to: arg0
+    - function: tokio::sync::mpsc::Receiver::recv
+      moves:
+        - from: arg0
+          to: result
+    - function: tokio::sync::oneshot::Sender::send
+      moves:
+        - from: arg1
+          to: arg0
+    # std::sync::mpsc: the two ends of a channel are the fields 0 and 1 of what channel() returns, and are one queue. The types of
+    # the ends are also listed in channelEnds of internal/sg/build.go (a copy of an end is read as the same queue): keep the two in step.
+    # Receiver::iter and into_iter (`for v in rx`) have no model of their own: the flow is found by the generic into_iter and the default of an unknown call (testdata/rust-flow/src/mpsc.rs).
+    - function: std::sync::mpsc::channel
+      moves:
+        - from: args
+          to: result
+      shared_fields:
+        - 0
+        - 1
+    - function: std::sync::mpsc::sync_channel
+      moves:
+        - from: args
+          to: result
+      shared_fields:
+        - 0
+        - 1
+    - function: std::sync::mpsc::Sender::send
+      moves:
+        - from: arg1
+          to: arg0
+          channel: true
+    - function: std::sync::mpsc::SyncSender::send
+      moves:
+        - from: arg1
+          to: arg0
+          channel: true
+    - function: std::sync::mpsc::SyncSender::try_send
+      moves:
+        - from: arg1
+          to: arg0
+          channel: true
+    - function: std::sync::mpsc::Receiver::recv
+      moves:
+        - from: arg0
+          to: result
+          channel: true
+    - function: std::sync::mpsc::Receiver::try_recv
+      moves:
+        - from: arg0
+          to: result
+          channel: true
+    - function: std::sync::mpsc::Receiver::recv_timeout
+      moves:
+        - from: arg0
+          to: result
+          channel: true
+    - function: std::fmt::Formatter::write_str
+      moves: none
+    - function: std::fmt::Formatter::write_fmt
+      moves: none
+    - function: std::fmt::Formatter::debug_struct
+      moves: none
+    - function: std::fmt::Formatter::debug_struct_field1_finish
+      moves: none
+    - function: std::fmt::Formatter::debug_struct_field2_finish
+      moves: none
+    - function: std::fmt::Formatter::debug_struct_field3_finish
+      moves: none
+    - function: std::fmt::Formatter::debug_struct_field4_finish
+      moves: none
+    - function: std::fmt::Formatter::debug_struct_field5_finish
+      moves: none
+    - function: std::fmt::Formatter::debug_struct_fields_finish
+      moves: none
+    - function: std::fmt::Formatter::debug_tuple_field1_finish
+      moves: none
+    - function: std::fmt::Formatter::debug_tuple_field2_finish
+      moves: none
+    - function: std::fmt::Formatter::debug_tuple
+      moves: none
+    - function: std::fmt::Formatter::debug_list
+      moves: none
+    - function: std::fmt::Formatter::pad
+      moves: none
+    - function: test::assert_test_result
+      moves: none
+    - function: serde::__private::missing_field
+      moves: none
+    - function: serde::__private228::de::missing_field
+      moves: none
+    - function: serde::de::Error::custom
+      moves: none
+    - function: serde::de::Error::missing_field
+      moves: none
+    - function: serde::de::Error::unknown_field
+      moves: none
+    - function: serde::de::Error::invalid_type
+      moves: none
+    - function: tokio::time::sleep
+      moves: none
+    - function: tokio::time::timeout
+      moves: none
+    - function: tokio::time::interval
+      moves: none
+    - function: tokio::time::Instant::now
+      moves: none
+    - function: std::sync::atomic::Atomic::load
+      moves: none
+    - function: std::sync::atomic::Atomic::store
+      moves: none
+    - function: std::sync::atomic::AtomicUsize::fetch_add
+      moves: none
+    - function: std::sync::atomic::AtomicU64::fetch_add
+      moves: none
+    - function: std::sync::atomic::AtomicI64::fetch_add
+      moves: none
+    - function: std::sync::atomic::Atomic::swap
+      moves: none
+    - function: std::thread::spawn
+      calls:
+        - function_at: arg0
+          mode: go
+          return_to: result
+    - function: std::thread::JoinHandle::join
+      moves:
+        - from: args
+          to: result
+    # thread::scope calls its closure and returns what it returns. The closure's parameter is the Scope, which carries no data; `with`
+    # is there for the closure that is not known (the loader wants the flow it stands for), and then the use says assumed_call.
+    # Scope::spawn is thread::spawn on a scope (arg0 is the Scope, arg1 the closure), and join reads what it returned.
+    - function: std::thread::scope
+      calls:
+        - function_at: arg0
+          return_to: result
+          with:
+            - arg0
+    - function: std::thread::Scope::spawn
+      calls:
+        - function_at: arg1
+          mode: go
+          return_to: result
+    - function: std::thread::ScopedJoinHandle::join
+      moves:
+        - from: args
+          to: result
+    - function: std::thread::yield_now
+      moves: none
+    - function: log::info
+      moves: none
+    - function: log::warn
+      moves: none
+    - function: log::error
+      moves: none
+    - function: log::debug
+      moves: none
+    - function: log::trace
+      moves: none
+    - function: tracing::event
+      moves: none

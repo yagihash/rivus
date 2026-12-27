@@ -220,3 +220,20 @@ func TestProvenanceKeysAreRefused(t *testing.T) {
 		}
 	}
 }
+
+// A label that a user's file declares and a user's `extend` adds to the sources of a bundled rule makes the sink the user's.
+func TestSinkOriginOfAUsersLabel(t *testing.T) {
+	files := codeCase{
+		"bundled-rules.yaml", oneRule("[{label: file.content}]", sqlUse, ""),
+		"bundled.yaml", head + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0}]\n",
+		"m.yaml", userHead + "labels: {value_from: [{name: acme/tok.x, means: x}]}\nentries:\n- function: a.G\n  value_from: [{label: acme/tok.x, at: result0}]\n",
+		"r.yaml", "rules:\n- extend: sql\n  add: {to_pair: {input: {value_from: [{label: acme/tok.x}]}}}\n",
+	}
+	rs, err := lower(t, files, "bundled.yaml", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rs.Sinks) != 1 || rs.Sinks[0].Origin != model.OriginHuman {
+		t.Errorf("sinks %+v, want one of the user's", rs.Sinks)
+	}
+}

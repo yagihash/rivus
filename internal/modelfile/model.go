@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -43,7 +44,7 @@ type Bodies struct {
 	Line           int
 	Default        string // read, replaced_by_rows, or "" (not said)
 	Reason         string
-	Packages       []string // what Default replaces of the library, as body_replaced_packages names it; none: all of it
+	Packages       []string // what Default replaces of the library, as bodies.packages names it; none: all of it
 	ReadAnyway     []Target
 	ReplacedByRows []Target
 }
@@ -63,6 +64,10 @@ type FunctionRow struct {
 	Line      int
 	Function  string
 	Signature string
+	// Implementations is `match: implementations`: Function is the method of an interface, and what the row says is
+	// also said of every method that implements it in the modules of the project (those that a replace points to a
+	// directory included; not the other dependencies).
+	Implementations bool
 	Effects
 	Provenance
 }
@@ -279,18 +284,26 @@ func (r *reader) readImpls(n *yaml.Node, language string) bool {
 // only written the short way: it is always loaded, so it does not go with others.
 func (r *reader) modules(lib *object) []string {
 	one, many := lib.get("module"), lib.get("modules")
+	// a Dart library is written by its name alone: WholeModule makes the package of it
+	prefixed := func(n *yaml.Node, s string) bool {
+		name, ok := strings.CutPrefix(s, "package:")
+		if ok = ok && r.language == "dart"; ok {
+			r.errorf(CodeValue, n, fmt.Sprintf("write %q", name), "%q is not the name of a library", s)
+		}
+		return ok
+	}
 	switch {
 	case one != nil && many != nil:
 		r.errorf(CodeKeyConflict, many, "keep `modules` and put the name of `module` in it", "library has both `module` and `modules`")
 	case one != nil:
-		if s, ok := r.str(one, "module"); ok {
+		if s, ok := r.str(one, "module"); ok && !prefixed(one, s) {
 			return []string{s}
 		}
 	case many != nil:
 		var out []string
 		for _, n := range r.list(many, "modules", true) {
 			switch s, ok := r.str(n, "modules"); {
-			case !ok:
+			case !ok, prefixed(n, s):
 			case s == "std":
 				r.errorf(CodeValue, n, "write `module: std` alone", "`std` cannot be an item of `modules`")
 			case slices.Contains(out, s):
@@ -320,14 +333,14 @@ func (r *reader) checked(n *yaml.Node) Checked {
 	o.done()
 	c.Versions, c.CheckedWith, c.On = versions, with, on
 	if on2 != nil {
-		// the day is judged as the one of verified_versions is, in a record that is right but for it
+		// the day is judged as the one of a model.VerifiedVersion is, in a record that is right but for it
 		day := model.VerifiedVersion{Package: "p", Versions: "1.0.0", Checked: on}
 		if err := day.Validate(time.Now()); err != nil {
 			r.errorf(CodeValue, on2, "write the day of the comparison as YYYY-MM-DD", "on: %s", strings.TrimPrefix(err.Error(), "checked: "))
 		}
 	}
 	if vn != nil {
-		// the range and the version are read as the ones of verified_versions are
+		// the range and the version are read as the ones of a model.VerifiedVersion are
 		probe := model.VerifiedVersion{Package: "p", Versions: versions, Checked: "2000-01-01"}
 		if err := probe.Validate(time.Now()); err != nil {
 			r.errorf(CodeVersionRange, vn, "write a range such as `>=1.2.0 <2.0.0`, `^1.2` or `1.2.3`", "%s", err)
@@ -460,6 +473,9 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 				r.signature(v, s, language)
 			}
 		}
+		if v := o.get("match"); v != nil {
+			row.Implementations = r.match(v, name, nn, language)
+		}
 		row.Effects = r.effects(o, sourceOfFunction)
 		if !saysSomething(o) {
 			r.errorf(CodeMissingField, n, "add value_from, adds_check, removes_check, used_as, moves, numeric_moves, reorders, shared_fields, callbacks or calls (`moves: none` for a function that moves nothing)", "the row of %q says nothing about it", name)
@@ -509,6 +525,32 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	}
 	o.done()
 	return out
+}
+
+// match reads the `match` of a function row. It is for user's files: the layering does not carry it from one bundled
+// file to the others that have the row, nor say that a user's row has taken it away. The analysis looks for implementations only in Go, by the method of an
+// interface as written, and elsewhere the key would do nothing without a word.
+func (r *reader) match(v *yaml.Node, name string, nn *yaml.Node, language string) bool {
+	s, ok := r.str(v, "match")
+	if !ok {
+		return false
+	}
+	_, _, method := model.SplitInterfaceMethod(name)
+	switch {
+	case r.bundled:
+		r.errorf(CodeValue, v, "take `match` out", "a bundled file has no `match`")
+	case s != model.MatchImplementations:
+		r.errorf(CodeValue, v, "write `match: "+model.MatchImplementations+"`, or take `match` out", "match %q is not known", s)
+	case language != "go":
+		r.errorf(CodeValue, v, "name each implementation in a row of its own", "`match` is only for Go")
+	case !method:
+		r.errorf(CodeValue, nn, "write the method of an interface, such as `(pkg.Interface).Method`, or take `match` out", "%q is not the method of an interface", name)
+	case model.HasMajorWildcard(name):
+		r.errorf(CodeValue, nn, "write the symbol with the major of the module", "`match: %s` does not take /v* in %q", s, name)
+	default:
+		return true
+	}
+	return false
 }
 
 func saysSomething(o *object) bool {

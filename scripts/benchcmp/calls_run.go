@@ -20,10 +20,11 @@ func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallRe
 		return nil, err
 	}
 	rulesFile := filepath.Join(tmp, fixture+".rules.yaml")
-	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
+	ruleFlags, err := writeRules(lang, rulesFile, rules)
+	if err != nil {
 		return nil, err
 	}
-	common := append(append([]string{}, rivusFlags...), "-rules", rulesFile)
+	common := append(append([]string{}, rivusFlags...), ruleFlags...)
 	common = append(common, lang.Args(bench, fixture)...)
 	// One extraction gives both: rivus analyze writes the analysis (the uncertainties) and the call graph (-graph). When the table of the flows kept
 	// them (-analysis-dir: it ran the same analysis with -graph) they are read, and rivus is not run.

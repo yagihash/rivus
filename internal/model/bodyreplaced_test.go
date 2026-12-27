@@ -1,15 +1,12 @@
 package model
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestReplacedBodyNamesThePackageAndNoOtherUnlessSaid(t *testing.T) {
-	a, err := Parse(strings.NewReader("ruleset: a@1\nbody_replaced_packages:\n  - {package: example.com/m/a, reason: r}\n  - {package: example.com/m/t/..., reason: r}\n  - {package: \"package:googleapis\", reason: r}\n  - {package: serde, reason: r}\n"), "a.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := built(t, "a.yaml", RuleSet{Name: "a@1", BodyReplaced: []BodyReplaced{
+		{Package: "example.com/m/a", Reason: "r"}, {Package: "example.com/m/t/...", Reason: "r"},
+		{Package: "package:googleapis", Reason: "r"}, {Package: "serde", Reason: "r"},
+	}})
 	r := Merge(a)
 	for unit, want := range map[string]bool{
 		"example.com/m/a":         true,
@@ -36,7 +33,7 @@ func TestReplacedBodyNamesThePackageAndNoOtherUnlessSaid(t *testing.T) {
 		t.Error("WithDeclarations(nil, nil) leaves the declarations out, and does not change the rules it was made from")
 	}
 	// sorted: the order of the files, and of the entries, does not matter
-	b, _ := Parse(strings.NewReader("ruleset: b@1\nbody_replaced_packages:\n  - {package: example.com/m/a, reason: r2}\n"), "b.yaml")
+	b := built(t, "b.yaml", RuleSet{Name: "b@1", BodyReplaced: []BodyReplaced{{Package: "example.com/m/a", Reason: "r2"}}})
 	d1, d2 := Merge(a, b).Declared, Merge(b, a).Declared
 	if len(d1) != 5 || len(d2) != 5 {
 		t.Fatalf("declarations: %d, %d", len(d1), len(d2))
@@ -51,10 +48,9 @@ func TestReplacedBodyNamesThePackageAndNoOtherUnlessSaid(t *testing.T) {
 // A Rust crate is named with `-` (Cargo.lock, the package of a model) or `_` (rustc, the units of the IR): a declaration
 // in either spelling hits the crate, and Go and Dart names are not changed by it.
 func TestReplacedBodyOfARustCrateIsFoundWithEitherSpelling(t *testing.T) {
-	a, err := Parse(strings.NewReader("ruleset: a@1\nbody_replaced_packages:\n  - {package: actix-web, reason: r}\n  - {package: tokio_util, reason: r}\n  - {package: example.com/a-b, reason: r}\n"), "a.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := built(t, "a.yaml", RuleSet{Name: "a@1", BodyReplaced: []BodyReplaced{
+		{Package: "actix-web", Reason: "r"}, {Package: "tokio_util", Reason: "r"}, {Package: "example.com/a-b", Reason: "r"},
+	}})
 	r := Merge(a)
 	for unit, want := range map[string]bool{
 		"actix_web":         true,

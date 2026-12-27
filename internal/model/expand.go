@@ -46,6 +46,19 @@ func (r *Rules) expandOn(res OnResolver) {
 	}
 }
 
+// SplitInterfaceMethod splits "(pkg.Type).Method" into "pkg.Type" and "Method". The method of a pointer is not one of
+// an interface.
+func SplitInterfaceMethod(symbol string) (typeStr, method string, ok bool) {
+	if !strings.HasPrefix(symbol, "(") || strings.HasPrefix(symbol, "(*") {
+		return "", "", false
+	}
+	end := strings.Index(symbol, ").")
+	if end < 0 {
+		return "", "", false
+	}
+	return symbol[1:end], symbol[end+2:], true
+}
+
 // Resolver finds the implementations of an interface method.
 type Resolver interface {
 	// Implementations returns the symbols of the concrete methods that
@@ -127,7 +140,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 		out = append(out, e)
 	}
 	for _, rs := range r.Sets {
-		for _, s := range rs.Sources {
+		for _, s := range rs.sources() {
 			if s.Marker != "" && s.Kind == KindParam {
 				mr, ok := res.(MarkerResolver)
 				if !ok {
@@ -143,7 +156,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 					expand(RoleSource, m.Symbol, s.MaxImplementations, func(c string) {
 						cp := s
 						cp.Symbol, cp.Match, cp.Marker, cp.Params = c, MatchExact, "", m.Params
-						cp.expanded = true
+						cp.copied = copiedFromBroad
 						r.ParamFuncs[c] = append(r.ParamFuncs[c], cp)
 					})
 				}
@@ -154,15 +167,17 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				expand(RoleSource, s.Symbol, s.MaxImplementations, func(c string) {
 					cp := s
 					cp.Symbol, cp.Match = c, MatchExact
-					if s.Kind == KindParam {
+					switch {
+					case s.Kind == KindParam:
+						cp.copied = copiedByMatch
 						r.ParamFuncs[c] = append(r.ParamFuncs[c], cp)
-					} else {
+					case !s.BySpecificity || !setsNone(r.ParamFuncs[c]):
 						r.CallSources[c] = append(r.CallSources[c], cp)
 					}
 				})
 			}
 		}
-		for _, s := range rs.Sinks {
+		for _, s := range rs.sinks() {
 			if s.Match == MatchImplementations {
 				s := s
 				expand(RoleSink, s.Symbol, s.MaxImplementations, func(c string) {
@@ -172,7 +187,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				})
 			}
 		}
-		for _, s := range rs.Sanitizers {
+		for _, s := range rs.sanitizers() {
 			if s.Match == MatchImplementations {
 				s := s
 				expand(RoleSanitizer, s.Symbol, s.MaxImplementations, func(c string) {
@@ -241,7 +256,7 @@ func (r *Rules) ExpandSubtypes(res SubtypeResolver) []Expansion {
 				}
 				cp := s
 				cp.Symbol, cp.Extends, cp.WithParamType, cp.Params = m.Symbol, "", "", m.Params
-				cp.Match, cp.expanded = MatchExact, true
+				cp.Match, cp.copied = MatchExact, copiedFromBroad
 				r.ParamFuncs[m.Symbol] = append(r.ParamFuncs[m.Symbol], cp)
 			}
 			out = append(out, Expansion{Symbol: s.Extends, Role: RoleSource, Count: kept})

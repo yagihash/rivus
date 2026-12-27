@@ -26,6 +26,7 @@ func rustLang() Lang {
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&rustExtractor, "rust-extractor", "", "the -rust-extractor of rivus, with -bench (default: what rivus finds: $RIVUS_RUST_EXTRACTOR, then rivus-rust)")
 		},
+		RuleFile: benchRuleFile,
 		Rules: func(_, fixture string) (string, error) {
 			return render("rules", rustRulesTmpl, struct{ Crate string }{rustCrate(fixture)})
 		},

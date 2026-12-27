@@ -233,7 +233,7 @@ func zooDartStream(t *testing.T, dir string) []byte {
 func zooDartCopy(t *testing.T, root string, cells []*zooCell) string {
 	t.Helper()
 	one := t.TempDir()
-	for _, f := range []string{"pubspec.yaml", "rules.yaml"} {
+	for _, f := range []string{"pubspec.yaml", "rules.yaml", "rules.rules.yaml"} {
 		b, err := os.ReadFile(filepath.Join(root, "cells", f))
 		if err != nil {
 			t.Fatal(err)
@@ -310,7 +310,7 @@ func TestZooMarkIndependentDart(t *testing.T) {
 		if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(binary, "analyze", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
+		cmd := exec.Command(binary, "analyze", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"))
 		cmd.Dir = dir
 		out, err := cmd.Output()
 		err = notFailed(err) // exit code 4: the zoo has cells that stop by the pass limit on purpose (F/state/global-chain); TestZoo* hold that the others converge
@@ -323,7 +323,7 @@ func TestZooMarkIndependentDart(t *testing.T) {
 
 	// the same cells, the recording zoo_mark in the package of the declarations, and the harness's table
 	other := t.TempDir()
-	for _, f := range []string{"pubspec.yaml", "rules.yaml"} {
+	for _, f := range []string{"pubspec.yaml", "rules.yaml", "rules.rules.yaml"} {
 		b, err := os.ReadFile(filepath.Join(cellsDir, f))
 		if err != nil {
 			t.Fatal(err)

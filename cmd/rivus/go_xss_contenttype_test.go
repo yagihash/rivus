@@ -14,7 +14,7 @@ import (
 	"github.com/yagihash/rivus/internal/sites"
 )
 
-// A write to a response whose Content-Type was set to a constant that a browser does not run as HTML (`unless_header_set` of
+// A write to a response whose Content-Type was set to a constant that a browser does not run as HTML (`not_when` of
 // go-net-http.yaml), on every path before it and with nothing in the way, is not an xss sink; the bytes of json.Marshal are
 // an xss sink with a context_dependent_sanitizer note (they escape < > & only); everything else is a sink as before (testdata/go/cases/xsscontenttype). A function whose name ends in Q has an
 // xss finding at its write, one that does not has none.
@@ -110,7 +110,7 @@ func jsonBody(c *gin.Context) { c.JSON(200, map[string]string{"q": c.Query("q")}
 func stringQ(c *gin.Context)  { c.String(200, "%s", c.Query("q")) }
 `
 
-// gin's Context.Data is given its Content-Type: a constant of the list is not an xss sink (unless_arg_value), and JSON has no row.
+// gin's Context.Data is given its Content-Type: a constant of the list is not an xss sink (not_when: argument_constant_is), and JSON has no row.
 func TestGoGinDataContentType(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

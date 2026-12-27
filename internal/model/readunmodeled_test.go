@@ -10,7 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/sigcheck"
 )
 
-// The marks of a set (read_impls, self_first) are of its rows: a row that is taken out for another signature takes its
+// The marks of a set (read_impls, SelfFirst) are of its rows: a row that is taken out for another signature takes its
 // marks with it, also when the function keeps a row of another set.
 func TestDropMismatchedMarks(t *testing.T) {
 	fset := token.NewFileSet()

@@ -1,8 +1,8 @@
-// The recording implementation of zoo-mark (docs/DESIGN-zoo.md, 3.2 and 3.5). The analysis reads decl.rs, which has the
-// same declarations with empty bodies; this one is built with the feature `exec` (by the harness, bench/zoo-rust/exec)
+// The recording implementation of zoo-mark. The analysis reads decl.rs, which has the
+// same declarations with empty bodies; this one is built with the feature `exec` (by the harness, testdata/zoo-rust/exec)
 // and is no part of what rivus analyses.
 //
-// The marker and the judgement of "reached" are in bench/zoo/spec.json; the constants below are its copy, and
+// The marker and the judgement of "reached" are in testdata/zoo/spec.json; the constants below are its copy, and
 // exec/tests/spec.rs holds the two to be the same.
 use crate::types::{CreateTask, Stmt, TaskMessage};
 use std::fmt::Debug;
@@ -315,7 +315,7 @@ fn record(class: &'static str, base: &str, strs: &[String], loc: &Location) {
 }
 
 /// Says whether the danger of the class, in the variant that runs, has reached a sink of the class in the text (the
-/// judgement of bench/zoo/spec.json).
+/// judgement of testdata/zoo/spec.json).
 pub fn judge(class: &str, base: &str, s: &str) -> bool {
     let d = danger(class);
     match class {
@@ -411,7 +411,7 @@ fn json_list(l: &[String], out: &mut String) {
     out.push(']');
 }
 
-/// The observation as JSON (the shape that every language writes, bench/zoo/spec.json "observed").
+/// The observation as JSON (the shape that every language writes, testdata/zoo/spec.json "observed").
 pub fn observation_json(reverse: bool) -> String {
     let ids = case_ids();
     let st = state();

@@ -2,7 +2,6 @@ package report
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -19,11 +18,7 @@ func TestHeavyCycleOverAnalyses(t *testing.T) {
 		all = append(all, id)
 		costs = append(costs, taint.FuncCost{Func: id, Dep: true, Adds: int64(i + 1)})
 	}
-	rs, err := model.Parse(strings.NewReader("ruleset: t/cycle@1\nsanitizers:\n  - symbol: example.org/p.F03\n    drops: ['*']\n"), "rules.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := model.Merge(rs)
+	rules := model.Merge(stubSets(t, "model: t/cycle\nlanguage: go\nentries: [{function: example.org/p.F03, moves: none}]\n")...)
 	first := CostedOf(&taint.Result{FuncCosts: costs, Cycles: []taint.Cycle{{Funcs: all, Deps: 12}},
 		Uncertainties: []*taint.Uncertainty{{Kind: taint.KindDepthLimit, Func: all[0], Detail: "budget: stopped"}}}, rules)
 	again := CostedOf(&taint.Result{FuncCosts: costs[1:], Cycles: []taint.Cycle{{Funcs: all[1:], Deps: 11}}}, rules)

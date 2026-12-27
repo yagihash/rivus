@@ -257,7 +257,7 @@ func TestDeterministicLargeSCC(t *testing.T) {
 // TestDeterministicGlobalWriters: the writers of gwriters are in the same level, and the
 // path of the finding starts in the first of them: always the same one.
 func TestDeterministicGlobalWriters(t *testing.T) {
-	sameEveryTime(t, testutil.Testdata(), 2, "-rules", "rules.yaml", "./cases/paramshare/gwriters")
+	sameEveryTime(t, testutil.Testdata(), 2, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/paramshare/gwriters")
 }
 
 // TestDeterministicParamshare: the four global cases of paramshare.
@@ -267,7 +267,7 @@ func TestDeterministicParamshare(t *testing.T) {
 	}
 	for _, p := range []string{"globalw", "gwrite", "gwritehelper", "gqueue"} {
 		t.Run(p, func(t *testing.T) {
-			sameEveryTime(t, testutil.Testdata(), 2, "-rules", "rules.yaml", "./cases/paramshare/"+p)
+			sameEveryTime(t, testutil.Testdata(), 2, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/paramshare/"+p)
 		})
 	}
 }
@@ -284,7 +284,7 @@ func TestDeterministicCuratedGo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sameEveryTime(t, dir, 2, "-sites", "-pass-stats", "-rules", "rules.yaml", "./...")
+	sameEveryTime(t, dir, 2, "-sites", "-pass-stats", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")
 }
 
 // TestDeterministicCuratedDart needs RIVUS_DART, TestDeterministicCuratedRust RIVUS_RUST.
@@ -304,7 +304,9 @@ func sameEveryTimeIR(t *testing.T, dir string, stream []byte) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sameEveryTime(t, dir, 2, "-pass-stats", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
+	rules := filepath.Join(dir, "rules.yaml")
+	args := append([]string{"-pass-stats", "-sites", "-ir", irFile, "-rules", rules}, pairFlags("", rules)...)
+	sameEveryTime(t, dir, 2, args...)
 }
 
 // selfGuardTimeout stops a self-analysis that does not end. It judges nothing about speed: the seconds move with the
@@ -425,10 +427,10 @@ func TestPassStatsChangeNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	var plain, with map[string]any
-	if err := json.Unmarshal(stable(t, analyzeWith(t, dir, "", "-rules", "rules.yaml", "./...")), &plain); err != nil {
+	if err := json.Unmarshal(stable(t, analyzeWith(t, dir, "", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")), &plain); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(stable(t, analyzeWith(t, dir, "", "-pass-stats", "-rules", "rules.yaml", "./...")), &with); err != nil {
+	if err := json.Unmarshal(stable(t, analyzeWith(t, dir, "", "-pass-stats", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")), &with); err != nil {
 		t.Fatal(err)
 	}
 	st := with["stats"].(map[string]any)
@@ -516,7 +518,7 @@ func TestNarrowedRunIsTheSameEveryTime(t *testing.T) {
 // output with -workers 1 and with -workers 16 is also compared with the first one: a different degree of
 // parallelism changes the order of work, and an order that reaches the output shows here.
 func TestDeterministicWideLevel(t *testing.T) {
-	args := []string{"-pass-stats", "-rules", "rules.yaml", "./..."}
+	args := []string{"-pass-stats", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./..."}
 	first := analyzeWith(t, testutil.Testdata(), "", args...)
 	var rep struct {
 		Stats struct {

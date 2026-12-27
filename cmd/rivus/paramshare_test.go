@@ -73,7 +73,7 @@ func TestParamSourceSharedObject(t *testing.T) {
 		t.Run(r.pkg, func(t *testing.T) {
 			t.Parallel()
 			var rep report.Report
-			if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "./cases/paramshare/"+r.pkg), &rep); err != nil {
+			if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/paramshare/"+r.pkg), &rep); err != nil {
 				t.Fatal(err)
 			}
 			got := map[string]bool{}
@@ -124,7 +124,7 @@ func keys(m map[string]bool) []string {
 func TestGlobalWriterIsOnThePath(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "./cases/paramshare/globalw"), &rep); err != nil {
+	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/paramshare/globalw"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	if len(rep.Findings) != 1 {
@@ -151,7 +151,7 @@ func TestGlobalWriterIsOnThePath(t *testing.T) {
 func TestParamSourceNotWrittenBackIsLost(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "./cases/paramshare/lost"), &rep); err != nil {
+	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/paramshare/lost"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	if len(rep.Findings) != 0 {
@@ -166,7 +166,7 @@ func TestParamSourceNotWrittenBackIsLost(t *testing.T) {
 func TestParamSourceReachedThroughAnotherPointer(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "./cases/paramshare/ctxptr"), &rep); err != nil {
+	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/paramshare/ctxptr"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	if len(rep.Findings) != 1 {

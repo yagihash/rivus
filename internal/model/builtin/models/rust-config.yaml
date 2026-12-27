@@ -1,0 +1,27 @@
+# Rust functions that read configuration (see go-config.yaml).
+
+model: rivus/rust/config
+language: rust
+facts:
+    - function: std::env::var
+      reads_config: true
+    - function: std::env::var_os
+      reads_config: true
+    - function: std::env::vars
+      reads_config: true
+    - function: std::env::current_dir
+      reads_config: true
+    - function: std::env::current_exe
+      reads_config: true
+entries:
+    # What a call of these rows returns: the deployment's value, which no argument carries (pure).
+    - function: std::env::var
+      moves: none
+    - function: std::env::var_os
+      moves: none
+    - function: std::env::vars
+      moves: none
+    - function: std::env::current_dir
+      moves: none
+    - function: std::env::current_exe
+      moves: none

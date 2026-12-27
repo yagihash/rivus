@@ -26,14 +26,14 @@ func TestModelStopsShowsASanitizerThatLeftNoFinding(t *testing.T) {
 	w := newWorkspace(t)
 	w.write("main/main.go", modelStopsSanitizeMain)
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./main"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	if len(rep.Findings) != 0 {
 		t.Fatalf("the sanitizer removes the flow: %d findings", len(rep.Findings))
 	}
 	if len(rep.Suppressions) != 0 {
-		t.Errorf("only models decided by an LLM are suppressions: %+v", rep.Suppressions)
+		t.Errorf("a sanitizer is no row of suppressions: %+v", rep.Suppressions)
 	}
 	got := rep.Summary.ModelStops
 	if len(got) != 1 {
@@ -49,11 +49,11 @@ func TestModelStopsShowsASanitizerThatLeftNoFinding(t *testing.T) {
 // A pure model of a rule file that a person wrote removes the flow of the result.
 func TestModelStopsShowsAPureModelThatLeftNoFinding(t *testing.T) {
 	t.Parallel()
-	rep, _ := runCut(t, "\nfunc Cut(s, t string) string { return s }\n", `
-propagators:
-  - symbol: example.com/tmp/lib.Cut
-    pure: true
-    origin: human
+	rep := runCutRows(t, "\nfunc Cut(s, t string) string { return s }\n", `- function: example.com/tmp/lib.Cut
+  moves: none
+bodies:
+  reason: the row stands for the body
+  replaced_by_rows: [{function: example.com/tmp/lib.Cut}]
 `, wsCutMain)
 	if len(rep.Findings) != 0 {
 		t.Fatalf("the model cuts the flow: %d findings", len(rep.Findings))
@@ -70,7 +70,7 @@ func TestModelStopsAbsentWithoutAStop(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./main"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	if len(rep.Findings) != 1 || len(rep.Summary.ModelStops) != 0 {
@@ -82,7 +82,7 @@ func TestModelStopsAbsentWithoutAStop(t *testing.T) {
 // function itself and once for each of its instances, a call in a closure once, however often they are called.
 func TestModelStopsSitesByAnalysedFunction(t *testing.T) {
 	t.Parallel()
-	rep, _ := runCut(t, "", "", `package main
+	rep := runCutRows(t, "", "", `package main
 
 import "example.com/tmp/lib"
 
@@ -103,3 +103,13 @@ func F() {
 		t.Errorf("model_stops = %+v, want 4 sites: clean, clean[string], clean[name] and the closure", got)
 	}
 }
+
+const wsCutMain = `package main
+
+import "example.com/tmp/lib"
+
+func F() {
+	a := lib.Source()
+	lib.Sink(lib.Cut(a, "x"))
+}
+`

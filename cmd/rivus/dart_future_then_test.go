@@ -34,19 +34,20 @@ func TestDartFutureThen(t *testing.T) {
 			t.Fatalf("pub get: %v\n%s", err, out)
 		}
 	}
-	rules := filepath.Join(t.TempDir(), "rules.yaml")
-	if err := os.WriteFile(rules, []byte(`ruleset: t/futurethen@1
-sources:
-  - symbol: package:futurethen/main.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:futurethen/main.dart#sink
-    args: [0]
-    category: cmd
-`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(binary, "analyze", "-rules", rules, "./...")
+	rules := modelAndRules(t, `model: test/dart_future_then
+language: dart
+labels:
+  used_as: [{name: test/sink.cmd, means: a sink of cmd}]
+entries:
+- function: package:futurethen/main.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:futurethen/main.dart#sink
+  used_as: [{at: arg0, label: test/sink.cmd}]
+`, `rules:
+- rule: cmd
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.cmd}]}]
+`)
+	cmd := exec.Command(binary, append(append([]string{"analyze"}, rules...), "./...")...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	out, err := cmd.Output()

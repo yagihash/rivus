@@ -5,7 +5,15 @@ A *row* is one entry for one function (or type, field, variable) in a model, or 
 `bodies` settings are not part of a row: replacing a row does not change them.
 Order of loading never changes the result.
 A flag that leaves a file or a row out can bring together two items that a `cancel` or a row of yours kept apart:
-that is the same error as without the flag. An `extend` whose target only a flag took away is unused, not an error.
+that is the same error as without the flag. An `extend` of a model row whose target only a flag took away applies
+alone: the row is made of what you added, as though you had written it. What stands on a move that you did not add is not
+applied, and is listed as unused: a check that no move of yours reaches, and `store.read`, `numeric_moves`, `reorders`
+and `shared_fields` where your moves make none for them to stand on. So a check added alone hides nothing: the call is
+treated as though nothing was said of its moves. An `extend` of a rule that a flag took away is unused. A flag that
+leaves out the bundled sources and sinks takes those alone: what you add to a row stays.
+A use by function that an `extend` of a rule says, and a bundled rule says too, is yours where a flag took out the rows of
+the function: it asks for a sink as one that you alone say does. A source that you add to a pair does not bring such a
+use back.
 When only a pair that an `extend` adds to is gone that way, what it adds to that pair is unused (listed with the pair's
 name), and the rest of the `extend` applies.
 
@@ -25,7 +33,7 @@ name), and the rest of the `extend` applies.
 | P10 | `extend` a function row | union | extend-row |
 | P11 | `extend` something no file has | error E-no-extend-target | extend-missing |
 | P12 | `extend` a row of a bundled library the program does not use | unused: target-not-loaded | extend-unloaded |
-| P13 | `extend` a row that a flag left out | unused: excluded-by-flag | extend-excluded |
+| P13 | `extend` a row that a flag left out | what you added, alone | extend-excluded |
 | P14 | Several `extend`s of one target | union of all | extend-many |
 | P15 | `extend` adds what is already there | listed: redundant | extend-redundant |
 | P16 | `cancel` a target and `extend` it, with no row of your own | error E-extend-cancelled | cancel-extend |
@@ -52,6 +60,17 @@ name), and the rest of the `extend` applies.
 | P37 | A function row with `as: parameter` for an argument, and a type or marker row that makes it a source | the function row alone for that argument | param-specific |
 | P38 | `value_from: none` on a function row, and a type or marker row | no parameter of the function is a source | param-none |
 | P39 | A bundled function row with `as: parameter`, and your type row | the function row alone for that argument | param-specific-across |
+| P40 | `cancel` a name of a function row and a `field` row | the function row removed; the `field` row stays | cancel-function-field |
+| P41 | `cancel` a name of a type row and a `field` row | the type row removed; the `field` row stays | cancel-type-field |
+| P42 | `extend` a name of a function row and a `field` row | the function row alone takes it | extend-function-field |
+| P43 | `extend` a name of a type row and a `field` row | the type row alone takes it | extend-type-field |
+| P44 | A bundled `read_anyway` names a function, or its type, and you write its row | your row stands for the function | read-anyway-own-row |
+| P45 | A bundled `read_anyway` names a function, or its type, and you `extend` its row | the extended row stands only where the body is not read | read-anyway-extend |
+| P46 | A bundled type row, and your function row with `as: parameter` | the function row alone for that argument | param-specific-type-across |
+| P47 | A bundled type row, and your function row with `value_from: none` | no parameter of the function is a source | param-none-across |
+| P48 | A bundled type row, and your function row that says nothing of the parameter | the type row stays; no warning | param-kept-across |
+| P49 | `extend` a row with a use it already has, and a flag leaves out the bundled sources and sinks | what you added stays | extend-same-use |
+| P50 | `extend` a row with a source it already has, and a flag leaves out the bundled sources and sinks | what you added stays | extend-same-source |
 
 ## Which row is more specific
 

@@ -12,7 +12,6 @@ import (
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
-	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -20,24 +19,14 @@ import (
 // functions of package zz that have a finding, with the labels of what reaches it.
 func wholeSourceRun(t *testing.T, files map[string]string, file string, patterns ...string) []string {
 	t.Helper()
-	set, err := modelfile.Load([]modelfile.File{{Name: "m.yaml", Data: []byte(file)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	layered, err := set.Layer(modelfile.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	rs, err := layered.RuleSet(modelfile.FileID{Name: "m.yaml"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sink, err := model.Parse(strings.NewReader("ruleset: t/sink\nsinks: [{symbol: zz.Out, args: [0], category: injection, accepts: [user_input]}]\n"+
-		"propagators: [{symbol: zz.Fill, flows: [{from: arg0, to: arg1}], calls: [{fn: arg0, params: 0, ret: arg1}]}]\n"), "sink.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := model.Merge(rs, sink)
+	const fill = `model: t/fill
+language: go
+entries:
+- function: zz.Fill
+  moves: [{from: arg0, to: arg1}]
+  calls: [{function_at: arg0, params: 0, return_to: arg1}]
+`
+	rules := model.Merge(layeredSets(t, map[string]string{"m.yaml": file, "fill.yaml": fill, "sink.yaml": outSinkModel, "rules.yaml": outSinkRules})...)
 	if err := rules.Validate(); err != nil {
 		t.Fatal(err)
 	}

@@ -20,42 +20,49 @@ const roleSanitizer = "sanitizer"
 // unmatchedRules lists the source, sink and sanitizer rules of the rule files that the user gave (-rules, the project's own) that the
 // program does not meet: no function of it, call in it or type of a parameter or a local has the name the rule writes. Such a rule
 // finds nothing, and nothing else says so: a name that is spelled as a library shows it (the public path of a Dart library that
-// exports it, say) and the program names it where it is defined. The built-in rules are not asked: most of them have nothing to meet.
+// exports it, say) and the program names it where it is defined. What an `extend` of the user's adds to a row is asked too, whichever
+// file has the row (model.RuleSet.ByExtends). The built-in rules are not asked: most of them have nothing to meet.
 // A rule that does not name a function or a type (a field, a marker, extends) is not judged, and neither is one with `match:`
 // (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
 // stands for a major of a Go module (`/v2` and up; none is not one).
-// The names are read through the aliases of the program, as the rules are (canonicalizeRules). replaced are the names in
+// The names are read through the aliases of the program, as the rules are (model.Rules.Fit). replaced are the names in
 // the bodies of the project that were left out: a row that has only those to meet is marked as such.
 func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames) []report.UnmatchedRule {
 	type row struct {
 		role, kind, symbol, typ, file string
 	}
 	var rows []row
-	for _, rs := range sets {
-		if !user(rs) {
-			continue
-		}
+	add := func(rs *model.RuleSet, file string) {
 		for _, s := range rs.Sources {
 			switch s.Kind {
 			case model.KindParamType:
 				if s.Type != "" {
-					rows = append(rows, row{sites.RoleSource, s.Kind, "", s.Type, rs.Origin})
+					rows = append(rows, row{sites.RoleSource, s.Kind, "", s.Type, file})
 				}
 			case model.KindCallResult, model.KindParam, model.KindCallbackParam:
 				if s.Symbol != "" && s.Match == "" {
-					rows = append(rows, row{sites.RoleSource, s.Kind, s.Symbol, "", rs.Origin})
+					rows = append(rows, row{sites.RoleSource, s.Kind, s.Symbol, "", file})
 				}
 			}
 		}
 		for _, s := range rs.Sinks {
 			if s.Symbol != "" && s.Match == "" {
-				rows = append(rows, row{sites.RoleSink, "", s.Symbol, "", rs.Origin})
+				rows = append(rows, row{sites.RoleSink, "", s.Symbol, "", file})
 			}
 		}
 		for _, s := range rs.Sanitizers {
 			if s.Symbol != "" && s.Match == "" {
-				rows = append(rows, row{roleSanitizer, "", s.Symbol, "", rs.Origin})
+				rows = append(rows, row{roleSanitizer, "", s.Symbol, "", file})
 			}
+		}
+	}
+	for _, rs := range sets {
+		if !user(rs) {
+			continue
+		}
+		add(rs, rs.Origin)
+		if rs.ByExtends != nil {
+			add(rs.ByExtends, rs.Origin)
 		}
 	}
 	if len(rows) == 0 || src == nil {

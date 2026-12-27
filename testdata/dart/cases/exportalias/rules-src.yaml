@@ -1,12 +1,18 @@
 # the names of the places where lib1 declares what it shows
-ruleset: rivus/testdata-exportalias-src@1
-sources:
-  - symbol: package:lib1/src/req.dart#Req.url
-    labels: [user_input]
-  - kind: param_type
-    type: package:lib1/src/other.dart#Open
-    labels: [user_input]
-sinks:
-  - symbol: package:lib1/src/run.dart#run
-    args: [0]
-    category: cmd
+model: migrated/testdata/dart/cases/exportalias/rules-src
+language: dart
+entries:
+  - type: package:lib1/src/other.dart#Open
+    value_from:
+      - as: parameter
+        label: http.request
+  - function: package:lib1/src/req.dart#Req.url
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:lib1/src/run.dart#run
+    used_as:
+      - {at: arg0, label: migrated/sink.cmd}
+labels:
+  used_as:
+    - means: a sink of cmd
+      name: migrated/sink.cmd

@@ -2,6 +2,7 @@ package taint
 
 import (
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -129,7 +130,8 @@ type Uncertainty struct {
 	Basis        string `json:"basis,omitempty"`
 	Func         string `json:"func,omitempty"`
 	// Dependency is true on a depth_limit note of a function that a limit stopped, or that has a call left out over the
-	// candidate limit (deplimit.go), when that function is code of a dependency.
+	// candidate limit or (Dart) a call whose callers were not followed far enough (deplimit.go), when that function is
+	// code of a dependency.
 	Dependency bool        `json:"dependency,omitempty"`
 	Position   ir.Position `json:"position"`
 	Snippet    string      `json:"snippet,omitempty"`
@@ -146,7 +148,7 @@ type Uncertainty struct {
 	pos ir.Pos
 	// depCandidates is set on the note of a dependency's call that was left out over the candidate limit (deplimit.go).
 	depCandidates int
-	// depCallers is set on the note of a dependency's call that was left out because its callers were not followed far enough.
+	// depCallers is set on the note of a dependency's call whose callers were not all followed because of the depth.
 	depCallers bool
 	// global and globalPath say which package variable (and which path inside it) a global_var
 	// note is about: the evidence of a finding (Finding.SharedState) is made from them.
@@ -173,18 +175,16 @@ func newUncertainty(kind, detail, symbol string) *Uncertainty {
 }
 
 // ModelRef says which model decided a hop (or an end) of a path, and who
-// decided the model. It is how a reader sees that an LLM influenced a result.
+// decided the model.
 type ModelRef struct {
-	Symbol       string `json:"symbol"`
-	Role         string `json:"role"` // model.RoleSource, RoleSink, RoleSanitizer or RolePropagator
-	Origin       string `json:"origin"`
-	DecidedAt    string `json:"decided_at,omitempty"`
-	ModelVersion string `json:"model_version,omitempty"`
-	Rationale    string `json:"rationale,omitempty"`
+	Symbol    string `json:"symbol"`
+	Role      string `json:"role"` // model.RoleSource, RoleSink, RoleSanitizer or RolePropagator
+	Origin    string `json:"origin"`
+	Rationale string `json:"rationale,omitempty"`
 }
 
-// Suppression records a place where a model decided by an LLM removed taint:
-// without the model, the data would have gone on. A finding that does not
+// Suppression records a place where a model removed taint: without the model,
+// the data would have gone on. A finding that does not
 // exist cannot say that, so the place is listed on its own.
 type Suppression struct {
 	Model    ModelRef    `json:"model"`
@@ -195,8 +195,13 @@ type Suppression struct {
 	Labels  []string `json:"labels"`
 	Origins []string `json:"origins"`
 
-	pos    ir.Pos
-	listed bool // a row of Result.Suppressions; every record counts in Result.ModelStops
+	pos ir.Pos
+}
+
+// listed reports whether the record is a row of Result.Suppressions (every record counts in Result.ModelStops):
+// every cut of a result is, a sanitizer is not.
+func (sp *Suppression) listed() bool {
+	return sp.Model.Role != model.RoleSanitizer
 }
 
 // ModelStop counts the places where one model took a label off the data that reached it: the same fact as a
@@ -204,7 +209,7 @@ type Suppression struct {
 // where they did. Sites is the number of calls, counted in each function that is analysed with them (however many labels
 // a call dropped): a call in a generic Go function counts once for the function and once for each instance. Labels and
 // Origins are what was dropped and the source sites it came from. Whether the data would have reached a sink
-// without the model is not known here: a run with -deterministic-only (models decided by an LLM left out) or
+// without the model is not known here: a run
 // without the model's row says so.
 type ModelStop struct {
 	Symbol  string   `json:"symbol"`
@@ -333,8 +338,6 @@ type Finding struct {
 	// Models are the models that decided something on the path: the source
 	// and sink rules, and the sanitizers and propagators passed.
 	Models []ModelRef `json:"models,omitempty"`
-	// LLMInfluenced is true when one of them was decided by an LLM.
-	LLMInfluenced bool `json:"llm_influenced,omitempty"`
 	// ConditionalNodes are the places on the path where the outcome
 	// depends on a value the caller passes.
 	ConditionalNodes []ConditionalNode `json:"conditional_nodes,omitempty"`

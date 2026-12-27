@@ -12,7 +12,7 @@ fn spawn<F: Future<Output = ()>>(_f: F) {}
 // (1) an `async move` block that captures a clone of the closure, and calls it: the receiver is a field of the
 // coroutine. Two callers, and a closure of the type that no caller passes (`*_extra`: quiet, narrowed away). The closure of the
 // other caller stays a candidate (`@fp`): the guard of the dispatch (which closure the caller gave) is on a parameter of the
-// function that holds the call, and that is the coroutine, not the helper (docs/DESIGN-async-dispatch.md)
+// function that holds the call, and that is the coroutine, not the helper
 struct Qa(String);
 
 fn run_block(f: impl Fn(&Qa) + Clone + Send + 'static, s: Qa) {

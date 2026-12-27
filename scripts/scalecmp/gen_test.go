@@ -161,7 +161,7 @@ func TestRustCrateName(t *testing.T) {
 // The rules name the symbols of bench.rs of rivus-bench in the crate of the Cargo.toml; the graph targets are the same crate.
 func TestRustRules(t *testing.T) {
 	rules := fmt.Sprintf(rustRulesTmpl, "scalebench")
-	for _, want := range []string{"symbol: scalebench::bench::source\n", "symbol: scalebench::bench::source_string\n", "symbol: scalebench::bench::sink\n", "symbol: scalebench::bench::sink_string\n"} {
+	for _, want := range []string{"function: scalebench::bench::source\n", "function: scalebench::bench::source_string\n", "function: scalebench::bench::sink\n", "function: scalebench::bench::sink_string\n"} {
 		if !strings.Contains(rules, want) {
 			t.Errorf("rules lack %q", want)
 		}
@@ -310,7 +310,7 @@ func TestPrepareGo(t *testing.T) {
 	if err := prepareGo(dir); err != nil {
 		t.Fatal(err)
 	}
-	if b, err := os.ReadFile(filepath.Join(dir, "rules.yaml")); err != nil || !strings.Contains(string(b), "symbol: scalebench.sinkString\n") {
+	if b, err := os.ReadFile(filepath.Join(dir, "rules.yaml")); err != nil || !strings.Contains(string(b), "function: scalebench.sinkString\n") {
 		t.Errorf("rules.yaml (%v): %s", err, b)
 	}
 }

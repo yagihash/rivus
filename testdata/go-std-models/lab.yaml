@@ -1,161 +1,237 @@
-ruleset: rivuslab/lab@1
-sources:
-  - symbol: rivuslab/lab.Source
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceInt
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceRune
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceReader
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceFile
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceBuffer
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceIP
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceDuration
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceTime
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceReadSeeker
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceRequest
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceMultipartReader
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourcePart
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceBytes
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceURL
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceUserinfo
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceResponse
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceBufReader
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceReaderAt
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceSectionReader
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceLimitedReader
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceNumber
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceCSVReader
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceMap
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceValues
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceHeader
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceDecoder
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceForm
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceResponseController
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceScanner
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceSlogValue
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceZipFile
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceBigInt
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceBytesReader
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourcePkixName
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceContext
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceCert
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceCSR
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceMailAddress
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceRegexp
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceTextprotoReader
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceMultipartWriter
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourcePrefix
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceAddrPort
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceAddr
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceECDSAPub
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceTLSConn
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceProcessState
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceProcess
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceFlagSet
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceBuilder
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceIPMask
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceTimer
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceTicker
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceServer
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceWaitStatus
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceSignal
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceStrings
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceConn
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceTLSConfig
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceRows
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceFunc
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceSyntaxRegexp
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceTemplate
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceGzipReader
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceECDSAPriv
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceExpr
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceFS
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceStmt
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourcePipeWriter
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceTypesScope
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceTypesVar
-    labels: [user_input]
-  - symbol: rivuslab/lab.SourceGoScanner
-    labels: [user_input]
-sinks:
-  - symbol: rivuslab/lab.Sink
-    args: [0]
-    category: command
-  - symbol: rivuslab/lab.SinkBytes
-    args: [0]
-    category: command
-  - symbol: rivuslab/lab.SinkAny
-    args: [0]
-    category: command
-  - symbol: rivuslab/lab.SinkXSS
-    args: [0]
-    category: xss
+model: rivuslab/lab
+language: go
+labels:
+  used_as:
+    - {name: migrated/sink.command, means: a sink of command}
+entries:
+  - function: rivuslab/lab.Source
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceInt
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceRune
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceReader
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceFile
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceBuffer
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceIP
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceDuration
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceTime
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceReadSeeker
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceRequest
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceMultipartReader
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourcePart
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceBytes
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceURL
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceUserinfo
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceResponse
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceBufReader
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceReaderAt
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceSectionReader
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceLimitedReader
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceNumber
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceCSVReader
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceMap
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceValues
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceHeader
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceDecoder
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceForm
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceResponseController
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceScanner
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceSlogValue
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceZipFile
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceBigInt
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceBytesReader
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourcePkixName
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceContext
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceCert
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceCSR
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceMailAddress
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceRegexp
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceTextprotoReader
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceMultipartWriter
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourcePrefix
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceAddrPort
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceAddr
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceECDSAPub
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceTLSConn
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceProcessState
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceProcess
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceFlagSet
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceBuilder
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceIPMask
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceTimer
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceTicker
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceServer
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceWaitStatus
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceSignal
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceStrings
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceConn
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceTLSConfig
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceRows
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceFunc
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceSyntaxRegexp
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceTemplate
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceGzipReader
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceECDSAPriv
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceExpr
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceFS
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceStmt
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourcePipeWriter
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceTypesScope
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceTypesVar
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.SourceGoScanner
+    value_from:
+      - {at: result, label: http.request}
+  - function: rivuslab/lab.Sink
+    used_as:
+      - {at: arg0, label: migrated/sink.command}
+  - function: rivuslab/lab.SinkBytes
+    used_as:
+      - {at: arg0, label: migrated/sink.command}
+  - function: rivuslab/lab.SinkAny
+    used_as:
+      - {at: arg0, label: migrated/sink.command}
+  - function: rivuslab/lab.SinkXSS
+    used_as:
+      - {at: arg0, label: html.response_body}

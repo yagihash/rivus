@@ -33,6 +33,20 @@ func (l *Layered) underReplaced(language, name string) bool {
 	return model.Merge(&declared).ReplacedBy(name, name) != ""
 }
 
+// Outermost drops the declarations that a tree of the same list, with the same reason and OwnCode, covers. They replace
+// nothing more, and each would be counted as leaving out the functions under it once again.
+func Outermost(in []model.BodyReplaced) []model.BodyReplaced {
+	var out []model.BodyReplaced
+	for _, b := range in {
+		if !slices.ContainsFunc(in, func(o model.BodyReplaced) bool {
+			return o.Package != b.Package && o.Tree() && o.Covers(b.Root()) && o.OwnCode == b.OwnCode && o.Reason == b.Reason
+		}) {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
 // bodies are the settings of the file that hold after layering. For the rows of a rule file a function's body is not
 // followed at a call of it, so "read" matters only against a declaration that takes bodies away.
 func (lw *lowering) bodies() {
@@ -61,6 +75,8 @@ func (lw *lowering) bodies() {
 			}
 		}
 	}
+	// a module of the library under another one has declared its own tree a second time
+	lw.rs.BodyReplaced = Outermost(lw.rs.BodyReplaced)
 
 	rowOf := func(symbol string) []int {
 		var out []int
@@ -88,10 +104,17 @@ func (lw *lowering) bodies() {
 	}
 	if len(replaced) > 0 {
 		// the key is for the whole set, so every other row keeps its body, but for those in a module or of a type that
-		// is replaced: reads_body would win over that
+		// is replaced: ReadsBody would win over that
 		lw.rs.ReplacesBodies = true
 		for i := range lw.rs.Propagators {
 			symbol := lw.rs.Propagators[i].Symbol
+			// Which of the implementations are replaced cannot be told by the name of the method of the interface, and the
+			// copies would take what is kept here: the file says it.
+			if lw.rs.Propagators[i].Match == model.MatchImplementations && !slices.Contains(replaced, symbol) &&
+				!slices.ContainsFunc(m.Bodies.ReadAnyway, func(t Target) bool { return t.Function == symbol }) {
+				lw.no(Ref{m.id(), m.Bodies.Line}, "bodies.replaced_by_rows", "beside a function that it replaces, "+symbol+
+					", a row with `match`, has to be named here or in read_anyway, or be in another model file")
+			}
 			lw.rs.Propagators[i].ReadsBody = !slices.Contains(replaced, symbol) && !lw.l.underReplaced(m.Language, symbol)
 		}
 	}

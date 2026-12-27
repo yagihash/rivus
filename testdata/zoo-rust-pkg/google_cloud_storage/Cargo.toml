@@ -1,4 +1,4 @@
-# A package of the Rust zoo (docs/DESIGN-package-models.md, 6.8): a crate of its own (not a member of bench/zoo-rust), with a
+# A package of the Rust zoo: a crate of its own (not a member of testdata/zoo-rust), with a
 # skeleton of the package google-cloud-storage in skel/ (nothing is fetched: every dependency is a path). The tests copy zoo-mark
 # next to the crate for the extractor (the sandbox does not read a path outside the directory).
 [package]

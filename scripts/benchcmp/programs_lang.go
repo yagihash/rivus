@@ -20,6 +20,9 @@ var goProgRulesTmpl string
 //go:embed rules.prog.dart.yaml
 var dartProgRules string
 
+//go:embed rules.prog.dart.rules.yaml
+var dartProgRuleFile string
+
 //go:embed rules.prog.rust.yaml.tmpl
 var rustProgRulesTmpl string
 
@@ -117,8 +120,9 @@ func progNames(bench, lang string) ([]string, error) {
 func goProgLang() Lang {
 	dir := func(bench, name string) string { return filepath.Join(progRoot(bench, "go"), name) }
 	return Lang{
-		Name:  "go",
-		Title: "Go",
+		Name:     "go",
+		Title:    "Go",
+		RuleFile: benchRuleFile,
 		Rules: func(_, name string) (string, error) {
 			return render("rules", goProgRulesTmpl, struct{ Package string }{path.Join(modulePath, "programs/go", name)})
 		},
@@ -171,9 +175,10 @@ func dartProgWorkspace(bench, tmp string) (string, error) {
 
 func dartProgLang(ws string) Lang {
 	return Lang{
-		Name:  "dart",
-		Title: "Dart",
-		Rules: func(_, _ string) (string, error) { return dartProgRules, nil },
+		Name:     "dart",
+		Title:    "Dart",
+		Rules:    func(_, _ string) (string, error) { return dartProgRules, nil },
+		RuleFile: dartProgRuleFile,
 		Args: func(bench, name string) []string {
 			args := []string{"-lang", "dart", "-allow-deps-under", filepath.Join(bench, "harness"), "-C", filepath.Join(ws, name)}
 			if dartExtractor != "" {
@@ -252,8 +257,9 @@ func rustProgWorkspace(bench, tmp string) (string, error) {
 func rustProgLang(ws string) Lang {
 	dir := func(name string) string { return filepath.Join(ws, "fixtures", "rust", name) }
 	return Lang{
-		Name:  "rust",
-		Title: "Rust",
+		Name:     "rust",
+		Title:    "Rust",
+		RuleFile: benchRuleFile,
 		Rules: func(_, name string) (string, error) {
 			return render("rules", rustProgRulesTmpl, struct{ Crate string }{rustCrate(name)})
 		},

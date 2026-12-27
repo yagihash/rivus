@@ -1,6 +1,6 @@
 package mark
 
-// The structures that the sinks of the cells read a part of (docs/DESIGN-field-sinks.md): the shapes of
+// The structures that the sinks of the cells read a part of: the shapes of
 // the requests of a generated API.
 
 // Stmt is a statement whose text is dangerous and whose bind parameters are not (spanner.Statement).

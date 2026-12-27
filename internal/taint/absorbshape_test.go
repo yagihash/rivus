@@ -116,3 +116,37 @@ func elemsOf(list []OutElem) []string {
 	}
 	return out
 }
+
+// A whole takes a part exactly when reading the value at the whole reads the part: not when a captured value's step is
+// between them.
+func TestAbsorbWholeByCapturedSteps(t *testing.T) {
+	const x, y = "/cap:X:0", "/cap:Y:0"
+	cases := []struct {
+		whole, part string
+		taken       bool
+	}{
+		{"", "/a", true},
+		{"", x + "/a", false},
+		{"", x + y, false},
+		{"", x + y + "/a", false},
+		{"", x + "/a" + y, false},
+		{x, "/a", false},
+		{x, x + "/a", true},
+		{x, x + y, false},
+		{x, x + y + "/a", false},
+		{x, x + "/a" + y, false},
+		{x + y, "/a", false},
+		{x + y, x + "/a", false},
+		{x + y, x + y + "/a", true},
+		{x + y, x + "/a" + y, false},
+	}
+	for _, c := range cases {
+		list := []OutElem{{E: ParamElem(0, c.whole)}, {E: ParamElem(0, c.part)}}
+		for range 2 {
+			if got := absorbWhole(list); (len(got) == 1) != c.taken {
+				t.Errorf("whole %q, part %q (first %q): got %v, want taken = %v", c.whole, c.part, list[0].E.Path(), elemsOf(got), c.taken)
+			}
+			slices.Reverse(list)
+		}
+	}
+}

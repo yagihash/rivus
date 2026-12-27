@@ -7,19 +7,17 @@ import (
 
 const contextRow = "entries:\n- type: \"package:a/a.dart#Context\"\n  value_from:\n  - "
 
-// Each key that picks the siblings makes what the rule file that means the same makes, in a file of the user's and in a
-// bundled one.
+// Each key that picks the siblings makes its rule, in a file of the user's and in a bundled one.
 func TestRuleSetOfSiblings(t *testing.T) {
-	const current = "ruleset: a/b\nsources: [{kind: param_type, type: \"package:a/a.dart#Context\", labels: [user_input]"
-	for _, tc := range []struct{ name, keys, current string }{
-		{"siblings", ", siblings: true", ", siblings: true"},
-		{"siblings false", ", siblings: false", ""},
-		{"siblings_func", ", siblings: true, siblings_func: \"*/routes/*#onRequest\"", ", siblings: true, siblings_func: \"*/routes/*#onRequest\""},
+	for _, tc := range []struct{ name, keys string }{
+		{"siblings", ", siblings: true"},
+		{"siblings false", ", siblings: false"},
+		{"siblings_func", ", siblings: true, siblings_func: \"*/routes/*#onRequest\""},
 	} {
 		body := contextRow + "{label: http.request, as: parameter" + tc.keys + "}\n"
 		for name, file := range map[string]codeCase{"user": userModel(body), "bundled": bundledModel(body)} {
 			t.Run(tc.name+"/"+name, func(t *testing.T) {
-				same(t, file, current+tc.current+"}]\n")
+				same(t, file)
 			})
 		}
 	}
@@ -31,11 +29,7 @@ func TestRuleSetGroupsSiblings(t *testing.T) {
 		"{label: http.request, as: parameter, siblings: true}\n  - "+
 		"{label: cli.argument, as: parameter, siblings: true}\n  - "+
 		"{label: file.content, as: parameter}\n  - "+
-		"{label: http.request, as: parameter, siblings: true, siblings_func: \"*#f\"}\n"),
-		"ruleset: a/b\nsources:\n"+
-			"- {kind: param_type, type: \"package:a/a.dart#Context\", labels: [user_input], siblings: true}\n"+
-			"- {kind: param_type, type: \"package:a/a.dart#Context\", labels: [file_content]}\n"+
-			"- {kind: param_type, type: \"package:a/a.dart#Context\", labels: [user_input], siblings: true, siblings_func: \"*#f\"}\n")
+		"{label: http.request, as: parameter, siblings: true, siblings_func: \"*#f\"}\n"))
 }
 
 func TestLoadRefusesSiblingKeys(t *testing.T) {

@@ -1,0 +1,404 @@
+# package:dio: the HTTP client (`Dio`, the methods that take the URL of a request first).
+#
+# Checked against dio 5.11.1 (range >=5.11.0 <6.0.0), 2026-11-23, by reading the published source. Hand written rows
+# (origin: human); the generator and the differential test for a Dart package with generic methods do not cover it (the
+# methods are generic, `get<T>`: unverified).
+#
+# The path or the URL of a request is an SSRF sink: `Dio.get('...')` takes a path that dio puts after `baseUrl`, and an
+# absolute URL replaces `baseUrl`, so the whole argument decides where the request goes. `Dio.download` writes the response
+# to `savePath` (a path, or a function that returns it), a path traversal sink. `data` and `queryParameters` are the body and
+# the query of a request, not the target, and are not sinks (as the body of `package:http`).
+#
+# The response is not a source, as in dart-http.yaml: `Response.data` is what the server sent, and the server is not an
+# attacker of the program (`net/http` and `dart:io` `HttpClient` are modelled so). The flow from the arguments to the response
+# is what a call that has no model does (the receiver and the arguments flow to the result), and it is left so: the methods
+# have sinks and no `moves` row on purpose, as the convenience methods of `Client` in dart-http.yaml (ADR-092). `Dio` is an
+# abstract class and `DioMixin` is its implementation (`DioForNative` is `Dio` made with it); a call on a variable of either
+# type has a sink, so that a call through `Dio` is found when the package is not read (`-no-deps`) or the class is the project's own.
+#
+# Not modelled: the callbacks that dio calls (`Interceptor.onRequest` and the like, the `InterceptorsWrapper` constructor,
+# `validateStatus`, `onReceiveProgress`). A `calls:` row is held to the run of a harness (`TestZooCallbacksDart`), which
+# calls the core library only, so a row for a package would fail it; and `Interceptor.onRequest` is a method that the
+# project overrides, which `calls:` (`fn: argN`) cannot name. Whether the value that dio hands to an interceptor of the
+# project is followed by reading the body of dio was not checked (no cell: the zoo has only a skeleton of Dio).
+# `MultipartFile.fromFile` and `fromFileSync` read the file at the path they take, to send it: a value that decides the path
+# is a path traversal sink (a file that the program can read goes out in the request).
+# `BaseOptions(baseUrl: ...)` is not a sink: the base of a client is a configuration, rarely user input.
+
+model: rivus/dart/dio
+language: dart
+library:
+    module: dio
+checked:
+    - package: dio
+      versions: '>=5.11.0 <6.0.0'
+      checked_with: 5.11.1
+      how: snippets
+      "on": "2026-11-23"
+entries:
+    # Dio
+    - function: package:dio/src/dio.dart#Dio.head
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.headUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.get
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.getUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.post
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.postUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.put
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.putUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.patch
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.patchUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.delete
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.deleteUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.query
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.queryUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.request
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.requestUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio.dart#Dio.download
+      used_as:
+        - at: arg0
+          label: url.request_target
+        - at: arg1
+          label: file.path
+    - function: package:dio/src/dio.dart#Dio.downloadUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+        - at: arg1
+          label: file.path
+    - function: package:dio/src/dio.dart#Dio.fetch
+      used_as:
+        - at: arg0
+          label: url.request_target
+    # DioMixin
+    - function: package:dio/src/dio_mixin.dart#DioMixin.head
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.headUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.get
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.getUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.post
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.postUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.put
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.putUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.patch
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.patchUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.delete
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.deleteUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.query
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.queryUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.request
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.requestUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio_mixin.dart#DioMixin.download
+      used_as:
+        - at: arg0
+          label: url.request_target
+        - at: arg1
+          label: file.path
+    - function: package:dio/src/dio_mixin.dart#DioMixin.downloadUri
+      used_as:
+        - at: arg0
+          label: url.request_target
+        - at: arg1
+          label: file.path
+    - function: package:dio/src/dio_mixin.dart#DioMixin.fetch
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: package:dio/src/dio/dio_for_native.dart#DioForNative.download
+      used_as:
+        - at: arg0
+          label: url.request_target
+        - at: arg1
+          label: file.path
+    # MultipartFile (static methods that read the file at the path and make a part of a request body from it)
+    - function: package:dio/src/multipart_file.dart#MultipartFile.fromFile
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: package:dio/src/multipart_file.dart#MultipartFile.fromFileSync
+      used_as:
+        - at: arg0
+          label: file.path
+record_only:
+    rejected:
+        # Of the candidates of layer 1 that no row decides, these were looked at and left out (dio 5.11.1).
+        - symbol: package:dio/src/adapter.dart#ResponseBody.headers
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: A value of the server's response. As in dart-http, a response is not a source (as the header says)
+        - symbol: package:dio/src/adapter.dart#ResponseBody.statusMessage
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: A value of the server's response. As in dart-http, a response is not a source (as the header says)
+        - symbol: package:dio/src/dio_exception.dart#DioException.message
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: The description string of an error; it does not carry a value from outside
+        - symbol: package:dio/src/headers.dart#Headers.remove
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Removes a header by name; it is not a path. It only matched the name remove
+        - symbol: package:dio/src/headers.dart#Headers.removeAll
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Removes a header by name; it is not a path. It only matched the name remove
+        - symbol: package:dio/src/multipart_file.dart#MultipartFile.fromBytes
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: filename is the file name given when a multipart body is sent; it is not a local path
+        - symbol: package:dio/src/multipart_file.dart#MultipartFile.fromFile
+          type: ""
+          covers: null
+          kind: sink
+          position: named:filename
+          why: filename is the file name given when a multipart body is sent; it is not a local path
+        - symbol: package:dio/src/multipart_file.dart#MultipartFile.fromFileSync
+          type: ""
+          covers: null
+          kind: sink
+          position: named:filename
+          why: filename is the file name given when a multipart body is sent; it is not a local path
+        - symbol: package:dio/src/multipart_file.dart#MultipartFile.fromStream
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: filename is the file name given when a multipart body is sent; it is not a local path
+        - symbol: package:dio/src/multipart_file.dart#MultipartFile.fromString
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: filename is the file name given when a multipart body is sent; it is not a local path
+        - symbol: package:dio/src/multipart_file.dart#MultipartFile.headers
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: A setting on the side that builds the request; it does not carry a value from outside
+        - symbol: package:dio/src/multipart_file.dart#MultipartFile.lookupMediaType
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: filename is the file name given when a multipart body is sent; it is not a local path
+        - symbol: package:dio/src/multipart_file.dart#MultipartFile.new
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: filename is the file name given when a multipart body is sent; it is not a local path
+        - symbol: package:dio/src/options.dart#BaseOptions.copyWith
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: baseUrl of BaseOptions is configuration and is rarely a user's input (as the header says; not a sink)
+        - symbol: package:dio/src/options.dart#BaseOptions.new
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: baseUrl of BaseOptions is configuration and is rarely a user's input (as the header says; not a sink)
+        - symbol: package:dio/src/options.dart#Options.compose
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: path is seen with the whole RequestOptions on the row of Dio.fetch (args 0). It is not a sink where it is built or merged
+        - symbol: package:dio/src/options.dart#Options.headers
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: A setting on the side that builds the request; it does not carry a value from outside
+        - symbol: package:dio/src/options.dart#OptionsMixin.baseUrl
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: baseUrl of BaseOptions is configuration and is rarely a user's input (as the header says; not a sink)
+        - symbol: package:dio/src/options.dart#RequestOptions.copyWith
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: path is seen with the whole RequestOptions on the row of Dio.fetch (args 0). It is not a sink where it is built or merged
+        - symbol: package:dio/src/options.dart#RequestOptions.new
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: path is seen with the whole RequestOptions on the row of Dio.fetch (args 0). It is not a sink where it is built or merged
+        - symbol: package:dio/src/redirect_record.dart#RedirectRecord.new
+          type: ""
+          covers: null
+          kind: sink
+          position: ""
+          why: Only makes the record that a redirect happened. location is a value of the response and is not sent on from here
+        - symbol: package:dio/src/response.dart#Response.statusMessage
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: A value of the server's response. As in dart-http, a response is not a source (as the header says)
+        - symbol: package:dio/src/transformer.dart#Transformer.defaultTransformRequest
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: Only builds and returns the body to send. It is not an entry for a received value (a response is not a source)
+        - symbol: package:dio/src/transformer.dart#Transformer.transformRequest
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: Only builds and returns the body to send. It is not an entry for a received value (a response is not a source)
+        - symbol: package:dio/src/transformers/fused_transformer.dart#FusedTransformer.transformRequest
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: Only builds and returns the body to send. It is not an entry for a received value (a response is not a source)
+        - symbol: package:dio/src/transformers/sync_transformer.dart#SyncTransformer.transformRequest
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: Only builds and returns the body to send. It is not an entry for a received value (a response is not a source)
+        - symbol: package:dio/src/transformer.dart#Transformer.urlEncodeQueryMap
+          type: ""
+          covers: null
+          kind: source
+          position: ""
+          why: Only builds and returns the body to send. It is not an entry for a received value (a response is not a source)
+        - symbol: ""
+          type: package:dio/src/options.dart#RequestOptions
+          covers: 23
+          kind: sink
+          position: ""
+          why: The path of a RequestOptions value is seen in the arguments of Dio.get and the like that the user calls, and on the row of Dio.fetch (args 0). It is not seen where a value of this type is received (interceptors, adapters, transformers, exceptions)
+        - symbol: ""
+          type: package:dio/src/response.dart#Response
+          covers: 9
+          kind: sink
+          position: ""
+          why: A Response value only holds the RequestOptions it was made from (requestOptions.path). The path is seen in the arguments of Dio.get and the like and on the row of Dio.fetch
+        - symbol: ""
+          type: package:dio/src/dio_exception.dart#DioException
+          covers: 8
+          kind: sink
+          position: ""
+          why: A DioException value only holds the RequestOptions it was made from (requestOptions.path). The path is seen in the arguments of Dio.get and the like and on the row of Dio.fetch
+        - symbol: ""
+          type: package:dio/src/cancel_token.dart#CancelToken
+          covers: 3
+          kind: sink
+          position: ""
+          why: A CancelToken value only holds the RequestOptions it was made from (requestOptions.path). The path is seen in the arguments of Dio.get and the like and on the row of Dio.fetch

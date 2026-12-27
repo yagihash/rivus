@@ -16,7 +16,7 @@ import (
 func TestGoRecordPathThroughCall(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "./cases/recpath"), &rep); err != nil {
+	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/recpath"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]bool{}

@@ -35,14 +35,18 @@ func TestDartConstantKeyCopyAndAnyKey(t *testing.T) {
 	}
 	write("pubspec.yaml", "name: kc\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
 	write(".dart_tool/package_config.json", `{"configVersion":2,"packages":[{"name":"kc","rootUri":"../","packageUri":"lib/","languageVersion":"3.10"}],"generator":"pub","generatorVersion":"3.13.7"}`)
-	write("rules.yaml", `ruleset: t/kc@1
-sources:
-  - symbol: package:kc/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:kc/lib.dart#sink
-    args: [0]
-    category: cmd
+	rules := modelAndRules(t, `model: test/dart_keyseg
+language: dart
+labels:
+  used_as: [{name: test/sink.cmd, means: a sink of cmd}]
+entries:
+- function: package:kc/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:kc/lib.dart#sink
+  used_as: [{at: arg0, label: test/sink.cmd}]
+`, `rules:
+- rule: cmd
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.cmd}]}]
 `)
 	write("lib/lib.dart", `String source() => 'x';
 void sink(Object o) {}
@@ -53,7 +57,7 @@ void reassignedB(bool c) { final m = <String, String>{}; m['b'] = source(); m['a
 void paramA(String k) { final m = <String, String>{}; m['a'] = source(); m['b'] = 'ok'; sink(m[k]!); }
 void paramB(String k) { final m = <String, String>{}; m['b'] = source(); m['a'] = 'ok'; sink(m[k]!); }
 `)
-	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, append(append([]string{"analyze"}, rules...), "./...")...)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	out, err := cmd.Output()

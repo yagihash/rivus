@@ -17,7 +17,7 @@ import (
 func TestStdEscaperFixturesCarryTheNote(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(testutil.Testdata(), "..", "go-std-models")
-	out := runIn(t, binary, dir, nil, "analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "lab.yaml", "-workers", "2", "-detail", "summary", "./escapers/...")
+	out := runIn(t, binary, dir, nil, "analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "lab.yaml", "-rules", "lab.rules.yaml", "-workers", "2", "-detail", "summary", "./escapers/...")
 	var res struct {
 		Findings []struct {
 			Sink struct {

@@ -18,7 +18,7 @@ type notBuiltin struct {
 	what   string // what the model tells rivus
 }
 
-// None now: actix-web, the one that was here, is built in (internal/packs/files/rust-actix-web.yaml). A framework whose
+// None now: actix-web, the one that was here, is built in (internal/packs/models/rust-actix-web.yaml). A framework whose
 // model is only an example (examples/rules) goes here, and the mechanism below tells the project about it.
 var notBuiltinFrameworks = []notBuiltin{}
 
@@ -31,7 +31,7 @@ func noteNotBuiltin(w io.Writer, src ir.Source, rules *model.Rules) {
 	}
 	for _, fw := range notBuiltinFrameworks {
 		if !rulesName(rules, fw.prefix) && usesPrefix(src, fw.prefix) {
-			fmt.Fprintf(w, "rivus: this project uses %s, and its model is not built in: %s are not known. Pass a rule file that declares them with -rules\n", fw.name, fw.what)
+			fmt.Fprintf(w, "rivus: this project uses %s, and its model is not built in: %s are not known. Pass a model file that declares them with -rules\n", fw.name, fw.what)
 		}
 	}
 }

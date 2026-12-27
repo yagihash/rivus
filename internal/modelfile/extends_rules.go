@@ -1,0 +1,46 @@
+package modelfile
+
+import (
+	"slices"
+
+	"github.com/yagihash/rivus/internal/model"
+)
+
+// RulesByExtends are the sources, sinks and sanitizers that the `extend`s of the file add, each row's by themselves. In
+// RuleSet they are in the set of the file that has the row, a bundled one mostly, where nothing says which file asked
+// for them: this is what tells the user that theirs meet nothing. It is not for the analysis, which would count them
+// twice. A check makes a sanitizer only with the move that it covers, which is the bundled row's, so only the name of
+// the sanitizer is said. As of a whole row, a row with `match:` stands for functions that are not its name. nil: nothing
+// is added.
+func (l *Layered) RulesByExtends(file FileID) *model.RuleSet {
+	m := l.models[file]
+	if m == nil {
+		return nil
+	}
+	// what a part cannot say is refused where the whole row is lowered (RuleSet): the errors here are not for anyone
+	lw := &lowering{l: l, m: m}
+	for _, rows := range [][]*Row{l.Rows, l.unmet} {
+		for _, row := range rows {
+			only := Row{ChangeTarget: row.ChangeTarget, Kind: row.Kind}
+			for _, p := range row.Parts {
+				if p.Extend && p.File == file && row.Language == m.Language {
+					only.Parts = append(only.Parts, p)
+				}
+			}
+			// a function row alone: load refuses what an `extend` could add to a type, and nothing judges a field or a marker
+			if row.Kind != RowFunction || len(only.Parts) == 0 || slices.ContainsFunc(row.Parts, func(p RowPart) bool { return p.Implementations }) {
+				continue
+			}
+			lw.sources(&only)
+			lw.callbacks(&only)
+			lw.sinks(&only, false)
+			if slices.ContainsFunc(only.Parts, func(p RowPart) bool { return len(p.AddsCheck) > 0 }) {
+				lw.rs.Sanitizers = append(lw.rs.Sanitizers, model.Sanitizer{Symbol: row.Name})
+			}
+		}
+	}
+	if len(lw.rs.Sources)+len(lw.rs.Sinks)+len(lw.rs.Sanitizers) == 0 {
+		return nil
+	}
+	return &lw.rs
+}

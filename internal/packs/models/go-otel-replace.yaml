@@ -1,0 +1,3545 @@
+# OpenTelemetry for Go (go.opentelemetry.io/otel and the modules under it: trace, metric, log, sdk, exporters): a replacement
+# pack, the rows that stand for its bodies (`bodies` below), so that they are not read. Programs call Start, End,
+# SetAttributes and the like at very many places. No source and no sink: sending a value to a telemetry backend is not
+# reported. Hand written rows (origin: human), checked by reading the published source (v1.48.0; for sdk and the exporters the
+# signatures of the set-up functions) and with snippets, which were read with v1.0.1, v1.16.0, v1.24.0 and v1.36.0 too. In the
+# last patch of every minor version from v1.0 the types of every function that has a row are the same. log and sdk/log had
+# value types of their own before v0.21; those have rows as well. The exporter of prometheus is covered from v0.33.0 (before
+# that it had another API).
+# sdk and sdk/metric: the rows that have flows, calls or numbers for the readers, the exemplars, metricdata, resource and
+# tracetest were read from the bodies of v1.48.0, those of resource and tracetest with v1.0.0 and of the readers with v0.41.0 too.
+# Every exported function and method of the root package, attribute, baggage, codes, propagation, trace and trace/noop has a
+# row, compared with the bodies of v1.48.0 with scripts/probe (the older versions were not read for all of them); where a row
+# and the probe differ, the reason is beside the row.
+#
+# How the rows were decided:
+#   - what is only sent (Span, the instruments) and the set-up (providers, exporters) is pure;
+#   - what carries values of the program or of a request keeps its flow: the context through Start, the propagators (tracestate
+#     and baggage come from the headers of a request), baggage, the attributes (those of a resource too, and the models that
+#     zipkin.SpanModels makes of spans, since the program reads them back);
+#   - what a read of a configuration gives back, the options included, keeps its flow, and so does an error that can hold an
+#     argument;
+#   - the text of a trace id or a span id is pure: 32 or 16 hex digits, whatever the header said; the bytes that
+#     TraceIDFromHex and SpanIDFromHex read out of such digits are not, and keep their flow.
+# A function of the declared packages with no row is guessed (arguments to results, with a note).
+#
+# semconv is not declared, and is read: its functions make an attribute in one line, there are more than 50,000 of them in all
+# its versions, and reading those that a program calls costs nothing that can be seen, while guessing them leaves a note at
+# each call.
+#
+# Not written: the exporter of Jaeger, the bridges, logtest. The pack does not apply to a program that has one of these (or
+# another module under the declared trees) as a module of its own: it has no checked version. The integration modules of
+# go.opentelemetry.io/contrib are go-otel-contrib-replace.yaml.
+
+model: rivus/go/otel-replace
+language: go
+library:
+    modules:
+        - go.opentelemetry.io/otel
+        - go.opentelemetry.io/otel/trace
+        - go.opentelemetry.io/otel/metric
+        - go.opentelemetry.io/otel/sdk
+        - go.opentelemetry.io/otel/sdk/metric
+        - go.opentelemetry.io/otel/log
+        - go.opentelemetry.io/otel/sdk/log
+        - go.opentelemetry.io/otel/exporters/otlp/otlptrace
+        - go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc
+        - go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
+        - go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc
+        - go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp
+        - go.opentelemetry.io/otel/exporters/stdout/stdouttrace
+        - go.opentelemetry.io/otel/exporters/stdout/stdoutmetric
+        - go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc
+        - go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp
+        - go.opentelemetry.io/otel/exporters/stdout/stdoutlog
+        - go.opentelemetry.io/otel/exporters/prometheus
+        - go.opentelemetry.io/otel/exporters/zipkin
+bodies:
+    default: replaced_by_rows
+    packages:
+        - go.opentelemetry.io/otel
+        - go.opentelemetry.io/otel/attribute/...
+        - go.opentelemetry.io/otel/baggage/...
+        - go.opentelemetry.io/otel/codes/...
+        - go.opentelemetry.io/otel/propagation/...
+        - go.opentelemetry.io/otel/trace/...
+        - go.opentelemetry.io/otel/metric/...
+        - go.opentelemetry.io/otel/log/...
+        - go.opentelemetry.io/otel/sdk/...
+        - go.opentelemetry.io/otel/exporters/...
+        - go.opentelemetry.io/otel/internal/...
+        - go.opentelemetry.io/otel/bridge/...
+        - go.opentelemetry.io/otel/schema/...
+    reason: the rows of go-otel-replace.yaml stand for OpenTelemetry Go
+checked:
+    - package: go.opentelemetry.io/otel
+      versions: '>=1.0.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-26"
+    - package: go.opentelemetry.io/otel/trace
+      versions: '>=1.0.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-26"
+    - package: go.opentelemetry.io/otel/metric
+      versions: '>=1.16.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-26"
+    - package: go.opentelemetry.io/otel/sdk
+      versions: '>=1.0.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-26"
+    - package: go.opentelemetry.io/otel/sdk/metric
+      versions: '>=0.41.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-26"
+    - package: go.opentelemetry.io/otel/log
+      versions: '>=0.3.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/sdk/log
+      versions: '>=0.3.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/otlp/otlptrace
+      versions: '>=1.0.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc
+      versions: '>=1.0.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
+      versions: '>=1.0.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc
+      versions: '>=0.41.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp
+      versions: '>=0.41.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/stdout/stdouttrace
+      versions: '>=1.0.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/stdout/stdoutmetric
+      versions: '>=0.41.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc
+      versions: '>=0.5.0 <0.25.0'
+      checked_with: v0.24.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp
+      versions: '>=0.3.0 <0.25.0'
+      checked_with: v0.24.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/stdout/stdoutlog
+      versions: '>=0.3.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/prometheus
+      versions: '>=0.33.0 <0.71.0'
+      checked_with: v0.70.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+    - package: go.opentelemetry.io/otel/exporters/zipkin
+      versions: '>=1.0.0 <1.49.0'
+      checked_with: v1.48.0
+      how: compared_with_bodies
+      "on": "2026-12-23"
+entries:
+    - function: go.opentelemetry.io/otel.Tracer
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.Meter
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.GetTracerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.GetMeterProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.GetTextMapPropagator
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.SetTracerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.SetMeterProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.SetTextMapPropagator
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.SetErrorHandler
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.GetErrorHandler
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    # The body keeps the logger in a variable of internal/global, which only the SDK reads: no flow is written.
+    - function: go.opentelemetry.io/otel.SetLogger
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.Version
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.Handle
+      moves: none
+      rationale: the error goes to the ErrorHandler of the program's set-up (or the log); nothing comes back
+    - function: (go.opentelemetry.io/otel/codes.Code).String
+      moves: none
+      rationale: a fixed word
+    - function: (go.opentelemetry.io/otel/trace.Tracer).Start
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: the context is ctx (arg0) with the new span in it, and the span has the trace id and the trace state of the span of ctx; the name and the options go to the span, which gives nothing of them back
+    - function: (go.opentelemetry.io/otel/trace.TracerProvider).Tracer
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (go.opentelemetry.io/otel/trace.Span).TracerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (go.opentelemetry.io/otel/trace.Span).End
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace.Span).AddEvent
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace.Span).AddLink
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace.Span).RecordError
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace.Span).SetStatus
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace.Span).SetName
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace.Span).SetAttributes
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace.Span).IsRecording
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.Span).SpanContext
+      moves:
+        - from: recv
+          to: result
+      rationale: the ids and the trace state of the span (recv), which may have come from the headers of a request
+    - function: go.opentelemetry.io/otel/trace.ContextWithSpan
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: parent (arg0) with the span or its context (arg1) in it
+    - function: go.opentelemetry.io/otel/trace.ContextWithSpanContext
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: parent (arg0) with the span or its context (arg1) in it
+    - function: go.opentelemetry.io/otel/trace.ContextWithRemoteSpanContext
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: parent (arg0) with the span or its context (arg1) in it
+    - function: go.opentelemetry.io/otel/trace.SpanFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: the span that ctx (arg0) holds
+    # The span goes through context.Value, which the probe does not follow: the flows of this and of LinkFromContext stay.
+    - function: go.opentelemetry.io/otel/trace.SpanContextFromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: the span that ctx (arg0) holds
+    - function: go.opentelemetry.io/otel/trace.LinkFromContext
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: the span context of ctx (arg0) with the attributes (arg1)
+    - function: go.opentelemetry.io/otel/trace.NewSpanContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: the fields of config (arg0)
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).TraceID
+      moves:
+        - from: recv
+          to: result
+      rationale: a field of sc (recv)
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).SpanID
+      moves:
+        - from: recv
+          to: result
+      rationale: a field of sc (recv)
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).TraceState
+      moves:
+        - from: recv
+          to: result
+      rationale: a field of sc (recv)
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).WithTraceID
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: sc (recv) with one field replaced by arg0
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).WithSpanID
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: sc (recv) with one field replaced by arg0
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).WithTraceFlags
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: sc (recv) with one field replaced by arg0
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).WithTraceState
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: sc (recv) with one field replaced by arg0
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).WithRemote
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: sc (recv) with one field replaced by arg0
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).IsValid
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).IsRemote
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).IsSampled
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).IsRandom
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).HasTraceID
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).HasSpanID
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).TraceFlags
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of the receiver, or a number made from it
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).Equal
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    # The probe sees the id's bytes in its hex digits: String and MarshalJSON of TraceID and SpanID write hex digits only, pure.
+    - function: (go.opentelemetry.io/otel/trace.TraceID).String
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.TraceID).IsValid
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.SpanID).String
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.SpanID).IsValid
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.TraceFlags).IsSampled
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.TraceFlags).WithSampled
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of the receiver, or a number made from it
+    - function: (go.opentelemetry.io/otel/trace.TraceFlags).String
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of the receiver, or a number made from it
+    - function: (go.opentelemetry.io/otel/trace.SpanKind).String
+      moves: none
+      rationale: one of a few fixed words; the number is not written
+    - function: (go.opentelemetry.io/otel/trace.TraceState).Len
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of members of the receiver
+    - function: go.opentelemetry.io/otel/trace.TraceIDFromHex
+      moves:
+        - from: arg0
+          to: result0
+      rationale: 'the bytes that the hex digits (arg0) spell: any bytes, not the digits; the errors are constants'
+    - function: go.opentelemetry.io/otel/trace.SpanIDFromHex
+      moves:
+        - from: arg0
+          to: result0
+      rationale: 'the bytes that the hex digits (arg0) spell: any bytes, not the digits; the errors are constants'
+    - function: go.opentelemetry.io/otel/trace.ParseTraceState
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: the members of ts (arg0); the error quotes the member that is not valid
+    - function: (go.opentelemetry.io/otel/trace.TraceState).String
+      moves:
+        - from: recv
+          to: result
+      rationale: the members written out
+    - function: (go.opentelemetry.io/otel/trace.TraceState).Get
+      moves:
+        - from: recv
+          to: result
+      rationale: the value under key; key only picks it
+    - function: (go.opentelemetry.io/otel/trace.TraceState).Insert
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+      rationale: ts (recv) with key and value (arg0, arg1) in front; older versions quote the key or the value in the error
+    - function: (go.opentelemetry.io/otel/trace.TraceState).Delete
+      moves:
+        - from: recv
+          to: result
+      rationale: ts (recv) without the member of key
+    - function: go.opentelemetry.io/otel/trace.WithAttributes
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the attributes or the links (arg0); Start and AddEvent take it and give nothing back
+    - function: go.opentelemetry.io/otel/trace.WithLinks
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the attributes or the links (arg0); Start and AddEvent take it and give nothing back
+    - function: go.opentelemetry.io/otel/trace.WithSpanKind
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: go.opentelemetry.io/otel/trace.WithTimestamp
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: go.opentelemetry.io/otel/trace.WithNewRoot
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/trace.WithStackTrace
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: go.opentelemetry.io/otel/trace.WithInstrumentationVersion
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: go.opentelemetry.io/otel/trace.WithInstrumentationAttributes
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: go.opentelemetry.io/otel/trace.WithSchemaURL
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: (*go.opentelemetry.io/otel/trace.SpanConfig).Attributes
+      moves:
+        - from: recv
+          to: result
+      rationale: what the config (recv) holds, which the options put there
+    - function: (*go.opentelemetry.io/otel/trace.SpanConfig).Links
+      moves:
+        - from: recv
+          to: result
+      rationale: what the config (recv) holds, which the options put there
+    - function: (*go.opentelemetry.io/otel/trace.SpanConfig).Timestamp
+      moves:
+        - from: recv
+          to: result
+      rationale: what the config (recv) holds, which the options put there
+    - function: (*go.opentelemetry.io/otel/trace.EventConfig).Attributes
+      moves:
+        - from: recv
+          to: result
+      rationale: what the config (recv) holds, which the options put there
+    - function: (*go.opentelemetry.io/otel/trace.EventConfig).Timestamp
+      moves:
+        - from: recv
+          to: result
+      rationale: what the config (recv) holds, which the options put there
+    - function: (*go.opentelemetry.io/otel/trace.TracerConfig).InstrumentationVersion
+      moves:
+        - from: recv
+          to: result
+      rationale: what the config (recv) holds, which the options put there
+    - function: (*go.opentelemetry.io/otel/trace.TracerConfig).InstrumentationAttributes
+      moves:
+        - from: recv
+          to: result
+      rationale: what the config (recv) holds, which the options put there
+    - function: (*go.opentelemetry.io/otel/trace.TracerConfig).SchemaURL
+      moves:
+        - from: recv
+          to: result
+      rationale: what the config (recv) holds, which the options put there
+    - function: (*go.opentelemetry.io/otel/trace.SpanConfig).SpanKind
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of the receiver, or a number made from it
+    - function: (*go.opentelemetry.io/otel/trace.SpanConfig).StackTrace
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of the receiver, or a number made from it
+    - function: (*go.opentelemetry.io/otel/trace.EventConfig).StackTrace
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of the receiver, or a number made from it
+    - function: (*go.opentelemetry.io/otel/trace.SpanConfig).NewRoot
+      moves: none
+      rationale: a bool that only WithNewRoot, which takes nothing, sets
+    - function: go.opentelemetry.io/otel/trace.NewTracerConfig
+      moves:
+        - from: arg0
+          to: result
+      rationale: a config that holds what the options (arg0) hold
+    - function: go.opentelemetry.io/otel/trace.NewSpanStartConfig
+      moves:
+        - from: arg0
+          to: result
+      rationale: a config that holds what the options (arg0) hold
+    - function: go.opentelemetry.io/otel/trace.NewSpanEndConfig
+      moves:
+        - from: arg0
+          to: result
+      rationale: a config that holds what the options (arg0) hold
+    - function: go.opentelemetry.io/otel/trace.NewEventConfig
+      moves:
+        - from: arg0
+          to: result
+      rationale: a config that holds what the options (arg0) hold
+    - function: go.opentelemetry.io/otel/trace.WithInstrumentationAttributeSet
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: go.opentelemetry.io/otel/trace.ValidateSpanKind
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: the kind (arg0) when it is a valid one, else SpanKindInternal
+    - function: (go.opentelemetry.io/otel/trace.SpanContext).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+      rationale: the ids, the flags and the trace state of sc (recv) as JSON; the error holds nothing of them
+    - function: (go.opentelemetry.io/otel/trace.TraceID).MarshalJSON
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.SpanID).MarshalJSON
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.TraceFlags).MarshalJSON
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result0
+      rationale: the number of the receiver, or a number made from it
+    - function: (go.opentelemetry.io/otel/trace.TraceFlags).WithRandom
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of the receiver, or a number made from it
+    - function: (go.opentelemetry.io/otel/trace.TraceFlags).IsRandom
+      moves: none
+      rationale: a number, a bool, or hex digits of an id
+    - function: (go.opentelemetry.io/otel/trace.TraceState).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+      rationale: the members written out
+    - function: (go.opentelemetry.io/otel/trace.TraceState).Walk
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 2
+          with:
+            - recv
+            - recv
+      rationale: f (arg0) is called with the key and the value of each member (recv)
+    - function: go.opentelemetry.io/otel/trace.NewNoopTracerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/trace/noop.NewTracerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (go.opentelemetry.io/otel/trace/noop.TracerProvider).Tracer
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (go.opentelemetry.io/otel/trace/noop.Tracer).Start
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: the context is ctx (arg0), and the span has the span context of the span of ctx
+    - function: (go.opentelemetry.io/otel/trace/noop.Span).End
+      moves: none
+      rationale: what is given is dropped or goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace/noop.Span).AddEvent
+      moves: none
+      rationale: what is given is dropped or goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace/noop.Span).AddLink
+      moves: none
+      rationale: what is given is dropped or goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace/noop.Span).RecordError
+      moves: none
+      rationale: what is given is dropped or goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace/noop.Span).SetStatus
+      moves: none
+      rationale: what is given is dropped or goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace/noop.Span).SetName
+      moves: none
+      rationale: what is given is dropped or goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace/noop.Span).SetAttributes
+      moves: none
+      rationale: what is given is dropped or goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/trace/noop.Span).IsRecording
+      moves: none
+      rationale: always false
+    - function: (go.opentelemetry.io/otel/trace/noop.Span).TracerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (go.opentelemetry.io/otel/trace/noop.Span).SpanContext
+      moves:
+        - from: recv
+          to: result
+      rationale: the span context that the span (recv) was made with
+    - function: go.opentelemetry.io/otel/attribute.String
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and v (arg1)
+    - function: go.opentelemetry.io/otel/attribute.StringSlice
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and v (arg1)
+    - function: go.opentelemetry.io/otel/attribute.ByteSlice
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and v (arg1)
+    - function: go.opentelemetry.io/otel/attribute.Stringer
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and v (arg1)
+    - function: go.opentelemetry.io/otel/attribute.Bool
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and the number or bool v (arg1)
+    - function: go.opentelemetry.io/otel/attribute.Int
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and the number or bool v (arg1)
+    - function: go.opentelemetry.io/otel/attribute.Int64
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and the number or bool v (arg1)
+    - function: go.opentelemetry.io/otel/attribute.Float64
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and the number or bool v (arg1)
+    - function: go.opentelemetry.io/otel/attribute.BoolSlice
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and the number or bool v (arg1)
+    - function: go.opentelemetry.io/otel/attribute.IntSlice
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and the number or bool v (arg1)
+    - function: go.opentelemetry.io/otel/attribute.Int64Slice
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and the number or bool v (arg1)
+    - function: go.opentelemetry.io/otel/attribute.Float64Slice
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and the number or bool v (arg1)
+    - function: (go.opentelemetry.io/otel/attribute.Key).String
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and v (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Key).StringSlice
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and v (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Key).ByteSlice
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and v (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Key).Bool
+      moves:
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and the number or bool v (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Key).Int
+      moves:
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and the number or bool v (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Key).Int64
+      moves:
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and the number or bool v (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Key).Float64
+      moves:
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and the number or bool v (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Key).BoolSlice
+      moves:
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and the number or bool v (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Key).IntSlice
+      moves:
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and the number or bool v (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Key).Int64Slice
+      moves:
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and the number or bool v (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Key).Float64Slice
+      moves:
+        - from: recv
+          to: result
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and the number or bool v (arg0)
+    - function: go.opentelemetry.io/otel/attribute.StringValue
+      moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds v (arg0)
+    - function: go.opentelemetry.io/otel/attribute.StringSliceValue
+      moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds v (arg0)
+    - function: go.opentelemetry.io/otel/attribute.ByteSliceValue
+      moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds v (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsString
+      moves:
+        - from: recv
+          to: result
+      rationale: the value that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsStringSlice
+      moves:
+        - from: recv
+          to: result
+      rationale: the value that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsByteSlice
+      moves:
+        - from: recv
+          to: result
+      rationale: the value that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsInterface
+      moves:
+        - from: recv
+          to: result
+      rationale: the value that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).Emit
+      moves:
+        - from: recv
+          to: result
+      rationale: the value that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).String
+      moves:
+        - from: recv
+          to: result
+      rationale: the value that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsBool
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number or bool that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsInt64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number or bool that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsFloat64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number or bool that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).Type
+      moves: none
+      rationale: a constant of the kind of the value
+    - function: (go.opentelemetry.io/otel/attribute.KeyValue).String
+      moves:
+        - from: recv
+          to: result
+      rationale: the key and the value written out
+    - function: go.opentelemetry.io/otel/attribute.NewSet
+      moves:
+        - from: arg0
+          to: result
+      rationale: a set of the attributes (arg0)
+    - function: (*go.opentelemetry.io/otel/attribute.Set).ToSlice
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes of the set (recv)
+    - function: (*go.opentelemetry.io/otel/attribute.Set).Value
+      moves:
+        - from: recv
+          to: result0
+      rationale: the value under k; k only picks it
+    - function: (go.opentelemetry.io/otel/propagation.TextMapPropagator).Extract
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: 'ctx (arg0) with what the carrier (arg1: the headers of a request) says in it'
+    - function: (go.opentelemetry.io/otel/propagation.TextMapPropagator).Inject
+      moves:
+        - from: arg0
+          to: arg1
+      rationale: what ctx (arg0) holds (tracestate, baggage) is written to the carrier (arg1)
+    - function: (go.opentelemetry.io/otel/propagation.TextMapPropagator).Fields
+      moves: none
+      rationale: 'the names of the headers: constants'
+    - function: (go.opentelemetry.io/otel/propagation.TraceContext).Extract
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: 'ctx (arg0) with what the carrier (arg1: the headers of a request) says in it'
+    # The body writes through carrier.Set, a method of an interface; the flow is kept though the body alone does not show it.
+    - function: (go.opentelemetry.io/otel/propagation.TraceContext).Inject
+      moves:
+        - from: arg0
+          to: arg1
+      rationale: what ctx (arg0) holds (tracestate, baggage) is written to the carrier (arg1)
+    - function: (go.opentelemetry.io/otel/propagation.TraceContext).Fields
+      moves: none
+      rationale: 'the names of the headers: constants'
+    - function: (go.opentelemetry.io/otel/propagation.Baggage).Extract
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: 'ctx (arg0) with what the carrier (arg1: the headers of a request) says in it'
+    - function: (go.opentelemetry.io/otel/propagation.Baggage).Inject
+      moves:
+        - from: arg0
+          to: arg1
+      rationale: what ctx (arg0) holds (tracestate, baggage) is written to the carrier (arg1)
+    - function: (go.opentelemetry.io/otel/propagation.Baggage).Fields
+      moves: none
+      rationale: 'the names of the headers: constants'
+    # The body returns p as the composite, whose methods give nothing of it back: no flow is written.
+    - function: go.opentelemetry.io/otel/propagation.NewCompositeTextMapPropagator
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (go.opentelemetry.io/otel/propagation.HeaderCarrier).Get
+      moves:
+        - from: recv
+          to: result
+      rationale: the value under key; key only picks it
+    # http.Header.Set keeps the canonical form of key: the flow from arg0 is kept though the rows of net/http do not show it.
+    - function: (go.opentelemetry.io/otel/propagation.HeaderCarrier).Set
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+      rationale: stores key and value (arg0, arg1) in the carrier (recv)
+    - function: (go.opentelemetry.io/otel/propagation.HeaderCarrier).Keys
+      moves:
+        - from: recv
+          to: result
+      rationale: the keys of the carrier (recv)
+    - function: (go.opentelemetry.io/otel/propagation.MapCarrier).Get
+      moves:
+        - from: recv
+          to: result
+      rationale: the value under key; key only picks it
+    - function: (go.opentelemetry.io/otel/propagation.MapCarrier).Set
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+      rationale: stores key and value (arg0, arg1) in the carrier (recv)
+    - function: (go.opentelemetry.io/otel/propagation.MapCarrier).Keys
+      moves:
+        - from: recv
+          to: result
+      rationale: the keys of the carrier (recv)
+    - function: (go.opentelemetry.io/otel/propagation.HeaderCarrier).Values
+      moves:
+        - from: recv
+          to: result
+      rationale: the values under key; key only picks them
+    - function: go.opentelemetry.io/otel/baggage.FromContext
+      moves:
+        - from: arg0
+          to: result
+      rationale: the baggage that ctx (arg0) holds, which may have come from a request
+    - function: go.opentelemetry.io/otel/baggage.ContextWithBaggage
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: parent (arg0) with the baggage (arg1) in it
+    - function: go.opentelemetry.io/otel/baggage.ContextWithoutBaggage
+      moves:
+        - from: arg0
+          to: result
+      rationale: parent (arg0) with no baggage; its other values stay
+    - function: go.opentelemetry.io/otel/baggage.NewMember
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+        - from: arg2
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+        - from: arg2
+          to: result1
+      rationale: a member of key, value and properties; the error quotes the one that is not valid
+    - function: go.opentelemetry.io/otel/baggage.NewMemberRaw
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+        - from: arg2
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+        - from: arg2
+          to: result1
+      rationale: a member of key, value and properties; the error quotes the one that is not valid
+    - function: go.opentelemetry.io/otel/baggage.New
+      moves:
+        - from: arg0
+          to: result0
+      rationale: the members (arg0); the errors hold constants and sizes
+    - function: go.opentelemetry.io/otel/baggage.Parse
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: the members of bStr (arg0); the error quotes the member that is not valid
+    - function: (go.opentelemetry.io/otel/baggage.Baggage).Member
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: the member under key (recv); the member that is found holds key (arg0) as its own
+    - function: (go.opentelemetry.io/otel/baggage.Baggage).SetMember
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result0
+      rationale: b (recv) with the member (arg0); the error is a constant
+    - function: (go.opentelemetry.io/otel/baggage.Baggage).DeleteMember
+      moves:
+        - from: recv
+          to: result
+      rationale: b (recv) without the member of key
+    - function: (go.opentelemetry.io/otel/baggage.Baggage).Members
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds
+    - function: (go.opentelemetry.io/otel/baggage.Baggage).String
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds
+    - function: (go.opentelemetry.io/otel/baggage.Member).Key
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds
+    - function: (go.opentelemetry.io/otel/baggage.Member).Value
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds
+    - function: (go.opentelemetry.io/otel/baggage.Member).Properties
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds
+    - function: (go.opentelemetry.io/otel/baggage.Member).String
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds
+    - function: (go.opentelemetry.io/otel/baggage.Baggage).Len
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of members of the receiver
+    - function: go.opentelemetry.io/otel/attribute.BoolValue
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds the number or bool v (arg0)
+    - function: go.opentelemetry.io/otel/attribute.BoolSliceValue
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds the number or bool v (arg0)
+    - function: go.opentelemetry.io/otel/attribute.IntValue
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds the number or bool v (arg0)
+    - function: go.opentelemetry.io/otel/attribute.IntSliceValue
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds the number or bool v (arg0)
+    - function: go.opentelemetry.io/otel/attribute.Int64Value
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds the number or bool v (arg0)
+    - function: go.opentelemetry.io/otel/attribute.Int64SliceValue
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds the number or bool v (arg0)
+    - function: go.opentelemetry.io/otel/attribute.Float64Value
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds the number or bool v (arg0)
+    - function: go.opentelemetry.io/otel/attribute.Float64SliceValue
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds the number or bool v (arg0)
+    - function: go.opentelemetry.io/otel/attribute.SliceValue
+      moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds the elements (arg0)
+    - function: go.opentelemetry.io/otel/attribute.MapValue
+      moves:
+        - from: arg0
+          to: result
+      rationale: a Value that holds the elements (arg0)
+    - function: go.opentelemetry.io/otel/attribute.Slice
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and the elements (arg1)
+    - function: (go.opentelemetry.io/otel/attribute.Key).Slice
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and the elements (arg0)
+    - function: go.opentelemetry.io/otel/attribute.Map
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a KeyValue of k (arg0) and the elements (arg1)
+    - function: (go.opentelemetry.io/otel/attribute.Key).Map
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: a KeyValue of k (recv) and the elements (arg0)
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsSlice
+      moves:
+        - from: recv
+          to: result
+      rationale: the elements that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsMap
+      moves:
+        - from: recv
+          to: result
+      rationale: the elements that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsBoolSlice
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the numbers or bools that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsInt64Slice
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the numbers or bools that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).AsFloat64Slice
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the numbers or bools that v (recv) holds
+    - function: (go.opentelemetry.io/otel/attribute.Value).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+      rationale: the type and the value written out; the error of encoding/json holds no string of v
+    - function: (go.opentelemetry.io/otel/attribute.Type).String
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a constant name of the kind, or the number of an unknown kind
+    - function: (go.opentelemetry.io/otel/attribute.Key).Defined
+      moves: none
+      rationale: a comparison with the zero value
+    - function: (go.opentelemetry.io/otel/attribute.KeyValue).Valid
+      moves: none
+      rationale: a comparison with the zero value
+    - function: (go.opentelemetry.io/otel/attribute.EncoderID).Valid
+      moves: none
+      rationale: a comparison with the zero value
+    - function: (go.opentelemetry.io/otel/attribute.Distinct).Valid
+      moves: none
+      rationale: a comparison with the zero value
+    - function: go.opentelemetry.io/otel/attribute.DefaultEncoder
+      moves: none
+      rationale: the encoder of the package, which holds nothing of the program
+    - function: go.opentelemetry.io/otel/attribute.NewEncoderID
+      moves: none
+      rationale: a counter
+    - function: go.opentelemetry.io/otel/attribute.NewAllowKeysFilter
+      moves: none
+      rationale: the filter only compares a key with the keys (arg0) and answers a bool
+    - function: go.opentelemetry.io/otel/attribute.NewDenyKeysFilter
+      moves: none
+      rationale: the filter only compares a key with the keys (arg0) and answers a bool
+    - function: go.opentelemetry.io/otel/attribute.NewHasher
+      moves: none
+      rationale: only a hash of what was written is kept
+    - function: (*go.opentelemetry.io/otel/attribute.Hasher).Reset
+      moves: none
+      rationale: only a hash of what was written is kept
+    - function: (*go.opentelemetry.io/otel/attribute.Hasher).Write
+      moves: none
+      rationale: only a hash of what was written is kept
+    - function: (*go.opentelemetry.io/otel/attribute.Hasher).Distinct
+      moves: none
+      rationale: only a hash of what was written is kept
+    - function: (*go.opentelemetry.io/otel/attribute.Iterator).Label
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes of the set the iterator (recv) reads
+    - function: (*go.opentelemetry.io/otel/attribute.Iterator).Attribute
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes of the set the iterator (recv) reads
+    - function: (*go.opentelemetry.io/otel/attribute.Iterator).ToSlice
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes of the set the iterator (recv) reads
+    - function: (*go.opentelemetry.io/otel/attribute.Iterator).IndexedLabel
+      moves:
+        - from: recv
+          to: result1
+      rationale: an index, and the attribute there of the set the iterator (recv) reads
+    - function: (*go.opentelemetry.io/otel/attribute.Iterator).IndexedAttribute
+      moves:
+        - from: recv
+          to: result1
+      rationale: an index, and the attribute there of the set the iterator (recv) reads
+    - function: (*go.opentelemetry.io/otel/attribute.Iterator).Next
+      moves: none
+      rationale: a position
+    - function: (*go.opentelemetry.io/otel/attribute.Iterator).Len
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of attributes of the set the iterator (recv) reads
+    - function: go.opentelemetry.io/otel/attribute.NewMergeIterator
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: an iterator over the attributes of both sets (arg0, arg1)
+    - function: (*go.opentelemetry.io/otel/attribute.MergeIterator).Next
+      moves: none
+      rationale: moves one attribute of the receiver to its current one
+    - function: (*go.opentelemetry.io/otel/attribute.MergeIterator).Label
+      moves:
+        - from: recv
+          to: result
+      rationale: the current attribute of the iterator (recv)
+    - function: (*go.opentelemetry.io/otel/attribute.MergeIterator).Attribute
+      moves:
+        - from: recv
+          to: result
+      rationale: the current attribute of the iterator (recv)
+    - function: go.opentelemetry.io/otel/attribute.EmptySet
+      moves: none
+      rationale: the empty set
+    - function: (*go.opentelemetry.io/otel/attribute.Set).Len
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of attributes of the set (recv)
+    - function: (*go.opentelemetry.io/otel/attribute.Set).HasValue
+      moves: none
+      rationale: a comparison
+    - function: (*go.opentelemetry.io/otel/attribute.Set).Equals
+      moves: none
+      rationale: a comparison
+    - function: (*go.opentelemetry.io/otel/attribute.Set).Equivalent
+      moves:
+        - from: recv
+          to: result
+      rationale: 'a Distinct of the set (recv): a hash in v1.48.0, the attributes themselves in older versions (v1.24.0)'
+    - function: (*go.opentelemetry.io/otel/attribute.Set).Get
+      moves:
+        - from: recv
+          to: result0
+      rationale: the attribute at idx of the set (recv)
+    - function: (*go.opentelemetry.io/otel/attribute.Set).Iter
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes of the set (recv)
+    - function: (*go.opentelemetry.io/otel/attribute.Set).String
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes of the set (recv)
+    - function: (*go.opentelemetry.io/otel/attribute.Set).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+      rationale: the attributes of the set (recv) written out; the error of encoding/json holds no string of them
+    - function: (go.opentelemetry.io/otel/attribute.Set).MarshalLog
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes of the set (recv) as a map
+    - function: (*go.opentelemetry.io/otel/attribute.Set).Encoded
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: what the encoder (arg0) makes of the attributes (recv)
+    - function: (*go.opentelemetry.io/otel/attribute.Set).Filter
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - recv
+      rationale: the set (recv) split by the filter (arg0), which is called with each attribute
+    - function: go.opentelemetry.io/otel/attribute.NewSetWithSortable
+      moves:
+        - from: arg0
+          to: result
+      rationale: a set of the attributes (arg0); the second argument is not used
+    # The calls row gives the filter the slice whole: a value put in one element of a slice literal does not reach the fields
+    # of the filter's parameter through it (the same holds for the rows of slices.ContainsFunc and the like).
+    - function: go.opentelemetry.io/otel/attribute.NewSetWithFiltered
+      moves:
+        - from: arg0
+          to: result0
+          approximate: 'the filter is given the slice whole: a value put in one element of a slice literal may not be followed into it'
+        - from: arg0
+          to: result1
+      calls:
+        - function_at: arg1
+          params: 1
+          with:
+            - arg0
+      rationale: the attributes (arg0) split by the filter (arg1), which is called with each
+    - function: go.opentelemetry.io/otel/attribute.NewSetWithSortableFiltered
+      moves:
+        - from: arg0
+          to: result0
+          approximate: 'the filter is given the slice whole: a value put in one element of a slice literal may not be followed into it'
+        - from: arg0
+          to: result1
+      calls:
+        - function_at: arg2
+          params: 1
+          with:
+            - arg0
+      rationale: the attributes (arg0) split by the filter (arg2), which is called with each
+    - function: (*go.opentelemetry.io/otel/attribute.Sortable).Len
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of elements of the receiver
+    - function: (*go.opentelemetry.io/otel/attribute.Sortable).Less
+      moves: none
+      rationale: compares or swaps elements of the receiver among themselves
+    - function: (*go.opentelemetry.io/otel/attribute.Sortable).Swap
+      moves: none
+      rationale: compares or swaps elements of the receiver among themselves
+    - function: (*go.opentelemetry.io/otel/codes.Code).MarshalJSON
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result1
+      rationale: the bytes are a fixed word; the error says the number of a code that is not known
+    - function: (*go.opentelemetry.io/otel/codes.Code).UnmarshalJSON
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg0
+          to: recv
+      rationale: the code read from b (arg0) is a number; the error quotes b
+    - function: go.opentelemetry.io/otel/baggage.NewKeyProperty
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: a property of key; the error quotes a key that is not valid
+    - function: go.opentelemetry.io/otel/baggage.NewKeyValueProperty
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+      rationale: a property of key and value; the error quotes the one that is not valid
+    - function: go.opentelemetry.io/otel/baggage.NewKeyValuePropertyRaw
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+      rationale: a property of key and value; the error quotes the one that is not valid
+    - function: (go.opentelemetry.io/otel/baggage.Property).Key
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds
+    - function: (go.opentelemetry.io/otel/baggage.Property).Value
+      moves:
+        - from: recv
+          to: result0
+      rationale: what the receiver holds; the second result says whether there is a value
+    - function: (go.opentelemetry.io/otel/baggage.Property).String
+      moves:
+        - from: recv
+          to: result
+      rationale: what the receiver holds
+    - function: (go.opentelemetry.io/otel.ErrorHandlerFunc).Handle
+      moves: none
+      calls:
+        - function_at: recv
+          params: 1
+          with:
+            - arg0
+      rationale: the function (recv) is called with the error (arg0)
+    - function: (go.opentelemetry.io/otel/metric.MeterProvider).Meter
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (go.opentelemetry.io/otel/metric.Meter).Int64Counter
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Meter).Int64UpDownCounter
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Meter).Int64Histogram
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Meter).Int64Gauge
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Int64Counter).Add
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/metric.Int64UpDownCounter).Add
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/metric.Int64Histogram).Record
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/metric.Int64Gauge).Record
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/metric.Meter).Float64Counter
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Meter).Float64UpDownCounter
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Meter).Float64Histogram
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Meter).Float64Gauge
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Float64Counter).Add
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/metric.Float64UpDownCounter).Add
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/metric.Float64Histogram).Record
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/metric.Float64Gauge).Record
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: go.opentelemetry.io/otel/metric.WithAttributes
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the attributes (arg0); Add and Record take it and give nothing back
+    - function: go.opentelemetry.io/otel/metric.WithAttributeSet
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the attributes (arg0); Add and Record take it and give nothing back
+    - function: go.opentelemetry.io/otel/metric.WithDescription
+      moves:
+        - from: arg0
+          to: result
+      rationale: the description (arg0) is read back from the config of the instrument
+    - function: go.opentelemetry.io/otel/metric.WithUnit
+      moves:
+        - from: arg0
+          to: result
+      rationale: the unit (arg0) is read back from the config of the instrument
+    - function: go.opentelemetry.io/otel/metric.WithExplicitBucketBoundaries
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/metric.WithInstrumentationVersion
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: go.opentelemetry.io/otel/metric.WithInstrumentationAttributes
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: go.opentelemetry.io/otel/metric.WithSchemaURL
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: (go.opentelemetry.io/otel/metric.AddConfig).Attributes
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.ObserveConfig).Attributes
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.RecordConfig).Attributes
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64CounterConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64CounterConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64UpDownCounterConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64UpDownCounterConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64HistogramConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64HistogramConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64HistogramConfig).ExplicitBucketBoundaries
+      moves:
+        - from: recv
+          to: result
+      rationale: the bucket boundaries that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64GaugeConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64GaugeConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64ObservableCounterConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64ObservableCounterConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64ObservableCounterConfig).Callbacks
+      moves:
+        - from: recv
+          to: result
+      rationale: the callbacks that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64ObservableUpDownCounterConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64ObservableUpDownCounterConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64ObservableUpDownCounterConfig).Callbacks
+      moves:
+        - from: recv
+          to: result
+      rationale: the callbacks that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64ObservableGaugeConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64ObservableGaugeConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64ObservableGaugeConfig).Callbacks
+      moves:
+        - from: recv
+          to: result
+      rationale: the callbacks that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64CounterConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64CounterConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64UpDownCounterConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64UpDownCounterConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64HistogramConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64HistogramConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64HistogramConfig).ExplicitBucketBoundaries
+      moves:
+        - from: recv
+          to: result
+      rationale: the bucket boundaries that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64GaugeConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64GaugeConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64ObservableCounterConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64ObservableCounterConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64ObservableCounterConfig).Callbacks
+      moves:
+        - from: recv
+          to: result
+      rationale: the callbacks that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64ObservableUpDownCounterConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64ObservableUpDownCounterConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64ObservableUpDownCounterConfig).Callbacks
+      moves:
+        - from: recv
+          to: result
+      rationale: the callbacks that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64ObservableGaugeConfig).Description
+      moves:
+        - from: recv
+          to: result
+      rationale: the description that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64ObservableGaugeConfig).Unit
+      moves:
+        - from: recv
+          to: result
+      rationale: the unit that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Int64ObservableGaugeConfig).Callbacks
+      moves:
+        - from: recv
+          to: result
+      rationale: the callbacks that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.MeterConfig).InstrumentationAttributes
+      moves:
+        - from: recv
+          to: result
+      rationale: the instrumentation attributes that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.MeterConfig).InstrumentationVersion
+      moves:
+        - from: recv
+          to: result
+      rationale: the instrumentation version that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.MeterConfig).SchemaURL
+      moves:
+        - from: recv
+          to: result
+      rationale: the schema URL that the config (recv) holds
+    - function: (go.opentelemetry.io/otel/metric.Float64Counter).Enabled
+      moves: none
+      rationale: whether the instrument records; nothing of the context (arg0) is in the bool
+    - function: (go.opentelemetry.io/otel/metric.Float64UpDownCounter).Enabled
+      moves: none
+      rationale: whether the instrument records; nothing of the context (arg0) is in the bool
+    - function: (go.opentelemetry.io/otel/metric.Float64Histogram).Enabled
+      moves: none
+      rationale: whether the instrument records; nothing of the context (arg0) is in the bool
+    - function: (go.opentelemetry.io/otel/metric.Float64Gauge).Enabled
+      moves: none
+      rationale: whether the instrument records; nothing of the context (arg0) is in the bool
+    - function: (go.opentelemetry.io/otel/metric.Float64Observer).Observe
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/metric.Int64Counter).Enabled
+      moves: none
+      rationale: whether the instrument records; nothing of the context (arg0) is in the bool
+    - function: (go.opentelemetry.io/otel/metric.Int64UpDownCounter).Enabled
+      moves: none
+      rationale: whether the instrument records; nothing of the context (arg0) is in the bool
+    - function: (go.opentelemetry.io/otel/metric.Int64Histogram).Enabled
+      moves: none
+      rationale: whether the instrument records; nothing of the context (arg0) is in the bool
+    - function: (go.opentelemetry.io/otel/metric.Int64Gauge).Enabled
+      moves: none
+      rationale: whether the instrument records; nothing of the context (arg0) is in the bool
+    - function: (go.opentelemetry.io/otel/metric.Int64Observer).Observe
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/metric/noop.Float64Counter).Add
+      moves: none
+      rationale: 'the noop body is empty: what it is given is dropped'
+    - function: (go.opentelemetry.io/otel/metric/noop.Float64Counter).Enabled
+      moves: none
+      rationale: the noop body returns false, whatever the context is
+    - function: (go.opentelemetry.io/otel/metric/noop.Float64Gauge).Record
+      moves: none
+      rationale: 'the noop body is empty: what it is given is dropped'
+    - function: (go.opentelemetry.io/otel/metric/noop.Float64Gauge).Enabled
+      moves: none
+      rationale: the noop body returns false, whatever the context is
+    - function: (go.opentelemetry.io/otel/metric/noop.Float64Histogram).Record
+      moves: none
+      rationale: 'the noop body is empty: what it is given is dropped'
+    - function: (go.opentelemetry.io/otel/metric/noop.Float64Histogram).Enabled
+      moves: none
+      rationale: the noop body returns false, whatever the context is
+    - function: (go.opentelemetry.io/otel/metric/noop.Float64UpDownCounter).Add
+      moves: none
+      rationale: 'the noop body is empty: what it is given is dropped'
+    - function: (go.opentelemetry.io/otel/metric/noop.Float64UpDownCounter).Enabled
+      moves: none
+      rationale: the noop body returns false, whatever the context is
+    - function: (go.opentelemetry.io/otel/metric/noop.Int64Counter).Add
+      moves: none
+      rationale: 'the noop body is empty: what it is given is dropped'
+    - function: (go.opentelemetry.io/otel/metric/noop.Int64Counter).Enabled
+      moves: none
+      rationale: the noop body returns false, whatever the context is
+    - function: (go.opentelemetry.io/otel/metric/noop.Int64Gauge).Record
+      moves: none
+      rationale: 'the noop body is empty: what it is given is dropped'
+    - function: (go.opentelemetry.io/otel/metric/noop.Int64Gauge).Enabled
+      moves: none
+      rationale: the noop body returns false, whatever the context is
+    - function: (go.opentelemetry.io/otel/metric/noop.Float64Observer).Observe
+      moves: none
+      rationale: 'the noop body is empty: what it is given is dropped'
+    - function: go.opentelemetry.io/otel/sdk/trace.NewTracerProvider
+      moves: none
+      rationale: 'configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that'
+    - function: go.opentelemetry.io/otel/sdk/trace.NewBatchSpanProcessor
+      moves: none
+      rationale: 'configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that'
+    - function: go.opentelemetry.io/otel/sdk/trace.NewSimpleSpanProcessor
+      moves: none
+      rationale: 'configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithSyncer
+      moves: none
+      rationale: 'configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithBatcher
+      moves: none
+      rationale: 'configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithSpanProcessor
+      moves: none
+      rationale: 'configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithResource
+      moves: none
+      rationale: 'configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithIDGenerator
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithSampler
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithSpanLimits
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithRawSpanLimits
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.TraceIDRatioBased
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.AlwaysSample
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.NeverSample
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.ParentBased
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithMaxQueueSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithMaxExportBatchSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithBatchTimeout
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithExportTimeout
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithBlocking
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithRemoteParentSampled
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithRemoteParentNotSampled
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithLocalParentSampled
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.WithLocalParentNotSampled
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/trace.NewSpanLimits
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*go.opentelemetry.io/otel/sdk/trace.TracerProvider).Tracer
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    # The provider keeps the processor and has no method that gives it back; the spans reach the processor.
+    - function: (*go.opentelemetry.io/otel/sdk/trace.TracerProvider).RegisterSpanProcessor
+      moves: none
+      rationale: 'configuration of the SDK: the spans, with what the provider is given, reach the registered processors and exporters, and this row does not carry that'
+    - function: (*go.opentelemetry.io/otel/sdk/trace.TracerProvider).Shutdown
+      moves: none
+      rationale: the errors of the exporters
+    - function: (*go.opentelemetry.io/otel/sdk/trace.TracerProvider).ForceFlush
+      moves: none
+      rationale: the errors of the exporters
+    - function: (*go.opentelemetry.io/otel/sdk/metric.MeterProvider).Shutdown
+      moves: none
+      rationale: the errors of the exporters
+    - function: (*go.opentelemetry.io/otel/sdk/metric.MeterProvider).ForceFlush
+      moves: none
+      rationale: the errors of the exporters
+    # The resource, the views and the recorded measurements come back through Collect of a registered reader; these rows do
+    # not carry them. The errors of Shutdown and ForceFlush of the providers are those of the exporters and processors that the
+    # set-up made, and are not carried either.
+    - function: go.opentelemetry.io/otel/sdk/metric.NewMeterProvider
+      moves: none
+      rationale: 'configuration of the SDK: what it is given comes back through Collect of the registered reader, and this row does not carry it'
+    - function: go.opentelemetry.io/otel/sdk/metric.NewPeriodicReader
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: the reader holds the exporter (arg0) and what the options (arg1) hold, which its methods give back
+    - function: go.opentelemetry.io/otel/sdk/metric.NewManualReader
+      moves:
+        - from: arg0
+          to: result
+      rationale: the reader holds the producers of the options (arg0), whose metrics and error Collect gives back
+    - function: go.opentelemetry.io/otel/sdk/metric.WithReader
+      moves: none
+      rationale: 'configuration of the SDK: what it is given comes back through Collect of the registered reader, and this row does not carry it'
+    - function: go.opentelemetry.io/otel/sdk/metric.WithResource
+      moves: none
+      rationale: 'configuration of the SDK: what it is given comes back through Collect of the registered reader, and this row does not carry it'
+    - function: go.opentelemetry.io/otel/sdk/metric.WithView
+      moves: none
+      rationale: 'configuration of the SDK: what it is given comes back through Collect of the registered reader, and this row does not carry it'
+    # The View that NewView returns is for the SDK to call; a program that calls it itself gets nothing from this row.
+    - function: go.opentelemetry.io/otel/sdk/metric.NewView
+      moves: none
+      rationale: 'configuration of the SDK: what it is given comes back through Collect of the registered reader, and this row does not carry it'
+    - function: go.opentelemetry.io/otel/sdk/metric.WithInterval
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the duration (arg0), which MarshalLog of the reader gives back
+    - function: go.opentelemetry.io/otel/sdk/metric.WithTimeout
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the duration (arg0), which MarshalLog of the reader gives back
+    - function: (*go.opentelemetry.io/otel/sdk/metric.MeterProvider).Meter
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/resource.New
+      moves:
+        - from: arg1
+          to: result0
+        - from: arg1
+          to: result1
+      rationale: the attributes of the options (arg1) are read back from the resource; the error of a conflict names a schema URL of an option
+    - function: go.opentelemetry.io/otel/sdk/resource.NewWithAttributes
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: the schema URL (arg0) and the attributes (arg1) are read back from the resource
+    - function: go.opentelemetry.io/otel/sdk/resource.NewSchemaless
+      moves:
+        - from: arg0
+          to: result
+      rationale: the attributes (arg0) are read back from the resource
+    - function: go.opentelemetry.io/otel/sdk/resource.Default
+      moves: none
+      rationale: attributes of the process, for the set-up of the SDK
+    - function: go.opentelemetry.io/otel/sdk/resource.Empty
+      moves: none
+      rationale: attributes of the process, for the set-up of the SDK
+    - function: go.opentelemetry.io/otel/sdk/resource.Environment
+      moves: none
+      rationale: attributes of the process, for the set-up of the SDK
+    - function: go.opentelemetry.io/otel/sdk/resource.Merge
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+      rationale: the attributes of both resources are in the result; the error of a conflict names their schema URLs
+    - function: go.opentelemetry.io/otel/sdk/resource.Detect
+      moves:
+        - from: arg1
+          to: result0
+        - from: arg1
+          to: result1
+      rationale: what the detectors (arg1) hold is in the resource; the error of a detector or of a conflict names what it holds
+    - function: go.opentelemetry.io/otel/sdk/resource.WithAttributes
+      moves:
+        - from: arg0
+          to: result
+      rationale: the attributes (arg0) go into the resource
+    - function: go.opentelemetry.io/otel/sdk/resource.WithDetectors
+      moves:
+        - from: arg0
+          to: result
+      rationale: what the detectors (arg0) hold goes into the resource
+    - function: go.opentelemetry.io/otel/sdk/resource.WithFromEnv
+      moves: none
+      rationale: attributes of the process, for the set-up of the SDK
+    - function: go.opentelemetry.io/otel/sdk/resource.WithHost
+      moves: none
+      rationale: attributes of the process, for the set-up of the SDK
+    - function: go.opentelemetry.io/otel/sdk/resource.WithHostID
+      moves: none
+      rationale: attributes of the process, for the set-up of the SDK
+    - function: go.opentelemetry.io/otel/sdk/resource.WithTelemetrySDK
+      moves: none
+      rationale: attributes of the process, for the set-up of the SDK
+    - function: go.opentelemetry.io/otel/sdk/resource.WithSchemaURL
+      moves:
+        - from: arg0
+          to: result
+      rationale: the schema URL (arg0) is read back from the resource
+    - function: go.opentelemetry.io/otel/sdk/resource.WithOS
+      moves: none
+      rationale: attributes of the process, for the set-up of the SDK
+    - function: go.opentelemetry.io/otel/sdk/resource.WithProcess
+      moves: none
+      rationale: attributes of the process, for the set-up of the SDK
+    - function: go.opentelemetry.io/otel/sdk/resource.WithContainer
+      moves: none
+      rationale: attributes of the process, for the set-up of the SDK
+    - function: go.opentelemetry.io/otel/sdk/resource.WithService
+      moves: none
+      rationale: attributes of the process, for the set-up of the SDK
+    # What a provider is given (the resource, the views, what is recorded, the spans) reaches the readers, the reservoirs and
+    # the span processors and exporters that are registered with it, and a row cannot say so. The functions that give it back or
+    # hand it to the program's exporter have no row, so that the note of the guess stays: Collect of the readers and of the
+    # reservoirs, ForceFlush and Shutdown of PeriodicReader, GetSpans of InMemoryExporter, Ended and Started of SpanRecorder.
+    - function: (*go.opentelemetry.io/otel/sdk/metric.ManualReader).MarshalLog
+      moves: none
+      rationale: the name of the type and two bools
+    - function: (*go.opentelemetry.io/otel/sdk/metric.ManualReader).Shutdown
+      moves: none
+      rationale: ErrReaderShutdown or nil
+    - function: (*go.opentelemetry.io/otel/sdk/metric.PeriodicReader).MarshalLog
+      moves:
+        - from: recv
+          to: result
+      rationale: the exporter, the interval and the timeout that the reader (recv) holds
+    - function: (*go.opentelemetry.io/otel/sdk/metric/exemplar.FixedSizeReservoir).Offer
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg2
+          to: recv
+        - from: arg3
+          to: recv
+      rationale: the reservoir (recv) keeps the ids of the span of ctx (arg0), the time (arg1), the value (arg2) and the attributes (arg3)
+    - function: (*go.opentelemetry.io/otel/sdk/metric/exemplar.HistogramReservoir).Offer
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+        - from: arg2
+          to: recv
+        - from: arg3
+          to: recv
+      rationale: the reservoir (recv) keeps the ids of the span of ctx (arg0), the time (arg1), the value (arg2) and the attributes (arg3)
+    - function: (*go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).MarshalJSON
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result0
+      rationale: the number that the extrema (recv) holds, or its text
+    - function: (*go.opentelemetry.io/otel/sdk/resource.Resource).Attributes
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes of the resource (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/resource.Resource).Encoded
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: what the encoder (arg0) makes of the attributes of the resource (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/resource.Resource).Equal
+      moves: none
+      rationale: a comparison
+    - function: (*go.opentelemetry.io/otel/sdk/resource.Resource).Equivalent
+      moves:
+        - from: recv
+          to: result
+      rationale: 'a Distinct of the attributes (recv): a hash in v1.48.0, which older versions make of the attributes themselves'
+    - function: (*go.opentelemetry.io/otel/sdk/resource.Resource).Iter
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes of the resource (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/resource.Resource).Len
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of attributes of the resource (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/resource.Resource).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+      rationale: the attributes of the resource (recv) written out; the error of encoding/json holds no string of them
+    - function: (*go.opentelemetry.io/otel/sdk/resource.Resource).MarshalLog
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes and the schema URL of the resource (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/resource.Resource).SchemaURL
+      moves:
+        - from: recv
+          to: result
+      rationale: the schema URL of the resource (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/resource.Resource).Set
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes of the resource (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/resource.Resource).String
+      moves:
+        - from: recv
+          to: result
+      rationale: the attributes of the resource (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/trace.TracerProvider).UnregisterSpanProcessor
+      moves: none
+      rationale: 'nothing is returned: the error of the processor goes to the error handler of otel'
+    - function: (*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).ExportSpans
+      moves:
+        - from: arg1
+          to: recv
+      rationale: the exporter (recv) keeps a copy of the spans (arg1)
+    - function: (*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).Reset
+      moves: none
+      rationale: drops the spans held
+    - function: (*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).Shutdown
+      moves: none
+      rationale: drops the spans held and returns nil
+    - function: (*go.opentelemetry.io/otel/sdk/trace/tracetest.NoopExporter).ExportSpans
+      moves: none
+      rationale: the body returns nil, whatever it is given
+    - function: (*go.opentelemetry.io/otel/sdk/trace/tracetest.NoopExporter).Shutdown
+      moves: none
+      rationale: the body returns nil, whatever it is given
+    - function: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).ForceFlush
+      moves: none
+      rationale: the body returns nil, whatever it is given
+    - function: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).OnEnd
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the recorder (recv) keeps the span (arg0)
+    - function: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).OnStart
+      moves:
+        - from: arg1
+          to: recv
+      rationale: the recorder (recv) keeps the span (arg1)
+    - function: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Reset
+      moves: none
+      rationale: drops the spans held
+    - function: (*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Shutdown
+      moves: none
+      rationale: the body returns nil, whatever it is given
+    - function: (go.opentelemetry.io/otel/sdk/metric.Instrument).IsEmpty
+      moves: none
+      rationale: a comparison
+    - function: (go.opentelemetry.io/otel/sdk/metric.InstrumentKind).String
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the name of the kind, or the number (recv) written out when it has none
+    - function: (go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Float64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number that the value (recv) holds
+    - function: (go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Int64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number that the value (recv) holds
+    - function: (go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Type
+      moves: none
+      rationale: which of int64 and float64 NewValue was given, not the number
+    - function: (go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).MarshalText
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result0
+      rationale: the number that the extrema (recv) holds, or its text
+    - function: (go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).Value
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result0
+      rationale: the number that the extrema (recv) holds; the bool says that it has one
+    - function: (go.opentelemetry.io/otel/sdk/metric/metricdata.Temporality).MarshalText
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result0
+      rationale: the name of the temporality, or the number (recv) written out when it has none
+    - function: (go.opentelemetry.io/otel/sdk/metric/metricdata.Temporality).String
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the name of the temporality, or the number (recv) written out when it has none
+    - function: (go.opentelemetry.io/otel/sdk/trace/tracetest.SpanStub).Snapshot
+      moves:
+        - from: recv
+          to: result
+      rationale: a span that holds the fields of the stub (recv)
+    - function: (go.opentelemetry.io/otel/sdk/trace/tracetest.SpanStubs).Snapshots
+      moves:
+        - from: recv
+          to: result
+      rationale: spans that hold the fields of the stubs (recv)
+    - function: go.opentelemetry.io/otel/sdk.Version
+      moves: none
+      rationale: a constant
+    - function: go.opentelemetry.io/otel/sdk/metric.CumulativeTemporalitySelector
+      moves: none
+      rationale: one of two constants, picked by the kind
+    - function: go.opentelemetry.io/otel/sdk/metric.DefaultTemporalitySelector
+      moves: none
+      rationale: one of two constants, picked by the kind
+    - function: go.opentelemetry.io/otel/sdk/metric.DeltaTemporalitySelector
+      moves: none
+      rationale: one of two constants, picked by the kind
+    - function: go.opentelemetry.io/otel/sdk/metric.LowMemoryTemporalitySelector
+      moves: none
+      rationale: one of two constants, picked by the kind
+    - function: go.opentelemetry.io/otel/sdk/metric.DefaultAggregationSelector
+      moves: none
+      rationale: a fixed aggregation, picked by the kind
+    - function: go.opentelemetry.io/otel/sdk/metric.DefaultExemplarReservoirProviderSelector
+      moves: none
+      rationale: a provider that holds only the size and the bounds of the aggregation
+    # The options that take a function are opaque: nothing gives the function back, and the SDK calls it (calls).
+    - function: go.opentelemetry.io/otel/sdk/metric.WithAggregationSelector
+      moves: none
+      calls:
+        - function_at: arg0
+          mode: defer
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: the selector (arg0) is called later by the SDK, with arguments of its own
+    - function: go.opentelemetry.io/otel/sdk/metric.WithCardinalityLimit
+      moves: none
+      rationale: a number that only the SDK reads
+    - function: go.opentelemetry.io/otel/sdk/metric.WithCardinalityLimitSelector
+      moves: none
+      calls:
+        - function_at: arg0
+          mode: defer
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: the selector (arg0) is called later by the SDK, with arguments of its own
+    - function: go.opentelemetry.io/otel/sdk/metric.WithExemplarFilter
+      moves: none
+      calls:
+        - function_at: arg0
+          mode: defer
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: the filter (arg0) is called later by the SDK, with arguments of its own
+    - function: go.opentelemetry.io/otel/sdk/metric.WithMaxExportBatchSize
+      moves: none
+      rationale: a number that only the SDK reads
+    - function: go.opentelemetry.io/otel/sdk/metric.WithProducer
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the producer (arg0), whose metrics and error Collect of the reader gives back
+    - function: go.opentelemetry.io/otel/sdk/metric.WithTemporalitySelector
+      moves: none
+      calls:
+        - function_at: arg0
+          mode: defer
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: the selector (arg0) is called later by the SDK, with arguments of its own
+    - function: go.opentelemetry.io/otel/sdk/metric/exemplar.AlwaysOffFilter
+      moves: none
+      rationale: a bool; the context only decides it
+    - function: go.opentelemetry.io/otel/sdk/metric/exemplar.AlwaysOnFilter
+      moves: none
+      rationale: a bool; the context only decides it
+    - function: go.opentelemetry.io/otel/sdk/metric/exemplar.TraceBasedFilter
+      moves: none
+      rationale: a bool; the context only decides it
+    - function: go.opentelemetry.io/otel/sdk/metric/exemplar.FixedSizeReservoirProvider
+      moves: none
+      rationale: a provider that holds the size only
+    - function: go.opentelemetry.io/otel/sdk/metric/exemplar.HistogramReservoirProvider
+      moves: none
+      rationale: a provider that holds the bounds, which nothing gives back
+    - function: go.opentelemetry.io/otel/sdk/metric/exemplar.NewFixedSizeReservoir
+      moves: none
+      rationale: an empty reservoir of the size (arg0)
+    - function: go.opentelemetry.io/otel/sdk/metric/exemplar.NewHistogramReservoir
+      moves: none
+      rationale: an empty reservoir; the bounds only pick a bucket and nothing gives them back
+    - function: go.opentelemetry.io/otel/sdk/metric/exemplar.NewValue
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a value that holds the number (arg0)
+    - function: go.opentelemetry.io/otel/sdk/metric/metricdata.NewExtrema
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: an extrema that holds the number (arg0)
+    - function: go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.AssertAggregationsEqual
+      moves:
+        - from: arg1
+          to: arg0
+        - from: arg2
+          to: arg0
+      rationale: the report of what differs, which quotes expected and actual, is written to t (arg0); the result is a bool
+    - function: go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.AssertEqual
+      moves:
+        - from: arg1
+          to: arg0
+        - from: arg2
+          to: arg0
+      rationale: the report of what differs, which quotes expected and actual, is written to t (arg0); the result is a bool
+    - function: go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.AssertHasAttributes
+      moves:
+        - from: arg1
+          to: arg0
+        - from: arg2
+          to: arg0
+      rationale: the report of a missing attribute, which quotes actual and the attributes, is written to t (arg0); the result is a bool
+    - function: go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.IgnoreExemplars
+      moves: none
+      rationale: an option that takes nothing
+    - function: go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.IgnoreTimestamp
+      moves: none
+      rationale: an option that takes nothing
+    - function: (go.opentelemetry.io/otel/metric.Meter).Int64ObservableCounter
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Meter).Int64ObservableUpDownCounter
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Meter).Int64ObservableGauge
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Observer).ObserveInt64
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: go.opentelemetry.io/otel/metric.WithInt64Callback
+      moves: none
+      calls:
+        - function_at: arg0
+          mode: defer
+          params: 2
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+      rationale: the callback (arg0) is called later by the SDK, with a context and an Observer of its own
+    - function: (go.opentelemetry.io/otel/metric.Meter).Float64ObservableCounter
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Meter).Float64ObservableUpDownCounter
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Meter).Float64ObservableGauge
+      moves:
+        - from: arg0
+          to: result1
+      rationale: a new instrument, from which the program reads nothing back; the error quotes the name (arg0)
+    - function: (go.opentelemetry.io/otel/metric.Observer).ObserveFloat64
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: go.opentelemetry.io/otel/metric.WithFloat64Callback
+      moves: none
+      calls:
+        - function_at: arg0
+          mode: defer
+          params: 2
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+      rationale: the callback (arg0) is called later by the SDK, with a context and an Observer of its own
+    # The SDK's instruments hold their name and meter, but the rows of the creators do not carry these into them: an
+    # instrument is opaque to the program, and only this error (for one of another meter) or a print of it shows them.
+    - function: (go.opentelemetry.io/otel/metric.Meter).RegisterCallback
+      moves:
+        - from: arg1
+          to: result1
+      calls:
+        - function_at: arg0
+          mode: defer
+          params: 2
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+      rationale: f (arg0) is called later by the SDK, with a context and an Observer of its own; the error quotes the names of an instrument (arg1) of another meter
+    - function: (go.opentelemetry.io/otel/metric.Registration).Unregister
+      moves: none
+      rationale: the error of the SDK
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace.NewUnstarted
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.NewUnstarted
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.NewClient
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithEndpoint
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithEndpointURL
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithInsecure
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithHeaders
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithTimeout
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithMaxRequestSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithRetry
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithReconnectionPeriod
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithCompressor
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithTLSCredentials
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithServiceConfig
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithDialOption
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithGRPCConn
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.NewUnstarted
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.NewClient
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithEncoding
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithEndpoint
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithEndpointURL
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithInsecure
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithHeaders
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithTimeout
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithMaxRequestSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithRetry
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithCompression
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithURLPath
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithTLSClientConfig
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithMaxResponseSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithProxy
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp.WithHTTPClient
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithEndpoint
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithEndpointURL
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithInsecure
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithHeaders
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithTimeout
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithMaxRequestSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithRetry
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithReconnectionPeriod
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithCompressor
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithTLSCredentials
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithServiceConfig
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithDialOption
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithGRPCConn
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithTemporalitySelector
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.WithAggregationSelector
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithEndpoint
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithEndpointURL
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithInsecure
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithHeaders
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithTimeout
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithMaxRequestSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithRetry
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithCompression
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithURLPath
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithTLSClientConfig
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithMaxResponseSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithProxy
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithHTTPClient
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithTemporalitySelector
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.WithAggregationSelector
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdouttrace.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdouttrace.WithWriter
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdouttrace.WithPrettyPrint
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdouttrace.WithoutTimestamps
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdoutmetric.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdoutmetric.WithEncoder
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdoutmetric.WithWriter
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdoutmetric.WithPrettyPrint
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdoutmetric.WithoutTimestamps
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdoutmetric.WithTemporalitySelector
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdoutmetric.WithAggregationSelector
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.Version
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithEndpoint
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithEndpointURL
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithInsecure
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithHeaders
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithTimeout
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithMaxRequestSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithRetry
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithReconnectionPeriod
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithCompressor
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithTLSCredentials
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithServiceConfig
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithDialOption
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.WithGRPCConn
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.Version
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithEndpoint
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithEndpointURL
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithInsecure
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithHeaders
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithTimeout
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithMaxRequestSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithRetry
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithCompression
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithURLPath
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithTLSClientConfig
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithMaxResponseSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithProxy
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.WithHTTPClient
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdoutlog.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdoutlog.WithWriter
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdoutlog.WithPrettyPrint
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/stdout/stdoutlog.WithoutTimestamps
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/prometheus.New
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/prometheus.WithAggregationSelector
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/prometheus.WithNamespace
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/prometheus.WithProducer
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/prometheus.WithRegisterer
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/prometheus.WithTranslationStrategy
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/prometheus.WithoutCounterSuffixes
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/prometheus.WithoutScopeInfo
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/prometheus.WithoutTargetInfo
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/prometheus.WithoutUnits
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/zipkin.New
+      moves:
+        - from: arg0
+          to: result1
+      rationale: the error names the collector URL (arg0); the exporter holds it and gives nothing back
+    - function: go.opentelemetry.io/otel/exporters/zipkin.SpanModels
+      moves:
+        - from: arg0
+          to: result
+      rationale: the names, tags and annotations of the spans (arg0)
+    - function: go.opentelemetry.io/otel/exporters/zipkin.WithClient
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/zipkin.WithHeaders
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/zipkin.WithLogger
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/zipkin.WithLogr
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*go.opentelemetry.io/otel/exporters/otlp/otlptrace.Exporter).Shutdown
+      moves: none
+      rationale: the error of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc.Exporter).Shutdown
+      moves: none
+      rationale: the error of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp.Exporter).Shutdown
+      moves: none
+      rationale: the error of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/stdout/stdouttrace.Exporter).Shutdown
+      moves: none
+      rationale: the error of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.Exporter).Export
+      moves: none
+      rationale: the records are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.Exporter).ForceFlush
+      moves: none
+      rationale: the records are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.Exporter).Shutdown
+      moves: none
+      rationale: the records are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.Exporter).Export
+      moves: none
+      rationale: the records are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.Exporter).ForceFlush
+      moves: none
+      rationale: the records are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp.Exporter).Shutdown
+      moves: none
+      rationale: the records are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/stdout/stdoutlog.Exporter).Export
+      moves: none
+      rationale: the records are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/stdout/stdoutlog.Exporter).ForceFlush
+      moves: none
+      rationale: the records are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/stdout/stdoutlog.Exporter).Shutdown
+      moves: none
+      rationale: the records are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/zipkin.Exporter).ExportSpans
+      moves: none
+      rationale: the spans are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/zipkin.Exporter).Shutdown
+      moves: none
+      rationale: the spans are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/zipkin.Exporter).MarshalLog
+      moves: none
+      rationale: the spans are sent; the error is that of the connection
+    - function: (*go.opentelemetry.io/otel/exporters/prometheus.Exporter).MarshalLog
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/exporters/prometheus.WithResourceAsConstantLabels
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - from: none
+              param: 0
+      rationale: the filter (arg0) is called with each attribute of the resource
+    - function: go.opentelemetry.io/otel.Logger
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.GetLoggerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel.SetLoggerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/log/global.Logger
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/log/global.GetLoggerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/log/global.SetLoggerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (go.opentelemetry.io/otel/log.LoggerProvider).Logger
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (go.opentelemetry.io/otel/log/noop.LoggerProvider).Logger
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*go.opentelemetry.io/otel/sdk/log.LoggerProvider).Logger
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/log/noop.NewLoggerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/log.NewLoggerConfig
+      moves:
+        - from: arg0
+          to: result
+      rationale: a config that holds what the options (arg0) set, which its accessors give back
+    - function: (go.opentelemetry.io/otel/log.LoggerConfig).InstrumentationAttributes
+      moves:
+        - from: recv
+          to: result
+      rationale: the instrumentation attributes that an option set
+    - function: (go.opentelemetry.io/otel/log.LoggerConfig).InstrumentationVersion
+      moves:
+        - from: recv
+          to: result
+      rationale: the instrumentation version that an option set
+    - function: (go.opentelemetry.io/otel/log.LoggerConfig).SchemaURL
+      moves:
+        - from: recv
+          to: result
+      rationale: the instrumentation schema URL that an option set
+    - function: go.opentelemetry.io/otel/log.WithInstrumentationAttributes
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: go.opentelemetry.io/otel/log.WithInstrumentationAttributeSet
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: go.opentelemetry.io/otel/log.WithInstrumentationVersion
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: go.opentelemetry.io/otel/log.WithSchemaURL
+      moves:
+        - from: arg0
+          to: result
+      rationale: an option that holds the value (arg0), which an accessor of the config gives back
+    - function: (go.opentelemetry.io/otel/log.Logger).Emit
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/log.Logger).Enabled
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/log/noop.Logger).Emit
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (go.opentelemetry.io/otel/log/noop.Logger).Enabled
+      moves: none
+      rationale: what is given goes to the telemetry backend; nothing of it comes back
+    - function: (*go.opentelemetry.io/otel/log.Record).SetBody
+      moves:
+        - from: arg0
+          to: recv
+      rationale: a field of the record (recv)
+    - function: (*go.opentelemetry.io/otel/log.Record).SetSeverityText
+      moves:
+        - from: arg0
+          to: recv
+      rationale: a field of the record (recv)
+    - function: (*go.opentelemetry.io/otel/log.Record).SetEventName
+      moves:
+        - from: arg0
+          to: recv
+      rationale: a field of the record (recv)
+    - function: (*go.opentelemetry.io/otel/log.Record).AddAttributes
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the attributes of the record (recv)
+    - function: (*go.opentelemetry.io/otel/log.Record).Body
+      moves:
+        - from: recv
+          to: result
+      rationale: a field, or a copy, of the record (recv)
+    - function: (*go.opentelemetry.io/otel/log.Record).SeverityText
+      moves:
+        - from: recv
+          to: result
+      rationale: a field, or a copy, of the record (recv)
+    - function: (*go.opentelemetry.io/otel/log.Record).EventName
+      moves:
+        - from: recv
+          to: result
+      rationale: a field, or a copy, of the record (recv)
+    - function: (*go.opentelemetry.io/otel/log.Record).Clone
+      moves:
+        - from: recv
+          to: result
+      rationale: a field, or a copy, of the record (recv)
+    - function: (*go.opentelemetry.io/otel/log.Record).WalkAttributes
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - recv
+      rationale: f (arg0) is called with each attribute of the record (recv)
+    - function: (*go.opentelemetry.io/otel/log.Record).AttributesLen
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/log.Record).ObservedTimestamp
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/log.Record).SetObservedTimestamp
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/log.Record).SetSeverity
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/log.Record).SetTimestamp
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/log.Record).Severity
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/log.Record).Timestamp
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetBody
+      moves:
+        - from: arg0
+          to: recv
+      rationale: a field of the record (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetSeverityText
+      moves:
+        - from: arg0
+          to: recv
+      rationale: a field of the record (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetEventName
+      moves:
+        - from: arg0
+          to: recv
+      rationale: a field of the record (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).AddAttributes
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the attributes of the record (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).Body
+      moves:
+        - from: recv
+          to: result
+      rationale: a field, or a copy, of the record (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SeverityText
+      moves:
+        - from: recv
+          to: result
+      rationale: a field, or a copy, of the record (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).EventName
+      moves:
+        - from: recv
+          to: result
+      rationale: a field, or a copy, of the record (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).Clone
+      moves:
+        - from: recv
+          to: result
+      rationale: a field, or a copy, of the record (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).WalkAttributes
+      moves: none
+      calls:
+        - function_at: arg0
+          params: 1
+          with:
+            - recv
+      rationale: f (arg0) is called with each attribute of the record (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).AttributesLen
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).ObservedTimestamp
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetObservedTimestamp
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetSeverity
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetTimestamp
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).Severity
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).Timestamp
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/log.Record).SetErr
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the error of the record (recv)
+    - function: (*go.opentelemetry.io/otel/log.Record).Err
+      moves:
+        - from: recv
+          to: result
+      rationale: the error of the record (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetAttributes
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the attributes of the record (recv)
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).DroppedAttributes
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetSpanID
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetTraceFlags
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetTraceID
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).SpanID
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).TraceFlags
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).TraceID
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (go.opentelemetry.io/otel/log.Severity).String
+      moves: none
+      rationale: a number, a time or a fixed word
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).InstrumentationScope
+      moves: none
+      rationale: the names of the set-up
+    - function: (*go.opentelemetry.io/otel/sdk/log.Record).Resource
+      moves: none
+      rationale: the names of the set-up
+    - function: go.opentelemetry.io/otel/sdk/log.NewBatchProcessor
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.NewLoggerProvider
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.NewSimpleProcessor
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.WithAllowKeyDuplication
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.WithAttributeCountLimit
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.WithAttributeValueDepthLimit
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.WithAttributeValueLengthLimit
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.WithExportBufferSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.WithExportInterval
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.WithExportMaxBatchSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.WithExportTimeout
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.WithMaxQueueSize
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.WithProcessor
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: go.opentelemetry.io/otel/sdk/log.WithResource
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*go.opentelemetry.io/otel/sdk/log.LoggerProvider).ForceFlush
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*go.opentelemetry.io/otel/sdk/log.LoggerProvider).Shutdown
+      moves: none
+      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+    - function: (*go.opentelemetry.io/otel/sdk/log.BatchProcessor).OnEmit
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (*go.opentelemetry.io/otel/sdk/log.BatchProcessor).Enabled
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (*go.opentelemetry.io/otel/sdk/log.BatchProcessor).ForceFlush
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (*go.opentelemetry.io/otel/sdk/log.BatchProcessor).Shutdown
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (*go.opentelemetry.io/otel/sdk/log.SimpleProcessor).OnEmit
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (*go.opentelemetry.io/otel/sdk/log.SimpleProcessor).Enabled
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (*go.opentelemetry.io/otel/sdk/log.SimpleProcessor).ForceFlush
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (*go.opentelemetry.io/otel/sdk/log.SimpleProcessor).Shutdown
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (go.opentelemetry.io/otel/sdk/log.Processor).OnEmit
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (go.opentelemetry.io/otel/sdk/log.Processor).Enabled
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (go.opentelemetry.io/otel/sdk/log.Processor).ForceFlush
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (go.opentelemetry.io/otel/sdk/log.Processor).Shutdown
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (go.opentelemetry.io/otel/sdk/log.Exporter).Export
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (go.opentelemetry.io/otel/sdk/log.Exporter).ForceFlush
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: (go.opentelemetry.io/otel/sdk/log.Exporter).Shutdown
+      moves: none
+      rationale: the record goes to the exporter; the error is that of the exporter
+    - function: go.opentelemetry.io/otel/log.String
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a KeyValue of key (arg0) and value (arg1) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.StringValue
+      moves:
+        - from: arg0
+          to: result
+      rationale: a Value of arg0 (before v0.21)
+    - function: go.opentelemetry.io/otel/log.Slice
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a KeyValue of key (arg0) and value (arg1) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.SliceValue
+      moves:
+        - from: arg0
+          to: result
+      rationale: a Value of arg0 (before v0.21)
+    - function: go.opentelemetry.io/otel/log.Bytes
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a KeyValue of key (arg0) and value (arg1) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.BytesValue
+      moves:
+        - from: arg0
+          to: result
+      rationale: a Value of arg0 (before v0.21)
+    - function: go.opentelemetry.io/otel/log.Map
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: a KeyValue of key (arg0) and value (arg1) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.MapValue
+      moves:
+        - from: arg0
+          to: result
+      rationale: a Value of arg0 (before v0.21)
+    - function: go.opentelemetry.io/otel/log.Bool
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of key (arg0) and the number or bool (arg1) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.BoolValue
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value of the number or bool (arg0) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.Int
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of key (arg0) and the number or bool (arg1) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.IntValue
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value of the number or bool (arg0) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.Int64
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of key (arg0) and the number or bool (arg1) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.Int64Value
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value of the number or bool (arg0) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.Float64
+      moves:
+        - from: arg0
+          to: result
+      numeric_moves:
+        - from: arg1
+          to: result
+      rationale: a KeyValue of key (arg0) and the number or bool (arg1) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.Float64Value
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      rationale: a Value of the number or bool (arg0) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.Empty
+      moves:
+        - from: arg0
+          to: result
+      rationale: the same as another type, or an empty value with the key (arg0) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.KeyValueFromAttribute
+      moves:
+        - from: arg0
+          to: result
+      rationale: the same as another type, or an empty value with the key (arg0) (before v0.21)
+    - function: go.opentelemetry.io/otel/log.ValueFromAttribute
+      moves:
+        - from: arg0
+          to: result
+      rationale: the same as another type, or an empty value with the key (arg0) (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Value).AsString
+      moves:
+        - from: recv
+          to: result
+      rationale: what v (recv) holds (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Value).AsBytes
+      moves:
+        - from: recv
+          to: result
+      rationale: what v (recv) holds (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Value).AsMap
+      moves:
+        - from: recv
+          to: result
+      rationale: what v (recv) holds (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Value).AsSlice
+      moves:
+        - from: recv
+          to: result
+      rationale: what v (recv) holds (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Value).String
+      moves:
+        - from: recv
+          to: result
+      rationale: what v (recv) holds (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Value).AsBool
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number or bool that v (recv) holds (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Value).AsFloat64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number or bool that v (recv) holds (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Value).AsInt64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number or bool that v (recv) holds (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.KeyValue).String
+      moves:
+        - from: recv
+          to: result
+      rationale: the key and the value (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Value).Empty
+      moves: none
+      rationale: a bool or a fixed word (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Value).Equal
+      moves: none
+      rationale: a bool or a fixed word (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Value).Kind
+      moves: none
+      rationale: a bool or a fixed word (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.Kind).String
+      moves: none
+      rationale: a bool or a fixed word (before v0.21)
+    - function: (go.opentelemetry.io/otel/log.KeyValue).Equal
+      moves: none
+      rationale: a bool or a fixed word (before v0.21)

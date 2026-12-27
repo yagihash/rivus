@@ -12,11 +12,11 @@ import (
 type BodyReplacedType struct {
 	// Type is `pkg.T` of Go (the import path and the name, without type arguments), `package:p/f.dart#C` of Dart, or
 	// `crate::T` of Rust.
-	Type string `yaml:"type" json:"type"`
+	Type string `json:"type"`
 	// OwnCode makes the declaration take the code of the project too; without it, only the code of the dependencies.
-	OwnCode bool `yaml:"own_code" json:"own_code,omitempty"`
+	OwnCode bool `json:"own_code,omitempty"`
 	// Reason says why the model can stand for the code (it is shown in the summary of the report).
-	Reason string `yaml:"reason" json:"reason"`
+	Reason string `json:"reason"`
 }
 
 // Package is the package (the Rust crate) that declares the type, in the spelling of Type: the import path of Go,
@@ -145,7 +145,7 @@ func rustSelfType(name string) string {
 	}
 }
 
-// CheckType says what is wrong with the name of a type in a declaration (body_replaced_types of a rule file).
+// CheckType says what is wrong with the name of a type in a declaration (a type in bodies.replaced_by_rows of a model file).
 func CheckType(typ string) error {
 	switch {
 	case typ == "":
@@ -242,7 +242,7 @@ func (r *Rules) ReplacedBy(id, symbol string) string {
 	return ""
 }
 
-// HasReadsBodyRow reports whether a row of the name says reads_body: the body is read whatever is declared.
+// HasReadsBodyRow reports whether a row of the name says ReadsBody: the body is read whatever is declared.
 func (r *Rules) HasReadsBodyRow(name string) bool {
 	if r == nil {
 		return false
@@ -256,7 +256,7 @@ func (r *Rules) HasReadsBodyRow(name string) bool {
 }
 
 // SkipsPackage reports whether the extractor may leave the body of a dependency's package out: it is declared and no
-// function of it has a reads_body row (that function has to be read, so the package is filtered after the read).
+// function of it has a ReadsBody row (that function has to be read, so the package is filtered after the read).
 func (r *Rules) SkipsPackage(unit string) bool {
 	if r.ReadsUnmodeled() && !r.userDeclares(unit) {
 		return false // the functions that no row stands for are read: which those are is told after the read
@@ -265,7 +265,7 @@ func (r *Rules) SkipsPackage(unit string) bool {
 }
 
 // SkipsDeclared is SkipsPackage for a declaration as it is handed to an extractor: false when a package it covers has a
-// function with a reads_body row.
+// function with a ReadsBody row.
 func (r *Rules) SkipsDeclared(b BodyReplaced) bool {
 	for unit := range r.keptUnits {
 		if b.Covers(unit) {

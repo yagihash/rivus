@@ -15,11 +15,11 @@ type BodyReplaced struct {
 	// Dart package, the name of a Rust crate. It names the package it says and no other (`example.com/m/a` does not
 	// take `example.com/m/a/b`). With `/...` at the end it names the package and everything under it, as the go
 	// tool does (`example.com/m/a/...`).
-	Package string `yaml:"package" json:"package"`
+	Package string `json:"package"`
 	// OwnCode makes the declaration take the code of the project too; without it, only the code of the dependencies.
-	OwnCode bool `yaml:"own_code" json:"own_code,omitempty"`
+	OwnCode bool `json:"own_code,omitempty"`
 	// Reason says why the model can stand for the code: what was checked (it is shown in the summary of the report).
-	Reason string `yaml:"reason" json:"reason"`
+	Reason string `json:"reason"`
 }
 
 // Subpackages is the ending of a package that names the package and what is under it.
@@ -50,7 +50,7 @@ func plainName(s string) bool { return s != "" && !strings.ContainsAny(s, "/.:")
 func sameCrateName(a, b string) bool { return plainName(a) && plainName(b) && SameCrate(a, b) }
 
 // CheckPackage says what is wrong with the name of a package in a declaration (-body-replaced of the flag, or
-// body_replaced_packages of a rule file).
+// bodies.default: replaced_by_rows of a model file).
 func CheckPackage(pkg string) error {
 	root := strings.TrimSuffix(pkg, Subpackages)
 	switch {

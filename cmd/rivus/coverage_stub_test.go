@@ -20,7 +20,7 @@ func TestModelsCoverageStubsLoseNoFinding(t *testing.T) {
 		args []string
 	}{
 		{"../../testdata/gcp", []string{"-no-deps", "./..."}},
-		{"../../testdata/go-curated", []string{"-no-deps", "-rules", "rules.yaml", "./..."}},
+		{"../../testdata/go-curated", []string{"-no-deps", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./..."}},
 	} {
 		run := func(args ...string) []byte {
 			cmd := exec.Command(binary, args...)
@@ -55,22 +55,27 @@ func TestModelsCoverageStubsLoseNoFinding(t *testing.T) {
 			}
 			return m
 		}
-		yaml := run(append([]string{"models", "coverage", "-yaml", "-top", "1000"}, c.args...)...)
-		file := filepath.Join(t.TempDir(), "stubs.yaml")
-		if err := os.WriteFile(file, yaml, 0o644); err != nil {
-			t.Fatal(err)
-		}
 		without := keys(run(append([]string{"analyze"}, c.args...)...))
-		with := keys(run(append([]string{"analyze", "-rules", file}, c.args...)...))
-		var lost []string
-		for k := range without {
-			if !with[k] {
-				lost = append(lost, k)
+		// the stubs of an analysis, and those of a saved index, which does not say which packs made it
+		idx := filepath.Join(t.TempDir(), "index.db")
+		run(append([]string{"index", "-flow", "-db", idx}, c.args...)...)
+		for from, args := range map[string][]string{"source": c.args, "index": {"-db", idx, "-stale"}} {
+			yaml := run(append([]string{"models", "coverage", "-yaml", "-top", "1000"}, args...)...)
+			file := filepath.Join(t.TempDir(), "stubs.yaml")
+			if err := os.WriteFile(file, yaml, 0o644); err != nil {
+				t.Fatal(err)
 			}
-		}
-		sort.Strings(lost)
-		if len(lost) > 0 {
-			t.Errorf("%s: with every stub, %d of %d findings are gone: %v", c.dir, len(lost), len(without), lost)
+			with := keys(run(append([]string{"analyze", "-rules", file}, c.args...)...))
+			var lost []string
+			for k := range without {
+				if !with[k] {
+					lost = append(lost, k)
+				}
+			}
+			sort.Strings(lost)
+			if len(lost) > 0 {
+				t.Errorf("%s, stubs from the %s: with every stub, %d of %d findings are gone: %v", c.dir, from, len(lost), len(without), lost)
+			}
 		}
 	}
 }

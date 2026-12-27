@@ -7,27 +7,21 @@ import (
 
 func TestRuleSetOfNumericMoves(t *testing.T) {
 	const entry = "entries:\n- function: a.F\n  "
-	const set = "ruleset: a/b\n"
 	for _, c := range []struct {
-		name    string
-		file    codeCase
-		current string
+		name string
+		file codeCase
 	}{
 		{"beside a move",
-			userModel(entry + "moves: [{from: arg0, to: result1}]\n  numeric_moves: [{from: arg0, to: result0, approximate: because}]\n"),
-			set + "propagators: [{symbol: a.F, flows: [{from: arg0, to: result1}], numeric_flows: [{from: arg0, to: result0, approximate: because}]}]\n"},
+			userModel(entry + "moves: [{from: arg0, to: result1}]\n  numeric_moves: [{from: arg0, to: result0, approximate: because}]\n")},
 		{"beside moves none",
-			userModel(entry + "moves: none\n  numeric_moves: [{from: recv, to: result}, {from: arg0, to: result}]\n"),
-			set + "propagators: [{symbol: a.F, pure: true, numeric_flows: [{from: recv, to: result}, {from: arg0, to: result}]}]\n"},
+			userModel(entry + "moves: none\n  numeric_moves: [{from: recv, to: result}, {from: arg0, to: result}]\n")},
 		{"beside calls alone",
-			userModel(entry + "calls: [{function_at: arg0}]\n  numeric_moves: [{from: arg1, to: result}]\n"),
-			set + "propagators: [{symbol: a.F, calls: [{fn: arg0}], numeric_flows: [{from: arg1, to: result}]}]\n"},
+			userModel(entry + "calls: [{function_at: arg0}]\n  numeric_moves: [{from: arg1, to: result}]\n")},
 		{"added by extend, once",
 			codeCase{"bundled.yaml", head + entry + "moves: none\n  numeric_moves: [{from: arg0, to: result}]\n",
-				"m.yaml", "model: c/d\nlanguage: go\nentries:\n- extend: a.F\n  add: {numeric_moves: [{from: arg0, to: result}, {from: arg1, to: result}]}\n"},
-			set + "propagators: [{symbol: a.F, pure: true, numeric_flows: [{from: arg0, to: result}, {from: arg1, to: result}]}]\n"},
+				"m.yaml", "model: c/d\nlanguage: go\nentries:\n- extend: a.F\n  add: {numeric_moves: [{from: arg0, to: result}, {from: arg1, to: result}]}\n"}},
 	} {
-		t.Run(c.name, func(t *testing.T) { same(t, c.file, c.current) })
+		t.Run(c.name, func(t *testing.T) { same(t, c.file) })
 	}
 }
 

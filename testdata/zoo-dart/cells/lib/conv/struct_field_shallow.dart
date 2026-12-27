@@ -1,5 +1,5 @@
 // @cell(F/conv/struct-field-shallow)
-// @shape: a statement (the sql is the dangerous field, the bind params are not) is given whole to the call that runs it, and the rule of the sink names the field (docs/DESIGN-field-sinks.md)
+// @shape: a statement (the sql is the dangerous field, the bind params are not) is given whole to the call that runs it, and the rule of the sink names the field
 import 'package:zoo_mark/zoo_mark.dart';
 
 void register() {

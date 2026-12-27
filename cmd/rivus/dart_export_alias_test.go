@@ -10,6 +10,8 @@ import (
 // the program names what it uses where it is declared. A rule written for the library that people import finds the same flows as the
 // one written for the place of the declaration (a method of an exported class, an exported function, an exported class as the type of a
 // parameter); what the library does not export (`hide`, a name left out of `show`) is not found through it, and the result says so.
+// The fixture has no rules.yaml: each case gives its rules, rules-src.yaml with the declared places and rules-public.yaml with the
+// library that lib1 shows.
 func TestDartExportedNamesMeetTheDeclarations(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "exportalias")
@@ -22,7 +24,7 @@ func TestDartExportedNamesMeetTheDeclarations(t *testing.T) {
 		{"rules-public.yaml", map[string]bool{"fromMethod": true, "fromParam": true}, 0},
 		{"rules-hidden.yaml", map[string]bool{}, 2},
 	} {
-		rep := fx.analyze(t, nil, "-rules", filepath.Join(fx.dir, c.rules))
+		rep := fx.analyze(t, nil, "-rules", filepath.Join(fx.dir, c.rules), "-rules", rulesOf(filepath.Join(fx.dir, c.rules)))
 		got := sinkFuncs(rep)
 		if len(got) != len(c.want) {
 			t.Errorf("%s: findings in %v, want %v", c.rules, got, c.want)

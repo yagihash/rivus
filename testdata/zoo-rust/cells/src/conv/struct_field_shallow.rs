@@ -1,5 +1,5 @@
 // @cell(F/conv/struct-field-shallow)
-// @shape: a statement (the SQL is the dangerous field, the bind parameters are not) is given whole to the call that runs it, and the rule of the sink names the field (docs/DESIGN-field-sinks.md)
+// @shape: a statement (the SQL is the dangerous field, the bind parameters are not) is given whole to the call that runs it, and the rule of the sink names the field
 use zoo_mark as m;
 
 pub fn register() {

@@ -1,11 +1,15 @@
 # Rules of the pbrecv fixture: the source and the sink are plain functions of lib/lib.dart. How a value goes through the
 # messages is in the protobuf pack, which the run loads by itself.
-ruleset: rivus/dart-pbrecv@1
-
-sources:
-  - symbol: package:pbrecv/lib.dart#source
-    labels: [user_input]
-
-sinks:
-  - symbol: package:pbrecv/lib.dart#sink
-    category: test
+model: migrated/testdata/dart/cases/pbrecv/rules
+language: dart
+entries:
+  - function: package:pbrecv/lib.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:pbrecv/lib.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

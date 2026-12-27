@@ -1,0 +1,76 @@
+# Functions that read configuration. A value traced back to one of them is in
+# the configuration of the deployment, not in the code: rivus stops there and
+# says so (terminal kind config_read), so that a reader looks at the
+# configuration.
+
+model: rivus/go/config
+language: go
+facts:
+    - function: os.Getenv
+      reads_config: true
+    - function: os.LookupEnv
+      reads_config: true
+    - function: os.Environ
+      reads_config: true
+    - function: os.ReadFile
+      reads_config: true
+    - function: os.Open
+      reads_config: true
+    - function: flag.Bool
+      reads_config: true
+    - function: flag.String
+      reads_config: true
+    - function: flag.Int
+      reads_config: true
+    - function: flag.Duration
+      reads_config: true
+    # go1.27.5 src/flag/flag.go: Args is CommandLine.Args(), the arguments left after the flags; Float64 and Uint are
+    # CommandLine.Float64 / Uint, the value Parse reads from the command line. As flag.Int / flag.String (origin human).
+    # flag.Var and the *Var functions write into their argument and have no row.
+    - function: flag.Args
+      reads_config: true
+    - function: flag.Float64
+      reads_config: true
+    - function: flag.Uint
+      reads_config: true
+    - function: (*flag.FlagSet).Bool
+      reads_config: true
+    - function: (*flag.FlagSet).String
+      reads_config: true
+    - function: (*flag.FlagSet).Int
+      reads_config: true
+    - function: (*flag.FlagSet).Duration
+      reads_config: true
+entries:
+    # What a call of these rows returns. An environment variable or a flag is the deployment's, not an attacker's, and what is
+    # given to the call (the name, the default) does not come back out of it: the result carries no taint (pure).
+    # A file's content is not that of the path's text, but a path that is tainted makes the file the attacker's choice, so the
+    # flow from the path to the result stays (a finding of what is read is not lost). (*flag.FlagSet).* has its rows in go-stdlib.yaml.
+    - function: os.Getenv
+      moves: none
+    - function: os.LookupEnv
+      moves: none
+    - function: os.Environ
+      moves: none
+    - function: flag.Bool
+      moves: none
+    - function: flag.String
+      moves: none
+    - function: flag.Int
+      moves: none
+    - function: flag.Duration
+      moves: none
+    - function: flag.Args
+      moves: none
+    - function: flag.Float64
+      moves: none
+    - function: flag.Uint
+      moves: none
+    - function: os.ReadFile
+      moves:
+        - from: arg0
+          to: results
+    - function: os.Open
+      moves:
+        - from: arg0
+          to: results

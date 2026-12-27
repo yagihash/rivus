@@ -13,8 +13,8 @@ const (
 )
 
 func (w *findingWriter) model(m *taint.ModelRef, finding, scope string, path, seq int) error {
-	_, err := w.tx.Exec(`INSERT INTO finding_models(finding_id,scope,path,seq,symbol,role,origin,decided_at,model_version,rationale) VALUES(?,?,?,?,?,?,?,?,?,?)`,
-		finding, scope, path, seq, m.Symbol, m.Role, m.Origin, m.DecidedAt, m.ModelVersion, m.Rationale)
+	_, err := w.tx.Exec(`INSERT INTO finding_models(finding_id,scope,path,seq,symbol,role,origin,rationale) VALUES(?,?,?,?,?,?,?,?)`,
+		finding, scope, path, seq, m.Symbol, m.Role, m.Origin, m.Rationale)
 	return err
 }
 
@@ -35,7 +35,7 @@ func (w *findingWriter) models(fd *taint.Finding) error {
 
 // readModels fills the models of the findings, and gives the models of the steps to the steps.
 func (d *DB) readModels(byID map[string]*taint.Finding, steps map[stepKey]*stepNotes) error {
-	rows, err := d.db.Query(`SELECT finding_id, scope, path, seq, symbol, role, origin, decided_at, model_version, rationale FROM finding_models ORDER BY finding_id, scope, path, seq`)
+	rows, err := d.db.Query(`SELECT finding_id, scope, path, seq, symbol, role, origin, rationale FROM finding_models ORDER BY finding_id, scope, path, seq`)
 	if err != nil {
 		return err
 	}
@@ -44,7 +44,7 @@ func (d *DB) readModels(byID map[string]*taint.Finding, steps map[stepKey]*stepN
 		var id, scope string
 		var path, seq int
 		var m taint.ModelRef
-		if err := rows.Scan(&id, &scope, &path, &seq, &m.Symbol, &m.Role, &m.Origin, &m.DecidedAt, &m.ModelVersion, &m.Rationale); err != nil {
+		if err := rows.Scan(&id, &scope, &path, &seq, &m.Symbol, &m.Role, &m.Origin, &m.Rationale); err != nil {
 			return err
 		}
 		switch scope {

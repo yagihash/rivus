@@ -5,28 +5,37 @@
 # The rows of type string (rivus-bench v0.12.0) use `source_string() -> String` and `sink_string(impl AsRef<str>)` of the same runtime: they are a source and a
 # sink of both crates too (without them every string row is a silent_miss that is only the rules' gap).
 # No model of any use is added: the rest is what rivus reads of the code.
-ruleset: rivus/benchcmp-rust-combo@1
-
-sources:
-  - symbol: {{.Crate}}::rt::source
-    labels: [bench]
-  - symbol: rivus_bench_rt::rt::source
-    labels: [bench]
-  - symbol: {{.Crate}}::rt::source_string
-    labels: [bench]
-  - symbol: rivus_bench_rt::rt::source_string
-    labels: [bench]
-
-sinks:
-  - symbol: {{.Crate}}::rt::sink
-    args: [0]
-    category: bench
-  - symbol: rivus_bench_rt::rt::sink
-    args: [0]
-    category: bench
-  - symbol: {{.Crate}}::rt::sink_string
-    args: [0]
-    category: bench
-  - symbol: rivus_bench_rt::rt::sink_string
-    args: [0]
-    category: bench
+model: migrated/scripts/benchcmp/rules.combo.rust
+language: rust
+entries:
+  - function: {{.Crate}}::rt::source
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: rivus_bench_rt::rt::source
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: {{.Crate}}::rt::source_string
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: rivus_bench_rt::rt::source_string
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: {{.Crate}}::rt::sink
+    used_as:
+      - {at: arg0, label: migrated/sink.bench}
+  - function: rivus_bench_rt::rt::sink
+    used_as:
+      - {at: arg0, label: migrated/sink.bench}
+  - function: {{.Crate}}::rt::sink_string
+    used_as:
+      - {at: arg0, label: migrated/sink.bench}
+  - function: rivus_bench_rt::rt::sink_string
+    used_as:
+      - {at: arg0, label: migrated/sink.bench}
+labels:
+  value_from:
+    - means: a value of bench
+      name: migrated/source.bench
+  used_as:
+    - means: a sink of bench
+      name: migrated/sink.bench

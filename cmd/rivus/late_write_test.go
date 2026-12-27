@@ -24,14 +24,12 @@ func threeFlows(t *testing.T) string {
 	t.Helper()
 	return writeFiles(t, map[string]string{
 		"go.mod": "module written\n\ngo 1.27\n",
-		"rules.yaml": `ruleset: test/written@1
-sources:
-  - symbol: os.Getenv
-    labels: [user_input]
-sinks:
-  - symbol: os/exec.Command
-    category: command_injection
-    args: [0]
+		"rules.yaml": `model: test/written
+language: go
+entries:
+  - extend: os.Getenv
+    add:
+      value_from: [{label: http.request, at: result}]
 `,
 		"a.go": `package main
 

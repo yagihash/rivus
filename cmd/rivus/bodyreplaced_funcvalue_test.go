@@ -70,25 +70,25 @@ func main() {
 `)
 }
 
-const fvRules = `ruleset: t@1
-body_replaced_packages:
-  - package: example.com/lib
-    reason: the body is the model
-propagators:
-  - symbol: example.com/lib.Collect
-    calls:
-      - fn: arg1
-        with: [arg0]
-        ret: result
-  - symbol: example.com/lib.ToMap
-    pure: true
-    boundary: stored_data
-  - symbol: example.com/lib.Pass
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/lib.PassG
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/lib.Drop
-    pure: true
+const fvRules = `model: test/funcvalue
+language: go
+library: {module: example.com/lib}
+bodies:
+  default: replaced_by_rows
+  packages: [example.com/lib]
+  reason: the body is the model
+entries:
+  - function: example.com/lib.Collect
+    calls: [{function_at: arg1, with: [arg0], return_to: result}]
+  - function: example.com/lib.ToMap
+    moves: none
+    value_from: [{label: store.read, at: result}]
+  - function: example.com/lib.Pass
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.PassG
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Drop
+    moves: none
 `
 
 type fvReport struct {

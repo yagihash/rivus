@@ -1,0 +1,85 @@
+# package:shelf_router: the router of package:shelf (a `Router` is a `Handler`; the routes are registered with `get`, `post`, ...).
+#
+# Checked against shelf_router 1.1.5 (range >=1.1.0 <2.0.0), 2026-11-23, by reading the published source (`checked` below).
+# Hand written rows (origin: human); the generator and the differential test do not exist yet.
+#
+# The source is the `Request` that the handler takes: `package:shelf/src/request.dart#Request` is a `param_type` source in
+# dart-shelf.yaml, so a handler registered with `Router.get` already has it. What this file adds is how the value
+# gets out of the request (`Request.params`, an extension getter that reads `context['shelf_router/params']`: the segments
+# that the route `/item/<id>` captured) and that the router calls the handler it was given.
+#
+# The extra arguments of a handler (`router.get('/item/<id>', (Request r, String id) => ...)`: the captured segments come as
+# `String` parameters after the request, by `Function.apply(handler, [request, ...params])` in router_entry.dart) are user input
+# too: the `callback_param` rows make the parameters from the second on a source. `get`, `head`, `post`,
+# `put`, `delete`, `options`, `patch` and `all` take the handler as the second argument (the route is the first), `add` as the
+# third (the verb is the first). `mount` takes a `Handler` (the request only): no row.
+
+model: rivus/dart/shelf_router
+language: dart
+library:
+    module: shelf_router
+checked:
+    - package: shelf_router
+      versions: '>=1.1.0 <2.0.0'
+      checked_with: 1.1.5
+      how: snippets
+      "on": "2026-11-23"
+entries:
+    - function: package:shelf_router/src/router.dart#Router.get
+      callbacks:
+        - value_from:
+            - at: arg1...
+              label: http.request
+          function_at: arg1
+    - function: package:shelf_router/src/router.dart#Router.head
+      callbacks:
+        - value_from:
+            - at: arg1...
+              label: http.request
+          function_at: arg1
+    - function: package:shelf_router/src/router.dart#Router.post
+      callbacks:
+        - value_from:
+            - at: arg1...
+              label: http.request
+          function_at: arg1
+    - function: package:shelf_router/src/router.dart#Router.put
+      callbacks:
+        - value_from:
+            - at: arg1...
+              label: http.request
+          function_at: arg1
+    - function: package:shelf_router/src/router.dart#Router.delete
+      callbacks:
+        - value_from:
+            - at: arg1...
+              label: http.request
+          function_at: arg1
+    - function: package:shelf_router/src/router.dart#Router.options
+      callbacks:
+        - value_from:
+            - at: arg1...
+              label: http.request
+          function_at: arg1
+    - function: package:shelf_router/src/router.dart#Router.patch
+      callbacks:
+        - value_from:
+            - at: arg1...
+              label: http.request
+          function_at: arg1
+    - function: package:shelf_router/src/router.dart#Router.all
+      callbacks:
+        - value_from:
+            - at: arg1...
+              label: http.request
+          function_at: arg1
+    - function: package:shelf_router/src/router.dart#Router.add
+      callbacks:
+        - value_from:
+            - at: arg1...
+              label: http.request
+          function_at: arg2
+    - function: package:shelf_router/src/router.dart#RouterParams.params
+      moves:
+        - from: recv
+          to: result

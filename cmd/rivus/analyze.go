@@ -104,8 +104,6 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	guardStage(stop, "analyze: prepare")
 	stop.checkpoint()
 	src := l.source()
-	// the rules are renamed to the names of the program first: a reads_body row keeps a body from a declaration
-	canonicalizeRules(rules, src)
 	expandSubtypes(rules, src)
 	left := countLeftOut(src, l.texts, rules) // before any body is dropped
 	replaced := dropReplacedBodies(src, rules, os.Stderr)

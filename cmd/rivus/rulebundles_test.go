@@ -11,40 +11,30 @@ import (
 
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/packs"
 )
 
 // A pack for the same library as telePack that replaces no body, so it is added after the code is read. Its row has a `with`
 // that does not fill the callback.
-const teleRowsPack = `ruleset: rivus/go/tele-rows@1
-pack:
-  name: tele-rows
-  lang: go
-  dependencies: [example.com/tele]
-verified_versions:
-  - package: example.com/tele
-    versions: ">=1.0.0 <2.0.0"
-    checked_with: v1.2.0
-    checked: 2026-01-01
-sinks:
-  - symbol: example.com/tele.Exec
-    category: command_injection
-    args: [0]
-    origin: llm
-    decided_at: 2026-01-01
-    rationale: r
-    model_version: m
-propagators:
-  - symbol: example.com/tele.Each
-    calls: [{fn: arg0, with: [recv], params: 2}]
+const teleRowsPack = `model: rivus/go/tele-rows
+language: go
+library: {module: example.com/tele}
+checked: [{package: example.com/tele, versions: ">=1.0.0 <2.0.0", checked_with: v1.2.0, how: snippets, "on": "2026-01-01"}]
+entries:
+  - function: example.com/tele.Exec
+    used_as: [{label: process.program, at: arg0}]
+  - function: example.com/tele.Each
+    calls: [{function_at: arg0, with: [recv], params: 2}]
 `
 
-const userRows = `ruleset: user@1
-body_replaced_packages:
-  - {package: example.com/mine, reason: r}
-propagators:
-  - symbol: example.com/mine.Each
-    calls: [{fn: arg0, with: [recv], params: 2}]
+const userRows = `model: test/user
+language: go
+library: {module: example.com/mine}
+bodies: {default: replaced_by_rows, packages: [example.com/mine], reason: r}
+entries:
+  - function: example.com/mine.Each
+    calls: [{function_at: arg0, with: [recv], params: 2}]
 `
 
 // stagedRules adds the rule sets of one run in the stages a run has: the base before the code is read (with the sets that
@@ -99,12 +89,11 @@ func stagedRules(t *testing.T, c *common) (*model.Rules, []model.SetFrom) {
 func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 	shipPacks(t, telePack, teleRowsPack)
 	dir := t.TempDir()
-	writeTree(t, dir, map[string]string{".rivus/rules/proj.yaml": "ruleset: proj@1\n", "user.yaml": userRows})
+	writeTree(t, dir, map[string]string{".rivus/rules/proj.yaml": "model: test/proj\nlanguage: go\nentries: []\n", "user.yaml": userRows})
 	user := filepath.Join(dir, "user.yaml")
 
 	for name, set := range map[string]func(c *common){
 		"plain":                func(c *common) {},
-		"deterministic-only":   func(c *common) { c.deterministic = true },
 		"read-declared-bodies": func(c *common) { c.readDeclared = true },
 		"read-unmodeled":       func(c *common) { c.readUnmodeled = true },
 	} {
@@ -120,13 +109,28 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, path := range []string{filepath.Join(dir, ".rivus", "rules", "proj.yaml"), user} {
-				f, err := os.Open(path)
+			shipped, err := loadShippedPacks()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var models, files []modelfile.File
+			for _, p := range shipped {
+				models = append(models, p.Model())
+			}
+			paths := []string{filepath.Join(dir, ".rivus", "rules", "proj.yaml"), user}
+			for _, path := range paths {
+				data, err := os.ReadFile(path)
 				if err != nil {
 					t.Fatal(err)
 				}
-				rs, err := model.Parse(f, path)
-				f.Close()
+				files = append(files, modelfile.File{Name: path, Data: data})
+			}
+			layered, err := builtin.LayerPacks(models, files, modelfile.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range paths {
+				rs, err := layered.UserRuleSet(path)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -139,11 +143,13 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 			}
 			all = append(all, &model.RuleSet{Origin: flagDepDepth, From: model.FromDepDepth, DefaultOrigin: model.OriginHuman,
 				BodyReplaced: []model.BodyReplaced{{Package: "example.com/deep", Reason: "r"}}}, flagged)
-			shipped, err := loadShippedPacks()
-			if err != nil {
-				t.Fatal(err)
+			for _, p := range shipped[:2] {
+				rs, err := layered.RuleSet(p.File())
+				if err != nil {
+					t.Fatal(err)
+				}
+				all = append(all, rs)
 			}
-			all = append(all, shipped[0].RuleSet, shipped[1].RuleSet)
 			for _, rs := range all {
 				switch {
 				case rs.From != 0:
@@ -157,15 +163,7 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 					rs.From = model.FromBuiltin
 				}
 			}
-			var want *model.Rules
-			if c.deterministic {
-				want = model.WithoutOrigin(model.OriginLLM, all...)
-				if want.IgnoredModels == 0 {
-					t.Fatal("no rule of an LLM to leave out")
-				}
-			} else {
-				want = model.Merge(all...)
-			}
+			want := model.Merge(all...)
 			if c.readDeclared {
 				// the four declarations: the user's, -dep-depth, -body-replaced and the replacement pack's
 				if c.declIgnored != 4 {
@@ -178,8 +176,8 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 				want.ReadUnmodeled()
 			}
 			if !reflect.DeepEqual(got, want) {
-				t.Errorf("the staged rules differ from the rules of all the sets:\n%d sets, %d declarations, %d ignored\nwant %d sets, %d declarations, %d ignored",
-					len(got.Sets), len(got.Declared), got.IgnoredModels, len(want.Sets), len(want.Declared), want.IgnoredModels)
+				t.Errorf("the staged rules differ from the rules of all the sets:\n%d sets, %d declarations\nwant %d sets, %d declarations",
+					len(got.Sets), len(got.Declared), len(want.Sets), len(want.Declared))
 			}
 		})
 	}

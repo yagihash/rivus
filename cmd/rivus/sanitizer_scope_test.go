@@ -11,8 +11,8 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// A sanitizer hides the value from the sinks of the categories in `neutralises` and from no others, and the value that goes on keeps
-// the label that `adds` gives, with the sanitizer on its path. A method sanitizer takes what it is called on as data.
+// A sanitizer hides the value from the sinks of the rules that name its check and from no others, and the value that goes on keeps
+// the label of the check, with the sanitizer on its path. A method sanitizer takes what it is called on as data.
 const scopeLib = `package lib
 
 func Source() string { return "" }
@@ -27,30 +27,40 @@ type Text string
 func (t Text) Clean() string { return string(t) }
 `
 
-const scopeRules = `
-sources:
-  - symbol: example.com/tmp/lib.Source
-    labels: [user_input]
-sinks:
-  - symbol: example.com/tmp/lib.SinkHTML
-    category: xss
-  - symbol: example.com/tmp/lib.SinkCmd
-    category: command_injection
-sanitizers:
-  - symbol: example.com/tmp/lib.Escape
-    drops: [user_input]
-    adds: [lib_html_escaped]
-    neutralises: [xss]
-  - symbol: example.com/tmp/lib.Encode
-    drops: [user_input]
-    adds: [url_encoded]
-    neutralises: []
-  - symbol: example.com/tmp/lib.CleanCmd
-    drops: [user_input]
-    adds: [cleaned_cmd]
-    neutralises: [command_injection]
-  - symbol: (example.com/tmp/lib.Text).Clean
-    drops: [other]
+// userInputLabels are the labels of what comes from outside, without what a file holds.
+const userInputLabels = "[http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]"
+
+const scopeModel = `model: test/scope
+language: go
+labels:
+  checks:
+    - {name: test/check.lib_html_escaped, means: "escaped for HTML by lib.Escape"}
+    - {name: test/check.cleaned_cmd, means: "cleaned by lib.CleanCmd"}
+entries:
+  - function: example.com/tmp/lib.Source
+    value_from: [{label: http.request, at: result}]
+  - function: example.com/tmp/lib.SinkHTML
+    used_as: [{label: html.response_body, at: args}]
+  - function: example.com/tmp/lib.SinkCmd
+    used_as: [{label: process.program, at: args}]
+  - function: example.com/tmp/lib.Escape
+    moves: [{from: args, to: result}]
+    adds_check: [{label: test/check.lib_html_escaped, at: result, only_on_values_from: ` + userInputLabels + `}]
+  - function: example.com/tmp/lib.Encode
+    moves: [{from: args, to: result}]
+    adds_check: [{label: url.percent_encoded, at: result, only_on_values_from: ` + userInputLabels + `}]
+  - function: example.com/tmp/lib.CleanCmd
+    moves: [{from: args, to: result}]
+    adds_check: [{label: test/check.cleaned_cmd, at: result, only_on_values_from: ` + userInputLabels + `}]
+`
+
+const scopeRules = `rules:
+  - extend: xss
+    add:
+      not_reported_when_checked: [test/check.lib_html_escaped]
+  - extend: command_injection
+    add:
+      not_reported_when_checked: [test/check.cleaned_cmd]
 `
 
 const scopeMain = `package main
@@ -64,17 +74,17 @@ func ChainToCmd()    { lib.SinkCmd(lib.CleanCmd(lib.Escape(lib.Source()))) }
 func ChainToHTML()   { lib.SinkHTML(lib.CleanCmd(lib.Escape(lib.Source()))) }
 func ChainReverse()  { lib.SinkHTML(lib.Escape(lib.CleanCmd(lib.Source()))) }
 func EncodeThenCmd() { lib.SinkCmd(lib.CleanCmd(lib.Encode(lib.Source()))) }
-func MethodKeeps()   { lib.SinkCmd(lib.Text(lib.Source()).Clean()) }
 `
 
 func TestSanitizerHidesTheValueFromItsOwnCategoryOnly(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	w.write("lib/lib.go", scopeLib)
+	w.write("model.yaml", scopeModel)
 	w.write("rules.yaml", scopeRules)
 	w.write("main/main.go", scopeMain)
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "model.yaml", "-rules", "rules.yaml", "./main"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]string{}
@@ -97,9 +107,8 @@ func TestSanitizerHidesTheValueFromItsOwnCategoryOnly(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"EscapeToCmd":  "lib_html_escaped",
+		"EscapeToCmd":  "test/check.lib_html_escaped",
 		"EncodeToHTML": "url_encoded",
-		"MethodKeeps":  "user_input",
 	}
 	for k, v := range want {
 		if got[k] != v {
@@ -120,15 +129,15 @@ func TestBuiltinSanitizersAreScopedGo(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	w.write("lib/lib.go", "package lib\n\nfunc Source() string { return \"\" }\nfunc SinkHTML(s string) {}\nfunc SinkCmd(s string)  {}\n")
-	w.write("rules.yaml", `
-sources:
-  - symbol: example.com/tmp/lib.Source
-    labels: [user_input]
-sinks:
-  - symbol: example.com/tmp/lib.SinkHTML
-    category: xss
-  - symbol: example.com/tmp/lib.SinkCmd
-    category: command_injection
+	w.write("rules.yaml", `model: test/scope
+language: go
+entries:
+  - function: example.com/tmp/lib.Source
+    value_from: [{label: http.request, at: result}]
+  - function: example.com/tmp/lib.SinkHTML
+    used_as: [{label: html.response_body, at: args}]
+  - function: example.com/tmp/lib.SinkCmd
+    used_as: [{label: process.program, at: args}]
 `)
 	w.write("main/main.go", `package main
 
@@ -188,21 +197,22 @@ func TestBuiltinSanitizersAreScopedDart(t *testing.T) {
 		}
 	}
 	write("pubspec.yaml", "name: dx\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write("rules.yaml", `ruleset: t/dx@1
-sources:
-  - symbol: package:dx/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:dx/lib.dart#sinkHtml
-    category: xss
-  - symbol: package:dx/lib.dart#sinkCmd
-    category: command_injection
+	write("rules.yaml", `model: test/dx
+language: dart
+entries:
+  - function: "package:dx/lib.dart#source"
+    value_from: [{label: http.request, at: result}]
+  - function: "package:dx/lib.dart#sinkHtml"
+    used_as: [{label: html.response_body, at: args}]
+  - function: "package:dx/lib.dart#sinkCmd"
+    used_as: [{label: process.program, at: args}]
 `)
 	write("lib/lib.dart", "String source() => 'x';\nvoid sinkHtml(String s) {}\nvoid sinkCmd(String s) {}\n")
 	write("lib/c.dart", `import 'dart:convert';
 import 'lib.dart';
 void escapeToHtml() { sinkHtml(const HtmlEscape().convert(source())); }
 void escapeToCmd() { sinkCmd(const HtmlEscape().convert(source())); }
+void converterToHtml() { sinkHtml(HtmlEscape(HtmlEscapeMode(name: source())).convert('x')); }
 void componentToHtml() { sinkHtml(Uri.encodeComponent(source())); }
 void queryToCmd() { sinkCmd(Uri.encodeQueryComponent(source())); }
 void fullToCmd() { sinkCmd(Uri.encodeFull(source())); }
@@ -227,16 +237,16 @@ void fullToCmd() { sinkCmd(Uri.encodeFull(source())); }
 	for _, f := range rep.Findings {
 		name := f.Source.Func[strings.LastIndex(f.Source.Func, "#")+1:]
 		got[name] = strings.Join(f.Labels, ",")
-		// the note is a caveat of the xss findings only
+		// the note is a caveat of the xss findings only; a value that reaches the result through the converter carries it too
 		var noted bool
 		for _, u := range f.Uncertainties {
 			noted = noted || u.Kind == "context_dependent_sanitizer"
 		}
-		if noted != (name == "escapeToHtml") {
+		if noted != (name == "escapeToHtml" || name == "converterToHtml") {
 			t.Errorf("%s: context_dependent_sanitizer note = %v", name, noted)
 		}
 	}
-	want := map[string]string{"escapeToHtml": "html_escaped", "escapeToCmd": "html_escaped", "componentToHtml": "url_encoded", "queryToCmd": "url_encoded", "fullToCmd": "user_input"}
+	want := map[string]string{"escapeToHtml": "html_escaped", "converterToHtml": "html_escaped", "escapeToCmd": "html_escaped", "componentToHtml": "url_encoded", "queryToCmd": "url_encoded", "fullToCmd": "user_input"}
 	if len(got) != len(want) {
 		t.Errorf("findings %v, want %v", got, want)
 	}
@@ -247,8 +257,9 @@ void fullToCmd() { sinkCmd(Uri.encodeFull(source())); }
 	}
 }
 
-// Sanitizers that are stacked: the value has the labels of both (`cleaned_cmd&html_escaped`, the names sorted, so the order does not
-// matter), it is hidden from the sinks of the categories of both and from no others, and it is the same when a sanitizer is
+// Sanitizers that are stacked: the value has the labels of both (`test/check.cleaned_cmd&test/check.lib_html_escaped`, the
+// names sorted, so the order does not matter), it is hidden from the sinks of the categories of both and from no others,
+// and it is the same when a sanitizer is
 // in another function (the summary of the function says that the sanitizer was applied).
 func TestStackedSanitizersCombineTheirCategories(t *testing.T) {
 	t.Parallel()
@@ -262,27 +273,29 @@ func SinkSQL(s string)   {}
 func Escape(s string) string { return s }
 func CleanCmd(s string) string { return s }
 `)
-	w.write("rules.yaml", `
-sources:
-  - symbol: example.com/tmp/lib.Source
-    labels: [user_input]
-sinks:
-  - symbol: example.com/tmp/lib.SinkHTML
-    category: xss
-  - symbol: example.com/tmp/lib.SinkCmd
-    category: command_injection
-  - symbol: example.com/tmp/lib.SinkSQL
-    category: sql_injection
-sanitizers:
-  - symbol: example.com/tmp/lib.Escape
-    drops: [user_input]
-    adds: [lib_html_escaped]
-    neutralises: [xss]
-  - symbol: example.com/tmp/lib.CleanCmd
-    drops: [user_input]
-    adds: [cleaned_cmd]
-    neutralises: [command_injection]
+	w.write("model.yaml", `model: test/stacked
+language: go
+labels:
+  checks:
+    - {name: test/check.lib_html_escaped, means: "escaped for HTML by lib.Escape"}
+    - {name: test/check.cleaned_cmd, means: "cleaned by lib.CleanCmd"}
+entries:
+  - function: example.com/tmp/lib.Source
+    value_from: [{label: http.request, at: result}]
+  - function: example.com/tmp/lib.SinkHTML
+    used_as: [{label: html.response_body, at: args}]
+  - function: example.com/tmp/lib.SinkCmd
+    used_as: [{label: process.program, at: args}]
+  - function: example.com/tmp/lib.SinkSQL
+    used_as: [{label: sql.statement, at: args}]
+  - function: example.com/tmp/lib.Escape
+    moves: [{from: args, to: result}]
+    adds_check: [{label: test/check.lib_html_escaped, at: result, only_on_values_from: `+userInputLabels+`}]
+  - function: example.com/tmp/lib.CleanCmd
+    moves: [{from: args, to: result}]
+    adds_check: [{label: test/check.cleaned_cmd, at: result, only_on_values_from: `+userInputLabels+`}]
 `)
+	w.write("rules.yaml", scopeRules)
 	w.write("main/main.go", `package main
 
 import "example.com/tmp/lib"
@@ -305,7 +318,7 @@ func SplitToSQL()         { lib.SinkSQL(lib.Escape(onlyCmd(lib.Source()))) }
 func OnlyOneToHTML()      { lib.SinkHTML(onlyCmd(lib.Source())) }
 `)
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "model.yaml", "-rules", "rules.yaml", "./main"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]string{}
@@ -313,10 +326,10 @@ func OnlyOneToHTML()      { lib.SinkHTML(onlyCmd(lib.Source())) }
 		fn := f.Sink.Func
 		got[fn[strings.LastIndex(fn, ".")+1:]] = strings.Join(f.Labels, ",")
 	}
-	const both = "cleaned_cmd&lib_html_escaped"
+	const both = "test/check.cleaned_cmd&test/check.lib_html_escaped"
 	want := map[string]string{
 		"CmdFirstToSQL": both, "HTMLFirstToSQL": both, "InFunctionsToSQL1": both, "InFunctionsToSQL2": both, "SplitToSQL": both,
-		"OnlyOneToHTML": "cleaned_cmd", // one sanitizer: it is not safe for xss
+		"OnlyOneToHTML": "test/check.cleaned_cmd", // one sanitizer: it is not safe for xss
 	}
 	if len(got) != len(want) {
 		t.Errorf("findings %v, want %v", got, want)

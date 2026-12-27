@@ -9,35 +9,28 @@ import (
 const fieldRow = "entries:\n- field: a.T.F\n  value_from: [{label: http.request}]\n"
 
 func TestRuleSetOfFieldRows(t *testing.T) {
-	const set = "ruleset: a/b\n"
-	const one = set + "sources: [{kind: field, field: a.T.F, labels: [user_input]}]\n"
 	extend := func(of, add string) string {
 		return "model: c/d\nlanguage: go\nentries:\n- extend: " + of + "\n  add: " + add + "\n"
 	}
 	cancel := func(of string) string { return "model: c/d\nlanguage: go\nentries:\n- cancel: " + of + "\n" }
 	const typeRow = "- type: a.T\n  value_from: [{label: http.request, as: parameter}]\n"
 	cases := []struct {
-		name    string
-		file    codeCase
-		current string
+		name string
+		file codeCase
 	}{
-		{"a user's file", userModel(fieldRow), one},
-		{"a bundled file", bundledModel(fieldRow), one},
+		{"a user's file", userModel(fieldRow)},
+		{"a bundled file", bundledModel(fieldRow)},
 		{"two labels of two names",
-			userModel("entries:\n- field: a.T.F\n  value_from: [{label: http.request}, {label: file.content}]\n"),
-			set + "sources: [{kind: field, field: a.T.F, labels: [file_content, user_input]}]\n"},
+			userModel("entries:\n- field: a.T.F\n  value_from: [{label: http.request}, {label: file.content}]\n")},
 		{"extend adds a label",
-			codeCase{"bundled.yaml", head + fieldRow, "m.yaml", extend("a.T.F", "{value_from: [{label: file.content}]}")},
-			set + "sources: [{kind: field, field: a.T.F, labels: [file_content, user_input]}]\n"},
+			codeCase{"bundled.yaml", head + fieldRow, "m.yaml", extend("a.T.F", "{value_from: [{label: file.content}]}")}},
 		{"cancel takes the one field",
-			codeCase{"bundled.yaml", head + fieldRow + "- field: a.T.G\n  value_from: [{label: http.request}]\n" + typeRow, "m.yaml", cancel("a.T.F")},
-			set + "sources: [{kind: param_type, type: a.T, labels: [user_input]}, {kind: field, field: a.T.G, labels: [user_input]}]\n"},
+			codeCase{"bundled.yaml", head + fieldRow + "- field: a.T.G\n  value_from: [{label: http.request}]\n" + typeRow, "m.yaml", cancel("a.T.F")}},
 		{"cancel of the type leaves the field",
-			codeCase{"bundled.yaml", head + fieldRow + typeRow, "m.yaml", cancel("a.T")},
-			one},
+			codeCase{"bundled.yaml", head + fieldRow + typeRow, "m.yaml", cancel("a.T")}},
 	}
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) { same(t, c.file, c.current) })
+		t.Run(c.name, func(t *testing.T) { same(t, c.file) })
 	}
 }
 
@@ -74,7 +67,7 @@ func TestCancelOfAFunctionAndAFieldOfOneName(t *testing.T) {
 	same(t, codeCase{
 		"bundled.yaml", head + fieldRow + "- function: a.T.F\n  value_from: [{label: http.request, at: result}]\n",
 		"m.yaml", "model: c/d\nlanguage: go\nentries:\n- cancel: a.T.F\n",
-	}, "ruleset: a/b\nsources: [{kind: field, field: a.T.F, labels: [user_input]}]\n")
+	})
 }
 
 func TestFieldRowsRefuse(t *testing.T) {

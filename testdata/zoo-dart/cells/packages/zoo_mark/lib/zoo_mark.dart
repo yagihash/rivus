@@ -1,7 +1,7 @@
 // What the cases of the zoo call: the sources, the sinks and the sanitizers. This is the file that the
 // analysis reads: the declarations only, with empty bodies, so that no state of the recording is seen by
 // the analysis (every case would write to one global). rivus gets the meaning of each function from
-// rules.yaml. The recording is in bench/zoo-dart/exec/zoo_mark (the harness puts it in place of this
+// rules.yaml. The recording is in testdata/zoo-dart/exec/zoo_mark (the harness puts it in place of this
 // package with dependency_overrides). The two have the same declarations, and the test of the zoo holds
 // them to it.
 import 'dart:async';
@@ -13,7 +13,7 @@ class In {
   final String value;
 }
 
-/// The structures that the sinks of the cells read a part of (docs/DESIGN-field-sinks.md): the shapes of the
+/// The structures that the sinks of the cells read a part of: the shapes of the
 /// requests of a generated API.
 ///
 /// Stmt is a statement whose text is dangerous and whose bind parameters are not.
