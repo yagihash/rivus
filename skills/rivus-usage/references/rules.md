@@ -11,7 +11,7 @@ rivus has models and rules for the standard library and some libraries built in.
 - `-rules file.yaml`: adds one (it can be repeated). A file that writes rows or rules of its own cannot be given twice (also a project file again by `-rules`): they are duplicates.
 - `-rules builtin:name`: puts in a bundled pack even when the program does not use its library (`builtin:go/gin` narrows to one language). `-rules-exclude builtin:name`: takes off a pack that comes in by itself.
 - `-no-project-rules`: do not read `.rivus/rules/`. `-no-builtin-rules`: do not read the built-in files (automatic packs stop too; a named pack still comes in). The bundled rule file still applies to the uses in your rows.
-- `-no-builtin-sources-sinks`: take off the built-in sources and sinks only. A built-in use stays a sink only under a rule of yours; an `extend` that repeats a built-in use can be dropped with it, with no sink and no message, so write a `function:` row for that place.
+- `-no-builtin-sources-sinks`: take off the built-in sources and sinks only. A built-in use stays a sink only under a rule of yours.
 - One file is one YAML document. A key that is not known, or anything else that cannot take effect, is an error with the file, line, code and fix. A file of the older format is refused.
 - The list of the files read is `rules` of the output.
 
@@ -65,7 +65,7 @@ entries:
 - `value_from: none` says that a function or field is not a source.
 - **A `function:` row for a function that a built-in file has replaces that row whole**, with its sources, sinks and checks. To add to it, use `extend` with `add`. `cancel: <name>` takes it out.
 - **A check can make findings disappear**, so write one only after reading the function. It hides under a rule that names it in `not_reported_when_checked` (the built-in rules name `converted.number`, `url.host_fixed`). `caveat` and `only_on_values_from` narrow it. In an `extend`, write `moves` beside the check: without the built-in row (`-no-builtin-rules`), a check alone does nothing. On a function of the project whose body is read, it holds for the result and, in a direct call, what `moves` writes; sinks inside are still reported.
-- `facts` and `checked` are for the files rivus embeds, and refused in yours. Not writable yet: `calls` of a method of an operand (`{Self}`), what a call writes through its parameters or throws, records of checked versions, a check that relabels, roles, reads of configuration, globals and what a call runs.
+- `facts` and `checked` are for the files rivus embeds, and refused in yours. Not writable yet: `calls` of a method of an operand (`{Self}`), what a call writes through its parameters or throws, records of checked versions, a check that relabels, roles, reads of configuration, globals, what a call runs and `also_report_when_checked` of a rule.
 
 ```yaml example
 model: example/extend
@@ -82,7 +82,7 @@ entries:
 
 ### Positions
 
-`recv`, `argN`, `args`, `result`, `resultN`, `results`; `named.x` (Dart, in `used_as` and conditions); `varargs`, `varargN` (Go). **In Rust the receiver is `arg0`**: in a rule file `at: recv.sql` is not an error and finds nothing, so write `arg0` everywhere.
+`recv`, `argN`, `args`, `result`, `resultN`, `results`; `named.x` (Dart, in `used_as` and conditions); `varargs`, `varargN` (Go). **In Rust the receiver is `arg0`**: in a rule file `at: recv.sql` is refused, so write `arg0` everywhere.
 
 - Go: `varargN` is one variadic argument and `varargs` all of them (`argN` of the variadic parameter is the whole slice). Where they cannot be told apart (`f(x...)`), all are taken, with a `model_approximation` note.
 - `used_as` may name a part: `arg0.Query`, `arg1[].SQL`. A field named `content`, `value`, `wrapped`, `yield` or `return` is quoted: `arg0."value"`.
@@ -91,7 +91,7 @@ entries:
 
 ### Sinks that depend on the call
 
-`only_when` and `not_when` of a use take facts: `argument_type_is` (`of`, `types`), `argument_constant_is` (`of`, `values`), `argument_map_entry_is` (`of`, `key`, `values`; Dart), `earlier_header_is` (`on`, `via`, `set`, `key`, `values`, `seal`; Go). `media_type: true` ignores `; charset=...` and case (values in lower case; `*+json` matches the ending), `ignore_case: true` the case of the key.
+`only_when` of a use takes `argument_type_is` (`of`, `types`); `not_when` takes `argument_constant_is` (`of`, `values`), `argument_map_entry_is` (`of`, `key`, `values`; Dart) and `earlier_header_is` (`on`, `via`, `set`, `key`, `values`, `seal`; Go); each fact at most once. `media_type: true` ignores `; charset=...` and case (values in lower case; `*+json` matches the ending), `ignore_case: true` the case of the key.
 
 ```yaml example
 model: example/xss
@@ -148,8 +148,8 @@ rules:
 ```
 
 - The id of a rule is the category of its findings. The built-in ones are `sql_injection`, `ssrf`, `path_traversal`, `open_redirect`, `command_injection`, `xss` and `resource_name`.
-- A pair's `value_from` is a list of labels (`http.*` is a prefix) or `{any_except: [...]}`; its `used_as` names labels, or a `function` with `at`. The analysis does not yet tell the built-in source labels apart, but for `file.content`: take all the others or none (`[{label: http.*}, {label: rpc.*}, {label: cli.*}, {label: vcs.*}, {label: archive.entry_name}, {label: validation.target}]`, or `any_except`). The output calls them `user_input`. Two rules at the same places have to take the same sources: a rule of yours over `sql.statement` takes `{any_except: [file.content]}`, as `sql_injection` does.
-- `extend` adds `pairs`, `to_pair` (sources or uses to a pair that is there) and checks; `cancel` takes a rule out. `also_report_when_checked` reports again what a reserved check hides.
+- A pair's `value_from` is a list of labels (`http.*` is a prefix) or `{any_except: [...]}`; its `used_as` names labels, or a `function` with `at`. The analysis does not yet tell the built-in source labels apart, but for `file.content`: take all the others or none (`[{label: http.*}, {label: rpc.*}, {label: cli.*}, {label: vcs.*}, {label: archive.entry_name}, {label: validation.target}]`, or `any_except`). The output calls them `user_input`. Two rules at the same places have to take the same sources, so a rule of yours over the label `sql.statement`, `file.path`, `url.request_target`, `network.address` or `process.program` is refused while the built-in rows are read (the built-in rules take `file.content` too at some functions), and one over `http.redirect_location` has to take every source (`[{label: "*"}]`). Extend the built-in rule instead, or name your own functions with `function` and `at`; at a function that a built-in rule already takes, take the same sources as it does there.
+- `extend` adds `pairs`, `to_pair` (sources or uses to a pair that is there) and checks; `cancel` takes a rule out.
 
 ## Names
 
