@@ -253,7 +253,7 @@ func TestCoverageYAMLExtendsARowThatThereIs(t *testing.T) {
 				base += fmt.Sprintf("  - function: %q\n    reorders: true\n", s)
 			}
 			asked := map[ir.Lang]bool{}
-			cov := stubCoverage(c.calls, func(l ir.Lang, f string) StubForm {
+			cov := stubCoverage(c.calls, func(l ir.Lang, f string, to []string) StubForm {
 				asked[l] = true
 				if has[f] {
 					return StubExtend
@@ -280,9 +280,27 @@ func TestCoverageYAMLExtendsARowThatThereIs(t *testing.T) {
 // Where no entry can be written, the file says why and still loads.
 func TestCoverageYAMLOfARowThatTakesNoFlow(t *testing.T) {
 	c := stubCases["go"]
-	file := stubCoverage(c.calls, func(ir.Lang, string) StubForm { return StubNothing }).YAML(0)
-	if len(loadStub(t, file)) != 0 || strings.Count(file, "# no entry for ") != len(c.calls) {
-		t.Errorf("%s", file)
+	for form, why := range map[StubForm]string{StubNothing: "says `moves: none`", StubChecked: "has a check on only a part"} {
+		file := stubCoverage(c.calls, func(ir.Lang, string, []string) StubForm { return form }).YAML(0)
+		if len(loadStub(t, file)) != 0 || strings.Count(file, "# no entry for ") != len(c.calls) || !strings.Contains(file, why) {
+			t.Errorf("%s", file)
+		}
+	}
+}
+
+// The places that the flows of a stub write to are what the form of the stub is asked for.
+func TestCoverageStubFormsAreAskedForTheDestinations(t *testing.T) {
+	asked := map[string]bool{}
+	stubCoverage(stubCases["go"].calls, func(_ ir.Lang, _ string, to []string) StubForm {
+		for _, s := range to {
+			asked[s] = true
+		}
+		return StubFunction
+	})
+	for _, s := range []string{"results", "recv", "args", "arg1"} {
+		if !asked[s] {
+			t.Errorf("%s was not asked about: %v", s, asked)
+		}
 	}
 }
 

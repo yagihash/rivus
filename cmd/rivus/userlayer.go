@@ -198,7 +198,7 @@ func (l layerer) stubForms(files []userFile, inUse []string) (report.StubForms, 
 	if err != nil {
 		return nil, err
 	}
-	return func(lang ir.Lang, function string) report.StubForm {
+	return func(lang ir.Lang, function string, to []string) report.StubForm {
 		row := c.y.FunctionRow(string(lang), function)
 		if row == nil {
 			return report.StubFunction
@@ -208,6 +208,8 @@ func (l layerer) stubForms(files []userFile, inUse []string) (report.StubForms, 
 			return report.StubFunction
 		case none:
 			return report.StubNothing
+		case row.ChecksPartOf(string(lang), to):
+			return report.StubChecked
 		}
 		return report.StubExtend
 	}, nil

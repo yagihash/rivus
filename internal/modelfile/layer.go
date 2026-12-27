@@ -126,6 +126,9 @@ type Row struct {
 	// Alone is a row that is made of what `extend`s add and nothing else, because a flag left out the rows that they add
 	// to. It is each file's own, as a row that the file writes is.
 	Alone bool
+	// unmoved are the checks of an Alone row as written, those that are left out for want of a move among them: a move
+	// that is added to the row brings them back.
+	unmoved []CheckUse
 }
 
 // RowKind is what the name of a row is the name of.

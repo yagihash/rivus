@@ -100,10 +100,13 @@ const (
 	StubExtend
 	// StubNothing is no entry: the row says `moves: none`, which cannot be added to, and more that a replacement would lose.
 	StubNothing
+	// StubChecked is no entry: the row has a check on only a part of what a flow of the stub writes to, and the file that
+	// adds such a flow is refused.
+	StubChecked
 )
 
-// StubForms says the form of the stub of a function of a language.
-type StubForms func(lang ir.Lang, function string) StubForm
+// StubForms says the form of the stub of a function of a language, whose flows write to the places of to.
+type StubForms func(lang ir.Lang, function string, to []string) StubForm
 
 // Coverage computes the model coverage of the analysed code, with stubs in the forms that forms says (nil: no file has
 // a row for any function).
@@ -157,11 +160,12 @@ func (r *Report) Coverage(forms StubForms) *Coverage {
 	}
 	for _, a := range by {
 		a.sym.Functions = len(a.funcs)
+		lines, to := flows(shapes[a.sym.Symbol])
 		form := StubFunction
 		if forms != nil {
-			form = forms(a.sym.lang, a.sym.Symbol)
+			form = forms(a.sym.lang, a.sym.Symbol, to)
 		}
-		a.sym.Stub = stub(a.sym.Symbol, shapes[a.sym.Symbol], form)
+		a.sym.Stub = stub(a.sym.Symbol, lines, form)
 		out.Symbols = append(out.Symbols, a.sym)
 	}
 	sort.Slice(out.Symbols, func(i, j int) bool {
@@ -310,32 +314,41 @@ func (sh *shape) add(u *taint.Uncertainty, selfFirst bool) {
 // function does not write there: a shared object (a mux, a client, a configuration) that is kept adds findings.
 // TestModelsCoverageStubsLoseNoFinding: the first stub left the receiver out, and then left the writes into the
 // arguments out; 3 and 2 of the 27 findings of testdata/gcp went.
-func stub(symbol string, sh *shape, form StubForm) string {
+func stub(symbol, flows string, form StubForm) string {
 	const todo = "moves:  # TODO: check how taint moves; `results` is every result (`result` is the first only)\n"
 	switch form {
 	case StubNothing:
 		return fmt.Sprintf("  # no entry for %q: a model row says `moves: none` and more, so no flow can be added to it\n", symbol)
+	case StubChecked:
+		return fmt.Sprintf("  # no entry for %q: a model row has a check on only a part of what a flow here would write to (a check at `result` beside `to: results`), so that flow cannot be added to it; to add one, write it to the place that is checked\n", symbol)
 	case StubFunction:
-		return fmt.Sprintf("  - function: %q\n    %s", symbol, todo) + flows(sh)
+		return fmt.Sprintf("  - function: %q\n    %s", symbol, todo) + flows
 	}
 	// under `add:`, two columns further in
 	var b strings.Builder
 	fmt.Fprintf(&b, "  - extend: %q\n    add:\n      %s", symbol, todo)
-	for line := range strings.Lines(flows(sh)) {
+	for line := range strings.Lines(flows) {
 		b.WriteString("  " + line)
 	}
 	return b.String()
 }
 
-// flows are the rows of the stub, as they stand under `moves:` of a `function:` entry.
-func flows(sh *shape) string {
+// flows are the rows of the stub, as they stand under `moves:` of a `function:` entry, and the places that they write to.
+func flows(sh *shape) (string, []string) {
 	var b strings.Builder
+	var dests []string
+	flow := func(from, to, note string) {
+		fmt.Fprintf(&b, "      - {from: %s, to: %s}%s\n", from, to, note)
+		dests = append(dests, to)
+	}
 	if !sh.known {
 		// the types of the operands are not known (an index of an older version): the wide row, which loses nothing
-		b.WriteString("      - {from: recv, to: results}\n      - {from: args, to: results}\n")
+		flow("recv", "results", "")
+		flow("args", "results", "")
 		b.WriteString("      # types unknown: this writes into every argument; name the ones the function writes into (to: arg1) and delete this\n")
-		b.WriteString("      - {from: recv, to: args}\n      - {from: args, to: args}\n")
-		return b.String()
+		flow("recv", "args", "")
+		flow("args", "args", "")
+		return b.String(), dests
 	}
 	// the arguments that carry data into a write: all of them but the contexts
 	var srcs []string
@@ -352,9 +365,6 @@ func flows(sh *shape) string {
 	}
 	if !ctx {
 		srcs = []string{"args"}
-	}
-	flow := func(from, to, note string) {
-		fmt.Fprintf(&b, "      - {from: %s, to: %s}%s\n", from, to, note)
 	}
 	if sh.recv {
 		flow("recv", "results", "")
@@ -381,7 +391,7 @@ func flows(sh *shape) string {
 			flow(f, "recv", "")
 		}
 	}
-	return b.String()
+	return b.String(), dests
 }
 
 func orNone(c string) string {

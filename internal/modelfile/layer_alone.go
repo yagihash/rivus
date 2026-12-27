@@ -5,6 +5,9 @@ import "slices"
 // leaveOutUnmoved takes out of a function's row that is Alone what stands on a move that no `extend` says, and lists
 // each as unused (dropUnmoved).
 func (l *Layered) leaveOutUnmoved(row *Row) {
+	for _, p := range row.Parts {
+		row.unmoved = append(row.unmoved, p.AddsCheck...)
+	}
 	dropUnmoved(row.Parts, func(ref Ref, key string) {
 		l.Unused = append(l.Unused, Unused{ChangeTarget: row.ChangeTarget, Ref: ref, Key: key, Why: ExcludedByFlag})
 	})
