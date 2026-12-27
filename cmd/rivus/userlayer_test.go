@@ -16,7 +16,6 @@ import (
 const (
 	userModelHead = "model: example/app\nlanguage: go\n"
 	userRunIsSQL  = userModelHead + "entries:\n- function: example.com/tmp/lib.Run\n  used_as: [{label: sql.statement, at: arg0}]\n"
-	userOldRun    = "sinks:\n  - {symbol: example.com/tmp/lib.Run, category: own}\n"
 	userHidesXSS  = "rules:\n- extend: xss\n  add: {not_reported_when_checked: [html.escaped]}\n"
 	userTokWeb    = userModelHead + "entries:\n- function: example.com/tmp/lib.Token\n  value_from: [{label: http.request, at: result}]\n"
 	userTokFile   = userModelHead + "entries:\n- function: example.com/tmp/lib.Token\n  value_from: [{label: file.content, at: result}]\n"
@@ -84,7 +83,6 @@ func TestUserFilesLayeredWithBuiltin(t *testing.T) {
 		{name: "cancel a function", files: map[string]string{"m.yaml": userModelHead + "entries:\n- cancel: os/exec.Command\n"}, want: []string{"Cleaned", "XSS"}},
 		{name: "replace a function", files: map[string]string{"m.yaml": userModelHead + "entries:\n- function: path/filepath.Clean\n  moves: none\n"}, want: []string{"Cmd", "XSS"}},
 		{name: "a file named as a shipped one", files: map[string]string{"go-stdlib.yaml": userRunIsSQL, "default-rules.yaml": userHidesXSS}, want: []string{"Cleaned", "Cmd", "Own"}},
-		{name: "both formats", files: map[string]string{"old.yaml": userOldRun, "r.yaml": userHidesXSS}, want: []string{"Cleaned", "Cmd", "Own"}},
 		{name: "a label of the user's", files: map[string]string{
 			"m.yaml": userModelHead + "labels: {value_from: [{name: acme/tok.x, means: x}]}\nentries:\n- function: example.com/tmp/lib.Token\n  value_from: [{label: acme/tok.x, at: result}]\n",
 			"r.yaml": "rules:\n- extend: command_injection\n  add: {to_pair: {input: {value_from: [{label: acme/tok.x}]}}}\n",

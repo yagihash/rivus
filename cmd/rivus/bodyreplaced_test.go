@@ -424,25 +424,6 @@ func TestBodyReplacedOfAProjectRuleFile(t *testing.T) {
 func TestBodyReplacedIsChecked(t *testing.T) {
 	t.Parallel()
 	app := bodyReplacedProject(t)
-	for name, c := range map[string]struct{ rules, want string }{
-		"no reason":   {"ruleset: t@1\nbody_replaced_packages:\n  - package: example.com/third\n", "reason is required"},
-		"no package":  {"ruleset: t@1\nbody_replaced_packages:\n  - reason: x\n", "a package is required"},
-		"twice":       {"ruleset: t@1\nbody_replaced_packages:\n  - {package: example.com/third, reason: x}\n  - {package: example.com/third, reason: y}\n", "declared twice"},
-		"a pattern":   {"ruleset: t@1\nbody_replaced_packages:\n  - {package: example.com/*/third, reason: x}\n", "not the name of a package"},
-		"dots inside": {"ruleset: t@1\nbody_replaced_packages:\n  - {package: example.com/.../third, reason: x}\n", "only at the end"},
-		"the project": {"ruleset: t@1\nbody_replaced_packages:\n  - {package: \"file:\", reason: x}\n", "code of the project itself"},
-		"unknown key": {"ruleset: t@1\nbody_replaced_packages:\n  - {package: example.com/third, reason: x, packages: y}\n", "field packages not found"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			rules := brRules(t, app, "bad.yaml", c.rules)
-			cmd := exec.Command(binary, "analyze", "-rules", rules, "./...")
-			cmd.Dir = app
-			out, err := cmd.CombinedOutput()
-			if err == nil || !strings.Contains(string(out), c.want) {
-				t.Errorf("want an error with %q: %v\n%s", c.want, err, out)
-			}
-		})
-	}
 	cmd := exec.Command(binary, "analyze", "-body-replaced", "example.com/a b", "./...")
 	cmd.Dir = app
 	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "not the name of a package") {

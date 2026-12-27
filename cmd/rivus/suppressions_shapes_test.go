@@ -49,12 +49,6 @@ func humanString() { lib.Sink(lib.Human(lib.Source())) }
 func humanNumber() { _ = lib.HumanNumber(lib.Source()) }
 func humanUnused() { lib.Human(lib.Source()) }
 func humanParam(x string) { lib.Sink(lib.Human(x)) }
-
-// a row of the user's rule file decided by an LLM
-func llmString() { lib.Sink(lib.LLM(lib.Source())) }
-func llmNumber() { _ = lib.LLMNumber(lib.Source()) }
-func llmUnused() { lib.LLM(lib.Source()) }
-func llmParam(x string) { lib.Sink(lib.LLM(x)) }
 `
 
 // Every model that stops the data of a source is recorded, whatever its origin. A result that is a number or a bool, and
@@ -65,20 +59,13 @@ func TestSuppressionsOfEveryOrigin(t *testing.T) {
 	w.write("lib/lib.go", wsLib+`
 func Human(s string) string     { return "" }
 func HumanNumber(s string) int  { return 0 }
-func LLM(s string) string       { return "" }
-func LLMNumber(s string) int    { return 0 }
 `)
-	rules := "replaces_bodies: true\n" + wsOldRules + "propagators:\n"
-	for _, n := range []string{"Human", "HumanNumber"} {
-		rules += "  - {symbol: example.com/tmp/lib." + n + ", pure: true, origin: human}\n"
-	}
-	for _, n := range []string{"LLM", "LLMNumber"} {
-		rules += "  - {symbol: example.com/tmp/lib." + n + ", pure: true, origin: llm, rationale: r, model_version: m, decided_at: \"2026-01-01\"}\n"
-	}
-	w.write("rules.yaml", rules)
+	rows := "- {function: example.com/tmp/lib.Human, moves: none}\n- {function: example.com/tmp/lib.HumanNumber, moves: none}\n" +
+		"bodies:\n  reason: the rows stand for the bodies\n  replaced_by_rows: [{function: example.com/tmp/lib.Human}, {function: example.com/tmp/lib.HumanNumber}]\n"
+	w.write("rules.yaml", wsModel+rows)
 	w.write("main/main.go", suppressionShapes)
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./main"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
@@ -86,8 +73,6 @@ func LLMNumber(s string) int    { return 0 }
 		"flowUnused strings.Replace builtin",
 		"humanString example.com/tmp/lib.Human human",
 		"humanUnused example.com/tmp/lib.Human human",
-		"llmString example.com/tmp/lib.LLM llm",
-		"llmUnused example.com/tmp/lib.LLM llm",
 		"pureString os.Getenv builtin",
 		"pureUnused os.Getenv builtin",
 	}
@@ -98,44 +83,8 @@ func LLMNumber(s string) int    { return 0 }
 	for _, m := range rep.Summary.ModelStops {
 		sites[m.Symbol] += m.Sites
 	}
-	if got := slices.Sorted(maps.Keys(sites)); len(got) != 4 || sites["os.Getenv"] != 2 || sites["strings.Replace"] != 2 {
+	if got := slices.Sorted(maps.Keys(sites)); len(got) != 3 || sites["os.Getenv"] != 2 || sites["strings.Replace"] != 2 {
 		t.Errorf("model_stops = %v", sites)
-	}
-}
-
-// A sanitizer that no LLM decided is not a row of suppressions, also where a row that cuts the result of the same call is one:
-// each is a record of its own.
-func TestHumanSanitizerBesideACutIsNotARow(t *testing.T) {
-	t.Parallel()
-	w := newWorkspace(t)
-	w.write("lib/lib.go", wsLib+"\nfunc Clean(s, t string) string { return \"\" }\n")
-	w.write("rules.yaml", "replaces_bodies: true\n"+wsOldRules+`
-  - symbol: example.com/tmp/lib.Clean
-    drops: [user_input]
-propagators:
-  - symbol: example.com/tmp/lib.Clean
-    origin: human
-    flows: [{from: arg0, to: result}]
-`)
-	w.write("main/main.go", `package main
-
-import "example.com/tmp/lib"
-
-func F() { lib.Sink(lib.Clean(lib.Source(), lib.Source())) }
-`)
-	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
-		t.Fatal(err)
-	}
-	if len(rep.Suppressions) != 1 || rep.Suppressions[0].Model.Role != "propagator" || len(rep.Suppressions[0].Origins) != 1 {
-		t.Errorf("suppressions = %+v", rep.Suppressions)
-	}
-	var roles []string
-	for _, m := range rep.Summary.ModelStops {
-		roles = append(roles, m.Role)
-	}
-	if !reflect.DeepEqual(roles, []string{"propagator", "sanitizer"}) {
-		t.Errorf("model_stops roles = %q", roles)
 	}
 }
 

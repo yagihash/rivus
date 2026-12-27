@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -66,8 +65,6 @@ type common struct {
 	// ownPackagesOnly leaves the dependencies out, and readDep names the ones that are read all the same (readdep.go).
 	ownPackagesOnly bool
 	readDep         multiFlag
-	// deterministic leaves out the rules decided by an LLM.
-	deterministic bool
 	// allowDepsUnder: directories outside the project whose packages may be read (Dart: as dependencies; Go and Rust:
 	// with -own-packages-only).
 	allowDepsUnder multiFlag
@@ -135,15 +132,14 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.Var(&c.readDep, "read-dep", "`PACKAGE` (with -own-packages-only): read this dependency too: a Go import path or PATH/..., package:name, or a Rust crate (repeatable)")
 	fs.Var(&c.allowDepsUnder, "allow-deps-under", "`dir`: a directory outside the project whose packages may be read; Go and Rust: only with -own-packages-only (repeatable)")
 	fs.Var(&c.depDirs, "dep-dir", "`dir` (Go; relative to -C, or absolute): its packages are dependencies, so their sources and sinks are not listed (repeatable)")
-	fs.BoolVar(&c.deterministic, "deterministic-only", false, "ignore the rules decided by an LLM (origin: llm)")
 	fs.Var(&c.bodyReplaced, "body-replaced", "`PACKAGE`: do not read this dependency's bodies, the models stand for them: a Go import path or PATH/..., package:name, a crate (repeatable)")
 	fs.IntVar(&c.depLimit, "dep-depth", 0, "Go: do not read bodies of dependencies `N` or more imports from the project; the models stand for them (0, the default: read all)")
 	fs.BoolVar(&c.dropAfterRead, "drop-after-read", false, "read the declared-away packages anyway and drop their functions afterwards, to compare the results (development)")
 	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the bodies that rule files and -body-replaced declare away, to compare with the result that leaves them out")
-	usual(fs, "C", "rules", "rules-exclude", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "own-packages-only", "read-dep", "allow-deps-under", "dep-dir", "deterministic-only", "body-replaced", "dep-depth", "read-declared-bodies")
+	usual(fs, "C", "rules", "rules-exclude", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "own-packages-only", "read-dep", "allow-deps-under", "dep-dir", "body-replaced", "dep-depth", "read-declared-bodies")
 	diagnostic(fs, "drop-after-read")
 	stop := "stops a function that is on by default"
-	for _, n := range []string{"no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "no-deps", "deterministic-only"} {
+	for _, n := range []string{"no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "no-deps"} {
 		describe(fs, n, flagInfo{Not: stop})
 	}
 	for _, n := range []string{"own-packages-only", "read-dep"} {
@@ -313,18 +309,18 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		}
 		data, err := io.ReadAll(f)
 		f.Close()
-		file := userFile{path: path, data: data, project: project[path]}
-		if err == nil && modelfile.OldFormat(data) {
-			file.set, err = model.Parse(bytes.NewReader(data), path)
-		}
 		if err != nil {
 			if project[path] {
-				// Not the message of the decoder: it quotes keys and values of the file.
+				// Not the message of the reader: it can quote the content of the file.
 				err = projectRuleError(path, err)
 			}
 			return nil, err
 		}
-		users = append(users, file)
+		// said as it is for a file of the project too: it quotes nothing of the file
+		if old := modelfile.OldFormat(path, data); old != nil {
+			return nil, old
+		}
+		users = append(users, userFile{path: path, data: data, project: project[path]})
 	}
 	c.userFiles = users
 	excluded, err := excludedPacks(c.rulesExclude)

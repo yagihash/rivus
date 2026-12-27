@@ -63,13 +63,6 @@ const scopeRules = `rules:
       not_reported_when_checked: [test/check.cleaned_cmd]
 `
 
-// scopeMethod is a method sanitizer without flows, which takes its receiver by default. A model file always writes the moves,
-// so this row is a rule file of its own.
-const scopeMethod = `sanitizers:
-  - symbol: (example.com/tmp/lib.Text).Clean
-    drops: [other]
-`
-
 const scopeMain = `package main
 
 import "example.com/tmp/lib"
@@ -81,7 +74,6 @@ func ChainToCmd()    { lib.SinkCmd(lib.CleanCmd(lib.Escape(lib.Source()))) }
 func ChainToHTML()   { lib.SinkHTML(lib.CleanCmd(lib.Escape(lib.Source()))) }
 func ChainReverse()  { lib.SinkHTML(lib.Escape(lib.CleanCmd(lib.Source()))) }
 func EncodeThenCmd() { lib.SinkCmd(lib.CleanCmd(lib.Encode(lib.Source()))) }
-func MethodKeeps()   { lib.SinkCmd(lib.Text(lib.Source()).Clean()) }
 `
 
 func TestSanitizerHidesTheValueFromItsOwnCategoryOnly(t *testing.T) {
@@ -90,10 +82,9 @@ func TestSanitizerHidesTheValueFromItsOwnCategoryOnly(t *testing.T) {
 	w.write("lib/lib.go", scopeLib)
 	w.write("model.yaml", scopeModel)
 	w.write("rules.yaml", scopeRules)
-	w.write("method.yaml", scopeMethod)
 	w.write("main/main.go", scopeMain)
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "model.yaml", "-rules", "rules.yaml", "-rules", "method.yaml", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "model.yaml", "-rules", "rules.yaml", "./main"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]string{}
@@ -118,7 +109,6 @@ func TestSanitizerHidesTheValueFromItsOwnCategoryOnly(t *testing.T) {
 	want := map[string]string{
 		"EscapeToCmd":  "test/check.lib_html_escaped",
 		"EncodeToHTML": "url_encoded",
-		"MethodKeeps":  "user_input",
 	}
 	for k, v := range want {
 		if got[k] != v {

@@ -50,8 +50,8 @@ const (
 )
 
 // Provenance says where a rule comes from. A rule decided by an LLM must say
-// when, why and by which model, so that it can be audited and, with
-// --deterministic-only, left out.
+// when, why and by which model, so that it can be audited and left out
+// (WithoutOrigin).
 type Provenance struct {
 	Origin       string `yaml:"origin" json:"origin,omitempty"`
 	DecidedAt    string `yaml:"decided_at" json:"decided_at,omitempty"`

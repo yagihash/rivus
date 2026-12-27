@@ -38,9 +38,6 @@ var userPackFiles = []struct {
 	{"rules replace", map[string]string{"r.yaml": xssReplaced}, []string{"Default xss", "File path_traversal", "Redirect open_redirect"}},
 	{"rules extend", map[string]string{"r.yaml": userHidesXSS}, []string{"File path_traversal", "Redirect open_redirect", "String xss"}},
 	{"rules cancel", map[string]string{"r.yaml": xssCancelled}, []string{"File path_traversal", "Redirect open_redirect"}},
-	{"both formats, replaces", map[string]string{"old.yaml": userOldRun, "m.yaml": ginReplaced}, []string{"File path_traversal", "Own own", "Redirect open_redirect"}},
-	{"both formats, extends", map[string]string{"old.yaml": userOldRun, "m.yaml": ginExtended}, []string{"Default sql_injection", "Escaped xss", "File path_traversal", "Own own", "Redirect open_redirect", "String xss"}},
-	{"both formats, cancels", map[string]string{"old.yaml": userOldRun, "m.yaml": ginCancelled}, []string{"File path_traversal", "Own own", "Redirect open_redirect"}},
 }
 
 // userPackWorkspace is a program that uses gin (a pack added once the code is read) and validator (a replacement pack,
@@ -231,12 +228,11 @@ func TestSecondLayeringKeepsOrderAndFlags(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := userPackWorkspace(t)
-			// -rules in an order that is not that of the paths, with a file of the old format between
+			// -rules in an order that is not that of the paths
 			w.write("z.yaml", ginExtended)
-			w.write("old.yaml", userOldRun)
 			w.write("a.yaml", userHidesXSS)
 			w.write(".rivus/rules/p.yaml", userRunIsSQL)
-			paths := multiFlag{w.dir + "/z.yaml", w.dir + "/old.yaml", w.dir + "/a.yaml"}
+			paths := multiFlag{w.dir + "/z.yaml", w.dir + "/a.yaml"}
 			load := func(refs multiFlag, packsFirst bool) (*common, *model.Rules) {
 				c := flags
 				c.dir, c.rules = w.dir, append(slices.Clone(refs), paths...)

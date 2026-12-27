@@ -38,9 +38,8 @@ entries:
 `
 
 // stagedRules adds the rule sets of one run in the stages a run has: the base before the code is read (with the sets that
-// flags make), the replacement pack during the read, the other packs after it. said (nil: nothing) changes each pack set
-// that a layering of the user's files makes, which is where the rules take them from when there is such a file.
-func stagedRules(t *testing.T, c *common, said func(*model.RuleSet)) (*model.Rules, []model.SetFrom) {
+// flags make), the replacement pack during the read, the other packs after it.
+func stagedRules(t *testing.T, c *common) (*model.Rules, []model.SetFrom) {
 	t.Helper()
 	dep := &model.RuleSet{Origin: flagDepDepth, From: model.FromDepDepth, DefaultOrigin: model.OriginHuman,
 		BodyReplaced: []model.BodyReplaced{{Package: "example.com/deep", Reason: "r"}}}
@@ -51,20 +50,6 @@ func stagedRules(t *testing.T, c *common, said func(*model.RuleSet)) (*model.Rul
 	rules, err := o.loadRulesBeforeRead(dep)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if relayer := o.bundles.relayer; said != nil {
-		if relayer == nil {
-			t.Fatal("no file of the user is layered")
-		}
-		o.bundles.relayer = func(refs []string) (*layeredRules, error) {
-			y, err := relayer(refs)
-			if err == nil {
-				for _, set := range y.packs {
-					said(set)
-				}
-			}
-			return y, err
-		}
 	}
 	// what the loader holds from before the read
 	skips := rules.SkipsPackage
@@ -103,30 +88,19 @@ func stagedRules(t *testing.T, c *common, said func(*model.RuleSet)) (*model.Rul
 // What the three stages make is what the same rule sets make when they are all given from the start.
 func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 	shipPacks(t, telePack, teleRowsPack)
-	// no model file can say that an LLM wrote a row, so the test says it of the sink
-	llm := func(set *model.RuleSet) (said int) {
-		for i := range set.Sinks {
-			if set.Sinks[i].Symbol == "example.com/tele.Exec" {
-				set.Sinks[i].Origin = model.OriginLLM
-				said++
-			}
-		}
-		return said
-	}
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{".rivus/rules/proj.yaml": "model: test/proj\nlanguage: go\nentries: []\n", "user.yaml": userRows})
 	user := filepath.Join(dir, "user.yaml")
 
 	for name, set := range map[string]func(c *common){
 		"plain":                func(c *common) {},
-		"deterministic-only":   func(c *common) { c.deterministic = true },
 		"read-declared-bodies": func(c *common) { c.readDeclared = true },
 		"read-unmodeled":       func(c *common) { c.readUnmodeled = true },
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := common{dir: dir, rules: multiFlag{user}, bodyReplaced: multiFlag{"example.com/flagged"}}
 			set(&c)
-			got, sources := stagedRules(t, &c, func(set *model.RuleSet) { llm(set) })
+			got, sources := stagedRules(t, &c)
 			if want := []model.SetFrom{model.FromProject, model.FromUser, model.FromDepDepth, model.FromBodyReplaced, model.FromPack, model.FromPack}; !slices.Equal(sources, want) {
 				t.Errorf("sources of the bundles = %v, want %v", sources, want)
 			}
@@ -169,17 +143,12 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 			}
 			all = append(all, &model.RuleSet{Origin: flagDepDepth, From: model.FromDepDepth, DefaultOrigin: model.OriginHuman,
 				BodyReplaced: []model.BodyReplaced{{Package: "example.com/deep", Reason: "r"}}}, flagged)
-			said := 0
 			for _, p := range shipped[:2] {
 				rs, err := layered.RuleSet(p.File())
 				if err != nil {
 					t.Fatal(err)
 				}
-				said += llm(rs)
 				all = append(all, rs)
-			}
-			if said != 1 {
-				t.Fatalf("sinks of the row = %d, want 1", said)
 			}
 			for _, rs := range all {
 				switch {
@@ -194,15 +163,7 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 					rs.From = model.FromBuiltin
 				}
 			}
-			var want *model.Rules
-			if c.deterministic {
-				want = model.WithoutOrigin(model.OriginLLM, all...)
-				if want.IgnoredModels == 0 {
-					t.Fatal("no rule of an LLM to leave out")
-				}
-			} else {
-				want = model.Merge(all...)
-			}
+			want := model.Merge(all...)
 			if c.readDeclared {
 				// the four declarations: the user's, -dep-depth, -body-replaced and the replacement pack's
 				if c.declIgnored != 4 {
@@ -240,7 +201,7 @@ func TestRebuiltRulesWarnOnce(t *testing.T) {
 		b, _ := io.ReadAll(r)
 		read <- string(b)
 	}()
-	stagedRules(t, &common{dir: dir, rules: multiFlag{filepath.Join(dir, "user.yaml")}}, nil)
+	stagedRules(t, &common{dir: dir, rules: multiFlag{filepath.Join(dir, "user.yaml")}})
 	os.Stderr = old
 	w.Close()
 	out := <-read
