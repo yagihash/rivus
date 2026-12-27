@@ -31,6 +31,8 @@ type callCtx struct {
 	// clean: the places of the operands that the rows of a sanitizer write, in a direct call: what the body writes there is
 	// dropped as what it returns is (sanitized.go)
 	clean []Loc
+	// checkedElems: the single variadic arguments that the rows name, told apart at each destination (sanitized.go)
+	checkedElems checkedElems
 	// cellCands: the cell of the called value gave candidates (applyFuncCells), so the call is told apart from one that nothing is known of
 	cellCands bool
 	// goEnv: the alloc of the environment of the closure (Rust) that a callback of mode go runs, nil for the others

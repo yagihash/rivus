@@ -15,6 +15,7 @@ const forEveryRule = "checked.for_every_rule"
 type modelCheck struct {
 	drops, adds []string
 	forEvery    bool
+	everyVararg bool // the check is at `varargs`
 	caveat      string
 	// label is the check as written, of one item; said is the caveat, "" for none, that each label on the move came with.
 	label string
@@ -141,6 +142,7 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 				continue
 			}
 			reached = true
+			c.everyVararg = s.v.At.Base == BaseVarargs && s.v.At.Index < 0
 			old := on[i]
 			// without this, the item with a caveat would stand for the same one written without
 			var before string
@@ -161,6 +163,7 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 				old.said[c.label] = c.caveat
 				old.adds = sortedSet(append(slices.Clone(old.adds), c.adds...))
 				old.forEvery = old.forEvery || c.forEvery
+				old.everyVararg = old.everyVararg || c.everyVararg
 				if old.caveat == "" {
 					old.caveat = c.caveat
 				}
@@ -210,6 +213,7 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 		}
 		lw.join(&lw.rs.Sanitizers[n].Provenance, f.part, c.part)
 		lw.join(&lw.rs.Sanitizers[n].Provenance, c.more...)
+		lw.rs.Sanitizers[n].EveryVararg = lw.rs.Sanitizers[n].EveryVararg || c.everyVararg
 		lw.rs.Sanitizers[n].Flows = append(lw.rs.Sanitizers[n].Flows, out)
 	}
 	// the calls of a function are on its one propagator, which there is for them alone too
