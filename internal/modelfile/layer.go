@@ -8,7 +8,7 @@ import (
 
 // Options are what the command line and the program say about the files of a run.
 type Options struct {
-	NotLoaded []string // bundled files whose library the program does not use
+	NotLoaded []string // bundled files of the packs that are not loaded: the library is not used, or its version refused
 	// Excluded are the files that a flag leaves out. A flag that leaves out what rivus brings names bundled files only,
 	// so that a user's file of the same name stays.
 	Excluded           []FileID
@@ -113,10 +113,11 @@ type Redundant struct {
 // Unused is an entry that did nothing, or a part of one.
 type Unused struct {
 	ChangeTarget
-	Ref  Ref
-	Pair string // set when only what an `extend` adds to this pair did nothing, or "" for a whole entry
-	Key  string // set when only what an `extend` says at this key of a row did nothing, or "" for a whole entry
-	Why  string
+	Ref    Ref
+	Extend bool   // the entry is an `extend`
+	Pair   string // set when only what an `extend` adds to this pair did nothing, or "" for a whole entry
+	Key    string // set when only what an `extend` says at this key of a row did nothing, or "" for a whole entry
+	Why    string
 }
 
 // Row is what is in use for one function, type, field or marker. What it says is the union of its parts: the user's row or
@@ -345,7 +346,7 @@ func record[E interface{ line() int }](l *Layered, t ChangeTarget, gs ...*group[
 	}
 	if !inUse {
 		for _, x := range extends {
-			l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Why: why(gs...)})
+			l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Extend: true, Why: why(gs...)})
 		}
 		return
 	}
@@ -467,14 +468,16 @@ func (l *Layered) layerRow(t ChangeTarget, kind RowKind, g *group[Entry]) {
 	have := map[string]bool{}
 	for _, x := range base {
 		p := rowPart(x)
-		for _, f := range facts(p.Effects) {
+		for _, f := range facts(l.staying(p)) {
 			have[f.key] = true
 		}
 		row.Parts = append(row.Parts, p)
 	}
 	all := map[string]bool{}
-	for f := range have {
-		all[f] = true
+	for _, p := range row.Parts {
+		for _, f := range facts(p.Effects) {
+			all[f.key] = true
+		}
 	}
 	for _, x := range g.extends {
 		p := rowPart(x)
@@ -612,22 +615,29 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 		for _, x := range g.extends {
 			e := x.e.(*ExtendRule)
 			out.From = append(out.From, x.ref())
+			// where a flag takes the bundled rule's side of a thing, the user's `extend` that says it too is what
+			// gives it (LayeredPair.add), and it repeats nothing
+			overBundled := base[0].file.Bundled && !x.file.Bundled
 			redundant := func(fact string) { l.Redundant = append(l.Redundant, Redundant{t, x.ref(), fact}) }
 			for _, p := range e.ToPair {
 				// dropLostPairs has left only the pairs that the rule has.
 				i := slices.IndexFunc(out.Pairs, func(q LayeredPair) bool { return q.Name == p.Name })
 				j := slices.IndexFunc(rule.Pairs, func(q Pair) bool { return q.Name == p.Name })
+				sourcesStay := !overBundled || !l.options.NoBundledSourcesSinks
 				for _, label := range p.From.Labels {
-					if slices.Contains(rule.Pairs[j].From.Labels, label) {
+					if sourcesStay && slices.Contains(rule.Pairs[j].From.Labels, label) {
 						redundant("value_from " + label)
 					}
 				}
 				// An `any_except` is one selection, not a fact for each name; the order of the names says nothing.
 				set := func(names []string) []string { return slices.Compact(slices.Sorted(slices.Values(names))) }
-				if not := set(p.From.AnyExcept); len(not) > 0 && slices.Equal(not, set(rule.Pairs[j].From.AnyExcept)) {
+				if not := set(p.From.AnyExcept); sourcesStay && len(not) > 0 && slices.Equal(not, set(rule.Pairs[j].From.AnyExcept)) {
 					redundant("value_from any_except " + strings.Join(not, ", "))
 				}
 				for _, u := range p.UsedAs {
+					if overBundled && l.takesUse(u.Function) {
+						continue
+					}
 					if slices.ContainsFunc(rule.Pairs[j].UsedAs, func(v RuleUse) bool { return canonical(u) == canonical(v) }) {
 						redundant("used_as " + u.Label + u.Function)
 					}
@@ -677,7 +687,7 @@ func (l *Layered) dropLostPairs(t ChangeTarget, g *group[RuleEntry]) {
 			case slices.ContainsFunc(rule.Pairs, func(q Pair) bool { return q.Name == p.Name }):
 				e.ToPair = append(e.ToPair, p)
 			case !x.file.Bundled:
-				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Pair: p.Name, Why: why(g)})
+				l.Unused = append(l.Unused, Unused{ChangeTarget: t, Ref: x.ref(), Extend: true, Pair: p.Name, Why: why(g)})
 			}
 		}
 		if len(e.ToPair)+len(e.Pairs)+len(e.NotReported)+len(e.AlsoReport) > 0 {
@@ -686,6 +696,23 @@ func (l *Layered) dropLostPairs(t ChangeTarget, g *group[RuleEntry]) {
 		}
 	}
 	g.extends = extends
+}
+
+// takesUse says whether a flag takes the bundled side of a use of a rule: the bundled sinks, or the rows of the
+// function it names. function is "" for a use by a label.
+func (l *Layered) takesUse(function string) bool {
+	return l.options.NoBundledSourcesSinks || l.outRows[function]
+}
+
+// staying is what a part of a row's base says that a flag does not take: of a bundled part, the sources and sinks go
+// where a flag leaves those out.
+func (l *Layered) staying(p RowPart) Effects {
+	if !l.options.NoBundledSourcesSinks || !p.File.Bundled {
+		return p.Effects
+	}
+	e := withoutBundled([]RowPart{p})[0].Effects
+	e.UsedAs = nil
+	return e
 }
 
 // rulePart is what a use or a source of a pair keeps of the entry that says it.
@@ -719,7 +746,7 @@ func (q *LayeredPair) add(p Pair, by RowPart, labels []Label, l *Layered) {
 			q.UsedAs = append(q.UsedAs, u)
 		}
 		// (a use by a label names no function, so no rows of it are out)
-		if added || user && (l.options.NoBundledSourcesSinks || l.outRows[u.Function]) {
+		if added || user && l.takesUse(u.Function) {
 			if q.said == nil {
 				q.said = map[string]RowPart{}
 			}
