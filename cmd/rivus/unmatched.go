@@ -262,7 +262,7 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 		f := ir.Must(src, ref)
 		if f.Symbol != "" {
 			n.addSymbol(f.Symbol)
-			if !h.Dep && len(f.Blocks) > 0 {
+			if !h.Dep && !methodWrapper(h.ID) && len(f.Blocks) > 0 {
 				for _, s := range symbolNames(f.Symbol) {
 					n.bodies[s] = true
 				}

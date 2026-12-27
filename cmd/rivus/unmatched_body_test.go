@@ -24,9 +24,10 @@ func TestUnmatchedBodyRead(t *testing.T) {
 			head := "language: " + lang + "\n"
 			own, ext := "entries:\n", "entries:\n"
 			var replaced, funcs, called, want []string
-			body := func(name string, dep bool) {
-				funcs = append(funcs, fmt.Sprintf(`{"kind":"func","func":{"id":%q,"symbol":%q,"dep":%t,"locals":[{"class":"string"}],"blocks":[{"id":0,"instrs":[],"term":{"kind":"return"}}],"roots":[0]}}`, name, name, dep))
+			fn := func(id, symbol string, dep bool) {
+				funcs = append(funcs, fmt.Sprintf(`{"kind":"func","func":{"id":%q,"symbol":%q,"dep":%t,"locals":[{"class":"string"}],"blocks":[{"id":0,"instrs":[],"term":{"kind":"return"}}],"roots":[0]}}`, id, symbol, dep))
 			}
+			body := func(name string, dep bool) { fn(name, name, dep) }
 			for _, kind := range []string{"own", "dep", "unread"} {
 				for _, inBodies := range []bool{false, true} {
 					for _, r := range rows {
@@ -49,6 +50,11 @@ func TestUnmatchedBodyRead(t *testing.T) {
 						}
 					}
 				}
+			}
+			// the wrappers of a method value and of a method expression have the symbol of the method and stay in the program
+			// when `bodies` leaves the method out: they are not its body
+			for name, suffix := range map[string]string{"own_none_true_false": "$bound", "own_none_true_true": "$thunk"} {
+				fn(prefix+name+suffix, prefix+name, false)
 			}
 			// what else is beside a `moves: none` of a function of the project: a list of numbers, or what an extend adds, is
 			// something the row adds; a reorder is not a move

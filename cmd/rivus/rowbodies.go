@@ -58,7 +58,7 @@ func rowReplacedFunctions(src ir.Source, rules *model.Rules) (met map[*model.Rep
 	for i := range n {
 		h := src.Head(i)
 		// a bound method value and a thunk are wrappers go/ssa makes: they call the method, and that call is the row's
-		if h.Gone || strings.HasSuffix(string(h.ID), "$bound") || strings.HasSuffix(string(h.ID), "$thunk") {
+		if h.Gone || methodWrapper(h.ID) {
 			continue
 		}
 		for _, r := range rules.Replacing(ruleName(h)) {
@@ -79,6 +79,12 @@ func rowReplacedFunctions(src ir.Source, rules *model.Rules) (met map[*model.Rep
 		}
 	}
 	return met, drop
+}
+
+// methodWrapper reports whether the function of the ID is one that go/ssa makes for a method value or a method
+// expression. It has the symbol and blocks of a function, and is not the body of the method.
+func methodWrapper(id ir.FuncID) bool {
+	return strings.HasSuffix(string(id), "$bound") || strings.HasSuffix(string(id), "$thunk")
 }
 
 // ruleName is the name a row is matched to the function by: its symbol, or for a closure its ID. It can differ from the
