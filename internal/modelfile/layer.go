@@ -143,6 +143,8 @@ type RowPart struct {
 	Ref
 	Extend    bool
 	Signature string
+	// Implementations is FunctionRow.Implementations: an `extend` has none, and what it adds joins the row's.
+	Implementations bool
 	Effects
 	Provenance Provenance
 }
@@ -534,7 +536,7 @@ func rowPart(x entry[Entry]) RowPart {
 	p := RowPart{Ref: x.ref()}
 	switch e := x.e.(type) {
 	case *FunctionRow:
-		p.Signature, p.Effects, p.Provenance = e.Signature, e.Effects, e.Provenance
+		p.Signature, p.Implementations, p.Effects, p.Provenance = e.Signature, e.Implementations, e.Effects, e.Provenance
 	case *TypeRow:
 		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
 	case *FieldRow:

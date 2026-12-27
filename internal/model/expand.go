@@ -46,6 +46,19 @@ func (r *Rules) expandOn(res OnResolver) {
 	}
 }
 
+// SplitInterfaceMethod splits "(pkg.Type).Method" into "pkg.Type" and "Method". The method of a pointer is not one of
+// an interface.
+func SplitInterfaceMethod(symbol string) (typeStr, method string, ok bool) {
+	if !strings.HasPrefix(symbol, "(") || strings.HasPrefix(symbol, "(*") {
+		return "", "", false
+	}
+	end := strings.Index(symbol, ").")
+	if end < 0 {
+		return "", "", false
+	}
+	return symbol[1:end], symbol[end+2:], true
+}
+
 // Resolver finds the implementations of an interface method.
 type Resolver interface {
 	// Implementations returns the symbols of the concrete methods that
@@ -143,7 +156,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 					expand(RoleSource, m.Symbol, s.MaxImplementations, func(c string) {
 						cp := s
 						cp.Symbol, cp.Match, cp.Marker, cp.Params = c, MatchExact, "", m.Params
-						cp.expanded = true
+						cp.copied = copiedFromBroad
 						r.ParamFuncs[c] = append(r.ParamFuncs[c], cp)
 					})
 				}
@@ -154,9 +167,11 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				expand(RoleSource, s.Symbol, s.MaxImplementations, func(c string) {
 					cp := s
 					cp.Symbol, cp.Match = c, MatchExact
-					if s.Kind == KindParam {
+					switch {
+					case s.Kind == KindParam:
+						cp.copied = copiedByMatch
 						r.ParamFuncs[c] = append(r.ParamFuncs[c], cp)
-					} else {
+					case !s.BySpecificity || !setsNone(r.ParamFuncs[c]):
 						r.CallSources[c] = append(r.CallSources[c], cp)
 					}
 				})
@@ -241,7 +256,7 @@ func (r *Rules) ExpandSubtypes(res SubtypeResolver) []Expansion {
 				}
 				cp := s
 				cp.Symbol, cp.Extends, cp.WithParamType, cp.Params = m.Symbol, "", "", m.Params
-				cp.Match, cp.expanded = MatchExact, true
+				cp.Match, cp.copied = MatchExact, copiedFromBroad
 				r.ParamFuncs[m.Symbol] = append(r.ParamFuncs[m.Symbol], cp)
 			}
 			out = append(out, Expansion{Symbol: s.Extends, Role: RoleSource, Count: kept})

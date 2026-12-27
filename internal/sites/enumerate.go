@@ -118,7 +118,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 					continue
 				}
 				for _, i := range src.ParamsAt(fn.Recv, declared) {
-					if src.Overridden() && model.NamedParam(rules.ParamFuncs[sym], fn.Recv, i) {
+					if src.Overridden(rules.ParamFuncs[sym], fn.Recv, i) {
 						continue
 					}
 					add(&Site{Role: RoleSource, Kind: model.KindParam, Symbol: sym, Labels: src.Labels, Src: []model.Source{src}, irpos: paramPos(i), IR: &IRRef{Func: fnRef, Param: i}})
@@ -147,7 +147,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 		}
 		// whether a row that names the function has parameter i to itself, over the type rule src
 		named := func(src model.Source, i int) bool {
-			return src.Overridden() && fn.Symbol != "" && model.NamedParam(rules.ParamFuncs[fn.Symbol], fn.Recv, i)
+			return fn.Symbol != "" && src.Overridden(rules.ParamFuncs[fn.Symbol], fn.Recv, i)
 		}
 		for i, prm := range fn.Params {
 			if prm.Captured {
