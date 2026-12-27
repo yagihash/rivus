@@ -333,7 +333,12 @@ func (s *state) cellOperand(cc *callCtx, param int, operand *sg.Value, cell stri
 		s.capLocs = map[*sg.Value][]Loc{}
 	}
 	whole := append(append([]Loc(nil), s.locs(operand)...), s.pointeeOfInterface(operand)...)
-	s.capLocs[v] = suffix(whole, cell)
+	slots := suffix(whole, cell)
+	s.capLocs[v] = slots
+	if cell == "[]" {
+		// an element that is a reference: the fields of the object are read through it, as through one that a loop read
+		s.capLocs[v] = append(s.elemRefLocs(slots), slots...)
+	}
 	if cell == "[]" && elementsOfIterable(cc.sym) {
 		// A list keeps what the closures that were put in it captured at its own level (a summary that returns or stores the
 		// list does not put them below the element cell), so an element is the list as well as its cell: the callback reads
