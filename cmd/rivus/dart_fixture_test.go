@@ -87,7 +87,7 @@ func (f dartFix) read(t *testing.T, files ...string) string {
 // analyze runs `rivus analyze` on the IR with the fixture's rules, [extra] and then [flags].
 func (f dartFix) analyze(t *testing.T, flags []string, extra ...string) report.Report {
 	t.Helper()
-	args := append([]string{"analyze", "-ir", f.ir, "-rules", filepath.Join(f.dir, "rules.yaml")}, pairFlags("", filepath.Join(f.dir, "rules.yaml"))...)
+	args := append([]string{"analyze", "-ir", f.ir}, ruleFlags("", filepath.Join(f.dir, "rules.yaml"))...)
 	args = append(args, extra...)
 	c := exec.Command(binary, append(args, flags...)...)
 	c.Stdin = noInput()

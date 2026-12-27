@@ -17,11 +17,14 @@ import (
 // The tests below find those directories (nothing lists them), so that a pull request that adds a package touches no shared
 // file: not a test, not ci.yml, not a go.mod or a Cargo.toml of the zoo.
 //
-//   - A package is its own program: it is analysed alone (rules: its rules.yaml, and the one of the zoo of the language, for
-//     zoo/mark and zoo-mark) and run alone (the three runs of the zoo). The whole-zoo checks (testdata/zoo-go, testdata/zoo-rust:
+//   - A package is its own program: it is analysed alone (rules: its rules.yaml, when it has one, and the one of the zoo of the
+//     language, for zoo/mark and zoo-mark) and run alone (the three runs of the zoo). The whole-zoo checks (testdata/zoo-go, testdata/zoo-rust:
 //     the parity, the pure and callback harnesses ...) never read a package: the code of a skeleton (a
 //     dependency, Func.Dep) is not in what they check. Only TestBuiltinRowsAreHitByTheZoo reads the packages, and it counts the
 //     rows that the zoo hits, dependency or not (a cell hits the row of an external package by calling the skeleton).
+//   - A package has a rules.yaml only for rows of its own. The rows of the library itself are a built-in model or the pack that
+//     the go.mod of the cell loads. A package of the standard library has no skeleton: its cells call the real package, and only
+//     the sinks of zoo/mark are recorded.
 //   - The harness of a package is not in the repository: Go builds it with an overlay (the same cmd/observe as the zoo's, and
 //     an imports.go of the directories under cells/), Rust writes a crate in a temporary directory (the cells of src, run).
 //   - The cells are named F/pkg/<package>/<cell>; the marks (@cell, @source, ...) are comments in the cell's own source, under
