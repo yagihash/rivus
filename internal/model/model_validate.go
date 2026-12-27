@@ -28,7 +28,7 @@ func (s *Source) checkFields(what string) error {
 		has("from", s.From != nil)
 		has("to", s.To != nil)
 	}
-	if s.Kind != KindField && s.Kind != KindParam && s.Kind != KindParamType && s.Match != MatchImplementations {
+	if s.Kind != KindField && s.Kind != KindParam && s.Kind != KindParamType && s.Kind != KindCallResult && s.Match != MatchImplementations {
 		has("by_specificity", s.BySpecificity)
 	}
 	if s.Kind != KindParam || !s.BySpecificity {

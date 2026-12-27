@@ -33,6 +33,7 @@ type precedenceCase struct {
 	opts  Options
 	on    ChangeTarget // what the row is about
 	ask   BodyQuery
+	facts []string // what is said of the implementation, of a row about match: implementations (fitted)
 }
 
 const (
@@ -149,6 +150,26 @@ var precedenceCases = map[string]precedenceCase{
 		"bundled.yaml", paramRows("a/b", "- type: a.T\n  value_from: "+asParameter),
 		"m.yaml", paramRows("c/d", "- function: a.F\n  value_from: none"),
 	}},
+	"match-moves": besideMatch("moves: [{from: arg0, to: result}]\n  adds_check: [{label: html.escaped, at: result}]", "moves: none",
+		"moves none"),
+	"match-uses": besideMatch("used_as: [{label: sql.statement, at: arg0}]", "used_as: [{label: file.path, at: arg1}]",
+		"used path [1]"),
+	"match-results": besideMatch("value_from: [{label: http.request, at: result}]", "value_from: none"),
+	"match-parameter": besideMatch("value_from: [{label: http.request, at: arg0, as: parameter}]",
+		"value_from: [{label: file.content, at: arg0, as: parameter}]", "parameter [file_content] [0]"),
+	"match-other-kind": besideMatch("moves: [{from: arg0, to: result}]", "used_as: [{label: sql.statement, at: arg0}]",
+		"move arg0>result", "used sql [0]"),
+	"match-rule-named": {
+		files: append(matchFiles("used_as: [{label: sql.statement, at: arg0}]", "", false),
+			"r.yaml", "rules:\n- extend: path\n  add: {to_pair: {input: {used_as: [{function: (*a.T).M, at: arg1}]}}}\n"),
+		facts: []string{"used path [1]", "used sql [0]"},
+	},
+	"match-bodies": {
+		files: codeCase{"bundled-rules.yaml", twoUses,
+			"m.yaml", userHead + "bodies: {read_anyway: [{function: (a.I).M}]}\nentries:\n" + ifaceRow("moves: [{from: arg0, to: result}]"),
+			"n.yaml", "model: e/f\nlanguage: go\nentries:\n" + ownImplRow("moves: [{from: arg1, to: result}]")},
+		facts: []string{"move arg1>result", "reads body"},
+	},
 	"param-kept-across": {files: codeCase{
 		"bundled.yaml", paramRows("a/b", "- type: a.T\n  value_from: "+asParameter),
 		"m.yaml", paramRows("c/d", "- function: a.F\n  moves: none"),
@@ -184,8 +205,8 @@ func precedenceTable(t *testing.T) []precedenceRow {
 
 func TestPrecedence(t *testing.T) {
 	rows := precedenceTable(t)
-	if len(rows) != 50 {
-		t.Errorf("the table has %d rows, want 50", len(rows))
+	if len(rows) != 57 {
+		t.Errorf("the table has %d rows, want 57", len(rows))
 	}
 	seen := map[string]bool{}
 	for i, r := range rows {
@@ -290,6 +311,17 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		}
 	}
 	switch outcome {
+	case "the row of the implementation alone", "the facts of both rows", "both uses",
+		"the setting stays, without the facts of the match row":
+		for _, files := range []codeCase{c.files, c.also} {
+			if files == nil {
+				continue
+			}
+			if got := fitted(t, files, c.opts); !slices.Equal(got, c.facts) {
+				t.Errorf("got %q, want %q", got, c.facts)
+			}
+		}
+		return
 	case "the function row alone for that argument":
 		param([]string{"file_content"})
 		return

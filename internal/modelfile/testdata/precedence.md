@@ -71,6 +71,13 @@ name), and the rest of the `extend` applies.
 | P48 | A bundled type row, and your function row that says nothing of the parameter | the type row stays; no warning | param-kept-across |
 | P49 | `extend` a row with a use it already has, and a flag leaves out the bundled sources and sinks | what you added stays | extend-same-use |
 | P50 | `extend` a row with a source it already has, and a flag leaves out the bundled sources and sinks | what you added stays | extend-same-source |
+| P51 | A `match: implementations` row and the row of an implementation itself both say how values pass (moves, `moves: none`, checks) | the row of the implementation alone | match-moves |
+| P52 | Both of them say uses | the row of the implementation alone | match-uses |
+| P53 | Both of them say what a call gives, or one is `value_from: none` | the row of the implementation alone | match-results |
+| P54 | Both of them are about one parameter that is received | the row of the implementation alone | match-parameter |
+| P55 | The two rows say facts of different kinds | the facts of both rows | match-other-kind |
+| P56 | A `match: implementations` row, and a rule that names an implementation by its function | both uses | match-rule-named |
+| P57 | A `bodies` setting for the interface method, and the row of an implementation | the setting stays, without the facts of the match row | match-bodies |
 
 ## Which row is more specific
 
@@ -92,6 +99,20 @@ function a source. An item without `as` is about what a call gives, its result o
 says nothing of the parameter, so the broad rows stay. Both may name one argument. A value that the program hands to a
 parameter from another source is followed as before. The values that a callback receives are not parameters in this
 sense.
+
+A row with `match: implementations` is about a method of an interface, and stands for the methods that implement it too.
+The row of one of those methods itself is more specific, whether it is bundled or yours, and that holds one kind of fact
+at a time:
+
+- how values pass: `moves`, `moves: none`, `calls` and the checks on moves;
+- where values are used: `used_as` (a rule that names the method by its function is not its row: that use adds up);
+- what a call gives: `value_from` without `as`, or `value_from: none`;
+- what is received: `value_from` with `as: parameter`, for each parameter, as above.
+
+Where the method's own row says something of a kind, the match row says nothing of that kind for that method, also where
+it says something else, such as another argument. So `moves: none` on the method leaves no move and no check of the match
+row, and a use of the method's own row is the only use. Of a kind that the own row does not have, the match row holds.
+`bodies` settings are not part of a row, so they stay.
 
 ## Extending
 
