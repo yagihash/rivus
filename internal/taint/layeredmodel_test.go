@@ -5,11 +5,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
-	"github.com/yagihash/rivus/internal/modelfile"
 )
 
 // The rule set made of a model file is one the analysis runs on: a value goes from what the file says is from outside,
@@ -48,23 +46,7 @@ entries:
   moves: [{from: arg0, to: result0}]
   adds_check: [{label: checked.for_every_rule, at: result0}]
 `
-	set, err := modelfile.Load([]modelfile.File{{Name: "m.yaml", Data: []byte(file)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	layered, err := set.Layer(modelfile.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	rs, err := layered.RuleSet(modelfile.FileID{Name: "m.yaml"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sink, err := model.Parse(strings.NewReader("ruleset: t/sink\nsinks: [{symbol: zz.Out, args: [0], category: injection, accepts: [user_input]}]\n"), "sink.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := model.Merge(rs, sink)
+	rules := model.Merge(layeredSets(t, map[string]string{"m.yaml": file, "sink.yaml": outSinkModel, "rules.yaml": outSinkRules})...)
 	if err := rules.Validate(); err != nil {
 		t.Fatal(err)
 	}
