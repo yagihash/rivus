@@ -106,7 +106,7 @@ func (r *reader) facts(v *yaml.Node) []Fact {
 			}
 		}
 		before := len(r.errs)
-		name, nn := o.needText(kind)
+		name, nn := o.needText(kind, factNames(kind))
 		if nn != nil && (kind == "function" || kind == "global") {
 			if err := model.CheckMajorWildcard(name, kind); err != nil {
 				r.errorf(CodeValue, nn, "write `/v*` only for the major version in a module path", "%s", err)
@@ -118,7 +118,7 @@ func (r *reader) facts(v *yaml.Node) []Fact {
 		case kind == "package":
 			f = &PackageFact{Line: n.Line, Package: name, RecoversPanics: r.holds(o, "recovers_panics")}
 		case kind == "global":
-			f = &GlobalFact{Line: n.Line, Global: name, Holds: r.oneOf(o.need("holds"), "holds", model.HoldsNothing, model.HoldsEverything)}
+			f = &GlobalFact{Line: n.Line, Global: name, Holds: r.oneOf(o.need("holds"), "holds", kindWord, model.HoldsNothing, model.HoldsEverything)}
 		case sort == "keeps_writes":
 			f = &TypeFact{Line: n.Line, Type: name, KeepsWrites: r.holds(o, sort)}
 		case sort == "holds_writes_as_content":
@@ -132,11 +132,11 @@ func (r *reader) facts(v *yaml.Node) []Fact {
 			which += " " + x.Runs
 			f = x
 		case sort == "role":
-			x := &RoleFact{Line: n.Line, RoleRow: model.RoleRow{Symbol: name, SyncArg: o.text("sync_arg")}}
-			x.Role = r.oneOf(o.get(sort), sort, model.RoleControllerNew, model.RoleControllerAdd, model.RoleStreamListen,
+			x := &RoleFact{Line: n.Line, RoleRow: model.RoleRow{Symbol: name, SyncArg: o.text("sync_arg", kindFree)}}
+			x.Role = r.oneOf(o.get(sort), sort, kindWord, model.RoleControllerNew, model.RoleControllerAdd, model.RoleStreamListen,
 				model.RoleSubscriptionPause, model.RoleSubscriptionReplace)
 			if v := o.get("order_args"); v != nil {
-				x.OrderArgs = r.strings(v, "order_args")
+				x.OrderArgs = r.strings(v, "order_args", kindFree)
 			}
 			if len(r.errs) == before {
 				if err := model.ValidateRole(x.RoleRow, "row"); err != nil {
@@ -175,7 +175,7 @@ func present(o *object, keys ...string) []string {
 func (r *reader) runs(o *object, function string) model.RunsRow {
 	before := len(r.errs)
 	row := model.RunsRow{Symbol: function}
-	row.Runs = r.oneOf(o.get("runs"), "runs", model.RunsReceiver, model.RunsOperands, model.RunsChain, model.RunsMethods,
+	row.Runs = r.oneOf(o.get("runs"), "runs", kindWord, model.RunsReceiver, model.RunsOperands, model.RunsChain, model.RunsMethods,
 		model.RunsTypeImpl, model.RunsConvertsError, model.RunsHeldClosures, model.RunsGivenClosures)
 	if p := r.position(o.get("at"), "at", slotFunctionAt); p != nil {
 		row.At = p.Text
@@ -184,10 +184,10 @@ func (r *reader) runs(o *object, function string) model.RunsRow {
 		row.Format = p.Text
 	}
 	if v := o.get("methods"); v != nil {
-		row.Methods = r.strings(v, "methods")
+		row.Methods = r.strings(v, "methods", kindMethodName)
 	}
-	row.Trait = o.text("trait")
-	row.Method = o.text("method")
+	row.Trait = o.text("trait", kindType)
+	row.Method = o.text("method", kindMethodName)
 	if len(r.errs) == before {
 		if err := model.ValidateRuns(row, "row"); err != nil {
 			r.conflict(o.node, err)
@@ -221,4 +221,15 @@ func (r *reader) operandMethodsTo(n *yaml.Node) *Position {
 		return nil
 	}
 	return p
+}
+
+// factNames is what the key that names a fact names.
+func factNames(key string) valueKind {
+	switch key {
+	case "type":
+		return kindType
+	case "package":
+		return kindPackage
+	}
+	return kindSymbol
 }

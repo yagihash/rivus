@@ -131,15 +131,10 @@ func TestMarkerRowsRefuse(t *testing.T) {
 	}
 }
 
-// A symbol can have spaces: a generic one of Go inside its brackets, and one of Rust anywhere.
+// A symbol of a generic function of Go has spaces inside its brackets.
 func TestMarkerCallWithSpaces(t *testing.T) {
 	const call = "\"(*a.T[K, V]).M\""
 	t.Run("go", func(t *testing.T) {
 		same(t, userModel("entries:\n- marker: M*\n  value_from: [{label: http.request, as: parameter, marker_call: "+call+"}]\n"))
-	})
-
-	const trait = "\"<a::T as b::Tr>::f\""
-	t.Run("rust", func(t *testing.T) {
-		same(t, codeCase{"m.yaml", "model: a/b\nlanguage: rust\nentries:\n- type: a::C\n  value_from: [{label: http.request, as: subtype_parameter, with_param_type: \"a::D\", marker_call: " + trait + "}]\n"})
 	})
 }

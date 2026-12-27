@@ -71,7 +71,7 @@ func (r *reader) bodiesPackages(v *yaml.Node, byDefault string, m *Model) []stri
 	}
 	var out []string
 	for _, n := range r.list(v, "packages", true) {
-		s, ok := r.str(n, "packages")
+		s, ok := r.str(n, "packages", kindPackage)
 		if !ok {
 			continue
 		}
