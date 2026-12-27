@@ -304,7 +304,7 @@ func (lw *lowering) namedSinks(file FileID) {
 			continue
 		}
 		for _, u := range of {
-			if u.asks(lw.l.outRows[function]) {
+			if _, out := lw.l.outRows[function]; u.asks(out) {
 				uses[function] = append(uses[function], u.ruled())
 			}
 		}

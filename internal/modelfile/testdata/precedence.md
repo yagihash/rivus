@@ -11,6 +11,9 @@ applied, and is listed as unused: a check that no move of yours reaches, and `st
 and `shared_fields` where your moves make none for them to stand on. So a check added alone hides nothing: the call is
 treated as though nothing was said of its moves. An `extend` of a rule that a flag took away is unused. A flag that
 leaves out the bundled sources and sinks takes those alone: what you add to a row stays.
+A use by function that an `extend` of a rule says, and a bundled rule says too, is yours where a flag took out the rows of
+the function: it asks for a sink as one that you alone say does. A source that you add to a pair does not bring such a
+use back.
 When only a pair that an `extend` adds to is gone that way, what it adds to that pair is unused (listed with the pair's
 name), and the rest of the `extend` applies.
 
