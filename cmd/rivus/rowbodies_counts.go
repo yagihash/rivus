@@ -66,7 +66,7 @@ func countLeftOut(src ir.Source, texts ir.Texts, rules *model.Rules) removedBodi
 	if res.Project == 0 && res.ReachedOnlyFromReplaced == 0 {
 		res = nil
 	}
-	return removedBodies{counts: res, names: programNames(src, func(h ir.Head) bool { return !h.Dep && drop[h.ID] })}
+	return removedBodies{counts: res, names: programNames(src, func(h ir.Head) bool { return !h.Dep && drop[h.ID] }, nil)}
 }
 
 // madeByCompiler reports whether nothing of the source is the body of the function. These are what the Go compiler makes:

@@ -266,6 +266,7 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 		restorePaths(rs, back)
 		rs.Removals = y.Removals(number(f.path))
 		rs.ByExtends = y.RulesByExtends(number(f.path))
+		rs.ByNames = y.RulesByNames(number(f.path))
 		rs.Unreceived = y.Unreceived(number(f.path))
 		if l.noBuiltinSS {
 			// the set holds what a shipped rule or row makes of the user's rows too; its name does not say "left out"

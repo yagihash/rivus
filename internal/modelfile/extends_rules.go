@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -43,4 +44,28 @@ func (l *Layered) RulesByExtends(file FileID) *model.RuleSet {
 		return nil
 	}
 	return &lw.rs
+}
+
+// RulesByNames are the sinks that the rules of the file name by their function (`used_as: [{function, at}]`), one for
+// each place. As with RulesByExtends, a sink of a function that a bundled file has a row of is in the set of that file,
+// where nothing says who asked for it: this tells which arguments the user's file names. It is not for the analysis. A
+// place that no sink can be at is refused where the rows are lowered. nil: the file names none.
+func (l *Layered) RulesByNames(file FileID) *model.RuleSet {
+	var rs model.RuleSet
+	for _, function := range slices.Sorted(maps.Keys(l.named)) {
+		for _, u := range l.named[function] {
+			at, why := placeOf(u.at)
+			if u.part.File != file || why != "" {
+				continue
+			}
+			if s, why := sinkAt([]sinkPlace{at}); why == "" {
+				s.Symbol = function
+				rs.Sinks = append(rs.Sinks, s)
+			}
+		}
+	}
+	if len(rs.Sinks) == 0 {
+		return nil
+	}
+	return &rs
 }

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -57,7 +58,7 @@ func TestUnmatchedRulesAreSaid(t *testing.T) {
 		t.Fatalf("unmatched_rules = %+v, want %+v", got, want)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if !reflect.DeepEqual(got[i], want[i]) {
 			t.Errorf("unmatched_rules[%d] = %+v, want %+v", i, got[i], want[i])
 		}
 	}

@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/45"
+const SchemaVersion = "rivus.result/46"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -315,6 +315,9 @@ type UnmatchedRule struct {
 	// OnlyInReplacedBodies says that the name is met in bodies of the project that were left out (ReplacedBodies) and nowhere
 	// else: the rule has no effect because of that, not because of how it is written.
 	OnlyInReplacedBodies bool `json:"only_in_replaced_bodies,omitempty"`
+	// At are the arguments (`arg5`, `named.x`) that the row names and that no declaration and no call of the function has.
+	// The row met the function: only these places are not met.
+	At []string `json:"at,omitempty"`
 }
 
 // BodyReplacedType is a type whose methods were left out, and why.

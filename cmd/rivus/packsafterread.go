@@ -61,6 +61,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		return err
 	}
 	if l.gossa != nil {
+		l.variadic = variadicSymbols(l.gossa, rules.Sets, userRuleSet)
 		l.gossa.ReleaseSSA()
 	}
 	noteRemovals(os.Stderr, rules)
