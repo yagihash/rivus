@@ -43,7 +43,7 @@ A file of the old format (`ruleset:`, `sources:`, `sinks:` and so on) is refused
 | `body_replaced_packages` (`package`, `reason`, `own_code`) | `library`, `bodies: {default: replaced_by_rows, packages, reason}`. `own_code` is gone: your own code in range is replaced too, so list only dependencies to keep it read |
 | `body_replaced_types` (`type`, `reason`, `own_code`) | `bodies.replaced_by_rows: [{type: ...}]`, `bodies.reason`; here too your own types are replaced when listed |
 | `self_first` | none: a Rust file always counts `self` as `arg0`, and `recv` is `arg0`. Without `self_first: true`, keep `argN` of a function or of a method of a type as it is (`self` was `arg0` there too); add 1 only for a method of a trait that is called through the trait (`dyn` or a generic). With `self_first: true`, keep `argN`, except in a file written for v0.4.8 or earlier: there add 1 for such a trait method in `sinks`, in `out`, and in `sanitizers` of a function without a `propagators` row |
-| `read_impls`, `pack`, `verified_versions`, `rejected`, `deferred`, `adopt_rules`, `generator`, `input`, `rules`, `decisions`, `decision`, `signature`, `globals`, `config_reads`, `runs`, `roles` | none in your files (a model file of yours cannot say them) |
+| `read_impls`, `pack`, `verified_versions`, `rejected`, `deferred`, `adopt_rules`, `generator`, `input`, `rules`, `decisions`, `decision`, `globals`, `config_reads`, `runs`, `roles` | none in your files (a model file of yours cannot say them) |
 
 ## Example
 
