@@ -115,6 +115,10 @@ func shareOf(row *Row, file FileID) (share, bool) {
 			out.Parts = append(out.Parts, p)
 		}
 	}
+	if row.Alone && row.Kind == RowFunction {
+		// what the share has nothing to stand on for is not unused: the file that has the move takes it
+		dropUnmoved(out.Parts, func(Ref, string) {})
+	}
 	return out, true
 }
 

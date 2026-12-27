@@ -205,6 +205,23 @@ func main() {}
 		})
 	}
 
+	// Additions split over two files: each file has its share of the row, and neither is refused for what stands on a
+	// move of the other.
+	for _, c := range []struct{ target, a, b string }{
+		{"path/filepath.Split", "{adds_check: [{label: checked.for_every_rule, at: result0}]}", "{moves: [{from: arg0, to: result0}]}"},
+		{"path/filepath.Split", "{adds_check: [{label: checked.for_every_rule, at: result0}], moves: [{from: arg0, to: result0}]}", "{moves: [{from: arg0, to: result1}]}"},
+		{"strings.Cut", "{reorders: true}", "{moves: [{from: arg0, to: result0}]}"},
+		{"strings.Cut", "{shared_fields: [0, 1]}", "{moves: [{from: arg0, to: result0}]}"},
+		{"strings.Cut", "{value_from: [{label: store.read, at: result}]}", "{moves: [{from: arg0, to: result0}]}"},
+		{"strconv.Atoi", "{numeric_moves: [{from: arg0, to: result0}]}", "{moves: [{from: arg0, to: result1}]}"},
+	} {
+		t.Run(strings.ReplaceAll("two files "+c.target+" "+c.a, "/", "_"), func(t *testing.T) {
+			w.write("first.yaml", extend(c.target, c.a))
+			w.write("second.yaml", extend(c.target, c.b))
+			w.run("analyze", "-no-builtin-rules", "-rules", "base.yaml", "-rules", "first.yaml", "-rules", "second.yaml", "./main")
+		})
+	}
+
 	// A sink of the user's in the category of a shipped one of the same function: the shipped place does not stay with it.
 	t.Run("a use beside a shipped use of one rule, -no-builtin-sources-sinks", func(t *testing.T) {
 		got := run(t, extend("os/exec.Command", "{used_as: [{label: process.program, at: arg1}]}"), []string{"-no-builtin-sources-sinks"})

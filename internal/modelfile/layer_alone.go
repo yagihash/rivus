@@ -2,47 +2,52 @@ package modelfile
 
 import "slices"
 
-// leaveOutUnmoved takes out of a function's row that is Alone what stands on a move that no `extend` says: a check that
-// no move of the row reaches, and, where the row says nothing that makes a propagator, the keys that need one. A model
-// made for one of them alone would stand for the whole call, and what a call that is not read passes on to its results,
-// and notes, would be lost. Each is listed as unused.
+// leaveOutUnmoved takes out of a function's row that is Alone what stands on a move that no `extend` says, and lists
+// each as unused (dropUnmoved).
 func (l *Layered) leaveOutUnmoved(row *Row) {
-	unused := func(p *RowPart, key string) {
-		l.Unused = append(l.Unused, Unused{ChangeTarget: row.ChangeTarget, Ref: p.Ref, Key: key, Why: ExcludedByFlag})
-	}
-	for i := range row.Parts {
-		p := &row.Parts[i]
+	dropUnmoved(row.Parts, func(ref Ref, key string) {
+		l.Unused = append(l.Unused, Unused{ChangeTarget: row.ChangeTarget, Ref: ref, Key: key, Why: ExcludedByFlag})
+	})
+}
+
+// dropUnmoved takes out of the parts what stands on a move that they do not say: a check that no move of theirs
+// reaches, and, where they say nothing that makes a propagator, the keys that need one. A model made for one of them
+// alone would stand for the whole call, and what a call that is not read passes on to its results, and notes, would be
+// lost. It is asked of the row, and again of the share of each file, whose moves may be fewer.
+func dropUnmoved(parts []RowPart, dropped func(Ref, string)) {
+	for i := range parts {
+		p := &parts[i]
 		n := len(p.AddsCheck)
 		p.AddsCheck = slices.DeleteFunc(slices.Clone(p.AddsCheck), func(c CheckUse) bool {
-			return !slices.ContainsFunc(row.Parts, func(q RowPart) bool { return movesTo(q.Effects, c.At) })
+			return !slices.ContainsFunc(parts, func(q RowPart) bool { return movesTo(q.Effects, c.At) })
 		})
 		if len(p.AddsCheck) < n {
-			unused(p, "adds_check")
+			dropped(p.Ref, "adds_check")
 		}
 		if len(p.AddsCheck) == 0 {
 			p.AddsCheck = nil
 		}
 	}
-	if propagates(row.Parts) {
+	if propagates(parts) {
 		return
 	}
-	for i := range row.Parts {
-		p := &row.Parts[i]
+	for i := range parts {
+		p := &parts[i]
 		if slices.ContainsFunc(p.ValueFrom, marksStoredData) {
 			p.ValueFrom = slices.DeleteFunc(slices.Clone(p.ValueFrom), marksStoredData)
-			unused(p, "value_from")
+			dropped(p.Ref, "value_from")
 		}
 		if p.NumericMoves != nil {
 			p.NumericMoves = nil
-			unused(p, "numeric_moves")
+			dropped(p.Ref, "numeric_moves")
 		}
 		if p.Reorders {
 			p.Reorders = false
-			unused(p, "reorders")
+			dropped(p.Ref, "reorders")
 		}
 		if p.SharedFields != nil {
 			p.SharedFields = nil
-			unused(p, "shared_fields")
+			dropped(p.Ref, "shared_fields")
 		}
 	}
 }
