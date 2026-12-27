@@ -1,13 +1,17 @@
 package main
 
 import (
+	"encoding/json"
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/report"
 )
 
 // A marker row says that the generated code is missing when the code of the project calls its marker_call and no
-// interface has the marked method: said once, by analyze, which converts the program before it asks.
+// interface has the marked method: once on stderr and once in the uncertainties of the result, by analyze, which converts
+// the program before it asks.
 func TestAnalyzeMarkerCallNote(t *testing.T) {
 	t.Parallel()
 	const (
@@ -57,8 +61,19 @@ func TestAnalyzeMarkerCallNote(t *testing.T) {
 			cmd.Dir = dir
 			var stderr strings.Builder
 			cmd.Stderr = &stderr
-			if out, err := cmd.Output(); err != nil {
+			out, err := cmd.Output()
+			if err != nil {
 				t.Fatalf("%v\n%s\n%s", err, out, stderr.String())
+			}
+			var rep report.Report
+			if err := json.Unmarshal(out, &rep); err != nil {
+				t.Fatalf("%v\n%s", err, stderr.String())
+			}
+			var uncertain []string
+			for _, u := range rep.Uncertainties {
+				if strings.HasPrefix(u.Detail, "generated_code_missing:") && u.Symbol == c.marker[1:len(c.marker)-1] {
+					uncertain = append(uncertain, string(u.Kind)+" "+u.Detail)
+				}
 			}
 			var said, named []string
 			for _, l := range strings.Split(stderr.String(), "\n") {
@@ -75,6 +90,9 @@ func TestAnalyzeMarkerCallNote(t *testing.T) {
 			}
 			if len(said) != want {
 				t.Errorf("%d line(s) say that the generated code is missing for %s, want %d:\n%s", len(said), c.marker, want, stderr.String())
+			}
+			if len(uncertain) != want || want == 1 && !strings.HasPrefix(uncertain[0], "missing_source ") {
+				t.Errorf("generated_code_missing uncertainties of %s = %q, want %d", c.marker, uncertain, want)
 			}
 			// the user's row is not told of a second time, as a row that found nothing
 			if c.want && len(named) != 1 {
