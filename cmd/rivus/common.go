@@ -246,6 +246,7 @@ func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
 	rules, err := c.buildRules(true, extra)
 	if err == nil {
 		noteRemovals(os.Stderr, rules)
+		noteUnreceivedLabels(os.Stderr, rules)
 	}
 	return rules, err
 }
