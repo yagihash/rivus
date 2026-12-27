@@ -31,7 +31,7 @@ type userRow struct {
 }
 
 // judgedRows are the rows of the user's files that name a function, a type or a field, the rows of one file that name the same as one
-// (with the arguments of all of them). A propagator of a function that the file also has a row of another role for is not one of its
+// (with the arguments of all of them). A propagator of a function that the file also has a row of another role for that function is not one of its
 // own: the row is told of once.
 func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRow {
 	var rows []*userRow
@@ -100,7 +100,8 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 	}
 	said := map[[2]string]bool{}
 	for _, r := range rows {
-		if r.role != rolePropagator {
+		// the symbol of a field row is a field, which in Dart is written as a getter or a method of that name is
+		if r.role != rolePropagator && r.kind != model.KindField {
 			said[[2]string{r.symbol, r.file}] = true
 		}
 	}

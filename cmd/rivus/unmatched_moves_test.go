@@ -68,6 +68,12 @@ func TestUnmatchedMoves(t *testing.T) {
 			add(&own, "function", prefix+"used", "moves: none; "+use)
 			add(&own, "function", prefix+"sourced", "moves: none; value_from: [{label: http.request, at: result}]")
 			want = append(want, "own.yaml sink "+prefix+"used", "own.yaml source "+prefix+"sourced")
+			if lang == "dart" {
+				// a field row that is met, beside a row of a function of the same name that is not: the field is not the function
+				add(&own, "field", prefix+"T.x", "value_from: [{label: http.request}]")
+				add(&own, "function", prefix+"T.x", "moves: none")
+				want = append(want, "own.yaml propagator "+prefix+"T.x")
+			}
 			if lang == "go" {
 				// an extend of a bundled row: the user's is told of, the bundled one is not
 				add(&ext, "extend", "strings.ToLower", "moves: [{from: arg0, to: result}]")
@@ -89,6 +95,11 @@ func TestUnmatchedMoves(t *testing.T) {
 				fmt.Sprintf(`{"op":"call","dsts":[%d],"args":[0],"callee":{"kind":"value","candidates":[%q]}}`, len(called)+1, candidate),
 			} {
 				instrs, locals = append(instrs, in), append(locals, `{"class":"other"}`)
+			}
+			if lang == "dart" {
+				instrs = append(instrs, fmt.Sprintf(`{"op":"field_load","dsts":[%d],"args":[0],"field":"x"}`, len(locals)))
+				locals = append(locals, `{"class":"other"}`)
+				locals[0] = fmt.Sprintf(`{"class":"pointer","type":%q}`, prefix+"T")
 			}
 			dir := t.TempDir()
 			writeTree(t, dir, map[string]string{
