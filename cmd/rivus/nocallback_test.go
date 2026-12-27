@@ -96,7 +96,7 @@ func TestNoFunctionGivenRust(t *testing.T) {
 	}
 	proj := filepath.Join(t.TempDir(), "nocallback")
 	copyTree(t, "../../testdata/rust/cases/nocallback", proj)
-	args := []string{"analyze", "-lang", "rust", "-C", proj, "-rules", filepath.Join(proj, "rules.yaml"), "-no-project-rules", "-yes", "-rust-extractor", bin}
+	args := []string{"analyze", "-lang", "rust", "-C", proj, "-rules", filepath.Join(proj, "rules.yaml"), "-rules", filepath.Join(proj, "rules.rules.yaml"), "-no-project-rules", "-yes", "-rust-extractor", bin}
 	if runtime.GOOS != "darwin" {
 		args = append(args, "-unsafe-host-exec")
 	}
