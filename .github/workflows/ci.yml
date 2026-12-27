@@ -79,7 +79,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # The other workflows (auto-merge.yml, tagpr.yml ...) are in `workflows` only: ci.yml and pages.yml are read by the tests (DART_SDK) and run the heavy jobs.
-      # A change here runs CI; what is not here does not (README.md, renovate.json ...). When a new top-level directory is added, add it here, and in scripts/ci/pages-paths.sh too (which pushes to main pages.yml publishes; the two lists must stay in step).
+      # A change here runs CI; what is not here does not (README.md, renovate.json ...). When a new top-level directory is added, add it here, and in scripts/ci/pages-paths.sh too (which pushes to main pages.yml publishes; the two lists must stay in step, but for skills/**).
+      # skills/** is in `code` only: the tests run the examples and tables of its Markdown (cmd/rivus/skill_examples_test.go). No extractor is set up for it (the examples that need one skip),
+      # no bench and no self-analysis run (documents do not move a measurement), and pages-paths.sh leaves it out for the same reason.
       # A file matches a filter when it matches one of its patterns and none of the ones that start with '!' (some-with-excludes).
       - id: since
         if: github.event_name == 'push'
@@ -99,6 +101,7 @@ jobs:
               - 'cmd/**'
               - 'internal/**'
               - 'testdata/**'
+              - 'skills/**'
               - 'extractor/**'
               - '!extractor/*/README.md'
               - '.github/workflows/ci.yml'
