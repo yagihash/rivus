@@ -11,10 +11,8 @@ import (
 // are out say is in none of them.
 func TestExtendAlone(t *testing.T) {
 	const (
-		bundled = head + "entries:\n- function: a.F\n  value_from: [{label: http.request, at: result0}]\n  used_as: [{label: sql.statement, at: arg0}]\n  moves: [{from: arg0, to: result0}]\n"
+		bundled = head + "entries:\n- function: a.F\n  value_from: [{label: http.request, at: result0}]\n  used_as: [{label: sql.statement, at: arg0}]\n  moves: [{from: arg0, to: result0}]\n- function: a.G\n  value_from: [{label: http.request, at: result0}]\n"
 		check   = userHead + "entries:\n- extend: a.F\n  add: {adds_check: [{label: html.escaped, at: result}]}\n"
-		atArg   = userHead + "entries:\n- extend: a.F\n  add: {adds_check: [{label: html.escaped, at: arg1}]}\n"
-		stored  = userHead + "entries:\n- extend: a.F\n  add: {value_from: [{label: store.read, at: result}]}\n"
 		source  = userHead + "entries:\n- extend: a.F\n  add: {value_from: [{label: cli.argument, at: result0}]}\n"
 	)
 	// The rules name the function, so that a use of theirs is there to be left out.
@@ -30,26 +28,66 @@ func TestExtendAlone(t *testing.T) {
 	}
 	out := Options{Excluded: []FileID{{"bundled.yaml", true}}}
 
-	rs := lower(t, check, out)
-	if len(rs.Sanitizers) != 1 || len(rs.Sanitizers[0].Flows) != 0 || !slices.Equal(rs.Sanitizers[0].Adds, []string{"html_escaped"}) ||
-		len(rs.Sinks) != 0 || len(rs.Sources) != 0 || len(rs.Propagators) != 0 {
-		t.Errorf("a check alone: %+v", rs)
+	// unused is what was left out of the user's entries, as "file key".
+	unused := func(t *testing.T, o Options, files ...string) []string {
+		t.Helper()
+		var got []string
+		for _, u := range layered(t, append(codeCase{"bundled.yaml", bundled, "bundled-rules.yaml", rules}, files...), o).Unused {
+			if u.Why != ExcludedByFlag {
+				t.Errorf("unused = %+v", u)
+			}
+			got = append(got, u.Ref.File.Name+" "+u.Key)
+		}
+		return got
+	}
+	modelled := func(rs *model.RuleSet) int { return len(rs.Sanitizers) + len(rs.Propagators) }
+
+	// A check without a move would be the model of the whole call, so it is not applied, at any place.
+	for _, at := range []string{"result", "result0", "result1", "arg1"} {
+		user := userHead + "entries:\n- extend: a.F\n  add: {adds_check: [{label: html.escaped, at: " + at + "}]}\n"
+		if rs := lower(t, user, out); modelled(rs) != 0 {
+			t.Errorf("a check alone at %s: %+v %+v", at, rs.Sanitizers, rs.Propagators)
+		}
+		if got := unused(t, out, "m.yaml", user); !slices.Equal(got, []string{"m.yaml adds_check"}) {
+			t.Errorf("a check alone at %s: unused %v", at, got)
+		}
 	}
 	// where the file that has the move stays, the check is on it and goes into the bundled file's set
-	if rs := lower(t, check, Options{}); len(rs.Sanitizers) != 0 {
+	if rs := lower(t, check, Options{}); len(rs.Sanitizers) != 0 || len(unused(t, Options{}, "m.yaml", check)) != 0 {
 		t.Errorf("with the row there: %+v", rs.Sanitizers)
 	}
-	if rs := lower(t, atArg, out); len(rs.Sanitizers) != 0 {
-		t.Errorf("a check of what nothing moves to: %+v", rs.Sanitizers)
-	}
-	if rs := lower(t, stored, out); len(rs.Propagators) != 0 {
-		t.Errorf("a mark of stored data without a move: %+v", rs.Propagators)
+	// A move of the user's that does not reach the check leaves it out, and keeps the move.
+	beside := userHead + "entries:\n- extend: a.F\n  add: {moves: [{from: arg0, to: result0}], adds_check: [{label: html.escaped, at: result1}]}\n"
+	if rs := lower(t, beside, out); len(rs.Sanitizers) != 0 || len(rs.Propagators) != 1 || !slices.Equal(unused(t, out, "m.yaml", beside), []string{"m.yaml adds_check"}) {
+		t.Errorf("a check beside a move elsewhere: %+v %+v", rs.Sanitizers, rs.Propagators)
 	}
 	// The other keys that stand on a move are left out the same way, and do not fail the run.
-	for _, key := range []string{"numeric_moves: [{from: arg0, to: result0}]", "reorders: true", "shared_fields: [0, 1]"} {
-		user := userHead + "entries:\n- extend: a.F\n  add: {" + key + "}\n"
-		if rs := lower(t, user, out); len(rs.Propagators) != 0 {
-			t.Errorf("%s without a move: %+v", key, rs.Propagators)
+	checkedMove := userHead + "entries:\n- extend: a.F\n  add: {moves: [{from: arg0, to: result0}], adds_check: [{label: html.escaped, at: result0}]}\n"
+	for key, add := range map[string]string{
+		"value_from":    "value_from: [{label: store.read, at: result}]",
+		"numeric_moves": "numeric_moves: [{from: arg1, to: result1}]",
+		"reorders":      "reorders: true",
+		"shared_fields": "shared_fields: [0, 1]",
+	} {
+		user := userHead + "entries:\n- extend: a.F\n  add: {" + add + "}\n"
+		for name, files := range map[string][]string{
+			"without a move":        {"m.yaml", user},
+			"beside a checked move": {"m.yaml", checkedMove, "n.yaml", user},
+		} {
+			want := []string{files[len(files)-2] + " " + key}
+			if got := unused(t, out, files...); !slices.Equal(got, want) {
+				t.Errorf("%s %s: unused %v, want %v", key, name, got, want)
+			}
+			all := append(codeCase{"bundled.yaml", bundled, "bundled-rules.yaml", rules}, files...)
+			for i := 0; i < len(files); i += 2 {
+				rs, err := layered(t, all, out).RuleSet(all.id(files[i]))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(rs.Propagators) != 0 {
+					t.Errorf("%s %s: %+v", key, name, rs.Propagators)
+				}
+			}
 		}
 		// With a move that another file adds, it stands on that one.
 		moved := userHead + "entries:\n- extend: a.F\n  add: {moves: [{from: arg1, to: result0}]}\n"
@@ -58,11 +96,18 @@ func TestExtendAlone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if p := rs.Propagators; len(p) != 1 || len(p[0].NumericFlows) == 0 && !p[0].Reorders && len(p[0].SharedFields) == 0 {
+		if p := rs.Propagators; len(p) != 1 || got(p[0], key) == 0 || len(unused(t, out, "m.yaml", moved, "n.yaml", user)) != 0 {
 			t.Errorf("%s beside the move of another file: %+v", key, p)
 		}
 	}
-	rs = lower(t, source, out)
+	// `moves: none` and `calls` are moves for them to stand on too. a.G has no bundled move to speak against `none`.
+	for _, moves := range []string{"moves: none", "calls: [{function_at: arg0}]"} {
+		still := userHead + "entries:\n- extend: a.G\n  add: {" + moves + ", reorders: true}\n"
+		if p := lower(t, still, out).Propagators; len(p) != 1 || !p[0].Reorders || len(unused(t, out, "m.yaml", still)) != 0 {
+			t.Errorf("beside %s: %+v", moves, p)
+		}
+	}
+	rs := lower(t, source, out)
 	if len(rs.Sources) != 1 || len(rs.Sources[0].Labels) != 1 || rs.Sources[0].Kind != model.KindCallResult || len(rs.Sinks) != 0 {
 		t.Errorf("a source alone: %+v %+v", rs.Sources, rs.Sinks)
 	}
@@ -93,4 +138,21 @@ func TestExtendAlone(t *testing.T) {
 	if len(rs.Sanitizers) != 1 || len(rs.Sanitizers[0].Flows) != 1 || len(rs.Propagators) != 0 {
 		t.Errorf("the move beside the check of another file: %+v %+v", rs.Sanitizers, rs.Propagators)
 	}
+}
+
+// got is how much of what a key says is on a propagator.
+func got(p model.Propagator, key string) int {
+	switch key {
+	case "value_from":
+		if p.Boundary == model.BoundaryStoredData {
+			return 1
+		}
+	case "numeric_moves":
+		return len(p.NumericFlows)
+	case "reorders":
+		if p.Reorders {
+			return 1
+		}
+	}
+	return len(p.SharedFields)
 }

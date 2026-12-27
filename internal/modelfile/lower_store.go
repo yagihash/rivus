@@ -14,26 +14,15 @@ const storedRead = "store.read"
 // read of a place, which the rule set cannot say.
 func marksStoredData(u SourceUse) bool { return u.Label == storedRead && u.Store == nil }
 
-// propagatorOf is the propagator that moves made of the row, -1 where there is none, for what has to stand on one. lost
-// is true where that is the flag's doing: the row is Alone and no `extend` says how it moves, so what needs a move is
-// left out. A model made for it would stand for the whole call, and take away what an unread call passes on.
-func (lw *lowering) propagatorOf(row *Row) (i int, lost bool) {
-	i = slices.IndexFunc(lw.rs.Propagators, func(p model.Propagator) bool { return p.Symbol == row.Name })
-	return i, row.Alone && !slices.ContainsFunc(row.Parts, func(p RowPart) bool { return saysMoves(p.Effects) })
-}
-
 // storedData puts the boundary of stored data on the propagator that moves made, so the row needs one. Its `at` is not
 // carried over: the analysis notes the call, not a place of it.
 func (lw *lowering) storedData(row *Row) {
-	i, lost := lw.propagatorOf(row)
+	i := slices.IndexFunc(lw.rs.Propagators, func(p model.Propagator) bool { return p.Symbol == row.Name })
 	for _, s := range gather(row.Parts, valueFrom) {
 		if !marksStoredData(s.v) {
 			continue
 		}
 		lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "line")
-		if lost {
-			continue
-		}
 		if i < 0 {
 			lw.no(s.part.Ref, "value_from", storedRead+" needs `moves: none`, a move that no check covers, or `calls` beside it")
 			continue

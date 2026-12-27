@@ -1,6 +1,8 @@
 package modelfile
 
 import (
+	"slices"
+
 	"github.com/yagihash/rivus/internal/model"
 )
 
@@ -20,10 +22,7 @@ func (lw *lowering) numericMoves(row *Row) {
 			}
 		}
 	}
-	i, lost := lw.propagatorOf(row)
-	if lost {
-		return
-	}
+	i := slices.IndexFunc(lw.rs.Propagators, func(p model.Propagator) bool { return p.Symbol == row.Name })
 	if i < 0 {
 		lw.no(items[0].part.Ref, "numeric_moves", "a function needs `moves: none`, a move that no check covers, or `calls` beside them")
 		return

@@ -108,19 +108,9 @@ func saysMoves(e Effects) bool { return len(e.Moves.Flows) > 0 || e.Moves.None |
 // what a call returns.
 func (lw *lowering) moves(row *Row, none *RowPart) {
 	flows := gather(row.Parts, func(e Effects) []Flow { return e.Moves.Flows })
-	checks := gather(row.Parts, func(e Effects) []CheckUse { return e.AddsCheck })
-	// The flag that left a row Alone may have taken the move that a check covers. A call that is not read passes its
-	// arguments to its result, and a sanitizer without flows is about that: it stands here as one more flow.
-	byDefault := -1
-	result := Position{Base: BaseResult, Text: "result"}
-	if row.Alone && !slices.ContainsFunc(flows, func(f said[Flow]) bool { return f.v.To.Base == BaseResult || f.v.To.Base == BaseResults }) &&
-		slices.ContainsFunc(checks, func(c said[CheckUse]) bool { whole, _ := covers(c.v.At, result); return whole }) {
-		byDefault = len(flows)
-		flows = append(flows, said[Flow]{v: Flow{To: result}})
-	}
 	on := make([]*modelCheck, len(flows))
 	returning := gather(row.Parts, func(e Effects) []Call { return e.Calls })
-	for _, s := range checks {
+	for _, s := range gather(row.Parts, func(e Effects) []CheckUse { return e.AddsCheck }) {
 		c, ok := lw.checkOf(s)
 		if !ok {
 			continue
@@ -172,8 +162,7 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 				}
 			}
 		}
-		// in a row that is Alone, a check that no move reaches has nothing to check
-		if !reached && !row.Alone {
+		if !reached {
 			lw.no(s.part.Ref, "adds_check.at", "no move of the row writes to "+s.v.At.Text)
 		}
 	}
@@ -184,14 +173,8 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 		if strings.HasSuffix(f.v.From.Text, model.ContentSuffix) {
 			lw.no(f.part.Ref, "moves.from", "what a writer was given (.content) can be written to, not read from")
 		}
-		var out model.Flow
-		if i != byDefault {
-			out = lw.flow(f)
-		}
+		out := lw.flow(f)
 		c := on[i]
-		if c == nil && i == byDefault {
-			continue // the check on it was refused
-		}
 		if c == nil {
 			plainParts = append(plainParts, f.part)
 			plain = append(plain, out)
@@ -221,12 +204,8 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 			}
 			lw.rs.Sanitizers = append(lw.rs.Sanitizers, san)
 		}
-		lw.join(&lw.rs.Sanitizers[n].Provenance, c.part)
+		lw.join(&lw.rs.Sanitizers[n].Provenance, f.part, c.part)
 		lw.join(&lw.rs.Sanitizers[n].Provenance, c.more...)
-		if i == byDefault {
-			continue
-		}
-		lw.join(&lw.rs.Sanitizers[n].Provenance, f.part)
 		lw.rs.Sanitizers[n].Flows = append(lw.rs.Sanitizers[n].Flows, out)
 	}
 	// the calls of a function are on its one propagator, which there is for them alone too

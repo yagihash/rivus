@@ -32,10 +32,7 @@ func (r *reader) sharedFields(v *yaml.Node) []int {
 // row needs `moves: none`, a move that no check covers, or `calls`. It reads the propagator that moves made. The parts
 // of a row add up: the function reorders if one says so, and the shared fields are all those that are named.
 func (lw *lowering) rowKeys(row *Row) {
-	i, lost := lw.propagatorOf(row)
-	if lost {
-		return
-	}
+	i := slices.IndexFunc(lw.rs.Propagators, func(p model.Propagator) bool { return p.Symbol == row.Name })
 	for _, part := range row.Parts {
 		for _, k := range []struct {
 			key  string

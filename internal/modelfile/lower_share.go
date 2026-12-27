@@ -132,12 +132,10 @@ func add(into *Effects, from Effects) {
 }
 
 // checkBelongs says whether a check that an `extend` adds goes to the file: a move of the row in the file, its own or an
-// added one, reaches the place. A check that reaches no move of any file is refused with the whole row (lowering.judge).
+// added one, reaches the place. A check that reaches no move of any file is refused with the whole row (lowering.judge),
+// and a row that is Alone does not have it (leaveOutUnmoved).
 func checkBelongs(row *Row, c CheckUse, file FileID) bool {
-	reached := func(to Position) bool { whole, part := covers(c.At, to); return whole || part }
 	return slices.ContainsFunc(row.Parts, func(p RowPart) bool {
-		return (p.Extend || p.File == file) &&
-			(slices.ContainsFunc(p.Moves.Flows, func(f Flow) bool { return reached(f.To) }) ||
-				slices.ContainsFunc(p.Calls, func(call Call) bool { return call.ReturnTo != nil && reached(*call.ReturnTo) }))
+		return (p.Extend || p.File == file) && movesTo(p.Effects, c.At)
 	})
 }

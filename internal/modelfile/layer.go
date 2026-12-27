@@ -113,6 +113,7 @@ type Unused struct {
 	ChangeTarget
 	Ref  Ref
 	Pair string // set when only what an `extend` adds to this pair did nothing, or "" for a whole entry
+	Key  string // set when only what an `extend` says at this key of a row did nothing, or "" for a whole entry
 	Why  string
 }
 
@@ -468,6 +469,9 @@ func (l *Layered) layerRow(t ChangeTarget, kind RowKind, g *group[Entry]) {
 		}
 		row.Parts = append(row.Parts, p)
 	}
+	if row.Alone && kind == RowFunction {
+		l.leaveOutUnmoved(row)
+	}
 	l.checkMoves(row)
 	l.checkSources(row)
 	l.Rows = append(l.Rows, row)
@@ -722,7 +726,8 @@ func (l *Layered) sort() {
 		return cmp.Or(byTarget(a.ChangeTarget, b.ChangeTarget), byRef(a.Ref, b.Ref), strings.Compare(a.Fact, b.Fact))
 	})
 	slices.SortFunc(l.Unused, func(a, b Unused) int {
-		return cmp.Or(byRef(a.Ref, b.Ref), byTarget(a.ChangeTarget, b.ChangeTarget), strings.Compare(a.Pair, b.Pair))
+		return cmp.Or(byRef(a.Ref, b.Ref), byTarget(a.ChangeTarget, b.ChangeTarget), strings.Compare(a.Pair, b.Pair),
+			strings.Compare(a.Key, b.Key))
 	})
 }
 

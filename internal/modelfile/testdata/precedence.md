@@ -6,9 +6,11 @@ A *row* is one entry for one function (or type, field, variable) in a model, or 
 Order of loading never changes the result.
 A flag that leaves a file or a row out can bring together two items that a `cancel` or a row of yours kept apart:
 that is the same error as without the flag. An `extend` of a model row whose target only a flag took away applies
-alone: the row is made of what you added, as though you had written it (a check that loses its move still covers what an
-unread call passes to its result; elsewhere it has nothing to check). An `extend` of a rule that a flag took away is
-unused. A flag that leaves out the bundled sources and sinks takes those alone: what you add to a row stays.
+alone: the row is made of what you added, as though you had written it. What stands on a move that you did not add is not
+applied, and is listed as unused: a check that no move of yours reaches, and `store.read`, `numeric_moves`, `reorders`
+and `shared_fields` where your moves make none for them to stand on. So a check added alone hides nothing: the call is
+treated as though nothing was said of its moves. An `extend` of a rule that a flag took away is unused. A flag that
+leaves out the bundled sources and sinks takes those alone: what you add to a row stays.
 When only a pair that an `extend` adds to is gone that way, what it adds to that pair is unused (listed with the pair's
 name), and the rest of the `extend` applies.
 

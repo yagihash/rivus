@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/taint"
 )
 
 // An `extend` does what the same rule of the old format does, whatever flag leaves out the row that it adds to: the
@@ -36,8 +37,14 @@ func TestUserExtendBesideFlags(t *testing.T) {
 		return extend(target, "{moves: [{from: "+from+", to: result}]}"),
 			"ruleset: o\npropagators:\n  - {symbol: '" + target + "', flows: [{from: " + from + ", to: result}]}\n"
 	}
-	check := func(target string) (string, string) {
-		return extend(target, "{adds_check: [{label: checked.for_every_rule, at: result}]}"),
+	// A check covers a move, so the addition says one; a sanitizer of the old format without flows means the arguments
+	// (and the receiver) to the result.
+	check := func(target string, from ...string) (string, string) {
+		var moves []string
+		for _, f := range from {
+			moves = append(moves, "{from: "+f+", to: result}")
+		}
+		return extend(target, "{moves: ["+strings.Join(moves, ", ")+"], adds_check: [{label: checked.for_every_rule, at: result}]}"),
 			"ruleset: o\nsanitizers:\n  - {symbol: '" + target + "', drops: ['*']}\n"
 	}
 	pair := func(target, at, n string) (string, string) {
@@ -64,11 +71,14 @@ func Arg0()                        { exec.Command(lib.Token()) }
 func Arg1()                        { exec.Command("x", lib.Token()) }
 func Suffix()                      { lib.Run(strings.TrimSuffix("x", lib.Token())) }
 func Base()                        { lib.Run(filepath.Base(lib.Token())) }
+func First()                       { d, _ := filepath.Split(lib.Token()); lib.Run(d) }
+func Second()                      { _, f := filepath.Split(lib.Token()); lib.Run(f) }
 func Param(c *gin.Context)         { lib.Run(c.Param("p")) }
 func Written(c *gin.Context)       { c.File(lib.Token()) }
 func Key(c *gin.Context)           { lib.Run(c.DefaultQuery(lib.Token(), "")) }
 func Checked(c *gin.Context)       { lib.Run(c.Param(lib.Token())) }
 func Fallback(c *gin.Context)      { _ = c.DefaultQuery("a", lib.Token()) }
+func Def(c *gin.Context)           { lib.Run(c.DefaultQuery("a", lib.Token())) }
 
 func main() {}
 `)
@@ -115,8 +125,8 @@ func main() {}
 	add("sink", standard, "Arg1 added", true, n, o)
 	n, o = move("strings.TrimSuffix", "arg1")
 	add("moves", standard, "Suffix", true, n, o)
-	n, o = check("path/filepath.Base")
-	add("check", [][]string{{"-no-builtin-rules"}}, "Base", false, n, o)
+	n, o = check("path/filepath.Base", "args")
+	add("check with moves", [][]string{{"-no-builtin-rules"}}, "Base", false, n, o)
 	n, o = pair("strings.TrimSuffix", "arg1", "1")
 	add("pair of a rule", standard, "Suffix sql_injection", true, n, o)
 	n, o = source(gin + "Param")
@@ -125,8 +135,8 @@ func main() {}
 	add("sink on a pack", pack, "Fallback added", true, n, o)
 	n, o = move(gin+"DefaultQuery", "arg0")
 	add("moves on a pack", pack, "Key", true, n, o)
-	n, o = check(gin + "Param")
-	add("check on a pack", [][]string{{"-rules-exclude", "builtin:gin"}, {"-no-builtin-rules"}}, "Checked", false, n, o)
+	n, o = check(gin+"Param", "args", "recv")
+	add("check with moves on a pack", [][]string{{"-rules-exclude", "builtin:gin"}, {"-no-builtin-rules"}}, "Checked", false, n, o)
 	n, o = pair(gin+"DefaultQuery", "arg0", "0")
 	add("pair of a rule on a pack", pack, "Key sql_injection", true, n, o)
 
@@ -144,6 +154,55 @@ func main() {}
 				}
 			})
 		}
+	}
+
+	// A check that no move stands beside is not applied where the flag took the bundled move: the call is as though
+	// nothing was said of it, so the value reaches every result that it reaches without the `extend`. The old format
+	// hides it.
+	for _, c := range []struct {
+		target, at string
+		flags      []string
+		more       []string // the functions that only the new format has a finding in
+		unread     bool     // whether the body of the function is not read, so that the report notes the call
+	}{
+		{"path/filepath.Base", "result", []string{"-no-builtin-rules"}, []string{"Base"}, true},
+		{"path/filepath.Split", "result0", []string{"-no-builtin-rules"}, []string{"First", "Second"}, true},
+		{"path/filepath.Split", "result1", []string{"-no-builtin-rules"}, []string{"First", "Second"}, true},
+		{gin + "DefaultQuery", "result", []string{"-rules-exclude", "builtin:gin"}, []string{"Def"}, false},
+		{gin + "DefaultQuery", "result", []string{"-no-builtin-rules"}, []string{"Def"}, false},
+	} {
+		t.Run(strings.ReplaceAll("check alone "+c.target+" "+c.at+" "+strings.Join(c.flags, " "), "/", "_"), func(t *testing.T) {
+			_, old := check(c.target)
+			// the sanitizer of the old format takes the value out of every result
+			alone := extend(c.target, "{adds_check: [{label: checked.for_every_rule, at: "+c.at+"}]}")
+			got, want := run(t, alone, c.flags), run(t, old, c.flags)
+			var more []string
+			for _, f := range got {
+				if !slices.Contains(want, f) {
+					more = append(more, f[:strings.Index(f, " ")])
+				}
+			}
+			if !slices.Equal(more, c.more) || len(got) != len(want)+len(c.more) {
+				t.Errorf("findings that the old format does not have: %q, want %q\nnew: %q\nold: %q", more, c.more, got, want)
+			}
+			if without := run(t, "", c.flags); !slices.Equal(got, without) {
+				t.Errorf("with the check:\n%q\nwithout the extend:\n%q", got, without)
+			}
+			if !c.unread {
+				return
+			}
+			w.write("alone.yaml", alone)
+			var rep report.Report
+			args := append(append([]string{"analyze"}, c.flags...), "-rules", "base.yaml", "-rules", "alone.yaml", "./main")
+			if err := json.Unmarshal(w.run(args...), &rep); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.ContainsFunc(rep.Uncertainties, func(u *taint.Uncertainty) bool {
+				return u.Kind == taint.KindUnmodeledLibraryCall && u.Symbol == c.target
+			}) {
+				t.Errorf("no note of the call of %s", c.target)
+			}
+		})
 	}
 
 	// A sink of the user's in the category of a shipped one of the same function: the shipped place does not stay with it.
