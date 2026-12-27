@@ -183,7 +183,7 @@ func (lw *lowering) judge(row *Row) {
 func (lw *lowering) row(s share) {
 	row := &s.Row
 	if lw.l.options.NoBundledSourcesSinks {
-		row.Parts = withoutBundledSources(row.Parts)
+		row.Parts = withoutBundled(row.Parts)
 	}
 	var none *RowPart
 	for i, p := range row.Parts {
@@ -265,16 +265,26 @@ func (lw *lowering) matchImplementations(row *Row) func() {
 	}
 }
 
-// withoutBundledSources takes the sources out of the bundled parts, before they are put together with the user's: a
-// rule that had both would be the user's, and would stay as a whole. The sinks are left out where the rules are known
-// (sinksOf).
-func withoutBundledSources(parts []RowPart) []RowPart {
+// withoutBundled takes out of the bundled parts, before they are put together with the user's, what a flag that leaves
+// out the bundled sources and sinks would otherwise take of the user's with them. The sources go: a rule that had both
+// would be the user's, and would stay as a whole. Of the uses only those that a user's part says too go, so that gather,
+// which takes each item once, takes the user's. The other uses are left out where the rules are known (sinksOf).
+func withoutBundled(parts []RowPart) []RowPart {
+	users := map[string]bool{}
+	for _, p := range parts {
+		if !p.File.Bundled {
+			for _, u := range p.UsedAs {
+				users[canonical(u)] = true
+			}
+		}
+	}
 	out := slices.Clone(parts)
 	for i, p := range out {
 		if p.File.Bundled {
 			of := byKind(p.Effects)
 			out[i].Effects = of[moveFacts]
-			out[i].UsedAs, out[i].ValueFromNone = of[sinkFacts].UsedAs, of[sourceFacts].ValueFromNone
+			out[i].UsedAs = slices.DeleteFunc(slices.Clone(of[sinkFacts].UsedAs), func(u Use) bool { return users[canonical(u)] })
+			out[i].ValueFromNone = of[sourceFacts].ValueFromNone
 		}
 	}
 	return out
