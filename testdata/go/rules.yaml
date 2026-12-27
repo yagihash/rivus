@@ -357,6 +357,10 @@ entries:
     moves: none
     calls:
       - {function_at: arg1, with: ['arg0[]']}
+  - function: example.com/cases/lib.EachOf
+    moves: none
+    calls:
+      - {function_at: arg1, with: ['arg0[]']}
   - function: example.com/cases/lib.Pick
     calls:
       - {function_at: arg1, with: ['arg0[]'], return_to: result0}

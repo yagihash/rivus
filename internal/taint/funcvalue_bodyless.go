@@ -44,7 +44,7 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 	if !modelled && unit == "" {
 		return false
 	}
-	with, _ := s.rowOperands(cc, row)
+	with, _ := s.rowOperands(cc, row, nil)
 	rd := s.rowRedirect(cc, row)
 	res := s.funcRowResult(cc, i)
 	x := &callCtx{in: cc.in, args: with, roots: []Root{own(res)}, sym: sym, only: &callee{id: sym}}
