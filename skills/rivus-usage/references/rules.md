@@ -91,7 +91,7 @@ entries:
 
 ### Sinks that depend on the call
 
-`only_when` of a use takes `argument_type_is` (`of`, `types`); `not_when` takes `argument_constant_is` (`of`, `values`), `argument_map_entry_is` (`of`, `key`, `values`; Dart) and `earlier_header_is` (`on`, `via`, `set`, `key`, `values`, `seal`; Go); each fact at most once. `media_type: true` ignores `; charset=...` and case (values in lower case; `*+json` matches the ending), `ignore_case: true` the case of the key.
+`only_when` of a use takes `argument_type_is` (`of`, `types`); `not_when` takes `argument_constant_is` (`of`, `values`), `argument_map_entry_is` (`of`, `key`, `values`; Dart) and `earlier_header_is` (`on`, `via`, `set`, `key`, `values`, `seal`; Go); each fact at most once. `media_type: true` ignores `; charset=...` and case (values in lower case; `*+json` matches the ending), `ignore_case: true` the case of the key. The only `*` that `values` takes is one in front (`*suffix`, with or without `media_type`); there is no `prefix*`. `types` are compared as written (`*net/http.Request` is the pointer type).
 
 ```yaml example
 model: example/xss

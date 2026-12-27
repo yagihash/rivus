@@ -11,6 +11,11 @@ entries:
     used_as:
       - label: html.response_body
         at: arg2
-        not_when: [{fact: argument_constant_is, of: arg1, values: ["application/json*"]}]
+        not_when:
+          - fact: argument_constant_is
+            of: arg1
+            media_type: true
+            values: [application/json, "*+json", text/plain, text/csv, application/octet-stream, image/png, image/jpeg,
+              image/gif, image/webp, image/avif, image/bmp, image/x-icon, image/vnd.microsoft.icon]
 record_only:        # the analysis does not read this
   rejected: [{symbol: "(github.com/labstack/echo/v4.Context).String", why: "writes text/plain"}]

@@ -24,8 +24,10 @@ const (
 	kindPosition
 	kindSignature
 	kindPackage
-	// kindCondition is a value of `only_when` or `not_when`: it is not judged here.
-	kindCondition
+	// kindConditionText is `via`, `set`, `key` and `seal` of a condition: it is not judged here.
+	kindConditionText
+	kindConditionValue // an item of `values` of a condition: a constant, or `*suffix`
+	kindConditionType  // an item of `types` of a condition
 	// kindTarget is what `extend` and `cancel` name: a row that another file has, which is judged where it is written.
 	kindTarget
 	// kindPattern is a pattern of symbols, with `*`: what it matches cannot be told from a part of it.
@@ -43,6 +45,16 @@ const (
 // is said, as in a rule file), and what to write instead; why is "" where it can.
 func unmatchable(kind valueKind, language, s string) (why, fix string) {
 	switch kind {
+	case kindConditionValue:
+		// only a `*` in front is read as more than itself: it makes a suffix
+		if s == "*" || strings.LastIndexByte(s, '*') > 0 {
+			return "%q cannot be %q: a `*` is read only as the first character, before a suffix", "write the whole value, or one `*` and the end of the value"
+		}
+	case kindConditionType:
+		// a `*` in front or inside is part of a type (`*a.T`, `[]*a.T`, `*const u8`), and no type ends in one
+		if strings.HasSuffix(s, "*") {
+			return "%q cannot be %q: it is compared as it is written, and no type ends in `*`", "write each type in full"
+		}
 	case kindSymbol, kindType, kindField:
 		if !bracketsPair(s) {
 			return "%q %q has a square bracket with no pair", "close every `[`"

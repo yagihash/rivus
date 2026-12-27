@@ -74,7 +74,6 @@ func TestRuleSetRefusesConditions(t *testing.T) {
 		{"a constant of the receiver", conditioned("not_when: [{fact: argument_constant_is, of: recv, values: [x]}]"), "argN"},
 		{"a map of the receiver", conditioned("not_when: [{fact: argument_map_entry_is, of: recv, key: k, values: [v]}]"), "receiver"},
 		{"a header on a named argument", conditioned("not_when: [{fact: earlier_header_is, on: named.a, via: a.V, set: a.S, key: k, values: [v]}]"), "named argument"},
-		{"a prefix", conditioned(`not_when: [{fact: argument_constant_is, of: arg0, values: ["application/json*"]}]`), "cannot end in `*`"},
 		{"conditions at one of two places", ruled(oneRule(everySource, sqlUse, ""), two), "different conditions"},
 		{"a rule that matches the label and names the function", named("{label: sql.statement}, {function: a.F, at: arg1}", "arg1"), atNamed},
 		{"a rule that only names the function", named("{function: a.F, at: arg1}", "arg1"), atNamed},

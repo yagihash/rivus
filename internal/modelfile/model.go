@@ -1014,18 +1014,18 @@ func (r *reader) condition(n *yaml.Node) Condition {
 				continue
 			}
 			if f == "types" {
-				c.Types = r.strings(v, f, kindCondition)
+				c.Types = r.strings(v, f, kindConditionType)
 			} else {
-				c.Values = r.strings(v, f, kindCondition)
+				c.Values = r.strings(v, f, kindConditionValue)
 			}
 		case "via":
-			c.Via, _ = r.str(v, f, kindCondition)
+			c.Via, _ = r.str(v, f, kindConditionText)
 		case "set":
-			c.Set, _ = r.str(v, f, kindCondition)
+			c.Set, _ = r.str(v, f, kindConditionText)
 		case "key":
-			c.Key, _ = r.str(v, f, kindCondition)
+			c.Key, _ = r.str(v, f, kindConditionText)
 		case "seal":
-			c.Seal, _ = r.str(v, f, kindCondition)
+			c.Seal, _ = r.str(v, f, kindConditionText)
 		case "ignore_case":
 			c.IgnoreCase = o.flag(f)
 		case "media_type":
@@ -1033,8 +1033,8 @@ func (r *reader) condition(n *yaml.Node) Condition {
 		}
 	}
 	for _, v := range c.Values {
-		if v == "*" || (c.MediaType && v != strings.ToLower(v)) {
-			r.errorf(CodeValue, n, "write a value or a `prefix*`; a media type in lower case", "%q cannot be a value of %s", v, fact)
+		if c.MediaType && v != strings.ToLower(v) {
+			r.errorf(CodeValue, n, "write a media type in lower case", "%q cannot be a value of %s", v, fact)
 		}
 	}
 	return c

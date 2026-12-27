@@ -2,8 +2,6 @@ package modelfile
 
 import (
 	"fmt"
-	"slices"
-	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
 )
@@ -46,10 +44,6 @@ func (lw *lowering) conditionsOf(at Ref, u Use) (out conditions, ok bool) {
 		}
 	}
 	for _, c := range u.NotWhen {
-		// A `*` in front makes a suffix in a sink. A `prefix*` would be read as the text itself.
-		if slices.ContainsFunc(c.Values, func(v string) bool { return strings.HasSuffix(v, "*") }) {
-			no("not_when", "a value of %s cannot end in `*`", c.Fact)
-		}
 		switch c.Fact {
 		case "argument_constant_is":
 			switch {
