@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/46"
+const SchemaVersion = "rivus.result/47"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -296,7 +296,7 @@ type Summary struct {
 	SinksSuppressedByCondition []sites.Suppressed `json:"sinks_suppressed_by_condition,omitempty"`
 	// UnmatchedRules are the source, sink, sanitizer and propagator rules of the rule files that the user gave (-rules, the rules of the project) that
 	// met nothing in the program: no function, call, type or field of it has the name they write. The rule finds nothing, and the result does not
-	// otherwise say so (the built-in rules are not listed). Sorted by file, role and name. Absent when none.
+	// otherwise say so. So are the `moves: none` rows that take no flow of a body away (UnmatchedRule.BodyRead) (the built-in rules are not listed). Sorted by file, role and name. Absent when none.
 	UnmatchedRules []UnmatchedRule `json:"unmatched_rules,omitempty"`
 	// Packs says which packs of rivus (the models of single libraries, loaded when the program uses the library) the run loaded, at
 	// which versions of their libraries, whether a version is outside the range the rows were checked against, which ones were left out
@@ -304,7 +304,7 @@ type Summary struct {
 	Packs *packs.Summary `json:"packs,omitempty"`
 }
 
-// UnmatchedRule is a rule that met nothing in the program (Summary.UnmatchedRules): the role (source, sink, sanitizer, propagator), the kind of a
+// UnmatchedRule is a rule that met nothing in the program, or whose `moves: none` met a body that is read (Summary.UnmatchedRules): the role (source, sink, sanitizer, propagator), the kind of a
 // source, the symbol (a field source: the field) or (a param_type source) the type it names, and the rule file.
 type UnmatchedRule struct {
 	Role   string `json:"role"`
@@ -318,6 +318,9 @@ type UnmatchedRule struct {
 	// At are the arguments (`arg5`, `named.x`) that the row names and that no declaration and no call of the function has.
 	// The row met the function: only these places are not met.
 	At []string `json:"at,omitempty"`
+	// BodyRead says that the row met a function of the project whose body is read, and that its `moves: none` does not take
+	// the flows of the body away in a direct call. What else the row says is in effect.
+	BodyRead bool `json:"body_read,omitempty"`
 }
 
 // BodyReplacedType is a type whose methods were left out, and why.
