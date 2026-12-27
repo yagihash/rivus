@@ -338,8 +338,9 @@ func TestPairSamplesWriteEveryKey(t *testing.T) {
 		t.Fatal("no key was asked")
 	}
 	for _, k := range slices.Sorted(maps.Keys(known)) {
-		// function names the row itself
-		if k != "function" && !written[k] {
+		// function names the row itself, and match says which functions the row is about, not what it says of them:
+		// TestMatchImplementations has it beside the keys
+		if k != "function" && k != "match" && !written[k] {
 			t.Errorf("no sample of pairSamples writes %q", k)
 		}
 	}

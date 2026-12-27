@@ -46,6 +46,19 @@ func (r *Rules) expandOn(res OnResolver) {
 	}
 }
 
+// SplitInterfaceMethod splits "(pkg.Type).Method" into "pkg.Type" and "Method". The method of a pointer is not one of
+// an interface.
+func SplitInterfaceMethod(symbol string) (typeStr, method string, ok bool) {
+	if !strings.HasPrefix(symbol, "(") || strings.HasPrefix(symbol, "(*") {
+		return "", "", false
+	}
+	end := strings.Index(symbol, ").")
+	if end < 0 {
+		return "", "", false
+	}
+	return symbol[1:end], symbol[end+2:], true
+}
+
 // Resolver finds the implementations of an interface method.
 type Resolver interface {
 	// Implementations returns the symbols of the concrete methods that
