@@ -6,6 +6,9 @@
 #
 # `params` is the number of parameters of the callback (0: it has none), for the warning of a `with` that does
 # not fit it (CallWarnings). TestCallbackParamsKnown holds it to the signature in go/types.
+#
+# A function that calls its callback with the elements of a slice says `arg0[]` in `with`: `arg0` is the slice itself,
+# whose fields are not those of an element, so what a field of an element holds would not arrive.
 
 model: rivus/go/callbacks
 language: go
@@ -36,30 +39,30 @@ entries:
         - function_at: arg1
           params: 2
           with:
-            - arg0
-            - arg0
+            - "arg0[]"
+            - "arg0[]"
     - function: slices.SortStableFunc
       moves: none
       calls:
         - function_at: arg1
           params: 2
           with:
-            - arg0
-            - arg0
+            - "arg0[]"
+            - "arg0[]"
     - function: slices.IndexFunc
       moves: none
       calls:
         - function_at: arg1
           params: 1
           with:
-            - arg0
+            - "arg0[]"
     - function: slices.ContainsFunc
       moves: none
       calls:
         - function_at: arg1
           params: 1
           with:
-            - arg0
+            - "arg0[]"
     - function: strings.IndexFunc
       moves: none
       calls:
@@ -139,7 +142,7 @@ entries:
         - function_at: arg2
           params: 2
           with:
-            - arg0
+            - "arg0[]"
             - arg1
     - function: slices.CompactFunc
       moves:
@@ -149,8 +152,8 @@ entries:
         - function_at: arg1
           params: 2
           with:
-            - arg0
-            - arg0
+            - "arg0[]"
+            - "arg0[]"
     # Not made exact on purpose (the same for slices.MaxFunc below; slices.Delete, slices.Compact's length and slices.Reverse have no row
     # and are read from their source, with the same result). What is kept or dropped depends on the position, the range or the order of the elements, and the
     # container of rivus holds the elements as one value: it cannot say which element is gone, so what the slice held goes on to the
@@ -166,23 +169,23 @@ entries:
         - function_at: arg1
           params: 1
           with:
-            - arg0
+            - "arg0[]"
     - function: slices.EqualFunc
       moves: none
       calls:
         - function_at: arg2
           params: 2
           with:
-            - arg0
-            - arg1
+            - "arg0[]"
+            - "arg1[]"
     - function: slices.IsSortedFunc
       moves: none
       calls:
         - function_at: arg1
           params: 2
           with:
-            - arg0
-            - arg0
+            - "arg0[]"
+            - "arg0[]"
     - function: slices.MaxFunc
       moves:
         - from: arg0
@@ -191,8 +194,8 @@ entries:
         - function_at: arg1
           params: 2
           with:
-            - arg0
-            - arg0
+            - "arg0[]"
+            - "arg0[]"
     - function: slices.MinFunc
       moves:
         - from: arg0
@@ -201,16 +204,16 @@ entries:
         - function_at: arg1
           params: 2
           with:
-            - arg0
-            - arg0
+            - "arg0[]"
+            - "arg0[]"
     - function: slices.CompareFunc
       moves: none
       calls:
         - function_at: arg2
           params: 2
           with:
-            - arg0
-            - arg1
+            - "arg0[]"
+            - "arg1[]"
     - function: maps.DeleteFunc
       moves: none
       calls:
