@@ -83,7 +83,7 @@ func TestIdleExtendsAreSaid(t *testing.T) {
 					want = nil
 				}
 				if got := strings.Count(stderr.String(), "gin.Context).Param"); len(c.unused) > 0 && got != 1 {
-					t.Errorf("the unused `extend` of Param is said %d times, want once:\n%s", got, stderr.String())
+					t.Errorf("the unapplied `extend` of Param is said %d times, want once:\n%s", got, stderr.String())
 				}
 				if !slices.Equal(idle, c.idle) || !slices.Equal(unused, want) {
 					t.Errorf("change nothing: %v, want %v; not applied: %v, want %v\n%s", idle, c.idle, unused, want, stderr.String())
@@ -93,16 +93,43 @@ func TestIdleExtendsAreSaid(t *testing.T) {
 	}
 }
 
-// An unused `extend` is left to unmatched_rules only where that names its function in the same file.
-func TestUnusedExtendsListedAsUnmatched(t *testing.T) {
+// An `extend` that is not applied is left to unmatched_rules only where that names its function in the same file.
+func TestUnloadedExtendsListedAsUnmatched(t *testing.T) {
 	t.Parallel()
 	line := func(n int, name string) model.IdleLine {
-		return model.IdleLine{Line: n, Key: "extend " + name, Why: "why", UnusedLibraryOf: name}
+		return model.IdleLine{Line: n, Key: "extend " + name, Why: "why", PackNotLoadedFor: name}
 	}
 	rules := &model.Rules{Sets: []*model.RuleSet{{Origin: "a.yaml", Idle: []model.IdleLine{line(1, "a.F"), line(2, "a.G"), line(3, "a.T.f")}}}}
 	var out bytes.Buffer
-	noteUnusedExtends(&out, rules, []report.UnmatchedRule{{Symbol: "a.F", File: "a.yaml"}, {Symbol: "a.G", File: "b.yaml"}, {Type: "a.T.f", File: "a.yaml"}})
+	noteUnloadedExtends(&out, rules, []report.UnmatchedRule{{Symbol: "a.F", File: "a.yaml"}, {Symbol: "a.G", File: "b.yaml"}, {Type: "a.T.f", File: "a.yaml"}})
 	if want := "rivus: warning: 1 extend(s) of your rule files are not applied: extend a.G (a.yaml:2: why)\n"; out.String() != want {
 		t.Errorf("got %q, want %q", out.String(), want)
+	}
+}
+
+// A pack that is refused for the version of its library is not loaded although the program uses it: the reason of its
+// `extend` does not say that the library is unused.
+func TestIdleExtendOfARefusedPack(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	const version = "v0.10.0"
+	write(t, filepath.Join(dir, "go.mod"), "module example.com/a\n\ngo 1.27\n\nrequire github.com/getsentry/sentry-go "+version+"\n")
+	write(t, filepath.Join(dir, "a.go"), "package a\n\nimport \"github.com/getsentry/sentry-go\"\n\nfunc F() { sentry.CaptureMessage(\"x\") }\n")
+	write(t, filepath.Join(dir, "vendor", "modules.txt"), "# github.com/getsentry/sentry-go "+version+"\n## explicit; go 1.21\ngithub.com/getsentry/sentry-go\n")
+	write(t, filepath.Join(dir, "vendor", "github.com", "getsentry", "sentry-go", "s.go"), "package sentry\n\nfunc CaptureMessage(string) {}\n")
+	m := filepath.Join(t.TempDir(), "m.yaml")
+	write(t, m, "model: t\nlanguage: go\nentries:\n- extend: github.com/getsentry/sentry-go.CaptureMessage\n  add: {used_as: [{label: sql.statement, at: arg0}]}\n")
+	for _, command := range []string{"sites", "analyze"} {
+		var stderr bytes.Buffer
+		cmd := exec.Command(binary, command, "-C", dir, "-rules", m, "./...")
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("%s: %v: %s", command, err, stderr.String())
+		}
+		for _, want := range []string{"(version_outside_verified)", "m.yaml:4: the pack that has its row is not loaded: the program does not use its library, or the line of the pack says why)"} {
+			if !strings.Contains(stderr.String(), want) {
+				t.Errorf("%s: no %q in:\n%s", command, want, stderr.String())
+			}
+		}
 	}
 }

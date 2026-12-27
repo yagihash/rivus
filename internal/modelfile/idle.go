@@ -52,7 +52,8 @@ func (l *Layered) idleExtends(file FileID) []model.IdleLine {
 		x := model.IdleLine{Line: u.Ref.Line, Key: "extend " + u.Name}
 		switch {
 		case u.Why == NotLoadedTarget:
-			x.Why, x.UnusedLibraryOf = "the program does not use its library", u.Name
+			// a pack is left out for more than one reason (unused, a version that is refused), which the run says of the pack
+			x.Why, x.PackNotLoadedFor = "the pack that has its row is not loaded: the program does not use its library, or the line of the pack says why", u.Name
 		case u.Pair != "":
 			x.Why = "a flag leaves out the pair " + u.Pair + " that it adds to"
 		case u.Key != "":

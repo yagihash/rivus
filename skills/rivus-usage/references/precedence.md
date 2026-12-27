@@ -149,7 +149,8 @@ The same holds for rules and for model rows.
   - `change nothing`: what one adds that is there already (only the repeated part is named; the rest applies), and what is
     not applied because a flag took its move away. What says a bundled source or use again where a flag leaves out the
     bundled one is not repeated: it is what gives it.
-  - `not applied`: one of a row of a library that the program does not use. `analyze` leaves it out here when
+  - `not applied`: one of a row of a pack that is not loaded: the program does not use its library, or the line of the
+    pack says why (such as a version that its rows were not checked against). `analyze` leaves it out here when
     `summary.unmatched_rules` names the function already. A command that reads no program does not say it.
 
 Not listed: which checks hide the findings of a rule.

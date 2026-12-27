@@ -8,7 +8,7 @@ import (
 
 // Options are what the command line and the program say about the files of a run.
 type Options struct {
-	NotLoaded []string // bundled files whose library the program does not use
+	NotLoaded []string // bundled files of the packs that are not loaded: the library is not used, or its version refused
 	// Excluded are the files that a flag leaves out. A flag that leaves out what rivus brings names bundled files only,
 	// so that a user's file of the same name stays.
 	Excluded           []FileID

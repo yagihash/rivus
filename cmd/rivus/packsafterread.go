@@ -68,7 +68,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	noteUnreceivedLabels(os.Stderr, rules)
 	noteIdleLines(os.Stderr, rules)
 	if !o.listsUnmatched {
-		noteUnusedExtends(os.Stderr, rules, nil)
+		noteUnloadedExtends(os.Stderr, rules, nil)
 	}
 	return nil
 }

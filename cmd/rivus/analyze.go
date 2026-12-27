@@ -134,7 +134,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	stop.checkpoint()
 	unmatched := unmatchedRules(src, rules.Sets, userRuleSet, left.names, l.variadic)
 	noteUnmatchedRules(os.Stderr, unmatched)
-	noteUnusedExtends(os.Stderr, rules, unmatched)
+	noteUnloadedExtends(os.Stderr, rules, unmatched)
 	var bodies map[string]string
 	if o.afterRead != nil {
 		bodies = bodyHashes(l, src)

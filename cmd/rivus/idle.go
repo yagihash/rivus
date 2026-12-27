@@ -12,19 +12,19 @@ import (
 
 // noteIdleLines says on w, in one line, the lines of the user's files that change nothing, so that what was written is
 // not taken to have worked. It is for the rules that a run ends with, as noteUnreceivedLabels is. The `extend`s of a
-// library that the program does not use are noteUnusedExtends'.
+// pack that is not loaded are noteUnloadedExtends'.
 func noteIdleLines(w io.Writer, rules *model.Rules) {
 	noteLines(w, rules, "rivus: warning: %d line(s) of your rule files change nothing, wholly or in the part named",
-		func(_ string, x model.IdleLine) bool { return x.UnusedLibraryOf == "" })
+		func(_ string, x model.IdleLine) bool { return x.PackNotLoadedFor == "" })
 }
 
-// noteUnusedExtends says on w the `extend`s that are not applied because the program does not use their library, apart
+// noteUnloadedExtends says on w the `extend`s that are not applied because the pack of their row is not loaded, apart
 // from those that listed (summary.unmatched_rules, which is said by itself) names already. It is for a command that has
-// read the program: without one, no library is used.
-func noteUnusedExtends(w io.Writer, rules *model.Rules, listed []report.UnmatchedRule) {
+// read the program: without one, no pack is loaded for its use.
+func noteUnloadedExtends(w io.Writer, rules *model.Rules, listed []report.UnmatchedRule) {
 	noteLines(w, rules, "rivus: warning: %d extend(s) of your rule files are not applied", func(file string, x model.IdleLine) bool {
-		return x.UnusedLibraryOf != "" && !slices.ContainsFunc(listed, func(u report.UnmatchedRule) bool {
-			return u.File == file && u.Symbol+u.Type == x.UnusedLibraryOf
+		return x.PackNotLoadedFor != "" && !slices.ContainsFunc(listed, func(u report.UnmatchedRule) bool {
+			return u.File == file && u.Symbol+u.Type == x.PackNotLoadedFor
 		})
 	})
 }
