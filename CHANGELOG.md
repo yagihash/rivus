@@ -1,5 +1,67 @@
 # Changelog
 
+## [v0.5.0](https://github.com/yagihash/rivus/compare/v0.4.8...v0.5.0) - 2026-12-27
+
+### Features
+- feat(modelfile): let a rule name a check of the user's own by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2146
+- feat(cli): layer a user's new-format rule files with the built-in ones by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2149
+- feat(cli): layer user rule files with packs added after the read by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2152
+- feat(report): say what a project rule file cancels or replaces by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2154
+- feat(report): say what a project rule file adds that can hide findings by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2157
+- feat(modelfile): take match: implementations on a function row by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2159
+- feat(cli)!: breaking: refuse old-format rules, no -deterministic-only by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2173
+- feat(graph): add rivus graph places by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2184
+### Bug Fixes
+- fix(taint): keep a captured closure's captures when widening (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2135
+- fix(taint): count self as arg0 for Rust sinks and checks via a trait by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2139
+- fix(modelfile): keep the rows of a shared function in their own files by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2143
+- fix(modelfile): let a Dart file replace the bodies of its package by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2145
+- fix(modelfile): load shelf and dart_frog beside a user's source label by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2148
+- fix(modelconv): give each converted rule file its own pair names by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2155
+- fix(modelfile): apply an extend whose row a flag leaves out by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2156
+- fix(report): write the stubs of models coverage as a model file by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2160
+- fix(cli): layer user's model files with the loaded pack list by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2172
+- fix(modelfile): keep a user's use that a bundled row also says by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2182
+- fix(cli): list a user's extend that meets nothing in unmatched_rules by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2183
+- fix(report): name what differs in rivus diff by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2096
+- fix(modelfile): count self as arg0 for rule-named Rust (findings move) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2185
+- fix(modelfile): refuse recv in a rule's use of a Rust function, say arg0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2186
+- fix(modelfile): warn of a used_as label that no loaded rule takes by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2187
+- fix(modelfile): keep a user's rule extend that says what is bundled by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2190
+### Other changes
+- refactor(packs): choose a pack from a profile, not from its rule set by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2136
+- test(modelfile): copy the reasons written as comments in the conversion by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2138
+- feat(models): commit the converted model and rule files (not read yet) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2140
+- test(modelconv): convert users' rule files to the new format by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2142
+- test(modelconv): convert the rule files that Go tests write as strings by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2144
+- feat(models): read what rivus ships from the model files by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2141
+- refactor(models): remove the old-format built-in files by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2147
+- docs(modelfile): add precedence rows for shared names, read_anyway and type rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2150
+- test(cli): read the GC percent in TestGCFloor without writing it back by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2151
+- test(cli): write the rules of five CLI tests in the new format by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2153
+- test: write the rule files of tests and benches in the new form by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2158
+- test: delete the rule files that add no row, and their -rules flags by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2161
+- test(bench): make bench and scale rules in the new form by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2162
+- test(cli): pass a model file and a rule file in cmd/rivus tests by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2164
+- test: write the rule strings of internal tests in the new format by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2165
+- test(modelfile): stop using the old rule loader in the layered-file tests by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2169
+- test(cli): write joined rule strings as model and rule files by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2168
+- test(model): build rule sets without the old reader by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2170
+- test: rewrite the old rule YAML by hand in the new form by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2167
+- test(cli): hand-write the remaining old rules of cmd/rivus tests by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2166
+- test(cli): write the rules of the CLI tests in model and rule files by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2171
+- docs(skill): drop old-format keys outside rules.md and models.md by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2174
+- chore: remove the finished rule file conversion script by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2175
+- docs(skill): write model and rule files in the new format by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2176
+- docs(skill): add a table to move old-format rule files to the new one by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2177
+- docs(skill): correct the self_first row of the migration table by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2179
+- refactor: remove the reader of the old rule format by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2178
+- feat!: remove the output fields that no rule can fill any more by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2180
+- docs: stop naming removed keys and files in messages and documents by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2181
+- docs(skill): make rules.md say what rivus does with rule files by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2188
+- docs(skill): correct the migration table and rule file notes by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2189
+- docs(skill): show to_pair and correct two label sentences by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2192
+
 ## [v0.4.8](https://github.com/yagihash/rivus/compare/v0.4.7...v0.4.8) - 2026-12-26
 
 ### Features
