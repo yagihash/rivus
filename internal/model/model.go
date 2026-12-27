@@ -194,11 +194,12 @@ type Source struct {
 	Match      string
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int
-	// BySpecificity, with kind: field, param or param_type, lets the more specific of two rules win: the rule of one
+	// BySpecificity, with kind: field, param, param_type or call_result, lets the more specific of two rules win: the rule of one
 	// field over that of every field of its type (FieldSources), and a rule that names a function over the broad ones
 	// for the parameters it names (Overridden). A field or param rule may then have no labels: the place is not a
-	// source. With kind: param and no labels, it also
-	// keeps what a call gives, as match: implementations copied it, out of the function (preferOwnRows). A rule file cannot write it: it is for the rules made of model files.
+	// source. With kind: call_result, or
+	// param and no labels, it keeps what a call gives, as match: implementations copied it, out of the function
+	// (preferOwnRows). A rule file cannot write it: it is for the rules made of model files.
 	BySpecificity bool
 	// ArgsCountRecv, with BySpecificity and kind: param, says that Params counts the receiver as the first argument
 	// (Rust model files).

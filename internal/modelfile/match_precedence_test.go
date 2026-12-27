@@ -29,7 +29,7 @@ const twoUses = "rules:\n" +
 	"- rule: path\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: file.path}]}]\n"
 
 // fitted is what the rows of the files say of the implementation (*a.T).M, one line for each fact.
-func fitted(t *testing.T, files codeCase, o Options) []string {
+func fitted(t *testing.T, files codeCase, o Options, more ...*model.RuleSet) []string {
 	t.Helper()
 	l, _, err := layer(t, files, o)
 	if err != nil {
@@ -46,7 +46,7 @@ func fitted(t *testing.T, files codeCase, o Options) []string {
 		}
 		sets = append(sets, rs)
 	}
-	r := model.Merge(sets...)
+	r := model.Merge(append(sets, more...)...)
 	if _, err := r.Fit(&ir.Program{}, oneImpl{}, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -208,5 +208,16 @@ func TestMatchImplementationsKeepsTheBodiesSetting(t *testing.T) {
 				t.Errorf("got %q, want %q and no move of the copy", got, line)
 			}
 		})
+	}
+}
+
+// The source that a query adds for a symbol is not a row of the method: it adds up with the copy.
+func TestMatchImplementationsBesideAQueriedSource(t *testing.T) {
+	files := matchFiles("value_from: [{label: http.request, at: result}]", "", false)
+	queried := &model.RuleSet{Origin: "query", From: model.FromQuery,
+		Sources: []model.Source{{Kind: model.KindCallResult, Symbol: "(*a.T).M", Labels: []string{"queried"}}}}
+	got := fitted(t, files, Options{}, queried)
+	if want := []string{"result [queried] []", "result [user_input] []"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

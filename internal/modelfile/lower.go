@@ -466,7 +466,7 @@ func (lw *lowering) sources(row *Row) {
 			lw.no(r.parts[0].Ref, "value_from.at", "a function cannot give values both at a result and at an argument")
 			return
 		}
-		src := model.Source{Provenance: lw.origin(r.parts[0]), Kind: model.KindCallResult, Symbol: row.Name, Labels: r.labels}
+		src := model.Source{Provenance: lw.origin(r.parts[0]), Kind: model.KindCallResult, Symbol: row.Name, Labels: r.labels, BySpecificity: true}
 		lw.join(&src.Provenance, r.parts...)
 		lw.rs.Sources = append(lw.rs.Sources, src)
 		return
@@ -481,7 +481,8 @@ func (lw *lowering) sources(row *Row) {
 			continue
 		}
 		rules[k] = len(lw.rs.Sources)
-		src := model.Source{Provenance: lw.origin(at[i].parts[0]), Kind: model.KindCallResult, Symbol: row.Name, Out: []int{i}, Labels: at[i].labels}
+		src := model.Source{Provenance: lw.origin(at[i].parts[0]), Kind: model.KindCallResult, Symbol: row.Name, Out: []int{i}, Labels: at[i].labels,
+			BySpecificity: true}
 		lw.join(&src.Provenance, at[i].parts...)
 		lw.rs.Sources = append(lw.rs.Sources, src)
 	}

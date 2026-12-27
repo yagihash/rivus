@@ -11,10 +11,11 @@ import "slices"
 // preferOwnRows takes out of the index what the copies of match rows say of the kinds that the own row of the method
 // says. Fit calls it when the copies are made.
 func (r *Rules) preferOwnRows() {
-	// What a call gives: a row of value_from of the own method, or `value_from: none`.
+	// What a call gives: a row of value_from of the method itself, or `value_from: none`. A source that no row of a
+	// model says (a query's) adds up.
 	for sym, rows := range r.CallSources {
 		copied := func(s Source) bool { return s.copied == copiedByMatch }
-		if setsNone(r.ParamFuncs[sym]) || slices.ContainsFunc(rows, func(s Source) bool { return !copied(s) }) {
+		if setsNone(r.ParamFuncs[sym]) || slices.ContainsFunc(rows, func(s Source) bool { return !copied(s) && s.BySpecificity }) {
 			setRows(r.CallSources, sym, slices.DeleteFunc(slices.Clone(rows), copied))
 		}
 	}
