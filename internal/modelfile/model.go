@@ -484,7 +484,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	switch kinds[0] {
 	case "function":
 		row := &FunctionRow{Line: n.Line, Function: name, Provenance: prov}
-		if v := o.get("signature"); v != nil {
+		if v := r.sideKey(o, "signature", true); v != nil {
 			if s, ok := r.str(v, "signature", kindSignature); ok {
 				row.Signature = s
 				r.signature(v, s, language)
@@ -591,7 +591,11 @@ func (r *reader) provenance(o *object) Provenance {
 		}
 		o.refuse(k, fix, "`%s` is not a key of this format", k)
 	}
-	return Provenance{Rationale: o.text("rationale", kindFree), Decision: o.text("decision", kindFree)}
+	p := Provenance{Rationale: o.text("rationale", kindFree)}
+	if v := r.sideKey(o, "decision", true); v != nil {
+		p.Decision, _ = r.str(v, "decision", kindFree)
+	}
+	return p
 }
 
 func (r *reader) effects(o *object, form sourceForm) Effects {
