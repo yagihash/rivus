@@ -376,9 +376,10 @@ func (s *state) cellOperand(cc *callCtx, param int, operand *sg.Value, cell stri
 }
 
 // elementsOfIterable says whether the members of the library that the symbol names give a callback an element of the receiver
-// (an Iterable of Dart and its lists), as opposed to the values of a map.
+// (an Iterable of Dart, its lists and sets, and the extensions of package:collection on it), as opposed to the values of a map.
 func elementsOfIterable(sym string) bool {
-	return strings.HasPrefix(sym, "dart:core#Iterable.") || strings.HasPrefix(sym, "dart:core#List.")
+	return strings.HasPrefix(sym, "dart:core#Iterable.") || strings.HasPrefix(sym, "dart:core#List.") ||
+		strings.HasPrefix(sym, "dart:core#Set.") || strings.HasPrefix(sym, "package:collection/src/iterable_extensions.dart#IterableExtension.")
 }
 
 type cellWithKey struct {

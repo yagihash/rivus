@@ -1,0 +1,8 @@
+name: callbackelem
+publish_to: none
+environment:
+  sdk: ^3.10.0
+# the skeleton of package:collection that has no body, so that its built-in rows are what rivus reads
+dependencies:
+  collection:
+    path: ../../../zoo-dart/cells/packages/collection
