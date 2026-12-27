@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -42,6 +43,53 @@ func sinkPlaces(s model.Sink, selfFirst bool) []argPlace {
 		case p.Named != "":
 			out = append(out, argPlace{name: p.Named})
 		}
+	}
+	return out
+}
+
+// sourcePlaces are the arguments that a source names: those that a function receives the values at (Params), those that a
+// call writes them to (Out) and the one that is the function that gets them (Operand). The parameters of that function
+// (From, To) are not among them: they are for the function that each call is given to say.
+func sourcePlaces(s model.Source, selfFirst bool) []argPlace {
+	indexes := slices.Concat(s.Params, s.Out)
+	if s.Operand != nil {
+		indexes = append(indexes, *s.Operand)
+	}
+	var out []argPlace
+	for _, i := range indexes {
+		out = append(out, argPlace{index: i, selfFirst: selfFirst})
+	}
+	return out
+}
+
+// propagatorPlaces are the arguments that the flows and the calls of a propagator name, the key of a cell (`arg0[arg1]`)
+// too. The receiver, every argument (args), the variadic ones and the results are not places of one argument.
+func propagatorPlaces(p model.Propagator, selfFirst bool) []argPlace {
+	var out []argPlace
+	add := func(text string, parse func(string) (model.Selector, error), selfFirst bool) {
+		sel, err := parse(text)
+		if err != nil {
+			return // nothing is written there (a call that drops its result, a parameter that is left empty)
+		}
+		if sel.Kind == model.SelArg && !sel.All {
+			out = append(out, argPlace{index: sel.Index, selfFirst: selfFirst})
+		}
+		if sel.KeyArg > 0 {
+			out = append(out, argPlace{index: sel.KeyArg - 1, selfFirst: selfFirst})
+		}
+	}
+	for _, f := range slices.Concat(p.Flows, p.NumericFlows) {
+		add(f.From, model.ParseSource, selfFirst)
+		add(f.To, model.ParseDest, selfFirst)
+	}
+	for _, c := range p.Calls {
+		// the positions of a row with a method count every operand of the call, the receiver first (model.CallRow.Method)
+		self := selfFirst || c.Method != ""
+		add(c.Fn, model.ParseSelector, self)
+		for _, w := range c.With {
+			add(w, model.ParseSource, self)
+		}
+		add(c.Ret, model.ParseDest, self)
 	}
 	return out
 }

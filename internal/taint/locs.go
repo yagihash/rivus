@@ -250,8 +250,7 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 		// step: a pointer taken from it is the pointer stored in the element.
 		if in.Op == ir.OpCall && len(in.Dsts) == 3 && in.Dsts[2] == v && pointerLike(v) &&
 			(in.Callee.Symbol == symRangeNext || in.Callee.Symbol == symRangeNextS) && len(in.Args) >= 1 {
-			slots := suffix(s.locs(in.Args[0]), "[]")
-			return append(suffix(slots, "*"), s.elemPointees(slots)...)
+			return s.elemRefLocs(suffix(s.locs(in.Args[0]), "[]"))
 		}
 		return ownRoot
 	}
@@ -309,8 +308,7 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 		}
 	case ir.OpIndexLoad:
 		if pointerLike(v) {
-			slots := suffix(s.locs(in.Args[0]), "[]")
-			return append(suffix(slots, "*"), s.elemPointees(slots)...)
+			return s.elemRefLocs(suffix(s.locs(in.Args[0]), "[]"))
 		}
 		if asyncHolder(v) {
 			return append(ownRoot, s.elemLocs(in, s.locs(in.Args[0]), false)...)
@@ -395,6 +393,12 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 		}
 	}
 	return ownRoot
+}
+
+// elemRefLocs are the locations that a reference read out of the element cells refers to: what a loop over a container and
+// a model's row of calls that hands an element to a function both give.
+func (s *state) elemRefLocs(slots []Loc) []Loc {
+	return append(suffix(slots, "*"), s.elemPointees(slots)...)
 }
 
 // aliasLocs are the locations of the result of a call that hands back the

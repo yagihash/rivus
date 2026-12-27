@@ -70,6 +70,8 @@ func TestUnmatchedArgumentsGo(t *testing.T) {
 import (
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 )
 
 type T struct{}
@@ -89,8 +91,45 @@ func uncalled(a, b string)         {}
 func gen[V any](a V)               {}
 func dyn(i I)                      { i.N("a", "b") }
 
+func mvFrom(a string) string          { return a }
+func mvTo(a, b string)                {}
+func num(a string) string             { return a }
+func callAt(f func())                 {}
+func callWith(f func(string), a string) {}
+func callRet(f func() string, a string) {}
+func cell(m map[string]string, k string) string { return m[k] }
+func variMove(a ...string)            {}
+func both(a string)                   {}
+func bothSource(a string)             {}
+
+type U struct{}
+
+func (U) Mv(a string)  {}
+func (U) Via(a string) {}
+
+// sources that name an argument: what a call writes, and the function that a call is given
+func out(p *string)               {}
+func variOut(p ...*string)        {}
+func result(a string) string      { return a }
+func cbF(f func(string))          {}
+func variCb(f ...func(string))    {}
+
+type S struct{}
+
+func (S) Out(p *string)      {}
+func (S) Cb(f func(string))  {}
+
 func main() {
 	q := os.Args[1]
+	out(&q)
+	variOut(&q)
+	result(q)
+	cbF(func(string) {})
+	variCb(func(string) {})
+	S{}.Out(&q)
+	S{}.Cb(func(string) {})
+	strings.ToUpper(q)
+	strings.IndexFunc(q, func(rune) bool { return true })
 	one(q)
 	slicey(nil)
 	vari(q)
@@ -99,6 +138,21 @@ func main() {
 	Box[int]{}.Put(q)
 	fmt.Println(q)
 	os.Getenv(q)
+	mvFrom(q)
+	mvTo(q, q)
+	num(q)
+	callAt(func() {})
+	callWith(func(string) {}, q)
+	callRet(func() string { return q }, q)
+	cell(nil, q)
+	variMove(q)
+	both(q)
+	bothSource(q)
+	U{}.Mv(q)
+	U{}.Via(q)
+	strconv.Quote(q)
+	strconv.Itoa(len(q))
+	strings.Map(func(r rune) rune { return r }, q)
 }
 `,
 		"m.yaml": `model: test/mine
@@ -124,6 +178,81 @@ entries:
     value_from: [{label: http.request, at: arg1, as: parameter}, {label: http.request, at: arg2, as: parameter}]
   - function: example.com/p.missing
     used_as: [{label: sql.statement, at: arg9}]
+    moves: [{from: arg9, to: result}]
+`,
+		"v.yaml": `model: test/moves
+language: go
+entries:
+  - function: example.com/p.mvFrom
+    moves: [{from: arg0, to: result}, {from: arg5, to: result}]
+  - function: example.com/p.mvTo
+    moves: [{from: arg0, to: arg1}, {from: arg0, to: arg5}]
+  - function: example.com/p.num
+    moves: none
+    numeric_moves: [{from: arg0, to: result}, {from: arg5, to: result}]
+  - function: example.com/p.callAt
+    calls: [{function_at: arg0}, {function_at: arg5}]
+  - function: example.com/p.callWith
+    calls: [{function_at: arg0, with: [arg1, arg5]}]
+  - function: example.com/p.callRet
+    calls: [{function_at: arg0, with: [arg1], return_to: "arg5[]"}]
+  - function: example.com/p.cell
+    moves: [{from: "arg0[arg1]", to: result}, {from: "arg0[arg6]", to: result}]
+  - function: example.com/p.variMove
+    moves: [{from: arg7, to: result}]
+  - function: example.com/p.both
+    used_as: [{label: sql.statement, at: arg4}]
+    moves: [{from: arg5, to: result}]
+  - function: example.com/p.bothSource
+    value_from: [{label: http.request, at: arg4, as: parameter}]
+    moves: [{from: arg5, to: result}]
+  # the receiver is not an argN
+  - function: (example.com/p.U).Mv
+    moves: [{from: arg0, to: recv}, {from: arg1, to: recv}]
+  # in a row with a method it is arg0
+  - function: (example.com/p.U).Via
+    calls: [{method: Mv, with: [arg1, arg2]}]
+`,
+		"x.yaml": `model: test/extend
+language: go
+entries:
+  - extend: strconv.Quote
+    add:
+      moves: [{from: arg0, to: result}, {from: arg3, to: result}]
+  - extend: strconv.Itoa
+    add:
+      numeric_moves: [{from: arg4, to: result}]
+  - extend: strings.Map
+    add:
+      calls: [{function_at: arg0, with: [arg1, arg5]}, {function_at: arg6}]
+`,
+		"s.yaml": `model: test/sources
+language: go
+entries:
+  - function: example.com/p.out
+    value_from: [{label: http.request, at: arg0}, {label: http.request, at: arg5}]
+  - function: (example.com/p.S).Out
+    value_from: [{label: http.request, at: arg0}, {label: http.request, at: arg1}]
+  - function: example.com/p.variOut
+    value_from: [{label: http.request, at: arg7}]
+  - function: example.com/p.result
+    value_from: [{label: http.request, at: result}]
+  - function: example.com/p.cbF
+    callbacks:
+      - {function_at: arg0, value_from: [{label: http.request, at: arg0}]}
+      - {function_at: arg5, value_from: [{label: http.request, at: arg0}]}
+  - function: (example.com/p.S).Cb
+    callbacks:
+      - {function_at: arg0, value_from: [{label: http.request, at: arg0}]}
+      - {function_at: arg1, value_from: [{label: http.request, at: arg0}]}
+  - function: example.com/p.variCb
+    callbacks: [{function_at: arg7, value_from: [{label: http.request, at: arg0}]}]
+  - extend: strings.ToUpper
+    add:
+      value_from: [{label: http.request, at: arg3}]
+  - extend: strings.IndexFunc
+    add:
+      callbacks: [{function_at: arg4, value_from: [{label: http.request, at: arg0}]}]
 `,
 		"r.yaml": `rules:
   - rule: mine
@@ -133,7 +262,7 @@ entries:
         used_as: [{function: example.com/p.T.nothing, at: arg0}, {function: os.Getenv, at: arg0}, {function: os.Getenv, at: arg4}, {function: example.com/p.dyn, at: arg2}, {function: os.Open, at: arg3}]
 `,
 	})
-	got, stderr := atRules(t, dir, "-rules", "m.yaml", "-rules", "r.yaml", "./...")
+	got, stderr := atRules(t, dir, "-rules", "m.yaml", "-rules", "v.yaml", "-rules", "x.yaml", "-rules", "s.yaml", "-rules", "r.yaml", "./...")
 	checkAtRules(t, got, stderr, []string{
 		"m.yaml sink example.com/p.one arg3,arg5,named.a",
 		"m.yaml sink example.com/p.slicey arg1",
@@ -149,6 +278,29 @@ entries:
 		"r.yaml sink example.com/p.dyn arg2",
 		// a function that a bundled file has a row of: the rule's place is told under the rule file
 		"r.yaml sink os.Getenv arg4",
+		"v.yaml propagator example.com/p.mvFrom arg5",
+		"v.yaml propagator example.com/p.mvTo arg5",
+		"v.yaml propagator example.com/p.num arg5",
+		"v.yaml propagator example.com/p.callAt arg5",
+		"v.yaml propagator example.com/p.callWith arg5",
+		"v.yaml propagator example.com/p.callRet arg5",
+		"v.yaml propagator example.com/p.cell arg6",
+		// the places of the moves are told beside those of the other role of the function
+		"v.yaml sink example.com/p.both arg4",
+		"v.yaml propagator example.com/p.both arg5",
+		"v.yaml source example.com/p.bothSource arg4",
+		"v.yaml propagator example.com/p.bothSource arg5",
+		"v.yaml propagator (example.com/p.U).Mv arg1",
+		"v.yaml propagator (example.com/p.U).Via arg2",
+		"x.yaml propagator strconv.Quote arg3",
+		"x.yaml propagator strconv.Itoa arg4",
+		"x.yaml propagator strings.Map arg5,arg6",
+		"s.yaml source example.com/p.out arg5",
+		"s.yaml source (example.com/p.S).Out arg1",
+		"s.yaml source example.com/p.cbF arg5",
+		"s.yaml source (example.com/p.S).Cb arg1",
+		"s.yaml source strings.ToUpper arg3",
+		"s.yaml source strings.IndexFunc arg4",
 	})
 }
 
@@ -179,6 +331,10 @@ abstract class A {
 class B implements A {
   void o(String a, {String cmd = ''}) {}
 }
+String mv(String a, {String cmd = ''}) => a;
+void cb(void Function(String) f, String a) {}
+void on(String a, {void Function(String)? done}) {}
+void out(List<String> a) {}
 void viaA(A x, String q) {
   x.o(q);
 }
@@ -188,6 +344,10 @@ void main(List<String> args) {
   one(q);
   named(q);
   opt(q);
+  mv(q);
+  cb((s) {}, q);
+  on(q, done: (s) {});
+  out([q]);
   C(q).m(q);
   dynamic x = D();
   x.d(q);
@@ -213,6 +373,19 @@ entries:
     used_as: [{label: sql.statement, at: named.cmd}, {label: sql.statement, at: named.nope}]
   - function: package:p/p.dart#uncalled
     value_from: [{label: http.request, at: arg0, as: parameter}, {label: http.request, at: arg2, as: parameter}]
+  # a named parameter is counted after the others (moves cannot name it)
+  - function: package:p/p.dart#mv
+    moves: [{from: arg1, to: result}, {from: arg5, to: result}, {from: arg0, to: arg6}]
+    numeric_moves: [{from: arg7, to: result}]
+  - function: package:p/p.dart#cb
+    calls: [{function_at: arg0, with: [arg1, arg3]}, {function_at: arg4}]
+  # a callback in a named parameter is at the number after the others
+  - function: package:p/p.dart#on
+    callbacks:
+      - {function_at: arg1, value_from: [{label: http.request, at: arg0}]}
+      - {function_at: arg2, value_from: [{label: http.request, at: arg0}]}
+  - function: package:p/p.dart#out
+    value_from: [{label: http.request, at: arg0}, {label: http.request, at: arg1}]
 `,
 		"r.yaml": `rules:
   - rule: mine
@@ -236,6 +409,10 @@ entries:
 		// the sink of a function that a model file has a row of is one, with the places of the rule: both files list it
 		"m.yaml sink package:p/p.dart#uncalled named.nope",
 		"r.yaml sink package:p/p.dart#uncalled named.nope",
+		"m.yaml propagator package:p/p.dart#mv arg5,arg6,arg7",
+		"m.yaml propagator package:p/p.dart#cb arg3,arg4",
+		"m.yaml source package:p/p.dart#on arg2",
+		"m.yaml source package:p/p.dart#out arg1",
 	})
 }
 
@@ -249,14 +426,29 @@ func TestUnmatchedArgumentsRust(t *testing.T) {
 impl S { fn m(&self, _a: &str) {} }
 fn one(_a: &str) {}
 fn uncalled(_a: &str) {}
+fn mv(a: String) -> String { a }
+fn cb(f: fn(&str), a: &str) { f(a) }
+fn noop(_a: &str) {}
+impl S { fn p(&self, a: String) -> String { a } }
 trait Tr { fn t(&self, _a: &str); }
 impl Tr for S { fn t(&self, _a: &str) {} }
 fn through(x: &dyn Tr) { x.t("a") }
+impl S { fn o(&self, _a: &mut String) {} fn c(&self, f: fn(&str)) { f("a") } }
+fn out(_a: &mut String) {}
+fn with(f: fn(&str)) { f("a") }
 fn main() {
     through(&S);
     let q: String = std::env::args().nth(1).unwrap();
     one(&q);
     S.m(&q);
+    let _ = mv(q.clone());
+    let _ = S.p(q.clone());
+    cb(noop, &q);
+    let mut b = String::new();
+    out(&mut b);
+    with(noop);
+    S.o(&mut b);
+    S.c(noop);
 }
 `,
 		"m.yaml": `model: test/mine
@@ -270,6 +462,26 @@ entries:
     used_as: [{label: sql.statement, at: arg1}, {label: sql.statement, at: arg2}]
   - function: p::uncalled
     value_from: [{label: http.request, at: arg0, as: parameter}, {label: http.request, at: arg1, as: parameter}]
+  - function: p::mv
+    moves: [{from: arg0, to: result}, {from: arg3, to: result}]
+    numeric_moves: [{from: arg4, to: result}]
+  # self is arg0
+  - function: p::S::p
+    moves: [{from: arg0, to: result}, {from: arg1, to: result}, {from: arg2, to: result}]
+  - function: p::cb
+    calls: [{function_at: arg0, with: [arg1, arg5]}, {function_at: arg6}]
+  - function: p::out
+    value_from: [{label: http.request, at: arg0}, {label: http.request, at: arg1}]
+  - function: p::S::o
+    value_from: [{label: http.request, at: arg1}, {label: http.request, at: arg2}]
+  - function: p::with
+    callbacks:
+      - {function_at: arg0, value_from: [{label: http.request, at: arg0}]}
+      - {function_at: arg1, value_from: [{label: http.request, at: arg0}]}
+  - function: p::S::c
+    callbacks:
+      - {function_at: arg1, value_from: [{label: http.request, at: arg0}]}
+      - {function_at: arg2, value_from: [{label: http.request, at: arg0}]}
 `,
 		// the set of an extend does not say that it is of Rust: self is arg0 all the same
 		"x.yaml": `model: test/extend
@@ -299,6 +511,13 @@ entries:
 		"m.yaml sink p::Tr::t arg2",
 		"m.yaml source p::uncalled arg1",
 		"r.yaml sink std::env::args arg0",
+		"m.yaml propagator p::mv arg3,arg4",
+		"m.yaml propagator p::S::p arg2",
+		"m.yaml propagator p::cb arg5,arg6",
+		"m.yaml source p::out arg1",
+		"m.yaml source p::S::o arg2",
+		"m.yaml source p::with arg1",
+		"m.yaml source p::S::c arg2",
 	})
 }
 
