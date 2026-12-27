@@ -70,7 +70,7 @@ propagators:
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			args := append(append([]string{"analyze"}, heavyLimits("-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))...), tc.extra...)
+			args := append(append([]string{"analyze"}, heavyLimits("-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"))...), tc.extra...)
 			cmd := exec.Command(binary, args...)
 			cmd.Stdin = noInput()
 			out, err := cmd.Output()

@@ -145,9 +145,10 @@ func goComboLang(direction string) Lang {
 // without a body for the combos (truth/dart/_bodiless_ctors.json is of fixtures/dart); Bodiless reads the probes instead (probedPlaces).
 func dartComboLang(ws string) Lang {
 	return Lang{
-		Name:  "dart",
-		Title: "Dart",
-		Rules: func(_, _ string) (string, error) { return dartRules, nil },
+		Name:     "dart",
+		Title:    "Dart",
+		Rules:    func(_, _ string) (string, error) { return dartRules, nil },
+		RuleFile: dartRuleFile,
 		Args: func(bench, fixture string) []string {
 			args := []string{"-lang", "dart", "-allow-deps-under", filepath.Join(bench, "harness"), "-C", filepath.Join(ws, fixture)}
 			if dartExtractor != "" {

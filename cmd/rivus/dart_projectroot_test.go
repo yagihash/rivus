@@ -47,7 +47,7 @@ func TestDartFindingsDoNotDependOnTheDirectoryOfTheProject(t *testing.T) {
 		if err := os.WriteFile(irFile, stream, fs.FileMode(0o644)); err != nil {
 			t.Fatal(err)
 		}
-		c := exec.Command(binary, "analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
+		c := exec.Command(binary, "analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"))
 		c.Dir = dir
 		out, err := c.Output()
 		if err = notFailedIf(err, false); err != nil {

@@ -1,0 +1,25 @@
+rules:
+  - rule: test
+    pairs:
+      - pair: input
+        value_from:
+          - {label: '*'}
+        used_as:
+          - {label: migrated/sink.test}
+  - add:
+      pairs:
+        - pair: migrated_file_content/testdata/dart-curated/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - function: package:curated/pub_tar.dart#ensureDir
+              at: arg0
+            - function: package:curated/pub_tar.dart#deleteIfLink
+              at: arg0
+            - function: package:curated/pub_tar.dart#createFileFromStream
+              at: arg1
+            - function: package:curated/pub_tar.dart#chmod
+              at: arg1
+            - function: package:curated/pub_tar.dart#createSymlink
+              at: arg1
+    extend: path_traversal

@@ -140,8 +140,10 @@ type annotOpts struct {
 func checkAnnotated(t *testing.T, dir string, o annotOpts) curatedCounts {
 	t.Helper()
 	args := append([]string{"analyze"}, heavyLimits("-sites", "-rules", "rules.yaml")...)
+	args = append(args, pairFlags(dir, "rules.yaml")...)
 	for _, r := range o.extraRules {
 		args = append(args, "-rules", r)
+		args = append(args, pairFlags("", r)...)
 	}
 	for _, d := range o.depDirs {
 		args = append(args, "-dep-dir", d)
@@ -178,8 +180,10 @@ func checkCuratedIROpts(t *testing.T, dir string, stream []byte, ext string, o a
 		t.Fatal(err)
 	}
 	args := append(append([]string{"analyze"}, heavyLimits("-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))...), o.extraArgs...)
+	args = append(args, pairFlags("", filepath.Join(dir, "rules.yaml"))...)
 	for _, r := range o.extraRules {
 		args = append(args, "-rules", r)
+		args = append(args, pairFlags("", r)...)
 	}
 	cmd := exec.Command(binary, args...)
 	cmd.Stdin = noInput()

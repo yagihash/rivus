@@ -1,10 +1,14 @@
 # Rules of the configreads fixture: the source and the sink are plain functions of src/lib.rs.
-ruleset: rivus/rust-configreads@1
-
-sources:
-  - symbol: configreads::source
-    labels: [user_input]
-
-sinks:
-  - symbol: configreads::sink
-    category: test
+model: migrated/testdata/rust/cases/configreads/rules
+language: rust
+entries:
+  - function: configreads::source
+    value_from:
+      - {at: result, label: http.request}
+  - function: configreads::sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

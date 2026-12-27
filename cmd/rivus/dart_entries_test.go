@@ -50,7 +50,7 @@ func TestDartFrameworkCallbacks(t *testing.T) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(binary, "analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
+	cmd := exec.Command(binary, "analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"))
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {

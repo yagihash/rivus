@@ -22,7 +22,7 @@ func TestDartExportedNamesMeetTheDeclarations(t *testing.T) {
 		{"rules-public.yaml", map[string]bool{"fromMethod": true, "fromParam": true}, 0},
 		{"rules-hidden.yaml", map[string]bool{}, 2},
 	} {
-		rep := fx.analyze(t, nil, "-rules", filepath.Join(fx.dir, c.rules))
+		rep := fx.analyze(t, nil, "-rules", filepath.Join(fx.dir, c.rules), "-rules", rulesOf(filepath.Join(fx.dir, c.rules)))
 		got := sinkFuncs(rep)
 		if len(got) != len(c.want) {
 			t.Errorf("%s: findings in %v, want %v", c.rules, got, c.want)

@@ -1,15 +1,22 @@
-ruleset: rivus/scalecmp-go@1
-
-sources:
-  - symbol: scalebench.source
-    labels: [bench]
-  - symbol: scalebench.sourceString
-    labels: [bench]
-
-sinks:
-  - symbol: scalebench.sink
-    args: [1]
-    category: bench
-  - symbol: scalebench.sinkString
-    args: [1]
-    category: bench
+model: migrated/testdata/scale-heavy/go/bigdep/rules
+language: go
+entries:
+  - function: scalebench.source
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: scalebench.sourceString
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: scalebench.sink
+    used_as:
+      - {at: arg1, label: migrated/sink.bench}
+  - function: scalebench.sinkString
+    used_as:
+      - {at: arg1, label: migrated/sink.bench}
+labels:
+  value_from:
+    - means: a value of bench
+      name: migrated/source.bench
+  used_as:
+    - means: a sink of bench
+      name: migrated/sink.bench

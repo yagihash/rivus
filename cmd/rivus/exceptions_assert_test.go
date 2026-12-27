@@ -15,7 +15,7 @@ import (
 // source (testdata/ir/dart_assert_catch.jsonl), so that this runs without the Dart SDK.
 func TestAssertMessageFlowHasNoPathCut(t *testing.T) {
 	t.Parallel()
-	out, err := exec.Command(binary, "analyze", "-ir", "../../testdata/ir/dart_assert_catch.jsonl", "-rules", "../../testdata/ir/dart_assert_catch_rules.yaml", "-numeric-taint").Output()
+	out, err := exec.Command(binary, "analyze", "-ir", "../../testdata/ir/dart_assert_catch.jsonl", "-rules", "../../testdata/ir/dart_assert_catch_rules.yaml", "-rules", "../../testdata/ir/dart_assert_catch_rules.rules.yaml", "-numeric-taint").Output()
 	if err != nil {
 		t.Fatalf("analyze: %v", err)
 	}

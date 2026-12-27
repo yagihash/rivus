@@ -1,13 +1,12 @@
-ruleset: rivus/stdargs@1
-
-sources:
-  - symbol: example.com/stdargs.SourceString
-    labels: [user_input]
-
-sinks:
-  - symbol: example.com/stdargs.SinkInt
-    args: [0]
-    category: command_injection
-  - symbol: example.com/stdargs.SinkString
-    args: [0]
-    category: command_injection
+model: migrated/testdata/go-std-args/rules
+language: go
+entries:
+  - function: example.com/stdargs.SourceString
+    value_from:
+      - {at: result, label: http.request}
+  - function: example.com/stdargs.SinkInt
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: example.com/stdargs.SinkString
+    used_as:
+      - {at: arg0, label: process.arguments}

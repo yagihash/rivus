@@ -237,11 +237,13 @@ func progProgram(l Lang, rivus, bench, name, tmp string, calls bool) (rows []Pro
 		return nil, nil, 0, 0, err
 	}
 	rulesFile := filepath.Join(tmp, l.Name+"-prog-"+name+".rules.yaml")
-	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
+	ruleFlags, err := writeRules(l, rulesFile, rules)
+	if err != nil {
 		return nil, nil, 0, 0, err
 	}
 	// -pass-stats: a finding says which of its hops lost the shape of a record (flat_causes); the findings are the same
-	args := append(append([]string{}, flowFlags()...), "-pass-stats", "-detail", "summary", "-rules", rulesFile)
+	args := append(append([]string{}, flowFlags()...), "-pass-stats", "-detail", "summary")
+	args = append(args, ruleFlags...)
 	graph := filepath.Join(tmp, l.Name+"-prog-"+name+".graph.db")
 	if calls {
 		args = append(args, "-db", graph)

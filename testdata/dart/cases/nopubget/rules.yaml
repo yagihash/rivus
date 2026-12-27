@@ -1,8 +1,13 @@
-ruleset: rivus/testdata-nopubget@1
-sources:
-  - symbol: package:nopubget/main.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:nopubget/main.dart#sink
-    args: [0]
-    category: cmd
+model: migrated/testdata/dart/cases/nopubget/rules
+language: dart
+entries:
+  - function: package:nopubget/main.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:nopubget/main.dart#sink
+    used_as:
+      - {at: arg0, label: migrated/sink.cmd}
+labels:
+  used_as:
+    - means: a sink of cmd
+      name: migrated/sink.cmd

@@ -106,7 +106,7 @@ func TestRustGuardedBy(t *testing.T) {
 	irFile := filepath.Join(dir, "p.jsonl")
 	write(t, irFile, string(stream))
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
+	rivusJSON(t, &rep, "analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"))
 	want := guardedByWant(t, filepath.Join(dir, "src", "main.rs"), `(?m)^fn (\w+_g|plain|after|no_return|other_value)\(`, "_g")
 	checkGuardedBy(t, rep, want)
 }

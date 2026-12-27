@@ -35,12 +35,14 @@ func driftBundle(lang Lang, rivus, bench, root string, patterns []string, tmp, n
 			return nil, fmt.Errorf("%s: %w", f, err)
 		}
 		rulesFile := filepath.Join(dir, f+".rules.yaml")
-		if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
+		ruleFlags, err := writeRules(lang, rulesFile, rules)
+		if err != nil {
 			return nil, err
 		}
 		a := &graphcheck.Analyzed{DB: filepath.Join(dir, f+".db"), Traced: filepath.Join(dir, f+".traced.tsv")}
 		pre[f] = a
-		args := append(append([]string{}, rivusFlags...), "-rules", rulesFile, "-db", a.DB)
+		args := append(append([]string{}, rivusFlags...), ruleFlags...)
+		args = append(args, "-db", a.DB)
 		spec.Jobs = append(spec.Jobs, batchJob{Args: append(args, lang.Args(bench, f)...), Output: filepath.Join(dir, f+".json"), TracedCalls: a.Traced})
 	}
 	results, err := execBatch(rivus, spec, tmp, name)

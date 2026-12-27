@@ -1,15 +1,22 @@
-ruleset: rivus/scalecmp-dart@1
-
-sources:
-  - symbol: "package:scalegen/bench.dart#source"
-    labels: [bench]
-  - symbol: "package:scalegen/bench.dart#sourceString"
-    labels: [bench]
-
-sinks:
-  - symbol: "package:scalegen/bench.dart#sink"
-    args: [1]
-    category: bench
-  - symbol: "package:scalegen/bench.dart#sinkString"
-    args: [1]
-    category: bench
+model: migrated/testdata/scale-heavy/dart/hooks/rules
+language: dart
+entries:
+  - function: package:scalegen/bench.dart#source
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: package:scalegen/bench.dart#sourceString
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: package:scalegen/bench.dart#sink
+    used_as:
+      - {at: arg1, label: migrated/sink.bench}
+  - function: package:scalegen/bench.dart#sinkString
+    used_as:
+      - {at: arg1, label: migrated/sink.bench}
+labels:
+  value_from:
+    - means: a value of bench
+      name: migrated/source.bench
+  used_as:
+    - means: a sink of bench
+      name: migrated/sink.bench

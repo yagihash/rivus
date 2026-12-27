@@ -22,7 +22,7 @@ import (
 func TestUnreadPackagesAreTold(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	cmd := exec.Command(binary, "analyze", "-C", "cases/illtyped", "-rules", "cases/illtyped/rules.yaml", "./...")
+	cmd := exec.Command(binary, "analyze", "-C", "cases/illtyped", "-rules", "cases/illtyped/rules.yaml", "-rules", "cases/illtyped/rules.rules.yaml", "./...")
 	cmd.Dir = testutil.Testdata()
 	cmd.Stdin = noInput()
 	out, err := cmd.Output()

@@ -81,7 +81,7 @@ func TestDartExtraCauses(t *testing.T) {
 			}
 			tmp := t.TempDir()
 			db := filepath.Join(tmp, "g.db")
-			runIn(t, binary, f.dir, nil, "analyze", "-ir", f.ir, "-rules", filepath.Join(f.dir, "rules.yaml"), "-no-project-rules", "-no-builtin-sources-sinks", "-numeric-taint", "-detail", "summary", "-db", db)
+			runIn(t, binary, f.dir, nil, "analyze", "-ir", f.ir, "-rules", filepath.Join(f.dir, "rules.yaml"), "-rules", filepath.Join(f.dir, "rules.rules.yaml"), "-no-project-rules", "-no-builtin-sources-sinks", "-numeric-taint", "-detail", "summary", "-db", db)
 			out := runIn(t, binary, tmp, nil, "graph", "calls", "-db", db)
 			for _, want := range c.calls {
 				ln, ok := lines[want.marker]

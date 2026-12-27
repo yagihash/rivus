@@ -106,7 +106,7 @@ func TestScaleHeavyGo(t *testing.T) {
 			if shape == "bigdep" { // the library of the shape is a second module
 				deps = []string{"-dep-dir", "biglib"}
 			}
-			args := append(append([]string{"analyze", "-workers", "1", "-lang", "go", "-rules", "rules.yaml"}, deps...), "./...")
+			args := append(append([]string{"analyze", "-workers", "1", "-lang", "go", "-rules", "rules.yaml", "-rules", "rules.rules.yaml"}, deps...), "./...")
 			cmd := exec.Command(binary, args...)
 			cmd.Dir = dir
 			out, err := cmd.Output()
@@ -176,7 +176,7 @@ func TestScaleHeavyDart(t *testing.T) {
 		t.Run(shape, func(t *testing.T) {
 			t.Parallel()
 			dir := scaleHeavyDartPackage(t, shape)
-			cmd := exec.Command(binary, "analyze", "-workers", "1", "-no-deps", "-lang", "dart", "-rules", "rules.yaml", "./...")
+			cmd := exec.Command(binary, "analyze", "-workers", "1", "-no-deps", "-lang", "dart", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")
 			cmd.Dir = dir
 			cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+extractor)
 			out, err := cmd.Output()

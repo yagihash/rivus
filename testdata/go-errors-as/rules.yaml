@@ -1,10 +1,9 @@
-ruleset: rivus/errs@1
-
-sources:
-  - symbol: example.com/errs.Source
-    labels: [user_input]
-
-sinks:
-  - symbol: example.com/errs.Run
-    args: [0]
-    category: command_injection
+model: migrated/testdata/go-errors-as/rules
+language: go
+entries:
+  - function: example.com/errs.Source
+    value_from:
+      - {at: result, label: http.request}
+  - function: example.com/errs.Run
+    used_as:
+      - {at: arg0, label: process.arguments}
