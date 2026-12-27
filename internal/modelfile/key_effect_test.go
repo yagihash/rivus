@@ -135,27 +135,26 @@ var keyTable = []keyRow{
 
 	// entries: who says so, and why
 	{"function", "rationale", kf + "moves: none\n  §", "", "rationale: why", takes, ""},
-	{"function", "decision", kf + "moves: none\n  §", "", "decision: d1", refused, CodeNoCurrentForm},
+	{"function", "decision", kf + "moves: none\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"type", "rationale", ke + "- type: a.T\n  value_from: [{label: http.request, as: parameter}]\n  §", "", "rationale: why", takes, ""},
-	{"type", "decision", ke + "- type: a.T\n  value_from: [{label: http.request, as: parameter}]\n  §", "", "decision: d1", refused, CodeNoCurrentForm},
+	{"type", "decision", ke + "- type: a.T\n  value_from: [{label: http.request, as: parameter}]\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"field", "rationale", ke + "- field: a.T.F\n  value_from: [{label: http.request}]\n  §", "", "rationale: why", takes, ""},
-	{"field", "decision", ke + "- field: a.T.F\n  value_from: [{label: http.request}]\n  §", "", "decision: d1", refused, CodeNoCurrentForm},
+	{"field", "decision", ke + "- field: a.T.F\n  value_from: [{label: http.request}]\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"marker", "rationale", ke + "- marker: " + kmem + "\n  value_from: [{label: http.request, as: parameter}]\n  §", "", "rationale: why", takes, ""},
-	{"marker", "decision", ke + "- marker: " + kmem + "\n  value_from: [{label: http.request, as: parameter}]\n  §", "", "decision: d1", refused, CodeNoCurrentForm},
+	{"marker", "decision", ke + "- marker: " + kmem + "\n  value_from: [{label: http.request, as: parameter}]\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"extend", "rationale", ke + "- extend: a.B\n  add: {moves: [{from: arg1, to: result}]}\n  §", "", "rationale: why", silent, ""},
-	{"extend", "decision", ke + "- extend: a.B\n  add: {moves: [{from: arg1, to: result}]}\n  §", "", "decision: d1", refused, CodeNoCurrentForm},
-	// A row that makes no rule is never asked for its provenance.
-	{"extend", "decision", ke + "- extend: a.B\n  add: {moves: [{from: arg0, to: result}]}\n  §", "", "decision: d1", silent, ""},
+	{"extend", "decision", ke + "- extend: a.B\n  add: {moves: [{from: arg1, to: result}]}\n  §", "", "decision: d1", refused, CodeBundledOnly},
+	{"extend", "decision", ke + "- extend: a.B\n  add: {moves: [{from: arg0, to: result}]}\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"cancel", "rationale", ke + "- cancel: a.B\n  §", "", "rationale: why", silent, ""},
-	{"cancel", "decision", ke + "- cancel: a.B\n  §", "", "decision: d1", silent, ""},
+	{"cancel", "decision", ke + "- cancel: a.B\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"function", "origin", kf + "moves: none\n  §", "", "origin: human", refused, CodeUnknownField},
 	{"function", "decided_at", kf + "moves: none\n  §", "", "decided_at: x", refused, CodeUnknownField},
 	{"function", "model_version", kf + "moves: none\n  §", "", "model_version: x", refused, CodeUnknownField},
 	{"function", "function_pattern", ke + "- {§: a.*, moves: none}\n", "function", "function_pattern", refused, CodePositionUnimplemented},
 
 	// a function row
-	// Only its syntax is checked: lowering leaves it out, so a row for another type is applied all the same.
-	{"function", "signature", kmv + "§", "", "signature: func(int) int", silent, ""},
+	{"function", "signature", kmv + "§", "", "signature: func(int) int", refused, CodeBundledOnly},
+	{"extend", "signature", ke + "- extend: a.B\n  add: {moves: [{from: arg1, to: result}]}\n  §", "", "signature: func(int) int", refused, CodeUnknownField},
 	{"function", "match", ke + "- function: (a.I).M\n  moves: none\n  §", "", "match: implementations", takes, ""},
 	{"function", "value_from", kf + "moves: none\n  §", "", "value_from: [{label: http.request, at: result}]", takes, ""},
 	{"function", "moves", kf + "value_from: [{label: http.request, at: result}]\n  §", "", "moves: none", takes, ""},
@@ -308,8 +307,8 @@ var keyTable = []keyRow{
 	{"rule", "rationale", kr + kpair + "  §", "", "rationale: why", takes, ""},
 	// Of a use that a rule names by the function, the provenance of the rule is read; of one by a label, it is not.
 	{"rule", "rationale", kr + "- rule: mine\n  pairs:\n  - {pair: p, " + kfrom + ", used_as: [{label: file.path}]}\n  §", "", "rationale: why", silent, ""},
-	{"rule", "decision", kr + kpair + "  §", "", "decision: d1", refused, CodeNoCurrentForm},
-	{"rule", "decision", kr + "- rule: mine\n  pairs:\n  - {pair: p, " + kfrom + ", used_as: [{label: file.path}]}\n  §", "", "decision: d1", silent, ""},
+	{"rule", "decision", kr + kpair + "  §", "", "decision: d1", refused, CodeBundledOnly},
+	{"rule", "decision", kr + "- rule: mine\n  pairs:\n  - {pair: p, " + kfrom + ", used_as: [{label: file.path}]}\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"rule.pairs", "pair", kr + "- rule: mine\n  pairs:\n  - {pair: §, " + kfrom + ", " + kuse + "}\n- extend: mine\n  add: {to_pair: {p: {used_as: [{function: a.G, at: arg0}]}}}\n", "p", "q", refused, CodeUnknownPair},
 	{"rule.pairs", "value_from", kr + "- rule: mine\n  pairs:\n  - {pair: p, value_from: §, " + kuse + "}\n", "[{label: \"*\"}]", "[{label: file.content}]", takes, ""},
 	{"rule.pairs", "used_as", kr + "- rule: mine\n  pairs:\n  - {pair: p, " + kfrom + ", used_as: [§]}\n", "{function: a.F, at: arg0}", "{function: a.G, at: arg0}", takes, ""},
@@ -323,7 +322,7 @@ var keyTable = []keyRow{
 	// What an extend repeats is listed by the layering, and no command prints the list.
 	{"extend", "add", kr + "- extend: sql\n  add: {to_pair: {input: {used_as: [{function: a.F, at: arg0}§]}}}\n", "", ", {label: sql.statement}", silent, ""},
 	{"extend", "rationale", kr + "- extend: sql\n  add: {to_pair: {input: {used_as: [{function: a.F, at: arg0}]}}}\n  §", "", "rationale: why", takes, ""},
-	{"extend", "decision", kr + "- extend: sql\n  add: {to_pair: {input: {used_as: [{function: a.F, at: arg0}]}}}\n  §", "", "decision: d1", refused, CodeNoCurrentForm},
+	{"extend", "decision", kr + "- extend: sql\n  add: {to_pair: {input: {used_as: [{function: a.F, at: arg0}]}}}\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"extend.add", "pairs", kr + "- extend: sql\n  add: {§}\n", "not_reported_when_checked: [html.escaped]", "pairs: [{pair: q, " + kfrom + ", " + kuse + "}]", takes, ""},
 	{"extend.add", "to_pair", kr + "- extend: sql\n  add: {§}\n", "not_reported_when_checked: [html.escaped]", "to_pair: {input: {" + kuse + "}}", takes, ""},
 	{"extend.add", "not_reported_when_checked", kr + "- extend: sql\n  add: {§}\n", "not_reported_when_checked: [html.escaped]", "not_reported_when_checked: [url.percent_encoded]", takes, ""},
@@ -343,7 +342,7 @@ var keyTable = []keyRow{
 	{"extend.add.to_pair.*", "used_as", kr + "- extend: sql\n  add: {to_pair: {input: {value_from: [{label: file.content}]§}}}\n", "", ", " + kuse, takes, ""},
 	{"cancel", "cancel", kr + kpair + "§", "", "- cancel: sql\n", takes, ""},
 	{"cancel", "rationale", kr + "- cancel: sql\n  §", "", "rationale: why", silent, ""},
-	{"cancel", "decision", kr + "- cancel: sql\n  §", "", "decision: d1", silent, ""},
+	{"cancel", "decision", kr + "- cancel: sql\n  §", "", "decision: d1", refused, CodeBundledOnly},
 }
 
 // keyRun is what a run makes of a user's file.

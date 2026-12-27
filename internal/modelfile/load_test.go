@@ -73,7 +73,7 @@ func TestSignatures(t *testing.T) {
 		"string":          false,
 		"func(string":     false,
 	} {
-		got := loadText(t, userModel("entries:\n- function: a.F\n  signature: \""+s+"\"\n  moves: none\n"))
+		got := loadText(t, bundledModel("entries:\n- function: a.F\n  signature: \""+s+"\"\n  moves: none\n"))
 		if ok != (got == "") {
 			t.Errorf("%q: got %q", s, got)
 		}

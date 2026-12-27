@@ -54,7 +54,7 @@ var codeCases = map[Code]codeCase{
 	CodePrefixMatchesNothing:  userRules("- rule: x\n  pairs: [{pair: p, value_from: [{label: \"htm.*\"}], used_as: [{label: sql.statement}]}]\n"),
 	CodePosition:              userModel("entries:\n- function: a.F\n  moves: [{from: argument0, to: result0}]\n"),
 	CodePositionUnimplemented: userModel("entries:\n- function: a.F\n  moves: [{from: arg0, to: throw}]\n"),
-	CodeSignatureSyntax:       userModel("entries:\n- function: a.F\n  signature: \"func(\"\n  moves: none\n"),
+	CodeSignatureSyntax:       bundledModel("entries:\n- function: a.F\n  signature: \"func(\"\n  moves: none\n"),
 	CodeUnknownCondition:      userModel("entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0, only_when: [{fact: moon_is_full}]}]\n"),
 	CodeConditionField:        userModel("entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: []}]}]\n"),
 	CodeEmptyList:             userModel("entries:\n- function: a.F\n  used_as: []\n"),

@@ -17,7 +17,7 @@ Each code has one row here and one case in `TestErrorCodes`.
 | E-position | a position that the grammar does not have |
 | E-position-unimplemented | a position that is in the grammar and is not implemented |
 | E-not-yet-usable | a key that is kept for a later version of rivus: `already_checked` in an item of `value_from` |
-| E-signature-syntax | a `signature` that does not read as a type |
+| E-signature-syntax | a `signature` of a bundled file that does not read as a type |
 | E-unknown-condition | a `fact:` that is not known |
 | E-condition-field | a field of a condition that is missing or too many, or empty `values` |
 | E-empty-list | a list that has to have something, such as `used_as: []` or a pair without `value_from` |

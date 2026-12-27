@@ -77,7 +77,7 @@ var pairSamples = []pairSample{
 	callSample("calls.return_to", "{function_at: arg1, with: [arg0], return_to: result0}"),
 	callSample("calls.mode", "{function_at: arg1, mode: go}"),
 	callSample("calls.checked_by", "{function_at: arg1, checked_by: cell}"),
-	{name: "signature", needs: carried, keys: "signature: func(string) string"},
+	{name: "signature", needs: carried, keys: "signature: func(string) string", refused: true},
 	{name: "rationale", needs: carried, keys: "rationale: why"},
 	{name: "decision", needs: carried, keys: "decision: d1", refused: true},
 }
@@ -91,7 +91,6 @@ var pairRules = []struct{ name, use string }{
 // sameAsOne lists where leaving a sample out of a pair changes nothing and that is right, or is a known bug. An empty
 // rules or with stands for every one.
 var sameAsOne = []struct{ rules, without, with, why string }{
-	{"", "signature", "", "RuleSet leaves signature out, as its comment says"},
 	{"by function", "used_as", "", "the rule names the function at arg0 and makes the sink without the row's use"},
 }
 
