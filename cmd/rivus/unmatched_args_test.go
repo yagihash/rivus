@@ -138,7 +138,8 @@ entries:
 
 func TestUnmatchedArgumentsDart(t *testing.T) {
 	t.Parallel()
-	if os.Getenv("RIVUS_DART") == "" {
+	dart := os.Getenv("RIVUS_DART")
+	if dart == "" {
 		skipOrFail(t, "RIVUS_DART")
 	}
 	dir := t.TempDir()
@@ -193,7 +194,7 @@ entries:
         used_as: [{function: "package:p/p.dart#uncalled", at: named.cmd}, {function: "package:p/p.dart#uncalled", at: named.nope}]
 `,
 	})
-	got, stderr := atRules(t, dir, "-rules", "m.yaml", "-rules", "r.yaml", ".")
+	got, stderr := atRules(t, dir, "-ir", dartPackage(t, dart, dir).ir, "-rules", "m.yaml", "-rules", "r.yaml")
 	checkAtRules(t, got, stderr, []string{
 		"m.yaml sink package:p/p.dart#one arg5,named.a",
 		"m.yaml sink package:p/p.dart#named named.cmdd",
