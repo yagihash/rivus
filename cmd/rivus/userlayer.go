@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/frontend/goir"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
@@ -180,6 +181,28 @@ func (l layerer) compose(files []userFile, all []*packs.Pack, inUse []string) (c
 		return composed{}, withPaths(err, back)
 	}
 	return composed{y, used, number, back}, nil
+}
+
+// stdTable is what the functions of the standard library call of what they are given, as the user's files make it. The
+// Go extractor reads the shipped rows whatever the flags leave out, so the layering it takes the changes from has all of
+// them in: with -no-builtin-rules too, a `cancel` or a row of the user's changes the edges.
+func stdTable(files []userFile, inUse []string) (*goir.StdTable, error) {
+	all, err := loadShippedPacks()
+	if err != nil {
+		return nil, err
+	}
+	c, err := layerer{}.compose(files, all, inUse)
+	if err != nil {
+		return nil, err
+	}
+	lang := string(ir.LangGo)
+	return goir.LayeredStdTable(func(symbol string) goir.StdRow {
+		out := goir.StdRow{Cancelled: c.y.Cancelled(lang, symbol)}
+		if row := c.y.FunctionRow(lang, symbol); row != nil {
+			out.Calls = row.CallRows()
+		}
+		return out
+	}), nil
 }
 
 // stubForms says how a stub for a function is written (report.Coverage), from the rows of the files of a run with the

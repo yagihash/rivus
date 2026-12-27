@@ -98,6 +98,9 @@ type common struct {
 	bundles *ruleBundles
 	// userFiles are the rule files of -rules and of the project, as buildRules read them.
 	userFiles []userFile
+	// stdCalls is what the Go extractor takes the standard library to call, where the user's files change it (nil: the
+	// shipped table; buildRules sets it).
+	stdCalls *goir.StdTable
 	// declIgnored is how many declarations readDeclared left out (buildFrom sets it).
 	declIgnored int
 	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
@@ -343,6 +346,12 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 	layered, err := l.layerUser(users, named)
 	if err != nil {
 		return nil, err
+	}
+	c.stdCalls = nil
+	if layered != nil {
+		if c.stdCalls, err = stdTable(users, named); err != nil {
+			return nil, err
+		}
 	}
 	var packSets []*model.RuleSet
 	if withPacks {
@@ -631,8 +640,8 @@ func (l *loaded) packages(src ir.Source) []string {
 // extract makes the IR. The analysis needs every function with a body, the
 // dependencies included, and the call graph; the listing of sites needs the
 // functions of the loaded packages only.
-func (l *loaded) extract(withGraph, spill bool) error {
-	opts := goir.Options{All: withGraph, NoCandidates: !withGraph}
+func (l *loaded) extract(withGraph, spill bool, std *goir.StdTable) error {
+	opts := goir.Options{All: withGraph, NoCandidates: !withGraph, Std: std}
 	var b *irspill.Builder
 	if spill {
 		// each function goes to the file when it is converted: the program does not hold it
