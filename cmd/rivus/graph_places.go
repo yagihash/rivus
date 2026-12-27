@@ -75,7 +75,6 @@ func runGraphPlaces(args []string) error {
 	if err != nil {
 		return err
 	}
-	res.Snapshot = snap
 	if snap.Stale {
 		w := "the graph file is stale: it was made from other source or settings; lines and functions are those of the old source"
 		if len(snap.Reasons) > 0 {
@@ -86,6 +85,8 @@ func runGraphPlaces(args []string) error {
 	if err := quoteCode(db, o.dir, res); err != nil {
 		return err
 	}
+	escapePlaces(res, &snap)
+	res.Snapshot = snap
 	if *c.pretty {
 		return writeJSON(os.Stdout, res)
 	}
@@ -178,7 +179,7 @@ func readSource(db *graphdb.DB, root, name string) (sourceFile, error) {
 		b, err = os.ReadFile(p)
 	}
 	if err != nil {
-		return sourceFile{why: "the file cannot be read: " + sanitizeForTerminal([]byte(err.Error()))}, nil
+		return sourceFile{why: "the file cannot be read: " + err.Error()}, nil
 	}
 	if h := sha256.Sum256(b); hex.EncodeToString(h[:]) != sum {
 		return sourceFile{why: "the file has changed since the graph was made (its sha256 differs)"}, nil
@@ -200,9 +201,6 @@ func quoteCode(db *graphdb.DB, root string, res *graphq.PlacesResult) error {
 	}
 	for i := range res.Bundles {
 		b := &res.Bundles[i]
-		for j := range b.Places {
-			b.Places[j].Place = sanitizeForTerminal([]byte(b.Places[j].Place))
-		}
 		if b.File == "" || b.Line < 1 || b.EndLine < b.Line {
 			b.CodeOmitted = "the graph does not say where the function ends (it has no source of its own)"
 			continue
@@ -217,7 +215,7 @@ func quoteCode(db *graphdb.DB, root string, res *graphq.PlacesResult) error {
 		case b.EndLine > len(f.lines):
 			b.CodeOmitted = "the function ends after the end of the file"
 		default:
-			b.Code = &graphq.Code{StartLine: b.Line, Text: sanitizeForTerminal([]byte(strings.Join(f.lines[b.Line-1:b.EndLine], "\n")))}
+			b.Code = &graphq.Code{StartLine: b.Line, Text: strings.Join(f.lines[b.Line-1:b.EndLine], "\n")}
 		}
 	}
 	for i := range res.NotFound {
@@ -231,7 +229,42 @@ func quoteCode(db *graphdb.DB, root string, res *graphq.PlacesResult) error {
 				n.Reason += "; " + f.why
 			}
 		}
-		n.Place, n.Reason = sanitizeForTerminal([]byte(n.Place)), sanitizeForTerminal([]byte(n.Reason))
 	}
 	return nil
+}
+
+// escapePlaces makes every text of the answer that comes from the graph file, the input or the source safe to show (-db may
+// name a file that someone else made). It is last: the names are read as they are until then.
+func escapePlaces(res *graphq.PlacesResult, snap *snapshot) {
+	esc := func(texts ...*string) {
+		for _, t := range texts {
+			*t = sanitizeForTerminal([]byte(*t))
+		}
+	}
+	each := func(list []string) {
+		for i := range list {
+			esc(&list[i])
+		}
+	}
+	esc(&snap.SourceHash, &snap.CreatedAt, &snap.RivusVersion, &snap.Note)
+	each(snap.Reasons)
+	each(res.Warnings)
+	for i := range res.Bundles {
+		b := &res.Bundles[i]
+		esc(&b.Function.ID, &b.Function.Symbol, &b.Function.At, &b.CodeOmitted)
+		each(b.Function.Also)
+		if b.Code != nil {
+			esc(&b.Code.Text)
+		}
+		for j := range b.Places {
+			p := &b.Places[j]
+			esc(&p.Place)
+			for k := range p.Calls {
+				esc(&p.Calls[k].At, &p.Calls[k].Kind, &p.Calls[k].Callee)
+			}
+		}
+	}
+	for i := range res.NotFound {
+		esc(&res.NotFound[i].Place, &res.NotFound[i].Reason)
+	}
 }

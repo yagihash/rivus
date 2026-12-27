@@ -195,13 +195,19 @@ func (e *Engine) Places(places []Place) (*PlacesResult, error) {
 	return res, nil
 }
 
-// staticCallee is the function that a static call names, "" when the graph has no edge for it.
+// staticCallee is the function that a static call names, "" when the graph has no edge for it. The other edges of the call
+// site are not its callee: an implicit one is what a function without a body calls in its own code (the String of what
+// fmt.Println is given).
 func (e *Engine) staticCallee(callsite int64) (string, error) {
 	edges, err := e.db.EdgesOfCallSite(callsite)
-	if err != nil || len(edges) == 0 {
+	if err != nil {
 		return "", err
 	}
-	f, err := e.fn(edges[0].To)
+	i := slices.IndexFunc(edges, func(ed graphdb.Edge) bool { return ed.Static() })
+	if i < 0 {
+		return "", nil
+	}
+	f, err := e.fn(edges[i].To)
 	if err != nil {
 		return "", err
 	}

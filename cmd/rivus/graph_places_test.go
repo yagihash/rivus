@@ -287,3 +287,68 @@ void start() {
 		t.Errorf("later: %+v %q", last.Code, last.CodeOmitted)
 	}
 }
+
+// The callee of a static call is the function the call names, not one that a function with no body calls in its own code;
+// and no text of the graph file reaches the output with a character that changes what a terminal shows.
+func TestGraphPlacesCalleeAndNames(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	const name = "a\u009b31m\u202eb.go" // the 8-bit CSI and a bidirectional control
+	src := `package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type T struct{ s string }
+
+func (t T) String() string { return t.s }
+
+func less(i, j int) bool { return i < j }
+
+func main() {
+	fmt.Println(T{})
+	sort.Slice([]int{2, 1}, less)
+}
+`
+	writeTree(t, dir, map[string]string{"go.mod": "module names\n\ngo 1.24\n", name: src})
+	db := filepath.Join(dir, "g.db")
+	runIn(t, binary, dir, nil, "index", "-no-project-rules", "-db", db, "./...")
+	check := func(args ...string) placesOut {
+		t.Helper()
+		cmd := exec.Command(binary, append([]string{"graph", "places", "-db", db}, append(args, "-")...)...)
+		cmd.Dir = dir
+		cmd.Stdin = strings.NewReader(name + ":15\n" + name + ":16\n")
+		b, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("%v: %s", err, b)
+		}
+		if i := strings.IndexAny(string(b), "\u009b\u202e"); i >= 0 {
+			t.Errorf("a raw control character in the output: %q", b[max(0, i-80):])
+		}
+		var out placesOut
+		if err := json.Unmarshal(b, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	out := check()
+	if len(out.Bundles) != 1 || len(out.Bundles[0].Places) != 2 {
+		t.Fatalf("%q", out.summary())
+	}
+	for i, want := range []string{"fmt.Println", "sort.Slice"} {
+		var got []string
+		for _, c := range out.Bundles[0].Places[i].Calls {
+			got = append(got, c.Callee)
+		}
+		if !slices.Contains(got, want) || slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, "names.") || strings.HasPrefix(s, "(names.") }) {
+			t.Errorf("callees of place %d: %q, want %s", i+1, got, want)
+		}
+	}
+	// the warning of a stale graph names the file that changed
+	write(t, filepath.Join(dir, name), src+"\n")
+	if out := check("-stale"); len(out.Warnings) == 0 {
+		t.Error("no warning of a stale graph")
+	}
+}
