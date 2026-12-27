@@ -86,6 +86,10 @@ func askedKeys(t *testing.T, text string) map[string]bool {
 				if !ok { // a condition
 					_, list, ok = strings.Cut(e.Fix, " takes ")
 				}
+				// the items of `with` are refused in words of their own
+				if !ok && place != "function.calls.with" {
+					t.Errorf("no list of keys in the error at %q: %s; %s", place, e.What, e.Fix)
+				}
 				if ok {
 					// what `add` of a model says is where a function row says it, but for value_from
 					at := func(k string) string {
