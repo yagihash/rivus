@@ -227,24 +227,47 @@ func (s *argShape) has(p argPlace, variadic *bool) bool {
 	return s.sliceLast
 }
 
-// variadicSymbols says, of the names that the user's rows name an argument of and that the types of the Go program declare,
-// whether they are variadic: the IR does not say it, and the types are let go of when the rules are fitted.
-func variadicSymbols(prog model.GoProgram, sets []*model.RuleSet, user func(*model.RuleSet) bool) map[string]bool {
-	var want []string
+// typeFacts is what only the types of a Go program say of the names that the user's rows name an argument of: the IR does not
+// say it, and the types are let go of when the rules are fitted. It is empty for a program that was not read from Go.
+type typeFacts struct {
+	// variadic says of a name that the types declare whether it is variadic.
+	variadic map[string]bool
+	// implementations are the methods that implement the interface method of a row of `match: implementations`.
+	implementations map[string][]string
+}
+
+func typeFactsOf(prog model.GoProgram, sets []*model.RuleSet, user func(*model.RuleSet) bool) typeFacts {
+	var want []*userRow
 	for _, r := range judgedRows(sets, user) {
 		if len(r.places) > 0 {
-			want = append(want, r.symbol)
+			want = append(want, r)
 		}
 	}
+	out := typeFacts{variadic: map[string]bool{}, implementations: map[string][]string{}}
 	if len(want) == 0 {
-		return nil
+		return out
 	}
 	ix := sigcheck.NewIndex(prog.TypesPackages())
-	out := map[string]bool{}
-	for _, sym := range want {
-		if v, declared := ix.Variadic(sym); declared {
-			out[sym] = v
+	for _, r := range want {
+		if v, declared := ix.Variadic(r.symbol); declared {
+			out.variadic[r.symbol] = v
+		}
+		if r.implementations {
+			// a name that is not one of an interface method is told of by the expansion
+			if impls, err := prog.Implementations(r.symbol); err == nil {
+				out.implementations[r.symbol] = impls
+			}
 		}
 	}
 	return out
+}
+
+// namesOf are the names that say the arguments of the row: the one it writes, the one behind the aliases, and those of what
+// implements it.
+func (f typeFacts) namesOf(r *userRow, canon ir.TypeCanon) []string {
+	names := []string{r.symbol, canon.CanonPath(r.symbol)}
+	if r.implementations {
+		names = append(names, f.implementations[r.symbol]...)
+	}
+	return names
 }

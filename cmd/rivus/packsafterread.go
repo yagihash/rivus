@@ -72,7 +72,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		}
 	}
 	if l.gossa != nil {
-		l.variadic = variadicSymbols(l.gossa, rules.Sets, userRuleSet)
+		l.typeFacts = typeFactsOf(l.gossa, rules.Sets, userRuleSet)
 		l.gossa.ReleaseSSA()
 	}
 	noteRemovals(os.Stderr, rules)
