@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,10 +15,13 @@ import (
 type effect string
 
 const (
-	takes   effect = "takes effect"     // the rule sets of the run differ
-	refused effect = "refused"          // an error
-	told    effect = "told"             // the rule sets are the same, and the run warns of the line that has the key
-	silent  effect = "silently dropped" // neither differs
+	takes   effect = "takes effect" // the rule sets of the run differ
+	refused effect = "refused"      // an error
+	told    effect = "told"         // the rule sets are the same, and the run warns of the line of the item that has the key
+	// note is a key that a user writes for whoever reads the file: neither differs, by design, and
+	// skills/rivus-usage/references/rules.md says so. A key that drops what the user asks for is not one, and no row can
+	// say that it does.
+	note effect = "note"
 )
 
 // keyRow is one row of the table: the user's file with `§` written as off, and as on. The two differ in the key alone, or
@@ -71,8 +75,7 @@ const (
 )
 
 // keyTable says of every key that a user's model or rule file can write whether it takes effect. A key that is added to
-// the reader has to be added here (TestKeyTableIsWhole). A row that says silent is a gap: the user wrote a line, and
-// nothing says that it did nothing.
+// the reader has to be added here (TestKeyTableIsWhole).
 var keyTable = []keyRow{
 	// A model file.
 	{"", "model", km + "entries:\n- function: a.F\n  moves: none\n", "", "", takes, ""},
@@ -93,12 +96,12 @@ var keyTable = []keyRow{
 	{"labels", "used_as", km + "labels: {§}\nentries:\n- function: a.F\n  used_as: [{label: c/use.x, at: arg0}]\n", "", "used_as: [{name: c/use.x, means: m}]", takes, ""},
 	{"labels.value_from", "name", km + "labels: {value_from: [{name: §, means: m}]}\nentries:\n- function: a.F\n  value_from: [{label: c/source.x, at: result}]\n", "c/source.y", "c/source.x", takes, ""},
 	// For the people who read the file: no output shows it.
-	{"labels.value_from", "means", km + "labels: {value_from: [{name: c/source.x, means: §}]}\nentries:\n- function: a.F\n  value_from: [{label: c/source.x, at: result}]\n", "m", "other", silent, ""},
+	{"labels.value_from", "means", km + "labels: {value_from: [{name: c/source.x, means: §}]}\nentries:\n- function: a.F\n  value_from: [{label: c/source.x, at: result}]\n", "m", "other", note, ""},
 
 	{"labels.checks", "name", km + "labels: {checks: [{name: §, means: m}]}\nentries:\n- function: a.F\n  moves: [{from: arg0, to: result}]\n  adds_check: [{label: c/check.x, at: result}]\n", "c/check.y", "c/check.x", takes, ""},
-	{"labels.checks", "means", km + "labels: {checks: [{name: c/check.x, means: §}]}\nentries: []\n", "m", "other", silent, ""},
+	{"labels.checks", "means", km + "labels: {checks: [{name: c/check.x, means: §}]}\nentries: []\n", "m", "other", note, ""},
 	{"labels.used_as", "name", km + "labels: {used_as: [{name: §, means: m}]}\nentries:\n- function: a.F\n  used_as: [{label: c/use.x, at: arg0}]\n", "c/use.y", "c/use.x", takes, ""},
-	{"labels.used_as", "means", km + "labels: {used_as: [{name: c/use.x, means: §}]}\nentries: []\n", "m", "other", silent, ""},
+	{"labels.used_as", "means", km + "labels: {used_as: [{name: c/use.x, means: §}]}\nentries: []\n", "m", "other", note, ""},
 
 	// bodies
 	{"bodies", "default", km + "library: {module: a}\nbodies: {default: §}\nentries: []\n", "replaced_by_rows", "read", takes, ""},
@@ -143,10 +146,10 @@ var keyTable = []keyRow{
 	{"field", "decision", ke + "- field: a.T.F\n  value_from: [{label: http.request}]\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"marker", "rationale", ke + "- marker: " + kmem + "\n  value_from: [{label: http.request, as: parameter}]\n  §", "", "rationale: why", takes, ""},
 	{"marker", "decision", ke + "- marker: " + kmem + "\n  value_from: [{label: http.request, as: parameter}]\n  §", "", "decision: d1", refused, CodeBundledOnly},
-	{"extend", "rationale", ke + "- extend: a.B\n  add: {moves: [{from: arg1, to: result}]}\n  §", "", "rationale: why", silent, ""},
+	{"extend", "rationale", ke + "- extend: a.B\n  add: {moves: [{from: arg1, to: result}]}\n  §", "", "rationale: why", note, ""},
 	{"extend", "decision", ke + "- extend: a.B\n  add: {moves: [{from: arg1, to: result}]}\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"extend", "decision", ke + "- extend: a.B\n  add: {moves: [{from: arg0, to: result}]}\n  §", "", "decision: d1", refused, CodeBundledOnly},
-	{"cancel", "rationale", ke + "- cancel: a.B\n  §", "", "rationale: why", silent, ""},
+	{"cancel", "rationale", ke + "- cancel: a.B\n  §", "", "rationale: why", note, ""},
 	{"cancel", "decision", ke + "- cancel: a.B\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"function", "origin", kf + "moves: none\n  §", "", "origin: human", refused, CodeUnknownField},
 	{"function", "decided_at", kf + "moves: none\n  §", "", "decided_at: x", refused, CodeUnknownField},
@@ -173,7 +176,7 @@ var keyTable = []keyRow{
 	{"function.value_from", "at", kf + "value_from: [{label: http.request, at: §}]\n", "result", "arg0", takes, ""},
 	{"function.value_from", "as", kf + "value_from: [{label: http.request, at: arg0§}]\n", "", ", as: parameter", takes, ""},
 	// The mark of a call that reads stored data is put on the function, wherever `at` says the value is.
-	{"function.value_from", "at", kmv + "value_from: [{label: store.read, at: §}]\n", "result", "arg1", silent, ""},
+	{"function.value_from", "at", kmv + "value_from: [{label: store.read, at: §}]\n", "result", "arg1", note, ""},
 	{"function.value_from", "store", kmv + "value_from: [{label: store.read, at: result§}]\n", "", ", store: {name: n, key: {fixed: k}}", refused, CodeNoCurrentForm},
 	{"function.value_from", "already_checked", kf + "value_from: [{label: http.request, at: result§}]\n", "", ", already_checked: []", refused, CodeNotYetUsable},
 	{"function.value_from.store", "name", kmv + "value_from: [{label: store.read, at: result, store: {name: §, key: {fixed: k}}}]\n", "n", "o", refused, CodeNoCurrentForm},
@@ -307,7 +310,7 @@ var keyTable = []keyRow{
 	{"rule", "also_report_when_checked", kr + kpair + "  §", "", "also_report_when_checked: [url.host_fixed]", refused, CodeNoCurrentForm},
 	{"rule", "rationale", kr + kpair + "  §", "", "rationale: why", takes, ""},
 	// Of a use that a rule names by the function, the provenance of the rule is read; of one by a label, it is not.
-	{"rule", "rationale", kr + "- rule: mine\n  pairs:\n  - {pair: p, " + kfrom + ", used_as: [{label: file.path}]}\n  §", "", "rationale: why", silent, ""},
+	{"rule", "rationale", kr + "- rule: mine\n  pairs:\n  - {pair: p, " + kfrom + ", used_as: [{label: file.path}]}\n  §", "", "rationale: why", note, ""},
 	{"rule", "decision", kr + kpair + "  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"rule", "decision", kr + "- rule: mine\n  pairs:\n  - {pair: p, " + kfrom + ", used_as: [{label: file.path}]}\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"rule.pairs", "pair", kr + "- rule: mine\n  pairs:\n  - {pair: §, " + kfrom + ", " + kuse + "}\n- extend: mine\n  add: {to_pair: {p: {used_as: [{function: a.G, at: arg0}]}}}\n", "p", "q", refused, CodeUnknownPair},
@@ -342,7 +345,7 @@ var keyTable = []keyRow{
 	{"extend.add.to_pair.*", "value_from", kr + "- extend: sql\n  add: {to_pair: {input: {" + kuse + "§}}}\n", "", ", value_from: [{label: file.content}]", takes, ""},
 	{"extend.add.to_pair.*", "used_as", kr + "- extend: sql\n  add: {to_pair: {input: {value_from: [{label: file.content}]§}}}\n", "", ", " + kuse, takes, ""},
 	{"cancel", "cancel", kr + kpair + "§", "", "- cancel: sql\n", takes, ""},
-	{"cancel", "rationale", kr + "- cancel: sql\n  §", "", "rationale: why", silent, ""},
+	{"cancel", "rationale", kr + "- cancel: sql\n  §", "", "rationale: why", note, ""},
 	{"cancel", "decision", kr + "- cancel: sql\n  §", "", "decision: d1", refused, CodeBundledOnly},
 }
 
@@ -401,6 +404,25 @@ func (row keyRow) texts() (off, on string) {
 	return strings.Replace(row.file, "§", row.off, 1), strings.Replace(row.file, "§", row.on, 1)
 }
 
+// itemLine is the line, in the file written as on, of the item that has the key: an item of entries or of rules, or
+// else a key of the file. Every row writes those unindented and what is in them indented or on the same line.
+func (row keyRow) itemLine() int {
+	before, _, _ := strings.Cut(row.file, "§")
+	_, on := row.texts()
+	lines := strings.Split(on, "\n")
+	i := strings.Count(before, "\n")
+	for strings.HasPrefix(lines[i], " ") {
+		i--
+	}
+	return i + 1
+}
+
+// warnsOf says whether the run warns of that line.
+func (r keyRun) warnsOf(line int) bool {
+	return slices.ContainsFunc(r.warnings, func(w model.UnreceivedLabel) bool { return w.Line == line }) ||
+		slices.ContainsFunc(r.idle, func(w model.IdleLine) bool { return w.Line == line })
+}
+
 func TestKeyTable(t *testing.T) {
 	for _, row := range keyTable {
 		t.Run(row.String(), func(t *testing.T) {
@@ -424,13 +446,13 @@ func TestKeyTable(t *testing.T) {
 				got = takes // the key is what makes the file one that can be taken
 			case !reflect.DeepEqual(a.sets, b.sets):
 				got = takes
-			case len(b.warnings) > 0 || len(b.idle) > 0:
+			case b.warnsOf(row.itemLine()):
 				got = told
 			default:
-				got = silent
+				got = note // nothing differs, and the line of the item is not warned of
 			}
 			if got != row.want {
-				t.Errorf("%s; want %s\n%s", got, row.want, on)
+				t.Errorf("%s; want %s (warnings %v, idle %v)\n%s", got, row.want, b.warnings, b.idle, on)
 			}
 		})
 	}
