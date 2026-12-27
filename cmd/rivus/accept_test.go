@@ -46,7 +46,7 @@ func acceptRun(t *testing.T, ex *accept.Extractor, dir string, args []string, pa
 func acceptRunIn(t *testing.T, ex *accept.Extractor, spill bool, dir string, args []string, patterns ...string) acceptResult {
 	t.Helper()
 	fs := flag.NewFlagSet("accept", flag.ContinueOnError)
-	var o analyzeOpts
+	o := newAnalyzeOpts()
 	o.register(fs)
 	if err := fs.Parse(append([]string{"-C", dir, "-pass-stats"}, args...)); err != nil {
 		t.Fatal(err)

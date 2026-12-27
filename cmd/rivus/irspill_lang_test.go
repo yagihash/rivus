@@ -24,7 +24,7 @@ import (
 func irspillLangRun(t *testing.T, spill bool, dir string, args ...string) acceptResult {
 	t.Helper()
 	fs := flag.NewFlagSet("irspill-lang", flag.ContinueOnError)
-	var o analyzeOpts
+	o := newAnalyzeOpts()
 	o.register(fs)
 	if err := fs.Parse(append([]string{"-C", dir, "-pass-stats"}, args...)); err != nil {
 		t.Fatal(err)

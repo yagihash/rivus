@@ -24,7 +24,7 @@ func TestStopMemoryBeforeALaterAnalysis(t *testing.T) {
 		t.Setenv(stopStageEnv, "")
 		db := filepath.Join(t.TempDir(), "g.db")
 		fs := flag.NewFlagSet("reanalysis", flag.ContinueOnError)
-		o := &analyzeOpts{}
+		o := withRun(analyzeOpts{})
 		o.register(fs)
 		if err := fs.Parse([]string{"-C", app, "-dep-dir", filepath.Join(app, "..", "third"), "-stop-memory", "64GiB"}); err != nil {
 			t.Fatal(err)

@@ -21,7 +21,7 @@ type queryCmd struct {
 }
 
 func queryFlags(fs *flag.FlagSet) *queryCmd {
-	c := &queryCmd{}
+	c := &queryCmd{o: newAnalyzeOpts()}
 	c.o.register(fs)
 	c.sink = fs.String("sink", "", "which sources can reach this sink symbol")
 	c.source = fs.String("source", "", "which sinks can be reached from this source symbol")
@@ -163,7 +163,7 @@ type resolveCmd struct {
 }
 
 func resolveFlags(fs *flag.FlagSet) *resolveCmd {
-	c := &resolveCmd{}
+	c := &resolveCmd{o: newAnalyzeOpts()}
 	c.o.register(fs)
 	c.bookmarks = fs.String("bookmarks", "", "file with the bookmarks: sites or findings as rivus printed them (- for stdin)")
 	c.db = fs.String("db", "", "resolve against a graph file with the flow layer (written by `index -flow` or `analyze -db`) of the current code instead of analysing the source")

@@ -293,7 +293,7 @@ func TestReadDepFlagsRefused(t *testing.T) {
 		{[]string{"dart"}, false, common{ownPackagesOnly: true, readDep: named}, ""},
 		{[]string{"go"}, false, common{noDeps: true}, ""},
 	} {
-		err := c.c.checkOwnPackages(c.langs, c.irm)
+		err := withRead(c.c).checkOwnPackages(c.langs, c.irm)
 		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v %v noDeps=%v own=%v: %v, want %q", c.langs, c.c.readDep, c.c.noDeps, c.c.ownPackagesOnly, err, c.want)
 		}

@@ -30,7 +30,7 @@ func TestDetectLangs(t *testing.T) {
 
 func TestLanguagesFlag(t *testing.T) {
 	t.Parallel()
-	o := analyzeOpts{}
+	o := newAnalyzeOpts()
 	o.dir = t.TempDir()
 	o.lang = "dart, rust"
 	got, err := o.languages()
@@ -58,7 +58,7 @@ func TestRustIsNotReadUnlessAsked(t *testing.T) {
 		}
 	}
 	// Go and Rust: Go is read, and Rust is left out (and said)
-	o := analyzeOpts{}
+	o := newAnalyzeOpts()
 	o.isTerminal = func() bool { return false } // not a question: the test is run from a terminal too
 	o.sandboxCheck, o.installCheck = func() error { return nil }, func() error { return nil }
 	o.dir = t.TempDir()
@@ -87,7 +87,7 @@ func TestRustIsNotReadUnlessAsked(t *testing.T) {
 
 func TestMissingExtractorIsAnErrorWhenAsked(t *testing.T) {
 	t.Parallel()
-	o := analyzeOpts{}
+	o := newAnalyzeOpts()
 	o.dir = t.TempDir()
 	o.lang = "rust"
 	o.rustExtractor = "/nonexistent/rivus-rust"
@@ -112,7 +112,7 @@ func TestProjectRuleFileThatIsALinkIsNotRead(t *testing.T) {
 	if err := os.Symlink(secret, filepath.Join(rules, "z.yaml")); err != nil {
 		t.Skip("no symbolic links here")
 	}
-	c := common{dir: dir, noBuiltin: true}
+	c := *withRead(common{dir: dir, noBuiltin: true})
 	_, err := c.loadRules()
 	if err == nil || !strings.Contains(err.Error(), "symbolic link") {
 		t.Fatalf("a link is read as a rule file: %v", err)
@@ -142,7 +142,7 @@ func TestProjectRuleFileThatIsALinkIsNotRead(t *testing.T) {
 // error, not a silent skip.
 func TestAutoDetectedExtractorFailure(t *testing.T) {
 	t.Parallel()
-	o := analyzeOpts{}
+	o := newAnalyzeOpts()
 	o.dir = testutil.Testdata()
 	o.lang = "auto"
 	rules, err := o.loadRules()
@@ -198,7 +198,7 @@ func TestMultiLanguageLoadErrorsAreNotDoubled(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	o := analyzeOpts{}
+	o := newAnalyzeOpts()
 	o.dir = dir
 	o.lang = "go"
 	rules, err := o.loadRules()
@@ -239,7 +239,7 @@ func TestProjectRulesInADirectoryNamedLikeAGlob(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(rules, "broken.yaml"), []byte("rules: [: :\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		c := common{dir: dir}
+		c := *withRead(common{dir: dir})
 		if _, err := c.loadRules(); err == nil {
 			t.Errorf("%q: the project rules are not read", name)
 		}
@@ -261,7 +261,7 @@ func TestProjectRulesDirectoryThatIsALinkIsNotRead(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(dir, ".rivus", "rules")); err != nil {
 		t.Skip("no symbolic links here")
 	}
-	c := common{dir: dir, noBuiltin: true}
+	c := *withRead(common{dir: dir, noBuiltin: true})
 	_, err := c.loadRules()
 	if err == nil || !strings.Contains(err.Error(), "outside the analysed directory") {
 		t.Fatalf("a rules directory that is a link to another place is read: %v", err)

@@ -344,7 +344,7 @@ type graphInfoCmd struct {
 }
 
 func graphInfoFlags(fs *flag.FlagSet) *graphInfoCmd {
-	c := &graphInfoCmd{}
+	c := &graphInfoCmd{o: newAnalyzeOpts()}
 	c.o.register(fs)
 	c.graph = registerGraphFile(fs)
 	usual(fs, "db")

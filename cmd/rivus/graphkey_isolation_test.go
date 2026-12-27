@@ -76,7 +76,7 @@ func TestRustTargetChangesTheComputedKey(t *testing.T) {
 	hash := func(hostExec bool, target string) string {
 		t.Setenv("RIVUS_RUST_TARGET", target)
 		t.Setenv("RIVUS_UNSAFE_HOST_EXEC", "")
-		o := &analyzeOpts{dir: dir, lang: langRust, rustExtractor: exe, unsafeHostExec: hostExec}
+		o := withRun(analyzeOpts{dir: dir, lang: langRust, rustExtractor: exe, unsafeHostExec: hostExec})
 		r, err := (&keyCtx{o: o, dir: dir}).compute()
 		if err != nil {
 			t.Fatal(err)

@@ -20,7 +20,7 @@ type indexCmd struct {
 }
 
 func indexFlags(fs *flag.FlagSet) *indexCmd {
-	c := &indexCmd{}
+	c := &indexCmd{o: newAnalyzeOpts()}
 	c.o.register(fs)
 	c.db = fs.String("db", "", "the database file to write (default: in the user's cache, by the absolute path of -C)")
 	c.flow = fs.Bool("flow", false, "also run the taint analysis (slow) and write its findings and uncertainties into the database file")

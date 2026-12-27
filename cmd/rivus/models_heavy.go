@@ -16,7 +16,7 @@ type heavyCmd struct {
 }
 
 func heavyFlags(fs *flag.FlagSet) *heavyCmd {
-	c := &heavyCmd{}
+	c := &heavyCmd{o: newAnalyzeOpts()}
 	c.o.register(fs)
 	c.top = fs.Int("top", 30, "list only the n rows with the most work (0: all)")
 	usual(fs, "top")

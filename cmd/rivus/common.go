@@ -39,8 +39,12 @@ type multiFlag []string
 func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
 func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 
+func newCommon() common { return common{commonRun: &commonRun{}} }
+
 // common holds the flags shared by the commands that analyse code.
 type common struct {
+	// commonRun is what a run of the analysis writes; every other field is a setting, which no run changes.
+	*commonRun
 	dir string
 	// hashParsed has the load hash the Go files it parses, for the key of a graph file (set by graphIndexer)
 	hashParsed bool
@@ -68,8 +72,6 @@ type common struct {
 	// allowDepsUnder: directories outside the project whose packages may be read (Dart: as dependencies; Go and Rust:
 	// with -own-packages-only).
 	allowDepsUnder multiFlag
-	// readDepsOf are the names of -read-dep by the language that is told them (checkOwnPackages).
-	readDepsOf map[string][]string
 	// depDirs: directories whose Go packages are read as dependencies, although a replace or the module makes them the project.
 	depDirs multiFlag
 	// bodyReplaced are packages whose body the analysis does not read, besides the ones the rule files declare.
@@ -82,6 +84,23 @@ type common struct {
 	// dropAfterRead leaves the declared packages to the filter of the IR (dropReplacedBodies) alone: the extractors read
 	// them, as they did before the extractors were told not to read them.
 	dropAfterRead bool
+	// allPacks loads every pack, whatever the dependencies say (`models versions` lists the records of all of them).
+	allPacks bool
+	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
+	extractor *accept.Extractor
+	// irSpill keeps the functions of the IR in a file and reads them when a reader asks for them. It is on:
+	// a test sets it off to compare with the IR in memory. No flag and no variable: the result is the same.
+	irSpill bool
+	// readUnmodeled reads the bodies of the Go and Dart functions that no row stands for, in the packages that a shipped
+	// declaration names (model.Rules.ReadUnmodeled). No flag sets it.
+	readUnmodeled bool
+}
+
+// commonRun is what reading the code and the rules writes. It is apart from the settings so that an analysis that is run again
+// (reanalyze) starts from the settings as they were, and hands over only what it wrote.
+type commonRun struct {
+	// readDepsOf are the names of -read-dep by the language that is told them (checkOwnPackages).
+	readDepsOf map[string][]string
 	// extractorBodyReplaced are the packages the extractors of Dart and Rust are told not to read (loadLangs sets it).
 	extractorBodyReplaced []string
 	// extractorBodyRowed are the Dart packages whose extractor reads the bodies for the rows to decide (readUnmodeled).
@@ -90,8 +109,6 @@ type common struct {
 	// it found to be for another type (rowsignatures.go).
 	rowSignatures []model.RowSignature
 	rowMismatches map[model.RowSignature]bool
-	// allPacks loads every pack, whatever the dependencies say (`models versions` lists the records of all of them).
-	allPacks bool
 	// packSummary is what loadRules decided about the packs (nil: nothing to say); summary.packs of the result.
 	packSummary *packs.Summary
 	// bundles are the rule sets of the reading under way (rulebundles.go).
@@ -103,18 +120,10 @@ type common struct {
 	stdCalls *goir.StdTable
 	// declIgnored is how many declarations readDeclared left out (buildFrom sets it).
 	declIgnored int
-	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
-	extractor *accept.Extractor
-	// irSpill keeps the functions of the IR in a file and reads them when a reader asks for them. It is on:
-	// a test sets it off to compare with the IR in memory. No flag and no variable: the result is the same.
-	irSpill bool
 	// memStop is -stop-memory of the run that is going on (nil: none)
 	memStop *memoryStop
 	// replacing decides the replacement packs of the reading under way (packsreplace.go); nil: there is nothing to decide.
 	replacing *replacing
-	// readUnmodeled reads the bodies of the Go and Dart functions that no row stands for, in the packages that a shipped
-	// declaration names (model.Rules.ReadUnmodeled). No flag sets it.
-	readUnmodeled bool
 }
 
 func (c *common) register(fs *flag.FlagSet) {

@@ -26,7 +26,7 @@ func TestNoteRowMismatches(t *testing.T) {
 		"control characters": {stderr: rowMismatchPrefix + "\x1b[31m", fails: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			o := &analyzeOpts{}
+			o := withRun(analyzeOpts{})
 			o.rowSignatures = []model.RowSignature{asked}
 			err := o.noteRowMismatches([]byte(c.stderr))
 			if (err != nil) != c.fails || len(o.rowMismatches) != c.want {

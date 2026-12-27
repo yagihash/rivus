@@ -617,7 +617,7 @@ type analyzeCmd struct {
 }
 
 func analyzeFlags(fs *flag.FlagSet) *analyzeCmd {
-	c := &analyzeCmd{}
+	c := &analyzeCmd{o: newAnalyzeOpts()}
 	c.o.register(fs)
 	c.detail = fs.String("detail", report.DetailSnippet, "level of detail: "+orList(report.DetailLevels, false))
 	c.withSites = fs.Bool("sites", false, "also list the sites")

@@ -114,11 +114,13 @@ func TestStoppedWhileWritingTheGraphFile(t *testing.T) {
 // counted in a note.
 func TestWritingAfterTheMemoryLineHasAShorterGrace(t *testing.T) {
 	t.Parallel()
-	clock := &analyzeOpts{deadline: time.Now().Add(-time.Second)}
+	clock := withRun(analyzeOpts{})
+	clock.deadline = time.Now().Add(-time.Second)
 	if g := clock.writeGrace(); g != runlimit.Grace {
 		t.Errorf("-timeout alone: grace %v, want %v", g, runlimit.Grace)
 	}
-	o := &analyzeOpts{memStop: &memoryStop{Bytes: 1 << 40}}
+	o := withRun(analyzeOpts{})
+	o.memStop = &memoryStop{Bytes: 1 << 40}
 	o.memStop.check(o.memStop.Bytes)
 	if g := o.writeGrace(); g != runlimit.MemoryGrace {
 		t.Errorf("after the memory line: grace %v, want %v", g, runlimit.MemoryGrace)
@@ -154,7 +156,8 @@ func TestWritingAfterTheMemoryLineHasAShorterGrace(t *testing.T) {
 // the short grace.
 func TestWritingThatFindsTheMemoryLineHasTheShorterGrace(t *testing.T) {
 	t.Parallel()
-	o := &analyzeOpts{memStop: &memoryStop{Bytes: 1}, memWriteGrace: -time.Second}
+	o := withRun(analyzeOpts{memWriteGrace: -time.Second})
+	o.memStop = &memoryStop{Bytes: 1}
 	var out bytes.Buffer
 	if err := o.writeResult(&out, &report.QueryResult{Findings: []*taint.Finding{{ID: "a"}, {ID: "b"}}}); err != nil {
 		t.Fatal(err)
@@ -179,7 +182,8 @@ func TestWritingsEndAtTheirTimeAfterTheMemoryLine(t *testing.T) {
 		t.Fatalf("exit %d\n%s", r.code, r.stderr)
 	}
 	stoppedAgo := func(ago time.Duration) *analyzeOpts {
-		o := &analyzeOpts{memStop: &memoryStop{Bytes: 1 << 40}, graphPath: db}
+		o := withRun(analyzeOpts{graphPath: db})
+		o.memStop = &memoryStop{Bytes: 1 << 40}
 		o.memStop.check(o.memStop.Bytes)
 		at := time.Now().Add(-ago)
 		o.memStop.lineAt.Store(&at)

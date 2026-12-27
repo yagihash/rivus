@@ -9,7 +9,7 @@ import (
 
 // -k and -dep-k write their defaults in the usage text; flag must not add a second "(default N)".
 func TestAnalyzeKDefaultShownOnce(t *testing.T) {
-	var o analyzeOpts
+	o := newAnalyzeOpts()
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
 	o.register(fs)
 	var buf bytes.Buffer

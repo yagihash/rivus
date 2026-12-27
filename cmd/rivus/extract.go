@@ -24,7 +24,7 @@ type extractCmd struct {
 }
 
 func extractFlags(fs *flag.FlagSet) *extractCmd {
-	c := &extractCmd{}
+	c := &extractCmd{ro: newAnalyzeOpts()}
 	c.dir = fs.String("C", ".", "directory to extract from")
 	c.tests = fs.Bool("tests", false, "include _test.go files")
 	c.all = fs.Bool("all", false, "also extract the functions of dependencies")

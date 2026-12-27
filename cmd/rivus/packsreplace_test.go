@@ -93,7 +93,7 @@ func main() {
 func analyzeAt(t *testing.T, dir string, args ...string) *report.Report {
 	t.Helper()
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
-	o := &analyzeOpts{}
+	o := withRun(analyzeOpts{})
 	o.register(fs)
 	if err := fs.Parse(append([]string{"-C", dir}, args...)); err != nil {
 		t.Fatal(err)

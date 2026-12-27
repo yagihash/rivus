@@ -14,23 +14,31 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
+// newAnalyzeOpts and newCommon are the only places that make the run state: options made any other way have none, and the
+// first run that writes to it fails.
+func newAnalyzeOpts() analyzeOpts { return analyzeOpts{common: newCommon(), runState: &runState{}} }
+
+// round is a copy of the options for one analysis: it shares the settings' values and writes to a run state of its own,
+// which starts as that of o.
+func (o *analyzeOpts) round() analyzeOpts {
+	r := *o
+	run, read := *o.runState, *o.commonRun
+	r.runState, r.commonRun = &run, &read
+	return r
+}
+
 // analyzeOpts are the flags common to the commands that run the analysis.
 type analyzeOpts struct {
+	// runState is what a run of the analysis writes; every other field is a setting, which no run changes.
+	*runState
 	common
 	// onRules, when set, is called with the rules once loaded, before the code is read (query -sink uses it to keep
 	// its own sink off a call that a rule already names).
 	onRules func(*model.Rules)
-	// listsUnmatched says that the command lists unmatched_rules, and so says the `extend`s of packs that are not loaded itself, after that list.
-	listsUnmatched bool
 	// dropFuncs are the functions of dependencies (by ID) that the analysis leaves out, as -body-replaced does for a package:
-	// the ones that a limit stopped in an earlier round (reanalyze). cuts are the functions that the last analysis had stopped.
+	// the ones that a limit stopped in an earlier round (reanalyze).
 	dropFuncs map[string]bool
-	cuts      []report.CutFunction
 	limits    internalLimits // from the environment, read once by analyze
-	// deadline is when -timeout ends for the analysis that runs or ran (zero: no limit, or it has not begun), and
-	// unstored how many findings the limit left out of the graph file.
-	deadline time.Time
-	unstored int
 	// memWriteGrace replaces runlimit.MemoryGrace (tests); 0 keeps it.
 	memWriteGrace time.Duration
 	// earlier are the functions that the earlier analyses left out, so that what is written to the flow layer already says them.
@@ -41,8 +49,6 @@ type analyzeOpts struct {
 	kSet       bool // -k was given
 	sccCoarsen int  // -scc-coarsen
 	verbose    bool
-	// memPhases is the peak memory of each phase of the run so far (summary.memory_phases)
-	memPhases []report.MemoryPhase
 	// namesFrom is where the arguments written after "--" begin among the patterns, counted from 1 (0: there is no "--"); see takeArgs
 	namesFrom int
 	cpuProf   string
@@ -59,26 +65,14 @@ type analyzeOpts struct {
 	passStatsTop  int
 	passStatsSort string
 	traceElement  string
-	// lockLangs are the languages whose extractor ran in this run (Dart, Rust): their lock file, in -C, says the versions
-	// (unverifiedFromLocks). Set by loadLangs, so a run from -ir has none.
-	lockLangs []string
-	// rustIsolation is how the Rust project was read (set when it was); it goes to the summary
-	rustIsolation *report.Isolation
-	// extractMetrics is what the extractors cost (stats.ir_bytes, extractor_ms, read_ms)
-	extractMetrics extractMetrics
-	// extractorChecks are the answers of the extractors that ran, before they read (summary.extractor); cmdMemo are the commands of the extractors
-	// that were found (asked once: the Dart one says on the standard error why a compiled executable is not used)
-	extractorChecks []report.ExtractorCheck
-	cmdMemo         map[string][]string
-	timeout         time.Duration
+	timeout       time.Duration
 	// funcTimeout bounds the analysis of one function.
 	funcTimeout time.Duration
 	passes      int
-	// maxMemory is -max-memory as given ("" when it was not); memLimit is what was decided from it (analyze sets it)
+	// maxMemory is -max-memory as given ("" when it was not); runState.memLimit is what was decided from it
 	maxMemory string
 	// stopMemory is -stop-memory as given ("" when it was not)
 	stopMemory string
-	memLimit   memoryLimit
 	numeric    bool
 	charTaint  bool
 	// charTaintSet: -char-taint was given (true or false), so that the line about it with -numeric-taint is for a person who asked for both
@@ -90,17 +84,10 @@ type analyzeOpts struct {
 	// what the question of -lang auto (a Rust project in the directory) uses; a test replaces them. isTerminal: is the
 	// standard input a terminal (nil: ask the system; never true in a test binary). confirmIn: where the answer is read
 	// from (nil: the standard input). sandboxCheck, installCheck: nil is the system's.
-	isTerminal   func() bool
-	confirmIn    io.Reader
-	sandboxCheck func() error
-	installCheck func() error
-	// the languages are decided once for a run: the answer to the question is not asked twice
-	langsDone bool
-	langsKey  string
-	langsOut  []string
-	langsErr  error
-	// skipped are the languages of the directory that were not read, and why (summary.unread.skipped_languages)
-	skipped                      []report.SkippedLanguage
+	isTerminal                   func() bool
+	confirmIn                    io.Reader
+	sandboxCheck                 func() error
+	installCheck                 func() error
 	dartExtractor, rustExtractor string
 	// the isolation of the Rust extractor
 	unsafeHostExec   bool
@@ -114,8 +101,8 @@ type analyzeOpts struct {
 	// irFile is a stream of the neutral IR made by an extractor of another
 	// language (rivus debug extract writes the same form): the analysis starts there.
 	irFile string
-	// irOut is the file `index -ir-out` writes the extractor's stream to (see irout.go); irOutUsed is the language whose stream went there
-	irOut, irOutUsed string
+	// irOut is the file `index -ir-out` writes the extractor's stream to (see irout.go)
+	irOut string
 	// afterRead, if set, is called with the program once the graph is built
 	// and before the analysis (what the structure layer of the graph file is made from).
 	// structureOnly stops after afterRead: analyze returns no report.
@@ -126,6 +113,42 @@ type analyzeOpts struct {
 	// graphPath is the graph file that afterRead writes (set by graphIndexer): the findings are added to it once the report is built.
 	graphPath string
 	afterRead func(l *loaded, rules *model.Rules, st *sites.Result, g *sg.Program, bodies map[string]string) error
+}
+
+// runState is what a run of the analysis writes (commonRun has the part of the reading).
+type runState struct {
+	// listsUnmatched says that the command lists unmatched_rules, and so says the `extend`s of packs that are not loaded itself, after that list.
+	listsUnmatched bool
+	// cuts are the functions that the analysis had stopped.
+	cuts []report.CutFunction
+	// deadline is when -timeout ends for the analysis that runs or ran (zero: no limit, or it has not begun), and
+	// unstored how many findings the limit left out of the graph file.
+	deadline time.Time
+	unstored int
+	// memPhases is the peak memory of each phase of the run so far (summary.memory_phases)
+	memPhases []report.MemoryPhase
+	// lockLangs are the languages whose extractor ran in this run (Dart, Rust): their lock file, in -C, says the versions
+	// (unverifiedFromLocks). Set by loadLangs, so a run from -ir has none.
+	lockLangs []string
+	// rustIsolation is how the Rust project was read (set when it was); it goes to the summary
+	rustIsolation *report.Isolation
+	// extractMetrics is what the extractors cost (stats.ir_bytes, extractor_ms, read_ms)
+	extractMetrics extractMetrics
+	// extractorChecks are the answers of the extractors that ran, before they read (summary.extractor); cmdMemo are the commands of the extractors
+	// that were found (asked once: the Dart one says on the standard error why a compiled executable is not used)
+	extractorChecks []report.ExtractorCheck
+	cmdMemo         map[string][]string
+	// memLimit is what was decided from -max-memory (analyze sets it)
+	memLimit memoryLimit
+	// the languages are decided once for a run: the answer to the question is not asked twice
+	langsDone bool
+	langsKey  string
+	langsOut  []string
+	langsErr  error
+	// skipped are the languages of the directory that were not read, and why (summary.unread.skipped_languages)
+	skipped []report.SkippedLanguage
+	// irOutUsed is the language whose stream went into the file of -ir-out (analyzeOpts.irOut)
+	irOutUsed string
 }
 
 // registerLanguages adds the flags that say which languages are read and how (the Rust extractor runs under a sandbox). The commands that

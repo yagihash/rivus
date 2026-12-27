@@ -142,12 +142,12 @@ func TestHostCallPassesNoDriverEnvironment(t *testing.T) {
 	oldHash := rustSourceHash
 	defer func() { rustSourceHash = oldHash }()
 	rustSourceHash = "abc123"
-	o := &analyzeOpts{unsafeHostExec: true, rustExtractor: fakeExtractor(t, "rivus-rust", newExtractorBody)}
+	o := withRun(analyzeOpts{unsafeHostExec: true, rustExtractor: fakeExtractor(t, "rivus-rust", newExtractorBody)})
 	c, ok := o.checkExtractor(langRust)
 	if !ok || c.Match != matchYes || c.SourceHash != "abc123" || c.Schema != "rivus.ir/6" {
 		t.Errorf("new extractor, RIVUS_RUST_DRIVER in the environment: %+v (ok %v), want a match", c, ok)
 	}
-	o = &analyzeOpts{unsafeHostExec: true, rustExtractor: fakeExtractor(t, "rivus-rust", oldExtractorBody)}
+	o = withRun(analyzeOpts{unsafeHostExec: true, rustExtractor: fakeExtractor(t, "rivus-rust", oldExtractorBody)})
 	c, ok = o.checkExtractor(langRust)
 	if !ok || c.Match != matchUnknownExtractor || !strings.Contains(c.Detail, "exit status 2") || !strings.Contains(c.Detail, "--rivus-version") {
 		t.Errorf("old extractor: %+v, want unknown_extractor with the reason (exit 2, and what it said)", c)
@@ -159,7 +159,7 @@ func TestHostCallTimesOut(t *testing.T) {
 	defer func() { rustVersionTimeout, rustSourceHash = old, oldHash }()
 	rustVersionTimeout, rustSourceHash = 300*time.Millisecond, "abc123"
 	// a child that keeps the pipe open is not waited for either
-	o := &analyzeOpts{unsafeHostExec: true, rustExtractor: fakeExtractor(t, "rivus-rust", "sleep 120 &\nsleep 120")}
+	o := withRun(analyzeOpts{unsafeHostExec: true, rustExtractor: fakeExtractor(t, "rivus-rust", "sleep 120 &\nsleep 120")})
 	start := time.Now()
 	c, ok := o.checkExtractor(langRust)
 	if !ok || c.Match != matchUnknownExtractor || !strings.Contains(c.Detail, "did not answer in time") {
@@ -179,14 +179,14 @@ func TestNoteExtractorRecordsEachState(t *testing.T) {
 	script := fakeExtractor(t, "rivus-rust", newExtractorBody)
 	for _, c := range []struct{ expected, match string }{{"abc123", matchYes}, {"zzz", matchNo}, {"unknown", matchUnknownBinary}} {
 		rustSourceHash = c.expected
-		o := &analyzeOpts{unsafeHostExec: true, rustExtractor: script}
+		o := withRun(analyzeOpts{unsafeHostExec: true, rustExtractor: script})
 		o.noteExtractor(langRust)
 		got := o.extractorSummary()
 		if len(got) != 1 || got[0].Match != c.match || got[0].Lang != langRust || got[0].ExpectedHash != c.expected {
 			t.Errorf("expected %q: summary.extractor = %+v, want match %q", c.expected, got, c.match)
 		}
 	}
-	o := &analyzeOpts{unsafeHostExec: true, rustExtractor: filepath.Join(t.TempDir(), "not-there")}
+	o := withRun(analyzeOpts{unsafeHostExec: true, rustExtractor: filepath.Join(t.TempDir(), "not-there")})
 	o.noteExtractor(langRust)
 	if len(o.extractorSummary()) != 0 {
 		t.Errorf("an extractor that is not found is not an entry (the run says so when it reads): %+v", o.extractorSummary())

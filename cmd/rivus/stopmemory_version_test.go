@@ -23,7 +23,7 @@ func TestStopMemoryStopsAHangingVersionCall(t *testing.T) {
 	// the time limit would end the call too: it is far after the bound below
 	longVersionTimeouts(t)
 	dartVersionTimeout = 10 * time.Minute
-	o := &analyzeOpts{dartExtractor: script}
+	o := withRun(analyzeOpts{dartExtractor: script})
 	o.memStop = stop
 	reached := make(chan time.Time, 1)
 	go func() {
