@@ -16,11 +16,22 @@ import (
 func TestDartGraphCallsValuesNotFollowed(t *testing.T) {
 	t.Parallel()
 	f := dartFixture(t, "callgraph_values")
-	rules := filepath.Join(t.TempDir(), "rules.yaml")
-	write(t, rules, "ruleset: t/cv@1\nsources:\n  - symbol: package:callgraph_values/values.dart#nothing\n    labels: [user_input]\nsinks:\n  - symbol: package:callgraph_values/values.dart#nosink\n    category: test\n")
+	rules := modelAndRules(t, `model: test/callgraph_values
+language: dart
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: package:callgraph_values/values.dart#nothing
+  value_from: [{at: result, label: http.request}]
+- function: package:callgraph_values/values.dart#nosink
+  used_as: [{at: args, label: test/sink.test}]
+`, `rules:
+- rule: test
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.test}]}]
+`)
 	tmp := t.TempDir()
 	db := filepath.Join(tmp, "g.db")
-	runIn(t, binary, tmp, nil, "index", "-ir", f.ir, "-rules", rules, "-no-project-rules", "-db", db)
+	runIn(t, binary, tmp, nil, append([]string{"index", "-ir", f.ir, "-no-project-rules", "-db", db}, rules...)...)
 	out := runIn(t, binary, tmp, nil, "graph", "calls", "-db", db)
 	perSite := map[string]int{}
 	values := 0
