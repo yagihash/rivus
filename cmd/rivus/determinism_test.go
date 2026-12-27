@@ -304,7 +304,9 @@ func sameEveryTimeIR(t *testing.T, dir string, stream []byte) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sameEveryTime(t, dir, 2, "-pass-stats", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
+	rules := filepath.Join(dir, "rules.yaml")
+	args := append([]string{"-pass-stats", "-sites", "-ir", irFile, "-rules", rules}, pairFlags("", rules)...)
+	sameEveryTime(t, dir, 2, args...)
 }
 
 // selfGuardTimeout stops a self-analysis that does not end. It judges nothing about speed: the seconds move with the

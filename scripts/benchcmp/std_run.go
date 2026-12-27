@@ -271,10 +271,12 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 		return nil, err
 	}
 	rulesFile := filepath.Join(tmp, l.Name+"-std-"+kind+".rules.yaml")
-	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
+	ruleFlags, err := writeRules(l, rulesFile, rules)
+	if err != nil {
 		return nil, err
 	}
-	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
+	args := append(append([]string{}, flowFlags()...), "-detail", "summary")
+	args = append(args, ruleFlags...)
 	full := append(args, l.Args(bench, kind)...)
 	analysis, err := analyzeUnit(rivus, full)
 	if errors.Is(err, errPlanned) {
@@ -299,6 +301,13 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 	return rows, nil
 }
 
+// xssOf turns the rules of a kind into those of the xss pass: in a whole rule file, and in a model file.
+var xssOf = strings.NewReplacer(
+	"category: bench", "category: xss", "labels: [bench]", "labels: [user_input]",
+	"at: arg0, label: migrated/sink.bench}", "at: arg0, label: html.markup}",
+	"at: result, label: migrated/source.bench}", "at: result, label: http.request}",
+)
+
 // xssRows is the second pass of a kind that has a row with `neutralised: ["xss"]`: rivus runs again with the rules in which the sink is of category xss and the
 // source has the label user_input (a sanitizer of the built-in models drops that label and neutralises xss, which a sink of category bench does not
 // accept: the site must be only of categories that are neutralised). Its findings are compared with the rows of type string that flow: a marked row is a
@@ -312,7 +321,7 @@ func xssRows(l Lang, rivus, bench, kind, tmp, rules string, args []string, truth
 	if !marked {
 		return nil
 	}
-	xr := strings.ReplaceAll(strings.ReplaceAll(rules, "category: bench", "category: xss"), "labels: [bench]", "labels: [user_input]")
+	xr := xssOf.Replace(rules)
 	if xr == rules {
 		return fmt.Errorf("the rules of %s have no sink of category bench", l.Name)
 	}
@@ -324,6 +333,7 @@ func xssRows(l Lang, rivus, bench, kind, tmp, rules string, args []string, truth
 	for i, a := range xargs {
 		if a == "-rules" && i+1 < len(xargs) {
 			xargs[i+1] = xrFile
+			break // the rule file that goes with a model file stays
 		}
 	}
 	analysis, err := analyzeUnit(rivus, xargs)

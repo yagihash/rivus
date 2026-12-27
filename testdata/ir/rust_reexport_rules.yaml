@@ -1,11 +1,15 @@
 # Rules of testdata/ir/rust_reexport.jsonl: they name the functions by the path that the crate `lib` shows (`pub use inner::*`), and the
 # program names them by where they are defined (lib::inner::...), with an alias for each.
-ruleset: rivus/rust-reexport@1
-
-sources:
-  - symbol: lib::source
-    labels: [user_input]
-
-sinks:
-  - symbol: lib::sink
-    category: test
+model: migrated/testdata/ir/rust_reexport_rules
+language: rust
+entries:
+  - function: lib::source
+    value_from:
+      - {at: result, label: http.request}
+  - function: lib::sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

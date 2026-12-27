@@ -1,0 +1,21 @@
+rules:
+  - add:
+      pairs:
+        - pair: migrated_file_content/testdata/examples/rules/go-macaron
+          value_from:
+            - {label: file.content}
+          used_as:
+            - function: (*gopkg.in/macaron.v1.Context).ServeFile
+              at: arg0
+            - function: (*gopkg.in/macaron.v1.Context).ServeFileContent
+              at: arg0
+    extend: path_traversal
+  - add:
+      pairs:
+        - pair: migrated_file_content/testdata/examples/rules/go-macaron
+          value_from:
+            - {label: file.content}
+          used_as:
+            - function: (*gopkg.in/macaron.v1.Context).Redirect
+              at: arg0
+    extend: open_redirect

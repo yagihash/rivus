@@ -16,7 +16,7 @@ func TestNumericTaintFollowsStrconv(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(testutil.Testdata(), "..", "go-numeric-strconv")
 	run := func(extra ...string) map[int][]string {
-		args := append([]string{"analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "rules.yaml", "-detail", "summary"}, extra...)
+		args := append([]string{"analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-detail", "summary"}, extra...)
 		var res struct {
 			Findings []struct {
 				Sink struct {

@@ -90,6 +90,7 @@ func driftDart(t *testing.T, name string) *graphcheck.Result {
 	args := []string{"-lang", "dart"}
 	if _, err := os.Stat(filepath.Join(dir, "rules.yaml")); err == nil {
 		args = append(args, "-rules", "rules.yaml")
+		args = append(args, pairFlags(dir, "rules.yaml")...)
 	}
 	env := driftDartEnv(t, dart)
 	res, err := graphcheck.RunExtractOnce(binary, dir, append(args, "./..."), env)
@@ -111,6 +112,7 @@ func TestDriftExtractOnceIsTheSameCheck(t *testing.T) {
 			args := []string{"-lang", "dart"}
 			if _, err := os.Stat(filepath.Join(dir, "rules.yaml")); err == nil {
 				args = append(args, "-rules", "rules.yaml")
+				args = append(args, pairFlags(dir, "rules.yaml")...)
 			}
 			env := driftDartEnv(t, os.Getenv("RIVUS_DART"))
 			three, err := graphcheck.Run(binary, dir, append(args, "./..."), env)

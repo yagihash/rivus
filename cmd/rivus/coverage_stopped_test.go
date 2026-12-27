@@ -123,7 +123,7 @@ func TestModelsCoverageListsTheDartCallsThatStopAFlow(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "unmodeled_stops")
 	var cov report.Coverage
-	rivusJSON(t, &cov, "models", "coverage", "-rules", filepath.Join(fx.dir, "rules.yaml"), "-ir", fx.ir)
+	rivusJSON(t, &cov, "models", "coverage", "-rules", filepath.Join(fx.dir, "rules.yaml"), "-rules", filepath.Join(fx.dir, "rules.rules.yaml"), "-ir", fx.ir)
 	const store = "package:unmodeled_stops/lib.dart#Store."
 	want := []stoppedRow{
 		{store + "direct", 3, 2},
