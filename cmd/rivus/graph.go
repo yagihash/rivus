@@ -282,6 +282,7 @@ Usage:
   rivus graph impls   [-db <file> | -C <dir>] [--limit K] [--avoid <symbol>] [--avoid-call <file:line:col>] [--only-impl <type>] <interface method>
   rivus graph dispatchers [-db <file> | -C <dir>] [--limit K] [--avoid <symbol>] [--avoid-call <file:line:col>] [--only-impl <type>] <implementation>
   rivus graph calls   [-db <file> | -C <dir>] [--include-deps]
+  rivus graph places  [-db <file> | -C <dir>] <FILE>
   rivus graph path    [-db <file> | -C <dir>] (--from <target> | --from-entry) --to <target> [--limit K] [--hubs | --refs | --no-refs] [filters]
 
 Filters (they may be given again, and the answer's "filters" says each one):
@@ -298,6 +299,8 @@ Commands:
   callers  the functions that call the target (backwards)
   callees  the functions the target calls (forwards)
            (--refs adds the references: edges of kind ref, the functions a function holds as values, or that hold it)
+  places   for each file:line[:col] of FILE ("-": standard input), the function it is in, with its code; places
+           of one function make one entry of "bundles", and those in none are in "not_found"
   calls    every call edge as a JSON line (JSON Lines, in a fixed order), with the position of the call and of the callee's
            declaration, and the calls that reach no function ("unresolved"); the same call graph that "rivus analyze" walks
   path     up to K ways from one target to the other, shortest first. It looks at the static calls, then (if

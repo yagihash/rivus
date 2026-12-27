@@ -2,6 +2,7 @@ package graphdb
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -84,6 +85,33 @@ func TestEnclosingFunc(t *testing.T) {
 		}
 		if got != c.want {
 			t.Errorf("line %d: %q, want %q", c.line, got, c.want)
+		}
+	}
+	// all the functions that have code on the line: the innermost alone where it has the whole line
+	for _, c := range []struct {
+		line int
+		want []string
+	}{
+		{11, []string{"outer"}},
+		{12, []string{"outer", "closure"}}, // the line where it begins
+		{13, []string{"closure"}},
+		{14, []string{"outer", "closure"}},
+		{31, nil},
+		{55, []string{"late"}},
+		{60, []string{"first", "second"}},
+		{70, []string{"wide"}},
+		{71, []string{"wide", "nested"}},
+	} {
+		fs, err := d.FuncsOnLine("a.go", c.line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, f := range fs {
+			got = append(got, f.FID)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("line %d: on it %q, want %q", c.line, got, c.want)
 		}
 	}
 	if f, err := d.EnclosingFunc("b.go", 11); err != nil || f != nil {
