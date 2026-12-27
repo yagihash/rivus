@@ -864,7 +864,7 @@ func TestFindingListsTheCategoriesOfRowsWithTheSamePositions(t *testing.T) {
 	}
 }
 
-// The rows of config_reads that read the environment or a flag are models: the call is not an unmodelled library call,
+// The reads_config rows that read the environment or a flag are models: the call is not an unmodelled library call,
 // and no taint comes out of it; the rows that read a file keep the flow of the path to the content.
 func TestConfigReadsAreModels(t *testing.T) {
 	checkCase(t, "configreads")

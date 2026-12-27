@@ -1,13 +1,13 @@
 # Functions of the standard library that are `moves: none` and return data (a string, bytes, a slice, a map,
 # a struct, a pointer, an interface), each read and found not to carry the text of an argument.
-# See docs/MODELING.md, "When a function may be pure", and TestPureFunctionsThatReturnDataAreReviewed.
+# A function may be pure when its result cannot carry an argument. See TestPureFunctionsThatReturnDataAreReviewed.
 # A function whose result can hold an argument is not here: it has a `moves:` (R-03).
 
 (*database/sql.Conn).BeginTx  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
 (*database/sql.Conn).ExecContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver
 (*database/sql.Conn).PrepareContext  # the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure
-(*database/sql.Conn).QueryContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
-(*database/sql.Conn).QueryRowContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
+(*database/sql.Conn).QueryContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: moves: none, value_from store.read)
+(*database/sql.Conn).QueryRowContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: moves: none, value_from store.read)
 (*database/sql.DB).Begin  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
 (*database/sql.DB).BeginTx  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
 (*database/sql.DB).Conn  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
@@ -15,25 +15,25 @@
 (*database/sql.DB).ExecContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver
 (*database/sql.DB).Prepare  # the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure
 (*database/sql.DB).PrepareContext  # the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure
-(*database/sql.DB).Query  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
-(*database/sql.DB).QueryContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
-(*database/sql.DB).QueryRow  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
-(*database/sql.DB).QueryRowContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
+(*database/sql.DB).Query  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: moves: none, value_from store.read)
+(*database/sql.DB).QueryContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: moves: none, value_from store.read)
+(*database/sql.DB).QueryRow  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: moves: none, value_from store.read)
+(*database/sql.DB).QueryRowContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: moves: none, value_from store.read)
 (*database/sql.DB).Stats  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
 (*database/sql.Rows).ColumnTypes  # the column types are stored data (as (*database/sql.Rows).Scan)
 (*database/sql.Rows).Columns  # the column names are stored data (as (*database/sql.Rows).Scan)
-(*database/sql.Stmt).Exec  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)
-(*database/sql.Stmt).ExecContext  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)
-(*database/sql.Stmt).Query  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)
-(*database/sql.Stmt).QueryContext  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)
+(*database/sql.Stmt).Exec  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: moves: none, value_from store.read)
+(*database/sql.Stmt).ExecContext  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: moves: none, value_from store.read)
+(*database/sql.Stmt).Query  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: moves: none, value_from store.read)
+(*database/sql.Stmt).QueryContext  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: moves: none, value_from store.read)
 (*database/sql.Tx).Exec  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver
 (*database/sql.Tx).ExecContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver
 (*database/sql.Tx).Prepare  # the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure
 (*database/sql.Tx).PrepareContext  # the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure
-(*database/sql.Tx).Query  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
-(*database/sql.Tx).QueryContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
-(*database/sql.Tx).QueryRow  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
-(*database/sql.Tx).QueryRowContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
+(*database/sql.Tx).Query  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: moves: none, value_from store.read)
+(*database/sql.Tx).QueryContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: moves: none, value_from store.read)
+(*database/sql.Tx).QueryRow  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: moves: none, value_from store.read)
+(*database/sql.Tx).QueryRowContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: moves: none, value_from store.read)
 (*flag.FlagSet).Output  # the writer for usage; nothing of the parsed values
 (*log/slog.Logger).Handler  # a logger or an attribute: goes to a log, not read back
 (*mime/multipart.Writer).FormDataContentType  # a boundary (random), or a writer whose writes go to its argument (a known limit: the flow into the writer does not reach the destination)

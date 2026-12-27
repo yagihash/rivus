@@ -7,7 +7,7 @@ import (
 )
 
 // Arg0 is the place, among the operands of a call (the receiver first when the call has it apart), of the argument that a
-// row counts as arg0: the one after the receiver, or the receiver itself for a row of a set with self_first on a call
+// row counts as arg0: the one after the receiver, or the receiver itself for a row of a set with SelfFirst, or a row on a function of Rust, on a call
 // through a trait (a dynamic call). Rows of flows, of sinks, of checks and of the arguments that a source fills are all
 // counted by it.
 func Arg0(dynamic, hasRecv, selfFirst bool) int {

@@ -35,8 +35,8 @@ func parseVararg(s string) (sel Selector, ok bool) {
 	return Selector{Kind: SelVararg, Index: n}, true
 }
 
-// VarargSet is the `varargs` key of a sink: `varargs: all` (every variadic element is dangerous) or `varargs: [0, 2]`
-// (the elements at those places are).
+// VarargSet is the variadic elements that a sink names (Sink.Varargs): every one, or those at the places of Index. A model
+// file says them as the positions `varargs` and `varargN`.
 type VarargSet struct {
 	All   bool
 	Index []int

@@ -875,7 +875,7 @@ entries:
           return_to: result0
           with:
             - recv[]
-    # a function that is given and called with what the receiver holds (docs/issues/216): the test of removeWhere and the like
+    # a function that is given and called with what the receiver holds: the test of removeWhere and the like
     # gets an element (a map: the key and the value), and the call changes the receiver or returns a number, so there is
     # nothing to carry to the result except what the row says. A List and a Set are the receiver of their own members.
     - function: dart:core#List.removeWhere

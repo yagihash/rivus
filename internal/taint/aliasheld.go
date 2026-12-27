@@ -184,7 +184,7 @@ func (s *state) aliasOperand(in *sg.Instr) (int, bool) {
 	if !ok {
 		return 0, false
 	}
-	// in a set with self_first the receiver is counted as arg0 already
+	// in a set with SelfFirst the receiver is counted as arg0 already
 	i := sel.Operand(in.Recv() != nil && !s.eng.rules.SelfFirst[in.Callee.Symbol])
 	return i, i >= 0 && i < len(in.Args)
 }

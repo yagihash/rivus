@@ -6,7 +6,7 @@ import (
 )
 
 // ArgValueCond is a condition on an argument that is a constant string: the sink does not apply when the argument
-// is a constant that is one of Values (`unless_arg_value`). It is for an API that is given the Content-Type of the
+// is a constant that is one of Values (UnlessArgValue). It is for an API that is given the Content-Type of the
 // response as an argument. An argument that is not a constant never satisfies it, so the sink stays.
 type ArgValueCond struct {
 	Arg       int

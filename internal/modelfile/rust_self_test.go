@@ -10,7 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// A model file of Rust counts self as arg0, as a rule file with self_first does, and reads recv as arg0.
+// A model file of Rust counts self as arg0, as a set with SelfFirst does, and reads recv as arg0.
 func TestRustCountsSelfAsArg0(t *testing.T) {
 	const head = "model: a/b\nlanguage: rust\n"
 	const entries = `entries:

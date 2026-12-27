@@ -99,7 +99,7 @@ type RuleSet struct {
 	// BodyReplacedTypes declares the types whose methods this set stands for.
 	BodyReplacedTypes []BodyReplacedType
 	// ReadAnyway and ReadAnywayTypes name the functions, and the types (their methods), whose bodies are read although a row
-	// stands for them (Rules.ReadsAnyway). No key of a rule file sets them yet.
+	// stands for them (Rules.ReadsAnyway). No file sets them: read_anyway of a model file is lowered to its rows.
 	ReadAnyway      []string
 	ReadAnywayTypes []string
 	// VerifiedVersions record the versions of the packages that the rows were checked against (verified.go). A
@@ -163,7 +163,7 @@ type Source struct {
 	Marker string
 	// Operand, From and To, with kind: callback_param, say which parameters of the function that a call of Symbol
 	// is given are the source. Operand is the position of the function among the operands of the call, counted
-	// as the rows of calls count them (the receiver is not counted, except in a set with self_first, where it is
+	// as the rows of calls count them (the receiver is not counted, except in a set with SelfFirst or a row on a function of Rust, where it is
 	// arg0). From and To are positions among the parameters that the function declares (the first is 0), To
 	// included; From defaults to 0, To to the last. The function is found where the call is made (a function
 	// literal or a function that is named there, or a local that holds one): a call where it is not found says so

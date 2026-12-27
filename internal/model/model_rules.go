@@ -11,7 +11,7 @@ import (
 
 // AliasArgs gives, for the functions that have a flow with alias, what their result is the same storage as: the receiver
 // (SelRecv) or an argument (SelArg, with its Index), counted as every other flow counts them (the receiver is not an argN,
-// except in a set with self_first, where it is arg0 and `recv` means arg0 too). The place among the operands of a call is
+// except in a set with SelfFirst or a row on a function of Rust, where it is arg0 and `recv` means arg0 too). The place among the operands of a call is
 // Selector.Operand.
 //
 // A function that two models give different arguments is an error, and the map has the first
@@ -97,7 +97,7 @@ func (r *Rules) SharedFields() map[string]map[string]bool {
 }
 
 // selfFirst says whether the positions of a row on the symbol count the receiver as arg0 (Sink.SelfFirst): every row of
-// a set with self_first, and a row on a function of Rust of any set. The sinks of the functions that rules name are in
+// a set with SelfFirst, and a row on a function of Rust of any set. The sinks of the functions that rules name are in
 // the set of a rule file, which has no language of its own, so there the name of the function says it.
 func (rs *RuleSet) selfFirst(symbol string) bool {
 	return rs.SelfFirst || ir.LangOf(ir.FuncID(symbol)) == ir.LangRust
@@ -150,7 +150,7 @@ type Rules struct {
 	Calls map[string]bool
 	// ReadImpls are the symbols of the propagators of a set with read_impls, and those of RuleSet.ReadImplsOf.
 	ReadImpls map[string]bool
-	// SelfFirst are the symbols of the propagators of a set with self_first.
+	// SelfFirst are the symbols of the propagators of a set with SelfFirst, or of a row on a function of Rust.
 	SelfFirst   map[string]bool
 	ConfigReads map[string]bool
 	// RunsRecv are the symbols of the library functions that run their receiver (runs: receiver).

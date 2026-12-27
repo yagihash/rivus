@@ -1,5 +1,5 @@
 name: zoo_app
-description: "An app of the Dart zoo: a main that hands a widget to the framework (runApp), whose methods the framework calls (docs/DECISIONS.md ADR-073). rivus analyses this directory."
+description: "An app of the Dart zoo: a main that hands a widget to the framework (runApp), whose methods the framework calls. rivus analyses this directory."
 publish_to: none
 environment:
   sdk: ^3.10.0
