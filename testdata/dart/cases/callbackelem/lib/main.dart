@@ -4,6 +4,16 @@
 import 'package:collection/collection.dart';
 import 'lib.dart';
 
+typedef F = String Function();
+
+// The functions are put in a set of a field by a method: a callback calls them (CapturedN: a function captured the source).
+class Reg {
+  final Set<F> l = {};
+  void on(F f) {
+    l.add(f);
+  }
+}
+
 class T {
   final String f;
   final String g;
@@ -76,3 +86,13 @@ void sortStrN() { [source(), 'a'].sort((a, b) { sink(b); return 0; }); }
 void reduceFieldN() { [T(source(), 'x'), T('a', 'b')].reduce((a, b) { sink(a.f); return a; }); }
 void reduceOtherC() { [T(source(), 'x'), T('a', 'b')].reduce((a, b) { sink(a.g); return a; }); }
 void reduceStrN() { [source(), 'a'].reduce((a, b) { sink(a); return a; }); }
+void setRemoveWhereCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.removeWhere((v) { sink(v()); return true; }); }
+void setRetainWhereCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.retainWhere((v) { sink(v()); return true; }); }
+void firstWhereOrNullCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.firstWhereOrNull((v) { sink(v()); return true; }); }
+void lastWhereOrNullCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.lastWhereOrNull((v) { sink(v()); return true; }); }
+void singleWhereOrNullCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.singleWhereOrNull((v) { sink(v()); return true; }); }
+void whereNotCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.whereNot((v) { sink(v()); return true; }); }
+void noneCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.none((v) { sink(v()); return true; }); }
+void anyCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.any((v) { sink(v()); return true; }); }
+void whereCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.where((v) { sink(v()); return true; }); }
+void otherElementCapturedN() { final s = source(); final r = Reg(); r.on(() => 'a'); r.on(() => s); r.l.removeWhere((v) { sink(v()); return true; }); }

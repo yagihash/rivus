@@ -7,8 +7,8 @@ import (
 )
 
 // The built-in rows that call a function with the elements of a list or a set give it the element, so that a field of the
-// element is read in it. A case of testdata/dart/cases/callbackelem whose name ends in N has the finding, one that ends in
-// C has none.
+// element is read in it, and what a function that is an element captured. A case of testdata/dart/cases/callbackelem whose
+// name ends in N has the finding, one that ends in C has none.
 func TestDartCallbackElements(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "callbackelem")
@@ -33,7 +33,7 @@ func TestDartCallbackElements(t *testing.T) {
 				t.Errorf("%v: %s: a finding on a flow that is not there", flags, m[1])
 			}
 		}
-		if cases < 66 {
+		if cases < 76 {
 			t.Fatalf("only %d cases read from the fixture", cases)
 		}
 	}
