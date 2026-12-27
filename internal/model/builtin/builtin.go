@@ -145,6 +145,11 @@ func (y Layering) RulesByExtends(name string) *model.RuleSet {
 	return y.l.RulesByExtends(modelfile.FileID{Name: name})
 }
 
+// Unreceived are the uses of the user's file of that name that no rule takes (modelfile.Layered.Unreceived).
+func (y Layering) Unreceived(name string) []model.UnreceivedLabel {
+	return y.l.Unreceived(modelfile.FileID{Name: name})
+}
+
 // Removals are what the user's file of that name takes out of what rivus ships.
 func (y Layering) Removals(name string) model.Removals {
 	return y.l.Removals(modelfile.FileID{Name: name})

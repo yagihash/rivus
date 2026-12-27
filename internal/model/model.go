@@ -117,6 +117,8 @@ type RuleSet struct {
 	Project bool
 	// Removals are what a user's file takes out of what rivus ships.
 	Removals Removals
+	// Unreceived are the labels of `used_as` in a user's file that no loaded rule takes.
+	Unreceived []UnreceivedLabel
 	// ByExtends are the sources, sinks and sanitizers that the `extend`s of a user's file add to rows of any file. The
 	// analysis reads them where the rows are, not here: they are for what is said of the rows that met nothing.
 	ByExtends *RuleSet
