@@ -257,9 +257,9 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 	for _, c := range cs {
 		fn := s.eng.prog.ByID[c.ID]
 		args := make([]*sg.Value, len(fn.Params))
-		first := 0
+		first := firstParam(c)
 		if c.Env != nil {
-			args[0], first = c.Env, 1 // a closure of Rust takes its environment first
+			args[0] = c.Env
 		}
 		for k := first; k < len(args); k++ {
 			if k-first < len(with) {
@@ -280,14 +280,20 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 	}
 }
 
+// firstParam is the parameter of the function that takes the first operand of a row of calls: a closure of Rust takes its
+// environment before it.
+func firstParam(c sg.Closure) int {
+	if c.Env != nil {
+		return 1
+	}
+	return 0
+}
+
 // refParams says, for the k-th operand of a row of calls, whether a function that the row calls takes it as a reference.
 func (e *Engine) refParams(cs []sg.Closure) func(k int) bool {
 	return func(k int) bool {
 		for _, c := range cs {
-			i := k
-			if c.Env != nil {
-				i++ // the environment comes first
-			}
+			i := firstParam(c) + k
 			if params := e.prog.ByID[c.ID].Params; i < len(params) && pointerLike(params[i]) {
 				return true
 			}

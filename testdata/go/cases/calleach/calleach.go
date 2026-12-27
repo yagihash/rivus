@@ -246,3 +246,51 @@ func MapsLoopWrite() {
 	}
 	lib.Sink(s[0]["k"]) // @sink(maps-loop-write)
 }
+
+// The container comes in as a parameter: the objects in it are not known in the function that has the call.
+
+func paramModelRead(s []*T) {
+	lib.EachOf(s, func(v *T) {
+		lib.Sink(v.F) // @sink(param-model-read)
+	})
+}
+
+func ParamModelRead() {
+	paramModelRead([]*T{{F: lib.Source()}}) // @source(param-model-read)
+}
+
+func paramModelWrite(s []*T, x string) {
+	lib.EachOf(s, func(v *T) {
+		v.F = x
+	})
+}
+
+func ParamModelWrite() {
+	t := &T{}
+	paramModelWrite([]*T{t}, lib.Source()) // @source(param-model-write)
+	lib.Sink(t.F)                          // @sink(param-model-write)
+	lib.Sink(t.G)                          // @sink(none)
+}
+
+func paramLoopRead(s []*T) {
+	for _, v := range s {
+		lib.Sink(v.F) // @sink(param-loop-read)
+	}
+}
+
+func ParamLoopRead() {
+	paramLoopRead([]*T{{F: lib.Source()}}) // @source(param-loop-read)
+}
+
+func paramLoopWrite(s []*T, x string) {
+	for _, v := range s {
+		v.F = x
+	}
+}
+
+func ParamLoopWrite() {
+	t := &T{}
+	paramLoopWrite([]*T{t}, lib.Source()) // @source(param-loop-write)
+	lib.Sink(t.F)                         // @sink(param-loop-write)
+	lib.Sink(t.G)                         // @sink(none)
+}
