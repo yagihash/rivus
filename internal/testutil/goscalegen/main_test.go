@@ -60,10 +60,10 @@ func TestAllUnchanged(t *testing.T) {
 		}
 		return files
 	}
-	if got, want := digest(gen(allShapes)), "77b07adf6ad7d8c3bc5c96e1b535b2b4d4362906df40334ecd5a4339fd79b6cf"; got != want {
+	if got, want := digest(gen(allShapes)), "c5bfb303f5621239ddf7b471c44a9c2765bf447ccfa448f58bbbb9c8a39c34cd"; got != want {
 		t.Errorf("digest of all = %s, want %s", got, want)
 	}
-	if got, want := digest(gen(nil)), "85f1e884ae585876e49805c3bb411c05e69863b2d64ed50c7e70a967ea761d03"; got != want {
+	if got, want := digest(gen(nil)), "3f657edf794b256a3f008722e2f1c3023fe5d5c6b1939a6c7a8d99904ba2af18"; got != want {
 		t.Errorf("digest of the ballast = %s, want %s", got, want)
 	}
 }

@@ -22,7 +22,7 @@ func TestStopMemoryDoesNotWaitForAStalledStep(t *testing.T) {
 			{"index"},
 			{"models", "coverage"},
 		} {
-			args := append(c, "-rules", "rules.yaml", "-stop-memory", "64GiB", "./...")
+			args := append(c, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-stop-memory", "64GiB", "./...")
 			if c[0] == "index" {
 				args = append([]string{"index", "-db", filepath.Join(t.TempDir(), "graph.db")}, args[1:]...)
 			}

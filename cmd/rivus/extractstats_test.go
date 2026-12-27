@@ -29,7 +29,7 @@ func extractOf(t *testing.T, out []byte) []extractstats.Language {
 func TestStatsSayWhatTheExtractionOfGoCost(t *testing.T) {
 	t.Parallel()
 	dir := genTarget(t)
-	cmd := exec.Command(binary, "analyze", "-workers", "1", "-v", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, "analyze", "-workers", "1", "-v", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")
 	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	var stderr bytes.Buffer
