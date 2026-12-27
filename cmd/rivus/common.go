@@ -499,6 +499,8 @@ type loaded struct {
 	// variadic is what the types of the Go program say of the functions that the user's rows name an argument of
 	// (variadicSymbols; nil: not asked, or the program was not read from Go)
 	variadic map[string]bool
+	// withoutNone are the rules that say what the user's `value_from: none`s take away (sourcesWithoutNone; nil: there is none)
+	withoutNone *model.Rules
 	// src is where the functions are when they are not in ir.Funcs (nil: they are)
 	src ir.Source
 	// disk is src when it keeps the functions in a file (nil: it does not); the part of a program that has other

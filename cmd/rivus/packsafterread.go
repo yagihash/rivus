@@ -60,6 +60,17 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	if err != nil {
 		return err
 	}
+	if o.listsUnmatched {
+		if l.withoutNone, err = sourcesWithoutNone(rules.Sets, userRuleSet); err != nil {
+			return err
+		}
+		if l.withoutNone != nil {
+			// before the SSA is let go of: it is what says which methods a row of an interface method stands for
+			if _, err := l.withoutNone.Fit(l.source().Header(), prog, o.maxImpl); err != nil {
+				return err
+			}
+		}
+	}
 	if l.gossa != nil {
 		l.variadic = variadicSymbols(l.gossa, rules.Sets, userRuleSet)
 		l.gossa.ReleaseSSA()

@@ -49,6 +49,12 @@ func (s *Source) ParamsAt(recv bool, declared int) []int {
 	return out
 }
 
+// SaysNone reports whether the rule is what `value_from: none` of a row that names a function makes: a param rule of
+// the function without labels.
+func (s *Source) SaysNone() bool {
+	return s.Kind == KindParam && s.Symbol != "" && s.Match == "" && len(s.Labels) == 0 && len(s.Params) == 0 && !s.Recv
+}
+
 // decides reports whether the rule says where parameter i comes from, with recv as in ParamsAt. A rule that names no
 // parameter and has no labels (`value_from: none`) says it of every one of them.
 func (s *Source) decides(recv bool, i int) bool {

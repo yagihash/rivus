@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/47"
+const SchemaVersion = "rivus.result/48"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -321,6 +321,9 @@ type UnmatchedRule struct {
 	// BodyRead says that the row met a function of the project whose body is read, and that its `moves: none` does not take
 	// the flows of the body away in a direct call. What else the row says is in effect.
 	BodyRead bool `json:"body_read,omitempty"`
+	// NoSource says that the row met a function and that its `value_from: none` took no source away: no row makes a source
+	// of what a call of the function gives or of one of its arguments. What comes from the receiver is not taken away.
+	NoSource bool `json:"no_source,omitempty"`
 }
 
 // BodyReplacedType is a type whose methods were left out, and why.
