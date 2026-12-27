@@ -205,7 +205,8 @@ func TestRowsStandForTheBodiesOfTheProject(t *testing.T) {
 }
 
 // A row that stands for a body and meets no function is warned of. The name is chosen by a model file, which may be one
-// of the analysed directory: one with control characters is refused, and they are shown as text.
+// of the analysed directory: a model file with control characters in it is refused, a rule file of the old format is
+// taken, and both the refusal and the warning show them as text.
 func TestWarningOfAnUnmetRowAndControlCharactersInItsName(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -236,6 +237,22 @@ bodies:
 		t.Fatalf("the file was taken: %s", got)
 	}
 	if strings.ContainsAny(got, "\x1b\u202e") || !strings.Contains(got, `example.com/rb.\x1b[31mabsent\u202e`) {
+		t.Errorf("stderr: %q", got)
+	}
+	// the old format takes such a name, and the files of the analysed directory are loaded by default: the warning escapes it
+	write(t, filepath.Join(dir, ".rivus", "rules", "p.yaml"), `ruleset: t@1
+replaces_bodies: true
+propagators:
+  - {symbol: "example.com/rb.\e[31mabsent\u202e", pure: true}
+`)
+	cmd := exec.Command(binary, "analyze", "./...")
+	cmd.Dir = dir
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("%v\n%s", err, stderr.String())
+	}
+	if got := stderr.String(); strings.ContainsAny(got, "\x1b\u202e") || !strings.Contains(got, `the row of example.com/rb.\x1b[31mabsent\u202e stands for a body`) {
 		t.Errorf("stderr: %q", got)
 	}
 }
