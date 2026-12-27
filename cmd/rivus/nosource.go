@@ -13,6 +13,9 @@ import (
 // written, whatever the flags leave out, with the user's files without their `none`s, the sources alone. A source that these have for the
 // function is one that the row takes away, or that a flag had left nothing of for it to take.
 
+// judgedNone: the rule is a `none` that is asked about: not one of a row with match:, which stands for implementations.
+func judgedNone(s model.Source) bool { return s.Match == "" && s.SaysNone() }
+
 // noneRows are the functions that the user's files say `value_from: none` of, by the name the row writes and its file.
 func noneRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) [][2]string {
 	var out [][2]string
@@ -25,7 +28,7 @@ func noneRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) [][2]string
 				continue
 			}
 			for _, s := range set.Sources {
-				if k := [2]string{s.Symbol, rs.Origin}; s.SaysNone() && !slices.Contains(out, k) {
+				if k := [2]string{s.Symbol, rs.Origin}; judgedNone(s) && !slices.Contains(out, k) {
 					out = append(out, k)
 				}
 			}
@@ -68,7 +71,7 @@ func sourcesWithoutNone(sets []*model.RuleSet, user func(*model.RuleSet) bool) (
 	for _, rs := range sets {
 		// the shipped sets and the packs are there already
 		if user(rs) {
-			add(rs, func(s model.Source) bool { return !s.SaysNone() })
+			add(rs, func(s model.Source) bool { return !judgedNone(s) })
 		}
 	}
 	return model.Merge(out...), nil
