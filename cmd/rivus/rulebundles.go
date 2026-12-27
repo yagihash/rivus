@@ -51,12 +51,7 @@ func (c *common) rebuildRules(rules *model.Rules) error {
 // value of it, as the loader does) reads the new index; a map or a slice taken out of rules before is of the old one. What was
 // done to rules since the last build (Expand, Canonicalize, DropMismatched and the like, a change of the maps) is gone.
 func (c *common) buildFrom(rules *model.Rules, sets []*model.RuleSet) error {
-	var built *model.Rules
-	if c.deterministic {
-		built = model.WithoutOrigin(model.OriginLLM, sets...)
-	} else {
-		built = model.Merge(sets...)
-	}
+	built := model.Merge(sets...)
 	if c.readDeclared {
 		c.declIgnored = len(built.Declared) + len(built.DeclaredTypes)
 		built = built.WithDeclarations(nil, nil)

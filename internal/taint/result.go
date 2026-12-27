@@ -210,7 +210,7 @@ func (sp *Suppression) listed() bool {
 // where they did. Sites is the number of calls, counted in each function that is analysed with them (however many labels
 // a call dropped): a call in a generic Go function counts once for the function and once for each instance. Labels and
 // Origins are what was dropped and the source sites it came from. Whether the data would have reached a sink
-// without the model is not known here: a run with -deterministic-only (models decided by an LLM left out) or
+// without the model is not known here: a run
 // without the model's row says so.
 type ModelStop struct {
 	Symbol  string   `json:"symbol"`

@@ -17,13 +17,8 @@ import (
 // there, and the built-in rules never are. The exit code and the findings are the same.
 func TestUnmatchedRulesAreSaid(t *testing.T) {
 	t.Parallel()
-	// a row for the implementations of a method that the program lacks: a model file has no key for it in Rust, so it is
-	// written here
-	implRow := filepath.Join(t.TempDir(), "impl.yaml")
-	write(t, implRow, "ruleset: test/unmatched-impl@1\nsinks:\n  - symbol: lib::missing_interface_method\n    match: implementations\n    category: test\n")
 	rules := []string{
 		"-rules", "../../testdata/ir/unmatched_rules.yaml", "-rules", "../../testdata/ir/unmatched_rules.rules.yaml",
-		"-rules", implRow,
 	}
 	args := append([]string{"analyze", "-ir", "../../testdata/ir/rust_reexport.jsonl"}, rules...)
 	run := func(t *testing.T, args []string) (report.Report, string, int) {

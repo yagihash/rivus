@@ -183,8 +183,8 @@ type Rules struct {
 }
 
 // WithoutOrigin merges the rule sets after leaving out the rules of one
-// origin. It is how --deterministic-only works: with the rules decided by an
-// LLM removed, rivus alone is deterministic.
+// origin: with the rules decided by an LLM removed, rivus alone is
+// deterministic.
 func WithoutOrigin(origin string, sets ...*RuleSet) *Rules {
 	var kept []*RuleSet
 	ignored := 0

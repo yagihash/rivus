@@ -13,17 +13,19 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// shapeRows are the rows of the rule file of a shape test, for the functions human, humanNumber, llm and llmNumber
-// named with prefix.
-func shapeRows(prefix string) string {
-	out := "propagators:\n"
-	for _, n := range []string{"human", "humanNumber"} {
-		out += "  - {symbol: \"" + prefix + n + "\", pure: true, origin: human}\n"
-	}
-	for _, n := range []string{"llm", "llmNumber"} {
-		out += "  - {symbol: \"" + prefix + n + "\", pure: true, origin: llm, rationale: r, model_version: m, decided_at: \"2026-01-01\"}\n"
-	}
-	return "replaces_bodies: true\n" + out
+// shapeFiles writes the model file and the rule file of a shape test in dir, for the functions of language named with
+// prefix: source, sink, and the two whose rows stand for their bodies and let nothing through.
+func shapeFiles(t *testing.T, dir, language, prefix string) []string {
+	t.Helper()
+	q := func(name string) string { return `"` + prefix + name + `"` }
+	model := "model: test/shapes\nlanguage: " + language + "\nlabels:\n  used_as: [{name: test/sink.shapes, means: the sink of the shapes}]\nentries:\n" +
+		"- {function: " + q("source") + ", value_from: [{label: http.request, at: result}]}\n" +
+		"- {function: " + q("sink") + ", used_as: [{label: test/sink.shapes, at: args}]}\n" +
+		"- {function: " + q("human") + ", moves: none}\n- {function: " + q("humanNumber") + ", moves: none}\n" +
+		"bodies:\n  reason: the rows stand for the bodies\n  replaced_by_rows: [{function: " + q("human") + "}, {function: " + q("humanNumber") + "}]\n"
+	write(t, filepath.Join(dir, "model.yaml"), model)
+	write(t, filepath.Join(dir, "rules.yaml"), "rules:\n- rule: shapes\n  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.shapes}]}]\n")
+	return []string{"-rules", filepath.Join(dir, "model.yaml"), "-rules", filepath.Join(dir, "rules.yaml")}
 }
 
 func runShapes(t *testing.T, cmd *exec.Cmd) []string {
@@ -54,18 +56,11 @@ func TestSuppressionsOfEveryOriginDart(t *testing.T) {
 	}
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "pubspec.yaml"), "name: shapes\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write(t, filepath.Join(dir, "rules.yaml"), `ruleset: rivus/shapes@1
-sources:
-  - {symbol: "package:shapes/main.dart#source", labels: [user_input]}
-sinks:
-  - {symbol: "package:shapes/main.dart#sink", category: test}
-`+shapeRows("package:shapes/main.dart#"))
+	rules := shapeFiles(t, dir, "dart", "package:shapes/main.dart#")
 	write(t, filepath.Join(dir, "lib", "main.dart"), `String source() => '';
 void sink(Object? s) {}
 String human(String s) => '';
 int humanNumber(String s) => 0;
-String llm(String s) => '';
-int llmNumber(String s) => 0;
 
 void pureString() { sink(String.fromEnvironment(source())); }
 void pureBool() { sink(source().startsWith('a')); }
@@ -82,11 +77,6 @@ void humanString() { sink(human(source())); }
 void humanNumberResult() { sink(humanNumber(source())); }
 void humanUnused() { human(source()); }
 void humanParam(String x) { sink(human(x)); }
-
-void llmString() { sink(llm(source())); }
-void llmNumberResult() { sink(llmNumber(source())); }
-void llmUnused() { llm(source()); }
-void llmParam(String x) { sink(llm(x)); }
 `)
 	words := strings.Fields(dart)
 	get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get", "--offline")...)
@@ -94,7 +84,7 @@ void llmParam(String x) { sink(llm(x)); }
 	if out, err := get.CombinedOutput(); err != nil {
 		t.Fatalf("pub get: %v\n%s", err, out)
 	}
-	cmd := exec.Command(binary, "analyze", "-lang", "dart", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, append(append([]string{"analyze", "-lang", "dart"}, rules...), "./...")...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	want := []string{
@@ -102,8 +92,6 @@ void llmParam(String x) { sink(llm(x)); }
 		"flowUnused dart:core#String.replaceAll builtin",
 		"humanString package:shapes/main.dart#human human",
 		"humanUnused package:shapes/main.dart#human human",
-		"llmString package:shapes/main.dart#llm llm",
-		"llmUnused package:shapes/main.dart#llm llm",
 		"pureString dart:core#String.fromEnvironment builtin",
 		"pureUnused dart:core#String.fromEnvironment builtin",
 	}
@@ -126,20 +114,12 @@ func TestSuppressionsOfEveryOriginRust(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "Cargo.toml"), "[package]\nname = \"shapes\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[workspace]\n")
 	write(t, filepath.Join(dir, "Cargo.lock"), "version = 3\n\n[[package]]\nname = \"shapes\"\nversion = \"0.0.0\"\n")
-	rules := filepath.Join(t.TempDir(), "rules.yaml")
-	write(t, rules, `ruleset: rivus/shapes@1
-sources:
-  - {symbol: "shapes::source", labels: [user_input]}
-sinks:
-  - {symbol: "shapes::sink", category: test}
-`+shapeRows("shapes::"))
+	rules := shapeFiles(t, t.TempDir(), "rust", "shapes::")
 	write(t, filepath.Join(dir, "src", "lib.rs"), `#![allow(non_snake_case, unused_must_use)]
 pub fn source() -> String { String::new() }
 pub fn sink<T>(_s: T) {}
 pub fn human(_s: String) -> String { String::new() }
 pub fn humanNumber(_s: String) -> usize { 0 }
-pub fn llm(_s: String) -> String { String::new() }
-pub fn llmNumber(_s: String) -> usize { 0 }
 
 pub fn pureString() { sink(std::env::var(source())); }
 pub fn pureBool() { sink(source().starts_with("a")); }
@@ -156,13 +136,9 @@ pub fn humanString() { sink(human(source())); }
 pub fn humanNumberResult() { sink(humanNumber(source())); }
 pub fn humanUnused() { human(source()); }
 pub fn humanParam(x: String) { sink(human(x)); }
-
-pub fn llmString() { sink(llm(source())); }
-pub fn llmNumberResult() { sink(llmNumber(source())); }
-pub fn llmUnused() { llm(source()); }
-pub fn llmParam(x: String) { sink(llm(x)); }
 `)
-	args := []string{"analyze", "-lang", "rust", "-C", dir, "-no-project-rules", "-yes", "-rust-extractor", bin, "-rules", rules}
+	args := []string{"analyze", "-lang", "rust", "-C", dir, "-no-project-rules", "-yes", "-rust-extractor", bin}
+	args = append(args, rules...)
 	if runtime.GOOS != "darwin" {
 		args = append(args, "-unsafe-host-exec")
 	}
@@ -173,8 +149,6 @@ pub fn llmParam(x: String) { sink(llm(x)); }
 		"flowUnused std::str::replace builtin",
 		"humanString shapes::human human",
 		"humanUnused shapes::human human",
-		"llmString shapes::llm llm",
-		"llmUnused shapes::llm llm",
 		"pureString std::env::var builtin",
 		"pureUnused std::env::var builtin",
 	}

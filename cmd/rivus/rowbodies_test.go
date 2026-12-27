@@ -239,22 +239,6 @@ bodies:
 	if strings.ContainsAny(got, "\x1b\u202e") || !strings.Contains(got, `example.com/rb.\x1b[31mabsent\u202e`) {
 		t.Errorf("stderr: %q", got)
 	}
-	// the old format takes such a name, and the files of the analysed directory are loaded by default: the warning escapes it
-	write(t, filepath.Join(dir, ".rivus", "rules", "p.yaml"), `ruleset: t@1
-replaces_bodies: true
-propagators:
-  - {symbol: "example.com/rb.\e[31mabsent\u202e", pure: true}
-`)
-	cmd := exec.Command(binary, "analyze", "./...")
-	cmd.Dir = dir
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("%v\n%s", err, stderr.String())
-	}
-	if got := stderr.String(); strings.ContainsAny(got, "\x1b\u202e") || !strings.Contains(got, `the row of example.com/rb.\x1b[31mabsent\u202e stands for a body`) {
-		t.Errorf("stderr: %q", got)
-	}
 }
 
 // The same for Dart: the rows of testdata/dart/cases/rowbodies, against the run that reads every body. The sinks in inside,

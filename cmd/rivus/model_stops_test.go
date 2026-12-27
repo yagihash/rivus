@@ -103,3 +103,13 @@ func F() {
 		t.Errorf("model_stops = %+v, want 4 sites: clean, clean[string], clean[name] and the closure", got)
 	}
 }
+
+const wsCutMain = `package main
+
+import "example.com/tmp/lib"
+
+func F() {
+	a := lib.Source()
+	lib.Sink(lib.Cut(a, "x"))
+}
+`

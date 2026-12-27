@@ -266,22 +266,16 @@ entries:
 `
 
 // telePackFile is telePack as a user writes it in a rule file.
-const telePackFile = `ruleset: rivus/go/tele-replace@1
-pack:
-  name: tele-replace
-  lang: go
-  dependencies: [example.com/tele]
-body_replaced_packages:
-  - package: example.com/tele/...
-    reason: "the rows stand for tele"
-verified_versions:
-  - package: example.com/tele
-    versions: ">=1.0.0 <2.0.0"
-    checked_with: v1.2.0
-    checked: 2026-01-01
-propagators:
-  - symbol: example.com/tele.Tag
-    flows: [{from: arg0, to: result}]
+const telePackFile = `model: rivus/go/tele-replace
+language: go
+library: {module: example.com/tele}
+bodies:
+  default: replaced_by_rows
+  packages: [example.com/tele/...]
+  reason: the rows stand for tele
+entries:
+  - function: example.com/tele.Tag
+    moves: [{from: arg0, to: result}]
 `
 
 // A pack with the sources and sinks of a library and the replacement pack of the same library are loaded together.
@@ -305,34 +299,43 @@ func TestReplacementPackWithThePackOfTheLibrary(t *testing.T) {
 	}
 }
 
-// A rule file of the user may have a `pack:` block (an edited copy of a shipped pack): it is still the user's file, and what
-// its declarations leave out is not counted as the shipped pack's.
-func TestUserFileWithPackBlockIsNotThePack(t *testing.T) {
+// A model file of the user may be an edited copy of a shipped pack: it is still the user's file. Its `bodies` setting
+// stands over the pack's, so what it leaves out is named as the file's and is not counted as the shipped pack's.
+func TestUserCopyOfAPackIsNotThePack(t *testing.T) {
 	shipPacks(t, telePack)
-	bodies := func(t *testing.T, dir string, args ...string) int {
+	replaced := func(t *testing.T, dir string, args ...string) (ofPack int, declared map[string]int) {
 		t.Helper()
-		l, _ := packOf(analyzeAt(t, dir, args...), "go/tele-replace")
+		rep := analyzeAt(t, dir, args...)
+		l, _ := packOf(rep, "go/tele-replace")
 		if l == nil {
 			t.Fatal("the pack is not loaded")
 		}
-		return l.BodiesReplaced
+		declared = map[string]int{}
+		for _, p := range rep.Summary.BodyReplacedPackages {
+			declared[filepath.Base(p.DeclaredIn)] += p.Functions + p.FunctionsDeclared
+		}
+		return l.BodiesReplaced, declared
 	}
-	want := bodies(t, writeTeleProject(t, "v1.2.0"))
+	want, _ := replaced(t, writeTeleProject(t, "v1.2.0"))
 	if want == 0 {
 		t.Fatal("the pack left nothing out")
+	}
+	check := func(t *testing.T, ofPack int, declared map[string]int) {
+		t.Helper()
+		if ofPack != 0 || declared["mine.yaml"] != want {
+			t.Errorf("of the pack %d, declared %v, want none of the pack and %d of mine.yaml", ofPack, declared, want)
+		}
 	}
 	t.Run("-rules", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "mine.yaml")
 		writeTree(t, filepath.Dir(file), map[string]string{"mine.yaml": telePackFile})
-		if got := bodies(t, writeTeleProject(t, "v1.2.0"), "-rules", file); got != want {
-			t.Errorf("bodies_replaced = %d, want %d as without the file", got, want)
-		}
+		ofPack, declared := replaced(t, writeTeleProject(t, "v1.2.0"), "-rules", file)
+		check(t, ofPack, declared)
 	})
 	t.Run("project rules", func(t *testing.T) {
 		dir := writeTeleProject(t, "v1.2.0")
 		writeTree(t, dir, map[string]string{".rivus/rules/mine.yaml": telePackFile})
-		if got := bodies(t, dir); got != want {
-			t.Errorf("bodies_replaced = %d, want %d as without the file", got, want)
-		}
+		ofPack, declared := replaced(t, dir)
+		check(t, ofPack, declared)
 	})
 }

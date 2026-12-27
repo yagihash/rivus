@@ -170,7 +170,6 @@ func TestGraphIndexIsFreshUntilSomethingChanges(t *testing.T) {
 		{name: "-lang (another language is read too)", args: []string{"-lang", "go,dart"}},
 		{name: "-no-builtin-rules", args: []string{"-no-builtin-rules"}},
 		{name: "-no-builtin-sources-sinks", args: []string{"-no-builtin-sources-sinks"}},
-		{name: "-deterministic-only", args: []string{"-deterministic-only"}},
 		{name: "the packages", pkgs: "./nothing"},
 		{name: "GOFLAGS (the build tags)", env: []string{"GOFLAGS=-tags=never"}},
 		{name: "GOOS", env: []string{"GOOS=" + otherGOOS()}},

@@ -137,7 +137,6 @@ func (k *keyCtx) compute() (*keyResult, error) {
 	cfg["flags.max-implementations"] = strconv.Itoa(o.maxImpl)
 	cfg["flags.no-builtin-rules"] = strconv.FormatBool(o.noBuiltin)
 	cfg["flags.no-project-rules"] = strconv.FormatBool(o.noProject)
-	cfg["flags.deterministic-only"] = strconv.FormatBool(o.deterministic)
 	// the depth the dependencies were read at (the effective one: the default is 2, but not deeper than -k): an index made
 	// at another depth, or by a version that had no such depth, is not this one
 	cfg["flags.dep-k"] = strconv.Itoa(o.depDepth())

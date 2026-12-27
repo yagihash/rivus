@@ -70,21 +70,52 @@ var headerKeys = []string{"read_impls", "self_first", "pack", "origin", "body_re
 
 var firstLineKey = regexp.MustCompile(`(?m)^([a-z_]+):`)
 
-// OldFormat reports whether a file is of the format that these files replace, which its first top-level key alone says.
-// Every other file is to be read by Load, which says what is wrong with it.
-func OldFormat(data []byte) bool {
+// OldFormat is the error of a file of the format that these files replace, at the line of the key that shows it, or nil.
+// It quotes nothing of the file, so it can be said of a file that the analysed project brings. Every other file is to be
+// read by Load, which says what is wrong with it.
+func OldFormat(name string, data []byte) *Error {
 	var doc yaml.Node
-	key := ""
 	switch err := yaml.NewDecoder(bytes.NewReader(data)).Decode(&doc); {
 	case err != nil:
-		// a broken file of the old format keeps the error that its reader gives
-		if m := firstLineKey.FindSubmatch(data); m != nil {
-			key = string(m[1])
+		// a broken file of the old format is told the same: there is no reader left that could say what is broken
+		m := firstLineKey.FindSubmatchIndex(data)
+		if m == nil {
+			return nil
 		}
-	case len(doc.Content) == 1 && doc.Content[0].Kind == yaml.MappingNode && len(doc.Content[0].Content) > 0:
-		key = doc.Content[0].Content[0].Value
+		if key := string(data[m[2]:m[3]]); slices.Contains(oldKeys, key) || slices.Contains(headerKeys, key) {
+			return oldFormat(name, 1+bytes.Count(data[:m[0]], []byte("\n")))
+		}
+	case len(doc.Content) == 1:
+		if k := oldKey(doc.Content[0]); k != nil {
+			return oldFormat(name, k.Line)
+		}
 	}
-	return slices.Contains(oldKeys, key) || slices.Contains(headerKeys, key)
+	return nil
+}
+
+func oldFormat(name string, line int) *Error {
+	return &Error{Code: CodeOldFormat, File: name, Line: line, What: "this is the old rule-file format, which is no longer read",
+		Fix: "the rivus-usage skill says how to move it to a model file (`model:`) and a rule file (`rules:`)"}
+}
+
+// oldKey is the key of a document that shows it to be of the old format, or nil: a key that only that format has, or a
+// first key that an old file can start with, in a document that is not a model file.
+func oldKey(doc *yaml.Node) *yaml.Node {
+	if doc.Kind != yaml.MappingNode || len(doc.Content) == 0 {
+		return nil
+	}
+	model := false
+	for i := 0; i < len(doc.Content); i += 2 {
+		if k := doc.Content[i]; slices.Contains(oldKeys, k.Value) {
+			return k
+		} else if k.Value == "model" {
+			model = true
+		}
+	}
+	if k := doc.Content[0]; !model && slices.Contains(headerKeys, k.Value) {
+		return k
+	}
+	return nil
 }
 
 func (r *reader) read(data []byte) (*Model, *RuleFile) {
@@ -92,13 +123,9 @@ func (r *reader) read(data []byte) (*Model, *RuleFile) {
 	if !ok {
 		return nil, nil
 	}
-	if doc.Kind == yaml.MappingNode {
-		for i := 0; i < len(doc.Content); i += 2 {
-			if k := doc.Content[i]; slices.Contains(oldKeys, k.Value) {
-				r.errorf(CodeOldFormat, k, "convert the file with the migration script, which writes a model file and a rule file", "%q is a key of the old rule-file format", k.Value)
-				return nil, nil
-			}
-		}
+	if k := oldKey(doc); k != nil {
+		r.errs = append(r.errs, oldFormat(r.file, k.Line))
+		return nil, nil
 	}
 	// Nothing of the file is quoted until it has shown to be one of the two: it can be a link to anything.
 	const fix = "start a model file with `model:`, a rule file with `rules:`"
