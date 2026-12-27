@@ -132,8 +132,8 @@ func (s *state) applyModel(cc *callCtx) {
 			// ... but a function that is pure may still move the elements it was given (a sort)
 			s.mixElems(cc)
 		} else if len(p.Flows) > 0 && !(p.FlowsUnlessBody && s.calleeHasBody(cc)) {
-			// FlowsUnlessBody: a callee whose body is read says what happens (the join of calls.go reads the project's own; a path
-			// dependency of the workspace is one too, with the same impl): nothing is added here. The std types have no body: the
+			// FlowsUnlessBody: a callee whose body is read says what happens (the join of calls.go reads it, a dependency's too: a path
+			// dependency of the workspace is one, with the same impl): nothing is added here. The std types have no body: the
 			// model is theirs. Only Flows are skipped here: validation refuses a row with the flag that has NumericFlows, Calls, Pure, Reorders
 			// or Boundary, so nothing else of the row is applied to a callee with a body
 			s.applyFlows(cc, p.Flows, nil, "", modelRef(cc.sym, model.RolePropagator, p.Provenance))
@@ -684,21 +684,12 @@ func (s *state) countUnmodeled(cc *callCtx, reached func() bool) {
 	}
 }
 
-// calleeHasBody says whether a callee of the call has a body that is read.
+// calleeHasBody says whether a function that the call runs has a body that is read (readsBody).
 // It is true when any one does, not when all do: the candidates of a call through a trait are the impls of the project only (the
 // extractor lists no std type's impl, String among them), so a mix of a project impl and a std type cannot be told from the call
 // alone, and applying the model per candidate would need the extractor to say which std types the call can reach.
 func (s *state) calleeHasBody(cc *callCtx) bool {
-	if cc.implRow {
-		return false
-	}
-	fns, _ := s.callees(cc.in)
-	for _, c := range fns {
-		if c.fn != nil {
-			return true
-		}
-	}
-	return false
+	return len(s.bodiesRead(cc.sym, s.calledFns(cc))) > 0
 }
 
 // elemViews are the places that a container's elements are found at, for a flow that keeps the shape of what it

@@ -47,7 +47,7 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 	with, _ := s.rowOperands(cc, row)
 	rd := s.rowRedirect(cc, row)
 	res := s.funcRowResult(cc, i)
-	x := &callCtx{in: cc.in, args: with, roots: []Root{own(res)}, sym: sym}
+	x := &callCtx{in: cc.in, args: with, roots: []Root{own(res)}, sym: sym, only: &callee{id: sym}}
 	before := s.heldBefore(with, rd.writes)
 	opaqueBefore := s.opaqueOf(with)
 	if modelled {

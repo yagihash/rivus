@@ -1,0 +1,28 @@
+# The rows of the fixture: the result comes from a. The test adds bodies.read_anyway for the same functions.
+model: example/ra
+language: go
+entries:
+  - function: "example.com/ra/dep.Direct"
+    moves: [{from: arg0, to: result}]
+  - function: "(example.com/ra/dep.T).Method"
+    moves: [{from: arg0, to: result}]
+  - function: "example.com/ra/dep.First"
+    moves: [{from: arg0, to: result}]
+  - function: "example.com/ra/dep.Second"
+    moves: [{from: arg0, to: result}]
+  - function: "example.com/ra/app.direct"
+    moves: [{from: arg0, to: result}]
+  - function: "(example.com/ra/app.t).method"
+    moves: [{from: arg0, to: result}]
+  - function: "example.com/ra/app.first"
+    moves: [{from: arg0, to: result}]
+  - function: "example.com/ra/app.second"
+    moves: [{from: arg0, to: result}]
+  - function: "example.com/ra/app.bodyless"
+    moves: [{from: arg0, to: result}]
+  - function: example.com/ra/dep.Parse
+    moves: [{from: arg0, to: result}]
+  - function: (*example.com/ra/dep.Doc).Text
+    moves: [{from: recv, to: result}]
+  - function: example.com/ra/app.give
+    calls: [{function_at: arg0, with: [arg1, arg2], return_to: result}]

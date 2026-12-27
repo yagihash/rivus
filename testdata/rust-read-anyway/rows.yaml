@@ -1,0 +1,15 @@
+# The rows of the fixture: the result of dep::direct comes from a. The test adds bodies.read_anyway for it.
+model: example/readanyway
+language: rust
+labels:
+  used_as:
+    - {name: example/sink.test, means: a sink of test}
+entries:
+  - function: readanyway::source
+    value_from:
+      - {at: result, label: http.request}
+  - function: readanyway::sink
+    used_as:
+      - {at: args, label: example/sink.test}
+  - function: dep::direct
+    moves: [{from: arg0, to: result}]

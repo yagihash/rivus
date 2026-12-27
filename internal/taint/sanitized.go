@@ -3,6 +3,7 @@ package taint
 import (
 	"slices"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -11,6 +12,20 @@ import (
 // returns is dropped (callCtx.noResult), and so is what a direct call writes where the rows write (callCtx.clean).
 func (s *state) sanitizesBody(sym string) bool {
 	return len(s.eng.rules.Sanitizers[sym]) > 0 && !s.eng.rules.ReadsImpls(sym)
+}
+
+// besideRows is the call cc, which rows describe, as the body that is read beside them sees it: under a sanitizer row
+// without what the body gives out.
+func (s *state) besideRows(cc *callCtx) *callCtx {
+	if !s.sanitizesBody(cc.sym) {
+		return cc
+	}
+	x := *cc
+	x.noResult = true
+	if k := cc.in.Callee.Kind; k != ir.CalleeDynamic && !staticImplOfModelledTrait(cc.in) {
+		x.clean = s.sanitizedPlaces(cc)
+	}
+	return &x
 }
 
 // sanitizedPlaces are the places of the operands that the sanitizer rows of the call write (the `to` of their flows): the row says

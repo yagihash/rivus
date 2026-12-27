@@ -137,7 +137,10 @@ func (s *state) applyFuncCells(cc *callCtx) {
 		cx := s.valueCtx(cc, vc)
 		if cx.sym != "" && rules.HasModel(cx.sym) {
 			s.applyModel(cx)
-			continue
+			if !rules.KeepsBody(cx.sym) {
+				continue
+			}
+			cx = s.besideRows(cx)
 		}
 		if fn == nil {
 			continue // no body: the call keeps what it does for a function that is not known
@@ -262,7 +265,8 @@ func (e *Engine) FuncCellCandidates() map[*sg.Instr][]string {
 // and the functions of a model are not in withBody). A package whose body is not read has no body here: its callbacks
 // are applied as called (replacedCallbacks, assumed_call), and no note is made.
 func (s *state) funcIntoDependency(cc *callCtx, withBody []*sg.Func, modelled bool) *Uncertainty {
-	if modelled || !s.funcCellsOn() {
+	// a row that read_anyway names has no `calls:`, and the body is read: it is noted as where there is no row
+	if modelled && !s.eng.rules.KeepsBody(cc.sym) || !s.funcCellsOn() {
 		return nil
 	}
 	var dep *sg.Func
