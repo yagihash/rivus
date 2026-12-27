@@ -53,3 +53,17 @@ Each code has one row here and one case in `TestErrorCodes`.
 | `{label: http.request, at: results, as: parameter}` | E-key-conflict |
 | `{label: http.request, at: arg0, as: subtype_parameter}` | E-value |
 | `{label: http.request, as: parameter}` | E-missing-field |
+
+## `at` of a rule's `used_as` that names a function
+
+A rule file has no language: the name of the function says it. On a function of Rust `self` is `arg0`, so `recv` is
+refused with a line that says to write `arg0`. In Go and Dart `recv` is the receiver. Each cell below is a case, in a
+rule, in the `pairs` of an `extend` and in its `to_pair` (`TestRuleUseAtReceiver`); `ok` loads and makes a sink.
+
+| at | `a::T::run` | `example.com/a.T.Run` | `package:a/a.dart#T.run` |
+|---|---|---|---|
+| `recv` | E-position | E-no-current-form | E-no-current-form |
+| `recv.f` | E-position | ok | ok |
+| `recv[0]` | E-position | E-position | E-position |
+| `arg0` | ok | ok | ok |
+| `arg0.f` | ok | ok | ok |
