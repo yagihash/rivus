@@ -19,6 +19,7 @@ String q(Request r) => r.url.queryParameters['q']!;
 Response inlineJson(Request r) => Response.ok(q(r), headers: {'Content-Type': 'application/json'});
 Response inlineLowerCharset(Request r) => Response.ok(q(r), headers: {'content-type': 'text/plain; charset=utf-8'});
 Response inlinePng(Request r) => Response.ok(q(r), headers: {'Content-Type': 'image/png'});
+Response inlineAudio(Request r) => Response.ok(q(r), headers: {'Content-Type': 'audio/mpeg'});
 Response inlineVndJson(Request r) => Response.ok(q(r), headers: {'Content-Type': 'application/problem+json'});
 Response inlineBadRequest(Request r) => Response.badRequest(body: q(r), headers: {'Content-Type': 'application/json'});
 Response inlineNew(Request r) => Response(200, body: q(r), headers: {'Content-Type': 'text/csv'});

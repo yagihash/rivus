@@ -135,6 +135,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
     - function: package:dart_frog/src/_internal.dart#Response.bytes
       used_as:
         - at: named.body
@@ -159,6 +177,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
     - function: package:dart_frog/src/_internal.dart#Response.movedPermanently
       used_as:
         - at: named.location

@@ -7,7 +7,7 @@
 # Content type (shelf 1.4.3, message.dart): a `String` body gets no `content-type` of its own (only a body whose encoding differs from the
 # header's gets `application/octet-stream; charset=...` when the caller gave none); the caller sets it with `headers:`. The row does not
 # look at the headers, except for one thing (`not_when`: argument_map_entry_is): a response that says a Content-Type of a kind that a browser does not
-# run as HTML (JSON, text/plain, text/csv, octet-stream, a raster image) in the `headers:` of the same call, or in a top-level
+# run as HTML (JSON, text/plain, text/csv, octet-stream, a raster image, audio, video, a playlist, PDF) in the `headers:` of the same call, or in a top-level
 # const/final map literal that it is given, is not a place for xss (shelf does not say a Content-Type of its own for a `String` body, so
 # a response without one is still a sink). The Content-Type that is HTML, SVG, XML, unknown, or not a constant, is a sink as before. The
 # change of a response (`Response.change`) adds to the headers it already has, so it has no such condition.
@@ -115,6 +115,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
     - function: package:shelf/src/response.dart#Response.ok
       used_as:
         - at: arg0
@@ -139,6 +157,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
     - function: package:shelf/src/response.dart#Response.change
       used_as:
         - at: named.body
@@ -169,6 +205,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
     - function: package:shelf/src/response.dart#Response.found
       used_as:
         - at: arg0
@@ -195,6 +249,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
     - function: package:shelf/src/response.dart#Response.seeOther
       used_as:
         - at: arg0
@@ -221,6 +293,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
     - function: package:shelf/src/response.dart#Response.badRequest
       used_as:
         - at: named.body
@@ -245,6 +335,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
     - function: package:shelf/src/response.dart#Response.unauthorized
       used_as:
         - at: arg0
@@ -269,6 +377,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
     - function: package:shelf/src/response.dart#Response.forbidden
       used_as:
         - at: arg0
@@ -293,6 +419,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
     - function: package:shelf/src/response.dart#Response.notFound
       used_as:
         - at: arg0
@@ -317,6 +461,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
     - function: package:shelf/src/response.dart#Response.internalServerError
       used_as:
         - at: named.body
@@ -341,3 +503,21 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf

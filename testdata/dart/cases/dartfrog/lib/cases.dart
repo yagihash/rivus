@@ -26,6 +26,8 @@ Response jsonResponse(RequestContext context) => Response.json(body: {'q': conte
 Response jsonHeader(RequestContext context) =>
     Response(body: context.request.uri.queryParameters['q']!, headers: {'Content-Type': 'application/json'});
 // no finding: nothing from the request reaches the body, and a number (-numeric-taint) is not text that a browser runs
+Response pdfHeader(RequestContext context) =>
+    Response(body: context.request.uri.queryParameters['q']!, headers: {'Content-Type': 'application/pdf'});
 Response constant(RequestContext context) => Response(body: '<p>hello</p>');
 Response number(RequestContext context) => Response(body: '${int.parse(context.request.uri.queryParameters['n']!)}');
 // the String parameters that come with the context are the path of a route (routes/), not those of a helper that is given the context

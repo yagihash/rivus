@@ -107,6 +107,107 @@ func bothBranches(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(q(r)))
 }
 
+// audio, video, a playlist and PDF are not run as HTML either; the parameters and the case of the value do not count
+func mediaAudioMpeg(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "audio/mpeg")
+	w.Write([]byte(q(r)))
+}
+
+func mediaAudioMp4(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "audio/mp4")
+	w.Write([]byte(q(r)))
+}
+
+func mediaAudioAac(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "audio/aac")
+	w.Write([]byte(q(r)))
+}
+
+func mediaAudioOgg(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "audio/ogg")
+	w.Write([]byte(q(r)))
+}
+
+func mediaAudioWav(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "audio/wav")
+	w.Write([]byte(q(r)))
+}
+
+func mediaAudioWebm(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "audio/webm")
+	w.Write([]byte(q(r)))
+}
+
+func mediaAudioFlac(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "audio/flac")
+	w.Write([]byte(q(r)))
+}
+
+func mediaVideoMp4(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "video/mp4")
+	w.Write([]byte(q(r)))
+}
+
+func mediaVideoWebm(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "video/webm")
+	w.Write([]byte(q(r)))
+}
+
+func mediaVideoOgg(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "video/ogg")
+	w.Write([]byte(q(r)))
+}
+
+func mediaVideoMpeg(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "video/mpeg")
+	w.Write([]byte(q(r)))
+}
+
+func mediaVideoMp2t(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "video/mp2t")
+	w.Write([]byte(q(r)))
+}
+
+func mediaVideoQuicktime(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "video/quicktime")
+	w.Write([]byte(q(r)))
+}
+
+func mediaAudioMpegurl(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "audio/mpegurl")
+	w.Write([]byte(q(r)))
+}
+
+func mediaAudioXMpegurl(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "audio/x-mpegurl")
+	w.Write([]byte(q(r)))
+}
+
+func mediaApplicationVndAppleMpegurl(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+	w.Write([]byte(q(r)))
+}
+
+func mediaApplicationXMpegurl(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/x-mpegurl")
+	w.Write([]byte(q(r)))
+}
+
+func mediaApplicationPdf(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Write([]byte(q(r)))
+}
+
+func mediaCodecs(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "video/mp4; codecs=avc1.42E01E")
+	w.Write([]byte(q(r)))
+}
+
+func mediaUpperCase(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "AUDIO/MPEG")
+	w.Write([]byte(q(r)))
+}
+
 // json.Marshal and MarshalIndent escape < > & only: no sanitizer for xss, a finding with a context_dependent_sanitizer note where the
 // response is HTML (or says nothing); a constant JSON Content-Type takes the write away (marshalJSONType)
 func marshalQ(w http.ResponseWriter, r *http.Request) {
@@ -165,6 +266,31 @@ func textXMLQ(w http.ResponseWriter, r *http.Request) {
 
 func appXMLQ(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/xml")
+	w.Write([]byte(q(r)))
+}
+
+func cssQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css")
+	w.Write([]byte(q(r)))
+}
+
+func dashQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/dash+xml")
+	w.Write([]byte(q(r)))
+}
+
+func javascriptQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/javascript")
+	w.Write([]byte(q(r)))
+}
+
+// one of the two types this handler writes is HTML
+func videoOrHTMLQ(w http.ResponseWriter, r *http.Request) {
+	if r.Method == "POST" {
+		w.Header().Set("Content-Type", "text/html")
+	} else {
+		w.Header().Set("Content-Type", "video/mp4")
+	}
 	w.Write([]byte(q(r)))
 }
 
