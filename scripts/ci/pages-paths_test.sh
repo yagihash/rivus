@@ -15,6 +15,7 @@ no CHANGELOG.md renovate.json LICENSE
 no extractor/rust/README.md
 no .github/workflows/ci.yml .github/workflows/tagpr.yml
 no docs/adr/001.md
+no skills/rivus-usage/SKILL.md
 yes extractor/dart/lib/README.md
 yes extractor/rust/src/README.md
 no extractor/dart/README.md extractor/go/README.md
