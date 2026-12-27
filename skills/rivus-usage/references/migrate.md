@@ -28,7 +28,7 @@ A file of the old format (`ruleset:`, `sources:`, `sinks:` and so on) is refused
 | `unless_arg_entry` (`arg`, `named`, `key`, `values`, `ignore_case`, `media_type`) | `not_when: [{fact: argument_map_entry_is, of: argN or named.x, ...}]` |
 | `unless_header_set` (`recv`, `arg`, `via`, `set`, `seal`, `key`, `values`, `ignore_case`, `media_type`) | `not_when: [{fact: earlier_header_is, "on": recv or argN, ...}]` |
 | `sanitizers[]` `symbol`, `flows` | `function:` with `moves` (no `flows`: `{from: args, to: result}`, and `{from: recv, to: result}` for a method) and `adds_check` at each `to` |
-| `drops`, `adds`, `neutralises` | `only_on_values_from` is `drops` (`*`: leave it out; `user_input`: name each built-in source label but `file.content`, a `.*` prefix is refused). No `neutralises`: check `checked.for_every_rule`. Else `adds` is a check of yours under `labels.checks`, and the rule of each category in `neutralises` gets it in `not_reported_when_checked` |
+| `drops`, `adds`, `neutralises` | `only_on_values_from` is `drops` (`*`: leave it out; `user_input`: write `http.request`, `http.request.body`, `.query`, `.path`, `.header` in full, `rpc.request.message`, `rpc.request.metadata`, `cli.argument`, `cli.stdin`, `archive.entry_name`, `vcs.post_text`, `vcs.file_content`, `validation.target`; no `.*` prefix). No `neutralises`: check `checked.for_every_rule`. Else `adds` is a check of yours under `labels.checks`, and the rule of each category in `neutralises` gets it in `not_reported_when_checked` |
 | `propagators[]` `symbol`, `flows`; `pure` | `function:` with `moves`; `moves: none` |
 | flow `from`, `to`, `alias`, `keep_shape`, `through_pointer`, `same_shape`, `same_shape_if_target`, `approximate`, `channel`, `bare`, `error_operands` | the same keys in `moves`; reading `from: argN.content`: none |
 | a part with a name of your own (`to: recv.v`) | refused: write `value` (or `wrapped`) on both the writing and the reading side |
@@ -36,10 +36,10 @@ A file of the old format (`ruleset:`, `sources:`, `sinks:` and so on) is refused
 | `numeric_flows`, `reorders`, `shared_fields` | `numeric_moves`, `reorders`, `shared_fields` |
 | `calls[]` `fn`, `ret`, `method`, `with` (`param`, `from`), `params`, `mode`, `checked_by` (and `on`, `self_strip_suffix`, `throw`, `writes`) | `function_at`, `return_to`, and the same keys. `on`, `self_strip_suffix`, `throw`, `writes`: none |
 | `boundary: stored_data` | `value_from: [{label: store.read, at: args}]` |
-| `match: implementations`; `match: exact` | `match: implementations` on a `function:` row (also with checks); leave `exact` out. Rust and Dart rows cannot say it (Go only): write a row for each implementation |
+| `match: implementations`; `match: exact` | `match: implementations` on a `function:` row (also with checks, not with `calls`); leave `exact` out. Rust and Dart rows cannot say it (Go only): write a row for each implementation |
 | `max_implementations`, `allow_sanitizer_expansion` | none, take them out |
 | `flows_unless_body`, `reads_body` | `bodies.read_anyway: [{function: ...}]` |
-| `replaces_bodies` | `bodies.replaced_by_rows: [{function: ...}]`, one for each row |
+| `replaces_bodies` | `bodies.replaced_by_rows: [{function: ...}]`, one for each function that had a `propagators` row |
 | `body_replaced_packages` (`package`, `reason`, `own_code`) | `library`, `bodies: {default: replaced_by_rows, packages, reason}`. `own_code` is gone: your own code in range is replaced too, so list only dependencies to keep it read |
 | `body_replaced_types` (`type`, `reason`, `own_code`) | `bodies.replaced_by_rows: [{type: ...}]`, `bodies.reason`; here too your own types are replaced when listed |
 | `self_first` | none: a Rust file always counts `self` as `arg0`. Without `self_first: true`, add 1 to `argN` of a method, and `recv` is `arg0` |
