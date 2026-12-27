@@ -21,7 +21,7 @@ var opaque func(any) any
 
 var again bool
 
-// The whole without the mark: what a callee gave back.
+// What a callee gave back: the mark crosses the call.
 func inner(b *Box) any { return opaque(b) }
 
 func wholeCollectedPartCollectedWholeFirst(b *Box) any {

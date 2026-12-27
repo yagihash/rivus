@@ -40,7 +40,8 @@ type Elem struct {
 	char bool // placed beside Kind: it takes the padding, and the size of an Elem stays what it was
 	// whole: Param, put into a cell by a step that collects (a model's flow, applyFlows, and state.put): the cell holds all of what the
 	// parameter has below path, so the steps that only wrap the value (wrapperStep, the ControlFlow of `?`) do not make the path longer
-	// when the cell is read (extendBy); the other steps (a field, `[]`, `*`, `Some.0`) still do. Beside char for the same reason.
+	// when the cell is read (extendBy); the other steps (a field, `[]`, `*`, `Some.0`) still do. A summary passes it on to its
+	// caller only where a field is said to be no source (markedBy). Beside char for the same reason.
 	whole bool
 	// bare: Param, read by a flow that does not read the named parts (`bare: true` of a model's flow): the cells that have a part step
 	// (`#value`) below the place that the parameter names are not read when the element is expanded at a call, and what is found
