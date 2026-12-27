@@ -89,7 +89,7 @@ func TestExtractorSummaryOfAStoredStream(t *testing.T) {
 	if err := os.WriteFile(irFile, rivus(t, "debug", "extract", "./cases/hello"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	out := rivus(t, "analyze", "-ir", irFile, "-rules", "rules.yaml")
+	out := rivus(t, "analyze", "-ir", irFile, "-rules", "rules.yaml", "-rules", "rules.rules.yaml")
 	var res struct {
 		Summary struct {
 			Extractor []report.ExtractorCheck `json:"extractor"`
@@ -103,7 +103,7 @@ func TestExtractorSummaryOfAStoredStream(t *testing.T) {
 		t.Errorf("summary.extractor of -ir = %+v, want one entry: match %q, source_hash \"unknown (-ir)\"", ex, matchIR)
 	}
 	// a Go-only run has no extractor to say
-	out = rivus(t, "analyze", "-rules", "rules.yaml", "./cases/hello")
+	out = rivus(t, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/hello")
 	if strings.Contains(string(out), `"extractor"`) {
 		t.Error("a run of Go only has no summary.extractor")
 	}

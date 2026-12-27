@@ -1,0 +1,9 @@
+rules:
+  - extend: open_redirect
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/go/cases/dupmain/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: net/http.Redirect, at: args}

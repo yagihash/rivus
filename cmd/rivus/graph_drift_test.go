@@ -242,7 +242,7 @@ func TestDriftRatchetGo(t *testing.T) {
 		dir  string
 		args []string
 	}{
-		{driftAbs(t, "testdata", "go"), []string{"-rules", "rules.yaml", "./cases/..."}},
+		{driftAbs(t, "testdata", "go"), []string{"-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/..."}},
 		{driftAbs(t, "testdata", "go-drift"), []string{"-rules", "rules.yaml", "./..."}},
 	} {
 		total.Add(graphcheck.Count(driftGo(t, c.dir, c.args...).Violations))

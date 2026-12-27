@@ -88,7 +88,7 @@ func TestIRSpillBigOffsetsSameResult(t *testing.T) {
 			if err := os.WriteFile(irFile, bigOffsets(t, stream, c.shift), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			irspillSameResult(t, t.TempDir(), "-ir", irFile, "-rules", rules)
+			irspillSameResult(t, t.TempDir(), "-ir", irFile, "-rules", rules, "-rules", rulesOf(rules))
 		})
 	}
 }

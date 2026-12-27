@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
 	"github.com/yagihash/rivus/internal/taint"
@@ -174,14 +176,26 @@ func (r *Report) dump(eng *taint.Engine) error {
 	return nil
 }
 
-// rules are the built-in rules and those of the files.
-func rules(files []string) (*model.Rules, error) {
-	sets, err := builtin.Load()
+// rules are the built-in rules and those of the model and rule files, layered as the CLI layers them.
+func rules(paths []string) (*model.Rules, error) {
+	var files []modelfile.File
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil, fmt.Errorf("probe: %w", err)
+		}
+		files = append(files, modelfile.File{Name: p, Data: data})
+	}
+	y, err := builtin.Layer(files, modelfile.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("probe: %w", err)
+	}
+	sets, err := y.Load()
 	if err != nil {
 		return nil, err
 	}
-	for _, f := range files {
-		set, err := readRules(f)
+	for _, p := range paths {
+		set, err := y.UserRuleSet(p)
 		if err != nil {
 			return nil, err
 		}

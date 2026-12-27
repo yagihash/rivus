@@ -195,7 +195,7 @@ func TestFindingsInGraphConditionalNodes(t *testing.T) {
 	t.Parallel()
 	dir, _ := filepath.Abs("../../testdata/go")
 	rules := filepath.Join(dir, "rules.yaml")
-	rep := checkFindingsInGraph(t, dir, "-rules", rules, "-no-project-rules", "./cases/guard/...")
+	rep := checkFindingsInGraph(t, dir, "-rules", rules, "-rules", rulesOf(rules), "-no-project-rules", "./cases/guard/...")
 	var nodes, provenance bool
 	for _, f := range rep.Findings {
 		nodes = nodes || len(f.ConditionalNodes) > 0
@@ -217,7 +217,7 @@ func TestFindingsInGraphDart(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules, _ := filepath.Abs("../../extractor/dart/test/sample/rules.yaml")
-	checkFindingsInGraph(t, dir, "-ir", irFile, "-rules", rules, "-no-project-rules")
+	checkFindingsInGraph(t, dir, "-ir", irFile, "-rules", rules, "-rules", rulesOf(rules), "-no-project-rules")
 }
 
 func TestFindingsInGraphRust(t *testing.T) {
@@ -238,12 +238,12 @@ func TestFindingsInGraphRust(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules, _ := filepath.Abs("../../extractor/rust/test/sample/rules.yaml")
-	checkFindingsInGraph(t, dir, "-ir", irFile, "-rules", rules, "-no-project-rules")
+	checkFindingsInGraph(t, dir, "-ir", irFile, "-rules", rules, "-rules", rulesOf(rules), "-no-project-rules")
 }
 
 func TestFindingsInGraphGuardedBy(t *testing.T) {
 	t.Parallel()
-	rep := checkFindingsInGraph(t, filepath.Join("..", "..", "testdata", "go"), "-rules", "rules.yaml", "-no-project-rules", "./cases/guardedby")
+	rep := checkFindingsInGraph(t, filepath.Join("..", "..", "testdata", "go"), "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-no-project-rules", "./cases/guardedby")
 	for _, f := range rep.Findings {
 		if len(f.GuardedBy) > 0 {
 			return

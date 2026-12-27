@@ -1,0 +1,54 @@
+rules:
+  - extend: sql_injection
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/go-curated/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: (*curated/orm.DB).Exec, at: arg0}
+            - {function: (*curated/orm.DB).Where, at: arg0}
+  - extend: ssrf
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/go-curated/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: curated/ext/openidgo.Verify, at: arg0}
+  - extend: path_traversal
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/go-curated/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: (curated/gitea/storage.ObjectStorage).Delete, at: arg0}
+            - {function: (curated/gitea/storage.ObjectStorage).Open, at: arg0}
+            - {function: (curated/gitea/storage.ObjectStorage).Save, at: arg0}
+            - {function: (*curated/ext/gitmodule.Repository).Hook, at: arg1}
+  - extend: open_redirect
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/go-curated/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: (*curated/web.Context).Redirect, at: args}
+  - extend: command_injection
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/go-curated/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: curated/sys.Run, at: args}
+  # the sink of HTML takes every value: the pair of the built-in rule takes what comes from outside
+  - extend: xss
+    add:
+      pairs:
+        - pair: migrated_any_value/testdata/go-curated/rules
+          value_from:
+            - {label: "*"}
+          used_as:
+            - {function: (*curated/web.Context).HTML, at: args}

@@ -15,7 +15,7 @@ fails the day rivus agrees, and the mark is to be removed). **Never change an an
 | --- | --- |
 | `testdata/zoo/spec.json` | the marker, the dangers of both variants, the judgement of "reached" of each class, the probes. Every language copies it into constants and checks them against this file |
 | `testdata/zoo-go/mark` | what the cases call: `Src`, `SrcBytes`, `NewIn` (a parameter-type source), `SinkCmd`/`SinkCmdBytes`/`SinkSQL`/`SinkHTML`/`SinkPath(base, s)`/`SinkAny` (structs and containers only), `CleanCmd` ..., `Case`. `mark.go` is what rivus reads: declarations with empty bodies. `mark_exec.go` (`-tags zooexec`) records |
-| `testdata/zoo-go/rules.yaml` | the meaning of `mark` for rivus: public rules only |
+| `testdata/zoo-go/rules.yaml`, `rules.rules.yaml` | the meaning of `mark` for rivus: the model file and the rule file, public rows only |
 | `testdata/zoo-go/cells/<family>/<shape>/` | one cell = one package = three cases |
 | `testdata/zoo-go/cmd/observe` | the harness (`-tags zooexec -cover`); `imports.go` lists every cell (the test checks it) |
 | `testdata/zoo-go/pure`, `cmd/pure` | calls the `pure` rows of the built-in model with the marker (R-03) |
@@ -100,7 +100,7 @@ The same marker, the same judgement (`spec.json`), the same annotations and the 
 
 | file | what |
 | --- | --- |
-| `testdata/zoo-dart/cells` | the package that rivus analyses (`rivus analyze` reads this directory). `lib/<family>/<shape>.dart` is one cell = one file = three cases; `rules.yaml`; `packages/zoo_mark` has the **declarations** of the marks with empty bodies (`src`, `In`, `sinkCmd`/`sinkCmdBytes`/`sinkSql`/`sinkHtml`/`sinkPath(base, s)`/`sinkAny`, `cleanCmd` ..., `zooCase`) |
+| `testdata/zoo-dart/cells` | the package that rivus analyses (`rivus analyze` reads this directory). `lib/<family>/<shape>.dart` is one cell = one file = three cases; `rules.yaml` and `rules.rules.yaml`; `packages/zoo_mark` has the **declarations** of the marks with empty bodies (`src`, `In`, `sinkCmd`/`sinkCmdBytes`/`sinkSql`/`sinkHtml`/`sinkPath(base, s)`/`sinkAny`, `cleanCmd` ..., `zooCase`) |
 | `testdata/zoo-dart/exec` | the harness: the recording `zoo_mark` (`exec/zoo_mark`, put in place of the declarations by `dependency_overrides`), `lib/cases.dart` (the list of the cells' `register()`: **generated** from the files of `cells/lib` that have a `void register()`, not committed; the tests write it, `make zoo-dart-gen` writes it by hand), `test/zoo_test.dart` (one `test()` per case) and `test/spec_test.dart` (the constants and the probes of `spec.json`, in both variants). rivus does not read this directory |
 | `cmd/rivus/zoo_dart_test.go` | `TestZooExecDart` (`dart test --coverage` three times: variant 0, variant 1, variant 0 in the reverse order, in different processes; the lines of `cells/lib` that no run executed fail), `TestZooTruthDart`, `TestZooDart`, `TestZooMarkIndependentDart`. They share the comparison of the runs, the checks of the cells and of the lines, and the headline with the Go ones (`zoo_test.go`). `RIVUS_DART` names the Dart command; without it they skip (`RIVUS_REQUIRE_DART=1`: they fail) |
 
@@ -110,7 +110,7 @@ The rest is as for Go (steps 3 and 4 above). Things that are Dart's:
 * The position of a sink is the first frame of the stack that is in `package:zoo_cells/` (a sink that a callback of the core library calls is the line of the callback). Keep a call of a sink on one line.
 * `sinkAny` records the `toString` of the value: a struct that is given to it needs a `toString` that prints every field.
 * A case may be `async` (the harness awaits it). An Isolate cannot be a case yet: its code runs in another isolate and the coverage does not see it.
-* `In` (a source that is a parameter type, `rules.yaml` `param_type`) is a class with a final field `value`; the handler under test takes it: `void handle(In req) { // @source(tag)`.
+* `In` (a source that is a parameter type, `rules.yaml` `type:` with `as: parameter`) is a class with a final field `value`; the handler under test takes it: `void handle(In req) { // @source(tag)`.
 * Flutter itself is not in the zoo: `build`, `onPressed` and the state store are written as small skeletons in the cell (`state/provider-store`, `dart/tearoff-instance` `vuln3`).
 * No pubspec.lock is committed for `cells` and `exec` (`.gitignore`: two branches that add a cell would conflict on it); CI and `scripts/dev-setup.sh` run `dart pub get`, and the tests run it when `.dart_tool/package_config.json` is missing.
 
@@ -124,8 +124,8 @@ Some cells have more than one vulnerable case (`vuln2` ...): the forms that one 
 
 Flutter is not in the zoo: `packages/zoo_flutter` has a skeleton of what the cells need (`TextEditingController`, `RouteSettings`, `Navigator`,
 `MethodChannel`, `State.setState`), real code of a few lines. What the user gives to the framework in a case is `typed(tag)` (the marker, which is **not**
-a source of `rules.yaml`): the source of such a cell is the framework's API: a getter that is read (`TextEditingController.text`, `call_result`), a field that is read
-(`RouteSettings.arguments`, `kind: field`) or the parameter of a method that an app overrides (`kind: param` with the symbol of each override; the rules
+a source of `rules.yaml`): the source of such a cell is the framework's API: a getter that is read (`TextEditingController.text`, a `function:` entry), a field that is read
+(`RouteSettings.arguments`, a `field:` entry) or the parameter of a method that an app overrides (a `function:` entry with `as: parameter` for each override; the rules
 `match: implementations` and `extends` + `with_param_type` of an interface did not fire for a Dart class that extends or implements it, so each override is named,
 and the position of such a source is the line of the `@override` of the method).
 
@@ -144,7 +144,7 @@ The same marker, the same judgement (`spec.json`), the same annotations and the 
 
 | file | what |
 | --- | --- |
-| `testdata/zoo-rust` | the workspace that rivus analyses (`cells`, `zoo-mark`; `exec` is excluded). `rules.yaml` is next to `Cargo.toml` |
+| `testdata/zoo-rust` | the workspace that rivus analyses (`cells`, `zoo-mark`; `exec` is excluded). `rules.yaml` and `rules.rules.yaml` are next to `Cargo.toml` |
 | `testdata/zoo-rust/zoo-mark` | what the cases call (`src`, `src_bytes`, `In`, `sink_cmd` / `sink_cmd_own` (ownership moves in) / `sink_cmd_bytes` / `sink_sql` / `sink_html` / `sink_path(base, s)` / `sink_any` (structs and containers: the `Debug` text), `clean_cmd` ..., `case`). `src/decl.rs` is what rivus reads: declarations with empty bodies. `src/exec.rs` (feature `exec`) records, with `#[track_caller]` for the line of the call |
 | `testdata/zoo-rust/cells/src/<family>/<shape>.rs` | one cell = one file = three cases; `register()` hands them to `zoo_mark::case`. `lib.rs` lists the modules inline (`dyns` is the family `dyn`: a keyword). The family `rust` is the shapes of Rust |
 | `testdata/zoo-rust/exec` | the harness, a workspace of its own: `zoo-observe` (the three runs), `tests/spec.rs` (`cargo test`: the constants and the probes of `spec.json`, with a small JSON reader of its own), `tests/cases.rs`, `src/cases.rs` (the table of the cells' `register()`; the test checks that every file is there). `zoo-cells` is built with its feature `extra` (the cell `rust/cfg-feature`) |

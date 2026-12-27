@@ -66,7 +66,7 @@ The values of the cause (in the order of the table `internal/taint/flatcause.go`
 The cause is that of the first step, on the way back to the argument, that is not a plain copy. A flat step takes over the cause of the step it read. `widened` is the exception: it is set where the elements of an output are merged, whatever its steps are.
 
 ```sh example
-rivus analyze -rules rules.yaml -pass-stats ./cases/callbacks
+rivus analyze -rules rules.yaml -rules rules.rules.yaml -pass-stats ./cases/callbacks
 ```
 
 An extract of the output (`flat_causes` of the finding, and `flat` of the steps):

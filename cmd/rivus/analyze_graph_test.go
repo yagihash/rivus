@@ -87,5 +87,5 @@ func TestAnalyzeGraphDart(t *testing.T) {
 	irFile := filepath.Join(dir, "p.jsonl")
 	os.WriteFile(irFile, stream, 0o644)
 	rules, _ := filepath.Abs("../../extractor/dart/test/sample/rules.yaml")
-	checkAnalyzeGraph(t, dir, "-ir", irFile, "-rules", rules, "-no-project-rules")
+	checkAnalyzeGraph(t, dir, "-ir", irFile, "-rules", rules, "-rules", rulesOf(rules), "-no-project-rules")
 }

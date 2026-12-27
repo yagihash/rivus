@@ -48,7 +48,7 @@ func TestGraphAssumedCallEdge(t *testing.T) {
 	structure := filepath.Join(tmp, "s.db")
 	runIn(t, binary, dir, nil, "index", "-lang", "go", "-db", structure, "./cases/capcell")
 	analyzed := filepath.Join(tmp, "a.db")
-	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-db", analyzed, "./cases/capcell")
+	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", analyzed, "./cases/capcell")
 	for name, db := range map[string]string{"index": structure, "analyze -db": analyzed} {
 		if hasEdge(db) {
 			t.Errorf("%s: the make site of run$1 is a call (an edge from run)", name)
@@ -70,7 +70,7 @@ func TestGraphCallsMadeAt(t *testing.T) {
 	structure := filepath.Join(tmp, "s.db")
 	runIn(t, binary, dir, nil, "index", "-lang", "go", "-db", structure, "./cases/capstop", "./cases/paramshare/...", "./cases/capmadeat")
 	analyzed := filepath.Join(tmp, "a.db")
-	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-db", analyzed, "./cases/capstop", "./cases/paramshare/...", "./cases/capmadeat")
+	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", analyzed, "./cases/capstop", "./cases/paramshare/...", "./cases/capmadeat")
 	madeAt := func(db string) map[string]string { // callee ID suffix -> made_at
 		got := map[string]string{}
 		out := string(runIn(t, binary, dir, nil, "graph", "calls", "-db", db))

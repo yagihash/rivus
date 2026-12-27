@@ -413,7 +413,7 @@ func TestGraphSitesAreTheSitesOfTheSitesCommand(t *testing.T) {
 	t.Parallel()
 	dir := testutil.Testdata()
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, dir, nil, "index", "-no-project-rules", "-rules", "rules.yaml", "-db", db, "./cases/...")
+	runIn(t, binary, dir, nil, "index", "-no-project-rules", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", db, "./cases/...")
 	var want struct {
 		Sites []struct {
 			ID       string `json:"id"`
@@ -424,7 +424,7 @@ func TestGraphSitesAreTheSitesOfTheSitesCommand(t *testing.T) {
 			} `json:"position"`
 		} `json:"sites"`
 	}
-	if err := json.Unmarshal(runIn(t, binary, dir, nil, "sites", "-no-project-rules", "-rules", "rules.yaml", "./cases/..."), &want); err != nil {
+	if err := json.Unmarshal(runIn(t, binary, dir, nil, "sites", "-no-project-rules", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/..."), &want); err != nil {
 		t.Fatal(err)
 	}
 	d, err := graphdb.Open(db)

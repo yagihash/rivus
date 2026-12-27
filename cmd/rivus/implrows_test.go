@@ -393,7 +393,7 @@ func TestRowsOfImplementationsApplyToCallsThroughDartAbstractClasses(t *testing.
 		t.Errorf("guesses %q", guessed)
 	}
 	fix := dartFixture(t, "implrows")
-	listed := runIn(t, binary, fix.dir, nil, "sites", "-ir", fix.ir, "-rules", filepath.Join(fix.dir, "rules.yaml"))
+	listed := runIn(t, binary, fix.dir, nil, "sites", "-ir", fix.ir, "-rules", filepath.Join(fix.dir, "rules.yaml"), "-rules", filepath.Join(fix.dir, "rules.rules.yaml"))
 	checkSinksListed(t, "dart", rep, listed)
 	if res := driftDart(t, "implrows"); len(res.Violations) != 0 || res.Calls == 0 {
 		t.Errorf("index and analyze drift: %+v, %d calls", res.Violations, res.Calls)

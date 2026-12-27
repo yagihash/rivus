@@ -14,7 +14,7 @@ rivus has the rules of the standard library and of some libraries built in. A pr
 Before analysing, check what matches with `rivus sites -rules file.yaml ./...` (fast).
 
 ```sh example
-rivus sites -rules rules.yaml ./cases/hello
+rivus sites -rules rules.yaml -rules rules.rules.yaml ./cases/hello
 ```
 
 ## Bundled packs
@@ -155,7 +155,7 @@ sinks:
 - Every `ssrf` and `open_redirect` sink (built-in, pack or your own rule) has one condition that no rule writes, in Go and Dart: a call is not a sink when the constant text in front of the value names the host, `http`, `https`, `ws` or `wss`, `://`, a host, then `/`, `?` or `#` (`"https://api.example.com/users/" + name`, `'$api/users/$id'` with a `const api`, `fmt.Sprintf("https://api.example.com/%s", name)`, the same inside `Uri.parse`). The value cannot change where the request or the redirect goes. It stays a sink with no `/`, `?` or `#` after the host, a value inside the host, a relative or `//` URL, another scheme, a beginning that is not a constant (a parameter, a field, a Go variable, the result of a call, a `string` of a `[]byte` or `[]rune`), a URL built in another function than the call, or one built by `url.URL` or `Uri.https`. What it says is about the host only: `../` in a path, or a query parameter that the server follows, is not looked at. These calls count in `summary.sinks_suppressed_by_condition` with `reason: fixed_url_host`.
 - A rule can have `origin` (`human` and so on) and `rationale`. It appears in `models[].origin` of the output.
 
-Examples are in the repository's `testdata/examples/rules/` (such as `go-database-sql.yaml`, which makes a value read from a database a source) and in `testdata/go/rules.yaml` (small rules for tests).
+Examples are in the repository's `testdata/examples/rules/` (such as `go-database-sql.yaml`, which makes a value read from a database a source) and in `testdata/go/rules.yaml` with `rules.rules.yaml` (a small model file and its rule file, for tests).
 
 ## Methods that a function calls on what it is given (`calls:`)
 

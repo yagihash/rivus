@@ -28,7 +28,7 @@ func TestSerdeJSONToWriterCarriesTheValueIntoTheWriter(t *testing.T) {
 			}
 			ir := filepath.Join(t.TempDir(), "p.jsonl")
 			write(t, ir, strings.ReplaceAll(string(src), "serde_json::to_writer", c.symbol))
-			out, err := exec.Command(binary, "analyze", "-ir", ir, "-rules", "../../testdata/ir/rust_serde_json_writer_rules.yaml", "-no-project-rules").Output()
+			out, err := exec.Command(binary, "analyze", "-ir", ir, "-rules", "../../testdata/ir/rust_serde_json_writer_rules.yaml", "-rules", "../../testdata/ir/rust_serde_json_writer_rules.rules.yaml", "-no-project-rules").Output()
 			if err != nil {
 				if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 1 {
 					t.Fatalf("analyze: %v", err)

@@ -1,9 +1,7 @@
 package probe
 
 import (
-	"fmt"
 	"maps"
-	"os"
 
 	"github.com/yagihash/rivus/internal/model"
 )
@@ -16,15 +14,6 @@ type row struct {
 	says       map[flow]bool
 	// numeric are those of says that only numeric_flows say.
 	numeric map[flow]bool
-}
-
-func readRules(path string) (*model.RuleSet, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("probe: %w", err)
-	}
-	defer f.Close()
-	return model.Parse(f, path)
 }
 
 // rowOf is what the rows say of the target; with numeric, their numeric_flows too.

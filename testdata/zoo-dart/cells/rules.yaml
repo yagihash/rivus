@@ -1,109 +1,122 @@
 # Rules of the Dart zoo (docs/DESIGN-zoo.md). The sources, sinks and sanitizers are the functions of
 # package:zoo_mark, which have empty bodies for the analysis: the meaning is given here, with the
 # public rules and nothing else. The built-in rules are in force as always.
-ruleset: rivus/bench-zoo-dart@1
-
-sources:
-  - symbol: package:zoo_mark/zoo_mark.dart#src
-    labels: [user_input]
-  - symbol: package:zoo_mark/zoo_mark.dart#srcB
-    labels: [user_input]
+model: migrated/testdata/zoo-dart/cells/rules
+language: dart
+labels:
+  checks:
+    - {name: migrated/check.cleaned_cmd, means: a value checked as cleaned_cmd}
+    - {name: migrated/check.cleaned_sql, means: a value checked as cleaned_sql}
+    - {name: migrated/check.cleaned_html, means: a value checked as cleaned_html}
+    - {name: migrated/check.cleaned_path, means: a value checked as cleaned_path}
+    - {name: migrated/check.cleaned_url, means: a value checked as cleaned_url}
+    - {name: migrated/check.cleaned_resource, means: a value checked as cleaned_resource}
+entries:
+  - function: package:zoo_mark/zoo_mark.dart#src
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:zoo_mark/zoo_mark.dart#srcB
+    value_from:
+      - {at: result, label: http.request}
   # what Flutter gives to an app (the skeleton of packages/zoo_flutter): a field that is read, the parameter of the
   # method that an app overrides, the arguments of a route
-  - symbol: package:zoo_flutter/zoo_flutter.dart#TextEditingController.text
-    labels: [user_input]
-  - kind: field
-    field: package:zoo_flutter/zoo_flutter.dart#RouteSettings.arguments
-    labels: [user_input]
+  - function: package:zoo_flutter/zoo_flutter.dart#TextEditingController.text
+    value_from:
+      - {at: result, label: http.request}
+  - field: package:zoo_flutter/zoo_flutter.dart#RouteSettings.arguments
+    value_from:
+      - {label: http.request}
   # the parameter of the method that an app overrides: the handlers of the cells (the rule of an interface, match:
   # implementations or extends, does not fire for Dart yet, so each override is named)
-  - kind: param
-    symbol: package:zoo_cells/dart/flutter_override_arg.dart#OpenHandler.onMethodCall
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: package:zoo_cells/dart/flutter_override_arg.dart#OpenHandlerFixed.onMethodCall
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: package:zoo_cells/dart/flutter_override_arg.dart#OpenHandlerDecoy.onMethodCall
-    params: [0]
-    labels: [user_input]
+  - function: package:zoo_cells/dart/flutter_override_arg.dart#OpenHandler.onMethodCall
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: package:zoo_cells/dart/flutter_override_arg.dart#OpenHandlerFixed.onMethodCall
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: package:zoo_cells/dart/flutter_override_arg.dart#OpenHandlerDecoy.onMethodCall
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
   # the parameters after the request of the function that is given to the router (callback_param: the function is
   # found where the route is registered; the segments of the path are what the router hands to it)
-  - kind: callback_param
-    symbol: package:zoo_router/zoo_router.dart#ZooRouter.get
-    operand: 1
-    from: 1
-    labels: [user_input]
+  - function: package:zoo_router/zoo_router.dart#ZooRouter.get
+    callbacks:
+      - function_at: arg1
+        value_from:
+          - {at: arg1..., label: http.request}
   # a source that is the type of a parameter: the handler under test takes an In
-  - kind: param_type
-    type: package:zoo_mark/zoo_mark.dart#In
-    labels: [user_input]
+  - type: package:zoo_mark/zoo_mark.dart#In
+    value_from:
+      - {as: parameter, label: http.request}
 
-sinks:
-  - symbol: package:zoo_mark/zoo_mark.dart#sinkCmd
-    args: [0]
-    category: command_injection
-  - symbol: package:zoo_mark/zoo_mark.dart#sinkCmdB
-    args: [0]
-    category: command_injection
-  - symbol: package:zoo_mark/zoo_mark.dart#sinkCmdBytes
-    args: [0]
-    category: command_injection
-  - symbol: package:zoo_mark/zoo_mark.dart#sinkSql
-    args: [0]
-    category: sql_injection
-  - symbol: package:zoo_mark/zoo_mark.dart#sinkHtml
-    args: [0]
-    category: xss
-  - symbol: package:zoo_mark/zoo_mark.dart#sinkPath
-    args: [1]
-    category: path_traversal
-  - symbol: package:zoo_mark/zoo_mark.dart#sinkAny
-    args: [0]
-    category: command_injection
+  - function: package:zoo_mark/zoo_mark.dart#sinkCmd
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: package:zoo_mark/zoo_mark.dart#sinkCmdB
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: package:zoo_mark/zoo_mark.dart#sinkCmdBytes
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: package:zoo_mark/zoo_mark.dart#sinkSql
+    used_as:
+      - {at: arg0, label: sql.statement}
+  - function: package:zoo_mark/zoo_mark.dart#sinkHtml
+    used_as:
+      - {at: arg0, label: html.response_body}
+  - function: package:zoo_mark/zoo_mark.dart#sinkPath
+    used_as:
+      - {at: arg1, label: file.path}
+  - function: package:zoo_mark/zoo_mark.dart#sinkAny
+    used_as:
+      - {at: arg0, label: process.arguments}
   # the sinks that read a part of a structure (docs/DESIGN-field-sinks.md)
-  - symbol: package:zoo_mark/zoo_mark.dart#sinkStmt
-    args: [0]
-    field: sql
-    category: sql_injection
-  - symbol: package:zoo_mark/zoo_mark.dart#sinkStmtAny
-    args: [0]
-    field: sql
-    category: sql_injection
-  - symbol: package:zoo_mark/zoo_mark.dart#sinkTask
-    args: [0]
-    field: task.message.httpRequest.url
-    category: command_injection
+  - function: package:zoo_mark/zoo_mark.dart#sinkStmt
+    used_as:
+      - {at: arg0.sql, label: sql.statement}
+  - function: package:zoo_mark/zoo_mark.dart#sinkStmtAny
+    used_as:
+      - {at: arg0.sql, label: sql.statement}
+  - function: package:zoo_mark/zoo_mark.dart#sinkTask
+    used_as:
+      - {at: arg0.task.message.httpRequest.url, label: process.arguments}
 
-# A mark sanitizer replaces every character of the set of its own class and does nothing else (bench/zoo/spec.json): it neutralises the
-# sinks of that class and no others (ADR-115).
-sanitizers:
-  - symbol: package:zoo_mark/zoo_mark.dart#cleanCmd
-    drops: [user_input]
-    adds: [cleaned_cmd]
-    neutralises: [command_injection]
-  - symbol: package:zoo_mark/zoo_mark.dart#cleanSql
-    drops: [user_input]
-    adds: [cleaned_sql]
-    neutralises: [sql_injection]
-  - symbol: package:zoo_mark/zoo_mark.dart#cleanHtml
-    drops: [user_input]
-    adds: [cleaned_html]
-    neutralises: [xss]
-  - symbol: package:zoo_mark/zoo_mark.dart#cleanPath
-    drops: [user_input]
-    adds: [cleaned_path]
-    neutralises: [path_traversal]
-  - symbol: package:zoo_mark/zoo_mark.dart#cleanUrl
-    drops: [user_input]
-    adds: [cleaned_url]
-    neutralises: [ssrf, open_redirect]
-  - symbol: package:zoo_mark/zoo_mark.dart#cleanResource
-    drops: [user_input]
-    adds: [cleaned_resource]
-    neutralises: [resource_name]
+  # A mark sanitizer replaces every character of the set of its own class and does nothing else (bench/zoo/spec.json): it neutralises the
+  # sinks of that class and no others (ADR-115).
+  - function: package:zoo_mark/zoo_mark.dart#cleanCmd
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_cmd, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
+  - function: package:zoo_mark/zoo_mark.dart#cleanSql
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_sql, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
+  - function: package:zoo_mark/zoo_mark.dart#cleanHtml
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_html, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
+  - function: package:zoo_mark/zoo_mark.dart#cleanPath
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_path, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
+  - function: package:zoo_mark/zoo_mark.dart#cleanUrl
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_url, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
+  - function: package:zoo_mark/zoo_mark.dart#cleanResource
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_resource, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
   # an interface method of a cell that says its result is clean (cells/lib/dyn/sanitizer_own_impl)
-  - symbol: package:zoo_cells/dyn/sanitizer_own_impl.dart#Cleaner.clean
-    drops: [user_input]
+  - function: package:zoo_cells/dyn/sanitizer_own_impl.dart#Cleaner.clean
+    moves:
+      - {from: args, to: result}
+      - {from: recv, to: result}
+    adds_check:
+      - {label: checked.for_every_rule, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}

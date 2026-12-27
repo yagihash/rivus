@@ -1,12 +1,14 @@
 # Rules of testdata/ir/rust_serde_json_writer.jsonl: the program serialises a value into a writer with serde_json::to_writer, which the
 # built-in model of the dependency (internal/model/builtin/models/rust-misc.yaml) says as arg1 -> arg0, and reads the writer at a sink.
-ruleset: rivus/rust-serde-json-writer@1
-
-sources:
-  - symbol: app::source
-    labels: [user_input]
-
-sinks:
-  - symbol: app::sink
-    category: test
-    accepts: [user_input]
+model: migrated/testdata/ir/rust_serde_json_writer_rules
+language: rust
+labels:
+  used_as:
+    - {name: migrated/sink.test, means: a sink of test}
+entries:
+  - function: app::source
+    value_from:
+      - {at: result, label: http.request}
+  - function: app::sink
+    used_as:
+      - {at: args, label: migrated/sink.test}

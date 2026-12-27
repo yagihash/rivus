@@ -78,7 +78,7 @@ func TestSitesCommand(t *testing.T) {
 			Symbol string `json:"symbol"`
 		} `json:"sites"`
 	}
-	if err := json.Unmarshal(rivus(t, "sites", "-rules", "rules.yaml", "-role", "sink", "./cases/hello"), &out); err != nil {
+	if err := json.Unmarshal(rivus(t, "sites", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-role", "sink", "./cases/hello"), &out); err != nil {
 		t.Fatal(err)
 	}
 	if out.SchemaVersion != "rivus.sites/1" || len(out.Sites) != 1 || out.Sites[0].Role != "sink" {
@@ -89,7 +89,7 @@ func TestSitesCommand(t *testing.T) {
 func TestAnalyzeCommand(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "./cases/hello"), &rep); err != nil {
+	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/hello"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	if len(rep.Findings) != 1 {
@@ -118,7 +118,7 @@ func TestAnalyzeCommand(t *testing.T) {
 func TestSummaryDetailDropsPathsAndSnippets(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "-detail", "summary", "./cases/hello"), &rep); err != nil {
+	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-detail", "summary", "./cases/hello"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	f := rep.Findings[0]
@@ -130,7 +130,7 @@ func TestSummaryDetailDropsPathsAndSnippets(t *testing.T) {
 func TestIndexAndQueryWithoutSource(t *testing.T) {
 	t.Parallel()
 	idx := filepath.Join(t.TempDir(), "index.db")
-	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-db", idx, "./cases/inter/...")
+	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", idx, "./cases/inter/...")
 
 	// The query must be answered from the index alone.
 	var res report.QueryResult
@@ -149,7 +149,7 @@ func TestIndexAndQueryWithoutSource(t *testing.T) {
 
 	// Asking about one site: its ID comes from the sites listing.
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-sites", "./cases/hello")
+	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-sites", "./cases/hello")
 	var sinkID string
 	for _, s := range rep.Sites {
 		if s.Role == "sink" {
@@ -157,7 +157,7 @@ func TestIndexAndQueryWithoutSource(t *testing.T) {
 		}
 	}
 	var bySite report.QueryResult
-	rivusJSON(t, &bySite, "query", "-rules", "rules.yaml", "-site", sinkID, "./cases/hello")
+	rivusJSON(t, &bySite, "query", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-site", sinkID, "./cases/hello")
 	if len(bySite.Findings) != 1 || bySite.Findings[0].Sink.ID != sinkID {
 		t.Fatalf("site query: %+v", bySite.Findings)
 	}
@@ -168,7 +168,7 @@ func TestOneSidedQueryWithAdHocSymbol(t *testing.T) {
 	// "os.ReadFile" is not in the test rules but is a built-in sink; and the
 	// query can also name a symbol no rule mentions.
 	var res report.QueryResult
-	rivusJSON(t, &res, "query", "-rules", "rules.yaml", "-source", "example.com/cases/lib.SourceBytes", "./cases/intra")
+	rivusJSON(t, &res, "query", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-source", "example.com/cases/lib.SourceBytes", "./cases/intra")
 	if len(res.Findings) == 0 {
 		t.Fatal("source query found nothing")
 	}
@@ -181,7 +181,7 @@ func TestOneSidedQueryWithAdHocSymbol(t *testing.T) {
 
 func TestQueryNeedsExactlyOneQuestion(t *testing.T) {
 	t.Parallel()
-	cmd := exec.Command(binary, "query", "-rules", "rules.yaml", "./cases/hello")
+	cmd := exec.Command(binary, "query", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/hello")
 	cmd.Dir = testutil.Testdata()
 	if err := cmd.Run(); err == nil {
 		t.Fatal("query without a question must fail")
@@ -198,7 +198,7 @@ func rivusJSON(t *testing.T, v any, args ...string) {
 func TestImplementationLimitIsReported(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-max-implementations", "1", "./cases/impl")
+	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-max-implementations", "1", "./cases/impl")
 	var limited bool
 	for _, e := range rep.Expansions {
 		if e.Limited && e.Count == 2 {
@@ -219,7 +219,7 @@ func TestImplementationLimitIsReported(t *testing.T) {
 	}
 
 	var all report.Report
-	rivusJSON(t, &all, "analyze", "-rules", "rules.yaml", "./cases/impl")
+	rivusJSON(t, &all, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/impl")
 	if len(all.Findings) != 3 {
 		t.Errorf("with the expansion there are 3 findings, got %d", len(all.Findings))
 	}
@@ -228,7 +228,7 @@ func TestImplementationLimitIsReported(t *testing.T) {
 func TestSummaryCountsUncertainties(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "./cases/uncertain")
+	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/uncertain")
 	if rep.Summary.Findings != len(rep.Findings) || rep.Summary.OnFindings["reflection"] == 0 || rep.Summary.OnFindings["concurrency"] != 0 {
 		t.Errorf("summary = %+v", rep.Summary)
 	}
@@ -240,7 +240,7 @@ func TestSummaryCountsUncertainties(t *testing.T) {
 func TestSummaryShowsDispatchCandidatesAndTopSymbols(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "./cases/uncertain")
+	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/uncertain")
 	if rep.Summary.DispatchCandidates["0"] == 0 {
 		t.Errorf("the call without implementation is not counted: %+v", rep.Summary.DispatchCandidates)
 	}
@@ -252,7 +252,7 @@ func TestSummaryShowsDispatchCandidatesAndTopSymbols(t *testing.T) {
 func TestModelsCoverageRanksByFindings(t *testing.T) {
 	t.Parallel()
 	var cov report.Coverage
-	rivusJSON(t, &cov, "models", "coverage", "-rules", "rules.yaml", "./cases/heap")
+	rivusJSON(t, &cov, "models", "coverage", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/heap")
 	if len(cov.Symbols) == 0 {
 		t.Fatal("no symbols")
 	}
@@ -276,7 +276,7 @@ func TestModelsCoverageRanksByFindings(t *testing.T) {
 
 func TestModelsCoverageYAMLIsAValidModelFile(t *testing.T) {
 	t.Parallel()
-	out := rivus(t, "models", "coverage", "-rules", "rules.yaml", "-yaml", "-top", "5", "./cases/heap")
+	out := rivus(t, "models", "coverage", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-yaml", "-top", "5", "./cases/heap")
 	// beside what rivus ships, which an entry that extends needs
 	if _, err := builtin.Layer([]modelfile.File{{Name: "generated.yaml", Data: out}}, modelfile.Options{}); err != nil {
 		t.Fatalf("the generated stub must load as a model file: %v\n%s", err, out)
@@ -292,7 +292,7 @@ func TestModelsCoverageYAMLIsAValidModelFile(t *testing.T) {
 func TestModelsCoverageFromAnIndex(t *testing.T) {
 	t.Parallel()
 	idx := filepath.Join(t.TempDir(), "index.db")
-	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-db", idx, "./cases/heap")
+	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", idx, "./cases/heap")
 	var cov report.Coverage
 	if err := json.Unmarshal(rivus(t, "models", "coverage", "-db", idx), &cov); err != nil {
 		t.Fatal(err)
@@ -322,10 +322,10 @@ func TestSitesCommandAgreesWithAnalyze(t *testing.T) {
 		} `json:"sites"`
 	}
 	var a, b list
-	if err := json.Unmarshal(rivus(t, "sites", "-rules", "rules.yaml", "./cases/..."), &a); err != nil {
+	if err := json.Unmarshal(rivus(t, "sites", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/..."), &a); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(rivus(t, "analyze", "-sites", "-rules", "rules.yaml", "./cases/..."), &b); err != nil {
+	if err := json.Unmarshal(rivus(t, "analyze", "-sites", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/..."), &b); err != nil {
 		t.Fatal(err)
 	}
 	sa, sb := ids(a.Sites), ids(b.Sites)
@@ -437,7 +437,7 @@ func TestFlagValidation(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	idx := filepath.Join(dir, "idx.db")
-	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-db", idx, "./cases/hello")
+	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", idx, "./cases/hello")
 
 	cases := []struct {
 		name string
@@ -468,7 +468,7 @@ func TestFlagValidation(t *testing.T) {
 func TestIndexQueryAboutUnknownSymbolSaysSo(t *testing.T) {
 	t.Parallel()
 	idx := filepath.Join(t.TempDir(), "idx.db")
-	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-db", idx, "./cases/hello")
+	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", idx, "./cases/hello")
 	var res report.QueryResult
 	rivusJSON(t, &res, "query", "-db", idx, "-sink", "fmt.Sprintf")
 	if len(res.Matched) != 0 || len(res.Notes) == 0 {

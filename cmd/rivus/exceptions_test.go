@@ -14,7 +14,7 @@ import (
 // catchTyped, catchDynamic, catchTypedCallee), so that this runs without the Dart SDK.
 func TestThrownObjectFieldsReachTheHandler(t *testing.T) {
 	t.Parallel()
-	out, err := exec.Command(binary, "analyze", "-ir", "../../testdata/ir/dart_exceptions.jsonl", "-rules", "../../testdata/ir/dart_exceptions_rules.yaml").Output()
+	out, err := exec.Command(binary, "analyze", "-ir", "../../testdata/ir/dart_exceptions.jsonl", "-rules", "../../testdata/ir/dart_exceptions_rules.yaml", "-rules", "../../testdata/ir/dart_exceptions_rules.rules.yaml").Output()
 	if err != nil {
 		t.Fatalf("analyze: %v", err)
 	}

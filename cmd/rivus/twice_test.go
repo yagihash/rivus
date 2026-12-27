@@ -73,7 +73,7 @@ func checkTwice(t *testing.T, rep report.Report) {
 
 func TestGoFindingOfAValuePassedTwice(t *testing.T) {
 	t.Parallel()
-	checkTwice(t, analyzeTwice(t, testutil.Testdata(), "analyze", "-rules", "rules.yaml", "./twice"))
+	checkTwice(t, analyzeTwice(t, testutil.Testdata(), "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./twice"))
 }
 
 func TestDartFindingOfAValuePassedTwice(t *testing.T) {

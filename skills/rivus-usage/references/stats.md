@@ -3,7 +3,7 @@
 `stats` of the output says how the analysis ran (not the content of the findings, but the cost and the convergence). It is not needed to read findings, so read it when a run is heavy, does not finish or stopped.
 
 ```sh example
-rivus analyze -rules rules.yaml -pass-stats -detail summary ./cases/hello
+rivus analyze -rules rules.yaml -rules rules.rules.yaml -pass-stats -detail summary ./cases/hello
 ```
 
 `-pass-stats` (for development) adds `pass_changes` (the summaries that changed in each pass), `unmodeled_top` (the top of the functions with no model that the taint reached), `packages_top`, `slowest_funcs`, `largest_scc_packages` and `summary_sizes`. The findings are the same.

@@ -7,7 +7,7 @@ A model says, for a function whose body rivus does not read (or cannot read), ho
 Which functions, once they get a model, reduce the uncertainties most:
 
 ```sh example
-rivus models coverage -rules rules.yaml -top 5 ./cases/uncertain
+rivus models coverage -rules rules.yaml -rules rules.rules.yaml -top 5 ./cases/uncertain
 ```
 
 - The output is JSON (`rivus.coverage/1`). `symbols[]` is in the order of effect. Each row has `symbol`, `kind` (`unmodeled_library_call`, `reflection`, `dynamic_dispatch` that needs a model), `attributable_to`, `calls` (the number of calls), `functions` (the number of functions that call it), `findings` (the number of findings that pass through that call) and `stub` (the row of a model to start writing), `package` (the package of the symbol) and `stopped_calls`.
@@ -22,7 +22,7 @@ rivus models coverage -rules rules.yaml -top 5 ./cases/uncertain
 - `-top N`: the top N. `-db <file>`: from the findings in a saved database (`rivus index -flow -db`, `rivus analyze -db`). It makes the same check as `query -db` (`references/graph.md`): a database made from an input other than the current one is refused with exit code 6; with `-stale` the output carries `stale: true` and `stale_reasons` (with `-yaml`, as comment lines). `-C` says where the source is (without it, the directory the database recorded). The other flags are the same as `analyze` (`references/analyze.md`).
 
 ```sh example
-rivus models coverage -rules rules.yaml -yaml -top 2 ./cases/uncertain
+rivus models coverage -rules rules.yaml -rules rules.rules.yaml -yaml -top 2 ./cases/uncertain
 ```
 
 - `-yaml`: prints it as a rule file to fill in. The rows of `flows` are **provisional** and carry `TODO`. Decide how the value moves, remove `TODO`, and add `origin: human` once you checked. Only the places that can be written (pointer, slice, map, interface) go in as candidates, from `recv` and the argument types.

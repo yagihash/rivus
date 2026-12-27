@@ -1,96 +1,111 @@
 # Rules of the Rust zoo (docs/DESIGN-zoo.md). The sources, sinks and sanitizers are the functions of the crate
 # zoo-mark, which have empty bodies for the analysis: the meaning is given here, with the public rules and nothing
 # else. The built-in rules are in force as always.
-ruleset: rivus/bench-zoo-rust@1
-
-sources:
-  - symbol: zoo_mark::src
-    labels: [user_input]
-  - symbol: zoo_mark::src_b
-    labels: [user_input]
-  - symbol: zoo_mark::src_bytes
-    labels: [user_input]
+model: migrated/testdata/zoo-rust/rules
+language: rust
+labels:
+  checks:
+    - {name: migrated/check.cleaned_cmd, means: a value checked as cleaned_cmd}
+    - {name: migrated/check.cleaned_sql, means: a value checked as cleaned_sql}
+    - {name: migrated/check.cleaned_html, means: a value checked as cleaned_html}
+    - {name: migrated/check.cleaned_path, means: a value checked as cleaned_path}
+    - {name: migrated/check.cleaned_url, means: a value checked as cleaned_url}
+    - {name: migrated/check.cleaned_resource, means: a value checked as cleaned_resource}
+entries:
+  - function: zoo_mark::src
+    value_from:
+      - {at: result, label: http.request}
+  - function: zoo_mark::src_b
+    value_from:
+      - {at: result, label: http.request}
+  - function: zoo_mark::src_bytes
+    value_from:
+      - {at: result, label: http.request}
   # the function that is given to the router: the segment of the path that the router hands to it (the parameter after the request) is
   # user input (callback_param: the function is found where the route is registered; operand 0 is the receiver, 1 the route, 2 the handler)
-  - kind: callback_param
-    symbol: zoo_dep::Router::get
-    operand: 2
-    from: 1
-    labels: [user_input]
+  - function: zoo_dep::Router::get
+    callbacks:
+      - function_at: arg2
+        value_from:
+          - {at: arg1..., label: http.request}
   # a source that is the type of a parameter: the handler under test takes an In
-  - kind: param_type
-    type: zoo_mark::In
-    labels: [user_input]
+  - type: zoo_mark::In
+    value_from:
+      - {as: parameter, label: http.request}
 
-sinks:
-  - symbol: zoo_mark::sink_cmd
-    args: [0]
-    category: command_injection
-  - symbol: zoo_mark::sink_cmd_own
-    args: [0]
-    category: command_injection
-  - symbol: zoo_mark::sink_cmd_key
-    args: [0]
-    category: command_injection
-  - symbol: zoo_mark::sink_cmd_res
-    args: [0]
-    category: command_injection
-  - symbol: zoo_mark::sink_cmd_bytes
-    args: [0]
-    category: command_injection
-  - symbol: zoo_mark::sink_sql
-    args: [0]
-    category: sql_injection
-  - symbol: zoo_mark::sink_html
-    args: [0]
-    category: xss
-  - symbol: zoo_mark::sink_path
-    args: [1]
-    category: path_traversal
-  - symbol: zoo_mark::sink_any
-    args: [0]
-    category: command_injection
+  - function: zoo_mark::sink_cmd
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: zoo_mark::sink_cmd_own
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: zoo_mark::sink_cmd_key
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: zoo_mark::sink_cmd_res
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: zoo_mark::sink_cmd_bytes
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: zoo_mark::sink_sql
+    used_as:
+      - {at: arg0, label: sql.statement}
+  - function: zoo_mark::sink_html
+    used_as:
+      - {at: arg0, label: html.response_body}
+  - function: zoo_mark::sink_path
+    used_as:
+      - {at: arg1, label: file.path}
+  - function: zoo_mark::sink_any
+    used_as:
+      - {at: arg0, label: process.arguments}
   # the sinks that read a part of a structure (docs/DESIGN-field-sinks.md)
-  - symbol: zoo_mark::sink_stmt
-    args: [0]
-    field: sql
-    category: sql_injection
-  - symbol: zoo_mark::sink_stmt_any
-    args: [0]
-    field: sql
-    category: sql_injection
-  - symbol: zoo_mark::sink_task
-    args: [0]
-    field: task.message_type.http_request.0.url
-    category: command_injection
+  - function: zoo_mark::sink_stmt
+    used_as:
+      - {at: arg0.sql, label: sql.statement}
+  - function: zoo_mark::sink_stmt_any
+    used_as:
+      - {at: arg0.sql, label: sql.statement}
+  - function: zoo_mark::sink_task
+    used_as:
+      - {at: arg0.task.message_type.http_request.0.url, label: process.arguments}
 
-# A mark sanitizer replaces every character of the set of its own class and does nothing else (bench/zoo/spec.json): it neutralises the
-# sinks of that class and no others (ADR-115).
-sanitizers:
-  - symbol: zoo_mark::clean_cmd
-    drops: [user_input]
-    adds: [cleaned_cmd]
-    neutralises: [command_injection]
-  - symbol: zoo_mark::clean_sql
-    drops: [user_input]
-    adds: [cleaned_sql]
-    neutralises: [sql_injection]
-  - symbol: zoo_mark::clean_html
-    drops: [user_input]
-    adds: [cleaned_html]
-    neutralises: [xss]
-  - symbol: zoo_mark::clean_url
-    drops: [user_input]
-    adds: [cleaned_url]
-    neutralises: [ssrf, open_redirect]
-  - symbol: zoo_mark::clean_resource
-    drops: [user_input]
-    adds: [cleaned_resource]
-    neutralises: [resource_name]
-  - symbol: zoo_mark::clean_path
-    drops: [user_input]
-    adds: [cleaned_path]
-    neutralises: [path_traversal]
+  # A mark sanitizer replaces every character of the set of its own class and does nothing else (bench/zoo/spec.json): it neutralises the
+  # sinks of that class and no others (ADR-115).
+  - function: zoo_mark::clean_cmd
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_cmd, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
+  - function: zoo_mark::clean_sql
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_sql, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
+  - function: zoo_mark::clean_html
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_html, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
+  - function: zoo_mark::clean_url
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_url, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
+  - function: zoo_mark::clean_resource
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_resource, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
+  - function: zoo_mark::clean_path
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: migrated/check.cleaned_path, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
   # a trait method of a cell that says its result is clean (cells/dyns/sanitizer_own_impl)
-  - symbol: zoo_cells::dyns::sanitizer_own_impl::Cleaner::clean
-    drops: [user_input]
+  - function: zoo_cells::dyns::sanitizer_own_impl::Cleaner::clean
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: checked.for_every_rule, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}

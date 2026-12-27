@@ -36,7 +36,7 @@ func TestModelRowOfAProjectFunctionRust(t *testing.T) {
 	}
 	proj := filepath.Join(t.TempDir(), "ownrows")
 	copyTree(t, "../../testdata/rust/cases/ownrows", proj)
-	base := []string{"analyze", "-lang", "rust", "-C", proj, "-rules", filepath.Join(proj, "rules.yaml"), "-no-project-rules", "-yes", "-rust-extractor", bin}
+	base := []string{"analyze", "-lang", "rust", "-C", proj, "-rules", filepath.Join(proj, "rules.yaml"), "-rules", filepath.Join(proj, "rules.rules.yaml"), "-no-project-rules", "-yes", "-rust-extractor", bin}
 	if runtime.GOOS != "darwin" {
 		base = append(base, "-unsafe-host-exec")
 	}

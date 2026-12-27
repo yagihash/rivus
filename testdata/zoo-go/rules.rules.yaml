@@ -1,0 +1,53 @@
+rules:
+  - extend: command_injection
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/zoo-go/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: zoo/mark.SinkCmd, at: arg0}
+            - {function: zoo/mark.SinkCmdB, at: arg0}
+            - {function: zoo/mark.SinkCmdBytes, at: arg0}
+            - {function: zoo/mark.SinkAny, at: arg0}
+            - {function: zoo/mark.SinkTask, at: arg0.Task.MessageType.HTTPRequest.URL}
+      not_reported_when_checked: [migrated/check.cleaned_cmd]
+  - extend: sql_injection
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/zoo-go/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: zoo/mark.SinkSQL, at: arg0}
+            - {function: zoo/mark.SinkStmt, at: arg0.SQL}
+            - {function: zoo/mark.SinkStmtAny, at: arg0.SQL}
+      not_reported_when_checked: [migrated/check.cleaned_sql]
+  # the sink of HTML takes every value: the pair of the built-in rule takes what comes from outside
+  - extend: xss
+    add:
+      pairs:
+        - pair: migrated_any_value/testdata/zoo-go/rules
+          value_from:
+            - {label: "*"}
+          used_as:
+            - {function: zoo/mark.SinkHTML, at: arg0}
+      not_reported_when_checked: [migrated/check.cleaned_html]
+  - extend: path_traversal
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/zoo-go/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: zoo/mark.SinkPath, at: arg1}
+      not_reported_when_checked: [migrated/check.cleaned_path]
+  - extend: ssrf
+    add:
+      not_reported_when_checked: [migrated/check.cleaned_url]
+  - extend: open_redirect
+    add:
+      not_reported_when_checked: [migrated/check.cleaned_url]
+  - extend: resource_name
+    add:
+      not_reported_when_checked: [migrated/check.cleaned_resource]
