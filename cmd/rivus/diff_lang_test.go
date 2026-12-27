@@ -40,7 +40,7 @@ func TestDartDiffDoesNotDependOnTheDirectoryOfTheProject(t *testing.T) {
 		if out, err := get.CombinedOutput(); err != nil {
 			t.Fatalf("pub get: %v\n%s", err, out)
 		}
-		cmd := exec.Command(binary, "analyze", "-lang", "dart", "-C", dir, "-no-builtin-rules", "-rules", filepath.Join(dir, "rules.yaml"))
+		cmd := exec.Command(binary, "analyze", "-lang", "dart", "-C", dir, "-no-builtin-rules", "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"))
 		cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 		out, err := cmd.Output()
 		if err = notFailedIf(err, false); err != nil {
@@ -82,7 +82,7 @@ func TestRustDiffNamesTheCheckThatIsGone(t *testing.T) {
 		if err := os.WriteFile(main, []byte(edit(string(src))), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		args := []string{"analyze", "-lang", "rust", "-C", dir, "-no-builtin-rules", "-rules", filepath.Join(dir, "rules.yaml"), "-no-project-rules", "-yes", "-rust-extractor", bin}
+		args := []string{"analyze", "-lang", "rust", "-C", dir, "-no-builtin-rules", "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"), "-no-project-rules", "-yes", "-rust-extractor", bin}
 		if runtime.GOOS != "darwin" {
 			args = append(args, "-unsafe-host-exec")
 		}
