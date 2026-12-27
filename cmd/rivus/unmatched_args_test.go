@@ -125,10 +125,11 @@ func neither(a string)            {}
 func twice(a string)              {}
 func variCond(f string, a ...string) {}
 
-type C struct{}
+type C struct{ Name string }
 
 func (C) M(a string) {}
 func (C) N(a string) {}
+func (C) P()         {}
 
 type S struct{}
 
@@ -178,6 +179,7 @@ func main() {
 	strings.Repeat(q, 2)
 	C{}.M(q)
 	C{}.N(q)
+	C{}.P()
 	strconv.Quote(q)
 	strconv.Itoa(len(q))
 	strings.Map(func(r rune) rune { return r }, q)
@@ -236,6 +238,9 @@ entries:
     used_as:
       - {label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: recv, types: [string]}]}
       - {label: html.response_body, at: arg0, not_when: [{fact: earlier_header_is, "on": recv, via: x.Via, set: x.Set, key: k, values: [v]}]}
+  # without an argument, so a condition on the receiver that were read as one on arg0 would be told
+  - function: (example.com/p.C).P
+    used_as: [{label: sql.statement, at: recv.Name, only_when: [{fact: argument_type_is, of: recv, types: [string]}]}]
   - extend: strings.Repeat
     add:
       used_as: [{label: sql.statement, at: arg0, not_when: [{fact: argument_constant_is, of: arg8, values: [x]}]}]
