@@ -34,7 +34,11 @@ func atRules(t *testing.T, dir string, args ...string) ([]string, string) {
 	}
 	var out []string
 	for _, u := range rep.Summary.UnmatchedRules {
-		out = append(out, strings.TrimSpace(u.File+" "+u.Role+" "+u.Symbol+" "+strings.Join(u.At, ",")))
+		line := strings.TrimSpace(u.File + " " + u.Role + " " + u.Symbol + " " + strings.Join(u.At, ","))
+		if u.BodyRead {
+			line += " body_read"
+		}
+		out = append(out, line)
 	}
 	slices.Sort(out)
 	return out, stderr.String()

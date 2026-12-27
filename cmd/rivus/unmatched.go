@@ -123,6 +123,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 // finds nothing, and nothing else says so: a name that is spelled as a library shows it (the public path of a Dart library that
 // exports it, say) and the program names it where it is defined. What an `extend` of the user's adds to a row is asked too, whichever
 // file has the row (model.RuleSet.ByExtends). The built-in rules are not asked: most of them have nothing to meet.
+// A `moves: none` of a function of the project whose body is read is listed with BodyRead (bodyReadRows).
 // A rule that does not name a function, a type or a field (a marker, extends) is not judged, and neither is one with `match:`
 // (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
 // stands for a major of a Go module (`/v2` and up; none is not one).
@@ -170,6 +171,7 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 			out = append(out, u)
 		}
 	}
+	out = append(out, bodyReadRows(sets, user, names, canon)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		if a.File != b.File {
@@ -180,6 +182,28 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 		}
 		return a.Symbol+a.Type < b.Symbol+b.Type
 	})
+	return out
+}
+
+// bodyReadRows lists the rows of the user that say only that nothing moves (`moves: none`, with no `calls` and no
+// `numeric_moves`) of a function of the project whose body is read. In a direct call the analysis joins what a row says
+// with what the body does (internal/taint, callBody), so such a row takes no flow of the body away. A row that moves or
+// calls something adds it, and takes effect. The body of a dependency's function, and of a function that
+// `bodies.replaced_by_rows` names (it is out of the program), is not joined with the row. A function has one row in the
+// user's files, with what their `extend`s add (another is refused), so each row is asked by itself.
+func bodyReadRows(sets []*model.RuleSet, user func(*model.RuleSet) bool, names progNames, canon ir.TypeCanon) []report.UnmatchedRule {
+	var out []report.UnmatchedRule
+	for _, rs := range sets {
+		if !user(rs) {
+			continue
+		}
+		for _, p := range rs.Propagators {
+			if p.Pure && len(p.Calls) == 0 && len(p.NumericFlows) == 0 && p.Match == "" &&
+				(names.hasBody(p.Symbol) || names.hasBody(canon.CanonPath(p.Symbol))) {
+				out = append(out, report.UnmatchedRule{Role: rolePropagator, Symbol: p.Symbol, File: rs.Origin, BodyRead: true})
+			}
+		}
+	}
 	return out
 }
 
@@ -215,12 +239,14 @@ type progNames struct {
 	types map[string]bool
 	// fields are the keys of the field rules (sites.InstrFieldKey), and "Type.*" for each type that has one.
 	fields map[string]bool
+	// bodies are the symbols of the functions of the project (not of a dependency) whose body is in the program.
+	bodies map[string]bool
 }
 
 // With keep, only the functions that it takes are read, and not the types and the fields that the program lists apart from them. shapes is
 // filled with what is read of the arguments of its names (nil: none).
 func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) progNames {
-	n := progNames{syms: map[string]bool{}, types: map[string]bool{}, fields: map[string]bool{}}
+	n := progNames{syms: map[string]bool{}, types: map[string]bool{}, fields: map[string]bool{}, bodies: map[string]bool{}}
 	canon := src.Header().CanonType()
 	addType := func(t ir.TypeID) {
 		for _, tok := range typeTokens(string(t)) {
@@ -236,6 +262,11 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 		f := ir.Must(src, ref)
 		if f.Symbol != "" {
 			n.addSymbol(f.Symbol)
+			if !h.Dep && len(f.Blocks) > 0 {
+				for _, s := range symbolNames(f.Symbol) {
+					n.bodies[s] = true
+				}
+			}
 		}
 		n.addSymbol(string(f.ID))
 		shapes.declared(f)
@@ -316,6 +347,9 @@ func hasName(set map[string]bool, name string) bool {
 // hasSymbol: the program has a function or a call of this name; a `/v*` of the name is a major of the module.
 func (n progNames) hasSymbol(sym string) bool { return hasName(n.syms, sym) }
 
+// hasBody: the body of a function of the project of this name is read; a `/v*` of the name is a major of the module.
+func (n progNames) hasBody(sym string) bool { return hasName(n.bodies, sym) }
+
 // hasType: the type, without the pointers, slices and type arguments around it, is one that the program has.
 func (n progNames) hasType(t string) bool {
 	for _, tok := range typeTokens(t) {
@@ -360,11 +394,14 @@ func typeTokens(t string) []string {
 }
 
 // noteUnmatchedRules says on stderr that rules of the user's files met nothing in the program, apart from the ones that
-// had something to meet only in a body that was left out. The result is not changed.
+// had something to meet only in a body that was left out, or that say `moves: none` of a body that is read. The result is
+// not changed.
 func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
-	var nothing, fields, replaced, places []report.UnmatchedRule
+	var nothing, fields, replaced, places, read []report.UnmatchedRule
 	for _, u := range un {
-		if len(u.At) > 0 {
+		if u.BodyRead {
+			read = append(read, u)
+		} else if len(u.At) > 0 {
 			places = append(places, u)
 		} else if u.OnlyInReplacedBodies {
 			replaced = append(replaced, u)
@@ -385,6 +422,9 @@ func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
 	}
 	if len(replaced) > 0 {
 		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files had something to meet only in the bodies that were left out, so they are not applied there: %s. They are in summary.unmatched_rules (only_in_replaced_bodies)\n", len(replaced), listedRules(replaced))
+	}
+	if len(read) > 0 {
+		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files say `moves: none` of a function of the project whose body is read, so in a direct call the flows of the body remain (the rest of such a row, as used_as, is in effect). To have the rows be all there is, list the function in replaced_by_rows of bodies: %s. They are in summary.unmatched_rules (body_read)\n", len(read), listedRules(read))
 	}
 }
 

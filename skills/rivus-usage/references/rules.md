@@ -163,7 +163,7 @@ rules:
 
 ## Bodies that are not read (`bodies`)
 
-A function of the project is analysed from its body even when it has a row. `bodies` says that your rows are all there is to know:
+A function of the project is analysed from its body even when it has a row: in a direct call the flows of the row are added to those of the body, so `moves: none` alone takes no flow of the body away (`summary.unmatched_rules` lists it with `body_read`). `bodies` says that your rows are all there is to know:
 
 ```yaml example
 model: example/replace
