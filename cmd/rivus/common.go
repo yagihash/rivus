@@ -328,9 +328,9 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		return nil, err
 	}
 	l := layerer{noBuiltin: c.noBuiltin, noBuiltinSS: c.noBuiltinSS, excluded: excluded}
-	// the packs that the flags name, which the user's files of the new format are layered with from the start
+	// the packs that the flags name, which the user's files are layered with from the start
 	var named []string
-	if slices.ContainsFunc(users, userFile.newFormat) {
+	if len(users) > 0 {
 		sel, err := c.selectPacks(nil, nil)
 		if err != nil {
 			return nil, err

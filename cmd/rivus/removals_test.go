@@ -137,8 +137,8 @@ func TestRemovalsOfOtherFilesAreNotReported(t *testing.T) {
 	}
 }
 
-// A file of the new format counts what it can remove as a file of the old one does: the checks, the models that say that
-// nothing moves, and the checks that every rule hides on.
+// A file that the project brings has what it can remove counted: the checks, the models that say that nothing moves,
+// and the checks that every rule hides on.
 func TestProjectRemovalCountsOfTheNewFormat(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)

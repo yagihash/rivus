@@ -106,9 +106,8 @@ func noteNotLoaded(w io.Writer, s *packs.Summary) {
 	}
 }
 
-// addPackSets adds the rule sets of packs to the ones the run uses, and makes rules anew from all of them. Rule files of
-// the new format are layered again with all the packs then in use, so that what they say of one that comes in here takes
-// effect.
+// addPackSets adds the rule sets of packs to the ones the run uses, and makes rules anew from all of them. The user's files are
+// layered again with all the packs then in use, so that what they say of one that comes in here takes effect.
 func (c *common) addPackSets(rules *model.Rules, sets []*model.RuleSet) error {
 	if len(sets) == 0 {
 		return nil

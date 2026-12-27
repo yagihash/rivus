@@ -16,7 +16,7 @@ type ruleBundles struct {
 	all []*model.RuleSet
 	// warned are the warnings that an earlier build has printed.
 	warned map[string]bool
-	// relayer layers the user's files of the new format again, with the packs of these refs in use (nil: there is no
+	// relayer layers the user's files again, with the packs of these refs in use (nil: there is no
 	// such file, and a pack is just added).
 	relayer func(refs []string) (*layeredRules, error)
 	// numbers are the names that relayer knows those files by, by the place of their sets in all.
@@ -88,17 +88,12 @@ func (b *ruleBundles) keepForLater(l layerer, users []userFile, tailLen int) {
 	// numbered in the order of the paths, which is the order the layering puts files in
 	var paths []string
 	for _, u := range users {
-		if u.newFormat() {
-			paths = append(paths, u.path)
-		}
+		paths = append(paths, u.path)
 	}
 	slices.Sort(paths)
 	var files []userFile
 	b.numbers = map[int]string{}
 	for i, u := range users {
-		if !u.newFormat() {
-			continue
-		}
 		rank, _ := slices.BinarySearch(paths, u.path)
 		n := fmt.Sprintf("#user%06d", rank)
 		files = append(files, userFile{path: n, data: u.data, project: u.project})
@@ -108,7 +103,7 @@ func (b *ruleBundles) keepForLater(l layerer, users []userFile, tailLen int) {
 }
 
 // with are the sets of b, each that the layering made anew in its place: the built-in ones, which are first, the packs'
-// and those of the user's files of the new format.
+// and those of the user's files.
 func (b *ruleBundles) with(y *layeredRules) []*model.RuleSet {
 	out := slices.Clone(y.standard)
 	for _, rs := range out {
