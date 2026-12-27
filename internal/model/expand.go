@@ -156,7 +156,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 					expand(RoleSource, m.Symbol, s.MaxImplementations, func(c string) {
 						cp := s
 						cp.Symbol, cp.Match, cp.Marker, cp.Params = c, MatchExact, "", m.Params
-						cp.expanded = true
+						cp.copied = copiedFromBroad
 						r.ParamFuncs[c] = append(r.ParamFuncs[c], cp)
 					})
 				}
@@ -167,9 +167,11 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				expand(RoleSource, s.Symbol, s.MaxImplementations, func(c string) {
 					cp := s
 					cp.Symbol, cp.Match = c, MatchExact
-					if s.Kind == KindParam {
+					switch {
+					case s.Kind == KindParam:
+						cp.copied = copiedByMatch
 						r.ParamFuncs[c] = append(r.ParamFuncs[c], cp)
-					} else {
+					case !s.BySpecificity || !setsNone(r.ParamFuncs[c]):
 						r.CallSources[c] = append(r.CallSources[c], cp)
 					}
 				})
@@ -254,7 +256,7 @@ func (r *Rules) ExpandSubtypes(res SubtypeResolver) []Expansion {
 				}
 				cp := s
 				cp.Symbol, cp.Extends, cp.WithParamType, cp.Params = m.Symbol, "", "", m.Params
-				cp.Match, cp.expanded = MatchExact, true
+				cp.Match, cp.copied = MatchExact, copiedFromBroad
 				r.ParamFuncs[m.Symbol] = append(r.ParamFuncs[m.Symbol], cp)
 			}
 			out = append(out, Expansion{Symbol: s.Extends, Role: RoleSource, Count: kept})

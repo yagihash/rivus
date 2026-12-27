@@ -249,6 +249,7 @@ func (lw *lowering) matchImplementations(row *Row) func() {
 		for i := sources; i < len(rs.Sources); i++ {
 			if rs.Sources[i].Kind != model.KindCallbackParam { // refused above
 				rs.Sources[i].Match = model.MatchImplementations
+				rs.Sources[i].BySpecificity = true // a row of an implementation itself wins (model.Source.Overridden)
 			}
 		}
 		for i := sinks; i < len(rs.Sinks); i++ {
@@ -532,7 +533,7 @@ func (lw *lowering) callbacks(row *Row) {
 
 // paramSources makes the rules of the parameters that a function receives, as its items with `as: parameter` name them:
 // arguments (args) and the receiver (recv, nil where it is not named). They are BySpecificity, so that they win over the
-// broad rules (model.NamedParam), and `value_from: none` is a rule without labels, which names every parameter.
+// broad rules (model.Source.Overridden), and `value_from: none` is a rule without labels, which names every parameter.
 func (lw *lowering) paramSources(row *Row, args map[int]*labelled, recv *labelled) {
 	param := func(p RowPart, labels []string) model.Source {
 		return model.Source{Provenance: lw.origin(p), Kind: model.KindParam, Symbol: row.Name, Labels: labels,

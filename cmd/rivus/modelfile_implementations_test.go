@@ -172,3 +172,78 @@ import (
 		t.Errorf("without match: %q, want %q", without, want)
 	}
 }
+
+// A row of an implementation itself wins over the row of the interface method that stands for it, and that one over a
+// broad row: `value_from: none` takes the place out of the sources whichever of them made it one.
+func TestModelFileMatchImplementationsBesideNone(t *testing.T) {
+	t.Parallel()
+	w := newWorkspace(t)
+	w.write("lib/lib.go", `package lib
+
+type I interface {
+	H(s string)
+	Read() string
+}
+
+type T struct{}
+
+func (T) H(s string)   { Sink(s) }
+func (T) Read() string { return "" }
+
+type U struct{}
+
+func (U) H(s string)   { Sink(s) }
+func (U) Read() string { return "" }
+
+func Sink(s string) {}
+`)
+	w.write("main/main.go", `package main
+
+import "example.com/tmp/lib"
+
+func ReadT() { var t lib.T; lib.Sink(t.Read()) }
+func ReadU() { var u lib.U; lib.Sink(u.Read()) }
+
+func main() {}
+`)
+	w.write("rule.yaml", implNewRule)
+	const head = implNewModel + `  - function: example.com/tmp/lib.Sink
+    used_as: [{label: acme/sink.test, at: arg0}]
+`
+	iface := func(method, sources string) string {
+		return fmt.Sprintf("  - function: \"(example.com/tmp/lib.I).%s\"\n    match: implementations\n    value_from: %s\n", method, sources)
+	}
+	none := func(method string) string {
+		return fmt.Sprintf("  - function: \"(example.com/tmp/lib.T).%s\"\n    value_from: none\n", method)
+	}
+	const param, result = "[{label: http.request, at: arg0, as: parameter}]", "[{label: http.request, at: result}]"
+	const typeRow = "  - type: string\n    value_from: [{label: http.request, as: parameter}]\n"
+	found := func(rows string) []string {
+		w.write("model.yaml", head+rows)
+		var rep report.Report
+		if err := json.Unmarshal(w.run("analyze", "-rules", "model.yaml", "-rules", "rule.yaml", "./..."), &rep); err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, f := range rep.Findings {
+			out = append(out, strings.ReplaceAll(f.Sink.Func, "example.com/tmp/", ""))
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, c := range []struct {
+		name, rows string
+		want       []string
+	}{
+		{"a parameter", iface("H", param), []string{"(lib.T).H", "(lib.U).H"}},
+		{"a parameter, none of one", iface("H", param) + none("H"), []string{"(lib.U).H"}},
+		{"a result", iface("Read", result), []string{"main.ReadT", "main.ReadU"}},
+		{"a result, none of one", iface("Read", result) + none("Read"), []string{"main.ReadU"}},
+		{"a type row", typeRow, []string{"(lib.T).H", "(lib.U).H"}},
+		{"none of the interface method, a type row", iface("H", "none") + typeRow, nil},
+	} {
+		if got := found(c.rows); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
