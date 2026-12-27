@@ -119,6 +119,8 @@ type RuleSet struct {
 	Removals Removals
 	// Unreceived are the labels of `used_as` in a user's file that no loaded rule takes.
 	Unreceived []UnreceivedLabel
+	// Idle are the lines of a user's file that change nothing.
+	Idle []IdleLine
 	// ByExtends are the sources, sinks, sanitizers and propagators that the `extend`s of a user's file add to rows of any file. The
 	// analysis reads them where the rows are, not here: they are for what is said of the rows that met nothing.
 	ByExtends *RuleSet

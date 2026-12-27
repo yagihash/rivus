@@ -32,6 +32,9 @@ type BodyQuery struct {
 	Language, Module, Package, Function, Type string
 }
 
+// replaces says whether the file asks for a body not to be read.
+func (b Bodies) replaces() bool { return b.Default == BodiesReplaced || len(b.ReplacedByRows) > 0 }
+
 type bodyKey struct {
 	language string
 	module   bool // name is a module, and not a function or a type

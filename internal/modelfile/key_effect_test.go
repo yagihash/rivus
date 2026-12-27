@@ -78,7 +78,7 @@ var keyTable = []keyRow{
 	{"", "model", km + "entries:\n- function: a.F\n  moves: none\n", "", "", takes, ""},
 	{"", "language", "model: c/d\nlanguage: §\nentries:\n- function: a.F\n  moves: none\n", "go", "rust", takes, ""},
 	{"", "entries", km + "§", "entries: []\n", "entries:\n- function: a.F\n  moves: none\n", takes, ""},
-	{"", "library", km + "§entries: []\n", "", "library: {module: a}\n", silent, ""},
+	{"", "library", km + "§entries: []\n", "", "library: {module: a}\n", told, ""},
 	{"", "labels", km + "§entries:\n- function: a.F\n  value_from: [{label: c/source.x, at: result}]\n", "", "labels: {value_from: [{name: c/source.x, means: m}]}\n", takes, ""},
 	{"", "bodies", km + "library: {module: a}\n§entries: []\n", "", "bodies: {default: replaced_by_rows}\n", takes, ""},
 	{"", "checked", km + "§entries: []\n", "", "checked: []\n", refused, CodeBundledOnly},
@@ -87,7 +87,7 @@ var keyTable = []keyRow{
 	{"", "read_impls", km + "§entries: []\n", "", "read_impls: true\n", refused, CodeBundledOnly},
 	{"library", "module", km + "library: {module: §}\nbodies: {default: replaced_by_rows}\nentries: []\n", "a", "b", takes, ""},
 	// Without bodies.default a user's library says nothing: only a bundled file is loaded by it.
-	{"library", "modules", km + "library: {modules: [§]}\nentries: []\n", "a", "b", silent, ""},
+	{"library", "modules", km + "library: {modules: [§]}\nentries: []\n", "a", "b", told, ""},
 	{"labels", "value_from", km + "labels: {§}\nentries:\n- function: a.F\n  value_from: [{label: c/source.x, at: result}]\n", "", "value_from: [{name: c/source.x, means: m}]", takes, ""},
 	{"labels", "checks", km + "labels: {§}\nentries:\n- function: a.F\n  moves: [{from: arg0, to: result}]\n  adds_check: [{label: c/check.x, at: result}]\n", "", "checks: [{name: c/check.x, means: m}]", takes, ""},
 	{"labels", "used_as", km + "labels: {§}\nentries:\n- function: a.F\n  used_as: [{label: c/use.x, at: arg0}]\n", "", "used_as: [{name: c/use.x, means: m}]", takes, ""},
@@ -103,17 +103,17 @@ var keyTable = []keyRow{
 	// bodies
 	{"bodies", "default", km + "library: {module: a}\nbodies: {default: §}\nentries: []\n", "replaced_by_rows", "read", takes, ""},
 	{"bodies", "reason", km + "library: {module: a}\nbodies: {default: replaced_by_rows§}\nentries: []\n", "", ", reason: why", takes, ""},
-	{"bodies", "reason", km + "bodies: {§}\nentries: []\n", "", "reason: why", silent, ""},
+	{"bodies", "reason", km + "bodies: {§}\nentries: []\n", "", "reason: why", told, ""},
 	{"bodies", "packages", km + "library: {module: a}\nbodies: {default: replaced_by_rows§}\nentries: []\n", "", ", packages: [a/x]", takes, ""},
 	{"bodies", "read_anyway", kmv + "\nbodies: {§}\n", "", "read_anyway: [{function: a.F}]", takes, ""},
 	// A function that has no row, and is under nothing that is replaced.
-	{"bodies", "read_anyway", km + "bodies: {§}\nentries: []\n", "", "read_anyway: [{function: a.F}]", silent, ""},
+	{"bodies", "read_anyway", km + "bodies: {§}\nentries: []\n", "", "read_anyway: [{function: a.F}]", told, ""},
 	{"bodies", "replaced_by_rows", kmv + "\nbodies: {§}\n", "", "replaced_by_rows: [{function: a.F}]", takes, ""},
 	{"bodies.replaced_by_rows", "function", kmv + "\nbodies: {replaced_by_rows: [{function: §}]}\n", "a.F", "a.G", refused, CodeNoCurrentForm},
 	{"bodies.replaced_by_rows", "type", km + "bodies: {replaced_by_rows: [{type: §}]}\nentries: []\n", "a.T", "a.U", takes, ""},
 
 	{"bodies.read_anyway", "function", km + "library: {module: a}\nbodies: {default: replaced_by_rows, read_anyway: [{function: §}]}\nentries:\n- function: a.F\n  moves: [{from: arg0, to: result}]\n", "a.G", "a.F", takes, ""},
-	{"bodies.read_anyway", "type", km + "bodies: {read_anyway: [{type: §}]}\nentries: []\n", "a.T", "a.U", silent, ""},
+	{"bodies.read_anyway", "type", km + "bodies: {read_anyway: [{type: §}]}\nentries: []\n", "a.T", "a.U", told, ""},
 
 	// entries: what names the row
 	{"function", "function", kf + "moves: none\n- function: §\n  moves: none\n", "a.G", "a.H", takes, ""},
@@ -349,11 +349,12 @@ var keyTable = []keyRow{
 type keyRun struct {
 	sets     []model.RuleSet
 	warnings []model.UnreceivedLabel
+	idle     []model.IdleLine
 	errs     string
 }
 
 // run layers the user's file on the bundled ones and makes what the CLI makes of them: the rule sets, and the warning of
-// a line that does nothing (noteUnreceivedLabels). The lists of the Layered that no command prints (Unused, Redundant)
+// a line that does nothing (noteUnreceivedLabels, noteIdleLines). The lists of the Layered that no command prints (Unused, Redundant)
 // are not warnings, and nor is what a file takes out of the bundled ones (Removals).
 func run(t *testing.T, user string) keyRun {
 	t.Helper()
@@ -384,6 +385,7 @@ func run(t *testing.T, user string) keyRun {
 		}
 		if !f.Bundled {
 			out.warnings = append(out.warnings, l.Unreceived(f.FileID)...)
+			out.idle = append(out.idle, l.Idle(f.FileID)...)
 		}
 		out.sets = append(out.sets, *rs)
 	}
@@ -421,7 +423,7 @@ func TestKeyTable(t *testing.T) {
 				got = takes // the key is what makes the file one that can be taken
 			case !reflect.DeepEqual(a.sets, b.sets):
 				got = takes
-			case len(b.warnings) > 0:
+			case len(b.warnings) > 0 || len(b.idle) > 0:
 				got = told
 			default:
 				got = silent

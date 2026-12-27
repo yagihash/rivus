@@ -250,6 +250,7 @@ func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
 	if err == nil {
 		noteRemovals(os.Stderr, rules)
 		noteUnreceivedLabels(os.Stderr, rules)
+		noteIdleLines(os.Stderr, rules)
 	}
 	return rules, err
 }
