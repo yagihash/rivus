@@ -2,6 +2,7 @@ package modelfile
 
 import (
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -73,11 +74,14 @@ func TestRuleSetOfAUsersCheck(t *testing.T) {
 // The sanitizers of the Go zoo, written as a model file and a rule file with checks of the user's own, make the
 // sanitizers that the rule file of the zoo makes, but for the names of the checks.
 func TestRuleSetOfTheZooChecks(t *testing.T) {
-	data, err := os.ReadFile("../../testdata/zoo-go/rules.yaml")
-	if err != nil {
-		t.Fatal(err)
+	read := func(name string) string {
+		data, err := os.ReadFile(filepath.Join("../../testdata/zoo-go", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
 	}
-	zoo, err := model.Parse(strings.NewReader(string(data)), "rules.yaml")
+	zoo, err := lower(t, codeCase{"bundled-rules.yaml", read("../../internal/model/builtin/rules/default-rules.yaml"), "rules.yaml", read("rules.yaml"), "rules.rules.yaml", read("rules.rules.yaml")}, "rules.yaml", Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +122,7 @@ func TestRuleSetOfTheZooChecks(t *testing.T) {
 		}
 		return out
 	}
-	want := checks(zoo, func(s string) string { return s })
+	want := checks(zoo, func(s string) string { return strings.TrimPrefix(s, "migrated/check.") })
 	if len(want) != len(names) {
 		t.Fatalf("the zoo has %v", want)
 	}

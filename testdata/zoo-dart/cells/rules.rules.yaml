@@ -1,0 +1,53 @@
+rules:
+  - extend: command_injection
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/zoo-dart/cells/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: package:zoo_mark/zoo_mark.dart#sinkCmd, at: arg0}
+            - {function: package:zoo_mark/zoo_mark.dart#sinkCmdB, at: arg0}
+            - {function: package:zoo_mark/zoo_mark.dart#sinkCmdBytes, at: arg0}
+            - {function: package:zoo_mark/zoo_mark.dart#sinkAny, at: arg0}
+            - {function: package:zoo_mark/zoo_mark.dart#sinkTask, at: arg0.task.message.httpRequest.url}
+      not_reported_when_checked: [migrated/check.cleaned_cmd]
+  - extend: sql_injection
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/zoo-dart/cells/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: package:zoo_mark/zoo_mark.dart#sinkSql, at: arg0}
+            - {function: package:zoo_mark/zoo_mark.dart#sinkStmt, at: arg0.sql}
+            - {function: package:zoo_mark/zoo_mark.dart#sinkStmtAny, at: arg0.sql}
+      not_reported_when_checked: [migrated/check.cleaned_sql]
+  # the sink of HTML takes every value: the pair of the built-in rule takes what comes from outside
+  - extend: xss
+    add:
+      pairs:
+        - pair: migrated_any_value/testdata/zoo-dart/cells/rules
+          value_from:
+            - {label: "*"}
+          used_as:
+            - {function: package:zoo_mark/zoo_mark.dart#sinkHtml, at: arg0}
+      not_reported_when_checked: [migrated/check.cleaned_html]
+  - extend: path_traversal
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/zoo-dart/cells/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: package:zoo_mark/zoo_mark.dart#sinkPath, at: arg1}
+      not_reported_when_checked: [migrated/check.cleaned_path]
+  - extend: ssrf
+    add:
+      not_reported_when_checked: [migrated/check.cleaned_url]
+  - extend: open_redirect
+    add:
+      not_reported_when_checked: [migrated/check.cleaned_url]
+  - extend: resource_name
+    add:
+      not_reported_when_checked: [migrated/check.cleaned_resource]

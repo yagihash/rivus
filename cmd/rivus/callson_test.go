@@ -15,7 +15,7 @@ import (
 func TestCallsOnMethodOfOperandGo(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-rules", "cases/callson/rules.yaml", "./cases/callson")
+	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-rules", "cases/callson/rules.yaml", "./cases/callson")
 	got := map[string]bool{}
 	for _, f := range rep.Findings {
 		got[f.Source.Func[strings.LastIndex(f.Source.Func, ".")+1:]] = true
@@ -46,7 +46,7 @@ func TestCallsOnMethodOfOperandGo(t *testing.T) {
 // The call graph has an edge to each method that the analysis calls by a row with on, in the index as in analyze -db.
 func TestDriftGoCallsOn(t *testing.T) {
 	t.Parallel()
-	driftWant(t, driftGo(t, driftAbs(t, "testdata", "go"), "-rules", "rules.yaml", "-rules", "cases/callson/rules.yaml", "./cases/callson"), nil)
+	driftWant(t, driftGo(t, driftAbs(t, "testdata", "go"), "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-rules", "cases/callson/rules.yaml", "./cases/callson"), nil)
 }
 
 // The same for Dart (testdata/dart/cases/callson).

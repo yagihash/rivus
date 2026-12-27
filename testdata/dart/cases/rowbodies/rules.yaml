@@ -1,26 +1,53 @@
 # Rules of the rowbodies fixture: rows that stand for bodies of the project's own functions.
-ruleset: rivus/dart-rowbodies@1
-replaces_bodies: true
-
-sources:
-  - symbol: package:rowbodies/lib.dart#source
-    labels: [user_input]
-
-sinks:
-  - symbol: package:rowbodies/lib.dart#sink
-    category: test
-  - symbol: package:rowbodies/lib.dart#marked
-    args: [0]
-    category: test
-
-propagators:
-  - {symbol: "package:rowbodies/lib.dart#ident", flows: [{from: arg0, to: result}]}
-  - {symbol: "package:rowbodies/lib.dart#Box.set", flows: [{from: arg0, to: recv}]}
-  - {symbol: "package:rowbodies/lib.dart#Box.value", flows: [{from: arg0, to: recv}]}
-  - {symbol: "package:rowbodies/lib.dart#each", calls: [{fn: arg1, with: [arg0]}], flows: [{from: arg0, to: result}]}
-  - {symbol: "package:rowbodies/lib.dart#inside", pure: true}
-  - {symbol: "package:rowbodies/lib.dart#keptBody", pure: true, reads_body: true}
-  - {symbol: "package:rowbodies/lib.dart#Impl.run", pure: true}
-  - {symbol: "package:rowbodies/lib.dart#caller$2", pure: true}
-  - {symbol: "package:rowbodies/lib.dart#generic", flows: [{from: arg0, to: result}]}
-  - {symbol: "package:rowbodies/lib.dart#absent", pure: true}
+model: migrated/testdata/dart/cases/rowbodies/rules
+language: dart
+labels:
+  used_as:
+    - {name: migrated/sink.test, means: a sink of test}
+bodies:
+  reason: "the fixture"
+  replaced_by_rows:
+    - {function: "package:rowbodies/lib.dart#ident"}
+    - {function: "package:rowbodies/lib.dart#Box.set"}
+    - {function: "package:rowbodies/lib.dart#Box.value"}
+    - {function: "package:rowbodies/lib.dart#each"}
+    - {function: "package:rowbodies/lib.dart#inside"}
+    - {function: "package:rowbodies/lib.dart#Impl.run"}
+    - {function: "package:rowbodies/lib.dart#caller$2"}
+    - {function: "package:rowbodies/lib.dart#generic"}
+    - {function: "package:rowbodies/lib.dart#absent"}
+  read_anyway:
+    - {function: "package:rowbodies/lib.dart#keptBody"}
+entries:
+  - function: "package:rowbodies/lib.dart#source"
+    value_from:
+      - {at: result, label: http.request}
+  - function: "package:rowbodies/lib.dart#sink"
+    used_as:
+      - {at: args, label: migrated/sink.test}
+  - function: "package:rowbodies/lib.dart#marked"
+    used_as:
+      - {at: arg0, label: migrated/sink.test}
+  - function: "package:rowbodies/lib.dart#ident"
+    moves: [{from: arg0, to: result}]
+  - function: "package:rowbodies/lib.dart#Box.set"
+    moves: [{from: arg0, to: recv}]
+  - function: "package:rowbodies/lib.dart#Box.value"
+    moves: [{from: arg0, to: recv}]
+  - function: "package:rowbodies/lib.dart#each"
+    moves: [{from: arg0, to: result}]
+    calls:
+      - {function_at: arg1, with: [arg0]}
+  - function: "package:rowbodies/lib.dart#inside"
+    moves: none
+  # its body is read, so this move does not apply; `moves: none` is refused beside read_anyway
+  - function: "package:rowbodies/lib.dart#keptBody"
+    moves: [{from: args, to: result}]
+  - function: "package:rowbodies/lib.dart#Impl.run"
+    moves: none
+  - function: "package:rowbodies/lib.dart#caller$2"
+    moves: none
+  - function: "package:rowbodies/lib.dart#generic"
+    moves: [{from: arg0, to: result}]
+  - function: "package:rowbodies/lib.dart#absent"
+    moves: none

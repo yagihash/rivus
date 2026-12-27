@@ -65,7 +65,7 @@ func checkGuardedBy(t *testing.T, rep report.Report, want map[string]bool) {
 func TestGoGuardedBy(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "./cases/guardedby")
+	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/guardedby")
 	// the functions that hold the source of a finding
 	want := guardedByWant(t, filepath.Join("..", "..", "testdata", "go", "cases", "guardedby", "app.go"),
 		`(?m)^func (helperG|inlineG|checkedName|insideLoopG|calleeSinkG|loopSink|plain|after|noReturn|otherField|otherValue|earlyInCallee|panicCallee)\(`, "G")

@@ -17,7 +17,7 @@ func TestStdNumericFlows(t *testing.T) {
 		t.Run(target, func(t *testing.T) {
 			t.Parallel()
 			count := func(extra ...string) int {
-				args := append([]string{"analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "lab.yaml", "-workers", "2", "-detail", "summary"}, extra...)
+				args := append([]string{"analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "lab.yaml", "-rules", "lab.rules.yaml", "-workers", "2", "-detail", "summary"}, extra...)
 				out := runIn(t, binary, dir, nil, append(args, "./"+target+"/...")...)
 				var res struct {
 					Findings []json.RawMessage `json:"findings"`

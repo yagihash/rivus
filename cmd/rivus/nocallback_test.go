@@ -39,7 +39,7 @@ func notedFuncs(rep report.Report, sep string) []string {
 func TestNoFunctionGivenGo(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-rules", "cases/nocallback/rules.yaml", "./cases/nocallback")
+	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-rules", "cases/nocallback/rules.yaml", "./cases/nocallback")
 	if got, want := notedFuncs(rep, "."), []string{"Branch", "Either", "Param"}; !slices.Equal(got, want) {
 		t.Errorf("notes of an unknown function in %v, want %v", got, want)
 	}
@@ -56,7 +56,7 @@ func TestNoFunctionGivenGo(t *testing.T) {
 // The call graph does not say that a call that is given no function may run more.
 func TestDriftGoNoFunctionGiven(t *testing.T) {
 	t.Parallel()
-	driftWant(t, driftGo(t, driftAbs(t, "testdata", "go"), "-rules", "rules.yaml", "-rules", "cases/nocallback/rules.yaml", "./cases/nocallback"), nil)
+	driftWant(t, driftGo(t, driftAbs(t, "testdata", "go"), "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-rules", "cases/nocallback/rules.yaml", "./cases/nocallback"), nil)
 }
 
 // The same for Dart (testdata/dart/cases/nocallback): an argument that is left out, named or positional, is none, and a

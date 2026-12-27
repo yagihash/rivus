@@ -20,7 +20,7 @@ func TestModelsCoverageStubsLoseNoFinding(t *testing.T) {
 		args []string
 	}{
 		{"../../testdata/gcp", []string{"-no-deps", "./..."}},
-		{"../../testdata/go-curated", []string{"-no-deps", "-rules", "rules.yaml", "./..."}},
+		{"../../testdata/go-curated", []string{"-no-deps", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./..."}},
 	} {
 		run := func(args ...string) []byte {
 			cmd := exec.Command(binary, args...)

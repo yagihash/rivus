@@ -1,0 +1,17 @@
+rules:
+  - rule: command
+    pairs:
+      - pair: input
+        value_from:
+          - {label: "*"}
+        used_as:
+          - {label: migrated/sink.command}
+  # the sink of HTML takes every value: the pair of the built-in rule takes what comes from outside
+  - extend: xss
+    add:
+      pairs:
+        - pair: migrated_any_value/testdata/go-std-models/lab
+          value_from:
+            - {label: "*"}
+          used_as:
+            - {function: rivuslab/lab.SinkXSS, at: arg0}

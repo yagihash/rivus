@@ -39,7 +39,7 @@ cp "$f" "$(dirname "$f")/extra.json"
 r=$t/r.[1]*+/repo
 mkdir -p "$r/testdata/ir"
 cp -R testdata/go testdata/go-curated "$r/testdata/"
-cp testdata/ir/dart_exceptions.jsonl testdata/ir/dart_exceptions_rules.yaml "$r/testdata/ir/"
+cp testdata/ir/dart_exceptions.jsonl testdata/ir/dart_exceptions_rules.yaml testdata/ir/dart_exceptions_rules.rules.yaml "$r/testdata/ir/"
 # The outputs of the inputs hold no absolute path, so a wrapper adds one to `debug extract` (the neutral IR).
 cat >"$t/rivus-abs" <<WRAP
 #!/usr/bin/env bash

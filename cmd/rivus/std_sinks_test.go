@@ -89,8 +89,9 @@ func TestStdSinkFixtures(t *testing.T) {
 	}
 }
 
-// labSourcesFile writes the sources of lab.yaml, without its sinks, to a file of the test and gives its path: this run keeps the
-// built-in sinks, so the lab's own sinks must not be there, and a second copy of the sources would drift from lab.yaml.
+// labSourcesFile writes the values from outside of lab.yaml, without its sinks, to a file of the test and gives its path: this
+// run keeps the built-in sinks, so the lab's own sinks must not be there, and a second copy of the sources would drift from
+// lab.yaml.
 func labSourcesFile(t *testing.T, lab string) string {
 	t.Helper()
 	b, err := os.ReadFile(lab)
@@ -98,16 +99,27 @@ func labSourcesFile(t *testing.T, lab string) string {
 		t.Fatal(err)
 	}
 	var doc struct {
-		Sources []any `yaml:"sources"`
-		Sinks   []any `yaml:"sinks"`
+		Entries []struct {
+			Function  string `yaml:"function"`
+			ValueFrom []any  `yaml:"value_from"`
+			UsedAs    []any  `yaml:"used_as"`
+		} `yaml:"entries"`
 	}
 	if err := yaml.Unmarshal(b, &doc); err != nil {
 		t.Fatalf("%s: %v", lab, err)
 	}
-	if len(doc.Sources) == 0 || len(doc.Sinks) == 0 {
-		t.Fatalf("%s: want a sources: section and a sinks: section", lab)
+	var entries []map[string]any
+	sinks := 0
+	for _, e := range doc.Entries {
+		if len(e.ValueFrom) > 0 {
+			entries = append(entries, map[string]any{"function": e.Function, "value_from": e.ValueFrom})
+		}
+		sinks += len(e.UsedAs)
 	}
-	sources, err := yaml.Marshal(map[string]any{"ruleset": "rivuslab/lab-sources@1", "sources": doc.Sources})
+	if len(entries) == 0 || sinks == 0 {
+		t.Fatalf("%s: want entries with value_from and entries with used_as", lab)
+	}
+	sources, err := yaml.Marshal(map[string]any{"model": "rivuslab/lab-sources", "language": "go", "entries": entries})
 	if err != nil {
 		t.Fatal(err)
 	}

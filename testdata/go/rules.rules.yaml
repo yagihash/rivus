@@ -1,0 +1,18 @@
+rules:
+  - rule: test
+    pairs:
+      - pair: input
+        value_from:
+          - {label: "*"}
+        used_as:
+          - {label: migrated/sink.test}
+  # the sinks of GetAll take every value, what a file holds too
+  - extend: ssrf
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/go/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: example.com/cases/lib.GetAll, at: arg0}
+            - {function: example.com/cases/lib.GetAll, at: vararg0}
