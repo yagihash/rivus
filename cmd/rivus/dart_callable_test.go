@@ -32,7 +32,19 @@ func TestDartCallableObjectIsCalledAsItsCallMethod(t *testing.T) {
 		}
 	}
 	write("pubspec.yaml", "name: dx\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write("rules.yaml", "ruleset: t/dx@1\nsources:\n  - symbol: package:dx/lib.dart#source\n    labels: [user_input]\nsinks:\n  - symbol: package:dx/lib.dart#sink\n    category: test\n")
+	rules := modelAndRules(t, `model: test/dart_callable
+language: dart
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: package:dx/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:dx/lib.dart#sink
+  used_as: [{at: args, label: test/sink.test}]
+`, `rules:
+- rule: test
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.test}]}]
+`)
 	write("lib/lib.dart", "String source() => 'x';\nvoid sink(String s) {}\n")
 	write("lib/c.dart", `import 'lib.dart';
 class Runner { void call(String s) { sink(s); } }
@@ -58,7 +70,7 @@ void aFunction() { void Function(String) f = sink; f(source()); }
 	if out, err := get.CombinedOutput(); err != nil {
 		t.Fatalf("dart pub get: %v\n%s", err, out)
 	}
-	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, append(append([]string{"analyze"}, rules...), "./...")...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	out, err := cmd.Output()

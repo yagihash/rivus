@@ -253,19 +253,23 @@ func TestModelsHeavyDart(t *testing.T) {
 		"app/pubspec.yaml":     "name: app\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\ndependencies:\n  dep:\n    path: dep\n",
 		"app/lib/lib.dart": "import 'package:dep/dep.dart';\n\nString source() => 'x';\nvoid sink(Object o) {}\n\n" + semi(fn("churn")) +
 			"\nvoid main() {\n  final s = source();\n  sink(churn(" + args + "));\n  sink(depChurn(" + args + "));\n}\n",
-		"app/rules.yaml": `ruleset: t/heavy@1
-sources:
-  - symbol: package:app/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:app/lib.dart#sink
-    args: [0]
-    category: cmd
-`,
 	})
 	// the dependency is a directory of the project that is read as a dependency
 	fx := dartPackage(t, dart, filepath.Join(root, "app"), "--dep-dir", filepath.Join(root, "app", "dep"))
-	args2 := []string{"-rules", filepath.Join(fx.dir, "rules.yaml"), "-ir", fx.ir}
+	rules := modelAndRules(t, `model: test/models_heavy
+language: dart
+labels:
+  used_as: [{name: test/sink.cmd, means: a sink of cmd}]
+entries:
+- function: package:app/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:app/lib.dart#sink
+  used_as: [{at: arg0, label: test/sink.cmd}]
+`, `rules:
+- rule: cmd
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.cmd}]}]
+`)
+	args2 := append(rules, "-ir", fx.ir)
 	rep := runHeavy(t, fx.dir, args2...)
 	keys := rowKeys(rep.Heavy)
 	top := keys[:min(3, len(keys))]

@@ -27,14 +27,18 @@ func TestDartFuncGivenIsNotWritten(t *testing.T) {
 	}
 	write("pubspec.yaml", "name: fs\npublish_to: none\nenvironment:\n  sdk: ^3.0.0\n")
 	write(".dart_tool/package_config.json", `{"configVersion": 2, "packages": [{"name": "fs", "rootUri": "../", "packageUri": "lib/", "languageVersion": "3.0"}]}`)
-	write("rules.yaml", `ruleset: t/fs@1
-sources:
-  - symbol: package:fs/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:fs/lib.dart#sink
-    args: [0]
-    category: cmd
+	rules := modelAndRules(t, `model: test/dart_funcseed
+language: dart
+labels:
+  used_as: [{name: test/sink.cmd, means: a sink of cmd}]
+entries:
+- function: package:fs/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:fs/lib.dart#sink
+  used_as: [{at: arg0, label: test/sink.cmd}]
+`, `rules:
+- rule: cmd
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.cmd}]}]
 `)
 	write("lib/lib.dart", `String source() => 'x';
 void sink(Object o) {}
@@ -135,7 +139,7 @@ void keptWhereOneHadIt(bool p) {
   b.cb?.call(source());
 }
 `)
-	cmd := exec.Command(binary, "analyze", "-no-deps", "-lang", "dart", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, append(append([]string{"analyze", "-no-deps", "-lang", "dart"}, rules...), "./...")...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+extractor)
 	out, err := cmd.Output()

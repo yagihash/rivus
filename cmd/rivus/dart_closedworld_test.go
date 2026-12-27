@@ -30,10 +30,19 @@ func TestDartClosedWorldIsSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	words := strings.Fields(dart)
-	rules := filepath.Join(t.TempDir(), "rules.yaml")
-	if err := os.WriteFile(rules, []byte("ruleset: t/closedworld@1\nsources:\n  - symbol: package:app/main.dart#source\n    labels: [user_input]\nsinks:\n  - symbol: package:app/base.dart#sink\n    category: test\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	rules := modelAndRules(t, `model: test/dart_closedworld
+language: dart
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: package:app/main.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:app/base.dart#sink
+  used_as: [{at: args, label: test/sink.test}]
+`, `rules:
+- rule: test
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.test}]}]
+`)
 	// a package: lib/base.dart has Base.go that reaches the sink, lib/main.dart calls it through Base; files adds or replaces files
 	pkg := func(files map[string]string, pubGet bool) string {
 		dir := t.TempDir()
@@ -90,7 +99,7 @@ func TestDartClosedWorldIsSaid(t *testing.T) {
 	}
 	run := func(t *testing.T, dir string) (result, []byte) {
 		t.Helper()
-		cmd := exec.Command(binary, "analyze", "-lang", "dart", "-C", dir, "-rules", rules, "-no-builtin-rules")
+		cmd := exec.Command(binary, append([]string{"analyze", "-lang", "dart", "-C", dir, "-no-builtin-rules"}, rules...)...)
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 		cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))

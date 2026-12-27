@@ -57,13 +57,16 @@ func main() {
 	})
 }
 `)
-	rules := brRules(t, app, "major.yaml", `ruleset: t@1
-sinks:
-  - symbol: example.invalid/lib/v*/pkg.F
-    args: [0]
-    category: command_injection
+	rules := modelAndRules(t, `model: test/major
+language: go
+entries:
+- function: example.invalid/lib/v*/pkg.F
+  used_as: [{at: arg0, label: process.arguments}]
+`, `rules:
+- extend: command_injection
+  add: {pairs: [{pair: test_file_content/major, used_as: [{at: arg0, function: example.invalid/lib/v*/pkg.F}], value_from: [{label: file.content}]}]}
 `)
-	got := brAnalyze(t, app, "-rules", rules)
+	got := brAnalyze(t, app, rules...)
 	if len(got.Findings) != 2 {
 		t.Fatalf("findings: %d, want 2 (v2.F and v3.F)\n%s", len(got.Findings), got.raw)
 	}
@@ -82,13 +85,16 @@ sinks:
 	}
 
 	// the row without /v* is as it was: it names one module
-	rules = brRules(t, app, "exact.yaml", `ruleset: t@1
-sinks:
-  - symbol: example.invalid/lib/v2/pkg.F
-    args: [0]
-    category: command_injection
+	rules = modelAndRules(t, `model: test/major
+language: go
+entries:
+- function: example.invalid/lib/v2/pkg.F
+  used_as: [{at: arg0, label: process.arguments}]
+`, `rules:
+- extend: command_injection
+  add: {pairs: [{pair: test_file_content/major, used_as: [{at: arg0, function: example.invalid/lib/v2/pkg.F}], value_from: [{label: file.content}]}]}
 `)
-	if got := brAnalyze(t, app, "-rules", rules); len(got.Findings) != 1 {
+	if got := brAnalyze(t, app, rules...); len(got.Findings) != 1 {
 		t.Errorf("a row of v2: %d findings, want 1", len(got.Findings))
 	}
 }
