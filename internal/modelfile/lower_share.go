@@ -56,7 +56,7 @@ func shareOf(row *Row, file FileID) (share, bool) {
 	own := map[FileID][]RowPart{}
 	said := map[FileID]*[factKinds]bool{}
 	for _, p := range row.Parts {
-		if p.Extend {
+		if p.Extend && !row.Alone {
 			continue
 		}
 		if said[p.File] == nil {
@@ -85,14 +85,21 @@ func shareOf(row *Row, file FileID) (share, bool) {
 		}
 		return out
 	}
-	out := share{Row: Row{ChangeTarget: row.ChangeTarget, Kind: row.Kind, Parts: own[file]},
+	out := share{Row: Row{ChangeTarget: row.ChangeTarget, Kind: row.Kind, Parts: own[file], Alone: row.Alone},
 		named: takers(sinkFacts)[0] == file, shared: true}
 	for _, p := range row.Parts {
-		if !p.Extend {
+		if !p.Extend || row.Alone && p.File == file {
 			continue
 		}
 		var taken Effects
 		for k, e := range byKind(p.Effects) {
+			if row.Alone {
+				// the file has its own parts; what stands on a move (a check, a key of the row) stands on its moves too
+				if factKind(k) != moveFacts {
+					continue
+				}
+				e.Moves, e.Calls = Moves{}, nil
+			}
 			if says(e) && slices.Contains(takers(factKind(k)), file) {
 				add(&taken, e)
 			}
@@ -107,6 +114,10 @@ func shareOf(row *Row, file FileID) (share, bool) {
 			p.Effects = taken
 			out.Parts = append(out.Parts, p)
 		}
+	}
+	if row.Alone && row.Kind == RowFunction {
+		// what the share has nothing to stand on for is not unused: the file that has the move takes it
+		dropUnmoved(out.Parts, func(Ref, string) {})
 	}
 	return out, true
 }
@@ -125,12 +136,10 @@ func add(into *Effects, from Effects) {
 }
 
 // checkBelongs says whether a check that an `extend` adds goes to the file: a move of the row in the file, its own or an
-// added one, reaches the place. A check that reaches no move of any file is refused with the whole row (lowering.judge).
+// added one, reaches the place. A check that reaches no move of any file is refused with the whole row (lowering.judge),
+// and a row that is Alone does not have it (leaveOutUnmoved).
 func checkBelongs(row *Row, c CheckUse, file FileID) bool {
-	reached := func(to Position) bool { whole, part := covers(c.At, to); return whole || part }
 	return slices.ContainsFunc(row.Parts, func(p RowPart) bool {
-		return (p.Extend || p.File == file) &&
-			(slices.ContainsFunc(p.Moves.Flows, func(f Flow) bool { return reached(f.To) }) ||
-				slices.ContainsFunc(p.Calls, func(call Call) bool { return call.ReturnTo != nil && reached(*call.ReturnTo) }))
+		return (p.Extend || p.File == file) && movesTo(p.Effects, c.At)
 	})
 }

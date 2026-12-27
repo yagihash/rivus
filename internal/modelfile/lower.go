@@ -182,6 +182,9 @@ func (lw *lowering) judge(row *Row) {
 
 func (lw *lowering) row(s share) {
 	row := &s.Row
+	if lw.l.options.NoBundledSourcesSinks {
+		row.Parts = withoutBundledSources(row.Parts)
+	}
 	var none *RowPart
 	for i, p := range row.Parts {
 		lw.onlyKnown(p.Ref, p.Effects, "ValueFrom", "ValueFromNone", "AddsCheck", "RemovesCheck", "UsedAs", "Moves", "Callbacks", "Calls", "NumericMoves", "Reorders", "SharedFields")
@@ -219,6 +222,21 @@ func (lw *lowering) row(s share) {
 	lw.rowKeys(row)
 	lw.storedData(row)
 	lw.numericMoves(row)
+}
+
+// withoutBundledSources takes the sources out of the bundled parts, before they are put together with the user's: a
+// rule that had both would be the user's, and would stay as a whole. The sinks are left out where the rules are known
+// (sinksOf).
+func withoutBundledSources(parts []RowPart) []RowPart {
+	out := slices.Clone(parts)
+	for i, p := range out {
+		if p.File.Bundled {
+			of := byKind(p.Effects)
+			out[i].Effects = of[moveFacts]
+			out[i].UsedAs, out[i].ValueFromNone = of[sinkFacts].UsedAs, of[sourceFacts].ValueFromNone
+		}
+	}
+	return out
 }
 
 // typeKeys refuses what a type row cannot say. Only an `extend` brings it: one written for a function of the same name

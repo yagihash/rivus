@@ -128,14 +128,14 @@ func (l layerer) layerUser(files []userFile, inUse []string) (*layeredRules, err
 }
 
 func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*layeredRules, error) {
-	var o modelfile.Options
+	o := modelfile.Options{NoBundledSourcesSinks: l.noBuiltinSS}
 	out := &layeredRules{packs: map[string]*model.RuleSet{}, users: map[string]*model.RuleSet{}}
 	var used []string // the files of the packs in use
 	for _, p := range all {
 		switch {
 		case slices.Contains(inUse, p.Ref()):
 			used = append(used, p.File())
-		case slices.ContainsFunc(l.excluded, p.Named):
+		case l.noBuiltin || slices.ContainsFunc(l.excluded, p.Named): // -no-builtin-rules loads no pack by itself
 			o.Excluded = append(o.Excluded, modelfile.FileID{Name: p.File(), Bundled: true})
 		default:
 			o.NotLoaded = append(o.NotLoaded, p.File())
