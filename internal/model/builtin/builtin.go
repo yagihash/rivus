@@ -35,7 +35,17 @@ type Layering struct{ l *modelfile.Layered }
 // Layer layers the files that rivus ships with the user's, as the options of the run say. The error is about the user's
 // files: what rivus ships reads alone.
 func Layer(user []modelfile.File, o modelfile.Options) (Layering, error) {
-	all, err := shippedFiles()
+	packs, err := filesOf(packmodels.Files, ".")
+	if err != nil {
+		return Layering{}, err
+	}
+	return LayerPacks(packs, user, o)
+}
+
+// LayerPacks is Layer with these model files of packs in place of the embedded ones. The rule file is the shipped one, and
+// no rule file of a pack is layered.
+func LayerPacks(packs, user []modelfile.File, o modelfile.Options) (Layering, error) {
+	all, err := standardAnd(packs)
 	if err != nil {
 		return Layering{}, err
 	}
@@ -47,27 +57,35 @@ func Layer(user []modelfile.File, o modelfile.Options) (Layering, error) {
 	return Layering{l}, err
 }
 
-// shippedFiles are the files that rivus ships, the packs' too.
-func shippedFiles() ([]modelfile.File, error) {
-	var all []modelfile.File
-	for _, in := range []struct {
-		fsys fs.FS
-		dir  string
-	}{{files, modelsDir}, {packmodels.Files, "."}, {files, rulesDir}} {
-		names, err := fs.Glob(in.fsys, path.Join(in.dir, "*.yaml"))
+// standardAnd are the standard files that rivus ships, with the model files of the packs.
+func standardAnd(packs []modelfile.File) ([]modelfile.File, error) {
+	models, err := filesOf(files, modelsDir)
+	if err != nil {
+		return nil, err
+	}
+	rules, err := filesOf(files, rulesDir)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Concat(models, packs, rules), nil
+}
+
+// filesOf are the `*.yaml` files that rivus ships in a directory.
+func filesOf(fsys fs.FS, dir string) ([]modelfile.File, error) {
+	names, err := fs.Glob(fsys, path.Join(dir, "*.yaml"))
+	if err != nil {
+		return nil, err
+	}
+	var out []modelfile.File
+	for _, n := range names {
+		data, err := fs.ReadFile(fsys, n)
 		if err != nil {
 			return nil, err
 		}
-		for _, n := range names {
-			data, err := fs.ReadFile(in.fsys, n)
-			if err != nil {
-				return nil, err
-			}
-			// the base name is what an origin shows: builtin:<name>
-			all = append(all, modelfile.File{Name: path.Base(n), Data: data, Bundled: true})
-		}
+		// the base name is what an origin shows: builtin:<name>
+		out = append(out, modelfile.File{Name: path.Base(n), Data: data, Bundled: true})
 	}
-	return all, nil
+	return out, nil
 }
 
 // StandardModels are the model files that every run has.

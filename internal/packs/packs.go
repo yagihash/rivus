@@ -19,11 +19,14 @@ import (
 type Pack struct {
 	profile profile
 	rules   *model.RuleSet
-	file    string
+	model   modelfile.File
 }
 
 // File is the name of the model file of the pack.
-func (p *Pack) File() string { return p.file }
+func (p *Pack) File() string { return p.model.Name }
+
+// Model is the model file of the pack, for a layering that reads the packs of a list with the user's files.
+func (p *Pack) Model() modelfile.File { return p.model }
 
 // Named reports whether name, a value of a flag with or without `builtin:`, means the pack: by lang/name or by name.
 func (p *Pack) Named(name string) bool {
@@ -43,7 +46,7 @@ func Load() ([]*Pack, error) {
 	if err != nil {
 		return nil, err
 	}
-	return packsOf(names, builtin.RuleSet)
+	return packsOf(packmodels.Files, names, builtin.RuleSet)
 }
 
 // LoadFS reads the `*.yaml` files at the top of fsys as packs: model files, and the rule files that say what their rows
@@ -83,10 +86,10 @@ func LoadFS(fsys fs.FS) ([]*Pack, error) {
 		}
 		names = slices.DeleteFunc(names, func(n string) bool { return n == f.File })
 	}
-	return packsOf(names, ruleSet)
+	return packsOf(fsys, names, ruleSet)
 }
 
-func packsOf(names []string, ruleSet func(name string) (*model.RuleSet, error)) ([]*Pack, error) {
+func packsOf(fsys fs.FS, names []string, ruleSet func(name string) (*model.RuleSet, error)) ([]*Pack, error) {
 	var out []*Pack
 	seen := map[string]string{}
 	for _, n := range names {
@@ -97,7 +100,11 @@ func packsOf(names []string, ruleSet func(name string) (*model.RuleSet, error)) 
 		if rs.Pack == nil {
 			return nil, fmt.Errorf("a built-in pack is invalid: %s has no library", n)
 		}
-		pack := &Pack{profile: profileOf(rs), rules: rs, file: n}
+		data, err := fs.ReadFile(fsys, n)
+		if err != nil {
+			return nil, err
+		}
+		pack := &Pack{profile: profileOf(rs), rules: rs, model: modelfile.File{Name: n, Data: data, Bundled: true}}
 		if prev, dup := seen[pack.Ref()]; dup {
 			return nil, fmt.Errorf("a built-in pack is invalid: %s and %s are both the pack %s", prev, n, pack.Ref())
 		}
