@@ -202,8 +202,7 @@ var keyTable = []keyRow{
 	// adds_check
 	{"function.adds_check", "label", kmv + "adds_check: [{label: §, at: result}]\n", "url.percent_encoded", "html.escaped", takes, ""},
 	{"function.adds_check", "at", kf + "moves: [{from: arg0, to: result0}, {from: arg1, to: result1}]\n  adds_check: [{label: html.escaped, at: §}]\n", "result0", "result1", takes, ""},
-	// The number of a variadic argument is not compared, so a check on one is a check on every one of them.
-	{"function.adds_check", "at", kf + "moves: [{from: arg0, to: vararg1}]\n  adds_check: [{label: html.escaped, at: §}]\n", "vararg1", "vararg2", silent, ""},
+	{"function.adds_check", "at", kf + "moves: [{from: arg0, to: vararg1}]\n  adds_check: [{label: html.escaped, at: §}]\n", "vararg1", "vararg2", refused, CodeNoCurrentForm},
 	{"function.adds_check", "caveat", kmv + "adds_check: [{label: html.escaped, at: result§}]\n", "", ", caveat: {when_used_as: [\"html.*\"], says: s}", takes, ""},
 	{"function.adds_check", "only_on_values_from", kmv + "adds_check: [{label: html.escaped, at: result§}]\n", "", ", only_on_values_from: [file.content]", takes, ""},
 	{"function.adds_check.caveat", "when_used_as", kmv + "adds_check: [{label: html.escaped, at: result, caveat: {when_used_as: [§], says: s}}]\n", "\"html.*\"", "sql.statement", refused, CodeNoCurrentForm},
