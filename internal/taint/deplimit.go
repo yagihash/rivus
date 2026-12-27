@@ -87,6 +87,8 @@ func (d depLimits) notes(e *Engine) []*Uncertainty {
 			n := newUncertainty(KindDepthLimit, "caller_depth_limit: "+k.fn+", a function of a dependency, calls a function value whose callers were followed only "+
 				itoa(ir.ValueCallerDepth)+" calls up; what is passed from further up is not followed (rivus' limit, not the code's)", u.Symbol)
 			n.Func, n.pos, n.Dependency = u.Func, u.pos, true
+			// what a call with no function told of itself stays
+			n.Recv, n.Operands, n.StopsFlow = u.Recv, u.Operands, u.StopsFlow
 			u = *n
 		} else {
 			u.Detail = "candidate_limit: " + k.fn + ", a function of a dependency, calls a function value that " + itoa(l.most) +
