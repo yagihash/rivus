@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/taint"
 	"github.com/yagihash/rivus/internal/testutil"
 )
@@ -26,8 +28,8 @@ import (
 // from testdata/go. Empty lines and lines that start with # are left out. A fenced block of the language sh without the word
 // "example" is an error: a command that is shown must be one that is run (the other blocks are written as ```text).
 //
-// A rule file that is shown is written as "```yaml example", and the test reads it as a rule file (model.Parse: an unknown field or an
-// invalid rule fails); a block of yaml without "example" is an error too.
+// A model file or a rule file that is shown is written as "```yaml example". The test reads the blocks of one document together, as the
+// files of a user (a rule file may use a label that a model file beside it declares); a block of yaml without "example" is an error too.
 
 // skillExample is one block of commands.
 type skillExample struct {
@@ -36,7 +38,7 @@ type skillExample struct {
 	exit     int
 	needs    string
 	commands [][]string
-	yaml     string // the text of a rule file (then there is no command)
+	yaml     string // the text of a model file or a rule file (then there is no command)
 }
 
 const skillDir = "../../skills/rivus-usage"
@@ -71,7 +73,7 @@ func parseSkillExamples(file, text string) ([]skillExample, error) {
 		i = end
 		if info[0] == "yaml" {
 			if len(info) != 2 || info[1] != "example" {
-				return nil, fmt.Errorf("%s:%d: a block of yaml must be written ```yaml example (it is read as a rule file), or as ```text", file, start)
+				return nil, fmt.Errorf("%s:%d: a block of yaml must be written ```yaml example (it is read as a model or rule file), or as ```text", file, start)
 			}
 			if strings.TrimSpace(strings.Join(body, "\n")) == "" {
 				return nil, fmt.Errorf("%s:%d: the block of yaml example is empty", file, start)
@@ -149,8 +151,8 @@ func TestParseSkillExamples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	y, err := parseSkillExamples("f.md", "```yaml example\nruleset: a@1\n```\n")
-	if err != nil || len(y) != 1 || y[0].yaml != "ruleset: a@1" {
+	y, err := parseSkillExamples("f.md", "```yaml example\nrules: []\n```\n")
+	if err != nil || len(y) != 1 || y[0].yaml != "rules: []" {
 		t.Fatalf("yaml: %+v %v", y, err)
 	}
 	if len(got) != 2 || got[0].exit != 11 || len(got[0].commands) != 2 || got[1].needs != "dart" || got[1].commands[0][0] != "analyze" {
@@ -197,7 +199,23 @@ func TestSkillExamples(t *testing.T) {
 	if len(all) == 0 {
 		t.Fatal("no example was found in " + skillDir)
 	}
+	yamls := map[string][]modelfile.File{}
 	for _, ex := range all {
+		if ex.yaml != "" {
+			yamls[ex.file] = append(yamls[ex.file], modelfile.File{Name: fmt.Sprintf("%s:%d", ex.file, ex.line), Data: []byte(ex.yaml)})
+		}
+	}
+	for doc, files := range yamls {
+		t.Run(doc+":yaml", func(t *testing.T) {
+			if err := loadUserFiles(files); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	for _, ex := range all {
+		if ex.yaml != "" {
+			continue
+		}
 		t.Run(fmt.Sprintf("%s:%d", ex.file, ex.line), func(t *testing.T) {
 			switch ex.needs {
 			case "dart":
@@ -208,12 +226,6 @@ func TestSkillExamples(t *testing.T) {
 				if os.Getenv("RIVUS_RUST") == "" {
 					skipOrFail(t, "RIVUS_RUST")
 				}
-			}
-			if ex.yaml != "" {
-				if _, err := model.Parse(strings.NewReader(ex.yaml), "skill:"+ex.file); err != nil {
-					t.Fatal(err)
-				}
-				return
 			}
 			// the graph files of index go to the cache of the run (TestMain sets RIVUS_CACHE_DIR), not to the user's
 			for _, c := range ex.commands {
@@ -232,6 +244,27 @@ func TestSkillExamples(t *testing.T) {
 			}
 		})
 	}
+}
+
+// loadUserFiles reads files as the command line reads those of a user: the format, the files together with what rivus ships, and the
+// rule sets of the analysis made of them.
+func loadUserFiles(files []modelfile.File) error {
+	y, err := builtin.Layer(files, modelfile.Options{})
+	if err != nil {
+		return err
+	}
+	sets, err := y.Load()
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		rs, err := y.UserRuleSet(f.Name)
+		if err != nil {
+			return err
+		}
+		sets = append(sets, rs)
+	}
+	return model.Merge(sets...).Validate()
 }
 
 func firstBytes(b []byte, n int) []byte {
