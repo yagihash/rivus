@@ -104,7 +104,7 @@ func TestFlowAndCallKeyErrors(t *testing.T) {
 		{"calls: [{function_at: arg0, mode: later}]", CodeValue, ""},
 		{"calls: [{function_at: arg0, checked_by: harness}]", CodeValue, ""},
 		{"calls: [{function_at: arg0, checked_by: cell}, {function_at: arg1}]", CodeKeyConflict, "say the same"},
-		{"calls: [{function_at: arg0, return_to: result0}]", CodeKeyConflict, "return_to needs with"},
+		{"calls: [{function_at: arg0, return_to: result0}]", CodeKeyConflict, "return_to needs with (what goes in comes out when the function is not known), or moves that say"},
 		{"calls: [{function_at: arg0, with: [arg1], return_to: named.x}]", CodePositionUnimplemented, ""},
 		{"calls: [{function_at: arg0, with: [arg1], return_to: args}]", CodePosition, ""},
 	} {

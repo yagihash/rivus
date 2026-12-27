@@ -124,7 +124,7 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.Var(&c.rules, "rules", "additional rule file (repeatable)")
 	fs.Var(&c.rulesExclude, "rules-exclude", "`builtin:NAME`: do not load this pack, which otherwise comes in when the program read uses its library (repeatable)")
 	fs.BoolVar(&c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules or the automatic packs (a pack named with -rules builtin:NAME is still loaded)")
-	fs.BoolVar(&c.noBuiltinSS, "no-builtin-sources-sinks", false, "do not load the built-in sources and sinks, only yours are checked; the other built-in sections are still read")
+	fs.BoolVar(&c.noBuiltinSS, "no-builtin-sources-sinks", false, "do not load the built-in sources and sinks, only yours are checked; the rest of the built-in models is still read")
 	fs.BoolVar(&c.noProject, "no-project-rules", false, "do not load the rules found in <dir>/.rivus/rules/*.yaml")
 	fs.BoolVar(&c.tests, "tests", false, "also read what the build does not ship: tests (Go: _test.go; Dart: test/ and dev dependencies; Rust: tests, examples, benches, dev-dependencies)")
 	fs.BoolVar(&c.noDeps, "no-deps", false, "do not read the source of the dependencies (read by default): lighter, but every call into one is a guess")
@@ -135,7 +135,7 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.Var(&c.bodyReplaced, "body-replaced", "`PACKAGE`: do not read this dependency's bodies, the models stand for them: a Go import path or PATH/..., package:name, a crate (repeatable)")
 	fs.IntVar(&c.depLimit, "dep-depth", 0, "Go: do not read bodies of dependencies `N` or more imports from the project; the models stand for them (0, the default: read all)")
 	fs.BoolVar(&c.dropAfterRead, "drop-after-read", false, "read the declared-away packages anyway and drop their functions afterwards, to compare the results (development)")
-	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the bodies that rule files and -body-replaced declare away, to compare with the result that leaves them out")
+	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the bodies that model files and -body-replaced declare away, to compare with the result that leaves them out")
 	usual(fs, "C", "rules", "rules-exclude", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "own-packages-only", "read-dep", "allow-deps-under", "dep-dir", "body-replaced", "dep-depth", "read-declared-bodies")
 	diagnostic(fs, "drop-after-read")
 	stop := "stops a function that is on by default"
@@ -146,7 +146,7 @@ func (c *common) register(fs *flag.FlagSet) {
 		describe(fs, n, flagInfo{Not: "the range of the analysis: which dependencies are read"})
 	}
 	describe(fs, "tests", flagInfo{Not: "the range of the analysis"})
-	describe(fs, "body-replaced", flagInfo{Not: "a way to try: the declaration is decided by package in the rule files"})
+	describe(fs, "body-replaced", flagInfo{Not: "a way to try: the declaration is decided by package in the model files"})
 	describe(fs, "dep-depth", flagInfo{Not: "the range of the analysis: how deep into the dependencies the bodies are read"})
 	describe(fs, "read-declared-bodies", flagInfo{Not: "a way to try: reads what the declaration leaves out, to compare"})
 	kind(fs, "dir", "C", "allow-deps-under", "dep-dir")

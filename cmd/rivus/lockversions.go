@@ -91,7 +91,7 @@ func (o *analyzeOpts) unverifiedFromLocks(rules *model.Rules) []model.Unverified
 			continue
 		}
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "rivus: the versions of the %s dependencies are not compared with verified_versions: %v\n", lang, err)
+			fmt.Fprintf(os.Stderr, "rivus: the versions of the %s dependencies are not compared with the versions that the models were checked for: %v\n", lang, err)
 			continue
 		}
 		out = append(out, rules.UnverifiedVersionsOf(used, lang, source, match)...)

@@ -43,7 +43,7 @@ entries:
 				}
 				// both commands say it on stderr; "query" prints no summary
 				log := stderr.String()
-				if !strings.Contains(log, "warning: "+name+": body_replaced_packages nothing_here names no function") {
+				if !strings.Contains(log, "warning: "+name+": replaced package nothing_here names no function") {
 					t.Errorf("%v: stderr does not warn of the declaration:\n%s", cmdline, log)
 				}
 				// one rule: the queried name is not a rule of the user's
