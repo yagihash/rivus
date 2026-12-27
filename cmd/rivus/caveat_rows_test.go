@@ -20,13 +20,19 @@ func TestBuiltinCaveatRows(t *testing.T) {
 func Source() string  { return "" }
 func SinkHTML(s string) {}
 `)
-	w.write("rules.yaml", `
-sources:
-  - symbol: example.com/tmp/lib.Source
-    labels: [user_input]
-sinks:
-  - symbol: example.com/tmp/lib.SinkHTML
-    category: xss
+	w.write("model.yaml", `model: test/caveat
+language: go
+entries:
+  - function: example.com/tmp/lib.Source
+    value_from: [{label: http.request, at: result}]
+`)
+	w.write("rules.yaml", `rules:
+  - extend: xss
+    add:
+      pairs:
+        - pair: input_of_the_test
+          value_from: [{label: "http.*"}, {label: "rpc.*"}, {label: "cli.*"}, {label: "vcs.*"}, {label: archive.entry_name}, {label: validation.target}]
+          used_as: [{function: example.com/tmp/lib.SinkHTML, at: args}]
 `)
 	w.write("main/main.go", `package main
 
@@ -73,7 +79,7 @@ func main() {
 			Uncertainties []struct{ Kind string } `json:"uncertainties"`
 		} `json:"findings"`
 	}
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./..."), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "model.yaml", "-rules", "rules.yaml", "./..."), &rep); err != nil {
 		t.Fatal(err)
 	}
 	type seen struct{ id, label, step, role, origin string }
@@ -96,10 +102,10 @@ func main() {
 		}
 	}
 	want := map[string]seen{
-		"HTMLJSEscaper": {"f1:4561574bba55cda1e83a", "js_escaped", "sanitized by html/template.JSEscaper", "sanitizer", "builtin"},
-		"TextJSEscaper": {"f1:40610a62dbca0c222cf9", "js_escaped", "sanitized by text/template.JSEscaper", "sanitizer", "builtin"},
-		"Prefix":        {"f1:6942f42dd67f63e1ee9c", "json_escaped", "sanitized by encoding/json.MarshalIndent", "sanitizer", "builtin"},
-		"Indent":        {"f1:10bdba21392439af8a21", "json_escaped", "sanitized by encoding/json.MarshalIndent", "sanitizer", "builtin"},
+		"HTMLJSEscaper": {"f1:5b5d3a74edda876b74e9", "js_escaped", "sanitized by html/template.JSEscaper", "sanitizer", "builtin"},
+		"TextJSEscaper": {"f1:0ccc68f935abad49e7ac", "js_escaped", "sanitized by text/template.JSEscaper", "sanitizer", "builtin"},
+		"Prefix":        {"f1:6a7f023686b7a7b06f29", "json_escaped", "sanitized by encoding/json.MarshalIndent", "sanitizer", "builtin"},
+		"Indent":        {"f1:ba774dc404fa076c1cb5", "json_escaped", "sanitized by encoding/json.MarshalIndent", "sanitizer", "builtin"},
 	}
 	if len(got) != len(want) || len(rep.Findings) != len(want) {
 		t.Errorf("%d findings %v, want %v", len(rep.Findings), got, want)
