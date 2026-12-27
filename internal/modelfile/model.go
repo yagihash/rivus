@@ -64,6 +64,10 @@ type FunctionRow struct {
 	Line      int
 	Function  string
 	Signature string
+	// Implementations is `match: implementations`: Function is the method of an interface, and what the row says is
+	// also said of every method that implements it in the modules of the project (those that a replace points to a
+	// directory included; not the other dependencies).
+	Implementations bool
 	Effects
 	Provenance
 }
@@ -469,6 +473,9 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 				r.signature(v, s, language)
 			}
 		}
+		if v := o.get("match"); v != nil {
+			row.Implementations = r.match(v, name, nn, language)
+		}
 		row.Effects = r.effects(o, sourceOfFunction)
 		if !saysSomething(o) {
 			r.errorf(CodeMissingField, n, "add value_from, adds_check, removes_check, used_as, moves, numeric_moves, reorders, shared_fields, callbacks or calls (`moves: none` for a function that moves nothing)", "the row of %q says nothing about it", name)
@@ -518,6 +525,32 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	}
 	o.done()
 	return out
+}
+
+// match reads the `match` of a function row. It is for user's files: the layering does not carry it from one bundled
+// file to the others that have the row, nor say that a user's row has taken it away. The analysis looks for implementations only in Go, by the method of an
+// interface as written, and elsewhere the key would do nothing without a word.
+func (r *reader) match(v *yaml.Node, name string, nn *yaml.Node, language string) bool {
+	s, ok := r.str(v, "match")
+	if !ok {
+		return false
+	}
+	_, _, method := model.SplitInterfaceMethod(name)
+	switch {
+	case r.bundled:
+		r.errorf(CodeValue, v, "take `match` out", "a bundled file has no `match`")
+	case s != model.MatchImplementations:
+		r.errorf(CodeValue, v, "write `match: "+model.MatchImplementations+"`, or take `match` out", "match %q is not known", s)
+	case language != "go":
+		r.errorf(CodeValue, v, "name each implementation in a row of its own", "`match` is only for Go")
+	case !method:
+		r.errorf(CodeValue, nn, "write the method of an interface, such as `(pkg.Interface).Method`, or take `match` out", "%q is not the method of an interface", name)
+	case model.HasMajorWildcard(name):
+		r.errorf(CodeValue, nn, "write the symbol with the major of the module", "`match: %s` does not take /v* in %q", s, name)
+	default:
+		return true
+	}
+	return false
 }
 
 func saysSomething(o *object) bool {
