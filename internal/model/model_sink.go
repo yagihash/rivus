@@ -30,6 +30,11 @@ type Sink struct {
 	// UsersUse says of a sink of a shipped rule (Origin) that a user's file has a use that it is made of. Not a field of
 	// the rules: the layering sets it.
 	UsersUse bool
+	// OfRow says that a use of the row of the function makes the sink, not only a rule that names the function. Not a
+	// field of the rules: the lowering of model files sets it.
+	OfRow bool `json:"-" yaml:"-"`
+	// byMatch says that the sink is a copy that a row with match: implementations made. Not a field of the rules.
+	byMatch bool
 	// Varargs are the variadic elements that are dangerous (VarargSet). A sink that names them does not
 	// take every argument for having no args.
 	Varargs VarargSet

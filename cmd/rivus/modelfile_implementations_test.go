@@ -245,3 +245,94 @@ func main() {}
 		}
 	}
 }
+
+// Where the row of an implementation itself says something of a kind that the row of the interface method says too, the
+// findings at that implementation are those of its own row alone: the same ones, with the same IDs, as without the row
+// of the interface method. The other implementations keep what that row says.
+func TestModelFileMatchImplementationsBesideTheOwnRow(t *testing.T) {
+	t.Parallel()
+	w := newWorkspace(t)
+	const impl = `
+func (%[1]s) Pass(s string) string  { return "" }
+func (%[1]s) Clean(s string) string { return "" }
+func (%[1]s) Run(a, b string)       {}
+func (%[1]s) Read() string          { return "" }
+`
+	w.write("lib/lib.go", `package lib
+
+type I interface {
+	Pass(s string) string
+	Clean(s string) string
+	Run(a, b string)
+	Read() string
+}
+
+type T struct{}
+type U struct{}
+`+fmt.Sprintf(impl, "T")+fmt.Sprintf(impl, "U"))
+	main := `package main
+
+import (
+	"net/http"
+	"os/exec"
+
+	"example.com/tmp/lib"
+)
+`
+	for _, name := range []string{"T", "U"} {
+		main += fmt.Sprintf(`
+func pass%[1]s(r *http.Request)  { var p lib.%[1]s; exec.Command("sh", "-c", p.Pass(r.FormValue("v"))) }
+func clean%[1]s(r *http.Request) { var p lib.%[1]s; exec.Command("sh", "-c", p.Clean(r.FormValue("v"))) }
+func run%[1]s(r *http.Request)   { var p lib.%[1]s; p.Run(r.FormValue("v"), r.FormValue("w")) }
+func read%[1]s()                 { var p lib.%[1]s; exec.Command("sh", "-c", p.Read()) }
+`, name)
+	}
+	w.write("main/main.go", main+"\nfunc main() {}\n")
+	w.write("rule.yaml", implNewRule)
+	row := func(typ, method, keys string) string {
+		return fmt.Sprintf("  - function: \"(example.com/tmp/lib.%s).%s\"\n%s", typ, method, keys)
+	}
+	const match = "    match: implementations\n"
+	const move = "    moves: [{from: arg0, to: result}]\n"
+	const checked = move + `    adds_check:
+      - label: checked.for_every_rule
+        at: result
+        only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]
+`
+	iface := row("I", "Pass", match+move) +
+		row("I", "Clean", match+move) +
+		row("I", "Run", match+"    used_as: [{label: acme/sink.test, at: arg0}]\n") +
+		row("I", "Read", match+"    value_from: [{label: http.request, at: result}]\n")
+	own := row("T", "Pass", "    moves: none\n") +
+		row("T", "Clean", checked) +
+		row("T", "Run", "    used_as: [{label: acme/sink.test, at: arg1}]\n") +
+		row("T", "Read", "    value_from: none\n")
+	found := func(rows string) (at, ids []string) {
+		w.write("model.yaml", implNewModel+rows)
+		var rep report.Report
+		if err := json.Unmarshal(w.run("analyze", "-rules", "model.yaml", "-rules", "rule.yaml", "./main"), &rep); err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range rep.Findings {
+			name := f.Source.Func[strings.LastIndex(f.Source.Func, ".")+1:]
+			at = append(at, name)
+			if strings.HasSuffix(name, "T") {
+				ids = append(ids, f.ID)
+			}
+		}
+		slices.Sort(at)
+		slices.Sort(ids)
+		return at, ids
+	}
+	// without the rows of T, each kind is found at both
+	if got, _ := found(iface); !slices.Equal(got, []string{"cleanT", "cleanU", "passT", "passU", "readT", "readU", "runT", "runU"}) {
+		t.Errorf("the rows of the interface alone: %q", got)
+	}
+	got, ids := found(iface + own)
+	if want := []string{"cleanU", "passU", "readU", "runT", "runU"}; !slices.Equal(got, want) {
+		t.Errorf("both: %q, want %q", got, want)
+	}
+	if _, alone := found(own); len(alone) != 1 || !slices.Equal(ids, alone) {
+		t.Errorf("at T: %q, with the rows of T alone: %q", ids, alone)
+	}
+}
