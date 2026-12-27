@@ -1,5 +1,5 @@
 # Rows of the Go standard library whose result carries none of the arguments: a number, a bool, nothing, or a value the
-# arguments do not make (`pure`).
+# arguments do not make (`moves: none`).
 # Every row was read against the source of the standard library (go1.27.5; the place is in the comment above it).
 
 model: rivus/go/std-extra-pure

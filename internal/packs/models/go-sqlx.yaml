@@ -238,7 +238,7 @@ entries:
           label: sql.statement
 record_only:
     rejected:
-        # Candidates of layer 1 that were looked at and not adopted (bench/model-author; docs/MODELING.md, "Rejected candidates"). A record: the analysis does not read it.
+        # Candidates of layer 1 that were looked at and not adopted. A record: the analysis does not read it.
         - symbol: (*github.com/jmoiron/sqlx.Conn).Rebind
           type: ""
           covers: null

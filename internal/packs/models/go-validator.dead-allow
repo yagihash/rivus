@@ -1,4 +1,4 @@
-# The rows of go-validator.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-validator.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*github.com/go-playground/validator/v10.InvalidValidationError).Error | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator/v10.Validate).RegisterAlias | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator/v10.Validate).RegisterCustomTypeFunc | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it

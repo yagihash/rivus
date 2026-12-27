@@ -19,7 +19,7 @@ type Sink struct {
 	// UndecidedArg is set by the sites of a call whose when_arg_type cannot be decided: a value that reaches the sink
 	// gives a note, not a finding. Not a field of the rules.
 	UndecidedArg bool
-	// HeaderUnread is set by the sites of a call whose unless_header_set cannot be read to the end: every response that
+	// HeaderUnread is set by the sites of a call whose UnlessHeaderSet cannot be read to the end: every response that
 	// the writer is seen to be has the header, but it may be another: a finding here has a note. Not a field of the rules.
 	HeaderUnread bool
 	// Recv marks the receiver as dangerous too.

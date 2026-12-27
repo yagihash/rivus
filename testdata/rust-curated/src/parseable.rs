@@ -1,4 +1,4 @@
-//! The shapes of the parseable advisories (bench/parseable): the handlers take their input
+//! The shapes of the parseable advisories: the handlers take their input
 //! in the types of actix-web (`web::Query`, `web::Json`, `web::Path`), and the sinks are the
 //! Location header of a response, the files of the object storage, and the requests that the
 //! alerts and the health checks send. The framework and the clients are small types of the crate;

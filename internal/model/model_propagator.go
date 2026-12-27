@@ -104,7 +104,7 @@ type Propagator struct {
 	Match    string
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int
-	// ReadsBody keeps the body of the function read in a file with replaces_bodies.
+	// ReadsBody keeps the body of the function read in a set with ReplacesBodies.
 	ReadsBody bool
 	// replacing is set on a row that stands for bodies (RuleSet.markReplacing).
 	replacing *ReplacingRow
@@ -656,7 +656,7 @@ func (p *Propagator) CheckFlowsUnlessBody() error {
 	case len(p.NumericFlows) > 0 || len(p.Calls) > 0:
 		return errors.New("a row kept by bodies.read_anyway stands for the function only where its body is not read, so it cannot have numeric_moves or calls (they would be applied where the body is read)")
 	// pure, reorders and boundary are applied to a callee whose body is read too (the engine reads them before
-	// flows_unless_body), so a row that says them with flows_unless_body would contradict it. The cut of a model that is not
+	// FlowsUnlessBody), so a row that says them with FlowsUnlessBody would contradict it. The cut of a model that is not
 	// a built-in one is only recorded for the call (suppressedByCut) and changes nothing that flows, so it is not refused here.
 	case p.Pure || p.Reorders || p.Boundary != "":
 		return errors.New("a row kept by bodies.read_anyway stands for the function only where its body is not read, so it cannot have moves: none, reorders or a value_from of store.read (they would be applied where the body is read)")

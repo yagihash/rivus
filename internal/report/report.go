@@ -64,7 +64,7 @@ type ProjectRules struct {
 	PureModels int `json:"pure_models"`
 	// DropAll are the sanitizers that remove every label ("*").
 	DropAll int `json:"drop_all_sanitizers"`
-	// Unscoped are the sanitizers without `neutralises`: each hides the value from the sinks of every category.
+	// Unscoped are the sanitizers without Neutralises: each hides the value from the sinks of every category.
 	Unscoped int `json:"sanitizers_without_neutralises,omitempty"`
 	// Removals are what the file takes out of what rivus ships, or may (model.Removals).
 	model.Removals
@@ -230,19 +230,19 @@ type Summary struct {
 	// its pubspec.yaml). Absent when no Dart package was read. It never stops the run.
 	DartVersion *DartVersion `json:"dart_version,omitempty"`
 	// BodyReplacedPackages are the packages whose body was not read because a model declares that it stands for it
-	// (body_replaced_packages of a rule file, or -body-replaced; the code of the project only with own_code): a call of
+	// (bodies of a model file, or -body-replaced; the code of the project only by an OwnCode declaration): a call of
 	// their functions is the model
 	// when it has a row for the function, and unmodeled_library_call when it has none; code inside them is not
 	// analysed. Sorted by package. Absent when none was left out.
 	BodyReplacedPackages []BodyReplacedPackage `json:"body_replaced_packages,omitempty"`
-	// BodyReplacedTypes are the types whose methods were left out (body_replaced_types of a rule file), sorted by type.
+	// BodyReplacedTypes are the types whose methods were left out (types in bodies.replaced_by_rows of a model file), sorted by type.
 	// Absent when none was.
 	BodyReplacedTypes []BodyReplacedType `json:"body_replaced_types,omitempty"`
 	// BodyReplacedUnmatched are the declarations of the user (a rule file or -body-replaced) that named no function of
-	// this program: a mistyped name, or code of the project named without own_code. Absent when there is none.
+	// this program: a mistyped name, or code of the project that no OwnCode declaration names. Absent when there is none.
 	BodyReplacedUnmatched []UnmatchedDeclaration `json:"body_replaced_unmatched,omitempty"`
-	// ReplacedBodies is absent when no rule file has a row that stands for bodies (replaces_bodies) and no declaration
-	// with own_code left out code of the project.
+	// ReplacedBodies is absent when no model file has a row that stands for bodies (bodies.replaced_by_rows) and no declaration
+	// of OwnCode left out code of the project.
 	ReplacedBodies *ReplacedBodies `json:"replaced_bodies,omitempty"`
 	// AccessPathDepth is the access path depth of the project and of the dependencies (-k and -dep-k), always: a flow
 	// that goes through a path that was cut at this depth carries access_path_truncated.
@@ -263,7 +263,7 @@ type Summary struct {
 	Reanalysis *Reanalysis `json:"reanalysis,omitempty"`
 	// Coarse says that the result was made with coarse settings (only "models heavy").
 	Coarse *Coarse `json:"coarse,omitempty"`
-	// UnverifiedVersions are the modules that a model has a verified_versions record for, and that the program uses at a
+	// UnverifiedVersions are the modules that a model has a `checked` record for, and that the program uses at a
 	// version outside the records' ranges: the rows were applied to a version that was not checked (the rows are applied all
 	// the same). One entry for each module, sorted by package. Absent when there is none, and for a module that has no record.
 	// The version is the one go.mod (Go), pubspec.lock (Dart: hosted packages) or Cargo.lock (Rust: registry crates) says; a

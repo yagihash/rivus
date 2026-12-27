@@ -1,4 +1,4 @@
-# Stands for the `reqwest` crate in the zoo: the zoo has no registry (docs/DESIGN-zoo.md), so this crate has the name and the paths of the items that the
+# Stands for the `reqwest` crate in the zoo: the zoo has no registry, so this crate has the name and the paths of the items that the
 # cells use (`reqwest::blocking::get`, `reqwest::blocking::Client::post`, ...) and sends nothing. It is a crate of its own, outside the workspace
 # (a path dependency of the cells, like `zoo-dep`), so that its bodies are those of a dependency.
 [package]

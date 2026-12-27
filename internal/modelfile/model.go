@@ -44,7 +44,7 @@ type Bodies struct {
 	Line           int
 	Default        string // read, replaced_by_rows, or "" (not said)
 	Reason         string
-	Packages       []string // what Default replaces of the library, as body_replaced_packages names it; none: all of it
+	Packages       []string // what Default replaces of the library, as bodies.packages names it; none: all of it
 	ReadAnyway     []Target
 	ReplacedByRows []Target
 }
@@ -333,14 +333,14 @@ func (r *reader) checked(n *yaml.Node) Checked {
 	o.done()
 	c.Versions, c.CheckedWith, c.On = versions, with, on
 	if on2 != nil {
-		// the day is judged as the one of verified_versions is, in a record that is right but for it
+		// the day is judged as the one of a model.VerifiedVersion is, in a record that is right but for it
 		day := model.VerifiedVersion{Package: "p", Versions: "1.0.0", Checked: on}
 		if err := day.Validate(time.Now()); err != nil {
 			r.errorf(CodeValue, on2, "write the day of the comparison as YYYY-MM-DD", "on: %s", strings.TrimPrefix(err.Error(), "checked: "))
 		}
 	}
 	if vn != nil {
-		// the range and the version are read as the ones of verified_versions are
+		// the range and the version are read as the ones of a model.VerifiedVersion are
 		probe := model.VerifiedVersion{Package: "p", Versions: versions, Checked: "2000-01-01"}
 		if err := probe.Validate(time.Now()); err != nil {
 			r.errorf(CodeVersionRange, vn, "write a range such as `>=1.2.0 <2.0.0`, `^1.2` or `1.2.3`", "%s", err)

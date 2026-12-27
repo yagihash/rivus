@@ -221,7 +221,7 @@ bodies:
 }
 
 // The same for Dart (testdata/dart/cases/typebodies): the methods, constructors and closures of the class are gone, the
-// one with a reads_body row and the other class are read.
+// one with a bodies.read_anyway entry and the other class are read.
 func TestBodyReplacedTypesOfADartProject(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "typebodies")
@@ -238,7 +238,7 @@ func TestBodyReplacedTypesOfADartProject(t *testing.T) {
 	if len(sum.BodyReplacedTypes) != 1 || sum.BodyReplacedTypes[0].Functions < 4 || len(sum.BodyReplacedUnmatched) != 1 {
 		t.Errorf("summary: %+v, unmatched %+v", sum.BodyReplacedTypes, sum.BodyReplacedUnmatched)
 	}
-	// the constructors, the methods and the closure of Client, but not kept, which has a reads_body row
+	// the constructors, the methods and the closure of Client, but not kept, which has a bodies.read_anyway entry
 	want := []string{"make false 1", "named false 1", "new false 1", "run$1 false 1", "run false 0"}
 	var left []string
 	if sum.ReplacedBodies != nil {

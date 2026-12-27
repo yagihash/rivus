@@ -1,4 +1,4 @@
-# The rows of dart-sql.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of dart-sql.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 package:drift/src/runtime/api/batch.dart#Batch.customStatement | dependency | not the standard library: the zoo has no such dependency
 package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customInsert | dependency | not the standard library: the zoo has no such dependency
 package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customSelect | dependency | not the standard library: the zoo has no such dependency

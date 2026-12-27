@@ -14,12 +14,12 @@ import (
 	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
-// The criterion for `pure: true`: the result is a
+// The criterion for `moves: none`: the result is a
 // number, a bool, nothing, an error, or does not depend on the arguments. A function of the standard
-// library that is `pure` and returns a string, bytes, a slice, a map, a struct, a pointer or an
+// library that is `moves: none` and returns a string, bytes, a slice, a map, a struct, a pointer or an
 // interface is listed here, and every one of them was read and found not to carry its arguments
 // (it returns a clock, a handle, a fixed value, or a value made by the runtime). The list is fixed:
-// a function that is added to `pure` with such a result fails this test until it is read and added
+// a function that is given `moves: none` with such a result fails this test until it is read and added
 // to the file; one that was removed (a flow was written) fails until it is removed from the file.
 //
 // The file is testdata/pure-carriers.txt: one symbol per line, a comment after `#`.

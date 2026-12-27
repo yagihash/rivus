@@ -5,7 +5,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// The condition unless_header_set (model.HeaderSetCond) is read from one function, before the analysis of the flow of
+// The condition UnlessHeaderSet (model.HeaderSetCond) is read from one function, before the analysis of the flow of
 // data: a call of Set with a constant key and a constant value, made on the header map of a response object, that
 // runs on every path before the call of the sink on that object. It is a fact about the order of the calls in the
 // function, and it is read only when nothing else can change what it says:

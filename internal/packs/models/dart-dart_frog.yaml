@@ -1,6 +1,6 @@
 # package:dart_frog: the server framework that generates the entry point of a server from the files of `routes/`.
 #
-# Checked against dart_frog 1.2.8 (range >=1.2.0 <2.0.0), 2026-12-18, by reading the published source (`verified_versions` below).
+# Checked against dart_frog 1.2.8 (range >=1.2.0 <2.0.0), 2026-12-18, by reading the published source (`checked` below).
 # Hand written rows (origin: human), written as the shelf rows of dart-shelf.yaml are.
 #
 # The handler of a route is `Response onRequest(RequestContext context)` in `routes/<path>.dart`; a dynamic segment of the path
@@ -12,7 +12,7 @@
 # context.dart and response.dart are its parts), which is the name the extractor gives.
 #
 # Sinks: the body of a `Response` (`Response(body:)`, `Response.bytes(body:)`) and the body and the `location` of
-# `Response.movedPermanently`, as the shelf `Response` has them, with the same Content-Type condition (`unless_arg_entry`).
+# `Response.movedPermanently`, as the shelf `Response` has them, with the same Content-Type condition (`not_when`: argument_map_entry_is).
 # `Response.json` has no row: it says `application/json` itself and encodes its body (the type is decided by the API: a browser does not
 # run it as HTML), and `Response.stream` takes a stream of bytes, which shelf has no row for either.
 # A Dart redirecting factory (`factory X() = Impl.y`) is resolved by the extractor to a call of Impl.y, so a row written for the factory

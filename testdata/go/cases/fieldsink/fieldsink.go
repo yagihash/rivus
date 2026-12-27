@@ -1,4 +1,4 @@
-// Package fieldsink holds sinks that name a part of their value (docs/DESIGN-field-sinks.md): the Q of
+// Package fieldsink holds sinks that name a part of their value: the Q of
 // a Req is dangerous, the Meta is not. A sink that is reached by the taint of Meta only is quiet; one that
 // may be reached through Q, without the field being told, is reported with field_imprecision.
 package fieldsink

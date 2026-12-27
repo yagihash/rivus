@@ -1,4 +1,4 @@
-# The rows of dart-protobuf.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of dart-protobuf.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getN | dependency | not the standard library: the zoo has no such dependency
 package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getList | dependency | not the standard library: the zoo has no such dependency
 package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getMap | dependency | not the standard library: the zoo has no such dependency

@@ -1,6 +1,6 @@
 // A program that starts at `main` is read as a closed world: a `pub` helper has no caller that is not read. This one has
 // a function that another program can call by its symbol (`#[no_mangle]`), so the program is called from outside, and what
-// is `pub` is not closed: the candidates of a call of a closure in `run_pub` stay (docs/DESIGN-capture.md). A helper that
+// is `pub` is not closed: the candidates of a call of a closure in `run_pub` stay. A helper that
 // is private to the crate (`run_priv`) has all its callers in the crate, with or without that.
 
 fn source() -> String {

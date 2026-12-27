@@ -1,4 +1,4 @@
-# Rules of the open-world fixture of the narrowing of the candidates of a closure call (docs/DESIGN-capture.md).
+# Rules of the open-world fixture of the narrowing of the candidates of a closure call.
 model: migrated/testdata/rust-curated-lib/rules
 language: rust
 labels:

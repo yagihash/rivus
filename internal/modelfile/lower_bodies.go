@@ -33,7 +33,7 @@ func (l *Layered) underReplaced(language, name string) bool {
 	return model.Merge(&declared).ReplacedBy(name, name) != ""
 }
 
-// Outermost drops the declarations that a tree of the same list, with the same reason and own_code, covers. They replace
+// Outermost drops the declarations that a tree of the same list, with the same reason and OwnCode, covers. They replace
 // nothing more, and each would be counted as leaving out the functions under it once again.
 func Outermost(in []model.BodyReplaced) []model.BodyReplaced {
 	var out []model.BodyReplaced
@@ -104,7 +104,7 @@ func (lw *lowering) bodies() {
 	}
 	if len(replaced) > 0 {
 		// the key is for the whole set, so every other row keeps its body, but for those in a module or of a type that
-		// is replaced: reads_body would win over that
+		// is replaced: ReadsBody would win over that
 		lw.rs.ReplacesBodies = true
 		for i := range lw.rs.Propagators {
 			symbol := lw.rs.Propagators[i].Symbol

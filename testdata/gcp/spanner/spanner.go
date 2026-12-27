@@ -64,8 +64,8 @@ func (s *Server) FNewStatement(w http.ResponseWriter, r *http.Request) {
 // VNewStatementBare: the source itself is the text (no concatenation) given to the NewStatement of the library.
 // The body of the library is read, so the value goes into the SQL field, and nothing is uncertain. The day a
 // builder that is not read (flows cannot name a field of the result yet) is used instead, the whole Statement is
-// tainted and the finding carries field_imprecision (whole_value): a flow with a path in `to:` (stage 5 of
-// docs/DESIGN-field-sinks.md) is the way to keep this form quiet of uncertainty.
+// tainted and the finding carries field_imprecision (whole_value): a flow with a path in `to:`
+// is the way to keep this form quiet of uncertainty.
 func (s *Server) VNewStatementBare(w http.ResponseWriter, r *http.Request) {
 	stmt := spanner.NewStatement(param(r))
 	it := s.Client.Single().Query(r.Context(), stmt)

@@ -3,7 +3,7 @@
 #
 # Checked by reading the published source of 2.3.7. Hand written rows (origin: human); the generator does not exist yet.
 #
-# The boundary (docs/MODEL-QUEUE.md, row 9):
+# The boundary:
 # * `resource_name`: what decides which identity the program acts as. The service account that is impersonated
 #   (`targetServiceAccount`, `delegates`), the e-mail of a `ServiceAccountCredentials`, and the JSON that
 #   `ServiceAccountCredentials.fromJson` reads (it holds the e-mail, the key and the project). A value of the user there can
@@ -18,7 +18,7 @@
 #   consent URL that the package builds. `clientViaMetadataServer` and `clientViaApplicationDefaultCredentials` take no value
 #   that a user decides. `obtainAccessCredentialsViaCodeExchange` takes the code that the sign-in returned; a code of the user
 #   there is what the exchange is for, and the value is not carried to a place of the program.
-# * The functions that build a client have no `flows` row: their bodies are read (they reach `package:http`).
+# * The functions that build a client have no `moves` row: their bodies are read (they reach `package:http`).
 # model-diff: value ServiceAccountCredentials ServiceAccountCredentials('e', ClientId('i'), 'k')
 # model-diff: value ClientId ClientId('i')
 

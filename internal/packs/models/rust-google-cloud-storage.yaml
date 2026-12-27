@@ -3,9 +3,9 @@
 #
 # Checked by reading the published source of 1.22.0. Hand written rows (origin: human); the generator does not exist yet.
 #
-# The boundary (docs/MODEL-QUEUE.md, row 11):
+# The boundary:
 # * `resource_name`: the name of a bucket and of an object that the user decides can point to another resource of the project, or
-#   of another project (as the Go and Dart clients: dart-gcp.yaml, docs/GCP-MODELS.md). The rows are on where the name is given:
+#   of another project (as the Go and Dart clients: dart-gcp.yaml). The rows are on where the name is given:
 #   the arguments of `Storage::read_object`, `write_object`, `open_object`, `open_appendable_object`, `reopen_appendable_object`
 #   (bucket 1, object 2: the receiver is `arg0`), of `SignedUrlBuilder::for_object` / `for_bucket` (no receiver), and the setters of
 #   the bucket and the object of the request builders of `StorageControl` (`get_object().set_bucket(..).set_object(..)`, the
@@ -18,11 +18,11 @@
 #   `LockBucketRetentionPolicy::set_bucket`; the folder, managed folder and anywhere-cache builders; the setters whose values are
 #   not names (`set_generation`, the preconditions, the metadata).
 # * No source (ADR-108, 5): the bytes that `ReadObjectResponse::next` returns are what was written into the object, by whoever
-#   uploaded it, and the program reads the bucket that it chose (as `dart-gcp.yaml` and the Go `go-gcp.yaml`: docs/GCP-MODELS.md,
-#   section 0, `stored`). A value of the response that the service decides (the generation, the checksums, the size) is not one
-#   either. The queue's draft (docs/MODEL-QUEUE.md, row 11) said "source: the body of a download, sink: an upload"; this file
+#   uploaded it, and the program reads the bucket that it chose (as `dart-gcp.yaml` and the Go `go-gcp.yaml`,
+#   what is read back is `stored`). A value of the response that the service decides (the generation, the checksums, the size) is not one
+#   either. The queue's draft said "source: the body of a download, sink: an upload"; this file
 #   differs from it on the source, and has no sink for an upload (the payload of `write_object` is stored, not run: no category fits).
-# * No `flows` row: the bodies of the builders are read as before. No `calls:` row: the crate has no API that calls back the code
+# * No `moves` row: the bodies of the builders are read as before. No `calls:` row: the crate has no API that calls back the code
 #   of the user for a value (the callbacks are policies: retry, backoff, read resume, which get no user data).
 # the positions count the receiver (arg0), also for a call through a trait
 

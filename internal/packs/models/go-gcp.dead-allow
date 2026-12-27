@@ -1,4 +1,4 @@
-# The rows of go-gcp.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-gcp.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*cloud.google.com/go/bigquery.Client).Query | dependency | Google Cloud client (the maintainer's choice, ADR-077): not in the zoo; bench/gcp calls it, TestGCPRows holds the row
 (*cloud.google.com/go/bigquery.Query).Read | dependency | Google Cloud client (the maintainer's choice, ADR-077): not in the zoo; bench/gcp calls it, TestGCPRows holds the row
 (*cloud.google.com/go/bigquery.Query).Run | dependency | Google Cloud client (the maintainer's choice, ADR-077): not in the zoo; bench/gcp calls it, TestGCPRows holds the row

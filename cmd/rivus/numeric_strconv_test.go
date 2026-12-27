@@ -10,7 +10,7 @@ import (
 
 // testdata/go-numeric-strconv: a number written as a text and read back (the port of the cfgreader of rivus-bench). strconv.Itoa and Atoi
 // say that nothing flows from a number or to one, which is what they do without -numeric-taint (a number carries nothing then);
-// with it the digits and the parsed number carry the taint (numeric_flows of the models), and the parse says that it is a guess: a text
+// with it the digits and the parsed number carry the taint (numeric_moves of the models), and the parse says that it is a guess: a text
 // that is not a number gives 0.
 func TestNumericTaintFollowsStrconv(t *testing.T) {
 	t.Parallel()

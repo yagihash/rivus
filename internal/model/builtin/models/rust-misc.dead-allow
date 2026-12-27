@@ -1,4 +1,4 @@
-# The rows of rust-misc.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of rust-misc.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 futures_util::Future::poll | dependency | not the standard library: the zoo has no such dependency
 log::debug | dependency | not the standard library: the zoo has no such dependency
 log::error | dependency | not the standard library: the zoo has no such dependency

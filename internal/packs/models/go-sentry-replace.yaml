@@ -1,5 +1,5 @@
 # Sentry for Go (github.com/getsentry/sentry-go and the packages and modules under it: http, httpclient, attribute, gin, echo,
-# fasthttp, grpc, logrus, slog, zap, sql, otel): a replacement pack, the rows that stand for its bodies (body_replaced_packages
+# fasthttp, grpc, logrus, slog, zap, sql, otel): a replacement pack, the rows that stand for its bodies (`bodies`
 # below), so that they are not read. No source and no sink: sending a value to Sentry is not reported. Hand written rows
 # (origin: human), checked by reading the published source (v0.50.1: hub, scope, tracing, log, http; for the set-up functions
 # and the integration modules the signatures) and with snippets of the root module, which were read with v0.20.0, v0.28.1,

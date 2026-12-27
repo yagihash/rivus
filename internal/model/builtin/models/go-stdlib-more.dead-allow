@@ -1,4 +1,4 @@
-# The rows of go-stdlib-more.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-stdlib-more.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*archive/zip.Writer).Close | debt | the standard library: no cell of the zoo calls it yet
 (*archive/zip.Writer).CreateHeader | debt | the standard library: no cell of the zoo calls it yet
 (*crypto/x509.CertPool).AppendCertsFromPEM | debt | the standard library: no cell of the zoo calls it yet

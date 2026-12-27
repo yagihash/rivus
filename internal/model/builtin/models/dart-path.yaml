@@ -1,7 +1,7 @@
 # package:path, the path library of the Dart team (https://pub.dev/packages/path): it works on text. What it
-# builds a path from is in the result, so these functions are not pure (docs/MODELING.md): the arguments flow to the
+# builds a path from is in the result, so these functions are not pure: the arguments flow to the
 # result. TestZooPathDart calls each of them with a marker, in two variants, and holds the rows to what came out
-# (bench/zoo-dart/pure). The top-level functions are those of the default context; the ones of a Context are the same
+# (testdata/zoo-dart/pure). The top-level functions are those of the default context; the ones of a Context are the same
 # with the receiver (the style and the current directory it was made with) added.
 
 model: rivus/dart/path
@@ -20,7 +20,7 @@ entries:
         - from: args
           to: result
     # relative(path, from: base): the base only decides how many "../" there are, so its text is not in the result
-    # (the run shows it: bench/zoo-dart/pure, part "from")
+    # (the run shows it: testdata/zoo-dart/pure, part "from")
     - function: package:path/path.dart#relative
       moves:
         - from: arg0

@@ -135,7 +135,7 @@ type Queue struct{ items []string }
 // Len gives the length of the field; its row says only that it is pure.
 func (q *Queue) Len() int { return len(q.items) }
 
-// Count does the same, and its row says so in numeric_flows.
+// Count does the same, and its row says so in numeric_moves.
 func (q *Queue) Count() int { return len(q.items) }
 
 // TypeName writes a number into a text.
@@ -168,7 +168,7 @@ func Same(n int) int { return n }
 // Counted writes out what a function that its row calls pure made of the argument.
 func Counted(s string) string { return strconv.Itoa(strings.Count(s, "x")) }
 
-// Waits gives the number that a row with flows to the error only makes of the argument.
+// Waits gives the number that a row with moves to the error only makes of the argument.
 func Waits(s string) time.Duration {
 	d, _ := time.ParseDuration(s)
 	return d

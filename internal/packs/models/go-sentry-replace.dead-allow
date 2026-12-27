@@ -1,4 +1,4 @@
-# The rows of go-sentry-replace.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-sentry-replace.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*github.com/getsentry/sentry-go.Client).AddEventProcessor | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Client).CaptureCheckIn | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Client).CaptureEvent | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go

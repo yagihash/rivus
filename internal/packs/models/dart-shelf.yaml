@@ -6,7 +6,7 @@
 # the caller's), and the `location` of the three redirect constructors (`open_redirect`). `Response.change(body:)` is the same body.
 # Content type (shelf 1.4.3, message.dart): a `String` body gets no `content-type` of its own (only a body whose encoding differs from the
 # header's gets `application/octet-stream; charset=...` when the caller gave none); the caller sets it with `headers:`. The row does not
-# look at the headers, except for one thing (`unless_arg_entry`): a response that says a Content-Type of a kind that a browser does not
+# look at the headers, except for one thing (`not_when`: argument_map_entry_is): a response that says a Content-Type of a kind that a browser does not
 # run as HTML (JSON, text/plain, text/csv, octet-stream, a raster image) in the `headers:` of the same call, or in a top-level
 # const/final map literal that it is given, is not a place for xss (shelf does not say a Content-Type of its own for a `String` body, so
 # a response without one is still a sink). The Content-Type that is HTML, SVG, XML, unknown, or not a constant, is a sink as before. The

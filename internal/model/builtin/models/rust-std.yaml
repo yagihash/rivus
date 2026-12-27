@@ -120,7 +120,7 @@ entries:
       used_as:
         - at: arg0
           label: file.path
-    # a function that calls what it is given (docs/MODELING.md): Once::call_once runs its closure; for the callbacks
+    # a function that calls what it is given: Once::call_once runs its closure; for the callbacks
     # that std hands what the receiver holds (Option::map, Iterator::for_each) the rows say it, beside the flows
     - function: std::sync::Once::call_once
       moves: none

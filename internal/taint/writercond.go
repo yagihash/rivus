@@ -152,7 +152,7 @@ func (s *state) writerAtCall(site *sites.Site, cond writerCond, cc *callCtx, arg
 }
 
 // headerKeepsOff says that the response that the call is given as v had a Content-Type set that keeps the sink off
-// (unless_header_set), before the call.
+// (UnlessHeaderSet), before the call.
 func (s *state) headerKeepsOff(in *sg.Instr, v *sg.Value) bool {
 	for k, a := range in.Args {
 		if a == v {

@@ -1,5 +1,5 @@
 // The skeleton of the parts of Flutter that the zoo's cells need, in a few lines each (the framework is not
-// in the zoo, docs/DESIGN-zoo.md 3.4): what the user gives to an app (the text of a field, the arguments of
+// in the zoo): what the user gives to an app (the text of a field, the arguments of
 // a route, the message of a platform channel) and the state of a widget. It is real code, not an
 // declaration: the harness runs it and rivus analyses it. It has the shape of the framework's API, not its
 // behaviour.
@@ -68,7 +68,7 @@ abstract class State {
 // The shape of an app: `runApp(MyApp())` hands the root widget to the framework, which calls `build` of the
 // widgets and `initState` / `dispose` of their states; a button holds the closure that the framework calls
 // on a press. runApp does nothing here: it is the framework, which does not call the app in this skeleton.
-// bench/zoo-dart/app is the app (ADR-073).
+// testdata/zoo-dart/app is the app (ADR-073).
 class BuildContext {}
 
 abstract class Widget {

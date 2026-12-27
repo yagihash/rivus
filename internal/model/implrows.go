@@ -6,7 +6,7 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 )
 
-// A row of a function whose body a rule left out (replaces_bodies, body_replaced_types, body_replaced_packages) stands for
+// A row of a function whose body a rule left out (the bodies section of a model file) stands for
 // it also where the function is an implementation that a call through an interface, an abstract class or a trait may reach:
 // the call names the method of the interface, and the rows are looked up by the name of each implementation.
 

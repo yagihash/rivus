@@ -82,7 +82,7 @@ func unverifiedOf(t *testing.T, app string, env []string, rules string) []map[st
 	return r.Summary.Unverified
 }
 
-// A module that a model has a verified_versions record for, used at a version outside the records, is said in summary.unverified_versions
+// A module that a model has a `checked` record for, used at a version outside the records, is said in summary.unverified_versions
 // (also when there is no finding). In the range, with no record, or with a record of another module: nothing is said.
 func TestUnverifiedVersionsInSummary(t *testing.T) {
 	t.Skip("a model file of the user has no key yet for the records of verified versions")

@@ -1,4 +1,4 @@
-# The rows of go-otel-replace.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-otel-replace.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*go.opentelemetry.io/otel/attribute.Set).ToSlice | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/attribute.Set).Value | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.Exporter).Export | dependency | OpenTelemetry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go

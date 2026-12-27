@@ -27,7 +27,7 @@ type Entry struct {
 	From, To string
 	Verdict  Verdict
 	// Numeric says of a NotInRow or a NotInBody, with Config.Numeric, that the flow is one of numbers: the body has it,
-	// or the row says it (in numeric_flows alone), only for -numeric-taint.
+	// or the row says it (in NumericFlows alone), only for -numeric-taint.
 	Numeric bool
 }
 

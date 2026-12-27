@@ -171,9 +171,9 @@ type Rules struct {
 	Declared []Declaration
 	// DeclaredTypes are the types whose methods the models replace, sorted (see BodyReplacedType).
 	DeclaredTypes []TypeDeclaration
-	// keptUnits are the units that have a function with a reads_body row (SkipsPackage).
+	// keptUnits are the units that have a function with a ReadsBody row (SkipsPackage).
 	keptUnits map[string]bool
-	// Verified are the records of verified_versions of all the sets, by package.
+	// Verified are the VerifiedVersion records of all the sets, by package.
 	Verified []Verified
 	declared *declaredSet
 	// readAllBodies: see ReadAllBodies.

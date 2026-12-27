@@ -6,9 +6,9 @@
 #
 # What is here is the first slice: Cloud Spanner and BigQuery, the SQL they run. The dangerous part of a
 # request is one field of a value (`spanner.Statement{SQL, Params}`: the SQL, not the bind parameters), so the
-# sinks use `parts` (docs/MODELING.md, section 4). The keys are the symbols that the IR names: a method that the
+# sinks use `parts`. The keys are the symbols that the IR names: a method that the
 # library declares on an unexported type (`txReadOnly`, which `ReadOnlyTransaction` and `ReadWriteTransaction`
-# embed) is named by that type. bench/gcp holds a case for every row that must hit it
+# embed) is named by that type. testdata/gcp holds a case for every row that must hit it
 # (TestGCPRows in cmd/rivus), and `Params`, `Parameters` and the labels stay safe.
 
 model: rivus/go/gcp
@@ -115,7 +115,7 @@ entries:
     # BigQuery: the text of a query is the argument of Client.Query and then the Q of the Query (an embedded
     # QueryConfig). Both are sinks: Client.Query(q) reports the text where it is handed over, and Run / Read
     # report the Q that is set on the Query by a later assignment (q.Q = x), which Client.Query never sees. One
-    # flow can be reported twice (docs/DESIGN-field-sinks.md, section 6). The parameters and the labels are safe.
+    # flow can be reported twice. The parameters and the labels are safe.
     - function: (*cloud.google.com/go/bigquery.Client).Query
       used_as:
         - at: arg0

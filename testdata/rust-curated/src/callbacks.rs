@@ -1,8 +1,8 @@
 use crate::{sink, source};
 
 // Closures that capture a value and are called where the engine does not see the call: a closure that
-// a function returns, a closure in a closure, a closure that is never called (C-7,
-// docs/DESIGN-capture.md). A closure that captures is not a `make_closure`: it is a struct of its
+// a function returns, a closure in a closure, a closure that is never called (C-7:
+// the engine does not see the call). A closure that captures is not a `make_closure`: it is a struct of its
 // environment (an `alloc` of the closure's type and a `field_store` for each captured value), and
 // the closure is a function of that struct. What is found here is found by the call `Fn::call`,
 // whose candidates are all the closures of that parameter list: so each closure here has two parameters of

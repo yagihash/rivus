@@ -14,7 +14,7 @@ type fetchPlan struct {
 }
 
 // planFetch reads, as text (nothing is run), the cargo configuration of the project. The configuration is never used in
-// the stage that fetches (fetchArgs covers it). What is decided here is only whether that stage is skipped (the project
+// the stage that fetches (fetchSpec). What is decided here is only whether that stage is skipped (the project
 // is vendored) or stopped with a reason (the project needs its configuration to fetch: its own registry, a source that
 // is replaced by something else).
 func planFetch(dir string) (fetchPlan, error) {

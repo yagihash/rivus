@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// DerivedLabel is the label that a sanitizer with `neutralises` gives to the value that it lets through.
+// DerivedLabel is the label that a sanitizer with Neutralises gives to the value that it lets through.
 type DerivedLabel struct {
 	// From are the labels that the sanitizers that give it drop: a sink takes the derived label only if it takes one of them.
 	From []string

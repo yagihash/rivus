@@ -1,4 +1,4 @@
-# The rows of go-std-extra-args.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-std-extra-args.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*flag.FlagSet).Set | debt | the standard library: no cell of the zoo calls it yet
 (*go/token.FileSet).AddFile | debt | the standard library: no cell of the zoo calls it yet
 (*math/big.Int).Add | debt | the standard library: no cell of the zoo calls it yet

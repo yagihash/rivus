@@ -1,4 +1,4 @@
-# The rows of go-gin.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-gin.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*github.com/gin-gonic/gin.Context).Redirect | not called: the sink of a skeleton is not seen by the run of the zoo (the skeleton records nothing), so no cell can mark a flow into it; the declaration is checked by bench/model-diff
 (*github.com/gin-gonic/gin.Context).File | not called: the sink of a skeleton is not seen by the run of the zoo (the skeleton records nothing), so no cell can mark a flow into it; the declaration is checked by bench/model-diff
 (*github.com/gin-gonic/gin.Context).FileFromFS | not called: the sink of a skeleton is not seen by the run of the zoo (the skeleton records nothing), so no cell can mark a flow into it; the declaration is checked by bench/model-diff

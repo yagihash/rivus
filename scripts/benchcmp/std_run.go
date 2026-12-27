@@ -308,9 +308,9 @@ var xssOf = strings.NewReplacer(
 	"at: result, label: migrated/source.bench}", "at: result, label: http.request}",
 )
 
-// xssRows is the second pass of a kind that has a row with `neutralised: ["xss"]`: rivus runs again with the rules in which the sink is of category xss and the
-// source has the label user_input (a sanitizer of the built-in models drops that label and neutralises xss, which a sink of category bench does not
-// accept: the site must be only of categories that are neutralised). Its findings are compared with the rows of type string that flow: a marked row is a
+// xssRows is the second pass of a kind that has a row with `neutralised: ["xss"]`: rivus runs again with a model file in which the sink has the label html.markup and the
+// source has the label http.request (a check of the built-in models can hide a value from the rule of html.markup and not from a sink of the label migrated/sink.bench,
+// and the site must have only labels of rules that the check hides it from). Its findings are compared with the rows of type string that flow: a marked row is a
 // control (a finding is a false positive), another row stays a flow (no finding is a miss). The class of the first pass is not touched. rows are in the
 // order of truths.
 func xssRows(l Lang, rivus, bench, kind, tmp, rules string, args []string, truths []Truth, src *Source, rows []StdRow) error {

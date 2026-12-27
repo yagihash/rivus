@@ -115,7 +115,7 @@ func (c *categoryFlags) filter() *report.CategoryFilter {
 	return &report.CategoryFilter{Include: c.inc, Exclude: c.exc}
 }
 
-// noteUnscopedSanitizers says once, for the rule files of the project, that a sanitizer without `neutralises` hides the value from
+// noteUnscopedSanitizers says once, for the rule files of the project, that a sanitizer without Neutralises hides the value from
 // the sinks of every kind. It is the behaviour of before, kept so that the rules that were written for it go on working.
 func noteUnscopedSanitizers(w io.Writer, rules *model.Rules) {
 	n := 0

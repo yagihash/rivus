@@ -38,7 +38,7 @@
 //     loaded and before go/ssa is built (they are still type-checked), Dart and Rust from the lock file before the extractor runs.
 //     A stream of IR and -no-deps have nothing to decide before: the bodies that were read are dropped after the read;
 //   - what it leaves out is read again with -rules-exclude builtin:name, -read-declared-bodies, or a row of the user's with
-//     reads_body: true.
+//     the same function under bodies.read_anyway.
 //
 // A declaration takes the bodies, not the calls: a function value handed to a replaced unit that no row calls (an argument, or a
 // field of the struct or an element of the slice that is handed over) is noted as func_value_into_dependency.

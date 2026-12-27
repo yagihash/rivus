@@ -1,4 +1,4 @@
-// `zoo-observe`: runs every case once and writes what the sinks got (ZOO_OUT, the shape of bench/zoo/spec.json
+// `zoo-observe`: runs every case once and writes what the sinks got (ZOO_OUT, the shape of testdata/zoo/spec.json
 // "observed"). ZOO_VARIANT=0|1 picks the danger, ZOO_REVERSE=1 runs the cases in the reverse order.
 fn main() {
     let reverse = std::env::var("ZOO_REVERSE").as_deref() == Ok("1");

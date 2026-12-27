@@ -1,4 +1,4 @@
-//! A skeleton of the shape of actix-web for the reachability cells (bench/zoo-rust-app): the items that the app calls, in the
+//! A skeleton of the shape of actix-web for the reachability cells (testdata/zoo-rust-app): the items that the app calls, in the
 //! modules where the real crate has them, with bodies that only keep what they are given. It is read as a dependency. The trait
 //! `HttpServiceFactory` is declared in `service` and re-exported in `dev`: the handlers implement it as `dev::HttpServiceFactory`,
 //! and the call in `ServiceConfig::service` names `service::HttpServiceFactory` (ADR-058).

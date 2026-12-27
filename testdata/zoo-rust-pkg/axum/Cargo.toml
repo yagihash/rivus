@@ -1,4 +1,4 @@
-# A package of the Rust zoo (docs/DESIGN-package-models.md, 6.8): the crate of the cells of the package axum. Nothing is fetched:
+# A package of the Rust zoo: the crate of the cells of the package axum. Nothing is fetched:
 # every dependency is a path (the skeleton of axum in skel/ has no code of the crate axum).
 [package]
 name = "zoo-pkg-axum"

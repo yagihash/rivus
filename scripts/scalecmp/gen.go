@@ -18,7 +18,7 @@ type tools struct {
 	benchDir   string
 }
 
-// dartRivusArgs: the Dart input of gen-scale is made a package by prepareDart (lib/, pubspec.yaml, .dart_tool/package_config.json, rules.yaml).
+// dartRivusArgs: the Dart input of gen-scale is made a package by prepareDart (lib/, pubspec.yaml, .dart_tool/package_config.json, rules.yaml and rules.rules.yaml).
 // No -numeric-taint: the work of the lane of strings is what is counted (the int lane runs with it and drops to a number in the sources; see doc.go).
 var dartRivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "dart", "-detail", "summary", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./..."}
 
@@ -273,7 +273,7 @@ func rustCrateName(dir string) (string, error) {
 	return strings.ReplaceAll(string(m[1]), "-", "_"), nil
 }
 
-// prepareRust makes the directory of gen-scale ready for rivus: rules.yaml (the crate is named by its Cargo.toml), and Cargo.lock, which gen-scale does not
+// prepareRust makes the directory of gen-scale ready for rivus: rules.yaml and rules.rules.yaml (the crate is named by its Cargo.toml), and Cargo.lock, which gen-scale does not
 // write and which the first cargo makes (made while rivus read the crate, it fails the run: see scripts/bench/rust-lockfiles.sh). `cargo generate-lockfile
 // --offline`: the crate has no dependency, so nothing is downloaded.
 func prepareRust(ctx context.Context, dir string) error {

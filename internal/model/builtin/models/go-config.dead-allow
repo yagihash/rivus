@@ -1,4 +1,4 @@
-# The rows of go-config.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-config.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*flag.FlagSet).Bool | debt | the standard library: no cell of the zoo calls it yet
 (*flag.FlagSet).Duration | debt | the standard library: no cell of the zoo calls it yet
 (*flag.FlagSet).Int | debt | the standard library: no cell of the zoo calls it yet

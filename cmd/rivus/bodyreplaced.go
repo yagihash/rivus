@@ -48,8 +48,8 @@ func (r replacedByDeclarations) count() int { return len(r.packages) + len(r.typ
 // dropReplacedBodies removes from the program the functions that the declarations of packages and types name, before the
 // graph is built: they have no body, as they have none under -no-deps, so a call of one is the model when there is a row
 // for it and unmodeled_library_call when there is none. A declaration takes the functions that the extractor marked as a
-// dependency's, and the code of the project only with own_code. A function with a reads_body row (or made in one) is
-// kept, and a function of the project that a row with replaces_bodies stands for is left to dropRowReplacedBodies. It
+// dependency's, and the code of the project only by an OwnCode declaration. A function with a ReadsBody row (or made in one) is
+// kept, and a function of the project that a row of bodies.replaced_by_rows stands for is left to dropRowReplacedBodies. It
 // returns what was left out per declaration (sorted), and warns of the declarations of the user that named nothing.
 func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) replacedByDeclarations {
 	var res replacedByDeclarations
@@ -126,7 +126,7 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 	return res
 }
 
-// noteLeftOutBodies records the functions that the declarations and the rows with replaces_bodies leave out
+// noteLeftOutBodies records the functions that the declarations and the rows of bodies.replaced_by_rows leave out
 // (dropReplacedBodies, dropRowReplacedBodies) and drops none: `rivus sites` lists the sites in their bodies, and a call
 // of one takes its rows as in analyze.
 func noteLeftOutBodies(src ir.Source, rules *model.Rules) {
@@ -174,8 +174,8 @@ func (c declarationCover) unit(unit string) []int {
 }
 
 // function is the declarations that take the function, the packages by their index in rules.Declared and then the types
-// after them, and whether the body is left out: a reads_body row keeps it, and a function of the project that a row with
-// replaces_bodies stands for is that row's to leave out.
+// after them, and whether the body is left out: a ReadsBody row keeps it, and a function of the project that a row of
+// bodies.replaced_by_rows stands for is that row's to leave out.
 func (c declarationCover) function(h ir.Head) (idx []int, leftOut bool) {
 	id := string(h.ID)
 	name := ruleName(h)
@@ -223,8 +223,8 @@ func rowStandsFor(rules *model.Rules, id, name string) bool {
 	return slices.ContainsFunc(names, rules.HasModel) && !slices.ContainsFunc(names, rules.ReadsAnyway)
 }
 
-// ownCodeDeclaredOut is the functions of the project that the declarations with own_code take out. It reads nothing when
-// no declaration has own_code.
+// ownCodeDeclaredOut is the functions of the project that the OwnCode declarations take out. It reads nothing when
+// no declaration is one.
 func ownCodeDeclaredOut(src ir.Source, rules *model.Rules) map[ir.FuncID]bool {
 	out := map[ir.FuncID]bool{}
 	if src == nil || !rules.HasDeclared() ||
@@ -243,7 +243,7 @@ func ownCodeDeclaredOut(src ir.Source, rules *model.Rules) map[ir.FuncID]bool {
 	return out
 }
 
-// keepsBody reports whether a reads_body row names the function, or one that the closure is made in.
+// keepsBody reports whether a ReadsBody row names the function, or one that the closure is made in.
 func keepsBody(rules *model.Rules, id, name string) bool {
 	if rules.HasReadsBodyRow(name) {
 		return true

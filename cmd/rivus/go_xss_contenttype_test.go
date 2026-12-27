@@ -14,7 +14,7 @@ import (
 	"github.com/yagihash/rivus/internal/sites"
 )
 
-// A write to a response whose Content-Type was set to a constant that a browser does not run as HTML (`unless_header_set` of
+// A write to a response whose Content-Type was set to a constant that a browser does not run as HTML (`not_when` of
 // go-net-http.yaml), on every path before it and with nothing in the way, is not an xss sink; the bytes of json.Marshal are
 // an xss sink with a context_dependent_sanitizer note (they escape < > & only); everything else is a sink as before (testdata/go/cases/xsscontenttype). A function whose name ends in Q has an
 // xss finding at its write, one that does not has none.

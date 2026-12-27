@@ -5,8 +5,8 @@ import 'lib.dart';
 
 // A closure that captures a value and is given to a function that calls it later: the widget
 // callback (`Button(onPressed: ...)`), the timers and the microtasks of dart:async. Where it is called
-// is not in the function that made it; the value is in the function that made it (C-7,
-// docs/DESIGN-capture.md). The flows that are found today are the ones that do not need that.
+// is not in the function that made it; the value is in the function that made it (C-7:
+// the engine does not see the call). The flows that are found today are the ones that do not need that.
 
 // a widget: the callback is kept in a field, and a library calls it on a tap
 class Button {

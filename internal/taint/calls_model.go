@@ -67,7 +67,7 @@ func (s *state) builtin(cc *callCtx, name string) {
 		// the length of what is measured depends on it. A number is followed only with -numeric-taint (the sink of a rule that asks for a size
 		// or a count): without it the number stops where a number does and nothing needs to flow
 		// The structure of the argument is kept on the number (copyLocs, not flatten): a number has no paths, so every read of it collects all
-		// below its root and the shape changes nothing that is found (pinned by TestLenAndCapKeepShapeButFindSameAsFlat)
+		// below its root and the shape changes nothing that is found
 		if s.eng.opts.NumericTaint && len(args) > 0 && len(cc.roots) > 0 {
 			s.copyLocs(s.locs(args[0]), []Loc{{cc.roots[0], ""}}, name, cc.in)
 		}
@@ -265,7 +265,7 @@ func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem) {
 }
 
 // suppressedByCut records what a model, whatever its origin (built-in ones included), does not let through to a
-// result of a call: with `pure`, or with flows that leave an operand out of a result, what the call would have
+// result of a call: with `moves: none`, or with moves that leave an operand out of a result, what the call would have
 // returned from that operand (the guess of a call that is not modelled) is gone. The finding that this removes
 // cannot say so; the record can. A result that is a number or a bool is the business of the numeric stop, not of
 // this record, and only the data of a source is recorded (not that of a parameter).

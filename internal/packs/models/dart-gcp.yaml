@@ -4,18 +4,18 @@
 # These are built in because the maintainer uses them: it is the maintainer's choice, as for the Go clients
 # (go-gcp.yaml, ADR-077). It is not a criterion for any other library. Only sinks are here (the body of a dependency is
 # read as before), and no source: what a subscription delivers, and what a bucket or a table returns, is data that the
-# user chooses to trust or not (docs/GCP-MODELS.md, section 0), as for Go.
+# user chooses to trust or not, as for Go.
 #
 # * A name that the user decides (a bucket, an object, a topic, a subscription, the kind of a key) can point to another
 #   resource of the project, or of another project. No older category fits, so they are `resource_name`.
 # * The text of a BigQuery or a GQL query is `sql_injection`; the push endpoint of a subscription is `ssrf`.
-# * Only the positional arguments are named (docs/MODELING.md, section 4): `Query(kind: ...)` and
+# * Only the positional arguments are named: `Query(kind: ...)` and
 #   `QueryRequest(query: ...)` are not a position. `parts` names the field of a request that is handed to a resource.
 # * One symbol has one category: the subscription calls that carry a push endpoint (`modifyPushConfig`, `create`, `patch`) have the
 #   endpoint (`ssrf`) and not the name of the subscription.
 # * The rows are on the interface of a package (a call through it reaches the implementation: ADR-068) and not on the
 #   implementation too, so that one flow is one finding.
-# docs/GCP-MODELS.md (the tables of Dart) says which API has a row, and which has not and why.
+# The comments below say which API has a row, and which has not and why.
 
 model: rivus/dart/gcp
 language: dart
@@ -108,7 +108,7 @@ entries:
       used_as:
         - at: arg0
           label: url.request_target
-    # package:gcloud, Datastore (datastore.dart): the kind of a key. (The id of a key, and the values of a filter, are data; see docs/GCP-MODELS.md.)
+    # package:gcloud, Datastore (datastore.dart): the kind of a key. (The id of a key, and the values of a filter, are data)
     - function: package:gcloud/datastore.dart#KeyElement.new
       used_as:
         - at: arg0
@@ -399,7 +399,7 @@ entries:
 record_only:
     deferred:
         # BigQuery names (the project, the dataset, the table) that `make model` lists as candidates of `resource_name` and that are not decided yet:
-        # they are rows if the way to adopt a type at a time is decided. See docs/issues/model-dart-bigquery-names.md.
+        # they are rows if the way to adopt a type at a time is decided.
         - symbol: package:googleapis/bigquery/v2.dart#CloneDefinition.new
           kind: sink
           position: ""

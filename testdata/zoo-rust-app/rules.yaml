@@ -1,4 +1,4 @@
-# Rules of the app of the Rust zoo: the functions of the crate zoo-mark, as in the cells (bench/zoo-rust/rules.yaml). The built-in
+# Rules of the app of the Rust zoo: the functions of the crate zoo-mark, as in the cells (testdata/zoo-rust/rules.yaml). The built-in
 # rules are in force as always.
 model: migrated/testdata/zoo-rust-app/rules
 language: rust

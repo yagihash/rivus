@@ -1013,7 +1013,7 @@ entries:
       moves:
         - from: arg0
           to: recv
-    # What a sanitizer neutralises is the categories of `neutralises`; to every other sink the value still goes, with the label that `adds`
+    # A check of `adds_check` hides the value only from the rules that list it in `not_reported_when_checked`; to every other sink the value still goes,
     # gives (ADR-115). Percent encoding keeps `'`, `..` and `$()`, and whether it is enough for a URL depends on where the value lands
     # (the host position, the path, the query): that is not written, so neutralises is empty and the value goes on to every sink as
     # `url_encoded`. (Uri.encodeFull keeps `: / ? # @` as well: it is a plain flow, in propagators.)

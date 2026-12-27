@@ -1,4 +1,4 @@
-# The rows of dart-dio.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of dart-dio.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 package:dio/src/dio_mixin.dart#DioMixin.delete | dependency | not the standard library: the zoo has a skeleton of Dio with the methods get, post, getUri and download only; the other methods of the class (and DioMixin, DioForNative) have the same shape
 package:dio/src/dio_mixin.dart#DioMixin.deleteUri | dependency | not the standard library: the zoo has a skeleton of Dio with the methods get, post, getUri and download only; the other methods of the class (and DioMixin, DioForNative) have the same shape
 package:dio/src/dio_mixin.dart#DioMixin.download | dependency | not the standard library: the zoo has a skeleton of Dio with the methods get, post, getUri and download only; the other methods of the class (and DioMixin, DioForNative) have the same shape

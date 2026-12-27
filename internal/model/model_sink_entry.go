@@ -4,7 +4,7 @@ import "strings"
 
 // ArgEntryCond is a condition on a map that a call is given, read from the constants that write it: the sink does
 // not apply when the map has an entry whose key is Key and whose value is one of Values. It is for a rule of the
-// kind "a response whose Content-Type is JSON is not a place where HTML is injected": `unless_arg_entry` on a sink.
+// kind "a response whose Content-Type is JSON is not a place where HTML is injected": UnlessArgEntry on a sink.
 //
 // The argument is Named (a named parameter, Dart) or Arg (a position, the receiver not counted). The map is read
 // only where it is written as constants: a literal in the call's own argument, or a top-level variable that is never

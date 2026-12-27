@@ -274,7 +274,7 @@ entries:
       rationale: e (arg0) without the parentheses
     # --- hash-crc32 ---
     # go1.27.5 src/hash/crc32/crc32.go: func Checksum(data []byte, tab *Table) uint32 { return Update(0, tab, data) }.
-    # A number computed from data; numeric_flows keeps it, as the digest of sha256.Sum256 flows.
+    # A number computed from data; numeric_moves keeps it, as the digest of sha256.Sum256 flows.
     - function: hash/crc32.Checksum
       moves: none
       numeric_moves:
@@ -454,7 +454,7 @@ entries:
         - from: recv
           to: result0
       rationale: the FileInfo of f; Name() is the name of f
-    # go1.27.5 src/os/dir.go File.ReadDir: the entries read from the directory f. As os.ReadDir (a path_traversal sink, no flows row).
+    # go1.27.5 src/os/dir.go File.ReadDir: the entries read from the directory f. As os.ReadDir (a path_traversal sink, no moves row).
     - function: (*os.File).ReadDir
       moves:
         - from: recv

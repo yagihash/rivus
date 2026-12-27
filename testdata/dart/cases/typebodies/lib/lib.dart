@@ -1,5 +1,5 @@
-/// A type that rules.yaml (body_replaced_types, own_code) takes the code of: its constructors, methods and closures are
-/// not analysed, but for the method that has a reads_body row.
+/// A type that rules.yaml (a type in bodies.replaced_by_rows) takes the code of: its constructors, methods and closures are
+/// not analysed, but for the method that has a bodies.read_anyway entry.
 library;
 
 String source() => 'x';

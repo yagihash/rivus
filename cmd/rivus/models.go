@@ -129,7 +129,7 @@ func (c *coverageCmd) stubForms(rep *report.Report) (report.StubForms, error) {
 	return l.stubForms(c.o.userFiles, inUse)
 }
 
-// versionsCmd is "rivus models versions": the verified_versions records of the models.
+// versionsCmd is "rivus models versions": the `checked` records of the models.
 type versionsCmd struct{ c common }
 
 func versionsFlags(fs *flag.FlagSet) *versionsCmd {
