@@ -140,6 +140,11 @@ func (y Layering) UserRuleSet(name string) (*model.RuleSet, error) {
 	return y.l.RuleSet(modelfile.FileID{Name: name})
 }
 
+// RulesByExtends are what the `extend`s of the user's file of that name add (modelfile.Layered.RulesByExtends).
+func (y Layering) RulesByExtends(name string) *model.RuleSet {
+	return y.l.RulesByExtends(modelfile.FileID{Name: name})
+}
+
 // Removals are what the user's file of that name takes out of what rivus ships.
 func (y Layering) Removals(name string) model.Removals {
 	return y.l.Removals(modelfile.FileID{Name: name})

@@ -38,6 +38,8 @@ type Layered struct {
 	options   Options
 	clashes   checker // between the items that the flags leave
 	leftOut   leftOut
+	// unmet are the `extend`s of rows whose library the program does not use, as rows of their own (RulesByExtends).
+	unmet []*Row
 	// outRows are the functions and types that rows of files that are out are about.
 	outRows map[string]bool
 	named   map[string][]namedUse // namedUses of the rules in use, made once: lowering asks for them for every row
@@ -449,6 +451,13 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 func (l *Layered) layerRow(t ChangeTarget, kind RowKind, g *group[Entry]) {
 	base := g.base()
 	if len(base) == 0 && !g.alone() {
+		if len(g.cancels) == 0 && g.outBundled == NotLoadedTarget && len(g.extends) > 0 {
+			row := &Row{ChangeTarget: t, Kind: kind}
+			for _, x := range g.extends {
+				row.Parts = append(row.Parts, rowPart(x))
+			}
+			l.unmet = append(l.unmet, row)
+		}
 		return
 	}
 	row := &Row{ChangeTarget: t, Kind: kind, Alone: g.alone()}
