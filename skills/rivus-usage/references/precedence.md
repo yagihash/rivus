@@ -32,7 +32,7 @@ the `extend` applies.
 | P09 | `extend` a rule | union | extend-rule |
 | P10 | `extend` a function row | union | extend-row |
 | P11 | `extend` something no file has | error E-no-extend-target | extend-missing |
-| P12 | `extend` a row of a bundled library the program does not use | not applied; a source or use that it adds is in `summary.unmatched_rules` and on stderr | cli-extend-unloaded |
+| P12 | `extend` a row of a bundled library the program does not use | not applied, and said on stderr; in `summary.unmatched_rules` where it adds a source, or a use whose label a loaded rule takes | cli-extend-unloaded |
 | P13 | `extend` a row that a flag left out | what you added, alone | extend-excluded |
 | P14 | Several `extend`s of one target | union of all | extend-many |
 | P15 | `extend` adds what is already there | no change | extend-redundant |
@@ -103,7 +103,8 @@ A row with `match: implementations` is about a method of an interface, and stand
 The row of one of those methods itself is more specific, whether it is bundled or yours, and that holds one kind of fact
 at a time:
 
-- how values pass: `moves`, `moves: none`, `calls` and the checks on moves;
+- how values pass: `moves`, `moves: none`, `calls`, the checks on moves, `numeric_moves`, `reorders`, `shared_fields` and a
+  `value_from` of `store.read`;
 - where values are used: `used_as` (a rule that names the method by its function is not its row: that use adds up);
 - what a call gives: `value_from` without `as`, or `value_from: none`;
 - what is received: `value_from` with `as: parameter`, for each parameter, as above.
