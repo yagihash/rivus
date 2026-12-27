@@ -52,10 +52,38 @@ func TestPlacedShapeRunsWithItsModuleCache(t *testing.T) {
 	}
 }
 
+// A placed Dart shape is made ready and read like wrapdep: in app/ with its pub cache and without -no-deps.
+func TestPlacedDartShapeRunsWithItsPubCache(t *testing.T) {
+	const own = `{"kind":"unmodeled_library_call","symbol":"package:scalebench/app.dart#SAppDriver.new"},{"kind":"unmodeled_library_call","symbol":"dart:core#StringBuffer.new"}`
+	const read = `{"stats":{"passes":2},"summary":{"findings":0,"dependency_sites":{"dependency_functions":7}},"uncertainties":[` + own
+	for name, c := range map[string]struct{ out, want string }{
+		"read":               {read + `]}`, ""},
+		"no dependency":      {`{"stats":{"passes":2},"summary":{"findings":0},"uncertainties":[]}`, "dependency_functions is 0"},
+		"a guessed function": {read + `,{"kind":"unmodeled_library_call","symbol":"package:funnellib/funnellib.dart#run"}]}`, "was not read"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := &Shape{Name: "f", Gen: genBench, Lang: "dart", GenShapes: "funnel", Param: "n", Base: 3, Steps: 2, Record: []string{"passes"},
+				Fixed: map[string]flagValue{placeFlag: placeDep}}
+			log, err := measureWithStubs(t, s, c.out)
+			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+				t.Fatalf("error %v, want %q", err, c.want)
+			}
+			lines := strings.Split(strings.TrimSpace(log), "\n")
+			if len(lines) != 2 || !strings.Contains(lines[0], "args=--suppress-analytics pub get --offline --enforce-lockfile") || !strings.Contains(lines[1], "args=analyze") {
+				t.Fatalf("want pub get and one run of rivus (no index or graph):\n%s", log)
+			}
+			for _, l := range lines {
+				if !strings.Contains(l, "/app cache=/") || !strings.Contains(l, "/pub-cache args=") || strings.Contains(l, "-no-deps") {
+					t.Errorf("ran %s", l)
+				}
+			}
+		})
+	}
+}
+
 // -place dep is refused where nothing reads the dependency: it would be measured with -no-deps.
-func TestPlaceDepIsForGoOfRivusBenchOnly(t *testing.T) {
+func TestPlaceDepIsForGoAndDartOfRivusBenchOnly(t *testing.T) {
 	for _, shape := range []string{
-		`{"name":"a","gen_shapes":"funnel","lang":"dart","base":3,"fixed":{"place":"dep"}}`,
 		`{"name":"a","gen_shapes":"funnel","lang":"rust","base":3,"fixed":{"place":"dep"}}`,
 		`{"name":"a","gen_shapes":"funnel","gen":"goscalegen","base":3,"fixed":{"place":"dep"}}`,
 	} {

@@ -32,9 +32,9 @@ func TestMaxLeavesOutTheLargerSizes(t *testing.T) {
 	}
 }
 
-// fakeWrapdep measures the wrapdep shape with stubs in place of the generator, dart and rivus. rivus writes out, and the log has where
+// measureWithStubs measures the shape at size 3 with stubs in place of the generator, dart and rivus. rivus writes out, and the log has where
 // each of dart and rivus ran, with what PUB_CACHE and which arguments.
-func fakeWrapdep(t *testing.T, lang, out string, findings int) (string, error) {
+func measureWithStubs(t *testing.T, s *Shape, out string) (string, error) {
 	t.Helper()
 	bin := t.TempDir()
 	log := filepath.Join(bin, "log")
@@ -53,13 +53,17 @@ mkdir -p "$2/app" && echo 'module scalebench' >"$2/go.mod" && echo x >"$2/app/be
 		}
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	s := &Shape{Name: "w", Gen: genBench, Lang: lang, GenShapes: "wrapdep", Param: "n", Base: 3, Steps: 2, Record: []string{"passes"}, Findings: &findings}
 	_, err := measure(context.Background(), &tools{harness: filepath.Join(bin, "harness"), benchDir: bin}, filepath.Join(bin, "rivus"), t.TempDir(), s, 3)
 	b, _ := os.ReadFile(log)
 	return string(b), err
 }
 
-const wrapdepOK = `{"stats":{"passes":2},"summary":{"findings":1},"uncertainties":[{"kind":"unmodeled_library_call","symbol":"dart:io#exit"},{"kind":"func_value_into_dependency","symbol":"package:wraplib/src/l0000.dart#wrap3"}]}`
+func fakeWrapdep(t *testing.T, lang, out string, findings int) (string, error) {
+	t.Helper()
+	return measureWithStubs(t, &Shape{Name: "w", Gen: genBench, Lang: lang, GenShapes: "wrapdep", Param: "n", Base: 3, Steps: 2, Record: []string{"passes"}, Findings: &findings}, out)
+}
+
+const wrapdepOK = `{"stats":{"passes":2},"summary":{"findings":1,"dependency_sites":{"dependency_functions":3}},"uncertainties":[{"kind":"unmodeled_library_call","symbol":"dart:io#exit"},{"kind":"func_value_into_dependency","symbol":"package:wraplib/src/l0000.dart#wrap3"}]}`
 
 func TestWrapdepDartRunsInAppWithItsPubCache(t *testing.T) {
 	log, err := fakeWrapdep(t, "dart", wrapdepOK, 1)

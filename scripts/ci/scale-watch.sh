@@ -42,7 +42,8 @@ mkdir -p "$out"
 work=$(mktemp -d "$TMP_DIR/scale-watch.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 start=$SECONDS
-# The heavy shapes at their two smallest sizes: the counts of work are compared with the baseline, not their ratios (scripts/scalecmp/doc.go). Sets heavy_status.
+# The heavy shapes at their two smallest sizes: the counts of work are compared with the baseline, and a shape with a gate is judged by the ratio of the two
+# sizes too (scripts/scalecmp/doc.go). Sets heavy_status.
 measure_heavy() {
   heavy_status=0
   go run ./scripts/scalecmp -rivus "$work/rivus" -config "$SCALE_HEAVY_CONFIG" -steps 2 -jobs "${SCALE_HEAVY_JOBS:-1}" -baseline "${SCALE_HEAVY_BASELINE:?the baseline of SCALE_HEAVY_CONFIG}" -json "$out/scale-heavy.json" >"$out/scale-heavy.md" || heavy_status=$?
@@ -61,7 +62,7 @@ fi
 if [ "${SCALE_HEAVY_ONLY:-}" = 1 ]; then
   measure_heavy
   log "scale-watch: $((SECONDS - start)) seconds (build and the heavy shapes)"
-  [ "$heavy_status" -eq 0 ] || die "a count of work of a heavy shape is above its baseline (see above)"
+  [ "$heavy_status" -eq 0 ] || die "a heavy shape failed: a count of work above its baseline, or a ratio above its limit (see above)"
   exit 0
 fi
 status=0

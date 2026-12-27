@@ -174,7 +174,7 @@ func measure(ctx context.Context, t *tools, rivus, work string, s *Shape, n int)
 		return Run{}, fmt.Errorf("%s %s=%d: %w", s.Name, s.Param, n, err)
 	}
 	r.N, r.WallMS = n, wall.Milliseconds()
-	if (s.Lang == "dart" || s.Lang == "rust") && !s.noGraph && !s.wrapdep() {
+	if (s.Lang == "dart" || s.Lang == "rust") && !s.noGraph && s.dependency() != depPubCache {
 		if err := graphTimes(ctx, rivus, dir, s.Lang, &r); err != nil {
 			return Run{}, err
 		}
