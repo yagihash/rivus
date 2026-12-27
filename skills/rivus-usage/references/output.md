@@ -34,7 +34,7 @@ The main fields:
 - `reference_notes`: reference information (see "Reference notes" below). It does not affect `confidence`.
 - `dispatch_widened`, `dispatch_candidates`: for calls through an interface or a function value, how many calls went on as if they reach all of several candidates, and the largest number of candidates. A finding with 0 here is a good one to start reading with.
 - `shared_state`: the ground of a flow through a package variable (the number of functions that write to the variable).
-- `models`: the models that decided something on the path (source, sink, sanitizer, propagator) and their `origin` (`builtin` for a row that rivus carries, else `human` and so on).
+- `models`: the models that decided something on the path (source, sink, sanitizer, propagator) and their `origin` (`builtin` for a row that rivus carries, else `human`).
 - `fingerprint`, `id`: to follow the same finding when the code moves (`rivus resolve`, `references/graph.md`).
 
 ## Summaries that did not keep their shape (only with `-pass-stats`)
