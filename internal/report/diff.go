@@ -3,7 +3,6 @@ package report
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -20,8 +19,10 @@ const DiffSchemaVersion = "rivus.diff/1"
 // A finding here is one source reaching one sink in one category: the representative of a finding and each of its
 // other_sources count, so that a change of which source represents them is not a finding that went and one that came. A
 // finding is the same in both when the category, the place of the source and the place of the sink are (taint.FlowID);
-// site IDs, fingerprints of the path and notes are not part of that. What is compared and names a file by its URI (Dart)
-// is compared without the directory of the project (ir.ProjectRoot), so that where the project is makes no difference.
+// site IDs, fingerprints of the path and notes are not part of that. What names a file by its URI (Dart) and is not
+// written the same in both is compared again without the directory of the project (ir.ProjectRoot), so that results of
+// the project in two places can be compared. The directory is found in each result by itself, from the sites of its
+// findings, so it may be found in one only: what is written the same is the same without it.
 type Diff struct {
 	SchemaVersion string `json:"schema_version"`
 	// Warnings are why a difference may come from something other than the models: a result that is incomplete first.
@@ -98,15 +99,17 @@ type diffGroup struct {
 	sink taint.SiteRef
 	// sources are the findings by the number of their flow (several when rows differ at one place).
 	sources map[string][]diffEntry
-	// unlisted counts the sources that are not named, by symbol (the other sources of a finding share its symbol),
-	// without the directory of the project.
+	// unlisted counts the sources that are not named, by symbol (the other sources of a finding share its symbol).
 	unlisted map[string]int
+	// root is the directory of the project of the result (projectRoot).
+	root ir.ProjectRoot
 }
 
 type diffEntry struct {
 	source taint.SiteRef
-	// brief is what a representative and an other source both say; full only a representative does.
-	brief, full map[string][]string
+	// brief is what a representative and an other source both say; full only a representative does. full is without the
+	// directory of the project, written is the same as the result has it.
+	brief, full, written map[string][]string
 }
 
 // projectRoot is ir.ProjectRootOf for a result: the sites and the steps of its findings name the functions.
@@ -139,7 +142,7 @@ func diffGroups(r *Report) map[diffKey]*diffGroup {
 		k := diffKey{f.Category, taint.PlaceID(f.Sink)}
 		g := out[k]
 		if g == nil {
-			g = &diffGroup{sink: f.Sink, sources: map[string][]diffEntry{}, unlisted: map[string]int{}}
+			g = &diffGroup{sink: f.Sink, root: root, sources: map[string][]diffEntry{}, unlisted: map[string]int{}}
 			out[k] = g
 		}
 		add := func(s taint.SiteRef, e diffEntry) {
@@ -148,14 +151,15 @@ func diffGroups(r *Report) map[diffKey]*diffGroup {
 			g.sources[id] = append(g.sources[id], e)
 		}
 		add(f.Source, diffEntry{
-			brief: brief(f.PathSteps, len(f.Uncertainties), f.DispatchWidened, f.DispatchCandidates, f.Reachability),
-			full:  full(f, root),
+			brief:   brief(f.PathSteps, len(f.Uncertainties), f.DispatchWidened, f.DispatchCandidates, f.Reachability),
+			full:    full(f, root),
+			written: full(f, ""),
 		})
 		for _, o := range f.OtherSources {
 			add(o.SiteRef, diffEntry{brief: brief(o.PathSteps, o.Uncertainties, o.DispatchWidened, o.DispatchCandidates, o.Reachability)})
 		}
 		if n := f.OtherSourcesCount - len(f.OtherSources); n > 0 {
-			g.unlisted[root.Relative(f.Source.Symbol)] += n
+			g.unlisted[f.Source.Symbol] += n
 		}
 	}
 	return out
@@ -242,7 +246,8 @@ func differs(old, cur []diffEntry) []string {
 		return []string{"count"}
 	}
 	found := map[string]bool{}
-	compare := func(of func(diffEntry) map[string][]string) {
+	// An aspect differs when it does both as of gives it and as the result writes it (written).
+	compare := func(of, written func(diffEntry) map[string][]string) {
 		all := append(slices.Clone(old), cur...)
 		names := map[string]bool{}
 		for _, e := range all {
@@ -254,7 +259,7 @@ func differs(old, cur []diffEntry) []string {
 			if slices.ContainsFunc(all, func(e diffEntry) bool { _, ok := of(e)[name]; return !ok }) {
 				continue
 			}
-			side := func(es []diffEntry) []string {
+			side := func(es []diffEntry, of func(diffEntry) map[string][]string) []string {
 				var out []string
 				for _, e := range es {
 					out = append(out, strings.Join(of(e)[name], "\x00"))
@@ -262,7 +267,7 @@ func differs(old, cur []diffEntry) []string {
 				sort.Strings(out)
 				return out
 			}
-			if !slices.Equal(side(old), side(cur)) {
+			if !slices.Equal(side(old, of), side(cur, of)) && !slices.Equal(side(old, written), side(cur, written)) {
 				if name == "steps" {
 					name = "path"
 				}
@@ -270,8 +275,9 @@ func differs(old, cur []diffEntry) []string {
 			}
 		}
 	}
-	compare(func(e diffEntry) map[string][]string { return e.brief })
-	compare(func(e diffEntry) map[string][]string { return e.full })
+	brief := func(e diffEntry) map[string][]string { return e.brief }
+	compare(brief, brief)
+	compare(func(e diffEntry) map[string][]string { return e.full }, func(e diffEntry) map[string][]string { return e.written })
 	var out []string
 	for name := range found {
 		out = append(out, name)
@@ -295,7 +301,6 @@ func Compare(old, cur *Report) *Diff {
 		DurationMilli: number(a.DurationMilli, b.DurationMilli),
 	}
 	before, after := diffGroups(old), diffGroups(cur)
-	oldRoot, curRoot := projectRoot(old), projectRoot(cur)
 	keys := map[diffKey]bool{}
 	for k := range before {
 		keys[k] = true
@@ -320,18 +325,19 @@ func Compare(old, cur *Report) *Diff {
 			s.Sink = place(o.sink)
 		}
 		// only is a source that one result names and the other does not.
-		only := func(es []diffEntry, root ir.ProjectRoot, other *diffGroup) *DiffSource {
-			return &DiffSource{DiffPlace: place(es[0].source), MayBeUnlisted: other.unlisted[root.Relative(es[0].source.Symbol)] > 0}
+		only := func(es []diffEntry, own, other *diffGroup) *DiffSource {
+			symbol := es[0].source.Symbol
+			return &DiffSource{DiffPlace: place(es[0].source), MayBeUnlisted: other.mayNotName(symbol, own.root.Relative(symbol))}
 		}
 		for id, es := range o.sources {
 			if _, ok := n.sources[id]; !ok {
-				s.Removed = append(s.Removed, only(es, oldRoot, n))
+				s.Removed = append(s.Removed, only(es, o, n))
 			}
 		}
 		for id, es := range n.sources {
 			was, ok := o.sources[id]
 			if !ok {
-				s.Added = append(s.Added, only(es, curRoot, o))
+				s.Added = append(s.Added, only(es, n, o))
 				continue
 			}
 			src := &DiffSource{DiffPlace: place(es[0].source), Differs: differs(was, es)}
@@ -392,17 +398,50 @@ type DiffUnlistedSymbol struct {
 	New    int    `json:"new"`
 }
 
-func unlistedDiffers(old, cur *diffGroup) (out []DiffUnlistedSymbol) {
-	all := maps.Clone(old.unlisted)
-	if all == nil {
-		all = map[string]int{}
+// mayNotName says that the result counts sources of the symbol at the sink that it does not name. relative is the symbol
+// without the directory of the project of the result that names it.
+func (g *diffGroup) mayNotName(symbol, relative string) bool {
+	if g.unlisted[symbol] > 0 {
+		return true
 	}
-	maps.Copy(all, cur.unlisted)
-	for _, symbol := range slices.Sorted(maps.Keys(all)) {
-		if o, n := old.unlisted[symbol], cur.unlisted[symbol]; o != n {
+	for s := range g.unlisted {
+		if g.root.Relative(s) == relative {
+			return true
+		}
+	}
+	return false
+}
+
+// unlistedDiffers pairs the unnamed counts of old and cur by the symbol as it is written, and what is left by the symbol
+// without the directory of the project.
+func unlistedDiffers(old, cur *diffGroup) (out []DiffUnlistedSymbol) {
+	left := map[string]*DiffUnlistedSymbol{}
+	rest := func(g, other *diffGroup, add func(*DiffUnlistedSymbol, int)) {
+		for symbol, n := range g.unlisted {
+			if _, ok := other.unlisted[symbol]; ok {
+				continue
+			}
+			name := g.root.Relative(symbol)
+			if left[name] == nil {
+				left[name] = &DiffUnlistedSymbol{}
+			}
+			left[name].Symbol = symbol
+			add(left[name], n)
+		}
+	}
+	rest(old, cur, func(s *DiffUnlistedSymbol, n int) { s.Old += n })
+	rest(cur, old, func(s *DiffUnlistedSymbol, n int) { s.New += n })
+	for symbol, o := range old.unlisted {
+		if n, ok := cur.unlisted[symbol]; ok && o != n {
 			out = append(out, DiffUnlistedSymbol{Symbol: symbol, Old: o, New: n})
 		}
 	}
+	for _, s := range left {
+		if s.Old != s.New {
+			out = append(out, *s)
+		}
+	}
+	slices.SortFunc(out, func(a, b DiffUnlistedSymbol) int { return strings.Compare(a.Symbol, b.Symbol) })
 	return out
 }
 
