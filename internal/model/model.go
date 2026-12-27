@@ -68,7 +68,8 @@ type RuleSet struct {
 	// first (`arg0`): the models of Rust name the arguments with `self` first. A call through a trait (a
 	// dynamic call), whose receiver is not one of its arguments for the engine, is then given the positions
 	// the rule means: `from: args` is the receiver and the arguments. The same holds for the positions of
-	// sinks, of checks and of the arguments that a source fills (sites.Arg0).
+	// sinks, of checks and of the arguments that a source fills (sites.Arg0). A row on a function of Rust counts so
+	// in a set without it too, as the sinks of a rule file do (RuleSet.selfFirst).
 	SelfFirst bool
 	// Pack, when set, says that this file is the model of one library, loaded when the program uses it (pack.go).
 	Pack *Pack
