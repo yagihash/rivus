@@ -66,3 +66,89 @@ func New(opts ...Opt) *Cfg {
 	}
 	return c
 }
+
+// Given by the project to a function of its own, which passes it here.
+
+func ForwardSrc(fn func() string) string   { return fn() }
+func ForwardConst(fn func() string) string { return fn() }
+
+// Called in a closure of the library: on another goroutine, deferred, or where it is made.
+
+func GoSrc(fn func() string) string {
+	ch := make(chan string)
+	go func() { ch <- fn() }()
+	return <-ch
+}
+
+func DeferSrc(fn func() string) (s string) {
+	defer func() { s = fn() }()
+	return
+}
+
+func InnerSrc(fn func() string) (s string) {
+	func() { s = fn() }()
+	return
+}
+
+func InnerConst(fn func() string) (s string) {
+	func() { s = fn() }()
+	return
+}
+
+// Held by a closure of the library that does not call it.
+func InnerIdle(fn func() string) (ok bool) {
+	func() { ok = fn != nil }()
+	return
+}
+
+// An option that keeps a function, which the constructor calls.
+
+type Hooked struct {
+	hook, idle func() string
+}
+type HookOpt func(*Hooked)
+
+func WithHook(f func() string) HookOpt      { return func(h *Hooked) { h.hook = f } }
+func WithHookConst(f func() string) HookOpt { return func(h *Hooked) { h.hook = f } }
+
+// WithIdle keeps a function that nothing calls.
+func WithIdle(f func() string) HookOpt { return func(h *Hooked) { h.idle = f } }
+
+func NewHooked(opts ...HookOpt) string {
+	h := &Hooked{}
+	for _, o := range opts {
+		o(h)
+	}
+	return h.hook()
+}
+
+// Kept in a variable of the package, and called by another function.
+
+var registry []func() string
+
+func Register(f func() string) { registry = append(registry, f) }
+
+func Fire() (s string) {
+	for _, f := range registry {
+		s += f()
+	}
+	return s
+}
+
+var byName = map[string]func() string{}
+
+func Name(n string, f func() string) { byName[n] = f }
+
+func Call(n string) string { return byName[n]() }
+
+// A struct that holds functions, kept in a field whose value is called from.
+
+type Data struct{ Run func() string }
+
+type box struct{ data *Data }
+
+var shared = &box{}
+
+func Put(d *Data) { shared.data = d }
+
+func FirePut() string { return shared.data.Run() }
