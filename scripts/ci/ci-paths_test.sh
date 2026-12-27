@@ -2,6 +2,7 @@
 # Checks that the paths filters of the job `changes` in .github/workflows/ci.yml cover the files they are meant for: every file of internal/sandbox is in
 # isolation_common, isolation_darwin or isolation_linux (a *darwin* file in the darwin one, a *linux* file in the linux one), every file of .github/workflows
 # and .github/actions is in `workflows`, a change of the Go code, the dependencies or the models of rivus is in `self` (a test file, testdata and documents are not), and every plain path of `release` exists (a renamed file would otherwise drop out silently).
+# It also checks what a change selects (the filters and the benches of bench-langs.sh): a change of skills/ runs the tests and nothing that sets up an extractor or measures.
 # A file matches a filter when a positive pattern matches it and no `!` pattern does; `*` and `**` match any characters, `/` too. Usage: scripts/ci/ci-paths_test.sh
 source "$(dirname "$0")/lib.sh"
 wf=.github/workflows/ci.yml
@@ -62,4 +63,27 @@ while IFS= read -r pat; do
   case "$pat" in '!'* | *'*'*) ;; *) [ -e "$pat" ] || bad+=" $pat(release: no such file)" ;; esac
 done < <(filter_patterns release)
 [ -z "$bad" ] || die "a path filter of $wf does not cover its inputs:$bad"
+
+# selected <changed path...>: the filters that are true (a filter is true when one of the paths matches it) and the languages of the benches
+selected() {
+  local n f out=
+  for n in code dart rust self release workflows isolation_common isolation_darwin isolation_linux; do
+    [ -n "$(filter_patterns "$n")" ] || die "no patterns read for the filter $n of $wf"
+    for f in "$@"; do
+      if in_filter "$n" "$f"; then out+="$n "; break; fi
+    done
+  done
+  printf '%sbench=%s\n' "$out" "$(printf '%s\n' "$@" | scripts/ci/bench-langs.sh | sed -n 's/^bench_langs=//p')"
+}
+# selects <expected> <changed path...>
+selects() {
+  local want=$1 got
+  shift
+  got=$(selected "$@")
+  [ "$got" = "$want" ] || die "a change of $* selects '$got', want '$want'"
+}
+selects 'code bench=[]' skills/rivus-usage/SKILL.md
+selects 'code dart rust self bench=["go","dart","rust"]' skills/rivus-usage/SKILL.md internal/taint/engine.go
+selects 'bench=[]' README.md
+selects 'code dart rust self bench=["go","dart","rust"]' internal/taint/engine.go
 echo "ci-paths_test: ok" >&2
