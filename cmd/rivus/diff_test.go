@@ -52,7 +52,7 @@ func TestDiffAfterAModelCutsAFlow(t *testing.T) {
 	w := newWorkspace(t)
 	w.write("lib/lib.go", diffLib)
 	w.write("main/main.go", diffMain)
-	w.write("pure.yaml", "ruleset: tmp/pure@1\nreplaces_bodies: true\npropagators:\n  - symbol: example.com/tmp/lib.Clean\n    pure: true\n")
+	w.write("pure.yaml", "model: test/pure\nlanguage: go\nbodies:\n  replaced_by_rows: [{function: example.com/tmp/lib.Clean}]\nentries:\n  - function: example.com/tmp/lib.Clean\n    moves: none\n")
 	for _, detail := range []string{"snippet", "summary"} {
 		before := w.analyzeTo("before-"+detail+".json", false, "-rules", "rules.yaml", "-detail", detail, "./main")
 		after := w.analyzeTo("after-"+detail+".json", false, "-rules", "rules.yaml", "-rules", "pure.yaml", "-detail", detail, "./main")

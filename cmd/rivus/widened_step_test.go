@@ -44,7 +44,7 @@ func widenedModule(t *testing.T, n int, order []string, split bool) string {
 		}
 	}
 	write("go.mod", "module w\n\ngo 1.22\n")
-	write("rules.yaml", "ruleset: w@1\nsources:\n  - symbol: w.Src\n    labels: [user_input]\nsinks:\n  - symbol: os.Open\n    args: [0]\n    category: path_traversal\n")
+	write("rules.yaml", "model: test/widened\nlanguage: go\nentries:\n  - function: w.Src\n    value_from: [{label: http.request, at: result}]\n")
 	if split {
 		for i, name := range order {
 			write(fmt.Sprintf("f%02d_%s.go", i, name), "package main\n\nimport \"os\"\n\nvar _ = os.Open\n\n"+decl[name])
@@ -189,7 +189,7 @@ func TestWidenedOutputConfidence(t *testing.T) {
 		for name, body := range map[string]string{
 			"main.go":    src,
 			"go.mod":     "module w\n\ngo 1.22\n",
-			"rules.yaml": "ruleset: w@1\nsources:\n  - symbol: w.Src\n    labels: [user_input]\nsinks:\n  - symbol: os.Open\n    args: [0]\n    category: path_traversal\n",
+			"rules.yaml": "model: test/widened\nlanguage: go\nentries:\n  - function: w.Src\n    value_from: [{label: http.request, at: result}]\n",
 		} {
 			if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 				t.Fatal(err)

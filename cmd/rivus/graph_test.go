@@ -175,8 +175,8 @@ func TestGraphIndexIsFreshUntilSomethingChanges(t *testing.T) {
 		{name: "GOFLAGS (the build tags)", env: []string{"GOFLAGS=-tags=never"}},
 		{name: "GOOS", env: []string{"GOOS=" + otherGOOS()}},
 		{name: "CGO_ENABLED", env: []string{"CGO_ENABLED=0"}},
-		{name: "a project rule file appears", do: create(t, filepath.Join(app, ".rivus", "rules", "r.yaml"), "ruleset: t@1\nsinks:\n  - symbol: os/exec.Command\n    category: x\n")},
-		{name: "-rules", do: create(t, filepath.Join(app, "..", "extra-rules.yaml"), "ruleset: t@1\nsinks:\n  - symbol: os.Open\n    category: x\n"),
+		{name: "a project rule file appears", do: create(t, filepath.Join(app, ".rivus", "rules", "r.yaml"), sinkRule("os/exec.Command"))},
+		{name: "-rules", do: create(t, filepath.Join(app, "..", "extra-rules.yaml"), sinkRule("os.Open")),
 			args: []string{"-rules", filepath.Join(app, "..", "extra-rules.yaml")}},
 	}
 	for _, c := range changes {
@@ -481,7 +481,7 @@ func lineOf(t *testing.T, dir, text string) int {
 func TestGraphKeyIsTheSameWhereverItIsMade(t *testing.T) {
 	t.Parallel()
 	app, _ := graphProject(t)
-	write(t, filepath.Join(app, ".rivus", "rules", "r.yaml"), "ruleset: t@1\nsinks:\n  - symbol: os/exec.Command\n    category: x\n")
+	write(t, filepath.Join(app, ".rivus", "rules", "r.yaml"), sinkRule("os/exec.Command"))
 	db := filepath.Join(t.TempDir(), "g.db")
 	runIn(t, binary, app, nil, "index", "-db", db)
 	elsewhere := t.TempDir()
@@ -489,7 +489,7 @@ func TestGraphKeyIsTheSameWhereverItIsMade(t *testing.T) {
 		t.Errorf("checked from another directory: %v", info.Snapshot.Reasons)
 	}
 	// the rule file is part of it
-	write(t, filepath.Join(app, ".rivus", "rules", "r.yaml"), "ruleset: t@1\nsinks:\n  - symbol: os/exec.CommandContext\n    category: x\n")
+	write(t, filepath.Join(app, ".rivus", "rules", "r.yaml"), sinkRule("os/exec.CommandContext"))
 	if info := graphInfoOf(t, binary, elsewhere, nil, "-db", db, "-C", app); *info.Snapshot.Fresh {
 		t.Error("a changed project rule file makes the file stale")
 	}
@@ -547,7 +547,7 @@ func TestGraphUsesTheRecordedRulesFile(t *testing.T) {
 	t.Parallel()
 	app, _ := graphProject(t)
 	rules := filepath.Join(t.TempDir(), "extra.yaml")
-	write(t, rules, "ruleset: t@1\nsinks:\n  - symbol: os/exec.Command\n    category: x\n")
+	write(t, rules, sinkRule("os/exec.Command"))
 	db := filepath.Join(t.TempDir(), "g.db")
 	runIn(t, binary, app, nil, "index", "-db", db, "-rules", rules)
 	elsewhere := t.TempDir()
@@ -556,7 +556,7 @@ func TestGraphUsesTheRecordedRulesFile(t *testing.T) {
 	}
 	// an explicit -rules wins: another file is another key
 	other := filepath.Join(t.TempDir(), "other.yaml")
-	write(t, other, "ruleset: t@1\nsinks:\n  - symbol: os/exec.CommandContext\n    category: x\n")
+	write(t, other, sinkRule("os/exec.CommandContext"))
 	if info := graphInfoOf(t, binary, elsewhere, nil, "-db", db, "-C", app, "-rules", other); *info.Snapshot.Fresh {
 		t.Error("an explicit -rules is not replaced by the record")
 	}
@@ -566,7 +566,7 @@ func TestGraphUsesTheRecordedRulesFile(t *testing.T) {
 		t.Errorf("callers without -rules: %s", out)
 	}
 	// the content changed
-	write(t, rules, "ruleset: t@1\nsinks:\n  - symbol: os/exec.CommandContext\n    category: x\n")
+	write(t, rules, sinkRule("os/exec.CommandContext"))
 	if info := graphInfoOf(t, binary, elsewhere, nil, "-db", db, "-C", app); *info.Snapshot.Fresh {
 		t.Error("a changed recorded rule file makes the file stale")
 	}
@@ -578,4 +578,9 @@ func TestGraphUsesTheRecordedRulesFile(t *testing.T) {
 	if info.Snapshot.Fresh == nil || *info.Snapshot.Fresh || len(info.Snapshot.Reasons) == 0 {
 		t.Errorf("a missing recorded rule file is stale, with a reason: %+v", info.Snapshot)
 	}
+}
+
+// sinkRule is a rule file whose one rule, of a category of its own, names a use of every argument of the function.
+func sinkRule(function string) string {
+	return "rules:\n  - rule: x\n    pairs:\n      - pair: input\n        value_from: [{label: \"*\"}]\n        used_as: [{function: " + function + ", at: args}]\n"
 }
