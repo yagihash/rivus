@@ -27,21 +27,6 @@ func flow%[1]s(r *http.Request)   { %[2]s; exec.Command("sh", "-c", p.Pass(r.For
 func check%[1]s(r *http.Request)  { %[2]s; exec.Command("sh", "-c", p.Clean(r.FormValue("check"))) }
 `
 
-const implOldRules = `ruleset: t@1
-sources:
-  - {symbol: "(example.com/tmp/lib.Svc).Read", match: implementations, labels: [user_input]}
-  - {symbol: "(example.com/tmp/lib.Lonely).Read", match: implementations, labels: [user_input]}
-sinks:
-  - {symbol: "(example.com/tmp/lib.Svc).Run", match: implementations, args: [0], category: test}
-  - {symbol: "(example.com/tmp/lib.Lonely).Run", match: implementations, args: [0], category: test}
-propagators:
-  - {symbol: "(example.com/tmp/lib.Svc).Pass", match: implementations, flows: [{from: arg0, to: result}]}
-  - {symbol: "(example.com/tmp/lib.Lonely).Pass", match: implementations, flows: [{from: arg0, to: result}]}
-sanitizers:
-  - {symbol: "(example.com/tmp/lib.Svc).Clean", match: implementations, allow_sanitizer_expansion: true, drops: [user_input], flows: [{from: arg0, to: result}]}
-  - {symbol: "(example.com/tmp/lib.Lonely).Clean", match: implementations, allow_sanitizer_expansion: true, drops: [user_input], flows: [{from: arg0, to: result}]}
-`
-
 const implNewModel = `model: acme/impl
 language: go
 labels:
@@ -76,7 +61,7 @@ const implNewRule = `rules:
 `
 
 // A row with `match: implementations` is also about every method that implements the one it names, as a row of the old
-// format with the same key: the same findings with the same IDs, whatever the row says and wherever the implementation
+// format with the same key did: the same findings with the same IDs, whatever the row says and wherever the implementation
 // is. The dependency is a module that a replace points to a directory, which the search for implementations covers.
 func TestModelFileMatchImplementations(t *testing.T) {
 	t.Parallel()
@@ -128,7 +113,6 @@ import (
 		main += fmt.Sprintf(implCalls, name, impls[name])
 	}
 	w.write("main/main.go", main+"\nfunc main() {}\n")
-	w.write("old.yaml", implOldRules)
 	w.write("model.yaml", implNewModel+fmt.Sprintf(implNewRows, "Svc")+fmt.Sprintf(implNewRows, "Lonely"))
 	w.write("rule.yaml", implNewRule)
 
@@ -149,7 +133,6 @@ import (
 		slices.Sort(ids)
 		return found, ids
 	}
-	old, oldIDs := analyze("old.yaml")
 	got, gotIDs := analyze("model.yaml", "rule.yaml")
 	// through the interface, the row is about the call itself (None); a call of an implementation needs the key
 	var want []string
@@ -160,8 +143,23 @@ import (
 	if !slices.Equal(got, want) {
 		t.Errorf("new format: %q, want %q", got, want)
 	}
-	if !slices.Equal(got, old) || !slices.Equal(gotIDs, oldIDs) {
-		t.Errorf("new format: %q %q\nold format: %q %q", got, gotIDs, old, oldIDs)
+	// the ids of the findings that the same rows written in the old rule-file format gave
+	oldIDs := []string{
+		"f1:229ebd8129bbbf69f168",
+		"f1:2f796831a43045ad7589",
+		"f1:38d67a0d949693b3fc75",
+		"f1:3a125fe39a5ad6834565",
+		"f1:3ecad6a219062a05bfe7",
+		"f1:7d621d0bc72b291c8383",
+		"f1:8a6c9f43675e6b872ac8",
+		"f1:8d05b291de61a1dd918c",
+		"f1:b81ad63eae581ef970ad",
+		"f1:bf227c5a3604057aadc5",
+		"f1:cfc00d5380f8ee6f31ac",
+		"f1:d86f28e3a174910fcf40",
+	}
+	if !slices.Equal(gotIDs, oldIDs) {
+		t.Errorf("ids: %q\nold format: %q", gotIDs, oldIDs)
 	}
 	w.write("model.yaml", strings.ReplaceAll(implNewModel+fmt.Sprintf(implNewRows, "Svc")+fmt.Sprintf(implNewRows, "Lonely"), "    match: implementations\n", ""))
 	without, _ := analyze("model.yaml", "rule.yaml")

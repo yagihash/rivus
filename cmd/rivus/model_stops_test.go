@@ -26,7 +26,7 @@ func TestModelStopsShowsASanitizerThatLeftNoFinding(t *testing.T) {
 	w := newWorkspace(t)
 	w.write("main/main.go", modelStopsSanitizeMain)
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./main"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	if len(rep.Findings) != 0 {
@@ -70,7 +70,7 @@ func TestModelStopsAbsentWithoutAStop(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./main"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	if len(rep.Findings) != 1 || len(rep.Summary.ModelStops) != 0 {

@@ -42,7 +42,7 @@ entries:
 	if err := os.WriteFile(filepath.Join(dir, "fx", "d", "main.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for file, text := range map[string]string{"d.rules.yaml": model, "d.pairs.yaml": rules} {
+	for file, text := range map[string]string{"d.yaml": model, "d.rules.yaml": rules} {
 		if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -54,11 +54,8 @@ entries:
 		TracedCalls string   `json:"traced_calls"`
 	}
 	args := func(n, db string) []string {
-		out := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-rules", filepath.Join(dir, n+".rules.yaml"), "-db", db, "-C", filepath.Join(dir, "fx", n)}
-		if n == "d" {
-			out = append(out, "-rules", filepath.Join(dir, "d.pairs.yaml"))
-		}
-		return out
+		out := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-db", db, "-C", filepath.Join(dir, "fx", n)}
+		return append(out, ruleFlags("", filepath.Join(dir, n+".yaml"))...)
 	}
 	var jobs []job
 	for _, n := range names {
@@ -106,7 +103,7 @@ func TestTracedCallsErrorNamesWhatAskedForTheFile(t *testing.T) {
 	t.Parallel()
 	dir, names := batchModule(t)
 	bad := filepath.Join(dir, "no-such-dir", "traced")
-	args := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-rules", filepath.Join(dir, names[0]+".rules.yaml"), "-C", filepath.Join(dir, "fx", names[0])}
+	args := append([]string{"-no-builtin-sources-sinks", "-no-project-rules", "-C", filepath.Join(dir, "fx", names[0])}, ruleFlags("", filepath.Join(dir, names[0]+".yaml"))...)
 	spec, _ := json.Marshal(map[string]any{"root": dir, "patterns": []string{"./fx/..."}, "jobs": []map[string]any{{"args": args, "output": filepath.Join(dir, "out.json"), "traced_calls": bad}}})
 	specFile := filepath.Join(dir, "batch.json")
 	if err := os.WriteFile(specFile, spec, 0o644); err != nil {
