@@ -240,7 +240,7 @@ type Engine struct {
 	returned     *returnedCaps
 	// dropped are the parameters of the functions of the Go and Dart dependencies whose values a closure does not carry (capdropped.go)
 	droppedOnce sync.Once
-	dropped     map[string]uint64
+	dropped     *depDrops
 	// written are the parameters of the functions of the Go dependencies through which an escaping closure writes (capwritten.go)
 	writtenOnce sync.Once
 	written     map[string]uint64
