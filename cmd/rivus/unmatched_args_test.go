@@ -114,6 +114,22 @@ func result(a string) string      { return a }
 func cbF(f func(string))          {}
 func variCb(f ...func(string))    {}
 
+// sinks whose conditions look at an argument
+func typed(a string)              {}
+func typedNot(a string)           {}
+func constant(a string)           {}
+func constantNot(a string)        {}
+func header(a string)             {}
+func headerNot(a string)          {}
+func neither(a string)            {}
+func twice(a string)              {}
+func variCond(f string, a ...string) {}
+
+type C struct{}
+
+func (C) M(a string) {}
+func (C) N(a string) {}
+
 type S struct{}
 
 func (S) Out(p *string)      {}
@@ -150,6 +166,18 @@ func main() {
 	bothSource(q)
 	U{}.Mv(q)
 	U{}.Via(q)
+	typed(q)
+	typedNot(q)
+	constant(q)
+	constantNot(q)
+	header(q)
+	headerNot(q)
+	neither(q)
+	twice(q)
+	variCond(q, q)
+	strings.Repeat(q, 2)
+	C{}.M(q)
+	C{}.N(q)
 	strconv.Quote(q)
 	strconv.Itoa(len(q))
 	strings.Map(func(r rune) rune { return r }, q)
@@ -179,6 +207,38 @@ entries:
   - function: example.com/p.missing
     used_as: [{label: sql.statement, at: arg9}]
     moves: [{from: arg9, to: result}]
+`,
+		"c.yaml": `model: test/conditions
+language: go
+entries:
+  - function: example.com/p.typed
+    used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: [string]}]}]
+  - function: example.com/p.typedNot
+    used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg5, types: [string]}]}]
+  - function: example.com/p.constant
+    used_as: [{label: sql.statement, at: arg0, not_when: [{fact: argument_constant_is, of: arg0, values: [x]}]}]
+  - function: example.com/p.constantNot
+    used_as: [{label: sql.statement, at: arg0, not_when: [{fact: argument_constant_is, of: arg6, values: [x]}]}]
+  - function: example.com/p.header
+    used_as: [{label: sql.statement, at: arg0, not_when: [{fact: earlier_header_is, "on": arg0, via: x.Via, set: x.Set, key: k, values: [v]}]}]
+  - function: example.com/p.headerNot
+    used_as: [{label: sql.statement, at: arg0, not_when: [{fact: earlier_header_is, "on": arg3, via: x.Via, set: x.Set, key: k, values: [v]}]}]
+  - function: example.com/p.neither
+    used_as: [{label: sql.statement, at: arg4, only_when: [{fact: argument_type_is, of: arg5, types: [string]}]}]
+  - function: example.com/p.twice
+    used_as: [{label: sql.statement, at: arg2, only_when: [{fact: argument_type_is, of: arg2, types: [string]}]}]
+  - function: example.com/p.variCond
+    used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg7, types: [string]}]}]
+  # the receiver is not an argN, and a condition on it names no argument
+  - function: (example.com/p.C).M
+    used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg1, types: [string]}]}]
+  - function: (example.com/p.C).N
+    used_as:
+      - {label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: recv, types: [string]}]}
+      - {label: html.response_body, at: arg0, not_when: [{fact: earlier_header_is, "on": recv, via: x.Via, set: x.Set, key: k, values: [v]}]}
+  - extend: strings.Repeat
+    add:
+      used_as: [{label: sql.statement, at: arg0, not_when: [{fact: argument_constant_is, of: arg8, values: [x]}]}]
 `,
 		"v.yaml": `model: test/moves
 language: go
@@ -262,7 +322,7 @@ entries:
         used_as: [{function: example.com/p.T.nothing, at: arg0}, {function: os.Getenv, at: arg0}, {function: os.Getenv, at: arg4}, {function: example.com/p.dyn, at: arg2}, {function: os.Open, at: arg3}]
 `,
 	})
-	got, stderr := atRules(t, dir, "-rules", "m.yaml", "-rules", "v.yaml", "-rules", "x.yaml", "-rules", "s.yaml", "-rules", "r.yaml", "./...")
+	got, stderr := atRules(t, dir, "-rules", "m.yaml", "-rules", "c.yaml", "-rules", "v.yaml", "-rules", "x.yaml", "-rules", "s.yaml", "-rules", "r.yaml", "./...")
 	checkAtRules(t, got, stderr, []string{
 		"m.yaml sink example.com/p.one arg3,arg5,named.a",
 		"m.yaml sink example.com/p.slicey arg1",
@@ -278,6 +338,13 @@ entries:
 		"r.yaml sink example.com/p.dyn arg2",
 		// a function that a bundled file has a row of: the rule's place is told under the rule file
 		"r.yaml sink os.Getenv arg4",
+		"c.yaml sink example.com/p.typedNot arg5",
+		"c.yaml sink example.com/p.constantNot arg6",
+		"c.yaml sink example.com/p.headerNot arg3",
+		"c.yaml sink example.com/p.neither arg4,arg5",
+		"c.yaml sink example.com/p.twice arg2",
+		"c.yaml sink (example.com/p.C).M arg1",
+		"c.yaml sink strings.Repeat arg8",
 		"v.yaml propagator example.com/p.mvFrom arg5",
 		"v.yaml propagator example.com/p.mvTo arg5",
 		"v.yaml propagator example.com/p.num arg5",
@@ -332,6 +399,10 @@ class B implements A {
   void o(String a, {String cmd = ''}) {}
 }
 String mv(String a, {String cmd = ''}) => a;
+void entry(Map<String, String> a) {}
+void entryNot(Map<String, String> a) {}
+void entryNamed(String a, {Map<String, String>? headers}) {}
+void entryNamedNot(String a, {Map<String, String>? headers}) {}
 void cb(void Function(String) f, String a) {}
 void on(String a, {void Function(String)? done}) {}
 void out(List<String> a) {}
@@ -348,6 +419,10 @@ void main(List<String> args) {
   cb((s) {}, q);
   on(q, done: (s) {});
   out([q]);
+  entry({'k': q});
+  entryNot({'k': q});
+  entryNamed(q);
+  entryNamedNot(q);
   C(q).m(q);
   dynamic x = D();
   x.d(q);
@@ -373,6 +448,15 @@ entries:
     used_as: [{label: sql.statement, at: named.cmd}, {label: sql.statement, at: named.nope}]
   - function: package:p/p.dart#uncalled
     value_from: [{label: http.request, at: arg0, as: parameter}, {label: http.request, at: arg2, as: parameter}]
+  - function: package:p/p.dart#entry
+    used_as: [{label: sql.statement, at: arg0, not_when: [{fact: argument_map_entry_is, of: arg0, key: k, values: [v]}]}]
+  - function: package:p/p.dart#entryNot
+    used_as: [{label: sql.statement, at: arg0, not_when: [{fact: argument_map_entry_is, of: arg2, key: k, values: [v]}]}]
+  # every call leaves the named parameter out
+  - function: package:p/p.dart#entryNamed
+    used_as: [{label: sql.statement, at: arg0, not_when: [{fact: argument_map_entry_is, of: named.headers, key: k, values: [v]}]}]
+  - function: package:p/p.dart#entryNamedNot
+    used_as: [{label: sql.statement, at: arg0, not_when: [{fact: argument_map_entry_is, of: named.header, key: k, values: [v]}]}]
   # a named parameter is counted after the others (moves cannot name it)
   - function: package:p/p.dart#mv
     moves: [{from: arg1, to: result}, {from: arg5, to: result}, {from: arg0, to: arg6}]
@@ -409,6 +493,8 @@ entries:
 		// the sink of a function that a model file has a row of is one, with the places of the rule: both files list it
 		"m.yaml sink package:p/p.dart#uncalled named.nope",
 		"r.yaml sink package:p/p.dart#uncalled named.nope",
+		"m.yaml sink package:p/p.dart#entryNot arg2",
+		"m.yaml sink package:p/p.dart#entryNamedNot named.header",
 		"m.yaml propagator package:p/p.dart#mv arg5,arg6,arg7",
 		"m.yaml propagator package:p/p.dart#cb arg3,arg4",
 		"m.yaml source package:p/p.dart#on arg2",

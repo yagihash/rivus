@@ -26,8 +26,9 @@ func (p argPlace) String() string {
 	return "arg" + strconv.Itoa(p.index)
 }
 
-// sinkPlaces are the arguments that a sink names. The variadic elements (Varargs) are not among them: how many there are is
-// for each call to say.
+// sinkPlaces are the arguments that a sink names, those that its conditions look at too: a condition on an argument that
+// no call has takes the sink away (WhenArgType) or never holds (the others). The variadic elements (Varargs) are not
+// among them: how many there are is for each call to say.
 func sinkPlaces(s model.Sink, selfFirst bool) []argPlace {
 	var out []argPlace
 	for _, i := range s.Args {
@@ -43,6 +44,23 @@ func sinkPlaces(s model.Sink, selfFirst bool) []argPlace {
 		case p.Named != "":
 			out = append(out, argPlace{name: p.Named})
 		}
+	}
+	arg := func(i int) { out = append(out, argPlace{index: i, selfFirst: selfFirst}) }
+	if c := s.WhenArgType; c != nil && !c.Recv {
+		arg(c.Arg)
+	}
+	if c := s.UnlessArgEntry; c != nil {
+		if c.Arg != nil {
+			arg(*c.Arg)
+		} else {
+			out = append(out, argPlace{name: c.Named})
+		}
+	}
+	if c := s.UnlessArgValue; c != nil {
+		arg(c.Arg)
+	}
+	if c := s.UnlessHeaderSet; c != nil && c.Arg != nil {
+		arg(*c.Arg)
 	}
 	return out
 }
