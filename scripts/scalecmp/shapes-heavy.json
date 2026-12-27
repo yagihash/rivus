@@ -355,6 +355,82 @@
    "base": 4,
    "max": 4,
    "findings": 1
+  },
+  {
+   "name": "adapters-dep-n",
+   "gen_shapes": "adapters",
+   "param": "n",
+   "base": 25,
+   "fixed": {
+    "place": "dep"
+   },
+   "gate": [
+    "adds_total",
+    "summary_elems",
+    "passes"
+   ],
+   "limits": {
+    "adds_total": 2.4,
+    "summary_elems": 2.3,
+    "passes": 1.3
+   }
+  },
+  {
+   "name": "unwind-dep-n",
+   "gen_shapes": "unwind",
+   "param": "n",
+   "base": 5,
+   "fixed": {
+    "place": "dep"
+   },
+   "gate": [
+    "adds_total",
+    "summary_elems",
+    "passes"
+   ],
+   "limits": {
+    "adds_total": 2.3,
+    "summary_elems": 2.3,
+    "passes": 2.3
+   }
+  },
+  {
+   "name": "tables-dep-n",
+   "gen_shapes": "tables",
+   "param": "n",
+   "base": 25,
+   "fixed": {
+    "place": "dep"
+   },
+   "gate": [
+    "adds_total",
+    "summary_elems",
+    "passes"
+   ],
+   "limits": {
+    "adds_total": 2.3,
+    "summary_elems": 2.3,
+    "passes": 1.3
+   }
+  },
+  {
+   "name": "funnel-dep-n",
+   "gen_shapes": "funnel",
+   "param": "n",
+   "base": 25,
+   "fixed": {
+    "place": "dep"
+   },
+   "gate": [
+    "adds_total",
+    "summary_elems",
+    "passes"
+   ],
+   "limits": {
+    "adds_total": 2.3,
+    "summary_elems": 2.3,
+    "passes": 1.3
+   }
   }
  ]
 }
