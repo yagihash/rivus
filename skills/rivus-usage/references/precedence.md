@@ -141,7 +141,8 @@ The same holds for rules and for model rows.
   added to a rule) and `removed_sources`. When a file takes something away in one of these ways, one line on stderr says
   so too; a replaced row with nothing dropped does not count. A file given by `-rules` gets none of this.
 - `summary.unmatched_rules` and stderr: your rows, and the functions that your rules name, that matched nothing.
-  `match: implementations` and `marker` rows are not listed.
+  A `match: implementations` row is listed when no function of the program's own code implements it, or it could not be
+  expanded. `marker` rows are not listed.
 - `summary.replaced_bodies`, `summary.body_replaced_packages` and `summary.body_replaced_types`: what was not read for
   `bodies`.
 - `summary.packs` and `summary.unverified_versions`: the bundled packs, and libraries used outside the checked versions.

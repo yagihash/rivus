@@ -324,7 +324,21 @@ type UnmatchedRule struct {
 	// NoSource says that the row met a function and that its `value_from: none` took no source away: no row makes a source
 	// of what a call of the function gives or of one of its arguments. What comes from the receiver is not taken away.
 	NoSource bool `json:"no_source,omitempty"`
+	// EmptySet says that the row stands for a set of functions and that the program has none of them.
+	EmptySet EmptySet `json:"-"`
 }
+
+// EmptySet is whether what a rule row stands for is a set of functions with nothing in it, and who says it on stderr.
+type EmptySet int
+
+const (
+	// NotEmptySet: the row names one thing, or its set has a function (also one that was too large to be expanded).
+	NotEmptySet EmptySet = iota
+	// NoneFits: no function of the program fits.
+	NoneFits
+	// NotExpanded: the set could not be made, which is said where the rules are fitted (model.Expansion.Note).
+	NotExpanded
+)
 
 // BodyReplacedType is a type whose methods were left out, and why.
 type BodyReplacedType struct {
