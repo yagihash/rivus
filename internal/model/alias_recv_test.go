@@ -6,7 +6,7 @@ import (
 )
 
 // The receiver and the first argument of a method are two arguments, so two sets may not name one
-// each as the one that the result is the same storage as. In sets with self_first they are one.
+// each as the one that the result is the same storage as. In sets with SelfFirst they are one.
 func TestAliasOfReceiverAndFirstArgument(t *testing.T) {
 	sets := func(selfFirst bool) *Rules {
 		t.Helper()

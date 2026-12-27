@@ -9,14 +9,14 @@ import (
 // Pack marks a rule file as a pack: the model of one library (a web framework, a database driver) that is loaded when the program
 // uses the library, and not for every project. The file is an ordinary rule file in every other respect; the marker says
 // which library it is for, so that rivus can tell when to load it and whether the version in use is one that its rows were
-// checked against (the verified_versions of the same file).
+// checked against (`checked` of the same file).
 type Pack struct {
 	// Name is the name of the pack (`gin`), what -rules builtin:NAME and -rules-exclude builtin:NAME call it. Unique within a language.
 	Name string `json:"name"`
 	// Lang is the language of the dependencies: go, dart or rust.
 	Lang string `json:"lang"`
 	// Dependencies are the libraries whose use loads the pack, named as the language's manifest names them (the module path of
-	// go.mod, a package of pubspec.lock, a crate of Cargo.lock). The record in verified_versions of the file says the range of
+	// go.mod, a package of pubspec.lock, a crate of Cargo.lock). The record in `checked` of the file says the range of
 	// versions the rows were checked against; a library with no record is one whose range nobody wrote down, and the summary says
 	// that the version in use is outside the verified ones. One of them is enough to load the pack.
 	Dependencies []string `json:"dependencies"`
@@ -64,7 +64,7 @@ func (rs *RuleSet) validatePack() error {
 	seen := map[string]bool{}
 	for i, d := range p.Dependencies {
 		what := fmt.Sprintf("pack.dependencies[%d]", i)
-		// a Go module whose path has the major in it is written with /v* (MajorWildcard), as in verified_versions
+		// a Go module whose path has the major in it is written with /v* (MajorWildcard), as in `checked`
 		if err := CheckMajorWildcard(d, what); err != nil {
 			return err
 		}

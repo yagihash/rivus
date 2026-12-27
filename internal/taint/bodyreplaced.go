@@ -18,7 +18,7 @@ import (
 // function given is not known); a value of a type of the project that is given as an interface is told in a note.
 
 // replacedUnit is what of the callee of the call the rules declare replaced ("package p" or "type T"), or "". A function
-// that has a body in the program is read, whatever is declared (reads_body, or code of the project without own_code).
+// that has a body in the program is read, whatever is declared (ReadsBody, or code of the project that no OwnCode declaration names).
 func (e *Engine) replacedUnit(ci *sg.Instr) string {
 	if e.rules == nil || !e.rules.HasDeclared() || ci.Callee == nil {
 		return ""

@@ -77,7 +77,7 @@ func TestByCategoryKeepsTheOrderAndTheRowsOfACategoryTogether(t *testing.T) {
 	}
 }
 
-// Rows with and without self_first and equal positions read one operand on a direct call and two through a trait.
+// Rows with and without SelfFirst and equal positions read one operand on a direct call and two through a trait.
 func TestRowsThatCountFromAnotherArg0AreNotTheSameSink(t *testing.T) {
 	self := model.Sink{Args: []int{0}, Category: "a", SelfFirst: true}
 	plain := model.Sink{Args: []int{0}, Category: "a"}

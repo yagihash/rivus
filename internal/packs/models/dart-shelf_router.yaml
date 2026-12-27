@@ -1,6 +1,6 @@
 # package:shelf_router: the router of package:shelf (a `Router` is a `Handler`; the routes are registered with `get`, `post`, ...).
 #
-# Checked against shelf_router 1.1.5 (range >=1.1.0 <2.0.0), 2026-11-23, by reading the published source (`verified_versions` below).
+# Checked against shelf_router 1.1.5 (range >=1.1.0 <2.0.0), 2026-11-23, by reading the published source (`checked` below).
 # Hand written rows (origin: human); the generator and the differential test do not exist yet.
 #
 # The source is the `Request` that the handler takes: `package:shelf/src/request.dart#Request` is a `param_type` source in
@@ -10,7 +10,7 @@
 #
 # The extra arguments of a handler (`router.get('/item/<id>', (Request r, String id) => ...)`: the captured segments come as
 # `String` parameters after the request, by `Function.apply(handler, [request, ...params])` in router_entry.dart) are user input
-# too: the `callback_param` rows make the parameters from the second on a source (docs/MODELING.md, 4d). `get`, `head`, `post`,
+# too: the `callback_param` rows make the parameters from the second on a source. `get`, `head`, `post`,
 # `put`, `delete`, `options`, `patch` and `all` take the handler as the second argument (the route is the first), `add` as the
 # third (the verb is the first). `mount` takes a `Handler` (the request only): no row.
 

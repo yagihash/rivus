@@ -1,4 +1,4 @@
-# Rows of the Go standard library that carry a value only as a number (`numeric_flows`, followed under -numeric-taint only).
+# Rows of the Go standard library that carry a value only as a number (`numeric_moves`, followed under -numeric-taint only).
 # Every row was read against the source of the standard library (go1.27.5; the place is in the comment above it).
 
 model: rivus/go/std-extra-numeric

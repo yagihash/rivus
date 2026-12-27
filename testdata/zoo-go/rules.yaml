@@ -1,4 +1,4 @@
-# Rules of the Go zoo (docs/DESIGN-zoo.md). The sources, sinks and sanitizers are the
+# Rules of the Go zoo. The sources, sinks and sanitizers are the
 # functions of zoo/mark, which have empty bodies for the analysis: the meaning is given
 # here, with the public rules and nothing else. The built-in rules are in force as always.
 model: migrated/testdata/zoo-go/rules
@@ -53,7 +53,7 @@ entries:
   - function: zoo/mark.SinkAny
     used_as:
       - {at: arg0, label: process.arguments}
-  # the sinks that read a part of a structure (docs/DESIGN-field-sinks.md)
+  # the sinks that read a part of a structure
   - function: zoo/mark.SinkStmt
     used_as:
       - {at: arg0.SQL, label: sql.statement}
@@ -64,7 +64,7 @@ entries:
     used_as:
       - {at: arg0.Task.MessageType.HTTPRequest.URL, label: process.arguments}
 
-  # A mark sanitizer replaces every character of the set of its own class and does nothing else (bench/zoo/spec.json): it neutralises the
+  # A mark sanitizer replaces every character of the set of its own class and does nothing else (testdata/zoo/spec.json): it neutralises the
   # sinks of that class and no others (ADR-115).
   - function: zoo/mark.CleanCmd
     moves:

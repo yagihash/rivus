@@ -16,7 +16,7 @@ func (m *Model) by() string {
 	return ByUser
 }
 
-// WholeModule is the package of body_replaced_packages that names all of a module: a module of `library` is written
+// WholeModule is the package of a replaced-bodies declaration (model.BodyReplaced) that names all of a module: a module of `library` is written
 // by its own name, and the analysis names the Go packages under it and the Dart package `package:name`.
 func WholeModule(language, module string) string {
 	switch language {
@@ -28,7 +28,7 @@ func WholeModule(language, module string) string {
 	return module
 }
 
-// ModuleOf is the module of the library that pkg, a package of body_replaced_packages, belongs to: the longest one, as
+// ModuleOf is the module of the library that pkg, a package of model.BodyReplaced, belongs to: the longest one, as
 // one module can be under another. The standard library is not one path, so it takes every package.
 func (m *Model) ModuleOf(pkg string) (string, bool) {
 	root := model.BodyReplaced{Package: pkg}.Root()

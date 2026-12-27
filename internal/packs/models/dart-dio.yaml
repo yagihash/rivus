@@ -2,7 +2,7 @@
 #
 # Checked against dio 5.11.1 (range >=5.11.0 <6.0.0), 2026-11-23, by reading the published source. Hand written rows
 # (origin: human); the generator and the differential test for a Dart package with generic methods do not cover it (the
-# methods are generic, `get<T>`: unverified in the sense of docs/MODEL-RUNBOOK.md, section 8).
+# methods are generic, `get<T>`: unverified).
 #
 # The path or the URL of a request is an SSRF sink: `Dio.get('...')` takes a path that dio puts after `baseUrl`, and an
 # absolute URL replaces `baseUrl`, so the whole argument decides where the request goes. `Dio.download` writes the response
@@ -12,7 +12,7 @@
 # The response is not a source, as in dart-http.yaml: `Response.data` is what the server sent, and the server is not an
 # attacker of the program (`net/http` and `dart:io` `HttpClient` are modelled so). The flow from the arguments to the response
 # is what a call that has no model does (the receiver and the arguments flow to the result), and it is left so: the methods
-# have sinks and no `flows` row on purpose, as the convenience methods of `Client` in dart-http.yaml (ADR-092). `Dio` is an
+# have sinks and no `moves` row on purpose, as the convenience methods of `Client` in dart-http.yaml (ADR-092). `Dio` is an
 # abstract class and `DioMixin` is its implementation (`DioForNative` is `Dio` made with it); a call on a variable of either
 # type has a sink, so that a call through `Dio` is found when the package is not read (`-no-deps`) or the class is the project's own.
 #
@@ -215,7 +215,7 @@ entries:
           label: file.path
 record_only:
     rejected:
-        # make model PKG=dio LANG=dart (bench/model-author) lists the candidates of layer 1 that no row decides; these were looked at and left out (dio 5.11.1).
+        # Of the candidates of layer 1 that no row decides, these were looked at and left out (dio 5.11.1).
         - symbol: package:dio/src/adapter.dart#ResponseBody.headers
           type: ""
           covers: null

@@ -1,6 +1,6 @@
 # The sanitizers of the built-in model, each read once (internal/model/builtin, TestSanitizersAreReviewed).
-# One symbol per line, then the kind, then `sha256:` and a hash of what its rows say (drops, adds, flows, match,
-# max_implementations, allow_sanitizer_expansion: not the provenance), then a comment after `#`. A change of a row
+# One symbol per line, then the kind, then `sha256:` and a hash of what its rows say (Drops, Adds, Flows, Match,
+# MaxImplementations, AllowSanitizerExpansion, Neutralises: not the provenance), then a comment after `#`. A change of a row
 # fails the test with the new hash: read the change, and write it here.
 #   function      a function of a package, never reached through an interface or a trait
 #   static        a static method of a class (Dart): never dispatched

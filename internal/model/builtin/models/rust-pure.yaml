@@ -68,7 +68,7 @@ entries:
       moves: none
     # a comparison makes a bool of its arguments: with -numeric-taint the bool is followed (`(a < b) as i64`), without it a bool is not
     # (as for the comparison of two numbers, a BinaryOp, in internal/taint/transfer.go). A type of the project that implements the trait says it by
-    # its own body (flows_unless_body); the model is for the types whose body is not read (String, &str, Vec)
+    # its own body (bodies.read_anyway); the model is for the types whose body is not read (String, &str, Vec)
     - function: std::cmp::PartialEq::eq
       moves:
         - from: args

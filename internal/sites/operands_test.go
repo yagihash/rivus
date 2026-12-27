@@ -7,7 +7,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// Each row of the sinks of a call counts from its own arg0: through a trait, a row with self_first counts the receiver.
+// Each row of the sinks of a call counts from its own arg0: through a trait, a row with SelfFirst counts the receiver.
 func TestSinkOperandsCountFromTheArg0OfTheRow(t *testing.T) {
 	arg := func(i int) *int { return &i }
 	part := func(self bool, i int) model.Sink {

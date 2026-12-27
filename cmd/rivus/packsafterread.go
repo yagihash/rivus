@@ -16,7 +16,7 @@ import (
 // name are loaded here as well. Then the rules are fitted to the program (model.Rules.Fit), and the go/ssa program is let go of.
 //
 // The packs come after the code is read, except the replacement packs that could be decided before it (packsreplace.go), whose
-// bodies are then not read at all. What any other pack declares as replaced (body_replaced_packages) is left out of the program
+// bodies are then not read at all. What any other pack declares as replaced (bodies.default: replaced_by_rows) is left out of the program
 // after it was read (dropReplacedBodies).
 func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	var libs *packs.Deps

@@ -20,7 +20,7 @@ func TestGlobalsHoldNothing(t *testing.T) {
 	}
 }
 
-// config_reads takes origin and rationale like the other sections: the origin is filled in and checked.
+// ConfigReads take origin and rationale like the other rows: the origin is filled in and checked.
 func TestConfigReadsHaveProvenance(t *testing.T) {
 	rs := built(t, "test.yaml", RuleSet{Name: "a@1", ConfigReads: []ConfigRead{
 		{Symbol: "os.Getenv"},

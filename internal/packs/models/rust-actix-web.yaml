@@ -8,8 +8,8 @@
 # now (ADR-101 settles what that does to the examples); the rows of the example are here, with the changes below.
 #
 # Hand written rows (origin: human); the generator and the differential test do not exist, and the differential test is not for
-# Rust (the extractor reads a crate by building it: docs/MODEL-RUNBOOK.md, section 0 and 9). The crate was read as source
-# (4.20.0), not built, and not run; the zoo has a skeleton of it (bench/zoo-rust-pkg/actix_web).
+# Rust (the extractor reads a crate by building it). The crate was read as source
+# (4.20.0), not built, and not run; the zoo has a skeleton of it (testdata/zoo-rust-pkg/actix_web).
 #
 # What is not here, and why:
 #  * `web::Bytes` (the example had it): it is `bytes::Bytes`, a type of another crate that the framework re-exports. The

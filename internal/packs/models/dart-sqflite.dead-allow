@@ -1,4 +1,4 @@
-# The rows of dart-sqflite.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of dart-sqflite.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 package:sqflite_common/sqlite_api.dart#DatabaseExecutor.execute | dependency | not the standard library: the zoo has no such dependency
 package:sqflite_common/sqlite_api.dart#DatabaseExecutor.rawDelete | dependency | not the standard library: the zoo has no such dependency
 package:sqflite_common/sqlite_api.dart#DatabaseExecutor.rawInsert | dependency | not the standard library: the zoo has no such dependency

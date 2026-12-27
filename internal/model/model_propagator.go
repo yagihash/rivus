@@ -104,7 +104,7 @@ type Propagator struct {
 	Match    string
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int
-	// ReadsBody keeps the body of the function read in a file with replaces_bodies.
+	// ReadsBody keeps the body of the function read in a set with ReplacesBodies.
 	ReadsBody bool
 	// replacing is set on a row that stands for bodies (RuleSet.markReplacing).
 	replacing *ReplacingRow
@@ -266,16 +266,17 @@ func (p *Propagator) CallsCheckedByCell() bool {
 // CallRow says that the function calls one of its arguments (or the receiver).
 //
 //	calls:
-//	  - fn: arg0              # which function value is called (recv or argN; the receiver is not counted in argN)
-//	    with: [recv]          # what it is called with, parameter by parameter (recv, argN; to pass nothing write {param: N, from: none})
-//	    ret: result0          # where its result goes (result, resultN, recv, argN; leave it out when the result is dropped)
-//	    throw: result0        # where what it throws goes (the same; leave it out and it is thrown out of the caller)
-//	    writes: {0: recv}     # where what it writes through its parameter N goes, besides the value that was given
-//	    mode: call            # call (default), go or defer
-//	    checked_by: cell      # a row of a package (not the standard library): a test cell holds it, no harness runs it
+//	  - function_at: arg0     # Fn: which function value is called (recv or argN; the receiver is not counted in argN)
+//	    with: [recv]          # With: what it is called with, parameter by parameter (to pass nothing: {param: N, from: none})
+//	    return_to: result0    # Ret: where its result goes (result, resultN, recv, argN; left out when the result is dropped)
+//	    params: 1             # Params: the number of parameters of the callback (optional)
+//	    mode: call            # Mode: call (default), go or defer
+//	    checked_by: cell      # CheckedBy: a row of a package (not the standard library): a test cell holds it, no harness runs it
 //
-// The names are the positions of the call, as flows names them. Whole values only (no projection:
-// `recv` is the receiver with what is inside it), which is what flows does too.
+// Throw (where what it throws goes) and Writes (where what it writes through a parameter goes) have no key in a model file.
+//
+// The names are the positions of the call, as moves names them. Whole values only (no projection:
+// `recv` is the receiver with what is inside it), which is what moves does too.
 type CallRow struct {
 	Fn string
 	// Method is, instead of Fn, the method of the same trait that a provided (default) method of the library calls
@@ -297,7 +298,7 @@ type CallRow struct {
 	// fills it (the Go program says which types implement an interface); it is not read from a file.
 	OnImpls map[string][]string
 	// With is what the callback is called with, parameter by parameter from the first: entry k fills
-	// parameter k, and "" fills none. The YAML is a list of positions (`[arg1, recv]`), or of
+	// parameter k, and "" fills none. The `with` of a model file is a list of positions (`[arg1, recv]`), or of
 	// `{param: 1, from: recv}` that say the parameter by number (`from: none` leaves it empty), so that
 	// a row for a callback of (ctx, m) can fill m alone: `[{param: 1, from: recv}]`.
 	With WithList
@@ -601,7 +602,7 @@ func ParseSelector(s string) (Selector, error) {
 	return Selector{}, fmt.Errorf("invalid selector %q (want recv, argN, args, result, resultN or results)", s)
 }
 
-// AtReceiver reports whether the position is the receiver: `recv`, or `arg0` in a set with self_first.
+// AtReceiver reports whether the position is the receiver: `recv`, or `arg0` with SelfFirst (such a set, or a row on a function of Rust).
 func (s Selector) AtReceiver(selfFirst bool) bool {
 	return s.Kind == SelRecv || selfFirst && s.Kind == SelArg && s.Index == 0
 }
@@ -656,7 +657,7 @@ func (p *Propagator) CheckFlowsUnlessBody() error {
 	case len(p.NumericFlows) > 0 || len(p.Calls) > 0:
 		return errors.New("a row kept by bodies.read_anyway stands for the function only where its body is not read, so it cannot have numeric_moves or calls (they would be applied where the body is read)")
 	// pure, reorders and boundary are applied to a callee whose body is read too (the engine reads them before
-	// flows_unless_body), so a row that says them with flows_unless_body would contradict it. The cut of a model that is not
+	// FlowsUnlessBody), so a row that says them with FlowsUnlessBody would contradict it. The cut of a model that is not
 	// a built-in one is only recorded for the call (suppressedByCut) and changes nothing that flows, so it is not refused here.
 	case p.Pure || p.Reorders || p.Boundary != "":
 		return errors.New("a row kept by bodies.read_anyway stands for the function only where its body is not read, so it cannot have moves: none, reorders or a value_from of store.read (they would be applied where the body is read)")

@@ -323,7 +323,7 @@ func (s *state) callBody(cc *callCtx) {
 		// of the project). The model says what it says of the function (of the implementations outside the code), and the
 		// code of the project's own is read (a sanitizer's with its result dropped: noResult; not that of its dependencies:
 		// the model is what says what they do). The two are joined, so what the model gives is never lost: a model that says
-		// `pure` leaves the body alone to say what happens.
+		// `moves: none` leaves the body alone to say what happens.
 		fns, _ := s.callees(ci)
 		if ci.Callee.Kind == ir.CalleeDynamic || staticImplOfModelledTrait(ci) {
 			s.noteDepBodies(ci, cc, fns)

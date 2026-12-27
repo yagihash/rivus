@@ -1,5 +1,5 @@
 // @cell(F/conv/struct-field-deep)
-// @shape: the request of a generated API (an object that holds an object that holds a sealed class (a oneof) whose value is a wrapper) is given to the call, and the rule of the sink names the url, four fields down (docs/DESIGN-field-sinks.md)
+// @shape: the request of a generated API (an object that holds an object that holds a sealed class (a oneof) whose value is a wrapper) is given to the call, and the rule of the sink names the url, four fields down
 import 'package:zoo_mark/zoo_mark.dart';
 
 void register() {

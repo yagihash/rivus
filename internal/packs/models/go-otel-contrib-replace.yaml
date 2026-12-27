@@ -1,5 +1,5 @@
 # The integration modules of OpenTelemetry Go: otelhttp, otelgin and otelgrpc (go.opentelemetry.io/contrib/instrumentation/...):
-# a replacement pack, the rows that stand for their bodies (body_replaced_packages below), so that they are not read. No source
+# a replacement pack, the rows that stand for their bodies (`bodies` below), so that they are not read. No source
 # and no sink. Hand written rows (origin: human), checked by reading the published source of v0.73.0 and of the oldest
 # verified versions (otelhttp v0.61.0, otelgrpc v0.60.0, otelgin v0.70.0; the functions that are gone from v0.73.0 are
 # there), and with snippets.

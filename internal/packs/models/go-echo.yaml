@@ -7,7 +7,7 @@
 # Request().Header, Cookie, RealIP, Bind) carry it by the body, so they have no rows. The body carries it as well to what
 # the program registered: the path of the route (Path) and the names of the parameters (ParamNames), which are cut here.
 #
-# Sinks: HTML and HTMLBlob write text/html; Blob writes what it is given with the Content-Type given (unless_arg_value with
+# Sinks: HTML and HTMLBlob write text/html; Blob writes what it is given with the Content-Type given (not_when argument_constant_is, with
 # the list of go-gin.yaml Data); Redirect sets Location; File, Attachment and Inline open a path of the server's file system
 # (c.echo.Filesystem, by default the os's, which takes any path).
 #

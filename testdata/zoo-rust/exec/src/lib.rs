@@ -1,4 +1,4 @@
-//! The harness of the Rust zoo (docs/DESIGN-zoo.md, 3.6): registers the cases of the cells and runs them.
+//! The harness of the Rust zoo: registers the cases of the cells and runs them.
 //! cmd/rivus TestZooExecRust runs `zoo-observe` three times (variant 0, variant 1, variant 0 in the reverse order,
 //! in different processes) with -C instrument-coverage; `cargo test` runs every case once (a case that panics, or
 //! that records no call of a sink, fails) and the self-check of zoo-mark (tests/spec.rs).

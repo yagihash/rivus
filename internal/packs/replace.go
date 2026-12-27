@@ -1,9 +1,9 @@
 package packs
 
-// A replacement pack stands for the code of a library: it declares packages as replaced (body_replaced_packages) and has the rows
+// A replacement pack stands for the code of a library: it declares packages as replaced (bodies.default: replaced_by_rows) and has the rows
 // that take their place, and no source and no sink. The bodies it leaves out are not looked at by the analysis, so a row that does
 // not fit the code of the version in use would miss a flow without a word: unlike the other packs, it applies only when every
-// version it would stand for is one that its verified_versions name. The other packs that declare packages (they have sources or
+// version it would stand for is one that its `checked` entries name. The other packs that declare packages (they have sources or
 // sinks of their own) are loaded as every pack is.
 
 import (

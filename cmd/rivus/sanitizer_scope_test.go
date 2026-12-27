@@ -258,8 +258,8 @@ void fullToCmd() { sinkCmd(Uri.encodeFull(source())); }
 }
 
 // Sanitizers that are stacked: the value has the labels of both (`test/check.cleaned_cmd&test/check.lib_html_escaped`, the
-// names sorted, so the order does not
-// matter), it is hidden from the sinks of the categories of both and from no others, and it is the same when a sanitizer is
+// names sorted, so the order does not matter), it is hidden from the sinks of the categories of both and from no others,
+// and it is the same when a sanitizer is
 // in another function (the summary of the function says that the sanitizer was applied).
 func TestStackedSanitizersCombineTheirCategories(t *testing.T) {
 	t.Parallel()

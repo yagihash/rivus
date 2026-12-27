@@ -6,7 +6,7 @@ type oneImpl struct{}
 
 func (oneImpl) Implementations(string) ([]string, error) { return []string{"a.S.m"}, nil }
 
-// The rows of a set with self_first say so where they are indexed, also the rows that Expand makes for implementations.
+// The rows of a set with SelfFirst say so where they are indexed, also the rows that Expand makes for implementations.
 func TestRowsKeepSelfFirstOfTheirSet(t *testing.T) {
 	for _, self := range []bool{true, false} {
 		rs := built(t, "b", RuleSet{Name: "a/b", SelfFirst: self,

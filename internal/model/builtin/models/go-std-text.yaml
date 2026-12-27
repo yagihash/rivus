@@ -175,7 +175,7 @@ entries:
     - function: strconv.IsPrint
       moves: none
       rationale: a bool or a number
-    # go1.27.5 src/strconv/itoa.go AppendInt: append(dst, digits of i...). The digits as strconv.Itoa / FormatInt (numeric_flows).
+    # go1.27.5 src/strconv/itoa.go AppendInt: append(dst, digits of i...). The digits as strconv.Itoa / FormatInt (numeric_moves).
     - function: strconv.AppendInt
       moves:
         - from: arg0
@@ -199,7 +199,7 @@ entries:
       rationale: a bool
     # go1.27.5 src/unicode/letter.go ToLower / ToUpper / ToTitle: r shifted by 'a'-'A' for ASCII, else To(case, r).
     # A character mapped to a character, as strings.ToLower / ToUpper of go-stdlib.yaml: a plain flow.
-    # Not pure + numeric_flows: -char-taint (on by default for Go) reads that as "a number made of the character" and stops
+    # Not `moves: none` + numeric_moves: -char-taint (on by default for Go) reads that as "a number made of the character" and stops
     # the flow of a rune read out of a text (0 findings, worse than no model).
     - function: unicode.ToLower
       moves:

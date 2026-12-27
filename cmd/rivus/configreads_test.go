@@ -11,7 +11,7 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// The rows of config_reads of the Dart and Rust models (dart-config.yaml, rust-config.yaml) say that what a lookup of the
+// The reads_config rows of the Dart and Rust models (dart-config.yaml, rust-config.yaml) say that what a lookup of the
 // environment returns carries no taint of what is given to it: testdata/{dart,rust}/cases/configreads. A case is a function with a
 // source; its name ends in F (there must be a finding) or C (there must be none).
 func TestDartConfigReads(t *testing.T) {

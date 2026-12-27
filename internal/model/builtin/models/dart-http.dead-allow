@@ -1,4 +1,4 @@
-# The rows of dart-http.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of dart-http.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 package:http/http.dart#delete | dependency | not the standard library: the zoo has no such dependency
 package:http/http.dart#get | dependency | not the standard library: the zoo has no such dependency
 package:http/http.dart#head | dependency | not the standard library: the zoo has no such dependency

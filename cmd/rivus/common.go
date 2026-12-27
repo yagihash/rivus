@@ -98,7 +98,7 @@ type common struct {
 	bundles *ruleBundles
 	// userFiles are the rule files of -rules and of the project, as buildRules read them.
 	userFiles []userFile
-	// declIgnored is how many declarations readDeclared left out (rebuildRules sets it).
+	// declIgnored is how many declarations readDeclared left out (buildFrom sets it).
 	declIgnored int
 	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
 	extractor *accept.Extractor

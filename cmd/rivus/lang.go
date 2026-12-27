@@ -666,7 +666,7 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 	}
 	if !o.dropAfterRead {
 		for _, d := range rules.Declared {
-			// a package that has a function with a reads_body row, or that the rows are to decide, is read, and filtered after
+			// a package that has a function with a ReadsBody row, or that the rows are to decide, is read, and filtered after
 			if !rules.ReadsUnrowed(d) && rules.SkipsDeclared(d.BodyReplaced) {
 				o.extractorBodyReplaced = append(o.extractorBodyReplaced, d.Package)
 			}

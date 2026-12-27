@@ -1,4 +1,4 @@
-# The rows of go-std-extra-numeric.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-std-extra-numeric.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*sync/atomic.Int64).Swap | debt | the standard library: no cell of the zoo calls it yet
 (encoding/binary.littleEndian).PutUint32 | debt | the standard library: no cell of the zoo calls it yet
 (encoding/binary.littleEndian).Uint32 | debt | the standard library: no cell of the zoo calls it yet

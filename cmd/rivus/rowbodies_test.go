@@ -243,7 +243,7 @@ bodies:
 
 // The same for Dart: the rows of testdata/dart/cases/rowbodies, against the run that reads every body. The sinks in inside,
 // in Impl.run, in the closure of generic and in the closure that has a row are gone, and so is the sink that the value of
-// that closure reaches (its row is pure). keptBody (reads_body), marked (a place of a rule only) and the closure that each
+// that closure reaches (its row is pure). keptBody (bodies.read_anyway), marked (a place of a rule only) and the closure that each
 // calls are as they were.
 func TestRowsStandForTheBodiesOfADartProject(t *testing.T) {
 	t.Parallel()

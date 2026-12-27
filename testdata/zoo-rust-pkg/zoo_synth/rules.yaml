@@ -1,4 +1,4 @@
-# Rules of the package zoo_synth of the Rust zoo. The sources, sinks and sanitizers of zoo-mark are in bench/zoo-rust/rules.yaml
+# Rules of the package zoo_synth of the Rust zoo. The sources, sinks and sanitizers of zoo-mark are in testdata/zoo-rust/rules.yaml
 # (the tests give both files). `echo` of the skeleton is read as a dependency.
 model: migrated/testdata/zoo-rust-pkg/zoo_synth/rules
 language: rust

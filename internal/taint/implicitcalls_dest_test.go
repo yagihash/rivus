@@ -8,7 +8,7 @@ import (
 	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
-// The destinations of libfacts.Functions are written by hand beside the `flows` of the same functions in the built-in model. Where the model
+// The destinations of libfacts.Functions are written by hand beside the `moves` of the same functions in the built-in model. Where the model
 // has flows for a function, one of them must go to the same place (result and result0 are the same selector).
 func TestImplicitRetDestAgreesWithModel(t *testing.T) {
 	sets, err := builtin.Load()

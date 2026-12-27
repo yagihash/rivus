@@ -1,4 +1,4 @@
-# The rows of dart-gcp.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of dart-gcp.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 package:gcloud/datastore.dart#KeyElement.new | dependency | not the standard library: the zoo has no such dependency
 package:gcloud/pubsub.dart#PubSub.createSubscription | dependency | not the standard library: the zoo has no such dependency
 package:gcloud/pubsub.dart#PubSub.createTopic | dependency | not the standard library: the zoo has no such dependency

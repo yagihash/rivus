@@ -1,8 +1,8 @@
 # Functions of the standard library that call a function they are given (a callback): `calls` says which
-# argument is called, with what, and where its result goes (docs/MODELING.md). Where the function that is
+# argument is called, with what, and where its result goes. Where the function that is
 # given is not one that rivus can tell (a parameter, read from memory), the flows that `calls` stand for
 # are used, and each use is an assumed_call. What the rows say is held to what the functions do by
-# TestZooCallbacksGo (bench/zoo-go/callbacks).
+# TestZooCallbacksGo (testdata/zoo-go/callbacks).
 #
 # `params` is the number of parameters of the callback (0: it has none), for the warning of a `with` that does
 # not fit it (CallWarnings). TestCallbackParamsKnown holds it to the signature in go/types.

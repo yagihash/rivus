@@ -1,4 +1,4 @@
-# The rows of go-sqlx.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-sqlx.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*github.com/jmoiron/sqlx.DB).NamedQuery | dependency | not called: same shape as (*github.com/jmoiron/sqlx.DB).Select (the query string is a fixed argument of a method of sqlx that the zoo cell does not call)
 (*github.com/jmoiron/sqlx.DB).NamedQueryContext | dependency | not called: same shape as (*github.com/jmoiron/sqlx.DB).Select (the query string is a fixed argument of a method of sqlx that the zoo cell does not call)
 (*github.com/jmoiron/sqlx.DB).NamedExecContext | dependency | not called: same shape as (*github.com/jmoiron/sqlx.DB).Select (the query string is a fixed argument of a method of sqlx that the zoo cell does not call)

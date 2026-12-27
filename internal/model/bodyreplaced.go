@@ -50,7 +50,7 @@ func plainName(s string) bool { return s != "" && !strings.ContainsAny(s, "/.:")
 func sameCrateName(a, b string) bool { return plainName(a) && plainName(b) && SameCrate(a, b) }
 
 // CheckPackage says what is wrong with the name of a package in a declaration (-body-replaced of the flag, or
-// body_replaced_packages of a rule file).
+// bodies.default: replaced_by_rows of a model file).
 func CheckPackage(pkg string) error {
 	root := strings.TrimSuffix(pkg, Subpackages)
 	switch {

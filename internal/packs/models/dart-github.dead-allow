@@ -1,4 +1,4 @@
-# The rows of dart-github.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of dart-github.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 package:github/src/common/repos_service.dart#RepositoriesService.getBranch | dependency | not called: same shape as RepositoriesService.getContents (the zoo skeleton has the methods of the cells only)
 package:github/src/common/repos_service.dart#RepositoriesService.getCommit | dependency | not called: same shape as RepositoriesService.getContents (the zoo skeleton has the methods of the cells only)
 package:github/src/common/repos_service.dart#RepositoriesService.compareCommits | dependency | not called: same shape as RepositoriesService.getContents (the zoo skeleton has the methods of the cells only)

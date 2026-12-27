@@ -1,4 +1,4 @@
-# The rows of rust-octocrab.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of rust-octocrab.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 octocrab::Octocrab::commits | dependency | not called: same shape as Octocrab::repos (the zoo skeleton has the methods of the cells only)
 octocrab::Octocrab::git | dependency | not called: same shape as Octocrab::repos (the zoo skeleton has the methods of the cells only)
 octocrab::Octocrab::issues | dependency | not called: same shape as Octocrab::repos (the zoo skeleton has the methods of the cells only)

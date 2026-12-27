@@ -1,4 +1,4 @@
-# The rows of go-net-http.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-net-http.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (*net/http.Client).Get | debt | the standard library: no cell of the zoo calls it yet
 (*net/http.Client).Head | debt | the standard library: no cell of the zoo calls it yet
 (*net/http.Client).Post | debt | the standard library: no cell of the zoo calls it yet

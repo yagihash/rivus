@@ -1,4 +1,4 @@
-# Rules of the Dart zoo (docs/DESIGN-zoo.md). The sources, sinks and sanitizers are the functions of
+# Rules of the Dart zoo. The sources, sinks and sanitizers are the functions of
 # package:zoo_mark, which have empty bodies for the analysis: the meaning is given here, with the
 # public rules and nothing else. The built-in rules are in force as always.
 model: migrated/testdata/zoo-dart/cells/rules
@@ -70,7 +70,7 @@ entries:
   - function: package:zoo_mark/zoo_mark.dart#sinkAny
     used_as:
       - {at: arg0, label: process.arguments}
-  # the sinks that read a part of a structure (docs/DESIGN-field-sinks.md)
+  # the sinks that read a part of a structure
   - function: package:zoo_mark/zoo_mark.dart#sinkStmt
     used_as:
       - {at: arg0.sql, label: sql.statement}
@@ -81,7 +81,7 @@ entries:
     used_as:
       - {at: arg0.task.message.httpRequest.url, label: process.arguments}
 
-  # A mark sanitizer replaces every character of the set of its own class and does nothing else (bench/zoo/spec.json): it neutralises the
+  # A mark sanitizer replaces every character of the set of its own class and does nothing else (testdata/zoo/spec.json): it neutralises the
   # sinks of that class and no others (ADR-115).
   - function: package:zoo_mark/zoo_mark.dart#cleanCmd
     moves:

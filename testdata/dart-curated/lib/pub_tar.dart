@@ -1,4 +1,4 @@
-// The shape of dart-lang/pub's extractTarGz (bench/dart-pub, GHSA-q739-79rh-vmvp): the name of
+// The shape of dart-lang/pub's extractTarGz (GHSA-q739-79rh-vmvp): the name of
 // the entries of a tar archive is read from a reader in a `while (await reader.moveNext())` loop, the
 // destination path is made of it by joining the parts of the name, the entry type is switched on, and
 // the path goes to the file helpers in every case. The reader and the entry are the project's own

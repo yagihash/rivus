@@ -1,7 +1,7 @@
 // Package struct_field_boxed is a cell of the zoo.
 //
 // @cell(F/conv/struct-field-boxed)
-// @shape: a statement is given to the sink as an interface (the pointer is in it: ADR-060), and the rule of the sink names the field (docs/DESIGN-field-sinks.md)
+// @shape: a statement is given to the sink as an interface (the pointer is in it: ADR-060), and the rule of the sink names the field
 package struct_field_boxed
 
 import "zoo/mark"

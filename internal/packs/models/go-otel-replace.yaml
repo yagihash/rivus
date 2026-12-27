@@ -1,5 +1,5 @@
 # OpenTelemetry for Go (go.opentelemetry.io/otel and the modules under it: trace, metric, log, sdk, exporters): a replacement
-# pack, the rows that stand for its bodies (body_replaced_packages below), so that they are not read. Programs call Start, End,
+# pack, the rows that stand for its bodies (`bodies` below), so that they are not read. Programs call Start, End,
 # SetAttributes and the like at very many places. No source and no sink: sending a value to a telemetry backend is not
 # reported. Hand written rows (origin: human), checked by reading the published source (v1.48.0; for sdk and the exporters the
 # signatures of the set-up functions) and with snippets, which were read with v1.0.1, v1.16.0, v1.24.0 and v1.36.0 too. In the

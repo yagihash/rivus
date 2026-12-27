@@ -8,7 +8,7 @@ import (
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-// A numeric_flows row carries the data's taint into a number computed from it (a checksum, a rounded number). A number
+// A numeric_moves row carries the data's taint into a number computed from it (a checksum, a rounded number). A number
 // is not followed by default (numeric_stop, no finding), and with -numeric-taint the row reaches the sink.
 func TestStdNumericFlows(t *testing.T) {
 	t.Parallel()

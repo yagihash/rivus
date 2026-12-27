@@ -7,7 +7,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// The writer of a sink that carries unless_header_set can be a response received as another type (when_arg_type: an
+// The writer of a sink that carries UnlessHeaderSet can be a response received as another type (when_arg_type: an
 // http.ResponseWriter written to as an io.Writer). The condition then follows the writer back to the responses it can
 // be, through conversions, variables, merges and closures that only write to it, and needs a good Set on every one of
 // them. A value that may be a response made elsewhere (a parameter, a field, a result) cannot be followed: the sink

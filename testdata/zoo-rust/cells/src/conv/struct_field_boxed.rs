@@ -1,5 +1,5 @@
 // @cell(F/conv/struct-field-boxed)
-// @shape: a statement is given to the sink as a `dyn Any` (it is in a box), and the rule of the sink names the field (docs/DESIGN-field-sinks.md)
+// @shape: a statement is given to the sink as a `dyn Any` (it is in a box), and the rule of the sink names the field
 use std::any::Any;
 use zoo_mark as m;
 

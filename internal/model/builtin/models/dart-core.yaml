@@ -875,7 +875,7 @@ entries:
           return_to: result0
           with:
             - recv[]
-    # a function that is given and called with what the receiver holds (docs/issues/216): the test of removeWhere and the like
+    # a function that is given and called with what the receiver holds: the test of removeWhere and the like
     # gets an element (a map: the key and the value), and the call changes the receiver or returns a number, so there is
     # nothing to carry to the result except what the row says. A List and a Set are the receiver of their own members.
     - function: dart:core#List.removeWhere
@@ -1013,7 +1013,7 @@ entries:
       moves:
         - from: arg0
           to: recv
-    # What a sanitizer neutralises is the categories of `neutralises`; to every other sink the value still goes, with the label that `adds`
+    # A check of `adds_check` hides the value only from the rules that list it in `not_reported_when_checked`; to every other sink the value still goes,
     # gives (ADR-115). Percent encoding keeps `'`, `..` and `$()`, and whether it is enough for a URL depends on where the value lands
     # (the host position, the path, the query): that is not written, so neutralises is empty and the value goes on to every sink as
     # `url_encoded`. (Uri.encodeFull keeps `: / ? # @` as well: it is a plain flow, in propagators.)

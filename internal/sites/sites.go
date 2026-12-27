@@ -101,8 +101,8 @@ type Result struct {
 	// DependencyFunctions is the number of functions of dependencies in the program. Sites are listed only in the
 	// functions of the project, so none is searched for in these.
 	DependencyFunctions int
-	// SuppressedByCondition counts the sinks that a condition of a rule (unless_header_set, unless_arg_value,
-	// unless_arg_entry) and the constant beginning of a URL (fixedhost.go) took away from a call: they are in no finding and no uncertainty, so this is where they show.
+	// SuppressedByCondition counts the sinks that a condition of a rule (UnlessHeaderSet, UnlessArgValue,
+	// UnlessArgEntry) and the constant beginning of a URL (fixedhost.go) took away from a call: they are in no finding and no uncertainty, so this is where they show.
 	// A call and a category are counted once per condition, however many symbols name the same call. Sorted.
 	SuppressedByCondition []Suppressed
 	// Canon are the type aliases of the program.

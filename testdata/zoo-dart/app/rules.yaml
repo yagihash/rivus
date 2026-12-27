@@ -1,4 +1,4 @@
-# Rules of the app of the Dart zoo: the functions of package:zoo_mark, as in the cells (bench/zoo-dart/cells/rules.yaml).
+# Rules of the app of the Dart zoo: the functions of package:zoo_mark, as in the cells (testdata/zoo-dart/cells/rules.yaml).
 model: migrated/testdata/zoo-dart/app/rules
 language: dart
 entries:

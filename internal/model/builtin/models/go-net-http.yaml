@@ -159,7 +159,7 @@ entries:
         - at: arg2
           label: http.redirect_location
     # XSS: only data that has not been HTML-escaped.
-    # A response whose Content-Type was set to a constant that a browser does not run as HTML (`unless_header_set`) is not a place for
+    # A response whose Content-Type was set to a constant that a browser does not run as HTML (`not_when`: earlier_header_is) is not a place for
     # xss: JSON, text/plain, text/csv, octet-stream, a raster image. It is read only when `w.Header().Set("Content-Type", <constant>)` is
     # in the same function, on every path before the write, with no call that is given `w` (another function) between the two or
     # before the Set, and no WriteHeader before the Set (`seal`: a WriteHeader after the Set sends the headers as set, so it does not

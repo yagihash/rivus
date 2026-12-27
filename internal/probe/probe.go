@@ -38,7 +38,7 @@ type Config struct {
 	// Whole analyses everything that the loaded packages reach as well as the targets. It is there to show that the
 	// narrowed analysis gives the same summaries.
 	Whole bool
-	// Numeric analyses as analyze does with -numeric-taint and compares the numeric_flows of the rows too. The flows that
+	// Numeric analyses as analyze does with -numeric-taint and compares the NumericFlows of the rows too. The flows that
 	// only -numeric-taint makes, in a body or in a row, are marked (Entry.Numeric).
 	Numeric bool
 }

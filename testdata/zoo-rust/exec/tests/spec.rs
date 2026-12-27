@@ -1,4 +1,4 @@
-// Holds the constants of zoo-mark to bench/zoo/spec.json and runs its probes (in the variant of ZOO_VARIANT).
+// Holds the constants of zoo-mark to testdata/zoo/spec.json and runs its probes (in the variant of ZOO_VARIANT).
 // std only: the file is read with a small JSON reader of this file.
 use zoo_mark as m;
 

@@ -1,5 +1,5 @@
 // @cell(F/conv/struct-field-boxed)
-// @shape: a statement is given to the sink as an Object (the static type is lost), and the rule of the sink names the field (docs/DESIGN-field-sinks.md)
+// @shape: a statement is given to the sink as an Object (the static type is lost), and the rule of the sink names the field
 import 'package:zoo_mark/zoo_mark.dart';
 
 void register() {

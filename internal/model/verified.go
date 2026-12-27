@@ -235,7 +235,7 @@ func (e VerifiedVersion) Holds(version string) bool {
 	return true
 }
 
-// UnverifiedVersion is a package of the program that a model has a verified_versions record for (the record names the package,
+// UnverifiedVersion is a package of the program that a model has a VerifiedVersion record for (the record names the package,
 // or names it by /v*), used at a version that no record covers: the rows were applied to a version that nobody checked them
 // against.
 type UnverifiedVersion struct {

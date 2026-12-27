@@ -45,7 +45,7 @@ import (
 	"example.com/tmp/lib"
 )
 
-// through filepath.Join (a propagators row of the built-in models) to a sink of the user's
+// through filepath.Join (a row of the built-in models) to a sink of the user's
 func Joined() {
 	a := lib.Source()
 	lib.Sink(filepath.Join("/x", a))
@@ -57,7 +57,7 @@ func Command() {
 	exec.Command(a)
 }
 
-// html.EscapeString (a built-in sanitizers row) is safe in some places of the HTML only: it reaches the xss sink, with a note
+// html.EscapeString (a built-in check row) is safe in some places of the HTML only: it reaches the xss sink, with a note
 func Escaped() {
 	a := lib.Source()
 	lib.XSS(html.EscapeString(a))
@@ -97,7 +97,7 @@ func ssSinks(rep report.Report) map[string]int {
 
 // -no-builtin-sources-sinks leaves out the built-in sources and sinks and keeps the rest: the flow through
 // filepath.Join (propagators) reaches the sink of the user, the built-in sink and the built-in source are gone, and the
-// built-in sanitizers row still works for a sink of the user's.
+// built-in check row still works for a sink of the user's.
 func TestNoBuiltinSourcesSinks(t *testing.T) {
 	t.Parallel()
 	w := ssWorkspace(t)
@@ -121,7 +121,7 @@ func TestNoBuiltinSourcesSinks(t *testing.T) {
 	if got["os/exec.Command"] != 0 {
 		t.Errorf("a built-in sink is still found: %v", got)
 	}
-	// the sanitizers row of the built-in models works on the sink of the user: the finding at lib.XSS has its note
+	// the check row of the built-in models works on the sink of the user: the finding at lib.XSS has its note
 	for _, f := range rep.Findings {
 		if f.Sink.Symbol != "example.com/tmp/lib.XSS" {
 			continue

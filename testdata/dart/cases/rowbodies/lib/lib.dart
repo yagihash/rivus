@@ -1,4 +1,4 @@
-/// Functions of the project that rows of rules.yaml (replaces_bodies) stand for. The name of each function that
+/// Functions of the project that rows of rules.yaml (bodies.replaced_by_rows) stand for. The name of each function that
 /// reaches a sink says what becomes of it.
 library;
 
@@ -29,7 +29,7 @@ void inside() {
   sink(source());
 }
 
-// the same, and reads_body keeps it
+// the same, and bodies.read_anyway keeps it
 void keptBody() {
   sink(source());
 }

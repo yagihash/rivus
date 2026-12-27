@@ -1,4 +1,4 @@
-// The app of the Rust zoo, for the entry points that a framework calls (docs/DESIGN-zoo.md, "Reachability"). The shape is
+// The app of the Rust zoo, for the entry points that a framework calls. The shape is
 // rustypaste's: main builds an HttpServer with a closure, the closure makes an App and configures it with a function, and the
 // function registers the handlers with the config. The comment of each sink says what its finding must have
 // (TestZooRustReach holds it): `from_entry` is "not not_from_entry" (from_entry or from_framework_callback), whichever way the

@@ -6,13 +6,13 @@
 # `dart:io` says they are either).
 #
 # `Client` is an interface that many classes implement (`IOClient`, `RetryClient`, the authenticated clients of
-# googleapis_auth, ...) and that call each other. The row of `Client.send` (a `flows` row: the model) stands for
+# googleapis_auth, ...) and that call each other. The row of `Client.send` (a `moves` row: the model) stands for
 # the implementations of the packages: a call through the interface does not read them (the note
 # `dependency_body_unread` says so), and the implementations that the project writes itself are still read.
 # The convenience methods (`get`, `post`, ...) have sinks and no model on purpose: their bodies (a few lines
 # each) are read, and they reach `send`. A model for them would cut the call that they make to the `send` of a
 # class of the project (an own `BaseClient` subclass), and a flow through that class would be lost
-# (ADR-092: the edges at the border; docs/DESIGN-deps-cost.md, section 11). The three functions of `http.dart`
+# (ADR-092: the edges at the border). The three functions of `http.dart`
 # that had a model before keep it.
 # `BaseClient` has the sinks too, for a call on a variable typed `IOClient` or `RetryClient` (the call is of the
 # method of `BaseClient`). The `send` of `IOClient`, `BrowserClient`, `RetryClient` and `MockClient` has a sink and no
@@ -21,7 +21,7 @@
 # call when the packages are not read (`-no-deps`) or the class is the project's own. `match: implementations` is
 # not available for Dart (the expansion is of Go only).
 #
-# The notes `# model-diff:` are for `bench/model-diff` (docs/MODEL-RUNBOOK.md, the differential test): `value` says how to make a
+# The notes `# model-diff:` are those of a differential test: `value` says how to make a
 # value of a class for the generated calls (`$S` is where the source goes; `Class.member` is for the receiver of that member), `extra`
 # says that a flow of the model that the body does not have is on purpose, with the reason.
 # model-diff: value Client Client()

@@ -333,7 +333,7 @@ entries:
           label: html.response_body
         - at: arg2
           label: html.response_body
-    # Data is given the Content-Type as its argument: a constant that a browser does not run as HTML (`unless_arg_value`) is not a place
+    # Data is given the Content-Type as its argument: a constant that a browser does not run as HTML (`not_when`: argument_constant_is) is not a place
     # for xss (JSON, text/plain, ... as in go-net-http.yaml). `JSON`, `XML`, `HTML` and the like encode or render, and have no row.
     - function: (*github.com/gin-gonic/gin.Context).Data
       used_as:

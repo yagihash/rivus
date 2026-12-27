@@ -1,4 +1,4 @@
-# The rows of go-echo.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of go-echo.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 (github.com/labstack/echo/v4.Context).Attachment | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go
 (github.com/labstack/echo/v4.Context).Blob | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go
 (github.com/labstack/echo/v4.Context).File | debt | no cell of the zoo calls it: the zoo has no skeleton of echo; run on a stub by cmd/rivus/packs_echo_test.go

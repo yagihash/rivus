@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-// replacesSet is a set with a row of each kind; keeps says that a.Kept and the second a.Twice have reads_body.
+// replacesSet is a set with a row of each kind; keeps says that a.Kept and the second a.Twice have ReadsBody.
 func replacesSet(replaces, keeps bool) RuleSet {
 	flows := []Flow{{From: "arg0", To: "result"}}
 	return RuleSet{Name: "t@1", ReplacesBodies: replaces,
@@ -18,7 +18,7 @@ func replacesSet(replaces, keeps bool) RuleSet {
 	}
 }
 
-// Only a row that says what a function does stands for a body, and a row of the name with reads_body keeps it.
+// Only a row that says what a function does stands for a body, and a row of the name with ReadsBody keeps it.
 func TestRowsThatStandForBodies(t *testing.T) {
 	t.Parallel()
 	r := Merge(built(t, "t.yaml", replacesSet(true, true)))

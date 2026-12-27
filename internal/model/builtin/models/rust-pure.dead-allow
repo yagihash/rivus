@@ -1,4 +1,4 @@
-# The rows of rust-pure.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+# The rows of rust-pure.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason".
 std::cmp::PartialEq::ne | debt | the standard library: no cell of the zoo calls it yet
 std::cmp::PartialOrd::ge | debt | the standard library: no cell of the zoo calls it yet
 std::cmp::PartialOrd::gt | debt | the standard library: no cell of the zoo calls it yet
