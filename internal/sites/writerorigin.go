@@ -26,12 +26,10 @@ func (e *entryEnv) argType(fn *ir.Func, at *IRRef, l ir.LocalID, c *model.ArgTyp
 	if c.HoldsWith(string(fn.Locals[l].Type), canon) {
 		return argHolds
 	}
-	if e == nil || at == nil {
-		return argOther
-	}
+	// a value that cannot be followed may be one: it is noted, not dropped
 	form := e.formOf(fn)
 	if form == nil {
-		return argOther
+		return argUndecided
 	}
 	k := -1
 	for i, a := range fn.Blocks[at.Block].Instrs[at.Instr].Args {
@@ -41,7 +39,7 @@ func (e *entryEnv) argType(fn *ir.Func, at *IRRef, l ir.LocalID, c *model.ArgTyp
 		}
 	}
 	if k < 0 {
-		return argOther
+		return argUndecided
 	}
 	key := strings.Join(c.Types, "\x00")
 	if e.origins == nil || e.origins.form != form || e.origins.key != key {
@@ -201,8 +199,7 @@ func (g *originGraph) define(n *originValue, r irssa.Ref, l ir.LocalID) {
 			g.operand(n, r.Block, r.Index, 0)
 		case in.Op == ir.OpLoad && len(in.Args) == 1:
 			g.cell(n, in.Args[0], dst)
-		case in.Op == ir.OpFieldLoad && len(in.Args) == 1 && g.env != nil &&
-			g.env.fieldHolds(g.form.Func.Locals[in.Args[0]].Type, in.Field, g.c, g.key, g.canon):
+		case in.Op == ir.OpFieldLoad && len(in.Args) == 1 && g.env.fieldHolds(g.form.Func.Locals[in.Args[0]].Type, in.Field, g.c, g.key, g.canon):
 			n.holds = true
 		default:
 			g.end(n, dst)

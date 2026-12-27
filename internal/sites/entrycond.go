@@ -52,12 +52,8 @@ type suppressedAt struct {
 	reason       string
 }
 
-// suppress records that the condition took the sink of the call away (e is nil when no rule has a condition, and then
-// nothing is taken away).
+// suppress records that the condition took the sink of the call away.
 func (e *entryEnv) suppress(fn *ir.Func, at *IRRef, in ir.Instr, s model.Sink, reason string) {
-	if e == nil {
-		return
-	}
 	if e.suppressed == nil {
 		e.suppressed = map[suppressedAt]struct{}{}
 	}
@@ -66,7 +62,7 @@ func (e *entryEnv) suppress(fn *ir.Func, at *IRRef, in ir.Instr, s model.Sink, r
 
 // suppressedCounts are the recorded sinks by language, category and condition.
 func (e *entryEnv) suppressedCounts() []Suppressed {
-	if e == nil || len(e.suppressed) == 0 {
+	if len(e.suppressed) == 0 {
 		return nil
 	}
 	type key struct{ lang, category, reason string }
@@ -110,16 +106,12 @@ type mapEntry struct {
 	valOK bool // the value is a constant string
 }
 
+// newEntryEnv is made whatever the rules say: a condition that had no env could not be read, and would answer as if it
+// had been (a list of the conditions that need one would have to agree with the conditions that exist).
 func newEntryEnv(irsrc ir.Source, rules *model.Rules) *entryEnv {
-	var e *entryEnv
+	e := &entryEnv{irsrc: irsrc, byPkg: map[string]map[string]*globalFact{}, writers: map[string]bool{}}
 	for sym, sinks := range rules.Sinks {
 		for _, s := range sinks {
-			if s.UnlessArgEntry == nil && s.UnlessArgValue == nil && s.UnlessHeaderSet == nil && !fixedHostCategory(s.Category) {
-				continue
-			}
-			if e == nil {
-				e = &entryEnv{irsrc: irsrc, byPkg: map[string]map[string]*globalFact{}, writers: map[string]bool{}}
-			}
 			if s.UnlessHeaderSet != nil {
 				e.writers[sym] = true
 			}
@@ -154,9 +146,6 @@ func (e *entryEnv) holds(fn *ir.Func, in ir.Instr, off int, c *model.ArgEntryCon
 	case ir.OpAlloc:
 		entries, ok = literalEntries(fn, def.Dsts[0], func(u ir.Instr) bool { return u.Op == ir.OpCall && u.Pos == in.Pos })
 	case ir.OpGlobalLoad:
-		if e == nil {
-			return false
-		}
 		entries, ok = e.globalEntries(def.Global)
 	default:
 		return false
