@@ -4,18 +4,25 @@
 # and the variants call these two. The ground truth names the lines of those calls, so the rules name the two functions of the package of the
 # fixture ({{.Package}}) and not rt.Source and rt.Sink: a finding then stands on the line of the variant, not on the line of rt.Source in main.go.
 # No model of any use is added: the rest is what rivus reads of the code.
-ruleset: rivus/benchcmp-go@1
-
-sources:
-  - symbol: {{.Package}}.source
-    labels: [bench]
-  - symbol: {{.Package}}.sourceString
-    labels: [bench]
-
-sinks:
-  - symbol: {{.Package}}.sink
-    args: [0]
-    category: bench
-  - symbol: {{.Package}}.sinkString
-    args: [0]
-    category: bench
+model: migrated/scripts/benchcmp/rules.go
+language: go
+entries:
+  - function: {{.Package}}.source
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: {{.Package}}.sourceString
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: {{.Package}}.sink
+    used_as:
+      - {at: arg0, label: migrated/sink.bench}
+  - function: {{.Package}}.sinkString
+    used_as:
+      - {at: arg0, label: migrated/sink.bench}
+labels:
+  value_from:
+    - means: a value of bench
+      name: migrated/source.bench
+  used_as:
+    - means: a sink of bench
+      name: migrated/sink.bench

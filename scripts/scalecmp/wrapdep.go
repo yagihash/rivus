@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -43,7 +42,7 @@ func prepareDartWrapdep(ctx context.Context, s *Shape, dir string) error {
 		return err
 	}
 	rules := strings.ReplaceAll(dartRules, "package:scalegen/", "package:scalebench/")
-	if err := os.WriteFile(filepath.Join(app, "rules.yaml"), []byte(rules), 0o644); err != nil {
+	if err := writeRules(app, rules); err != nil {
 		return err
 	}
 	// --suppress-analytics: the tool otherwise writes its configuration into the home directory.

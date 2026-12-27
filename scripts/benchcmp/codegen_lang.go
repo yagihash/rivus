@@ -42,8 +42,9 @@ func codegenLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 			return filepath.Join(codegenRoot(bench, "go"), "fixtures", fixture)
 		}
 		return Lang{
-			Name:  "go",
-			Title: "Go",
+			Name:     "go",
+			Title:    "Go",
+			RuleFile: benchRuleFile,
 			Rules: func(_, fixture string) (string, error) {
 				return render("rules", goRulesTmpl, struct{ Package string }{path.Join(modulePath, "codegen/go/fixtures", fixture)})
 			},
@@ -74,8 +75,9 @@ func codegenLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 		}
 		dir := func(fixture string) string { return filepath.Join(ws, "fixtures", "rust", fixture) }
 		return Lang{
-			Name:  "rust",
-			Title: "Rust",
+			Name:     "rust",
+			Title:    "Rust",
+			RuleFile: benchRuleFile,
 			Rules: func(_, fixture string) (string, error) {
 				return render("rules", rustRulesTmpl, struct{ Crate string }{rustCrate(fixture)})
 			},

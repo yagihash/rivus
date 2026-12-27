@@ -120,8 +120,9 @@ func progNames(bench, lang string) ([]string, error) {
 func goProgLang() Lang {
 	dir := func(bench, name string) string { return filepath.Join(progRoot(bench, "go"), name) }
 	return Lang{
-		Name:  "go",
-		Title: "Go",
+		Name:     "go",
+		Title:    "Go",
+		RuleFile: benchRuleFile,
 		Rules: func(_, name string) (string, error) {
 			return render("rules", goProgRulesTmpl, struct{ Package string }{path.Join(modulePath, "programs/go", name)})
 		},
@@ -256,8 +257,9 @@ func rustProgWorkspace(bench, tmp string) (string, error) {
 func rustProgLang(ws string) Lang {
 	dir := func(name string) string { return filepath.Join(ws, "fixtures", "rust", name) }
 	return Lang{
-		Name:  "rust",
-		Title: "Rust",
+		Name:     "rust",
+		Title:    "Rust",
+		RuleFile: benchRuleFile,
 		Rules: func(_, name string) (string, error) {
 			return render("rules", rustProgRulesTmpl, struct{ Crate string }{rustCrate(name)})
 		},

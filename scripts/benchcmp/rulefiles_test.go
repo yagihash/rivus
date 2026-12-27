@@ -14,8 +14,11 @@ import (
 // Every language whose rules are a model file has the rule file that goes with it, and rivus reads the two that are
 // written. Without the rule file the sinks of the category bench are no sinks.
 func TestWriteRulesPassesTheRuleFileOfAModelFile(t *testing.T) {
-	dart := dartProgLang("")
-	for name, l := range map[string]Lang{"dart": dartLang(), "dart combos": dartComboLang(""), "dart programs": dart, "dart xmod": dartXmodLang(""), "go xmod": goXmodLang()} {
+	for name, l := range map[string]Lang{
+		"go": goLang(), "go combos": goComboLang(dirRet), "go programs": goProgLang(), "go xmod": goXmodLang(),
+		"dart": dartLang(), "dart combos": dartComboLang(""), "dart programs": dartProgLang(""), "dart xmod": dartXmodLang(""),
+		"rust": rustLang(), "rust combos": rustComboLang(""), "rust programs": rustProgLang(""), "rust xmod": rustXmodLang(""), "rust std": rustStdLang(""),
+	} {
 		rules, err := l.Rules("", "f")
 		if err != nil {
 			t.Fatal(err)

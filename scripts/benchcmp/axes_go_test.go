@@ -29,8 +29,8 @@ func TestAxesGoModCache(t *testing.T) {
 	rivus := filepath.Join(tmp, "rivus")
 	// a line per run: the cache, the source rule and the arguments
 	writeScript(t, rivus, `rules=; prev=
-for a in "$@"; do [ "$prev" = -rules ] && rules=$a; prev=$a; done
-echo "$GOMODCACHE $(grep -m1 'symbol:' "$rules" | awk '{print $3}') $*" >>`+log+`
+for a in "$@"; do [ "$prev" = -rules ] && [ -z "$rules" ] && rules=$a; prev=$a; done
+echo "$GOMODCACHE $(grep -m1 'function:' "$rules" | awk '{print $3}') $*" >>`+log+`
 echo '{"findings":[],"summary":{},"stats":{}}'`)
 	l, ok, err := axesLang(registry["go"], bench, tmp)
 	if err != nil || !ok {

@@ -107,8 +107,9 @@ func goComboLang(direction string) Lang {
 		return filepath.Join(comboRoot(bench, "go", direction), "fixtures", fixture)
 	}
 	return Lang{
-		Name:  "go",
-		Title: "Go",
+		Name:     "go",
+		Title:    "Go",
+		RuleFile: benchRuleFile,
 		Rules: func(_, fixture string) (string, error) {
 			root := "combos/go/fixtures"
 			switch direction {
@@ -171,8 +172,9 @@ func dartComboLang(ws string) Lang {
 func rustComboLang(ws string) Lang {
 	dir := func(fixture string) string { return filepath.Join(ws, "fixtures", "rust", fixture) }
 	return Lang{
-		Name:  "rust",
-		Title: "Rust",
+		Name:     "rust",
+		Title:    "Rust",
+		RuleFile: benchRuleFile,
 		Rules: func(_, fixture string) (string, error) {
 			return render("rules", rustComboRulesTmpl, struct{ Crate string }{rustCrate(fixture)})
 		},
