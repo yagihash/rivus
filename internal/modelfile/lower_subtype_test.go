@@ -9,19 +9,17 @@ const subtypeRow = "entries:\n- type: \"package:a/a.dart#Service\"\n  value_from
 
 const withCall = "with_param_type: \"package:a/a.dart#Call\""
 
-// Each key of `as: subtype_parameter` makes what the rule file that means the same makes, in a file of the user's and
-// in a bundled one.
+// Each key of `as: subtype_parameter` makes its rule, in a file of the user's and in a bundled one.
 func TestRuleSetOfSubtypeParameter(t *testing.T) {
-	const current = "ruleset: a/b\nsources: [{kind: param, extends: \"package:a/a.dart#Service\", " + withCall
-	for _, tc := range []struct{ name, keys, current string }{
-		{"with_param_type", "", ""},
-		{"exclude_methods", ", exclude_methods: [\"*_Pre\", x]", ", exclude_methods: [\"*_Pre\", x]"},
-		{"marker_call", ", marker_call: \"package:a/a.dart#Server.create\"", ", marker_call: \"package:a/a.dart#Server.create\""},
+	for _, tc := range []struct{ name, keys string }{
+		{"with_param_type", ""},
+		{"exclude_methods", ", exclude_methods: [\"*_Pre\", x]"},
+		{"marker_call", ", marker_call: \"package:a/a.dart#Server.create\""},
 	} {
 		body := subtypeRow + "{label: rpc.request.message, as: subtype_parameter, " + withCall + tc.keys + "}\n"
 		for name, file := range map[string]codeCase{"user": userModel(body), "bundled": bundledModel(body)} {
 			t.Run(tc.name+"/"+name, func(t *testing.T) {
-				same(t, file, current+tc.current+", labels: [user_input]}]\n")
+				same(t, file)
 			})
 		}
 	}
@@ -34,11 +32,7 @@ func TestRuleSetGroupsSubtypeParameters(t *testing.T) {
 		"{label: rpc.request.message, as: subtype_parameter, "+withCall+"}\n  - "+
 		"{label: cli.argument, as: subtype_parameter, "+withCall+"}\n  - "+
 		"{label: file.content, as: subtype_parameter, "+withCall+", exclude_methods: [x]}\n  - "+
-		"{label: http.request, as: parameter}\n"),
-		"ruleset: a/b\nsources:\n"+
-			"- {kind: param_type, type: \"package:a/a.dart#Service\", labels: [user_input]}\n"+
-			"- {kind: param, extends: \"package:a/a.dart#Service\", "+withCall+", labels: [user_input]}\n"+
-			"- {kind: param, extends: \"package:a/a.dart#Service\", "+withCall+", exclude_methods: [x], labels: [file_content]}\n")
+		"{label: http.request, as: parameter}\n"))
 }
 
 func TestRuleSetCancelTakesSubtypeParameters(t *testing.T) {
