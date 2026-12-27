@@ -7,9 +7,12 @@ import (
 	"github.com/yagihash/rivus/internal/sigcheck"
 )
 
-// GoProgram is what Fit reads of a Go program that was loaded, besides its IR (gossa.Program).
+// GoProgram is what Fit reads of a Go program that was loaded and converted to the IR, besides the header (goir.Converted).
 type GoProgram interface {
 	Resolver
+	// CallResolver is part of it, and not only asked of the Resolver when it has it (Expand): a program that cannot answer
+	// would leave out what a row with marker_call says, without a word.
+	CallResolver
 	// PackagePaths are the import paths of the packages of the program, the dependencies included.
 	PackagePaths() []string
 	// TypesPackages are the same packages with their types. It is read only for rules that read the unmodeled functions.

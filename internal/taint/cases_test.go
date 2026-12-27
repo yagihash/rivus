@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -13,6 +14,8 @@ import (
 
 	"github.com/yagihash/rivus/internal/frontend/goir"
 	"github.com/yagihash/rivus/internal/frontend/gossa"
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sites"
 	"github.com/yagihash/rivus/internal/testutil"
 )
@@ -734,20 +737,20 @@ func TestGRPCHandlersAreFoundFromTheGeneratedCode(t *testing.T) { checkCase(t, "
 // is not.
 func TestMissingGeneratedCodeIsReported(t *testing.T) {
 	missing := func(name string) bool {
-		// the rules are expanded before the IR is made, as rivus does: the
-		// extraction takes the bodies of the go/ssa functions, which "calls
-		// this function" reads
+		// the rules are fitted after the IR is made, as rivus does: Extract takes the bodies of the go/ssa functions
 		p, err := goir.Load(testutil.Testdata(), []string{"./cases/" + name + "/..."}, gossa.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		rules := testutil.Rules(t)
-		for _, e := range rules.Expand(p, 0) {
-			if e.Missing {
-				return true
-			}
+		prog, err := goir.Extract(p, goir.Options{})
+		if err != nil {
+			t.Fatal(err)
 		}
-		return false
+		expansions, err := testutil.Rules(t).Fit(prog, goir.Converted{Program: p, Code: ir.MemSource(prog)}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(expansions, func(e model.Expansion) bool { return e.Missing })
 	}
 	if !missing("grpcnogen") {
 		t.Error("a server without generated code was not reported")

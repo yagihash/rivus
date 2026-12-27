@@ -231,7 +231,7 @@ func Serve() {}
 		{name: "marker with none, marker_call not called", rules: marker("nosuch*", ", marker_call: example.com/b/lib.Nope"), named: "nosuch*",
 			want: []string{"r.yaml source nosuch*"}, said: []string{noneFits}},
 		{name: "marker with none, marker_call called", rules: marker("nosuch*", ", marker_call: example.com/b/lib.Serve"), named: "nosuch*",
-			want: []string{"r.yaml source nosuch*"}, said: []string{""}},
+			want: []string{"r.yaml source nosuch*"}, said: []string{"the code generated from the service definitions"}},
 		{name: "subtype with a function", rules: subtype("*example.com/b.Base", ""), named: "*example.com/b.Base"},
 		{name: "subtype of no type", rules: subtype("*example.com/b/lib.Gone", ""), named: "lib.Gone",
 			want: []string{"r.yaml source type *example.com/b/lib.Gone"}, said: []string{noneFits}},

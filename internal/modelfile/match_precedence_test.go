@@ -22,6 +22,7 @@ func (oneImpl) Implementations(symbol string) ([]string, error) {
 }
 func (oneImpl) PackagePaths() []string          { return nil }
 func (oneImpl) TypesPackages() []*types.Package { return nil }
+func (oneImpl) CallsFunction(string) bool       { return false }
 
 // The rules that ask for the uses of the rows below: each label of a use has its rule.
 const twoUses = "rules:\n" +
