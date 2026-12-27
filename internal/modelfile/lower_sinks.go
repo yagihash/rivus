@@ -224,6 +224,8 @@ type ruledAt struct {
 	part RowPart // that says the use of the function, or names it
 	rule RowPart // of the rule file: that says the use of the pair, or what the pair takes
 	when conditions
+	// ofRow says that a row of the function says the use (model.Sink.OfRow), not a rule that names the function
+	ofRow bool
 }
 
 // ruled is the use of a function that a rule names.
@@ -263,7 +265,7 @@ func (lw *lowering) sinks(row *Row, named bool) {
 			continue
 		}
 		for _, b := range lw.l.rulesOf(s.v.Label) {
-			uses = append(uses, ruledAt{by: b, at: s.v.At, part: s.part, rule: b.said(s.v.Label), when: when})
+			uses = append(uses, ruledAt{by: b, at: s.v.At, part: s.part, rule: b.said(s.v.Label), when: when, ofRow: true})
 		}
 	}
 	if named {
@@ -334,6 +336,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 		rule   RowPart    // whose file the sink is of
 		when   conditions // of every use
 		refuse bool
+		ofRow  bool // a use of a row of the function is among them
 	}
 	var ids []string
 	byID := map[string]*ofRule{}
@@ -359,6 +362,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 			ids = append(ids, id)
 		}
 		x.from, x.rule = preferUser(x.from, u.part), preferUser(x.rule, u.rule)
+		x.ofRow = x.ofRow || u.ofRow
 		if !reflect.DeepEqual(x.when, u.when) {
 			// the analysis reads the type condition of the sinks of one category at a call from one of them; a difference in
 			// any condition is refused, to keep one sink for each rule
@@ -396,7 +400,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 			continue
 		}
 		s.Provenance, s.Symbol, s.Category, s.Accepts = lw.origin(x.from), function, id, all.labels
-		s.Origin = lw.origin(x.rule).Origin
+		s.Origin, s.OfRow = lw.origin(x.rule).Origin, x.ofRow
 		// from is a user's where any use is
 		s.UsersUse = s.Origin == model.OriginBuiltin && !x.from.File.Bundled
 		x.when.set(&s)

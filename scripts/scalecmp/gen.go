@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 )
 
@@ -25,25 +24,6 @@ var dartRivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "d
 // rustRivusArgs: the Rust input of gen-scale is a crate (Cargo.toml, main.rs), made ready by prepareRust. Like Dart, no -numeric-taint. The Rust extractor
 // needs its own environment (a pinned nightly on PATH, RIVUS_UNSAFE_HOST_EXEC=1 for this trusted input, and so on; see doc.go), which scalecmp passes on as it is.
 var rustRivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "rust", "-detail", "summary", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./..."}
-
-// The bigdep shape of gen-scale puts its library in biglib/, a second module for Go: it is what the shape grows, so it is read
-// (-dep-dir biglib in place of -no-deps). The Dart extractor reads a path package with -no-deps, so Dart keeps its arguments.
-func (s *Shape) rivusArgs() []string {
-	switch {
-	case s.wrapdep() && s.Lang == "dart":
-		return withoutNoDeps(dartRivusArgs)
-	case s.wrapdep():
-		return withoutNoDeps(rivusArgs)
-	case s.Lang == "dart":
-		return dartRivusArgs
-	case s.Lang == "rust":
-		return rustRivusArgs
-	case s.Gen == genBench && s.GenShapes == "bigdep":
-		i := slices.Index(rivusArgs, "-no-deps")
-		return slices.Concat(rivusArgs[:i], []string{"-dep-dir", "biglib"}, rivusArgs[i+1:])
-	}
-	return rivusArgs
-}
 
 // needsBench says whether a shape is made by rivus-bench.
 func needsBench(shapes []Shape) bool {

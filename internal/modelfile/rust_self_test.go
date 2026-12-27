@@ -39,7 +39,7 @@ func TestRustCountsSelfAsArg0(t *testing.T) {
 			want := []model.Sink{{Symbol: "a::T::exec", Args: []int{0}, Category: "sql"}}
 			for i := range rs.Sinks {
 				rs.Sinks[i].Provenance = model.Provenance{}
-				rs.Sinks[i].UsersUse = false
+				rs.Sinks[i].UsersUse, rs.Sinks[i].OfRow = false, false
 			}
 			if !reflect.DeepEqual(rs.Sinks, want) {
 				t.Errorf("sinks: got %+v, want %+v", rs.Sinks, want)
