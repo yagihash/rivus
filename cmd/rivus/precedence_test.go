@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -197,11 +198,23 @@ func checkPrecedenceRun(t *testing.T, outcome string, p precedenceRun) {
 		if len(rep.ProjectRules) != 0 || strings.Contains(stderr, warning) {
 			t.Errorf("said for a file given by -rules: %+v\n%s", rep.ProjectRules, stderr)
 		}
-	case "not applied; a source or use that it adds is in `summary.unmatched_rules` and on stderr":
+	case "not applied, and said on stderr; in `summary.unmatched_rules` where it adds a source, or a use whose label a loaded rule takes":
 		rep, stderr := p.run(t)
 		unmatched(rep, stderr)
 		if len(rep.Findings) != 0 {
 			t.Errorf("%d findings", len(rep.Findings))
+		}
+		// a use that no loaded rule takes makes no sink, so only stderr says the row
+		noRule := p
+		noRule.files = maps.Clone(p.files)
+		noRule.files["m.yaml"] = strings.Replace(p.files["m.yaml"], "label: sql.statement", "label: acme/area.unused", 1)
+		noRule.files["m.yaml"] = strings.Replace(noRule.files["m.yaml"], "entries:\n", "labels: {used_as: [{name: acme/area.unused, means: m}]}\nentries:\n", 1)
+		rep, stderr = noRule.run(t)
+		if len(rep.Summary.UnmatchedRules) != 0 {
+			t.Errorf("unmatched_rules = %+v for a label that no rule takes", rep.Summary.UnmatchedRules)
+		}
+		if !strings.Contains(stderr, "are not applied: extend "+p.targets[0]) {
+			t.Errorf("stderr does not say the row of a label that no rule takes:\n%s", stderr)
 		}
 	case "row used; said in `summary.packs.loaded[].outside_verified_versions` and `summary.unverified_versions`; nothing on stderr":
 		check := func(p precedenceRun, outside bool) {
