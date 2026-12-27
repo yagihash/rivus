@@ -366,11 +366,11 @@ func TestCallRowsRefused(t *testing.T) {
 		{"Self without on", calls(CallRow{Method: "visit" + SelfPlaceholder}), "is for a row with on"},
 		{"suffix without Self", on(CallRow{Method: "visit", SelfStripSuffix: "Impl"}), "self_strip_suffix"},
 		{"another placeholder", on(CallRow{Method: "visit{Name}"}), "not a method name"},
-		{"flows_unless_body with numeric_flows", body(func(p *Propagator) { p.NumericFlows = []Flow{{From: "arg0", To: "result"}} }), "flows_unless_body"},
-		{"flows_unless_body with calls", body(func(p *Propagator) { p.Calls = []CallRow{{Fn: "arg0"}} }), "flows_unless_body"},
-		{"flows_unless_body with pure", body(func(p *Propagator) { p.Pure, p.Flows = true, nil }), "flows_unless_body"},
-		{"flows_unless_body with reorders", body(func(p *Propagator) { p.Reorders = true }), "flows_unless_body"},
-		{"flows_unless_body with boundary", body(func(p *Propagator) { p.Boundary = "stored_data" }), "flows_unless_body"},
+		{"flows_unless_body with numeric_flows", body(func(p *Propagator) { p.NumericFlows = []Flow{{From: "arg0", To: "result"}} }), "bodies.read_anyway"},
+		{"flows_unless_body with calls", body(func(p *Propagator) { p.Calls = []CallRow{{Fn: "arg0"}} }), "bodies.read_anyway"},
+		{"flows_unless_body with pure", body(func(p *Propagator) { p.Pure, p.Flows = true, nil }), "bodies.read_anyway"},
+		{"flows_unless_body with reorders", body(func(p *Propagator) { p.Reorders = true }), "bodies.read_anyway"},
+		{"flows_unless_body with boundary", body(func(p *Propagator) { p.Boundary = "stored_data" }), "bodies.read_anyway"},
 	})
 	accepted := map[string]RuleSet{
 		"ret with flows": propagators(Propagator{Symbol: "a.B", Flows: []Flow{{From: "recv", To: "result0"}}, Calls: []CallRow{{Fn: "arg0", Ret: "result0"}}}),

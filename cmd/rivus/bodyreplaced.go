@@ -100,14 +100,14 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 			return
 		}
 		// text of a rule file, and the rule files of the analysed directory are loaded by default
-		fmt.Fprintf(warn, "rivus: warning: %s: %s %s names no function of this program that it can leave out (the code of the project is taken only with own_code: true)\n",
+		fmt.Fprintf(warn, "rivus: warning: %s: %s %s names no function of this program that it can leave out\n",
 			sanitizeForTerminal([]byte(source)), key, sanitizeForTerminal([]byte(value)))
 	}
 	for i, d := range decls {
 		// -dep-depth lists every package that is deep enough, some with no function: that is nothing the user wrote
 		if !matched[i] && d.User && d.From != model.FromDepDepth {
 			res.unmatched = append(res.unmatched, report.UnmatchedDeclaration{Package: d.Package, DeclaredIn: d.Source})
-			warnUnmatched(d.From, d.Source, "body_replaced_packages", d.Package)
+			warnUnmatched(d.From, d.Source, "replaced package", d.Package)
 		}
 		if count[i] > 0 || declared[i] > 0 {
 			res.packages = append(res.packages, report.BodyReplacedPackage{Package: d.Package, DeclaredIn: d.Source, Pack: d.Pack, Reason: d.Reason, OwnCode: d.OwnCode, Functions: count[i], FunctionsDeclared: declared[i]})
@@ -117,7 +117,7 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 		k := len(decls) + i
 		if !matched[k] && t.User {
 			res.unmatched = append(res.unmatched, report.UnmatchedDeclaration{Type: t.Type, DeclaredIn: t.Source})
-			warnUnmatched(t.From, t.Source, "body_replaced_types", t.Type)
+			warnUnmatched(t.From, t.Source, "bodies.replaced_by_rows type", t.Type)
 		}
 		if count[k] > 0 {
 			res.types = append(res.types, report.BodyReplacedType{Type: t.Type, DeclaredIn: t.Source, Pack: t.Pack, Reason: t.Reason, OwnCode: t.OwnCode, Functions: count[k]})

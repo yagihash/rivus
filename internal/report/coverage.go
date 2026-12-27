@@ -318,9 +318,9 @@ func stub(symbol, flows string, form StubForm) string {
 	const todo = "moves:  # TODO: check how taint moves; `results` is every result (`result` is the first only)\n"
 	switch form {
 	case StubNothing:
-		return fmt.Sprintf("  # no entry for %q: a model row says `moves: none` and more, so no flow can be added to it\n", symbol)
+		return fmt.Sprintf("  # no entry for %q: a model row says `moves: none` and more, so no move can be added to it\n", symbol)
 	case StubChecked:
-		return fmt.Sprintf("  # no entry for %q: a model row has a check on only a part of what a flow here would write to (a check at `result` beside `to: results`), so that flow cannot be added to it; to add one, write it to the place that is checked\n", symbol)
+		return fmt.Sprintf("  # no entry for %q: a model row has a check on only a part of what a move here would write to (a check at `result` beside `to: results`), so that move cannot be added to it; to add one, write it to the place that is checked\n", symbol)
 	case StubFunction:
 		return fmt.Sprintf("  - function: %q\n    %s", symbol, todo) + flows
 	}
@@ -402,14 +402,14 @@ func orNone(c string) string {
 }
 
 // stubHeader explains the file that YAML writes. The examples are keys of a model file.
-const stubHeader = `# Every flow below is a placeholder: decide how taint moves through the
+const stubHeader = `# Every move below is a placeholder: decide how taint moves through the
 # function, then remove the TODO.
 # An "extend:" entry adds to the row that a model file already has for the function: written as "function:", it would
 # replace that row. With -db, which rows there are is judged from the flags of this command, not from those of the index.
 # A function that registers a handler (a router) and hands it what it took from the request: the parameters of the
-# handler are a source, not a flow. Add callbacks to the entry of the function, like this (function_at is the argument
+# handler are a source, not a move. Add callbacks to the entry of the function, like this (function_at is the argument
 # that is the handler; at is the first of its parameters that is input, and every one after it; in an "extend:" entry
-# it goes under add:), and keep the flows below for what the function does with its arguments:
+# it goes under add:), and keep the moves below for what the function does with its arguments:
 #   callbacks:
 #     - function_at: arg1
 #       value_from: [{label: http.request, at: arg1...}]

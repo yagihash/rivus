@@ -7,7 +7,7 @@ given to a helper. It is the baseline **before** the helpers' summaries carry wh
 sample of the extractor (`extractor/rust/test/sample`) tests the extractor, this is a set of answers to compare
 two states of the engine.
 
-The marks are those of `bench/go-curated` (`@source(tag)`, `@sink(tag)`, `@sink(none)`, `@nosink(tag)`,
+The marks are those of `testdata/go-curated` (`@source(tag)`, `@sink(tag)`, `@sink(none)`, `@nosink(tag)`,
 `@miss(silent)` / `@miss(<kind>)`, `@fp`; see `../go-curated/README.md`), and one more, for this language:
 
 * `@noisy(N)` on a sink line: **N sources of other tags reach it, wrongly**, and no `@nosink` names them.
@@ -28,7 +28,7 @@ The marks are those of `bench/go-curated` (`@source(tag)`, `@sink(tag)`, `@sink(
 | `errors.rs` | `Result`, `?`, `map_err`, `match`, a closure with `?`, a helper that takes a closure returning `Result`, `or_else`, `and_then` |
 | `across.rs` | the helper is in another crate (`shared`); the call of the closure (`across_key`, `across_each`, `across_capture`) is in that crate, and the closure the project gave is its candidate (`across_hub` is still `@miss(silent)`) |
 | `globalptr.rs` | a `static` (global) reached through a function that returns its address, and through `OnceLock::get_or_init` (the shape of `targets()` of `parseable.rs`): a store through the address that a function returns reaches the variable (`slot-fn`; the summary says that the result is the variable; `ctl` is the control that stores a constant); the `OnceLock::get_or_init` form (`slot-once`, a model makes the result an alias of the `static`) and the direct form are found |
-| `parseable.rs` | the shapes of the parseable advisories (`bench/parseable`): `web::Query` to the Location header, `web::Json` to the path of `put_object` (a trait with two implementations), `web::Form` stored in a global `OnceLock<RwLock<HashMap>>` and posted to later (found, `pb_target`: the SSRF of GHSA-64vg), `web::Path` to `Client::get`. The mark of each source is on the line of its `into_inner` (the place where the value of a `param_type` is first used) |
+| `parseable.rs` | the shapes of the parseable advisories: `web::Query` to the Location header, `web::Json` to the path of `put_object` (a trait with two implementations), `web::Form` stored in a global `OnceLock<RwLock<HashMap>>` and posted to later (found, `pb_target`: the SSRF of GHSA-64vg), `web::Path` to `Client::get`. The mark of each source is on the line of its `into_inner` (the place where the value of a `param_type` is first used) |
 | `fnself.rs` | `Fn` / `FnMut` called through `&self`, two callers each, own signatures so as not to change other counts: the acceptance of the narrowing of the `Fn::call` candidates; the `@fp` its marks still carry are the cases not narrowed yet |
 | `narrow.rs` | the candidates of `Fn::call` narrowed to the closures that flow to the receiver and the forms where narrowing would lose a flow, so every candidate stays: a closure that is the result of a call, a closure in a field, a relay; and the edge of the limit (8 callers narrow, 9 do not) |
 | `narrow_async.rs` | the same for the receiver held by a coroutine (an `async` block that captures it, an `async fn` that takes it, an `.await` before the clone): narrowed to the closures that flow to it (a closure that no caller passes is quiet), and a form that cannot be followed keeps every candidate; the other caller's closure stays a candidate (`@fp`: the guard does not pass through a coroutine) |
@@ -43,7 +43,7 @@ The marks are those of `bench/go-curated` (`@source(tag)`, `@sink(tag)`, `@sink(
 A closure that captures is not a `make_closure` in Rust: it is a struct of its environment (an `alloc`
 of the type `{closure@file:line:col}` and a `field_store` for each captured value), and the closure is
 a function of that struct, called by `Fn::call` (the candidates are the closures with that parameter
-list). So the shape of C-7 (`docs/DESIGN-capture.md`: the captured values are applied where the closure is made) does
+list). So the capture rule (the captured values are applied where the closure is made) does
 not apply to Rust as it is. `callbacks.rs` has four forms that the engine finds now through the
 candidates of `Fn::call`: a closure returned by a function, a closure in a closure, a closure that is
 made and not called (quiet), a closure that uses its own parameter (quiet). Each has two parameters of
@@ -72,4 +72,4 @@ The test runs the extractor on this crate (it runs `cargo check`, which makes `t
 
 The `@miss(silent)` / `@miss(<kind>)` marks are checked from both sides (a trace that has come to a silent one, or gone from one with a
 kind, fails the test). The findings with no step in the function of their source are counted
-(`offSourcePath`, BENCH-2): 0 here, a ceiling.
+(`offSourcePath`): 0 here, a ceiling.

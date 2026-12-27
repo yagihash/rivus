@@ -23,7 +23,7 @@ The main fields:
 - `source`, `sink`: `symbol`, `func` (the function it sits in), `position` (`file`, `line`, `column`), `snippet`. `id` is the ID of the place, the same as the `id` of `rivus sites` and `query -site`.
 - `paths[].steps[]`: one step of the path at a time. `func`, `position`, `snippet`, `desc` ("source: ...", "propagated by ...", "sink: ..."), then `notes` for what could not be solved at that step, and `reference_notes`, which do not count in the judgment (see "Reference notes" below).
 - `path_steps`: the number of steps of the path shown (not the shortest; the one that is good to look at first). The longer it is, the likelier that one of its steps is a guess. It is a fact, not a judgment.
-- `labels`: the labels of the source (`user_input` and so on). The sink's `accepts` narrows the labels that reach it.
+- `labels`: the labels of the source (`user_input` and so on). Which labels reach a sink is said by the `value_from` of the rule's pairs (`references/rules.md`).
 - `category`: the kind of the sink (the rule gives it).
 - `flow`: a number made from the places of the source and the sink, without the category. Findings with the same `flow` are one flow reported under several kinds of danger: read the path once. It is the same from run to run, and changes when the source or the sink moves (to follow a finding when code moves, use `fingerprint`).
 - `other_sources`, `other_sources_count`: sources of the same kind that reach the same sink with the same label (another function that takes the request type, for example). The finding is made one.

@@ -15,7 +15,7 @@
 
 ## Rules
 
-- `-no-builtin-sources-sinks`: without the built-in sinks, `-categories` knows only the categories of your sinks. The built-in sanitizers drop the labels of the built-in sources (`user_input` and so on), so a source of yours with another label needs a sanitizer of yours. With `-no-builtin-rules` too, `-no-builtin-rules` wins.
+- `-no-builtin-sources-sinks`: without the built-in sinks, `-categories` knows only the categories of your sinks. Which of your sources a built-in check hides is said by its `only_on_values_from` and by the rules that name it (`references/rules.md`). With `-no-builtin-rules` too, `-no-builtin-rules` wins.
 - `-read-declared-bodies`: also reads the bodies that the `bodies` of model files declare `replaced_by_rows`. `summary.body_replaced_ignored` says how many declarations were left out.
 - `-drop-after-read` (development): reads the packages that are declared as if they were not, and leaves their functions out of the program afterwards. The result is the same as when the extractor does not read them; it takes more time and memory.
 

@@ -169,7 +169,7 @@ func TestBodyReplacedTypesAndPackagesOfTheProject(t *testing.T) {
 	if len(sum.BodyReplacedPackages) != 1 || sum.BodyReplacedPackages[0].Functions < 2 || !sum.BodyReplacedPackages[0].OwnCode {
 		t.Errorf("packages: %+v", sum.BodyReplacedPackages)
 	}
-	if len(sum.BodyReplacedUnmatched) != 1 || sum.BodyReplacedUnmatched[0].Type != "example.com/tb.Absent" || !strings.Contains(stderr, "body_replaced_types example.com/tb.Absent names no function") {
+	if len(sum.BodyReplacedUnmatched) != 1 || sum.BodyReplacedUnmatched[0].Type != "example.com/tb.Absent" || !strings.Contains(stderr, "bodies.replaced_by_rows type example.com/tb.Absent names no function") {
 		t.Errorf("unmatched: %+v, stderr %q", sum.BodyReplacedUnmatched, stderr)
 	}
 	var unmodeled []string
