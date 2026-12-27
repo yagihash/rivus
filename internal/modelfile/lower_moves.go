@@ -24,13 +24,15 @@ type modelCheck struct {
 }
 
 // covers says how far a check at `at` reaches a flow that writes to `to`: the whole of what it writes, a part of it, or
-// nothing. Two varargN are two elements, while `varargs` on either side is the same place as any of them.
+// nothing. Two varargN are two elements. `varargs` covers any of them, while one of them is only a part of `varargs`, as
+// argN is of `args`.
 func covers(at, to Position) (whole, part bool) {
 	// `varargs` has no number; `result` is result0
-	unnumbered := at.Base == BaseVarargs && (at.Index < 0 || to.Index < 0)
+	unnumbered := at.Base == BaseVarargs && at.Index < 0
 	same := at.Base == to.Base && (unnumbered || max(at.Index, 0) == max(to.Index, 0)) && at.Name == to.Name
 	all := at.Base == BaseResults && to.Base == BaseResult || at.Base == BaseArgs && to.Base == BaseArg
-	wider := to.Base == BaseResults && at.Base == BaseResult || to.Base == BaseArgs && at.Base == BaseArg
+	wider := to.Base == BaseResults && at.Base == BaseResult || to.Base == BaseArgs && at.Base == BaseArg ||
+		to.Base == BaseVarargs && to.Index < 0 && at.Base == BaseVarargs && at.Index >= 0
 	switch {
 	case all:
 		return len(at.Steps) == 0, len(at.Steps) > 0

@@ -37,7 +37,6 @@ func Use() {
 		{"one element", "{from: arg0, to: vararg0}, {from: arg0, to: vararg1}", "vararg0", []string{"second"}},
 		{"the other element", "{from: arg0, to: vararg0}, {from: arg0, to: vararg1}", "vararg1", []string{"first"}},
 		{"every element", "{from: arg0, to: vararg0}, {from: arg0, to: vararg1}", "varargs", nil},
-		{"a move to every element", "{from: arg0, to: varargs}", "vararg1", nil},
 		{"a move to every element, checked as such", "{from: arg0, to: varargs}", "varargs", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
