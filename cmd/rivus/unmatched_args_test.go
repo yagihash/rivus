@@ -136,7 +136,38 @@ type S struct{}
 func (S) Out(p *string)      {}
 func (S) Cb(f func(string))  {}
 
+// an interface method that rows that stand for its implementations name, with two implementations
+type Doer interface {
+	Use(s string)
+	Param(s string)
+	Write(p *string)
+	Move(a, b string)
+	Vari(a ...string)
+	Direct(s string)
+}
+
+type D1 struct{}
+
+func (D1) Use(s string)     {}
+func (D1) Param(s string)   {}
+func (D1) Write(p *string)  {}
+func (D1) Move(a, b string) {}
+func (D1) Vari(a ...string) {}
+func (D1) Direct(s string)  {}
+
+type D2 struct{ D1 }
+
+func (*D2) Use(s string) {}
+
 func main() {
+	var d Doer = D1{}
+	d.Use(os.Args[1])
+	d.Param(os.Args[1])
+	d.Write(&os.Args[1])
+	d.Move(os.Args[1], os.Args[1])
+	d.Vari(os.Args[1])
+	// only an implementation is called: its declaration says the arguments
+	D1{}.Direct(os.Args[1])
 	q := os.Args[1]
 	out(&q)
 	variOut(&q)
@@ -319,6 +350,32 @@ entries:
     add:
       callbacks: [{function_at: arg4, value_from: [{label: http.request, at: arg0}]}]
 `,
+		"i.yaml": `model: test/implementations
+language: go
+entries:
+  - function: (example.com/p.Doer).Use
+    match: implementations
+    used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg5}]
+  - function: (example.com/p.Doer).Param
+    match: implementations
+    value_from: [{label: http.request, at: arg0, as: parameter}, {label: http.request, at: arg1, as: parameter}]
+  - function: (example.com/p.Doer).Write
+    match: implementations
+    value_from: [{label: http.request, at: arg0}, {label: http.request, at: arg2}]
+  - function: (example.com/p.Doer).Move
+    match: implementations
+    moves: [{from: arg0, to: arg1}, {from: arg0, to: arg3}]
+  - function: (example.com/p.Doer).Vari
+    match: implementations
+    used_as: [{label: sql.statement, at: arg7}]
+  - function: (example.com/p.Doer).Direct
+    match: implementations
+    used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg4}]
+  # not an interface of the program: that it is not expanded is all that is said
+  - function: (example.com/p.Nobody).Use
+    match: implementations
+    used_as: [{label: sql.statement, at: arg5}]
+`,
 		"r.yaml": `rules:
   - rule: mine
     pairs:
@@ -327,7 +384,7 @@ entries:
         used_as: [{function: example.com/p.T.nothing, at: arg0}, {function: os.Getenv, at: arg0}, {function: os.Getenv, at: arg4}, {function: example.com/p.dyn, at: arg2}, {function: os.Open, at: arg3}]
 `,
 	})
-	got, stderr := atRules(t, dir, "-rules", "m.yaml", "-rules", "c.yaml", "-rules", "v.yaml", "-rules", "x.yaml", "-rules", "s.yaml", "-rules", "r.yaml", "./...")
+	got, stderr := atRules(t, dir, "-rules", "m.yaml", "-rules", "c.yaml", "-rules", "v.yaml", "-rules", "x.yaml", "-rules", "s.yaml", "-rules", "i.yaml", "-rules", "r.yaml", "./...")
 	checkAtRules(t, got, stderr, []string{
 		"m.yaml sink example.com/p.one arg3,arg5,named.a",
 		"m.yaml sink example.com/p.slicey arg1",
@@ -373,7 +430,16 @@ entries:
 		"s.yaml source (example.com/p.S).Cb arg1",
 		"s.yaml source strings.ToUpper arg3",
 		"s.yaml source strings.IndexFunc arg4",
+		// under the name the row writes, once, however many implementations there are
+		"i.yaml sink (example.com/p.Doer).Use arg5",
+		"i.yaml source (example.com/p.Doer).Param arg1",
+		"i.yaml source (example.com/p.Doer).Write arg2",
+		"i.yaml propagator (example.com/p.Doer).Move arg3",
+		"i.yaml sink (example.com/p.Doer).Direct arg4",
 	})
+	if n := strings.Count(stderr, "sink (example.com/p.Nobody).Use"); n != 1 || !strings.Contains(stderr, "sink (example.com/p.Nobody).Use: not expanded") {
+		t.Errorf("the row of a name that is not an interface is told %d times, want only that it is not expanded:\n%s", n, stderr)
+	}
 }
 
 func TestUnmatchedArgumentsDart(t *testing.T) {
