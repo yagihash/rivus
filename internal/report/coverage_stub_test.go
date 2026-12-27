@@ -18,7 +18,7 @@ func TestStubNamesWritableArguments(t *testing.T) {
 		{Type: "*lib.Buf", Class: "pointer"},
 	}
 	r := &Report{Uncertainties: []*taint.Uncertainty{u}}
-	got := r.Coverage().Symbols[0].Stub
+	got := r.Coverage(nil).Symbols[0].Stub
 	for _, want := range []string{
 		"{from: args, to: results}",
 		"to: arg1}", "to: arg3}", "{from: recv, to: arg1}", "{from: arg1, to: arg3}", "{from: arg3, to: recv}",
