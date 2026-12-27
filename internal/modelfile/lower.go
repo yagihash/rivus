@@ -249,7 +249,7 @@ func (lw *lowering) matchImplementations(row *Row) func() {
 		for i := sources; i < len(rs.Sources); i++ {
 			if rs.Sources[i].Kind != model.KindCallbackParam { // refused above
 				rs.Sources[i].Match = model.MatchImplementations
-				rs.Sources[i].BySpecificity = true // a row of an implementation itself wins (model.Source.Overridden)
+				rs.Sources[i].BySpecificity = true // a row of an implementation itself wins (model/ownrows.go)
 			}
 		}
 		for i := sinks; i < len(rs.Sinks); i++ {

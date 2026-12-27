@@ -66,7 +66,7 @@ func TestRuleSetOfAUse(t *testing.T) {
 			var got []model.Sink
 			for _, s := range rs.Sinks {
 				s.Provenance = model.Provenance{}
-				s.UsersUse = false
+				s.UsersUse, s.OfRow = false, false
 				got = append(got, s)
 			}
 			if !reflect.DeepEqual(got, c.want) {
@@ -171,7 +171,7 @@ func TestRuleSetOfANamedFunction(t *testing.T) {
 				t.Errorf("%s: origin %q", file, s.Origin)
 			}
 			s.Provenance = model.Provenance{}
-			s.UsersUse = false
+			s.UsersUse, s.OfRow = false, false
 			got = append(got, s)
 		}
 		if !reflect.DeepEqual(got, want) {
