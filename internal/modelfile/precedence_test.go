@@ -15,16 +15,9 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// The rows of testdata/precedence.md that cannot be checked yet, by their Test column, and the stage that will.
-var precedenceLater = map[string]string{
-	"version-out":      "when the engine matches rows to the versions of the program",
-	"sig-mismatch":     "when the frontend matches `signature` with the code",
-	"row-missing":      "when the frontend reads the bodies of a package instead of its rows",
-	"unreadable":       "when the engine reads these files and writes notes",
-	"reserved-opt-out": "when the engine takes its rules from these files and says that it follows numbers",
-	"unused":           "when the engine counts what each row and rule matched",
-	"two-rules":        "when the report numbers flows",
-}
+// cliTest is how the Test column starts for a row that only the program can show: cmd/rivus reads the same table and
+// checks those.
+const cliTest = "cli-"
 
 // precedenceCase is the input of one row. What is expected comes from the table only.
 type precedenceCase struct {
@@ -62,12 +55,7 @@ const (
 var funcF = ChangeTarget{"go", "a.F"}
 
 var precedenceCases = map[string]precedenceCase{
-	"add-new": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", userHead + "entries:\n- function: a.G\n  moves: none\n"}, on: ChangeTarget{"go", "a.G"}},
-	"override-row": {
-		files: codeCase{"bundled.yaml", bundledRow, "m.yaml", ownRow},
-		also:  codeCase{"bundled.yaml", bundledRow, "m.yaml", userHead + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0}]\n  moves: [{from: arg0, to: result0}]\n  adds_check: [{label: html.escaped, at: result0}]\n"},
-		on:    funcF,
-	},
+	"add-new":              {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", userHead + "entries:\n- function: a.G\n  moves: none\n"}, on: ChangeTarget{"go", "a.G"}},
 	"cancel":               {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", cancelF}, on: funcF},
 	"cancel-function-type": {files: codeCase{"bundled.yaml", bundledRow + typeF, "m.yaml", cancelF}, on: funcF},
 	"extend-function-type": {files: codeCase{"bundled.yaml", bundledRow + typeF, "m.yaml", userHead + "entries:\n- extend: a.F\n  add: {value_from: [{label: file.content, at: result0}]}\n"}, on: funcF},
@@ -82,7 +70,6 @@ var precedenceCases = map[string]precedenceCase{
 	},
 	"extend-row":      {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, on: funcF},
 	"extend-missing":  {files: codeCase{"m.yaml", extendF}},
-	"extend-unloaded": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, opts: Options{NotLoaded: []string{"bundled.yaml"}}, on: funcF},
 	"extend-excluded": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF}, opts: Options{Excluded: []FileID{{"bundled.yaml", true}}}, on: funcF},
 	"extend-many": {
 		files: codeCase{"bundled.yaml", bundledRow, "m.yaml", extendF, "n.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: network.address, at: arg2}]}\n"},
@@ -95,11 +82,6 @@ var precedenceCases = map[string]precedenceCase{
 	"cancel-extend":       {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", cancelF + "- extend: a.F\n  add: {moves: none}\n"}},
 	"cancel-write-extend": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", ownRow + "- cancel: a.F\n", "n.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: network.address, at: arg2}]}\n"}, on: funcF},
 	"override-extend":     {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", ownRow, "n.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: network.address, at: arg2}]}\n"}, on: funcF},
-	"override-none": {
-		files: codeCase{"bundled.yaml", sourceF, "m.yaml", userHead + "entries:\n- function: a.F\n  value_from: none\n"},
-		also:  codeCase{"bundled.yaml", head + "entries:\n- function: a.F\n  value_from: none\n", "m.yaml", userHead + "entries:\n- function: a.F\n  value_from: none\n"},
-		on:    funcF,
-	},
 	"extend-none": {
 		files: codeCase{"bundled.yaml", bundledRow, "m.yaml", userHead + "entries:\n- extend: a.F\n  add: {value_from: none}\n"},
 		on:    funcF,
@@ -126,6 +108,7 @@ var precedenceCases = map[string]precedenceCase{
 		"n.yaml", userHead + "bodies: {replaced_by_rows: [{function: a.F}]}\nentries: []\n",
 	}},
 	"reserved-default": {files: codeCase{"bundled-rules.yaml", baseRule}, on: ChangeTarget{Name: "sql"}},
+	"reserved-opt-out": {files: codeCase{"bundled-rules.yaml", strings.Replace(baseRule, "- rule: sql\n", "- rule: sql\n  also_report_when_checked: [url.host_fixed]\n", 1)}},
 	"label-dup": {
 		files: codeCase{
 			"m.yaml", head + "labels: {checks: [{name: a/x.y, means: x}]}\nentries: []\n",
@@ -205,8 +188,8 @@ func precedenceTable(t *testing.T) []precedenceRow {
 
 func TestPrecedence(t *testing.T) {
 	rows := precedenceTable(t)
-	if len(rows) != 57 {
-		t.Errorf("the table has %d rows, want 57", len(rows))
+	if len(rows) != 56 {
+		t.Errorf("the table has %d rows, want 56", len(rows))
 	}
 	seen := map[string]bool{}
 	for i, r := range rows {
@@ -217,19 +200,13 @@ func TestPrecedence(t *testing.T) {
 			t.Errorf("two rows name the test %q", r.test)
 		}
 		seen[r.test] = true
-		_, has := precedenceCases[r.test]
-		if _, later := precedenceLater[r.test]; has == later {
-			t.Errorf("%s (%s) needs one of a case and an entry of precedenceLater", r.id, r.test)
+		if _, has := precedenceCases[r.test]; has == strings.HasPrefix(r.test, cliTest) {
+			t.Errorf("%s (%s) needs a case here unless it starts with %q", r.id, r.test, cliTest)
 		}
 	}
 	for name := range precedenceCases {
 		if !seen[name] {
 			t.Errorf("the case %q is not in the table", name)
-		}
-	}
-	for name := range precedenceLater {
-		if !seen[name] {
-			t.Errorf("%q of precedenceLater is not in the table", name)
 		}
 	}
 	for _, r := range rows {
@@ -286,7 +263,17 @@ func wantCode(t *testing.T, files codeCase, o Options, code string) {
 
 func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 	if code, ok := strings.CutPrefix(outcome, "error "); ok {
-		wantCode(t, c.files, c.opts, code)
+		l, _, err := layer(t, c.files, c.opts)
+		if err != nil {
+			wantCode(t, c.files, c.opts, code)
+			return
+		}
+		// what the layering takes and no rule of the analysis can say is refused when the rules are made
+		_, err = l.RuleSet(l.Files[0].FileID)
+		var es Errors
+		if !errors.As(err, &es) || string(es[0].Code) != code {
+			t.Errorf("err = %v, want %s", err, code)
+		}
 		return
 	}
 	if code, ok := strings.CutPrefix(outcome, "accepted / error "); ok {
@@ -391,12 +378,7 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 			t.Errorf("in use:\n%q\nwant:\n%q", got, want)
 		}
 	}
-	why, unused := strings.CutPrefix(outcome, "unused: ")
 	switch {
-	case unused:
-		if len(l.Unused) != 1 || l.Unused[0].ChangeTarget != c.on || l.Unused[0].Why != why {
-			t.Errorf("unused = %+v, want %s", l.Unused, why)
-		}
 	case outcome == "what you added, alone":
 		same(written.extends)
 		if changed(l.Extended) != 1 || len(l.Unused) != 0 || len(written.bundled) == 0 {
@@ -406,26 +388,6 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		same(written.user)
 		if changed(l.Added) != 1 || len(written.bundled) != 0 {
 			t.Errorf("added = %+v", l.Added)
-		}
-	case outcome == "your-row-whole; warns if a bundled fact is dropped":
-		same(written.user)
-		if len(overrides(l)) == 0 {
-			t.Error("no warning for a dropped fact")
-		}
-		for _, f := range overrides(l) {
-			if !slices.Contains(written.bundled, f) || slices.Contains(got, f) {
-				t.Errorf("%q is not a dropped fact", f)
-			}
-		}
-		if c.also == nil {
-			t.Fatal("no input that drops nothing")
-		}
-		kept, _, err := layer(t, c.also, c.opts)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if d := overrides(kept); len(d) != 0 {
-			t.Errorf("warned with nothing dropped: %q", d)
 		}
 	case outcome == "your-row-whole; no warning":
 		same(written.user)
@@ -438,7 +400,9 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		}
 	case outcome == "union" || outcome == "union of all":
 		same(union(written.bundled, written.user, written.extends))
-		if len(written.extends) == 0 || changed(l.Extended) != 1 {
+		had := union(written.bundled, written.user)
+		adds := slices.ContainsFunc(written.extends, func(f string) bool { return !slices.Contains(had, f) })
+		if !adds || changed(l.Extended) != 1 {
 			t.Errorf("extended = %+v", l.Extended)
 		}
 		if outcome == "union of all" && (len(l.Extended) != 1 || len(l.Extended[0].By) < 2) {
@@ -474,10 +438,10 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		if !errors.As(err, &es) || es[0].Code != CodeNoCurrentForm {
 			t.Errorf("err = %v", err)
 		}
-	case outcome == "listed: redundant":
+	case outcome == "no change":
 		same(union(written.bundled, written.user))
-		if len(l.Redundant) != 1 || l.Redundant[0].ChangeTarget != c.on || !slices.Contains(written.extends, l.Redundant[0].Fact) {
-			t.Errorf("redundant = %+v", l.Redundant)
+		if len(written.extends) == 0 {
+			t.Error("the input has no extend")
 		}
 	case outcome == "extend applies to your row":
 		same(union(written.user, written.extends))
