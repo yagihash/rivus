@@ -26,21 +26,11 @@ func TestRustCountsSelfAsArg0(t *testing.T) {
 - function: a::T::exec
   used_as: [{label: sql.statement, at: SELF}]
 `
-	const current = `ruleset: a/b
-self_first: true
-sources:
-- {kind: callback_param, symbol: "a::T::each", operand: 1, from: 0, to: 0, labels: [user_input]}
-- {symbol: "a::T::read", out: [0], labels: [user_input]}
-sanitizers: [{symbol: "a::T::fill", drops: ["*"], flows: [{from: arg0, to: result}]}]
-propagators:
-- {symbol: "a::T::fill", flows: [{from: arg1, to: arg0.content}]}
-- {symbol: "a::T::run", calls: [{fn: arg1, with: [arg0], ret: arg0}]}
-`
 	rule := oneRule(everySource, sqlUse, "")
 	for _, self := range []string{"arg0", "recv"} {
 		t.Run(self, func(t *testing.T) {
 			files := codeCase{"m.yaml", head + strings.ReplaceAll(entries, "SELF", self), "bundled-rules.yaml", rule}
-			same(t, files, current)
+			same(t, files)
 			// same leaves the sinks out
 			rs, err := lower(t, files, "m.yaml", Options{})
 			if err != nil {
@@ -60,9 +50,10 @@ propagators:
 
 // A function that is called can be named recv too: it is the same operand as arg0.
 func TestRustCallsSelf(t *testing.T) {
-	const current = "ruleset: a/b\nself_first: true\npropagators: [{symbol: \"a::T::call\", calls: [{fn: arg0, with: [arg1]}]}]\n"
 	for _, self := range []string{"arg0", "recv"} {
-		same(t, codeCase{"m.yaml", "model: a/b\nlanguage: rust\nentries:\n- function: a::T::call\n  calls: [{function_at: " + self + ", with: [arg1]}]\n"}, current)
+		t.Run(self, func(t *testing.T) {
+			same(t, codeCase{"m.yaml", "model: a/b\nlanguage: rust\nentries:\n- function: a::T::call\n  calls: [{function_at: " + self + ", with: [arg1]}]\n"})
+		})
 	}
 }
 

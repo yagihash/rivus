@@ -128,34 +128,85 @@ func UseCleanP() {
 }
 `
 
-const ownRowsSources = `ruleset: t/own
-sources:
-  - {symbol: os.Getenv, kind: call_result, labels: [user_input]}
-  - {symbol: zz.fill, kind: param, params: [1], labels: [user_input]}
-sinks:
-  - {symbol: os.Remove, args: [0], category: path, accepts: [user_input]}
+const ownRowsSources = `model: t/own
+language: go
+entries:
+- function: os.Getenv
+  value_from: [{label: cli.argument, at: result}]
+- function: zz.fill
+  value_from: [{label: cli.argument, at: arg1, as: parameter}]
+- function: os.Remove
+  used_as: [{label: file.path, at: arg0}]
 `
 
-const ownRowsRows = `propagators:
-  - {symbol: zz.EnvA, flows: [{from: args, to: result}]}
-  - {symbol: zz.SinkA, flows: [{from: args, to: result}]}
-  - {symbol: "(*zz.W).SetA", flows: [{from: arg1, to: arg0}]}
-  - {symbol: zz.fill, flows: [{from: arg1, to: arg0}]}
-  - {symbol: "(*zz.G).In", flows: [{from: recv, to: result}]}
+const ownRowsRules = `rules:
+- rule: path_traversal
+  pairs: [{pair: input, value_from: {any_except: [file.content]}, used_as: [{label: file.path}]}]
 `
 
-const ownRowsSanitizers = `sanitizers:
-  - {symbol: zz.Clean, drops: [user_input]}
-  - {symbol: zz.CleanP, drops: [user_input]}
-  - {symbol: zz.CleanInto, drops: [user_input], flows: [{from: arg1, to: arg0}]}
-  - {symbol: "(*zz.H).SetClean", drops: [user_input], flows: [{from: arg0, to: recv}]}
-  - {symbol: zz.CleanOne, drops: [user_input], flows: [{from: arg1, to: "arg0.value"}]}
-  - {symbol: zz.ScanClean, drops: [user_input], flows: [{from: arg0, to: varargs}]}
-  - {symbol: "(*zz.G).CleanIn", drops: [user_input]}
-  - {symbol: zz.Slice, drops: [user_input], flows: [{from: arg1, to: "arg0[]"}]}
-  - {symbol: zz.MapC, drops: [user_input], flows: [{from: arg1, to: "arg0[]"}]}
-  - {symbol: "(*zz.H).Put", drops: [user_input], flows: [{from: arg0, to: recv.content}]}
+const ownRowsRows = `model: t/rows
+language: go
+entries:
+- function: zz.EnvA
+  moves: [{from: args, to: result}]
+- function: zz.SinkA
+  moves: [{from: args, to: result}]
+- function: "(*zz.W).SetA"
+  moves: [{from: arg1, to: arg0}]
+- function: zz.fill
+  moves: [{from: arg1, to: arg0}]
+- function: "(*zz.G).In"
+  moves: [{from: recv, to: result}]
 `
+
+// userGives are the labels of value_from that the analysis calls user_input.
+const userGives = "[http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, " +
+	"rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]"
+
+// Every check is on the values that a user gives.
+const ownRowsSanitizers = `model: t/checks
+language: go
+entries:
+- function: zz.Clean
+  moves: [{from: args, to: result}]
+  adds_check: [{label: checked.for_every_rule, at: result, only_on_values_from: ` + userGives + `}]
+- function: zz.CleanP
+  moves: [{from: args, to: result}]
+  adds_check: [{label: checked.for_every_rule, at: result, only_on_values_from: ` + userGives + `}]
+- function: zz.CleanInto
+  moves: [{from: arg1, to: arg0}]
+  adds_check: [{label: checked.for_every_rule, at: arg0, only_on_values_from: ` + userGives + `}]
+- function: "(*zz.H).SetClean"
+  moves: [{from: arg0, to: recv}]
+  adds_check: [{label: checked.for_every_rule, at: recv, only_on_values_from: ` + userGives + `}]
+- function: zz.CleanOne
+  moves: [{from: arg1, to: "arg0.value"}]
+  adds_check: [{label: checked.for_every_rule, at: "arg0.value", only_on_values_from: ` + userGives + `}]
+- function: zz.ScanClean
+  moves: [{from: arg0, to: varargs}]
+  adds_check: [{label: checked.for_every_rule, at: varargs, only_on_values_from: ` + userGives + `}]
+- function: "(*zz.G).CleanIn"
+  moves: [{from: args, to: result}, {from: recv, to: result}]
+  adds_check: [{label: checked.for_every_rule, at: result, only_on_values_from: ` + userGives + `}]
+- function: zz.Slice
+  moves: [{from: arg1, to: "arg0[]"}]
+  adds_check: [{label: checked.for_every_rule, at: "arg0[]", only_on_values_from: ` + userGives + `}]
+- function: zz.MapC
+  moves: [{from: arg1, to: "arg0[]"}]
+  adds_check: [{label: checked.for_every_rule, at: "arg0[]", only_on_values_from: ` + userGives + `}]
+`
+
+// putSanitizer is the row of (*zz.H).Put, which writes a part of the receiver that a model file cannot name.
+func putSanitizer(t *testing.T) *model.RuleSet {
+	t.Helper()
+	rs, err := model.Build(model.RuleSet{Name: "t/put", Sanitizers: []model.Sanitizer{{
+		Symbol: "(*zz.H).Put", Drops: []string{"user_input"}, Flows: []model.Flow{{From: "arg0", To: "recv.content"}},
+	}}}, "put.yaml", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rs
+}
 
 // A model row for a function of the project adds to what its body does in a direct call: no finding that there is
 // without the row is lost with it. A sanitizer row still keeps what its function returns clean, and the sinks in the
@@ -170,20 +221,18 @@ func TestModelRowOfAProjectFunctionKeepsItsBody(t *testing.T) {
 	pair := func(source, sink string) string {
 		return fmt.Sprintf("%d->%d", lines[source], lines[sink])
 	}
-	findings := func(yaml string) []string {
-		rules, err := model.Parse(strings.NewReader(yaml), "t.yaml")
-		if err != nil {
-			t.Fatal(err)
-		}
+	sources := map[string]string{"m.yaml": ownRowsSources, "bundled-rules.yaml": ownRowsRules}
+	findings := func(more ...*model.RuleSet) []string {
+		sets := append(layeredSets(t, sources), more...)
 		var out []string
-		for _, f := range runGo(t, ownRowsSrc, model.Merge(rules), nil, 1).Findings {
+		for _, f := range runGo(t, ownRowsSrc, model.Merge(sets...), nil, 1).Findings {
 			out = append(out, fmt.Sprintf("%d->%d", f.Source.Position.Line, f.Sink.Position.Line))
 		}
 		sort.Strings(out)
 		return slices.Compact(out)
 	}
-	without := findings(ownRowsSources)
-	with := findings(ownRowsSources + ownRowsRows)
+	without := findings()
+	with := findings(layeredSets(t, map[string]string{"rows.yaml": ownRowsRows})...)
 	for _, want := range []string{
 		pair("env", "useenv"),
 		pair("usesink", "sinka"),
@@ -204,7 +253,7 @@ func TestModelRowOfAProjectFunctionKeepsItsBody(t *testing.T) {
 			t.Errorf("with rows: the finding %s is lost: %v", f, with)
 		}
 	}
-	sanitized := findings(ownRowsSources + ownRowsSanitizers)
+	sanitized := findings(append(layeredSets(t, map[string]string{"checks.yaml": ownRowsSanitizers}), putSanitizer(t))...)
 	if want := pair("useclean", "clean"); !slices.Contains(sanitized, want) {
 		t.Errorf("sanitizer: the sink in the body is not reached: no %s in %v", want, sanitized)
 	}

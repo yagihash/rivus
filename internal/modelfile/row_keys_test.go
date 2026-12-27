@@ -8,30 +8,23 @@ import (
 
 func TestRuleSetOfRowKeys(t *testing.T) {
 	const entry = "entries:\n- function: a.F\n  "
-	const set = "ruleset: a/b\n"
 	for _, c := range []struct {
-		name    string
-		file    codeCase
-		current string
+		name string
+		file codeCase
 	}{
 		{"reorders beside a move",
-			userModel(entry + "moves: [{from: arg1, to: arg0}]\n  reorders: true\n"),
-			set + "propagators: [{symbol: a.F, flows: [{from: arg1, to: arg0}], reorders: true}]\n"},
+			userModel(entry + "moves: [{from: arg1, to: arg0}]\n  reorders: true\n")},
 		{"reorders beside moves none",
-			userModel(entry + "moves: none\n  reorders: true\n"),
-			set + "propagators: [{symbol: a.F, pure: true, reorders: true}]\n"},
+			userModel(entry + "moves: none\n  reorders: true\n")},
 		{"reorders false",
-			userModel(entry + "moves: none\n  reorders: false\n"),
-			set + "propagators: [{symbol: a.F, pure: true}]\n"},
+			userModel(entry + "moves: none\n  reorders: false\n")},
 		{"shared_fields beside calls alone",
-			userModel(entry + "calls: [{function_at: arg0}]\n  shared_fields: [0, 1]\n"),
-			set + "propagators: [{symbol: a.F, calls: [{fn: arg0}], shared_fields: [0, 1]}]\n"},
+			userModel(entry + "calls: [{function_at: arg0}]\n  shared_fields: [0, 1]\n")},
 		{"added by extend, each field once",
 			codeCase{"bundled.yaml", head + entry + "moves: [{from: arg0, to: result0}]\n  shared_fields: [0, 1]\n",
-				"m.yaml", "model: c/d\nlanguage: go\nentries:\n- extend: a.F\n  add: {reorders: true, shared_fields: [1, 2]}\n"},
-			set + "propagators: [{symbol: a.F, flows: [{from: arg0, to: result0}], reorders: true, shared_fields: [0, 1, 2]}]\n"},
+				"m.yaml", "model: c/d\nlanguage: go\nentries:\n- extend: a.F\n  add: {reorders: true, shared_fields: [1, 2]}\n"}},
 	} {
-		t.Run(c.name, func(t *testing.T) { same(t, c.file, c.current) })
+		t.Run(c.name, func(t *testing.T) { same(t, c.file) })
 	}
 }
 
