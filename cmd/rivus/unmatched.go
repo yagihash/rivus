@@ -31,8 +31,8 @@ type userRow struct {
 }
 
 // judgedRows are the rows of the user's files that name a function, a type or a field, the rows of one file that name the same as one
-// (with the arguments of all of them). A propagator of a function that the file also has a row of another role for that function is not one of its
-// own: the row is told of once.
+// (with the arguments of all of them). A propagator of a function that the file also has a row of another role for is only asked about its places:
+// that the program does not have the name is told of once.
 func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRow {
 	var rows []*userRow
 	byName := map[[5]string]*userRow{}
@@ -85,7 +85,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 		}
 		for _, p := range rs.Propagators {
 			if p.Symbol != "" && p.Match == "" {
-				row(rolePropagator, "", p.Symbol, "", file, nil)
+				row(rolePropagator, "", p.Symbol, "", file, propagatorPlaces(p, rs.CountsSelfFirst(p.Symbol)))
 			}
 		}
 	}
@@ -105,7 +105,11 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 			said[[2]string{r.symbol, r.file}] = true
 		}
 	}
-	rows = slices.DeleteFunc(rows, func(r *userRow) bool { return r.role == rolePropagator && said[[2]string{r.symbol, r.file}] })
+	for _, r := range rows {
+		if r.role == rolePropagator && said[[2]string{r.symbol, r.file}] {
+			r.placesOnly = true
+		}
+	}
 	// after the rows of every file, so that a row that is a set's own stays one
 	namesOnly = true
 	for _, rs := range sets {
