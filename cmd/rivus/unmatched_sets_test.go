@@ -7,6 +7,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/report"
 )
 
 // A row of a user's file that stands for a set of functions is told of when the program has none of the set.
@@ -33,9 +34,18 @@ var (
 	_ lib.Two = b2{}
 )
 
+type gen[T any] struct{ v T }
+
+func (gen[T]) Zop(string) {}
+
 func use(n lib.None, s string) { n.Zap(s) }
 
-func main() { use(nil, "x") }
+func useGeneric(g lib.Generic, s string) { g.Zop(s) }
+
+func main() {
+	use(nil, "x")
+	useGeneric(gen[int]{}, "x")
+}
 `
 
 func TestUnmatchedImplementations(t *testing.T) {
@@ -49,9 +59,11 @@ type One interface{ Zap(s string) }
 
 type Two interface{ Zip(s string) }
 
+type Generic interface{ Zop(s string) }
+
 type None interface {
 	Zap(s string)
-	Zop() string
+	Zot() string
 }
 `,
 		"main.go": setsProgram,
@@ -81,8 +93,11 @@ type None interface {
 			want: []string{"r.yaml sink (example.com/s/lib.None).Zap"}, said: []string{noneFits}},
 		{name: "none, moves only", symbol: "None).Zap", rules: row("None).Zap", "  moves: none\n"),
 			want: []string{"r.yaml propagator (example.com/s/lib.None).Zap"}, said: []string{noneFits}},
-		{name: "none, a source", symbol: "None).Zop", rules: row("None).Zop", "  value_from: [{label: http.request, at: result}]\n"),
-			want: []string{"r.yaml source (example.com/s/lib.None).Zop"}, said: []string{noneFits}},
+		{name: "none, a source", symbol: "None).Zot", rules: row("None).Zot", "  value_from: [{label: http.request, at: result}]\n"),
+			want: []string{"r.yaml source (example.com/s/lib.None).Zot"}, said: []string{noneFits}},
+		// the only implementation is a generic type, which is not looked at
+		{name: "a generic implementation", symbol: "Generic).Zop", rules: row("Generic).Zop", used),
+			want: []string{"r.yaml sink (example.com/s/lib.Generic).Zop"}, said: []string{"types with type parameters are not looked at"}},
 		{name: "over the limit", symbol: "Two).Zip", rules: row("Two).Zip", used), args: []string{"-max-implementations", "1"},
 			said: []string{overLimit}},
 		{name: "no such interface", symbol: "Nope).Zap", rules: row("Nope).Zap", used),
@@ -113,7 +128,7 @@ type None interface {
 				}
 			}
 			// the row with a wrong argument says on its one line that nothing fits it either
-			if c.name == "none and a wrong argument" && !strings.Contains(lines[0], "no function of the program's own code fits it") {
+			if c.name == "none and a wrong argument" && !strings.Contains(lines[0], "no function of the program's own code fits it (types with type parameters are not looked at)") {
 				t.Errorf("stderr does not say that nothing fits: %q", lines[0])
 			}
 		})
@@ -130,5 +145,15 @@ func TestUnmatchedImplementationsOfUsersOnly(t *testing.T) {
 		if got := unmatchedRules(ir.MemSource(&ir.Program{}), sets, userRuleSet, progNames{}, typeFacts{}, nil, expansions); len(got) != want {
 			t.Errorf("from %v: unmatched_rules = %+v, want %d", from, got, want)
 		}
+	}
+}
+
+// The name of a rule file, which a project chooses, does not reach the terminal as it is.
+func TestUnmatchedImplementationsFileNameEscaped(t *testing.T) {
+	t.Parallel()
+	var w strings.Builder
+	noteUnmatchedRules(&w, []report.UnmatchedRule{{Role: model.RoleSink, Symbol: "(p.I).M", File: "a\x1b[2J.yaml", EmptySet: report.NoneFits}})
+	if got := w.String(); strings.ContainsRune(got, '\x1b') || !strings.Contains(got, sanitizeForTerminal([]byte("a\x1b[2J.yaml"))) {
+		t.Errorf("stderr = %q", got)
 	}
 }

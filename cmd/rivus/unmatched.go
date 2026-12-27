@@ -446,7 +446,7 @@ func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
 		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): %s. They are in summary.unmatched_rules\n", len(nothing), listedRules(nothing))
 	}
 	if len(empty) > 0 {
-		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files stand for a set of functions, and no function of the program's own code fits them (a `match: implementations` row still takes the calls of the interface method itself): %s. They are in summary.unmatched_rules\n", len(empty), listedRules(empty))
+		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files stand for a set of functions, and no function of the program's own code fits them (the methods of types with type parameters are not looked at; a `match: implementations` row still takes the calls of the interface method itself): %s. They are in summary.unmatched_rules\n", len(empty), listedRules(empty))
 	}
 	if len(fields) > 0 {
 		fmt.Fprintf(w, "rivus: %d field rule(s) of your rule files met no field of the program (the type or its field is not in it: no declaration, read or write of that field of that type that the extractor lists): %s. They are in summary.unmatched_rules\n", len(fields), listedRules(fields))
@@ -481,12 +481,13 @@ func listedRules(un []report.UnmatchedRule) string {
 			name += " " + strings.Join(u.At, ", ")
 			// the row has one line: what else is wrong with it is said there
 			if u.EmptySet == report.NoneFits {
-				name += ", and no function of the program's own code fits it"
+				name += ", and no function of the program's own code fits it (types with type parameters are not looked at)"
 			}
 		}
 		parts = append(parts, fmt.Sprintf("%s %s (%s)", u.Role, name, u.File))
 	}
-	return strings.Join(parts, "; ")
+	// the name of a rule file is not checked when it is loaded, and a project chooses those of its own
+	return sanitizeForTerminal([]byte(strings.Join(parts, "; ")))
 }
 
 // userRuleSet: the rule set is a file that the user gave with -rules, or one that the project brings. The built-in sets, the
