@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"path/filepath"
-	"slices"
 	"strings"
 )
 
@@ -16,23 +14,6 @@ import (
 // by PUB_CACHE.
 
 func (s *Shape) wrapdep() bool { return s.Gen == genBench && s.GenShapes == "wrapdep" }
-
-// withoutNoDeps is args with the dependencies read.
-func withoutNoDeps(args []string) []string {
-	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "-no-deps" })
-}
-
-// place is where rivus runs for the input generated in dir, and what is added to its environment.
-func (s *Shape) place(dir string) (runDir string, env []string) {
-	if s.wrapdep() && s.Lang == "dart" {
-		cache := filepath.Join(dir, "pub-cache")
-		if abs, err := filepath.Abs(cache); err == nil { // a relative path would be read from app/
-			cache = abs
-		}
-		return filepath.Join(dir, "app"), []string{"PUB_CACHE=" + cache}
-	}
-	return dir, nil
-}
 
 // prepareDartWrapdep makes app/ of dir ready: its files go to lib/ (as in prepareDart), rules.yaml names them in the package of gen-scale
 // (scalebench), and `dart pub get` resolves the dependency from the cache that gen-scale wrote, without the network.
@@ -52,24 +33,7 @@ func prepareDartWrapdep(ctx context.Context, s *Shape, dir string) error {
 	return nil
 }
 
-// checkDepRead fails when an uncertainty says that wraplib was not read: the counts are then of guesses at its calls, not of the chain.
-func checkDepRead(out io.Reader) error {
-	var guessed string
-	err := eachUncertainty(out, func(kind, symbol string) {
-		if kind == "missing_source" || (kind == "unmodeled_library_call" && strings.Contains(symbol, "wraplib")) {
-			guessed = kind + " " + symbol
-		}
-	})
-	if err != nil {
-		return fmt.Errorf("the output of rivus is not JSON: %w", err)
-	}
-	if guessed != "" {
-		return fmt.Errorf("the dependency was not read (%s): the counts are of guesses", guessed)
-	}
-	return nil
-}
-
-// verify fails when the output in r is not a measurement of the shape: the number of findings is not the one the shape says, or (wrapdep) the
+// verify fails when the output in r is not a measurement of the shape: the number of findings is not the one the shape says, or the
 // dependency was not read.
 func (s *Shape) verify(r io.ReadSeeker) error {
 	if s.Findings != nil {
@@ -84,10 +48,7 @@ func (s *Shape) verify(r io.ReadSeeker) error {
 			return err
 		}
 	}
-	if s.wrapdep() {
-		return checkDepRead(r)
-	}
-	return nil
+	return s.checkDepRead(r)
 }
 
 // eachUncertainty calls f for each of `uncertainties` of the output, one element in the memory at a time (see read.go).
