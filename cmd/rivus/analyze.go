@@ -132,7 +132,10 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	st := enumerateAside(&o.common, src, l.texts, rules)
 	phase("sites")
 	stop.checkpoint()
-	unmatched := unmatchedRules(src, rules.Sets, userRuleSet, left.names, l.variadic)
+	if l.withoutNone != nil {
+		expandSubtypes(l.withoutNone, src)
+	}
+	unmatched := unmatchedRules(src, rules.Sets, userRuleSet, left.names, l.variadic, l.withoutNone)
 	noteUnmatchedRules(os.Stderr, unmatched)
 	noteUnloadedExtends(os.Stderr, rules, unmatched)
 	var bodies map[string]string

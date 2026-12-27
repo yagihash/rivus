@@ -49,6 +49,12 @@ func (s *Source) ParamsAt(recv bool, declared int) []int {
 	return out
 }
 
+// SaysNone reports whether the rule is what `value_from: none` of a function row makes: a param rule that names no
+// parameter and has no labels.
+func (s *Source) SaysNone() bool {
+	return s.Kind == KindParam && len(s.Labels) == 0 && len(s.Params) == 0 && !s.Recv
+}
+
 // decides reports whether the rule says where parameter i comes from, with recv as in ParamsAt. A rule that names no
 // parameter and has no labels (`value_from: none`) says it of every one of them.
 func (s *Source) decides(recv bool, i int) bool {
@@ -67,6 +73,6 @@ func (s *Source) Overridden(rows []Source, recv bool, i int) bool {
 // interface method is to outlive, whatever the copy says of: the parameters (Overridden) or what a call gives.
 func setsNone(rows []Source) bool {
 	return slices.ContainsFunc(rows, func(s Source) bool {
-		return s.BySpecificity && s.Kind == KindParam && s.rank() == 2 && len(s.Labels) == 0 && len(s.Params) == 0 && !s.Recv
+		return s.BySpecificity && s.rank() == 2 && s.SaysNone()
 	})
 }

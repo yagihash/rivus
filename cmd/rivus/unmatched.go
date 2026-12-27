@@ -123,7 +123,8 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 // finds nothing, and nothing else says so: a name that is spelled as a library shows it (the public path of a Dart library that
 // exports it, say) and the program names it where it is defined. What an `extend` of the user's adds to a row is asked too, whichever
 // file has the row (model.RuleSet.ByExtends). The built-in rules are not asked: most of them have nothing to meet.
-// A `moves: none` of a function of the project whose body is read is listed with BodyRead (bodyReadRows).
+// A `moves: none` of a function of the project whose body is read is listed with BodyRead (bodyReadRows), and a
+// `value_from: none` that takes no source away with NoSource (noSourceRows).
 // A rule that does not name a function, a type or a field (a marker, extends) is not judged, and neither is one with `match:`
 // (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
 // stands for a major of a Go module (`/v2` and up; none is not one).
@@ -132,7 +133,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 // A row that meets a function is still listed, with At, for the arguments it names that no declaration and no call of the
 // function has (argShape): such a place takes nothing, or for a name of Dart the whole call. variadic is what the types say
 // of the functions (variadicSymbols).
-func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames, variadic map[string]bool) []report.UnmatchedRule {
+func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames, variadic map[string]bool, withoutNone *model.Rules) []report.UnmatchedRule {
 	rows := judgedRows(sets, user)
 	if len(rows) == 0 || src == nil {
 		return nil
@@ -172,6 +173,7 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 		}
 	}
 	out = append(out, bodyReadRows(sets, user, names, canon)...)
+	out = append(out, noSourceRows(src, noneRows(sets, user), withoutNone, names)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		if a.File != b.File {
@@ -394,12 +396,14 @@ func typeTokens(t string) []string {
 }
 
 // noteUnmatchedRules says on stderr that rules of the user's files met nothing in the program, apart from the ones that
-// had something to meet only in a body that was left out, or that say `moves: none` of a body that is read. The result is
-// not changed.
+// had something to meet only in a body that was left out, that say `moves: none` of a body that is read, or whose
+// `value_from: none` takes no source away. The result is not changed.
 func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
-	var nothing, fields, replaced, places, read []report.UnmatchedRule
+	var nothing, fields, replaced, places, read, unsourced []report.UnmatchedRule
 	for _, u := range un {
-		if u.BodyRead {
+		if u.NoSource {
+			unsourced = append(unsourced, u)
+		} else if u.BodyRead {
 			read = append(read, u)
 		} else if len(u.At) > 0 {
 			places = append(places, u)
@@ -425,6 +429,9 @@ func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
 	}
 	if len(read) > 0 {
 		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files say `moves: none` of a function of the project whose body is read, so in a direct call the flows of the body remain (the rest of such a row, as used_as, is in effect). To have the rows be all there is, list the function in replaced_by_rows of bodies: %s. They are in summary.unmatched_rules (body_read)\n", len(read), listedRules(read))
+	}
+	if len(unsourced) > 0 {
+		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files say `value_from: none` of a function and took no source away: no row makes a source of what a call of it gives or of its arguments. A result that comes from the value of the receiver or of an argument is still followed, and this row does not remove it: %s. They are in summary.unmatched_rules (no_source)\n", len(unsourced), listedRules(unsourced))
 	}
 }
 

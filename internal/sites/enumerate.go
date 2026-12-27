@@ -110,19 +110,10 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 			return ir.Pos{}
 		}
 
-		if sym := fn.Symbol; sym != "" {
-			for _, src := range rules.ParamFuncs[sym] {
-				if len(src.Labels) == 0 {
-					continue
-				}
-				for _, i := range src.ParamsAt(fn.Recv, declared) {
-					if src.Overridden(rules.ParamFuncs[sym], fn.Recv, i) {
-						continue
-					}
-					add(&Site{Role: RoleSource, Kind: model.KindParam, Symbol: sym, Labels: src.Labels, Src: []model.Source{src}, irpos: paramPos(i), IR: &IRRef{Func: fnRef, Param: i}})
-				}
-			}
+		param := func(kind, sym string, src model.Source, i int) {
+			add(&Site{Role: RoleSource, Kind: kind, Symbol: sym, Labels: src.Labels, Src: []model.Source{src}, irpos: paramPos(i), IR: &IRRef{Func: fnRef, Param: i}})
 		}
+		rowParams(fn, rules, declared, param)
 		if ts := callbacks[fn.ID]; len(ts) > 0 {
 			idx := callbackParamIndexes(fn)
 			for _, t := range ts {
@@ -132,42 +123,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 				}
 			}
 		}
-		// a String parameter is one site for a set of labels, however many parameters of the type the function has or rows say it
-		type sibKey struct {
-			param  int
-			labels string
-		}
-		siblingDone := map[sibKey]bool{}
-		labelsKey := func(labels []string) string {
-			l := append([]string(nil), labels...)
-			sort.Strings(l)
-			return strings.Join(l, ",")
-		}
-		// whether a row that names the function has parameter i to itself, over the type rule src
-		named := func(src model.Source, i int) bool {
-			return fn.Symbol != "" && src.Overridden(rules.ParamFuncs[fn.Symbol], fn.Recv, i)
-		}
-		for i, prm := range fn.Params {
-			if prm.Captured {
-				continue
-			}
-			t := string(prm.Type)
-			for _, src := range rules.ParamTypes {
-				if src.Type == t || canon.Canon(src.Type) == canon.Canon(t) {
-					if !named(src, i) {
-						add(&Site{Role: RoleSource, Kind: model.KindParamType, Symbol: t, Labels: src.Labels, Src: []model.Source{src}, irpos: paramPos(i), IR: &IRRef{Func: fnRef, Param: i}})
-					}
-					if src.Siblings && src.SiblingsFunc.Match(fn.Symbol) {
-						for j, other := range fn.Params {
-							if j != i && !other.Captured && other.Class == ir.ClassString && !named(src, j) && !siblingDone[sibKey{j, labelsKey(src.Labels)}] {
-								siblingDone[sibKey{j, labelsKey(src.Labels)}] = true
-								add(&Site{Role: RoleSource, Kind: model.KindParamType, Symbol: t, Labels: src.Labels, Src: []model.Source{src}, irpos: paramPos(j), IR: &IRRef{Func: fnRef, Param: j}})
-							}
-						}
-					}
-				}
-			}
-		}
+		typeParams(fn, rules, canon, param)
 		for bi, b := range fn.Blocks {
 			for ii, in := range b.Instrs {
 				at := &IRRef{Func: fnRef, Block: bi, Instr: ii, Param: -1}

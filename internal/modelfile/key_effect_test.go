@@ -130,6 +130,7 @@ var keyTable = []keyRow{
 
 	{"type", "value_from", ke + "- type: a.T\n  value_from: [§]\n", "{label: http.request, as: parameter}", "{label: file.content, as: parameter}", takes, ""},
 	{"field", "value_from", ke + "- field: a.T.F\n  value_from: §\n", "[{label: http.request}]", "none", takes, ""},
+	{"function", "value_from", kf + "moves: none\n  §", "", "value_from: none", takes, ""},
 	{"marker", "value_from", ke + "- marker: " + kmem + "\n  value_from: [§]\n", "{label: http.request, as: parameter}", "{label: file.content, as: parameter}", takes, ""},
 	{"extend.add", "value_from", ke + "- extend: a.S\n  add: {value_from: [§]}\n", "{label: http.request, at: result}", "{label: file.content, at: result}", takes, ""},
 

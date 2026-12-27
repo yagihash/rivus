@@ -38,6 +38,9 @@ func atRules(t *testing.T, dir string, args ...string) ([]string, string) {
 		if u.BodyRead {
 			line += " body_read"
 		}
+		if u.NoSource {
+			line += " no_source"
+		}
 		out = append(out, line)
 	}
 	slices.Sort(out)
