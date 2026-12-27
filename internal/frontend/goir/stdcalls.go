@@ -59,7 +59,7 @@ type stdRule struct {
 // The rows are the `runs:` of go-runs.yaml (the built-in model): the table of the functions whose callee is told by
 // the type of an operand (fmt, errors, sort.Sort), keyed by the symbol of the function (go/types FullName). The functions
 // that call a function value they are given (sort.Search, strings.Map, ...) are the rows of calls of go-callbacks.yaml
-// (stdFuncArgs).
+// (stdFuncTable).
 const runsRuleSet = "rivus/go/runs@1"
 
 var (
@@ -67,7 +67,7 @@ var (
 	stdRulesMap  map[string]stdRule
 )
 
-// stdRuleOf gives the row of the function that has one.
+// stdRuleOf gives the shipped row of the function that has one.
 func stdRuleOf(symbol string) (stdRule, bool) {
 	r, ok := stdRuleTable()[symbol]
 	return r, ok
@@ -142,18 +142,17 @@ func argIndex(s string) (int, error) {
 func (c *conv) implicitCalls(callee *ir.Callee, fn *ssa.Function, args []ssa.Value) {
 	sym := gossa.Symbol(fn)
 	r := &implicitResult{seen: map[ir.FuncID]bool{}}
-	if idx, ok := stdFuncArgs(sym); ok {
+	if idx, ok := c.std.calls[sym]; ok {
 		// the positions of a row do not count the receiver; the arguments of the call do
 		off := 0
 		if fn.Signature.Recv() != nil {
 			off = 1
 		}
 		for _, i := range idx {
+			// a row of the user's may name an argument that the function does not have: the others still hold
 			if i+off >= len(args) {
-				return
+				continue
 			}
-		}
-		for _, i := range idx {
 			ids, ok := funcValues(args[i+off], 0)
 			if !ok {
 				r.unknown = true
@@ -163,7 +162,7 @@ func (c *conv) implicitCalls(callee *ir.Callee, fn *ssa.Function, args []ssa.Val
 			}
 		}
 	} else {
-		rule, ok := stdRuleOf(sym)
+		rule, ok := c.std.runs[sym]
 		if !ok || rule.operand >= len(args) {
 			return
 		}

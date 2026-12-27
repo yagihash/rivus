@@ -14,13 +14,20 @@ func (lw *lowering) flow(f said[Flow]) model.Flow {
 }
 
 // calls are the calls of a row, and the parts that say them.
-func (lw *lowering) calls(row *Row) ([]model.CallRow, []RowPart) {
+// CallRows are the rows of calls of the row in use.
+func (r *Row) CallRows() []model.CallRow {
 	var out []model.CallRow
+	for _, c := range gather(r.Parts, func(e Effects) []Call { return e.Calls }) {
+		out = append(out, c.v.row())
+	}
+	return out
+}
+
+func (lw *lowering) calls(row *Row) ([]model.CallRow, []RowPart) {
 	var parts []RowPart
 	for _, c := range gather(row.Parts, func(e Effects) []Call { return e.Calls }) {
 		lw.onlyKnown(c.part.Ref, c.v, "FunctionAt", "Method", "With", "Params", "ReturnTo", "Mode", "CheckedBy")
 		parts = append(parts, c.part)
-		out = append(out, c.v.row())
 	}
-	return out, parts
+	return row.CallRows(), parts
 }
