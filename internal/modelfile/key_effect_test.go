@@ -125,8 +125,8 @@ var keyTable = []keyRow{
 	{"extend", "extend", ke + "- extend: §\n  add: {moves: [{from: arg1, to: result}]}\n", "a.B", "a.S", takes, ""},
 	{"cancel", "cancel", ke + "- cancel: §\n", "a.B", "a.S", takes, ""},
 	{"extend", "add", ke + "- extend: a.B\n  add: {§}\n", "moves: [{from: arg1, to: result}]", "moves: [{from: arg2, to: result}]", takes, ""},
-	// An extend that adds what is there: the layering lists it, and no command prints the list.
-	{"extend", "add", ke + "- cancel: a.S\n§", "", "- extend: a.B\n  add: {moves: [{from: arg0, to: result}]}\n", silent, ""},
+	// an extend that adds what is there
+	{"extend", "add", ke + "- cancel: a.S\n§", "", "- extend: a.B\n  add: {moves: [{from: arg0, to: result}]}\n", told, ""},
 
 	{"type", "value_from", ke + "- type: a.T\n  value_from: [§]\n", "{label: http.request, as: parameter}", "{label: file.content, as: parameter}", takes, ""},
 	{"field", "value_from", ke + "- field: a.T.F\n  value_from: §\n", "[{label: http.request}]", "none", takes, ""},
@@ -319,8 +319,8 @@ var keyTable = []keyRow{
 	{"rule.pairs.used_as", "at", kr + "- rule: mine\n  pairs:\n  - {pair: p, " + kfrom + ", used_as: [{function: a.F, at: §}]}\n", "arg0", "arg1", takes, ""},
 	{"extend", "extend", kr + "- extend: §\n  add: {to_pair: {input: {used_as: [{function: a.F, at: arg0}]}}}\n", "sql", "nosuch", refused, CodeNoExtendTarget},
 	{"extend", "add", kr + "- extend: sql\n  add: {§}\n", "to_pair: {input: {used_as: [{function: a.F, at: arg0}]}}", "to_pair: {input: {used_as: [{function: a.G, at: arg0}]}}", takes, ""},
-	// What an extend repeats is listed by the layering, and no command prints the list.
-	{"extend", "add", kr + "- extend: sql\n  add: {to_pair: {input: {used_as: [{function: a.F, at: arg0}§]}}}\n", "", ", {label: sql.statement}", silent, ""},
+	// an extend that repeats a part of what it adds
+	{"extend", "add", kr + "- extend: sql\n  add: {to_pair: {input: {used_as: [{function: a.F, at: arg0}§]}}}\n", "", ", {label: sql.statement}", told, ""},
 	{"extend", "rationale", kr + "- extend: sql\n  add: {to_pair: {input: {used_as: [{function: a.F, at: arg0}]}}}\n  §", "", "rationale: why", takes, ""},
 	{"extend", "decision", kr + "- extend: sql\n  add: {to_pair: {input: {used_as: [{function: a.F, at: arg0}]}}}\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"extend.add", "pairs", kr + "- extend: sql\n  add: {§}\n", "not_reported_when_checked: [html.escaped]", "pairs: [{pair: q, " + kfrom + ", " + kuse + "}]", takes, ""},
@@ -354,8 +354,8 @@ type keyRun struct {
 }
 
 // run layers the user's file on the bundled ones and makes what the CLI makes of them: the rule sets, and the warning of
-// a line that does nothing (noteUnreceivedLabels, noteIdleLines). The lists of the Layered that no command prints (Unused, Redundant)
-// are not warnings, and nor is what a file takes out of the bundled ones (Removals).
+// a line that does nothing (noteUnreceivedLabels, noteIdleLines). What a file takes out of the bundled ones (Removals)
+// is not such a warning.
 func run(t *testing.T, user string) keyRun {
 	t.Helper()
 	var out keyRun
