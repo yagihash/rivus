@@ -43,13 +43,15 @@ const rustClosureTwiceIR = `{"schema_version":"rivus.ir/6"}
 // Two closures at one place (a macro): the alloc of the environment says its function, so each one is marked. Without it (an old
 // extractor, or a function the program does not have) the type names two functions and none is marked, as a call that is not known.
 func TestCallbackParamRustClosureTwiceAtOnePlace(t *testing.T) {
-	rules := callbackRules(t, `
-sources:
-  - kind: callback_param
-    symbol: zoo_dep::Router::get
-    operand: 2
-    from: 1
-    labels: [user_input]
+	rules := callbackRules(t, `entries:
+    - callbacks:
+        - function_at: arg2
+          value_from:
+            - at: arg1...
+              label: http.request
+      function: zoo_dep::Router::get
+language: rust
+model: migrated/callback_closure_twice-46
 `)
 	run := func(a, b string) (string, map[IRInstr]string) {
 		prog, err := ir.Read(strings.NewReader(fmt.Sprintf(rustClosureTwiceIR, a, b)))
@@ -79,13 +81,15 @@ sources:
 // The reason of the note: two closures at one place that the ID does not tell apart say how many there are; a closure that the
 // program does not have at all keeps the plain reason. With the ID, nothing is noted.
 func TestCallbackParamRustClosureTwiceReason(t *testing.T) {
-	rules := callbackRules(t, `
-sources:
-  - kind: callback_param
-    symbol: zoo_dep::Router::get
-    operand: 2
-    from: 1
-    labels: [user_input]
+	rules := callbackRules(t, `entries:
+    - callbacks:
+        - function_at: arg2
+          value_from:
+            - at: arg1...
+              label: http.request
+      function: zoo_dep::Router::get
+language: rust
+model: migrated/callback_closure_twice-82
 `)
 	notes := func(src string, a, b string) []string {
 		prog, err := ir.Read(strings.NewReader(fmt.Sprintf(src, a, b)))

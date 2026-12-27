@@ -2,7 +2,6 @@ package report
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -12,11 +11,7 @@ import (
 // Costed keeps names and not the rules: an instance of a generic function still finds the row that is written without
 // type arguments, also when only an earlier analysis of the run had it.
 func TestCostedRowsKnowTheModelOfAnInstance(t *testing.T) {
-	rs, err := model.Parse(strings.NewReader("ruleset: t/costed@1\nsanitizers:\n  - symbol: example.org/dep.Clean\n    drops: ['*']\n"), "rules.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := model.Merge(rs)
+	rules := model.Merge(stubSets(t, "model: t/costed\nlanguage: go\nentries: [{function: example.org/dep.Clean, moves: none}]\n")...)
 	of := func(costs ...taint.FuncCost) *Costed { return CostedOf(&taint.Result{FuncCosts: costs}, rules) }
 	earlier := of(taint.FuncCost{Func: "example.org/dep.Clean[int]", Dep: true, Adds: 5})
 	last := of(taint.FuncCost{Func: "example.org/other.F", Dep: true, Adds: 3})

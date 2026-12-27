@@ -3,6 +3,7 @@ package graphdb_test
 import (
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,15 +16,19 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// userCallRules is a rule file of the user's (not the built-in): a library function of a package that has no model of its own
-// runs the function it is given.
-const userCallRules = `ruleset: user/calls@1
-propagators:
-  - symbol: example.com/lib.Each
-    calls: [{fn: arg0}]
-  - symbol: dart:core#Box.each
-    calls: [{fn: arg0}]
-`
+// userCallRules are model files of the user's (not the built-in), one for each language: a library function of a package that
+// has no model of its own runs the function it is given.
+var userCallRules = []string{`model: user/calls
+language: go
+entries:
+- function: example.com/lib.Each
+  calls: [{function_at: arg0}]
+`, `model: user/dartcalls
+language: dart
+entries:
+- function: dart:core#Box.each
+  calls: [{function_at: arg0}]
+`}
 
 // userCallEdges writes the graph of the functions with the rules and gives the lines of the calls as "caller:line callee" (a "+"
 // after an implicit edge, "!" for a call that may call more, "?" for none).
@@ -64,15 +69,15 @@ func userCallEdges(t *testing.T, rules *model.Rules, funcs ...*ir.Func) []string
 
 func userRuleSets(t *testing.T) (user, builtinOnly, none *model.Rules) {
 	t.Helper()
-	rs, err := model.Parse(strings.NewReader(userCallRules), "user.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
 	sets, err := builtin.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return model.Merge(append(sets, rs)...), model.Merge(sets...), model.Merge()
+	all := slices.Clone(sets)
+	for _, file := range userCallRules {
+		all = append(all, graphdb.ModelSet(t, file))
+	}
+	return model.Merge(all...), model.Merge(sets...), model.Merge()
 }
 
 func userPos(file string, line int) ir.Pos {
