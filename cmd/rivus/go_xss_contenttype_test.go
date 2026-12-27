@@ -63,8 +63,8 @@ func TestGoXSSContentType(t *testing.T) {
 			}
 			n += c.Count
 		}
-		if n != 24 {
-			t.Errorf("%v: %d sinks counted as taken away by the header, want 24", flags, n)
+		if n != 44 {
+			t.Errorf("%v: %d sinks counted as taken away by the header, want 44", flags, n)
 		}
 		for name := range got {
 			if strings.HasPrefix(name, "marshal") && name != "marshalExecQ" && !noted[name] {
@@ -101,6 +101,7 @@ func main() {}
 func dataJSON(c *gin.Context)  { c.Data(200, "application/json; charset=utf-8", []byte(c.Query("q"))) }
 func dataConst(c *gin.Context) { c.Data(200, jsonType, []byte(c.Query("q"))) }
 func dataPlain(c *gin.Context) { c.Data(200, "text/plain", []byte(c.Query("q"))) }
+func dataPDF(c *gin.Context)   { c.Data(200, "application/pdf", []byte(c.Query("q"))) }
 func dataHTMLQ(c *gin.Context) { c.Data(200, "text/html", []byte(c.Query("q"))) }
 func dataSVGQ(c *gin.Context)  { c.Data(200, "image/svg+xml", []byte(c.Query("q"))) }
 func dataVarQ(c *gin.Context, t string) {
@@ -142,13 +143,13 @@ func TestGoGinDataContentType(t *testing.T) {
 			got[f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]] = true
 		}
 	}
-	for _, name := range []string{"dataJSON", "dataConst", "dataPlain", "jsonBody", "dataHTMLQ", "dataSVGQ", "dataVarQ", "stringQ"} {
+	for _, name := range []string{"dataJSON", "dataConst", "dataPlain", "dataPDF", "jsonBody", "dataHTMLQ", "dataSVGQ", "dataVarQ", "stringQ"} {
 		if q := strings.HasSuffix(name, "Q"); got[name] != q {
 			t.Errorf("%s: xss finding = %v, want %v", name, got[name], q)
 		}
 	}
-	// the three calls that the constant took away are counted; text/html, image/svg+xml and the variable are not
-	want := []sites.Suppressed{{Lang: "go", Category: "xss", Reason: "arg_value", Count: 3}}
+	// the four calls that the constant took away are counted; text/html, image/svg+xml and the variable are not
+	want := []sites.Suppressed{{Lang: "go", Category: "xss", Reason: "arg_value", Count: 4}}
 	if !reflect.DeepEqual(rep.Summary.SinksSuppressedByCondition, want) {
 		t.Errorf("summary.sinks_suppressed_by_condition = %+v, want %+v", rep.Summary.SinksSuppressedByCondition, want)
 	}

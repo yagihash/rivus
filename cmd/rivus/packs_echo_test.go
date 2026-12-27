@@ -247,6 +247,7 @@ func TestEchoPackSinks(t *testing.T) {
 		{"HTMLBlob", `_ = c.HTMLBlob(200, []byte(c.QueryParam("q")))`, []string{"xss"}},
 		{"Blob as HTML", `_ = c.Blob(200, "text/html", []byte(c.QueryParam("q")))`, []string{"xss"}},
 		{"Blob as JSON", `_ = c.Blob(200, "application/json", []byte(c.QueryParam("q")))`, nil},
+		{"Blob as video", `_ = c.Blob(200, "video/mp4", []byte(c.QueryParam("q")))`, nil},
 		{"String", `_ = c.String(200, c.QueryParam("q"))`, nil},
 		{"Redirect", `_ = c.Redirect(302, c.QueryParam("u"))`, []string{"open_redirect"}},
 		{"File", `_ = c.File(c.QueryParam("f"))`, []string{"path_traversal"}},

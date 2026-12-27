@@ -160,7 +160,7 @@ entries:
           label: http.redirect_location
     # XSS: only data that has not been HTML-escaped.
     # A response whose Content-Type was set to a constant that a browser does not run as HTML (`not_when`: earlier_header_is) is not a place for
-    # xss: JSON, text/plain, text/csv, octet-stream, a raster image. It is read only when `w.Header().Set("Content-Type", <constant>)` is
+    # xss: JSON, text/plain, text/csv, octet-stream, a raster image, audio, video, a playlist, PDF. It is read only when `w.Header().Set("Content-Type", <constant>)` is
     # in the same function, on every path before the write, with no call that is given `w` (another function) between the two or
     # before the Set, and no WriteHeader before the Set (`seal`: a WriteHeader after the Set sends the headers as set, so it does not
     # change the type; one before it makes the Set useless). net/http does not give a Content-Type of its own to a body that has none (it guesses from the bytes: `<html>`
@@ -193,6 +193,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
               via: (net/http.ResponseWriter).Header
     # The same, written with fmt or io: only when the writer is a response (not
     # os.Stderr or a buffer).
@@ -222,6 +240,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
               via: (net/http.ResponseWriter).Header
           only_when:
             - fact: argument_type_is
@@ -254,6 +290,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
               via: (net/http.ResponseWriter).Header
           only_when:
             - fact: argument_type_is
@@ -286,6 +340,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
               via: (net/http.ResponseWriter).Header
           only_when:
             - fact: argument_type_is
@@ -316,6 +388,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
               via: (net/http.ResponseWriter).Header
           only_when:
             - fact: argument_type_is
@@ -348,6 +438,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
               via: (net/http.ResponseWriter).Header
           only_when:
             - fact: argument_type_is
@@ -381,6 +489,24 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
               via: (net/http.ResponseWriter).Header
           only_when:
             - fact: argument_type_is
@@ -416,5 +542,23 @@ entries:
                 - image/bmp
                 - image/x-icon
                 - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
               via: (net/http.ResponseWriter).Header
       rationale: the content is written as the body, with a type that can be text/html
