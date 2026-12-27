@@ -7,11 +7,11 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// RulesByExtends are the sources, sinks and sanitizers that the `extend`s of the file add, each row's by themselves. In
+// RulesByExtends are the sources, sinks, sanitizers and propagators that the `extend`s of the file add, each row's by themselves. In
 // RuleSet they are in the set of the file that has the row, a bundled one mostly, where nothing says which file asked
 // for them: this is what tells the user that theirs meet nothing. It is not for the analysis, which would count them
 // twice. A check makes a sanitizer only with the move that it covers, which is the bundled row's, so only the name of
-// the sanitizer is said. As of a whole row, a row with `match:` stands for functions that are not its name. nil: nothing
+// the sanitizer is said, and of a propagator (moves, numeric_moves, calls, reorders, shared_fields) only the name too. As of a whole row, a row with `match:` stands for functions that are not its name. nil: nothing
 // is added.
 func (l *Layered) RulesByExtends(file FileID) *model.RuleSet {
 	m := l.models[file]
@@ -42,9 +42,15 @@ func (l *Layered) RulesByExtends(file FileID) *model.RuleSet {
 			if slices.ContainsFunc(only.Parts, func(p RowPart) bool { return len(p.AddsCheck) > 0 }) {
 				lw.rs.Sanitizers = append(lw.rs.Sanitizers, model.Sanitizer{Symbol: row.Name})
 			}
+			// what lowering puts on the propagator of a function
+			if slices.ContainsFunc(only.Parts, func(p RowPart) bool {
+				return saysMoves(p.Effects) || len(p.NumericMoves) > 0 || p.Reorders || len(p.SharedFields) > 0
+			}) {
+				lw.rs.Propagators = append(lw.rs.Propagators, model.Propagator{Symbol: row.Name})
+			}
 		}
 	}
-	if len(lw.rs.Sources)+len(lw.rs.Sinks)+len(lw.rs.Sanitizers) == 0 {
+	if len(lw.rs.Sources)+len(lw.rs.Sinks)+len(lw.rs.Sanitizers)+len(lw.rs.Propagators) == 0 {
 		return nil
 	}
 	return &lw.rs

@@ -16,9 +16,13 @@ import (
 // unmatchedShown is how many unmatched rules the stderr line spells out; summary.unmatched_rules has all of them.
 const unmatchedShown = 10
 
-const roleSanitizer = "sanitizer"
+const (
+	roleSanitizer = "sanitizer"
+	// rolePropagator is a row that says how values pass through a function (moves, numeric_moves, calls).
+	rolePropagator = "propagator"
+)
 
-// userRow is a source, sink or sanitizer row of a user's file, with the arguments it names.
+// userRow is a source, sink, sanitizer or propagator row of a user's file, with the arguments it names.
 type userRow struct {
 	role, kind, symbol, typ, file string
 	places                        []argPlace
@@ -27,7 +31,8 @@ type userRow struct {
 }
 
 // judgedRows are the rows of the user's files that name a function, a type or a field, the rows of one file that name the same as one
-// (with the arguments of all of them).
+// (with the arguments of all of them). A propagator of a function that the file also has a row of another role for that function is not one of its
+// own: the row is told of once.
 func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRow {
 	var rows []*userRow
 	byName := map[[5]string]*userRow{}
@@ -78,6 +83,11 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 				row(roleSanitizer, "", s.Symbol, "", file, nil)
 			}
 		}
+		for _, p := range rs.Propagators {
+			if p.Symbol != "" && p.Match == "" {
+				row(rolePropagator, "", p.Symbol, "", file, nil)
+			}
+		}
 	}
 	for _, rs := range sets {
 		if !user(rs) {
@@ -88,6 +98,14 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 			add(rs.ByExtends, rs.Origin)
 		}
 	}
+	said := map[[2]string]bool{}
+	for _, r := range rows {
+		// the symbol of a field row is a field, which in Dart is written as a getter or a method of that name is
+		if r.role != rolePropagator && r.kind != model.KindField {
+			said[[2]string{r.symbol, r.file}] = true
+		}
+	}
+	rows = slices.DeleteFunc(rows, func(r *userRow) bool { return r.role == rolePropagator && said[[2]string{r.symbol, r.file}] })
 	// after the rows of every file, so that a row that is a set's own stays one
 	namesOnly = true
 	for _, rs := range sets {
@@ -98,7 +116,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 	return rows
 }
 
-// unmatchedRules lists the source, sink and sanitizer rules of the rule files that the user gave (-rules, the project's own) that the
+// unmatchedRules lists the source, sink, sanitizer and propagator rules of the rule files that the user gave (-rules, the project's own) that the
 // program does not meet: no function of it, call in it or type of a parameter or a local has the name the rule writes, and for a
 // field no type of it declares, reads or writes a field of that name (a field that is only declared or written is met, as the type
 // of a `type:` row is wherever the program has it; an extractor that lists no declarations, Rust's, has the reads and writes). Such a rule
@@ -191,7 +209,7 @@ func missingPlaces(r *userRow, shapes argShapes, canonical string, variadic map[
 	return out
 }
 
-// progNames are what a program calls, defines and holds in the types of its parameters and locals, and the fields it has.
+// progNames are what a program calls, takes as a value, defines and holds in the types of its parameters and locals, and the fields it has.
 type progNames struct {
 	syms  map[string]bool
 	types map[string]bool
@@ -221,6 +239,12 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 		}
 		n.addSymbol(string(f.ID))
 		shapes.declared(f)
+		// a function that is only passed as a value has no call of its name, and a row of it takes effect where the value is called
+		ir.Targets(f, func(id ir.FuncID) {
+			if id != "" {
+				n.addSymbol(string(id))
+			}
+		})
 		for _, p := range f.Params {
 			addType(p.Type)
 		}
@@ -234,9 +258,6 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 				if in.Op == ir.OpCall && in.Callee != nil {
 					if in.Callee.Symbol != "" {
 						n.addSymbol(in.Callee.Symbol)
-					}
-					if in.Callee.Func != "" {
-						n.addSymbol(string(in.Callee.Func))
 					}
 					shapes.called(f, in)
 				}
