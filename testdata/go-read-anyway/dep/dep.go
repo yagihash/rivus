@@ -17,3 +17,17 @@ type Doc struct{ s string }
 func Parse(s string) *Doc { return &Doc{s: s} }
 
 func (d *Doc) Text() string { return d.s }
+
+type Inner struct{ S string }
+
+type Box struct{ in Inner }
+
+func (b *Box) Inner() *Inner { return &b.in }
+
+type Namer interface{ Name(a, b string) string }
+
+type N struct{}
+
+func (N) Name(a, b string) string { return b }
+
+func NewNamer() Namer { return N{} }

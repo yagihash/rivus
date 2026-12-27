@@ -110,6 +110,22 @@ func givenB(w http.ResponseWriter, r *http.Request) {
 	exec.Command("sh", "-c", give(dep.Direct, "", q(r))).Run()
 }
 
+// what is written through the pointer that the body returns is read back from the field
+func depAlias(w http.ResponseWriter, r *http.Request) {
+	b := &dep.Box{}
+	b.Inner().S = q(r)
+	exec.Command("sh", "-c", b.Inner().S).Run()
+}
+
+// a call through an interface whose method has a row: where the bodies are read, no note says they are not
+func depInterfaceA(w http.ResponseWriter, r *http.Request) {
+	exec.Command("sh", "-c", dep.NewNamer().Name(q(r), "")).Run()
+}
+
+func depInterfaceB(w http.ResponseWriter, r *http.Request) {
+	exec.Command("sh", "-c", dep.NewNamer().Name("", q(r))).Run()
+}
+
 // the flow goes through a field that the body of Parse writes and the row of Text reads
 func depChain(w http.ResponseWriter, r *http.Request) {
 	exec.Command("sh", "-c", dep.Parse(q(r)).Text()).Run()

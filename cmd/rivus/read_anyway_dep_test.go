@@ -1,11 +1,14 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/report"
 )
 
 // A function that `read_anyway` names is told by its body where the body is read, that of a dependency too, and by its
@@ -45,29 +48,49 @@ func TestReadAnywayReadsTheBodyOfADependency(t *testing.T) {
 	dep := []string{"depDirect", "depMethod", "depValue"}
 	bodyless := []string{"ownBodylessA"}
 	for name, c := range map[string]struct {
-		args []string
-		want []string
+		args   []string
+		want   []string
+		unread []string // the functions with a dependency_body_unread
 	}{
 		"read_anyway, the dependency read": {
 			[]string{"-rules", read, "-dep-dir", "dep"},
-			want(handlers("B", slices.Clone(own)...), handlers("B", slices.Clone(dep)...), bodyless, []string{"depChain", "givenB"}),
+			want(handlers("B", slices.Clone(own)...), handlers("B", slices.Clone(dep)...), bodyless, []string{"depChain", "givenB", "depAlias", "depInterfaceB"}),
+			nil,
 		},
 		"read_anyway, the dependency not read": {
 			[]string{"-rules", read, "-dep-dir", "dep", "-no-deps"},
-			want(handlers("B", slices.Clone(own)...), handlers("A", slices.Clone(dep)...), bodyless, []string{"depChain", "givenA"}),
+			want(handlers("B", slices.Clone(own)...), handlers("A", slices.Clone(dep)...), bodyless, []string{"depChain", "givenA", "depInterfaceA"}),
+			nil,
 		},
 		// the project's own body is read beside the row of a direct call and of a method, and not through a value with two
 		// candidates; a dependency's body is not read
 		"rows, the dependency read": {
 			[]string{"-rules", kept, "-dep-dir", "dep"},
-			want(handlers("A", slices.Clone(own)...), handlers("B", "ownDirect", "ownMethod"), handlers("A", slices.Clone(dep)...), bodyless, []string{"depChain", "givenB"}),
+			want(handlers("A", slices.Clone(own)...), handlers("B", "ownDirect", "ownMethod"), handlers("A", slices.Clone(dep)...), bodyless, []string{"depChain", "givenB", "depInterfaceA"}),
+			[]string{"depInterfaceA", "depInterfaceB"},
 		},
 		"rows, the dependency not read": {
 			[]string{"-rules", kept, "-dep-dir", "dep", "-no-deps"},
-			want(handlers("A", slices.Clone(own)...), handlers("B", "ownDirect", "ownMethod"), handlers("A", slices.Clone(dep)...), bodyless, []string{"depChain", "givenA"}),
+			want(handlers("A", slices.Clone(own)...), handlers("B", "ownDirect", "ownMethod"), handlers("A", slices.Clone(dep)...), bodyless, []string{"depChain", "givenA", "depInterfaceA"}),
+			nil,
 		},
 	} {
-		got := found(t, runIn(t, binary, dir, nil, append(append([]string{"analyze"}, c.args...), "./app")...))
+		out := runIn(t, binary, dir, nil, append(append([]string{"analyze"}, c.args...), "./app")...)
+		var rep report.Report
+		if err := json.Unmarshal(out, &rep); err != nil {
+			t.Fatal(err)
+		}
+		var unread []string
+		for _, u := range rep.Uncertainties {
+			if u.Kind == "dependency_body_unread" {
+				unread = append(unread, u.Func[strings.LastIndex(u.Func, ".")+1:])
+			}
+		}
+		slices.Sort(unread)
+		if !slices.Equal(unread, c.unread) {
+			t.Errorf("%s: dependency_body_unread in %v, want %v", name, unread, c.unread)
+		}
+		got := found(t, out)
 		slices.Sort(got)
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s:\n got %v\nwant %v", name, got, c.want)

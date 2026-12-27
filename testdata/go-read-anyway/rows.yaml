@@ -26,3 +26,8 @@ entries:
     moves: [{from: recv, to: result}]
   - function: example.com/ra/app.give
     calls: [{function_at: arg0, with: [arg1, arg2], return_to: result}]
+  - function: (*example.com/ra/dep.Box).Inner
+    moves: [{from: recv, to: result}]
+  - function: (example.com/ra/dep.Namer).Name
+    match: implementations
+    moves: [{from: arg0, to: result}]
