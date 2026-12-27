@@ -528,7 +528,7 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#Iterable.firstWhere
       moves:
         - from: recv
@@ -536,7 +536,7 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#Iterable.lastWhere
       moves:
         - from: recv
@@ -544,7 +544,7 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#Iterable.singleWhere
       moves:
         - from: recv
@@ -552,7 +552,7 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#Iterable.whereType
       moves:
         - from: recv
@@ -832,7 +832,7 @@ entries:
         - function_at: arg0
           return_to: result0
           with:
-            - recv
+            - recv[]
     - function: dart:core#Iterable.fold
       moves:
         - from: args
@@ -851,8 +851,8 @@ entries:
         - function_at: arg0
           return_to: result0
           with:
-            - recv
-            - recv
+            - recv[]
+            - recv[]
     - function: dart:core#Iterable.any
       moves:
         - from: recv
@@ -860,7 +860,7 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#Iterable.every
       moves:
         - from: recv
@@ -868,7 +868,7 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#List.map
       calls:
         - function_at: arg0
@@ -883,37 +883,37 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#List.retainWhere
       moves: none
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#Set.removeWhere
       moves: none
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#Set.retainWhere
       moves: none
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#List.indexWhere
       moves: none
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#List.lastIndexWhere
       moves: none
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#Map.removeWhere
       moves: none
       calls:
@@ -936,7 +936,7 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#Iterable.skipWhile
       moves:
         - from: recv
@@ -944,7 +944,7 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: dart:core#List.sort
       moves:
         - from: recv
@@ -954,8 +954,8 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
-            - recv
+            - recv[]
+            - recv[]
       reorders: true
     - function: dart:collection#Queue.removeFirst
       moves:

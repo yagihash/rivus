@@ -3,7 +3,7 @@
 // cmd/rivus TestZooCallbacksDart holds the rows to it (the same check as Go and Rust, zoo_callbacks_test.go): the
 // answer is the run, not the model.
 //
-// The receiver has the marker RECV; what the closures return is the marker "Ж".
+// The receiver has the marker RECV (its elements); what the closures return is the marker "Ж".
 import 'dart:convert';
 
 class Rec {
@@ -32,6 +32,7 @@ void addRow(String symbol, int row, Map<String, String> markers, Rec r, Object? 
 }
 
 const recv = {'recv': 'RECV'};
+const elem = {'recv[]': 'RECV'};
 
 Future<void> main() async {
   {
@@ -49,43 +50,43 @@ Future<void> main() async {
     final r = Rec();
     final Iterable<String> it = Iterable<String>.generate(1, (_) => 'RECV');
     final res = it.where((x) { r.see([x]); return true; }).toList();
-    add('dart:core#Iterable.where', recv, r, res);
+    add('dart:core#Iterable.where', elem, r, res);
   }
   {
     final r = Rec();
     final Iterable<String> it = Iterable<String>.generate(1, (_) => 'RECV');
     final res = it.firstWhere((x) { r.see([x]); return true; });
-    add('dart:core#Iterable.firstWhere', recv, r, res);
+    add('dart:core#Iterable.firstWhere', elem, r, res);
   }
   {
     final r = Rec();
     final Iterable<String> it = Iterable<String>.generate(1, (_) => 'RECV');
     final res = it.singleWhere((x) { r.see([x]); return true; });
-    add('dart:core#Iterable.singleWhere', recv, r, res);
+    add('dart:core#Iterable.singleWhere', elem, r, res);
   }
   {
     final r = Rec();
     final Iterable<String> it = Iterable<String>.generate(1, (_) => 'RECV');
     final res = it.expand((x) { r.see([x]); return <String>['Ж']; }).toList();
-    add('dart:core#Iterable.expand', recv, r, res);
+    add('dart:core#Iterable.expand', elem, r, res);
   }
   {
     final r = Rec();
     final Iterable<String> it = Iterable<String>.generate(1, (_) => 'RECV');
     final res = it.lastWhere((x) { r.see([x]); return true; });
-    add('dart:core#Iterable.lastWhere', recv, r, res);
+    add('dart:core#Iterable.lastWhere', elem, r, res);
   }
   {
     final r = Rec();
     final Iterable<String> it = Iterable<String>.generate(1, (_) => 'RECV');
     final res = it.any((x) { r.see([x]); return false; });
-    add('dart:core#Iterable.any', recv, r, res);
+    add('dart:core#Iterable.any', elem, r, res);
   }
   {
     final r = Rec();
     final Iterable<String> it = Iterable<String>.generate(1, (_) => 'RECV');
     final res = it.every((x) { r.see([x]); return true; });
-    add('dart:core#Iterable.every', recv, r, res);
+    add('dart:core#Iterable.every', elem, r, res);
   }
   {
     final r = Rec();
@@ -97,35 +98,35 @@ Future<void> main() async {
     final r = Rec();
     final l = <String>['RECV'];
     l.removeWhere((x) { r.see([x]); return false; });
-    add('dart:core#List.removeWhere', recv, r, l);
+    add('dart:core#List.removeWhere', elem, r, l);
   }
   {
     final r = Rec();
     final l = <String>['RECV'];
     l.retainWhere((x) { r.see([x]); return true; });
-    add('dart:core#List.retainWhere', recv, r, l);
+    add('dart:core#List.retainWhere', elem, r, l);
   }
   {
     final r = Rec();
     final s = <String>{'RECV'};
     s.removeWhere((x) { r.see([x]); return false; });
-    add('dart:core#Set.removeWhere', recv, r, s);
+    add('dart:core#Set.removeWhere', elem, r, s);
   }
   {
     final r = Rec();
     final s = <String>{'RECV'};
     s.retainWhere((x) { r.see([x]); return true; });
-    add('dart:core#Set.retainWhere', recv, r, s);
+    add('dart:core#Set.retainWhere', elem, r, s);
   }
   {
     final r = Rec();
     final res = <String>['RECV'].indexWhere((x) { r.see([x]); return true; });
-    add('dart:core#List.indexWhere', recv, r, res);
+    add('dart:core#List.indexWhere', elem, r, res);
   }
   {
     final r = Rec();
     final res = <String>['RECV'].lastIndexWhere((x) { r.see([x]); return true; });
-    add('dart:core#List.lastIndexWhere', recv, r, res);
+    add('dart:core#List.lastIndexWhere', elem, r, res);
   }
   {
     final r = Rec();
@@ -142,24 +143,24 @@ Future<void> main() async {
     final r = Rec();
     final Iterable<String> it = Iterable<String>.generate(1, (_) => 'RECV');
     final res = it.takeWhile((x) { r.see([x]); return true; }).toList();
-    add('dart:core#Iterable.takeWhile', recv, r, res);
+    add('dart:core#Iterable.takeWhile', elem, r, res);
   }
   {
     final r = Rec();
     final Iterable<String> it = Iterable<String>.generate(1, (_) => 'RECV');
     final res = it.skipWhile((x) { r.see([x]); return false; }).toList();
-    add('dart:core#Iterable.skipWhile', recv, r, res);
+    add('dart:core#Iterable.skipWhile', elem, r, res);
   }
   {
     final r = Rec();
     final l = <String>['RECV', 'RECV'];
     l.sort((a, b) { r.see([a, b]); return 0; });
-    add('dart:core#List.sort', recv, r, l);
+    add('dart:core#List.sort', elem, r, l);
   }
   {
     final r = Rec();
     final res = <String>['RECV', 'RECV'].reduce((a, b) { r.see([a, b]); return 'Ж'; });
-    add('dart:core#Iterable.reduce', recv, r, res);
+    add('dart:core#Iterable.reduce', elem, r, res);
   }
   {
     final r = Rec();

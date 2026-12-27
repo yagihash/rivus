@@ -25,7 +25,7 @@ entries:
         - checked_by: cell
           function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: package:collection/src/iterable_extensions.dart#IterableExtension.lastWhereOrNull
       moves:
         - from: recv
@@ -34,7 +34,7 @@ entries:
         - checked_by: cell
           function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: package:collection/src/iterable_extensions.dart#IterableExtension.singleWhereOrNull
       moves:
         - from: recv
@@ -43,7 +43,7 @@ entries:
         - checked_by: cell
           function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: package:collection/src/iterable_extensions.dart#IterableExtension.whereNot
       moves:
         - from: recv
@@ -52,11 +52,11 @@ entries:
         - checked_by: cell
           function_at: arg0
           with:
-            - recv
+            - recv[]
     - function: package:collection/src/iterable_extensions.dart#IterableExtension.none
       moves: none
       calls:
         - checked_by: cell
           function_at: arg0
           with:
-            - recv
+            - recv[]
