@@ -23,7 +23,8 @@ package graphdb
 // Version 9 added finding_guards (the checks on the path of a finding).
 // Version 10 added uncertainties.dependency (a note about code of a dependency).
 // Version 11 added funcs.end_line and funcs.end_col.
-const SchemaVersion = 11
+// Version 12 took out findings.llm_influenced, finding_models.decided_at and finding_models.model_version.
+const SchemaVersion = 12
 
 // SchemaName is the name of the JSON that the graph commands print.
 const SchemaName = "rivus.graph/1"
@@ -233,8 +234,7 @@ CREATE TABLE findings (
 	reachability_note   TEXT NOT NULL,
 	dispatch_widened    INTEGER NOT NULL,
 	dispatch_candidates INTEGER NOT NULL,
-	other_sources_count INTEGER NOT NULL,
-	llm_influenced      INTEGER NOT NULL
+	other_sources_count INTEGER NOT NULL
 ) WITHOUT ROWID;
 
 -- the lists of strings of a finding, by name: labels, categories, flat_causes, through_coarsened_scc
@@ -279,8 +279,6 @@ CREATE TABLE finding_models (
 	symbol        TEXT NOT NULL,
 	role          TEXT NOT NULL,
 	origin        TEXT NOT NULL,
-	decided_at    TEXT NOT NULL,
-	model_version TEXT NOT NULL,
 	rationale     TEXT NOT NULL,
 	PRIMARY KEY (finding_id, scope, path, seq)
 ) WITHOUT ROWID;

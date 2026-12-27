@@ -100,7 +100,7 @@ func stepsText(r *rope) string {
 		p := s.pos
 		fmt.Fprintf(&b, "(%s %q %s:%d:%d:%d:%d", s.Func, s.Desc, p.File, p.Offset, p.Length, p.Line, p.Col)
 		if m := s.Model; m != nil {
-			fmt.Fprintf(&b, " model=%s/%s/%s/%s/%s/%s", m.Symbol, m.Role, m.Origin, m.DecidedAt, m.ModelVersion, m.Rationale)
+			fmt.Fprintf(&b, " model=%s/%s/%s/%s", m.Symbol, m.Role, m.Origin, m.Rationale)
 		}
 		for _, n := range s.Notes {
 			fmt.Fprintf(&b, " note=%s/%s/%s/%s", n.Kind, n.AttributableTo, n.Symbol, n.Detail)

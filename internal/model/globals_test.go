@@ -20,25 +20,18 @@ func TestGlobalsHoldNothing(t *testing.T) {
 	}
 }
 
-// config_reads takes origin and rationale like the other sections: the origin is filled in, checked, and left out by WithoutOrigin.
+// config_reads takes origin and rationale like the other sections: the origin is filled in and checked.
 func TestConfigReadsHaveProvenance(t *testing.T) {
 	rs := built(t, "test.yaml", RuleSet{Name: "a@1", ConfigReads: []ConfigRead{
 		{Symbol: "os.Getenv"},
-		{Symbol: "os.Open", Provenance: Provenance{Origin: OriginLLM, Rationale: "reads a file", DecidedAt: "2026-12-19", ModelVersion: "m1"}},
+		{Symbol: "os.Open", Provenance: Provenance{Origin: OriginBuiltin, Rationale: "reads a file"}},
 		{Symbol: "os.ReadFile", Provenance: Provenance{Origin: OriginHuman, Rationale: "reads a file"}},
 	}})
-	if got := []string{rs.ConfigReads[0].Origin, rs.ConfigReads[1].Origin, rs.ConfigReads[2].Origin}; got[0] != OriginHuman || got[1] != OriginLLM || got[2] != OriginHuman {
+	if got := []string{rs.ConfigReads[0].Origin, rs.ConfigReads[1].Origin, rs.ConfigReads[2].Origin}; got[0] != OriginHuman || got[1] != OriginBuiltin || got[2] != OriginHuman {
 		t.Errorf("origins = %v", got)
 	}
 	if rs.ConfigReads[2].Rationale != "reads a file" {
 		t.Errorf("rationale = %q", rs.ConfigReads[2].Rationale)
-	}
-	out, n := rs.WithoutOrigin(OriginLLM)
-	if n != 1 || len(out.ConfigReads) != 2 || out.ConfigReads[0].Symbol != "os.Getenv" || out.ConfigReads[1].Symbol != "os.ReadFile" {
-		t.Errorf("without llm: n=%d %+v", n, out.ConfigReads)
-	}
-	if len(rs.ConfigReads) != 3 {
-		t.Error("WithoutOrigin changed the rule set")
 	}
 	// The built-in rules say builtin without writing it.
 	b, err := Build(RuleSet{Name: "a@1", ConfigReads: []ConfigRead{{Symbol: "os.Getenv"}}}, "builtin:x", true)
