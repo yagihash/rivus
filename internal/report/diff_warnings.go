@@ -48,6 +48,15 @@ func diffWarnings(old, cur *Report) []string {
 				for _, n := range p.ReplacedRows {
 					files = append(files, p.File+" replaces "+n.Language+" "+n.Name+" (drops: "+strings.Join(n.Dropped, "; ")+")")
 				}
+				for _, n := range p.ExtendedRows {
+					files = append(files, fmt.Sprintf("%s extends %s %s (checks: %s; moves: %t)", p.File, n.Language, n.Name, strings.Join(n.Checks, "; "), n.Moves))
+				}
+				for _, c := range p.ExtendedRules {
+					files = append(files, p.File+" adds check "+c.Check+" to rule "+c.Rule)
+				}
+				for _, n := range p.RemovedSources {
+					files = append(files, p.File+" says no source of "+n.Language+" "+n.Name)
+				}
 			}
 			return files
 		}},

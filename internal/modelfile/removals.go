@@ -6,8 +6,9 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// Removals are what the user's file takes out of the bundled files: it reads Cancelled and Overridden. A row that
-// several files of the user's replace is said of each of them, with what none of them says.
+// Removals are what the user's file takes out of the bundled files, or may: what it cancels and replaces (Cancelled and
+// Overridden), and what it adds or says is no source. A row that several files of the user's replace is said of each of
+// them, with what none of them says.
 func (l *Layered) Removals(file FileID) model.Removals {
 	var out model.Removals
 	by := func(refs []Ref) bool {
@@ -34,5 +35,8 @@ func (l *Layered) Removals(file FileID) model.Removals {
 		last := &out.ReplacedRows[len(out.ReplacedRows)-1]
 		last.Dropped = appendNew(last.Dropped, o.Dropped...)
 	}
+	out.ExtendedRows = l.extendedRows(file)
+	out.ExtendedRules = l.extendedRules(file)
+	out.RemovedSources = l.sourcesSetToNone(file, out.ReplacedRows)
 	return out
 }

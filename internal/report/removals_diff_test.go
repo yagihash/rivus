@@ -8,7 +8,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// rivus diff says that two results differ where the same project rule file cancels or replaces other things.
+// rivus diff says that two results differ where the same project rule file takes other things out.
 func TestDiffWarnsOfOtherRemovals(t *testing.T) {
 	name := model.RowName{Language: "go", Name: "os/exec.Command"}
 	of := func(r model.Removals) *Report {
@@ -22,6 +22,9 @@ func TestDiffWarnsOfOtherRemovals(t *testing.T) {
 		{model.Removals{CancelledRows: []model.RowName{name}}, "p.yaml cancels go os/exec.Command"},
 		{model.Removals{CancelledRules: []string{"xss"}}, "p.yaml cancels rule xss"},
 		{model.Removals{ReplacedRows: []model.ReplacedRow{{RowName: name, Dropped: []string{"moves none"}}}}, "p.yaml replaces go os/exec.Command (drops: moves none)"},
+		{model.Removals{ExtendedRows: []model.ExtendedRow{{RowName: name, Checks: []string{"acme/check.a"}}}}, "p.yaml extends go os/exec.Command (checks: acme/check.a; moves: false)"},
+		{model.Removals{ExtendedRules: []model.RuleCheck{{Rule: "xss", Check: "acme/check.a"}}}, "p.yaml adds check acme/check.a to rule xss"},
+		{model.Removals{RemovedSources: []model.RowName{name}}, "p.yaml says no source of go os/exec.Command"},
 	} {
 		differs := func(old, cur *Report) []string {
 			return slices.DeleteFunc(diffWarnings(old, cur), func(w string) bool { return !strings.HasPrefix(w, "the results differ") })
