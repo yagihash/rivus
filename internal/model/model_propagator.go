@@ -654,12 +654,12 @@ func (p *Propagator) CheckFlowsUnlessBody() error {
 	switch {
 	case !p.FlowsUnlessBody:
 	case len(p.NumericFlows) > 0 || len(p.Calls) > 0:
-		return errors.New("flows_unless_body leaves a callee whose body is read to that body alone, so it cannot have numeric_flows or calls (they would be applied there)")
+		return errors.New("a row kept by bodies.read_anyway stands for the function only where its body is not read, so it cannot have numeric_moves or calls (they would be applied where the body is read)")
 	// pure, reorders and boundary are applied to a callee whose body is read too (the engine reads them before
 	// flows_unless_body), so a row that says them with flows_unless_body would contradict it. The cut of a model that is not
 	// a built-in one is only recorded for the call (suppressedByCut) and changes nothing that flows, so it is not refused here.
 	case p.Pure || p.Reorders || p.Boundary != "":
-		return errors.New("flows_unless_body leaves a callee whose body is read to that body alone, so it cannot have pure, reorders or boundary (they would be applied there)")
+		return errors.New("a row kept by bodies.read_anyway stands for the function only where its body is not read, so it cannot have moves: none, reorders or a value_from of store.read (they would be applied where the body is read)")
 	}
 	return nil
 }

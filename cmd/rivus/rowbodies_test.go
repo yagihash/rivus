@@ -229,7 +229,7 @@ bodies:
 		err := cmd.Run()
 		return stderr.String(), err
 	}
-	if got, err := run("example.com/rb.absent"); err != nil || !strings.Contains(got, "the row of example.com/rb.absent stands for a body") {
+	if got, err := run("example.com/rb.absent"); err != nil || !strings.Contains(got, "the row of example.com/rb.absent stands for a body (bodies.replaced_by_rows)") {
 		t.Errorf("an unmet row: %v, stderr %q", err, got)
 	}
 	got, err := run(`example.com/rb.\e[31mabsent\u202e`)

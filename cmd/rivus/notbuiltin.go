@@ -31,7 +31,7 @@ func noteNotBuiltin(w io.Writer, src ir.Source, rules *model.Rules) {
 	}
 	for _, fw := range notBuiltinFrameworks {
 		if !rulesName(rules, fw.prefix) && usesPrefix(src, fw.prefix) {
-			fmt.Fprintf(w, "rivus: this project uses %s, and its model is not built in: %s are not known. Pass a rule file that declares them with -rules\n", fw.name, fw.what)
+			fmt.Fprintf(w, "rivus: this project uses %s, and its model is not built in: %s are not known. Pass a model file that declares them with -rules\n", fw.name, fw.what)
 		}
 	}
 }

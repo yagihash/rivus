@@ -70,6 +70,9 @@ func TestReadAnywayRefusesWhatABodyDoesNotTake(t *testing.T) {
 				if rs != nil || err == nil || !strings.HasPrefix(err.Error(), "bundled.yaml:4: E-no-current-form: bodies.read_anyway: ") {
 					t.Errorf("RuleSet = %v, %v; want an error of line 4", rs, err)
 				}
+				if err != nil && strings.Contains(err.Error(), "flows_unless_body") {
+					t.Errorf("the error names a key that no file has: %v", err)
+				}
 			})
 		}
 	}
