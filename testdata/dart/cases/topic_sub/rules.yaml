@@ -1,10 +1,14 @@
 # Rules of the topic_sub fixture: the source and the sink are plain functions of lib/lib.dart.
-ruleset: rivus/dart-topic_sub@1
-
-sources:
-  - symbol: package:topic_sub/lib.dart#source
-    labels: [user_input]
-
-sinks:
-  - symbol: package:topic_sub/lib.dart#sink
-    category: test
+model: migrated/testdata/dart/cases/topic_sub/rules
+language: dart
+entries:
+  - function: package:topic_sub/lib.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:topic_sub/lib.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

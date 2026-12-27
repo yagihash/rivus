@@ -16,7 +16,7 @@ import (
 func TestErrorsAsKeepsTheShapeOfTheError(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(testutil.Testdata(), "..", "go-errors-as")
-	args := []string{"analyze", "-db", filepath.Join(t.TempDir(), "g.db"), "-no-builtin-sources-sinks", "-no-project-rules", "-numeric-taint", "-rules", "rules.yaml", "."}
+	args := []string{"analyze", "-db", filepath.Join(t.TempDir(), "g.db"), "-no-builtin-sources-sinks", "-no-project-rules", "-numeric-taint", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "."}
 	var res struct {
 		Findings []struct {
 			Sink struct {

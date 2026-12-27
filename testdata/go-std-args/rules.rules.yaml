@@ -1,0 +1,12 @@
+rules:
+  - add:
+      pairs:
+        - pair: migrated_file_content/testdata/go-std-args/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - function: example.com/stdargs.SinkInt
+              at: arg0
+            - function: example.com/stdargs.SinkString
+              at: arg0
+    extend: command_injection

@@ -70,9 +70,10 @@ func axesLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 			return Lang{}, false, err
 		}
 		return Lang{
-			Name:  "dart",
-			Title: "Dart",
-			Rules: func(_, _ string) (string, error) { return dartRules, nil },
+			Name:     "dart",
+			Title:    "Dart",
+			Rules:    func(_, _ string) (string, error) { return dartRules, nil },
+			RuleFile: dartRuleFile,
 			Args: func(bench, fixture string) []string {
 				args := []string{"-lang", "dart", "-allow-deps-under", filepath.Join(bench, "harness"), "-C", filepath.Join(ws, fixture)}
 				if dartExtractor != "" {

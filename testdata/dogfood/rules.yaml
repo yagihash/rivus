@@ -2,58 +2,45 @@
 # command line reaches the commands as the argument of the run* functions.
 # The sinks that matter for rivus (file access, process execution) are the
 # built-in ones.
-ruleset: rivus/dogfood@1
-
-sources:
-  - kind: param
-    symbol: github.com/yagihash/rivus/cmd/rivus.runSites
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: github.com/yagihash/rivus/cmd/rivus.runAnalyze
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: github.com/yagihash/rivus/cmd/rivus.runQuery
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: github.com/yagihash/rivus/cmd/rivus.runIndex
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: github.com/yagihash/rivus/cmd/rivus.runResolve
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: github.com/yagihash/rivus/cmd/rivus.runModelsCoverage
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: github.com/yagihash/rivus/cmd/rivus.runGraphInfo
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: github.com/yagihash/rivus/cmd/rivus.runGraphQuery
-    params: [1]
-    labels: [user_input]
-  - kind: param
-    symbol: github.com/yagihash/rivus/cmd/rivus.runExtract
-    params: [0]
-    labels: [user_input]
-
-# Models found with "rivus models coverage -rules dogfood/rules.yaml ./...":
-# the functions on the paths of the findings that rivus had to guess about.
-propagators:
+model: migrated/testdata/dogfood/rules
+language: go
+entries:
+  - function: github.com/yagihash/rivus/cmd/rivus.runSites
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: github.com/yagihash/rivus/cmd/rivus.runAnalyze
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: github.com/yagihash/rivus/cmd/rivus.runQuery
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: github.com/yagihash/rivus/cmd/rivus.runIndex
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: github.com/yagihash/rivus/cmd/rivus.runResolve
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: github.com/yagihash/rivus/cmd/rivus.runModelsCoverage
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: github.com/yagihash/rivus/cmd/rivus.runGraphInfo
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: github.com/yagihash/rivus/cmd/rivus.runGraphQuery
+    value_from:
+      - {at: arg1, as: parameter, label: http.request}
+  - function: github.com/yagihash/rivus/cmd/rivus.runExtract
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  # Models found with "rivus models coverage -rules dogfood/rules.yaml ./...":
+  # the functions on the paths of the findings that rivus had to guess about.
   # Which package files are read is decided by the patterns given to Load.
-  - symbol: golang.org/x/tools/go/packages.Load
-    flows: [{from: args, to: result0}]
-    origin: human
+  - function: golang.org/x/tools/go/packages.Load
+    moves:
+      - {from: args, to: result0}
   # A position and a file set are numbers and a table of the loaded program:
   # looking a file up does not make the file name depend on the position.
-  - symbol: (*go/token.FileSet).File
-    pure: true
-    origin: human
-  - symbol: (*go/token.File).Name
-    pure: true
-    origin: human
+  - function: (*go/token.FileSet).File
+    moves: none
+  - function: (*go/token.File).Name
+    moves: none

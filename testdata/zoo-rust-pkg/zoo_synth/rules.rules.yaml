@@ -1,0 +1,10 @@
+rules:
+  - add:
+      pairs:
+        - pair: migrated_file_content/testdata/zoo-rust-pkg/zoo_synth/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - function: zoosynth::run
+              at: arg0
+    extend: command_injection
