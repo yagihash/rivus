@@ -1,6 +1,7 @@
 package sites
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -30,7 +31,10 @@ entries:
   - {label: t/area.b, as: parameter, siblings: true}
   - {label: t/area.a, as: parameter, siblings: true}
 `
-	rules := model.Merge(append(modelSets(t, one), modelSets(t, two)...)...)
+	reversed := modelSets(t, two)
+	// a model file gives its labels sorted, so the other order is made here
+	slices.Reverse(reversed[0].Sources[0].Labels)
+	rules := model.Merge(append(modelSets(t, one), reversed...)...)
 	res := enumerateGo(t, testutil.Testdata(), []string{"./cases/siblings"}, rules)
 	n := 0
 	for _, s := range res.Sites {
