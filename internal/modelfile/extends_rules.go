@@ -10,7 +10,8 @@ import (
 // RuleSet they are in the set of the file that has the row, a bundled one mostly, where nothing says which file asked
 // for them: this is what tells the user that theirs meet nothing. It is not for the analysis, which would count them
 // twice. A check makes a sanitizer only with the move that it covers, which is the bundled row's, so only the name of
-// the sanitizer is said. As of a whole row, a row with `match:` stands for functions that are not its name.
+// the sanitizer is said. As of a whole row, a row with `match:` stands for functions that are not its name. nil: nothing
+// is added.
 func (l *Layered) RulesByExtends(file FileID) *model.RuleSet {
 	m := l.models[file]
 	if m == nil {
@@ -37,6 +38,9 @@ func (l *Layered) RulesByExtends(file FileID) *model.RuleSet {
 				lw.rs.Sanitizers = append(lw.rs.Sanitizers, model.Sanitizer{Symbol: row.Name})
 			}
 		}
+	}
+	if len(lw.rs.Sources)+len(lw.rs.Sinks)+len(lw.rs.Sanitizers) == 0 {
+		return nil
 	}
 	return &lw.rs
 }
