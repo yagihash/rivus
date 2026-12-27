@@ -23,13 +23,10 @@ func TestUserRuleFileIsUsersWhateverItsName(t *testing.T) {
 	const rows = `model: test/mine
 language: rust
 library: {module: nothing_here}
-bodies:
-  default: replaced_by_rows
-  packages: [nothing_here]
-  reason: r
+bodies: {default: replaced_by_rows, reason: r, packages: [nothing_here]}
 entries:
-  - function: "lib::missing_sink"
-    used_as: [{label: process.program, at: arg0}]
+- function: lib::missing_sink
+  used_as: [{at: arg0, label: process.program}]
 `
 	for _, name := range []string{"rust-std.yaml", "-dep-depth", "-body-replaced", "query"} {
 		t.Run(name, func(t *testing.T) {

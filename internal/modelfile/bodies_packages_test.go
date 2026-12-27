@@ -2,6 +2,7 @@ package modelfile
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -16,13 +17,10 @@ func packagesModel(packages string) codeCase {
 
 func TestBodiesPackagesSayTheSameAsBodyReplacedPackages(t *testing.T) {
 	for _, packages := range [][]string{{"example.com/v", "example.com/v/attribute"}, {"example.com/v/attribute/..."}} {
-		list, rows := packages[0], "{package: \""+packages[0]+"\", reason: r}"
-		for _, p := range packages[1:] {
-			list, rows = list+", "+p, rows+", {package: \""+p+"\", reason: r}"
-		}
-		same(t, packagesModel("["+list+"]"), "ruleset: a/b\npack: {name: b, lang: go, dependencies: [example.com/v]}\n"+
-			"verified_versions: [{package: example.com/v, versions: \">=1.0.0\", checked_with: \"1.0.0\", checked: 2026-01-01}]\n"+
-			"body_replaced_packages: ["+rows+"]\n")
+		list := strings.Join(packages, ", ")
+		t.Run(list, func(t *testing.T) {
+			same(t, packagesModel("["+list+"]"))
+		})
 	}
 }
 
@@ -69,9 +67,7 @@ func TestBodiesOfADartLibrary(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			files := codeCase{"bundled.yaml", head + "bodies: {default: replaced_by_rows, " + c.packages + "reason: r}\nentries: []\n"}
-			same(t, files, "ruleset: a/b\npack: {name: b, lang: dart, dependencies: [tele]}\n"+
-				"verified_versions: [{package: tele, versions: \">=1.0.0\", checked_with: \"1.0.0\", checked: 2026-01-01}]\n"+
-				"body_replaced_packages: [{package: \""+c.declared+"\", reason: r}]\n")
+			same(t, files)
 			l := layered(t, files, Options{})
 			if got := l.BodiesOf(BodyQuery{Language: "dart", Module: "tele", Package: "package:tele"}).Value; got != BodiesReplaced {
 				t.Errorf("BodiesOf = %s", got)

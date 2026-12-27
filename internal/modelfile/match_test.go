@@ -10,26 +10,18 @@ import (
 
 const matchRow = "entries:\n- function: \"(a.I).M\"\n  match: implementations\n"
 
-// Every rule that a row with `match: implementations` makes is one of the old format with the same key.
+// Every rule that a row with `match: implementations` makes says that it matches the implementations too.
 func TestMatchImplementations(t *testing.T) {
-	const old = "ruleset: a/b\n"
-	at := "{symbol: \"(a.I).M\", match: implementations"
-	for _, c := range []struct{ name, row, old string }{
-		{"a result", "  value_from: [{label: http.request, at: result}]\n",
-			"sources: [" + at + ", labels: [user_input]}]\n"},
-		{"an argument", "  value_from: [{label: http.request, at: arg1}]\n",
-			"sources: [" + at + ", out: [1], labels: [user_input]}]\n"},
-		{"a parameter", "  value_from: [{label: http.request, at: arg0, as: parameter}]\n",
-			"sources: [" + at + ", kind: param, params: [0], labels: [user_input]}]\n"},
-		{"moves", "  moves: [{from: arg0, to: result0}]\n",
-			"propagators: [" + at + ", flows: [{from: arg0, to: result0}]}]\n"},
-		{"no moves", "  moves: none\n  reorders: true\n",
-			"propagators: [" + at + ", pure: true, reorders: true}]\n"},
-		{"a check", "  moves: [{from: arg0, to: result0}]\n  adds_check: [{label: checked.for_every_rule, at: result0}]\n",
-			"sanitizers: [" + at + ", allow_sanitizer_expansion: true, drops: [\"*\"], flows: [{from: arg0, to: result0}]}]\n"},
+	for _, c := range []struct{ name, row string }{
+		{"a result", "  value_from: [{label: http.request, at: result}]\n"},
+		{"an argument", "  value_from: [{label: http.request, at: arg1}]\n"},
+		{"a parameter", "  value_from: [{label: http.request, at: arg0, as: parameter}]\n"},
+		{"moves", "  moves: [{from: arg0, to: result0}]\n"},
+		{"no moves", "  moves: none\n  reorders: true\n"},
+		{"a check", "  moves: [{from: arg0, to: result0}]\n  adds_check: [{label: checked.for_every_rule, at: result0}]\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			same(t, userModel(matchRow+c.row), old+c.old)
+			same(t, userModel(matchRow+c.row))
 		})
 	}
 }

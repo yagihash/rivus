@@ -1,7 +1,6 @@
 package taint
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -41,16 +40,6 @@ const layeredRules = `rules:
 - rule: path_traversal
   pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: file.path}]}]
   not_reported_when_checked: [html.escaped, json.encoded]
-`
-
-const currentForm = `ruleset: a/b
-sinks:
-- {symbol: a.Query, args: [0], category: sql_injection, accepts: [user_input]}
-- {symbol: a.Write, args: [1], category: xss}
-- {symbol: a.Open, category: path_traversal}
-sanitizers:
-- {symbol: a.Escape, drops: [user_input, file_content], adds: [html_escaped], neutralises: [path_traversal, xss], flows: [{from: arg0, to: result0}]}
-- {symbol: a.Encode, drops: [user_input, file_content], adds: [json_escaped], neutralises: [path_traversal], flows: [{from: arg0, to: result0}]}
 `
 
 // useSites are a sink site for each argument, up to the third, that a sink of the rules is at.
@@ -105,41 +94,36 @@ func layeredSets(t *testing.T, files map[string]string) []*model.RuleSet {
 	return out
 }
 
-// sameTable checks that the rule table says the same of the layered files and of the current form, that both make a
-// finding somewhere and, unless every label is one everywhere, stop one somewhere.
-func sameTable(t *testing.T, files map[string]string, currentForm string) {
+// sameTable checks what the rule table says of the layered files: want has, for each sink site, the labels that it finds
+// there.
+func sameTable(t *testing.T, files map[string]string, want map[string]string) {
 	t.Helper()
-	current, err := model.Parse(strings.NewReader(currentForm), "current.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	answers := func(sets ...*model.RuleSet) []string {
-		rules := model.Merge(sets...)
-		found := useSites(rules)
-		table := newRuleTable(rules, &sites.Result{Sites: found})
-		var out []string
-		for _, s := range found {
-			for _, label := range []string{"user_input", "file_content", "a/queue.message", "html_escaped", "json_escaped", "html_escaped&json_escaped"} {
-				out = append(out, s.ID+" "+label+" "+strconv.FormatBool(table.finds(s.ID, label)))
+	rules := model.Merge(layeredSets(t, files)...)
+	found := useSites(rules)
+	table := newRuleTable(rules, &sites.Result{Sites: found})
+	got := map[string]string{}
+	for _, s := range found {
+		var labels []string
+		for _, label := range []string{"user_input", "file_content", "a/queue.message", "html_escaped", "json_escaped", "html_escaped&json_escaped"} {
+			if table.finds(s.ID, label) {
+				labels = append(labels, label)
 			}
 		}
-		return out
+		got[s.ID] = strings.Join(labels, " ")
 	}
-	got, want := answers(layeredSets(t, files)...), answers(current)
-	if !slices.Equal(got, want) {
-		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	for _, answer := range []string{" true", " false"} {
-		if !slices.ContainsFunc(want, func(a string) bool { return strings.HasSuffix(a, answer) }) {
-			t.Error("no answer is" + answer)
-		}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
-// Rules written as the two kinds of files say what the same rules in one rule set say: the same arguments are uses, and
-// the table finds the same labels there.
+// Rules written as the two kinds of files make their uses of the arguments, and the table finds there what the rules say.
 func TestRuleTableOfLayeredFiles(t *testing.T) {
-	sameTable(t, map[string]string{"m.yaml": layeredModel, "r.yaml": layeredRules}, currentForm)
+	const every = "user_input file_content a/queue.message"
+	sameTable(t, map[string]string{"m.yaml": layeredModel, "r.yaml": layeredRules}, map[string]string{
+		"a.Query/0": "user_input html_escaped json_escaped html_escaped&json_escaped",
+		"a.Write/1": every + " json_escaped",
+		"a.Open/0":  every, "a.Open/1": every, "a.Open/2": every,
+	})
 }
 
 const (
@@ -160,22 +144,17 @@ entries:
   pairs: [{pair: input, value_from: {any_except: [file.content]}, used_as: [{label: sql.*}]}]
   not_reported_when_checked: [html.escaped]
 `
-	escape = `sanitizers:
-- {symbol: a.Escape, drops: [user_input, file_content], adds: [html_escaped], neutralises: [%s], flows: [{from: arg0, to: result0}]}
-`
 )
 
 func TestRuleTableOfRulesAndPairs(t *testing.T) {
+	const all = "user_input file_content a/queue.message json_escaped html_escaped&json_escaped"
 	for _, c := range []struct {
 		name  string
 		files map[string]string
-		sinks string
-		hides string // the rules that a.Escape hides from
+		want  map[string]string
 	}{
 		{"two rules at one argument", map[string]string{"bundled.yaml": inputRule + logRule},
-			`- {symbol: a.Query, args: [0], category: sql_injection, accepts: [user_input]}
-- {symbol: a.Query, args: [0], category: log_injection, accepts: [user_input]}
-`, "log_injection"},
+			map[string]string{"a.Query/0": "user_input html_escaped"}},
 		{"two pairs", map[string]string{"bundled.yaml": `rules:
 - rule: sql_injection
   pairs:
@@ -185,9 +164,7 @@ func TestRuleTableOfRulesAndPairs(t *testing.T) {
     used_as: [{function: a.Query, at: arg0}, {function: a.Raw, at: arg1}]
   not_reported_when_checked: [html.escaped]
 `},
-			`- {symbol: a.Query, args: [0], category: sql_injection}
-- {symbol: a.Raw, args: [1], category: sql_injection, accepts: [file_content]}
-`, "sql_injection"},
+			map[string]string{"a.Query/0": all, "a.Raw/1": "file_content"}},
 		{"a rule extended", map[string]string{"bundled.yaml": inputRule, "r.yaml": `rules:
 - extend: sql_injection
   add:
@@ -196,47 +173,39 @@ func TestRuleTableOfRulesAndPairs(t *testing.T) {
     pairs: [{pair: files, value_from: [{label: file.content}], used_as: [{label: sql.statement}]}]
     not_reported_when_checked: [html.escaped]
 `},
-			`- {symbol: a.Query, args: [0], category: sql_injection}
-- {symbol: a.Raw, args: [0], category: sql_injection, accepts: [user_input]}
-`, "sql_injection"},
+			map[string]string{"a.Query/0": all, "a.Raw/0": "user_input"}},
 		{"a rule cancelled", map[string]string{"bundled.yaml": inputRule + logRule, "r.yaml": "rules:\n- cancel: log_injection\n"},
-			`- {symbol: a.Query, args: [0], category: sql_injection, accepts: [user_input]}
-`, ""},
+			map[string]string{"a.Query/0": "user_input html_escaped"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			c.files["m.yaml"] = queryModel
-			sameTable(t, c.files, "ruleset: a/b\nsinks:\n"+c.sinks+fmt.Sprintf(escape, c.hides))
+			sameTable(t, c.files, c.want)
 		})
 	}
 }
 
 // A label that the user declares is a source like the bundled ones: a pair takes it if it picks it, by `any_except`, by
-// its name or by a prefix, and a pair that lists bundled labels only does not. The table answers as for the same rules
-// in one rule set.
+// its name or by a prefix, and a pair that lists bundled labels only does not.
 func TestRuleTableOfAUsersLabel(t *testing.T) {
 	const own = `labels: {value_from: [{name: a/queue.message, means: a message of the queue}]}
 `
 	const bundledOnly = `[{label: http.*}, {label: rpc.*}, {label: cli.*}, {label: archive.entry_name}, {label: vcs.*}, {label: validation.target}]`
-	const escape = `sanitizers:
-- {symbol: a.Escape, drops: [a/queue.message, user_input, file_content], adds: [html_escaped], neutralises: [%s], flows: [{from: arg0, to: result0}]}
-`
 	for _, c := range []struct {
 		name, from string
-		accepts    string
+		want       string // the labels found at the sink
 	}{
-		{"all but one", `{any_except: [file.content]}`, "accepts: [a/queue.message, user_input]"},
-		{"all", `{any_except: [store.read]}`, ""},
-		{"by name", `[{label: a/queue.message}]`, "accepts: [a/queue.message]"},
-		{"by prefix", `[{label: a/queue.*}, {label: file.content}]`, "accepts: [a/queue.message, file_content]"},
-		{"bundled only", bundledOnly, "accepts: [user_input]"},
+		{"all but one", `{any_except: [file.content]}`, "user_input a/queue.message"},
+		{"all", `{any_except: [store.read]}`, "user_input file_content a/queue.message json_escaped html_escaped&json_escaped"},
+		{"by name", `[{label: a/queue.message}]`, "a/queue.message"},
+		{"by prefix", `[{label: a/queue.*}, {label: file.content}]`, "file_content a/queue.message"},
+		{"bundled only", bundledOnly, "user_input"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			sameTable(t, map[string]string{"m.yaml": own + queryModel, "r.yaml": `rules:
 - rule: sql_injection
   pairs: [{pair: input, value_from: ` + c.from + `, used_as: [{label: sql.statement}]}]
   not_reported_when_checked: [html.escaped]
-`},
-				"ruleset: a/b\nsinks:\n- {symbol: a.Query, args: [0], category: sql_injection, "+c.accepts+"}\n"+fmt.Sprintf(escape, "sql_injection"))
+`}, map[string]string{"a.Query/0": c.want})
 		})
 	}
 }

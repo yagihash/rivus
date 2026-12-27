@@ -2,7 +2,6 @@ package modelfile
 
 import (
 	"os"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -65,140 +64,91 @@ func allUserInput() string {
 	return "[" + strings.Join(labels, ", ") + "]"
 }
 
-// same checks that a model file and the rule file that means the same make one rule set.
-func same(t *testing.T, c codeCase, current string) {
+// same checks that the rule set of the first file of c is the one that the golden file holds for the test.
+func same(t *testing.T, c codeCase) {
 	t.Helper()
 	got, err := lower(t, c, c[0], Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	parse := model.Parse
-	if strings.HasPrefix(c[0], "bundled") {
-		parse = model.ParseBuiltin
-	}
-	want, err := parse(strings.NewReader(current), "want.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if g, w := rules(got), rules(want); !reflect.DeepEqual(g, w) {
-		t.Errorf("got\n%s\nwant\n%s", canonical(g), canonical(w))
-	}
+	sameAsGolden(t, rules(got))
 }
 
 // One case for each key of the model files that makes rules.
 func TestRuleSetOfEachKey(t *testing.T) {
 	const entry = "entries:\n- function: a.F\n  "
-	const set = "ruleset: a/b\n"
 	cases := []struct {
-		name    string
-		file    codeCase
-		current string
+		name string
+		file codeCase
 	}{
 		{"value_from at the result",
-			userModel(entry + "value_from: [{label: http.request.body, at: result0}, {label: cli.argument, at: result}]\n"),
-			set + "sources: [{symbol: a.F, labels: [user_input]}]\n"},
+			userModel(entry + "value_from: [{label: http.request.body, at: result0}, {label: cli.argument, at: result}]\n")},
 		{"value_from at arguments",
-			userModel(entry + "value_from: [{label: file.content, at: arg0}, {label: file.content, at: arg2}, {label: cli.stdin, at: arg1}]\n"),
-			set + "sources:\n- {symbol: a.F, out: [0, 2], labels: [file_content]}\n- {symbol: a.F, out: [1], labels: [user_input]}\n"},
+			userModel(entry + "value_from: [{label: file.content, at: arg0}, {label: file.content, at: arg2}, {label: cli.stdin, at: arg1}]\n")},
 		{"value_from of parameters, beside a result and a write",
-			userModel(entry + "value_from: [{label: file.content, at: recv, as: parameter}, {label: cli.stdin, at: result}]\n"),
-			set + "sources:\n- {symbol: a.F, labels: [user_input]}\n- {kind: param, symbol: a.F, recv: true, labels: [file_content]}\n"},
+			userModel(entry + "value_from: [{label: file.content, at: recv, as: parameter}, {label: cli.stdin, at: result}]\n")},
 		{"one argument written and received",
-			userModel(entry + "value_from: [{label: file.content, at: arg0}, {label: cli.stdin, at: arg0, as: parameter}, {label: cli.stdin, at: arg2, as: parameter}]\n"),
-			set + "sources:\n- {symbol: a.F, out: [0], labels: [file_content]}\n- {kind: param, symbol: a.F, params: [0, 2], labels: [user_input]}\n"},
+			userModel(entry + "value_from: [{label: file.content, at: arg0}, {label: cli.stdin, at: arg0, as: parameter}, {label: cli.stdin, at: arg2, as: parameter}]\n")},
 		{"value_from of a type",
-			userModel("entries:\n- type: a.T\n  value_from: [{label: http.request, as: parameter}]\n"),
-			set + "sources: [{kind: param_type, type: a.T, labels: [user_input]}]\n"},
+			userModel("entries:\n- type: a.T\n  value_from: [{label: http.request, as: parameter}]\n")},
 		{"a user's label",
-			userModel("labels: {value_from: [{name: a/queue.message, means: x}]}\n" + entry + "value_from: [{label: a/queue.message, at: result0}]\n"),
-			set + "sources: [{symbol: a.F, labels: [a/queue.message]}]\n"},
+			userModel("labels: {value_from: [{name: a/queue.message, means: x}]}\n" + entry + "value_from: [{label: a/queue.message, at: result0}]\n")},
 		{"moves",
-			userModel(entry + "moves: [{from: arg0, to: \"result0[].value\"}, {from: recv, to: result}]\n"),
-			set + "propagators: [{symbol: a.F, flows: [{from: arg0, to: \"result0[].value\"}, {from: recv, to: result}]}]\n"},
+			userModel(entry + "moves: [{from: arg0, to: \"result0[].value\"}, {from: recv, to: result}]\n")},
 		{"moves none",
-			userModel(entry + "moves: none\n"),
-			set + "propagators: [{symbol: a.F, pure: true}]\n"},
+			userModel(entry + "moves: none\n")},
 		{"callbacks",
-			userModel(entry + "callbacks:\n  - {function_at: arg1, value_from: [{label: validation.target, at: arg0}, {label: cli.argument, at: args}]}\n"),
-			set + "sources:\n- {kind: callback_param, symbol: a.F, operand: 1, from: 0, to: 0, labels: [user_input]}\n- {kind: callback_param, symbol: a.F, operand: 1, labels: [user_input]}\n"},
+			userModel(entry + "callbacks:\n  - {function_at: arg1, value_from: [{label: validation.target, at: arg0}, {label: cli.argument, at: args}]}\n")},
 		{"adds_check",
-			userModel(entry + "moves: [{from: arg0, to: result0}, {from: arg1, to: arg2}]\n  adds_check: [{label: html.escaped, at: result0}]\n"),
-			set + "sanitizers: [{symbol: a.F, drops: [file_content, user_input], adds: [html_escaped], neutralises: [], flows: [{from: arg0, to: result0}]}]\n" +
-				"propagators: [{symbol: a.F, flows: [{from: arg1, to: arg2}]}]\n"},
+			userModel(entry + "moves: [{from: arg0, to: result0}, {from: arg1, to: arg2}]\n  adds_check: [{label: html.escaped, at: result0}]\n")},
 		{"two checks, on some values, with a caveat",
 			userModel(entry + "moves: [{from: args, to: result0}]\n  adds_check:\n" +
 				"  - {label: html.escaped, at: result0, only_on_values_from: [file.content], caveat: {when_used_as: [\"html.*\"], says: not in a script, confirm: where it goes}}\n" +
-				"  - {label: js.string_escaped, at: result0, only_on_values_from: [file.content]}\n"),
-			set + "sanitizers: [{symbol: a.F, drops: [file_content], adds: [html_escaped, js_escaped], neutralises: [], flows: [{from: args, to: result0, context_dependent: \"not in a script (confirm: where it goes)\"}]}]\n"},
+				"  - {label: js.string_escaped, at: result0, only_on_values_from: [file.content]}\n")},
 		{"a check on every value, a user's label too",
-			userModel("labels: {value_from: [{name: a/queue.message, means: x}]}\n" + entry + "moves: [{from: arg0, to: result0}]\n  adds_check: [{label: json.encoded, at: result0}]\n"),
-			set + "sanitizers: [{symbol: a.F, drops: [a/queue.message, file_content, user_input], adds: [json_escaped], neutralises: [], flows: [{from: arg0, to: result0}]}]\n"},
+			userModel("labels: {value_from: [{name: a/queue.message, means: x}]}\n" + entry + "moves: [{from: arg0, to: result0}]\n  adds_check: [{label: json.encoded, at: result0}]\n")},
 		{"a check on every label of one name",
-			userModel(entry + "moves: [{from: arg0, to: result0}]\n  adds_check: [{label: html.escaped, at: result0, only_on_values_from: " + allUserInput() + "}]\n"),
-			set + "sanitizers: [{symbol: a.F, drops: [user_input], adds: [html_escaped], neutralises: [], flows: [{from: arg0, to: result0}]}]\n"},
+			userModel(entry + "moves: [{from: arg0, to: result0}]\n  adds_check: [{label: html.escaped, at: result0, only_on_values_from: " + allUserInput() + "}]\n")},
 		{"a check for every rule",
-			userModel(entry + "moves: [{from: arg0, to: result0}]\n  adds_check: [{label: checked.for_every_rule, at: result0}]\n"),
-			set + "sanitizers: [{symbol: a.F, drops: [\"*\"], flows: [{from: arg0, to: result0}]}]\n"},
+			userModel(entry + "moves: [{from: arg0, to: result0}]\n  adds_check: [{label: checked.for_every_rule, at: result0}]\n")},
 		{"checked, library and a replaced module",
 			bundledModel("library: {module: example.com/v}\n" +
 				"checked: [{package: example.com/v, versions: \">=1.0.0 <2.0.0\", checked_with: v1.2.0, how: compared_with_bodies, on: 2026-01-02}]\n" +
-				"bodies: {default: replaced_by_rows, reason: too heavy}\nentries: []\n"),
-			set + "pack: {name: b, lang: go, dependencies: [example.com/v]}\n" +
-				"verified_versions: [{package: example.com/v, versions: \">=1.0.0 <2.0.0\", checked_with: v1.2.0, checked: 2026-01-02}]\n" +
-				"body_replaced_packages: [{package: example.com/v/..., reason: too heavy}]\n"},
+				"bodies: {default: replaced_by_rows, reason: too heavy}\nentries: []\n")},
 		{"a replaced function",
-			userModel("bodies: {replaced_by_rows: [{function: a.F}]}\nentries:\n- function: a.F\n  moves: [{from: arg0, to: result0}]\n- function: a.G\n  moves: none\n"),
-			set + "replaces_bodies: true\npropagators: [{symbol: a.F, flows: [{from: arg0, to: result0}]}, {symbol: a.G, pure: true, reads_body: true}]\n"},
+			userModel("bodies: {replaced_by_rows: [{function: a.F}]}\nentries:\n- function: a.F\n  moves: [{from: arg0, to: result0}]\n- function: a.G\n  moves: none\n")},
 		{"a replaced function in a replaced module",
 			codeCase{"m.yaml", "model: a/b\nlanguage: go\nlibrary: {module: example.com/v}\nbodies: {default: replaced_by_rows, reason: r, replaced_by_rows: [{function: other.X}]}\n" +
-				"entries:\n- function: other.X\n  moves: none\n- function: other.Y\n  moves: none\n- function: example.com/v.F\n  moves: none\n"},
-			set + "replaces_bodies: true\nbody_replaced_packages: [{package: example.com/v/..., own_code: true, reason: r}]\n" +
-				"propagators: [{symbol: example.com/v.F, pure: true}, {symbol: other.X, pure: true}, {symbol: other.Y, pure: true, reads_body: true}]\n"},
+				"entries:\n- function: other.X\n  moves: none\n- function: other.Y\n  moves: none\n- function: example.com/v.F\n  moves: none\n"}},
 		{"a replaced function and type",
-			userModel("bodies: {replaced_by_rows: [{type: a.T}, {function: b.X}], reason: r}\nentries:\n- function: b.X\n  moves: none\n- function: (*a.T).M\n  moves: none\n- function: a.G\n  moves: none\n- function: (*x/a.T).M\n  moves: none\n"),
-			set + "replaces_bodies: true\nbody_replaced_types: [{type: a.T, own_code: true, reason: r}]\n" +
-				"propagators: [{symbol: \"(*a.T).M\", pure: true}, {symbol: \"(*x/a.T).M\", pure: true, reads_body: true}, {symbol: a.G, pure: true, reads_body: true}, {symbol: b.X, pure: true}]\n"},
+			userModel("bodies: {replaced_by_rows: [{type: a.T}, {function: b.X}], reason: r}\nentries:\n- function: b.X\n  moves: none\n- function: (*a.T).M\n  moves: none\n- function: a.G\n  moves: none\n- function: (*x/a.T).M\n  moves: none\n")},
 		{"a trait method of a replaced Rust type",
 			codeCase{"m.yaml", "model: a/b\nlanguage: rust\nbodies: {replaced_by_rows: [{type: foo::T}, {function: other::x}], reason: r}\n" +
-				"entries:\n- function: other::x\n  moves: none\n- function: \"<foo::T as std::io::Read>::read\"\n  moves: none\n- function: foo::free\n  moves: none\n"},
-			set + "self_first: true\nreplaces_bodies: true\nbody_replaced_types: [{type: \"foo::T\", own_code: true, reason: r}]\n" +
-				"propagators: [{symbol: \"<foo::T as std::io::Read>::read\", pure: true}, {symbol: \"foo::free\", pure: true, reads_body: true}, {symbol: \"other::x\", pure: true}]\n"},
+				"entries:\n- function: other::x\n  moves: none\n- function: \"<foo::T as std::io::Read>::read\"\n  moves: none\n- function: foo::free\n  moves: none\n"}},
 		{"a replaced crate with a hyphen",
 			codeCase{"m.yaml", "model: a/b\nlanguage: rust\nlibrary: {module: actix-web}\nbodies: {default: replaced_by_rows, reason: r, replaced_by_rows: [{function: other::x}]}\n" +
-				"entries:\n- function: other::x\n  moves: none\n- function: actix_web::y\n  moves: none\n"},
-			set + "self_first: true\nreplaces_bodies: true\nbody_replaced_packages: [{package: actix-web, own_code: true, reason: r}]\n" +
-				"propagators: [{symbol: \"actix_web::y\", pure: true}, {symbol: \"other::x\", pure: true}]\n"},
+				"entries:\n- function: other::x\n  moves: none\n- function: actix_web::y\n  moves: none\n"}},
 		{"crates that only share a name with the replaced one",
 			codeCase{"m.yaml", "model: a/b\nlanguage: rust\nlibrary: {module: http}\nbodies: {default: replaced_by_rows, reason: r, replaced_by_rows: [{function: other::x}]}\n" +
-				"entries:\n- function: other::x\n  moves: none\n- function: tower_http::y\n  moves: none\n- function: \"<mine::T as http::X>::m\"\n  moves: none\n"},
-			set + "self_first: true\nreplaces_bodies: true\nbody_replaced_packages: [{package: http, own_code: true, reason: r}]\n" +
-				"propagators: [{symbol: \"<mine::T as http::X>::m\", pure: true, reads_body: true}, {symbol: \"other::x\", pure: true}, {symbol: \"tower_http::y\", pure: true, reads_body: true}]\n"},
+				"entries:\n- function: other::x\n  moves: none\n- function: tower_http::y\n  moves: none\n- function: \"<mine::T as http::X>::m\"\n  moves: none\n"}},
 		{"a replaced type",
-			userModel("bodies: {replaced_by_rows: [{type: a.T}], reason: r}\nentries: []\n"),
-			set + "body_replaced_types: [{type: a.T, own_code: true, reason: r}]\n"},
+			userModel("bodies: {replaced_by_rows: [{type: a.T}], reason: r}\nentries: []\n")},
 		{"read_anyway in a replaced module",
-			codeCase{"m.yaml", "model: a/b\nlanguage: go\nlibrary: {module: example.com/v}\nbodies: {default: replaced_by_rows, reason: r, read_anyway: [{function: example.com/v.F}]}\nentries:\n- function: example.com/v.F\n  moves: [{from: arg0, to: result0}]\n"},
-			set + "body_replaced_packages: [{package: example.com/v/..., own_code: true, reason: r}]\npropagators: [{symbol: example.com/v.F, reads_body: true, flows_unless_body: true, flows: [{from: arg0, to: result0}]}]\n"},
+			codeCase{"m.yaml", "model: a/b\nlanguage: go\nlibrary: {module: example.com/v}\nbodies: {default: replaced_by_rows, reason: r, read_anyway: [{function: example.com/v.F}]}\nentries:\n- function: example.com/v.F\n  moves: [{from: arg0, to: result0}]\n"}},
 		{"what extend adds",
 			codeCase{"bundled.yaml", head + entry + "moves: [{from: arg0, to: result0}]\n",
-				"m.yaml", "model: c/d\nlanguage: go\nentries:\n- extend: a.F\n  add: {adds_check: [{label: url.percent_encoded, at: result0}]}\n"},
-			set + "sanitizers: [{symbol: a.F, drops: [file_content, user_input], adds: [url_encoded], neutralises: [], flows: [{from: arg0, to: result0}]}]\n"},
+				"m.yaml", "model: c/d\nlanguage: go\nentries:\n- extend: a.F\n  add: {adds_check: [{label: url.percent_encoded, at: result0}]}\n"}},
 		{"two modules load one pack",
-			bundledModel("library: {modules: [example.com/v, example.com/w]}\nentries: []\n"),
-			set + "pack: {name: b, lang: go, dependencies: [example.com/v, example.com/w]}\n"},
+			bundledModel("library: {modules: [example.com/v, example.com/w]}\nentries: []\n")},
 		{"bodies of every module are replaced",
 			bundledModel("library: {modules: [example.com/v, example.com/w]}\n" +
 				"checked: [{package: example.com/v, versions: \">=1.0.0 <2.0.0\", checked_with: v1.2.0, how: compared_with_bodies, on: 2026-01-02}]\n" +
-				"bodies: {default: replaced_by_rows, reason: too heavy}\nentries: []\n"),
-			set + "pack: {name: b, lang: go, dependencies: [example.com/v, example.com/w]}\n" +
-				"verified_versions: [{package: example.com/v, versions: \">=1.0.0 <2.0.0\", checked_with: v1.2.0, checked: 2026-01-02}]\n" +
-				"body_replaced_packages: [{package: example.com/v/..., reason: too heavy}, {package: example.com/w/..., reason: too heavy}]\n"},
+				"bodies: {default: replaced_by_rows, reason: too heavy}\nentries: []\n")},
 		{"used_as and record_only make no rules",
-			bundledModel("record_only: {}\n" + entry + "used_as: [{label: sql.statement, at: arg0}]\n"),
-			set},
+			bundledModel("record_only: {}\n" + entry + "used_as: [{label: sql.statement, at: arg0}]\n")},
 	}
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) { same(t, c.file, c.current) })
+		t.Run(c.name, func(t *testing.T) { same(t, c.file) })
 	}
 }
 

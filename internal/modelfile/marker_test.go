@@ -9,16 +9,7 @@ const serverCall = "google.golang.org/grpc.NewServer"
 
 const markerRow = "entries:\n- marker: \"mustEmbedUnimplemented*\"\n  value_from: [{label: http.request, as: parameter, marker_call: " + serverCall + "}]\n"
 
-// markerSource is the current form of markerRow.
-func markerSource(more, labels string) string {
-	return "{kind: param, match: implementations, marker: \"mustEmbedUnimplemented*\"" + more + ", labels: [" + labels + "]}"
-}
-
-const withServer = ", marker_call: " + serverCall
-
 func TestRuleSetOfMarkerRows(t *testing.T) {
-	const set = "ruleset: a/b\n"
-	one := set + "sources: [" + markerSource(withServer, "user_input") + "]\n"
 	extend := func(add string) string {
 		return userHead + "entries:\n- extend: \"mustEmbedUnimplemented*\"\n  add: {value_from: [" + add + "]}\n"
 	}
@@ -26,43 +17,35 @@ func TestRuleSetOfMarkerRows(t *testing.T) {
 	const sameName = "- function: \"mustEmbedUnimplemented*\"\n  value_from: [{label: http.request, at: result}]\n" +
 		"- type: \"mustEmbedUnimplemented*\"\n  value_from: [{label: http.request, as: parameter}]\n"
 	cases := []struct {
-		name    string
-		file    codeCase
-		current string
+		name string
+		file codeCase
 	}{
-		{"a user's file", userModel(markerRow), one},
-		{"a bundled file", bundledModel(markerRow), one},
+		{"a user's file", userModel(markerRow)},
+		{"a bundled file", bundledModel(markerRow)},
 		{"no marker_call",
-			userModel("entries:\n- marker: \"mustEmbedUnimplemented*\"\n  value_from: [{label: http.request, as: parameter}]\n"),
-			set + "sources: [" + markerSource("", "user_input") + "]\n"},
+			userModel("entries:\n- marker: \"mustEmbedUnimplemented*\"\n  value_from: [{label: http.request, as: parameter}]\n")},
 		{"two labels are one rule",
 			userModel("entries:\n- marker: \"mustEmbedUnimplemented*\"\n  value_from:\n" +
 				"  - {label: http.request, as: parameter, marker_call: " + serverCall + "}\n" +
-				"  - {label: file.content, as: parameter, marker_call: " + serverCall + "}\n"),
-			set + "sources: [" + markerSource(withServer, "file_content, user_input") + "]\n"},
+				"  - {label: file.content, as: parameter, marker_call: " + serverCall + "}\n")},
 		{"two calls are two rules",
 			userModel("entries:\n- marker: \"mustEmbedUnimplemented*\"\n  value_from:\n" +
 				"  - {label: http.request, as: parameter, marker_call: " + serverCall + "}\n" +
-				"  - {label: file.content, as: parameter}\n"),
-			set + "sources: [" + markerSource(withServer, "user_input") + ", " + markerSource("", "file_content") + "]\n"},
+				"  - {label: file.content, as: parameter}\n")},
 		{"extend adds a label",
-			codeCase{"bundled.yaml", head + markerRow, "m.yaml", extend("{label: file.content, as: parameter, marker_call: " + serverCall + "}")},
-			set + "sources: [" + markerSource(withServer, "file_content, user_input") + "]\n"},
+			codeCase{"bundled.yaml", head + markerRow, "m.yaml", extend("{label: file.content, as: parameter, marker_call: " + serverCall + "}")}},
 		{"cancel takes the marker",
-			codeCase{"bundled.yaml", head + markerRow, "m.yaml", cancel("mustEmbedUnimplemented*")},
-			set},
+			codeCase{"bundled.yaml", head + markerRow, "m.yaml", cancel("mustEmbedUnimplemented*")}},
 		// the name is taken as written: a pattern of it takes nothing of the other marker
 		{"cancel is no pattern",
 			codeCase{"bundled.yaml", head + markerRow + "- marker: \"mustEmbed*\"\n  value_from: [{label: file.content, as: parameter}]\n",
-				"m.yaml", cancel("mustEmbed*")},
-			one},
+				"m.yaml", cancel("mustEmbed*")}},
 		// a function and a type of one name are cancelled together, and the marker of the name stays
 		{"cancel of a shared name",
-			codeCase{"bundled.yaml", head + markerRow + sameName, "m.yaml", cancel("mustEmbedUnimplemented*")},
-			one},
+			codeCase{"bundled.yaml", head + markerRow + sameName, "m.yaml", cancel("mustEmbedUnimplemented*")}},
 	}
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) { same(t, c.file, c.current) })
+		t.Run(c.name, func(t *testing.T) { same(t, c.file) })
 	}
 }
 
@@ -151,10 +134,12 @@ func TestMarkerRowsRefuse(t *testing.T) {
 // A symbol can have spaces: a generic one of Go inside its brackets, and one of Rust anywhere.
 func TestMarkerCallWithSpaces(t *testing.T) {
 	const call = "\"(*a.T[K, V]).M\""
-	same(t, userModel("entries:\n- marker: M*\n  value_from: [{label: http.request, as: parameter, marker_call: "+call+"}]\n"),
-		"ruleset: a/b\nsources: [{kind: param, match: implementations, marker: M*, marker_call: "+call+", labels: [user_input]}]\n")
+	t.Run("go", func(t *testing.T) {
+		same(t, userModel("entries:\n- marker: M*\n  value_from: [{label: http.request, as: parameter, marker_call: "+call+"}]\n"))
+	})
 
 	const trait = "\"<a::T as b::Tr>::f\""
-	same(t, codeCase{"m.yaml", "model: a/b\nlanguage: rust\nentries:\n- type: a::C\n  value_from: [{label: http.request, as: subtype_parameter, with_param_type: \"a::D\", marker_call: " + trait + "}]\n"},
-		"ruleset: a/b\nself_first: true\nsources: [{kind: param, extends: a::C, with_param_type: \"a::D\", marker_call: "+trait+", labels: [user_input]}]\n")
+	t.Run("rust", func(t *testing.T) {
+		same(t, codeCase{"m.yaml", "model: a/b\nlanguage: rust\nentries:\n- type: a::C\n  value_from: [{label: http.request, as: subtype_parameter, with_param_type: \"a::D\", marker_call: " + trait + "}]\n"})
+	})
 }

@@ -91,32 +91,36 @@ func TestRowWithoutTypeArgumentsMeetsEveryInstance(t *testing.T) {
 	app := t.TempDir()
 	write(t, filepath.Join(app, "go.mod"), "module app\n\ngo 1.24\n")
 	write(t, filepath.Join(app, "main.go"), genericRowsApp)
-	const sinkRow = "sinks:\n  - {symbol: app.sink, args: [0], category: command_injection}\n"
+	const head = "model: test/generic_rows\nlanguage: go\nentries:\n"
+	const sinkRow = "- {function: app.sink, used_as: [{at: arg0, label: process.arguments}]}\n"
+	const sourceRow = "- {function: app.source, value_from: [{at: result, label: http.request}]}\n"
 	for _, c := range []struct {
-		name, rules string
-		want, not   []string
+		name, rows string
+		want, not  []string
 	}{
-		{"bare call_result", "sources:\n  - {symbol: (app.Stream).Recv, kind: call_result, labels: [user_input]}\n" + sinkRow,
+		{"bare call_result", "- {function: (app.Stream).Recv, value_from: [{at: result, label: http.request}]}\n" + sinkRow,
 			[]string{"app.first", "app.second", "app.aliased", "app.generic", "app.held1"}, []string{"app.control"}},
-		{"written instance", "sources:\n  - {symbol: \"(app.Stream[app.Msg]).Recv\", kind: call_result, labels: [user_input]}\n" + sinkRow,
+		{"written instance", "- {function: \"(app.Stream[app.Msg]).Recv\", value_from: [{at: result, label: http.request}]}\n" + sinkRow,
 			[]string{"app.first", "app.aliased"}, []string{"app.second", "app.control"}},
-		{"method of a generic type", "sources:\n  - {symbol: (*app.Req).Value, kind: call_result, labels: [user_input]}\n" + sinkRow,
+		{"method of a generic type", "- {function: (*app.Req).Value, value_from: [{at: result, label: http.request}]}\n" + sinkRow,
 			[]string{"app.method"}, []string{"app.paramType"}},
-		{"param_type", "sources:\n  - {kind: param_type, type: \"*app.Req\", labels: [user_input]}\n" + sinkRow,
+		{"param_type", "- {type: \"*app.Req\", value_from: [{as: parameter, label: http.request}]}\n" + sinkRow,
 			[]string{"app.paramType"}, []string{"app.sliceParam"}},
-		{"sink", "sources:\n  - {symbol: app.source, kind: call_result, labels: [user_input]}\nsinks:\n  - {symbol: (app.Stream).Send, args: [0], category: command_injection}\n",
+		{"sink", sourceRow + "- {function: (app.Stream).Send, used_as: [{at: arg0, label: process.arguments}]}\n",
 			[]string{"app.sent"}, nil},
-		{"sanitizer", "sources:\n  - {symbol: app.source, kind: call_result, labels: [user_input]}\n" + sinkRow + "sanitizers:\n  - {symbol: (app.Stream).Wrap, drops: [\"*\"]}\n",
+		{"sanitizer", sourceRow + sinkRow + "- {function: (app.Stream).Wrap, moves: [{from: args, to: result}], adds_check: [{label: checked.for_every_rule, at: result}]}\n",
 			nil, []string{"app.wrapped"}},
-		{"propagator", "sources:\n  - {symbol: app.source, kind: call_result, labels: [user_input]}\n" + sinkRow + "propagators:\n  - {symbol: (app.Stream).Wrap, flows: [{from: arg0, to: result}]}\n",
+		{"propagator", sourceRow + sinkRow + "- {function: (app.Stream).Wrap, moves: [{from: arg0, to: result}]}\n",
 			[]string{"app.wrapped"}, nil},
-		{"body kept", "sources:\n  - {symbol: app.source, kind: call_result, labels: [user_input]}\n" + sinkRow,
+		{"body kept", sourceRow + sinkRow,
 			[]string{"app.leak"}, nil},
-		{"body replaced", "replaces_bodies: true\nsources:\n  - {symbol: app.source, kind: call_result, labels: [user_input]}\n" + sinkRow + "propagators:\n  - {symbol: (*app.Req).Leak, pure: true}\n",
+		{"body replaced", sourceRow + sinkRow + "- {function: (*app.Req).Leak, moves: none}\nbodies: {replaced_by_rows: [{function: (*app.Req).Leak}], reason: the row stands for it}\n",
 			nil, []string{"app.leak"}},
+		{"implementations", "- {function: (app.Handler).Handle, match: implementations, value_from: [{at: arg0, as: parameter, label: http.request}]}\n" + sinkRow,
+			[]string{"(app.impl).Handle"}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got := genericFindings(t, app, "ruleset: t@1\n"+c.rules)
+			got := genericFindings(t, app, head+c.rows)
 			has := func(fn string) bool {
 				return slices.ContainsFunc(got, func(id string) bool { return strings.Contains(id, fn) })
 			}
@@ -132,20 +136,6 @@ func TestRowWithoutTypeArgumentsMeetsEveryInstance(t *testing.T) {
 			}
 		})
 	}
-	t.Run("implementations", func(t *testing.T) {
-		got := genericFindings(t, app, `model: test/generic_implementations
-language: go
-entries:
-  - function: (app.Handler).Handle
-    match: implementations
-    value_from: [{label: http.request, at: arg0, as: parameter}]
-  - function: app.sink
-    used_as: [{label: process.program, at: arg0}]
-`)
-		if !slices.ContainsFunc(got, func(id string) bool { return strings.Contains(id, "(app.impl).Handle") }) {
-			t.Errorf("no finding in (app.impl).Handle: %v", got)
-		}
-	})
 }
 
 // A project with a second language is read as one merged program: the rows without type arguments meet the instances of
