@@ -7,7 +7,7 @@ Order of loading never changes the result.
 A flag that leaves a file or a row out can bring together two items that a `cancel` or a row of yours kept apart:
 that is the same error as without the flag. An `extend` of a model row whose target only a flag took away applies
 alone: the row is made of what you added, as though you had written it. What stands on a move that you did not add is not
-applied, and the output does not say so: a check that no move of yours reaches, and `store.read`, `numeric_moves`, `reorders`
+applied, and stderr says so: a check that no move of yours reaches, and `store.read`, `numeric_moves`, `reorders`
 and `shared_fields` where your moves make none for them to stand on. So a check added alone hides nothing: the call is
 treated as though nothing was said of its moves. A flag that
 leaves out the bundled sources and sinks takes those alone: what you add to a row stays.
@@ -145,6 +145,11 @@ The same holds for rules and for model rows.
 - `summary.replaced_bodies`, `summary.body_replaced_packages` and `summary.body_replaced_types`: what was not read for
   `bodies`.
 - `summary.packs` and `summary.unverified_versions`: the bundled packs, and libraries used outside the checked versions.
+- stderr only, for your `extend`s, each with its file and line:
+  - `change nothing`: what one adds that is there already (only the repeated part is named; the rest applies), and what is
+    not applied because a flag took its move away. What says a bundled source or use again where a flag leaves out the
+    bundled one is not repeated: it is what gives it.
+  - `not applied`: one of a row of a library that the program does not use. `analyze` leaves it out here when
+    `summary.unmatched_rules` names the function already. A command that reads no program does not say it.
 
-Not listed: what an `extend` adds that is already there or that is not applied because a flag took its target or move
-away, and which checks hide the findings of a rule.
+Not listed: which checks hide the findings of a rule.

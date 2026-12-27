@@ -20,6 +20,8 @@ type analyzeOpts struct {
 	// onRules, when set, is called with the rules once loaded, before the code is read (query -sink uses it to keep
 	// its own sink off a call that a rule already names).
 	onRules func(*model.Rules)
+	// listsUnmatched says that the command lists unmatched_rules, and so says the unused `extend`s itself, after that list.
+	listsUnmatched bool
 	// dropFuncs are the functions of dependencies (by ID) that the analysis leaves out, as -body-replaced does for a package:
 	// the ones that a limit stopped in an earlier round (reanalyze). cuts are the functions that the last analysis had stopped.
 	dropFuncs map[string]bool

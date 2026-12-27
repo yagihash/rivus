@@ -83,6 +83,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	// one function that returns what they make, or as one closure around all of them, they make the summaries of the
 	// analysis of rivus by itself grow past its clock.
 	goir.ResetCallgraphTime()
+	o.listsUnmatched = true
 	l, err := o.read(patterns, rules, phase)
 	// the places at which -stop-memory ends the run before the analysis (memstage.go). It is also why a read can fail, but
 	// not why every read fails: the error is said, or the stop would hide it (context.Canceled is the stop's own)
@@ -133,6 +134,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	stop.checkpoint()
 	unmatched := unmatchedRules(src, rules.Sets, userRuleSet, left.names, l.variadic)
 	noteUnmatchedRules(os.Stderr, unmatched)
+	noteUnusedExtends(os.Stderr, rules, unmatched)
 	var bodies map[string]string
 	if o.afterRead != nil {
 		bodies = bodyHashes(l, src)

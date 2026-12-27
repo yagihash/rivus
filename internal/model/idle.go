@@ -4,4 +4,7 @@ package model
 type IdleLine struct {
 	Line     int
 	Key, Why string
+	// UnusedLibraryOf is the function, type or field of an `extend` that is not applied because the program does not use
+	// its library, or "". It is known only once the program is read.
+	UnusedLibraryOf string
 }
