@@ -40,7 +40,7 @@ type Layered struct {
 	leftOut   leftOut
 	// unmet are the `extend`s of rows whose library the program does not use, as rows of their own (RulesByExtends).
 	unmet []*Row
-	// outRows are the functions and types that rows of files that are out are about.
+	// outRows are the functions and types that rows of files that are out are about, true where a flag took one out.
 	outRows map[string]bool
 	named   map[string][]namedUse // namedUses of the rules in use, made once: lowering asks for them for every row
 }
@@ -170,7 +170,7 @@ type LayeredPair struct {
 	UsedAs []RuleUse
 
 	// said is who first said each use, by its canonical form; sourced is who said the sources, a user's part where one
-	// added to them. Where a flag leaves out the bundled sources and sinks, a user's part that says either is the one (add).
+	// added to them. Where a flag leaves out the bundled side of either, a user's part that says it is the one (add).
 	said    map[string]RowPart
 	sourced RowPart
 }
@@ -398,7 +398,8 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 			switch x.e.(type) {
 			case *FunctionRow, *TypeRow: // the rows that make sinks
 				if x.out != "" {
-					l.outRows[rowTarget(x).Name] = true
+					name := rowTarget(x).Name
+					l.outRows[name] = l.outRows[name] || x.out == ExcludedByFlag
 				}
 			}
 			l.leftOut.add(rowTarget(x), "row", x.out, x.ref())
@@ -603,7 +604,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 		out := &LayeredRule{ID: id, From: []Ref{base[0].ref()}}
 		for _, p := range rule.Pairs {
 			pair := LayeredPair{Name: p.Name}
-			pair.add(p, rulePart(base[0], rule.Provenance), labels, l.options.NoBundledSourcesSinks)
+			pair.add(p, rulePart(base[0], rule.Provenance), labels, l)
 			out.Pairs = append(out.Pairs, pair)
 		}
 		out.NotReported = appendNew(nil, rule.NotReported...)
@@ -631,7 +632,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 						redundant("used_as " + u.Label + u.Function)
 					}
 				}
-				out.Pairs[i].add(p, rulePart(x, e.Provenance), labels, l.options.NoBundledSourcesSinks)
+				out.Pairs[i].add(p, rulePart(x, e.Provenance), labels, l)
 			}
 			for _, p := range e.Pairs {
 				if slices.ContainsFunc(out.Pairs, func(q LayeredPair) bool { return q.Name == p.Name }) {
@@ -639,7 +640,7 @@ func (l *Layered) layerRules(entries []entry[RuleEntry]) {
 					continue
 				}
 				pair := LayeredPair{Name: p.Name}
-				pair.add(p, rulePart(x, e.Provenance), labels, l.options.NoBundledSourcesSinks)
+				pair.add(p, rulePart(x, e.Provenance), labels, l)
 				out.Pairs = append(out.Pairs, pair)
 			}
 			for _, c := range e.NotReported {
@@ -692,14 +693,15 @@ func rulePart(x entry[RuleEntry], p Provenance) RowPart {
 	return RowPart{Ref: x.ref(), Provenance: p}
 }
 
-// add takes what p, which by says, takes into the pair, each thing once. bundledOut is set where a flag leaves out the
-// bundled sources and sinks: what a user says is then the user's, whether or not a bundled part said it first, as in a
-// row (withoutBundled).
-func (q *LayeredPair) add(p Pair, by RowPart, labels []Label, bundledOut bool) {
-	takeOver := bundledOut && !by.File.Bundled
+// add takes what p, which by says, takes into the pair, each thing once. Where a flag leaves out the bundled side of a
+// thing that a user says too, it is the user's, whether or not a bundled part said it first, as in a row
+// (withoutBundled). The sources are left out by the flag for the bundled sources and sinks alone; a use also by a flag
+// that takes out rows of the function it names, without which a bundled use asks for nothing (namedUse.asks).
+func (q *LayeredPair) add(p Pair, by RowPart, labels []Label, l *Layered) {
+	user := !by.File.Bundled
 	if len(p.From.Labels)+len(p.From.AnyExcept) > 0 {
 		against := q.From
-		if takeOver {
+		if user && l.options.NoBundledSourcesSinks {
 			against = nil
 		}
 		if addsSources(against, p.From, labels) {
@@ -716,7 +718,8 @@ func (q *LayeredPair) add(p Pair, by RowPart, labels []Label, bundledOut bool) {
 		if added {
 			q.UsedAs = append(q.UsedAs, u)
 		}
-		if added || takeOver {
+		// (a use by a label names no function, so no rows of it are out)
+		if added || user && (l.options.NoBundledSourcesSinks || l.outRows[u.Function]) {
 			if q.said == nil {
 				q.said = map[string]RowPart{}
 			}

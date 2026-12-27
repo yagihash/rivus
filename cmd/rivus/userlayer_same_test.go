@@ -122,3 +122,64 @@ func main() {}
 		t.Errorf("without the extend of the rule: %q, want none", got)
 	}
 }
+
+// The same where a flag takes out the rows of the function that the bundled rule names.
+func TestUserRuleExtendThatSaysWhatIsBundledWhereTheRowsAreOut(t *testing.T) {
+	t.Parallel()
+	w := newWorkspace(t)
+	w.write("go.mod", "module example.com/tmp\n\ngo 1.26\n\nrequire github.com/jmoiron/sqlx v1.4.0\n\nreplace github.com/jmoiron/sqlx => ./sqlx\n")
+	w.write("sqlx/go.mod", "module github.com/jmoiron/sqlx\n\ngo 1.21\n")
+	w.write("sqlx/sqlx.go", "package sqlx\n\ntype DB struct{}\n\nfunc (db *DB) MustExec(query string, args ...any) {}\n")
+	w.write("main/main.go", `package main
+
+import (
+	"database/sql"
+	"os"
+
+	"github.com/jmoiron/sqlx"
+)
+
+func Std(db *sql.DB) {
+	b, _ := os.ReadFile("q.sql")
+	db.Exec(string(b))
+}
+
+func Pack(db *sqlx.DB) {
+	b, _ := os.ReadFile("q.sql")
+	db.MustExec(string(b))
+}
+
+func main() {}
+`)
+	w.write("source.yaml", "model: test/same\nlanguage: go\nentries:\n- extend: os.ReadFile\n  add: {value_from: [{label: file.content, at: result0}]}\n")
+	w.write("rule.yaml", "rules:\n- extend: sql_injection\n  add: {to_pair: {file_content: {used_as: [{function: (*database/sql.DB).Exec, at: arg0}, {function: (*github.com/jmoiron/sqlx.DB).MustExec, at: arg0}]}}}\n")
+	run := func(flags ...string) []string {
+		t.Helper()
+		var rep report.Report
+		if err := json.Unmarshal(w.run(append(append([]string{"analyze", "-rules", "source.yaml"}, flags...), "./main")...), &rep); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, f := range rep.Findings {
+			got = append(got, f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]+" "+f.Category)
+		}
+		slices.Sort(got)
+		return got
+	}
+	both := []string{"Pack sql_injection", "Std sql_injection"}
+	for _, c := range []struct {
+		flags        []string
+		without, got []string // without and with the extend of the rule
+	}{
+		{nil, both, both},
+		{[]string{"-no-builtin-rules"}, nil, both},
+		{[]string{"-rules-exclude", "builtin:go/sqlx"}, []string{"Std sql_injection"}, both},
+	} {
+		if got := run(c.flags...); !slices.Equal(got, c.without) {
+			t.Errorf("%q without the extend of the rule: %q, want %q", c.flags, got, c.without)
+		}
+		if got := run(append(c.flags, "-rules", "rule.yaml")...); !slices.Equal(got, c.got) {
+			t.Errorf("%q with it: %q, want %q", c.flags, got, c.got)
+		}
+	}
+}
