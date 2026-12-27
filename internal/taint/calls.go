@@ -37,8 +37,8 @@ type callCtx struct {
 	goEnv *sg.Value
 	// boxed: what state.boxed starts as (the rows of calls that give a method interface values)
 	boxed uint64
-	// implRow: the call is seen as a call of one implementation that has no body (implrows.go).
-	implRow bool
+	// only: the call is seen as a call of this one function, not of all that the instruction may run (calledFns).
+	only *callee
 }
 
 // argv lists the operands in parameter order (receiver first).
@@ -114,6 +114,7 @@ func (s *state) call(ci *sg.Instr) {
 func (s *state) valueCtx(cc *callCtx, c ir.ValueCand) *callCtx {
 	x := *cc
 	x.sym = c.Symbol
+	x.only = &callee{string(c.ID), s.eng.prog.ByID[string(c.ID)]}
 	if c.Recv && cc.recv == nil && len(cc.args) > 0 {
 		x.recv, x.args = cc.args[0], cc.args[1:]
 	}
@@ -321,8 +322,8 @@ func (s *state) callBody(cc *callCtx) {
 		// The function may also be code of the project: one that is called directly, or an implementation of a method of
 		// an interface or trait that the model describes (Iterator::next, io.Writer.Write, http.Handler.ServeHTTP of a type
 		// of the project). The model says what it says of the function (of the implementations outside the code), and the
-		// code of the project's own is read (a sanitizer's with its result dropped: noResult; not that of its dependencies:
-		// the model is what says what they do). The two are joined, so what the model gives is never lost: a model that says
+		// code of the project's own is read (a sanitizer's with its result dropped: noResult; that of its dependencies only
+		// where read_anyway keeps the row: the model is what says what they do). The two are joined, so what the model gives is never lost: a model that says
 		// `moves: none` leaves the body alone to say what happens.
 		fns, _ := s.callees(ci)
 		if ci.Callee.Kind == ir.CalleeDynamic || staticImplOfModelledTrait(ci) {
@@ -336,28 +337,17 @@ func (s *state) callBody(cc *callCtx) {
 			// It does not depend on what flows in, as the call graph's "no_candidates" does not.
 			s.noCandidates(cc)
 		}
-		if !hasOwnBody(fns) {
+		if len(s.bodiesRead(cc.sym, fns)) == 0 {
 			return
 		}
 	}
 
 	fns, bindings := s.callees(ci)
-	if modelled && s.sanitizesBody(cc.sym) {
-		x := *cc
-		x.noResult = true
-		if ci.Callee.Kind != ir.CalleeDynamic && !staticImplOfModelledTrait(ci) {
-			x.clean = s.sanitizedPlaces(cc)
-		}
-		cc = &x
+	if modelled {
+		cc = s.besideRows(cc)
 	}
 	if modelled {
-		own := fns[:0:0]
-		for _, c := range fns {
-			if c.fn != nil && !c.fn.Dep {
-				own = append(own, c)
-			}
-		}
-		fns = own
+		fns = s.bodiesRead(cc.sym, fns)
 	}
 	var withBody []*sg.Func
 	for _, c := range fns {
@@ -582,25 +572,31 @@ func (s *state) valueCandidates(cc *callCtx) {
 			s.eng.specValueApplies.Add(1)
 		}
 		cx := s.valueCtx(cc, c)
-		if cx.sym != "" && rules.HasModel(cx.sym) {
+		modelled := cx.sym != "" && rules.HasModel(cx.sym)
+		if modelled {
 			s.eng.noteApplied(ci, i, len(cands))
 			s.applyModel(cx)
-			continue
+			if !rules.KeepsBody(cx.sym) {
+				continue
+			}
 		}
 		if fn := s.eng.prog.ByID[string(c.ID)]; fn != nil {
 			b := []*sg.Value(nil)
 			if cb, ok := ci.CandidateBindings[fn]; ok {
 				b = cb
 			}
-			if s.eng.summaryOf(fn) != nil {
+			if !modelled && s.eng.summaryOf(fn) != nil {
 				s.eng.noteApplied(ci, i, len(cands))
+			}
+			if modelled {
+				cx = s.besideRows(cx)
 			}
 			s.calledEnv = calledEnv
 			s.applySummary(cx, fn, b, notes, guards[string(c.ID)])
 			s.calledEnv = nil
 			continue
 		}
-		if cx.sym != "" && len(rules.CallSources[cx.sym]) > 0 {
+		if modelled || cx.sym != "" && len(rules.CallSources[cx.sym]) > 0 {
 			continue // the rule is the model
 		}
 		external = append(external, string(c.ID))

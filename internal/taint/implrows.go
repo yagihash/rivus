@@ -31,7 +31,7 @@ func (s *state) applyImplRows(cc *callCtx, fns []callee) (rowed int, bare []stri
 		}
 		rowed++
 		x := *cc
-		x.sym, x.implRow = name, true
+		x.sym, x.only = name, &c // no body
 		s.applyModel(&x)
 	}
 	sort.Strings(bare)

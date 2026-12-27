@@ -10,12 +10,12 @@ import (
 )
 
 // noteDepBodies records, for a call of a modelled interface method, the candidates whose body is in the
-// program but belongs to a dependency: they are not read (the model stands for them), and a dynamic_dispatch
+// program but belongs to a dependency: they are not read (the model stands for them, unless read_anyway keeps its row), and a dynamic_dispatch
 // cannot tell that from a candidate that was never there (dependency_body_unread).
 func (s *state) noteDepBodies(ci *sg.Instr, cc *callCtx, fns []callee) {
 	var ids []string
 	for _, c := range fns {
-		if c.fn != nil && c.fn.Dep {
+		if c.fn != nil && !s.readsBody(cc.sym, c.fn) {
 			ids = append(ids, c.id)
 		}
 	}
@@ -37,17 +37,6 @@ func staticImplOfModelledTrait(ci *sg.Instr) bool {
 	}
 	id := string(ci.StaticID)
 	return strings.HasPrefix(id, "<") && strings.Contains(id, " as ") && id != ci.Callee.Symbol
-}
-
-// hasOwnBody reports whether one of the callees is code of the project (not of a
-// dependency) that the program has.
-func hasOwnBody(fns []callee) bool {
-	for _, c := range fns {
-		if c.fn != nil && !c.fn.Dep {
-			return true
-		}
-	}
-	return false
 }
 
 // captured applies the summary of a closure at the place where it is made, to the values it

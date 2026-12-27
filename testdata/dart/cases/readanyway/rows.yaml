@@ -1,0 +1,37 @@
+# The rows of the fixture: the result comes from a. The test adds bodies.read_anyway for the same functions.
+model: example/readanyway
+language: dart
+labels:
+  used_as:
+    - {name: example/sink.test, means: a sink of test}
+entries:
+  - function: "package:readanyway/lib.dart#source"
+    value_from:
+      - {at: result, label: http.request}
+  - function: "package:readanyway/lib.dart#sink"
+    used_as:
+      - {at: args, label: example/sink.test}
+  - function: "package:dep/dep.dart#direct"
+    moves: [{from: arg0, to: result}]
+  - function: "package:dep/dep.dart#T.method"
+    moves: [{from: arg0, to: result}]
+  - function: "package:dep/dep.dart#first"
+    moves: [{from: arg0, to: result}]
+  - function: "package:dep/dep.dart#second"
+    moves: [{from: arg0, to: result}]
+  - function: "package:readanyway/lib.dart#direct"
+    moves: [{from: arg0, to: result}]
+  - function: "package:readanyway/lib.dart#T.method"
+    moves: [{from: arg0, to: result}]
+  - function: "package:readanyway/lib.dart#first"
+    moves: [{from: arg0, to: result}]
+  - function: "package:readanyway/lib.dart#second"
+    moves: [{from: arg0, to: result}]
+  - function: "package:dep/dep.dart#parse"
+    moves: [{from: arg0, to: result}]
+  - function: "package:dep/dep.dart#Doc.text"
+    moves: [{from: recv, to: result}]
+  - function: "package:dep/dep.dart#apply"
+    moves: [{from: arg1, to: result}]
+  - function: "package:dep/dep.dart#put"
+    moves: [{from: arg0, to: result}]

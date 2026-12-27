@@ -339,6 +339,12 @@ func (r *Rules) HasModel(symbol string) bool {
 	return len(r.Sanitizers[symbol]) > 0 || len(r.Propagators[symbol]) > 0
 }
 
+// KeepsBody reports whether a row of the symbol is kept by read_anyway (FlowsUnlessBody): the body is read where there
+// is one, that of a dependency included.
+func (r *Rules) KeepsBody(symbol string) bool {
+	return slices.ContainsFunc(r.Propagators[symbol], func(p Propagator) bool { return p.FlowsUnlessBody })
+}
+
 // Symbols returns every symbol mentioned by a rule, sorted. It is used to
 // report which rules matched nothing.
 func (r *Rules) Symbols() []string {
