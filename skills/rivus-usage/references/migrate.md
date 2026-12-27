@@ -18,7 +18,7 @@ A file of the old format (`ruleset:`, `sources:`, `sinks:` and so on) is refused
 | `kind: callback_param`; `operand`, `from`, `to` | `callbacks: [{function_at: argN, value_from: [{at: ...}]}]`: N is `operand`; `at` is one `argM` each, `argM...` or `args` |
 | `marker`, `marker_call` | `marker:` (Go only) with `as: parameter`, `marker_call` |
 | `extends`, `with_param_type`, `exclude_methods` | `type:` (the base) with `as: subtype_parameter` and the other two (and `marker_call`) |
-| `sinks[]` `symbol`; `args`, `recv`, `named`, `varargs` | `function:`, one `used_as` for each `at`: `argN` (no `args`: `args`), `named.x`, `varargs`, `varargN`. The whole receiver (Go, Dart): none |
+| `sinks[]` `symbol`; `args`, `recv`, `named`, `varargs` | `function:`, one `used_as` for each `at`: `argN` (none of `args`, `named`, `varargs`, `parts`, `field`: `args`), `named.x`, `varargs`, `varargN`. The whole receiver (Go, Dart): none |
 | `parts[]` `arg`, `recv`, `named`, `field`; short `field` | the part in `at`: `arg0.A.B`, `recv.A`, `named.x.A`, `[]` for an element (`content`, `value`, `wrapped`, `yield`, `return` quoted) |
 | `category` of rivus | a label of `used_as` (`sql.statement` for `sql_injection`, see `references/rules.md`); no rule to write |
 | `category` of your own | a label under `labels.used_as`, and a `rule:` of that name |
@@ -32,7 +32,7 @@ A file of the old format (`ruleset:`, `sources:`, `sinks:` and so on) is refused
 | `propagators[]` `symbol`, `flows`; `pure` | `function:` with `moves`; `moves: none` |
 | flow `from`, `to`, `alias`, `keep_shape`, `through_pointer`, `same_shape`, `same_shape_if_target`, `approximate`, `channel`, `bare`, `error_operands` | the same keys in `moves`; reading `from: argN.content`: none |
 | a part with a name of your own (`to: recv.v`) | refused: write `value` (or `wrapped`) on both the writing and the reading side |
-| flow `context_dependent` | `caveat: {when_used_as: [...], says: ...}` on an `adds_check`; a flow without a check: none |
+| flow `context_dependent` | `caveat: {when_used_as: ["html.*"], says: ...}` on an `adds_check` (no other use); a flow without a check: none |
 | `numeric_flows`, `reorders`, `shared_fields` | `numeric_moves`, `reorders`, `shared_fields` |
 | `calls[]` `fn`, `ret`, `method`, `with` (`param`, `from`), `params`, `mode`, `checked_by` (and `on`, `self_strip_suffix`, `throw`, `writes`) | `function_at`, `return_to`, and the same keys. `on`, `self_strip_suffix`, `throw`, `writes`: none |
 | `boundary: stored_data` | `value_from: [{label: store.read, at: args}]` |
@@ -43,7 +43,7 @@ A file of the old format (`ruleset:`, `sources:`, `sinks:` and so on) is refused
 | `body_replaced_packages` (`package`, `reason`, `own_code`) | `library`, `bodies: {default: replaced_by_rows, packages, reason}`. `own_code` is gone: your own code in range is replaced too, so list only dependencies to keep it read |
 | `body_replaced_types` (`type`, `reason`, `own_code`) | `bodies.replaced_by_rows: [{type: ...}]`, `bodies.reason`; here too your own types are replaced when listed |
 | `self_first` | none: a Rust file always counts `self` as `arg0`. Without `self_first: true`, add 1 to `argN` of a method, and `recv` is `arg0` |
-| `read_impls`, `pack`, `verified_versions`, `rejected`, `deferred`, `adopt_rules`, `generator`, `input`, `rules`, `decisions`, `decision`, `globals`, `config_reads`, `runs`, `roles` | none in your files (only the files that rivus embeds have them) |
+| `read_impls`, `pack`, `verified_versions`, `rejected`, `deferred`, `adopt_rules`, `generator`, `input`, `rules`, `decisions`, `decision`, `globals`, `config_reads`, `runs`, `roles` | none in your files (a model file of yours cannot say them) |
 
 ## Example
 
