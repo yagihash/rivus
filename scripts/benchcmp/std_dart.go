@@ -43,9 +43,10 @@ func dartStdWorkspace(bench, tmp string) (string, error) {
 
 func dartStdLang(ws string) Lang {
 	return Lang{
-		Name:  "dart",
-		Title: "Dart",
-		Rules: func(_, _ string) (string, error) { return dartRules, nil },
+		Name:     "dart",
+		Title:    "Dart",
+		Rules:    func(_, _ string) (string, error) { return dartRules, nil },
+		RuleFile: dartRuleFile,
 		Args: func(bench, kind string) []string {
 			args := []string{"-lang", "dart", "-allow-deps-under", filepath.Join(bench, "harness"), "-C", filepath.Join(ws, kind)}
 			if dartExtractor != "" {

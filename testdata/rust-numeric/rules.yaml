@@ -1,15 +1,21 @@
 # Rules of the numeric Rust fixture: the source and the sinks are plain functions, so that what is looked at is how a value
 # goes through a comparison (the bool it makes is followed only with -numeric-taint).
-ruleset: rivus/rust-numeric@1
-
-sources:
-  - symbol: rust_numeric::source
-    labels: [user_input]
-  - symbol: rust_numeric::source_string
-    labels: [user_input]
-
-sinks:
-  - symbol: rust_numeric::sink
-    category: test
-  - symbol: rust_numeric::sink_string
-    category: test
+model: migrated/testdata/rust-numeric/rules
+language: rust
+entries:
+  - function: rust_numeric::source
+    value_from:
+      - {at: result, label: http.request}
+  - function: rust_numeric::source_string
+    value_from:
+      - {at: result, label: http.request}
+  - function: rust_numeric::sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+  - function: rust_numeric::sink_string
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

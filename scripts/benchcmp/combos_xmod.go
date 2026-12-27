@@ -25,6 +25,9 @@ import (
 //go:embed rules.combo.go.xmod.yaml
 var goXmodRules string
 
+//go:embed rules.combo.go.xmod.rules.yaml
+var goXmodRuleFile string
+
 // dirXmod is the third direction of the combos: its files are in combos/<lang>/xmod/ (the same layout as combos/<lang>/) and it is counted apart under the
 // key "<lang>:xmod", with the contexts xmod, xmod-deep, xmod-method and xwork.
 const dirXmod = "xmod"
@@ -175,11 +178,12 @@ func xmodLang(l Lang, bench, tmp string) (Lang, error) {
 func goXmodLang() Lang {
 	dir := func(bench, unit string) string { return filepath.Join(xmodRoot(bench, "go"), "fixtures", unit) }
 	return Lang{
-		Name:   "go",
-		Title:  "Go",
-		Rules:  func(_, _ string) (string, error) { return goXmodRules, nil },
-		Args:   func(bench, unit string) []string { return []string{"-C", filepath.Join(dir(bench, unit), "app")} },
-		Source: func(bench, unit string) (*Source, error) { return LoadSourceXmod(dir(bench, unit)) },
+		Name:     "go",
+		Title:    "Go",
+		Rules:    func(_, _ string) (string, error) { return goXmodRules, nil },
+		RuleFile: goXmodRuleFile,
+		Args:     func(bench, unit string) []string { return []string{"-C", filepath.Join(dir(bench, unit), "app")} },
+		Source:   func(bench, unit string) (*Source, error) { return LoadSourceXmod(dir(bench, unit)) },
 		Decl: func(bench, unit string) (func(Pos) Pos, error) {
 			src, err := LoadSourceXmod(dir(bench, unit))
 			if err != nil {
@@ -198,9 +202,10 @@ func goXmodLang() Lang {
 func dartXmodLang(ws string) Lang {
 	dir := func(_, unit string) string { return filepath.Join(ws, unit) }
 	return Lang{
-		Name:  "dart",
-		Title: "Dart",
-		Rules: func(_, _ string) (string, error) { return dartRules, nil },
+		Name:     "dart",
+		Title:    "Dart",
+		Rules:    func(_, _ string) (string, error) { return dartRules, nil },
+		RuleFile: dartRuleFile,
 		Args: func(bench, unit string) []string {
 			args := []string{"-lang", "dart", "-allow-deps-under", filepath.Join(bench, "harness"), "-allow-deps-under", dir(bench, unit), "-C", filepath.Join(dir(bench, unit), "app")}
 			if dartExtractor != "" {

@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,21 +16,32 @@ func TestDartRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	var v struct {
-		Sources []struct{ Symbol string } `yaml:"sources"`
-		Sinks   []struct{ Symbol string } `yaml:"sinks"`
+		Entries []struct {
+			Function string `yaml:"function"`
+			Moves    string `yaml:"moves"`
+			From     []any  `yaml:"value_from"`
+			Into     []any  `yaml:"used_as"`
+		} `yaml:"entries"`
 	}
 	if err := yaml.Unmarshal([]byte(r), &v); err != nil {
 		t.Fatalf("not YAML: %v\n%s", err, r)
 	}
-	// the int source and sink, and the string ones of the rows of type string (rivus-bench v0.3.0)
-	if len(v.Sources) != 2 || v.Sources[0].Symbol != "package:rivus_bench_rt/rt.dart#source" || v.Sources[1].Symbol != "package:rivus_bench_rt/rt.dart#sourceString" ||
-		len(v.Sinks) != 2 || v.Sinks[0].Symbol != "package:rivus_bench_rt/rt.dart#sink" || v.Sinks[1].Symbol != "package:rivus_bench_rt/rt.dart#sinkString" {
-		t.Errorf("sources = %+v, sinks = %+v", v.Sources, v.Sinks)
-	}
-	for _, want := range []string{`"package:rivus_bench_rt/rt.dart#t"`, "pure: true"} {
-		if !strings.Contains(r, want) {
-			t.Errorf("rules lack %q:\n%s", want, r)
+	// the int source and sink, and the string ones of the rows of type string (rivus-bench v0.3.0); the probes only record
+	var sources, sinks, pure []string
+	for _, e := range v.Entries {
+		name := strings.TrimPrefix(e.Function, "package:rivus_bench_rt/rt.dart#")
+		if len(e.From) > 0 {
+			sources = append(sources, name)
 		}
+		if len(e.Into) > 0 {
+			sinks = append(sinks, name)
+		}
+		if e.Moves == "none" {
+			pure = append(pure, name)
+		}
+	}
+	if !slices.Equal(sources, []string{"source", "sourceString"}) || !slices.Equal(sinks, []string{"sink", "sinkString"}) || !slices.Equal(pure, []string{"p", "pe", "t", "d"}) {
+		t.Errorf("sources = %v, sinks = %v, pure = %v", sources, sinks, pure)
 	}
 }
 

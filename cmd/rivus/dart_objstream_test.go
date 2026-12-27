@@ -54,7 +54,7 @@ func TestDartObjectsThroughAContainerKeepTheirFields(t *testing.T) {
 	// a deeper limit keeps the joined path of the stream's element whole, where the default cuts it: the read finds the element's
 	// fields at either
 	for _, flags := range [][]string{nil, {"-numeric-taint"}, {"-k", "4"}, {"-k", "5"}, {"-k", "6", "-numeric-taint"}, {"-k", "8"}} {
-		args := append([]string{"analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml")}, flags...)
+		args := append([]string{"analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml")}, flags...)
 		c := exec.Command(binary, args...)
 		c.Dir = dir
 		out, err := c.Output()

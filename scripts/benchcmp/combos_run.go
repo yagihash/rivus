@@ -340,11 +340,13 @@ func comboAnalyze(l Lang, rivus, bench, unit, tmp string, keep []Truth, keepTags
 		return nil, nil, err
 	}
 	rulesFile := filepath.Join(tmp, l.Name+"-"+dir+"-"+fixture+".rules.yaml")
-	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
+	ruleFlags, err := writeRules(l, rulesFile, rules)
+	if err != nil {
 		return nil, nil, err
 	}
 	graph := filepath.Join(tmp, l.Name+"-"+dir+"-"+fixture+".graph.db")
-	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile, "-db", graph)
+	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-db", graph)
+	args = append(args, ruleFlags...)
 	analysis, err := analyzeUnit(rivus, append(args, l.Args(bench, fixture)...))
 	if errors.Is(err, errPlanned) {
 		return nil, nil, nil

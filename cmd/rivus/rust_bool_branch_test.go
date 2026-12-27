@@ -14,7 +14,7 @@ import (
 // (testdata/ir/rust_bool_branch.jsonl), so that this runs without the Rust toolchain.
 func TestRustBoolParamGuardDecidesAtTheCall(t *testing.T) {
 	t.Parallel()
-	out, err := exec.Command(binary, "analyze", "-ir", "../../testdata/ir/rust_bool_branch.jsonl", "-rules", "../../testdata/ir/rust_bool_branch_rules.yaml", "-numeric-taint").Output()
+	out, err := exec.Command(binary, "analyze", "-ir", "../../testdata/ir/rust_bool_branch.jsonl", "-rules", "../../testdata/ir/rust_bool_branch_rules.yaml", "-rules", "../../testdata/ir/rust_bool_branch_rules.rules.yaml", "-numeric-taint").Output()
 	if err != nil {
 		t.Fatalf("analyze: %v", err)
 	}

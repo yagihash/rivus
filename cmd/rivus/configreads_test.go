@@ -32,7 +32,7 @@ func TestRustConfigReads(t *testing.T) {
 	if err := os.WriteFile(ir, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	out := runIn(t, binary, dir, nil, "analyze", "-ir", ir, "-rules", filepath.Join(dir, "rules.yaml"), "-no-project-rules")
+	out := runIn(t, binary, dir, nil, "analyze", "-ir", ir, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"), "-no-project-rules")
 	var rep report.Report
 	if err := json.Unmarshal(out, &rep); err != nil {
 		t.Fatal(err)

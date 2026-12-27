@@ -1,10 +1,9 @@
-ruleset: rivus/rust-skipped@1
-
-sources:
-  - symbol: skipped::source
-    labels: [user_input]
-
-sinks:
-  - symbol: skipped::sink
-    args: [0]
-    category: command_injection
+model: migrated/extractor/rust/test/skipped/rules
+language: rust
+entries:
+  - function: skipped::source
+    value_from:
+      - {at: result, label: http.request}
+  - function: skipped::sink
+    used_as:
+      - {at: arg0, label: process.arguments}

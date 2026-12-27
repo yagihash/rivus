@@ -36,7 +36,7 @@ func TestDartAliasOfMethodArgument(t *testing.T) {
 			t.Fatalf("pub get: %v\n%s", err, out)
 		}
 	}
-	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	out, err := cmd.Output()

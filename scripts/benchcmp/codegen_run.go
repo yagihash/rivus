@@ -195,11 +195,13 @@ func codegenFixture(l Lang, rivus, bench, name, tmp string) (rows []CodegenRow, 
 		return nil, nil, 0, err
 	}
 	rulesFile := filepath.Join(tmp, l.Name+"-codegen-"+name+".rules.yaml")
-	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
+	ruleFlags, err := writeRules(l, rulesFile, rules)
+	if err != nil {
 		return nil, nil, 0, err
 	}
 	graph := filepath.Join(tmp, l.Name+"-codegen-"+name+".graph.db")
-	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile, "-db", graph)
+	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-db", graph)
+	args = append(args, ruleFlags...)
 	analysis, err := analyzeUnit(rivus, append(args, l.Args(bench, name)...))
 	if errors.Is(err, errPlanned) {
 		return nil, nil, 0, nil

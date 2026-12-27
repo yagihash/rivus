@@ -1,9 +1,13 @@
-ruleset: rivus/dart-sample@1
-
-sources:
-  - symbol: package:sample/lib.dart#source
-    labels: [user_input]
-
-sinks:
-  - symbol: package:sample/lib.dart#sink
-    category: test
+model: migrated/testdata/ir/dart_assert_catch_rules
+language: dart
+entries:
+  - function: package:sample/lib.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:sample/lib.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

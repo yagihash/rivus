@@ -1,0 +1,10 @@
+rules:
+  - add:
+      pairs:
+        - pair: migrated_file_content/testdata/zoo-go-pkg/zoo_synth/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - function: example.invalid/zoosynth.Run
+              at: arg0
+    extend: command_injection

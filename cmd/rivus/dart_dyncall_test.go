@@ -69,7 +69,7 @@ func TestDartDynamicCalls(t *testing.T) {
 	rules := filepath.Join(dir, "rules.yaml")
 
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
-		args := append([]string{"analyze", "-ir", irFile, "-rules", rules}, flags...)
+		args := append([]string{"analyze", "-ir", irFile, "-rules", rules, "-rules", rulesOf(rules)}, flags...)
 		c := exec.Command(binary, args...)
 		c.Dir = dir
 		out, err := c.Output()
@@ -124,7 +124,7 @@ func TestDartDynamicCalls(t *testing.T) {
 
 	// the call graph: what each of the three calls is, in the IR
 	db := filepath.Join(tmp, "g.db")
-	runIn(t, binary, tmp, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db)
+	runIn(t, binary, tmp, nil, "index", "-ir", irFile, "-rules", rules, "-rules", rulesOf(rules), "-no-project-rules", "-db", db)
 	out := runIn(t, binary, tmp, nil, "graph", "calls", "-db", db)
 	type call struct {
 		Caller   string `json:"caller"`

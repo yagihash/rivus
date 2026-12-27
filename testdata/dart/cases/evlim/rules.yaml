@@ -1,10 +1,14 @@
 # Rules of the evlim fixture: the source and the sink are plain functions of lib/lib.dart.
-ruleset: rivus/dart-evlim@1
-
-sources:
-  - symbol: package:evlim/lib.dart#source
-    labels: [user_input]
-
-sinks:
-  - symbol: package:evlim/lib.dart#sink
-    category: test
+model: migrated/testdata/dart/cases/evlim/rules
+language: dart
+entries:
+  - function: package:evlim/lib.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:evlim/lib.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test
