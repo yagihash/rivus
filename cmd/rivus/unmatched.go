@@ -33,6 +33,8 @@ type userRow struct {
 	// saysSet: it is told here that the program has none of the set the row stands for. Not said by a row that only a rule
 	// that names the function made, and once for a function (as that the program does not have the name).
 	saysSet bool
+	// broad are the sets of a marker or an extends: row, which names no function: symbol is the marker's glob, typ the base type.
+	broad []model.BroadSet
 }
 
 // judgedRows are the rows of the user's files that name a function, a type or a field, the rows of one file that name the same as one
@@ -42,7 +44,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 	var rows []*userRow
 	byName := map[[5]string]*userRow{}
 	namesOnly := false
-	row := func(role, kind, symbol, typ, file, match string, places []argPlace) {
+	row := func(role, kind, symbol, typ, file, match string, places []argPlace) *userRow {
 		k := [5]string{role, kind, symbol, typ, file}
 		r := byName[k]
 		if r == nil {
@@ -57,9 +59,16 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 				r.places = append(r.places, p)
 			}
 		}
+		return r
 	}
 	add := func(rs *model.RuleSet, file string) {
 		for _, s := range rs.Sources {
+			if b := s.BroadSet(); b != (model.BroadSet{}) {
+				r := row(sites.RoleSource, s.Kind, b.Marker, b.Extends, file, "", nil)
+				r.placesOnly, r.saysSet = true, true
+				r.broad = append(r.broad, b)
+				continue
+			}
 			switch s.Kind {
 			case model.KindField:
 				row(sites.RoleSource, s.Kind, s.Field, "", file, "", nil)
@@ -130,7 +139,9 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 // file has the row (model.RuleSet.ByExtends). The built-in rules are not asked: most of them have nothing to meet.
 // A `moves: none` of a function of the project whose body is read is listed with BodyRead (bodyReadRows), and a
 // `value_from: none` that takes no source away with NoSource (noSourceRows).
-// A rule that does not name a function, a type or a field (a marker, extends) is not judged. One with `match: implementations` is
+// A rule that names no function (a marker, extends:) is listed when its set has none (Kind param; Symbol is the marker's
+// glob, Type the base type): no method that a marked interface method is implemented by, or no method of a subtype that
+// takes a with_param_type and that exclude_methods leaves. One with `match: implementations` is
 // not asked whether the program has the name, but whether it has a function of those the row stands for, as expansions
 // counted them (model.Rules.Expand): none is listed (EmptySet), also when the interface method is called, which the row
 // still takes. Its arguments are asked, of the calls of the interface method and of the declarations of what implements it. A `/v*` in a name
@@ -156,6 +167,7 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 	}
 	names := programNames(src, nil, shapes)
 	empty := emptySets(expansions)
+	filled := broadSets(expansions)
 	var out []report.UnmatchedRule
 	for _, r := range rows {
 		met := func(n progNames) bool {
@@ -173,7 +185,9 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 			out = append(out, u)
 			continue
 		}
-		if r.saysSet {
+		if len(r.broad) > 0 {
+			u.EmptySet = broadEmpty(r.broad, filled)
+		} else if r.saysSet {
 			u.EmptySet = empty[r.symbol]
 		}
 		u.At = missingPlaces(r, shapes, facts.namesOf(r, canon), facts.variadic)
@@ -201,10 +215,45 @@ func emptySets(expansions []model.Expansion) map[string]report.EmptySet {
 	out := map[string]report.EmptySet{}
 	for _, e := range expansions {
 		switch {
+		case e.Broad != (model.BroadSet{}):
 		case e.Note != "":
 			out[e.Symbol] = report.NotExpanded
 		case e.Count == 0:
 			out[e.Symbol] = report.NoneFits
+		}
+	}
+	return out
+}
+
+// broadSets are what expansions made of each marker and extends: set that has a function or that was said to be missing;
+// a set that is not there has none (also when nothing was expanded, as for a marker in a program that is not Go).
+func broadSets(expansions []model.Expansion) map[model.BroadSet]report.EmptySet {
+	out := map[model.BroadSet]report.EmptySet{}
+	for _, e := range expansions {
+		switch {
+		case e.Broad == (model.BroadSet{}):
+		case e.Count > 0:
+			out[e.Broad] = report.NotEmptySet
+		// only what Expand could not make is said where the rules are fitted; what ExpandSubtypes could not is not said
+		case e.Note != "" && e.Broad.Marker != "":
+			if _, ok := out[e.Broad]; !ok {
+				out[e.Broad] = report.NotExpanded
+			}
+		}
+	}
+	return out
+}
+
+// broadEmpty is whether a row has a function in one of its sets; a row has several when its items pick methods in
+// different ways.
+func broadEmpty(sets []model.BroadSet, filled map[model.BroadSet]report.EmptySet) report.EmptySet {
+	out := report.NoneFits
+	for _, b := range sets {
+		if e, ok := filled[b]; ok {
+			if e == report.NotEmptySet {
+				return e
+			}
+			out = e
 		}
 	}
 	return out
@@ -446,7 +495,7 @@ func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
 		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): %s. They are in summary.unmatched_rules\n", len(nothing), listedRules(nothing))
 	}
 	if len(empty) > 0 {
-		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files stand for a set of functions, and no function of the program's own code fits them (the methods of types with type parameters are not looked at; a `match: implementations` row still takes the calls of the interface method itself): %s. They are in summary.unmatched_rules\n", len(empty), listedRules(empty))
+		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files stand for a set of functions, and no function of the program's own code fits them (for `match: implementations` and `marker` rows the methods of types with type parameters are not looked at; a `match: implementations` row still takes the calls of the interface method itself): %s. They are in summary.unmatched_rules\n", len(empty), listedRules(empty))
 	}
 	if len(fields) > 0 {
 		fmt.Fprintf(w, "rivus: %d field rule(s) of your rule files met no field of the program (the type or its field is not in it: no declaration, read or write of that field of that type that the extractor lists): %s. They are in summary.unmatched_rules\n", len(fields), listedRules(fields))

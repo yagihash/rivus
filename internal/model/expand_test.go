@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"maps"
 	"testing"
 )
 
@@ -135,5 +136,41 @@ func TestAliasModelsSurviveAnExpansionThatCopiesThemTwice(t *testing.T) {
 	aliases, _ = r.AliasArgs()
 	if _, ok := aliases["other.Unrelated"]; !ok {
 		t.Errorf("an alias model of another function is lost: %v", aliases)
+	}
+}
+
+type fakeBroad struct{ fakeResolver }
+
+func (fakeBroad) MarkedMethods(marker string) []MarkedMethod {
+	if marker != "mark*" {
+		return nil
+	}
+	return []MarkedMethod{{Symbol: "(p.I).M"}}
+}
+
+func (fakeBroad) SubtypeMethods(super, _ string) []MarkedMethod {
+	if super != "p#Base" {
+		return nil
+	}
+	return []MarkedMethod{{Symbol: "p#Sub.handle"}}
+}
+
+func (fakeBroad) CallsFunction(string) bool { return false }
+
+// Each expansion of a marker or extends: rule says which set it is of and how many functions it found.
+func TestExpansionsOfBroadRules(t *testing.T) {
+	marker := Source{Kind: KindParam, Marker: "mark*", Match: MatchImplementations, Labels: []string{"x"}}
+	found := Source{Kind: KindParam, Extends: "p#Base", WithParamType: "p#Req", Labels: []string{"x"}}
+	excluded := found
+	excluded.ExcludeMethods = []string{"hand*"}
+	r := rules(t, RuleSet{Sources: []Source{marker, found, excluded}})
+	res := fakeBroad{fakeResolver{"(p.I).M": {"(p.A).M"}}}
+	got := map[BroadSet]int{}
+	for _, e := range append(r.Expand(res, 0), r.ExpandSubtypes(res)...) {
+		got[e.Broad] += e.Count
+	}
+	want := map[BroadSet]int{marker.BroadSet(): 1, found.BroadSet(): 1, excluded.BroadSet(): 0}
+	if !maps.Equal(got, want) {
+		t.Errorf("counts = %v, want %v", got, want)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"runtime"
 	"runtime/pprof"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -105,7 +106,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	guardStage(stop, "analyze: prepare")
 	stop.checkpoint()
 	src := l.source()
-	expandSubtypes(rules, src)
+	subtypes := expandSubtypes(rules, src)
 	left := countLeftOut(src, l.texts, rules) // before any body is dropped
 	replaced := dropReplacedBodies(src, rules, os.Stderr)
 	dropped := dropFunctions(src, o.dropFuncs)
@@ -135,7 +136,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	if l.withoutNone != nil {
 		expandSubtypes(l.withoutNone, src)
 	}
-	unmatched := unmatchedRules(src, rules.Sets, userRuleSet, left.names, l.typeFacts, l.withoutNone, rules.Expansions)
+	unmatched := unmatchedRules(src, rules.Sets, userRuleSet, left.names, l.typeFacts, l.withoutNone, slices.Concat(rules.Expansions, subtypes))
 	noteUnmatchedRules(os.Stderr, unmatched)
 	noteUnloadedExtends(os.Stderr, rules, unmatched)
 	var bodies map[string]string

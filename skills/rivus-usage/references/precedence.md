@@ -142,7 +142,7 @@ The same holds for rules and for model rows.
   so too; a replaced row with nothing dropped does not count. A file given by `-rules` gets none of this.
 - `summary.unmatched_rules` and stderr: your rows, and the functions that your rules name, that matched nothing.
   A `match: implementations` row is listed when no function of the program's own code implements it, or it could not be
-  expanded. `marker` rows are not listed.
+  expanded. A `marker` row or a `subtype_parameter` row is listed when no function of the program fits it.
 - `summary.replaced_bodies`, `summary.body_replaced_packages` and `summary.body_replaced_types`: what was not read for
   `bodies`.
 - `summary.packs` and `summary.unverified_versions`: the bundled packs, and libraries used outside the checked versions.
