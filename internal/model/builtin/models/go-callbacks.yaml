@@ -9,6 +9,8 @@
 #
 # A function that calls its callback with the elements of a slice says `arg0[]` in `with`: `arg0` is the slice itself,
 # whose fields are not those of an element, so what a field of an element holds would not arrive.
+# One that calls it with the keys and the values of a map says `arg0[k]` and `arg0[]`: the map itself would give both
+# parameters all of it.
 
 model: rivus/go/callbacks
 language: go
@@ -220,16 +222,16 @@ entries:
         - function_at: arg1
           params: 2
           with:
-            - arg0
-            - arg0
+            - "arg0[k]"
+            - "arg0[]"
     - function: maps.EqualFunc
       moves: none
       calls:
         - function_at: arg2
           params: 2
           with:
-            - arg0
-            - arg1
+            - "arg0[]"
+            - "arg1[]"
     - function: strings.ContainsFunc
       moves: none
       calls:

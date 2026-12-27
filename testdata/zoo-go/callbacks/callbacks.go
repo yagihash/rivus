@@ -204,14 +204,14 @@ func Run() []Observed {
 		var r rec
 		m := map[string]string{"ARG0-k": "ARG0-v"}
 		maps.DeleteFunc(m, func(k, v string) bool { r.see(k, v); return false })
-		add("maps.DeleteFunc", map[string]string{"arg0": "ARG0"}, &r, "")
+		add("maps.DeleteFunc", map[string]string{"arg0[k]": "ARG0-k", "arg0[]": "ARG0-v"}, &r, "")
 	}
 	{
 		var r rec
 		m := map[string]string{"k": "ARG0-v"}
 		n := map[string]string{"k": "ARG1-v"}
 		_ = maps.EqualFunc(m, n, func(a, c string) bool { r.see(a, c); return false })
-		add("maps.EqualFunc", map[string]string{"arg0": "ARG0", "arg1": "ARG1"}, &r, "")
+		add("maps.EqualFunc", map[string]string{"arg0[]": "ARG0", "arg1[]": "ARG1"}, &r, "")
 	}
 	{
 		var r rec
