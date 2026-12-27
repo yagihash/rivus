@@ -11,7 +11,7 @@ rivus has models and rules for the standard library and some libraries built in.
 - `-rules file.yaml`: adds one (it can be repeated). A file that writes rows or rules of its own cannot be given twice (also a project file again by `-rules`): they are duplicates.
 - `-rules builtin:name`: puts in a bundled pack even when the program does not use its library (`builtin:go/gin` narrows to one language). `-rules-exclude builtin:name`: takes off a pack that comes in by itself.
 - `-no-project-rules`: do not read `.rivus/rules/`. `-no-builtin-rules`: do not read the built-in files (automatic packs stop too; a named pack still comes in). The bundled rule file still applies to the uses in your rows.
-- `-no-builtin-sources-sinks`: take off the built-in sources and sinks only. A built-in use stays a sink only under a rule of yours; your `extend` does not keep the built-in place, also where it repeats it (write a `function:` row to have that place).
+- `-no-builtin-sources-sinks`: take off the built-in sources and sinks only. A built-in use stays a sink only under a rule of yours; an `extend` that repeats a built-in use can be dropped with it, with no sink and no message, so write a `function:` row for that place.
 - One file is one YAML document. A key that is not known, or anything else that cannot take effect, is an error with the file, line, code and fix. A file of the older format is refused.
 - The list of the files read is `rules` of the output.
 
@@ -65,7 +65,7 @@ entries:
 - `value_from: none` says that a function or field is not a source.
 - **A `function:` row for a function that a built-in file has replaces that row whole**, with its sources, sinks and checks. To add to it, use `extend` with `add`. `cancel: <name>` takes it out.
 - **A check can make findings disappear**, so write one only after reading the function. It hides under a rule that names it in `not_reported_when_checked` (the built-in rules name `converted.number`, `url.host_fixed`). `caveat` and `only_on_values_from` narrow it. In an `extend`, write `moves` beside the check: without the built-in row (`-no-builtin-rules`), a check alone does nothing. On a function of the project whose body is read, it holds for the result and, in a direct call, what `moves` writes; sinks inside are still reported.
-- `facts` and `checked` are for the files rivus embeds, and refused in yours.
+- `facts` and `checked` are for the files rivus embeds, and refused in yours. Not writable yet: `calls` of a method of an operand (`{Self}`), what a call writes through its parameters or throws, records of checked versions, a check that relabels, roles, reads of configuration, globals and what a call runs.
 
 ```yaml example
 model: example/extend
