@@ -1,0 +1,8 @@
+rules:
+  - rule: own
+    pairs:
+      - pair: own
+        value_from:
+          - {label: test/source.own}
+        used_as:
+          - {label: test/sink.own}

@@ -1,0 +1,22 @@
+model: test/argtypecond
+language: go
+labels:
+  value_from:
+    - {name: test/source.own, means: a value of the user's own}
+  used_as:
+    - {name: test/sink.own, means: a sink of the user's own}
+entries:
+  - function: example.com/argtypecond/lib.Src
+    value_from: [{label: http.request, at: result}, {label: test/source.own, at: result}]
+  - function: example.com/argtypecond/lib.SrcInt
+    value_from: [{label: http.request, at: result}, {label: test/source.own, at: result}]
+  - function: example.com/argtypecond/lib.SrcAny
+    value_from: [{label: http.request, at: result}, {label: test/source.own, at: result}]
+  - function: (*example.com/argtypecond/lib.DB).Where
+    used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: [string]}]}]
+  - function: (*example.com/argtypecond/lib.DB).WhereS
+    used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: [string]}]}]
+  - function: (*example.com/argtypecond/lib.DB).Note
+    used_as: [{label: test/sink.own, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: [string]}]}]
+  - function: (*example.com/argtypecond/lib.DB).NoteS
+    used_as: [{label: test/sink.own, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: [string]}]}]

@@ -1,0 +1,10 @@
+# Rules of the argtypecond fixture.
+model: test/argtypecond
+language: dart
+entries:
+  - function: package:argtypecond/lib.dart#source
+    value_from: [{label: http.request, at: result}]
+  - function: package:argtypecond/lib.dart#sourceInt
+    value_from: [{label: http.request, at: result}]
+  - function: package:argtypecond/lib.dart#where
+    used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: ['dart:core#String']}]}]

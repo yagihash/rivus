@@ -42,7 +42,7 @@ type fixedHostAt struct {
 // constant, at least one not being one), for a sink of ssrf or open_redirect. A sink that names elements of the variadic
 // arguments is never taken away: the elements are not read here.
 func (e *entryEnv) fixedHostHolds(fn *ir.Func, in ir.Instr, at *IRRef, off int, s model.Sink) bool {
-	if e == nil || !fixedHostCategory(s.Category) || !fixedHostLang(ir.LangOf(fn.ID)) || s.WholeRecv() || s.HasParts() || len(s.Varargs.Index) > 0 || at == nil {
+	if !fixedHostCategory(s.Category) || !fixedHostLang(ir.LangOf(fn.ID)) || s.WholeRecv() || s.HasParts() || len(s.Varargs.Index) > 0 || at == nil {
 		return false
 	}
 	args := SinkArgs([]model.Sink{s}, len(in.Args)-off)
