@@ -47,6 +47,21 @@ func sinkPlaces(s model.Sink, selfFirst bool) []argPlace {
 	return out
 }
 
+// sourcePlaces are the arguments that a source names: those that a function receives the values at (Params), those that a
+// call writes them to (Out) and the one that is the function that gets them (Operand). The parameters of that function
+// (From, To) are not among them: they are for the function that each call is given to say.
+func sourcePlaces(s model.Source, selfFirst bool) []argPlace {
+	indexes := slices.Concat(s.Params, s.Out)
+	if s.Operand != nil {
+		indexes = append(indexes, *s.Operand)
+	}
+	var out []argPlace
+	for _, i := range indexes {
+		out = append(out, argPlace{index: i, selfFirst: selfFirst})
+	}
+	return out
+}
+
 // propagatorPlaces are the arguments that the flows and the calls of a propagator name, the key of a cell (`arg0[arg1]`)
 // too. The receiver, every argument (args), the variadic ones and the results are not places of one argument.
 func propagatorPlaces(p model.Propagator, selfFirst bool) []argPlace {

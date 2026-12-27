@@ -64,13 +64,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 				if s.Symbol == "" || s.Match != "" {
 					continue
 				}
-				var places []argPlace
-				if s.Kind == model.KindParam {
-					for _, i := range s.Params {
-						places = append(places, argPlace{index: i, selfFirst: rs.CountsSelfFirst(s.Symbol)})
-					}
-				}
-				row(sites.RoleSource, s.Kind, s.Symbol, "", file, places)
+				row(sites.RoleSource, s.Kind, s.Symbol, "", file, sourcePlaces(s, rs.CountsSelfFirst(s.Symbol)))
 			}
 		}
 		for _, s := range rs.Sinks {
