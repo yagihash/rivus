@@ -1,0 +1,17 @@
+model: migrated/depcall
+language: go
+entries:
+  - function: example.com/app.source
+    value_from:
+      - {at: result, label: acme/fixture.source}
+  - function: example.com/app.sink
+    used_as:
+      - {at: arg0, label: acme/fixture.sink}
+  - function: example.invalid/depcall.Rowed
+    calls:
+      - {function_at: arg0, with: [arg0], return_to: result}
+labels:
+  value_from:
+    - {name: acme/fixture.source, means: a value of the fixture}
+  used_as:
+    - {name: acme/fixture.sink, means: a sink of the fixture}

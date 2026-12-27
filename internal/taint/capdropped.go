@@ -2,6 +2,7 @@ package taint
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -19,8 +20,31 @@ import (
 // interface or a function value with few candidates (depCallees). In a Dart dependency, a closure that carries a value
 // drops it too when the call it is given to keeps it, and a closure that is captured by another closure carries nothing
 // (dartDropped).
+//
+// A call in a Go dependency of a value made from a parameter does not read what a closure of the project captured
+// (capCellsOn), whether the function calls it itself or passes it on to one that does. It is said where the closure that
+// is passed captured a value from a source or from a parameter of the caller, under the same detail: a closure that a
+// dependency made and returned to the project is read where it is called (returnedCaps) and is not said. Only a call
+// that can take something out counts (carriesOut): the closure is applied where it is made, so what it does by itself is
+// followed.
 
-const capDroppedDetail = "capture_unbound: what is passed to this function of a dependency is captured by a closure that the function stores, returns or passes on, and the closure does not carry it: the flows that go through it are not followed"
+const capDroppedDetail = "capture_unbound: what is passed to this function of a dependency is captured by a closure that does not carry it (one that the function stores, returns or passes on), or is a closure that is called inside a dependency, where what it captured is not read: the flows that go through it are not followed"
+
+// depDrops is what the functions of the dependencies do not follow of what they are given (droppedCaps).
+type depDrops struct {
+	// params are the parameters of each function that lose something, by its ID.
+	params map[string]paramLoss
+	// read are the steps (capBase) of the closures that a call in a Go dependency does read (returnedCaps).
+	read map[string]bool
+}
+
+// paramLoss are the parameters of one function, the bit of each, the first 64.
+type paramLoss struct {
+	// captured: the value is captured by a closure that does not carry it.
+	captured uint64
+	// called: the value is called, and what it captured is not read there.
+	called uint64
+}
 
 // droppedNote says capDroppedDetail for the call, when one of the functions it reaches drops a value that it is given.
 func (s *state) droppedNote(cc *callCtx, fns []*sg.Func) {
@@ -43,9 +67,10 @@ func (s *state) droppedNote(cc *callCtx, fns []*sg.Func) {
 		if !fn.Dep || !dropsCaps(fn.ID) || len(args) != len(fn.Params) {
 			continue
 		}
-		mask := s.eng.droppedCaps()[fn.ID]
+		drops := s.eng.droppedCaps()
+		loss := drops.params[fn.ID]
 		for i, a := range args {
-			if i < 64 && mask&(1<<i) != 0 && a != nil && s.holdsInput(a) {
+			if i < 64 && a != nil && s.loses(a, loss, i, drops.read) {
 				s.newNote(cc.in, KindDepthLimit, detail, s.eng.funcID(fn))
 				break
 			}
@@ -53,17 +78,49 @@ func (s *state) droppedNote(cc *callCtx, fns []*sg.Func) {
 	}
 }
 
-// holdsInput reports whether the value holds a value from a source or from a parameter of this function.
-func (s *state) holdsInput(v *sg.Value) bool {
-	return slices.ContainsFunc(s.flatten(s.locs(v)), func(f found) bool { return !isFuncElem(f.E) })
+// loses reports whether the argument a, at the parameter i, holds a value from a source or from a parameter of this
+// function that loss does not follow: any of it where the parameter is captured, what a closure in it captured where the
+// parameter is called.
+func (s *state) loses(a *sg.Value, loss paramLoss, i int, read map[string]bool) bool {
+	captured, called := loss.captured&(1<<i) != 0, loss.called&(1<<i) != 0
+	if !captured && !called {
+		return false
+	}
+	for _, l := range s.locs(a) {
+		for _, f := range s.collect(l) {
+			if isFuncElem(f.E) {
+				continue
+			}
+			if captured {
+				return true
+			}
+			if base, ok := closureStep(f.Rel); ok && !read[base] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
-// droppedCaps are, by the ID of each function of the Go and Dart dependencies, the parameters (the bit of each, the
-// first 64) whose values are captured by a closure that does not carry them.
-func (e *Engine) droppedCaps() map[string]uint64 {
+// closureStep is the step (capBase) of the outermost closure on the path, when the path goes through a captured value.
+func closureStep(path string) (string, bool) {
+	for seg := range strings.SplitSeq(path, "/") {
+		if base, ok := capBaseOfStep(seg); ok {
+			return base, true
+		}
+	}
+	return "", false
+}
+
+// droppedCaps says which parameters of the functions of the Go and Dart dependencies lose what they are given.
+func (e *Engine) droppedCaps() *depDrops {
 	e.droppedOnce.Do(func() {
 		carried := e.returnedCaps().makes
-		out := map[string]uint64{}
+		read := map[string]bool{}
+		for id := range e.returnedCaps().closures {
+			read[capBase(closureName(e.root.Relative(id)))] = true
+		}
+		out := map[string]paramLoss{}
 		origins := map[*sg.Func]*paramOrigins{}
 		callers := map[string][]*sg.Func{}
 		var work []*sg.Func
@@ -91,7 +148,8 @@ func (e *Engine) droppedCaps() map[string]uint64 {
 				o = &paramOrigins{f: f, use: useIndexOf(f), memo: map[*sg.Value]uint64{}}
 				origins[f] = o
 			}
-			mask := out[f.ID]
+			loss := out[f.ID]
+			isGo := ir.LangOf(ir.FuncID(f.ID)) == ir.LangGo
 			for _, b := range f.Blocks {
 				for _, in := range b.Instrs {
 					switch {
@@ -101,35 +159,54 @@ func (e *Engine) droppedCaps() map[string]uint64 {
 							st = &state{eng: e, fn: f}
 							dart[f] = st
 						}
-						mask |= st.dartDropped(o, in, keeps)
+						loss.captured |= st.dartDropped(o, in, keeps)
 					case in.Op == ir.OpMakeClosure && len(in.Dsts) == 1 && escapes(o.use, in.Dsts[0]):
 						c := carried[in]
 						for i, a := range in.Args {
 							if c == nil || !c[i] {
-								mask |= o.of(a)
+								loss.captured |= o.of(a)
 							}
 						}
 					case in.Op == ir.OpCall:
+						if isGo && carriesOut(o.use, in) {
+							loss.called |= o.of(in.Args[0])
+						}
 						callees, args := depCallees(in)
 						for _, id := range callees {
 							to := out[id]
 							for i, a := range args {
-								if i < 64 && to&(1<<i) != 0 {
-									mask |= o.of(a)
+								if i >= 64 {
+									break
+								}
+								if to.captured&(1<<i) != 0 {
+									loss.captured |= o.of(a)
+								}
+								if to.called&(1<<i) != 0 {
+									loss.called |= o.of(a)
 								}
 							}
 						}
 					}
 				}
 			}
-			if mask != out[f.ID] {
-				out[f.ID] = mask
+			if loss != out[f.ID] {
+				out[f.ID] = loss
 				work = append(work, callers[f.ID]...)
 			}
 		}
-		e.dropped = out
+		e.dropped = &depDrops{params: out, read: read}
 	})
 	return e.dropped
+}
+
+// carriesOut reports whether in is a call of a value that can take something out of what is called: its result is used,
+// or it is given something that it can write through.
+func carriesOut(use map[*sg.Value][]*sg.Instr, in *sg.Instr) bool {
+	if in.Callee == nil || in.Callee.Kind != ir.CalleeValue || len(in.Args) == 0 {
+		return false
+	}
+	return slices.ContainsFunc(in.Dsts, func(d *sg.Value) bool { return len(use[d]) > 0 }) ||
+		slices.ContainsFunc(in.Args[1:], pointerLike)
 }
 
 // maxDepCandidates is the most functions that a call inside a dependency through an interface or a function value may
