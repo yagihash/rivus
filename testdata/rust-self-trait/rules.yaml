@@ -1,8 +1,11 @@
 # Each row counts self as arg0 and names a method of a trait of std, which the fixture calls on a concrete type and through
-# the trait.
+# the trait. It is used with -no-builtin-rules only: the bundled models read the body of partial_cmp, and a check beside
+# that is refused.
 model: migrated/testdata/rust-self-trait/rules
 language: rust
 labels:
+  value_from:
+    - {name: migrated/source.other, means: a value of other}
   used_as:
     - {name: migrated/sink.test, means: a sink of test}
 entries:
@@ -39,9 +42,14 @@ entries:
     add:
       moves:
         - {from: arg0, to: result}
+      adds_check:
+        - {label: checked.for_every_rule, at: result, only_on_values_from: [migrated/source.other]}
   - function: std::cmp::Ord::max
     moves:
       - {from: arg1, to: result}
+    adds_check:
+      - {label: checked.for_every_rule, at: result, only_on_values_from: [migrated/source.other]}
+  # both moves are unchecked: a check is at a destination, so one on arg2 would be on arg0 too
   - function: std::cmp::Ord::clamp
     moves:
       - {from: arg0, to: result}

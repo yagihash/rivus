@@ -12,8 +12,8 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// A row of a model file hits the same operand when its method is called directly and through a trait: a sink and an
-// argument that a source fills, as a flow does.
+// A row of a model file hits the same operand when its method is called directly and through a trait: a sink, an
+// argument that a source fills and a check, as a flow does.
 func TestRustSelfFirstRowsThroughATrait(t *testing.T) {
 	t.Parallel()
 	bin := os.Getenv("RIVUS_RUST")
