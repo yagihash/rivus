@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -23,15 +24,18 @@ func (s *state) besideRows(cc *callCtx) *callCtx {
 	x := *cc
 	x.noResult = true
 	if k := cc.in.Callee.Kind; k != ir.CalleeDynamic && !staticImplOfModelledTrait(cc.in) {
-		x.clean = s.sanitizedPlaces(cc)
+		x.clean, x.checkedElems = s.sanitizedPlaces(cc)
 	}
 	return &x
 }
 
 // sanitizedPlaces are the places of the operands that the sanitizer rows of the call write (the `to` of their flows): the row says
 // that what arrives there is clean, so what the body writes there is not followed. A row without flows writes only the result.
-func (s *state) sanitizedPlaces(cc *callCtx) []Loc {
-	var out []Loc
+// whole are places that are clean wherever the body writes them from. elems is for the rows that name single variadic arguments
+// (`vararg0`): the body writes them through the slice, which does not tell them apart, so they are told at each destination.
+func (s *state) sanitizedPlaces(cc *callCtx) (whole []Loc, elems checkedElems) {
+	named := map[int]bool{}
+	allElems := false
 	for _, san := range s.eng.rules.Sanitizers[cc.sym] {
 		for _, fl := range san.Flows {
 			to, err := model.ParseDest(fl.To)
@@ -39,18 +43,82 @@ func (s *state) sanitizedPlaces(cc *callCtx) []Loc {
 				continue
 			}
 			if to.Kind == model.SelVararg {
-				// the body writes through the slice of the variadic parameter, whichever place the row names: all of it
-				out = append(out, s.varargDests(cc, to)...)
+				if !to.All && !san.EveryVararg {
+					named[to.Index] = true
+					continue
+				}
+				// every element, so the slice that the body writes through as well
+				allElems = true
+				whole = append(whole, s.varargDests(cc, model.Selector{Kind: model.SelVararg, All: true})...)
 				if len(cc.args) > 0 {
-					out = append(out, s.writeLocs(cc.args[len(cc.args)-1])...)
+					whole = append(whole, s.writeLocs(cc.args[len(cc.args)-1])...)
 				}
 				continue
 			}
 			// a writer's content is a name of the model: the body writes it into the fields of the writer, so the whole writer is meant
 			to.Content = false
 			for _, v := range s.selectVals(cc, to) {
-				out = append(out, s.argDests(cc, fl.Channel, to, v)...)
+				whole = append(whole, s.argDests(cc, fl.Channel, to, v)...)
 			}
+		}
+	}
+	if len(named) > 0 && !allElems {
+		elems = s.checkedElemsOf(cc, named)
+	}
+	return whole, elems
+}
+
+// checkedElems are the places of the variadic arguments of a call: those that a row names, and those of the others.
+type checkedElems struct {
+	named, others []Loc
+}
+
+// checkedElemsOf is empty where the elements cannot be told apart (the slice is not made here): nothing is taken for clean.
+func (s *state) checkedElemsOf(cc *callCtx, named map[int]bool) (c checkedElems) {
+	if len(cc.args) == 0 {
+		return c
+	}
+	slots, ok := s.varargSlots(cc.args[len(cc.args)-1])
+	if !ok {
+		return c
+	}
+	for _, k := range slices.Sorted(maps.Keys(slots)) {
+		dsts := s.varargDests(cc, model.Selector{Kind: model.SelVararg, Index: k})
+		if named[k] {
+			c.named = append(c.named, dsts...)
+		} else {
+			c.others = append(c.others, dsts...)
+		}
+	}
+	return c
+}
+
+// covers says whether d is a place of a named element and of no other: a write of the body to any element may reach it, so a
+// place that another element may also be is not clean (the same pointer given twice, two elements of one array).
+func (c checkedElems) covers(d Loc) bool {
+	for _, l := range c.others {
+		if l.Root == d.Root && (pathCovers(l.Path, d.Path) || pathCovers(d.Path, l.Path)) {
+			return false
+		}
+	}
+	for _, l := range c.named {
+		if l.Root == d.Root && pathCovers(l.Path, d.Path) {
+			return true
+		}
+	}
+	return false
+}
+
+// uncheckedDsts are the destinations of a write of the body through the variadic parameter (the last operand) that the rows
+// which name single elements do not cover.
+func (cc *callCtx) uncheckedDsts(param int, dsts []Loc) []Loc {
+	if len(cc.checkedElems.named) == 0 || param != len(cc.argv())-1 {
+		return dsts
+	}
+	var out []Loc
+	for _, d := range dsts {
+		if !cc.checkedElems.covers(d) {
+			out = append(out, d)
 		}
 	}
 	return out

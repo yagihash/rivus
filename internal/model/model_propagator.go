@@ -31,7 +31,10 @@ type Sanitizer struct {
 	Neutralises *[]string
 	// Flows overrides the default "all arguments flow to result0".
 	Flows []Flow
-	Match string
+	// EveryVararg: a check of the row is at `varargs`, so every variadic argument is clean, also where its moves write to
+	// one of them.
+	EveryVararg bool
+	Match       string
 	// SelfFirst is as Sink.SelfFirst.
 	SelfFirst bool
 	// MaxImplementations bounds the expansion of match: implementations.
