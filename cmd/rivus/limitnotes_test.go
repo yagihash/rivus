@@ -290,7 +290,15 @@ func TestLimitNoteImplementationMethods(t *testing.T) {
 		b.WriteString("func h(w http.ResponseWriter, r *http.Request) { lib.Use(&T{}, r.FormValue(\"x\")) }\nfunc main() { http.HandleFunc(\"/\", h) }\n")
 		write(t, filepath.Join(app, "main.go"), b.String())
 		rules := filepath.Join(root, "replaced.yaml")
-		write(t, rules, "ruleset: t@1\nbody_replaced_packages:\n  - package: example.com/lib\n    reason: the body is the model\n")
+		write(t, rules, `model: test/replaced
+language: go
+library: {module: example.com/lib}
+bodies:
+  default: replaced_by_rows
+  packages: [example.com/lib]
+  reason: the body is the model
+entries: []
+`)
 		r := limitRun(t, app, "-rules", rules)
 		if n <= 8 {
 			if !r.found("M1") {

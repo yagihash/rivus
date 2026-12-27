@@ -41,7 +41,7 @@ entries:
 
 	w := newWorkspace(t)
 	w.write("lib/lib.go", "package lib\n\nfunc Source() string { return \"\" }\nfunc SinkHTML(s string) {}\nfunc Escape(s string) string { return s }\n")
-	w.write("rules.yaml", "sources:\n  - {symbol: example.com/tmp/lib.Source, labels: [user_input]}\nsinks:\n  - {symbol: example.com/tmp/lib.SinkHTML, category: xss}\n")
+	w.write("rules.yaml", "model: test/check\nlanguage: go\nentries:\n  - function: example.com/tmp/lib.Source\n    value_from: [{label: http.request, at: result}]\n  - function: example.com/tmp/lib.SinkHTML\n    used_as: [{label: html.response_body, at: args}]\n")
 	w.write("lowered.yaml", string(lowered))
 	w.write("main/main.go", `package main
 

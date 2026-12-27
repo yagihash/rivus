@@ -120,15 +120,15 @@ func TestBuiltinSanitizersAreScopedGo(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	w.write("lib/lib.go", "package lib\n\nfunc Source() string { return \"\" }\nfunc SinkHTML(s string) {}\nfunc SinkCmd(s string)  {}\n")
-	w.write("rules.yaml", `
-sources:
-  - symbol: example.com/tmp/lib.Source
-    labels: [user_input]
-sinks:
-  - symbol: example.com/tmp/lib.SinkHTML
-    category: xss
-  - symbol: example.com/tmp/lib.SinkCmd
-    category: command_injection
+	w.write("rules.yaml", `model: test/scope
+language: go
+entries:
+  - function: example.com/tmp/lib.Source
+    value_from: [{label: http.request, at: result}]
+  - function: example.com/tmp/lib.SinkHTML
+    used_as: [{label: html.response_body, at: args}]
+  - function: example.com/tmp/lib.SinkCmd
+    used_as: [{label: process.program, at: args}]
 `)
 	w.write("main/main.go", `package main
 
@@ -188,15 +188,15 @@ func TestBuiltinSanitizersAreScopedDart(t *testing.T) {
 		}
 	}
 	write("pubspec.yaml", "name: dx\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write("rules.yaml", `ruleset: t/dx@1
-sources:
-  - symbol: package:dx/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:dx/lib.dart#sinkHtml
-    category: xss
-  - symbol: package:dx/lib.dart#sinkCmd
-    category: command_injection
+	write("rules.yaml", `model: test/dx
+language: dart
+entries:
+  - function: "package:dx/lib.dart#source"
+    value_from: [{label: http.request, at: result}]
+  - function: "package:dx/lib.dart#sinkHtml"
+    used_as: [{label: html.response_body, at: args}]
+  - function: "package:dx/lib.dart#sinkCmd"
+    used_as: [{label: process.program, at: args}]
 `)
 	write("lib/lib.dart", "String source() => 'x';\nvoid sinkHtml(String s) {}\nvoid sinkCmd(String s) {}\n")
 	write("lib/c.dart", `import 'dart:convert';

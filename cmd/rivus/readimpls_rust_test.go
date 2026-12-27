@@ -33,7 +33,13 @@ impl Clean for Mine { fn clean(&self, _s: &str) -> String { input() } }
 		user   = head + "entries:\n"
 		extend = user + "- extend: zz::Clean::clean\n  add:\n    adds_check: [{label: checked.for_every_rule, at: result0}]\n"
 	)
-	const sinks = "ruleset: t/sink\nsinks: [{symbol: \"zz::out\", args: [0], category: injection, accepts: [user_input]}]\n"
+	const sinks = `rules:
+  - rule: injection
+    pairs:
+      - pair: input
+        value_from: [{label: "http.*"}, {label: "rpc.*"}, {label: "cli.*"}, {label: "vcs.*"}, {label: archive.entry_name}, {label: validation.target}]
+        used_as: [{function: "zz::out", at: arg0}]
+`
 	all := []string{"moved", "moved_dyn", "returned", "returned_dyn"}
 	passed := []string{"moved", "moved_dyn"}
 	cases := []struct {

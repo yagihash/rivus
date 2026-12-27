@@ -53,23 +53,18 @@ func goHeavyDir(t *testing.T) string {
 			"\nfunc Gen[T any](x T) T { return x }\n\ntype B[T any] struct{ v T }\n\nfunc (b *B[T]) Put(x T) T {\n\tb.v = x\n\treturn b.v\n}\n",
 		"main.go": "package main\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\n\t\"example.org/dep\"\n)\n\n" + fn("churn") +
 			"\nfunc small(s string) string { return s }\n\nfunc main() {\n\ts := os.Getenv(\"X\")\n\texec.Command(small(churn(" + args + "))).Run()\n\texec.Command(dep.Small(dep.Churn(" + args + "))).Run()\n\tprintln(dep.Gen(s), (&dep.B[int]{}).Put(1), (&dep.B[string]{}).Put(s))\n}\n",
-		"rules.yaml": `ruleset: test/heavy@1
-sources:
-  - symbol: os.Getenv
-    labels: [user_input]
-sinks:
-  - symbol: os/exec.Command
-    category: command_injection
-propagators:
-  - symbol: example.org/dep.Small
-    flows:
-      - {from: arg0, to: result}
-  - symbol: example.org/dep.Gen
-    flows:
-      - {from: arg0, to: result}
-  - symbol: (*example.org/dep.B[int]).Put
-    flows:
-      - {from: arg0, to: result}
+		"rules.yaml": `model: test/heavy
+language: go
+entries:
+  - extend: os.Getenv
+    add:
+      value_from: [{label: http.request, at: result}]
+  - function: example.org/dep.Small
+    moves: [{from: arg0, to: result}]
+  - function: example.org/dep.Gen
+    moves: [{from: arg0, to: result}]
+  - function: (*example.org/dep.B[int]).Put
+    moves: [{from: arg0, to: result}]
 `,
 	})
 }
@@ -308,13 +303,12 @@ func cycleDir(t *testing.T) string {
 			"func ping(s string, n int) string {\n\tif n == 0 {\n\t\treturn s\n\t}\n\treturn pong(s, n-1)\n}\n\n" +
 			"func pong(s string, n int) string { return ping(s, n) }\n\n" + seven +
 			"func main() {\n\texec.Command(walk.W0(v{}, os.Getenv(\"X\"), 3)).Run()\n\texec.Command(ping(os.Getenv(\"X\"), 3)).Run()\n\texec.Command(r0(os.Getenv(\"X\"), 3)).Run()\n}\n",
-		"rules.yaml": `ruleset: test/cycle@1
-sources:
-  - symbol: os.Getenv
-    labels: [user_input]
-sinks:
-  - symbol: os/exec.Command
-    category: command_injection
+		"rules.yaml": `model: test/cycle
+language: go
+entries:
+  - extend: os.Getenv
+    add:
+      value_from: [{label: http.request, at: result}]
 `,
 	})
 }

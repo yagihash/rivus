@@ -39,10 +39,12 @@ func TestRustComparisonThroughATraitReadsSelf(t *testing.T) {
 	}
 	// the user's row says what the bundled one says of the other operand, and no more: self still arrives by the bundled row
 	userRow := filepath.Join(t.TempDir(), "user.yaml")
-	if err := os.WriteFile(userRow, []byte(`ruleset: rivus/rust-cmp-trait-user@1
-propagators:
-  - symbol: std::cmp::Ord::cmp
-    flows: [{from: arg1, to: result}]
+	if err := os.WriteFile(userRow, []byte(`model: test/rust-cmp-trait-user
+language: rust
+entries:
+  - extend: std::cmp::Ord::cmp
+    add:
+      moves: [{from: arg1, to: result}]
 `), 0o644); err != nil {
 		t.Fatal(err)
 	}

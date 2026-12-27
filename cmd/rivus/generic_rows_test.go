@@ -114,8 +114,6 @@ func TestRowWithoutTypeArgumentsMeetsEveryInstance(t *testing.T) {
 			[]string{"app.leak"}, nil},
 		{"body replaced", "replaces_bodies: true\nsources:\n  - {symbol: app.source, kind: call_result, labels: [user_input]}\n" + sinkRow + "propagators:\n  - {symbol: (*app.Req).Leak, pure: true}\n",
 			nil, []string{"app.leak"}},
-		{"implementations", "sources:\n  - {symbol: (app.Handler).Handle, kind: param, params: [0], match: implementations, labels: [user_input]}\n" + sinkRow,
-			[]string{"(app.impl).Handle"}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got := genericFindings(t, app, "ruleset: t@1\n"+c.rules)
@@ -134,6 +132,20 @@ func TestRowWithoutTypeArgumentsMeetsEveryInstance(t *testing.T) {
 			}
 		})
 	}
+	t.Run("implementations", func(t *testing.T) {
+		got := genericFindings(t, app, `model: test/generic_implementations
+language: go
+entries:
+  - function: (app.Handler).Handle
+    match: implementations
+    value_from: [{label: http.request, at: arg0, as: parameter}]
+  - function: app.sink
+    used_as: [{label: process.program, at: arg0}]
+`)
+		if !slices.ContainsFunc(got, func(id string) bool { return strings.Contains(id, "(app.impl).Handle") }) {
+			t.Errorf("no finding in (app.impl).Handle: %v", got)
+		}
+	})
 }
 
 // A project with a second language is read as one merged program: the rows without type arguments meet the instances of

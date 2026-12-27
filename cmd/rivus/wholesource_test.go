@@ -27,6 +27,7 @@ func wholeSourceFindings(t *testing.T, stream []byte, src, head, file, sinks str
 // modelFindings is wholeSourceFindings for several model files, which are layered.
 func modelFindings(t *testing.T, stream []byte, src, head string, files []modelfile.File, sinks string) []string {
 	t.Helper()
+	files = append(slices.Clip(files), modelfile.File{Name: "sink.yaml", Data: []byte(sinks)})
 	set, err := modelfile.Load(files)
 	if err != nil {
 		t.Fatal(err)
@@ -43,11 +44,7 @@ func modelFindings(t *testing.T, stream []byte, src, head string, files []modelf
 		}
 		sets = append(sets, rs)
 	}
-	sink, err := model.Parse(strings.NewReader(sinks), "sink.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := model.Merge(append(sets, sink)...)
+	rules := model.Merge(sets...)
 	if err := rules.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +136,13 @@ entries:
 		t.Fatalf("the extractor failed: %v\n%s", err, stderr.String())
 	}
 	got := wholeSourceFindings(t, stream, src, "void ", file,
-		"ruleset: t/sink\nsinks: [{symbol: \"package:zz/lib.dart#out\", args: [0], category: injection, accepts: [user_input]}]\n")
+		`rules:
+  - rule: injection
+    pairs:
+      - pair: input
+        value_from: [{label: "http.*"}, {label: "rpc.*"}, {label: "cli.*"}, {label: "vcs.*"}, {label: archive.entry_name}, {label: validation.target}]
+        used_as: [{function: "package:zz/lib.dart#out", at: arg0}]
+`)
 	if want := []string{"keptCell", "keptPath", "keptUrl", "keptWritten"}; !slices.Equal(got, want) {
 		t.Errorf("findings in %q, want %q", got, want)
 	}
@@ -185,7 +188,13 @@ entries:
 		"src/lib.rs": src,
 	})
 	got := wholeSourceFindings(t, zooRustStream(t, dir), src, "fn ", file,
-		"ruleset: t/sink\nsinks: [{symbol: \"zz::out\", args: [0], category: injection, accepts: [user_input]}]\n")
+		`rules:
+  - rule: injection
+    pairs:
+      - pair: input
+        value_from: [{label: "http.*"}, {label: "rpc.*"}, {label: "cli.*"}, {label: "vcs.*"}, {label: archive.entry_name}, {label: validation.target}]
+        used_as: [{function: "zz::out", at: arg0}]
+`)
 	if want := []string{"kept_opaque", "kept_path", "kept_url", "kept_written"}; !slices.Equal(got, want) {
 		t.Errorf("findings in %q, want %q", got, want)
 	}
