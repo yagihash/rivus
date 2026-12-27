@@ -26,7 +26,7 @@ type userRow struct {
 	placesOnly bool
 }
 
-// judgedRows are the rows of the user's files that name a function or a type, the rows of one file that name the same as one
+// judgedRows are the rows of the user's files that name a function, a type or a field, the rows of one file that name the same as one
 // (with the arguments of all of them).
 func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRow {
 	var rows []*userRow
@@ -49,6 +49,8 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 	add := func(rs *model.RuleSet, file string) {
 		for _, s := range rs.Sources {
 			switch s.Kind {
+			case model.KindField:
+				row(sites.RoleSource, s.Kind, s.Field, "", file, nil)
 			case model.KindParamType:
 				if s.Type != "" {
 					row(sites.RoleSource, s.Kind, "", s.Type, file, nil)
@@ -97,11 +99,13 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 }
 
 // unmatchedRules lists the source, sink and sanitizer rules of the rule files that the user gave (-rules, the project's own) that the
-// program does not meet: no function of it, call in it or type of a parameter or a local has the name the rule writes. Such a rule
+// program does not meet: no function of it, call in it or type of a parameter or a local has the name the rule writes, and for a
+// field no type of it declares, reads or writes a field of that name (a field that is only declared or written is met, as the type
+// of a `type:` row is wherever the program has it; an extractor that lists no declarations, Rust's, has the reads and writes). Such a rule
 // finds nothing, and nothing else says so: a name that is spelled as a library shows it (the public path of a Dart library that
 // exports it, say) and the program names it where it is defined. What an `extend` of the user's adds to a row is asked too, whichever
 // file has the row (model.RuleSet.ByExtends). The built-in rules are not asked: most of them have nothing to meet.
-// A rule that does not name a function or a type (a field, a marker, extends) is not judged, and neither is one with `match:`
+// A rule that does not name a function, a type or a field (a marker, extends) is not judged, and neither is one with `match:`
 // (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
 // stands for a major of a Go module (`/v2` and up; none is not one).
 // The names are read through the aliases of the program, as the rules are (model.Rules.Fit). replaced are the names in
@@ -127,6 +131,9 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 	var out []report.UnmatchedRule
 	for _, r := range rows {
 		met := func(n progNames) bool {
+			if r.kind == model.KindField {
+				return n.hasField(r.symbol) || n.hasField(sites.CanonFieldKey(canon, r.symbol))
+			}
 			if r.typ != "" {
 				return n.hasType(r.typ) || n.hasType(canon.Canon(r.typ))
 			}
@@ -184,16 +191,19 @@ func missingPlaces(r *userRow, shapes argShapes, canonical string, variadic map[
 	return out
 }
 
-// progNames are what a program calls, defines and holds in the types of its parameters and locals.
+// progNames are what a program calls, defines and holds in the types of its parameters and locals, and the fields it has.
 type progNames struct {
 	syms  map[string]bool
 	types map[string]bool
+	// fields are the keys of the field rules (sites.InstrFieldKey), and "Type.*" for each type that has one.
+	fields map[string]bool
 }
 
-// With keep, only the functions that it takes are read, and not the types that the program lists apart from them. shapes is
+// With keep, only the functions that it takes are read, and not the types and the fields that the program lists apart from them. shapes is
 // filled with what is read of the arguments of its names (nil: none).
 func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) progNames {
-	n := progNames{syms: map[string]bool{}, types: map[string]bool{}}
+	n := progNames{syms: map[string]bool{}, types: map[string]bool{}, fields: map[string]bool{}}
+	canon := src.Header().CanonType()
 	addType := func(t ir.TypeID) {
 		for _, tok := range typeTokens(string(t)) {
 			n.types[tok] = true
@@ -220,6 +230,7 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 		for bi := range f.Blocks {
 			for ii := range f.Blocks[bi].Instrs {
 				in := &f.Blocks[bi].Instrs[ii]
+				n.addField(sites.InstrFieldKey(canon, f, in))
 				if in.Op == ir.OpCall && in.Callee != nil {
 					if in.Callee.Symbol != "" {
 						n.addSymbol(in.Callee.Symbol)
@@ -235,6 +246,12 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 	if keep == nil {
 		for _, t := range src.Header().Types {
 			addType(t.ID)
+			key := sites.TypeKey(canon.Canon(string(t.ID)))
+			for _, fd := range t.Fields {
+				if key != "" {
+					n.addField(key + "." + fd.Name)
+				}
+			}
 		}
 	}
 	return n
@@ -257,13 +274,26 @@ func (n progNames) addSymbol(sym string) {
 	}
 }
 
-// hasSymbol: the program has a function or a call of this name; a `/v*` of the name is a major of the module.
-func (n progNames) hasSymbol(sym string) bool {
-	if !strings.Contains(sym, model.MajorWildcard) {
-		return n.syms[sym]
+func (n progNames) addField(key string) {
+	if key == "" {
+		return
 	}
-	return anyMatches(sym, n.syms)
+	n.fields[key] = true
+	n.fields[key[:strings.LastIndexByte(key, '.')]+".*"] = true
 }
+
+// hasField: the program has the field of this key; a `/v*` of it is a major of the module.
+func (n progNames) hasField(key string) bool { return hasName(n.fields, key) }
+
+func hasName(set map[string]bool, name string) bool {
+	if !strings.Contains(name, model.MajorWildcard) {
+		return set[name]
+	}
+	return anyMatches(name, set)
+}
+
+// hasSymbol: the program has a function or a call of this name; a `/v*` of the name is a major of the module.
+func (n progNames) hasSymbol(sym string) bool { return hasName(n.syms, sym) }
 
 // hasType: the type, without the pointers, slices and type arguments around it, is one that the program has.
 func (n progNames) hasType(t string) bool {
@@ -311,18 +341,23 @@ func typeTokens(t string) []string {
 // noteUnmatchedRules says on stderr that rules of the user's files met nothing in the program, apart from the ones that
 // had something to meet only in a body that was left out. The result is not changed.
 func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
-	var nothing, replaced, places []report.UnmatchedRule
+	var nothing, fields, replaced, places []report.UnmatchedRule
 	for _, u := range un {
 		if len(u.At) > 0 {
 			places = append(places, u)
 		} else if u.OnlyInReplacedBodies {
 			replaced = append(replaced, u)
+		} else if u.Kind == model.KindField {
+			fields = append(fields, u)
 		} else {
 			nothing = append(nothing, u)
 		}
 	}
 	if len(nothing) > 0 {
 		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): %s. They are in summary.unmatched_rules\n", len(nothing), listedRules(nothing))
+	}
+	if len(fields) > 0 {
+		fmt.Fprintf(w, "rivus: %d field rule(s) of your rule files met no field of the program (the type or its field is not in it: no declaration, read or write of that field of that type that the extractor lists): %s. They are in summary.unmatched_rules\n", len(fields), listedRules(fields))
 	}
 	if len(places) > 0 {
 		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files name an argument that no declaration or call of the function in the program has, so it is not the one that was meant: %s. They are in summary.unmatched_rules (at)\n", len(places), listedRules(places))

@@ -65,9 +65,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 	if len(prog.TypeAliases) > 0 {
 		fields = make(map[string][]model.Source, len(rules.Fields))
 		for k, v := range rules.Fields {
-			if i := strings.LastIndexByte(k, '.'); i > 0 {
-				k = canon.Canon(k[:i]) + k[i:]
-			}
+			k = CanonFieldKey(canon, k)
 			fields[k] = append(fields[k], v...)
 		}
 	}
@@ -272,17 +270,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 						}
 					}
 				case ir.OpFieldLoad, ir.OpFieldStore, ir.OpAddrOf:
-					field := in.Field
-					if in.Op == ir.OpAddrOf {
-						if len(in.Path) == 0 || in.Path[0].Kind != ir.StepField {
-							continue
-						}
-						field = in.Path[0].Field
-					}
-					if len(in.Args) == 0 {
-						continue
-					}
-					key := fieldKeyOf(canon.Canon(string(fn.Locals[in.Args[0]].Type)), field)
+					key := InstrFieldKey(canon, fn, &in)
 					if key == "" {
 						continue
 					}
@@ -321,6 +309,34 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 	res.keepHeaders(irsrc, entries)
 	res.SuppressedByCondition = entries.suppressedCounts()
 	return res
+}
+
+// CanonFieldKey is the key of a field rule by the type behind its aliases.
+func CanonFieldKey(canon ir.TypeCanon, key string) string {
+	if i := strings.LastIndexByte(key, '.'); i > 0 {
+		return canon.Canon(key[:i]) + key[i:]
+	}
+	return key
+}
+
+// InstrFieldKey is the key by which the field rules meet the instruction in of fn: the field that it loads, stores or
+// takes the address of. "" for any other instruction, and where the base has no type with fields of its own to name.
+func InstrFieldKey(canon ir.TypeCanon, fn *ir.Func, in *ir.Instr) string {
+	field := in.Field
+	switch in.Op {
+	case ir.OpFieldLoad, ir.OpFieldStore:
+	case ir.OpAddrOf:
+		if len(in.Path) == 0 || in.Path[0].Kind != ir.StepField {
+			return ""
+		}
+		field = in.Path[0].Field
+	default:
+		return ""
+	}
+	if len(in.Args) == 0 {
+		return ""
+	}
+	return fieldKeyOf(canon.Canon(string(fn.Locals[in.Args[0]].Type)), field)
 }
 
 // TypeKey is the name of the type typ (canonical) as the field rules write it ("pkg.Type"), and "" for a type that has no
