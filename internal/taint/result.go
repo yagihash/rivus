@@ -174,18 +174,16 @@ func newUncertainty(kind, detail, symbol string) *Uncertainty {
 }
 
 // ModelRef says which model decided a hop (or an end) of a path, and who
-// decided the model. It is how a reader sees that an LLM influenced a result.
+// decided the model.
 type ModelRef struct {
-	Symbol       string `json:"symbol"`
-	Role         string `json:"role"` // model.RoleSource, RoleSink, RoleSanitizer or RolePropagator
-	Origin       string `json:"origin"`
-	DecidedAt    string `json:"decided_at,omitempty"`
-	ModelVersion string `json:"model_version,omitempty"`
-	Rationale    string `json:"rationale,omitempty"`
+	Symbol    string `json:"symbol"`
+	Role      string `json:"role"` // model.RoleSource, RoleSink, RoleSanitizer or RolePropagator
+	Origin    string `json:"origin"`
+	Rationale string `json:"rationale,omitempty"`
 }
 
-// Suppression records a place where a model decided by an LLM removed taint:
-// without the model, the data would have gone on. A finding that does not
+// Suppression records a place where a model removed taint: without the model,
+// the data would have gone on. A finding that does not
 // exist cannot say that, so the place is listed on its own.
 type Suppression struct {
 	Model    ModelRef    `json:"model"`
@@ -200,9 +198,9 @@ type Suppression struct {
 }
 
 // listed reports whether the record is a row of Result.Suppressions (every record counts in Result.ModelStops):
-// every cut of a result is, a sanitizer only when an LLM decided it.
+// every cut of a result is, a sanitizer is not.
 func (sp *Suppression) listed() bool {
-	return sp.Model.Role != model.RoleSanitizer || sp.Model.Origin == model.OriginLLM
+	return sp.Model.Role != model.RoleSanitizer
 }
 
 // ModelStop counts the places where one model took a label off the data that reached it: the same fact as a
@@ -339,8 +337,6 @@ type Finding struct {
 	// Models are the models that decided something on the path: the source
 	// and sink rules, and the sanitizers and propagators passed.
 	Models []ModelRef `json:"models,omitempty"`
-	// LLMInfluenced is true when one of them was decided by an LLM.
-	LLMInfluenced bool `json:"llm_influenced,omitempty"`
 	// ConditionalNodes are the places on the path where the outcome
 	// depends on a value the caller passes.
 	ConditionalNodes []ConditionalNode `json:"conditional_nodes,omitempty"`

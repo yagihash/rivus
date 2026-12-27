@@ -176,8 +176,8 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 				want.ReadUnmodeled()
 			}
 			if !reflect.DeepEqual(got, want) {
-				t.Errorf("the staged rules differ from the rules of all the sets:\n%d sets, %d declarations, %d ignored\nwant %d sets, %d declarations, %d ignored",
-					len(got.Sets), len(got.Declared), got.IgnoredModels, len(want.Sets), len(want.Declared), want.IgnoredModels)
+				t.Errorf("the staged rules differ from the rules of all the sets:\n%d sets, %d declarations\nwant %d sets, %d declarations",
+					len(got.Sets), len(got.Declared), len(want.Sets), len(want.Declared))
 			}
 		})
 	}

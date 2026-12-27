@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/44"
+const SchemaVersion = "rivus.result/45"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -33,8 +33,7 @@ type Report struct {
 	Sites         []*sites.Site        `json:"sites,omitempty"`
 	Findings      []*taint.Finding     `json:"findings"`
 	Uncertainties []*taint.Uncertainty `json:"uncertainties"`
-	// Suppressions are the places where a model removed taint (taint.Result.Suppressions): a sanitizer decided
-	// by an LLM, and a result that a model of any origin does not let the data through to.
+	// Suppressions are the places where a model removed taint (taint.Result.Suppressions): a result that a model of any origin does not let the data through to.
 	Suppressions []*taint.Suppression `json:"suppressions,omitempty"`
 	LoadErrors   []ir.LoadError       `json:"load_errors,omitempty"`
 	// Expansions says what happened to the rules with match: implementations.
@@ -43,13 +42,8 @@ type Report struct {
 	// each of them can remove from the result: a sanitizer, a model that says that nothing flows. They are
 	// read without a flag, and they are written by whoever wrote the code under analysis.
 	ProjectRules []ProjectRules `json:"project_rules,omitempty"`
-	// DeterministicOnly is true when the rules decided by an LLM were left
-	// out (IgnoredModels of them), so that the result depends on rivus and
-	// on rules written or built in, and on nothing else.
-	DeterministicOnly bool        `json:"deterministic_only,omitempty"`
-	IgnoredModels     int         `json:"ignored_models,omitempty"`
-	Stats             taint.Stats `json:"stats"`
-	Summary           Summary     `json:"summary"`
+	Stats        taint.Stats    `json:"stats"`
+	Summary      Summary        `json:"summary"`
 	// Heavy is what cost the most (only "models heavy").
 	Heavy []*HeavyRow `json:"heavy,omitempty"`
 	// FlowStopsMeasured says that the analysis marked the calls with no model that stop a flow (taint.Options.FlowStops);
@@ -420,9 +414,6 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 		Stats:         res.Stats,
 		Expansions:    rules.Expansions,
 		ProjectRules:  projectRules(rules),
-
-		DeterministicOnly: rules.DeterministicOnly,
-		IgnoredModels:     rules.IgnoredModels,
 	}
 	// A rule that was not expanded because it had too many implementations
 	// leaves flows through those implementations unseen: say so.

@@ -6,7 +6,7 @@ The output of `rivus analyze` is one JSON (`schema_version` is `rivus.result/N`)
 |---|---|
 | `findings` | the paths from sources to sinks, one finding each |
 | `uncertainties` | the list of all uncertainties (a note for each call inside the project's functions, and the records kept as one). Far more than the findings |
-| `suppressions` | the places where a model stopped the data of a source, to trace why there is no finding: `{model, func, position, snippet, labels, origins}` (`model` is `{symbol, role, origin, ...}`). A call whose result a model of any origin (a built-in one too) does not let the data through to (a pure model, a flow that leaves an operand out; not a result that is a number or a bool), and a sanitizer only when an LLM decided it. What makes no row is under `model_stops`. Absent when none |
+| `suppressions` | the places where a model stopped the data of a source, to trace why there is no finding: `{model, func, position, snippet, labels, origins}` (`model` is `{symbol, role, origin, ...}`). A call whose result a model of any origin (a built-in one too) does not let the data through to (a pure model, a flow that leaves an operand out; not a result that is a number or a bool). A sanitizer makes no row. What makes no row is under `model_stops`. Absent when none |
 | `summary` | the counts and their breakdown. Read it first |
 | `stats` | what the run did (`references/stats.md`) |
 | `sites` | only with `-sites`: the places of sources and sinks |
@@ -34,7 +34,7 @@ The main fields:
 - `reference_notes`: reference information (see "Reference notes" below). It does not affect `confidence`.
 - `dispatch_widened`, `dispatch_candidates`: for calls through an interface or a function value, how many calls went on as if they reach all of several candidates, and the largest number of candidates. A finding with 0 here is a good one to start reading with.
 - `shared_state`: the ground of a flow through a package variable (the number of functions that write to the variable).
-- `models`: the models that decided something on the path (source, sink, sanitizer, propagator) and their `origin` (`builtin` for a row that rivus carries, else `human` and so on). `llm_influenced` is true when even one rule that an LLM decided is in.
+- `models`: the models that decided something on the path (source, sink, sanitizer, propagator) and their `origin` (`builtin` for a row that rivus carries, else `human` and so on).
 - `fingerprint`, `id`: to follow the same finding when the code moves (`rivus resolve`, `references/graph.md`).
 
 ## Summaries that did not keep their shape (only with `-pass-stats`)

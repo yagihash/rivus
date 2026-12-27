@@ -69,41 +69,12 @@ func TestOrigins(t *testing.T) {
 	if b.Sinks[0].Origin != OriginBuiltin {
 		t.Errorf("a built-in rule defaults to builtin, got %q", b.Sinks[0].Origin)
 	}
-	d := built(t, "x", RuleSet{DefaultOrigin: OriginLLM, Sinks: []Sink{
-		{Symbol: "a.S", Provenance: Provenance{DecidedAt: "2026-11-20", Rationale: "r", ModelVersion: "m"}},
+	d := built(t, "x", RuleSet{DefaultOrigin: OriginBuiltin, Sinks: []Sink{
+		{Symbol: "a.S"},
 		{Symbol: "a.T", Provenance: Provenance{Origin: OriginHuman}},
 	}})
-	if d.Sinks[0].Origin != OriginLLM || d.Sinks[1].Origin != OriginHuman {
+	if d.Sinks[0].Origin != OriginBuiltin || d.Sinks[1].Origin != OriginHuman {
 		t.Errorf("origins = %q, %q", d.Sinks[0].Origin, d.Sinks[1].Origin)
-	}
-}
-
-func TestWithoutOriginLeavesTheLLMRulesOut(t *testing.T) {
-	llm := Provenance{Origin: OriginLLM, DecidedAt: "d", Rationale: "r", ModelVersion: "m"}
-	rs := built(t, "x", RuleSet{
-		Sanitizers:  []Sanitizer{{Symbol: "a.Human", Drops: []string{"x"}}, {Symbol: "a.Machine", Drops: []string{"x"}, Provenance: llm}},
-		Propagators: []Propagator{{Symbol: "a.P", Pure: true, Provenance: llm}},
-	})
-	r := WithoutOrigin(OriginLLM, rs)
-	if !r.DeterministicOnly || r.IgnoredModels != 2 {
-		t.Errorf("deterministic = %v, ignored = %d", r.DeterministicOnly, r.IgnoredModels)
-	}
-	if !r.HasModel("a.Human") || r.HasModel("a.Machine") || r.HasModel("a.P") {
-		t.Error("only the rules decided by an LLM must be gone")
-	}
-}
-
-// A global that an LLM decided holds nothing is left out too: with it, the run is not the deterministic one (a read of the variable
-// would give no taint) and the count of the rules left out is short.
-func TestWithoutOriginLeavesTheLLMGlobalsOut(t *testing.T) {
-	llm := Provenance{Origin: OriginLLM, DecidedAt: "d", Rationale: "r", ModelVersion: "m"}
-	rs := built(t, "x", RuleSet{Globals: []GlobalRule{{Symbol: "os.Stdout", Holds: "nothing"}, {Symbol: "os.Stderr", Holds: "nothing", Provenance: llm}}})
-	r := WithoutOrigin(OriginLLM, rs)
-	if r.IgnoredModels != 1 {
-		t.Errorf("ignored = %d, want 1", r.IgnoredModels)
-	}
-	if !r.GlobalsHoldNothing["os.Stdout"] || r.GlobalsHoldNothing["os.Stderr"] {
-		t.Errorf("only the global decided by an LLM must be gone: %v", r.GlobalsHoldNothing)
 	}
 }
 

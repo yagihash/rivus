@@ -60,7 +60,6 @@ func diffWarnings(old, cur *Report) []string {
 			}
 			return files
 		}},
-		{"deterministic_only", func(r *Report) any { return r.DeterministicOnly }},
 		{"access_path_depth (-k, -dep-k)", func(r *Report) any { return r.Summary.AccessPathDepth }},
 		{"categories left out (-categories, -skip-categories)", func(r *Report) any {
 			var names []string

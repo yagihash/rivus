@@ -33,7 +33,7 @@ func TestModelStopsShowsASanitizerThatLeftNoFinding(t *testing.T) {
 		t.Fatalf("the sanitizer removes the flow: %d findings", len(rep.Findings))
 	}
 	if len(rep.Suppressions) != 0 {
-		t.Errorf("only models decided by an LLM are suppressions: %+v", rep.Suppressions)
+		t.Errorf("a sanitizer is no row of suppressions: %+v", rep.Suppressions)
 	}
 	got := rep.Summary.ModelStops
 	if len(got) != 1 {
