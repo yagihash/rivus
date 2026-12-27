@@ -68,7 +68,7 @@ func HumanNumber(s string) int  { return 0 }
 func LLM(s string) string       { return "" }
 func LLMNumber(s string) int    { return 0 }
 `)
-	rules := "replaces_bodies: true\n" + wsRules + "propagators:\n"
+	rules := "replaces_bodies: true\n" + wsOldRules + "propagators:\n"
 	for _, n := range []string{"Human", "HumanNumber"} {
 		rules += "  - {symbol: example.com/tmp/lib." + n + ", pure: true, origin: human}\n"
 	}
@@ -109,7 +109,7 @@ func TestHumanSanitizerBesideACutIsNotARow(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	w.write("lib/lib.go", wsLib+"\nfunc Clean(s, t string) string { return \"\" }\n")
-	w.write("rules.yaml", "replaces_bodies: true\n"+wsRules+`
+	w.write("rules.yaml", "replaces_bodies: true\n"+wsOldRules+`
   - symbol: example.com/tmp/lib.Clean
     drops: [user_input]
 propagators:

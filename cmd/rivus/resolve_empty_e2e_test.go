@@ -20,13 +20,13 @@ func TestResolveEmptyOutputsAsBookmarks(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"analyze", []string{"analyze", "-rules", "rules.yaml", "./empty"}},
-		{"sites", []string{"sites", "-rules", "rules.yaml", "./empty"}},
+		{"analyze", []string{"analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./empty"}},
+		{"sites", []string{"sites", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./empty"}},
 	} {
 		out := w.run(c.args...)
 		bm := filepath.Join(w.dir, c.name+".json")
 		w.write(c.name+".json", string(out))
-		got := w.run("resolve", "-rules", "rules.yaml", "-bookmarks", bm, "./empty")
+		got := w.run("resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", bm, "./empty")
 		var res report.ResolveResult
 		if err := json.Unmarshal(got, &res); err != nil {
 			t.Fatalf("%s: %v\n%s", c.name, err, got)
@@ -38,8 +38,8 @@ func TestResolveEmptyOutputsAsBookmarks(t *testing.T) {
 	}
 
 	// Control: resolve's own output is not a list of bookmarks.
-	w.write("resolved.json", string(w.run("resolve", "-rules", "rules.yaml", "-bookmarks", "analyze.json", "./empty")))
-	cmd := exec.Command(binary, "resolve", "-rules", "rules.yaml", "-bookmarks", "resolved.json", "./empty")
+	w.write("resolved.json", string(w.run("resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", "analyze.json", "./empty")))
+	cmd := exec.Command(binary, "resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", "resolved.json", "./empty")
 	cmd.Dir = w.dir
 	if err := cmd.Run(); err == nil {
 		t.Error("a rivus.resolve output is not a list of bookmarks and must be refused")

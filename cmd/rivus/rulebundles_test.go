@@ -11,6 +11,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/packs"
 )
 
@@ -27,17 +28,19 @@ entries:
     calls: [{function_at: arg0, with: [recv], params: 2}]
 `
 
-const userRows = `ruleset: user@1
-body_replaced_packages:
-  - {package: example.com/mine, reason: r}
-propagators:
-  - symbol: example.com/mine.Each
-    calls: [{fn: arg0, with: [recv], params: 2}]
+const userRows = `model: test/user
+language: go
+library: {module: example.com/mine}
+bodies: {default: replaced_by_rows, packages: [example.com/mine], reason: r}
+entries:
+  - function: example.com/mine.Each
+    calls: [{function_at: arg0, with: [recv], params: 2}]
 `
 
 // stagedRules adds the rule sets of one run in the stages a run has: the base before the code is read (with the sets that
-// flags make), the replacement pack during the read, the other packs after it.
-func stagedRules(t *testing.T, c *common) (*model.Rules, []model.SetFrom) {
+// flags make), the replacement pack during the read, the other packs after it. said (nil: nothing) changes each pack set
+// that a layering of the user's files makes, which is where the rules take them from when there is such a file.
+func stagedRules(t *testing.T, c *common, said func(*model.RuleSet)) (*model.Rules, []model.SetFrom) {
 	t.Helper()
 	dep := &model.RuleSet{Origin: flagDepDepth, From: model.FromDepDepth, DefaultOrigin: model.OriginHuman,
 		BodyReplaced: []model.BodyReplaced{{Package: "example.com/deep", Reason: "r"}}}
@@ -48,6 +51,20 @@ func stagedRules(t *testing.T, c *common) (*model.Rules, []model.SetFrom) {
 	rules, err := o.loadRulesBeforeRead(dep)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if relayer := o.bundles.relayer; said != nil {
+		if relayer == nil {
+			t.Fatal("no file of the user is layered")
+		}
+		o.bundles.relayer = func(refs []string) (*layeredRules, error) {
+			y, err := relayer(refs)
+			if err == nil {
+				for _, set := range y.packs {
+					said(set)
+				}
+			}
+			return y, err
+		}
 	}
 	// what the loader holds from before the read
 	skips := rules.SkipsPackage
@@ -87,24 +104,17 @@ func stagedRules(t *testing.T, c *common) (*model.Rules, []model.SetFrom) {
 func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 	shipPacks(t, telePack, teleRowsPack)
 	// no model file can say that an LLM wrote a row, so the test says it of the sink
-	all, err := loadShippedPacks()
-	if err != nil {
-		t.Fatal(err)
-	}
-	llm := 0
-	for _, p := range all {
-		for i := range p.RuleSet().Sinks {
-			if p.RuleSet().Sinks[i].Symbol == "example.com/tele.Exec" {
-				p.RuleSet().Sinks[i].Origin = model.OriginLLM
-				llm++
+	llm := func(set *model.RuleSet) (said int) {
+		for i := range set.Sinks {
+			if set.Sinks[i].Symbol == "example.com/tele.Exec" {
+				set.Sinks[i].Origin = model.OriginLLM
+				said++
 			}
 		}
-	}
-	if llm != 1 {
-		t.Fatalf("sinks of the row = %d, want 1", llm)
+		return said
 	}
 	dir := t.TempDir()
-	writeTree(t, dir, map[string]string{".rivus/rules/proj.yaml": "ruleset: proj@1\n", "user.yaml": userRows})
+	writeTree(t, dir, map[string]string{".rivus/rules/proj.yaml": "model: test/proj\nlanguage: go\nentries: []\n", "user.yaml": userRows})
 	user := filepath.Join(dir, "user.yaml")
 
 	for name, set := range map[string]func(c *common){
@@ -116,7 +126,7 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			c := common{dir: dir, rules: multiFlag{user}, bodyReplaced: multiFlag{"example.com/flagged"}}
 			set(&c)
-			got, sources := stagedRules(t, &c)
+			got, sources := stagedRules(t, &c, func(set *model.RuleSet) { llm(set) })
 			if want := []model.SetFrom{model.FromProject, model.FromUser, model.FromDepDepth, model.FromBodyReplaced, model.FromPack, model.FromPack}; !slices.Equal(sources, want) {
 				t.Errorf("sources of the bundles = %v, want %v", sources, want)
 			}
@@ -125,13 +135,28 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, path := range []string{filepath.Join(dir, ".rivus", "rules", "proj.yaml"), user} {
-				f, err := os.Open(path)
+			shipped, err := loadShippedPacks()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var models, files []modelfile.File
+			for _, p := range shipped {
+				models = append(models, p.Model())
+			}
+			paths := []string{filepath.Join(dir, ".rivus", "rules", "proj.yaml"), user}
+			for _, path := range paths {
+				data, err := os.ReadFile(path)
 				if err != nil {
 					t.Fatal(err)
 				}
-				rs, err := model.Parse(f, path)
-				f.Close()
+				files = append(files, modelfile.File{Name: path, Data: data})
+			}
+			layered, err := builtin.LayerPacks(models, files, modelfile.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range paths {
+				rs, err := layered.UserRuleSet(path)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -144,11 +169,18 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 			}
 			all = append(all, &model.RuleSet{Origin: flagDepDepth, From: model.FromDepDepth, DefaultOrigin: model.OriginHuman,
 				BodyReplaced: []model.BodyReplaced{{Package: "example.com/deep", Reason: "r"}}}, flagged)
-			shipped, err := loadShippedPacks()
-			if err != nil {
-				t.Fatal(err)
+			said := 0
+			for _, p := range shipped[:2] {
+				rs, err := layered.RuleSet(p.File())
+				if err != nil {
+					t.Fatal(err)
+				}
+				said += llm(rs)
+				all = append(all, rs)
 			}
-			all = append(all, shipped[0].RuleSet(), shipped[1].RuleSet())
+			if said != 1 {
+				t.Fatalf("sinks of the row = %d, want 1", said)
+			}
 			for _, rs := range all {
 				switch {
 				case rs.From != 0:
@@ -208,7 +240,7 @@ func TestRebuiltRulesWarnOnce(t *testing.T) {
 		b, _ := io.ReadAll(r)
 		read <- string(b)
 	}()
-	stagedRules(t, &common{dir: dir, rules: multiFlag{filepath.Join(dir, "user.yaml")}})
+	stagedRules(t, &common{dir: dir, rules: multiFlag{filepath.Join(dir, "user.yaml")}}, nil)
 	os.Stderr = old
 	w.Close()
 	out := <-read

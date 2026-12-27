@@ -10,46 +10,41 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// An `extend` does what the same rule of the old format does, whatever flag leaves out the row that it adds to: the
+// An `extend` does what the same rule of the old format did, whatever flag leaves out the row that it adds to: the
 // findings and their ids are the same. -no-builtin-sources-sinks leaves out the bundled sources and sinks alone.
 func TestUserExtendBesideFlags(t *testing.T) {
 	t.Parallel()
 	const (
 		gin = "(*github.com/gin-gonic/gin.Context)."
-		// what every case has: a source and a sink of the user's, in the old format
-		base = "ruleset: base\nsources:\n  - {symbol: example.com/tmp/lib.Token, kind: call_result, labels: [user_input]}\n" +
-			"sinks:\n  - {symbol: example.com/tmp/lib.Run, category: own}\n"
+		// what every case has: a source and a sink of the user's
+		base = "model: test/base\nlanguage: go\nlabels: {used_as: [{name: acme/sink.base, means: x}]}\nentries:\n" +
+			"- function: example.com/tmp/lib.Token\n  value_from: [{label: http.request, at: result}]\n" +
+			"- function: example.com/tmp/lib.Run\n  used_as: [{label: acme/sink.base, at: args}]\n"
+		baseRules = "rules:\n- rule: own\n  pairs: [{pair: input, value_from: [{label: \"*\"}], used_as: [{label: acme/sink.base}]}]\n"
 	)
 	extend := func(target, add string) string {
 		return userModelHead + "entries:\n- extend: " + target + "\n  add: " + add + "\n"
 	}
-	source := func(target string) (string, string) {
-		return extend(target, "{value_from: [{label: http.request, at: result}]}"),
-			"ruleset: o\nsources:\n  - {symbol: '" + target + "', kind: call_result, labels: [user_input]}\n"
+	source := func(target string) string {
+		return extend(target, "{value_from: [{label: http.request, at: result}]}")
 	}
-	// a use of the user's own, which a rule of the user's takes: it takes every value, as a sink of the old format does
-	// without `accepts`
-	sink := func(target, at, n string) (string, string) {
-		return userModelHead + "labels: {used_as: [{name: acme/sink.own, means: x}]}\nentries:\n- extend: " + target + "\n  add: {used_as: [{label: acme/sink.own, at: " + at + "}]}\n",
-			"ruleset: o\nsinks:\n  - {symbol: '" + target + "', category: added, args: [" + n + "]}\n"
+	// a use of the user's own, which a rule of the user's takes: it takes every value
+	sink := func(target, at string) string {
+		return userModelHead + "labels: {used_as: [{name: acme/sink.own, means: x}]}\nentries:\n- extend: " + target + "\n  add: {used_as: [{label: acme/sink.own, at: " + at + "}]}\n"
 	}
-	move := func(target, from string) (string, string) {
-		return extend(target, "{moves: [{from: "+from+", to: result}]}"),
-			"ruleset: o\npropagators:\n  - {symbol: '" + target + "', flows: [{from: " + from + ", to: result}]}\n"
+	move := func(target, from string) string {
+		return extend(target, "{moves: [{from: "+from+", to: result}]}")
 	}
-	// A check covers a move, so the addition says one; a sanitizer of the old format without flows means the arguments
-	// (and the receiver) to the result.
-	check := func(target string, from ...string) (string, string) {
+	// A check covers a move, so the addition says one.
+	check := func(target string, from ...string) string {
 		var moves []string
 		for _, f := range from {
 			moves = append(moves, "{from: "+f+", to: result}")
 		}
-		return extend(target, "{moves: ["+strings.Join(moves, ", ")+"], adds_check: [{label: checked.for_every_rule, at: result}]}"),
-			"ruleset: o\nsanitizers:\n  - {symbol: '" + target + "', drops: ['*']}\n"
+		return extend(target, "{moves: ["+strings.Join(moves, ", ")+"], adds_check: [{label: checked.for_every_rule, at: result}]}")
 	}
-	pair := func(target, at, n string) (string, string) {
-		return "rules:\n- extend: sql_injection\n  add: {pairs: [{pair: own, value_from: [{label: \"*\"}], used_as: [{function: '" + target + "', at: " + at + "}]}]}\n",
-			"ruleset: o\nsinks:\n  - {symbol: '" + target + "', category: sql_injection, args: [" + n + "]}\n"
+	pair := func(target, at string) string {
+		return "rules:\n- extend: sql_injection\n  add: {pairs: [{pair: own, value_from: [{label: \"*\"}], used_as: [{function: '" + target + "', at: " + at + "}]}]}\n"
 	}
 	w := userPackWorkspace(t)
 	w.write("lib/lib.go", "package lib\n\nfunc Run(s string) {}\nfunc Token() string { return \"\" }\n")
@@ -83,11 +78,12 @@ func Def(c *gin.Context)           { lib.Run(c.DefaultQuery("a", lib.Token())) }
 func main() {}
 `)
 	w.write("base.yaml", base)
+	w.write("base.rules.yaml", baseRules)
 	w.write("added.yaml", "rules:\n- rule: added\n  pairs: [{pair: input, value_from: [{label: \"*\"}], used_as: [{label: acme/sink.own}]}]\n")
 	run := func(t *testing.T, rules string, flags []string) []string {
 		t.Helper()
 		args := append([]string{"analyze"}, flags...)
-		args = append(args, "-rules", "base.yaml")
+		args = append(args, "-rules", "base.yaml", "-rules", "base.rules.yaml")
 		if rules != "" {
 			w.write(strings.ReplaceAll(t.Name(), "/", "_")+".yaml", rules)
 			args = append(args, "-rules", strings.ReplaceAll(t.Name(), "/", "_")+".yaml")
@@ -109,41 +105,31 @@ func main() {}
 	standard := [][]string{nil, {"-no-builtin-rules"}, {"-no-builtin-sources-sinks"}}
 	pack := [][]string{nil, {"-rules-exclude", "builtin:gin"}, {"-no-builtin-rules"}, {"-no-builtin-sources-sinks"}}
 	type shape struct {
-		name     string
-		new, old string
-		flags    [][]string
-		in       string // the function of the program that the case is about
-		found    bool   // whether there is a finding in it
+		name  string
+		rows  string
+		flags [][]string
+		in    string // the function of the program that the case is about
+		found bool   // whether there is a finding in it
 	}
 	var shapes []shape
-	add := func(name string, flags [][]string, in string, found bool, n, o string) {
-		shapes = append(shapes, shape{name, n, o, flags, in, found})
+	add := func(name string, flags [][]string, in string, found bool, rows string) {
+		shapes = append(shapes, shape{name, rows, flags, in, found})
 	}
-	n, o := source("os.Getenv")
-	add("source", standard, "Getenv", true, n, o)
-	n, o = sink("os/exec.Command", "arg1", "1")
-	add("sink", standard, "Arg1 added", true, n, o)
-	n, o = move("strings.TrimSuffix", "arg1")
-	add("moves", standard, "Suffix", true, n, o)
-	n, o = check("path/filepath.Base", "args")
-	add("check with moves", [][]string{{"-no-builtin-rules"}}, "Base", false, n, o)
-	n, o = pair("strings.TrimSuffix", "arg1", "1")
-	add("pair of a rule", standard, "Suffix sql_injection", true, n, o)
-	n, o = source(gin + "Param")
-	add("source on a pack", pack, "Param", true, n, o)
-	n, o = sink(gin+"DefaultQuery", "arg1", "1")
-	add("sink on a pack", pack, "Fallback added", true, n, o)
-	n, o = move(gin+"DefaultQuery", "arg0")
-	add("moves on a pack", pack, "Key", true, n, o)
-	n, o = check(gin+"Param", "args", "recv")
-	add("check with moves on a pack", [][]string{{"-rules-exclude", "builtin:gin"}, {"-no-builtin-rules"}}, "Checked", false, n, o)
-	n, o = pair(gin+"DefaultQuery", "arg0", "0")
-	add("pair of a rule on a pack", pack, "Key sql_injection", true, n, o)
+	add("source", standard, "Getenv", true, source("os.Getenv"))
+	add("sink", standard, "Arg1 added", true, sink("os/exec.Command", "arg1"))
+	add("moves", standard, "Suffix", true, move("strings.TrimSuffix", "arg1"))
+	add("check with moves", [][]string{{"-no-builtin-rules"}}, "Base", false, check("path/filepath.Base", "args"))
+	add("pair of a rule", standard, "Suffix sql_injection", true, pair("strings.TrimSuffix", "arg1"))
+	add("source on a pack", pack, "Param", true, source(gin+"Param"))
+	add("sink on a pack", pack, "Fallback added", true, sink(gin+"DefaultQuery", "arg1"))
+	add("moves on a pack", pack, "Key", true, move(gin+"DefaultQuery", "arg0"))
+	add("check with moves on a pack", [][]string{{"-rules-exclude", "builtin:gin"}, {"-no-builtin-rules"}}, "Checked", false, check(gin+"Param", "args", "recv"))
+	add("pair of a rule on a pack", pack, "Key sql_injection", true, pair(gin+"DefaultQuery", "arg0"))
 
 	for _, c := range shapes {
 		for _, flags := range c.flags {
 			t.Run(strings.ReplaceAll(c.name+" "+strings.Join(flags, " "), "/", "_"), func(t *testing.T) {
-				got, want := run(t, c.new, flags), run(t, c.old, flags)
+				got, want := run(t, c.rows, flags), oldResult(t)
 				if !slices.Equal(got, want) {
 					t.Errorf("new format:\n%q\nold:\n%q", got, want)
 				}
@@ -172,10 +158,9 @@ func main() {}
 		{gin + "DefaultQuery", "result", []string{"-no-builtin-rules"}, []string{"Def"}, false},
 	} {
 		t.Run(strings.ReplaceAll("check alone "+c.target+" "+c.at+" "+strings.Join(c.flags, " "), "/", "_"), func(t *testing.T) {
-			_, old := check(c.target)
-			// the sanitizer of the old format takes the value out of every result
+			// the sanitizer of the old format took the value out of every result
 			alone := extend(c.target, "{adds_check: [{label: checked.for_every_rule, at: "+c.at+"}]}")
-			got, want := run(t, alone, c.flags), run(t, old, c.flags)
+			got, want := run(t, alone, c.flags), oldResult(t)
 			var more []string
 			for _, f := range got {
 				if !slices.Contains(want, f) {
@@ -193,7 +178,7 @@ func main() {}
 			}
 			w.write("alone.yaml", alone)
 			var rep report.Report
-			args := append(append([]string{"analyze"}, c.flags...), "-rules", "base.yaml", "-rules", "alone.yaml", "./main")
+			args := append(append([]string{"analyze"}, c.flags...), "-rules", "base.yaml", "-rules", "base.rules.yaml", "-rules", "alone.yaml", "./main")
 			if err := json.Unmarshal(w.run(args...), &rep); err != nil {
 				t.Fatal(err)
 			}
@@ -218,7 +203,7 @@ func main() {}
 		t.Run(strings.ReplaceAll("two files "+c.target+" "+c.a, "/", "_"), func(t *testing.T) {
 			w.write("first.yaml", extend(c.target, c.a))
 			w.write("second.yaml", extend(c.target, c.b))
-			w.run("analyze", "-no-builtin-rules", "-rules", "base.yaml", "-rules", "first.yaml", "-rules", "second.yaml", "./main")
+			w.run("analyze", "-no-builtin-rules", "-rules", "base.yaml", "-rules", "base.rules.yaml", "-rules", "first.yaml", "-rules", "second.yaml", "./main")
 		})
 	}
 
@@ -256,4 +241,85 @@ func main() {}
 			t.Errorf("labels of %s: %q, want the user's alone", metadata, labels)
 		}
 	})
+}
+
+// oldFindings are the findings, "function category id", that the rows of these cases written in the old rule-file format gave.
+var oldFindings = map[string]string{
+	"Arg0/command_injection": "Arg0 command_injection f1:7559205f1d9a02add91b",
+	"Arg1/added":             "Arg1 added f1:b5d6d9ebe78f48cb6adb",
+	"Arg1/command_injection": "Arg1 command_injection f1:3855820c5651a187c2f9",
+	"Base":                   "Base own f1:6f907f4239b442cb2297",
+	"Checked":                "Checked own f1:2fd24dca19dd63110f07",
+	"Checked#2":              "Checked own f1:df7b3138529315be84f5",
+	"Def":                    "Def own f1:0692fd4350ca66ef12a8",
+	"Def#2":                  "Def own f1:249960a871363169e2d5",
+	"Def/added":              "Def added f1:0da63eb505a604b9fed6",
+	"Fallback/added":         "Fallback added f1:404e0abee76cfc46e28d",
+	"First":                  "First own f1:1db58de3a3391f6cd522",
+	"Getenv":                 "Getenv own f1:c976fe22a23eb9ff1181",
+	"Key":                    "Key own f1:4bc3d28c5430f11158fb",
+	"Key#2":                  "Key own f1:e44b1cd5ba47bf5e018e",
+	"Key/sql_injection":      "Key sql_injection f1:7d499182b062ac14dc41",
+	"Param":                  "Param own f1:1c0ce879371984073850",
+	"Param#2":                "Param own f1:6285ef092059004a728a",
+	"Second":                 "Second own f1:b3f5cd82b047bacf6abf",
+	"Suffix":                 "Suffix own f1:81c9f8728d1f835d6d79",
+	"Suffix/sql_injection":   "Suffix sql_injection f1:50db5b749a1dbcc056c5",
+	"Written/path_traversal": "Written path_traversal f1:f82d4fd2829d4c31241e",
+}
+
+// oldResults name, for each case, which of oldFindings the old format gave.
+var oldResults = map[string]string{
+	"source_":                                                   "Arg0/command_injection Arg1/command_injection Base Checked Def Def#2 First Getenv Key Param#2 Second Written/path_traversal",
+	"source_-no-builtin-rules":                                  "Base Def First Getenv Second Suffix",
+	"source_-no-builtin-sources-sinks":                          "Base Def First Getenv Second",
+	"sink_":                                                     "Arg0/command_injection Arg1/added Arg1/command_injection Base Checked Def Def#2 First Key Param#2 Second Written/path_traversal",
+	"sink_-no-builtin-rules":                                    "Arg1/added Base Def First Second Suffix",
+	"sink_-no-builtin-sources-sinks":                            "Arg1/added Base Def First Second",
+	"moves_":                                                    "Arg0/command_injection Arg1/command_injection Base Checked Def Def#2 First Key Param#2 Second Suffix Written/path_traversal",
+	"moves_-no-builtin-rules":                                   "Base Def First Second Suffix",
+	"moves_-no-builtin-sources-sinks":                           "Base Def First Second Suffix",
+	"check_with_moves_-no-builtin-rules":                        "Def First Second Suffix",
+	"pair_of_a_rule_":                                           "Arg0/command_injection Arg1/command_injection Base Checked Def Def#2 First Key Param#2 Second Suffix/sql_injection Written/path_traversal",
+	"pair_of_a_rule_-no-builtin-rules":                          "Base Def First Second Suffix Suffix/sql_injection",
+	"pair_of_a_rule_-no-builtin-sources-sinks":                  "Base Def First Second Suffix/sql_injection",
+	"source_on_a_pack_":                                         "Arg0/command_injection Arg1/command_injection Base Checked Checked#2 Def Def#2 First Key Param Param#2 Second Written/path_traversal",
+	"source_on_a_pack_-rules-exclude_builtin:gin":               "Arg0/command_injection Arg1/command_injection Base Checked#2 Def First Param Second",
+	"source_on_a_pack_-no-builtin-rules":                        "Base Checked#2 Def First Param Second Suffix",
+	"source_on_a_pack_-no-builtin-sources-sinks":                "Base Checked#2 Def First Param Second",
+	"sink_on_a_pack_":                                           "Arg0/command_injection Arg1/command_injection Base Checked Def/added Def Def#2 Fallback/added First Key Param#2 Second Written/path_traversal",
+	"sink_on_a_pack_-rules-exclude_builtin:gin":                 "Arg0/command_injection Arg1/command_injection Base Def/added Def Fallback/added First Second",
+	"sink_on_a_pack_-no-builtin-rules":                          "Base Def/added Def Fallback/added First Second Suffix",
+	"sink_on_a_pack_-no-builtin-sources-sinks":                  "Base Def/added Def Fallback/added First Second",
+	"moves_on_a_pack_":                                          "Arg0/command_injection Arg1/command_injection Base Checked Def Def#2 First Key Key#2 Param#2 Second Written/path_traversal",
+	"moves_on_a_pack_-rules-exclude_builtin:gin":                "Arg0/command_injection Arg1/command_injection Base Def First Key#2 Second",
+	"moves_on_a_pack_-no-builtin-rules":                         "Base Def First Key#2 Second Suffix",
+	"moves_on_a_pack_-no-builtin-sources-sinks":                 "Base Def First Key#2 Second",
+	"check_with_moves_on_a_pack_-rules-exclude_builtin:gin":     "Arg0/command_injection Arg1/command_injection Base Def First Second",
+	"check_with_moves_on_a_pack_-no-builtin-rules":              "Base Def First Second Suffix",
+	"pair_of_a_rule_on_a_pack_":                                 "Arg0/command_injection Arg1/command_injection Base Checked Def Def#2 First Key Key/sql_injection Param#2 Second Written/path_traversal",
+	"pair_of_a_rule_on_a_pack_-rules-exclude_builtin:gin":       "Arg0/command_injection Arg1/command_injection Base Def First Key/sql_injection Second",
+	"pair_of_a_rule_on_a_pack_-no-builtin-rules":                "Base Def First Key/sql_injection Second Suffix",
+	"pair_of_a_rule_on_a_pack_-no-builtin-sources-sinks":        "Base Def First Key/sql_injection Second",
+	"check_alone_path_filepath.Base_result_-no-builtin-rules":   "Def First Second Suffix",
+	"check_alone_path_filepath.Split_result0_-no-builtin-rules": "Base Def Suffix",
+	"check_alone_path_filepath.Split_result1_-no-builtin-rules": "Base Def Suffix",
+	"check_alone_(*github.com_gin-gonic_gin.Context).DefaultQuery_result_-rules-exclude_builtin:gin": "Arg0/command_injection Arg1/command_injection Base First Second",
+	"check_alone_(*github.com_gin-gonic_gin.Context).DefaultQuery_result_-no-builtin-rules":          "Base First Second Suffix",
+}
+
+// oldResult is what the old format gave for the case of the running subtest, sorted as a run's findings are.
+func oldResult(t *testing.T) []string {
+	t.Helper()
+	_, name, _ := strings.Cut(t.Name(), "/")
+	keys, ok := oldResults[name]
+	if !ok {
+		t.Fatalf("no result of the old format for %q", name)
+	}
+	var out []string
+	for _, k := range strings.Fields(keys) {
+		out = append(out, oldFindings[k])
+	}
+	slices.Sort(out)
+	return out
 }

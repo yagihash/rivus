@@ -138,12 +138,12 @@ func TestModelsCoverageSaysIncomplete(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 
-	out, code := w.runCode("models", "coverage", "-rules", "rules.yaml", "./main")
+	out, code := w.runCode("models", "coverage", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./main")
 	if code != 0 {
 		t.Errorf("now, complete: exit code %d", code)
 	}
 	wantState(t, w.top(out), false, []string{})
-	out, code = w.runCode("models", "coverage", "-rules", "rules.yaml", "-timeout", "1ns", "./main")
+	out, code = w.runCode("models", "coverage", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-timeout", "1ns", "./main")
 	if code != exitIncomplete {
 		t.Errorf("now, timeout: exit code %d, want %d", code, exitIncomplete)
 	}

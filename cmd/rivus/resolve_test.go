@@ -26,17 +26,6 @@ func Sink(s string)  {}
 func Sanitize(s string) string { return s }
 `
 
-const wsRules = `
-sources:
-  - symbol: example.com/tmp/lib.Source
-    labels: [user_input]
-sinks:
-  - symbol: example.com/tmp/lib.Sink
-sanitizers:
-  - symbol: example.com/tmp/lib.Sanitize
-    drops: [user_input]
-`
-
 const wsBase = `package main
 
 import "example.com/tmp/lib"
@@ -63,7 +52,8 @@ func newWorkspace(t *testing.T) *workspace {
 	w := &workspace{t: t, dir: t.TempDir()}
 	w.write("go.mod", "module example.com/tmp\n\ngo 1.27\n")
 	w.write("lib/lib.go", wsLib)
-	w.write("rules.yaml", wsRules)
+	w.write("rules.yaml", wsModel)
+	w.write("rules.rules.yaml", wsModelRules)
 	w.write("main/main.go", wsBase)
 	return w
 }
@@ -109,7 +99,7 @@ func (w *workspace) runAllowing(incomplete bool, args ...string) []byte {
 // would have kept them, and writes them to a file.
 func (w *workspace) bookmarks() (path string, rep report.Report) {
 	w.t.Helper()
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "-sites", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-sites", "./main"), &rep); err != nil {
 		w.t.Fatal(err)
 	}
 	var list []any
@@ -132,7 +122,7 @@ func (w *workspace) bookmarks() (path string, rep report.Report) {
 
 func (w *workspace) resolve(bookmarks string, patterns ...string) map[string]*report.Resolution {
 	w.t.Helper()
-	args := append([]string{"resolve", "-rules", "rules.yaml", "-bookmarks", bookmarks}, patterns...)
+	args := append([]string{"resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", bookmarks}, patterns...)
 	var res report.ResolveResult
 	if err := json.Unmarshal(w.runAllowing(true, args...), &res); err != nil {
 		w.t.Fatal(err)
@@ -313,7 +303,7 @@ func TestResolveFromAnIndex(t *testing.T) {
 	bm, rep := w.bookmarks()
 	finding, _, _ := w.ids(rep)
 
-	w.run("index", "-flow", "-rules", "rules.yaml", "-db", w.out("idx.db"), "./main")
+	w.run("index", "-flow", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", w.out("idx.db"), "./main")
 	var res report.ResolveResult
 	if err := json.Unmarshal(w.run("resolve", "-bookmarks", bm, "-db", w.out("idx.db")), &res); err != nil {
 		t.Fatal(err)
@@ -329,14 +319,27 @@ func TestResolveRejectsBookmarksWithoutFingerprints(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	w.write("bm.json", `[{"id": "s1:abc"}]`)
-	cmd := exec.Command(binary, "resolve", "-rules", "rules.yaml", "-bookmarks", "bm.json", "./main")
+	cmd := exec.Command(binary, "resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", "bm.json", "./main")
 	cmd.Dir = w.dir
 	if err := cmd.Run(); err == nil {
 		t.Fatal("a bookmark that is only an ID cannot be resolved and must be refused")
 	}
 }
 
-const wsLLMRules = wsRules + `
+// wsOldRules is wsModel and wsModelRules in the old format, for the rows that only that format can write: the ones that
+// an LLM decided.
+const wsOldRules = `
+sources:
+  - symbol: example.com/tmp/lib.Source
+    labels: [user_input]
+sinks:
+  - symbol: example.com/tmp/lib.Sink
+sanitizers:
+  - symbol: example.com/tmp/lib.Sanitize
+    drops: [user_input]
+`
+
+const wsLLMRules = wsOldRules + `
   - symbol: example.com/tmp/lib.Clean
     drops: [user_input]
     origin: llm
@@ -396,7 +399,7 @@ func runCut(t *testing.T, libExtra, rules, main string) (rep, det report.Report)
 	w := newWorkspace(t)
 	w.write("lib/lib.go", wsLib+libExtra)
 	// Cut is a function of the project: only a row that stands for its body cuts what the body carries.
-	w.write("rules.yaml", "replaces_bodies: true\n"+wsRules+rules)
+	w.write("rules.yaml", "replaces_bodies: true\n"+wsOldRules+rules)
 	w.write("main/main.go", main)
 	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
 		t.Fatal(err)
@@ -513,7 +516,7 @@ func TestFindingNamesTheModelsOnItsPath(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	w.write("lib/lib.go", wsLib+"\nfunc Wrap(s string) string { return s }\n")
-	w.write("rules.yaml", wsRules+`
+	w.write("rules.yaml", wsOldRules+`
 propagators:
   - symbol: example.com/tmp/lib.Wrap
     flows: [{from: arg0, to: result}]
@@ -656,7 +659,7 @@ func TestResolveRecordsTheRevision(t *testing.T) {
 	w.git("commit", "-q", "-m", "base")
 
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "-sites", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-sites", "./main"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	if rep.Target == nil || rep.Target.Revision == "" {
@@ -670,7 +673,7 @@ func TestResolveRecordsTheRevision(t *testing.T) {
 	}
 	resolve := func() (report.ResolveResult, *report.Resolution) {
 		var res report.ResolveResult
-		if err := json.Unmarshal(w.run("resolve", "-rules", "rules.yaml", "-bookmarks", bm, "./main"), &res); err != nil {
+		if err := json.Unmarshal(w.run("resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", bm, "./main"), &res); err != nil {
 			t.Fatal(err)
 		}
 		return res, res.Results[0]
@@ -697,7 +700,7 @@ func TestResolveRecordsTheRevision(t *testing.T) {
 	data, _ = json.Marshal(rep.Findings)
 	os.WriteFile(bare, data, 0o644)
 	var plain report.ResolveResult
-	if err := json.Unmarshal(w.run("resolve", "-rules", "rules.yaml", "-bookmarks", bare, "./main"), &plain); err != nil {
+	if err := json.Unmarshal(w.run("resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", bare, "./main"), &plain); err != nil {
 		t.Fatal(err)
 	}
 	if plain.Results[0].RevisionChange != "unknown" || plain.Results[0].FromRevision != nil {
@@ -720,7 +723,8 @@ func TestProjectRulesArePluggedIn(t *testing.T) {
 	if n := count("./main"); n != 0 {
 		t.Fatalf("no rules at all, and %d findings", n)
 	}
-	w.write(".rivus/rules/project.yaml", wsRules)
+	w.write(".rivus/rules/model.yaml", wsModel)
+	w.write(".rivus/rules/rules.yaml", wsModelRules)
 	if n := count("./main"); n != 1 {
 		t.Errorf("the project's rules were not read: %d findings", n)
 	}
