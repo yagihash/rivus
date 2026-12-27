@@ -25,6 +25,7 @@ func (p fakeGoProgram) PackagePaths() []string {
 }
 
 func (p fakeGoProgram) TypesPackages() []*types.Package { return p.pkgs }
+func (p fakeGoProgram) CallsFunction(string) bool       { return false }
 
 // fitProgram is a program that has major 2 of x.org/m: a generic Box that implements Doer, used with int.
 func fitProgram(t *testing.T) (*ir.Program, fakeGoProgram) {

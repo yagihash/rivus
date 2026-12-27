@@ -101,7 +101,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	}
 	// after the conversion, which names the instances and the aliases
 	for _, r := range []*model.Rules{analysis, rows} {
-		if _, err := r.Fit(converted, prog, model.DefaultMaxImplementations); err != nil {
+		if _, err := r.Fit(converted, goir.Converted{Program: prog, Code: ir.MemSource(converted)}, model.DefaultMaxImplementations); err != nil {
 			return nil, err
 		}
 	}

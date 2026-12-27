@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/yagihash/rivus/internal/frontend/goir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/packs"
 )
@@ -49,7 +50,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	// a nil *gossa.Program in the interface would not be nil
 	var prog model.GoProgram
 	if l.gossa != nil {
-		prog = l.gossa
+		prog = goir.Converted{Program: l.gossa, Code: l.source()}
 	}
 	expansions, err := rules.Fit(l.source().Header(), prog, o.maxImpl)
 	for _, e := range expansions {
@@ -72,7 +73,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		}
 	}
 	if l.gossa != nil {
-		l.typeFacts = typeFactsOf(l.gossa, rules.Sets, userRuleSet)
+		l.typeFacts = typeFactsOf(prog, rules.Sets, userRuleSet)
 		l.gossa.ReleaseSSA()
 	}
 	noteRemovals(os.Stderr, rules)
