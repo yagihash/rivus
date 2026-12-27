@@ -52,8 +52,6 @@ entries:
   - function: example.com/tmp/lib.CleanCmd
     moves: [{from: args, to: result}]
     adds_check: [{label: test/check.cleaned_cmd, at: result, only_on_values_from: ` + userInputLabels + `}]
-  - function: (example.com/tmp/lib.Text).Clean
-    moves: [{from: recv, to: result}]
 `
 
 const scopeRules = `rules:
@@ -63,6 +61,13 @@ const scopeRules = `rules:
   - extend: command_injection
     add:
       not_reported_when_checked: [test/check.cleaned_cmd]
+`
+
+// scopeMethod is a method sanitizer without flows, which takes its receiver by default. A model file always writes the moves,
+// so this row is a rule file of its own.
+const scopeMethod = `sanitizers:
+  - symbol: (example.com/tmp/lib.Text).Clean
+    drops: [other]
 `
 
 const scopeMain = `package main
@@ -85,9 +90,10 @@ func TestSanitizerHidesTheValueFromItsOwnCategoryOnly(t *testing.T) {
 	w.write("lib/lib.go", scopeLib)
 	w.write("model.yaml", scopeModel)
 	w.write("rules.yaml", scopeRules)
+	w.write("method.yaml", scopeMethod)
 	w.write("main/main.go", scopeMain)
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "model.yaml", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run("analyze", "-rules", "model.yaml", "-rules", "rules.yaml", "-rules", "method.yaml", "./main"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]string{}
