@@ -1,9 +1,6 @@
 package model
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 type oneImpl struct{}
 
@@ -11,20 +8,12 @@ func (oneImpl) Implementations(string) ([]string, error) { return []string{"a::S
 
 // The rows of a set with self_first say so where they are indexed, also the rows that Expand makes for implementations.
 func TestRowsKeepSelfFirstOfTheirSet(t *testing.T) {
-	rows := `
-sources: [{symbol: a::T::m, out: [0], labels: [user_input], match: implementations}]
-sinks: [{symbol: a::T::m, category: c, match: implementations}]
-sanitizers: [{symbol: a::T::m, drops: [x], match: implementations, allow_sanitizer_expansion: true}]
-`
 	for _, self := range []bool{true, false} {
-		head := "ruleset: a/b\n"
-		if self {
-			head += "self_first: true\n"
-		}
-		rs, err := Parse(strings.NewReader(head+rows), "b")
-		if err != nil {
-			t.Fatal(err)
-		}
+		rs := built(t, "b", RuleSet{Name: "a/b", SelfFirst: self,
+			Sources:    []Source{{Symbol: "a::T::m", Out: []int{0}, Labels: []string{"user_input"}, Match: MatchImplementations}},
+			Sinks:      []Sink{{Symbol: "a::T::m", Category: "c", Match: MatchImplementations}},
+			Sanitizers: []Sanitizer{{Symbol: "a::T::m", Drops: []string{"x"}, Match: MatchImplementations, AllowSanitizerExpansion: true}},
+		})
 		r := Merge(rs)
 		r.Expand(oneImpl{}, 0)
 		for _, sym := range []string{"a::T::m", "a::S::m"} {

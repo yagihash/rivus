@@ -13,25 +13,14 @@ func parseCalls(t *testing.T, text string) (*RuleSet, error) {
 // A row of calls is read, and a row that returns something has what stands for it when the function that is
 // called cannot be told.
 func TestCallsRowsAreReadAndDerive(t *testing.T) {
-	rs, err := parseCalls(t, `
-propagators:
-  - symbol: a.Map
-    calls:
-      - {fn: arg0, with: [recv], ret: result0, throw: result1, writes: {0: arg1}}
-  - symbol: a.Once
-    calls: [{fn: arg0}]
-  - symbol: a.Go
-    pure: true
-    calls: [{fn: arg0, mode: go}]
-  - symbol: a.GoRet
-    calls: [{fn: arg0, ret: result, mode: go}]
-  - symbol: a.Err
-    flows: [{from: recv, to: result0}]
-    calls: [{fn: arg0, with: [recv], ret: result0}]
-`)
-	if err != nil {
-		t.Fatal(err)
-	}
+	calls := func(rows ...CallRow) []CallRow { return rows }
+	rs := built(t, "test.yaml", RuleSet{Propagators: []Propagator{
+		{Symbol: "a.Map", Calls: calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "result0", Throw: "result1", Writes: map[int]string{0: "arg1"}})},
+		{Symbol: "a.Once", Calls: calls(CallRow{Fn: "arg0"})},
+		{Symbol: "a.Go", Pure: true, Calls: calls(CallRow{Fn: "arg0", Mode: "go"})},
+		{Symbol: "a.GoRet", Calls: calls(CallRow{Fn: "arg0", Ret: "result", Mode: "go"})},
+		{Symbol: "a.Err", Flows: []Flow{{From: "recv", To: "result0"}}, Calls: calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "result0"})},
+	}})
 	m := rs.Propagators[0]
 	d := m.DerivedFlows(0)
 	if len(d) != 1 || d[0].From != "recv" || d[0].To != "result0" || d[0].Assumed == "" {
@@ -112,9 +101,6 @@ func TestCallsRowOnAnOperand(t *testing.T) {
 	if c.On != "arg0" || c.Method != "visit"+SelfPlaceholder || c.SelfStripSuffix != "Impl" {
 		t.Errorf("row: %+v", c)
 	}
-	if !Merge(rs).Calls["a.B"] {
-		t.Errorf("the symbol of a row with on is in the index of calls")
-	}
 }
 
 func TestCallsRowWithAMethod(t *testing.T) {
@@ -126,10 +112,22 @@ func TestCallsRowWithAMethod(t *testing.T) {
 	if c.Method != "write" || c.Fn != "" || len(c.With) != 1 || c.With[0] != "arg1" {
 		t.Errorf("row: %+v", c)
 	}
-	if got := rs.Propagators[0].DerivedFlows(0); len(got) != 0 {
+}
+
+// A row with on, and one with a method, are in the index of calls; a method row has no derived flows.
+func TestCallsRowsOnAnOperandAndWithAMethodAreIndexed(t *testing.T) {
+	rs := built(t, "test.yaml", RuleSet{Propagators: []Propagator{
+		{Symbol: "a.B", Calls: []CallRow{{On: "arg0", Method: "visit" + SelfPlaceholder, SelfStripSuffix: "Impl", With: WithList{"recv"}}}},
+		{Symbol: "std::io::Write::write_all", Flows: []Flow{{From: "arg1", To: "arg0"}}, Calls: []CallRow{{Method: "write", With: WithList{"arg1"}}}},
+	}})
+	r := Merge(rs)
+	if !r.Calls["a.B"] {
+		t.Errorf("the symbol of a row with on is in the index of calls")
+	}
+	if got := rs.Propagators[1].DerivedFlows(0); len(got) != 0 {
 		t.Errorf("a row with a method has no derived flows: %+v", got)
 	}
-	if !Merge(rs).Calls["std::io::Write::write_all"] {
+	if !r.Calls["std::io::Write::write_all"] {
 		t.Errorf("the symbol of a row with a method is in the index of calls")
 	}
 }

@@ -8,10 +8,7 @@ import (
 // A runs row names a library function that runs its receiver; the row is not a propagator, so the function has no model
 // in the sense of HasModel.
 func TestRunsReceiverRows(t *testing.T) {
-	rs, err := parseSet(t, "ruleset: t@1\nruns:\n  - symbol: dart:core#Iterable.toList\n    runs: receiver\n")
-	if err != nil {
-		t.Fatal(err)
-	}
+	rs := built(t, "test.yaml", RuleSet{Name: "t@1", Runs: []RunsRow{{Symbol: "dart:core#Iterable.toList", Runs: RunsReceiver}}})
 	r := Merge(rs)
 	if !r.RunsReceiver("dart:core#Iterable.toList") || r.RunsReceiver("dart:core#Iterable.map") {
 		t.Errorf("RunsRecv = %v", r.RunsRecv)
@@ -96,6 +93,23 @@ func TestRunsUnknownKindBeforeTrait(t *testing.T) {
 	}
 }
 
+// The rows of the Rust kinds are given in the order of the set; no rules have none.
+func TestRunsRustRowsAreIndexed(t *testing.T) {
+	rs := built(t, "test.yaml", RuleSet{Name: "t@1", Runs: []RunsRow{
+		{Symbol: "std::mem::drop", Runs: RunsTypeImpl, Trait: "std::ops::Drop", Method: "drop"},
+		{Symbol: "std::ops::FromResidual", Runs: RunsConvertsError, Methods: []string{"from_residual"}, Trait: "std::convert::From", Method: "from"},
+		{Symbol: "std::iter::Iterator", Runs: RunsHeldClosures, Methods: []string{"count"}},
+		{Symbol: "std::iter::Iterator", Runs: RunsGivenClosures, Methods: []string{"fold"}},
+	}})
+	if rows := Merge(rs).RunsRustRows(); len(rows) != 4 || rows[0].Symbol != "std::mem::drop" || rows[3].Runs != RunsGivenClosures {
+		t.Errorf("rows = %+v", rows)
+	}
+	var none *Rules
+	if len(none.RunsRustRows()) != 0 {
+		t.Error("no rules have rows")
+	}
+}
+
 // The Rust kinds name the impl they ask for and the methods that run them; the built-in model has the rows that graphdb reads.
 func TestRunsRustRows(t *testing.T) {
 	ok := "ruleset: t@1\nruns:\n" +
@@ -103,16 +117,8 @@ func TestRunsRustRows(t *testing.T) {
 		"  - {symbol: std::ops::FromResidual, runs: converts_error, methods: [from_residual], trait: std::convert::From, method: from}\n" +
 		"  - {symbol: std::iter::Iterator, runs: held_closures, methods: [count]}\n" +
 		"  - {symbol: std::iter::Iterator, runs: given_closures, methods: [fold]}\n"
-	rs, err := parseSet(t, ok)
-	if err != nil {
+	if _, err := parseSet(t, ok); err != nil {
 		t.Fatal(err)
-	}
-	if rows := Merge(rs).RunsRustRows(); len(rows) != 4 || rows[0].Symbol != "std::mem::drop" || rows[3].Runs != RunsGivenClosures {
-		t.Errorf("rows = %+v", rows)
-	}
-	var none *Rules
-	if len(none.RunsRustRows()) != 0 {
-		t.Error("no rules have rows")
 	}
 	for _, c := range []struct{ name, row, want string }{
 		{"type_impl without trait", "{symbol: a::f, runs: type_impl, method: m}", "needs trait and method"},

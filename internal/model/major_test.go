@@ -116,31 +116,17 @@ func TestMajorWildcardWithImplementations(t *testing.T) {
 }
 
 func TestExpandMajors(t *testing.T) {
-	rs, err := Parse(strings.NewReader(`ruleset: t@1
-sinks:
-  - symbol: x.org/m/v*/pkg.F
-    args: [0]
-    category: command_injection
-  - symbol: x.org/m/pkg.F
-    args: [0]
-    category: command_injection
-sources:
-  - kind: call_result
-    symbol: (*x.org/m/v*/pkg.T).Get
-    labels: [user_input]
-  - kind: field
-    field: x.org/m/v*/pkg.T.Body
-    labels: [user_input]
-  - kind: param_type
-    type: "*x.org/m/v*/pkg.Ctx"
-    labels: [user_input]
-propagators:
-  - symbol: x.org/m/v*/pkg.P
-    flows: [{from: arg0, to: result}]
-`), "t.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	injection := func(symbol string) Sink { return Sink{Symbol: symbol, Args: []int{0}, Category: "command_injection"} }
+	input := []string{"user_input"}
+	rs := built(t, "t.yaml", RuleSet{Name: "t@1",
+		Sinks: []Sink{injection("x.org/m/v*/pkg.F"), injection("x.org/m/pkg.F")},
+		Sources: []Source{
+			{Kind: KindCallResult, Symbol: "(*x.org/m/v*/pkg.T).Get", Labels: input},
+			{Kind: KindField, Field: "x.org/m/v*/pkg.T.Body", Labels: input},
+			{Kind: KindParamType, Type: "*x.org/m/v*/pkg.Ctx", Labels: input},
+		},
+		Propagators: []Propagator{{Symbol: "x.org/m/v*/pkg.P", Flows: []Flow{{From: "arg0", To: "result"}}}},
+	})
 	r := Merge(rs)
 	r.ExpandMajors([]string{"x.org/m/v2/pkg", "x.org/m/v3/pkg/sub", "x.org/m/vendor/pkg", "x.org/m/v1/pkg", "x.org/mm/v4/pkg", "strings"})
 	keys := func(m map[string][]Sink) string {
@@ -184,18 +170,10 @@ propagators:
 }
 
 func TestUnverifiedVersions(t *testing.T) {
-	rs, err := Parse(strings.NewReader(`ruleset: t@1
-verified_versions:
-  - package: x.org/m/v*
-    versions: ">=93.0.0 <94.0.0"
-    checked: 2026-11-23
-  - package: x.org/exact
-    versions: "^1.2.0"
-    checked: 2026-11-23
-`), "t.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	rs := built(t, "t.yaml", RuleSet{Name: "t@1", VerifiedVersions: []VerifiedVersion{
+		{Package: "x.org/m/v*", Versions: ">=93.0.0 <94.0.0", Checked: "2026-11-23"},
+		{Package: "x.org/exact", Versions: "^1.2.0", Checked: "2026-11-23"},
+	}})
 	r := Merge(rs)
 	got := r.UnverifiedVersions(map[string]string{
 		"x.org/m/v93":   "v93.0.1",             // in the range
