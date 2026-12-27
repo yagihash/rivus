@@ -313,12 +313,8 @@ func runStage(ctx context.Context, t *tools, rivus, work string, s *Shape, n int
 		return st, err
 	}
 	// The number of findings is not asked of a ladder: its sizes go past the ones the shape says it for.
-	if s.wrapdep() && st.ExitCode != nil && st.Status != StageFailed {
-		if _, err := outf.Seek(0, io.SeekStart); err != nil {
-			st.Status, st.Reason = StageFailed, err.Error()
-			return st, err
-		}
-		if err := checkDepRead(outf); err != nil {
+	if st.ExitCode != nil && st.Status != StageFailed {
+		if err := s.checkDepRead(outf); err != nil {
 			st.Status, st.Reason = StageFailed, err.Error()
 			return st, err
 		}

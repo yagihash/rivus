@@ -15,6 +15,10 @@ type rivusSummary struct {
 	Findings          int      `json:"findings"`
 	Peak              int64    `json:"memory_peak_bytes"`
 	IncompleteReasons []string `json:"incomplete_reasons"`
+	// DependencySites has the number of functions that rivus read as a dependency's (0 and absent: none).
+	DependencySites struct {
+		Functions int `json:"dependency_functions"`
+	} `json:"dependency_sites"`
 }
 
 // skipped takes a JSON value and keeps nothing of it.
