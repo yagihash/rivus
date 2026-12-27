@@ -110,6 +110,23 @@ func (q *elemSeen) add(e Elem, at int) {
 	}
 }
 
+// markedBy is what was found for the element e of a callee's summary, with the marks that e carries to whoever reads it in the
+// caller: the character, the bare, and the whole. A source that a whole element finds forgets its type. A parameter's element
+// keeps the whole mark for the caller's caller only when a field is said to be no source (Engine.fieldSaidNone): without
+// such a row the mark does not decide whether the read of a field finds the source, and elements that are told apart by it
+// only make the summaries larger and can lose the shape of what they hold. The sanitizer operations are not marks: they apply
+// differently to a label and to a parameter.
+func (s *state) markedBy(x, e Elem) Elem {
+	x = x.WithChar(x.char || e.char)
+	if e.whole && (x.Kind == Real || s.eng.fieldSaidNone) {
+		x = x.WithWhole()
+	}
+	if e.bare {
+		x = x.WithBare()
+	}
+	return x
+}
+
 // expandParam translates a symbolic element. keepAll: the same element found in several cells is not made
 // one (the cells are told apart by the field that a sink reads: the same element may be in the field in
 // one and beside it in another).
@@ -180,7 +197,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 			enclosing := pathDepth(f.Cell.Path) < read[fi]
 			if f.E.Kind == Real {
 				for _, x := range applyCheck(e.checks(), f.E, s.eng.rules) {
-					x = x.markedBy(e)
+					x = s.markedBy(x, e)
 					if k := seen.at(x); k < 0 || keepAll {
 						seen.add(x, len(out))
 						out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel})
@@ -190,7 +207,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 				}
 				continue
 			}
-			x := f.E.withChecks(thenCheck(f.E.checks(), e.checks(), s.eng.rules)).markedBy(e)
+			x := s.markedBy(f.E.withChecks(thenCheck(f.E.checks(), e.checks(), s.eng.rules)), e)
 			if k := seen.at(x); k < 0 || keepAll {
 				seen.add(x, len(out))
 				out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel})

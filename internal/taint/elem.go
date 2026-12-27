@@ -40,7 +40,8 @@ type Elem struct {
 	char bool // placed beside Kind: it takes the padding, and the size of an Elem stays what it was
 	// whole: Param, put into a cell by a step that collects (a model's flow, applyFlows, and state.put): the cell holds all of what the
 	// parameter has below path, so the steps that only wrap the value (wrapperStep, the ControlFlow of `?`) do not make the path longer
-	// when the cell is read (extendBy); the other steps (a field, `[]`, `*`, `Some.0`) still do. Beside char for the same reason.
+	// when the cell is read (extendBy); the other steps (a field, `[]`, `*`, `Some.0`) still do. A summary passes it on to its
+	// caller only where a field is said to be no source (markedBy). Beside char for the same reason.
 	whole bool
 	// bare: Param, read by a flow that does not read the named parts (`bare: true` of a model's flow): the cells that have a part step
 	// (`#value`) below the place that the parameter names are not read when the element is expanded at a call, and what is found
@@ -106,20 +107,6 @@ func (e Elem) WithBare() Elem {
 		e.bare = true
 	}
 	return e
-}
-
-// markedBy is what was found for the element e of a callee's summary, with the marks that e carries to whoever reads it in the
-// caller: the character, the whole (a source forgets its type, and a parameter's element keeps the mark, for the caller's
-// caller) and the bare. The sanitizer operations are not marks: they apply differently to a label and to a parameter.
-func (x Elem) markedBy(e Elem) Elem {
-	x = x.WithChar(x.char || e.char)
-	if e.whole {
-		x = x.WithWhole()
-	}
-	if e.bare {
-		x = x.WithBare()
-	}
-	return x
 }
 
 // withChecks is the Param element with other sanitizer operations.

@@ -26,6 +26,19 @@ func FieldsNamed(rows map[string][]Source) map[string]map[string]bool {
 	return out
 }
 
+// SaysFieldNone says whether a field has a row of its own without labels (`field: T.F` with `value_from: none`).
+func SaysFieldNone(rows map[string][]Source) bool {
+	named := FieldsNamed(rows)
+	for typ, fields := range named {
+		for f := range fields {
+			if slices.ContainsFunc(rows[typ+"."+f], func(s Source) bool { return s.BySpecificity && len(s.Labels) == 0 }) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // FieldSources is the rules that make a read of the field key ("pkg.Type.field") a source, rows being the field rules by
 // their Field. It is the one place where the rules of a field meet those of every field of its type ("pkg.Type.*").
 //
