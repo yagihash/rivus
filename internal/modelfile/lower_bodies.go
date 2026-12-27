@@ -138,13 +138,7 @@ func (lw *lowering) bodies() {
 // user's `read_anyway` is about it: a bundled setting is passed over for a user's row. A check would be applied to a body that is read too, so the two are refused. It is
 // about what the row means, so it holds whatever the flags say of the bodies.
 func (lw *lowering) flowsUnlessBody() {
-	read := func(symbol string) (Ref, bool) {
-		s, ok := lw.l.bodies[bodyKey{lw.m.Language, false, symbol}]
-		if !ok || !lw.m.Bundled && s.By != ByUser { // what is said of a function wins over what is said of its type
-			s, ok = lw.l.typeSetting(lw.m.Language, symbol)
-		}
-		return s.Ref, ok && s.Value == BodiesRead && (lw.m.Bundled || s.By == ByUser)
-	}
+	read := func(symbol string) (Ref, bool) { return lw.l.readSetting(lw.m.Language, symbol, lw.m.Bundled) }
 	for _, san := range lw.rs.Sanitizers {
 		if at, ok := read(san.Symbol); ok {
 			lw.no(at, "bodies.read_anyway", san.Symbol+" has a check, which would be applied where the body is read too")
@@ -163,6 +157,21 @@ func (lw *lowering) flowsUnlessBody() {
 	}
 }
 
+// readSetting is the `read_anyway` that holds for the function in a row of a bundled or of a user's file, or false
+// where its body is not said to be read.
+func (l *Layered) readSetting(language, symbol string, bundledRow bool) (Ref, bool) {
+	s, ok := l.bodies[bodyKey{language, false, symbol}]
+	if !ok || !bundledRow && s.By != ByUser { // what is said of a function wins over what is said of its type
+		s, ok = l.typeSetting(language, symbol)
+	}
+	return s.Ref, ok && s.Value == BodiesRead && (bundledRow || s.By == ByUser)
+}
+
+// typeCovers says whether the symbol is a method of the type, as the analysis decides it.
+func typeCovers(typ, symbol string) bool {
+	return model.Merge(&model.RuleSet{ReadAnywayTypes: []string{typ}}).ReadsAnyway(symbol)
+}
+
 // typeSetting is the setting of the type that the symbol is a method of. The settings do not tell a type from a
 // function, the files do, and the analysis decides which symbols a type covers. Where two names of one type are said,
 // they add up as the settings of one name do (layerBodies).
@@ -170,7 +179,7 @@ func (l *Layered) typeSetting(language, symbol string) (out BodySetting, found b
 	for _, id := range slices.SortedFunc(maps.Keys(l.models), compareFiles) {
 		m := l.models[id]
 		for _, t := range slices.Concat(m.Bodies.ReadAnyway, m.Bodies.ReplacedByRows) {
-			if m.Language != language || t.Type == "" || !model.Merge(&model.RuleSet{ReadAnywayTypes: []string{t.Type}}).ReadsAnyway(symbol) {
+			if m.Language != language || t.Type == "" || !typeCovers(t.Type, symbol) {
 				continue
 			}
 			s := l.bodies[bodyKey{language, false, t.Type}]

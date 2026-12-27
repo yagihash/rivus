@@ -163,6 +163,11 @@ func (y Layering) Unreceived(name string) []model.UnreceivedLabel {
 	return y.l.Unreceived(modelfile.FileID{Name: name})
 }
 
+// Idle are the lines of the user's file of that name that change nothing (modelfile.Layered.Idle).
+func (y Layering) Idle(name string) []model.IdleLine {
+	return y.l.Idle(modelfile.FileID{Name: name})
+}
+
 // Removals are what the user's file of that name takes out of what rivus ships.
 func (y Layering) Removals(name string) model.Removals {
 	return y.l.Removals(modelfile.FileID{Name: name})

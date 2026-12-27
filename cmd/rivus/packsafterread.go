@@ -66,6 +66,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	}
 	noteRemovals(os.Stderr, rules)
 	noteUnreceivedLabels(os.Stderr, rules)
+	noteIdleLines(os.Stderr, rules)
 	return nil
 }
 

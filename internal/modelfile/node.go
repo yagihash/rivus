@@ -63,6 +63,16 @@ func (o *object) get(key string) *yaml.Node {
 	return o.vals[key]
 }
 
+// keyLine is the line that key is written on, or 0.
+func (o *object) keyLine(key string) int {
+	for _, k := range o.keys {
+		if k.Value == key {
+			return k.Line
+		}
+	}
+	return 0
+}
+
 // need is get for a key that has to be there.
 func (o *object) need(key string) *yaml.Node {
 	v := o.get(key)
