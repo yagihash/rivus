@@ -30,11 +30,11 @@ func TestAdoptStoredFlagsOnlyTheRecordedOnes(t *testing.T) {
 
 // Every key that flagValues can write is one that is taken (or one that adoptStoredFlags handles on its own): a new key is not lost.
 func TestStoredFlagNamesCoverFlagValues(t *testing.T) {
-	o := &analyzeOpts{
+	o := withRun(analyzeOpts{
 		lang: "go", tests: true, noDeps: true, numeric: false, charTaint: true, noBuiltinSS: true, readDeclared: true,
 		rules: multiFlag{"r.yaml"}, bodyReplaced: multiFlag{"p"}, depDirs: multiFlag{"d"}, allowDepsUnder: multiFlag{"a"},
 		readDep: multiFlag{"package:a"}, ownPackagesOnly: true,
-	}
+	})
 	own := map[string]bool{"patterns": true, "allow-deps-under": true, "dep-dir": true}
 	for name := range o.flagValues([]string{"./..."}) {
 		if !storedFlagNames[name] && !own[name] {

@@ -26,7 +26,7 @@ func rulesWithRecord(t *testing.T, pkg, versions string) *model.Rules {
 // language (no extractor is run here: it is what loadLangs records).
 func unverifiedFrom(t *testing.T, lang, dir string, rules *model.Rules) []model.UnverifiedVersion {
 	t.Helper()
-	o := &analyzeOpts{}
+	o := withRun(analyzeOpts{})
 	o.dir = dir
 	o.lockLangs = []string{lang}
 	return o.unverifiedFromLocks(rules)
@@ -91,7 +91,7 @@ func TestUnverifiedVersionsDartLock(t *testing.T) {
 		t.Errorf("no lock file: %v", got)
 	}
 	// a language that was not read (the run of -ir): nothing
-	o := &analyzeOpts{}
+	o := withRun(analyzeOpts{})
 	o.dir = dir
 	if got := o.unverifiedFromLocks(rulesWithRecord(t, "dio", ">=4.0.0 <5.0.0")); len(got) != 0 {
 		t.Errorf("no language read: %v", got)
@@ -171,7 +171,7 @@ func TestUnverifiedVersionsCargoLock(t *testing.T) {
 	if got := unverifiedFrom(t, langRust, t.TempDir(), rulesWithRecord(t, "actix-web", ">=3.0.0 <4.0.0")); len(got) != 0 {
 		t.Errorf("no lock file: %v", got)
 	}
-	o := &analyzeOpts{}
+	o := withRun(analyzeOpts{})
 	o.dir = dir
 	if got := o.unverifiedFromLocks(rulesWithRecord(t, "actix-web", ">=3.0.0 <4.0.0")); len(got) != 0 {
 		t.Errorf("no language read: %v", got)

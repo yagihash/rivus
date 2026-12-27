@@ -16,7 +16,7 @@ func TestPhaseTimerVerboseLine(t *testing.T) {
 	old := os.Stderr
 	os.Stderr = w
 	mon := startMemMonitor(nil)
-	o := &analyzeOpts{verbose: true}
+	o := withRun(analyzeOpts{verbose: true})
 	phase := o.phaseTimer(mon)
 	phase("load")
 	mon.stop()
@@ -31,7 +31,7 @@ func TestPhaseTimerVerboseLine(t *testing.T) {
 	// without -v nothing is printed
 	r, w, _ = os.Pipe()
 	os.Stderr = w
-	(&analyzeOpts{}).phaseTimer(nil)("load")
+	(withRun(analyzeOpts{})).phaseTimer(nil)("load")
 	os.Stderr = old
 	w.Close()
 	if b, _ := io.ReadAll(r); len(b) != 0 {

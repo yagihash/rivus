@@ -19,7 +19,7 @@ func TestReportsAreWrittenAsTheEncoderWritesThem(t *testing.T) {
 		{"../../testdata/go-unwrap", false},
 	} {
 		fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
-		o := &analyzeOpts{}
+		o := withRun(analyzeOpts{})
 		o.register(fs)
 		if err := fs.Parse([]string{"-C", c.dir}); err != nil {
 			t.Fatal(err)

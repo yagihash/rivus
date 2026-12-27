@@ -89,7 +89,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	var prev *report.Report
 	var prevOpts analyzeOpts
 	for round := 1; ; round++ {
-		oc := *o
+		oc := o.round()
 		oc.dropFuncs = dropped
 		oc.earlier = earlier
 		oc.limits = limits
@@ -134,12 +134,10 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	}
 }
 
-// adopt ends analyze with the analysis that was run with last and made rep: o takes what that run said, and rep what the
-// analyses before it left out.
+// adopt ends analyze with the analysis that was run with last and made rep: o takes what that run wrote (its run state,
+// and the limits it ran under), and rep what the analyses before it left out. The settings of o stay as they were.
 func (o *analyzeOpts) adopt(last analyzeOpts, rep *report.Report, earlier [][]report.CutFunction) {
-	timeout := o.timeout
-	*o = last
-	o.dropFuncs, o.earlier, o.timeout = nil, nil, timeout
+	o.runState, o.commonRun, o.limits = last.runState, last.commonRun, last.limits
 	if rep != nil && len(earlier) > 0 {
 		finishReanalysis(rep, last.cuts, earlier)
 	}

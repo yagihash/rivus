@@ -118,19 +118,19 @@ func TestPacksAddedLaterAreLayeredWithUserFiles(t *testing.T) {
 			}
 
 			refs := multiFlag{"builtin:gin", "builtin:validator"}
-			first := &common{dir: w.dir, rules: append(slices.Clone(refs), paths...)}
+			first := withRead(common{dir: w.dir, rules: append(slices.Clone(refs), paths...)})
 			want, err := first.loadRules()
 			if err != nil {
 				t.Fatal(err)
 			}
-			later := &common{dir: w.dir, rules: paths}
+			later := withRead(common{dir: w.dir, rules: paths})
 			got, err := later.loadRulesBeforeRead()
 			if err != nil {
 				t.Fatal(err)
 			}
 			// in two goes, as a replacement pack and the packs of after the read come in
 			for _, ref := range []string{"builtin:validator", "builtin:gin"} {
-				sets, err := (&common{rules: multiFlag{ref}}).loadPacks(nil, nil)
+				sets, err := withRead(common{rules: multiFlag{ref}}).loadPacks(nil, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -178,13 +178,13 @@ func TestPackSetsAreOnceEach(t *testing.T) {
 	t.Parallel()
 	w := userPackWorkspace(t)
 	w.write("r.yaml", userHidesXSS)
-	c := &common{dir: w.dir, rules: multiFlag{w.dir + "/r.yaml"}}
+	c := withRead(common{dir: w.dir, rules: multiFlag{w.dir + "/r.yaml"}})
 	rules, err := c.loadRulesBeforeRead()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, ref := range []string{"builtin:validator", "builtin:gin"} {
-		sets, err := (&common{rules: multiFlag{ref}}).loadPacks(nil, nil)
+		sets, err := withRead(common{rules: multiFlag{ref}}).loadPacks(nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -234,7 +234,7 @@ func TestSecondLayeringKeepsOrderAndFlags(t *testing.T) {
 			w.write(".rivus/rules/p.yaml", userRunIsSQL)
 			paths := multiFlag{w.dir + "/z.yaml", w.dir + "/a.yaml"}
 			load := func(refs multiFlag, packsFirst bool) (*common, *model.Rules) {
-				c := flags
+				c := *withRead(flags)
 				c.dir, c.rules = w.dir, append(slices.Clone(refs), paths...)
 				read := c.loadRulesBeforeRead
 				if packsFirst {
@@ -248,7 +248,7 @@ func TestSecondLayeringKeepsOrderAndFlags(t *testing.T) {
 			}
 			_, want := load(multiFlag{"builtin:gin"}, true)
 			later, got := load(nil, false)
-			sets, err := (&common{rules: multiFlag{"builtin:gin"}, noBuiltinSS: flags.noBuiltinSS}).loadPacks(nil, nil)
+			sets, err := withRead(common{rules: multiFlag{"builtin:gin"}, noBuiltinSS: flags.noBuiltinSS}).loadPacks(nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

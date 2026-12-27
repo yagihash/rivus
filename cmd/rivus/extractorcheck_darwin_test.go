@@ -94,7 +94,7 @@ func main() {
 	versionIso(t, exe) // (the toolchain directory, and the sandbox)
 	for _, c := range []struct{ expected, match string }{{"abc123", matchYes}, {"zzz", matchNo}, {"unknown", matchUnknownBinary}} {
 		rustSourceHash = c.expected
-		o := &analyzeOpts{rustExtractor: exe}
+		o := withRun(analyzeOpts{rustExtractor: exe})
 		got, ok := o.checkExtractor(langRust)
 		if !ok || got.Match != c.match {
 			t.Errorf("expected %q: %+v, want %q", c.expected, got, c.match)

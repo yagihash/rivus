@@ -11,7 +11,7 @@ func TestCharTaintDefaultAndStoredRecord(t *testing.T) {
 	parse := func(args ...string) *analyzeOpts {
 		t.Helper()
 		fs := flag.NewFlagSet("t", flag.ContinueOnError)
-		o := &analyzeOpts{}
+		o := withRun(analyzeOpts{})
 		o.register(fs)
 		if err := fs.Parse(args); err != nil {
 			t.Fatal(err)
@@ -38,7 +38,7 @@ func TestCharTaintDefaultAndStoredRecord(t *testing.T) {
 	adopt := func(stored map[string]string, args ...string) bool {
 		t.Helper()
 		fs := flag.NewFlagSet("t", flag.ContinueOnError)
-		o := &analyzeOpts{}
+		o := withRun(analyzeOpts{})
 		o.register(fs)
 		if err := fs.Parse(args); err != nil {
 			t.Fatal(err)

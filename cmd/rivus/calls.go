@@ -18,7 +18,7 @@ type graphCallsCmd struct {
 }
 
 func graphCallsFlags(fs *flag.FlagSet) *graphCallsCmd {
-	c := &graphCallsCmd{}
+	c := &graphCallsCmd{o: newAnalyzeOpts()}
 	c.o.register(fs)
 	c.graph = registerGraphFile(fs)
 	c.deps = fs.Bool("include-deps", false, "also list the calls inside the functions of the dependencies")

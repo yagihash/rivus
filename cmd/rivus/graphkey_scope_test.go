@@ -30,7 +30,7 @@ func keyFor(t *testing.T, dir string, lang string, patterns ...string) *keyResul
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := &analyzeOpts{dir: dir, lang: lang, rustExtractor: exe}
+	o := withRun(analyzeOpts{dir: dir, lang: lang, rustExtractor: exe})
 	r, err := (&keyCtx{o: o, dir: dir, patterns: patterns}).compute()
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +104,7 @@ func TestPreHashGivesTheSameKey(t *testing.T) {
 	}
 	put(t, dir, "Cargo.toml")
 	put(t, dir, "src/lib.rs")
-	o := &analyzeOpts{dir: dir, lang: langRust, rustExtractor: exe}
+	o := withRun(analyzeOpts{dir: dir, lang: langRust, rustExtractor: exe})
 	plain, err := (&keyCtx{o: o, dir: dir}).compute()
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestPreHashGivesTheSameKey(t *testing.T) {
 	if err == nil {
 		t.Error("a file written after the run began is an error")
 	}
-	if (&analyzeOpts{dir: dir, lang: langGo}).startPreHash(dir, "") != nil {
+	if withRun(analyzeOpts{dir: dir, lang: langGo}).startPreHash(dir, "") != nil {
 		t.Error("Go has the files it read, and is not hashed beforehand")
 	}
 }
@@ -147,7 +147,7 @@ func TestGoKeyListsEmbeddedTreeDeep(t *testing.T) {
 		t.Fatal(err)
 	}
 	keyOf := func() *keyResult {
-		o := &analyzeOpts{dir: dir, lang: langGo}
+		o := withRun(analyzeOpts{dir: dir, lang: langGo})
 		l, err := o.load([]string{"./pkg/..."}, true, &model.Rules{})
 		if err != nil {
 			t.Fatal(err)
@@ -223,7 +223,7 @@ func TestGoKeyEmbeddedHiddenFiles(t *testing.T) {
 				t.Fatal(err)
 			}
 			manifest := func() string {
-				o := &analyzeOpts{dir: dir, lang: langGo}
+				o := withRun(analyzeOpts{dir: dir, lang: langGo})
 				l, err := o.load([]string{"./cmd"}, true, &model.Rules{})
 				if err != nil {
 					t.Fatal(err)

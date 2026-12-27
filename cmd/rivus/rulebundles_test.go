@@ -43,7 +43,7 @@ func stagedRules(t *testing.T, c *common) (*model.Rules, []model.SetFrom) {
 	t.Helper()
 	dep := &model.RuleSet{Origin: flagDepDepth, From: model.FromDepDepth, DefaultOrigin: model.OriginHuman,
 		BodyReplaced: []model.BodyReplaced{{Package: "example.com/deep", Reason: "r"}}}
-	o := &analyzeOpts{common: *c}
+	o := withRun(analyzeOpts{common: *c})
 	if err := o.startReplacing(); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 		"read-unmodeled":       func(c *common) { c.readUnmodeled = true },
 	} {
 		t.Run(name, func(t *testing.T) {
-			c := common{dir: dir, rules: multiFlag{user}, bodyReplaced: multiFlag{"example.com/flagged"}}
+			c := *withRead(common{dir: dir, rules: multiFlag{user}, bodyReplaced: multiFlag{"example.com/flagged"}})
 			set(&c)
 			got, sources := stagedRules(t, &c)
 			if want := []model.SetFrom{model.FromProject, model.FromUser, model.FromDepDepth, model.FromBodyReplaced, model.FromPack, model.FromPack}; !slices.Equal(sources, want) {
@@ -201,7 +201,7 @@ func TestRebuiltRulesWarnOnce(t *testing.T) {
 		b, _ := io.ReadAll(r)
 		read <- string(b)
 	}()
-	stagedRules(t, &common{dir: dir, rules: multiFlag{filepath.Join(dir, "user.yaml")}})
+	stagedRules(t, withRead(common{dir: dir, rules: multiFlag{filepath.Join(dir, "user.yaml")}}))
 	os.Stderr = old
 	w.Close()
 	out := <-read

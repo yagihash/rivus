@@ -98,7 +98,7 @@ func TestExtractorCommandWithSpaces(t *testing.T) {
 		if c.env != "" {
 			t.Setenv("RIVUS_RUST_EXTRACTOR", c.env)
 		}
-		o := c.o
+		o := withRun(c.o)
 		got, err := o.extractorCommand(langRust)
 		if err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %q, %v; want %q", c.name, got, err, c.want)
@@ -107,16 +107,16 @@ func TestExtractorCommandWithSpaces(t *testing.T) {
 	}
 	// the old form still works: words at spaces, the first is found on PATH
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	o := analyzeOpts{rustExtractor: "fake-extractor --a  --b"}
+	o := *withRun(analyzeOpts{rustExtractor: "fake-extractor --a  --b"})
 	got, err := o.extractorCommand(langRust)
 	if err != nil || !reflect.DeepEqual(got, []string{"fake-extractor", "--a", "--b"}) {
 		t.Errorf("old form: %q, %v", got, err)
 	}
-	o = analyzeOpts{dartExtractor: `"` + exe + `" run`}
+	o = *withRun(analyzeOpts{dartExtractor: `"` + exe + `" run`})
 	if got, err := o.extractorCommand(langDart); err != nil || !reflect.DeepEqual(got, []string{exe, "run"}) {
 		t.Errorf("dart: %q, %v", got, err)
 	}
-	o = analyzeOpts{rustExtractor: `"unclosed`}
+	o = *withRun(analyzeOpts{rustExtractor: `"unclosed`})
 	if _, err := o.extractorCommand(langRust); err == nil || !strings.Contains(err.Error(), "not closed") {
 		t.Errorf("open quote: %v", err)
 	}

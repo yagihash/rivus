@@ -68,7 +68,7 @@ func TestDepDepthSetSkipsGoWithLangRust(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	o := &analyzeOpts{}
+	o := withRun(analyzeOpts{})
 	o.dir, o.lang, o.depLimit = dir, "rust", 1
 	rs, err := o.depDepthSet(nil)
 	if err != nil || rs != nil {

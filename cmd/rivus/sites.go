@@ -31,7 +31,7 @@ type sitesCmd struct {
 }
 
 func sitesFlags(fs *flag.FlagSet) *sitesCmd {
-	c := &sitesCmd{}
+	c := &sitesCmd{o: newAnalyzeOpts()}
 	c.o.common.register(fs)
 	c.o.registerLanguages(fs)
 	c.role = fs.String("role", "", "only "+orList(sites.Roles, true)+" sites")

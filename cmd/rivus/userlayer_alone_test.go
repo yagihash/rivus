@@ -224,7 +224,7 @@ func main() {}
 	t.Run("a source beside a shipped source, -no-builtin-sources-sinks", func(t *testing.T) {
 		const metadata = "google.golang.org/grpc/metadata.FromIncomingContext"
 		w.write("args.yaml", extend(metadata, "{value_from: [{label: file.content, at: result}]}"))
-		c := &common{dir: w.dir, noBuiltinSS: true, rules: multiFlag{"builtin:go/grpc", w.dir + "/args.yaml"}}
+		c := withRead(common{dir: w.dir, noBuiltinSS: true, rules: multiFlag{"builtin:go/grpc", w.dir + "/args.yaml"}})
 		rules, err := c.loadRules()
 		if err != nil {
 			t.Fatal(err)
