@@ -18,6 +18,8 @@ func TestChecksPartOf(t *testing.T) {
 		{"results", "go", "results", false},
 		{"result", "go", "result", false},
 		{"arg1", "go", "args", true},
+		{"vararg0", "go", "varargs", true},
+		{"varargs", "go", "vararg0", false},
 		{"arg1.content", "go", "arg1", true},
 		{"arg1", "go", "arg1", false},
 		{"arg1", "go", "arg0", false},
