@@ -1,37 +1,16 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
-	"strings"
 )
 
 // The wrapdep shape of gen-scale is a chain of functions of a dependency (wraplib), each wrapping the callback it takes and giving it to the
 // next. The dependency is what the shape grows, so rivus reads it. For Go it is a module below the program that go.mod replaces by its
-// directory. For Dart it is a hosted package: the program is app/, and the pub cache that holds the package is pub-cache/ beside it, named
-// by PUB_CACHE.
+// directory. For Dart it is a hosted package (see prepareDartPubCache).
 
 func (s *Shape) wrapdep() bool { return s.Gen == genBench && s.GenShapes == "wrapdep" }
-
-// prepareDartWrapdep makes app/ of dir ready: its files go to lib/ (as in prepareDart), rules.yaml names them in the package of gen-scale
-// (scalebench), and `dart pub get` resolves the dependency from the cache that gen-scale wrote, without the network.
-func prepareDartWrapdep(ctx context.Context, s *Shape, dir string) error {
-	app, env := s.place(dir)
-	if err := moveToLib(app); err != nil {
-		return err
-	}
-	rules := strings.ReplaceAll(dartRules, "package:scalegen/", "package:scalebench/")
-	if err := writeRules(app, rules); err != nil {
-		return err
-	}
-	// --suppress-analytics: the tool otherwise writes its configuration into the home directory.
-	if err := commandTo(ctx, io.Discard, app, env, "dart", "--suppress-analytics", "pub", "get", "--offline", "--enforce-lockfile"); err != nil {
-		return fmt.Errorf("dart pub get: %w", err)
-	}
-	return nil
-}
 
 // verify fails when the output in r is not a measurement of the shape: the number of findings is not the one the shape says, or the
 // dependency was not read.

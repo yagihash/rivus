@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -50,8 +51,8 @@ func (t *tools) generate(ctx context.Context, s *Shape, dir string, n int) error
 	case "go":
 		return prepareGo(dir)
 	case "dart":
-		if s.wrapdep() {
-			return prepareDartWrapdep(ctx, s, dir)
+		if s.dependency() == depPubCache {
+			return prepareDartPubCache(ctx, s, dir)
 		}
 		return prepareDart(dir)
 	case "rust":
@@ -166,6 +167,25 @@ func prepareDart(dir string) error {
 		}
 	}
 	return writeRules(dir, dartRules)
+}
+
+// prepareDartPubCache makes ready the input whose library is a hosted package (wrapdep and -place dep): the program is app/, and the pub cache
+// that holds the package is pub-cache/ beside it, named by PUB_CACHE. The files of app/ go to lib/ (as in prepareDart), rules.yaml names them in the package of gen-scale
+// (scalebench), and `dart pub get` resolves the dependency from the cache that gen-scale wrote, without the network.
+func prepareDartPubCache(ctx context.Context, s *Shape, dir string) error {
+	app, env := s.place(dir)
+	if err := moveToLib(app); err != nil {
+		return err
+	}
+	rules := strings.ReplaceAll(dartRules, "package:scalegen/", "package:scalebench/")
+	if err := writeRules(app, rules); err != nil {
+		return err
+	}
+	// --suppress-analytics: the tool otherwise writes its configuration into the home directory.
+	if err := commandTo(ctx, io.Discard, app, env, "dart", "--suppress-analytics", "pub", "get", "--offline", "--enforce-lockfile"); err != nil {
+		return fmt.Errorf("dart pub get: %w", err)
+	}
+	return nil
 }
 
 // moveToLib puts the .dart files of dir into lib/.

@@ -16,12 +16,19 @@ const (
 	depNone        depKind = iota // nothing that rivus has to be told: the dependencies are not read (-no-deps)
 	depDir                        // Go bigdep: the module in biglib/, named with -dep-dir
 	depReplaced                   // Go wrapdep: a module below the program, which go.mod replaces by its directory
-	depPubCache                   // Dart wrapdep: a hosted package in pub-cache/, beside the program in app/
+	depPubCache                   // Dart wrapdep and -place dep: a hosted package in pub-cache/, beside the program in app/
 	depModuleCache                // Go, -place dep: a module in the program's own module cache, modcache/
 )
 
-// depLibraries is the start of the names of the library of a shape in the symbols of rivus.
-var depLibraries = map[depKind]string{depReplaced: "wraplib", depPubCache: "wraplib", depModuleCache: "example.invalid/"}
+// inLibrary says whether a symbol of rivus is in the library of a shape, for each kind of dependency that a measurement is checked for. The
+// pub cache holds the only package there is besides the program's own (scalebench), so every other package is the library.
+var inLibrary = map[depKind]func(symbol string) bool{
+	depReplaced: func(s string) bool { return strings.Contains(s, "wraplib") },
+	depPubCache: func(s string) bool {
+		return strings.HasPrefix(s, "package:") && !strings.HasPrefix(s, "package:scalebench/")
+	},
+	depModuleCache: func(s string) bool { return strings.Contains(s, "example.invalid/") },
+}
 
 // placeDep is the fixed flag of gen-scale that puts the library of a shape in a dependency.
 const placeFlag, placeDep = "place", "dep"
@@ -36,8 +43,10 @@ func (s *Shape) dependency() depKind {
 		return depReplaced
 	case s.GenShapes == "bigdep" && s.Lang == "go":
 		return depDir
-	case s.Fixed[placeFlag] == placeDep:
+	case s.Fixed[placeFlag] == placeDep && s.Lang == "go":
 		return depModuleCache
+	case s.Fixed[placeFlag] == placeDep && s.Lang == "dart":
+		return depPubCache
 	}
 	return depNone
 }
@@ -81,14 +90,14 @@ func (s *Shape) place(dir string) (runDir string, env []string) {
 }
 
 // checkDepRead fails when the output says that the dependency was not read: the counts are then of guesses at its calls, not of its code. An
-// input with a module cache must also have functions that rivus counts as a dependency's, or the library was read as the project's (or not at
-// all).
+// input with a module or pub cache must also have functions that rivus counts as a dependency's, or the library was read as the project's (or
+// not at all).
 func (s *Shape) checkDepRead(out io.ReadSeeker) error {
-	lib, ok := depLibraries[s.dependency()]
+	isLib, ok := inLibrary[s.dependency()]
 	if !ok {
 		return nil
 	}
-	if s.dependency() == depModuleCache {
+	if kind := s.dependency(); kind == depModuleCache || kind == depPubCache {
 		if _, err := out.Seek(0, io.SeekStart); err != nil {
 			return err
 		}
@@ -105,7 +114,7 @@ func (s *Shape) checkDepRead(out io.ReadSeeker) error {
 	}
 	var guessed string
 	err := eachUncertainty(out, func(kind, symbol string) {
-		if kind == "missing_source" || (kind == "unmodeled_library_call" && strings.Contains(symbol, lib)) {
+		if kind == "missing_source" || (kind == "unmodeled_library_call" && isLib(symbol)) {
 			guessed = kind + " " + symbol
 		}
 	})

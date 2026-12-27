@@ -141,8 +141,8 @@ func (c *Config) resolve() error {
 			return fmt.Errorf("shape %s: max %d is below base %d: nothing would be measured", s.Name, s.Max, s.Base)
 		case s.Max != 0 && len(s.Gate) > 0 && s.Max < 2*s.Base:
 			return fmt.Errorf("shape %s: max %d leaves one size, and a gate needs a ratio of two", s.Name, s.Max)
-		case fixed[placeFlag] == placeDep && (s.Gen != genBench || s.Lang != "go"):
-			return fmt.Errorf("shape %s: %s %s is made ready for Go of %s only: the dependency would not be read", s.Name, placeFlag, placeDep, genBench)
+		case fixed[placeFlag] == placeDep && s.dependency() == depNone:
+			return fmt.Errorf("shape %s: %s %s is made ready for go and dart of %s only: the dependency would not be read", s.Name, placeFlag, placeDep, genBench)
 		case s.wrapdep() && s.Lang == "rust":
 			return fmt.Errorf("shape %s: wrapdep is made ready for go and dart only", s.Name)
 		case len(s.Gate) > 0 && s.MaxRatio <= 0:

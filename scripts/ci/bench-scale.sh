@@ -4,8 +4,8 @@
 # have to measure (it has no Rust extractor and no cargo). ci.yml uploads the output directory as the artifact bench-scale-<language> on a push to main;
 # scripts/ci/pages-merge.sh puts the artifacts of the languages together and pages-build.sh reads them.
 # go and dart also compare the counts of the heavy shapes with scripts/scalecmp/baseline-heavy{,-dart}.json.
-# A pull request ($GITHUB_EVENT_NAME) measures the heavy shapes alone, four runs at a time, and fails when a count is above its baseline, so that a change of the work
-# is seen before it is merged (the ratios and the page are of main only). Rust has no heavy shape.
+# A pull request ($GITHUB_EVENT_NAME) measures the heavy shapes alone, four runs at a time, and fails when a count is above its baseline or a ratio of a gated shape above its limit, so that a change of the work
+# is seen before it is merged (the ratios of the other shapes and the page are of main only). Rust has no heavy shape.
 # On a push to main, a gate that fails does not fail this script when the report of it is written (scale.json with "ok": false): CI must succeed for pages.yml to publish, and the page and
 # the history show the failed gate, after which pages.yml fails its job `gate` (as before). Anything else that fails (it could not measure) fails this script.
 source "$(dirname "$0")/lib.sh"
