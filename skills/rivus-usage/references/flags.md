@@ -11,7 +11,7 @@
 - `-read-dep`: the name that no dependency has is judged per language (Go: no package which is imported has it; Dart: the `package_config.json` of the project does not; Rust: `cargo metadata` does not).
 - `-allow-deps-under`: Dart reads these packages as dependencies. The `package_config.json` of the project says where its dependencies are and is not trusted: only the project, the pub cache and the SDKs are read without being asked (a monorepo's sibling packages need this flag). Go and Rust read the packages under it only with `-own-packages-only`.
 - `-dep-dir`: without it, the packages of the main module, of `go.work` and of a module that a `replace` points to by a directory are the project (the flag is for a third-party copy put in place by a `replace`). The directories are in `summary.dep_dirs`.
-- `-body-replaced`: names the package given and no other; `PATH/...` is it and what is under it. It is for a try: a model file declares the same with `library`, `bodies.default: replaced_by_rows` and `bodies.packages`, with the reason in `bodies.reason`.
+- `-body-replaced`: names the package given and no other; `PATH/...` is it and what is under it. It is for a try: a model file declares the same with `library`, `bodies.default: replaced_by_rows` and `bodies.packages`, with the reason in `bodies.reason`. A model file of yours also leaves out the code of the project in these packages; the flag leaves out only dependencies and packages outside the patterns given.
 
 ## Rules
 
