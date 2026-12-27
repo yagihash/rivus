@@ -106,6 +106,28 @@ type Expansion struct {
 	// Missing is true when a marker rule found nothing although the program
 	// uses the library it is for: the generated code is probably absent.
 	Missing bool `json:"missing,omitempty"`
+	// Broad is the set of the marker or extends: rule that this expansion is of (zero: the rule names its function).
+	Broad BroadSet `json:"-"`
+}
+
+// BroadSet is what a param rule that names no function stands for: the methods of the interfaces with a marked method, or
+// those of the subtypes of a type. Rules with the same BroadSet find the same functions.
+type BroadSet struct {
+	Marker string
+	// of extends:, with the with_param_type and exclude_methods of the rule
+	Extends, WithParamType, Exclude string
+}
+
+// BroadSet is the set that the rule stands for, zero for a rule that names what it is about.
+func (s Source) BroadSet() BroadSet {
+	switch {
+	case s.Kind != KindParam:
+	case s.Marker != "":
+		return BroadSet{Marker: s.Marker}
+	case s.Extends != "":
+		return BroadSet{Extends: s.Extends, WithParamType: s.WithParamType, Exclude: strings.Join(s.ExcludeMethods, "\x00")}
+	}
+	return BroadSet{}
 }
 
 // Expand replaces every rule with match: implementations by rules for the
@@ -120,11 +142,11 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 		r.expandOn(or)
 	}
 	var out []Expansion
-	expand := func(role, symbol string, max int, add func(concrete string)) {
+	expand := func(role, symbol string, max int, broad BroadSet, add func(concrete string)) {
 		if max <= 0 {
 			max = defaultMax
 		}
-		e := Expansion{Symbol: symbol, Role: role, Max: max}
+		e := Expansion{Symbol: symbol, Role: role, Max: max, Broad: broad}
 		syms, err := res.Implementations(symbol)
 		switch {
 		case err != nil:
@@ -148,12 +170,12 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				}
 				marked := mr.MarkedMethods(s.Marker)
 				if cr, ok := res.(CallResolver); ok && len(marked) == 0 && s.MarkerCall != "" && cr.CallsFunction(s.MarkerCall) {
-					out = append(out, Expansion{Symbol: s.Marker, Role: RoleSource, Missing: true,
+					out = append(out, Expansion{Symbol: s.Marker, Role: RoleSource, Missing: true, Broad: s.BroadSet(),
 						Note: fmt.Sprintf("the program calls %s, but no interface has a method matching %q: the code generated from the service definitions (protoc) has to exist before the analysis (a service generated without the marker is declared in the rules of the project)", s.MarkerCall, s.Marker)})
 				}
 				for _, m := range marked {
 					m, s := m, s
-					expand(RoleSource, m.Symbol, s.MaxImplementations, func(c string) {
+					expand(RoleSource, m.Symbol, s.MaxImplementations, s.BroadSet(), func(c string) {
 						cp := s
 						cp.Symbol, cp.Match, cp.Marker, cp.Params = c, MatchExact, "", m.Params
 						cp.copied = copiedFromBroad
@@ -164,7 +186,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 			}
 			if s.Match == MatchImplementations && (s.Kind == KindCallResult || s.Kind == KindParam) {
 				s := s
-				expand(RoleSource, s.Symbol, s.MaxImplementations, func(c string) {
+				expand(RoleSource, s.Symbol, s.MaxImplementations, BroadSet{}, func(c string) {
 					cp := s
 					cp.Symbol, cp.Match, cp.copied = c, MatchExact, copiedByMatch
 					if s.Kind == KindParam {
@@ -178,7 +200,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 		for _, s := range rs.sinks() {
 			if s.Match == MatchImplementations {
 				s := s
-				expand(RoleSink, s.Symbol, s.MaxImplementations, func(c string) {
+				expand(RoleSink, s.Symbol, s.MaxImplementations, BroadSet{}, func(c string) {
 					cp := s
 					cp.Symbol, cp.Match, cp.byMatch = c, MatchExact, true
 					r.Sinks[c] = append(r.Sinks[c], cp)
@@ -188,7 +210,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 		for _, s := range rs.sanitizers() {
 			if s.Match == MatchImplementations {
 				s := s
-				expand(RoleSanitizer, s.Symbol, s.MaxImplementations, func(c string) {
+				expand(RoleSanitizer, s.Symbol, s.MaxImplementations, BroadSet{}, func(c string) {
 					cp := s
 					cp.Symbol, cp.Match, cp.byMatch = c, MatchExact, true
 					r.Sanitizers[c] = append(r.Sanitizers[c], cp)
@@ -198,7 +220,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 		for _, p := range rs.Propagators {
 			if p.Match == MatchImplementations {
 				p := p
-				expand(RolePropagator, p.Symbol, p.MaxImplementations, func(c string) {
+				expand(RolePropagator, p.Symbol, p.MaxImplementations, BroadSet{}, func(c string) {
 					cp := p
 					cp.Symbol, cp.Match, cp.byMatch = c, MatchExact, true
 					r.Propagators[c] = append(r.Propagators[c], cp)
@@ -245,7 +267,7 @@ func (r *Rules) ExpandSubtypes(res SubtypeResolver) []Expansion {
 				}
 			}
 			if kept == 0 && s.MarkerCall != "" && res.CallsFunction(s.MarkerCall) {
-				out = append(out, Expansion{Symbol: s.Extends, Role: RoleSource, Missing: true,
+				out = append(out, Expansion{Symbol: s.Extends, Role: RoleSource, Missing: true, Broad: s.BroadSet(),
 					Note: fmt.Sprintf("the program calls %s, but no subtype of %s has a method that takes a %s: the code generated from the service definitions (protoc) has to exist before the analysis (a service whose handlers are written otherwise is declared in the rules of the project)", s.MarkerCall, s.Extends, s.WithParamType)})
 			}
 			for _, m := range found {
@@ -257,7 +279,7 @@ func (r *Rules) ExpandSubtypes(res SubtypeResolver) []Expansion {
 				cp.Match, cp.copied = MatchExact, copiedFromBroad
 				r.ParamFuncs[m.Symbol] = append(r.ParamFuncs[m.Symbol], cp)
 			}
-			out = append(out, Expansion{Symbol: s.Extends, Role: RoleSource, Count: kept})
+			out = append(out, Expansion{Symbol: s.Extends, Role: RoleSource, Count: kept, Broad: s.BroadSet()})
 		}
 	}
 	return out

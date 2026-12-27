@@ -547,12 +547,13 @@ func readIR(path string, stop *memoryStop) (*loaded, error) {
 }
 
 // expandSubtypes makes the rules that speak of the subtypes of a class
-// (extends:) from the class hierarchy the extractor wrote, if there is one.
-func expandSubtypes(rules *model.Rules, src ir.Source) {
+// (extends:) from the class hierarchy the extractor wrote, if there is one. It returns what became of each (nil: there
+// is no hierarchy, so none of them has a method).
+func expandSubtypes(rules *model.Rules, src ir.Source) []model.Expansion {
 	if src == nil || len(src.Header().Types) == 0 {
-		return
+		return nil
 	}
-	rules.ExpandSubtypes(subtypeResolver{src})
+	return rules.ExpandSubtypes(subtypeResolver{src})
 }
 
 type subtypeResolver struct{ src ir.Source }
