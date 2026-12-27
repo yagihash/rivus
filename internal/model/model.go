@@ -122,6 +122,9 @@ type RuleSet struct {
 	// ByExtends are the sources, sinks and sanitizers that the `extend`s of a user's file add to rows of any file. The
 	// analysis reads them where the rows are, not here: they are for what is said of the rows that met nothing.
 	ByExtends *RuleSet
+	// ByNames are the sinks that the rules of a user's file name by their function. As ByExtends, they are not for the
+	// analysis: they are for what is said of the arguments that nothing in the program has.
+	ByNames *RuleSet
 	// SourcesSinksLeftOut is true for a copy made by WithoutSourcesSinks: the report names such a set so.
 	SourcesSinksLeftOut bool
 }

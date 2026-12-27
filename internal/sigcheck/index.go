@@ -168,3 +168,13 @@ func bareReceiver(name string) string {
 	}
 	return name[:from] + name[to+1:]
 }
+
+// Variadic reports whether a function that symbol names takes a variadic argument. declared is false when the types of
+// the program do not have the function, and nothing is known then.
+func (ix *Index) Variadic(symbol string) (variadic, declared bool) {
+	sigs, _ := ix.functions(symbol)
+	for _, s := range sigs {
+		variadic = variadic || s.Variadic()
+	}
+	return variadic, len(sigs) > 0
+}

@@ -145,6 +145,12 @@ func (y Layering) RulesByExtends(name string) *model.RuleSet {
 	return y.l.RulesByExtends(modelfile.FileID{Name: name})
 }
 
+// RulesByNames are the sinks that the rules of the user's file of that name name by their function
+// (modelfile.Layered.RulesByNames).
+func (y Layering) RulesByNames(name string) *model.RuleSet {
+	return y.l.RulesByNames(modelfile.FileID{Name: name})
+}
+
 // Unreceived are the uses of the user's file of that name that no rule takes (modelfile.Layered.Unreceived).
 func (y Layering) Unreceived(name string) []model.UnreceivedLabel {
 	return y.l.Unreceived(modelfile.FileID{Name: name})

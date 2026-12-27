@@ -1,0 +1,282 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/report"
+)
+
+// A row of a user's file that names an argument which no declaration and no call of the function has is told in
+// summary.unmatched_rules (at) and on stderr. Each case has places that are there (not told) beside places that are not.
+
+// atRules are the rows of unmatched_rules as "file role symbol at,at" (at is empty for a name that met nothing).
+func atRules(t *testing.T, dir string, args ...string) ([]string, string) {
+	t.Helper()
+	cmd := exec.Command(binary, append([]string{"analyze"}, args...)...)
+	cmd.Dir = dir
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		if _, ok := err.(*exec.ExitError); !ok {
+			t.Fatal(err)
+		}
+	}
+	var rep report.Report
+	if err := json.Unmarshal(stdout.Bytes(), &rep); err != nil {
+		t.Fatalf("%v\n%s", err, stderr.String())
+	}
+	var out []string
+	for _, u := range rep.Summary.UnmatchedRules {
+		out = append(out, strings.TrimSpace(u.File+" "+u.Role+" "+u.Symbol+" "+strings.Join(u.At, ",")))
+	}
+	slices.Sort(out)
+	return out, stderr.String()
+}
+
+func checkAtRules(t *testing.T, got []string, stderr string, want []string) {
+	t.Helper()
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("unmatched_rules =\n%s\nwant\n%s\nstderr:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"), stderr)
+	}
+	if !strings.Contains(stderr, "name an argument that no declaration or call of the function") {
+		t.Errorf("stderr does not say it:\n%s", stderr)
+	}
+}
+
+const everyInput = `[{label: "http.*"}, {label: "rpc.*"}, {label: "cli.*"}, {label: "vcs.*"}, {label: archive.entry_name}, {label: validation.target}]`
+
+func TestUnmatchedArgumentsGo(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"go.mod": "module example.com/p\n\ngo 1.27\n",
+		"main.go": `package main
+
+import (
+	"fmt"
+	"os"
+)
+
+type T struct{}
+
+func (T) M(a string) {}
+
+type I interface{ N(a, b string) }
+
+func one(a string)                 {}
+func slicey(a []string)            {}
+func vari(f string, a ...string)   {}
+func uncalled(a, b string)         {}
+func gen[V any](a V)               {}
+func dyn(i I)                      { i.N("a", "b") }
+
+func main() {
+	q := os.Args[1]
+	one(q)
+	slicey(nil)
+	vari(q)
+	T{}.M(q)
+	gen(q)
+	fmt.Println(q)
+	os.Getenv(q)
+}
+`,
+		"m.yaml": `model: test/mine
+language: go
+entries:
+  - function: example.com/p.one
+    used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg5}, {label: sql.statement, at: named.a}, {label: sql.statement, at: arg3.Field}]
+  - function: example.com/p.slicey
+    used_as: [{label: sql.statement, at: arg1}]
+  - function: example.com/p.vari
+    used_as: [{label: sql.statement, at: arg7}]
+  - function: fmt.Println
+    used_as: [{label: sql.statement, at: arg4}]
+  - function: (example.com/p.T).M
+    used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg1}]
+  - function: (example.com/p.I).N
+    used_as: [{label: sql.statement, at: arg1}, {label: sql.statement, at: arg2}]
+  - function: example.com/p.gen
+    used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg1}]
+  - function: example.com/p.uncalled
+    value_from: [{label: http.request, at: arg1, as: parameter}, {label: http.request, at: arg2, as: parameter}]
+  - function: example.com/p.missing
+    used_as: [{label: sql.statement, at: arg9}]
+`,
+		"r.yaml": `rules:
+  - rule: mine
+    pairs:
+      - pair: p
+        value_from: ` + everyInput + `
+        used_as: [{function: example.com/p.T.nothing, at: arg0}, {function: os.Getenv, at: arg0}, {function: os.Getenv, at: arg4}, {function: example.com/p.dyn, at: arg2}, {function: os.Open, at: arg3}]
+`,
+	})
+	got, stderr := atRules(t, dir, "-rules", "m.yaml", "-rules", "r.yaml", "./...")
+	checkAtRules(t, got, stderr, []string{
+		"m.yaml sink example.com/p.one arg3,arg5,named.a",
+		"m.yaml sink example.com/p.slicey arg1",
+		"m.yaml sink (example.com/p.T).M arg1",
+		"m.yaml sink (example.com/p.I).N arg2",
+		"m.yaml sink example.com/p.gen arg1",
+		"m.yaml source example.com/p.uncalled arg2",
+		// a name that the program does not have is told once, as before, whatever it names
+		"m.yaml sink example.com/p.missing",
+		"r.yaml sink example.com/p.T.nothing",
+		"r.yaml sink example.com/p.dyn arg2",
+		// a function that a bundled file has a row of: the rule's place is told under the rule file
+		"r.yaml sink os.Getenv arg4",
+	})
+}
+
+func TestUnmatchedArgumentsDart(t *testing.T) {
+	t.Parallel()
+	if os.Getenv("RIVUS_DART") == "" {
+		skipOrFail(t, "RIVUS_DART")
+	}
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"pubspec.yaml":                   "name: p\nenvironment:\n  sdk: ^3.0.0\n",
+		".dart_tool/package_config.json": `{"configVersion":2,"packages":[{"name":"p","rootUri":"../","packageUri":"lib/","languageVersion":"3.0"}]}`,
+		"lib/p.dart": `void one(String a) {}
+void named(String a, {String cmd = '', String other = ''}) {}
+void opt(String a, [String b = '']) {}
+void uncalled(String a, {String cmd = ''}) {}
+class C {
+  C(String a);
+  void m(String a) {}
+}
+class D {
+  void d(String a) {}
+}
+
+void main(List<String> args) {
+  final q = args[0];
+  one(q);
+  named(q);
+  opt(q);
+  C(q).m(q);
+  dynamic x = D();
+  x.d(q);
+}
+`,
+		"m.yaml": `model: test/mine
+language: dart
+entries:
+  - function: package:p/p.dart#one
+    used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg5}, {label: sql.statement, at: named.a}]
+  - function: package:p/p.dart#named
+    used_as: [{label: sql.statement, at: named.cmd}, {label: sql.statement, at: named.cmdd}]
+  - function: package:p/p.dart#opt
+    used_as: [{label: sql.statement, at: arg1}]
+  - function: package:p/p.dart#C.new
+    used_as: [{label: sql.statement, at: arg1}]
+  - function: package:p/p.dart#C.m
+    used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg1}]
+  - function: package:p/p.dart#D.d
+    used_as: [{label: sql.statement, at: named.a}]
+  - function: package:p/p.dart#uncalled
+    value_from: [{label: http.request, at: arg0, as: parameter}, {label: http.request, at: arg2, as: parameter}]
+`,
+		"r.yaml": `rules:
+  - rule: mine
+    pairs:
+      - pair: p
+        value_from: ` + everyInput + `
+        used_as: [{function: "package:p/p.dart#uncalled", at: named.cmd}, {function: "package:p/p.dart#uncalled", at: named.nope}]
+`,
+	})
+	got, stderr := atRules(t, dir, "-rules", "m.yaml", "-rules", "r.yaml", ".")
+	checkAtRules(t, got, stderr, []string{
+		"m.yaml sink package:p/p.dart#one arg5,named.a",
+		"m.yaml sink package:p/p.dart#named named.cmdd",
+		"m.yaml sink package:p/p.dart#C.new arg1",
+		"m.yaml sink package:p/p.dart#C.m arg1",
+		// a parameter of this name is declared, but the call that may reach the method has no named one
+		"m.yaml sink package:p/p.dart#D.d named.a",
+		"m.yaml source package:p/p.dart#uncalled arg2",
+		// the sink of a function that a model file has a row of is one, with the places of the rule: both files list it
+		"m.yaml sink package:p/p.dart#uncalled named.nope",
+		"r.yaml sink package:p/p.dart#uncalled named.nope",
+	})
+}
+
+func TestUnmatchedArgumentsRust(t *testing.T) {
+	t.Parallel()
+	bin := rustBinary(t)
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"Cargo.toml": "[package]\nname = \"p\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+		"src/main.rs": `struct S;
+impl S { fn m(&self, _a: &str) {} }
+fn one(_a: &str) {}
+fn uncalled(_a: &str) {}
+trait Tr { fn t(&self, _a: &str); }
+impl Tr for S { fn t(&self, _a: &str) {} }
+fn through(x: &dyn Tr) { x.t("a") }
+fn main() {
+    through(&S);
+    let q: String = std::env::args().nth(1).unwrap();
+    one(&q);
+    S.m(&q);
+}
+`,
+		"m.yaml": `model: test/mine
+language: rust
+entries:
+  - function: p::one
+    used_as: [{label: sql.statement, at: arg0}, {label: sql.statement, at: arg1}, {label: sql.statement, at: named.a}]
+  - function: p::S::m
+    used_as: [{label: sql.statement, at: arg1}, {label: sql.statement, at: arg2}]
+  - function: p::Tr::t
+    used_as: [{label: sql.statement, at: arg1}, {label: sql.statement, at: arg2}]
+  - function: p::uncalled
+    value_from: [{label: http.request, at: arg0, as: parameter}, {label: http.request, at: arg1, as: parameter}]
+`,
+		"r.yaml": `rules:
+  - rule: mine
+    pairs:
+      - pair: p
+        value_from: ` + everyInput + `
+        used_as: [{function: std::env::args, at: arg0}]
+`,
+	})
+	stream, err := exec.Command(bin, dir).Output()
+	if err != nil {
+		t.Fatalf("the extractor failed: %v", err)
+	}
+	write(t, dir+"/p.jsonl", string(stream))
+	got, stderr := atRules(t, dir, "-ir", "p.jsonl", "-rules", "m.yaml", "-rules", "r.yaml")
+	checkAtRules(t, got, stderr, []string{
+		"m.yaml sink p::one arg1,named.a",
+		"m.yaml sink p::S::m arg2",
+		"m.yaml sink p::Tr::t arg2",
+		"m.yaml source p::uncalled arg1",
+		"r.yaml sink std::env::args arg0",
+	})
+}
+
+// Without the types of the program (-ir), a slice at the end of a Go function may be the variadic arguments, so a number
+// past it is not told.
+func TestArgumentPastASliceWithoutTypes(t *testing.T) {
+	t.Parallel()
+	for last, want := range map[ir.TypeID]bool{"[]string": true, "string": false} {
+		shape := &argShape{callNames: map[string]bool{}, declNames: map[string]bool{}}
+		shapes := argShapes{"p.f": shape}
+		shapes.declared(&ir.Func{ID: "p.f", Symbol: "p.f", Params: []ir.Param{{Type: last}}})
+		if got := shape.has(argPlace{index: 3}, nil); got != want {
+			t.Errorf("last %s: has(arg3) = %v, want %v", last, got, want)
+		}
+		no := false
+		if shape.has(argPlace{index: 3}, &no) {
+			t.Errorf("last %s: the types say it is not variadic", last)
+		}
+	}
+}

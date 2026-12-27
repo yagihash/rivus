@@ -15,7 +15,7 @@ rivus has models and rules for the standard library and some libraries built in.
 - One file is one YAML document. A key that is not known, or anything else that cannot take effect, is an error with the file, line, code and fix. A file of the older format is refused.
 - The list of the files read is `rules` of the output.
 
-Before analysing, check what matches with `rivus sites` (fast). `summary.unmatched_rules` names your rows that met nothing.
+Before analysing, check what matches with `rivus sites` (fast). `summary.unmatched_rules` of `rivus analyze` names your rows that met nothing, and the arguments of a row (`at`) that the function does not have.
 
 ```sh example
 rivus sites -rules rules.yaml -rules rules.rules.yaml ./cases/hello

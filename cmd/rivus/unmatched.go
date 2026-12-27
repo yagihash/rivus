@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 
@@ -17,42 +18,64 @@ const unmatchedShown = 10
 
 const roleSanitizer = "sanitizer"
 
-// unmatchedRules lists the source, sink and sanitizer rules of the rule files that the user gave (-rules, the project's own) that the
-// program does not meet: no function of it, call in it or type of a parameter or a local has the name the rule writes. Such a rule
-// finds nothing, and nothing else says so: a name that is spelled as a library shows it (the public path of a Dart library that
-// exports it, say) and the program names it where it is defined. What an `extend` of the user's adds to a row is asked too, whichever
-// file has the row (model.RuleSet.ByExtends). The built-in rules are not asked: most of them have nothing to meet.
-// A rule that does not name a function or a type (a field, a marker, extends) is not judged, and neither is one with `match:`
-// (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
-// stands for a major of a Go module (`/v2` and up; none is not one).
-// The names are read through the aliases of the program, as the rules are (model.Rules.Fit). replaced are the names in
-// the bodies of the project that were left out: a row that has only those to meet is marked as such.
-func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames) []report.UnmatchedRule {
-	type row struct {
-		role, kind, symbol, typ, file string
+// userRow is a source, sink or sanitizer row of a user's file, with the arguments it names.
+type userRow struct {
+	role, kind, symbol, typ, file string
+	places                        []argPlace
+	// placesOnly: the row is only asked about its places; that the program does not have the name is not said of it.
+	placesOnly bool
+}
+
+// judgedRows are the rows of the user's files that name a function or a type, the rows of one file that name the same as one
+// (with the arguments of all of them).
+func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRow {
+	var rows []*userRow
+	byName := map[[5]string]*userRow{}
+	namesOnly := false
+	row := func(role, kind, symbol, typ, file string, places []argPlace) {
+		k := [5]string{role, kind, symbol, typ, file}
+		r := byName[k]
+		if r == nil {
+			r = &userRow{role: role, kind: kind, symbol: symbol, typ: typ, file: file, placesOnly: namesOnly}
+			byName[k] = r
+			rows = append(rows, r)
+		}
+		for _, p := range places {
+			if !slices.Contains(r.places, p) {
+				r.places = append(r.places, p)
+			}
+		}
 	}
-	var rows []row
 	add := func(rs *model.RuleSet, file string) {
+		// as model.RuleSet counts them: every row of a set with SelfFirst, and a row on a function of Rust
+		selfFirst := func(symbol string) bool { return rs.SelfFirst || ir.LangOf(ir.FuncID(symbol)) == ir.LangRust }
 		for _, s := range rs.Sources {
 			switch s.Kind {
 			case model.KindParamType:
 				if s.Type != "" {
-					rows = append(rows, row{sites.RoleSource, s.Kind, "", s.Type, file})
+					row(sites.RoleSource, s.Kind, "", s.Type, file, nil)
 				}
 			case model.KindCallResult, model.KindParam, model.KindCallbackParam:
-				if s.Symbol != "" && s.Match == "" {
-					rows = append(rows, row{sites.RoleSource, s.Kind, s.Symbol, "", file})
+				if s.Symbol == "" || s.Match != "" {
+					continue
 				}
+				var places []argPlace
+				if s.Kind == model.KindParam {
+					for _, i := range s.Params {
+						places = append(places, argPlace{index: i, selfFirst: s.ArgsCountRecv})
+					}
+				}
+				row(sites.RoleSource, s.Kind, s.Symbol, "", file, places)
 			}
 		}
 		for _, s := range rs.Sinks {
 			if s.Symbol != "" && s.Match == "" {
-				rows = append(rows, row{sites.RoleSink, "", s.Symbol, "", file})
+				row(sites.RoleSink, "", s.Symbol, "", file, sinkPlaces(s, selfFirst(s.Symbol)))
 			}
 		}
 		for _, s := range rs.Sanitizers {
 			if s.Symbol != "" && s.Match == "" {
-				rows = append(rows, row{roleSanitizer, "", s.Symbol, "", file})
+				row(roleSanitizer, "", s.Symbol, "", file, nil)
 			}
 		}
 	}
@@ -65,28 +88,64 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 			add(rs.ByExtends, rs.Origin)
 		}
 	}
+	// after the rows of every file, so that a row that is a set's own stays one
+	namesOnly = true
+	for _, rs := range sets {
+		if user(rs) && rs.ByNames != nil {
+			add(rs.ByNames, rs.Origin)
+		}
+	}
+	return rows
+}
+
+// unmatchedRules lists the source, sink and sanitizer rules of the rule files that the user gave (-rules, the project's own) that the
+// program does not meet: no function of it, call in it or type of a parameter or a local has the name the rule writes. Such a rule
+// finds nothing, and nothing else says so: a name that is spelled as a library shows it (the public path of a Dart library that
+// exports it, say) and the program names it where it is defined. What an `extend` of the user's adds to a row is asked too, whichever
+// file has the row (model.RuleSet.ByExtends). The built-in rules are not asked: most of them have nothing to meet.
+// A rule that does not name a function or a type (a field, a marker, extends) is not judged, and neither is one with `match:`
+// (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
+// stands for a major of a Go module (`/v2` and up; none is not one).
+// The names are read through the aliases of the program, as the rules are (model.Rules.Fit). replaced are the names in
+// the bodies of the project that were left out: a row that has only those to meet is marked as such.
+// A row that meets a function is still listed, with At, for the arguments it names that no declaration and no call of the
+// function has (argShape): such a place takes nothing, or for a name of Dart the whole call. variadic is what the types say
+// of the functions (variadicSymbols).
+func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames, variadic map[string]bool) []report.UnmatchedRule {
+	rows := judgedRows(sets, user)
 	if len(rows) == 0 || src == nil {
 		return nil
 	}
-	names := programNames(src, nil)
 	canon := src.Header().CanonType()
-	var out []report.UnmatchedRule
-	seen := map[row]bool{}
+	shapes := argShapes{}
 	for _, r := range rows {
-		if seen[r] {
-			continue
+		if len(r.places) > 0 {
+			for _, sym := range []string{r.symbol, canon.CanonPath(r.symbol)} {
+				shapes[sym] = &argShape{callNames: map[string]bool{}, declNames: map[string]bool{}}
+			}
 		}
-		seen[r] = true
+	}
+	names := programNames(src, nil, shapes)
+	var out []report.UnmatchedRule
+	for _, r := range rows {
 		met := func(n progNames) bool {
 			if r.typ != "" {
 				return n.hasType(r.typ) || n.hasType(canon.Canon(r.typ))
 			}
 			return n.hasSymbol(r.symbol) || n.hasSymbol(canon.CanonPath(r.symbol))
 		}
-		if met(names) {
+		u := report.UnmatchedRule{Role: r.role, Kind: r.kind, Symbol: r.symbol, Type: r.typ, File: r.file}
+		if !met(names) {
+			if r.placesOnly {
+				continue
+			}
+			u.OnlyInReplacedBodies = met(replaced)
+			out = append(out, u)
 			continue
 		}
-		out = append(out, report.UnmatchedRule{Role: r.role, Kind: r.kind, Symbol: r.symbol, Type: r.typ, File: r.file, OnlyInReplacedBodies: met(replaced)})
+		if u.At = missingPlaces(r, shapes, canon.CanonPath(r.symbol), variadic); len(u.At) > 0 {
+			out = append(out, u)
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
@@ -101,14 +160,41 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 	return out
 }
 
+// missingPlaces are the arguments of the row that neither the name it writes nor the name behind the aliases has.
+func missingPlaces(r *userRow, shapes argShapes, canonical string, variadic map[string]bool) []string {
+	var found []*argShape
+	var isVariadic *bool
+	for _, sym := range []string{r.symbol, canonical} {
+		if s := shapes[sym]; s != nil && s.found {
+			found = append(found, s)
+		}
+		if v, ok := variadic[sym]; ok {
+			isVariadic = &v
+		}
+	}
+	if len(found) == 0 {
+		return nil
+	}
+	var out []string
+	for _, p := range r.places {
+		at := p.String()
+		if !slices.Contains(out, at) && !slices.ContainsFunc(found, func(s *argShape) bool { return s.has(p, isVariadic) }) {
+			out = append(out, at)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // progNames are what a program calls, defines and holds in the types of its parameters and locals.
 type progNames struct {
 	syms  map[string]bool
 	types map[string]bool
 }
 
-// With keep, only the functions that it takes are read, and not the types that the program lists apart from them.
-func programNames(src ir.Source, keep func(ir.Head) bool) progNames {
+// With keep, only the functions that it takes are read, and not the types that the program lists apart from them. shapes is
+// filled with what is read of the arguments of its names (nil: none).
+func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) progNames {
 	n := progNames{syms: map[string]bool{}, types: map[string]bool{}}
 	addType := func(t ir.TypeID) {
 		for _, tok := range typeTokens(string(t)) {
@@ -126,6 +212,7 @@ func programNames(src ir.Source, keep func(ir.Head) bool) progNames {
 			n.addSymbol(f.Symbol)
 		}
 		n.syms[string(f.ID)] = true
+		shapes.declared(f)
 		for _, p := range f.Params {
 			addType(p.Type)
 		}
@@ -142,6 +229,7 @@ func programNames(src ir.Source, keep func(ir.Head) bool) progNames {
 					if in.Callee.Func != "" {
 						n.syms[string(in.Callee.Func)] = true
 					}
+					shapes.called(src, f, in)
 				}
 			}
 		}
@@ -217,9 +305,11 @@ func typeTokens(t string) []string {
 // noteUnmatchedRules says on stderr that rules of the user's files met nothing in the program, apart from the ones that
 // had something to meet only in a body that was left out. The result is not changed.
 func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
-	var nothing, replaced []report.UnmatchedRule
+	var nothing, replaced, places []report.UnmatchedRule
 	for _, u := range un {
-		if u.OnlyInReplacedBodies {
+		if len(u.At) > 0 {
+			places = append(places, u)
+		} else if u.OnlyInReplacedBodies {
 			replaced = append(replaced, u)
 		} else {
 			nothing = append(nothing, u)
@@ -227,6 +317,9 @@ func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
 	}
 	if len(nothing) > 0 {
 		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): %s. They are in summary.unmatched_rules\n", len(nothing), listedRules(nothing))
+	}
+	if len(places) > 0 {
+		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files name an argument that no declaration or call of the function in the program has, so it is not the one that was meant: %s. They are in summary.unmatched_rules (at)\n", len(places), listedRules(places))
 	}
 	if len(replaced) > 0 {
 		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files had something to meet only in the bodies that were left out, so they are not applied there: %s. They are in summary.unmatched_rules (only_in_replaced_bodies)\n", len(replaced), listedRules(replaced))
@@ -244,6 +337,9 @@ func listedRules(un []report.UnmatchedRule) string {
 		name := u.Symbol
 		if name == "" {
 			name = "type " + u.Type
+		}
+		if len(u.At) > 0 {
+			name += " " + strings.Join(u.At, ", ")
 		}
 		parts = append(parts, fmt.Sprintf("%s %s (%s)", u.Role, name, u.File))
 	}

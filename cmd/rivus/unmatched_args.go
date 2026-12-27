@@ -1,0 +1,192 @@
+package main
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sigcheck"
+	"github.com/yagihash/rivus/internal/sites"
+)
+
+// argPlace is an argument that a row of a user's file names: a number (name is ""), or the name of a named parameter.
+type argPlace struct {
+	index int
+	name  string
+	// selfFirst says that index counts the receiver as arg0 (model.Sink.SelfFirst, model.Source.ArgsCountRecv).
+	selfFirst bool
+}
+
+func (p argPlace) String() string {
+	if p.name != "" {
+		return "named." + p.name
+	}
+	return "arg" + strconv.Itoa(p.index)
+}
+
+// sinkPlaces are the arguments that a sink names. The variadic elements (Varargs) are not among them: how many there are is
+// for each call to say.
+func sinkPlaces(s model.Sink, selfFirst bool) []argPlace {
+	var out []argPlace
+	for _, i := range s.Args {
+		out = append(out, argPlace{index: i, selfFirst: selfFirst})
+	}
+	for _, n := range s.Named {
+		out = append(out, argPlace{name: n})
+	}
+	for _, p := range s.PartList() {
+		switch {
+		case p.Arg != nil:
+			out = append(out, argPlace{index: *p.Arg, selfFirst: selfFirst})
+		case p.Named != "":
+			out = append(out, argPlace{name: p.Named})
+		}
+	}
+	return out
+}
+
+// argShape is what the declarations and the calls of one name say of its arguments.
+type argShape struct {
+	// plain and self are the most arguments that one of them has, without the receiver and with it.
+	plain, self int
+	// sliceLast: the last argument of one of them in Go is a slice, so it may be the variadic one.
+	sliceLast bool
+	// found: a declaration or a call of the name was read. Without one there is nothing to say of its arguments.
+	found, called bool
+	// callNames are the named parameters that the calls have (also those that a call leaves out), declNames the parameters
+	// of the Dart declarations, which do not say whether they are named.
+	callNames, declNames map[string]bool
+}
+
+// argShapes are the shapes of the names that rows of a user's file name an argument of; a name with `/v*` stands for the
+// majors of a module.
+type argShapes map[string]*argShape
+
+// each calls f with the shape of every wanted name that sym is.
+func (a argShapes) each(sym string, f func(*argShape)) {
+	if len(a) == 0 || sym == "" {
+		return
+	}
+	names := []string{sym}
+	if strings.HasPrefix(sym, "(") {
+		if s := model.StripTypeArgs(sym); s != sym {
+			names = append(names, s)
+		}
+	}
+	for want, shape := range a {
+		for _, n := range names {
+			if want == n || strings.Contains(want, model.MajorWildcard) && model.MatchMajor(want, n) {
+				f(shape)
+				break
+			}
+		}
+	}
+}
+
+func isSliceType(t ir.TypeID) bool { return strings.HasPrefix(string(t), "[]") }
+
+// declared adds the declaration of a function.
+func (a argShapes) declared(f *ir.Func) {
+	note := func(s *argShape) {
+		s.found = true
+		n := 0
+		var last ir.TypeID
+		for _, p := range f.Params {
+			if p.Captured {
+				continue
+			}
+			n, last = n+1, p.Type
+			if p.Name != "" && ir.LangOf(f.ID) == ir.LangDart {
+				s.declNames[p.Name] = true
+			}
+		}
+		plain := n
+		if f.Recv && n > 0 {
+			plain--
+		}
+		s.plain, s.self = max(s.plain, plain), max(s.self, n)
+		s.sliceLast = s.sliceLast || plain > 0 && ir.LangOf(f.ID) == ir.LangGo && isSliceType(last)
+	}
+	a.each(f.Symbol, note)
+	if string(f.ID) != f.Symbol {
+		a.each(string(f.ID), note)
+	}
+}
+
+// called adds a call in the function f, under the names that a row can meet it by.
+func (a argShapes) called(src ir.Source, f *ir.Func, in *ir.Instr) {
+	if len(a) == 0 {
+		return
+	}
+	c := in.Callee
+	dynamic := c.Kind == ir.CalleeDynamic
+	hasRecv := dynamic || c.Kind == ir.CalleeStatic && c.Recv
+	plain := len(in.Args) - sites.Arg0(dynamic, hasRecv, false)
+	self := len(in.Args) - sites.Arg0(dynamic, hasRecv, true)
+	sliceLast := plain > 0 && ir.LangOf(f.ID) == ir.LangGo && isSliceType(f.Locals[in.Args[len(in.Args)-1]].Type)
+	note := func(s *argShape) {
+		s.found, s.called = true, true
+		s.plain, s.self = max(s.plain, plain), max(s.self, self)
+		s.sliceLast = s.sliceLast || sliceLast
+		for _, n := range in.ArgNames {
+			if n != "" {
+				s.callNames[n] = true
+			}
+		}
+	}
+	a.each(c.Symbol, note)
+	if string(c.Func) != c.Symbol {
+		a.each(string(c.Func), note)
+	}
+	for _, id := range c.Candidates {
+		if h, ok := ir.HeadOf(src, id); ok && h.Symbol != c.Symbol {
+			a.each(h.Symbol, note)
+		}
+	}
+}
+
+// has reports whether the shape has the place. variadic is what the types say of the name (nil: they say nothing, and a
+// slice at the end of a Go function is then taken as one that may be variadic).
+func (s *argShape) has(p argPlace, variadic *bool) bool {
+	if p.name != "" {
+		// the calls of a function with named parameters name every one of them, so they are exact where there are some
+		if s.called {
+			return s.callNames[p.name]
+		}
+		return s.declNames[p.name]
+	}
+	n := s.plain
+	if p.selfFirst {
+		n = s.self
+	}
+	if p.index < n {
+		return true
+	}
+	if variadic != nil {
+		return *variadic
+	}
+	return s.sliceLast
+}
+
+// variadicSymbols says, of the names that the user's rows name an argument of and that the types of the Go program declare,
+// whether they are variadic: the IR does not say it, and the types are let go of when the rules are fitted.
+func variadicSymbols(prog model.GoProgram, sets []*model.RuleSet, user func(*model.RuleSet) bool) map[string]bool {
+	var want []string
+	for _, r := range judgedRows(sets, user) {
+		if len(r.places) > 0 {
+			want = append(want, r.symbol)
+		}
+	}
+	if len(want) == 0 {
+		return nil
+	}
+	ix := sigcheck.NewIndex(prog.TypesPackages())
+	out := map[string]bool{}
+	for _, sym := range want {
+		if v, declared := ix.Variadic(sym); declared {
+			out[sym] = v
+		}
+	}
+	return out
+}
