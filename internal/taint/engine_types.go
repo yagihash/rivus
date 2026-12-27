@@ -276,6 +276,8 @@ type Engine struct {
 	rules   *model.Rules
 	// namedFields is model.FieldsNamed of the field rules that the sites are made of (wholesource.go).
 	namedFields map[string]map[string]bool
+	// fieldSaidNone is model.SaysFieldNone of the same rows (markedBy)
+	fieldSaidNone bool
 	// runSites says where the body of a Dart generator runs, for the paths (runsite_path.go); nil without Dart.
 	runSites runSiteLookup
 	opts     Options
