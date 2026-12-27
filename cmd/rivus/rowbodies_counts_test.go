@@ -28,7 +28,7 @@ func TestReplacedBodiesCountsWhatWasLeftOutOfTheProject(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "go.mod"), "module example.com/rb\n\ngo 1.21\n")
 	write(t, filepath.Join(dir, "main.go"), rowBodiesGo)
-	rules := "ruleset: t@1\nreplaces_bodies: true\n" + rowBodiesRows
+	rules := rowBodiesModel + rowBodiesReplaced
 	full := rowBodiesSummary(t, dir, rules)
 	want := []string{
 		"(example.com/rb.impl).Do true 1",
@@ -69,7 +69,17 @@ func main() {
 	b.Set(1)
 }
 `)
-	sum := rowBodiesSummary(t, dir, "ruleset: t@1\nreplaces_bodies: true\npropagators:\n  - {symbol: \"(*example.com/rb.Box[int]).Set$1\", pure: true}\n")
+	sum := rowBodiesSummary(t, dir, `model: test/rowbodies
+language: go
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries:
+- function: (*example.com/rb.Box[int]).Set$1
+  moves: none
+bodies:
+  reason: the row stands for the body
+  replaced_by_rows: [{function: "(*example.com/rb.Box[int]).Set$1"}]
+`)
 	if want := []string{"(*example.com/rb.Box).Set$1 true 0"}; !slices.Equal(leftOut(sum.All), want) || sum.WithModel != 1 || sum.WithoutModel != 0 {
 		t.Errorf("left out: %q, %+v", leftOut(sum.All), sum)
 	}
@@ -89,11 +99,9 @@ func TestReplacedBodiesListsTheTopTen(t *testing.T) {
 	}
 }
 
-func rowBodiesSummary(t *testing.T, dir, rules string, args ...string) *report.ReplacedBodies {
+func rowBodiesSummary(t *testing.T, dir, model string, args ...string) *report.ReplacedBodies {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "r.yaml")
-	write(t, p, rules)
-	out := runIn(t, binary, dir, nil, append(append([]string{"analyze", "-rules", p}, args...), "./...")...)
+	out := runIn(t, binary, dir, nil, slices.Concat([]string{"analyze"}, modelAndRules(t, model, rowBodiesRules), args, []string{"./..."})...)
 	var rep report.Report
 	if err := json.Unmarshal(out, &rep); err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -105,7 +113,7 @@ func rowBodiesSummary(t *testing.T, dir, rules string, args ...string) *report.R
 }
 
 // A method of a generic type keeps the type parameters in its symbol and not in the name cut from its ID: it is a method
-// of the source all the same, whether a row or an own_code type leaves it out, and what only a left out function reaches
+// of the source all the same, whether a row or a type leaves it out, and what only a left out function reaches
 // is counted when it is such a method.
 func TestReplacedBodiesCountsTheMethodsOfAGenericType(t *testing.T) {
 	t.Parallel()
@@ -136,10 +144,30 @@ func main() {
 `)
 	want := []string{"(*example.com/gm.Box[T]).Set", "(example.com/gm.Box[T]).Val"}
 	for name, rules := range map[string]string{
-		"rows": "ruleset: t@1\nreplaces_bodies: true\npropagators:\n" +
-			"  - {symbol: \"(*example.com/gm.Box[T]).Set\", pure: true}\n" +
-			"  - {symbol: \"(example.com/gm.Box[T]).Val\", pure: true}\n",
-		"type": "ruleset: t@1\nbody_replaced_types:\n  - {type: example.com/gm.Box, own_code: true, reason: r}\n",
+		"rows": `model: test/rowbodies
+language: go
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries:
+- function: (*example.com/gm.Box[T]).Set
+  moves: none
+- function: (example.com/gm.Box[T]).Val
+  moves: none
+bodies:
+  reason: the rows stand for the bodies
+  replaced_by_rows:
+  - {function: "(*example.com/gm.Box[T]).Set"}
+  - {function: "(example.com/gm.Box[T]).Val"}
+`,
+		"type": `model: test/rowbodies
+language: go
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries: []
+bodies:
+  reason: r
+  replaced_by_rows: [{type: example.com/gm.Box}]
+`,
 	} {
 		sum := rowBodiesSummary(t, dir, rules)
 		var got []string
@@ -152,23 +180,31 @@ func main() {
 			t.Errorf("%s: left out %q, want %q: %+v", name, got, want, sum)
 		}
 	}
-	sum := rowBodiesSummary(t, dir, "ruleset: t@1\nreplaces_bodies: true\npropagators:\n  - {symbol: example.com/gm.left, pure: true}\n")
+	sum := rowBodiesSummary(t, dir, `model: test/rowbodies
+language: go
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries:
+- function: example.com/gm.left
+  moves: none
+bodies:
+  reason: the row stands for the body
+  replaced_by_rows: [{function: example.com/gm.left}]
+`)
 	if sum.ReachedOnlyFromReplaced != 1 {
 		t.Errorf("reached only from left out: %+v", sum)
 	}
 }
 
-// What the declarations of types and of packages take out of the project with own_code is counted as what a row takes:
-// the closure in Do goes with it, Keep has a reads_body row and stays, and no row means no list of rows.
+// What the declarations of types and of packages take out of the project is counted as what a row takes:
+// the closure in Do goes with it, read_anyway names Keep, which stays, and no row means no list of rows.
 func TestReplacedBodiesCountsTheDeclarationsOfTheProject(t *testing.T) {
 	t.Parallel()
 	dir := typeBodiesProject(t)
-	rep, _, _ := typeBodies(t, dir, `ruleset: t@1
-body_replaced_types:
-  - {type: example.com/tb.Client, own_code: true, reason: r}
-body_replaced_packages:
-  - {package: example.com/tb/gen/..., own_code: true, reason: r}
-`+typeBodiesRows)
+	rep, _, _ := typeBodies(t, dir, typeBodiesGenTree+typeBodiesModel+typeBodiesKept+`  default: replaced_by_rows
+  packages: [example.com/tb/gen/...]
+  replaced_by_rows: [{type: example.com/tb.Client}]
+`)
 	sum := rep.Summary.ReplacedBodies
 	if sum == nil {
 		t.Fatal("no replaced_bodies")
@@ -202,16 +238,22 @@ func clean(p string) { os.Remove(p) }
 
 func main() { clean(os.Args[1]) }
 `)
-	p := filepath.Join(t.TempDir(), "r.yaml")
-	write(t, p, `ruleset: t@1
-replaces_bodies: true
-propagators:
-  - {symbol: example.com/rb.clean, pure: true}
-sinks:
-  - {symbol: os.Remove, args: [0], category: path}
-  - {symbol: os.Truncate, args: [0], category: path}
+	rules := writeTemp(t, `model: test/rowbodies
+language: go
+entries:
+- function: example.com/rb.clean
+  moves: none
+- function: os.Remove
+  moves: none
+  used_as: [{at: arg0, label: file.path}]
+- function: os.Truncate
+  moves: none
+  used_as: [{at: arg0, label: file.path}]
+bodies:
+  reason: the row stands for the body
+  replaced_by_rows: [{function: example.com/rb.clean}]
 `)
-	cmd := exec.Command(binary, "analyze", "-rules", p, "./...")
+	cmd := exec.Command(binary, "analyze", "-rules", rules, "./...")
 	cmd.Dir = dir
 	var errs strings.Builder
 	cmd.Stderr = &errs

@@ -153,7 +153,7 @@ func syncListenExtract(t *testing.T, name string) (*syncListenGraph, bool) {
 		t.Fatal(err)
 	}
 	rules := filepath.Join(tmp, "rules.yaml")
-	if err := os.WriteFile(rules, []byte("ruleset: t/"+name+"@1\nsources:\n  - symbol: package:"+name+"/main.dart#nothing\n    labels: [user_input]\n"), 0o644); err != nil {
+	if err := os.WriteFile(rules, []byte("model: test/"+name+"\nlanguage: dart\nentries:\n- function: package:"+name+"/main.dart#nothing\n  value_from: [{at: result, label: http.request}]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	// the edges that the taint analysis finds are written by analyze (index has no analysis)
