@@ -144,11 +144,12 @@ func TestSuppressionsOfOnePlaceAreOrdered(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	w.write("lib/lib.go", wsLib+"\ntype I interface{ Do(s string) string }\n"+dispatchImpls("A", "B", "C", "D", "E", "F", "G", "H"))
-	rules := "replaces_bodies: true\n" + wsRules + "propagators:\n"
+	model, replaced := wsModel, ""
 	for _, n := range []string{"H", "G", "F", "E", "D", "C", "B", "A"} {
-		rules += "  - {symbol: \"(example.com/tmp/lib." + n + ").Do\", pure: true, origin: human}\n"
+		model += "- {function: \"(example.com/tmp/lib." + n + ").Do\", moves: none}\n"
+		replaced += "  - {function: \"(example.com/tmp/lib." + n + ").Do\"}\n"
 	}
-	w.write("rules.yaml", rules)
+	rules := modelAndRules(t, model+"bodies:\n  reason: the rows stand for the bodies\n  replaced_by_rows:\n"+replaced, wsModelRules)
 	w.write("main/main.go", `package main
 
 import "example.com/tmp/lib"
@@ -162,7 +163,7 @@ func main() {
 }
 `)
 	var rep report.Report
-	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+	if err := json.Unmarshal(w.run(append(append([]string{"analyze"}, rules...), "./main")...), &rep); err != nil {
 		t.Fatal(err)
 	}
 	var got []string

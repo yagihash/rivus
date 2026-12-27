@@ -20,11 +20,13 @@ func TestUserRuleFileIsUsersWhateverItsName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const rows = `ruleset: mine@1
-body_replaced_packages:
-  - {package: nothing_here, reason: r}
-sinks:
-  - {symbol: "lib::missing_sink", category: command_injection, args: [0]}
+	const rows = `model: test/mine
+language: rust
+library: {module: nothing_here}
+bodies: {default: replaced_by_rows, reason: r, packages: [nothing_here]}
+entries:
+- function: lib::missing_sink
+  used_as: [{at: arg0, label: process.program}]
 `
 	for _, name := range []string{"rust-std.yaml", "-dep-depth", "-body-replaced", "query"} {
 		t.Run(name, func(t *testing.T) {
