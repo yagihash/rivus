@@ -236,5 +236,16 @@
     "to": 43,
     "pr": 2041,
     "reason": "rivus-bench v0.68.0 removes the data_dependent mark of one control of sheet: it moves from control_data_dependent to uncertain_false_positive. No change of rivus."
+  },
+  {
+    "file": "std/go.json",
+    "lang": "go",
+    "program": "collections",
+    "side": "whole",
+    "metric": "match",
+    "from": 12,
+    "to": 10,
+    "pr": 2226,
+    "reason": "The same two flows are reported; the callback now reads an element of the slice, so they carry container_element_imprecision, as the loop written by hand does."
   }
 ]

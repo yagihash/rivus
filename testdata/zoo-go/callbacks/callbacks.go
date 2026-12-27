@@ -84,25 +84,25 @@ func Run() []Observed {
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		slices.SortFunc(x, func(a, b string) int { r.see(a, b); return strings.Compare(a, b) })
-		add("slices.SortFunc", map[string]string{"arg0": "ARG0"}, &r, "")
+		add("slices.SortFunc", map[string]string{"arg0[]": "ARG0"}, &r, "")
 	}
 	{
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		slices.SortStableFunc(x, func(a, b string) int { r.see(a, b); return strings.Compare(a, b) })
-		add("slices.SortStableFunc", map[string]string{"arg0": "ARG0"}, &r, "")
+		add("slices.SortStableFunc", map[string]string{"arg0[]": "ARG0"}, &r, "")
 	}
 	{
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		n := slices.IndexFunc(x, func(a string) bool { r.see(a); return false })
-		add("slices.IndexFunc", map[string]string{"arg0": "ARG0"}, &r, itoa(n))
+		add("slices.IndexFunc", map[string]string{"arg0[]": "ARG0"}, &r, itoa(n))
 	}
 	{
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		ok := slices.ContainsFunc(x, func(a string) bool { r.see(a); return false })
-		add("slices.ContainsFunc", map[string]string{"arg0": "ARG0"}, &r, boolStr(ok))
+		add("slices.ContainsFunc", map[string]string{"arg0[]": "ARG0"}, &r, boolStr(ok))
 	}
 	{
 		var r rec
@@ -154,51 +154,51 @@ func Run() []Observed {
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		_, _ = slices.BinarySearchFunc(x, "ARG1-a", func(a, t string) int { r.see(a, t); return strings.Compare(a, t) })
-		add("slices.BinarySearchFunc", map[string]string{"arg0": "ARG0", "arg1": "ARG1-a"}, &r, "")
+		add("slices.BinarySearchFunc", map[string]string{"arg0[]": "ARG0", "arg1": "ARG1-a"}, &r, "")
 	}
 	{
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		x = slices.CompactFunc(x, func(a, c string) bool { r.see(a, c); return false })
-		add("slices.CompactFunc", map[string]string{"arg0": "ARG0"}, &r, strings.Join(x, ","))
+		add("slices.CompactFunc", map[string]string{"arg0[]": "ARG0"}, &r, strings.Join(x, ","))
 	}
 	{
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		x = slices.DeleteFunc(x, func(a string) bool { r.see(a); return false })
-		add("slices.DeleteFunc", map[string]string{"arg0": "ARG0"}, &r, strings.Join(x, ","))
+		add("slices.DeleteFunc", map[string]string{"arg0[]": "ARG0"}, &r, strings.Join(x, ","))
 	}
 	{
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		y := []string{"ARG1-b", "ARG1-a"}
 		_ = slices.EqualFunc(x, y, func(a, c string) bool { r.see(a, c); return false })
-		add("slices.EqualFunc", map[string]string{"arg0": "ARG0", "arg1": "ARG1"}, &r, "")
+		add("slices.EqualFunc", map[string]string{"arg0[]": "ARG0", "arg1[]": "ARG1"}, &r, "")
 	}
 	{
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		_ = slices.IsSortedFunc(x, func(a, c string) int { r.see(a, c); return 0 })
-		add("slices.IsSortedFunc", map[string]string{"arg0": "ARG0"}, &r, "")
+		add("slices.IsSortedFunc", map[string]string{"arg0[]": "ARG0"}, &r, "")
 	}
 	{
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		m := slices.MaxFunc(x, func(a, c string) int { r.see(a, c); return strings.Compare(a, c) })
-		add("slices.MaxFunc", map[string]string{"arg0": "ARG0"}, &r, m)
+		add("slices.MaxFunc", map[string]string{"arg0[]": "ARG0"}, &r, m)
 	}
 	{
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		m := slices.MinFunc(x, func(a, c string) int { r.see(a, c); return strings.Compare(a, c) })
-		add("slices.MinFunc", map[string]string{"arg0": "ARG0"}, &r, m)
+		add("slices.MinFunc", map[string]string{"arg0[]": "ARG0"}, &r, m)
 	}
 	{
 		var r rec
 		x := []string{"ARG0-b", "ARG0-a"}
 		y := []string{"ARG1-b", "ARG1-a"}
 		_ = slices.CompareFunc(x, y, func(a, c string) int { r.see(a, c); return 0 })
-		add("slices.CompareFunc", map[string]string{"arg0": "ARG0", "arg1": "ARG1"}, &r, "")
+		add("slices.CompareFunc", map[string]string{"arg0[]": "ARG0", "arg1[]": "ARG1"}, &r, "")
 	}
 	{
 		var r rec
