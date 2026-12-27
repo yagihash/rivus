@@ -11,7 +11,7 @@ import (
 // RuleSet they are in the set of the file that has the row, a bundled one mostly, where nothing says which file asked
 // for them: this is what tells the user that theirs meet nothing. It is not for the analysis, which would count them
 // twice. A check makes a sanitizer only with the move that it covers, which is the bundled row's, so only the name of
-// the sanitizer is said, and of a propagator (moves, numeric_moves, calls, reorders, shared_fields) only the name too. As of a whole row, a row with `match:` stands for functions that are not its name. nil: nothing
+// the sanitizer is said, and of a propagator (reorders, shared_fields, moves, numeric_moves, calls) the name, with the flows and the calls that say which arguments it names. As of a whole row, a row with `match:` stands for functions that are not its name. nil: nothing
 // is added.
 func (l *Layered) RulesByExtends(file FileID) *model.RuleSet {
 	m := l.models[file]
@@ -46,7 +46,20 @@ func (l *Layered) RulesByExtends(file FileID) *model.RuleSet {
 			if slices.ContainsFunc(only.Parts, func(p RowPart) bool {
 				return saysMoves(p.Effects) || len(p.NumericMoves) > 0 || p.Reorders || len(p.SharedFields) > 0
 			}) {
-				lw.rs.Propagators = append(lw.rs.Propagators, model.Propagator{Symbol: row.Name})
+				// with the positions that its moves and calls name, for what is said of the arguments that nothing has
+				p := model.Propagator{Symbol: row.Name}
+				for _, f := range gather(only.Parts, func(e Effects) []Flow { return e.Moves.Flows }) {
+					p.Flows = append(p.Flows, f.v.row())
+				}
+				for _, part := range only.Parts {
+					for _, f := range part.NumericMoves {
+						p.NumericFlows = append(p.NumericFlows, model.Flow{From: f.From.Text, To: f.To.Text})
+					}
+				}
+				for _, c := range gather(only.Parts, func(e Effects) []Call { return e.Calls }) {
+					p.Calls = append(p.Calls, c.v.row())
+				}
+				lw.rs.Propagators = append(lw.rs.Propagators, p)
 			}
 		}
 	}
