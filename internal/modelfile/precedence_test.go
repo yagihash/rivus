@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/model"
 )
 
 // The rows of testdata/precedence.md that cannot be checked yet, by their Test column, and the stage that will.
@@ -151,6 +153,16 @@ var precedenceCases = map[string]precedenceCase{
 		"bundled.yaml", paramRows("a/b", "- type: a.T\n  value_from: "+asParameter),
 		"m.yaml", paramRows("c/d", "- function: a.F\n  moves: none"),
 	}},
+	"extend-same-use": {
+		files: codeCase{"bundled-rules.yaml", oneRule(everySource, sqlUse, ""), "bundled.yaml", bundledRow,
+			"m.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: sql.statement, at: arg0}]}\n"},
+		opts: Options{NoBundledSourcesSinks: true},
+	},
+	"extend-same-source": {
+		files: codeCase{"bundled.yaml", sourceF,
+			"m.yaml", userHead + "entries:\n- extend: a.F\n  add: {value_from: [{label: http.request, at: result0}]}\n"},
+		opts: Options{NoBundledSourcesSinks: true},
+	},
 }
 
 type precedenceRow struct{ id, outcome, test string }
@@ -172,8 +184,8 @@ func precedenceTable(t *testing.T) []precedenceRow {
 
 func TestPrecedence(t *testing.T) {
 	rows := precedenceTable(t)
-	if len(rows) != 48 {
-		t.Errorf("the table has %d rows, want 48", len(rows))
+	if len(rows) != 50 {
+		t.Errorf("the table has %d rows, want 50", len(rows))
 	}
 	seen := map[string]bool{}
 	for i, r := range rows {
@@ -288,6 +300,22 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		param([]string{"user_input"})
 		if l, _, err := layer(t, c.files, c.opts); err != nil || len(l.Overridden) != 0 {
 			t.Errorf("warned, or %v", err)
+		}
+		return
+	case "what you added stays":
+		var got []bool // of each rule of a.F, whether it is there for what a user wrote
+		rs, err := lower(t, c.files, "bundled.yaml", c.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range rs.Sinks {
+			got = append(got, s.UsersUse)
+		}
+		for _, s := range rs.Sources {
+			got = append(got, s.Origin == model.OriginHuman)
+		}
+		if !slices.Equal(got, []bool{true}) {
+			t.Errorf("rules of a.F: %v, want the one you added", got)
 		}
 		return
 	case "your row stands for the function":

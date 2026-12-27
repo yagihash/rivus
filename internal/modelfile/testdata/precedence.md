@@ -66,6 +66,8 @@ name), and the rest of the `extend` applies.
 | P46 | A bundled type row, and your function row with `as: parameter` | the function row alone for that argument | param-specific-type-across |
 | P47 | A bundled type row, and your function row with `value_from: none` | no parameter of the function is a source | param-none-across |
 | P48 | A bundled type row, and your function row that says nothing of the parameter | the type row stays; no warning | param-kept-across |
+| P49 | `extend` a row with a use it already has, and a flag leaves out the bundled sources and sinks | what you added stays | extend-same-use |
+| P50 | `extend` a row with a source it already has, and a flag leaves out the bundled sources and sinks | what you added stays | extend-same-source |
 
 ## Which row is more specific
 
