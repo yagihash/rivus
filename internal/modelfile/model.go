@@ -19,9 +19,11 @@ type Model struct {
 	Name     string
 	Language string   // go, dart or rust
 	Modules  []string // library.module, or library.modules: using any one of them loads a bundled file
-	Checked  []Checked
-	Labels   map[Role][]Label // the user's own
-	Bodies   Bodies
+	// LibraryLine is the line of the key `library`, or 0.
+	LibraryLine int
+	Checked     []Checked
+	Labels      map[Role][]Label // the user's own
+	Bodies      Bodies
 	// ReadImpls says that a check on a function of the file does not drop what the project's own implementation of it
 	// returns: they are methods of traits (model.RuleSet.ReadImplsOf). Only bundled files of Rust say it.
 	ReadImpls bool
@@ -43,6 +45,7 @@ type Bodies struct {
 	Line           int
 	Default        string // read, replaced_by_rows, or "" (not said)
 	Reason         string
+	ReasonLine     int      // of the key `reason`, or 0
 	Packages       []string // what Default replaces of the library, as bodies.packages names it; none: all of it
 	ReadAnyway     []Target
 	ReplacedByRows []Target
@@ -228,6 +231,7 @@ func (r *reader) model(o *object) *Model {
 	m.Language = r.oneOf(o.need("language"), "language", kindWord, languages...)
 	r.language = m.Language
 	if v := o.get("library"); v != nil {
+		m.LibraryLine = o.keyLine("library")
 		if lib, ok := r.object(v, "library"); ok {
 			m.Modules = r.modules(lib)
 			lib.done()
@@ -388,6 +392,7 @@ func (r *reader) bodies(n *yaml.Node, m *Model) Bodies {
 	b := Bodies{Line: n.Line}
 	b.Default = r.oneOf(o.get("default"), "default", kindWord, "read", "replaced_by_rows")
 	b.Reason = o.text("reason", kindFree)
+	b.ReasonLine = o.keyLine("reason")
 	b.Packages = r.bodiesPackages(o.get("packages"), b.Default, m)
 	targets := func(key string) []Target {
 		var out []Target
@@ -425,7 +430,7 @@ func (r *reader) checkDefaultHasLibrary(o *object, m *Model) {
 
 // checkBundledBodies: a bundled file that keeps a body from being read has to have compared its rows with the bodies.
 func (r *reader) checkBundledBodies(m *Model) {
-	if !r.bundled || (m.Bodies.Default != "replaced_by_rows" && len(m.Bodies.ReplacedByRows) == 0) {
+	if !r.bundled || !m.Bodies.replaces() {
 		return
 	}
 	if !slices.ContainsFunc(m.Checked, func(c Checked) bool { return c.How == "compared_with_bodies" }) {

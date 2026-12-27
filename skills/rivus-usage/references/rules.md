@@ -186,6 +186,7 @@ entries:
 - A replaced function with no row (also a closure made in a replaced function) is `unmodeled_library_call`. A closure that a replaced function returns is lost with it: keep such a wrapper in `read_anyway`. A function kept under a replaced library needs a row of yours with `moves` and no check.
 - A function value given to replaced code that no row calls is noted as `func_value_into_dependency`; write `calls` for it.
 - Through an interface or trait, each implementation gives what its body does, or if that was replaced, what its own rows say. A row of the interface method itself takes the place of the rows of the replaced ones.
+- A line of yours in a model file that changes nothing is warned of on stderr, with the file and the line, and not refused: `library` without `bodies.default`, `bodies.reason` in a file that asks for no body to be left unread, and an item of `bodies.read_anyway` that is about no row in use that moves or checks a value and takes back no replaced type (a pack that this run did not load has no row in use).
 - `-read-declared-bodies` reads every body, to compare.
 
 ## Giving them from outside
