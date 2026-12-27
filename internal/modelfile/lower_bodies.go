@@ -108,6 +108,13 @@ func (lw *lowering) bodies() {
 		lw.rs.ReplacesBodies = true
 		for i := range lw.rs.Propagators {
 			symbol := lw.rs.Propagators[i].Symbol
+			// Which of the implementations are replaced cannot be told by the name of the method of the interface, and the
+			// copies would take what is kept here: the file says it.
+			if lw.rs.Propagators[i].Match == model.MatchImplementations && !slices.Contains(replaced, symbol) &&
+				!slices.ContainsFunc(m.Bodies.ReadAnyway, func(t Target) bool { return t.Function == symbol }) {
+				lw.no(Ref{m.id(), m.Bodies.Line}, "bodies.replaced_by_rows", "beside a function that it replaces, "+symbol+
+					", a row with `match`, has to be named here or in read_anyway, or be in another model file")
+			}
 			lw.rs.Propagators[i].ReadsBody = !slices.Contains(replaced, symbol) && !lw.l.underReplaced(m.Language, symbol)
 		}
 	}

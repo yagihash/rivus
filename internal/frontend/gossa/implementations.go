@@ -19,7 +19,7 @@ import (
 // and bring their own models. The result lists the symbols of the
 // concrete methods, such as "(*example.com/m.Handler).ServeHTTP".
 func (p *Program) Implementations(symbol string) ([]string, error) {
-	typeStr, method, ok := splitMethodSymbol(symbol)
+	typeStr, method, ok := model.SplitInterfaceMethod(symbol)
 	if !ok {
 		return nil, fmt.Errorf("%q is not the symbol of an interface method, which looks like \"(pkg.Interface).Method\"", symbol)
 	}
@@ -61,18 +61,6 @@ func (p *Program) Implementations(symbol string) ([]string, error) {
 		return p.genericImplementers(generic, method), nil
 	}
 	return p.implementers(iface, target), nil
-}
-
-// splitMethodSymbol splits "(pkg.Type).Method" into "pkg.Type" and "Method".
-func splitMethodSymbol(symbol string) (typeStr, method string, ok bool) {
-	if !strings.HasPrefix(symbol, "(") || strings.HasPrefix(symbol, "(*") {
-		return "", "", false
-	}
-	end := strings.Index(symbol, ").")
-	if end < 0 {
-		return "", "", false
-	}
-	return symbol[1:end], symbol[end+2:], true
 }
 
 // CallsFunction reports whether the code of the loaded packages (not their

@@ -211,17 +211,58 @@ func (lw *lowering) row(s share) {
 		lw.markerSources(row)
 		return
 	}
-	lw.sinks(row, s.named)
 	if row.Kind == RowType {
+		lw.sinks(row, s.named)
 		lw.typeSources(row)
 		return
 	}
+	defer lw.matchImplementations(row)()
+	lw.sinks(row, s.named)
 	lw.sources(row)
 	lw.callbacks(row)
 	lw.moves(row, none)
 	lw.rowKeys(row)
 	lw.storedData(row)
 	lw.numericMoves(row)
+}
+
+// matchImplementations is called before a function row is lowered, and what it returns after: every rule that the row
+// made then stands for the implementations too (model.Rules.Expand), if the row says `match: implementations`. The
+// analysis does not copy a callback source or a row of calls to them, so a row that has one is refused.
+func (lw *lowering) matchImplementations(row *Row) func() {
+	if !slices.ContainsFunc(row.Parts, func(p RowPart) bool { return p.Implementations }) {
+		return func() {}
+	}
+	for _, p := range row.Parts {
+		for _, k := range []struct {
+			key  string
+			said bool
+		}{{"callbacks", len(p.Callbacks) > 0}, {"calls", len(p.Calls) > 0}} {
+			if k.said {
+				lw.no(p.Ref, k.key, "it does not reach the implementations of a row with `match: "+model.MatchImplementations+"`")
+			}
+		}
+	}
+	rs := &lw.rs
+	sources, sinks, sanitizers, propagators := len(rs.Sources), len(rs.Sinks), len(rs.Sanitizers), len(rs.Propagators)
+	return func() {
+		for i := sources; i < len(rs.Sources); i++ {
+			if rs.Sources[i].Kind != model.KindCallbackParam { // refused above
+				rs.Sources[i].Match = model.MatchImplementations
+				rs.Sources[i].BySpecificity = true // a row of an implementation itself wins (model.Source.Overridden)
+			}
+		}
+		for i := sinks; i < len(rs.Sinks); i++ {
+			rs.Sinks[i].Match = model.MatchImplementations
+		}
+		for i := sanitizers; i < len(rs.Sanitizers); i++ {
+			// the row asks for it, which is what the analysis wants to be told of a check that may hide more
+			rs.Sanitizers[i].Match, rs.Sanitizers[i].AllowSanitizerExpansion = model.MatchImplementations, true
+		}
+		for i := propagators; i < len(rs.Propagators); i++ {
+			rs.Propagators[i].Match = model.MatchImplementations
+		}
+	}
 }
 
 // withoutBundledSources takes the sources out of the bundled parts, before they are put together with the user's: a
@@ -492,7 +533,7 @@ func (lw *lowering) callbacks(row *Row) {
 
 // paramSources makes the rules of the parameters that a function receives, as its items with `as: parameter` name them:
 // arguments (args) and the receiver (recv, nil where it is not named). They are BySpecificity, so that they win over the
-// broad rules (model.NamedParam), and `value_from: none` is a rule without labels, which names every parameter.
+// broad rules (model.Source.Overridden), and `value_from: none` is a rule without labels, which names every parameter.
 func (lw *lowering) paramSources(row *Row, args map[int]*labelled, recv *labelled) {
 	param := func(p RowPart, labels []string) model.Source {
 		return model.Source{Provenance: lw.origin(p), Kind: model.KindParam, Symbol: row.Name, Labels: labels,

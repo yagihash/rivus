@@ -35,7 +35,7 @@ func paramAt(t *testing.T, files codeCase, o Options) []string {
 	r := model.Merge(sets...)
 	var all []model.Source
 	for _, s := range r.ParamTypes {
-		if s.Type == "a.T" && !(s.Overridden() && model.NamedParam(r.ParamFuncs["a.F"], false, 0)) {
+		if s.Type == "a.T" && !s.Overridden(r.ParamFuncs["a.F"], false, 0) {
 			all = append(all, s)
 		}
 	}
