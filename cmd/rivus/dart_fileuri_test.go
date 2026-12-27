@@ -28,13 +28,19 @@ func TestDartFileURIImportThatIsNotReadIsSaidAtTheCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const rules = `ruleset: rivus/dart-fileuri@1
-sources:
-  - symbol: package:app/src.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:app/src.dart#sink
-    category: test
+	const model = `model: test/dart_fileuri
+language: dart
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: package:app/src.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:app/src.dart#sink
+  used_as: [{at: args, label: test/sink.test}]
+`
+	const rules = `rules:
+- rule: test
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.test}]}]
 `
 	for name, c := range map[string]struct{ harness, importPath string }{
 		"outside-package": {"harness/rt.dart", "../../harness/rt.dart"},
@@ -44,6 +50,7 @@ sinks:
 			t.Parallel()
 			root := t.TempDir()
 			for rel, text := range map[string]string{
+				"model.yaml":                         model,
 				"rules.yaml":                         rules,
 				c.harness:                            "String pass(String s) => s;\n",
 				"app/pubspec.yaml":                   "name: app\nenvironment:\n  sdk: ^3.8.0\n",
@@ -59,7 +66,7 @@ sinks:
 					t.Fatal(err)
 				}
 			}
-			cmd := exec.Command(binary, "analyze", "-lang", "dart", "-C", filepath.Join(root, "app"), "-no-builtin-rules", "-rules", filepath.Join(root, "rules.yaml"), "-detail", "summary")
+			cmd := exec.Command(binary, "analyze", "-lang", "dart", "-C", filepath.Join(root, "app"), "-no-builtin-rules", "-rules", filepath.Join(root, "model.yaml"), "-rules", filepath.Join(root, "rules.yaml"), "-detail", "summary")
 			cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 			out, err := cmd.Output()
 			if err != nil {

@@ -8,7 +8,7 @@ import (
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-// A numeric_flows row carries the data's taint into a number result only under -numeric-taint. Without it the
+// A numeric_moves row carries the data's taint into a number result only under -numeric-taint. Without it the
 // number is not followed (numeric_stop, no finding).
 func TestStdExtraNumericFlows(t *testing.T) {
 	t.Parallel()
@@ -17,7 +17,7 @@ func TestStdExtraNumericFlows(t *testing.T) {
 		t.Run(target, func(t *testing.T) {
 			t.Parallel()
 			count := func(extra ...string) int {
-				args := append([]string{"analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "lab.yaml", "-workers", "2", "-detail", "summary"}, extra...)
+				args := append([]string{"analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "lab.yaml", "-rules", "lab.rules.yaml", "-workers", "2", "-detail", "summary"}, extra...)
 				out := runIn(t, binary, dir, nil, append(args, "./"+target+"/...")...)
 				var res struct {
 					Findings []json.RawMessage `json:"findings"`

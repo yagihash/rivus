@@ -1,12 +1,8 @@
 package model
 
 import (
-	"fmt"
-	"slices"
 	"strconv"
 	"strings"
-
-	"go.yaml.in/yaml/v4"
 )
 
 // The variadic arguments of a call are one operand, the last one: the slice they are packed in (Go; Dart and Rust have
@@ -39,8 +35,8 @@ func parseVararg(s string) (sel Selector, ok bool) {
 	return Selector{Kind: SelVararg, Index: n}, true
 }
 
-// VarargSet is the `varargs` key of a sink: `varargs: all` (every variadic element is dangerous) or `varargs: [0, 2]`
-// (the elements at those places are).
+// VarargSet is the variadic elements that a sink names (Sink.Varargs): every one, or those at the places of Index. A model
+// file says them as the positions `varargs` and `varargN`.
 type VarargSet struct {
 	All   bool
 	Index []int
@@ -48,17 +44,3 @@ type VarargSet struct {
 
 // Empty reports whether the set names no element.
 func (v VarargSet) Empty() bool { return !v.All && len(v.Index) == 0 }
-
-// UnmarshalYAML reads `all` or a list of places.
-func (v *VarargSet) UnmarshalYAML(n *yaml.Node) error {
-	if n.Kind == yaml.ScalarNode && n.Value == "all" {
-		*v = VarargSet{All: true}
-		return nil
-	}
-	var index []int
-	if n.Kind != yaml.SequenceNode || n.Decode(&index) != nil || len(index) == 0 || slices.ContainsFunc(index, func(k int) bool { return k < 0 }) {
-		return fmt.Errorf("line %d: varargs is all, or a list of places from 0 such as [0]", n.Line)
-	}
-	*v = VarargSet{Index: index}
-	return nil
-}

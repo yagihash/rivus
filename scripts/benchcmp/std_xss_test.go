@@ -33,7 +33,7 @@ func TestXssRowsSelectsStringFlowRows(t *testing.T) {
 	for i, tr := range truths {
 		rows[i] = StdRow{Row: Row{Truth: tr}}
 	}
-	rules := "sinks:\n - category: bench\n   labels: [bench]\n"
+	rules := "used_as:\n  - {at: arg0, label: migrated/sink.bench}\n"
 	l := Lang{Name: "go"}
 	if err := xssRows(l, rivus, "", "k", t.TempDir(), rules, []string{"-rules", "x"}, truths, nil, rows); err != nil {
 		t.Fatal(err)

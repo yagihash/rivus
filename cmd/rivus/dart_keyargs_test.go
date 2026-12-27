@@ -14,7 +14,7 @@ import (
 func TestDartKeyParamsAreNotReanalysed(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "keyargs")
-	c := exec.Command(binary, "analyze", "-ir", fx.ir, "-rules", filepath.Join(fx.dir, "rules.yaml"), "-pass-stats")
+	c := exec.Command(binary, "analyze", "-ir", fx.ir, "-rules", filepath.Join(fx.dir, "rules.yaml"), "-rules", filepath.Join(fx.dir, "rules.rules.yaml"), "-pass-stats")
 	c.Dir = fx.dir
 	out, err := c.Output()
 	if err = notFailedIf(err, false); err != nil {

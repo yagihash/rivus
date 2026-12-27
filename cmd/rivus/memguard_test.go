@@ -52,7 +52,7 @@ func TestMemoryGuardStopsTheRivusOfTheTests(t *testing.T) {
 	if os.Getenv("RIVUS_BINARY") != "" {
 		t.Skip("RIVUS_BINARY was not built by these tests")
 	}
-	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./cases/hello")
+	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/hello")
 	cmd.Dir = testutil.Testdata()
 	cmd.Stdin = noInput()
 	cmd.Env = append(os.Environ(), memguard.Env+"=1MiB")

@@ -1,7 +1,7 @@
 // A library with no `main`: the program that uses it is not read, so what is `pub` here may be called by code that is
 // not (the open world). The candidates of a call of a closure are narrowed to the closures that flow to the receiver
 // only when every caller of the helper is known: a `pub` helper of a library is not (`run_pub`), one that is private to
-// the crate is (`run_priv`: only this crate can call it). Docs: docs/DESIGN-capture.md.
+// the crate is (`run_priv`: only this crate can call it).
 
 pub fn source() -> String {
     String::from("x")

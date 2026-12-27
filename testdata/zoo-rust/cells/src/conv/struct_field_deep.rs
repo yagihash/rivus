@@ -1,5 +1,5 @@
 // @cell(F/conv/struct-field-deep)
-// @shape: the request of a generated API (an optional box of a struct that holds an optional oneof, an enum whose variant is the request) is given to the call, and the rule of the sink names the URL, several steps down (docs/DESIGN-field-sinks.md)
+// @shape: the request of a generated API (an optional box of a struct that holds an optional oneof, an enum whose variant is the request) is given to the call, and the rule of the sink names the URL, several steps down
 use zoo_mark as m;
 
 pub fn register() {

@@ -88,7 +88,7 @@ func TestIRSpillBigOffsetsSameResult(t *testing.T) {
 			if err := os.WriteFile(irFile, bigOffsets(t, stream, c.shift), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			irspillSameResult(t, t.TempDir(), "-ir", irFile, "-rules", rules)
+			irspillSameResult(t, t.TempDir(), "-ir", irFile, "-rules", rules, "-rules", rulesOf(rules))
 		})
 	}
 }
@@ -122,9 +122,18 @@ func sink(s string) {}
 			t.Fatal(err)
 		}
 	}
-	rules := filepath.Join(dir, "rules.yaml")
-	if err := os.WriteFile(rules, []byte("ruleset: test/big@1\nsources:\n  - symbol: example.com/big.source\n    labels: [user_input]\nsinks:\n  - symbol: example.com/big.sink\n    category: test\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	acceptSpillBoth(t, dir, []string{"-rules", rules}, "./...")
+	rules := modelAndRules(t, `model: test/irspill_bigoffset
+language: go
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: example.com/big.source
+  value_from: [{at: result, label: http.request}]
+- function: example.com/big.sink
+  used_as: [{at: args, label: test/sink.test}]
+`, `rules:
+- rule: test
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.test}]}]
+`)
+	acceptSpillBoth(t, dir, rules, "./...")
 }

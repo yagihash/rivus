@@ -52,7 +52,7 @@ func TestDartFunctionValueCalledAtDifferentDepths(t *testing.T) {
 	}
 	var first string
 	for _, workers := range []string{"1", "4", "1", "4"} {
-		args := []string{"analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-workers", workers}
+		args := []string{"analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"), "-workers", workers}
 		c := exec.Command(binary, args...)
 		c.Dir = dir
 		out, err := c.Output()

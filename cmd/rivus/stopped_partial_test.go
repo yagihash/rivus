@@ -141,14 +141,12 @@ func TestStoppedRunWritesWhatWasFinished(t *testing.T) {
 	t.Parallel()
 	dir := writeFiles(t, map[string]string{
 		"go.mod": "module stopped\n\ngo 1.27\n",
-		"rules.yaml": `ruleset: test/stopped@1
-sources:
-  - symbol: os.Getenv
-    labels: [user_input]
-sinks:
-  - symbol: os/exec.Command
-    category: command_injection
-    args: [0]
+		"rules.yaml": `model: test/stopped
+language: go
+entries:
+  - extend: os.Getenv
+    add:
+      value_from: [{label: http.request, at: result}]
 `,
 		"a.go": `package main
 
@@ -190,14 +188,12 @@ func TestStoppedDartRunWritesWhatWasFinished(t *testing.T) {
 	}
 	dir := writeFiles(t, map[string]string{
 		"pubspec.yaml": "name: stopped\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n",
-		"rules.yaml": `ruleset: test/stopped-dart@1
-sources:
-  - symbol: dart:io#Platform.environment
-    labels: [user_input]
-sinks:
-  - symbol: dart:io#Process.run
-    category: command_injection
-    args: [0]
+		"rules.yaml": `model: test/stopped-dart
+language: dart
+entries:
+  - extend: dart:io#Platform.environment
+    add:
+      value_from: [{label: http.request, at: result}]
 `,
 		"lib/a.dart": `import 'dart:io';
 

@@ -39,8 +39,8 @@ func TestCallersHintCountsNotFollowedCallsOfTheProjectOnly(t *testing.T) {
 				t.Fatal(err)
 			}
 			rows := append([]string{
-				`INSERT INTO funcs (id,fid,symbol,file_id,line,col,offset,entry,init,dep,exported,has_body,lang,body_hash) VALUES (1,'T','T',NULL,1,1,0,0,0,0,0,1,'go',NULL)`,
-				`INSERT INTO funcs (id,fid,symbol,file_id,line,col,offset,entry,init,dep,exported,has_body,lang,body_hash) VALUES (2,'D','D',NULL,2,1,1,0,0,1,0,1,'go',NULL)`,
+				`INSERT INTO funcs (id,fid,symbol,file_id,line,col,offset,end_line,end_col,entry,init,dep,exported,has_body,lang,body_hash) VALUES (1,'T','T',NULL,1,1,0,0,0,0,0,0,0,1,'go',NULL)`,
+				`INSERT INTO funcs (id,fid,symbol,file_id,line,col,offset,end_line,end_col,entry,init,dep,exported,has_body,lang,body_hash) VALUES (2,'D','D',NULL,2,1,1,0,0,0,0,1,0,1,'go',NULL)`,
 			}, c.rows...)
 			for _, q := range rows {
 				if _, err := raw.Exec(q); err != nil {

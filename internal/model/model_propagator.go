@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -11,81 +12,104 @@ import (
 // Sanitizer removes labels (and optionally adds others) from what flows from
 // its inputs to its result.
 type Sanitizer struct {
-	Provenance `yaml:",inline"`
-	Symbol     string `yaml:"symbol"`
+	Provenance
+	Symbol string
+	// Signature is the type that the row is for, as sigcheck reads it ("": the name alone). No key of a rule file sets it
+	// yet; see Rules.DropMismatched.
+	Signature string
 	// Drops lists the removed labels. "*" removes every label.
-	Drops []string `yaml:"drops"`
+	Drops []string
 	// Adds lists labels attached to values that had a dropped label, e.g.
 	// "html_escaped": still dangerous for other sinks.
-	Adds []string `yaml:"adds"`
+	Adds []string
 	// Neutralises lists the categories of sinks that the sanitizer really makes the value safe for (xss for an HTML
 	// escape). The value that comes out has the labels of Adds, and a sink accepts such a label unless its category
 	// is in this list: the sanitizer hides the value from the sinks of these categories and from no others.
 	// An empty list says that no category is neutralised (the value is only marked as having passed the
 	// sanitizer). Absent (nil) is the old meaning: every sink of the dropped label is hidden from the value; a builtin
 	// row must write it (TestSanitizersAreReviewed), and Adds is required with it.
-	Neutralises *[]string `yaml:"neutralises"`
+	Neutralises *[]string
 	// Flows overrides the default "all arguments flow to result0".
-	Flows []Flow `yaml:"flows"`
-	Match string `yaml:"match"`
+	Flows []Flow
+	Match string
+	// SelfFirst is as Sink.SelfFirst.
+	SelfFirst bool
 	// MaxImplementations bounds the expansion of match: implementations.
-	MaxImplementations int `yaml:"max_implementations"`
+	MaxImplementations int
 	// AllowSanitizerExpansion must be set to expand a sanitizer over the
 	// implementations of an interface. Over-matching a sanitizer makes taint
 	// disappear (a missed flow), so it is off unless asked for.
-	AllowSanitizerExpansion bool `yaml:"allow_sanitizer_expansion"`
+	AllowSanitizerExpansion bool
+}
+
+// FlowsFor are the flows that the row moves values along in a call with or without a receiver: its Flows, and without
+// any, every argument to the result, and the receiver too for a method: what it is called on is data as well
+// (`text.Clean()`), and what the sanitizer does not drop goes on.
+func (s Sanitizer) FlowsFor(receiver bool) []Flow {
+	if len(s.Flows) > 0 {
+		return s.Flows
+	}
+	flows := []Flow{{From: "args", To: "result"}}
+	if receiver {
+		flows = append(flows, Flow{From: "recv", To: "result"})
+	}
+	return flows
 }
 
 // Propagator describes how taint moves through a function without a body.
 type Propagator struct {
-	Provenance `yaml:",inline"`
-	Symbol     string `yaml:"symbol"`
-	Flows      []Flow `yaml:"flows"`
+	Provenance
+	Symbol string
+	// Signature is the type that the row is for, as Sanitizer.Signature.
+	Signature string
+	Flows     []Flow
 	// Pure says that no taint flows through the function: it neither
 	// returns nor stores anything derived from its arguments (a mutex lock,
 	// the clock). It replaces the guess that everything flows, and the
 	// uncertainty that goes with the guess.
-	Pure bool `yaml:"pure"`
+	Pure bool
 	// NumericFlows are flows that are applied only with -numeric-taint, when a number or a bool carries taint: the digits of a number
 	// formatted into a text (strconv.Itoa), the number that a text parses into (strconv.Atoi). Without that flag the number has none
 	// to give and none to take, so the model stays as Flows or Pure say. A function that has them is not one whose input "stops at a number"
 	// when the flag is on (no numeric_stop is noted).
-	NumericFlows []Flow `yaml:"numeric_flows"`
+	NumericFlows []Flow
 	// FlowsUnlessBody says that Flows stand for a function whose body is not read (a comparison of a String, of a std type), and
 	// that a call that has a callee whose body is read (the project's, or a dependency's) is told by that body alone: the model is not applied there.
 	// A trait method that the project implements (`PartialEq::eq`) is called through a generic as well, and what a model says
 	// of the callees outside the project must not be added to what an implementation of the project does with its arguments (a
 	// `PartialEq` that ignores a field). That is for the whole row, so a row with this flag has no NumericFlows, Calls, Pure,
 	// Reorders or Boundary (validation refuses them): the engine would apply them to a callee with a body.
-	FlowsUnlessBody bool `yaml:"flows_unless_body"`
+	FlowsUnlessBody bool
 	// Reorders says that the function moves the elements of the collections it is given (an insert, a remove, a sort): what a
 	// constant index named in them ("[k]") may be at another index after it. Its flows are still applied; a pure function
 	// that is given a collection is taken for one that reorders it.
-	Reorders bool `yaml:"reorders"`
+	Reorders bool
 	// Calls say that the function calls a function it was given (a callback), and with what: the
 	// engine applies the summary of the function that was passed, at the call, with the values this
 	// row names (CallRow). A row that has a ret also has flows that stand for it when the function
 	// that was passed is not one that can be told (see CallRow.DerivedFlows).
-	Calls []CallRow `yaml:"calls"`
+	Calls []CallRow
 	// SharedFields names fields of the result (a tuple's `0` and `1`) that are the same memory: what is written
 	// through one is read through the others. The two ends of a channel are the case (`std::sync::mpsc::channel()`
 	// gives `(Sender, Receiver)`: what a Sender sends, the Receiver receives). Said by position and not by type, so
 	// that every channel made by the call is one queue of its own and two calls are never mixed.
 	// A call with several results (Go: `io.Pipe()` gives `(*PipeReader, *PipeWriter)`) numbers them the same way.
-	SharedFields []int `yaml:"shared_fields"`
+	SharedFields []int
 	// Boundary marks a call that moves data between the code and a store that
 	// rivus does not follow (a database, a cache): "stored_data". The call is
 	// recorded as an uncertainty (stored_data_boundary), so that a place where
 	// a second order flow may start or end is listed, not silent. A source
 	// rule (field, out) says what comes back from it.
-	Boundary string `yaml:"boundary"`
-	Match    string `yaml:"match"`
+	Boundary string
+	Match    string
 	// MaxImplementations bounds the expansion of match: implementations.
-	MaxImplementations int `yaml:"max_implementations"`
-	// ReadsBody keeps the body of the function read in a file with replaces_bodies.
-	ReadsBody bool `yaml:"reads_body,omitempty"`
+	MaxImplementations int
+	// ReadsBody keeps the body of the function read in a set with ReplacesBodies.
+	ReadsBody bool
 	// replacing is set on a row that stands for bodies (RuleSet.markReplacing).
 	replacing *ReplacingRow
+	// readImpls and selfFirst are what the set of the row says (Rules.addSets): the marks of a symbol are those of its rows.
+	readImpls, selfFirst bool
 }
 
 // Holds values of a global rule.
@@ -101,16 +125,16 @@ const (
 // GlobalRule says what a package variable holds. It is for the variables that many functions use as the
 // handle of a place the data goes out to: what was written to it is not data that others read.
 type GlobalRule struct {
-	Provenance `yaml:",inline"`
+	Provenance
 	// Symbol is the name of the variable with its package: os.Stderr.
-	Symbol string `yaml:"symbol"`
-	Holds  string `yaml:"holds"`
+	Symbol string
+	Holds  string
 }
 
 // ConfigRead names a function that reads configuration.
 type ConfigRead struct {
-	Provenance `yaml:",inline"`
-	Symbol     string `yaml:"symbol"`
+	Provenance
+	Symbol string
 }
 
 // The values of RunsRow.Runs.
@@ -143,76 +167,76 @@ const (
 // or the Stream it made is consumed: `runs: receiver` on `dart:core#Iterable.toList` says that the call asks its receiver
 // for every element, so the edge to the body of the generator is the edge of that call. For Go, `runs: operands` on
 // `fmt.Println` says that the call runs the String, Error, ... methods of what it prints. A row of its own, not a field
-// of a propagator: a propagator is a model that replaces the analysis of the function, and a function that only runs
+// of a propagator: a propagator is a model of what the function does with values, and a function that only runs
 // what it is given has none to give.
 type RunsRow struct {
-	Provenance `yaml:",inline"`
-	Symbol     string `yaml:"symbol"`
-	Runs       string `yaml:"runs"`
+	Provenance
+	Symbol string
+	Runs   string
 	// At is the argument that holds what runs (`arg0`): the operands, the error or the interface value. Not for receiver.
-	At string `yaml:"at"`
+	At string
 	// Format is the argument of the format string of an `operands` function, when it has one.
-	Format string `yaml:"format"`
+	Format string
 	// Methods are the methods that a `chain` or `methods` function asks.
-	Methods []string `yaml:"methods"`
+	Methods []string
 	// Trait and Method are the impl that a Rust row (type_impl, converts_error) asks for: `<T as Trait>::Method`.
-	Trait  string `yaml:"trait"`
-	Method string `yaml:"method"`
+	Trait  string
+	Method string
 }
 
 // Flow moves taint between two positions of a call.
 type Flow struct {
-	From string `yaml:"from"`
-	To   string `yaml:"to"`
+	From string
+	To   string
 	// Alias says that the result is the same storage as the argument (a call
 	// that hands back a reference to what it was given: Deref::deref, a lock
 	// guard): what is written through the result is written to the argument.
 	// Without it a flow copies the taint, and the result is a value of its own.
-	Alias bool `yaml:"alias"`
+	Alias bool
 	// KeepShape says that what the argument holds below its root is carried to the same places below the result
 	// (a copy of the subtree, as the built-in append does), not collected into the root of the result. A call that
 	// hands back an element of a container (Index::index) has to say it: collected, the write to one field of
 	// the element would be read back from every other field. A flow of a sanitizer collects, as without it.
-	KeepShape bool `yaml:"keep_shape"`
+	KeepShape bool
 	// ThroughPointer says that the argument is an interface that the call opens: what the pointer in it refers to is read
 	// too, as a type assertion reads it (errors.AsType). It matters where the argument is a parameter, whose pointee is not
 	// at its root. It goes with keep_shape.
-	ThroughPointer bool `yaml:"through_pointer"`
+	ThroughPointer bool
 	// SameShape says that the call only moves its argument, as it is: what the argument holds at a place is at the same place of
 	// the destination (Rc::new, Mutex::new, Mutex::into_inner, Pin::new: a wrapper holds its value at its own root). The caller's cells are
 	// copied, field by field, and so are the parts of a parameter that the function reads, so that a summary says which part of
 	// the argument goes to which part of the destination. A call that wraps or opens what it moves (Option::unwrap, Vec::get) is
 	// not the same shape: it says keep_shape, where what the argument holds is looked for at the places a wrapper has.
-	SameShape bool `yaml:"same_shape"`
+	SameShape bool
 	// SameShapeIfTarget is SameShape for a call that stores into an argument a value of the type that argument points to
 	// (errors.As): the flow keeps the shape only when the static type of the source is that type. Any other source (an interface,
 	// a wrapper that the call looks through, a type that is not known) is collected into the root, as without the field.
-	SameShapeIfTarget bool `yaml:"same_shape_if_target"`
+	SameShapeIfTarget bool
 	// Approximate says that the flow is a guess that the model makes (the output of an external program:
 	// whether it carries the arguments depends on the program): the text is the reason. A finding whose
 	// path goes through the flow has one uncertainty of kind model_approximation, with the reason as its
 	// detail, so that it is not reported as a path without any uncertainty (C-8).
-	Approximate string `yaml:"approximate"`
+	Approximate string
 	// ContextDependent is set on the flow of an escaping function that is safe in some places of HTML and not in others (the
 	// text says which): the value is not hidden from the sinks. An xss finding whose path goes through the flow has one
 	// uncertainty of kind context_dependent_sanitizer, with the text as its detail; a finding of another category keeps the
 	// note only in the notes of the path's steps.
-	ContextDependent string `yaml:"context_dependent"`
+	ContextDependent string
 	// Channel says that the flow goes through a channel (the Rust `Sender::send`, `Receiver::recv`): the hop has
 	// the concurrency note that a hop of a Go channel has, because the order in which the values arrive is not modelled.
-	Channel bool `yaml:"channel"`
+	Channel bool
 	// Bare says that the flow does not read the named parts (`#value`, see Selector.Part) of what its source holds: the value itself
 	// and what is below it, but not a part that a model wrote beside it (a validator's error holds the value without printing it).
 	// It goes through a summary: a function that hands the value on with such a flow is read bare by its callers too. Without it a
 	// flow reads the parts as it reads everything below the source.
-	Bare bool `yaml:"bare"`
+	Bare bool
 	// ErrorOperands says how a flow from the variadic arguments (`from: args`) reads the operands of the static type error
 	// (ErrorOperandsBare, ErrorOperandsParts); empty reads them as every other operand. A printer writes the text of an
 	// error, not the parts that a model keeps beside it.
-	ErrorOperands string `yaml:"error_operands"`
+	ErrorOperands string
 	// Assumed is set on the flows that DerivedFlows makes (not read from a file): the use of the flow is
 	// an assumed_call, and the text is its detail.
-	Assumed string `yaml:"-"`
+	Assumed string
 }
 
 // Values of Flow.ErrorOperands.
@@ -242,58 +266,59 @@ func (p *Propagator) CallsCheckedByCell() bool {
 // CallRow says that the function calls one of its arguments (or the receiver).
 //
 //	calls:
-//	  - fn: arg0              # which function value is called (recv or argN; the receiver is not counted in argN)
-//	    with: [recv]          # what it is called with, parameter by parameter (recv, argN; to pass nothing write {param: N, from: none})
-//	    ret: result0          # where its result goes (result, resultN, recv, argN; leave it out when the result is dropped)
-//	    throw: result0        # where what it throws goes (the same; leave it out and it is thrown out of the caller)
-//	    writes: {0: recv}     # where what it writes through its parameter N goes, besides the value that was given
-//	    mode: call            # call (default), go or defer
-//	    checked_by: cell      # a row of a package (not the standard library): a test cell holds it, no harness runs it
+//	  - function_at: arg0     # Fn: which function value is called (recv or argN; the receiver is not counted in argN)
+//	    with: [recv]          # With: what it is called with, parameter by parameter (to pass nothing: {param: N, from: none})
+//	    return_to: result0    # Ret: where its result goes (result, resultN, recv, argN; left out when the result is dropped)
+//	    params: 1             # Params: the number of parameters of the callback (optional)
+//	    mode: call            # Mode: call (default), go or defer
+//	    checked_by: cell      # CheckedBy: a row of a package (not the standard library): a test cell holds it, no harness runs it
 //
-// The names are the positions of the call, as flows names them. Whole values only (no projection:
-// `recv` is the receiver with what is inside it), which is what flows does too.
+// Throw (where what it throws goes) and Writes (where what it writes through a parameter goes) have no key in a model file.
+//
+// The names are the positions of the call, as moves names them. Whole values only (no projection:
+// `recv` is the receiver with what is inside it), which is what moves does too.
 type CallRow struct {
-	Fn string `yaml:"fn"`
+	Fn string
 	// Method is, instead of Fn, the method of the same trait that a provided (default) method of the library calls
 	// on its receiver (`std::io::Write::write_all` calls `write`): the implementations of it that the program has are
 	// called, with the receiver and With. The positions of a row with a method count every operand of the call, the
 	// receiver first (arg0), as the models of Rust do.
-	Method string `yaml:"method"`
+	Method string
 	// On, with Method (Go and Dart), is the operand of the call whose method is called instead of a method of the
 	// receiver's trait: recv or argN, counted as in a row of Fn (the receiver is not an argN). The method is looked up
 	// in the type of the operand (Dart: inherited ones, and the overrides of the subtypes; Go: the concrete type, or
 	// when the operand is of an interface type, the implementations that OnImpls has). With is what the method is
 	// given after its receiver, as in a row of Fn. In Method, {Self} is the name of the class (Go: the type) whose
 	// method is being called, the one that the row is written for.
-	On string `yaml:"on"`
+	On string
 	// SelfStripSuffix is taken from the end of the name that {Self} stands for (`LitImpl` with `Impl` is `Lit`).
-	SelfStripSuffix string `yaml:"self_strip_suffix"`
+	SelfStripSuffix string
 	// OnImpls are, for a row with On of Go, the methods of the code under analysis that implement the methods named by
 	// Method of the interface that is the declared type of the operand, by method name. The expansion of the rules
 	// fills it (the Go program says which types implement an interface); it is not read from a file.
-	OnImpls map[string][]string `yaml:"-"`
+	OnImpls map[string][]string
 	// With is what the callback is called with, parameter by parameter from the first: entry k fills
-	// parameter k, and "" fills none. The YAML is a list of positions (`[arg1, recv]`), or of
+	// parameter k, and "" fills none. The `with` of a model file is a list of positions (`[arg1, recv]`), or of
 	// `{param: 1, from: recv}` that say the parameter by number (`from: none` leaves it empty), so that
 	// a row for a callback of (ctx, m) can fill m alone: `[{param: 1, from: recv}]`.
-	With WithList `yaml:"with"`
+	With WithList
 	// Params is the number of parameters of the callback, when the row says it (optional): the load then
 	// warns of a `with` that does not fill them (CallWarnings). nil is "not written"; `params: 0` is written and
 	// means a callback with no parameters (`(*sync.Once).Do`), so any `with` is warned of.
-	Params *int           `yaml:"params"`
-	Ret    string         `yaml:"ret"`
-	Throw  string         `yaml:"throw"`
-	Writes map[int]string `yaml:"writes"`
-	Mode   string         `yaml:"mode"`
+	Params *int
+	Ret    string
+	Throw  string
+	Writes map[int]string
+	Mode   string
 	// CheckedBy says how the row is held to what the library really does. Empty: a harness calls the function
 	// (cmd/rivus TestZooCallbacks*; the standard library only, since a harness runs the code). "cell": a test cell
 	// goes through the row and its marks (@sink, @miss) hold the flow at the level of the analysis; the row is
 	// not called by a harness (a package of a third party is not run). For the rows of a package, not of a standard
 	// library; all the rows of one function say it or none does (section 3).
-	CheckedBy string `yaml:"checked_by"`
+	CheckedBy string
 	// Assumed, when set, is the text of the assumed_call note that the use of the row carries: the rows that the
 	// engine makes for the function values given to a function of a declared package (not read from a file).
-	Assumed string `yaml:"-"`
+	Assumed string
 }
 
 // WithList is the `with` of a row of calls (see CallRow.With).
@@ -577,6 +602,11 @@ func ParseSelector(s string) (Selector, error) {
 	return Selector{}, fmt.Errorf("invalid selector %q (want recv, argN, args, result, resultN or results)", s)
 }
 
+// AtReceiver reports whether the position is the receiver: `recv`, or `arg0` with SelfFirst (such a set, or a row on a function of Rust).
+func (s Selector) AtReceiver(selfFirst bool) bool {
+	return s.Kind == SelRecv || selfFirst && s.Kind == SelArg && s.Index == 0
+}
+
 // Operand is the place that the selector names among the operands of a call, as the instruction lists them
 // (the receiver first when the call has one), or -1 when it names none (a result, every argument, a receiver the
 // call does not have).
@@ -617,4 +647,20 @@ func (c CallRow) WithOperands(hasRecv bool) []int {
 		}
 	}
 	return out
+}
+
+// CheckFlowsUnlessBody refuses a row with FlowsUnlessBody that says something that would be applied to a callee whose
+// body is read.
+func (p *Propagator) CheckFlowsUnlessBody() error {
+	switch {
+	case !p.FlowsUnlessBody:
+	case len(p.NumericFlows) > 0 || len(p.Calls) > 0:
+		return errors.New("a row kept by bodies.read_anyway stands for the function only where its body is not read, so it cannot have numeric_moves or calls (they would be applied where the body is read)")
+	// pure, reorders and boundary are applied to a callee whose body is read too (the engine reads them before
+	// FlowsUnlessBody), so a row that says them with FlowsUnlessBody would contradict it. The cut of a model that is not
+	// a built-in one is only recorded for the call (suppressedByCut) and changes nothing that flows, so it is not refused here.
+	case p.Pure || p.Reorders || p.Boundary != "":
+		return errors.New("a row kept by bodies.read_anyway stands for the function only where its body is not read, so it cannot have moves: none, reorders or a value_from of store.read (they would be applied where the body is read)")
+	}
+	return nil
 }

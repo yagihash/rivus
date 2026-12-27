@@ -1,353 +1,387 @@
 # Rules for the test cases. The symbols refer to testdata/go/lib.
-ruleset: rivus/testdata@1
-
-sources:
-  - symbol: example.com/cases/lib.Source
-    labels: [user_input]
-  - symbol: example.com/cases/lib.SourceBytes
-    labels: [user_input]
+model: migrated/testdata/go/rules
+language: go
+labels:
+  value_from:
+    - {name: migrated/source.stored, means: a value of stored}
+  used_as:
+    - {name: migrated/sink.test, means: a sink of test}
+entries:
+  - function: example.com/cases/lib.Source
+    value_from:
+      - {at: result, label: http.request}
+  - function: example.com/cases/lib.SourceBytes
+    value_from:
+      - {at: result, label: http.request}
 
   # Entry points declared by function (testdata/go/cases/entry).
-  - kind: param
-    symbol: example.com/cases/cases/entry.Handle
-    params: [1]
-    labels: [user_input]
-  - kind: param
-    symbol: (*example.com/cases/cases/entry.Server).Serve
-    recv: true
-    params: [0]
-    labels: [user_input]
+  - function: example.com/cases/cases/entry.Handle
+    value_from:
+      - {at: arg1, as: parameter, label: http.request}
+  - function: (*example.com/cases/cases/entry.Server).Serve
+    value_from:
+      - {at: recv, as: parameter, label: http.request}
+      - {at: arg0, as: parameter, label: http.request}
 
   # Parameters that taint the object they point to (testdata/go/cases/paramshare).
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/ptr.runB
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/local.runB
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/global.runB
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/repro.runA
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/repro.runB
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/distinct.runA
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/distinct.runB
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/samelocal.runA
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/samelocal.runB
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/str.runA
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/str.runB
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/router.handlerA
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/router.handlerB
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/direct.runB
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/lost.runB
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/gwrite.handler
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/gwritehelper.handler
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/gqueue.handler
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/ctxstate.handler
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: example.com/cases/cases/paramshare/ctxptr.handler
-    params: [0]
-    labels: [user_input]
-  - kind: param_type
-    type: "*example.com/cases/cases/paramshare/ptype.Req"
-    labels: [user_input]
-  - kind: param_type
-    type: "*example.com/cases/cases/paramshare/bound.Req"
-    labels: [user_input]
-  - kind: param_type
-    type: "*example.com/cases/cases/capmadeat.Req"
-    labels: [user_input]
+  - function: example.com/cases/cases/paramshare/ptr.runB
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/local.runB
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/global.runB
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/repro.runA
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/repro.runB
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/distinct.runA
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/distinct.runB
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/samelocal.runA
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/samelocal.runB
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/str.runA
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/str.runB
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/router.handlerA
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/router.handlerB
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/direct.runB
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/lost.runB
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/gwrite.handler
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/gwritehelper.handler
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/gqueue.handler
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/ctxstate.handler
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: example.com/cases/cases/paramshare/ctxptr.handler
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - type: "*example.com/cases/cases/paramshare/ptype.Req"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "*example.com/cases/cases/paramshare/bound.Req"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "*example.com/cases/cases/capmadeat.Req"
+    value_from:
+      - {as: parameter, label: http.request}
 
   # One type under two names (testdata/go/cases/typealias): the rule for A names
   # the alias, the rule for B names the type.
-  - kind: param_type
-    type: "*example.com/cases/cases/typealias/api.AliasA"
-    labels: [user_input]
-  - kind: param_type
-    type: "*example.com/cases/cases/typealias/real.B"
-    labels: [user_input]
+  - type: "*example.com/cases/cases/typealias/api.AliasA"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "*example.com/cases/cases/typealias/real.B"
+    value_from:
+      - {as: parameter, label: http.request}
 
   # An alias inside a type (testdata/go/cases/typealias): the rule names the type or the alias, the code the other.
-  - kind: param_type
-    type: "map[string]*example.com/cases/cases/typealias/real.E"
-    labels: [user_input]
-  - kind: param_type
-    type: "map[string]*example.com/cases/cases/typealias/api.AliasF"
-    labels: [user_input]
-  - kind: param_type
-    type: "*example.com/cases/cases/typealias/real.Box[example.com/cases/cases/typealias/real.G]"
-    labels: [user_input]
-  - kind: param_type
-    type: "[]*example.com/cases/cases/typealias/api.AliasH"
-    labels: [user_input]
+  - type: "map[string]*example.com/cases/cases/typealias/real.E"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "map[string]*example.com/cases/cases/typealias/api.AliasF"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "*example.com/cases/cases/typealias/real.Box[example.com/cases/cases/typealias/real.G]"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "[]*example.com/cases/cases/typealias/api.AliasH"
+    value_from:
+      - {as: parameter, label: http.request}
 
   # An alias of a pointer, a slice, a map; a type defined in a function under the name of an alias
   # (testdata/go/cases/typealias).
-  - kind: param_type
-    type: "*example.com/cases/cases/typealias/real.S"
-    labels: [user_input]
-  - kind: param_type
-    type: "*example.com/cases/cases/typealias/real.H"
-    labels: [user_input]
-  - kind: param_type
-    type: "[]*example.com/cases/cases/typealias/real.H"
-    labels: [user_input]
-  - kind: param_type
-    type: "map[string]*example.com/cases/cases/typealias/real.H"
-    labels: [user_input]
+  - type: "*example.com/cases/cases/typealias/real.S"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "*example.com/cases/cases/typealias/real.H"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "[]*example.com/cases/cases/typealias/real.H"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "map[string]*example.com/cases/cases/typealias/real.H"
+    value_from:
+      - {as: parameter, label: http.request}
 
   # A call that fills its argument (testdata/go/cases/dbsrc).
-  - symbol: example.com/cases/lib.Fill
-    out: [0]
-    labels: [stored]
-  - symbol: example.com/cases/lib.FillAny
-    out: [0]
-    labels: [stored]
+  - function: example.com/cases/lib.Fill
+    value_from:
+      - {at: arg0, label: migrated/source.stored}
+  - function: example.com/cases/lib.FillAny
+    value_from:
+      - {at: arg0, label: migrated/source.stored}
   # database/sql: Scan fills its (variadic) destinations (testdata/go/cases/dbsrc).
-  - symbol: (*database/sql.Rows).Scan
-    out: [0]
-    labels: [stored]
+  - extend: (*database/sql.Rows).Scan
+    add:
+      value_from:
+        - {at: arg0, label: migrated/source.stored}
   # Any field of a type (testdata/go/cases/dbsrc).
-  - kind: field
-    field: example.com/cases/cases/dbsrc.Row.*
-    labels: [stored]
+  - field: example.com/cases/cases/dbsrc.Row.*
+    value_from:
+      - {label: migrated/source.stored}
 
   # The same type under two names (testdata/go/cases/typealias).
-  - kind: field
-    field: example.com/cases/cases/typealias/api.AliasC.F
-    labels: [user_input]
-  - kind: field
-    field: example.com/cases/cases/typealias/real.D.F
-    labels: [user_input]
+  - field: example.com/cases/cases/typealias/api.AliasC.F
+    value_from:
+      - {label: http.request}
+  - field: example.com/cases/cases/typealias/real.D.F
+    value_from:
+      - {label: http.request}
 
   # A field read through an alias of a pointer (testdata/go/cases/typealias).
-  - kind: field
-    field: example.com/cases/cases/typealias/real.CT.F
-    labels: [user_input]
+  - field: example.com/cases/cases/typealias/real.CT.F
+    value_from:
+      - {label: http.request}
 
   # A field of a struct (testdata/go/cases/irshape).
-  - kind: field
-    field: example.com/cases/cases/irshape.T.a
-    labels: [user_input]
+  - field: example.com/cases/cases/irshape.T.a
+    value_from:
+      - {label: http.request}
 
-sinks:
-  - symbol: example.com/cases/lib.Sink
-    category: test
-  - symbol: example.com/cases/lib.SinkBytes
-    category: test
-  - symbol: example.com/cases/lib.SinkAny
-    category: test
-  - symbol: (example.com/cases/lib.Runner).Run
-    category: test
+  - function: example.com/cases/lib.Sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+  - function: example.com/cases/lib.SinkBytes
+    used_as:
+      - {at: args, label: migrated/sink.test}
+  - function: example.com/cases/lib.SinkAny
+    used_as:
+      - {at: args, label: migrated/sink.test}
+  - function: (example.com/cases/lib.Runner).Run
+    used_as:
+      - {at: args, label: migrated/sink.test}
   # Sinks that return something and have no model of the flow (testdata/go/cases/sinkret).
-  - symbol: example.com/cases/lib.Open
-    args: [0]
-    category: test
-  - symbol: (*example.com/cases/lib.DB).Prepare
-    args: [0]
-    category: test
+  - function: example.com/cases/lib.Open
+    used_as:
+      - {at: arg0, label: migrated/sink.test}
+  - function: (*example.com/cases/lib.DB).Prepare
+    used_as:
+      - {at: arg0, label: migrated/sink.test}
 
   # one place of a variadic argument (testdata/go/cases/varargs)
-  - symbol: (*example.com/cases/lib.ORM).First
-    varargs: [0]
-    category: test
-  - symbol: example.com/cases/lib.GetAll
-    args: [0]
-    varargs: [0]
-    category: ssrf
+  - function: (*example.com/cases/lib.ORM).First
+    used_as:
+      - {at: vararg0, label: migrated/sink.test}
+  - function: example.com/cases/lib.GetAll
+    used_as:
+      - {at: arg0, label: url.request_target}
+      - {at: vararg0, label: url.request_target}
 
-  # when_arg_type on a method: recv: true is the receiver, arg counts without it (testdata/go/cases/recvcond).
-  - symbol: (example.com/cases/cases/recvcond.Out).Put
-    args: [0]
-    category: test
-    when_arg_type: {recv: true, types: [example.com/cases/cases/recvcond.Web]}
-  - symbol: (example.com/cases/cases/recvcond.Box).Fill
-    args: [1]
-    category: test
-    when_arg_type: {arg: 0, types: [example.com/cases/cases/recvcond.Web]}
+  # when_arg_type on a method: of: recv is the receiver, argN counts without it (testdata/go/cases/recvcond).
+  - function: (example.com/cases/cases/recvcond.Out).Put
+    used_as:
+      - {at: arg0, label: migrated/sink.test, only_when: [{fact: argument_type_is, of: recv, types: [example.com/cases/cases/recvcond.Web]}]}
+  - function: (example.com/cases/cases/recvcond.Box).Fill
+    used_as:
+      - {at: arg1, label: migrated/sink.test, only_when: [{fact: argument_type_is, of: arg0, types: [example.com/cases/cases/recvcond.Web]}]}
 
   # sinks that name a part of the value (testdata/go/cases/fieldsink)
-  - symbol: example.com/cases/lib.SinkReq
-    args: [0]
-    field: Q
-    category: test
-  - symbol: example.com/cases/lib.SinkWrap
-    args: [0]
-    field: Req.Q
-    category: test
-  - symbol: example.com/cases/lib.SinkReqTypo
-    args: [0]
-    field: Qq
-    category: test
-  - symbol: example.com/cases/lib.SinkReqVal
-    args: [0]
-    field: Q
-    category: test
-  - symbol: (*example.com/cases/lib.Store).Run
-    parts:
-      - {arg: 0, field: Q}
-    category: test
+  - function: example.com/cases/lib.SinkReq
+    used_as:
+      - {at: arg0.Q, label: migrated/sink.test}
+  - function: example.com/cases/lib.SinkWrap
+    used_as:
+      - {at: arg0.Req.Q, label: migrated/sink.test}
+  - function: example.com/cases/lib.SinkReqTypo
+    used_as:
+      - {at: arg0.Qq, label: migrated/sink.test}
+  - function: example.com/cases/lib.SinkReqVal
+    used_as:
+      - {at: arg0.Q, label: migrated/sink.test}
+  - function: (*example.com/cases/lib.Store).Run
+    used_as:
+      - {at: arg0.Q, label: migrated/sink.test}
 
   # match: implementations: the implementations of the interface method are
   # sinks as well (testdata/go/cases/impl).
-  - symbol: (example.com/cases/cases/impl.Store).Save
+  - function: (example.com/cases/cases/impl.Store).Save
     match: implementations
-    category: test
+    used_as:
+      - {at: args, label: migrated/sink.test}
 
   # a rule on a type of the standard library, reached through an interface of the project
   # (testdata/go/cases/ownif).
-  - symbol: (*database/sql.DB).QueryContext
-    args: [1]
-    category: test
+  - extend: (*database/sql.DB).QueryContext
+    add:
+      used_as:
+        - {at: arg1, label: migrated/sink.test}
 
-sanitizers:
-  - symbol: example.com/cases/lib.Sanitize
-    drops: [user_input]
+  - function: example.com/cases/lib.Sanitize
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: checked.for_every_rule, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
   # an interface method that says its result is clean (testdata/go/cases/sanitizeown)
-  - symbol: (example.com/cases/lib.Cleaner).Clean
-    drops: [user_input]
+  - function: (example.com/cases/lib.Cleaner).Clean
+    moves:
+      - {from: args, to: result}
+      - {from: recv, to: result}
+    adds_check:
+      - {label: checked.for_every_rule, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
 
-
-propagators:
   # A call that writes into a cell of the container it is given (testdata/go/cases/modelcell).
-  - symbol: example.com/cases/lib.PutCell
-    flows: [{from: arg1, to: "arg0[]"}]
-  - symbol: example.com/cases/lib.PutCellPtr
-    flows: [{from: arg1, to: "arg0[]"}]
-  - symbol: example.com/cases/lib.PutCellMap
-    flows: [{from: arg1, to: "arg0[]"}]
-  - symbol: example.com/cases/lib.PutCellMapPtr
-    flows: [{from: arg1, to: "arg0[]"}]
+  - function: example.com/cases/lib.PutCell
+    moves:
+      - {from: arg1, to: 'arg0[]'}
+  - function: example.com/cases/lib.PutCellPtr
+    moves:
+      - {from: arg1, to: 'arg0[]'}
+  - function: example.com/cases/lib.PutCellMap
+    moves:
+      - {from: arg1, to: 'arg0[]'}
+  - function: example.com/cases/lib.PutCellMapPtr
+    moves:
+      - {from: arg1, to: 'arg0[]'}
   # a named part of a value (testdata/go/cases/modelpart): written as `.value`, read back by Value only
-  - symbol: example.com/cases/lib.SetPart
-    flows: [{from: arg1, to: "arg0.value"}]
-  - symbol: example.com/cases/lib.MakePart
-    flows: [{from: arg0, to: "result.value"}]
-  - symbol: example.com/cases/lib.MakeParts
-    flows: [{from: arg0, to: "result[].value"}]
-  - symbol: example.com/cases/lib.Check
-    flows: [{from: arg0, to: "result[].value"}]
-  - symbol: (example.com/cases/lib.PartErr).Value
-    flows: [{from: "recv.value", to: result}]
-  - symbol: (*example.com/cases/lib.PartErr).PtrValue
-    flows: [{from: "recv.value", to: result}]
+  - function: example.com/cases/lib.SetPart
+    moves:
+      - {from: arg1, to: arg0.value}
+  - function: example.com/cases/lib.MakePart
+    moves:
+      - {from: arg0, to: result.value}
+  - function: example.com/cases/lib.MakeParts
+    moves:
+      - {from: arg0, to: 'result[].value'}
+  - function: example.com/cases/lib.Check
+    moves:
+      - {from: arg0, to: 'result[].value'}
+  - function: (example.com/cases/lib.PartErr).Value
+    moves:
+      - {from: recv.value, to: result}
+  - function: (*example.com/cases/lib.PartErr).PtrValue
+    moves:
+      - {from: recv.value, to: result}
   # a plain read of the whole value, with and without the parts (testdata/go/cases/modelbare)
-  - symbol: (example.com/cases/lib.PartErr).Msg
-    flows: [{from: recv, to: result, bare: true}]
-  - symbol: (example.com/cases/lib.PartErr).Whole
-    flows: [{from: recv, to: result}]
-  - symbol: (example.com/cases/lib.PartErr).Text
-    flows: [{from: "recv.label", to: result}]
+  - function: (example.com/cases/lib.PartErr).Msg
+    moves:
+      - {from: recv, to: result, bare: true}
+  - function: (example.com/cases/lib.PartErr).Whole
+    moves:
+      - {from: recv, to: result}
+  # a part that nothing writes: reading it gives nothing
+  - function: (example.com/cases/lib.PartErr).Text
+    moves:
+      - {from: recv.wrapped, to: result}
   # an alias of the cells of a container that is not a map (testdata/go/cases/aliascellslice)
-  - symbol: example.com/cases/lib.CellView
-    flows: [{from: "arg0[]", to: result, alias: true}]
+  - function: example.com/cases/lib.CellView
+    moves:
+      - {from: 'arg0[]', to: result, alias: true}
   # an alias of an argument or of the receiver, on methods and a function (testdata/go/cases/aliasmethod)
-  - symbol: (*example.com/cases/lib.Keeper).Keep
-    flows: [{from: arg0, to: result, alias: true}]
-  - symbol: (*example.com/cases/lib.Keeper).Second
-    flows: [{from: arg1, to: result, alias: true}]
-  - symbol: (*example.com/cases/lib.Keeper).View
-    flows: [{from: "arg0[]", to: result, alias: true}]
-  - symbol: (*example.com/cases/lib.Pocket).Self
-    flows: [{from: recv, to: result, alias: true}]
-  - symbol: example.com/cases/lib.KeepPocket
-    flows: [{from: arg0, to: result, alias: true}]
-  - symbol: (example.com/cases/lib.KeeperI).KeepI
-    flows: [{from: arg0, to: result, alias: true}]
+  - function: (*example.com/cases/lib.Keeper).Keep
+    moves:
+      - {from: arg0, to: result, alias: true}
+  - function: (*example.com/cases/lib.Keeper).Second
+    moves:
+      - {from: arg1, to: result, alias: true}
+  - function: (*example.com/cases/lib.Keeper).View
+    moves:
+      - {from: 'arg0[]', to: result, alias: true}
+  - function: (*example.com/cases/lib.Pocket).Self
+    moves:
+      - {from: recv, to: result, alias: true}
+  - function: example.com/cases/lib.KeepPocket
+    moves:
+      - {from: arg0, to: result, alias: true}
+  - function: (example.com/cases/lib.KeeperI).KeepI
+    moves:
+      - {from: arg0, to: result, alias: true}
   # a flow that the model says is an approximation (testdata/go/cases/approx)
-  - symbol: example.com/cases/lib.External
-    flows: [{from: arg0, to: result, approximate: "the output of an external program: whether it carries the arguments depends on the program"}]
-  - symbol: example.com/cases/lib.Exact
-    flows: [{from: arg0, to: result}]
+  - function: example.com/cases/lib.External
+    moves:
+      - {from: arg0, to: result, approximate: "the output of an external program: whether it carries the arguments depends on the program"}
+  - function: example.com/cases/lib.Exact
+    moves:
+      - {from: arg0, to: result}
   # the whole request holds the text (testdata/go/cases/fieldsink)
-  - symbol: example.com/cases/lib.NewReq
-    flows: [{from: arg0, to: result}]
+  - function: example.com/cases/lib.NewReq
+    moves:
+      - {from: arg0, to: result}
   # functions that call a function they are given (testdata/go/cases/callbacks)
-  - symbol: example.com/cases/lib.Apply
-    calls: [{fn: arg1, with: [arg0], ret: result0}]
-  - symbol: example.com/cases/lib.ApplyAny
-    calls: [{fn: arg1, with: [arg0], ret: result0}]
-  - symbol: example.com/cases/lib.Each
-    pure: true
-    calls: [{fn: arg1, with: [arg0]}]
-  - symbol: example.com/cases/lib.ReadInto
-    flows: [{from: arg0, to: arg1}]
+  - function: example.com/cases/lib.Apply
+    calls:
+      - {function_at: arg1, with: [arg0], return_to: result0}
+  - function: example.com/cases/lib.ApplyAny
+    calls:
+      - {function_at: arg1, with: [arg0], return_to: result0}
+  - function: example.com/cases/lib.Each
+    moves: none
+    calls:
+      - {function_at: arg1, with: [arg0]}
+  - function: example.com/cases/lib.ReadInto
+    moves:
+      - {from: arg0, to: arg1}
   # places of a variadic argument (testdata/go/cases/varargs)
-  - symbol: example.com/cases/lib.PickSecond
-    flows: [{from: vararg1, to: result}]
-  - symbol: example.com/cases/lib.JoinAll
-    flows: [{from: varargs, to: result}]
-  - symbol: example.com/cases/lib.FillSecond
-    flows: [{from: arg0, to: vararg1}]
-  - symbol: example.com/cases/lib.EachValue
-    pure: true
-    calls: [{fn: arg1, with: ["arg0[]"]}]
-  - symbol: example.com/cases/lib.Subscribe
-    pure: true
-    calls: [{fn: arg2, with: [arg0, arg1]}]
-  - symbol: example.com/cases/lib.Later
-    pure: true
-    calls: [{fn: arg0, mode: go}]
+  - function: example.com/cases/lib.PickSecond
+    moves:
+      - {from: vararg1, to: result}
+  - function: example.com/cases/lib.JoinAll
+    moves:
+      - {from: varargs, to: result}
+  - function: example.com/cases/lib.FillSecond
+    moves:
+      - {from: arg0, to: vararg1}
+  - function: example.com/cases/lib.EachValue
+    moves: none
+    calls:
+      - {function_at: arg1, with: ['arg0[]']}
+  - function: example.com/cases/lib.EachElem
+    moves: none
+    calls:
+      - {function_at: arg1, with: ['arg0[]']}
+  - function: example.com/cases/lib.Pick
+    calls:
+      - {function_at: arg1, with: ['arg0[]'], return_to: result0}
+  - function: example.com/cases/lib.Subscribe
+    moves: none
+    calls:
+      - {function_at: arg2, with: [arg0, arg1]}
+  - function: example.com/cases/lib.Later
+    moves: none
+    calls:
+      - {function_at: arg0, mode: go}
   # a call that moves data to or from the data store (testdata/go/cases/dbsrc)
-  - symbol: example.com/cases/lib.StoreRead
-    pure: true
-    boundary: stored_data
+  - function: example.com/cases/lib.StoreRead
+    moves: none
+    value_from:
+      - {at: args, label: store.read}
   # a copy of a map: each cell of the argument is the same cell of the result (testdata/go/cases/cellresult)
-  - symbol: example.com/cases/lib.CopyMap
-    flows: [{from: "arg0[]", to: "result[]"}, {from: "arg0[k]", to: "result[k]"}]
+  - function: example.com/cases/lib.CopyMap
+    moves:
+      - {from: 'arg0[]', to: 'result[]'}
+      - {from: 'arg0[k]', to: 'result[k]'}
   # a cell written to a cell of another kind, or to a cell from what is not a cell: the elements are not told apart
-  - symbol: example.com/cases/lib.ValuesAsKeys
-    flows: [{from: "arg0[]", to: "result[k]"}]
-  - symbol: example.com/cases/lib.WrapInMap
-    flows: [{from: arg0, to: "result[]"}]
+  - function: example.com/cases/lib.ValuesAsKeys
+    moves:
+      - {from: 'arg0[]', to: 'result[k]'}
+  - function: example.com/cases/lib.WrapInMap
+    moves:
+      - {from: arg0, to: 'result[]'}

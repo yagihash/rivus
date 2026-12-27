@@ -16,7 +16,7 @@ import (
 func zooCopy(t *testing.T, dir string, cells []string) string {
 	t.Helper()
 	dst := t.TempDir()
-	for _, f := range []string{"go.mod", "rules.yaml"} {
+	for _, f := range []string{"go.mod", "rules.yaml", "rules.rules.yaml"} {
 		b, err := os.ReadFile(filepath.Join(dir, f))
 		if err != nil {
 			t.Fatal(err)
@@ -108,7 +108,7 @@ func zooAlone(t *testing.T, dir string, cells []*zooCell) {
 // zooFindings analyses the zoo and returns its findings (source -> sink, reachability, confidence).
 func zooFindings(t *testing.T, dir string, env ...string) []string {
 	t.Helper()
-	cmd := exec.Command(binary, "analyze", "-sites", "-dep-dir", "dep", "-rules", "rules.yaml", "./cells/...")
+	cmd := exec.Command(binary, "analyze", "-sites", "-dep-dir", "dep", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cells/...")
 	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)

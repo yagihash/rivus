@@ -4,14 +4,16 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"go.yaml.in/yaml/v4"
 )
 
 // RuleFile is one rule file.
 type RuleFile struct {
-	File  string
-	Name  string // rule_set, of a bundled file
-	Rules []RuleEntry
+	File    string
+	Bundled bool
+	Name    string // rule_set, of a bundled file
+	Rules   []RuleEntry
 }
 
 // RuleEntry is one item of `rules`: *Rule, *ExtendRule or *CancelRule.
@@ -75,7 +77,7 @@ type RuleUse struct {
 }
 
 func (r *reader) rules(o *object) *RuleFile {
-	f := &RuleFile{File: r.file}
+	f := &RuleFile{File: r.file, Bundled: r.bundled}
 	if v := r.sideKey(o, "rule_set", true); v != nil {
 		f.Name, _ = r.str(v, "rule_set")
 	}
@@ -122,16 +124,13 @@ func (r *reader) rule(n *yaml.Node) RuleEntry {
 		}
 		rule.NotReported = r.checks(o.get("not_reported_when_checked"), "not_reported_when_checked")
 		rule.AlsoReport = r.alsoReport(o.get("also_report_when_checked"))
-		for _, c := range rule.AlsoReport {
-			if slices.Contains(rule.NotReported, c) {
-				r.errorf(CodeValue, n, "keep it in one of the two", "rule %q both hides and reports %q", id, c)
-			}
-		}
+		r.hidesAndReports(n, "rule", id, rule.NotReported, rule.AlsoReport)
 		out = rule
 	case "extend":
 		x := &ExtendRule{Line: n.Line, Target: id, Provenance: prov}
 		if v := o.need("add"); v != nil {
 			r.ruleAdd(v, x)
+			r.hidesAndReports(n, "extend", id, x.NotReported, x.AlsoReport)
 		}
 		out = x
 	case "cancel":
@@ -139,6 +138,15 @@ func (r *reader) rule(n *yaml.Node) RuleEntry {
 	}
 	o.done()
 	return out
+}
+
+// hidesAndReports refuses a check that one item puts in both lists: it says two opposite things.
+func (r *reader) hidesAndReports(n *yaml.Node, kind, id string, notReported, alsoReport []string) {
+	for _, c := range alsoReport {
+		if slices.Contains(notReported, c) {
+			r.errorf(CodeValue, n, "keep it in one of the two", "%s %q both hides and reports %q", kind, id, c)
+		}
+	}
 }
 
 func (r *reader) ruleAdd(v *yaml.Node, x *ExtendRule) {
@@ -244,7 +252,7 @@ func (r *reader) ruleUses(v *yaml.Node) []RuleUse {
 		var u RuleUse
 		if _, byName := o.vals["function"]; byName {
 			u.Function, _ = o.needText("function")
-			u.At = r.position(o.need("at"), "at", slotUseAt)
+			u.At = r.ruleUseAt(u.Function, o.need("at"))
 		} else {
 			u.Label = r.labelAt(o, RoleUse, true)
 		}
@@ -252,6 +260,18 @@ func (r *reader) ruleUses(v *yaml.Node) []RuleUse {
 		out = append(out, u)
 	}
 	return out
+}
+
+// ruleUseAt reads `at` of a use that names a function. A rule file has no language, so the name says that of the
+// function (ir.LangOf), and `recv` is not read as arg0 as in a model file of Rust: on a function of Rust it is refused,
+// since on a static call the analysis has no receiver apart from the arguments and it would find nothing there. It is
+// refused as written, so that a shape that is no position in any language (`recv[0]`) says arg0 too.
+func (r *reader) ruleUseAt(function string, at *yaml.Node) *Position {
+	if ir.LangOf(ir.FuncID(function)) == ir.LangRust && writtenAtRecv(at) {
+		r.errorf(CodePosition, at, "write arg0 in place of recv", "at %q: `self` of a function of Rust is arg0, not recv", at.Value)
+		return nil
+	}
+	return r.position(at, "at", slotUseAt)
 }
 
 func (r *reader) checks(v *yaml.Node, key string) []string {

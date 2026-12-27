@@ -1,25 +1,22 @@
-ruleset: rivus/rust-sample@1
-
-sources:
-  - symbol: sample::source
-    labels: [user_input]
-
+model: migrated/extractor/rust/test/sample/rules
+language: rust
+labels:
+  used_as:
+    - {name: migrated/sink.test, means: a sink of test}
+entries:
+  - function: sample::source
+    value_from:
+      - {at: result, label: http.request}
   # an entry point of a framework: the handler is given the input
-  - kind: param
-    symbol: sample::async_flows::handler
-    params: [0]
-    labels: [user_input]
-  - kind: param
-    symbol: sample::async_flows::handler_ignores
-    params: [0]
-    labels: [user_input]
-
-  - kind: param
-    symbol: sample::scope_dispatch_and_closure_flows::Api::handle
-    params: [1]
-    labels: [user_input]
-
-sinks:
-  - symbol: sample::sink
-    category: test
-    accepts: [user_input]
+  - function: sample::async_flows::handler
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: sample::async_flows::handler_ignores
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: sample::scope_dispatch_and_closure_flows::Api::handle
+    value_from:
+      - {at: arg1, as: parameter, label: http.request}
+  - function: sample::sink
+    used_as:
+      - {at: args, label: migrated/sink.test}

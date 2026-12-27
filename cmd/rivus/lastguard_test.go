@@ -108,6 +108,7 @@ func TestLastGuardEndsAStuckStage(t *testing.T) {
 	}{
 		{"-timeout is 1s", "10s", "analyze: resolve", "sleep", timeout},
 		{"-timeout is 1s", "10s", "analyze: taint", "spin", timeout},
+		{"-timeout is 1s", "10s", "analyze: findings", "sleep", timeout},
 		{"-timeout is 1s", "10s", "report: build findings", "child", timeout},
 		{"-stop-memory", "1s", "analyze: resolve", "spin", memory},
 		{"-stop-memory", "1s", "report: write", "sleep", memory},

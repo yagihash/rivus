@@ -80,7 +80,7 @@ func TestZooRustReach(t *testing.T) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(binary, "analyze", "-ir", irFile, "-rules", filepath.Join(src, "rules.yaml"))
+	cmd := exec.Command(binary, "analyze", "-ir", irFile, "-rules", filepath.Join(src, "rules.yaml"), "-rules", filepath.Join(src, "rules.rules.yaml"))
 	cmd.Dir = src
 	out, err := cmd.Output()
 	if err != nil {

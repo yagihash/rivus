@@ -897,14 +897,18 @@ func Generate(p Params) (map[string]string, error) {
 	out["model/model.go"] = m + "\tSub *Rec\n}\n"
 	out["lib/lib.go"] = "// Package lib has the source and the sink the rules name.\npackage lib\n\nfunc Source() string { return \"x\" }\n\nfunc Sink(s string) {}\n"
 	out["go.mod"] = "module scale\n\ngo 1.27\n"
-	paramRule := ""
+	params := ""
 	if p.Shapes["registry"] {
-		paramRule = "  - kind: param_type\n    type: \"*scale/reg.Req\"\n    labels: [user_input]\n"
+		params += paramType("*scale/reg.Req")
 	}
 	if p.Shapes["longlived"] {
-		paramRule += "  - kind: param_type\n    type: \"*scale/ll.Req\"\n    labels: [user_input]\n"
+		params += paramType("*scale/ll.Req")
 	}
-	out["rules.yaml"] = "ruleset: rivus/bench-scale@1\n\nsources:\n  - symbol: scale/lib.Source\n    labels: [user_input]\n" + paramRule + "\nsinks:\n  - symbol: scale/lib.Sink\n    category: test\n"
+	out["rules.yaml"] = "model: bench/goscalegen\nlanguage: go\nentries:\n" + params +
+		"  - function: scale/lib.Source\n    value_from:\n      - {at: result, label: http.request}\n" +
+		"  - function: scale/lib.Sink\n    used_as:\n      - {at: args, label: migrated/sink.test}\n" +
+		"labels:\n  used_as:\n    - means: a sink of test\n      name: migrated/sink.test\n"
+	out["rules.rules.yaml"] = "rules:\n  - rule: test\n    pairs:\n      - pair: input\n        value_from:\n          - {label: '*'}\n        used_as:\n          - {label: migrated/sink.test}\n"
 
 	// main calls the shapes' entry points, so that nothing is unreachable
 	var calls []string
@@ -1099,4 +1103,9 @@ func main() {
 		fmt.Fprintln(os.Stderr, "gen:", err)
 		os.Exit(1)
 	}
+}
+
+// paramType is the entry of a model file that makes a parameter of the type typ a source.
+func paramType(typ string) string {
+	return "  - type: \"" + typ + "\"\n    value_from:\n      - {as: parameter, label: http.request}\n"
 }

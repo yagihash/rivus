@@ -1,0 +1,311 @@
+# Functions through which no taint flows: locks, clocks, logging, predicates.
+# Saying so removes the conservative guess (everything that goes in may come
+# out) and the uncertainty that guess would leave on every path.
+
+model: rivus/go/pure
+language: go
+facts:
+    # What is written to the standard output and the standard error goes out of the program: nobody reads it back.
+    # Without this, the data a function writes to os.Stderr (a log line) is in the variable, and every function that
+    # hands os.Stderr on (log.New(os.Stderr, ...): the logger of each library) carries it, and so does everything
+    # they are stored in. Writing to them is still seen as a call (a sink may name it). A program that reads its own
+    # output back (os.Pipe, replacing os.Stdout) is not followed. A rule file says "holds: everything" to undo it.
+    - global: os.Stderr
+      holds: nothing
+    - global: os.Stdout
+      holds: nothing
+entries:
+    # sync
+    - function: (*sync.Mutex).Lock
+      moves: none
+    - function: (*sync.Mutex).Unlock
+      moves: none
+    - function: (*sync.Mutex).TryLock
+      moves: none
+    - function: (*sync.RWMutex).Lock
+      moves: none
+    - function: (*sync.RWMutex).Unlock
+      moves: none
+    - function: (*sync.RWMutex).RLock
+      moves: none
+    - function: (*sync.RWMutex).RUnlock
+      moves: none
+    - function: (*sync.WaitGroup).Add
+      moves: none
+    - function: (*sync.WaitGroup).Done
+      moves: none
+    - function: (*sync.WaitGroup).Wait
+      moves: none
+    - function: (sync.Locker).Lock
+      moves: none
+    - function: (sync.Locker).Unlock
+      moves: none
+    # time
+    - function: time.Now
+      moves: none
+    - function: time.Since
+      moves: none
+    - function: time.Until
+      moves: none
+    - function: time.Sleep
+      moves: none
+    - function: (time.Time).Add
+      moves: none
+    - function: (time.Time).Sub
+      moves: none
+    - function: (time.Time).After
+      moves: none
+    - function: (time.Time).Before
+      moves: none
+    - function: (time.Time).Equal
+      moves: none
+    - function: (time.Time).IsZero
+      moves: none
+    - function: (time.Time).Unix
+      moves: none
+    - function: (time.Time).UTC
+      moves: none
+    # logging: output is not modelled as a sink; nothing flows back
+    - function: log.Printf
+      moves: none
+    - function: log.Println
+      moves: none
+    - function: log.Print
+      moves: none
+    - function: log.Fatalf
+      moves: none
+    - function: log.Fatal
+      moves: none
+    - function: log.Panicf
+      moves: none
+    # predicates and in-place helpers
+    - function: strings.HasPrefix
+      moves: none
+    - function: strings.HasSuffix
+      moves: none
+    - function: strings.Contains
+      moves: none
+    - function: strings.EqualFold
+      moves: none
+    # The place of the substring is a number that the text decides: with -numeric-taint it carries what the text carries (as len does).
+    - function: strings.Index
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+    - function: strings.Count
+      moves: none
+    - function: bytes.Equal
+      moves: none
+    - function: sort.Strings
+      moves: none
+    - function: sort.Ints
+      moves: none
+    - function: errors.Is
+      moves: none
+    - function: (io.Closer).Close
+      moves: none
+    - function: (net/http.ResponseWriter).WriteHeader
+      moves: none
+    - function: (context.Context).Done
+      moves: none
+    - function: (context.Context).Err
+      moves: none
+    - function: (*net/http.Client).CloseIdleConnections
+      moves: none
+    # methods of standard interfaces, whose implementations are outside the code
+    - function: (io/fs.FileInfo).IsDir
+      moves: none
+    - function: (io/fs.FileInfo).Size
+      moves: none
+    - function: (io/fs.FileInfo).ModTime
+      moves: none
+    - function: (io/fs.FileInfo).Mode
+      moves: none
+    - function: (io/fs.DirEntry).IsDir
+      moves: none
+    - function: (io/fs.DirEntry).Type
+      moves: none
+    - function: (reflect.Type).Elem
+      moves: none
+    - function: (reflect.Type).Kind
+      moves: none
+    - function: (reflect.Type).NumField
+      moves: none
+    - function: (reflect.Type).Name
+      moves: none
+    # The type of a value is not the data of it: the identity of a type is not followed as taint.
+    # What a library keeps of a type (a cache of what it knows of it) is read by every function that uses the
+    # cache, and would take the data of the value into all of them.
+    - function: reflect.TypeOf
+      moves: none
+    - function: reflect.TypeFor
+      moves: none
+    - function: (reflect.Value).Type
+      moves: none
+    - function: (reflect.Type).String
+      moves: none
+    - function: (reflect.Type).PkgPath
+      moves: none
+    - function: (testing.TB).Fatalf
+      moves: none
+    - function: (testing.TB).Errorf
+      moves: none
+    - function: (testing.TB).Logf
+      moves: none
+    - function: (testing.TB).Helper
+      moves: none
+    - function: (crypto/cipher.AEAD).NonceSize
+      moves: none
+    - function: (crypto/cipher.AEAD).Overhead
+      moves: none
+    - function: (hash.Hash).Reset
+      moves: none
+    - function: (hash.Hash).Size
+      moves: none
+    # standard functions the benchmarks call and nothing said what they do
+    - function: context.TODO
+      moves: none
+    - function: context.Background
+      moves: none
+    - function: time.Unix
+      moves: none
+    - function: (time.Time).Local
+      moves: none
+    - function: (time.Time).Format
+      moves:
+        - from: arg0
+          to: result
+    - function: (time.Time).UnixNano
+      moves: none
+    - function: (time.Time).Year
+      moves: none
+    - function: (time.Time).Nanosecond
+      moves: none
+    # The input goes to the error (ParseError has the value and the layout), not to the Time.
+    # model-diff: miss-reviewed time.ParseInLocation@arg1 non-payload the zone name that the Time keeps: 3 to 5 capital letters or GMT+n; src=time/format.go:parseTimeZone
+    - function: time.ParseInLocation
+      moves:
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+    - function: (*os.File).Close
+      moves:
+        - from: recv
+          to: result0
+    - function: os.TempDir
+      moves: none
+    - function: bytes.Index
+      moves: none
+    - function: bytes.HasPrefix
+      moves: none
+    - function: strings.ContainsAny
+      moves: none
+    - function: strings.IndexByte
+      moves: none
+    - function: net/http.DetectContentType
+      moves: none
+    - function: (*bufio.Scanner).Scan
+      moves: none
+    - function: (*database/sql.DB).Close
+      moves: none
+    - function: (*database/sql.Rows).Close
+      moves: none
+    - function: (*database/sql.Rows).Next
+      moves: none
+    - function: (*database/sql.Rows).Err
+      moves: none
+    - function: (*os/exec.Cmd).Run
+      moves:
+        - from: recv
+          to: result
+          approximate: a failed start puts the name of the command in the text of the error (the LookPath failure)
+    - function: (*os/exec.Cmd).Start
+      moves:
+        - from: recv
+          to: result
+          approximate: a failed start puts the name of the command in the text of the error (the LookPath failure)
+    - function: (*os/exec.Cmd).Wait
+      moves:
+        - from: recv
+          to: result
+          approximate: a failed start puts the name of the command in the text of the error (the LookPath failure)
+    - function: os/exec.LookPath
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+    - function: os.Stat
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+    - function: os.Lstat
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+    - function: (*regexp.Regexp).MatchString
+      moves: none
+    - function: (*net/smtp.Client).Extension
+      moves: none
+    - function: strconv.FormatInt
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+    - function: strings.Title
+      moves:
+        - from: arg0
+          to: result
+    - function: bytes.ReplaceAll
+      moves:
+        - from: arg0
+          to: result
+        - from: arg2
+          to: result
+    - function: path/filepath.Ext
+      moves:
+        - from: arg0
+          to: result
+    - function: io.NopCloser
+      moves:
+        - from: arg0
+          to: result
+    - function: (*net/url.URL).Hostname
+      moves:
+        - from: recv
+          to: result
+    - function: (embed.FS).ReadFile
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result1
+    # model-diff: miss-reviewed (*os.File).WriteString@arg0 body-default #150 the data goes to the write call (an unresolved call that the reading takes as "arguments to results"); the error is the operating system's and names the file, the data is not in it
+    - function: (*os.File).WriteString
+      moves:
+        - from: recv
+          to: result1
+    # model-diff: miss-reviewed (*os.File).Write@arg0 body-default #150 the data goes to the write call (an unresolved call that the reading takes as "arguments to results"); the error is the operating system's and names the file, the data is not in it
+    - function: (*os.File).Write
+      moves:
+        - from: recv
+          to: result1
+    # model-diff: miss-reviewed (*os.File).WriteAt@arg0 body-default #150 the data goes to the write call (an unresolved call that the reading takes as "arguments to results"); the error is the operating system's and names the file, the data is not in it
+    - function: (*os.File).WriteAt
+      moves:
+        - from: recv
+          to: result1
+    - function: strconv.ParseInt
+      moves:
+        - from: arg0
+          to: result1
+      numeric_moves:
+        - from: arg0
+          to: result0
+          approximate: 'the number is the text read as one: it carries the text only when the text is a number (a text that is not one gives 0 and an error), which the analysis cannot tell'

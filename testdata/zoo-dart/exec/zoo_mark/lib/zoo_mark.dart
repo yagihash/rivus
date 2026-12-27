@@ -1,8 +1,8 @@
-// The recording implementation of package:zoo_mark (docs/DESIGN-zoo.md, 3.2 and 3.4). The analysis reads
-// bench/zoo-dart/cells/packages/zoo_mark, which has the same declarations with empty bodies; this one is
+// The recording implementation of package:zoo_mark. The analysis reads
+// testdata/zoo-dart/cells/packages/zoo_mark, which has the same declarations with empty bodies; this one is
 // put in its place by the harness (dependency_overrides) and is no part of what rivus analyses.
 //
-// The marker and the judgement of "reached" are in bench/zoo/spec.json; the constants below are its copy,
+// The marker and the judgement of "reached" are in testdata/zoo/spec.json; the constants below are its copy,
 // and test/spec_test.dart holds the two to be the same.
 import 'dart:async';
 import 'dart:convert';
@@ -102,7 +102,7 @@ final _stackRows = <Map<String, Object?>>[];
 /// The recorded stacks (empty when ZOO_STACKS is not 1).
 List<Map<String, Object?>> stackRows() => List.of(_stackRows);
 
-/// Called at the start of every function of a copy of the cells that bench/zoo-dart/observed/instrument.dart made:
+/// Called at the start of every function of a copy of the cells that testdata/zoo-dart/observed/instrument.dart made:
 /// the stack of the call (the first lines: this function and the place that called it), with the case. Only when
 /// ZOO_STACKS=1.
 void rvEnter([int line = 0, int col = 0]) {
@@ -135,7 +135,7 @@ String _marker(String tag) {
 /// What the user gives to the framework in a case: the marker, which is not a source of the rules.
 String typed(String tag) => _marker(tag);
 
-/// The structures that the sinks of the cells read a part of (docs/DESIGN-field-sinks.md): the shapes of the
+/// The structures that the sinks of the cells read a part of: the shapes of the
 /// requests of a generated API.
 ///
 /// Stmt is a statement whose text is dangerous and whose bind parameters are not.
@@ -293,7 +293,7 @@ void _record(String cls, String base, List<String> strs) {
 }
 
 /// Says whether the danger of the class, in the variant that runs, has reached a sink of the class in the
-/// text (the judgement of bench/zoo/spec.json).
+/// text (the judgement of testdata/zoo/spec.json).
 bool judge(String c, String base, String s) {
   final d = danger(c);
   switch (c) {

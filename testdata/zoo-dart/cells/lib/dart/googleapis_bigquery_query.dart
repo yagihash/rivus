@@ -1,5 +1,5 @@
 // @cell(F/dart/googleapis-bigquery-query)
-// @elsewhere(go: bench/gcp/bigquery/VRun)
+// @elsewhere(go: testdata/gcp/bigquery/VRun)
 // @shape: a value is the text of the QueryRequest that JobsResource.query of package:googleapis (a skeleton of it) runs: the sql_injection sink of the built-in rows (the field `query` of the request)
 import 'package:googleapis/bigquery/v2.dart' as bq;
 import 'package:zoo_mark/zoo_mark.dart';

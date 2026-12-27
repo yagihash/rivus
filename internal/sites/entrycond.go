@@ -10,7 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// The condition unless_arg_entry (model.ArgEntryCond) reads a map that a call is given, from the constants that write
+// The condition UnlessArgEntry (model.ArgEntryCond) reads a map that a call is given, from the constants that write
 // it. Two places are read, and nothing else:
 //
 //   - a literal in the call's own argument (an alloc that only index_stores of its entries and this call use);
@@ -26,9 +26,9 @@ type entryEnv struct {
 	irsrc ir.Source
 	// byPkg are the facts of the globals, by the package prefix of the functions scanned for them.
 	byPkg map[string]map[string]*globalFact
-	// writers are the symbols of the sinks that carry unless_header_set: calls that only write the body.
+	// writers are the symbols of the sinks that carry UnlessHeaderSet: calls that only write the body.
 	writers map[string]bool
-	// lastHeader is the reading of the function that the last unless_header_set was asked about.
+	// lastHeader is the reading of the function that the last UnlessHeaderSet was asked about.
 	lastHeader *headerFn
 	// lastForm is the SSA form of the function that the last fixedHostHolds was asked about.
 	lastForm *irssa.Form
@@ -130,11 +130,7 @@ func newEntryEnv(irsrc ir.Source, rules *model.Rules) *entryEnv {
 
 // holds reports whether the call has the map argument that the condition names, with the entry that makes the
 // sink not apply.
-func (e *entryEnv) holds(fn *ir.Func, in ir.Instr, hasRecv bool, c *model.ArgEntryCond) bool {
-	off := 0
-	if hasRecv {
-		off = 1
-	}
+func (e *entryEnv) holds(fn *ir.Func, in ir.Instr, off int, c *model.ArgEntryCond) bool {
 	at := -1
 	if c.Named != "" {
 		for i, n := range in.ArgNames {

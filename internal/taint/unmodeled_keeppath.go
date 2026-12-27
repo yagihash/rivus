@@ -9,5 +9,8 @@ func (s *state) unmodeledKeepPath(cc *callCtx, note *Uncertainty) {
 	dst := s.unmodeledPrepare(cc, note)
 	src := valuesLocs(s, cc.argv())
 	s.countUnmodeled(cc, func() bool { return len(s.flatten(src)) > 0 })
+	// what comes out of a function that is not read is no value of a known type (wholesource.go)
+	s.copyAnyType = true
+	defer func() { s.copyAnyType = false }()
 	s.copyLocsNoted(src, dst, unmodeledDesc(cc), cc.in, note)
 }

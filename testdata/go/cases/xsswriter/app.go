@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 )
 
 // A response written through an io.Writer (cmd/rivus/go_xss_writer_test.go). A function whose name ends in F has an xss
@@ -87,6 +88,8 @@ func toFileQ(w http.ResponseWriter, r *http.Request) {
 	toFile(os.Stderr, r.FormValue("x"))
 	var buf bytes.Buffer
 	toFileOut(&buf, r.FormValue("x"))
+	var sb strings.Builder
+	toFileOut(&sb, r.FormValue("x"))
 }
 
 func toJSON(o io.Writer, s string) { fmt.Fprint(o, s) } // Q: the response is JSON

@@ -34,7 +34,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	}
 	argv := append(callArgs, bindings...)
 	if want := len(fn.Params) + len(fn.FreeVars); len(argv) < want && len(bindings) == 0 && len(argv)+len(fn.FreeVars) == want {
-		if called := s.capCall(cc, fn); called != nil {
+		if called := s.capCall(cc, fn); called != nil && s.cutsCaptures() {
+			if s.eng.usesCaptures(sum, len(fn.Params)) {
+				s.noteCutCapture(fn)
+			}
+		} else if called != nil {
 			// a closure called with no binding of its own: the values it captured are the ones the called value carries
 			// (capcells.go); a value that carries none of them is said at the end of the function (unboundCaptures)
 			bindings = s.capBindings(cc, fn, called)
@@ -146,6 +150,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 		}
 	}
+	s.markUnreadThrough(sum, argv)
 	for _, cs := range sum.CharStopped {
 		if cs.Param >= len(argv) {
 			continue
@@ -237,6 +242,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				dsts = []Loc{{excRoot(), o.Path}}
 			}
 		case OutParam:
+			if o.Index < len(argv) && s.writesSanitized(cc, argv[o.Index], o.Path) {
+				continue // the sanitizer's row writes this place: it says what arrives there is clean
+			}
 			if o.Index < len(argv) {
 				// an interface value made of a pointer: the write is to what the pointer points to as well
 				it := s.ifaceTargets(argv[o.Index], o.Path)
@@ -326,10 +334,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			} else {
 				xs = s.expandElem(oe.E, argv)
 			}
-			if o.Kind == OutParam && anyData(xs) && !capturedOnly(sum, o, oe.E) {
+			if o.Kind == OutParam && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
 				s.pendLostWrite(cc.in, dsts)
 			}
-			if o.Kind == OutParam && o.Index < len(argv) && anyData(xs) && !capturedOnly(sum, o, oe.E) {
+			if o.Kind == OutParam && o.Index < len(argv) && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
 				s.noteUnknownDest(cc.in, argv[o.Index])
 			}
 			for _, x := range xs {
@@ -340,6 +348,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					// the cell gets what it held: the cells of the constant keys below it are where they were, and lifting them to the
 					// cell would make every key read them (`s.files = append(s.files, f)` is such an output: keyindex.go)
 					continue
+				}
+				if o.Widened {
+					x.E = x.E.anyType() // merged with what may not be the value itself
 				}
 				// Most of what a summary says is already known here: then adding
 				// it changes nothing, and its reason (the largest thing made) is
@@ -550,7 +561,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					s.recordFinding(x.E.Origin(), s.eng.sites.ByID[sr.Site], x.E.Label(), steps, gs, unsure, writer.decided)
 				}
 			case Param:
-				s.noteSinkReach(sinkKeyOf(x.E, sr.Site, field, unsure, writer, gs), &SinkReach{Elem: x.E, Site: sr.Site, Accepts: sr.Accepts, Steps: steps, Guards: gs, Field: field, Unsure: unsure, Writer: writer})
+				s.noteSinkReach(sinkKeyOf(x.E, sr.Site, field, unsure, writer, gs), &SinkReach{Elem: x.E, Site: sr.Site, Steps: steps, Guards: gs, Field: field, Unsure: unsure, Writer: writer})
 			}
 		}
 	}

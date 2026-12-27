@@ -7,14 +7,20 @@ import (
 )
 
 // Position is a place of a call or of a callback, as a file writes it: `recv`, `argN`, `args`, `result`, `resultN`,
-// `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`). There is one
+// `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`), or
+// `argN...` (the argument N and every one after it), which takes no steps. A field whose
+// name is one that the grammar reads otherwise (QuotedOnly) is written quoted: `arg0."value"`. There is one
 // grammar for every section; which shapes a section takes is what slot says.
+// The arguments of a model file of Rust count `self` as `arg0`, and `recv` is read there as another name of `arg0`,
+// except in callbacks[].value_from[].at, which is about the callback. The analysis counts them so on a call through a
+// trait too (sites.Arg0), also at a place of a function of Rust that a rule file names. In Go and Dart the receiver is
+// `recv` and is not one of the `argN`.
 type Position struct {
-	Text  string // as written
+	Text  string // as written, but a leading `recv` that was read as arg0 (ReceiverAsArg0) is arg0 here
 	Base  Base
-	Index int    // of argN, resultN and varargN; -1 for the others
-	Name  string // of named.x
-	Steps []string
+	Index int      // of argN, argN..., resultN and varargN; -1 for the others
+	Name  string   // of named.x
+	Steps []string // quotes are kept only on a field that needs them (QuotedOnly)
 }
 
 // Base is what a position starts from.
@@ -29,21 +35,33 @@ const (
 	BaseResults
 	BaseNamed
 	BaseVarargs
+	BaseArgsFrom // argN...
 )
 
 // slot is where a position is written.
 type slot int
 
 const (
-	slotSourceAt    slot = iota // value_from[].at
-	slotCheckAt                 // adds_check[].at, removes_check[].at
-	slotUseAt                   // used_as[].at
-	slotFrom                    // moves[].from
-	slotTo                      // moves[].to
-	slotFunctionAt              // callbacks[].function_at
-	slotCallbackArg             // callbacks[].value_from[].at
-	slotConditionOn             // of, on
+	slotSourceAt     slot = iota // value_from[].at
+	slotCheckAt                  // adds_check[].at, removes_check[].at
+	slotUseAt                    // used_as[].at
+	slotFrom                     // moves[].from
+	slotTo                       // moves[].to
+	slotFunctionAt               // callbacks[].function_at, and the positions of a fact that are one argument
+	slotCallFunction             // calls[].function_at
+	slotCallbackArg              // callbacks[].value_from[].at
+	slotConditionOn              // of, on
+	slotCallWith                 // calls[].with[]
+	slotCallReturn               // calls[].return_to
 )
+
+// ReceiverAsArg0 writes a position that starts at the receiver as one that starts at arg0.
+func ReceiverAsArg0(s string) string {
+	if rest, ok := strings.CutPrefix(s, "recv"); ok && (rest == "" || rest[0] == '.' || rest[0] == '[') {
+		return "arg0" + rest
+	}
+	return s
+}
 
 // parsePosition reads s for one slot. A shape that the grammar has and nothing implements yet is
 // CodePositionUnimplemented, with the name of what it would do.
@@ -63,6 +81,10 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 			return p, CodePositionUnimplemented, "what a callback returns (`argN.return`) cannot be named as a position yet"
 		}
 	}
+	// only the lowering of callbacks reads a range of arguments: anywhere else it would be read as something else
+	if p.Base == BaseArgsFrom && at != slotCallbackArg {
+		return p, CodePosition, "a range of arguments (`argN...`) is read only in callbacks[].value_from[].at"
+	}
 	if p.Base == BaseNamed && at != slotUseAt && at != slotConditionOn {
 		return p, CodePositionUnimplemented, "a named argument (`named.x`) can only be named by used_as and by a condition for now"
 	}
@@ -80,15 +102,15 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 		}
 		for _, st := range p.Steps {
 			if !isField(st) && st != "[]" {
-				return bad("a use takes a path of fields and [] only")
+				return bad("a use takes a path of fields and [] only; a field named content, value or wrapped is written quoted, as in arg0.\"value\"")
 			}
 		}
 	case slotSourceAt, slotCheckAt, slotCallbackArg:
 		if fields {
 			return p, CodePositionUnimplemented, "selecting a field here (`argN.Field`) is not implemented yet"
 		}
-		if at == slotCallbackArg && p.Base != BaseArg && p.Base != BaseArgs {
-			return bad("a value that a callback receives is at argN or args of the callback")
+		if at == slotCallbackArg && p.Base != BaseArg && p.Base != BaseArgs && p.Base != BaseArgsFrom {
+			return bad("a value that a callback receives is at argN, argN... or args of the callback")
 		}
 		if at == slotSourceAt && len(p.Steps) > 0 {
 			return bad("a source is at a whole position, without steps")
@@ -104,11 +126,13 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 			return bad("not a position that a flow can start from")
 		}
 	case slotTo:
-		if !destination(s) {
-			if fields {
-				return p, CodePositionUnimplemented, "a flow into a field of an argument or of the receiver is not implemented yet"
-			}
+		// model.ParseDest takes any last name as a part, so a name that is meant as a field would load and do nothing
+		sel, err := model.ParseDest(s)
+		if err != nil && !fields {
 			return bad("not a position that a flow can go to")
+		}
+		if err != nil || (sel.Part != "" && isField("."+sel.Part)) {
+			return p, CodePositionUnimplemented, "a flow into a field cannot be written yet: after a dot, `to` takes the parts .content, .value and .wrapped, and the fields of a result that are written as result.0 or result.Some.0.1"
 		}
 	case slotFunctionAt:
 		if fields {
@@ -117,21 +141,49 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 		if p.Base != BaseArg || len(p.Steps) > 0 {
 			return bad("the function of a callback is one argument: argN")
 		}
+	case slotCallFunction:
+		// a method of a function type calls its receiver
+		if fields {
+			return p, CodePositionUnimplemented, "a function held in a field (`argN.Field`) cannot be called yet"
+		}
+		if (p.Base != BaseArg && p.Base != BaseRecv) || len(p.Steps) > 0 {
+			return bad("the function that is called is the receiver or one argument: recv or argN")
+		}
 	case slotConditionOn:
 		if (p.Base != BaseArg && p.Base != BaseRecv && p.Base != BaseNamed) || len(p.Steps) > 0 {
 			return bad("a condition is about one argument (argN, named.x) or the receiver")
+		}
+	case slotCallWith:
+		if _, err := model.ParseSource(s); err != nil || fields || (p.Base != BaseRecv && p.Base != BaseArg) {
+			return bad("a called function is given argN or recv, or a cell of one (argN[])")
+		}
+	case slotCallReturn:
+		if fields || !destination(s) || (p.Base != BaseRecv && p.Base != BaseArg && p.Base != BaseResult) {
+			return bad("what a called function returns goes to result, resultN, argN or recv, or a cell of argN or recv")
 		}
 	}
 	return p, "", ""
 }
 
-// The parts that a model names are not fields of the value (model.Selector.Part); every other name after a dot is one.
+// The parts that the engine and the bundled rows give a meaning to (.content, .value, .wrapped) are not fields of the
+// value; every other name after a dot is one.
 func isField(step string) bool {
 	switch step {
 	case ".content", ".value", ".wrapped":
 		return false
 	}
 	return strings.HasPrefix(step, ".")
+}
+
+// QuotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at) means something else than the field of
+// that name. In moves[].to a flow cannot go to a field by name yet: a name that isField takes for a field is refused,
+// quoted or not, and so is a quoted .content, .value or .wrapped.
+func QuotedOnly(name string) bool {
+	switch name {
+	case "content", "value", "wrapped", "yield", "return":
+		return true
+	}
+	return false
 }
 
 // destination says whether the engine can write to s.
@@ -196,10 +248,27 @@ func splitPosition(s string) (Position, bool) {
 		}
 		p.Index = n
 	}
+	if rest == "..." && p.Base == BaseArg {
+		p.Base = BaseArgsFrom
+		return p, true
+	}
 	for rest != "" {
 		var n int
 		switch rest[0] {
 		case '.':
+			if strings.HasPrefix(rest, `."`) {
+				n = identLen(rest[2:])
+				if n == 0 || !strings.HasPrefix(rest[2+n:], `"`) {
+					return p, false
+				}
+				step := "." + rest[2:2+n]
+				if QuotedOnly(rest[2 : 2+n]) {
+					step = rest[:n+3]
+				}
+				p.Steps = append(p.Steps, step)
+				rest = rest[n+3:]
+				continue
+			}
 			n = identLen(rest[1:])
 			if n == 0 { // a member of a tuple: result.Some.0.1
 				for n+1 < len(rest) && rest[n+1] >= '0' && rest[n+1] <= '9' {

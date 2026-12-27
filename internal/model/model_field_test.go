@@ -1,7 +1,6 @@
 package model
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -39,20 +38,6 @@ func TestParseDestResultField(t *testing.T) {
 	}
 }
 
-// alias and keep_shape say how the whole result is made, so they refuse a field
-func TestFlowFieldRefusedWithAliasOrKeepShape(t *testing.T) {
-	for _, flag := range []string{"alias: true", "keep_shape: true"} {
-		src := "self_first: true\npropagators:\n  - symbol: a.F\n    flows: [{from: arg0, to: result.0, " + flag + "}]\n"
-		if _, err := Parse(strings.NewReader(src), "t"); err == nil {
-			t.Errorf("%s with a field of the result was accepted", flag)
-		}
-	}
-	src := "propagators:\n  - symbol: a.F\n    flows: [{from: arg0, to: result.Some.0.1}]\n"
-	if _, err := Parse(strings.NewReader(src), "t"); err != nil {
-		t.Errorf("a flow to a field of the result: %v", err)
-	}
-}
-
 // A part is a name after recv, argN, result or result[]; a source takes one of recv or argN only; the other forms are refused as before.
 func TestParseNamedPart(t *testing.T) {
 	dests := map[string]Selector{
@@ -85,18 +70,5 @@ func TestParseNamedPart(t *testing.T) {
 	}
 	if _, err := ParseSelector("recv.value"); err == nil {
 		t.Error("ParseSelector takes a part")
-	}
-}
-
-func TestFlowPartRefusedWithShapeFlags(t *testing.T) {
-	for _, flow := range []string{"{from: arg0, to: result.value, keep_shape: true}", "{from: recv.value, to: result, alias: true}", "{from: arg0.v, to: result, same_shape: true}"} {
-		src := "self_first: true\npropagators:\n  - symbol: a.F\n    flows: [" + flow + "]\n"
-		if _, err := Parse(strings.NewReader(src), "t"); err == nil {
-			t.Errorf("%s was accepted", flow)
-		}
-	}
-	src := "propagators:\n  - symbol: a.F\n    flows: [{from: recv.value, to: result.value}]\n"
-	if _, err := Parse(strings.NewReader(src), "t"); err != nil {
-		t.Errorf("a flow between parts: %v", err)
 	}
 }

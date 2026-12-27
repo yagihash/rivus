@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The fixed cases of the validator packs (internal/packs/files/go-validator.yaml for v10, go-validator-v9.yaml for v9, over two
+// The fixed cases of the validator packs (internal/packs/models/go-validator.yaml for v10, go-validator-v9.yaml for v9, over two
 // import paths). The library is a stub module that a replace points to, so nothing is fetched. Its Struct has a body that reaches a
 // sink: with the pack, the body is replaced by the rows, so the value given to Struct does not reach that sink; read with the
 // body (-rules-exclude), it is a finding. With the pack the error holds the value given as what FieldError.Value reads, and
@@ -78,7 +78,13 @@ func analyzeValidator(t *testing.T, l validatorLib, appBody string, args ...stri
 	t.Helper()
 	root := t.TempDir()
 	writeTree(t, root, validatorFiles(l, appBody))
-	cmd := exec.Command(binary, append([]string{"analyze", "-C", filepath.Join(root, "app")}, args...)...)
+	// With the pack the stub is the dependency it stands for. A run that leaves the pack out reads it as the project's own
+	// code, which a directory that a replace points to is: the sink in its Struct is then a finding.
+	base := []string{"analyze", "-C", filepath.Join(root, "app")}
+	if len(args) == 0 {
+		base = append(base, "-dep-dir", "../lib")
+	}
+	cmd := exec.Command(binary, append(base, args...)...)
 	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOTOOLCHAIN=local")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

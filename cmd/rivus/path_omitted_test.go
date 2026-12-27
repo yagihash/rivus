@@ -11,7 +11,7 @@ import (
 
 // A path longer than 200 steps keeps its first and last 100 steps; the ones in the middle are left out, and the
 // output says how many (paths[].omitted_steps, and a depth_limit note "path_steps_omitted:" on the finding),
-// so that the finding is not a clear one (PRINCIPLES.md, section 2). A path of 200 steps or less has neither.
+// so that the finding is not a clear one. A path of 200 steps or less has neither.
 func TestLongPathSaysWhatItOmitted(t *testing.T) {
 	t.Parallel()
 	chain := func(n int) string {

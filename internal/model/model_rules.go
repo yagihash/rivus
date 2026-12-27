@@ -2,13 +2,16 @@ package model
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
+
+	"github.com/yagihash/rivus/internal/ir"
 )
 
 // AliasArgs gives, for the functions that have a flow with alias, what their result is the same storage as: the receiver
 // (SelRecv) or an argument (SelArg, with its Index), counted as every other flow counts them (the receiver is not an argN,
-// except in a set with self_first, where it is arg0 and `recv` means arg0 too). The place among the operands of a call is
+// except in a set with SelfFirst or a row on a function of Rust, where it is arg0 and `recv` means arg0 too). The place among the operands of a call is
 // Selector.Operand.
 //
 // A function that two models give different arguments is an error, and the map has the first
@@ -93,11 +96,37 @@ func (r *Rules) SharedFields() map[string]map[string]bool {
 	return out
 }
 
-// CallbackParam is a callback_param source with what the set it is in says of how its operand is counted.
-type CallbackParam struct {
-	Source
-	// SelfFirst: the set counts the receiver of the call as arg0, so Operand counts it too.
-	SelfFirst bool
+// selfFirst says whether the positions of a row on the symbol count the receiver as arg0 (Sink.SelfFirst): every row of
+// a set with SelfFirst, and a row on a function of Rust of any set. The sinks of the functions that rules name are in
+// the set of a rule file, which has no language of its own, so there the name of the function says it.
+func (rs *RuleSet) selfFirst(symbol string) bool {
+	return rs.SelfFirst || ir.LangOf(ir.FuncID(symbol)) == ir.LangRust
+}
+
+// sources, sinks and sanitizers are the rows of the set with how their positions are counted (selfFirst), as Merge and
+// Expand index them. The rows of the set are not changed.
+func (rs *RuleSet) sources() []Source {
+	out := slices.Clone(rs.Sources)
+	for i := range out {
+		out[i].SelfFirst = rs.selfFirst(out[i].Symbol)
+	}
+	return out
+}
+
+func (rs *RuleSet) sinks() []Sink {
+	out := slices.Clone(rs.Sinks)
+	for i := range out {
+		out[i].SelfFirst = rs.selfFirst(out[i].Symbol)
+	}
+	return out
+}
+
+func (rs *RuleSet) sanitizers() []Sanitizer {
+	out := slices.Clone(rs.Sanitizers)
+	for i := range out {
+		out[i].SelfFirst = rs.selfFirst(out[i].Symbol)
+	}
+	return out
 }
 
 // Rules is the merged, indexed view of several rule sets.
@@ -108,18 +137,20 @@ type Rules struct {
 	ParamTypes  []Source            // param_type sources
 	ParamFuncs  map[string][]Source // param sources, by function symbol
 	// CallbackParams are the callback_param sources, by the symbol of the call that is given the function.
-	CallbackParams map[string][]CallbackParam
+	CallbackParams map[string][]Source
 	Fields         map[string][]Source // by "pkg.Type.Field"
 	Sinks          map[string][]Sink
 	Sanitizers     map[string][]Sanitizer
 	// Derived are the labels that a sanitizer with neutralises gives to what it lets through, by name.
-	Derived     map[string]*DerivedLabel
+	Derived map[string]*DerivedLabel
+	// Added are the labels that any sanitizer adds, with neutralises or without.
+	Added       map[string]bool
 	Propagators map[string][]Propagator
 	// Calls are the symbols that have a row of calls in a propagator.
 	Calls map[string]bool
-	// ReadImpls are the symbols of the propagators of a set with read_impls.
+	// ReadImpls are the symbols of the propagators of a set with read_impls, and those of RuleSet.ReadImplsOf.
 	ReadImpls map[string]bool
-	// SelfFirst are the symbols of the propagators of a set with self_first.
+	// SelfFirst are the symbols of the propagators of a set with SelfFirst, or of a row on a function of Rust.
 	SelfFirst   map[string]bool
 	ConfigReads map[string]bool
 	// RunsRecv are the symbols of the library functions that run their receiver (runs: receiver).
@@ -136,45 +167,23 @@ type Rules struct {
 	// Expansions records what Expand did with match: implementations rules.
 	Expansions []Expansion
 
-	// DeterministicOnly is set when the rules decided by an LLM were left
-	// out, and IgnoredModels says how many.
-	DeterministicOnly bool
-	IgnoredModels     int
-
 	// Declared are the packages whose body the models replace, sorted (see BodyReplaced).
 	Declared []Declaration
 	// DeclaredTypes are the types whose methods the models replace, sorted (see BodyReplacedType).
 	DeclaredTypes []TypeDeclaration
-	// keptUnits are the units that have a function with a reads_body row (SkipsPackage).
+	// keptUnits are the units that have a function with a ReadsBody row (SkipsPackage).
 	keptUnits map[string]bool
-	// Verified are the records of verified_versions of all the sets, by package.
+	// Verified are the VerifiedVersion records of all the sets, by package.
 	Verified []Verified
 	declared *declaredSet
 	// readAllBodies: see ReadAllBodies.
 	readAllBodies bool
+	// readUnmodeled: see ReadUnmodeled.
+	readUnmodeled bool
 	// leftOut: see NoteLeftOut.
 	leftOut map[string]string
-	// everything are the package variables that a rule of some set says hold everything (AddSets keeps them for the sets that come later).
-	everything map[string]bool
 	// majorsDone: ExpandMajors has been run (a second run would add the rows again).
 	majorsDone bool
-}
-
-// WithoutOrigin merges the rule sets after leaving out the rules of one
-// origin. It is how --deterministic-only works: with the rules decided by an
-// LLM removed, rivus alone is deterministic.
-func WithoutOrigin(origin string, sets ...*RuleSet) *Rules {
-	var kept []*RuleSet
-	ignored := 0
-	for _, rs := range sets {
-		k, n := rs.WithoutOrigin(origin)
-		ignored += n
-		kept = append(kept, k)
-	}
-	r := Merge(kept...)
-	r.DeterministicOnly = origin == OriginLLM
-	r.IgnoredModels = ignored
-	return r
 }
 
 // Merge indexes the rule sets. Order does not matter; entries for the same
@@ -184,10 +193,11 @@ func Merge(sets ...*RuleSet) *Rules {
 		CallSources:    map[string][]Source{},
 		Fields:         map[string][]Source{},
 		ParamFuncs:     map[string][]Source{},
-		CallbackParams: map[string][]CallbackParam{},
+		CallbackParams: map[string][]Source{},
 		Sinks:          map[string][]Sink{},
 		Sanitizers:     map[string][]Sanitizer{},
 		Derived:        map[string]*DerivedLabel{},
+		Added:          map[string]bool{},
 		Propagators:    map[string][]Propagator{},
 		Calls:          map[string]bool{},
 		ReadImpls:      map[string]bool{},
@@ -197,17 +207,17 @@ func Merge(sets ...*RuleSet) *Rules {
 		Roles:          map[string]RoleRow{},
 
 		GlobalsHoldNothing: map[string]bool{},
-		everything:         map[string]bool{},
 	}
-	r.AddSets(sets...)
+	r.addSets(sets...)
 	return r
 }
 
-// AddSets indexes more rule sets into r, as if they had been given to Merge with the others. It is for the sets that are known only
-// after the code is read (the packs): call it before Expand, ExpandMajors and Canonicalize, which work on what is indexed.
-func (r *Rules) AddSets(sets ...*RuleSet) {
+// addSets indexes the rule sets into the empty r, for Merge. Rules are not added to later: which rows win can depend on all the
+// sets, so who learns of more sets merges all of them again.
+func (r *Rules) addSets(sets ...*RuleSet) {
 	r.Sets = append(r.Sets, sets...)
-	everything := r.everything
+	// the package variables that a rule of some set says hold everything
+	everything := map[string]bool{}
 	for _, rs := range sets {
 		for _, g := range rs.Globals {
 			if g.Holds == HoldsNothing {
@@ -216,7 +226,7 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 				everything[g.Symbol] = true
 			}
 		}
-		for _, s := range rs.Sources {
+		for _, s := range rs.sources() {
 			switch s.Kind {
 			case KindCallResult:
 				r.CallSources[s.Symbol] = append(r.CallSources[s.Symbol], s)
@@ -230,26 +240,30 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 			case KindField:
 				r.Fields[s.Field] = append(r.Fields[s.Field], s)
 			case KindCallbackParam:
-				r.CallbackParams[s.Symbol] = append(r.CallbackParams[s.Symbol], CallbackParam{Source: s, SelfFirst: rs.SelfFirst})
+				r.CallbackParams[s.Symbol] = append(r.CallbackParams[s.Symbol], s)
 			}
 		}
-		for _, s := range rs.Sinks {
+		for _, s := range rs.sinks() {
 			r.Sinks[s.Symbol] = append(r.Sinks[s.Symbol], s)
 		}
-		for _, s := range rs.Sanitizers {
+		for _, s := range rs.sanitizers() {
 			r.Sanitizers[s.Symbol] = append(r.Sanitizers[s.Symbol], s)
 			r.addDerived(s)
 		}
 		rs.markReplacing()
+		for _, sym := range rs.ReadImplsOf {
+			r.ReadImpls[sym] = true
+		}
 		for _, p := range rs.Propagators {
+			p.readImpls, p.selfFirst = rs.ReadImpls, rs.selfFirst(p.Symbol)
 			r.Propagators[p.Symbol] = append(r.Propagators[p.Symbol], p)
 			if len(p.Calls) > 0 {
 				r.Calls[p.Symbol] = true
 			}
-			if rs.ReadImpls {
+			if p.readImpls {
 				r.ReadImpls[p.Symbol] = true
 			}
-			if rs.SelfFirst {
+			if p.selfFirst {
 				r.SelfFirst[p.Symbol] = true
 			}
 		}
@@ -292,7 +306,7 @@ func (r *Rules) RunsRustRows() []RunsRow {
 }
 
 // ReadsImpls reports whether the code of the project's own implementations of the
-// method is read as well as the model applied (a set with read_impls).
+// method is read as well as the model applied (read_impls).
 func (r *Rules) ReadsImpls(symbol string) bool { return r.ReadImpls[symbol] }
 
 // CallRowAt is a row of calls of a model: the propagator that has it, and its place in the propagator.
@@ -320,7 +334,7 @@ func (r *Rules) CallRowsOf(symbol string) []CallRowAt {
 }
 
 // HasModel reports whether the symbol has a sanitizer or propagator model,
-// which replaces the analysis of the function body.
+// which replaces the analysis of the body of a function of a dependency (a function of the project is read as well).
 func (r *Rules) HasModel(symbol string) bool {
 	return len(r.Sanitizers[symbol]) > 0 || len(r.Propagators[symbol]) > 0
 }

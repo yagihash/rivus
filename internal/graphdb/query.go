@@ -16,12 +16,15 @@ import (
 
 // Func is a function row.
 type Func struct {
-	ID      int64
-	FID     string
-	Symbol  string
-	File    string
-	Line    int
-	Col     int
+	ID     int64
+	FID    string
+	Symbol string
+	File   string
+	Line   int
+	Col    int
+	// EndLine and EndCol are just past the last character of the function; 0 when that is not known.
+	EndLine int
+	EndCol  int
 	HasBody bool
 	// Dep is a function of a dependency (not of the code that was asked about).
 	Dep  bool
@@ -398,7 +401,7 @@ func (d *DB) FuncByID(id int64) (*Func, error) {
 }
 
 func (d *DB) funcs(where string, args ...any) ([]Func, error) {
-	rows, err := d.db.Query(`SELECT f.id, f.fid, f.symbol, coalesce(fl.path,''), f.line, f.col, f.has_body, f.dep, f.lang FROM funcs f LEFT JOIN files fl ON fl.id = f.file_id `+where, args...)
+	rows, err := d.db.Query(`SELECT f.id, f.fid, f.symbol, coalesce(fl.path,''), f.line, f.col, f.end_line, f.end_col, f.has_body, f.dep, f.lang FROM funcs f LEFT JOIN files fl ON fl.id = f.file_id `+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -407,7 +410,7 @@ func (d *DB) funcs(where string, args ...any) ([]Func, error) {
 	for rows.Next() {
 		var f Func
 		var body, dep int
-		if err := rows.Scan(&f.ID, &f.FID, &f.Symbol, &f.File, &f.Line, &f.Col, &body, &dep, &f.Lang); err != nil {
+		if err := rows.Scan(&f.ID, &f.FID, &f.Symbol, &f.File, &f.Line, &f.Col, &f.EndLine, &f.EndCol, &body, &dep, &f.Lang); err != nil {
 			return nil, err
 		}
 		f.HasBody = body == 1
@@ -551,10 +554,22 @@ func (d *DB) SimilarSymbols(name string, limit int) ([]string, error) {
 	return out, rows.Err()
 }
 
-// EnclosingFunc is the function that starts last at or before a line of a file
-// (the end of a function is not stored, so this is where a line most likely is).
+// EnclosingFunc is the innermost function with a body that a line of a file is in, or nil when the line is in none.
+// Where several functions share the line, it is the one that starts last.
+//
+// A function whose end is not known (EndLine 0: one that was made and has no source of its own, or a graph of an input
+// that does not say) is the answer only when no function with an end holds the line, and only if it starts after
+// every one that begins at or before the line has ended: the one that starts last is then the best guess. One that
+// stands inside another function (a method value stands at the name of its method) is not a guess for the lines
+// after that function.
 func (d *DB) EnclosingFunc(file string, line int) (*Func, error) {
-	fs, err := d.funcs(`WHERE fl.path = ? AND f.line <= ? AND f.has_body = 1 ORDER BY f.line DESC, f.col DESC LIMIT 1`, file, line)
+	const order = ` ORDER BY f.line DESC, f.col DESC, f.id LIMIT 1`
+	fs, err := d.funcs(`WHERE fl.path = ? AND f.has_body = 1 AND f.line <= ? AND f.end_line >= ?`+order, file, line, line)
+	if err == nil && len(fs) == 0 {
+		fs, err = d.funcs(`WHERE fl.path = ? AND f.has_body = 1 AND f.line <= ? AND f.end_line = 0
+			AND NOT EXISTS (SELECT 1 FROM funcs g WHERE g.file_id = f.file_id AND g.line <= ? AND g.end_line > 0
+				AND (g.end_line, g.end_col) > (f.line, f.col))`+order, file, line, line)
+	}
 	if err != nil || len(fs) == 0 {
 		return nil, err
 	}

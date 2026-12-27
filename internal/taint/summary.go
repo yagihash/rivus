@@ -93,6 +93,11 @@ type Summary struct {
 	// is not in signature(), the result's summaries or any index file; the engine reads it from the final summaries to
 	// record out_limit.
 	WidenedOutputs int
+	// AliasesCut says that boundAliases left entries out of Aliases, here or in a summary that was joined into this one.
+	// Internal, like WidenedOutputs: the engine records alias_limit for such a function.
+	AliasesCut bool
+	// AliasesDeep is the same for the aliases that are longer than aliasDepth.
+	AliasesDeep bool
 	// UnresolvedParams are the parameters that this function (or a function it passes the parameter to) holds a function in
 	// that it calls, with no candidate: which function it is, is not known. A caller that passes something there is told.
 	UnresolvedParams []int
@@ -127,6 +132,9 @@ type Summary struct {
 	// Coarse is set on the summary of a dependency function that is solved at depth 0 because its component is large
 	// (coarse.go). Internal: not in signature(), the result or the index.
 	Coarse *coarseSCC
+	// Unsure are the parameters whose data is passed to a call that is not read, here or in a callee (only with
+	// Options.TrackUnread).
+	Unsure []int
 	Sig    string
 	// paramsOnce makes highestParam at the first application (usesCaptures). Outputs and Sinks name the same
 	// parameters from the time the summary is published.
@@ -278,6 +286,7 @@ func (s *state) summarize() *Summary {
 	}
 	sort.Slice(sum.CharStopped, func(i, j int) bool { return sum.CharStopped[i].Param < sum.CharStopped[j].Param })
 	sum.NumberStopped = s.numberStopped(sum)
+	sum.Unsure = s.unsureParams()
 	sum.SinkInside = s.sinkInside
 	sum.Aliases = s.summaryAliases(sum)
 	sum.Sig = sum.signature()
@@ -287,7 +296,8 @@ func (s *state) summarize() *Summary {
 // maxOutElems bounds the elements of one output. Beyond it, the symbolic
 // elements that stand for different parts of the same parameter are merged
 // into one that stands for the whole parameter, or, below a step that holds a captured value (/cap:), into one that
-// stands for everything below that step (so the number of elements may pass maxOutElems by the number of such steps).
+// stands for everything below the last such step (capScope; so the number of elements may pass maxOutElems by the number
+// of paths that end at such a step).
 // That says "may come from anywhere in this parameter (or below that step)", which is more than the truth and never
 // less, and it keeps the summaries of pointer-heavy code from growing with the number of fields. In a function of a call
 // cycle, and when summaries are joined, dropRepeats comes first and can say less than the truth (the record
@@ -324,11 +334,11 @@ func widen(elems []OutElem, recursive, descends bool) (out []OutElem, merged, tr
 			out = append(out, oe)
 			continue
 		}
-		// the parts below a step that holds a captured value are merged into that step (not into the whole parameter, so
-		// the number of elements is bounded by the number of such steps, not by maxOutElems):
-		// a read of the whole parameter leaves out what is below such a step (dropCaps), so the merge would lose
-		// the flow of what the closure captured
-		cp := capPrefix(oe.E.Path())
+		// the parts below a step that holds a captured value are merged into the last such step, not into the whole
+		// parameter or an earlier step (the number of elements is bounded by the number of paths that end at such a
+		// step, not by maxOutElems): a read of those leaves out what is below a later one (dropCaps), so the merge would
+		// lose the flow of what a closure captured
+		cp := capScope(oe.E.Path())
 		k := key{int(oe.E.Param), oe.E.Mods(), cp}
 		if oe.E.Path() != cp {
 			stands[k] = true
@@ -341,12 +351,14 @@ func widen(elems []OutElem, recursive, descends bool) (out []OutElem, merged, tr
 			order = append(order, k)
 			w := oe
 			w.E.path = intern(cp)
+			w.E = readingToo(w.E, oe.E)
 			into[k] = w
 			continue
 		}
 		if oe.Steps.len() < cur.Steps.len() {
 			cur.Steps, cur.Lead = oe.Steps, oe.Lead
 		}
+		cur.E = readingToo(cur.E, oe.E)
 		cur.CutNames = unionNames(cur.CutNames, oe.CutNames)
 		cur.Guards, _ = orGuards(cur.Guards, oe.Guards) // not told as one condition: none describes them (nil)
 		into[k] = cur
@@ -400,12 +412,13 @@ func (o Output) standsForMerged(oe OutElem) bool {
 		return false
 	}
 	p := oe.E.Path()
-	return p == "" || capPrefix(p) == p
+	return capScope(p) == p
 }
 
-// capPrefix is the path up to and including its first step that holds a captured value, and "" for a path without one.
-func capPrefix(p string) string {
-	i := strings.Index(p, "/cap:")
+// capScope is the path up to and including its last step that holds a captured value, and "" for a path without one:
+// the shortest path whose value, read whole, reads what is at p (no such step is between them).
+func capScope(p string) string {
+	i := strings.LastIndex(p, "/cap:")
 	if i < 0 {
 		return ""
 	}
@@ -468,6 +481,10 @@ func (sum *Summary) signature() string {
 		x.Add("unresolved")
 		x.AddInt(i)
 	}
+	for _, i := range sum.Unsure {
+		x.Add("unsure")
+		x.AddInt(i)
+	}
 	for _, i := range sum.FuncCallParams {
 		x.Add("funccall")
 		x.AddInt(i)
@@ -506,52 +523,79 @@ func (sum *Summary) signature() string {
 	return x.Sum()
 }
 
-// absorbWhole drops the elements that stand for a part of a parameter when the element that
+// readingToo is the element w, which stands for all of what is at its path, made to read all that p (at that path or
+// below it) reads as well: w itself when it does already. This is the one decision of whether a whole may stand for a
+// part (absorbWhole, dropRepeatedParts) and of what the element that widen makes of parts reads.
+// Three marks of an element change what a caller finds with it (expandParam):
+// a bare element does not read the cells below a named part (`#value`), only a character element (-char-taint) makes
+// its data a character, which alone enters a number, and only a whole element (Elem.whole) makes a source found there
+// forget its type (anyType), without which a read of a field that has a rule of its own drops it (wholesource.go).
+// A part without the mark can forget that type too, by reading below a field; that is not looked at here, so a whole
+// without the mark still takes such a part.
+// The other fields of an OutElem do not narrow what is read: Guards are told apart by the callers, and KeepShape says where
+// the data is written, not what is read.
+func readingToo(w, p Elem) Elem {
+	if w.bare && (!p.bare || hasPartSeg(p.Path()[len(w.Path()):])) {
+		w.bare = false
+	}
+	w.char = w.char || p.char
+	w.whole = w.whole || p.whole
+	return w
+}
+
+// absorbWhole drops the elements that stand for a part of a parameter when an element that
 // stands for all of it (what widen makes) is there too, with the same operations (mods) and the same conditions, or
-// none, and does not keep the shape: the part adds nothing, because the whole is read at the same place and below it,
-// and goes into the whole of the output. A whole that keeps the shape (OutElem.KeepShape) puts arg.L.A at
-// output.L.A, where the part arg.L puts it at output.A, so the part stays. Without the drop, a summary that was widened
-// (its merged whole has no shape) and is joined with one that was not has both, is widened again, and the elements go up
-// and down for ever.
-// "All of it" for a part below a step that holds a captured value (/cap:) is the element that ends at that step (what
-// widen makes there), never the element of the whole parameter: a read of the whole leaves out what is below such a
-// step (dropCaps), so absorbing it there would lose the flow of what the closure captured.
+// none, reads all that the part reads (readingToo) and does not keep the shape: the part adds nothing, because the
+// whole is read at the same place and below it, and goes into the whole of the output. A whole that keeps the shape
+// (OutElem.KeepShape) puts arg.L.A at output.L.A, where the part arg.L puts it at output.A, so the part stays. Without
+// the drop, a summary that was widened (its merged whole has no shape) and is joined with one that was not has both, is
+// widened again, and the elements go up and down for ever.
+// A read of the whole leaves out what is below a step that holds a captured value (/cap:, dropCaps), so "all of it"
+// for a part below such steps is the element that ends at the last of them (capScope): never the element of the whole
+// parameter or of an earlier step, or the flow of what a closure captured would be lost.
 // Under a whole that keeps the shape, no part goes here (see dropRepeatedParts for what goes when there are too many).
 func absorbWhole(list []OutElem) []OutElem {
 	type key struct {
 		param int32
 		mods  string
-		path  string // "" for the whole parameter, or the path that ends at a step that holds a captured value
+		path  string // capScope: "" for the whole parameter, or a path that ends at a step that holds a captured value
 	}
-	whole := map[key]OutElem{}
-	for _, oe := range list {
-		if oe.E.Kind != Param {
-			continue
-		}
-		if p := oe.E.Path(); p == "" || capPrefix(p) == p {
-			whole[key{oe.E.Param, oe.E.Mods(), p}] = oe
+	isWhole := func(e Elem) bool {
+		p := e.Path()
+		return e.Kind == Param && capScope(p) == p
+	}
+	wholes := map[key][]int{} // the places of the wholes in list: several may differ in their marks
+	for i, oe := range list {
+		if isWhole(oe.E) {
+			k := key{oe.E.Param, oe.E.Mods(), oe.E.Path()}
+			wholes[k] = append(wholes[k], i)
 		}
 	}
-	if len(whole) == 0 {
+	if len(wholes) == 0 {
 		return list
 	}
-	out := list[:0:0]
-	for _, oe := range list {
-		if p := oe.E.Path(); oe.E.Kind == Param && p != "" && capPrefix(p) != p {
-			k := key{oe.E.Param, oe.E.Mods(), capPrefix(p)}
-			if w, ok := whole[k]; ok && !w.KeepShape && (len(w.Guards) == 0 || sameGuards(w.Guards, oe.Guards)) {
-				// the part is the whole's: what the cut of the part dropped, the cut of the whole may have dropped too
-				w.CutNames = unionNames(w.CutNames, oe.CutNames)
-				whole[k] = w
+	cut := map[int][]string{} // by the place of a whole: what the cuts of its parts dropped, its cut may have dropped too
+	dropped := make([]bool, len(list))
+	for i, oe := range list {
+		if oe.E.Kind != Param || isWhole(oe.E) {
+			continue
+		}
+		for _, j := range wholes[key{oe.E.Param, oe.E.Mods(), capScope(oe.E.Path())}] {
+			w := list[j]
+			if w.KeepShape || len(w.Guards) != 0 && !sameGuards(w.Guards, oe.Guards) || readingToo(w.E, oe.E) != w.E {
 				continue
 			}
+			cut[j] = unionNames(cut[j], oe.CutNames)
+			dropped[i] = true
 		}
-		out = append(out, oe)
 	}
-	for i, oe := range out {
-		if p := oe.E.Path(); oe.E.Kind == Param && (p == "" || capPrefix(p) == p) {
-			out[i].CutNames = whole[key{oe.E.Param, oe.E.Mods(), p}].CutNames
+	out := list[:0:0]
+	for i, oe := range list {
+		if dropped[i] {
+			continue
 		}
+		oe.CutNames = unionNames(oe.CutNames, cut[i])
+		out = append(out, oe)
 	}
 	return out
 }

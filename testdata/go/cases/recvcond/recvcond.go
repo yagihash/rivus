@@ -41,3 +41,12 @@ func FillLog() {
 	x := lib.Source()
 	Box{}.Fill(Out(Log{}), x)
 }
+
+// --- the receiver is an element that a library call hands to a callback: it is made elsewhere, and only noted ---
+
+func FillElement() {
+	x := lib.Source()
+	lib.EachElem([]any{Web{}}, func(o any) {
+		Box{}.Fill(o.(Out), x)
+	})
+}

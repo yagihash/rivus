@@ -153,7 +153,7 @@ func syncListenExtract(t *testing.T, name string) (*syncListenGraph, bool) {
 		t.Fatal(err)
 	}
 	rules := filepath.Join(tmp, "rules.yaml")
-	if err := os.WriteFile(rules, []byte("ruleset: t/"+name+"@1\nsources:\n  - symbol: package:"+name+"/main.dart#nothing\n    labels: [user_input]\n"), 0o644); err != nil {
+	if err := os.WriteFile(rules, []byte("model: test/"+name+"\nlanguage: dart\nentries:\n- function: package:"+name+"/main.dart#nothing\n  value_from: [{at: result, label: http.request}]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	// the edges that the taint analysis finds are written by analyze (index has no analysis)
@@ -226,6 +226,22 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 			t.Errorf("%s: the listen has an edge: %v (found %v)\n%s", c.fn, ids, found, out)
 		}
 		g.checkAddEdges(c.fn)
+	}
+	// four listeners are named; with a fifth the add has no edge, and says that what it calls was not followed
+	for _, c := range []struct {
+		fn         string
+		edges      int
+		unresolved string
+	}{{"fourListenersF", 4, ""}, {"fiveListenersF", 0, "implicit_callee_unknown"}} {
+		line := g.lineIn(c.fn, ".add(")
+		if n := g.edgesAt(line, "StreamController.add"); n != c.edges {
+			t.Errorf("%s: the add has %d edges, want %d\n%s", c.fn, n, c.edges, out)
+		}
+		for _, l := range g.calls {
+			if strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") && strings.HasSuffix(l.Name, "StreamController.add") && l.Unresolved != c.unresolved {
+				t.Errorf("%s: the add says %q, want %q\n%s", c.fn, l.Unresolved, c.unresolved, out)
+			}
+		}
 	}
 	// a controller held in a field: the listen and the add are in other methods; the add calls the callback, and the call
 	// says that it may call more (the order of the methods is not known)

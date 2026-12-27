@@ -1,48 +1,52 @@
 # Rules of the curated Rust benchmark: the source and the sink are plain
 # functions (as in the sample of the extractor), so that what is measured is how
 # the value goes through closures, callbacks and function values, not the rules.
-ruleset: rivus/bench-rust-curated@1
-
-sources:
-  - symbol: curated::source
-    labels: [user_input]
+model: migrated/testdata/rust-curated/rules
+language: rust
+labels:
+  used_as:
+    - {name: migrated/sink.test, means: a sink of test}
+entries:
+  - function: curated::source
+    value_from:
+      - {at: result, label: http.request}
 
   # the shapes of the parseable advisories (src/parseable.rs): the types of the framework
-  - kind: param_type
-    type: "curated::parseable::web::Query"
-    labels: [user_input]
-  - kind: param_type
-    type: "curated::parseable::web::Json"
-    labels: [user_input]
-  - kind: param_type
-    type: "curated::parseable::web::Form"
-    labels: [user_input]
-  - kind: param_type
-    type: "curated::parseable::web::Path"
-    labels: [user_input]
+  - type: "curated::parseable::web::Query"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "curated::parseable::web::Json"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "curated::parseable::web::Form"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "curated::parseable::web::Path"
+    value_from:
+      - {as: parameter, label: http.request}
 
-sinks:
-  - symbol: curated::sink
-    category: test
-    accepts: [user_input]
+  - function: curated::sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
   # ... the Location header, the clients, the files
-  - symbol: curated::parseable::http::ResponseBuilder::insert_header
-    args: [1]
-    category: open_redirect
-  - symbol: curated::parseable::http::Client::post
-    args: [1]
-    category: ssrf
-  - symbol: curated::parseable::http::Client::get
-    args: [1]
-    category: ssrf
-  - symbol: curated::parseable::fs::write
-    args: [0]
-    category: path_traversal
+  - function: curated::parseable::http::ResponseBuilder::insert_header
+    used_as:
+      - {at: arg1, label: http.redirect_location}
+  - function: curated::parseable::http::Client::post
+    used_as:
+      - {at: arg1, label: url.request_target}
+  - function: curated::parseable::http::Client::get
+    used_as:
+      - {at: arg1, label: url.request_target}
+  - function: curated::parseable::fs::write
+    used_as:
+      - {at: arg0, label: file.path}
 
-# a trait of the crate that a model describes (the receiver goes to the result): the implementations of
-# the crate are read as well as the model applied (src/modelled.rs)
-propagators:
-  - symbol: curated::modelled::Render::render
-    flows: [{from: recv, to: result}]
-  - symbol: curated::modelled::Mask::mask
-    flows: [{from: recv, to: result}]
+  # a trait of the crate that a model describes (the receiver goes to the result): the implementations of
+  # the crate are read as well as the model applied (src/modelled.rs)
+  - function: curated::modelled::Render::render
+    moves:
+      - {from: arg0, to: result}
+  - function: curated::modelled::Mask::mask
+    moves:
+      - {from: arg0, to: result}

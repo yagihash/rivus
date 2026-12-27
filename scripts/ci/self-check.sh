@@ -6,16 +6,23 @@
 # "adds_total": N, "reanalyses": N, "cell_paths_total": N,
 # "uncertainties": N, "uncertainty_kinds": {kind: N, ...}}. budget is the work limit of one analysis.
 # The base's file is the artifact `self-analysis` of the main run of the base commit; without it ("no base") only the limit is judged and nothing fails for the ratio.
-# What it says and when it fails:
+# What it says and when it fails (the clock of the test judges nothing: it only stops a run that does not end):
+#   - adds_total (the work of the whole run: the same tree gives the same number on any machine, which the time does not) over SELF_MAX_ADDS (14000000): fails;
+#     over SELF_ADDS_NEAR_PERCENT (95) % of it is a warning. It is not divided by the number of functions, and no approval file raises it: only a pull request that
+#     changes the number here does, and whether it may go up is the user's decision. A stats file without adds_total fails too, so that the limit is never silently off.
+#   - adds_total against the base: more than SELF_ADDS_WARN_PERCENT (5) % more is a warning, more than SELF_ADDS_FAIL_PERCENT (10) % fails unless the approval file
+#     (below) has a max_adds of at least this run's adds_total. Without a base it is not judged.
+#   - func_timeouts over 0 (the clock of one function cut it: the numbers then depend on the load of the machine) is a warning.
 #   - summary_elems per function (summary_elems / functions) over SELF_MAX_PER_FUNC (50): fails. Only the user raises it (the number is here).
 #     A stats file without a usable `functions` gives no per-function number: that fails too, so that the limit is never silently off.
-#     The total summary_elems has no limit of its own: it is recorded and shown, and the 300 s clock of the test is its last stop.
+#     The total summary_elems has no limit of its own: it is recorded and shown.
 #   - against the base: more than SELF_WARN_PERCENT (5) % more summary_elems is a warning: the body of the pull request says which function's summary grew and why;
 #     more than SELF_FAIL_PERCENT (15) % fails, unless summary_elems per function (summary_elems / functions) did not grow (the code of rivus grew, not the work for each function),
-#     or the user approved it: the file scripts/bench/self-approved/<PR_NUMBER>.json with {"pr": <number>, "max_elems": <N>, "reason": "..."} (only the user writes one,
-#     as for scripts/bench/loosen.json). An approval covers up to its max_elems. Only the file of this pull request is read; a file whose "pr" differs from its name is invalid and fails.
+#     or the user approved it: the file scripts/bench/self-approved/<PR_NUMBER>.json with {"pr": <number>, "max_elems": <N>, "max_adds": <N>, "reason": "..."} (only the user writes one,
+#     as for scripts/bench/loosen.json). An approval covers summary_elems up to its max_elems and adds_total up to its max_adds; without one of the two, that value is not approved.
+#     Only the file of this pull request is read; a file that is not one JSON object, whose "pr" differs from its name, or whose max_elems or max_adds is not a number is invalid and fails.
 #   - the time is written and never judged.
-#   - adds_total, reanalyses and cell_paths_total (the work of the whole run) are shown with the base's and the ratio, "-" where the base has none, and never judged.
+#   - adds_total, reanalyses and cell_paths_total are shown with the base's and the ratio, "-" where the base has none; reanalyses and cell_paths_total are never judged.
 #   - uncertainties (the entries of the report's list) is one row, with the base's and the ratio as above, and the five kinds with the most entries of this run; never judged.
 #   - budget_exhausted, func_timeouts and adds_max_single_run (with its share of budget) are shown beside the base's and never judged.
 #     budget_exhausted over 0 (a summary may miss flows) is a GitHub ::warning with the names of the cut functions, and never fails.
@@ -28,16 +35,19 @@ base=${2:-}
 approved_dir=${SELF_APPROVED_DIR:-scripts/bench/self-approved}
 approved="$approved_dir/${PR_NUMBER:-0}.json"
 maxpf=${SELF_MAX_PER_FUNC:-50} warn=${SELF_WARN_PERCENT:-5} fail=${SELF_FAIL_PERCENT:-15}
+maxadds=${SELF_MAX_ADDS:-14000000} near=${SELF_ADDS_NEAR_PERCENT:-95} adds_warn=${SELF_ADDS_WARN_PERCENT:-5} adds_fail=${SELF_ADDS_FAIL_PERCENT:-10}
 
 num() { # num <file> <key>: a number of a stats file, or empty
   jq -r --arg k "$2" '.[$k] | select(type == "number")' "$1" 2>/dev/null || true
 }
 e=$(num "$cur" summary_elems) f=$(num "$cur" functions) s=$(num "$cur" seconds)
 [ -n "$e" ] || die "$cur has no summary_elems"
+n=$(num "$cur" adds_total) bn=
 x=$(num "$cur" budget_exhausted) t=$(num "$cur" func_timeouts) a=$(num "$cur" adds_max_single_run) l=$(num "$cur" budget)
 be= bf= bs= bx= bt= ba= bl=
 if [ -n "$base" ] && [ -f "$base" ]; then
   be=$(num "$base" summary_elems) bf=$(num "$base" functions) bs=$(num "$base" seconds)
+  bn=$(num "$base" adds_total)
   bx=$(num "$base" budget_exhausted) bt=$(num "$base" func_timeouts) ba=$(num "$base" adds_max_single_run) bl=$(num "$base" budget)
 fi
 
@@ -51,6 +61,21 @@ gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 > b + 0) }'; }
 adds() {
   if [ -z "$1" ]; then echo '?'; elif [ -z "$2" ] || [ "$2" = 0 ]; then echo "$1"; else awk -v a="$1" -v l="$2" 'BEGIN { printf "%d (%.1f%% of %d)", a, a * 100 / l, l }'; fi
 }
+
+# above <value> <of> <percent>: whether value is more than percent % of of, by the raw values
+above() { awk -v a="$1" -v b="$2" -v p="$3" 'BEGIN { exit !(a * 100 > b * p) }'; }
+
+# approval <key> <value>: what the approval file of this pull request says about value: "yes" (its <key> is at least value), "no" (no file, no <key>, or a smaller one) or "invalid".
+# jq orders every string above every number, so the types are checked: a quoted number must not approve everything.
+approval() {
+  [ -f "$approved" ] || { echo no; return; }
+  jq -rs --argjson pr "${PR_NUMBER:-0}" --arg k "$1" --argjson v "$2" '
+    if length == 1 and (.[0] | type == "object" and .pr == $pr and all(.max_elems, .max_adds; type == "number" or type == "null"))
+    then (if (.[0][$k] | type) == "number" and .[0][$k] >= $v then "yes" else "no" end)
+    else "invalid" end' "$approved" 2>/dev/null || echo invalid
+}
+invalid="FAIL: $approved is invalid (the number in the file name and the pr inside differ, a max_elems or max_adds is not a number, or it cannot be read)."
+cause="A common cause: a field added to an analysis setting or to the type of a large table can make the same function be analysed one more round."
 
 pe=$(per "$e" "$f") bpe=
 since=
@@ -66,25 +91,16 @@ if [ -n "$be" ] && [ "$be" != 0 ]; then
     if [ -n "$rf" ] && ! gt "$rf" 0; then
       notes+=("summary_elems grew by ${r}% but per function did not (${rf}%): rivus's own code grew, not the work for each function.")
     else
-      ok=
       if gt "$r" "$fail"; then
-        ok=0 bad=
-        if [ -f "$approved" ]; then
-          if jq -e --argjson pr "${PR_NUMBER:-0}" '.pr == $pr' "$approved" >/dev/null 2>&1; then
-            ok=$(jq -r --argjson e "$e" '[select(.max_elems >= $e)] | length' "$approved" 2>/dev/null || echo 0)
-          else
-            bad=1
-          fi
-        fi
-        if [ -n "$bad" ]; then
-          notes+=("FAIL: $approved is invalid (the number in the file name and the pr inside differ, or it cannot be read).")
-          status=1
-        elif [ "${ok:-0}" -gt 0 ]; then
-          notes+=("summary_elems grew by ${r}% (over ${fail}%), but $approved approves it.")
-        else
-          notes+=("FAIL: summary_elems grew by ${r}% (over ${fail}%) and per function did not fall. The user's approval is needed: the approval is $approved (only the user writes it). Stop and ask.$since")
-          status=1
-        fi
+        case $(approval max_elems "$e") in
+          yes) notes+=("summary_elems grew by ${r}% (over ${fail}%), but $approved approves it.") ;;
+          invalid)
+            notes+=("$invalid")
+            status=1 ;;
+          *)
+            notes+=("FAIL: summary_elems grew by ${r}% (over ${fail}%) and per function did not fall. The user's approval is needed: the approval is $approved (only the user writes it). Stop and ask.$since")
+            status=1 ;;
+        esac
       else
         notes+=("WARN: summary_elems grew by ${r}% (over ${warn}%). Say in the PR body which functions' summaries grew, and why.$since")
       fi
@@ -92,9 +108,9 @@ if [ -n "$be" ] && [ "$be" != 0 ]; then
   fi
 else
   rep+=("| summary_elems | $e | no base | |" "| functions | ${f:-?} | | |" "| per function | ${pe:-?} | | |" "| time (recorded only) | ${s:-?} s | | |")
-  notes+=("The base's values could not be read (the main CI run of the base commit has no self-analysis artifact): the ratio is not judged, only the limit.")
+  notes+=("The base's values could not be read (the main CI run of the base commit has no self-analysis artifact): the ratios are not judged, only the limits.")
   # not a failure, but not to be missed: the ratio was not watched
-  rep=("> **⚠ no base: the ratio (+5% / +15%) was not judged. Only the limit was.**" "" "${rep[@]}")
+  rep=("> **⚠ no base: the ratios (summary_elems +${warn}% / +${fail}%, adds_total +${adds_warn}% / +${adds_fail}%) were not judged. Only the limits were.**" "" "${rep[@]}")
 fi
 # the rows of the limits end the table, with a base or without one (the base column is then empty)
 cbx= cbt= cba=
@@ -120,6 +136,43 @@ if [ -n "$x" ] && gt "$x" 0; then
   cut="budget_exhausted is $x: the work limit cut the analysis of these functions, and their summaries may miss flows: ${names:-(no name recorded)}"
   notes+=("WARN: $cut")
 fi
+# the work: the limit that does not move, then the growth in one pull request
+if [ -z "$n" ]; then
+  notes+=("FAIL: adds_total is missing, so the limit $maxadds cannot be judged.")
+  status=1
+else
+  if gt "$n" "$maxadds"; then
+    notes+=("FAIL: adds_total is over the limit: base ${bn:-none}, now $n, limit $maxadds. No approval file raises it. $cause$since")
+    status=1
+  elif above "$n" "$maxadds" "$near"; then
+    notes+=("WARN: adds_total $n is over ${near}% of the limit $maxadds.")
+  fi
+  if [ -z "$bn" ] || [ "$bn" = 0 ]; then
+    notes+=("The base has no adds_total: its growth (+${adds_warn}% / +${adds_fail}%) was not judged.")
+  else
+    # the most that passes without an approval
+    most=$(awk -v b="$bn" -v p="$adds_fail" 'BEGIN { printf "%d", b * (100 + p) / 100 }')
+    grew=$(awk -v a="$n" -v b="$bn" 'BEGIN { printf "%.2f", (a - b) * 100 / b }')
+    if above "$n" "$bn" $((100 + adds_fail)); then
+      case $(approval max_adds "$n") in
+        yes) notes+=("adds_total grew by ${grew}% (over ${adds_fail}%), but $approved approves it.") ;;
+        invalid)
+          notes+=("$invalid")
+          status=1 ;;
+        *)
+          notes+=("FAIL: adds_total grew by ${grew}% (over ${adds_fail}%): base $bn, now $n, limit $most. The user's approval is needed: a max_adds in $approved (only the user writes it). Stop and ask. $cause$since")
+          status=1 ;;
+      esac
+    elif above "$n" "$bn" $((100 + adds_warn)); then
+      notes+=("WARN: adds_total grew by ${grew}% (over ${adds_warn}%): base $bn, now $n, limit $most. $cause$since")
+    fi
+  fi
+fi
+clock=
+if [ -n "$t" ] && gt "$t" 0; then
+  clock="func_timeouts is $t: the clock cut functions, so adds_total and summary_elems depend on the load of the machine"
+  notes+=("WARN: $clock")
+fi
 if [ -n "${SELF_BASE_NOTE:-}" ]; then notes+=("$SELF_BASE_NOTE"); fi
 if [ -z "$pe" ]; then
   notes+=("FAIL: functions is missing (or 0), so summary_elems per function cannot be computed and the limit $maxpf cannot be judged.")
@@ -132,7 +185,9 @@ rep+=("")
 [ ${#notes[@]} -eq 0 ] || rep+=("${notes[@]/#/- }")
 printf '%s\n' "${rep[@]}"
 # the annotation of GitHub Actions; % is its escape character
-if [ -n "$cut" ]; then printf '::warning title=self-analysis::%s\n' "${cut//%/%25}"; fi
+for w in "$cut" "$clock"; do
+  if [ -n "$w" ]; then printf '::warning title=self-analysis::%s\n' "${w//%/%25}"; fi
+done
 # next to the stats, which the artifact `self-analysis` holds: scripts/bench/from-ci.sh puts the report, with the ratio, into the block of the pull request body
 printf '%s\n' "${rep[@]}" >"$(dirname "$cur")/self-check.md"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "${rep[@]}" >>"$GITHUB_STEP_SUMMARY"; fi

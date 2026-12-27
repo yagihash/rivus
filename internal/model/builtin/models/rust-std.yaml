@@ -1,0 +1,1625 @@
+# The Rust standard library: where untrusted data comes from, how it moves
+# through strings, options, results and collections, and the dangerous
+# operations. The symbols are what the extractor writes: the path of the
+# function, or of the trait method (std::ops::Deref::deref), without generics.
+# The receiver is the first argument: arg0.
+# the positions count the receiver (arg0), also for a call through a trait
+
+model: rivus/rust/std
+language: rust
+# the methods of traits are also implemented by the code of the project
+read_impls: true
+bodies:
+    read_anyway:
+        - function: std::ops::Deref::deref
+        - function: std::ops::DerefMut::deref_mut
+facts:
+    # Functions of std without a body whose body calls code of the program. Which impl, or which closures, is told by the types in the name of
+    # the call (internal/sg/rustimplicit.go derives it); the rows say which functions are of that kind, and what they call.
+    # A function that is not here is not known to call anything of the program.
+    # `drop(x)` ends the life of x: `<T as Drop>::drop` runs
+    - function: std::mem::drop
+      method: drop
+      runs: type_impl
+      trait: std::ops::Drop
+    # `vec![x; n]` clones x
+    - function: std::vec::from_elem
+      method: clone
+      runs: type_impl
+      trait: std::clone::Clone
+    - function: std::vec::from_elem_global
+      method: clone
+      runs: type_impl
+      trait: std::clone::Clone
+    # `?` on a Result converts the error with `<E as From<E0>>::from`; the call says only that it may reach more
+    - function: std::ops::FromResidual
+      method: from
+      methods:
+        - from_residual
+      runs: converts_error
+      trait: std::convert::From
+    # the methods of an iterator that pull its elements run the closures of the adapters it holds in its type. Methods that only build the
+    # next adapter (map, filter) or read no element (size_hint) are not listed; nor are those of DoubleEndedIterator (next_back, rfold),
+    # which turn matches of the Rust bench into caveats.
+    - function: std::iter::Iterator
+      methods:
+        - next
+        - nth
+        - advance_by
+        - count
+        - last
+        - collect
+        - collect_into
+        - try_collect
+        - sum
+        - product
+        - fold
+        - try_fold
+        - for_each
+        - try_for_each
+        - reduce
+        - try_reduce
+        - any
+        - all
+        - find
+        - find_map
+        - position
+        - rposition
+        - max
+        - min
+        - max_by
+        - min_by
+        - max_by_key
+        - min_by_key
+        - partition
+        - unzip
+        - cmp
+        - partial_cmp
+        - eq
+        - ne
+        - lt
+        - le
+        - gt
+        - ge
+        - is_sorted
+        - is_sorted_by
+        - is_sorted_by_key
+        - try_find
+        - is_partitioned
+        - partition_in_place
+        - cmp_by
+        - eq_by
+        - partial_cmp_by
+        - next_chunk
+      runs: held_closures
+    # fold calls the closure that it is given
+    - function: std::iter::Iterator
+      methods:
+        - fold
+      runs: given_closures
+entries:
+    - function: std::env::args
+      value_from:
+        - at: result
+          label: http.request
+    - function: std::io::stdin
+      value_from:
+        - at: result
+          label: http.request
+    - function: std::fs::read_to_string
+      value_from:
+        - at: result
+          label: file.content
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::read
+      value_from:
+        - at: result
+          label: file.content
+      used_as:
+        - at: arg0
+          label: file.path
+    # a function that calls what it is given: Once::call_once runs its closure; for the callbacks
+    # that std hands what the receiver holds (Option::map, Iterator::for_each) the rows say it, beside the flows
+    - function: std::sync::Once::call_once
+      moves: none
+      calls:
+        - function_at: arg1
+    # conversions and views: the result is made of the argument
+    - function: std::convert::From::from
+      moves:
+        - from: args
+          to: result
+    - function: std::convert::Into::into
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    - function: std::convert::TryFrom::try_from
+      moves:
+        - from: args
+          to: result
+    - function: std::convert::TryInto::try_into
+      moves:
+        - from: args
+          to: result
+    - function: std::string::ToString::to_string
+      moves:
+        - from: args
+          to: result
+    - function: std::borrow::ToOwned::to_owned
+      moves:
+        - from: args
+          to: result
+    - function: std::clone::Clone::clone
+      moves:
+        - from: args
+          to: result
+    # the clone of an `Arc` or an `Rc` is the same storage: what is written through one is read through the other
+    - function: std::sync::Arc::clone
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::rc::Rc::clone
+      moves:
+        - from: args
+          to: result
+          alias: true
+    # A type of the project that implements Deref says what its deref returns (`&self.0`: one field of it): the body is read, and the
+    # model, which would hand the whole of the argument to the result, is left to the types of std (Box, Rc, String) that have none.
+    # keep_shape for Deref, DerefMut, RefCell::borrow and borrow_mut: an `Rc<RefCell<T>>` is read through all of them, and a field that was written
+    # must not be read back as another field of the same object (what a container of `Rc<RefCell<T>>` holds, written through `borrow_mut`)
+    - function: std::ops::Deref::deref
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::ops::DerefMut::deref_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::convert::AsRef::as_ref
+      moves:
+        - from: args
+          to: result
+    - function: std::convert::AsMut::as_mut
+      moves:
+        - from: args
+          to: result
+    - function: std::borrow::Borrow::borrow
+      moves:
+        - from: args
+          to: result
+    - function: std::str::FromStr::from_str
+      moves:
+        - from: args
+          to: result
+    - function: std::string::String::from_utf8
+      moves:
+        - from: args
+          to: result
+    - function: std::string::String::from_utf8_lossy
+      moves:
+        - from: args
+          to: result
+    - function: std::string::String::as_str
+      moves:
+        - from: args
+          to: result
+    - function: std::string::String::into_bytes
+      moves:
+        - from: args
+          to: result
+    - function: std::string::String::as_bytes
+      moves:
+        - from: args
+          to: result
+    - function: std::string::String::into_boxed_str
+      moves:
+        - from: args
+          to: result
+    # Not made exact on purpose, for String::from_utf8 and String::from_utf8_lossy above too: the Result is held as one value, so the bytes
+    # go to the Ok and to the Err alike, and the other part of a value that holds the bytes is not told apart. rivus-bench's
+    # outside_other rows of these are false positives and stay so.
+    - function: std::str::from_utf8
+      moves:
+        - from: args
+          to: result
+    - function: std::path::Path::new
+      moves:
+        - from: args
+          to: result
+    - function: std::path::PathBuf::from
+      moves:
+        - from: args
+          to: result
+    - function: std::path::Path::to_path_buf
+      moves:
+        - from: args
+          to: result
+    - function: std::path::Path::to_str
+      moves:
+        - from: args
+          to: result
+    - function: std::path::Path::to_string_lossy
+      moves:
+        - from: args
+          to: result
+    - function: std::path::Path::display
+      moves:
+        - from: args
+          to: result
+    - function: std::ffi::OsStr::new
+      moves:
+        - from: args
+          to: result
+    - function: std::ffi::OsString::from
+      moves:
+        - from: args
+          to: result
+    - function: std::hint::must_use
+      moves:
+        - from: args
+          to: result
+    - function: std::boxed::Box::new
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::rc::Rc::new
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    - function: std::sync::Arc::new
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    - function: std::cell::RefCell::new
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    - function: std::sync::Mutex::new
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    - function: std::cell::RefCell::borrow
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::cell::RefCell::borrow_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::sync::Mutex::lock
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::sync::Mutex::try_lock
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::sync::Mutex::into_inner
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    - function: std::sync::RwLock::new
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    # the closure runs when the value is first read, and what it returns is the value (a `static` is initialised by it)
+    - function: std::sync::LazyLock::new
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg0
+          return_to: result0
+    # the closure runs at once, and what it returns is the Ok of the result (a panic in it is the Err: the closure's body is read where it is
+    # written, so the sink inside it is reached by what it captures, with or without the call)
+    - function: std::panic::catch_unwind
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg0
+          return_to: result0
+    - function: std::sync::OnceLock::get_or_init
+      moves:
+        - from: args
+          to: result
+          alias: true
+      calls:
+        - function_at: arg1
+          return_to: result0
+    - function: std::sync::RwLock::read
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::sync::RwLock::write
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::sync::RwLock::try_read
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::sync::RwLock::try_write
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::sync::RwLock::into_inner
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    - function: std::string::String::new
+      moves:
+        - from: args
+          to: result
+    - function: std::string::String::with_capacity
+      moves:
+        - from: args
+          to: result
+    - function: std::str::trim
+      moves:
+        - from: args
+          to: result
+    - function: std::str::trim_start
+      moves:
+        - from: args
+          to: result
+    - function: std::str::trim_end
+      moves:
+        - from: args
+          to: result
+    - function: std::str::to_lowercase
+      moves:
+        - from: args
+          to: result
+    - function: std::str::to_uppercase
+      moves:
+        - from: args
+          to: result
+    # `from` (arg1) is only searched for, it is not in the result; the text (arg0) and `to` (arg2) are.
+    - function: std::str::replace
+      moves:
+        - from: arg0
+          to: result
+        - from: arg2
+          to: result
+    - function: std::str::replacen
+      moves:
+        - from: arg0
+          to: result
+        - from: arg2
+          to: result
+    - function: std::str::split
+      moves:
+        - from: args
+          to: result
+    - function: std::str::splitn
+      moves:
+        - from: args
+          to: result
+    - function: std::str::split_whitespace
+      moves:
+        - from: args
+          to: result
+    - function: std::str::lines
+      moves:
+        - from: args
+          to: result
+    - function: std::str::chars
+      moves:
+        - from: args
+          to: result
+    - function: std::str::bytes
+      moves:
+        - from: args
+          to: result
+    # model-diff: not fixed. The result is a Result that the model holds as one value, so the text goes to the Ok (a text that is a number) and to the Err (it does not
+    # quote the text) alike: rivus-bench's str::parse@s and @err are false positives. Saying it as `approximate` (as strconv.Atoi in Go) would turn the match of
+    # str::parse@digits into a match_caveat, a worse baselines/std, which needs the user's approval (loosen.json).
+    - function: std::str::parse
+      moves:
+        - from: args
+          to: result
+    - function: std::str::strip_prefix
+      moves:
+        - from: args
+          to: result
+    - function: std::str::strip_suffix
+      moves:
+        - from: args
+          to: result
+    - function: std::str::split_once
+      moves:
+        - from: args
+          to: result
+    - function: std::str::get
+      moves:
+        - from: args
+          to: result
+    # The separator (arg1) is in the result only when there are two elements or more, which the model does not count: a guess, said as one.
+    - function: std::slice::join
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+          approximate: the separator is in the result only when there are two elements or more
+    - function: std::slice::concat
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::concat
+      moves:
+        - from: args
+          to: result
+    - function: std::path::Path::join
+      moves:
+        - from: args
+          to: result
+    - function: std::path::Path::parent
+      moves:
+        - from: args
+          to: result
+    - function: std::path::Path::file_name
+      moves:
+        - from: args
+          to: result
+    - function: std::path::Path::extension
+      moves:
+        - from: args
+          to: result
+    # These write through `&mut self` and answer `()` or a bool: what they are given goes to the receiver, not to the answer.
+    - function: std::path::PathBuf::push
+      moves:
+        - from: arg1
+          to: arg0
+    - function: std::path::PathBuf::set_file_name
+      moves:
+        - from: arg1
+          to: arg0
+    - function: std::path::PathBuf::set_extension
+      moves:
+        - from: arg1
+          to: arg0
+    - function: std::ffi::OsString::push
+      moves:
+        - from: arg1
+          to: arg0
+    - function: std::option::Option::unwrap
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::option::Option::expect
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::unwrap_or
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::unwrap_or_default
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::unwrap_or_else
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+    - function: std::option::Option::map
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::option::Option::and_then
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::option::Option::ok_or
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::ok_or_else
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+    - function: std::option::Option::as_ref
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::as_deref
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::as_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::option::Option::cloned
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::copied
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::take
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    - function: std::option::Option::or
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::or_else
+      moves:
+        - from: args
+          to: result
+    - function: std::option::Option::filter
+      moves:
+        - from: arg0
+          to: result
+      calls:
+        - function_at: arg1
+          with:
+            - arg0
+    - function: std::result::Result::unwrap
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::result::Result::expect
+      moves:
+        - from: args
+          to: result
+          alias: true
+          keep_shape: true
+    - function: std::result::Result::unwrap_or
+      moves:
+        - from: args
+          to: result
+    - function: std::result::Result::unwrap_or_default
+      moves:
+        - from: args
+          to: result
+    - function: std::result::Result::unwrap_or_else
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::result::Result::ok
+      moves:
+        - from: args
+          to: result
+    - function: std::result::Result::err
+      moves:
+        - from: args
+          to: result
+    - function: std::result::Result::map
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::result::Result::map_err
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::result::Result::and_then
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::result::Result::as_ref
+      moves:
+        - from: args
+          to: result
+    # arg0[arg1] is the cell of the key where arg0 is a map and arg1 a constant, and the whole of arg0 where it is no map
+    - function: std::ops::Index::index
+      moves:
+        - from: arg0[arg1]
+          to: result
+          alias: true
+          keep_shape: true
+        - from: arg1
+          to: result
+          keep_shape: true
+    - function: std::ops::IndexMut::index_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::ops::Try::branch
+      moves:
+        - from: args
+          to: result
+    - function: std::ops::FromResidual::from_residual
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::next
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::iter::Iterator::nth
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::last
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::collect
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::map
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::iter::Iterator::filter
+      moves:
+        - from: arg0
+          to: result
+          alias: true
+      calls:
+        - function_at: arg1
+          with:
+            - arg0
+    - function: std::iter::Iterator::cloned
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::copied
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::skip
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::iter::Iterator::take
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::iter::Iterator::chain
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::rev
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::iter::Iterator::enumerate
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::iter::Iterator::zip
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::fold
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::flat_map
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::iter::Iterator::peekable
+      moves:
+        - from: args
+          to: result
+          alias: true
+    # an iterator over a shared reference (`iter`, a loop over `&v`) hands out references to objects that may be cells (`Rc<RefCell<T>>`), written
+    # through `borrow_mut`: the element is the object of the container, so the result is the same storage as the argument
+    - function: std::iter::IntoIterator::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut std::vec::Vec as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut [_] as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut [_; _] as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <std::slice::IterMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <std::collections::hash_map::ValuesMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <std::collections::hash_map::IterMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <std::collections::btree_map::ValuesMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <std::collections::btree_map::IterMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <std::collections::vec_deque::IterMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut std::slice::IterMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut std::collections::hash_map::ValuesMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut std::collections::hash_map::IterMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut std::collections::btree_map::ValuesMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut std::collections::btree_map::IterMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut std::collections::vec_deque::IterMut as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut std::collections::HashMap as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut std::collections::BTreeMap as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <&mut std::collections::VecDeque as std::iter::IntoIterator>::into_iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::iter::FromIterator::from_iter
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Extend::extend
+      moves:
+        - from: args
+          to: result
+        - from: arg1
+          to: arg0
+    - function: std::vec::Vec::new
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::with_capacity
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::get
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::pop
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::remove
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::clone
+      moves:
+        - from: args
+          to: result
+    # A map keeps its keys in the cell arg0[k] and its values in arg0[] (insert writes them): get and remove read the value of the key,
+    # values the values of all, keys the keys, iter both. `arg0[arg1]` is the cell of the key that arg1 is where it is a constant (a
+    # string or an integer literal: the value under another key is not read), and any key where it is not (mapkeycells.go). The
+    # receiver is arg0 here (self_first), so the cell is named on arg0.
+    - function: std::collections::HashMap::get
+      moves:
+        - from: arg0[arg1]
+          to: result
+    - function: std::collections::HashMap::remove
+      moves:
+        - from: arg0[arg1]
+          to: result
+    # the values are shared with the map (a `RefCell` among them is written through the view), the keys are not part of it
+    - function: std::collections::HashMap::values
+      moves:
+        - from: arg0[]
+          to: result
+          alias: true
+    - function: std::collections::HashMap::keys
+      moves:
+        - from: arg0[k]
+          to: result
+    - function: std::collections::HashMap::iter
+      moves:
+        - from: arg0[k]
+          to: result
+        - from: arg0[]
+          to: result
+    - function: std::collections::HashMap::entry
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::collections::HashMap::new
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::iter
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::slice::first
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::last
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::get
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::to_vec
+      moves:
+        - from: args
+          to: result
+    - function: std::fmt::format
+      moves:
+        - from: args
+          to: result
+    - function: std::fmt::Arguments::new
+      moves:
+        - from: args
+          to: result
+    - function: std::fmt::Arguments::new_v1
+      moves:
+        - from: args
+          to: result
+    - function: std::fmt::Arguments::new_v1_formatted
+      moves:
+        - from: args
+          to: result
+    - function: std::fmt::rt::Argument::new_display
+      moves:
+        - from: args
+          to: result
+    - function: std::fmt::rt::Argument::new_debug
+      moves:
+        - from: args
+          to: result
+    # Not fixed, on purpose (rivus-bench row `fmt::LowerHex@prefixlen`, a false_positive of value_dependent): the fixture formats each of the
+    # first three bytes of the input with `{:02x}` and takes the length of the text. With `{:02x}` each byte is exactly 2 characters, so the
+    # length is 6 when the input has 3 bytes or more, and the slice `[..3]` panics below that: the length does not depend on the value of the
+    # input, only on whether the input is long enough, which is decided at run time and which a static flow cannot tell. With `{:x}` (no
+    # width) a byte is 1 or 2 characters, so the length would depend on the value; the fixture does not use it. Cutting the flow would lose
+    # the flow of every `{:x}` text (a hex of a secret that is logged), so the model keeps `args -> result`, as Go's
+    # `hex.EncodeToString` and Dart's `toRadixString` rows do.
+    - function: std::fmt::rt::Argument::new_lower_hex
+      moves:
+        - from: args
+          to: result
+    - function: std::fmt::rt::Argument::from_usize
+      moves:
+        - from: args
+          to: result
+    - function: std::fmt::Arguments::as_str
+      moves:
+        - from: args
+          to: result
+    - function: std::fmt::Display::fmt
+      moves:
+        - from: args
+          to: result
+    - function: std::fmt::Debug::fmt
+      moves:
+        - from: args
+          to: result
+    # what is put into a container or a string is in it
+    # `x += y` on a number or a String of std (an operator of a type of the project is the body of its own impl): x is made of x and y
+    - function: std::ops::AddAssign::add_assign
+      moves:
+        - from: args
+          to: arg0
+    - function: std::ops::SubAssign::sub_assign
+      moves:
+        - from: args
+          to: arg0
+    - function: std::ops::MulAssign::mul_assign
+      moves:
+        - from: args
+          to: arg0
+    - function: std::ops::DivAssign::div_assign
+      moves:
+        - from: args
+          to: arg0
+    - function: std::ops::RemAssign::rem_assign
+      moves:
+        - from: args
+          to: arg0
+    - function: std::ops::BitAndAssign::bitand_assign
+      moves:
+        - from: args
+          to: arg0
+    - function: std::ops::BitOrAssign::bitor_assign
+      moves:
+        - from: args
+          to: arg0
+    - function: std::ops::BitXorAssign::bitxor_assign
+      moves:
+        - from: args
+          to: arg0
+    - function: std::ops::ShlAssign::shl_assign
+      moves:
+        - from: args
+          to: arg0
+    - function: std::ops::ShrAssign::shr_assign
+      moves:
+        - from: args
+          to: arg0
+    - function: std::string::String::push_str
+      moves:
+        - from: arg1
+          to: arg0
+    - function: std::string::String::push
+      moves:
+        - from: arg1
+          to: arg0
+    - function: std::string::String::insert_str
+      moves:
+        - from: arg2
+          to: arg0
+    - function: std::string::String::insert
+      moves:
+        - from: arg2
+          to: arg0
+    - function: std::vec::Vec::push
+      moves:
+        - from: arg1
+          to: arg0
+    - function: std::vec::Vec::insert
+      moves:
+        - from: arg2
+          to: arg0
+    - function: std::vec::Vec::extend_from_slice
+      moves:
+        - from: arg1
+          to: arg0
+    - function: std::vec::Vec::append
+      moves:
+        - from: arg1
+          to: arg0
+    # The key goes to the cell of the keys and the value to the cell of its key.
+    - function: std::collections::HashMap::insert
+      moves:
+        - from: arg1
+          to: arg0[k]
+        - from: arg2
+          to: arg0[arg1]
+    - function: std::io::Stdin::read_line
+      moves:
+        - from: arg0
+          to: arg1
+    - function: std::io::Read::read_to_string
+      moves:
+        - from: arg0
+          to: arg1
+    - function: std::io::Read::read_to_end
+      moves:
+        - from: arg0
+          to: arg1
+    - function: std::io::BufRead::read_line
+      moves:
+        - from: arg0
+          to: arg1
+    # the provided method calls `write` of the receiver (of a type of the project, when it implements Write): its body is read
+    - function: std::io::Write::write_all
+      moves:
+        - from: arg1
+          to: arg0
+      calls:
+        - method: write
+          with:
+            - arg1
+    - function: std::io::Write::write
+      moves:
+        - from: arg1
+          to: arg0
+    # `write!(w, ..)` is `w.write_fmt(format_args!(..))`; the provided method reaches `write` of the receiver through `write_all`
+    - function: std::io::Write::write_fmt
+      moves:
+        - from: arg1
+          to: arg0.content
+      calls:
+        - method: write
+          with:
+            - arg1
+    # a `String` is a writer of the library; a `fmt::Write` of the project is reached through `write_str`
+    - function: std::fmt::Write::write_fmt
+      moves:
+        - from: arg1
+          to: arg0.content
+      calls:
+        - method: write_str
+          with:
+            - arg1
+    - function: std::fs::File::open
+      moves:
+        - from: args
+          to: result
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::boxed::box_assume_init_into_vec_unsafe
+      moves:
+        - from: args
+          to: result
+    - function: std::boxed::Box::new_uninit
+      moves:
+        - from: args
+          to: result
+    - function: std::boxed::Box::new_uninit_slice
+      moves:
+        - from: args
+          to: result
+    - function: std::boxed::Box::assume_init
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::into_vec
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::from_elem
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::iter_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::collections::HashMap::values_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::collections::HashMap::iter_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::collections::VecDeque::iter_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::slice::get_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::slice::first_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::slice::last_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::collections::HashMap::get_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::collections::BTreeMap::values_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::collections::BTreeMap::iter_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::collections::BTreeMap::get_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: <(dyn std::any::Any + 'static)>::downcast_mut
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::collections::hash_map::Entry::or_insert
+      moves:
+        - from: args
+          to: result
+          alias: true
+        - from: arg1
+          to: arg0
+    - function: std::collections::hash_map::Entry::or_insert_with
+      moves:
+        - from: args
+          to: result
+          alias: true
+        - from: arg1
+          to: arg0
+    - function: std::vec::Vec::as_slice
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::as_mut_slice
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::into_boxed_slice
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::as_ptr
+      moves:
+        - from: args
+          to: result
+    - function: std::vec::Vec::from
+      moves:
+        - from: args
+          to: result
+    - function: std::slice::as_ptr
+      moves:
+        - from: args
+          to: result
+    - function: std::ptr::read
+      moves:
+        - from: args
+          to: result
+    - function: std::ptr::write
+      moves:
+        - from: arg1
+          to: arg0
+    # the bytes src points to are written where dst points to
+    - function: std::ptr::copy
+      moves:
+        - from: arg0
+          to: arg1
+    - function: std::ptr::copy_nonoverlapping
+      moves:
+        - from: arg0
+          to: arg1
+    # what inline assembly writes may come from anything it reads
+    - function: std::arch::asm
+      moves:
+        - from: args
+          to: result
+    - function: std::mem::replace
+      moves:
+        - from: args
+          to: result
+        - from: arg1
+          to: arg0
+    - function: std::mem::take
+      moves:
+        - from: args
+          to: result
+    # swap exchanges the two places: each one gets what the other held. The model says it as the sum of both directions (each place
+    # holds what both held), which is more than the exchange: it keeps no track of which value ends up where.
+    - function: std::mem::swap
+      moves:
+        - from: arg0
+          to: arg1
+        - from: arg1
+          to: arg0
+    - function: std::mem::transmute
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::sum
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::count
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::min
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::max
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::Iterator::find
+      moves:
+        - from: arg0
+          to: result
+      calls:
+        - function_at: arg1
+          with:
+            - arg0
+    - function: std::iter::Iterator::position
+      moves:
+        - from: arg0
+          to: result
+      calls:
+        - function_at: arg1
+          with:
+            - arg0
+    - function: std::iter::Iterator::any
+      moves:
+        - from: arg0
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::vec::Vec::retain
+      calls:
+        - function_at: arg1
+          with:
+            - arg0
+    - function: std::iter::Iterator::all
+      moves:
+        - from: arg0
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::iter::Iterator::for_each
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          with:
+            - arg0
+    - function: std::iter::Iterator::filter_map
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+    - function: std::iter::Iterator::take_while
+      moves:
+        - from: arg0
+          to: result
+          alias: true
+      calls:
+        - function_at: arg1
+          with:
+            - arg0
+    - function: std::iter::Iterator::skip_while
+      moves:
+        - from: arg0
+          to: result
+          alias: true
+    - function: std::iter::Iterator::by_ref
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::iter::Iterator::step_by
+      moves:
+        - from: args
+          to: result
+          alias: true
+    - function: std::iter::repeat
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::once
+      moves:
+        - from: args
+          to: result
+    - function: std::iter::empty
+      moves:
+        - from: args
+          to: result
+    - function: std::future::IntoFuture::into_future
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    - function: std::pin::Pin::new_unchecked
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    - function: std::pin::Pin::new
+      moves:
+        - from: args
+          to: result
+          same_shape: true
+    - function: std::pin::Pin::as_mut
+      moves:
+        - from: args
+          to: result
+    - function: std::pin::Pin::get_mut
+      moves:
+        - from: args
+          to: result
+    - function: std::pin::Pin::get_unchecked_mut
+      moves:
+        - from: args
+          to: result
+    - function: std::pin::Pin::into_inner
+      moves:
+        - from: args
+          to: result
+    - function: std::future::Future::poll
+      moves:
+        - from: args
+          to: result
+    - function: std::future::ready
+      moves:
+        - from: args
+          to: result
+    - function: std::task::Poll::map
+      moves:
+        - from: args
+          to: result
+    - function: std::task::Context::from_waker
+      moves:
+        - from: args
+          to: result
+    - function: std::pin::pin
+      moves:
+        - from: args
+          to: result
+    - function: std::process::Command::new
+      used_as:
+        - at: arg0
+          label: process.program
+    - function: std::process::Command::arg
+      used_as:
+        - at: arg1
+          label: process.arguments
+    - function: std::process::Command::args
+      used_as:
+        - at: arg1
+          label: process.arguments
+    - function: std::fs::File::create
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::write
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::remove_file
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::remove_dir
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::remove_dir_all
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::create_dir
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::create_dir_all
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::copy
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::rename
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::read_dir
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::metadata
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: std::fs::OpenOptions::open
+      used_as:
+        - at: arg1
+          label: file.path
+    - function: std::os::unix::fs::symlink
+      used_as:
+        - at: arg0
+          label: file.path
+        - at: arg1
+          label: file.path
+    - function: std::net::TcpStream::connect
+      used_as:
+        - at: arg0
+          label: network.address
+    - function: std::net::UdpSocket::connect
+      used_as:
+        - at: arg0
+          label: network.address
+    - function: reqwest::get
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: reqwest::blocking::get
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: ureq::get
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: ureq::post
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: reqwest::Client::get
+      used_as:
+        - at: arg1
+          label: url.request_target
+    - function: reqwest::Client::post
+      used_as:
+        - at: arg1
+          label: url.request_target
+    - function: reqwest::blocking::Client::get
+      used_as:
+        - at: arg1
+          label: url.request_target
+    - function: reqwest::blocking::Client::post
+      used_as:
+        - at: arg1
+          label: url.request_target
+    - function: rusqlite::Connection::execute
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: rusqlite::Connection::prepare
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: rusqlite::Connection::execute_batch
+      used_as:
+        - at: arg1
+          label: sql.statement
+    - function: sqlx::query
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: sqlx::query_as
+      used_as:
+        - at: arg0
+          label: sql.statement
+    - function: sqlx::query_scalar
+      used_as:
+        - at: arg0
+          label: sql.statement

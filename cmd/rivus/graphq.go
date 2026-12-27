@@ -32,7 +32,7 @@ func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 // here is never taken from a file. Add a name here when flagValues learns one (TestStoredFlagNamesCoverFlagValues fails otherwise).
 var storedFlagNames = map[string]bool{
 	"lang": true, "tests": true, "no-deps": true, "own-packages-only": true, "read-dep": true, "k": true, "dep-k": true, "scc-coarsen": true, "numeric-taint": true,
-	"max-implementations": true, "no-builtin-rules": true, "no-project-rules": true, "deterministic-only": true,
+	"max-implementations": true, "no-builtin-rules": true, "no-project-rules": true,
 	"no-builtin-sources-sinks": true, "char-taint": true, "body-replaced": true, "dep-depth": true, "read-declared-bodies": true, "rules": true, "rules-exclude": true,
 }
 

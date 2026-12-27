@@ -53,7 +53,7 @@ func TestStdModelFixtures(t *testing.T) {
 		}
 		f.Close()
 	}
-	out := runIn(t, binary, dir, nil, "analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "lab.yaml", "-workers", "2", "-detail", "summary", "./...")
+	out := runIn(t, binary, dir, nil, "analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-rules", "lab.yaml", "-rules", "lab.rules.yaml", "-workers", "2", "-detail", "summary", "./...")
 	var res struct {
 		Findings []struct {
 			Sink struct {

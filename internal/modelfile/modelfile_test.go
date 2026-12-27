@@ -26,6 +26,9 @@ func (c codeCase) files() []File {
 	return out
 }
 
+// id is the file of the case that has the name.
+func (c codeCase) id(name string) FileID { return FileID{name, strings.HasPrefix(name, "bundled")} }
+
 const head = "model: a/b\nlanguage: go\n"
 
 func userModel(rest string) codeCase    { return codeCase{"m.yaml", head + rest} }
@@ -69,11 +72,15 @@ var codeCases = map[Code]codeCase{
 		"m.yaml", head + "bodies: {read_anyway: [{function: a.F}]}\nentries: []\n",
 		"n.yaml", "model: c/d\nlanguage: go\nbodies: {replaced_by_rows: [{function: a.F}]}\nentries: []\n",
 	},
+	CodeNotYetUsable:            userModel("entries:\n- field: a.T.F\n  value_from: [{label: http.request, already_checked: []}]\n"),
+	CodeKeyConflict:             userModel("entries:\n- function: a.F\n  moves: [{from: arg0, to: result0, through_pointer: true}]\n"),
 	CodeMovesConflict:           userModel("entries:\n- function: a.F\n  moves: [none, {from: arg0, to: result0}]\n"),
+	CodeValueFromConflict:       userModel("entries:\n- function: a.F\n  value_from: [none, {label: http.request, at: result0}]\n"),
 	CodeVersionRange:            bundledModel("checked: [{package: p, versions: \">=two\", checked_with: \"1.0.0\", how: snippets, on: 2026-01-01}]\nentries: []\n"),
-	CodeBundledReplaceUnchecked: bundledModel("bodies: {default: replaced_by_rows}\nentries: []\n"),
+	CodeBundledReplaceUnchecked: bundledModel("library: {module: a}\nbodies: {default: replaced_by_rows}\nentries: []\n"),
 	CodeUserOnly:                bundledModel("entries:\n- cancel: a.F\n"),
 	CodeBundledOnly:             userModel("record_only: {}\nentries: []\n"),
+	CodeNoCurrentForm:           userModel("entries:\n- function: a.F\n  removes_check: [{label: html.escaped, at: result0}]\n"),
 }
 
 // TestErrorCodes holds together the codes that the package declares, the table of testdata/errors.md and the cases:
@@ -119,6 +126,17 @@ func TestErrorCodes(t *testing.T) {
 	for _, code := range table {
 		t.Run(string(code), func(t *testing.T) {
 			set, err := Load(codeCases[code].files())
+			if code == CodeNoCurrentForm { // a file that loads, and cannot be turned into rules
+				if err != nil {
+					t.Fatal(err)
+				}
+				l, lerr := set.Layer(Options{})
+				if lerr != nil {
+					t.Fatal(lerr)
+				}
+				_, err = l.RuleSet(codeCases[code].id(codeCases[code][0]))
+				set = nil
+			}
 			var es Errors
 			if set != nil || !errors.As(err, &es) {
 				t.Fatalf("Load = %v, %v; want errors", set, err)

@@ -33,6 +33,7 @@ func useDartExe(dir string) {
 	if d := os.Getenv("RIVUS_DART_EXE_DIR"); d != "" {
 		base = d
 	}
+	ensureDartExtractorPub(src, dartReal)
 	exe, _, err := dartExeFor(src, strings.Fields(dartReal)[0], base)
 	if err != nil {
 		if os.Getenv("RIVUS_REQUIRE_DART") != "" {
@@ -50,6 +51,19 @@ func useDartExe(dir string) {
 		panic(err)
 	}
 	os.Setenv("RIVUS_DART", w)
+}
+
+// ensureDartExtractorPub runs `dart pub get` for the extractor when it has no package config (a new worktree). The `dart compile exe` that
+// would resolve the packages by itself fails as a whole when pub cannot write to its cache (a cache that is read only), although the
+// packages are resolved by then. The status of pub get is not judged for the same reason: the compile says what is missing.
+func ensureDartExtractorPub(src, dart string) {
+	if fileExists(filepath.Join(src, ".dart_tool", "package_config.json")) {
+		return
+	}
+	words := strings.Fields(dart)
+	get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get", "--offline", "--enforce-lockfile")...)
+	get.Dir = src
+	_ = get.Run()
 }
 
 // The compiled extractor and `dart run` write the same IR byte for byte, on the sample package and on a monorepo (which reads its

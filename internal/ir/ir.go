@@ -20,7 +20,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/5"
+const SchemaVersion = "rivus.ir/6"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -284,6 +284,10 @@ type Func struct {
 	// The entry is always a root. A root has no predecessor.
 	Roots []BlockID `json:"roots,omitempty"`
 	Pos   Pos       `json:"pos,omitempty"`
+	// End is just past the last character of the source of the function. It is not set for a function
+	// that has no source of its own (one that the compiler or the extractor made). When it is set, Pos
+	// has a line, and End is in the file of Pos, on that line or a later one (Validate refuses the rest).
+	End Pos `json:"end,omitzero"`
 	// File is the file the positions of the function are in, unless one
 	// says otherwise: a position that says where (an offset, a line, a column
 	// or a length) and has no file has this one. It keeps the stream small (a
@@ -996,7 +1000,7 @@ func (m TypeCanon) Canon(s string) string {
 	if len(m) == 0 {
 		return s
 	}
-	return m.canon(s, 0)
+	return m.canon(s, map[string]bool{})
 }
 
 // CanonPath is the name behind the aliases of a path: the longest prefix that is an alias is replaced, so a method or a field
@@ -1027,7 +1031,7 @@ func (m TypeCanon) CanonPath(s string) string {
 }
 
 // canon resolves the aliases in the names of s: the names are what the delimiters of a type leave.
-func (m TypeCanon) canon(s string, depth int) string {
+func (m TypeCanon) canon(s string, expanding map[string]bool) string {
 	var b strings.Builder
 	changed := false
 	for i := 0; i < len(s); {
@@ -1041,9 +1045,13 @@ func (m TypeCanon) canon(s string, depth int) string {
 			j++
 		}
 		tok := s[i:j]
-		if t, ok := m[tok]; ok && t != tok && depth < 8 {
-			// the target may itself be an alias, or have one in it
-			tok = m.canon(t, depth+1)
+		if t, ok := m[tok]; ok && t != tok && !expanding[tok] {
+			// the target may itself be an alias, or have one in it, however long the chain is; a name that is being
+			// resolved is left as it is, which ends a cycle
+			expanding[tok] = true
+			resolved := m.canon(t, expanding)
+			delete(expanding, tok)
+			tok = resolved
 			changed = true
 		}
 		b.WriteString(tok)

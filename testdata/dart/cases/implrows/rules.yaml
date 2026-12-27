@@ -1,34 +1,53 @@
 # Rules of the implrows fixture: rows of implementations stand for them in calls through an abstract class.
-ruleset: rivus/dart-implrows@1
-replaces_bodies: true
-
-sources:
-  - symbol: package:implrows/lib.dart#source
-    labels: [user_input]
-  - symbol: package:implrows/lib.dart#ReadImpl.read
-    labels: [user_input]
-
-sinks:
-  - symbol: package:implrows/lib.dart#sink
-    args: [1]
-    category: test
-  - symbol: package:implrows/lib.dart#SinkImpl.drop
-    args: [0]
-    category: test
-  - symbol: package:implrows/lib.dart#sinkOne
-    args: [0]
-    category: test
-
-propagators:
-  - {symbol: "package:implrows/lib.dart#FlowImpl.flow", flows: [{from: arg0, to: result}]}
-  - {symbol: "package:implrows/lib.dart#PureImpl.pure", pure: true}
-  - {symbol: "package:implrows/lib.dart#BoxImpl.put", flows: [{from: arg0, to: recv}]}
-  - {symbol: "package:implrows/lib.dart#MixedRow.mixed", pure: true}
-  - {symbol: "package:implrows/lib.dart#HalfRow.half", pure: true}
-  - {symbol: "package:implrows/lib.dart#SinkImpl.drop", pure: true}
-  - {symbol: "package:implrows/lib.dart#RunImpl.run", calls: [{fn: arg1, with: [arg0]}]}
-  - {symbol: "package:implrows/lib.dart#ReadImpl.read", pure: true}
-  - {symbol: "package:implrows/lib.dart#QuietImpl.quiet", calls: [{fn: arg1, with: []}]}
-
-body_replaced_types:
-  - {type: "package:implrows/lib.dart#HalfBare", own_code: true, reason: "no row: a call of it stays guessed"}
+model: migrated/testdata/dart/cases/implrows/rules
+language: dart
+labels:
+  used_as:
+    - {name: migrated/sink.test, means: a sink of test}
+bodies:
+  reason: "no row: a call of it stays guessed"
+  replaced_by_rows:
+    - {function: "package:implrows/lib.dart#FlowImpl.flow"}
+    - {function: "package:implrows/lib.dart#PureImpl.pure"}
+    - {function: "package:implrows/lib.dart#BoxImpl.put"}
+    - {function: "package:implrows/lib.dart#MixedRow.mixed"}
+    - {function: "package:implrows/lib.dart#HalfRow.half"}
+    - {function: "package:implrows/lib.dart#SinkImpl.drop"}
+    - {function: "package:implrows/lib.dart#RunImpl.run"}
+    - {function: "package:implrows/lib.dart#ReadImpl.read"}
+    - {function: "package:implrows/lib.dart#QuietImpl.quiet"}
+    - {type: "package:implrows/lib.dart#HalfBare"}
+entries:
+  - function: "package:implrows/lib.dart#source"
+    value_from:
+      - {at: result, label: http.request}
+  - function: "package:implrows/lib.dart#ReadImpl.read"
+    moves: none
+    value_from:
+      - {at: result, label: http.request}
+  - function: "package:implrows/lib.dart#sink"
+    used_as:
+      - {at: arg1, label: migrated/sink.test}
+  - function: "package:implrows/lib.dart#sinkOne"
+    used_as:
+      - {at: arg0, label: migrated/sink.test}
+  - function: "package:implrows/lib.dart#SinkImpl.drop"
+    moves: none
+    used_as:
+      - {at: arg0, label: migrated/sink.test}
+  - function: "package:implrows/lib.dart#FlowImpl.flow"
+    moves: [{from: arg0, to: result}]
+  - function: "package:implrows/lib.dart#PureImpl.pure"
+    moves: none
+  - function: "package:implrows/lib.dart#BoxImpl.put"
+    moves: [{from: arg0, to: recv}]
+  - function: "package:implrows/lib.dart#MixedRow.mixed"
+    moves: none
+  - function: "package:implrows/lib.dart#HalfRow.half"
+    moves: none
+  - function: "package:implrows/lib.dart#RunImpl.run"
+    calls:
+      - {function_at: arg1, with: [arg0]}
+  - function: "package:implrows/lib.dart#QuietImpl.quiet"
+    calls:
+      - {function_at: arg1, with: []}

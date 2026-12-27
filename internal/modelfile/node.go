@@ -15,6 +15,8 @@ type reader struct {
 	bundled bool
 	errs    Errors
 	refs    []labelRef
+	// language is that of a model file; in one of Rust, `recv` is read as arg0 (ReceiverAsArg0)
+	language string
 }
 
 func (r *reader) errorf(code Code, n *yaml.Node, fix, format string, args ...any) {
@@ -87,16 +89,21 @@ func (o *object) needText(key string) (string, *yaml.Node) {
 	return "", nil
 }
 
+// isBool says whether the node is true or false, and isTrue whether it is true.
+func isBool(v *yaml.Node) bool { return v.Kind == yaml.ScalarNode && v.Tag == "!!bool" }
+
+func isTrue(v *yaml.Node) bool { return isBool(v) && strings.EqualFold(v.Value, "true") }
+
 func (o *object) flag(key string) bool {
 	v := o.get(key)
 	if v == nil {
 		return false
 	}
-	if v.Kind != yaml.ScalarNode || v.Tag != "!!bool" {
+	if !isBool(v) {
 		o.r.errorf(CodeValue, v, "write true or false", "%q is not true or false", key)
 		return false
 	}
-	return strings.EqualFold(v.Value, "true")
+	return isTrue(v)
 }
 
 // done reports every key that was not asked for.
@@ -106,6 +113,16 @@ func (o *object) done() {
 			o.r.errorf(CodeUnknownField, k, "the keys here are "+strings.Join(o.asked, ", "), "%s has no key %q", o.what, k.Value)
 		}
 	}
+}
+
+// refuse is an error for a key that the object must not have. done does not report it again, nor list it as a key.
+func (o *object) refuse(key, fix, format string, args ...any) {
+	i := slices.IndexFunc(o.keys, func(k *yaml.Node) bool { return k.Value == key })
+	if i < 0 {
+		return
+	}
+	o.r.errorf(CodeUnknownField, o.keys[i], fix, format, args...)
+	o.keys = slices.Delete(o.keys, i, i+1)
 }
 
 // str is a scalar with something in it and no space around it.

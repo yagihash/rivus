@@ -30,6 +30,8 @@ const (
 	Grace = time.Minute
 	// HardLimit is what the guard itself has to say what happened and clean up.
 	HardLimit = 10 * time.Second
+	// sayWait is how long the clean-up waits for the line that says what happened to be written.
+	sayWait = time.Second
 )
 
 // Config says what a run is limited by. With no limit (Timeout 0, Memory false) nothing is watched.
@@ -159,17 +161,31 @@ func (g *guard) end(why string) {
 	}
 	time.AfterFunc(HardLimit, func() { os.Exit(g.cfg.Code) })
 	stage, _ := g.stage.Load().(string)
-	// the output is cut and the processes are killed first: a standard error that nothing reads must not keep them
+	// the output is cut first (the standard error can be the same file, and the cut would take the line), and the
+	// processes are killed: a standard error that nothing reads must not keep them
 	g.cutOutput()
 	killChildren()
+	// the line is said before the clean-up, which can take all of HardLimit; written aside, so that a standard error
+	// that nothing reads holds the clean-up back for sayWait only
+	said := make(chan struct{})
+	go func() {
+		defer close(said)
+		fmt.Fprintf(g.cfg.Stderr, "rivus: stopped by the last guard: %s; it was at the stage %q, which did not stop at the limit; no result is written (exit code %d)\n", why, stage, g.cfg.Code)
+	}()
+	select {
+	case <-said:
+	case <-time.After(sayWait):
+	}
 	cleanUp()
-	fmt.Fprintf(g.cfg.Stderr, "rivus: stopped by the last guard: %s; it was at the stage %q, which did not stop at the limit; no result is written (exit code %d)\n", why, stage, g.cfg.Code)
+	<-said // HardLimit ends a write that does not return
 	os.Exit(g.cfg.Code)
 }
 
-// Output is w for the result of the run. When w is a file and the guard ends the process while the result is being
-// written, the file is cut back to what it was, so that no part of a JSON document is left in it. (What a pipe was
-// given cannot be taken back.)
+// Output is w for the result of the run. Once the guard has begun to end the process, a write of a file that it returned
+// does not return and writes nothing: what the guard does there (killing a process that the run waits for) can wake the
+// run up, which would then write a result. A write that was under way already is not stopped. When w is a regular file,
+// it is cut back to what it was, so that no part of a JSON document is left in it. (What a pipe was given cannot be taken
+// back.)
 func Output(w io.Writer) io.Writer {
 	g := current.Load()
 	f, ok := w.(*os.File)
@@ -178,24 +194,34 @@ func Output(w io.Writer) io.Writer {
 	}
 	fi, err := f.Stat()
 	if err != nil || !fi.Mode().IsRegular() {
-		return w
+		return &output{g: g, f: f}
 	}
 	g.out.Lock()
 	defer g.out.Unlock()
 	g.outFile, g.outSize = f, fi.Size()
-	return &output{g: g, f: f}
+	return &output{g: g, f: f, cut: true}
 }
 
 type output struct {
-	g *guard
-	f *os.File
+	g   *guard
+	f   *os.File
+	cut bool // f is cut back by the guard
 }
 
 func (o *output) Write(p []byte) (int, error) {
-	o.g.out.Lock()
-	defer o.g.out.Unlock()
+	// A write that the guard cuts back is not to run beside the cut. Another one can wait for its reader for good, and
+	// the guard is not to wait for it.
+	if o.cut {
+		o.g.out.Lock()
+	}
 	if o.g.state.Load() == firing {
-		return len(p), nil // the process is ending: nothing more is written
+		if o.cut {
+			o.g.out.Unlock() // the cut takes it
+		}
+		select {} // the guard ends the process
+	}
+	if o.cut {
+		defer o.g.out.Unlock()
 	}
 	return o.f.Write(p)
 }
@@ -206,5 +232,7 @@ func (g *guard) cutOutput() {
 	defer g.out.Unlock()
 	if g.outFile != nil {
 		_ = g.outFile.Truncate(g.outSize)
+		// the position too: a standard error that shares it (> out 2>&1) would write after a hole of NUL bytes
+		_, _ = g.outFile.Seek(g.outSize, io.SeekStart)
 	}
 }

@@ -1,0 +1,359 @@
+# gin (github.com/gin-gonic/gin): where untrusted requests come from, and the dangerous operations. A handler gets a
+# *gin.Context: it is the request (as *http.Request is for net/http), and what its getters return, and what the Bind
+# functions fill in, comes from it.
+#
+# Checked against gin v1.12.0 (range >=1.12.0 <2.0.0), 2026-11-23, by reading the published source. Promoted from
+# examples/rules/go-gin.yaml (ADR-101); the rows of the example are all here, and the getters, binders and sinks of v1.12.0
+# that the example did not have are added. Hand written rows (origin: human); the generator does not exist yet.
+#
+# Not modelled, on purpose: the key-value store of the context (`Set`, `Get`, `GetString`, ...: what a middleware stored, not
+# the request; the body is read), the writers of a response that encode (`JSON`, `XML`, `HTML`, ... : not an XSS of the data), and
+# `Context.Next`, `Abort*`, `Copy`, `Handler*` (the handler chain is the project's own code). A `calls:` row for
+# `Context.Stream(step)` would say nothing that reaches a sink (the step gets the response writer), so there is none.
+
+model: rivus/go/gin
+language: go
+library:
+    module: github.com/gin-gonic/gin
+checked:
+    - package: github.com/gin-gonic/gin
+      versions: '>=1.12.0 <2.0.0'
+      checked_with: v1.12.0
+      how: snippets
+      "on": "2026-11-23"
+entries:
+    - type: '*github.com/gin-gonic/gin.Context'
+      value_from:
+        - as: parameter
+          label: http.request
+    - function: (*github.com/gin-gonic/gin.Context).Query
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).DefaultQuery
+      moves:
+        - from: recv
+          to: result
+        - from: arg1
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).QueryArray
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).QueryMap
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).Param
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).PostForm
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).DefaultPostForm
+      moves:
+        - from: recv
+          to: result
+        - from: arg1
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).PostFormArray
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).PostFormMap
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).GetHeader
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).GetRawData
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ClientIP
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).FullPath
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ContentType
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).GetQuery
+      moves:
+        - from: recv
+          to: result0
+    - function: (*github.com/gin-gonic/gin.Context).GetQueryArray
+      moves:
+        - from: recv
+          to: result0
+    - function: (*github.com/gin-gonic/gin.Context).GetQueryMap
+      moves:
+        - from: recv
+          to: result0
+    - function: (*github.com/gin-gonic/gin.Context).GetPostForm
+      moves:
+        - from: recv
+          to: result0
+    - function: (*github.com/gin-gonic/gin.Context).GetPostFormArray
+      moves:
+        - from: recv
+          to: result0
+    - function: (*github.com/gin-gonic/gin.Context).GetPostFormMap
+      moves:
+        - from: recv
+          to: result0
+    - function: (*github.com/gin-gonic/gin.Context).FormFile
+      moves:
+        - from: recv
+          to: result0
+    - function: (*github.com/gin-gonic/gin.Context).MultipartForm
+      moves:
+        - from: recv
+          to: result0
+    - function: (*github.com/gin-gonic/gin.Context).Cookie
+      moves:
+        - from: recv
+          to: result0
+    - function: (*github.com/gin-gonic/gin.Context).Bind
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+        - from: arg0
+          to: recv
+    - function: (*github.com/gin-gonic/gin.Context).BindJSON
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+        - from: arg0
+          to: recv
+    - function: (*github.com/gin-gonic/gin.Context).BindXML
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+        - from: arg0
+          to: recv
+    - function: (*github.com/gin-gonic/gin.Context).BindQuery
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+        - from: arg0
+          to: recv
+    - function: (*github.com/gin-gonic/gin.Context).BindYAML
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+        - from: arg0
+          to: recv
+    - function: (*github.com/gin-gonic/gin.Context).BindTOML
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+        - from: arg0
+          to: recv
+    - function: (*github.com/gin-gonic/gin.Context).BindPlain
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+        - from: arg0
+          to: recv
+    - function: (*github.com/gin-gonic/gin.Context).BindHeader
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+        - from: arg0
+          to: recv
+    - function: (*github.com/gin-gonic/gin.Context).BindUri
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+        - from: arg0
+          to: recv
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBind
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindJSON
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindXML
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindQuery
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindYAML
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindTOML
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindPlain
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindHeader
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindUri
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).MustBindWith
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+        - from: arg0
+          to: recv
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindWith
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindBodyWith
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindBodyWithJSON
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindBodyWithXML
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindBodyWithYAML
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindBodyWithTOML
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).ShouldBindBodyWithPlain
+      moves:
+        - from: recv
+          to: arg0
+        - from: arg0
+          to: result
+    - function: (github.com/gin-gonic/gin.Params).Get
+      moves:
+        - from: recv
+          to: result0
+    - function: (github.com/gin-gonic/gin.Params).ByName
+      moves:
+        - from: recv
+          to: result
+    - function: (*github.com/gin-gonic/gin.Context).Redirect
+      used_as:
+        - at: arg1
+          label: http.redirect_location
+    - function: (*github.com/gin-gonic/gin.Context).File
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: (*github.com/gin-gonic/gin.Context).FileFromFS
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: (*github.com/gin-gonic/gin.Context).FileAttachment
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: (*github.com/gin-gonic/gin.Context).SaveUploadedFile
+      used_as:
+        - at: arg1
+          label: file.path
+    # XSS: what is written to the response as it is.
+    - function: (*github.com/gin-gonic/gin.Context).String
+      used_as:
+        - at: arg1
+          label: html.response_body
+        - at: arg2
+          label: html.response_body
+    # Data is given the Content-Type as its argument: a constant that a browser does not run as HTML (`not_when`: argument_constant_is) is not a place
+    # for xss (JSON, text/plain, ... as in go-net-http.yaml). `JSON`, `XML`, `HTML` and the like encode or render, and have no row.
+    - function: (*github.com/gin-gonic/gin.Context).Data
+      used_as:
+        - at: arg2
+          label: html.response_body
+          not_when:
+            - fact: argument_constant_is
+              media_type: true
+              of: arg1
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon

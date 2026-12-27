@@ -1,10 +1,14 @@
 # Rules of the objalias fixture: the source and the sink are plain functions of lib/lib.dart.
-ruleset: rivus/dart-objalias@1
-
-sources:
-  - symbol: package:objalias/lib.dart#source
-    labels: [user_input]
-
-sinks:
-  - symbol: package:objalias/lib.dart#sink
-    category: test
+model: migrated/testdata/dart/cases/objalias/rules
+language: dart
+entries:
+  - function: package:objalias/lib.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:objalias/lib.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

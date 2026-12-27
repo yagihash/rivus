@@ -60,12 +60,12 @@ and `test/dart_test_yaml_test.dart` fails when a `test/*_test.dart` is left out 
 A package shows its API by a library of its own (`package:lib1/lib1.dart` with `export 'src/req.dart';`), and the code is named where it is
 declared (`package:lib1/src/req.dart#Req`). For each name that a library exports from another one (`show`, `hide` and exports of exports
 applied, the SDK left out), the stream has a `type_alias` record, public name to declared name (the record that the Rust extractor writes
-for `pub use`). `rivus` reads the rules through them, so a rule written for the library people import finds what one written for the
+for `pub use`). `rivus` reads the rules through them, so a row written for the library people import finds what one written for the
 declaration does; the rules of `rivus/dart/*` are not changed.
 
 ## Symbols
 
-The rules name Dart things as `<library uri>#<Type>.<member>`:
+The model and rule files name Dart things as `<library uri>#<Type>.<member>`:
 
 | thing | symbol |
 |---|---|
@@ -74,7 +74,7 @@ The rules name Dart things as `<library uri>#<Type>.<member>`:
 | constructor | `package:app/a.dart#Request.new`, `...#Request.fromJson` |
 | closure | `<enclosing function>$1` |
 
-Field rules use the same form (`field: package:app/a.dart#Request.url`).
+Field entries use the same form (`field: package:app/a.dart#Request.url`).
 
 ## How Dart is lowered (what is decided)
 
@@ -88,8 +88,8 @@ Field rules use the same form (`field: package:app/a.dart#Request.url`).
 - String interpolation is a chain of `+` of the constant parts and the expressions.
 - A named parameter is placed after the positional ones, **by name** (so that a method
   and its overrides line up). A call leaves out what it does not pass. The call has `arg_names`, parallel to the
-  operands: the name of each named parameter (`""` for the others), also for one that the call leaves out. A rule's
-  `named: kind` finds the operand by it.
+  operands: the name of each named parameter (`""` for the others), also for one that the call leaves out. A model row's
+  `named.kind` finds the operand by it.
 - A class instance is a `pointer`; `List`, `Set`, `Map`, `Iterable` are `container`.
 - Calls on an instance go through the receiver (`dynamic`), with the candidates found
   by class hierarchy analysis over the code that was read.
@@ -102,11 +102,10 @@ Field rules use the same form (`field: package:app/a.dart#Request.url`).
 
 ## Models
 
-The built-in rule sets `dart-*.yaml` (`internal/model/builtin`) cover `dart:core`,
+The built-in models `dart-*.yaml` (`internal/model/builtin/models`) cover `dart:core`,
 `dart:convert`, `dart:io`, `dart:html` and, for `package:shelf`, `package:http` and
 `sqflite`, the sources and the sinks. An SDK library that others export is named by the
-one people import (`dart:_http` is `dart:io`). A sink takes `accepts: [user_input,
-file_content]`, so that the label a sanitizer adds does not make it fire.
+one people import (`dart:_http` is `dart:io`).
 
 ## Not done
 
@@ -144,10 +143,18 @@ file_content]`, so that the label a sanitizer adds does not make it fire.
   `package:` name; a name that `package_config.json` does not have stops the extractor. A flow that went through the body
   of a dependency disappears unless a model covers it (a protobuf message is followed by the `dart/protobuf` pack that
   rivus bundles).
-- `--body-replaced package:<name>` (repeatable; `rivus analyze` passes the packages that the rule files and
+- `--body-replaced package:<name>` (repeatable; `rivus analyze` passes the packages that the model files and
   `-body-replaced` declare): the models stand for the package, so its files are not resolved or
   lowered and the stream has no function of it. The library is still built (the declarations and the types of the
   package are what the code of the project is resolved against), and the stream has what the code asks of it: the class
   hierarchy (`type`), the candidates of dynamic calls, and the constructors that have something to do, made from the
   elements, not from the files. A `body_not_read` record (`unit`, `functions`) says how many functions the package
   declares. A name that is no package of the dependencies does nothing.
+- `--body-rowed package:<name>` (repeatable): a package whose functions rows of rivus may stand for. It is read and
+  lowered as any dependency, and rivus leaves out the functions that have a row afterwards. One difference: an external
+  constructor, which has no body to read, is not written, so a call of it stays a call into a library. `rivus analyze`
+  passes it only with an internal option that no flag sets.
+- `--row-signature <symbol> <signature>` (repeatable): the function type that a row writes for a symbol
+  (`lib/signature.dart`). A function that the program has with another type is said on the standard error, one line
+  `rivus-row-mismatch: {"symbol":…,"signature":…}` each, and rivus does not use that row. The same internal option
+  passes it.

@@ -190,9 +190,9 @@ func (w *findingWriter) file(p string) (any, error) {
 
 func (w *findingWriter) finding(seq int, fd *taint.Finding) error {
 	if _, err := w.tx.Exec(`INSERT INTO findings(id,seq,rule,source_site,sink_site,kind,severity,confidence,path_steps,reachability,reachability_note,
-		dispatch_widened,dispatch_candidates,other_sources_count,llm_influenced) VALUES(?,?,?,?,?,?,NULL,?,?,?,?,?,?,?,?)`,
+		dispatch_widened,dispatch_candidates,other_sources_count) VALUES(?,?,?,?,?,?,NULL,?,?,?,?,?,?,?)`,
 		fd.ID, seq, fd.Category, fd.Source.ID, fd.Sink.ID, KindTaint, fd.Confidence, fd.PathSteps, fd.Reachability, fd.ReachabilityNote,
-		fd.DispatchWidened, fd.DispatchCandidates, fd.OtherSourcesCount, fd.LLMInfluenced); err != nil {
+		fd.DispatchWidened, fd.DispatchCandidates, fd.OtherSourcesCount); err != nil {
 		return err
 	}
 	for list, vs := range map[string][]string{listLabels: fd.Labels, listCategories: fd.Categories, listFlatCauses: fd.FlatCauses, listThroughSCC: fd.ThroughCoarsenedSCC} {
@@ -304,14 +304,14 @@ func (d *DB) ReadFindings() (*Findings, error) {
 	out := &Findings{Findings: []*taint.Finding{}}
 	byID := map[string]*taint.Finding{}
 	rows, err := d.db.Query(`SELECT id, rule, confidence, path_steps, reachability, reachability_note, dispatch_widened, dispatch_candidates,
-		other_sources_count, llm_influenced, source_site, sink_site FROM findings ORDER BY seq`)
+		other_sources_count, source_site, sink_site FROM findings ORDER BY seq`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		f := &taint.Finding{}
 		if err := rows.Scan(&f.ID, &f.Category, &f.Confidence, &f.PathSteps, &f.Reachability, &f.ReachabilityNote, &f.DispatchWidened,
-			&f.DispatchCandidates, &f.OtherSourcesCount, &f.LLMInfluenced, &f.Source.ID, &f.Sink.ID); err != nil {
+			&f.DispatchCandidates, &f.OtherSourcesCount, &f.Source.ID, &f.Sink.ID); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -561,6 +561,7 @@ func (d *DB) readSites(fs []*taint.Finding) error {
 		if f.Sink, err = site(f.ID, f.Sink.ID); err != nil {
 			return err
 		}
+		f.Flow = taint.FlowID(f.Source, f.Sink) // made of the two places, so it is not stored
 	}
 	rows, err := d.db.Query(`SELECT finding_id, seq, site_id, path_steps, uncertainties, dispatch_widened, dispatch_candidates, reachability
 		FROM finding_other_sources ORDER BY finding_id, seq`)

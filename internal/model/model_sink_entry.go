@@ -4,7 +4,7 @@ import "strings"
 
 // ArgEntryCond is a condition on a map that a call is given, read from the constants that write it: the sink does
 // not apply when the map has an entry whose key is Key and whose value is one of Values. It is for a rule of the
-// kind "a response whose Content-Type is JSON is not a place where HTML is injected": `unless_arg_entry` on a sink.
+// kind "a response whose Content-Type is JSON is not a place where HTML is injected": UnlessArgEntry on a sink.
 //
 // The argument is Named (a named parameter, Dart) or Arg (a position, the receiver not counted). The map is read
 // only where it is written as constants: a literal in the call's own argument, or a top-level variable that is never
@@ -12,16 +12,16 @@ import "strings"
 // is not a constant, or a value that is not one never satisfies the condition, so the sink stays (a condition on a
 // value can only take a sink away when the value is known).
 type ArgEntryCond struct {
-	Arg   *int   `yaml:"arg"`
-	Named string `yaml:"named"`
-	Key   string `yaml:"key"`
+	Arg   *int
+	Named string
+	Key   string
 	// IgnoreCase compares the key without regard to case (HTTP header names).
-	IgnoreCase bool `yaml:"ignore_case"`
+	IgnoreCase bool
 	// Values are the values that satisfy the condition. One that starts with `*` is a suffix (`*+json`).
-	Values []string `yaml:"values"`
+	Values []string
 	// MediaType reads the value as a media type: what follows the first `;` (the parameters, `charset=...`) is
 	// dropped, and the rest is compared without regard to case and to the spaces around it.
-	MediaType bool `yaml:"media_type"`
+	MediaType bool
 }
 
 // KeyMatches reports whether a key of the map is the one the condition is about.

@@ -2,69 +2,119 @@ package packs
 
 import (
 	"crypto/sha256"
-	"embed"
 	"encoding/hex"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
+	packmodels "github.com/yagihash/rivus/internal/packs/models"
 )
 
-// The directory holds the pack files (`<lang>-<name>.yaml`). `all:` lets a file that starts with a dot keep the directory in the embed when no pack
-// is in it.
-//
-//go:embed all:files
-var embedded embed.FS
-
-// Pack is a rule set that is a pack.
+// Pack is a pack: what it is chosen by, and the rule set that a run which chose it uses.
 type Pack struct {
-	*model.RuleSet
+	profile profile
+	rules   *model.RuleSet
+	model   modelfile.File
 }
 
-// Load parses the packs that rivus ships, in the order of their names.
+// File is the name of the model file of the pack.
+func (p *Pack) File() string { return p.model.Name }
+
+// Model is the model file of the pack, for a layering that reads the packs of a list with the user's files.
+func (p *Pack) Model() modelfile.File { return p.model }
+
+// Named reports whether name, a value of a flag with or without `builtin:`, means the pack: by lang/name or by name.
+func (p *Pack) Named(name string) bool {
+	want := strings.TrimPrefix(name, Prefix)
+	return want == p.Ref() || want == p.profile.name
+}
+
+// Ref is how the pack is named in a flag after `builtin:`: lang/name.
+func (p *Pack) Ref() string { return p.profile.ref }
+
+// RuleSet is the rules of the pack.
+func (p *Pack) RuleSet() *model.RuleSet { return p.rules }
+
+// Load reads the packs that rivus ships, in the order of their names.
 func Load() ([]*Pack, error) {
-	sub, err := fs.Sub(embedded, "files")
+	names, err := yamlNames(packmodels.Files)
 	if err != nil {
 		return nil, err
 	}
-	return LoadFS(sub)
+	return packsOf(packmodels.Files, names, builtin.RuleSet)
 }
 
-// LoadFS parses the `*.yaml` files at the top of fsys as packs. A file without a `pack:` block, or two packs of the same language
-// and name, are errors.
+// LoadFS reads the `*.yaml` files at the top of fsys as packs: model files, and the rule files that say what their rows
+// are used as. A model file without a `library`, or two packs of the same language and name, are errors, as is a rule
+// that names a function which no row of a model file is about: no pack would hold its sink.
 func LoadFS(fsys fs.FS) ([]*Pack, error) {
 	names, err := yamlNames(fsys)
 	if err != nil {
 		return nil, err
 	}
-	var out []*Pack
-	seen := map[string]string{}
+	var files []modelfile.File
 	for _, n := range names {
-		f, err := fsys.Open(n)
+		data, err := fs.ReadFile(fsys, n)
 		if err != nil {
 			return nil, err
 		}
-		rs, err := model.ParseBuiltin(f, n)
-		f.Close()
+		files = append(files, modelfile.File{Name: n, Data: data, Bundled: true})
+	}
+	set, err := modelfile.Load(files)
+	if err != nil {
+		return nil, fmt.Errorf("a built-in pack is invalid: %w", err)
+	}
+	layered, err := set.Layer(modelfile.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("a built-in pack is invalid: %w", err)
+	}
+	ruleSet := func(n string) (*model.RuleSet, error) {
+		return layered.RuleSet(modelfile.FileID{Name: n, Bundled: true})
+	}
+	for _, f := range set.Rules {
+		rs, err := ruleSet(f.File)
+		if err != nil {
+			return nil, fmt.Errorf("a built-in pack is invalid: %w", err)
+		}
+		if len(rs.Sinks) > 0 {
+			return nil, fmt.Errorf("a built-in pack is invalid: %s names %s, which no row is about", f.File, rs.Sinks[0].Symbol)
+		}
+		names = slices.DeleteFunc(names, func(n string) bool { return n == f.File })
+	}
+	return packsOf(fsys, names, ruleSet)
+}
+
+func packsOf(fsys fs.FS, names []string, ruleSet func(name string) (*model.RuleSet, error)) ([]*Pack, error) {
+	var out []*Pack
+	seen := map[string]string{}
+	for _, n := range names {
+		rs, err := ruleSet(n)
 		if err != nil {
 			return nil, fmt.Errorf("a built-in pack is invalid: %w", err)
 		}
 		if rs.Pack == nil {
-			return nil, fmt.Errorf("a built-in pack is invalid: %s has no pack: block", n)
+			return nil, fmt.Errorf("a built-in pack is invalid: %s has no library", n)
 		}
-		if prev, dup := seen[rs.Pack.Ref()]; dup {
-			return nil, fmt.Errorf("a built-in pack is invalid: %s and %s are both the pack %s", prev, n, rs.Pack.Ref())
+		data, err := fs.ReadFile(fsys, n)
+		if err != nil {
+			return nil, err
 		}
-		seen[rs.Pack.Ref()] = n
-		pack := &Pack{rs}
-		if err := checkReplacement(pack); err != nil {
+		pack := &Pack{profile: profileOf(rs), rules: rs, model: modelfile.File{Name: n, Data: data, Bundled: true}}
+		if prev, dup := seen[pack.Ref()]; dup {
+			return nil, fmt.Errorf("a built-in pack is invalid: %s and %s are both the pack %s", prev, n, pack.Ref())
+		}
+		seen[pack.Ref()] = n
+		if err := checkReplacement(&pack.profile); err != nil {
 			return nil, fmt.Errorf("a built-in pack is invalid: %s: %w", n, err)
 		}
 		out = append(out, pack)
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Pack.Ref() < out[j].Pack.Ref() })
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Ref() < out[j].Ref() })
 	return out, nil
 }
 
@@ -83,19 +133,15 @@ func yamlNames(fsys fs.FS) ([]string, error) {
 	return names, nil
 }
 
-// Hash is the SHA-256 of the pack files (their names and contents): what a saved result needs to know to tell that the packs changed.
+// Hash is the SHA-256 of the model files of the packs (their names and contents): what a saved result needs to know to tell that the packs changed.
 func Hash() (string, error) {
-	sub, err := fs.Sub(embedded, "files")
-	if err != nil {
-		return "", err
-	}
-	names, err := yamlNames(sub)
+	names, err := yamlNames(packmodels.Files)
 	if err != nil {
 		return "", err
 	}
 	h := sha256.New()
 	for _, n := range names {
-		b, err := fs.ReadFile(sub, n)
+		b, err := fs.ReadFile(packmodels.Files, n)
 		if err != nil {
 			return "", err
 		}
@@ -114,7 +160,7 @@ func AllSets() ([]*model.RuleSet, error) {
 	}
 	out := make([]*model.RuleSet, 0, len(all))
 	for _, p := range all {
-		out = append(out, p.RuleSet)
+		out = append(out, p.RuleSet())
 	}
 	return out, nil
 }

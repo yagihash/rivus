@@ -103,6 +103,8 @@ type state struct {
 	spec      *specCtx
 	// calledEnv is what the closure that is applied now captured (funcorigin.go)
 	calledEnv []*originSet
+	// unsure are the parameters whose data is passed to a call that is not read (Options.TrackUnread; Summary.Unsure)
+	unsure map[int]bool
 	// charStopped are the parameters whose data stopped here at a character read, and the function (Summary.CharStopped)
 	charStopped map[int]string
 	// numStopped are the parameters whose data stopped here at a number or a bool (a comparison, a parse, a length that a model
@@ -242,6 +244,8 @@ type state struct {
 	// inBox: copyLoc is copying what is in the box of a thrown value (OpExceptionValue): a symbolic element of a parameter that is
 	// found in a cell above the box (a value that was thrown with no box) is not extended into it
 	inBox bool
+	// copyAnyType: what is copied forgets the type it was a source of (wholesource.go).
+	copyAnyType bool
 	// boxed: the parameters (by bit) of the call being applied whose argument is an interface value that holds
 	// a pointer (what it points to lives under "/*"), where the callee takes the pointer itself
 	boxed uint64
@@ -392,6 +396,10 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 	var cut cutPath
 	cut, l.Path = s.cutOf(l.Path)
 	t := target{loc: l, e: e}
+	if cut.trunc {
+		t.e = e.anyType() // the cell is not the place of the value any more
+		e = t.e
+	}
 	if s.numericLoc(l) {
 		if !s.charEnters(e) {
 			t.numeric = true
@@ -434,7 +442,7 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 	// copy of all that every function wrote to it, and that number says nothing
 	// about the parameters.
 	if e.Kind == Param && e.path != 0 && s.paramElems[t.loc] > maxCellElems {
-		t.capLost = capPrefix(e.Path()) != ""
+		t.capLost = capScope(e.Path()) != ""
 		t.e.path = 0
 		t.widened = true
 	}

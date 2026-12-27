@@ -40,7 +40,7 @@ func genTarget(t *testing.T) string {
 
 func analyzeSummary(t *testing.T, dir string, args ...string) memSummary {
 	t.Helper()
-	cmd := exec.Command(binary, append([]string{"analyze", "-workers", "1", "-rules", "rules.yaml"}, append(args, "./...")...)...)
+	cmd := exec.Command(binary, append([]string{"analyze", "-workers", "1", "-rules", "rules.yaml", "-rules", "rules.rules.yaml"}, append(args, "./...")...)...)
 	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	out, err := cmd.Output()
@@ -100,7 +100,7 @@ func TestMemoryLimitExceededKeepsResult(t *testing.T) {
 		elems any
 	}
 	get := func(limit string) result {
-		cmd := exec.Command(binary, "analyze", "-sites", "-workers", "1", "-rules", "rules.yaml", "-max-memory", limit, "./...")
+		cmd := exec.Command(binary, "analyze", "-sites", "-workers", "1", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-max-memory", limit, "./...")
 		cmd.Dir = dir
 		out, err := cmd.Output()
 		if err != nil {
@@ -138,12 +138,12 @@ func TestModelsCoverageSaysIncomplete(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 
-	out, code := w.runCode("models", "coverage", "-rules", "rules.yaml", "./main")
+	out, code := w.runCode("models", "coverage", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./main")
 	if code != 0 {
 		t.Errorf("now, complete: exit code %d", code)
 	}
 	wantState(t, w.top(out), false, []string{})
-	out, code = w.runCode("models", "coverage", "-rules", "rules.yaml", "-timeout", "1ns", "./main")
+	out, code = w.runCode("models", "coverage", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-timeout", "1ns", "./main")
 	if code != exitIncomplete {
 		t.Errorf("now, timeout: exit code %d, want %d", code, exitIncomplete)
 	}

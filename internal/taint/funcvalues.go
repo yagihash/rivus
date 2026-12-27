@@ -12,8 +12,8 @@ type FuncValues struct {
 	// SpecOnly are, for a call, the functions that only an analysis with function values given found, that the call does not
 	// have as candidates (sorted; FuncSpecOnlyCalls).
 	SpecOnly map[*sg.Instr][]string
-	// Adds are the calls of add of a sync controller with the functions they call (sorted), and Unordered the adds whose listen
-	// is in another method (SyncListenEdges). The add gets these as edges of the flow layer.
+	// Adds are the calls of add of a sync controller with the functions they call (sorted), and Unordered the adds that may call
+	// more than that (SyncListenEdges; an add with too many listeners is there with no function). The add gets these as edges of the flow layer.
 	Adds      map[*sg.Instr][]string
 	Unordered map[*sg.Instr]bool
 	// Assumed are the closures that were applied where they are made (AssumedCalls): the make_closure instruction and the closure.

@@ -1,5 +1,5 @@
-//! Stands for the crate zip 9 in the zoo (docs/DESIGN-package-models.md, 6.8): the public signatures that the built-in rows
-//! (internal/model/builtin/rust-archive.yaml) name. The names are held as they are written in the archive.
+//! Stands for the crate zip 9 in the zoo: the public signatures that the built-in rows
+//! (internal/model/builtin/models/rust-archive.yaml) name. The names are held as they are written in the archive.
 use std::borrow::Cow;
 use std::path::PathBuf;
 

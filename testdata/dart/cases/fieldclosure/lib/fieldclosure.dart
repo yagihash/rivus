@@ -1,7 +1,7 @@
 // Closures that a constructor or init() puts into a field, and that write an object. A call marked `lost` calls such a
 // closure with data and the write is not followed to the object: it has a note that says so, and no other line has one.
 // A function that ends in N has such a loss, one that ends in F has the write followed and a finding, one that ends in C
-// loses nothing.
+// loses nothing. The classes and handlers at the end of the file say in their own comments what they check.
 String source() => '';
 void sink(String s) {}
 
@@ -241,4 +241,102 @@ class Again {
 // the closure calls another instance of itself, which captured another object: that write is lost
 void madeInsideN() {
   Again().put(source()); // lost
+}
+
+// Nothing in the code under analysis calls the methods of Page and the handlers below (a framework does): no caller
+// can say a loss, so it is said at the call that loses the write.
+class Page {
+  final InitOwn o = InitOwn();
+
+  void handle(String x) {
+    o.init();
+    o.f(x); // lost
+    sink(o.s);
+  }
+
+  void handleRun(String x) {
+    o.initThenRun(x); // lost
+    sink(o.s);
+  }
+
+  void handleConst() {
+    o.init();
+    o.f('const');
+    sink(o.s);
+  }
+}
+
+void handleArg(InitOwn o, String x) {
+  o.initThenRun(x); // lost
+  sink(o.s);
+}
+
+void handleObj(Box b, String x) {
+  final o = InitObj()..init(b);
+  o.f(x); // lost
+  sink(b.s);
+}
+
+void handleBoth(ObjRun o, Box b, String x) {
+  o.both(b, x); // lost
+  sink(b.s);
+}
+
+void handleConstant(InitOwn o) {
+  o.initThenRun('const');
+  sink(o.s);
+}
+
+void handleRead(ReadOnly o) {
+  o.init();
+  o.f();
+}
+
+// the closure that the field initializer put in is not known here: unresolved_callee says that, not a lost write
+class Filled {
+  final InitOwn o = InitOwn()..init();
+
+  void handle(String x) {
+    o.f(x); // unknown
+    sink(o.s);
+  }
+}
+
+class Holder {
+  String s = '';
+}
+
+class Nested {
+  Holder? n;
+  Holder m = Holder();
+}
+
+class Deep {
+  final Holder own = Holder();
+  late void Function() f;
+  late void Function() g;
+  late void Function() h;
+  void init(String x) {
+    f = () {
+      own.s = x;
+    };
+  }
+
+  void initBelow(Nested b, String x) {
+    g = () {
+      b.n!.s = x;
+    };
+    h = () {
+      b.m.s = x;
+    };
+  }
+}
+
+// init() only makes closures that write a field below an object: nothing calls them, so there is no write to lose
+void deepOwnC() {
+  Deep().init(source());
+}
+
+void deepParamC() {
+  Deep().initBelow(Nested(), source());
 }

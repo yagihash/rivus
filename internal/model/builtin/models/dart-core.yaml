@@ -1,0 +1,1094 @@
+# dart:core and dart:convert: how data moves through strings, URIs, lists and
+# maps. Symbols are "<library uri>#<Type>.<member>" (extractor/dart/README.md).
+
+model: rivus/dart/core
+language: dart
+facts:
+    # Methods that ask an Iterable for its elements until the end: when the receiver is a sync* generator, its body runs at the call.
+    # A method that gives a lazy Iterable (map, where) is not one: the body may run elsewhere.
+    - function: dart:core#Iterable.toList
+      runs: receiver
+    - function: dart:core#Iterable.toSet
+      runs: receiver
+    - function: dart:core#Iterable.forEach
+      runs: receiver
+    - function: dart:core#Iterable.fold
+      runs: receiver
+    - function: dart:core#Iterable.reduce
+      runs: receiver
+    - function: dart:core#Iterable.join
+      runs: receiver
+    - function: dart:core#Iterable.any
+      runs: receiver
+    - function: dart:core#Iterable.every
+      runs: receiver
+    - function: dart:core#Iterable.contains
+      runs: receiver
+    - function: dart:core#Iterable.elementAt
+      runs: receiver
+    - function: dart:core#Iterable.firstWhere
+      runs: receiver
+    - function: dart:core#Iterable.lastWhere
+      runs: receiver
+    - function: dart:core#Iterable.singleWhere
+      runs: receiver
+entries:
+    # keeps `: / ? # @ & = + $ ,` and `..`: nothing is neutralised, the value goes on as it is
+    - function: dart:core#Uri.encodeFull
+      moves:
+        - from: arg0
+          to: result
+    # functions that call a function they are given: forEach and listen deliver what the receiver holds
+    - function: dart:core#Iterable.forEach
+      moves: none
+      calls:
+        - function_at: arg0
+          with:
+            - recv[]
+    - function: dart:core#Map.forEach
+      moves: none
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+            - recv
+    # a method of a dynamic value that no method of the program has the name of (when one has, the call is
+    # a dynamic call to those methods and has no model): what it returns may come from the receiver and
+    # from the arguments (the receiver is the first)
+    - function: dart:core#dynamic.invoke
+      moves:
+        - from: args
+          to: result
+    # strings: the result is made of the receiver (and the arguments)
+    - function: dart:core#String.trim
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.trimLeft
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.trimRight
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.toLowerCase
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.toUpperCase
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.substring
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    # `from` (arg0) is only searched for, it is not in the result; the text and `replace` (arg1) are.
+    - function: dart:core#String.replaceAll
+      moves:
+        - from: recv
+          to: result
+        - from: arg1
+          to: result
+    - function: dart:core#String.replaceFirst
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.replaceFirstMapped
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.replaceAllMapped
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.split
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.padLeft
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.padRight
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.splitMapJoin
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.toString
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.codeUnits
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.runes
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#String.characters
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Object.toString
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.toString
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.path
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.query
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.queryParameters
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.queryParametersAll
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.pathSegments
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.host
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.authority
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.fragment
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.userInfo
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.origin
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.data
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.removeFragment
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.normalizePath
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Uri.parse
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.tryParse
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.http
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.https
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.file
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.dataFromString
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.resolve
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.replace
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.decodeComponent
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.decodeFull
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Uri.decodeQueryComponent
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#int.parse
+      moves:
+        - from: args
+          to: result
+    # Not made exact on purpose. A text that is not a number gives null, so the number carries the text only when the text is one, and
+    # there is no way to tell that statically. rivus-bench's int.tryParse@s (`int.tryParse(s) ?? 0` with a source that is not digits) says "no
+    # flow" only for that input: with digits the value flows (its @digits row). `approximate` (as strconv.Atoi in Go) would not make it exact
+    # either, and would turn the derived row of int.tryParse from match into match_caveat. The row stays a false_positive.
+    - function: dart:core#int.tryParse
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#double.parse
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#num.parse
+      moves:
+        - from: args
+          to: result
+    # collections: what is put in is in the collection
+    - function: dart:core#List.add
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:core#List.addAll
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:core#List.insert
+      moves:
+        - from: arg1
+          to: recv
+      reorders: true
+    - function: dart:core#Set.add
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:core#Set.addAll
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:core#Map.addAll
+      moves:
+        - from: arg0
+          to: recv
+    # the key goes to the cell of the keys and what ifAbsent returns to the cell of the values (as `m[k] = v` writes them)
+    - function: dart:core#Map.putIfAbsent
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: recv[k]
+      calls:
+        - function_at: arg1
+          return_to: recv[]
+    # update(key, update, ifAbsent: ...): the new value is what update returns for the old one, or what ifAbsent returns.
+    # update is given the old value, the cell of the values (`recv[]`)
+    - function: dart:core#Map.update
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: recv[k]
+      calls:
+        - function_at: arg1
+          return_to: recv[]
+          with:
+            - recv[]
+        - function_at: arg2
+          return_to: recv[]
+    # Function.apply(f, positional, [named]): f is called with the elements of the positional list (the cell `arg1[]`) and the
+    # call returns what f returns. The values of namedArguments (arg2[]) are given to the parameters that the positional list
+    # does not fill, which the model cannot tell by name: it gives them to each of the parameters 0 to 7, the one that is the
+    # named one among them being the one that is read. A named parameter after eight or more others is a miss (a function that
+    # long is rare, and every parameter added is one more place for a false positive); one that lands in a positional parameter
+    # is imprecise, never silent.
+    - function: dart:core#Function.apply
+      calls:
+        - function_at: arg0
+          return_to: result
+          with:
+            - arg1[]
+        - function_at: arg0
+          return_to: result
+          with:
+            - arg2[]
+        - function_at: arg0
+          return_to: result
+          with:
+            - from: none
+              param: 0
+            - from: arg2[]
+              param: 1
+        - function_at: arg0
+          return_to: result
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+            - from: arg2[]
+              param: 2
+        - function_at: arg0
+          return_to: result
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+            - from: none
+              param: 2
+            - from: arg2[]
+              param: 3
+        - function_at: arg0
+          return_to: result
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+            - from: none
+              param: 2
+            - from: none
+              param: 3
+            - from: arg2[]
+              param: 4
+        - function_at: arg0
+          return_to: result
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+            - from: none
+              param: 2
+            - from: none
+              param: 3
+            - from: none
+              param: 4
+            - from: arg2[]
+              param: 5
+        - function_at: arg0
+          return_to: result
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+            - from: none
+              param: 2
+            - from: none
+              param: 3
+            - from: none
+              param: 4
+            - from: none
+              param: 5
+            - from: arg2[]
+              param: 6
+        - function_at: arg0
+          return_to: result
+          with:
+            - from: none
+              param: 0
+            - from: none
+              param: 1
+            - from: none
+              param: 2
+            - from: none
+              param: 3
+            - from: none
+              param: 4
+            - from: none
+              param: 5
+            - from: none
+              param: 6
+            - from: arg2[]
+              param: 7
+    # The rows below that read the receiver as a whole (last, take, where, firstWhere, reversed) are not made exact on purpose, and
+    # neither is List.add above (what is put into another list). Which element is returned or kept depends on its position or on a test of its value, and the container of
+    # rivus holds the elements as one value: it cannot tell the element asked about from the others. rivus-bench's last_other, take_other,
+    # add_other, reversed_other, where_const and firstWhere_const are false positives for that reason and stay so.
+    # Iterable.reduce, List.sort and the where_startswith case are of another kind: whether the value moves is decided by the values, which
+    # cannot be told statically (as int.tryParse above).
+    - function: dart:core#Iterable.first
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.last
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.single
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.join
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.toList
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.toSet
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.elementAt
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.skip
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.take
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.where
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#Iterable.firstWhere
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#Iterable.lastWhere
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#Iterable.singleWhere
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#Iterable.whereType
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.iterator
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Iterable.followedBy
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Iterable.cast
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#List.last
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#List.elementAt
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#List.reversed
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#List.sublist
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#List.getRange
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#List.removeLast
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#List.removeAt
+      moves:
+        - from: recv
+          to: result
+      reorders: true
+    - function: dart:core#List.removeFirst
+      moves:
+        - from: recv
+          to: result
+    # a map holds its keys in the cell [k] and its values in [] (index_store): keys and values are told apart
+    - function: dart:core#Map.values
+      moves:
+        - from: recv[]
+          to: result
+    - function: dart:core#Map.keys
+      moves:
+        - from: recv[k]
+          to: result
+    - function: dart:core#Map.entries
+      moves:
+        - from: recv
+          to: result
+    - function: dart:core#Map.remove
+      moves:
+        - from: recv
+          to: result
+    - function: dart:convert#jsonDecode
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:convert#jsonEncode
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:convert#JsonCodec.decode
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:convert#JsonCodec.encode
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:convert#Utf8Codec.decode
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:convert#Utf8Codec.encode
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:convert#Base64Codec.decode
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:convert#Converter.convert
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:convert#Codec.decode
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:convert#Codec.encode
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    # errors, builders, small value types: the message is made of the arguments
+    - function: dart:core#StateError.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#ArgumentError.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#ArgumentError.value
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#UnsupportedError.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#UnimplementedError.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#RangeError.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#RangeError.value
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#RangeError.range
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#FormatException.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#Exception.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#MapEntry.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#List.generate
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#List.filled
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#List.from
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#List.of
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#List.unmodifiable
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#Iterable.generate
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#Set.from
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#Set.of
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#Map.from
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#Map.of
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#Map.fromIterable
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#Map.fromEntries
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#StringBuffer.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#String.fromCharCodes
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#String.fromCharCode
+      moves:
+        - from: args
+          to: result
+    - function: dart:typed_data#Uint8List.fromList
+      moves:
+        - from: args
+          to: result
+    - function: dart:collection#UnmodifiableMapView.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:collection#UnmodifiableListView.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:collection#Queue.from
+      moves:
+        - from: args
+          to: result
+    - function: dart:collection#Queue.of
+      moves:
+        - from: args
+          to: result
+    - function: dart:core#String.codeUnitAt
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#StringBuffer.toString
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#Iterable.map
+      calls:
+        - function_at: arg0
+          return_to: result0
+          with:
+            - recv[]
+    - function: dart:core#Iterable.expand
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg0
+          return_to: result0
+          with:
+            - recv
+    - function: dart:core#Iterable.fold
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg1
+          return_to: result0
+          with:
+            - arg0
+            - recv[]
+    - function: dart:core#Iterable.reduce
+      moves:
+        - from: args
+          to: result
+      calls:
+        - function_at: arg0
+          return_to: result0
+          with:
+            - recv
+            - recv
+    - function: dart:core#Iterable.any
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#Iterable.every
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#List.map
+      calls:
+        - function_at: arg0
+          return_to: result0
+          with:
+            - recv[]
+    # a function that is given and called with what the receiver holds: the test of removeWhere and the like
+    # gets an element (a map: the key and the value), and the call changes the receiver or returns a number, so there is
+    # nothing to carry to the result except what the row says. A List and a Set are the receiver of their own members.
+    - function: dart:core#List.removeWhere
+      moves: none
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#List.retainWhere
+      moves: none
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#Set.removeWhere
+      moves: none
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#Set.retainWhere
+      moves: none
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#List.indexWhere
+      moves: none
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#List.lastIndexWhere
+      moves: none
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#Map.removeWhere
+      moves: none
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+            - recv
+    # the new map is made of what the function returns (a MapEntry made from the key and the value)
+    - function: dart:core#Map.map
+      calls:
+        - function_at: arg0
+          return_to: result0
+          with:
+            - recv
+            - recv
+    - function: dart:core#Iterable.takeWhile
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#Iterable.skipWhile
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:core#List.sort
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+            - recv
+      reorders: true
+    - function: dart:collection#Queue.removeFirst
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:collection#Queue.removeLast
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:collection#Queue.first
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:collection#Queue.last
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:core#StringBuffer.write
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:core#StringBuffer.writeln
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:core#StringBuffer.writeAll
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:core#StringBuffer.writeCharCode
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:collection#Queue.add
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:collection#Queue.addAll
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:collection#Queue.addFirst
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:collection#Queue.addLast
+      moves:
+        - from: arg0
+          to: recv
+    # A check of `adds_check` hides the value only from the rules that list it in `not_reported_when_checked`; to every other sink the value still goes,
+    # gives (ADR-115). Percent encoding keeps `'`, `..` and `$()`, and whether it is enough for a URL depends on where the value lands
+    # (the host position, the path, the query): that is not written, so neutralises is empty and the value goes on to every sink as
+    # `url_encoded`. (Uri.encodeFull keeps `: / ? # @` as well: it is a plain flow, in propagators.)
+    - function: dart:core#Uri.encodeComponent
+      moves:
+        - from: args
+          to: result
+        - from: recv
+          to: result
+      adds_check:
+        - at: result
+          label: url.percent_encoded
+          only_on_values_from:
+            - archive.entry_name
+            - cli.argument
+            - cli.stdin
+            - http.request
+            - http.request.body
+            - http.request.header
+            - http.request.path
+            - http.request.query
+            - rpc.request.message
+            - rpc.request.metadata
+            - validation.target
+            - vcs.file_content
+            - vcs.post_text
+    - function: dart:core#Uri.encodeQueryComponent
+      moves:
+        - from: args
+          to: result
+        - from: recv
+          to: result
+      adds_check:
+        - at: result
+          label: url.percent_encoded
+          only_on_values_from:
+            - archive.entry_name
+            - cli.argument
+            - cli.stdin
+            - http.request
+            - http.request.body
+            - http.request.header
+            - http.request.path
+            - http.request.query
+            - rpc.request.message
+            - rpc.request.metadata
+            - validation.target
+            - vcs.file_content
+            - vcs.post_text
+    # HTML escaping: the default HtmlEscape escapes ' " < > & / : safe in HTML text and in a quoted attribute, not in an unquoted attribute,
+    # in a URL (`javascript:`) or inside a script: a context_dependent_sanitizer note, and the value goes to the xss sinks.
+    - function: dart:convert#HtmlEscape.convert
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+      adds_check:
+        - at: result
+          caveat:
+            says: 'HtmlEscape escapes < > & '' " and /: safe in HTML text and in a quoted attribute value; not in an unquoted attribute, in a URL (javascript:) or inside a script'
+            when_used_as:
+                - html.*
+          label: html.escaped
+          only_on_values_from:
+            - archive.entry_name
+            - cli.argument
+            - cli.stdin
+            - http.request
+            - http.request.body
+            - http.request.header
+            - http.request.path
+            - http.request.query
+            - rpc.request.message
+            - rpc.request.metadata
+            - validation.target
+            - vcs.file_content
+            - vcs.post_text

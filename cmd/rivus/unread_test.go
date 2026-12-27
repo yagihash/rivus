@@ -22,7 +22,7 @@ import (
 func TestUnreadPackagesAreTold(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	cmd := exec.Command(binary, "analyze", "-C", "cases/illtyped", "-rules", "cases/illtyped/rules.yaml", "./...")
+	cmd := exec.Command(binary, "analyze", "-C", "cases/illtyped", "-rules", "cases/illtyped/rules.yaml", "-rules", "cases/illtyped/rules.rules.yaml", "./...")
 	cmd.Dir = testutil.Testdata()
 	cmd.Stdin = noInput()
 	out, err := cmd.Output()
@@ -89,7 +89,7 @@ func TestUnreadPackagesAreTold(t *testing.T) {
 func TestUnreadIsAbsentWhenEverythingBuilt(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "./cases/hello")
+	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/hello")
 	if rep.Summary.Unread != nil {
 		t.Errorf("summary.unread = %+v for a program that built", rep.Summary.Unread)
 	}
@@ -101,7 +101,7 @@ func TestUnreadIsAbsentWhenEverythingBuilt(t *testing.T) {
 func TestUnreadPackageMakesTheRunIncomplete(t *testing.T) {
 	t.Parallel()
 	run := func(args ...string) (int, report.Report) {
-		cmd := exec.Command(binary, append([]string{"analyze", "-rules", "rules.yaml"}, args...)...)
+		cmd := exec.Command(binary, append([]string{"analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml"}, args...)...)
 		cmd.Dir = filepath.Join(testutil.Testdata(), "cases", "dupmain")
 		cmd.Stdin = noInput()
 		var out bytes.Buffer
@@ -150,7 +150,7 @@ func TestUnreadPackageMakesTheRunIncomplete(t *testing.T) {
 // run is incomplete all the same, with a reason for each package (testdata/go/cases/allunread).
 func TestAllPackagesUnreadMakesTheRunIncomplete(t *testing.T) {
 	t.Parallel()
-	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")
 	cmd.Dir = filepath.Join(testutil.Testdata(), "cases", "allunread")
 	cmd.Stdin = noInput()
 	var out bytes.Buffer

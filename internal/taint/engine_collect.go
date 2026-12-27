@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"cmp"
+	"slices"
 	"sort"
 
 	"github.com/yagihash/rivus/internal/sg"
@@ -60,7 +62,7 @@ func (e *Engine) collect(st Stats) *Result {
 		for _, sp := range s.suppressions {
 			sp.Position = position(sp.pos)
 			sp.Snippet = e.texts.Snippet(sp.pos)
-			if sp.listed {
+			if sp.listed() {
 				res.Suppressions = append(res.Suppressions, sp)
 			}
 			stops.add(sp)
@@ -158,6 +160,7 @@ func (e *Engine) collect(st Stats) *Result {
 		res.Uncertainties = append(res.Uncertainties, u)
 	}
 	res.Uncertainties = append(res.Uncertainties, e.pathLimitRecords()...)
+	res.Uncertainties = append(res.Uncertainties, e.capCutRecords()...)
 	for fn, st := range e.states {
 		if st.numericCount > 0 || st.charCount > 0 {
 			res.NumericStops = append(res.NumericStops, NumericStopCount{Func: e.funcID(fn), Dependency: fn.Dep, Other: st.numericCount, Char: st.charCount})
@@ -173,6 +176,7 @@ func (e *Engine) collect(st Stats) *Result {
 	if u := e.outTrimmedRecord(); u != nil {
 		res.Uncertainties = append(res.Uncertainties, u)
 	}
+	res.Uncertainties = append(res.Uncertainties, e.cutRecords()...)
 	// the large components whose dependency functions are solved at depth 0: one record each
 	res.Uncertainties = append(res.Uncertainties, e.coarseRecords()...)
 	// where the data of a source became a number or a bool: one record for each source site
@@ -221,16 +225,22 @@ func (e *Engine) collect(st Stats) *Result {
 	case !st.Converged:
 		res.Uncertainties = append(res.Uncertainties, newUncertainty(KindRecursionApproximation, "the summaries did not stabilise within the pass limit", ""))
 	}
-	sort.SliceStable(res.Suppressions, func(i, j int) bool {
-		a, b := res.Suppressions[i], res.Suppressions[j]
-		if a.Position.File != b.Position.File {
-			return a.Position.File < b.Position.File
-		}
-		return a.Position.Offset < b.Position.Offset
+	// the records of one function come from a map: the order is total, so that the output does not depend on it
+	slices.SortFunc(res.Suppressions, func(a, b *Suppression) int {
+		return cmp.Or(
+			cmp.Compare(a.Position.File, b.Position.File),
+			cmp.Compare(a.Position.Offset, b.Position.Offset),
+			cmp.Compare(a.Model.Symbol, b.Model.Symbol),
+			cmp.Compare(a.Model.Role, b.Model.Role),
+			cmp.Compare(a.Model.Origin, b.Model.Origin),
+			cmp.Compare(a.Func, b.Func),
+		)
 	})
 
-	e.suppressions = res.Suppressions
 	res.ModelStops = stops.list()
+	if e.opts.BeforeFindings != nil {
+		e.opts.BeforeFindings()
+	}
 	built := e.buildFindings(merged)
 	res.Findings = built.findings
 	res.noteNotBuilt(built)
@@ -267,6 +277,9 @@ func (e *Engine) collect(st Stats) *Result {
 	})
 	if nr := e.prog.IR.Narrowing; nr != nil && (nr.OpenCallers+nr.UnknownOrigin+nr.Limit > 0) {
 		res.Stats.DispatchNotNarrowed = &NotNarrowed{OpenCallers: nr.OpenCallers, UnknownOrigin: nr.UnknownOrigin, Limit: nr.Limit}
+	}
+	if e.opts.FuncCosts {
+		res.FuncCosts, res.Cycles = e.funcCosts(), e.cycles
 	}
 	if e.opts.PassStats {
 		res.Stats.UnmodeledTop = e.unmodeledTop(res.Findings)

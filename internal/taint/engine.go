@@ -48,6 +48,10 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		guardLimit:      map[*sg.Func]bool{},
 		coarsened:       map[*sg.Func]string{},
 		capMerged:       map[*sg.Func]bool{},
+		aliasCut:        map[*sg.Func]bool{},
+		aliasDeep:       map[*sg.Func]bool{},
+		mirrorCut:       map[*sg.Func]bool{},
+		ptrCut:          map[*sg.Func]bool{},
 		coarse:          map[*sg.Func]*coarseSCC{},
 		globals:         newGlobalStore(),
 		aliasArgs:       aliasArgs,
@@ -59,6 +63,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 	}
 	if st != nil {
 		e.root = st.ProjectRoot
+		e.namedFields = model.FieldsNamed(st.Fields)
 	}
 	return e
 }
@@ -121,6 +126,10 @@ func (e *Engine) Run() *Result {
 		return out
 	}
 	sccs, callers := order(fns, callees)
+	e.called = calledByOthers(fns)
+	if e.opts.FuncCosts {
+		e.cycles = largeCycles(sccs)
+	}
 	e.recursive = recursiveFuncs(sccs, callees)
 	e.usingResults = usingResults(e.recursive, callees)
 	levels := levelsOf(sccs, callees)
@@ -431,6 +440,12 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	sum.clip()
 	e.ropes.share(sum)
 	e.columns.share(sum)
+	if sum.AliasesCut {
+		e.noteAliasCut(fn)
+	}
+	if sum.AliasesDeep {
+		e.noteAliasDeep(fn)
+	}
 	if c := e.coarse[fn]; c != nil {
 		sum.Coarse = c
 	}

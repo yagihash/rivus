@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"math"
 	"sort"
 
 	"github.com/yagihash/rivus/internal/sg"
@@ -10,9 +11,13 @@ import (
 // function. The analysis is monotone in the summaries of the callees, so the
 // join normally changes nothing; its job is to make termination certain when
 // widening or mutual recursion would otherwise make a summary flip back and
-// forth: the result can only grow, and the set of possible elements is finite.
-// (A widened output joined with one that is not has the whole (or the step of a captured value) and the parts: the parts are
-// dropped before widen (absorbWhole, dropRepeatedParts), or the elements would go up and down for ever.)
+// forth: what a caller reads with the result only grows (but for what
+// dropRepeats leaves out: out_trimmed), and the set of possible elements is
+// finite. The number of elements can go down: of the union of old and cur,
+// those that one that stays stands for are dropped (dropRepeats, absorbWhole),
+// and an output of more than maxOutElems has parts merged (widen). Without the
+// drop, a widened output joined with one that is not has the merged elements
+// and their parts, is widened again, and the elements go up and down for ever.
 func joinSummaries(old, cur *Summary) *Summary {
 	if old == nil {
 		return cur
@@ -165,6 +170,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 		}
 	}
 	sort.Ints(out.UnresolvedParams)
+	out.Unsure = unionSorted(old.Unsure, cur.Unsure)
 	funcCalls := map[int]bool{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, i := range sum.FuncCallParams {
@@ -194,7 +200,11 @@ func joinSummaries(old, cur *Summary) *Summary {
 			}
 		}
 	}
-	out.Aliases = boundAliases(out.Aliases)
+	// (both lists are within aliasDepth already: only the count is left to bound)
+	var many bool
+	out.Aliases, _, many = boundAliases(out.Aliases, math.MaxInt)
+	out.AliasesCut = many || old.AliasesCut || cur.AliasesCut
+	out.AliasesDeep = old.AliasesDeep || cur.AliasesDeep
 	stopped := map[int]string{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, c := range sum.CharStopped {

@@ -525,6 +525,10 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 	}
 	if lang == langDart {
 		args = append(args, o.bodyReplacedArgs(langDart)...)
+		for _, d := range o.extractorBodyRowed {
+			args = append(args, "--body-rowed", d)
+		}
+		args = append(args, o.rowSignatureArgs()...)
 	}
 	if lang == langRust {
 		args = append(args, o.bodyReplacedArgs(langRust)...)
@@ -552,6 +556,11 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 		return nil, fmt.Errorf("the %s extractor failed: %v\n%s", lang, err, sanitizeForTerminal([]byte(strings.TrimSpace(string(extractstats.Without(stderr.Bytes())))))) // SBX-4
 	}
 	o.extractMetrics.addStderr(lang, stderr.Bytes())
+	if lang == langDart {
+		if err := o.noteRowMismatches(stderr.Bytes()); err != nil {
+			return nil, o.withExtractorPath(lang, err)
+		}
+	}
 	return out, nil
 }
 
@@ -651,10 +660,14 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 			}
 		}
 	}
+	o.extractorBodyRowed = rules.UnrowedDartPackages()
+	if err := o.listRowSignatures(rules, langs); err != nil {
+		return nil, err
+	}
 	if !o.dropAfterRead {
 		for _, d := range rules.Declared {
-			// a package that has a function with a reads_body row is read, and filtered after
-			if rules.SkipsDeclared(d.BodyReplaced) {
+			// a package that has a function with a ReadsBody row, or that the rows are to decide, is read, and filtered after
+			if !rules.ReadsUnrowed(d) && rules.SkipsDeclared(d.BodyReplaced) {
 				o.extractorBodyReplaced = append(o.extractorBodyReplaced, d.Package)
 			}
 		}
@@ -729,7 +742,7 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 		}
 		merged.Impls = append(merged.Impls, p.Impls...)
 		merged.Types = append(merged.Types, p.Types...)
-		// the other names an extractor gives an item besides where it is defined: the rules are read through them (canonicalizeRules)
+		// the other names an extractor gives an item besides where it is defined: the rules are read through them (model.Rules.Fit)
 		merged.TypeAliases = append(merged.TypeAliases, p.TypeAliases...)
 		merged.Instances = append(merged.Instances, p.Instances...)
 		merged.Globals = append(merged.Globals, p.Globals...)

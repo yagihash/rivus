@@ -18,7 +18,7 @@ func charReadsOf(t *testing.T, dir string, stream []byte) (int, []report.Numeric
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(binary, "analyze", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
+	cmd := exec.Command(binary, "analyze", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"))
 	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	out, err := cmd.Output()

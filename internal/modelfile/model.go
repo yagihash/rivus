@@ -1,10 +1,8 @@
 package modelfile
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"regexp"
+	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -12,18 +10,24 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sigcheck"
 )
 
 // Model is one model file.
 type Model struct {
 	File     string
+	Bundled  bool
 	Name     string
-	Language string // go, dart or rust
-	Module   string // library.module
+	Language string   // go, dart or rust
+	Modules  []string // library.module, or library.modules: using any one of them loads a bundled file
 	Checked  []Checked
 	Labels   map[Role][]Label // the user's own
 	Bodies   Bodies
-	Entries  []Entry
+	// ReadImpls says that a check on a function of the file does not drop what the project's own implementation of it
+	// returns: they are methods of traits (model.RuleSet.ReadImplsOf). Only bundled files of Rust say it.
+	ReadImpls bool
+	Entries   []Entry
+	Facts     []Fact // bundled files only
 }
 
 // Checked is what a model file was compared with.
@@ -40,6 +44,7 @@ type Bodies struct {
 	Line           int
 	Default        string // read, replaced_by_rows, or "" (not said)
 	Reason         string
+	Packages       []string // what Default replaces of the library, as bodies.packages names it; none: all of it
 	ReadAnyway     []Target
 	ReplacedByRows []Target
 }
@@ -51,7 +56,7 @@ type Target struct {
 	Type     string
 }
 
-// Entry is one item of `entries`: *FunctionRow, *TypeRow, *ExtendRow or *CancelRow.
+// Entry is one item of `entries`: *FunctionRow, *TypeRow, *FieldRow, *MarkerRow, *ExtendRow or *CancelRow.
 type Entry interface{ line() int }
 
 // FunctionRow says what a function does with values.
@@ -59,6 +64,10 @@ type FunctionRow struct {
 	Line      int
 	Function  string
 	Signature string
+	// Implementations is `match: implementations`: Function is the method of an interface, and what the row says is
+	// also said of every method that implements it in the modules of the project (those that a replace points to a
+	// directory included; not the other dependencies).
+	Implementations bool
 	Effects
 	Provenance
 }
@@ -71,7 +80,26 @@ type TypeRow struct {
 	Provenance
 }
 
-// ExtendRow adds to the rows of a function or a type that another file has.
+// FieldRow says that reading a field gives values from outside.
+type FieldRow struct {
+	Line      int
+	Field     string
+	ValueFrom []SourceUse
+	// ValueFromNone is the line of `value_from: none`, as in Effects.
+	ValueFromNone int
+	Provenance
+}
+
+// MarkerRow says that the parameters of the implementations of an interface give values from outside: the interfaces
+// that have a method matching Marker (a glob of method names), and of each, its other methods.
+type MarkerRow struct {
+	Line      int
+	Marker    string
+	ValueFrom []SourceUse
+	Provenance
+}
+
+// ExtendRow adds to the rows of a function, a type, a field or a marker that another file has.
 type ExtendRow struct {
 	Line   int
 	Target string
@@ -79,7 +107,7 @@ type ExtendRow struct {
 	Provenance
 }
 
-// CancelRow takes the rows of a function or a type out.
+// CancelRow takes the rows of a function, a type, a field or a marker out.
 type CancelRow struct {
 	Line   int
 	Target string
@@ -88,17 +116,26 @@ type CancelRow struct {
 
 func (e *FunctionRow) line() int { return e.Line }
 func (e *TypeRow) line() int     { return e.Line }
+func (e *FieldRow) line() int    { return e.Line }
+func (e *MarkerRow) line() int   { return e.Line }
 func (e *ExtendRow) line() int   { return e.Line }
 func (e *CancelRow) line() int   { return e.Line }
 
 // Effects is what a row says about its function.
 type Effects struct {
-	ValueFrom    []SourceUse
-	AddsCheck    []CheckUse
-	RemovesCheck []CheckUse
-	UsedAs       []Use
-	Moves        Moves
-	Callbacks    []Callback
+	ValueFrom []SourceUse
+	// ValueFromNone is the line of `value_from: none`, which says that the place is not a source; 0 where it is not
+	// said. It cannot come with ValueFrom.
+	ValueFromNone int
+	AddsCheck     []CheckUse
+	RemovesCheck  []CheckUse
+	UsedAs        []Use
+	Moves         Moves
+	NumericMoves  []NumericFlow
+	Reorders      bool  // the function moves the elements of the collections it is given (model.Propagator.Reorders)
+	SharedFields  []int // results that are the same memory, by position (model.Propagator.SharedFields)
+	Callbacks     []Callback
+	Calls         []Call
 }
 
 // Moves are the flows of a function. None says that there are none (the function is pure): it cannot come with flows.
@@ -108,15 +145,23 @@ type Moves struct {
 	Flows []Flow
 }
 
-// Flow is one `{from, to}`.
-type Flow struct{ From, To Position }
-
 // SourceUse is one item of `value_from`.
 type SourceUse struct {
 	Label string
-	At    *Position // nil for a type row
-	As    string    // of a type row: parameter
+	At    *Position // nil for a type row and a field row
+	As    string    // of a type row: parameter or subtype_parameter; of a marker row and, where given, of a function row: parameter
 	Store *Store
+	// Of parameter only: the other string parameters of a function that takes the row's type give values too;
+	// SiblingsFunc is a pattern for the functions where they do ("" is every function).
+	Siblings     bool
+	SiblingsFunc string
+	// Of subtype_parameter only: the row's type is the base type, and the values are the other parameters of
+	// the methods of its subtypes that take a WithParamType.
+	WithParamType  string
+	ExcludeMethods []string // globs of method names that are left out
+	MarkerCall     string   // of subtype_parameter and a marker row: a function whose call says that there should be such methods
+	line           int      // where the item is written
+	atRecv         bool     // of a function row and an extend: `at` is written as the receiver
 }
 
 // CheckUse is one item of `adds_check` or `removes_check`.
@@ -127,7 +172,7 @@ type CheckUse struct {
 	OnlyOnValuesFrom []string
 }
 
-// Caveat is where a check is not enough.
+// Caveat is where a check is not enough. Confirm, what to look at to know that it is enough, may be left out.
 type Caveat struct {
 	WhenUsedAs    []string
 	Says, Confirm string
@@ -172,22 +217,20 @@ type Condition struct {
 
 // Provenance is where a row or a rule comes from.
 type Provenance struct {
-	Origin       string // human, llm, or "" (not said)
-	DecidedAt    string
-	Rationale    string
-	ModelVersion string
-	Decision     string
+	Rationale string
+	Decision  string
 }
 
 var languages = []string{"go", "dart", "rust"}
 
 func (r *reader) model(o *object) *Model {
-	m := &Model{File: r.file, Labels: map[Role][]Label{}}
+	m := &Model{File: r.file, Bundled: r.bundled, Labels: map[Role][]Label{}}
 	m.Name, _ = o.needText("model")
 	m.Language = r.oneOf(o.need("language"), "language", languages...)
+	r.language = m.Language
 	if v := o.get("library"); v != nil {
 		if lib, ok := r.object(v, "library"); ok {
-			m.Module, _ = lib.needText("module")
+			m.Modules = r.modules(lib)
 			lib.done()
 		}
 	}
@@ -199,11 +242,17 @@ func (r *reader) model(o *object) *Model {
 	if v := r.sideKey(o, "record_only", true); v != nil {
 		r.object(v, "record_only") // kept for people; the analysis does not read what is in it
 	}
+	if v := r.sideKey(o, "read_impls", true); v != nil {
+		m.ReadImpls = r.readImpls(v, m.Language)
+	}
 	if v := r.sideKey(o, "labels", false); v != nil {
 		r.labels(v, m)
 	}
 	if v := o.get("bodies"); v != nil {
-		m.Bodies = r.bodies(v)
+		m.Bodies = r.bodies(v, m)
+	}
+	if v := r.sideKey(o, "facts", true); v != nil {
+		m.Facts = r.facts(v)
 	}
 	if v := o.need("entries"); v != nil {
 		for _, n := range r.list(v, "entries", false) {
@@ -213,8 +262,61 @@ func (r *reader) model(o *object) *Model {
 		}
 	}
 	o.done()
+	r.checkDefaultHasLibrary(o, m)
 	r.checkBundledBodies(m)
 	return m
+}
+
+// readImpls is the value of `read_impls`, which only says something when it is true and the file is of Rust.
+func (r *reader) readImpls(n *yaml.Node, language string) bool {
+	switch {
+	case !isTrue(n):
+		r.errorf(CodeValue, n, "write `read_impls: true`, or take the key out", "`read_impls` only takes true")
+	case language != "" && language != "rust": // "" has its own error
+		r.errorf(CodeValue, n, "take it out", "`read_impls` is only for Rust")
+	default:
+		return true
+	}
+	return false
+}
+
+// modules reads the names of `library`: `module` is the short form of `modules` with one item. The standard library is
+// only written the short way: it is always loaded, so it does not go with others.
+func (r *reader) modules(lib *object) []string {
+	one, many := lib.get("module"), lib.get("modules")
+	// a Dart library is written by its name alone: WholeModule makes the package of it
+	prefixed := func(n *yaml.Node, s string) bool {
+		name, ok := strings.CutPrefix(s, "package:")
+		if ok = ok && r.language == "dart"; ok {
+			r.errorf(CodeValue, n, fmt.Sprintf("write %q", name), "%q is not the name of a library", s)
+		}
+		return ok
+	}
+	switch {
+	case one != nil && many != nil:
+		r.errorf(CodeKeyConflict, many, "keep `modules` and put the name of `module` in it", "library has both `module` and `modules`")
+	case one != nil:
+		if s, ok := r.str(one, "module"); ok && !prefixed(one, s) {
+			return []string{s}
+		}
+	case many != nil:
+		var out []string
+		for _, n := range r.list(many, "modules", true) {
+			switch s, ok := r.str(n, "modules"); {
+			case !ok, prefixed(n, s):
+			case s == "std":
+				r.errorf(CodeValue, n, "write `module: std` alone", "`std` cannot be an item of `modules`")
+			case slices.Contains(out, s):
+				r.errorf(CodeValue, n, "write each name once", "%q is in `modules` twice", s)
+			default:
+				out = append(out, s)
+			}
+		}
+		return out
+	default:
+		r.errorf(CodeMissingField, lib.node, "add `module:` or `modules:`", "library has no \"module\"")
+	}
+	return nil
 }
 
 func (r *reader) checked(n *yaml.Node) Checked {
@@ -231,12 +333,14 @@ func (r *reader) checked(n *yaml.Node) Checked {
 	o.done()
 	c.Versions, c.CheckedWith, c.On = versions, with, on
 	if on2 != nil {
-		if _, err := time.Parse(time.DateOnly, on); err != nil {
-			r.errorf(CodeValue, on2, "write YYYY-MM-DD", "on: %q is not a day", on)
+		// the day is judged as the one of a model.VerifiedVersion is, in a record that is right but for it
+		day := model.VerifiedVersion{Package: "p", Versions: "1.0.0", Checked: on}
+		if err := day.Validate(time.Now()); err != nil {
+			r.errorf(CodeValue, on2, "write the day of the comparison as YYYY-MM-DD", "on: %s", strings.TrimPrefix(err.Error(), "checked: "))
 		}
 	}
 	if vn != nil {
-		// the range and the version are read as the ones of verified_versions are
+		// the range and the version are read as the ones of a model.VerifiedVersion are
 		probe := model.VerifiedVersion{Package: "p", Versions: versions, Checked: "2000-01-01"}
 		if err := probe.Validate(time.Now()); err != nil {
 			r.errorf(CodeVersionRange, vn, "write a range such as `>=1.2.0 <2.0.0`, `^1.2` or `1.2.3`", "%s", err)
@@ -277,7 +381,7 @@ func (r *reader) labels(n *yaml.Node, m *Model) {
 	o.done()
 }
 
-func (r *reader) bodies(n *yaml.Node) Bodies {
+func (r *reader) bodies(n *yaml.Node, m *Model) Bodies {
 	o, ok := r.object(n, "bodies")
 	if !ok {
 		return Bodies{}
@@ -285,6 +389,7 @@ func (r *reader) bodies(n *yaml.Node) Bodies {
 	b := Bodies{Line: n.Line}
 	b.Default = r.oneOf(o.get("default"), "default", "read", "replaced_by_rows")
 	b.Reason = o.text("reason")
+	b.Packages = r.bodiesPackages(o.get("packages"), b.Default, m)
 	targets := func(key string) []Target {
 		var out []Target
 		for _, item := range r.list(o.get(key), key, false) {
@@ -308,6 +413,17 @@ func (r *reader) bodies(n *yaml.Node) Bodies {
 	return b
 }
 
+// checkDefaultHasLibrary: `bodies.default` is said of the modules of `library`, so without that key it would say
+// nothing. A `library` that is there and wrong has its own error.
+func (r *reader) checkDefaultHasLibrary(o *object, m *Model) {
+	if m.Bodies.Default == "" || o.vals["library"] != nil {
+		return
+	}
+	r.errs = append(r.errs, &Error{Code: CodeMissingField, File: r.file, Line: m.Bodies.Line,
+		What: "`bodies.default` is about the modules of `library`, and the file has no \"library\"",
+		Fix:  "add `library: {module: ...}`, or take `default` out"})
+}
+
 // checkBundledBodies: a bundled file that keeps a body from being read has to have compared its rows with the bodies.
 func (r *reader) checkBundledBodies(m *Model) {
 	if !r.bundled || (m.Bodies.Default != "replaced_by_rows" && len(m.Bodies.ReplacedByRows) == 0) {
@@ -326,7 +442,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		return nil
 	}
 	var kinds []string
-	for _, k := range []string{"function", "type", "extend", "cancel"} {
+	for _, k := range []string{"function", "type", "field", "marker", "extend", "cancel"} {
 		if _, ok := o.vals[k]; ok {
 			kinds = append(kinds, k)
 		}
@@ -336,7 +452,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		return nil
 	}
 	if len(kinds) != 1 {
-		r.errorf(CodeMissingField, n, "give each entry one of function, type, extend or cancel", "an entry has %d of function, type, extend and cancel", len(kinds))
+		r.errorf(CodeMissingField, n, "give each entry one of function, type, field, marker, extend or cancel", "an entry has %d of function, type, field, marker, extend and cancel", len(kinds))
 		return nil
 	}
 	if r.userOnly(o, kinds[0]) {
@@ -357,22 +473,46 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 				r.signature(v, s, language)
 			}
 		}
-		row.Effects = r.effects(o)
+		if v := o.get("match"); v != nil {
+			row.Implementations = r.match(v, name, nn, language)
+		}
+		row.Effects = r.effects(o, sourceOfFunction)
 		if !saysSomething(o) {
-			r.errorf(CodeMissingField, n, "add value_from, adds_check, removes_check, used_as, moves or callbacks (`moves: none` for a function that moves nothing)", "the row of %q says nothing about it", name)
+			r.errorf(CodeMissingField, n, "add value_from, adds_check, removes_check, used_as, moves, numeric_moves, reorders, shared_fields, callbacks or calls (`moves: none` for a function that moves nothing)", "the row of %q says nothing about it", name)
 		}
 		out = row
 	case "type":
 		row := &TypeRow{Line: n.Line, Type: name, Provenance: prov}
 		if v := o.need("value_from"); v != nil {
-			row.ValueFrom = r.sourceUses(v, true)
+			row.ValueFrom = r.sourcesOnly(v, sourceOfType, "write `cancel: "+name+"` to take the row out")
+		}
+		out = row
+	case "field":
+		row := &FieldRow{Line: n.Line, Field: name, Provenance: prov}
+		if v := o.need("value_from"); v != nil {
+			row.ValueFrom, row.ValueFromNone = r.valueFrom(v, sourceOfField)
+		}
+		out = row
+	case "marker":
+		if !HasMarkers(language) {
+			// The expansion finds nothing by a marker in the other languages, and says nothing of it.
+			r.errorf(CodeValue, nn, "write `type:` with `as: subtype_parameter`", "`marker` is only for Go")
+		}
+		r.glob(nn, "marker", name)
+		// A method name is one identifier, so a glob with one of these matches none.
+		if strings.ContainsAny(name, "./ \t") {
+			r.errorf(CodeValue, nn, "write a glob of method names, such as `mustEmbedUnimplemented*`", "marker %q is not a method name", name)
+		}
+		row := &MarkerRow{Line: n.Line, Marker: name, Provenance: prov}
+		if v := o.need("value_from"); v != nil {
+			row.ValueFrom = r.sourcesOnly(v, sourceOfMarker, "write `cancel: "+name+"` to take the row out")
 		}
 		out = row
 	case "extend":
 		row := &ExtendRow{Line: n.Line, Target: name, Provenance: prov}
 		if v := o.need("add"); v != nil {
 			if a, ok := r.object(v, "add"); ok {
-				row.Add = r.effects(a)
+				row.Add = r.effects(a, sourceOfExtend)
 				a.done()
 				if !saysSomething(a) {
 					r.errorf(CodeEmptyList, v, "write what to add", "`add` adds nothing")
@@ -387,40 +527,61 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	return out
 }
 
-func saysSomething(o *object) bool {
-	for _, k := range []string{"value_from", "adds_check", "removes_check", "used_as", "moves", "callbacks"} {
-		if _, ok := o.vals[k]; ok {
-			return true
-		}
+// match reads the `match` of a function row. It is for user's files: the layering does not carry it from one bundled
+// file to the others that have the row, nor say that a user's row has taken it away. The analysis looks for implementations only in Go, by the method of an
+// interface as written, and elsewhere the key would do nothing without a word.
+func (r *reader) match(v *yaml.Node, name string, nn *yaml.Node, language string) bool {
+	s, ok := r.str(v, "match")
+	if !ok {
+		return false
+	}
+	_, _, method := model.SplitInterfaceMethod(name)
+	switch {
+	case r.bundled:
+		r.errorf(CodeValue, v, "take `match` out", "a bundled file has no `match`")
+	case s != model.MatchImplementations:
+		r.errorf(CodeValue, v, "write `match: "+model.MatchImplementations+"`, or take `match` out", "match %q is not known", s)
+	case language != "go":
+		r.errorf(CodeValue, v, "name each implementation in a row of its own", "`match` is only for Go")
+	case !method:
+		r.errorf(CodeValue, nn, "write the method of an interface, such as `(pkg.Interface).Method`, or take `match` out", "%q is not the method of an interface", name)
+	case model.HasMajorWildcard(name):
+		r.errorf(CodeValue, nn, "write the symbol with the major of the module", "`match: %s` does not take /v* in %q", s, name)
+	default:
+		return true
 	}
 	return false
 }
 
-func (r *reader) provenance(o *object) Provenance {
-	var p Provenance
-	if v := o.get("origin"); v != nil {
-		if r.bundled {
-			p.Origin = r.oneOf(v, "origin", "human", "llm", "builtin")
-		} else if v.Value == "builtin" {
-			r.errorf(CodeBundledOnly, v, "write human or llm, or leave it out", "`origin: builtin` is only for bundled files")
-		} else {
-			p.Origin = r.oneOf(v, "origin", "human", "llm")
+func saysSomething(o *object) bool {
+	for _, k := range []string{"value_from", "adds_check", "removes_check", "used_as", "moves", "numeric_moves", "callbacks", "calls"} {
+		if _, ok := o.vals[k]; ok {
+			return true
 		}
 	}
-	p.DecidedAt = o.text("decided_at")
-	p.Rationale = o.text("rationale")
-	p.ModelVersion = o.text("model_version")
-	p.Decision = o.text("decision")
-	if p.Origin == "llm" && (p.DecidedAt == "" || p.Rationale == "" || p.ModelVersion == "") {
-		r.errorf(CodeMissingField, o.node, "add decided_at, rationale and model_version", "%s with `origin: llm` does not say all of when, why and by which model", o.what)
+	if _, ok := o.vals["shared_fields"]; ok {
+		return true
 	}
-	return p
+	v, ok := o.vals["reorders"]
+	return ok && !strings.EqualFold(v.Value, "false") // false is what a row without the key says
 }
 
-func (r *reader) effects(o *object) Effects {
+func (r *reader) provenance(o *object) Provenance {
+	// Who wrote a row or a rule cannot be checked, so no key says it: the file that holds it does (lowering.origin).
+	for _, k := range []string{"origin", "decided_at", "model_version"} {
+		fix := "take it out"
+		if r.bundled && r.language != "" { // only a bundled model file has `checked`
+			fix += "; if you checked it, say how in `checked`"
+		}
+		o.refuse(k, fix, "`%s` is not a key of this format", k)
+	}
+	return Provenance{Rationale: o.text("rationale"), Decision: o.text("decision")}
+}
+
+func (r *reader) effects(o *object, form sourceForm) Effects {
 	var e Effects
 	if v := o.get("value_from"); v != nil {
-		e.ValueFrom = r.sourceUses(v, false)
+		e.ValueFrom, e.ValueFromNone = r.valueFrom(v, form)
 	}
 	e.AddsCheck = r.checkUses(o.get("adds_check"), "adds_check")
 	e.RemovesCheck = r.checkUses(o.get("removes_check"), "removes_check")
@@ -433,6 +594,13 @@ func (r *reader) effects(o *object) Effects {
 	}
 	if v := o.get("moves"); v != nil {
 		e.Moves = r.moves(v)
+	}
+	if v := o.get("numeric_moves"); v != nil {
+		e.NumericMoves = r.numericMoves(v)
+	}
+	e.Reorders = o.flag("reorders")
+	if v := o.get("shared_fields"); v != nil {
+		e.SharedFields = r.sharedFields(v)
 	}
 	if v := o.get("callbacks"); v != nil {
 		for _, n := range r.list(v, "callbacks", true) {
@@ -451,6 +619,9 @@ func (r *reader) effects(o *object) Effects {
 			e.Callbacks = append(e.Callbacks, cb)
 		}
 	}
+	if v := o.get("calls"); v != nil {
+		e.Calls = r.calls(v, e.Moves.Flows)
+	}
 	return e
 }
 
@@ -463,7 +634,12 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 	if !ok {
 		return nil
 	}
-	p, code, why := parsePosition(s, at)
+	written := s
+	// a value that a callback receives is at a position of the callback, which has no self
+	if r.language == "rust" && at != slotCallbackArg {
+		written = ReceiverAsArg0(s)
+	}
+	p, code, why := parsePosition(written, at)
 	if code != "" {
 		fix := "see the positions that this key takes"
 		if code == CodePositionUnimplemented {
@@ -475,36 +651,201 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 	return &p
 }
 
-func (r *reader) sourceUses(v *yaml.Node, ofType bool) []SourceUse {
-	var out []SourceUse
+// sourceForm is what an item of value_from says of where the value is.
+type sourceForm int
+
+const (
+	sourceOfFunction sourceForm = iota // `at`, and `as` for a parameter
+	sourceOfType                       // `as`
+	sourceOfField                      // nothing: the value is what is read
+	sourceOfMarker                     // `as: parameter`, and `marker_call`
+	// `add` of `extend`: `at` where the target is a function or a type, none where it is a field and `as` where it is a
+	// marker, which only the files together say (checker.extendsSources).
+	sourceOfExtend
+)
+
+// valueFrom reads `value_from` where `none` can be written instead of the list: the items, or the line of `none`.
+func (r *reader) valueFrom(v *yaml.Node, form sourceForm) ([]SourceUse, int) {
+	if isNone(v) {
+		return nil, v.Line
+	}
+	if v.ShortTag() == "!!null" || v.Kind == yaml.SequenceNode && len(v.Content) == 0 {
+		code := CodeValue
+		if v.Kind == yaml.SequenceNode {
+			code = CodeEmptyList
+		}
+		r.errorf(code, v, "write `value_from: none` for a place that is not a source, or a list of sources", "%q is empty", "value_from")
+		return nil, 0
+	}
+	return r.sourceUses(v, form), 0
+}
+
+// parameterKeys is what is wrong with `at` against `as` in an item of a function's value_from, code "" where nothing is:
+// `as: parameter` is about an argument or the receiver that the function receives, and only such an item names the
+// receiver.
+func parameterKeys(u SourceUse) (code Code, fix, what string) {
+	switch {
+	case u.At == nil:
+	case u.As == "parameter" && (u.At.Base == BaseResult || u.At.Base == BaseResults):
+		return CodeKeyConflict, "take `as` out, or write `at: argN` or `at: recv`", "`as: parameter` is not about a result"
+	case u.As == "" && u.atRecv:
+		return CodeMissingField, "add `as: parameter`", "an item of value_from at `recv` has no `as`"
+	}
+	return "", "", ""
+}
+
+// HasMarkers reports whether a model file of the language can have a `marker` row.
+func HasMarkers(language string) bool { return language == "go" }
+
+// writtenAtRecv reports whether `at` is written as the receiver: in a model file of Rust it is read as arg0.
+func writtenAtRecv(at *yaml.Node) bool { return at != nil && ReceiverAsArg0(at.Value) != at.Value }
+
+// sourcesOnly reads `value_from` of a row that cannot say `none`; fix is what to write instead.
+func (r *reader) sourcesOnly(v *yaml.Node, form sourceForm, fix string) []SourceUse {
+	if isNone(v) {
+		r.errorf(CodeValue, v, fix, "`value_from: none` cannot be written here")
+		return nil
+	}
+	return r.sourceUses(v, form)
+}
+
+func isNone(n *yaml.Node) bool { return n.Kind == yaml.ScalarNode && n.Value == "none" }
+
+// sourceItems is the items of a list of `value_from`, without a `none` among them, which is an error.
+func (r *reader) sourceItems(v *yaml.Node) []*yaml.Node {
+	var out []*yaml.Node
 	for _, n := range r.list(v, "value_from", true) {
+		if isNone(n) {
+			r.errorf(CodeValueFromConflict, n, "take `none` out of the list", "`none` is in a list of sources")
+			continue
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
+	var out []SourceUse
+	for _, n := range r.sourceItems(v) {
 		o, ok := r.object(n, "an item of value_from")
 		if !ok {
 			continue
 		}
-		var u SourceUse
+		u := SourceUse{line: n.Line}
 		u.Label = r.labelAt(o, RoleSource, false)
-		if ofType {
+		switch form {
+		case sourceOfFunction:
+			at := o.need("at")
+			u.At = r.position(at, "at", slotSourceAt)
+			if v := o.get("as"); v != nil {
+				u.As = r.oneOf(v, "as", "parameter")
+			}
+			u.atRecv = writtenAtRecv(at)
+			if code, fix, what := parameterKeys(u); code != "" {
+				r.errorf(code, n, fix, "%s", what)
+			}
+		case sourceOfType:
+			u.As = r.oneOf(o.need("as"), "as", "parameter", "subtype_parameter")
+			r.subtypeKeys(o, &u)
+			r.siblingKeys(o, &u)
+		case sourceOfMarker:
 			u.As = r.oneOf(o.need("as"), "as", "parameter")
-		} else if p := r.position(o.need("at"), "at", slotSourceAt); p != nil {
-			u.At = p
+			u.MarkerCall = r.markerCall(o)
+		case sourceOfExtend:
+			u.As = o.text("as")
+			u.MarkerCall = r.markerCall(o)
+			if v := o.get("at"); v != nil {
+				// a wrong `at` has its error and counts as written
+				if u.At = r.position(v, "at", slotSourceAt); u.At == nil {
+					u.At = &Position{}
+				}
+				u.atRecv = writtenAtRecv(v)
+			}
 		}
-		u.Store = r.store(o, u.Label, "store.read")
+		u.Store = r.store(o, u.Label, storedRead)
+		r.alreadyChecked(o)
 		o.done()
 		out = append(out, u)
 	}
 	return out
 }
 
+// siblingKeys reads `siblings`, which goes with `as: parameter`, and `siblings_func`, which goes with `siblings: true`.
+func (r *reader) siblingKeys(o *object, u *SourceUse) {
+	u.Siblings = o.flag("siblings")
+	u.SiblingsFunc = o.text("siblings_func")
+	if v := o.get("siblings"); v != nil && u.As == "subtype_parameter" {
+		r.errorf(CodeKeyConflict, v, "take it out, or write `as: parameter`", "%q goes only with `as: parameter`", "siblings")
+	}
+	if v := o.get("siblings_func"); v != nil && !u.Siblings {
+		r.errorf(CodeKeyConflict, v, "take it out, or write `siblings: true` beside `as: parameter`", "%q goes only with `siblings: true`", "siblings_func")
+	}
+}
+
+// subtypeKeys reads the keys that go with `as: subtype_parameter` and no other.
+func (r *reader) subtypeKeys(o *object, u *SourceUse) {
+	if u.As == "parameter" {
+		for _, key := range []string{"with_param_type", "exclude_methods", "marker_call"} {
+			if v := o.get(key); v != nil {
+				r.errorf(CodeKeyConflict, v, "take it out, or write `as: subtype_parameter`", "%q goes only with `as: subtype_parameter`", key)
+			}
+		}
+		return
+	}
+	// With no readable `as`, the keys are still read, so that they are not reported as unknown.
+	if u.As == "subtype_parameter" {
+		u.WithParamType, _ = o.needText("with_param_type")
+	} else {
+		u.WithParamType = o.text("with_param_type")
+	}
+	for _, n := range r.list(o.get("exclude_methods"), "exclude_methods", true) {
+		if s, ok := r.str(n, "exclude_methods"); ok {
+			if r.glob(n, "exclude_methods", s) {
+				u.ExcludeMethods = append(u.ExcludeMethods, s)
+			}
+		}
+	}
+	u.MarkerCall = r.markerCall(o)
+}
+
+// glob checks a glob of method names: the expansion takes one that does not parse as one that matches nothing.
+func (r *reader) glob(n *yaml.Node, what, s string) bool {
+	if _, err := path.Match(s, ""); err != nil {
+		r.errorf(CodeValue, n, "write a glob of method names, such as `*_Pre`", "%s %q is not a glob: %s", what, s, err)
+		return false
+	}
+	return true
+}
+
+// markerCall reads `marker_call`, the symbol that a call in the code is compared with as it is written: one with
+// `/v*` would be equal to none, and so would one of Go with a space outside the type parameters (`(*a.T[K, V]).M`).
+// A symbol of Rust has spaces (`<a::T as b::Tr>::f`).
+func (r *reader) markerCall(o *object) string {
+	v := o.get("marker_call")
+	if v == nil {
+		return ""
+	}
+	s, ok := r.str(v, "marker_call")
+	if ok && (r.language == "go" && strings.ContainsAny(model.StripTypeArgs(s), " \t") || model.HasMajorWildcard(s)) {
+		r.errorf(CodeValue, v, "write the symbol of one function, with its major", "marker_call %q is not the symbol of a function", s)
+	}
+	return s
+}
+
 func (r *reader) callbackSources(v *yaml.Node) []SourceUse {
+	if isNone(v) {
+		r.errorf(CodeValue, v, "take the item of `callbacks` out", "`value_from: none` cannot be written in `callbacks`")
+		return nil
+	}
 	var out []SourceUse
-	for _, n := range r.list(v, "value_from", true) {
+	for _, n := range r.sourceItems(v) {
 		o, ok := r.object(n, "an item of value_from")
 		if !ok {
 			continue
 		}
 		u := SourceUse{Label: r.labelAt(o, RoleSource, false), At: r.position(o.need("at"), "at", slotCallbackArg)}
-		u.Store = r.store(o, u.Label, "store.read")
+		u.Store = r.store(o, u.Label, storedRead)
+		r.alreadyChecked(o)
 		o.done()
 		out = append(out, u)
 	}
@@ -543,7 +884,7 @@ func (r *reader) checkUses(v *yaml.Node, key string) []CheckUse {
 					}
 				}
 				u.Caveat.Says, _ = c.needText("says")
-				u.Caveat.Confirm, _ = c.needText("confirm")
+				u.Caveat.Confirm = c.text("confirm")
 				c.done()
 			}
 		}
@@ -579,12 +920,16 @@ func (r *reader) use(n *yaml.Node) (Use, bool) {
 	return u, true
 }
 
-// store reads the `store` that the labels of a datastore need, and only they may have.
+// store reads the `store` that only the labels of a datastore may have. store.write needs it; store.read without it is a
+// read from a store that is not said (lower_store.go).
 func (r *reader) store(o *object, label, storeLabel string) *Store {
 	if label != storeLabel {
 		return nil // a `store` here is an unknown key
 	}
-	v := o.need("store")
+	v := o.get("store")
+	if storeLabel != storedRead {
+		v = o.need("store")
+	}
 	if v == nil {
 		return nil
 	}
@@ -621,34 +966,6 @@ func (r *reader) store(o *object, label, storeLabel string) *Store {
 		r.errorf(CodeMissingField, kv, "write one of fixed, type_of_value, from_names or constant_argument", "key says %d ways to take the key", said)
 	}
 	return st
-}
-
-func (r *reader) moves(v *yaml.Node) Moves {
-	m := Moves{Line: v.Line}
-	if v.Kind == yaml.ScalarNode && v.Value == "none" {
-		m.None = true
-		return m
-	}
-	for _, n := range r.list(v, "moves", true) {
-		if n.Kind == yaml.ScalarNode && n.Value == "none" {
-			r.errorf(CodeMovesConflict, n, "write `moves: none` alone, or a list of flows", "`none` is in a list of flows")
-			continue
-		}
-		o, ok := r.object(n, "a flow")
-		if !ok {
-			continue
-		}
-		var f Flow
-		if p := r.position(o.need("from"), "from", slotFrom); p != nil {
-			f.From = *p
-		}
-		if p := r.position(o.need("to"), "to", slotTo); p != nil {
-			f.To = *p
-		}
-		o.done()
-		m.Flows = append(m.Flows, f)
-	}
-	return m
 }
 
 // conditionFields are the fields of each fact: those it needs, then those it may have.
@@ -724,33 +1041,18 @@ func (r *reader) condition(n *yaml.Node) Condition {
 	return c
 }
 
-// importPath is the import path before a type name in a Go signature, which the Go parser does not take.
-var importPath = regexp.MustCompile(`(?:[A-Za-z0-9_~-]+(?:\.[A-Za-z0-9_~-]+)*/)+(?:[A-Za-z0-9_~-]+\.)+`)
-
 // signature checks that a signature reads as a type. A Go one is parsed; the others only need their brackets to pair.
 func (r *reader) signature(n *yaml.Node, s, language string) {
 	ok := true
 	if language == "go" {
-		ok = goSignature(s)
+		_, err := sigcheck.Parse(s)
+		ok = err == nil
 	} else {
 		ok = balanced(s)
 	}
 	if !ok {
 		r.errorf(CodeSignatureSyntax, n, "write it as a function type, such as `func(string) (int, error)`", "signature %q does not read as a type", s)
 	}
-}
-
-func goSignature(s string) bool {
-	rest, ok := strings.CutPrefix(importPath.ReplaceAllString(s, "p."), "func")
-	if !ok || rest == "" || (rest[0] != '(' && rest[0] != '[') {
-		return false
-	}
-	f, err := parser.ParseFile(token.NewFileSet(), "", "package p\nfunc _"+rest, 0)
-	if err != nil || len(f.Decls) != 1 {
-		return false
-	}
-	d, ok := f.Decls[0].(*ast.FuncDecl)
-	return ok && d.Body == nil
 }
 
 func balanced(s string) bool {

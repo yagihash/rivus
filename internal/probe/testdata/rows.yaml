@@ -1,0 +1,75 @@
+model: internal/probe/rows
+language: go
+entries:
+  - function: example.com/lib.Upper
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Join
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.First
+    moves: [{from: args, to: result}]
+  - function: example.com/lib.Wrap
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Asm
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Apply
+    moves: [{from: arg1, to: result}]
+  - function: example.com/lib.Encode
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Save
+    moves: none
+  - function: example.com/lib.Remember
+    moves: none
+  - function: example.com/lib.Renumber
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.RenumberPure
+    moves: none
+  - function: (*example.com/lib.Box).RenumberKept
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Number
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Year
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Spell
+    moves: [{from: arg0, to: result}]
+  - function: (*example.com/lib/internal/base.Named).SetName
+    moves: [{from: arg0, to: recv}]
+  - function: (*example.com/lib.Box).Set
+    moves: [{from: arg0, to: recv}]
+  - function: (*example.com/lib.Queue).Len
+    moves: none
+  - function: (*example.com/lib.Queue).Count
+    moves: none
+    numeric_moves: [{from: recv, to: result}]
+  - function: example.com/lib.TypeName
+    moves: none
+  - function: example.com/lib.Refuse
+    moves: none
+    numeric_moves: [{from: arg0, to: result0}]
+  - function: example.com/lib.Version
+    moves: none
+  - function: example.com/lib.Parsed
+    moves: none
+  - function: example.com/lib.Kill
+    moves: none
+  - function: example.com/lib.Zero
+    moves: [{from: arg0, to: result}]
+    numeric_moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Spelled
+    moves: none
+  - function: example.com/lib.Same
+    moves: none
+  - function: example.com/lib.Counted
+    moves: none
+    numeric_moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Waits
+    moves: none
+  - function: example.com/lib.Letter
+    moves: none
+  - function: example.com/lib.Octet
+    moves: none
+  - function: example.com/lib.Run
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: example.com/lib.Safe
+    used_as:
+      - {at: arg0, label: process.arguments}

@@ -470,7 +470,7 @@ func goneExtraContext(base, pr ProgramsRatchetFile) []string {
 	return bad
 }
 
-// programsAgainstBaseMain is the check of -base: the baseline of this change against the one of its base. With warn, a baseline that is worse is a
+// progAgainstBaseMain is the check of -base: the baseline of this change against the one of its base. With warn, a baseline that is worse is a
 // warning (exit 0). A move of match_caveat is printed, not judged.
 func progAgainstBaseMain(set progRatchetSet, basePath, prPath string, warn bool, stdout, stderr io.Writer) int {
 	base, err := readProgramsBaselineFile(basePath)

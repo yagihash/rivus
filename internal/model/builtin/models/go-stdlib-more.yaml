@@ -1,0 +1,1215 @@
+# Standard library calls that the benchmarks (Gogs, gin-vue-admin, ZITADEL) call and that
+# nothing modelled: the most frequent first. A call without a model is a guess (everything
+# that goes in may come out), and the guess is an uncertainty on every path through it.
+
+model: rivus/go/stdlib-more
+language: go
+entries:
+    - function: os.IsNotExist
+      moves: none
+    - function: os.IsExist
+      moves: none
+    - function: os.Exit
+      moves: none
+    - function: os.Hostname
+      moves: none
+    - function: fmt.Println
+      moves: none
+    - function: fmt.Printf
+      moves: none
+    - function: fmt.Print
+      moves: none
+    - function: strconv.Itoa
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+    - function: strconv.Atoi
+      moves:
+        - from: arg0
+          to: result1
+      numeric_moves:
+        - from: arg0
+          to: result0
+          approximate: 'the number is the text read as one: it carries the text only when the text is a number (a text that is not one gives 0 and an error), which the analysis cannot tell'
+    - function: strconv.ParseUint
+      moves:
+        - from: arg0
+          to: result1
+      numeric_moves:
+        - from: arg0
+          to: result0
+          approximate: 'the number is the text read as one: it carries the text only when the text is a number (a text that is not one gives 0 and an error), which the analysis cannot tell'
+    - function: strconv.FormatUint
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+    - function: strconv.ParseBool
+      moves:
+        - from: arg0
+          to: result1
+      numeric_moves:
+        - from: arg0
+          to: result0
+          approximate: 'the bool is the text read as one: it carries the text only when the text is a bool word (a text that is not one gives false and an error), which the analysis cannot tell'
+    - function: strconv.FormatBool
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+    - function: strconv.ParseFloat
+      moves:
+        - from: arg0
+          to: result1
+      numeric_moves:
+        - from: arg0
+          to: result0
+          approximate: 'the number is the text read as one: it carries the text only when the text is a number (a text that is not one gives 0 and an error), which the analysis cannot tell'
+    - function: strconv.FormatFloat
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+    - function: log/slog.New
+      moves: none
+    - function: log/slog.Default
+      moves: none
+    - function: log/slog.NewTextHandler
+      moves: none
+    - function: log/slog.NewJSONHandler
+      moves: none
+    - function: (*log/slog.Logger).Debug
+      moves: none
+    - function: (*log/slog.Logger).Info
+      moves: none
+    - function: (*log/slog.Logger).Warn
+      moves: none
+    - function: (*log/slog.Logger).Error
+      moves: none
+    - function: (*log/slog.Logger).DebugContext
+      moves: none
+    - function: (*log/slog.Logger).InfoContext
+      moves: none
+    - function: (*log/slog.Logger).WarnContext
+      moves: none
+    - function: (*log/slog.Logger).ErrorContext
+      moves: none
+    - function: (*log/slog.Logger).Handler
+      moves: none
+    - function: log/slog.Debug
+      moves: none
+    - function: log/slog.Info
+      moves: none
+    - function: log/slog.Warn
+      moves: none
+    - function: log/slog.Error
+      moves: none
+    - function: (*database/sql.Row).Scan
+      value_from:
+        - at: args
+          label: store.read
+      moves: none
+    - function: (*database/sql.Row).Err
+      moves: none
+    - function: (*database/sql.Rows).Scan
+      value_from:
+        - at: args
+          label: store.read
+      moves: none
+    - function: (*database/sql.Tx).Commit
+      moves: none
+    - function: (*database/sql.Tx).Rollback
+      moves: none
+    - function: (*database/sql.DB).SetMaxOpenConns
+      moves: none
+    - function: (*database/sql.DB).SetMaxIdleConns
+      moves: none
+    - function: (*database/sql.DB).SetConnMaxLifetime
+      moves: none
+    - function: (*database/sql.DB).SetConnMaxIdleTime
+      moves: none
+    - function: (*database/sql.DB).BeginTx
+      moves: none
+    - function: (*database/sql.DB).Begin
+      moves: none
+    - function: (*database/sql.DB).Ping
+      moves: none
+    - function: (*database/sql.DB).PingContext
+      moves: none
+    - function: (*database/sql.DB).Stats
+      moves: none
+    - function: (*database/sql.DB).Conn
+      moves: none
+    - function: (*database/sql.Conn).Close
+      moves: none
+    - function: (*database/sql.Conn).BeginTx
+      moves: none
+    - function: database/sql.Open
+      moves: none
+    - function: database/sql/driver.IsValue
+      moves: none
+    - function: go/ast.Inspect
+      moves: none
+    - function: go/ast.Print
+      moves: none
+    - function: go/token.NewFileSet
+      moves: none
+    # model-diff: extra go/parser.ParseFile #153 `src` is an `any` read through a type switch, which the reading of the body loses; the syntax tree is made of it
+    - function: go/parser.ParseFile
+      moves:
+        - from: args
+          to: results
+    # model-diff: miss-reviewed go/printer.Fprint@arg2 type-only the error of an unsupported node names only its type (`%T`, go/printer/printer.go:printNode)
+    - function: go/printer.Fprint
+      moves: none
+    - function: (*go/ast.CommentGroup).Pos
+      moves: none
+    - function: net.Listen
+      moves:
+        - from: arg0
+          to: results
+        - from: arg1
+          to: result1
+    - function: net/smtp.PlainAuth
+      moves:
+        - from: args
+          to: result0
+    - function: net/smtp.Dial
+      moves:
+        - from: arg0
+          to: results
+    - function: net/smtp.NewClient
+      moves:
+        - from: arg1
+          to: result0
+    # model-diff: miss-reviewed (*net/smtp.Client).Auth@recv body-default #150 the error is a fixed text or the server's reply read through the connection (an unresolved call that the reading takes as "arguments to results"); the receiver is not in it
+    - function: (*net/smtp.Client).Auth
+      moves: none
+    - function: (*net/smtp.Client).Close
+      moves: none
+    # model-diff: miss-reviewed (*net/smtp.Client).Mail@arg0 body-default #150 the address goes to the connection (`c.cmd`, an unresolved call that the reading takes as "arguments to results"); the error is a fixed text or the server's reply, the address is not in it
+    - function: (*net/smtp.Client).Mail
+      moves: none
+    # model-diff: miss-reviewed (*net/smtp.Client).Rcpt@arg0 body-default #150 the address goes to the connection (`c.cmd`, an unresolved call that the reading takes as "arguments to results"); the error is a fixed text or the server's reply, the address is not in it
+    - function: (*net/smtp.Client).Rcpt
+      moves: none
+    - function: (*net/smtp.Client).Data
+      moves:
+        - from: recv
+          to: result0
+    - function: (*net/smtp.Client).Quit
+      moves: none
+    - function: (*net/smtp.Client).StartTLS
+      moves: none
+    # model-diff: miss-reviewed (*net/smtp.Client).Hello@arg0 body-default #150 the name reaches the client (`c.localName`, the row); the error is a fixed text (`validateLine`) or the server's reply read through the connection (an unresolved call that the reading takes as "arguments to results")
+    - function: (*net/smtp.Client).Hello
+      moves:
+        - from: arg0
+          to: recv
+    - function: crypto/aes.NewCipher
+      moves: none
+    - function: crypto/hmac.New
+      moves:
+        - from: arg1
+          to: result0
+    - function: crypto/hmac.Equal
+      moves: none
+    - function: crypto/rand.Read
+      moves: none
+    # model-diff: miss-reviewed crypto/rand.Int@arg0 body-default #150 the error is the reader's (`io.ReadFull` on an `io.Reader`, an unresolved call that the reading takes as "arguments to results"); the reader's bytes are numbers in the result
+    - function: crypto/rand.Int
+      moves: none
+    # model-diff: miss-reviewed crypto/rsa.GenerateKey@arg0 body-default #150 the error is the reader's (`io.ReadFull` on an `io.Reader` inside the key generation, an unresolved call that the reading takes as "arguments to results")
+    - function: crypto/rsa.GenerateKey
+      moves: none
+    - function: crypto/md5.New
+      moves: none
+    - function: crypto/sha1.New
+      moves: none
+    - function: crypto/sha256.New
+      moves: none
+    - function: crypto/sha512.New
+      moves: none
+    # model-diff: miss-reviewed crypto/x509.CreateCertificate@arg3 type-only the error names the type of the public key (%T)
+    # model-diff: miss-reviewed crypto/x509.CreateCertificate@arg4 body-default #150 the error is the signer's (`crypto.Signer.Sign`, an unresolved call that the reading takes as "arguments to results")
+    - function: crypto/x509.CreateCertificate
+      moves:
+        - from: args
+          to: result0
+        - from: arg0
+          to: result1
+    # model-diff: extra crypto/x509.ParsePKIXPublicKey #151 the key is read from the DER bytes one by one (numbers), which the analysis stops; the result is made of the input
+    - function: crypto/x509.ParsePKIXPublicKey
+      moves:
+        - from: arg0
+          to: results
+    - function: (*sync/atomic.Bool).Load
+      moves: none
+    - function: (*sync/atomic.Bool).Store
+      moves: none
+    - function: (*sync/atomic.Int64).Load
+      moves: none
+    - function: (*sync/atomic.Int64).Store
+      moves: none
+    - function: (*sync/atomic.Int64).Add
+      moves: none
+    # A box of the standard library holds what was put into it: the content of the receiver, which the load reads back.
+    # atomic.Value has no row: a library that keeps a cache in one (validator) made the read of its body run out of the budget with it.
+    # The symbol of a method of a generic type keeps the type parameter (`Pointer[T]`).
+    - function: (*sync/atomic.Pointer[T]).Store
+      moves:
+        - from: arg0
+          to: recv.content
+    - function: (*sync/atomic.Pointer[T]).Load
+      moves:
+        - from: recv
+          to: result
+          keep_shape: true
+    - function: (*sync/atomic.Pointer[T]).Swap
+      moves:
+        - from: arg0
+          to: recv.content
+        - from: recv
+          to: result
+          keep_shape: true
+    - function: (*sync/atomic.Pointer[T]).CompareAndSwap
+      moves:
+        - from: arg1
+          to: recv.content
+    - function: (*sync.Pool).Put
+      moves:
+        - from: arg0
+          to: recv.content
+    - function: (*sync.Pool).Get
+      moves:
+        - from: recv
+          to: result
+    - function: time.NewTimer
+      moves: none
+    # The input goes to the error (ParseError has the value and the layout), not to the Time.
+    # model-diff: miss-reviewed time.Parse@arg1 non-payload the zone name that the Time keeps: 3 to 5 capital letters or GMT+n; src=time/format.go:parseTimeZone
+    - function: time.Parse
+      moves:
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+    - function: time.ParseDuration
+      moves:
+        - from: arg0
+          to: result1
+    - function: time.Date
+      moves: none
+    - function: (time.Duration).String
+      moves: none
+    - function: regexp.MustCompile
+      moves:
+        - from: arg0
+          to: result
+    - function: regexp.Compile
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+    - function: (*regexp.Regexp).Match
+      moves: none
+    - function: strings.LastIndex
+      moves: none
+    - function: strings.Compare
+      moves: none
+    - function: unicode/utf8.Valid
+      moves: none
+    - function: sort.Sort
+      moves: none
+    - function: sort.SearchStrings
+      moves: none
+    - function: math.Log
+      moves: none
+    - function: math.Floor
+      moves: none
+    - function: math.Ceil
+      moves: none
+    - function: math.Max
+      moves: none
+    - function: math.Min
+      moves: none
+    - function: math/rand.Int63n
+      moves: none
+    - function: math/rand.Intn
+      moves: none
+    - function: math/rand.Int
+      moves: none
+    - function: math/big.NewInt
+      moves: none
+    - function: (*math/big.Int).Int64
+      moves: none
+    - function: (*math/big.Int).BitLen
+      moves: none
+    - function: runtime.FuncForPC
+      moves: none
+    - function: runtime.NumGoroutine
+      moves: none
+    - function: runtime.Version
+      moves: none
+    - function: runtime/debug.Stack
+      moves: none
+    - function: hash/fnv.New32
+      moves: none
+    - function: hash/fnv.New32a
+      moves: none
+    - function: hash/fnv.New64a
+      moves: none
+    - function: encoding/hex.EncodedLen
+      moves: none
+    - function: encoding/hex.DecodedLen
+      moves: none
+    - function: path/filepath.IsAbs
+      moves: none
+    - function: (io/fs.FileMode).Perm
+      moves: none
+    - function: (*archive/zip.Writer).Close
+      moves: none
+    - function: archive/zip.FileInfoHeader
+      moves:
+        - from: arg0
+          to: result0
+    - function: (*os/exec.Cmd).Output
+      moves:
+        - from: recv
+          to: results
+          approximate: 'the output of an external program: whether it carries the arguments depends on the program'
+    - function: (*os/exec.Cmd).CombinedOutput
+      moves:
+        - from: recv
+          to: result
+          approximate: 'the output of an external program: whether it carries the arguments depends on the program'
+    - function: (*os/exec.Cmd).StdoutPipe
+      moves:
+        - from: recv
+          to: result
+          approximate: 'the output of an external program: whether it carries the arguments depends on the program'
+    - function: (*os/exec.Cmd).StderrPipe
+      moves:
+        - from: recv
+          to: result
+          approximate: 'the output of an external program: whether it carries the arguments depends on the program'
+    - function: (net/http.File).Readdir
+      moves: none
+    - function: (log/slog.Record).NumAttrs
+      moves: none
+    - function: (net/url.Values).Del
+      moves: none
+    # model-diff: miss-reviewed (*net/url.URL).Port@recv non-payload the port is digits only (the result is the part of Host after the last colon, checked to be a number by validOptionalPort); src=net/url/url.go:Port
+    - function: (*net/url.URL).Port
+      moves: none
+    - function: flag.Parse
+      moves: none
+    - function: context.WithValue
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+        - from: arg2
+          to: result
+    - function: context.WithCancel
+      moves:
+        - from: arg0
+          to: result0
+    - function: context.WithTimeout
+      moves:
+        - from: arg0
+          to: result0
+    - function: context.WithDeadline
+      moves:
+        - from: arg0
+          to: result0
+    - function: (context.Context).Value
+      moves:
+        - from: recv
+          to: result
+    - function: errors.As
+      moves:
+        - from: arg0
+          to: arg1
+          same_shape_if_target: true
+        - from: arg0.wrapped
+          to: arg1
+    - function: errors.AsType
+      moves:
+        - from: arg0
+          to: result0
+          keep_shape: true
+          through_pointer: true
+        - from: arg0.wrapped
+          to: result0
+    - function: errors.Join
+      moves:
+        - from: arg0
+          to: result
+    - function: log/slog.String
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    - function: log/slog.Any
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    - function: log/slog.Int
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    - function: log/slog.Uint64
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    - function: log/slog.Time
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    - function: log/slog.Duration
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    - function: log/slog.StringValue
+      moves:
+        - from: arg0
+          to: result
+    - function: log/slog.GroupValue
+      moves:
+        - from: arg0
+          to: result
+    - function: (*log/slog.Logger).With
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+    # model-diff: extra (*text/template.Template).Execute #152 the data is read through reflect, which the reading of the body does not follow into the writer; the output is made of it
+    - function: (*text/template.Template).Execute
+      moves:
+        - from: arg1
+          to: arg0.content
+    # the error names the template
+    - function: (*html/template.Template).Execute
+      moves:
+        - from: arg1
+          to: arg0.content
+        - from: recv
+          to: result0
+    - function: text/template.New
+      moves:
+        - from: arg0
+          to: result
+    - function: html/template.New
+      moves:
+        - from: arg0
+          to: result
+    - function: (*text/template.Template).Parse
+      moves:
+        - from: arg0
+          to: recv
+        - from: recv
+          to: results
+        - from: arg0
+          to: result1
+    - function: (*html/template.Template).Parse
+      moves:
+        - from: arg0
+          to: recv
+        - from: recv
+          to: results
+        - from: arg0
+          to: result1
+    - function: text/template.Must
+      moves:
+        - from: arg0
+          to: result
+    - function: (*html/template.Template).Funcs
+      moves:
+        - from: recv
+          to: result
+    - function: text/template.ParseFiles
+      moves:
+        - from: arg0
+          to: results
+    - function: (*mime/multipart.FileHeader).Open
+      moves:
+        - from: recv
+          to: result0
+    # model-diff: extra (*net/http.Request).FormFile the model takes the request as one value (what is in it reaches what it returns); the probe puts the source in the argument of NewRequest that makes one field (the method or the URL), which this one does not read
+    - function: (*net/http.Request).FormFile
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+    # model-diff: extra (*net/http.Request).UserAgent the model takes the request as one value (what is in it reaches what it returns); the probe puts the source in the argument of NewRequest that makes one field (the method or the URL), which this one does not read
+    - function: (*net/http.Request).UserAgent
+      moves:
+        - from: recv
+          to: result
+    - function: (*net/http.Request).WithContext
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+    - function: net.ParseIP
+      moves:
+        - from: arg0
+          to: result
+    - function: net.SplitHostPort
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg0
+          to: result2
+    - function: net.JoinHostPort
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    # model-diff: extra net.ParseCIDR #151 the network (result1) is made from the address bytes one by one (numbers), which the analysis stops; it carries the input
+    - function: net.ParseCIDR
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg0
+          to: result2
+    - function: encoding/pem.Decode
+      moves:
+        - from: arg0
+          to: results
+    - function: encoding/pem.Encode
+      moves:
+        - from: arg1
+          to: arg0.content
+    - function: crypto/x509.ParseCertificate
+      moves:
+        - from: arg0
+          to: results
+    # model-diff: extra crypto/tls.X509KeyPair #151 the certificate and the key are read from the PEM and DER bytes one by one (numbers), which the analysis stops; the result is made of them
+    - function: crypto/tls.X509KeyPair
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+    - function: crypto/cipher.NewGCM
+      moves:
+        - from: arg0
+          to: result0
+    - function: os.ExpandEnv
+      moves:
+        - from: arg0
+          to: result
+    # (*os.Root): the same flows as the functions of the package that have the path (the name goes into the file and into the error), and what is
+    # read through a Root is made of the Root (the files under it). No sink: a name given to a Root cannot leave the root (see go-stdlib.yaml).
+    - function: (*os.Root).Open
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+    - function: (*os.Root).Create
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+    - function: (*os.Root).OpenFile
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+    - function: (*os.Root).OpenRoot
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+    - function: (*os.Root).Stat
+      moves:
+        - from: arg0
+          to: result1
+    - function: (*os.Root).Lstat
+      moves:
+        - from: arg0
+          to: result1
+    - function: (*os.Root).ReadFile
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result1
+    - function: (*os.Root).Readlink
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result1
+    # model-diff: miss-reviewed (*os.Root).WriteFile@arg1 body-default #150 the data goes to the write call (an unresolved call that the reading takes as "arguments to results"); the error is the operating system's and names the file, the data is not in it
+    - function: (*os.Root).WriteFile
+      moves:
+        - from: arg0
+          to: result
+    - function: (*os.Root).Chmod
+      moves:
+        - from: arg0
+          to: result
+    - function: (*os.Root).Chown
+      moves:
+        - from: arg0
+          to: result
+    - function: (*os.Root).Chtimes
+      moves:
+        - from: arg0
+          to: result
+    - function: (*os.Root).Lchown
+      moves:
+        - from: arg0
+          to: result
+    - function: (*os.Root).Mkdir
+      moves:
+        - from: arg0
+          to: result
+    - function: (*os.Root).MkdirAll
+      moves:
+        - from: arg0
+          to: result
+    - function: (*os.Root).Remove
+      moves:
+        - from: arg0
+          to: result
+    - function: (*os.Root).RemoveAll
+      moves:
+        - from: arg0
+          to: result
+    - function: (*os.Root).Link
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    - function: (*os.Root).Rename
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    - function: (*os.Root).Symlink
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    # the error of a read names the file (`read <name>: ...`), so the receiver reaches it
+    # model-diff: miss-reviewed (*os.File).Read@arg0 body-default #150 the buffer goes to the read call (an unresolved call that the reading takes as "arguments to results"); the error is the operating system's, the buffer is not in it
+    # model-diff: extra (*os.File).Read the content of the file is the disk, which the analysis does not follow: the file (the receiver) stands for it, and the buffer is made of it
+    - function: (*os.File).Read
+      moves:
+        - from: recv
+          to: arg0
+        - from: recv
+          to: result1
+    # model-diff: extra (*os.File).ReadAt the same as Read
+    - function: (*os.File).ReadAt
+      moves:
+        - from: recv
+          to: arg0
+        - from: recv
+          to: result1
+    # model-diff: extra (*os.File).ReadFrom what is read from the reader is written to the file; the file is the disk, which the analysis does not follow, and what the file then gives (Read, WriteTo) is made of it
+    - function: (*os.File).ReadFrom
+      moves:
+        - from: arg0
+          to: recv
+        - from: recv
+          to: result1
+    - function: (*os.File).WriteTo
+      moves:
+        - from: recv
+          to: arg0.content
+        - from: recv
+          to: result1
+    - function: os.MkdirTemp
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+    - function: (*regexp.Regexp).FindSubmatch
+      moves:
+        - from: arg0
+          to: result
+    # model-diff: extra (*regexp.Regexp).ReplaceAll #76 the result is built in a closure that is given to a helper (`allMatches` / `replaceAll`) and written to a captured variable; the reading of the body loses it
+    - function: (*regexp.Regexp).ReplaceAll
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    # model-diff: extra (*regexp.Regexp).ReplaceAllLiteral #76 the result is built in a closure that is given to a helper (`allMatches` / `replaceAll`) and written to a captured variable; the reading of the body loses it
+    - function: (*regexp.Regexp).ReplaceAllLiteral
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    # model-diff: extra (*regexp.Regexp).ReplaceAllLiteralString #76 the result is built in a closure that is given to a helper (`allMatches` / `replaceAll`) and written to a captured variable; the reading of the body loses it
+    - function: (*regexp.Regexp).ReplaceAllLiteralString
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    - function: (*regexp.Regexp).FindStringSubmatch
+      moves:
+        - from: arg0
+          to: result
+    # model-diff: extra (*regexp.Regexp).FindAllString #76 the result is built in a closure that is given to a helper (`allMatches` / `replaceAll`) and written to a captured variable; the reading of the body loses it
+    - function: (*regexp.Regexp).FindAllString
+      moves:
+        - from: arg0
+          to: result
+    # model-diff: extra (*regexp.Regexp).ReplaceAllString #76 the result is built in a closure that is given to a helper (`allMatches` / `replaceAll`) and written to a captured variable; the reading of the body loses it
+    - function: (*regexp.Regexp).ReplaceAllString
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+    - function: strings.CutSuffix
+      moves:
+        - from: arg0
+          to: result0
+    - function: strings.NewReplacer
+      moves:
+        - from: arg0
+          to: result
+    - function: (*strings.Replacer).Replace
+      moves:
+        - from: arg0
+          to: result
+    - function: bytes.Fields
+      moves:
+        - from: arg0
+          to: result
+    - function: bytes.Replace
+      moves:
+        - from: arg0
+          to: result
+        - from: arg2
+          to: result
+    - function: path.Ext
+      moves:
+        - from: arg0
+          to: result
+    - function: path/filepath.ToSlash
+      moves:
+        - from: arg0
+          to: result
+    - function: net/http.FS
+      moves:
+        - from: arg0
+          to: result
+    - function: net/http/httputil.DumpRequest
+      moves:
+        - from: arg0
+          to: result0
+    - function: image.Decode
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result2
+    - function: image/png.Encode
+      moves:
+        - from: arg1
+          to: arg0.content
+    - function: archive/zip.NewWriter
+      moves:
+        - from: arg0
+          to: result
+    - function: (*archive/zip.Writer).CreateHeader
+      moves:
+        - from: recv
+          to: result0
+    # model-diff: miss-reviewed (*encoding/xml.Decoder).Decode@arg0 type-only only the type of `v` goes into the error (as for encoding/json)
+    - function: (*encoding/xml.Decoder).Decode
+      moves:
+        - from: recv
+          to: arg0
+        - from: recv
+          to: result0
+    - function: (*go/ast.CommentGroup).Text
+      moves:
+        - from: recv
+          to: result
+    - function: log/slog.NewRecord
+      moves:
+        - from: args
+          to: result
+    - function: log/slog.Group
+      moves:
+        - from: args
+          to: result
+    - function: log/slog.SetDefault
+      moves: none
+    - function: log/slog.Int64
+      moves:
+        - from: arg0
+          to: result
+    - function: log/slog.Bool
+      moves:
+        - from: arg0
+          to: result
+    - function: (*log/slog.Record).Add
+      moves:
+        - from: args
+          to: recv
+    - function: (*log/slog.Record).AddAttrs
+      moves: none
+    - function: (log/slog.Record).Attrs
+      moves: none
+    - function: (log/slog.Value).Resolve
+      moves:
+        - from: recv
+          to: result
+    - function: (log/slog.Value).Kind
+      moves: none
+    - function: (log/slog.Value).Group
+      moves:
+        - from: recv
+          to: result
+    - function: (*log/slog.Logger).Enabled
+      moves: none
+    - function: (log/slog.Leveler).Level
+      moves: none
+    - function: (*log/slog.Level).UnmarshalText
+      moves:
+        - from: arg0
+          to: result0
+    - function: net/http.Error
+      moves: none
+    - function: net/http.NotFoundHandler
+      moves: none
+    - function: net/http.SetCookie
+      moves: none
+    - function: net/http.ListenAndServe
+      moves:
+        - from: arg0
+          to: result0
+    - function: net/http.Serve
+      moves: none
+    - function: (*net/http.Server).ListenAndServeTLS
+      moves:
+        - from: recv
+          to: result0
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: result0
+    # model-diff: miss-reviewed (*net/http.ServeMux).Handle@arg0 non-payload the pattern is routing information (a method, a host and a path that the mux matches against), not data that a later call reads back as a value; src=net/http/server.go:registerErr
+    - function: (*net/http.ServeMux).Handle
+      moves: none
+    - function: net/http/fcgi.Serve
+      moves: none
+    - function: net/http.ParseHTTPVersion
+      moves: none
+    - function: (*net/http.Transport).Clone
+      moves: none
+    - function: (net/http.Handler).ServeHTTP
+      moves: none
+    - function: net/http/cookiejar.New
+      moves: none
+    - function: (*net/http.Request).ParseMultipartForm
+      moves: none
+    - function: (*net/http.Request).SetBasicAuth
+      moves: none
+    - function: (*net/http.Cookie).String
+      moves:
+        - from: recv
+          to: result
+    - function: (*database/sql.Conn).PingContext
+      moves: none
+    - function: (*database/sql.Conn).Raw
+      moves: none
+    - function: database/sql.Named
+      moves:
+        - from: args
+          to: result
+    - function: crypto/cipher.NewCFBEncrypter
+      moves:
+        - from: arg1
+          to: result0
+    - function: crypto/cipher.NewCFBDecrypter
+      moves:
+        - from: arg1
+          to: result0
+    - function: crypto/x509.NewCertPool
+      moves: none
+    - function: crypto/x509.IsEncryptedPEMBlock
+      moves: none
+    - function: crypto/elliptic.P256
+      moves: none
+    - function: crypto/elliptic.P384
+      moves: none
+    - function: crypto/elliptic.P521
+      moves: none
+    # model-diff: miss-reviewed crypto/ecdsa.GenerateKey@arg1 body-default #150 the error is the reader's (`io.ReadFull` on an `io.Reader` inside the key generation, an unresolved call that the reading takes as "arguments to results")
+    - function: crypto/ecdsa.GenerateKey
+      moves: none
+    # model-diff: miss-reviewed crypto/ed25519.GenerateKey@arg0 body-default #150 the error is the reader's (`io.ReadFull(random, seed)`, an unresolved call that the reading takes as "arguments to results")
+    - function: crypto/ed25519.GenerateKey
+      moves: none
+    - function: crypto/tls.Dial
+      moves:
+        - from: arg0
+          to: results
+        - from: arg1
+          to: results
+        - from: arg2
+          to: result0
+    - function: crypto/tls.Client
+      moves:
+        - from: arg0
+          to: result
+    # model-diff: miss-reviewed crypto/tls.LoadX509KeyPair@arg0 body-default #150 the path reaches the error (the row), not the certificate: `os.ReadFile` has no flows row, and the reading takes the call as "arguments to results"
+    # model-diff: miss-reviewed crypto/tls.LoadX509KeyPair@arg1 body-default #150 the path reaches the error (the row), not the certificate: `os.ReadFile` has no flows row, and the reading takes the call as "arguments to results"
+    - function: crypto/tls.LoadX509KeyPair
+      moves:
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result1
+    - function: (*crypto/x509.CertPool).AppendCertsFromPEM
+      moves: none
+    - function: net/netip.ParseAddr
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+    - function: (net/netip.Addr).IsLoopback
+      moves: none
+    - function: net/smtp.CRAMMD5Auth
+      moves:
+        - from: args
+          to: result0
+    - function: net/url.UserPassword
+      moves:
+        - from: args
+          to: result
+    - function: encoding/json.Valid
+      moves: none
+    # model-diff: extra encoding/hex.Encode #151 the reading of the body works on bytes one by one (numbers), which the analysis stops; the result is the input recoded
+    - function: encoding/hex.Encode
+      moves:
+        - from: arg1
+          to: arg0
+    # model-diff: extra encoding/hex.AppendEncode #151 the reading of the body works on bytes one by one (numbers), which the analysis stops; the result is the input recoded
+    - function: encoding/hex.AppendEncode
+      moves:
+        - from: args
+          to: result
+    - function: unicode/utf8.ValidString
+      moves: none
+    - function: unicode/utf8.RuneCountInString
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+    - function: (encoding/binary.bigEndian).Uint32
+      moves: none
+    - function: math/rand.Float64
+      moves: none
+    - function: math/rand.Seed
+      moves: none
+    - function: hash/fnv.New128
+      moves: none
+    - function: (io/fs.FileMode).String
+      moves: none
+    - function: path/filepath.Walk
+      moves: none
+      calls:
+        - function_at: arg1
+          params: 3
+          with:
+            - arg0
+            - arg0
+            - arg0
+    - function: (*go/ast.CallExpr).Pos
+      moves: none
+    - function: (*go/ast.CallExpr).End
+      moves: none
+    - function: (go/ast.Node).Pos
+      moves: none
+    - function: (go/ast.Node).End
+      moves: none
+    # model-diff: extra (*encoding/json.Decoder).Token #152 the strings of the tokens are read by `Decode(&x)`, which writes through reflect; the reading of the body does not see that write, and the result does carry the input
+    - function: (*encoding/json.Decoder).Token
+      moves:
+        - from: recv
+          to: results
+    - function: (*net/url.URL).RequestURI
+      moves:
+        - from: recv
+          to: result
+    - function: mime/multipart.NewWriter
+      moves: none
+    - function: (*mime/multipart.Writer).Close
+      moves: none
+    - function: (*mime/multipart.Writer).FormDataContentType
+      moves: none
+    - function: crypto/x509.MarshalPKCS1PrivateKey
+      moves:
+        - from: arg0
+          to: result
+    # model-diff: miss-reviewed crypto/x509.MarshalPKCS8PrivateKey@arg0 type-only the error names the type of the key (%T)
+    - function: crypto/x509.MarshalPKCS8PrivateKey
+      moves:
+        - from: arg0
+          to: result0
+    # model-diff: miss-reviewed crypto/x509.MarshalPKIXPublicKey@arg0 type-only the error names the type of the key (%T)
+    - function: crypto/x509.MarshalPKIXPublicKey
+      moves:
+        - from: arg0
+          to: result0
+    # model-diff: extra crypto/x509.ParsePKCS1PrivateKey #151 the key is read from the DER bytes one by one (numbers), which the analysis stops; the result is made of the input
+    - function: crypto/x509.ParsePKCS1PrivateKey
+      moves:
+        - from: arg0
+          to: results
+    # model-diff: extra crypto/x509.ParsePKCS8PrivateKey #151 the key is read from the DER bytes one by one (numbers), which the analysis stops; the result is made of the input
+    - function: crypto/x509.ParsePKCS8PrivateKey
+      moves:
+        - from: arg0
+          to: results
+    # model-diff: miss-reviewed crypto/x509.DecryptPEMBlock@arg1 body-default #150 every error of the function is a fixed text; the reading takes a call of the cipher that it cannot resolve as "arguments to results"
+    - function: crypto/x509.DecryptPEMBlock
+      moves:
+        - from: arg0
+          to: result0
+    - function: encoding/pem.EncodeToMemory
+      moves:
+        - from: arg0
+          to: result
+    - function: net/mail.ParseAddress
+      moves:
+        - from: arg0
+          to: results
+    # model-diff: extra (*mime/multipart.Writer).CreateFormFile #153 the header line is made by `fmt.Sprintf` from the names (`any`), and written through the header map; the reading of the body loses it. What is written is made of them
+    - function: (*mime/multipart.Writer).CreateFormFile
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+    # model-diff: extra (*mime/multipart.Writer).WriteField the part is written to the `io.Writer` that NewWriter was given, which is held in a field of an interface type; the reading of the body does not carry the write to the receiver. What is written is made of the name and the value
+    - function: (*mime/multipart.Writer).WriteField
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+    # model-diff: extra (*encoding/xml.Decoder).Token #151 the names and texts of the tokens come from the input byte by byte (numbers), which the analysis stops; the result carries the input
+    - function: (*encoding/xml.Decoder).Token
+      moves:
+        - from: recv
+          to: results
+    - function: encoding/xml.NewDecoder
+      moves:
+        - from: arg0
+          to: result
+    # model-diff: extra (*text/template.Template).ExecuteTemplate #152 same as Execute
+    - function: (*text/template.Template).ExecuteTemplate
+      moves:
+        - from: arg2
+          to: arg0.content
+        - from: recv
+          to: result0
+        - from: arg1
+          to: result0
+    - function: (*html/template.Template).ExecuteTemplate
+      moves:
+        - from: arg2
+          to: arg0.content
+        - from: recv
+          to: result0
+        - from: arg1
+          to: result0
+    - function: (*html/template.Template).Lookup
+      moves:
+        - from: recv
+          to: result
+    - function: (*html/template.Template).New
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result0
+    - function: text/template.ParseFS
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg1
+          to: results
+    # reflect: a number or a boolean read from a value (the numeric_stop rule stops it, and says where)
+    - function: (reflect.Value).Len
+      moves:
+        - from: recv
+          to: result
+    - function: (reflect.Value).Kind
+      moves:
+        - from: recv
+          to: result
+    - function: (reflect.Value).IsNil
+      moves:
+        - from: recv
+          to: result
+    - function: (reflect.Value).IsValid
+      moves:
+        - from: recv
+          to: result
+    - function: (reflect.Value).NumField
+      moves:
+        - from: recv
+          to: result
+    - function: net/http.ServeFile
+      used_as:
+        - at: arg2
+          label: file.path

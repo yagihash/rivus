@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/fingerprint"
-	"github.com/yagihash/rivus/internal/model"
 )
 
 const tmpLib = `package lib
@@ -16,12 +15,20 @@ func Source() string { return "" }
 func Sink(s string)  {}
 `
 
-const tmpRules = `
-sources:
-  - symbol: example.com/tmp/lib.Source
-    labels: [user_input]
-sinks:
-  - symbol: example.com/tmp/lib.Sink
+const tmpModel = `model: t/tmp
+language: go
+labels:
+  used_as: [{name: t/check.sink, means: a sink}]
+entries:
+- function: example.com/tmp/lib.Source
+  value_from: [{label: http.request, at: result}]
+- function: example.com/tmp/lib.Sink
+  used_as: [{label: t/check.sink, at: args}]
+`
+
+const tmpRules = `rules:
+- rule: t_sink
+  pairs: [{pair: input, value_from: [{label: "*"}], used_as: [{label: t/check.sink}]}]
 `
 
 // sitesOf loads a throw-away module whose main package has the given source.
@@ -40,11 +47,7 @@ func sitesOf(t *testing.T, src string) []*Site {
 	write("go.mod", "module example.com/tmp\n\ngo 1.27\n")
 	write("lib/lib.go", tmpLib)
 	write("main/main.go", src)
-	rs, err := model.Parse(strings.NewReader(tmpRules), "tmp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return enumerateGo(t, dir, []string{"./main"}, model.Merge(rs)).Sites
+	return enumerateGo(t, dir, []string{"./main"}, callbackRules(t, tmpModel, tmpRules)).Sites
 }
 
 func sinks(ss []*Site) []*Site {

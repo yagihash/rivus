@@ -1,0 +1,14 @@
+# Rules of the aliasdepth fixture.
+model: migrated/testdata/dart/cases/aliasdepth/rules
+language: dart
+entries:
+  - function: package:aliasdepth/lib.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:aliasdepth/lib.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

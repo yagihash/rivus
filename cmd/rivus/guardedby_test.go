@@ -65,7 +65,7 @@ func checkGuardedBy(t *testing.T, rep report.Report, want map[string]bool) {
 func TestGoGuardedBy(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "./cases/guardedby")
+	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/guardedby")
 	// the functions that hold the source of a finding
 	want := guardedByWant(t, filepath.Join("..", "..", "testdata", "go", "cases", "guardedby", "app.go"),
 		`(?m)^func (helperG|inlineG|checkedName|insideLoopG|calleeSinkG|loopSink|plain|after|noReturn|otherField|otherValue|earlyInCallee|panicCallee)\(`, "G")
@@ -87,6 +87,7 @@ func TestGoGuardedBy(t *testing.T) {
 
 func TestDartGuardedBy(t *testing.T) {
 	t.Parallel()
+	// the source (the `Request` of package:shelf) and the files of dart:io are built-in rows: the fixture has no rules
 	fx := dartFixture(t, "guardedby")
 	want := guardedByWant(t, filepath.Join(fx.dir, "lib", "app.dart"), `(?m)^Object\?? (\w+)\(`, "G")
 	checkGuardedBy(t, fx.analyze(t, nil), want)
@@ -106,7 +107,7 @@ func TestRustGuardedBy(t *testing.T) {
 	irFile := filepath.Join(dir, "p.jsonl")
 	write(t, irFile, string(stream))
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
+	rivusJSON(t, &rep, "analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"))
 	want := guardedByWant(t, filepath.Join(dir, "src", "main.rs"), `(?m)^fn (\w+_g|plain|after|no_return|other_value)\(`, "_g")
 	checkGuardedBy(t, rep, want)
 }

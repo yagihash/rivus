@@ -305,6 +305,17 @@ fn cond_of(lines: &[String], line: usize) -> String {
     String::new()
 }
 
+/// Where the function that begins at `start` ends: just past the span of its body. The span of the item does not say it, as it
+/// stops at the signature. None for a function with no place, or whose body is written in another file or above its start (a
+/// macro wrote it).
+fn end_pos(start: &Pos, item: &Span, body: &Span) -> Pos {
+    let li = body.get_lines();
+    if start.is_none() || body.get_filename() != item.get_filename() || li.end_line < start.line {
+        return Pos::none();
+    }
+    Pos { file: start.file.clone(), line: li.end_line, col: li.end_col }
+}
+
 fn span_text(lines: &[String], sl: usize, sc: usize, el: usize, ec: usize) -> String {
     if sl == 0 || sl > lines.len() || el > lines.len() {
         return String::new();
@@ -708,10 +719,11 @@ pub struct Lower<'a, 'tcx> {
 impl<'a, 'tcx> Lower<'a, 'tcx> {
     pub fn lower(cx: &'a mut Ctx<'tcx>, id: String, body: &'a Body, item_span: Span) -> Func {
         let pos = if is_closure_body(body) { cx.pos(&item_span) } else { cx.fn_pos(&item_span) };
+        let end = end_pos(&pos, &item_span, &body.span);
         let mut l = Lower {
             cx,
             body,
-            f: Func { id: id.clone(), symbol: clean_symbol(&id), exported: true, entry: false, recv: false, pos, params: vec![], results: vec![], locals: vec![], blocks: vec![] },
+            f: Func { id: id.clone(), symbol: clean_symbol(&id), exported: true, entry: false, recv: false, pos, end, params: vec![], results: vec![], locals: vec![], blocks: vec![] },
             cur: 0,
             var: vec![],
             cells: HashSet::new(),

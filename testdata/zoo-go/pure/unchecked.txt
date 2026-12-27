@@ -2,7 +2,7 @@
 # The pure rows of Go: some are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the
 # receiver's type), the others are listed here.
 # Not called is not checked: a result that comes from the receiver (Err(), Name(), String()) is not covered by a call
-# with a marker in the arguments. A row is read by the criterion in docs/MODELING.md ("When a function may be pure").
+# with a marker in the arguments. A row is read by one criterion: a function may be pure when its result cannot carry an argument.
 # The list is a ratchet: a pure row of Go that is neither called nor listed fails the test, and a row listed that is
 # called, or is not pure any more, fails it.
 
@@ -81,8 +81,6 @@
 (*flag.FlagSet).Output  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*flag.FlagSet).PrintDefaults  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*github.com/getsentry/sentry-go.Client).AddEventProcessor  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Client).CaptureCheckIn  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Client).CaptureEvent  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Client).CaptureException  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Client).CaptureMessage  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Client).Close  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -91,13 +89,29 @@
 (*github.com/getsentry/sentry-go.Client).IsEnabled  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Client).Recover  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Client).RecoverWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.Client).SetExternalContextTraceResolver  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.CounterMetric).Add  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.DataCollection).CollectCookies  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.DataCollection).CollectHTTPBody  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.DistributionMetric).Add  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.Event).GetCategory  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.Event).GetLogByteSize  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.Event).GetSpanCount  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.Event).MakeSerializationSafe  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.GaugeMetric).Add  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPSyncTransport).Close  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPSyncTransport).Configure  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPSyncTransport).Flush  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPSyncTransport).FlushWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPSyncTransport).SendEvent  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPSyncTransport).SendEventWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPTransport).Close  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPTransport).Configure  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPTransport).Flush  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPTransport).FlushWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPTransport).SendEvent  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.HTTPTransport).SendEventWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).AddBreadcrumb  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Hub).CaptureCheckIn  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Hub).CaptureEvent  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Hub).CaptureEventWithHint  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).CaptureException  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).CaptureMessage  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).ConfigureScope  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -110,6 +124,19 @@
 (*github.com/getsentry/sentry-go.Hub).Recover  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).RecoverWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).WithScope  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.Log).ApproximateSize  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.Log).GetCategory  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.Log).MakeSerializationSafe  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.Mechanism).SetUnhandled  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.Metric).GetCategory  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.Metric).MakeSerializationSafe  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.MockLogEntry).Emit  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.MockLogEntry).Emitf  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.MockScope).AddBreadcrumb  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.MockTransport).Close  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.MockTransport).Configure  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.MockTransport).Flush  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go.MockTransport).FlushWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).AddAttachment  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).AddBreadcrumb  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).AddEventProcessor  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -141,6 +168,8 @@
 (*github.com/getsentry/sentry-go.Span).SetTag  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Span).ToSentryTrace  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Span).ToTraceparent  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go/attribute.Builder).Valid  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go/internal/protocol.Dsn).SetOrgID  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/logrus.Hook).AddTags  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/logrus.Hook).Fire  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/logrus.Hook).Flush  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -148,6 +177,27 @@
 (*github.com/getsentry/sentry-go/logrus.Hook).SetFallback  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/logrus.Hook).SetHubProvider  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/logrus.Hook).SetKey  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go/slog.SentryHandler).Enabled  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go/slog.SentryHandler).Handle  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go/zap.SentryCore).Enabled  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*github.com/getsentry/sentry-go/zap.SentryCore).Write  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(*go.opentelemetry.io/otel/sdk/metric.ManualReader).MarshalLog  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/metric.ManualReader).Shutdown  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).MarshalJSON  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/resource.Resource).Equal  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/resource.Resource).Len  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace.TracerProvider).UnregisterSpanProcessor  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).Reset  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.InMemoryExporter).Shutdown  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.NoopExporter).ExportSpans  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.NoopExporter).Shutdown  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).ForceFlush  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Reset  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/sdk/trace/tracetest.SpanRecorder).Shutdown  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(*go.opentelemetry.io/otel/trace.EventConfig).StackTrace  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(*go.opentelemetry.io/otel/trace.SpanConfig).NewRoot  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(*go.opentelemetry.io/otel/trace.SpanConfig).SpanKind  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(*go.opentelemetry.io/otel/trace.SpanConfig).StackTrace  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 (*go/ast.CallExpr).End  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*go/ast.CallExpr).Pos  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*go/ast.CommentGroup).Pos  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -308,6 +358,54 @@
 (github.com/getsentry/sentry-go/slog.Option).NewSentryHandler  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/labstack/echo/v4.Context).ParamNames  # echo: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_echo_test.go
 (github.com/labstack/echo/v4.Context).Path  # echo: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_echo_test.go
+(go.opentelemetry.io/otel/metric.Float64Counter).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric.Float64Gauge).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric.Float64Histogram).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric.Float64Observer).Observe  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric.Float64UpDownCounter).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric.Int64Counter).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric.Int64Gauge).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric.Int64Histogram).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric.Int64Observer).Observe  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric.Int64UpDownCounter).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Float64Counter).Add  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Float64Counter).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Float64Gauge).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Float64Gauge).Record  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Float64Histogram).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Float64Histogram).Record  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Float64Observer).Observe  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Float64UpDownCounter).Add  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Float64UpDownCounter).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Int64Counter).Add  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Int64Counter).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Int64Gauge).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/metric/noop.Int64Gauge).Record  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_metric_test.go
+(go.opentelemetry.io/otel/sdk/metric.Instrument).IsEmpty  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric.InstrumentKind).String  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Float64  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Int64  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/exemplar.Value).Type  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).MarshalText  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/metricdata.Extrema[N]).Value  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/metricdata.Temporality).MarshalText  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/sdk/metric/metricdata.Temporality).String  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+(go.opentelemetry.io/otel/trace.SpanID).MarshalJSON  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace.TraceFlags).IsRandom  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace.TraceFlags).MarshalJSON  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace.TraceFlags).WithRandom  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace.TraceID).MarshalJSON  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace.TraceState).Walk  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).AddEvent  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).AddLink  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).End  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).IsRecording  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).RecordError  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).SetAttributes  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).SetName  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).SetStatus  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.Span).TracerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+(go.opentelemetry.io/otel/trace/noop.TracerProvider).Tracer  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 (go/ast.Node).End  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (go/ast.Node).Pos  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (go/token.Pos).IsValid  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -551,6 +649,44 @@ github.com/getsentry/sentry-go/sql.WrapConnector  # Sentry: not in the zoo; the 
 github.com/getsentry/sentry-go/sql.WrapDriver  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/zap.NewSentryCore  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/go-chi/chi/v5.RouteContext  # chi: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_chi_test.go
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.SemVersion  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.All  # OpenTelemetry: not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_rows_test.go
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.Any  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.FullMethodName  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.HealthCheck  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.MethodName  # OpenTelemetry: not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_rows_test.go
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.MethodPrefix  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.None  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.Not  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.ServiceName  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.ServicePrefix  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/otel/sdk.Version  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.CumulativeTemporalitySelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.DefaultAggregationSelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.DefaultExemplarReservoirProviderSelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.DefaultTemporalitySelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.DeltaTemporalitySelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.LowMemoryTemporalitySelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithAggregationSelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithCardinalityLimit  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithCardinalityLimitSelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithExemplarFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithMaxExportBatchSize  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric.WithTemporalitySelector  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.AlwaysOffFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.AlwaysOnFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.FixedSizeReservoirProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.HistogramReservoirProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.NewFixedSizeReservoir  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.NewHistogramReservoir  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.NewValue  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/exemplar.TraceBasedFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/metricdata.NewExtrema  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.IgnoreExemplars  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest.IgnoreTimestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_sdk_test.go
+go.opentelemetry.io/otel/trace.NewNoopTracerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+go.opentelemetry.io/otel/trace.ValidateSpanKind  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
+go.opentelemetry.io/otel/trace/noop.NewTracerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_trace_test.go
 go/ast.Inspect  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/ast.Print  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/constant.BoolVal  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -737,7 +873,6 @@ unicode/utf8.RuneStart  # the result does not carry an argument (see the rationa
 (*github.com/go-playground/validator.Validate).RegisterStructValidation  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; no test calls it
-(*github.com/go-playground/validator.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 (*github.com/go-playground/validator.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).SetTagName  # validator: the zoo has no skeleton of it; no test calls it
@@ -748,18 +883,15 @@ unicode/utf8.RuneStart  # the result does not carry an argument (see the rationa
 (*github.com/go-playground/validator/v10.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator/v10.Validate).RegisterStructValidationMapRules  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator/v10.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; no test calls it
-(*github.com/go-playground/validator/v10.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator/v10.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 (*github.com/go-playground/validator/v10.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator/v10.Validate).SetTagName  # validator: the zoo has no skeleton of it; no test calls it
-(*github.com/go-playground/validator/v10.Validate).ValidateMap  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.InvalidValidationError).Error  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterAlias  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterCustomTypeFunc  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidation  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; no test calls it
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).SetTagName  # validator: the zoo has no skeleton of it; no test calls it
@@ -800,7 +932,6 @@ unicode/utf8.RuneStart  # the result does not carry an argument (see the rationa
 (github.com/go-playground/validator/v10.StructLevel).ReportError  # validator: the zoo has no skeleton of it; no test calls it
 (github.com/go-playground/validator/v10.StructLevel).ReportValidationErrors  # validator: the zoo has no skeleton of it; no test calls it
 (github.com/go-playground/validator/v10.StructLevel).Validator  # validator: the zoo has no skeleton of it; no test calls it
-(github.com/go-playground/validator/v10.Validate).ValidateMapCtx  # validator: the zoo has no skeleton of it; no test calls it
 (github.com/go-playground/validator/v10.ValidationErrors).Error  # validator: the zoo has no skeleton of it; no test calls it
 (github.com/go-playground/validator/v10.ValidationErrors).Translate  # validator: the zoo has no skeleton of it; no test calls it
 (gopkg.in/go-playground/validator.v9.FieldError).ActualTag  # validator: the zoo has no skeleton of it; no test calls it
@@ -824,7 +955,44 @@ unicode/utf8.RuneStart  # the result does not carry an argument (see the rationa
 (gopkg.in/go-playground/validator.v9.ValidationErrors).Translate  # validator: the zoo has no skeleton of it; no test calls it
 github.com/go-playground/validator.New  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 github.com/go-playground/validator/v10.New  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
+github.com/go-playground/validator/v10.WithPrivateFieldValidation  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_rows_test.go
+github.com/go-playground/validator/v10.WithRequiredStructEnabled  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_rows_test.go
+github.com/go-playground/validator/v10.WithTagNameFuncBlankOmit  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_rows_test.go
+github.com/go-playground/validator/v10/non-standard/validators.NotBlank  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_rows_test.go
+github.com/go-playground/validator/v10/translations/ar.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/de.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/en.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_rows_test.go
+github.com/go-playground/validator/v10/translations/es.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/fa.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/fr.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/hy.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/id.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/it.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/ja.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/ko.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/lv.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/nl.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/pl.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/pt.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/pt_BR.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/ru.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/th.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/tr.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/uk.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/vi.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/zh.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10/translations/zh_tw.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
 gopkg.in/go-playground/validator.v9.New  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
+gopkg.in/go-playground/validator.v9/non-standard/validators.NotBlank  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_v9_rows_test.go
+gopkg.in/go-playground/validator.v9/translations/en.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_v9_rows_test.go
+gopkg.in/go-playground/validator.v9/translations/fr.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/id.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/ja.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/nl.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/pt_BR.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/tr.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/zh.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9/translations/zh_tw.RegisterDefaultTranslations  # validator: the zoo has no skeleton of it; no test calls it
 (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.Exporter).Export  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.Exporter).ForceFlush  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc.Exporter).Shutdown  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
@@ -914,21 +1082,6 @@ gopkg.in/go-playground/validator.v9.New  # validator: the zoo has no skeleton of
 (go.opentelemetry.io/otel/metric.Int64Gauge).Record  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (go.opentelemetry.io/otel/metric.Int64Histogram).Record  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (go.opentelemetry.io/otel/metric.Int64UpDownCounter).Add  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Float64Counter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Float64Gauge  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Float64Histogram  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Float64ObservableCounter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Float64ObservableGauge  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Float64ObservableUpDownCounter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Float64UpDownCounter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Int64Counter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Int64Gauge  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Int64Histogram  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Int64ObservableCounter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Int64ObservableGauge  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Int64ObservableUpDownCounter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).Int64UpDownCounter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(go.opentelemetry.io/otel/metric.Meter).RegisterCallback  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (go.opentelemetry.io/otel/metric.MeterProvider).Meter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (go.opentelemetry.io/otel/metric.Observer).ObserveFloat64  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (go.opentelemetry.io/otel/metric.Observer).ObserveInt64  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
@@ -970,77 +1123,75 @@ gopkg.in/go-playground/validator.v9.New  # validator: the zoo has no skeleton of
 (go.opentelemetry.io/otel/trace.TraceID).String  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (go.opentelemetry.io/otel/trace.TraceState).Len  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (go.opentelemetry.io/otel/trace.TracerProvider).Tracer  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.HTML  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.Middleware  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinMetricAttributeFn  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMeterProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMetricAttributeFn  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithPropagators  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanNameFormatter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanStartOptions  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithTracerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewClientHandler  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewServerHandler  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamClientInterceptor  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamServerInterceptor  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryClientInterceptor  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryServerInterceptor  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Version  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithInterceptorFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMessageEvents  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMeterProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributes  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributesFn  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithNonErrorCodes  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPropagators  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpoint  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpointFn  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanAttributes  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanKind  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanOptions  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithTracerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.All  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Any  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.FullMethodName  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.HealthCheck  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodName  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodPrefix  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.None  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Not  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServiceName  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServicePrefix  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewMiddleware  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.StartTimeFromContext  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Version  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithClientTrace  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithFilter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMessageEvents  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMeterProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMetricAttributesFn  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPropagators  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpoint  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpointFn  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithRouteTracking  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithServerName  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanNameFormatter  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanOptions  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithTracerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.All  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Any  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Header  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.HeaderContains  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Hostname  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Method  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Methods  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.None  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Not  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Path  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.PathPrefix  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Query  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.QueryContains  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.Middleware  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithFilter  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinFilter  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithGinMetricAttributeFn  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMeterProvider  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithMetricAttributeFn  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithPropagators  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanNameFormatter  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithSpanStartOptions  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin.WithTracerProvider  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewClientHandler  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewServerHandler  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamClientInterceptor  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.StreamServerInterceptor  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryClientInterceptor  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.UnaryServerInterceptor  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.Version  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithFilter  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithInterceptorFilter  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMessageEvents  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMeterProvider  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributes  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithMetricAttributesFn  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithNonErrorCodes  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPropagators  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpoint  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithPublicEndpointFn  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanAttributes  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanKind  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithSpanOptions  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.WithTracerProvider  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.All  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Any  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.FullMethodName  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.HealthCheck  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodName  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.MethodPrefix  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.None  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.Not  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServiceName  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters.ServicePrefix  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.NewMiddleware  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.Version  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithClientTrace  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithFilter  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMessageEvents  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMeterProvider  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithMetricAttributesFn  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPropagators  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpoint  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithPublicEndpointFn  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithRouteTracking  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithServerName  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanNameFormatter  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithSpanOptions  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp.WithTracerProvider  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.All  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Any  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Header  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.HeaderContains  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Hostname  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Method  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Methods  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.None  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Not  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Path  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.PathPrefix  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.Query  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
+go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/filters.QueryContains  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
 go.opentelemetry.io/otel.GetErrorHandler  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel.GetLoggerProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel.GetMeterProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
@@ -1210,9 +1361,7 @@ go.opentelemetry.io/otel/sdk/log.WithExportTimeout  # OpenTelemetry: not in the 
 go.opentelemetry.io/otel/sdk/log.WithMaxQueueSize  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/log.WithProcessor  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/log.WithResource  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/otel/sdk/metric.NewManualReader  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/metric.NewMeterProvider  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/otel/sdk/metric.NewPeriodicReader  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/metric.NewView  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/metric.WithInterval  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/metric.WithReader  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
@@ -1255,9 +1404,42 @@ go.opentelemetry.io/otel/sdk/trace.WithSampler  # OpenTelemetry: not in the zoo;
 go.opentelemetry.io/otel/sdk/trace.WithSpanLimits  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/trace.WithSpanProcessor  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/sdk/trace.WithSyncer  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/otel/trace.SpanIDFromHex  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/otel/trace.TraceIDFromHex  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/trace.WithNewRoot  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/trace.WithSpanKind  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 go.opentelemetry.io/otel/trace.WithStackTrace  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-go.opentelemetry.io/otel/trace.WithTimestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
+go.opentelemetry.io/otel/attribute.BoolValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.BoolSliceValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.IntValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.IntSliceValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.Int64Value  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.Int64SliceValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.Float64Value  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.Float64SliceValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Value).AsBoolSlice  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Value).AsInt64Slice  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Value).AsFloat64Slice  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Type).String  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Key).Defined  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.KeyValue).Valid  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.EncoderID).Valid  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel/attribute.Distinct).Valid  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.DefaultEncoder  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.NewEncoderID  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.NewAllowKeysFilter  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.NewDenyKeysFilter  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.NewHasher  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Hasher).Reset  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Hasher).Write  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Hasher).Distinct  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Iterator).Next  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Iterator).Len  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.MergeIterator).Next  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+go.opentelemetry.io/otel/attribute.EmptySet  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Set).Len  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Set).HasValue  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Set).Equals  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Sortable).Len  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Sortable).Less  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/attribute.Sortable).Swap  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*go.opentelemetry.io/otel/codes.Code).MarshalJSON  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(go.opentelemetry.io/otel.ErrorHandlerFunc).Handle  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe

@@ -212,10 +212,19 @@ func brRules(t *testing.T, dir, name, body string) string {
 	return p
 }
 
-const brDeclare = `
-body_replaced_packages:
-  - package: example.com/third
-    reason: checked against the body with -read-declared-bodies
+// brDeclare is a model file that replaces the bodies of example.com/third; its entries follow it.
+const brDeclare = `model: test/third
+language: go
+library: {module: example.com/third}
+bodies:
+  default: replaced_by_rows
+  reason: checked against the body with -read-declared-bodies
+  packages: [example.com/third]
+`
+
+const brRun1 = `entries:
+- function: example.com/third.Run
+  moves: [{from: arg0, to: result}]
 `
 
 // The declared package is not read. A call of a function that the model has a row for is the model; a function without
@@ -230,11 +239,7 @@ func TestBodyReplacedCallsAreTheRowOrUnmodeled(t *testing.T) {
 	}
 
 	// no row for Clean (its body returns a constant): what goes in is taken to come out, and the call is said to be unmodeled
-	rules := brRules(t, app, "decl.yaml", `ruleset: t@1`+brDeclare+`
-propagators:
-  - symbol: example.com/third.Run
-    flows: [{from: arg0, to: result}]
-`)
+	rules := brRules(t, app, "decl.yaml", brDeclare+brRun1)
 	got := brAnalyze(t, app, "-rules", rules)
 	if len(got.Summary.Replaced) != 1 {
 		t.Fatalf("summary.body_replaced_packages: %+v", got.Summary.Replaced)
@@ -267,12 +272,8 @@ propagators:
 	}
 
 	// with the row that says what the body does, the findings are the ones of the run that reads the body
-	rules = brRules(t, app, "decl.yaml", `ruleset: t@1`+brDeclare+`
-propagators:
-  - symbol: example.com/third.Run
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/third.Clean
-    pure: true
+	rules = brRules(t, app, "decl.yaml", brDeclare+brRun1+`- function: example.com/third.Clean
+  moves: none
 `)
 	same := brAnalyze(t, app, "-rules", rules)
 	if !reflect.DeepEqual(same.ids(), read.ids()) {
@@ -287,7 +288,7 @@ func TestBodyReplacedCallbacksAreTakenToBeCalled(t *testing.T) {
 	t.Parallel()
 	app := bodyReplacedProject(t)
 	read := brAnalyze(t, app)
-	rules := brRules(t, app, "decl.yaml", `ruleset: t@1`+brDeclare)
+	rules := brRules(t, app, "decl.yaml", brDeclare+"entries: []\n")
 	got := brAnalyze(t, app, "-rules", rules)
 	// the sink in the closure and in H.Handle are reached through what the package is given
 	for _, id := range read.ids() {
@@ -308,14 +309,10 @@ func TestBodyReplacedCallbacksAreTakenToBeCalled(t *testing.T) {
 	}
 
 	// the model says what the package calls: nothing is assumed
-	rules = brRules(t, app, "decl.yaml", `ruleset: t@1`+brDeclare+`
-propagators:
-  - symbol: example.com/third.Each
-    flows: [{from: arg0, to: result}]
-    calls:
-      - fn: arg1
-        with: [arg0]
-        ret: result
+	rules = brRules(t, app, "decl.yaml", brDeclare+`entries:
+- function: example.com/third.Each
+  moves: [{from: arg0, to: result}]
+  calls: [{function_at: arg1, with: [arg0], return_to: result}]
 `)
 	said := brAnalyze(t, app, "-rules", rules)
 	if a := strings.Join(said.notes("assumed_call"), "\n"); strings.Contains(a, "third.Each") {
@@ -368,7 +365,7 @@ func TestReadDeclaredBodiesIsTheRunWithoutTheDeclaration(t *testing.T) {
 	t.Parallel()
 	app := bodyReplacedProject(t)
 	read := brAnalyze(t, app)
-	rules := brRules(t, app, "decl.yaml", `ruleset: t@1`+brDeclare)
+	rules := brRules(t, app, "decl.yaml", brDeclare+"entries: []\n")
 	got := brAnalyze(t, app, "-rules", rules, "-body-replaced", "example.com/third/sub", "-read-declared-bodies")
 	if !reflect.DeepEqual(got.ids(), read.ids()) || got.Stats.Functions != read.Stats.Functions {
 		t.Errorf("findings %v (%d functions), want %v (%d)", got.ids(), got.Stats.Functions, read.ids(), read.Stats.Functions)
@@ -381,12 +378,15 @@ func TestReadDeclaredBodiesIsTheRunWithoutTheDeclaration(t *testing.T) {
 	}
 }
 
-// The report does not depend on the order the declarations were given in (flags, or the entries of a file).
+// The report does not depend on the order the declarations were given in (flags, or model files).
 func TestBodyReplacedIsDeterministic(t *testing.T) {
 	t.Parallel()
 	app := bodyReplacedProject(t)
-	a := brRules(t, app, "a.yaml", "ruleset: a@1\nbody_replaced_packages:\n  - {package: example.com/third/sub, reason: r1}\n  - {package: example.com/third/other, reason: r2}\n")
-	b := brRules(t, app, "b.yaml", "ruleset: b@1\nbody_replaced_packages:\n  - {package: example.com/third/other, reason: r2}\n  - {package: example.com/third/sub, reason: r1}\n")
+	file := func(name, pkg, reason string) string {
+		return brRules(t, app, name+".yaml", "model: test/"+name+"\nlanguage: go\nlibrary: {module: example.com/third}\n"+
+			"bodies: {default: replaced_by_rows, reason: "+reason+", packages: [example.com/third/"+pkg+"]}\nentries: []\n")
+	}
+	a, b := file("a", "sub", "r1"), file("b", "other", "r2")
 	sumOf := func(args ...string) string {
 		r := brAnalyzeFresh(t, app, args...)
 		j, _ := json.Marshal(r.Summary.Replaced)
@@ -397,11 +397,9 @@ func TestBodyReplacedIsDeterministic(t *testing.T) {
 	if x != y {
 		t.Errorf("the order of the flags changes the result:\n%s\n%s", x, y)
 	}
-	// declared_in differs (the file), the rest is the same
-	ja, jb := sumOf("-rules", a), sumOf("-rules", b)
-	strip := func(s string) string { return strings.NewReplacer(a, "F", b, "F").Replace(s) }
-	if strip(ja) != strip(jb) {
-		t.Errorf("the order of the entries changes the result:\n%s\n%s", ja, jb)
+	// the order the files are given in
+	if ab, ba := sumOf("-rules", a, "-rules", b), sumOf("-rules", b, "-rules", a); ab != ba {
+		t.Errorf("the order of the files changes the result:\n%s\n%s", ab, ba)
 	}
 	// the same run twice
 	if x2 := sumOf("-body-replaced", "example.com/third/sub", "-body-replaced", "example.com/third/other"); x2 != x {
@@ -413,7 +411,7 @@ func TestBodyReplacedIsDeterministic(t *testing.T) {
 func TestBodyReplacedOfAProjectRuleFile(t *testing.T) {
 	t.Parallel()
 	app := bodyReplacedProjectCopy(t)
-	write(t, filepath.Join(app, ".rivus", "rules", "third.yaml"), "ruleset: third@1"+brDeclare)
+	write(t, filepath.Join(app, ".rivus", "rules", "third.yaml"), brDeclare+"entries: []\n")
 	got := brAnalyze(t, app)
 	if len(got.Summary.Replaced) != 1 || !strings.HasSuffix(got.Summary.Replaced[0].DeclaredIn, filepath.Join(".rivus", "rules", "third.yaml")) {
 		t.Errorf("summary: %+v", got.Summary.Replaced)
@@ -426,25 +424,6 @@ func TestBodyReplacedOfAProjectRuleFile(t *testing.T) {
 func TestBodyReplacedIsChecked(t *testing.T) {
 	t.Parallel()
 	app := bodyReplacedProject(t)
-	for name, c := range map[string]struct{ rules, want string }{
-		"no reason":   {"ruleset: t@1\nbody_replaced_packages:\n  - package: example.com/third\n", "reason is required"},
-		"no package":  {"ruleset: t@1\nbody_replaced_packages:\n  - reason: x\n", "a package is required"},
-		"twice":       {"ruleset: t@1\nbody_replaced_packages:\n  - {package: example.com/third, reason: x}\n  - {package: example.com/third, reason: y}\n", "declared twice"},
-		"a pattern":   {"ruleset: t@1\nbody_replaced_packages:\n  - {package: example.com/*/third, reason: x}\n", "not the name of a package"},
-		"dots inside": {"ruleset: t@1\nbody_replaced_packages:\n  - {package: example.com/.../third, reason: x}\n", "only at the end"},
-		"the project": {"ruleset: t@1\nbody_replaced_packages:\n  - {package: \"file:\", reason: x}\n", "code of the project itself"},
-		"unknown key": {"ruleset: t@1\nbody_replaced_packages:\n  - {package: example.com/third, reason: x, packages: y}\n", "field packages not found"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			rules := brRules(t, app, "bad.yaml", c.rules)
-			cmd := exec.Command(binary, "analyze", "-rules", rules, "./...")
-			cmd.Dir = app
-			out, err := cmd.CombinedOutput()
-			if err == nil || !strings.Contains(string(out), c.want) {
-				t.Errorf("want an error with %q: %v\n%s", c.want, err, out)
-			}
-		})
-	}
 	cmd := exec.Command(binary, "analyze", "-body-replaced", "example.com/a b", "./...")
 	cmd.Dir = app
 	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "not the name of a package") {
@@ -531,8 +510,12 @@ func TestBodyReplacedIsInTheIndexKey(t *testing.T) {
 	if !fresh() {
 		t.Error("a question that names no packages holds the file against the ones it was made with")
 	}
+	declare := func(packages string) string {
+		return "model: test/d\nlanguage: go\nlibrary: {modules: [example.com/dep, example.com/x]}\n" +
+			"bodies: {default: replaced_by_rows, reason: r, packages: [" + packages + "]}\nentries: []\n"
+	}
 	rules := filepath.Join(t.TempDir(), "d.yaml")
-	write(t, rules, "ruleset: d@1\nbody_replaced_packages:\n  - {package: example.com/dep, reason: r}\n")
+	write(t, rules, declare("example.com/dep"))
 	db2 := filepath.Join(t.TempDir(), "g2.db")
 	runIn(t, binary, app, nil, "index", "-db", db2, "-rules", rules, "./...")
 	check := func() bool {
@@ -542,7 +525,7 @@ func TestBodyReplacedIsInTheIndexKey(t *testing.T) {
 	if !check() {
 		t.Fatal("unchanged rule file: fresh")
 	}
-	write(t, rules, "ruleset: d@1\nbody_replaced_packages:\n  - {package: example.com/dep, reason: r}\n  - {package: example.com/x, reason: r}\n")
+	write(t, rules, declare("example.com/dep, example.com/x"))
 	if check() {
 		t.Error("a declaration added to the rule file: the index is stale")
 	}
@@ -555,11 +538,7 @@ func TestBodyReplacedIsInTheIndexKey(t *testing.T) {
 func TestBodyReplacedInTheExtractorIsTheSameAsTheFilter(t *testing.T) {
 	t.Parallel()
 	app := bodyReplacedProject(t)
-	rules := brRules(t, app, "decl.yaml", `ruleset: t@1`+brDeclare+`
-propagators:
-  - symbol: example.com/third.Run
-    flows: [{from: arg0, to: result}]
-`)
+	rules := brRules(t, app, "decl.yaml", brDeclare+brRun1)
 	for _, args := range [][]string{
 		{"-rules", rules},
 		{"-body-replaced", "example.com/third/...", "-body-replaced", "net/http"},
@@ -706,12 +685,10 @@ func TestBodyReplacedFunctionGivenIsASinkAtTheCall(t *testing.T) {
 	src := strings.Replace(string(b), "\t\tthird.Exec(q)\n", "\t\tthird.Exec(q)\n\t\tthird.Each(q, sinkRef)\n", 1) +
 		"\nfunc sinkRef(s string) string { return s }\n"
 	write(t, main, src)
-	declared := brRules(t, app, "decl.yaml", `ruleset: t@1`+brDeclare)
-	with := brRules(t, app, "decl-sink.yaml", `ruleset: t@1`+brDeclare+`
-sinks:
-  - symbol: example.com/app.sinkRef
-    args: [0]
-    category: command_injection
+	declared := brRules(t, app, "decl.yaml", brDeclare+"entries: []\n")
+	with := brRules(t, app, "decl-sink.yaml", brDeclare+`entries:
+- function: example.com/app.sinkRef
+  used_as: [{at: arg0, label: process.program}]
 `)
 	count := func(r *brReport) int { return strings.Count(string(r.raw), "app.sinkRef") }
 	if n := count(brAnalyzeFresh(t, app, "-rules", declared)); n != 0 {

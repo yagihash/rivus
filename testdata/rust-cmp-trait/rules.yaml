@@ -1,0 +1,15 @@
+# Rules of the comparison fixture: the source and the sink are plain functions of the crate, so that what is looked at is
+# which operands of a comparison reach its result.
+model: migrated/testdata/rust-cmp-trait/rules
+language: rust
+entries:
+  - function: rust_cmp_trait::source
+    value_from:
+      - {at: result, label: http.request}
+  - function: rust_cmp_trait::sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

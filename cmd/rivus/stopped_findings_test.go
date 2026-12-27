@@ -18,14 +18,12 @@ func TestStoppedWhileBuildingFindings(t *testing.T) {
 	t.Parallel()
 	dir := writeFiles(t, map[string]string{
 		"go.mod": "module stopped\n\ngo 1.27\n",
-		"rules.yaml": `ruleset: test/stopped@1
-sources:
-  - symbol: os.Getenv
-    labels: [user_input]
-sinks:
-  - symbol: os/exec.Command
-    category: command_injection
-    args: [0]
+		"rules.yaml": `model: test/stopped
+language: go
+entries:
+  - extend: os.Getenv
+    add:
+      value_from: [{label: http.request, at: result}]
 `,
 		"a.go": `package main
 

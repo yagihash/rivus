@@ -1,5 +1,8 @@
 # The rules of the drift fixtures: os.Getenv is a source here, so that handlerfunc has a flow that starts outside h9.
-ruleset: rivus/testdata-drift@1
-sources:
-  - symbol: os.Getenv
-    labels: [user_input]
+model: migrated/testdata/go-drift/rules
+language: go
+entries:
+  - extend: os.Getenv
+    add:
+      value_from:
+        - {at: result, label: http.request}

@@ -11,7 +11,7 @@ func TestRustStdLangNamesTheCrateOfTheKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(rules, "symbol: strings::rt::source_string") {
+	if !strings.Contains(rules, "function: strings::rt::source_string") {
 		t.Fatalf("the rules do not name the crate of the kind:\n%s", rules)
 	}
 	args := strings.Join(l.Args("/bench", "format"), " ")

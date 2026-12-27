@@ -78,12 +78,30 @@ import (
 func Do(r *http.Request) { exec.Command(r.FormValue("%s")).Run() }
 `
 
-const typeBodiesRows = `
-propagators:
-  - {symbol: "(*example.com/tb.Client).Keep", pure: true, reads_body: true}
-sinks:
-  - {symbol: "(*example.com/tb.Client).Sink", args: [1], category: command}
+const typeBodiesModel = `model: test/typebodies
+language: go
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries:
+- function: (*example.com/tb.Client).Keep
+  moves: [{from: recv, to: result}]
+- function: (*example.com/tb.Client).Sink
+  used_as: [{at: arg1, label: test/sink.command}]
 `
+
+const typeBodiesRules = `rules:
+- rule: command
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.command}]}]
+`
+
+// typeBodiesKept keeps the body of Keep, whose row has moves; what a test replaces follows it, under bodies.
+const typeBodiesKept = `bodies:
+  reason: r
+  read_anyway: [{function: (*example.com/tb.Client).Keep}]
+`
+
+// typeBodiesGenTree replaces the packages under gen, and goes before typeBodiesKept.
+const typeBodiesGenTree = "library: {module: example.com/tb}\n"
 
 func typeBodiesProject(t *testing.T) string {
 	t.Helper()
@@ -96,14 +114,12 @@ func typeBodiesProject(t *testing.T) string {
 	return dir
 }
 
-func typeBodies(t *testing.T, dir, rules string, patterns ...string) (report.Report, []string, string) {
+func typeBodies(t *testing.T, dir, model string, patterns ...string) (report.Report, []string, string) {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "r.yaml")
-	write(t, p, rules)
 	if len(patterns) == 0 {
 		patterns = []string{"./..."}
 	}
-	cmd := exec.Command(binary, append([]string{"analyze", "-rules", p}, patterns...)...)
+	cmd := exec.Command(binary, slices.Concat([]string{"analyze"}, modelAndRules(t, model, typeBodiesRules), patterns)...)
 	cmd.Dir = dir
 	var errs strings.Builder
 	cmd.Stderr = &errs
@@ -131,35 +147,20 @@ func typeBodies(t *testing.T, dir, rules string, patterns ...string) (report.Rep
 func TestBodyReplacedTypesAndPackagesOfTheProject(t *testing.T) {
 	t.Parallel()
 	dir := typeBodiesProject(t)
-	decls := func(own string) string {
-		return `ruleset: t@1
-body_replaced_types:
-  - {type: example.com/tb.Client, ` + own + `reason: r}
-  - {type: example.com/tb.Box, ` + own + `reason: r}
-  - {type: example.com/tb.Absent, ` + own + `reason: r}
-body_replaced_packages:
-  - {package: example.com/tb/gen/..., ` + own + `reason: r}
-` + typeBodiesRows
-	}
-	_, all, _ := typeBodies(t, dir, "ruleset: t@1\n"+typeBodiesRows)
+	decls := typeBodiesGenTree + typeBodiesModel + typeBodiesKept + `  default: replaced_by_rows
+  packages: [example.com/tb/gen/...]
+  replaced_by_rows:
+  - {type: example.com/tb.Client}
+  - {type: example.com/tb.Box}
+  - {type: example.com/tb.Absent}
+`
+	_, all, _ := typeBodies(t, dir, typeBodiesModel+typeBodiesKept)
 
-	// without own_code the declarations are of the dependencies: the project is read as it is, and they are unmatched
-	rep, got, stderr := typeBodies(t, dir, decls(""))
-	if !slices.Equal(got, all) {
-		t.Errorf("without own_code: %q, want %q", got, all)
-	}
-	if len(rep.Summary.BodyReplacedUnmatched) != 4 || len(rep.Summary.BodyReplacedTypes) != 0 || len(rep.Summary.BodyReplacedPackages) != 0 {
-		t.Errorf("summary without own_code: %+v", rep.Summary)
-	}
-	if !strings.Contains(stderr, "body_replaced_types example.com/tb.Client names no function") {
-		t.Errorf("stderr: %q", stderr)
-	}
-
-	rep, got, stderr = typeBodies(t, dir, decls("own_code: true, "))
-	// left: the method that has a reads_body row (and its closure), the other type, the sink row of the replaced type
+	rep, got, stderr := typeBodies(t, dir, decls)
+	// left: the method that read_anyway names (and its closure), the other type, the sink row of the replaced type
 	want := []string{"clientx", "kept", "kept_closure", "row"}
 	if !slices.Equal(got, want) {
-		t.Errorf("own_code: %q, want %q (all: %q)", got, want, all)
+		t.Errorf("with the declarations: %q, want %q (all: %q)", got, want, all)
 	}
 	sum := rep.Summary
 	if len(sum.BodyReplacedTypes) != 2 || sum.BodyReplacedTypes[0].Type != "example.com/tb.Box" || sum.BodyReplacedTypes[1].Functions < 3 || !sum.BodyReplacedTypes[1].OwnCode {
@@ -168,7 +169,7 @@ body_replaced_packages:
 	if len(sum.BodyReplacedPackages) != 1 || sum.BodyReplacedPackages[0].Functions < 2 || !sum.BodyReplacedPackages[0].OwnCode {
 		t.Errorf("packages: %+v", sum.BodyReplacedPackages)
 	}
-	if len(sum.BodyReplacedUnmatched) != 1 || sum.BodyReplacedUnmatched[0].Type != "example.com/tb.Absent" || !strings.Contains(stderr, "example.com/tb.Absent") {
+	if len(sum.BodyReplacedUnmatched) != 1 || sum.BodyReplacedUnmatched[0].Type != "example.com/tb.Absent" || !strings.Contains(stderr, "bodies.replaced_by_rows type example.com/tb.Absent names no function") {
 		t.Errorf("unmatched: %+v, stderr %q", sum.BodyReplacedUnmatched, stderr)
 	}
 	var unmodeled []string
@@ -183,9 +184,7 @@ body_replaced_packages:
 		}
 	}
 
-	rules := filepath.Join(t.TempDir(), "r.yaml")
-	write(t, rules, decls("own_code: true, "))
-	res, err := graphcheck.Run(binary, dir, []string{"-lang", "go", "-rules", rules}, nil)
+	res, err := graphcheck.Run(binary, dir, append([]string{"-lang", "go"}, modelAndRules(t, decls, typeBodiesRules)...), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,28 +193,35 @@ body_replaced_packages:
 	}
 }
 
-// A package of the project outside the patterns is left out by the loader, with own_code or without: the summary says so
+// A package of the project outside the patterns that a declaration names is left out by the loader: the summary says so
 // and the declaration is not reported as one that named nothing.
 func TestBodyReplacedPackageOutsideThePatternsIsListed(t *testing.T) {
 	t.Parallel()
 	dir := typeBodiesProject(t)
-	for _, own := range []string{"", "own_code: true, "} {
-		rep, got, stderr := typeBodies(t, dir, "ruleset: t@1\nbody_replaced_packages:\n  - {package: example.com/tb/gen, "+own+"reason: r}\n", ".")
-		if slices.Contains(got, "gen") {
-			t.Errorf("%q: the body was read: %q", own, got)
-		}
-		sum := rep.Summary
-		if len(sum.BodyReplacedPackages) != 1 || sum.BodyReplacedPackages[0].FunctionsDeclared == 0 || len(sum.BodyReplacedUnmatched) != 0 {
-			t.Errorf("%q: packages %+v, unmatched %+v", own, sum.BodyReplacedPackages, sum.BodyReplacedUnmatched)
-		}
-		if strings.Contains(stderr, "names no function") {
-			t.Errorf("%q: stderr %q", own, stderr)
-		}
+	rep, got, stderr := typeBodies(t, dir, typeBodiesGenTree+`model: test/typebodies
+language: go
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries: []
+bodies:
+  default: replaced_by_rows
+  packages: [example.com/tb/gen]
+  reason: r
+`, ".")
+	if slices.Contains(got, "gen") {
+		t.Errorf("the body was read: %q", got)
+	}
+	sum := rep.Summary
+	if len(sum.BodyReplacedPackages) != 1 || sum.BodyReplacedPackages[0].FunctionsDeclared == 0 || len(sum.BodyReplacedUnmatched) != 0 {
+		t.Errorf("packages %+v, unmatched %+v", sum.BodyReplacedPackages, sum.BodyReplacedUnmatched)
+	}
+	if strings.Contains(stderr, "names no function") {
+		t.Errorf("stderr %q", stderr)
 	}
 }
 
 // The same for Dart (testdata/dart/cases/typebodies): the methods, constructors and closures of the class are gone, the
-// one with a reads_body row and the other class are read.
+// one with a bodies.read_anyway entry and the other class are read.
 func TestBodyReplacedTypesOfADartProject(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "typebodies")
@@ -232,7 +238,7 @@ func TestBodyReplacedTypesOfADartProject(t *testing.T) {
 	if len(sum.BodyReplacedTypes) != 1 || sum.BodyReplacedTypes[0].Functions < 4 || len(sum.BodyReplacedUnmatched) != 1 {
 		t.Errorf("summary: %+v, unmatched %+v", sum.BodyReplacedTypes, sum.BodyReplacedUnmatched)
 	}
-	// the constructors, the methods and the closure of Client, but not kept, which has a reads_body row
+	// the constructors, the methods and the closure of Client, but not kept, which has a bodies.read_anyway entry
 	want := []string{"make false 1", "named false 1", "new false 1", "run$1 false 1", "run false 0"}
 	var left []string
 	if sum.ReplacedBodies != nil {
@@ -286,10 +292,20 @@ fn main() {
     ClientX.run();
 }
 `)
-	rules := filepath.Join(t.TempDir(), "r.yaml")
-	write(t, rules, "ruleset: t@1\nsources:\n  - {kind: call_result, symbol: \"tb::source\", labels: [user_input]}\nsinks:\n  - {symbol: \"tb::sink\", args: [0], category: command}\n"+
-		"body_replaced_types:\n  - {type: \"tb::Client\", own_code: true, reason: r}\n")
-	args := []string{"analyze", "-lang", "rust", "-rules", rules, "-no-project-rules", "-yes", "-rust-extractor", bin}
+	rules := modelAndRules(t, `model: test/typebodies
+language: rust
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries:
+- function: tb::source
+  value_from: [{at: result, label: http.request}]
+- function: tb::sink
+  used_as: [{at: arg0, label: test/sink.command}]
+bodies:
+  reason: r
+  replaced_by_rows: [{type: "tb::Client"}]
+`, typeBodiesRules)
+	args := append([]string{"analyze", "-lang", "rust", "-no-project-rules", "-yes", "-rust-extractor", bin}, rules...)
 	if runtime.GOOS != "darwin" {
 		args = append(args, "-unsafe-host-exec")
 	}

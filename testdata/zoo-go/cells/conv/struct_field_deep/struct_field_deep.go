@@ -1,7 +1,7 @@
 // Package struct_field_deep is a cell of the zoo.
 //
 // @cell(F/conv/struct-field-deep)
-// @shape: the request of a generated API (a pointer to a struct that holds a pointer to a struct that holds a oneof, an interface whose value is a wrapper) is given to the call, and the rule of the sink names the URL, five steps down (docs/DESIGN-field-sinks.md)
+// @shape: the request of a generated API (a pointer to a struct that holds a pointer to a struct that holds a oneof, an interface whose value is a wrapper) is given to the call, and the rule of the sink names the URL, five steps down
 package struct_field_deep
 
 import "zoo/mark"

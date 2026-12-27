@@ -63,11 +63,23 @@ class Db {
 			write(filepath.Join(dep, "pubspec.yaml"), "name: store\nversion: 1.0.0\nenvironment:\n  sdk: ^3.10.0\n")
 			write(filepath.Join(app, "lib", "main.dart"), "import 'package:app/lab.dart';\nimport 'package:store/store.dart';\nFuture<void> main() async { "+c.call+" }\n")
 			write(filepath.Join(app, "lib", "lab.dart"), "String source() => '';\nvoid sink(Object? x) {}\n")
-			write(filepath.Join(app, "lab.yaml"), "ruleset: app/lab@1\nsources:\n  - symbol: package:app/lab.dart#source\n    labels: [user_input]\nsinks:\n  - symbol: package:app/lab.dart#sink\n    args: [0]\n    category: command\n")
+			rules := modelAndRules(t, `model: test/dart_callerdepth_dep
+language: dart
+labels:
+  used_as: [{name: test/sink.command, means: a sink of command}]
+entries:
+- function: package:app/lab.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:app/lab.dart#sink
+  used_as: [{at: arg0, label: test/sink.command}]
+`, `rules:
+- rule: command
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.command}]}]
+`)
 			write(filepath.Join(app, "pubspec.yaml"), "name: app\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\ndependencies:\n  store: ^1.0.0\n")
 			write(filepath.Join(app, ".dart_tool", "package_config.json"), `{"configVersion":2,"packages":[{"name":"store","rootUri":"file://`+filepath.ToSlash(dep)+`","packageUri":"lib/","languageVersion":"3.10"},{"name":"app","rootUri":"../","packageUri":"lib/","languageVersion":"3.10"}],"generator":"pub","generatorVersion":"3.13.7"}`)
 
-			cmd := exec.Command(binary, "analyze", "-lang", "dart", "-rules", "lab.yaml", ".")
+			cmd := exec.Command(binary, append(append([]string{"analyze", "-lang", "dart"}, rules...), ".")...)
 			cmd.Dir = app
 			cmd.Env = append(os.Environ(), "PUB_CACHE="+cache, "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 			out, err := cmd.Output()

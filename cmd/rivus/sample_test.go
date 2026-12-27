@@ -29,6 +29,7 @@ func checkSampleFlows(t *testing.T, stream []byte, rules, root string, files []s
 	// own source, sink and sanitizer.
 	// The packs the sample uses are named: it has no manifest for rivus to read the libraries from.
 	args := []string{"analyze", "-ir", irFile, "-rules", rules}
+	args = append(args, pairFlags("", rules)...)
 	for _, p := range packs {
 		args = append(args, "-rules", "builtin:"+p)
 	}

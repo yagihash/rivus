@@ -10,7 +10,7 @@ import (
 // made (`go func(){...}()`, `defer`, `func(){...}()`) or that gets its values by its own arguments
 // is found. A closure given to a helper that calls it (`run(func() { ... a ... })`) is not: the
 // helper calls a function value, and the values it captured are known only where it was made
-// (C-7, docs/DESIGN-capture.md). The `@miss(silent)` lines are that case; the other lines are the
+// (C-7). The `@miss(silent)` lines are that case; the other lines are the
 // forms that are found, kept here to show the difference, and the forms a change must keep quiet.
 
 // runCb is a helper that calls what it is given (db.WithTx and every Do/Run/Each of the real projects).

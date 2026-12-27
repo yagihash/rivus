@@ -21,6 +21,7 @@ import (
 	"github.com/yagihash/rivus/internal/lastguard"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/runlimit"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/taint"
 )
@@ -103,8 +104,6 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	guardStage(stop, "analyze: prepare")
 	stop.checkpoint()
 	src := l.source()
-	// the rules are renamed to the names of the program first: a reads_body row keeps a body from a declaration
-	canonicalizeRules(rules, src)
 	expandSubtypes(rules, src)
 	left := countLeftOut(src, l.texts, rules) // before any body is dropped
 	replaced := dropReplacedBodies(src, rules, os.Stderr)
@@ -132,7 +131,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	st := enumerateAside(&o.common, src, l.texts, rules)
 	phase("sites")
 	stop.checkpoint()
-	unmatched := unmatchedRules(src, rules.Sets, o.userRuleSet, left.names)
+	unmatched := unmatchedRules(src, rules.Sets, userRuleSet, left.names)
 	noteUnmatchedRules(os.Stderr, unmatched)
 	var bodies map[string]string
 	if o.afterRead != nil {
@@ -159,6 +158,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	opts.Timeout = o.timeout
 	if stop != nil {
 		opts.MemoryStop = &stop.Flag
+		opts.MemoryStopAt = stop.reachedAt
 	}
 	opts.FuncTimeout = o.funcTimeout
 	if o.limits.budget > 0 {
@@ -167,6 +167,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	opts.DepFuncTimeout = o.limits.depFuncTimeout
 	o.limits.stopAfterFuncsOf(&opts, stop)
 	o.limits.stopAfterFindingsOf(&opts, stop)
+	guardFindings(&opts, stop)
 	opts.MaxPasses = o.passes
 	opts.NumericTaint = o.numeric
 	opts.CharTaint = o.charTaintOn(o.knownLangs())
@@ -178,6 +179,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	opts.PassStatsTop = o.passStatsTop
 	opts.PassStatsSort = o.passStatsSort
 	opts.FlowStops = o.flowStops
+	opts.FuncCosts = o.funcCosts
 	opts.TraceElement = o.traceElement
 	opts.SCCCoarsenN = o.sccCoarsen
 	if o.verbose {
@@ -322,6 +324,9 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)
 	rep = report.Build(packages, l.loadErrors(), st, res, rules)
 	rep.FlowStopsMeasured = o.flowStops
+	if o.funcCosts {
+		rep.Costed = report.CostedOf(res, rules)
+	}
 	rep.Summary.CategoriesExcluded = excluded
 	rep.Summary.UnmatchedRules = unmatched
 	noteBodiesReplaced(o.packSummary, replaced.packages, replaced.types)
@@ -477,7 +482,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 // writeFindings puts the findings of rep and the state of its run into the graph file, in place of what it has of them. A
 // limit of the run that is reached while they are written leaves the rest of them out, which rep and the file then say.
 func (o *analyzeOpts) writeFindings(rep *report.Report) error {
-	gate, done := o.writeGate(o.limits.stopAfterStored)
+	gate, done := o.writeGate(o.limits.stopAfterStored, runlimit.StoreWithin)
 	defer done()
 	g := &graphdb.Findings{Findings: rep.Findings, Flags: o.categories.recorded()}
 	record := func() {

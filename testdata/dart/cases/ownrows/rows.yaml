@@ -1,0 +1,8 @@
+# A model row for that function: it adds to what the body does.
+model: migrated/testdata/dart/cases/ownrows/rows
+language: dart
+entries:
+  - extend: package:ownrows/lib.dart#take
+    add:
+      moves:
+        - {from: args, to: result}

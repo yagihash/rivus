@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"go/types"
 	"io"
 	"io/fs"
 	"os"
@@ -23,11 +24,13 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/irspill"
 	"github.com/yagihash/rivus/internal/model"
-	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/sigcheck"
 	"github.com/yagihash/rivus/internal/taint"
 	"github.com/yagihash/rivus/internal/vcs"
+	"golang.org/x/tools/go/packages"
 )
 
 // multiFlag collects a repeatable string flag.
@@ -62,8 +65,6 @@ type common struct {
 	// ownPackagesOnly leaves the dependencies out, and readDep names the ones that are read all the same (readdep.go).
 	ownPackagesOnly bool
 	readDep         multiFlag
-	// deterministic leaves out the rules decided by an LLM.
-	deterministic bool
 	// allowDepsUnder: directories outside the project whose packages may be read (Dart: as dependencies; Go and Rust:
 	// with -own-packages-only).
 	allowDepsUnder multiFlag
@@ -83,11 +84,21 @@ type common struct {
 	dropAfterRead bool
 	// extractorBodyReplaced are the packages the extractors of Dart and Rust are told not to read (loadLangs sets it).
 	extractorBodyReplaced []string
+	// extractorBodyRowed are the Dart packages whose extractor reads the bodies for the rows to decide (readUnmodeled).
+	extractorBodyRowed []string
+	// rowSignatures are the signatures of rows that the Dart extractor holds against the program, and rowMismatches the ones
+	// it found to be for another type (rowsignatures.go).
+	rowSignatures []model.RowSignature
+	rowMismatches map[model.RowSignature]bool
 	// allPacks loads every pack, whatever the dependencies say (`models versions` lists the records of all of them).
 	allPacks bool
 	// packSummary is what loadRules decided about the packs (nil: nothing to say); summary.packs of the result.
 	packSummary *packs.Summary
-	// declIgnored is how many declarations readDeclared left out (loadRules sets it).
+	// bundles are the rule sets of the reading under way (rulebundles.go).
+	bundles *ruleBundles
+	// userFiles are the rule files of -rules and of the project, as buildRules read them.
+	userFiles []userFile
+	// declIgnored is how many declarations readDeclared left out (buildFrom sets it).
 	declIgnored int
 	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
 	extractor *accept.Extractor
@@ -98,6 +109,9 @@ type common struct {
 	memStop *memoryStop
 	// replacing decides the replacement packs of the reading under way (packsreplace.go); nil: there is nothing to decide.
 	replacing *replacing
+	// readUnmodeled reads the bodies of the Go and Dart functions that no row stands for, in the packages that a shipped
+	// declaration names (model.Rules.ReadUnmodeled). No flag sets it.
+	readUnmodeled bool
 }
 
 func (c *common) register(fs *flag.FlagSet) {
@@ -108,32 +122,31 @@ func (c *common) register(fs *flag.FlagSet) {
 		return nil
 	})
 	fs.Var(&c.rules, "rules", "additional rule file (repeatable)")
-	fs.Var(&c.rulesExclude, "rules-exclude", "builtin:NAME: do not load this pack, which rivus loads when the program that it reads uses its library, the code of the dependencies that were read included (repeatable). `-rules builtin:NAME` loads a pack even when the program does not")
-	fs.BoolVar(&c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules, nor the packs that are loaded because the program uses their library; a pack named with `-rules builtin:NAME` is still loaded")
-	fs.BoolVar(&c.noBuiltinSS, "no-builtin-sources-sinks", false, "do not load the sources and the sinks of the built-in rules, so that only the ones of your own rule files are checked; the other sections of the built-in rules (propagators, sanitizers and so on) are still read. Without the sinks, -categories knows only the categories of your sinks; the built-in sanitizers drop the labels of the built-in sources (user_input and so on), so a source of yours with another label needs a sanitizer of yours. -no-builtin-rules, if given too, wins")
+	fs.Var(&c.rulesExclude, "rules-exclude", "`builtin:NAME`: do not load this pack, which otherwise comes in when the program read uses its library (repeatable)")
+	fs.BoolVar(&c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules or the automatic packs (a pack named with -rules builtin:NAME is still loaded)")
+	fs.BoolVar(&c.noBuiltinSS, "no-builtin-sources-sinks", false, "do not load the built-in sources and sinks, only yours are checked; the rest of the built-in models is still read")
 	fs.BoolVar(&c.noProject, "no-project-rules", false, "do not load the rules found in <dir>/.rivus/rules/*.yaml")
-	fs.BoolVar(&c.tests, "tests", false, "also read what the build does not ship: tests (Go: _test.go files; Dart: test/ and the dependencies declared for development only; Rust: tests, examples, benches and [dev-dependencies])")
-	fs.BoolVar(&c.noDeps, "no-deps", false, "do not read the source of the dependencies (which is done by default, the standard library's packages excepted: of it only the generic instantiations (slices.Clone, say) and the methods that are needed (called, or of a runtime type) are analysed, see -dep-depth; so that calls into them are followed instead of guessed): lighter (about a sixth of the memory), and every call into a dependency is a guess. Dart: the packages that the code imports (package:) are not read. Rust: only the workspace members are read, and a call into a dependency is an unmodeled_library_call. Go: what is read is what the patterns name: a package that the patterns do not name is not read even when it is in the same module (only its types, from export data), and nor is a generic function of a dependency that the patterns do not name; a call into one has no body and is an unmodeled_library_call. To see the whole module, name ./... or leave -no-deps out")
-	fs.BoolVar(&c.ownPackagesOnly, "own-packages-only", false, "read the source of the project's own packages only: what is under -C and the packages under -allow-deps-under (Go: the packages that the patterns name are read too, and ./... names every package of the main module under -C; the other packages under a -dep-dir are not read, even under -C, unless -allow-deps-under or -read-dep names them; Rust: by crate). The dependencies are not read (-read-dep adds named ones): a call into one is an unmodeled_library_call when no model has a row for it, and summary.dependencies_not_read lists them. A flow that went through the body of a dependency disappears unless a model covers it (a Dart protobuf message is followed by the bundled dart/protobuf pack)")
-	fs.Var(&c.readDep, "read-dep", "PACKAGE: with -own-packages-only: read the source of this dependency too (repeatable). The import path of a Go package (PATH/... for it and what is under it), package:name of a Dart package, a Rust crate, as -body-replaced names them. What it imports is not read unless it is named too. A name that is no dependency (Go: that no package which is imported has; Dart: that the package_config.json of the project does not have; Rust: that cargo metadata does not have) is an error; -body-replaced wins over it")
-	fs.Var(&c.allowDepsUnder, "allow-deps-under", "a directory outside the project whose packages may be read (repeatable). Dart: they are read as dependencies; the package_config.json of the project says where its dependencies are, and it is not trusted: only the project, the pub cache and the SDKs are read without being asked (a monorepo's sibling packages need this). Go and Rust: with -own-packages-only, the packages under it are read too. Rust: the sandbox does not read a path dependency outside the project, and this flag does not change that (the run is refused before the build): point -C at a directory that holds both, or, for code you trust, use -unsafe-host-exec. A directory that does not exist is an error")
-	fs.Var(&c.depDirs, "dep-dir", "Go: a directory (relative to -C, or absolute) whose packages are read as dependencies (repeatable): their sources and sinks are not listed. Without it, the packages of the main module, of go.work and of a module that a replace points to by a directory are the project (a third-party copy that is put in place by a replace is the case for it). It is in summary.dep_dirs")
-	fs.BoolVar(&c.deterministic, "deterministic-only", false, "ignore the rules decided by an LLM (origin: llm)")
-	fs.Var(&c.bodyReplaced, "body-replaced", "PACKAGE: do not read the body of this package of the dependencies; the models stand for it (a call of its functions is the model's row, or unmodeled_library_call when there is none). The import path of a Go package, package:name of a Dart package, a Rust crate; the package named and no other, `PATH/...` for it and what is under it. For a try: the rule files declare it with body_replaced_packages, with the reason (repeatable)")
-	fs.IntVar(&c.depLimit, "dep-depth", 0, "Go: do not read the body of a dependency that is N imports or more away from the project (the packages of the main module are at 0, what they import at 1); the models stand for them, as with -body-replaced, and a call into them is the model's row or unmodeled_library_call. A big dependency tree is read in seconds, with less memory, and the paths that go deeper than N are not followed. 0 (the default) reads every body. The standard library is not read as packages, so it is not counted here: only the generic functions it instantiates and the methods of its types (the wrappers included), whose bodies go/ssa builds from the source, are in the analysis; every other function of it is the model's row (the built-in std rows). What was left out is in summary.body_replaced_packages")
-	fs.BoolVar(&c.dropAfterRead, "drop-after-read", false, "read the packages that are declared as the extractors do without the declaration, and leave their functions out of the program afterwards (the result is the same as when the extractor does not read them; it takes more time and memory; to compare the two) (development)")
-	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the body of the packages that the rule files and -body-replaced declare, and of the functions that rows of replaces_bodies stand for, as if there were no declaration: to compare the result with the one that leaves them out (summary.body_replaced_ignored says how many were left out)")
-	usual(fs, "C", "rules", "rules-exclude", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "own-packages-only", "read-dep", "allow-deps-under", "dep-dir", "deterministic-only", "body-replaced", "dep-depth", "read-declared-bodies")
+	fs.BoolVar(&c.tests, "tests", false, "also read what the build does not ship: tests (Go: _test.go; Dart: test/ and dev dependencies; Rust: tests, examples, benches, dev-dependencies)")
+	fs.BoolVar(&c.noDeps, "no-deps", false, "do not read the source of the dependencies (read by default): lighter, but every call into one is a guess")
+	fs.BoolVar(&c.ownPackagesOnly, "own-packages-only", false, "read the source of the project's own packages only; calls into dependencies are guesses, and flows through their bodies can disappear")
+	fs.Var(&c.readDep, "read-dep", "`PACKAGE` (with -own-packages-only): read this dependency too: a Go import path or PATH/..., package:name, or a Rust crate (repeatable)")
+	fs.Var(&c.allowDepsUnder, "allow-deps-under", "`dir`: a directory outside the project whose packages may be read; Go and Rust: only with -own-packages-only (repeatable)")
+	fs.Var(&c.depDirs, "dep-dir", "`dir` (Go; relative to -C, or absolute): its packages are dependencies, so their sources and sinks are not listed (repeatable)")
+	fs.Var(&c.bodyReplaced, "body-replaced", "`PACKAGE`: do not read this dependency's bodies, the models stand for them: a Go import path or PATH/..., package:name, a crate (repeatable)")
+	fs.IntVar(&c.depLimit, "dep-depth", 0, "Go: do not read bodies of dependencies `N` or more imports from the project; the models stand for them (0, the default: read all)")
+	fs.BoolVar(&c.dropAfterRead, "drop-after-read", false, "read the declared-away packages anyway and drop their functions afterwards, to compare the results (development)")
+	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the bodies that model files and -body-replaced declare away, to compare with the result that leaves them out")
+	usual(fs, "C", "rules", "rules-exclude", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "own-packages-only", "read-dep", "allow-deps-under", "dep-dir", "body-replaced", "dep-depth", "read-declared-bodies")
 	diagnostic(fs, "drop-after-read")
 	stop := "stops a function that is on by default"
-	for _, n := range []string{"no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "no-deps", "deterministic-only"} {
+	for _, n := range []string{"no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "no-deps"} {
 		describe(fs, n, flagInfo{Not: stop})
 	}
 	for _, n := range []string{"own-packages-only", "read-dep"} {
 		describe(fs, n, flagInfo{Not: "the range of the analysis: which dependencies are read"})
 	}
 	describe(fs, "tests", flagInfo{Not: "the range of the analysis"})
-	describe(fs, "body-replaced", flagInfo{Not: "a way to try: the declaration is decided by package in the rule files"})
+	describe(fs, "body-replaced", flagInfo{Not: "a way to try: the declaration is decided by package in the model files"})
 	describe(fs, "dep-depth", flagInfo{Not: "the range of the analysis: how deep into the dependencies the bodies are read"})
 	describe(fs, "read-declared-bodies", flagInfo{Not: "a way to try: reads what the declaration leaves out, to compare"})
 	kind(fs, "dir", "C", "allow-deps-under", "dep-dir")
@@ -181,7 +194,7 @@ func (c *common) packRequest(all []*packs.Pack) packs.Request {
 	include := c.packRefs()
 	if c.allPacks && !c.noBuiltin {
 		for _, p := range all {
-			include = append(include, packs.Prefix+p.Pack.Ref())
+			include = append(include, packs.Prefix+p.Ref())
 		}
 	}
 	return packs.Request{Auto: !c.noBuiltin, Include: include, Exclude: c.rulesExclude}
@@ -230,7 +243,12 @@ func (c *common) projectRuleFiles() ([]string, error) {
 // every pack for allPacks). A command that reads code calls loadRulesBeforeRead, and the packs come after the code is read
 // (finishRules).
 func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
-	return c.buildRules(true, extra)
+	rules, err := c.buildRules(true, extra)
+	if err == nil {
+		noteRemovals(os.Stderr, rules)
+		noteUnreceivedLabels(os.Stderr, rules)
+	}
+	return rules, err
 }
 
 // loadRulesBeforeRead loads the rules without any pack: which of them a run needs is decided by what the program uses, and the
@@ -245,26 +263,8 @@ func (c *common) loadRulesBeforeRead(extra ...*model.RuleSet) (*model.Rules, err
 }
 
 func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rules, error) {
-	var sets []*model.RuleSet
-	if !c.noBuiltin {
-		b, err := builtin.Load()
-		if err != nil {
-			return nil, err
-		}
-		if c.noBuiltinSS {
-			for i, rs := range b {
-				b[i] = rs.WithoutSourcesSinks()
-			}
-			fmt.Fprintln(os.Stderr, "rivus: the sources and the sinks of the built-in rules are not loaded (-no-builtin-sources-sinks); the other sections are")
-		}
-		sets = append(sets, b...)
-	}
-	if withPacks {
-		packSets, err := c.loadPacks(nil, nil)
-		if err != nil {
-			return nil, err
-		}
-		sets = append(sets, packSets...)
+	if !c.noBuiltin && c.noBuiltinSS {
+		fmt.Fprintln(os.Stderr, "rivus: the sources and the sinks of the built-in rules are not loaded (-no-builtin-sources-sinks); the other sections are")
 	}
 	// The rules of the project: the sources, sinks and sanitizers of its own
 	// code, and the models of the libraries it uses that the built-in ones do
@@ -282,6 +282,7 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		}
 		paths = append(found, paths...)
 	}
+	var users []userFile
 	for _, path := range paths {
 		// A rule file that the analysed directory brings is not read through a link: it would be the file
 		// of another place (its content shows in the message of an error, and is read as rules).
@@ -307,42 +308,71 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		} else if f, err = os.Open(path); err != nil {
 			return nil, err
 		}
-		rs, err := model.Parse(f, path)
+		data, err := io.ReadAll(f)
 		f.Close()
 		if err != nil {
 			if project[path] {
-				// Not the message of the decoder: it quotes keys and values of the file.
+				// Not the message of the reader: it can quote the content of the file.
 				err = projectRuleError(path, err)
 			}
 			return nil, err
 		}
-		rs.Project = project[path]
-		sets = append(sets, rs)
+		// said as it is for a file of the project too: it quotes nothing of the file
+		if old := modelfile.OldFormat(path, data); old != nil {
+			return nil, old
+		}
+		users = append(users, userFile{path: path, data: data, project: project[path]})
 	}
-	sets = append(sets, extra...)
+	c.userFiles = users
+	excluded, err := excludedPacks(c.rulesExclude)
+	if err != nil {
+		return nil, err
+	}
+	l := layerer{noBuiltin: c.noBuiltin, noBuiltinSS: c.noBuiltinSS, excluded: excluded}
+	// the packs that the flags name, which the user's files are layered with from the start
+	var named []string
+	if len(users) > 0 {
+		sel, err := c.selectPacks(nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		for _, rs := range sel.Sets {
+			named = append(named, rs.Pack.Ref())
+		}
+	}
+	layered, err := l.layerUser(users, named)
+	if err != nil {
+		return nil, err
+	}
+	var packSets []*model.RuleSet
+	if withPacks {
+		if packSets, err = c.loadPacks(nil, nil); err != nil {
+			return nil, err
+		}
+		if layered != nil {
+			// these are the packs that the flags name, each of which was layered
+			packSets = layered.packSets(named)
+		}
+	}
+	tail := slices.Clone(extra) // made by their callers, From included
 	flagSet, err := c.bodyReplacedSet()
 	if err != nil {
 		return nil, err
 	}
 	if flagSet != nil {
-		sets = append(sets, flagSet)
+		tail = append(tail, flagSet)
 	}
-	var rules *model.Rules
-	if c.deterministic {
-		rules = model.WithoutOrigin(model.OriginLLM, sets...)
-	} else {
-		rules = model.Merge(sets...)
-	}
-	if err := rules.Validate(); err != nil {
+	bundles, err := l.bundle(layered, packSets, users, tail)
+	if err != nil {
 		return nil, err
 	}
-	if c.readDeclared {
-		c.declIgnored = len(rules.Declared) + len(rules.DeclaredTypes)
-		rules = rules.WithDeclarations(nil, nil)
-		rules.ReadAllBodies()
+	if layered != nil {
+		bundles.keepForLater(l, users, len(tail))
 	}
-	for _, w := range rules.CallWarnings() {
-		fmt.Fprintf(os.Stderr, "rivus: warning: %s\n", w)
+	c.bundles = bundles
+	rules := &model.Rules{}
+	if err := c.rebuildRules(rules); err != nil {
+		return nil, err
 	}
 	return rules, nil
 }
@@ -368,6 +398,17 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 				return err
 			}
 			return c.addPackSets(rules, sets)
+		}
+	}
+	if c.readUnmodeled {
+		opts.OnTypes = func(pkgs []*packages.Package) {
+			roots := make([]*types.Package, 0, len(pkgs))
+			for _, pkg := range pkgs {
+				if pkg.Types != nil {
+					roots = append(roots, pkg.Types)
+				}
+			}
+			rules.DropMismatched(sigcheck.NewIndex(roots))
 		}
 	}
 	// with a replacement pack to decide, the declarations are not all known yet: the two functions ask the rules as they are then
@@ -479,17 +520,6 @@ func readIR(path string, stop *memoryStop) (*loaded, error) {
 	prog.Files = prog.SourceFiles()
 	prog.PruneDeps()
 	return &loaded{ir: prog, texts: ir.NewStreamTexts(prog)}, nil
-}
-
-// canonicalizeRules renames what the rules name to the names that the program uses (the aliases the extractor wrote: a Rust crate
-// names an item by the path it shows, `pub use` and all, and the extractor by where it is defined). Without aliases nothing changes.
-func canonicalizeRules(rules *model.Rules, src ir.Source) {
-	if src == nil {
-		return
-	}
-	if p := src.Header(); p != nil && len(p.TypeAliases) > 0 {
-		rules.Canonicalize(p.CanonType())
-	}
 }
 
 // expandSubtypes makes the rules that speak of the subtypes of a class

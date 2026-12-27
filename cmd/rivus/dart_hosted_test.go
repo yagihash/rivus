@@ -31,18 +31,22 @@ func dartHostedDep(t *testing.T, app, dep string) report.Report {
 	write(t, filepath.Join(depDir, "lib", "dep.dart"), dep)
 	write(t, filepath.Join(root, "app", "pubspec.yaml"), "name: dc\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\ndependencies:\n  dep: ^1.0.0\n")
 	write(t, filepath.Join(root, "app", ".dart_tool", "package_config.json"), `{"configVersion":2,"packages":[{"name":"dep","rootUri":"file://`+filepath.ToSlash(depDir)+`","packageUri":"lib/","languageVersion":"3.10"},{"name":"dc","rootUri":"../","packageUri":"lib/","languageVersion":"3.10"}],"generator":"pub","generatorVersion":"3.13.7"}`)
-	write(t, filepath.Join(root, "app", "rules.yaml"), `ruleset: t/dc@1
-sources:
-  - symbol: package:dc/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:dc/lib.dart#sink
-    args: [0]
-    category: cmd
+	rules := modelAndRules(t, `model: test/dart_hosted
+language: dart
+labels:
+  used_as: [{name: test/sink.cmd, means: a sink of cmd}]
+entries:
+- function: package:dc/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:dc/lib.dart#sink
+  used_as: [{at: arg0, label: test/sink.cmd}]
+`, `rules:
+- rule: cmd
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.cmd}]}]
 `)
 	write(t, filepath.Join(root, "app", "lib", "lib.dart"), app)
 	// the time limit only makes a regression fail sooner (without it the run takes minutes): nothing is judged by the time
-	cmd := exec.Command(binary, "analyze", "-timeout", "60s", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, append(append([]string{"analyze", "-timeout", "60s"}, rules...), "./...")...)
 	cmd.Dir = filepath.Join(root, "app")
 	cmd.Env = append(os.Environ(), "PUB_CACHE="+cache, "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	out, err := cmd.Output()

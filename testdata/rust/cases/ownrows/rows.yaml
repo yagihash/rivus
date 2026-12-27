@@ -1,0 +1,8 @@
+# A model row for that function: it adds to what the body does.
+model: migrated/testdata/rust/cases/ownrows/rows
+language: rust
+entries:
+  - extend: ownrows::take
+    add:
+      moves:
+        - {from: args, to: result}

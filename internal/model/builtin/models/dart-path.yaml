@@ -1,0 +1,71 @@
+# package:path, the path library of the Dart team (https://pub.dev/packages/path): it works on text. What it
+# builds a path from is in the result, so these functions are not pure: the arguments flow to the
+# result. TestZooPathDart calls each of them with a marker, in two variants, and holds the rows to what came out
+# (testdata/zoo-dart/pure). The top-level functions are those of the default context; the ones of a Context are the same
+# with the receiver (the style and the current directory it was made with) added.
+
+model: rivus/dart/path
+language: dart
+entries:
+    - function: package:path/path.dart#join
+      moves:
+        - from: args
+          to: result
+    - function: package:path/path.dart#joinAll
+      moves:
+        - from: args
+          to: result
+    - function: package:path/path.dart#normalize
+      moves:
+        - from: args
+          to: result
+    # relative(path, from: base): the base only decides how many "../" there are, so its text is not in the result
+    # (the run shows it: testdata/zoo-dart/pure, part "from")
+    - function: package:path/path.dart#relative
+      moves:
+        - from: arg0
+          to: result
+    - function: package:path/path.dart#absolute
+      moves:
+        - from: args
+          to: result
+    - function: package:path/path.dart#toUri
+      moves:
+        - from: args
+          to: result
+    - function: package:path/src/context.dart#Context.join
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: package:path/src/context.dart#Context.joinAll
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: package:path/src/context.dart#Context.normalize
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: package:path/src/context.dart#Context.relative
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+    - function: package:path/src/context.dart#Context.absolute
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: package:path/src/context.dart#Context.toUri
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result

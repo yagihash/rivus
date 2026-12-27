@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yagihash/rivus/internal/runlimit"
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
@@ -50,5 +51,33 @@ func TestFindingsOfAStoppedRunAreBuiltForAGraceOnly(t *testing.T) {
 	}
 	if !noted {
 		t.Error("no note says that flows were not made into findings")
+	}
+}
+
+// The findings are built until a time counted from the line of -stop-memory at the latest, however late the building
+// begins: what is left of the run is for the writing of the result.
+func TestFindingsAreNotBuiltLongAfterTheMemoryLine(t *testing.T) {
+	prog := loadIR(t, testutil.Testdata(), "./cases/inter/...")
+	rules := testutil.Rules(t)
+	st := prog.sites(rules)
+	// run has the line reached ago before the building begins.
+	run := func(ago time.Duration) *Result {
+		o := DefaultOptions()
+		o.MemoryStop = &atomic.Bool{}
+		var at time.Time
+		o.BeforeFindings = func() {
+			at = time.Now().Add(-ago)
+			o.MemoryStop.Store(true)
+		}
+		o.MemoryStopAt = func() time.Time { return at }
+		return prog.engine(st, rules, o).Run()
+	}
+	res := run(0)
+	if len(res.Findings) == 0 || res.FindingsNotBuilt != 0 {
+		t.Fatalf("just after the line: %d findings, %d not built", len(res.Findings), res.FindingsNotBuilt)
+	}
+	res = run(runlimit.BuildWithin + time.Second)
+	if len(res.Findings) != 0 || res.FindingsNotBuilt == 0 || !res.Stats.MemoryStopped {
+		t.Errorf("long after the line: %d findings, %d not built, memory stopped %v", len(res.Findings), res.FindingsNotBuilt, res.Stats.MemoryStopped)
 	}
 }

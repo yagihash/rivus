@@ -25,12 +25,12 @@ const (
 // RoleRow says which part of a family of functions a library function plays (a RoleXxx). It is a row of its own, not a field of
 // a propagator: a role is read by one analysis that follows the family, and gives the function no model.
 type RoleRow struct {
-	Provenance `yaml:",inline"`
-	Symbol     string `yaml:"symbol"`
-	Role       string `yaml:"role"`
+	Provenance
+	Symbol string
+	Role   string
 	// SyncArg and OrderArgs are the names of the named arguments of a controller_new row.
-	SyncArg   string   `yaml:"sync_arg"`
-	OrderArgs []string `yaml:"order_args"`
+	SyncArg   string
+	OrderArgs []string
 }
 
 func validateRole(c RoleRow, what string) error {

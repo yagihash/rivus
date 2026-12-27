@@ -9,7 +9,7 @@ import (
 // The table of which functions recover the panic of a method they call (ir.StdCallRecoversPanic) is read by the analysis;
 // every function of the runs rows must be one the table was thought through for. The expectation is listed by hand, per
 // function: a function of the runs rows that is not in the list fails, so a new package needs a decision here and in
-// internal/ir/stdrecover.go.
+// internal/libfacts.
 func TestStdRulesKnowIfTheyRecover(t *testing.T) {
 	recovers := map[string]bool{
 		"fmt.Print": true, "fmt.Println": true, "fmt.Printf": true, "fmt.Sprint": true, "fmt.Sprintln": true,
@@ -21,7 +21,7 @@ func TestStdRulesKnowIfTheyRecover(t *testing.T) {
 	for sym := range stdRuleTable() {
 		want, ok := recovers[sym]
 		if !ok {
-			t.Errorf("%s is in the runs rows but not in the list of this test: decide whether it recovers (internal/ir/stdrecover.go)", sym)
+			t.Errorf("%s is in the runs rows but not in the list of this test: decide whether it recovers (libfacts.RecoveringPackages)", sym)
 			continue
 		}
 		if got := ir.StdCallRecoversPanic(sym); got != want {

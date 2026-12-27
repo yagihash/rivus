@@ -2,24 +2,31 @@
 # xmodapp, whose driver defines source, sourceString, sink and sinkString) and the lib (module xmodlib, package xmodlib/carrier, which defines a sink of its own
 # that the body of a row calls). As rules.combo.go.yaml.tmpl, the source and the sink of both modules are named, so that a finding stands on the line of the
 # variant and not on the one of rt.Source. No model of any use is added: the rest is what rivus reads of the code.
-ruleset: rivus/benchcmp-go-xmod@1
-
-sources:
-  - symbol: xmodapp.source
-    labels: [bench]
-  - symbol: xmodapp.sourceString
-    labels: [bench]
-
-sinks:
-  - symbol: xmodapp.sink
-    args: [0]
-    category: bench
-  - symbol: xmodapp.sinkString
-    args: [0]
-    category: bench
-  - symbol: xmodlib/carrier.sink
-    args: [0]
-    category: bench
-  - symbol: xmodlib/carrier.sinkString
-    args: [0]
-    category: bench
+model: migrated/scripts/benchcmp/rules.combo.go.xmod
+language: go
+entries:
+  - function: xmodapp.source
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: xmodapp.sourceString
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: xmodapp.sink
+    used_as:
+      - {at: arg0, label: migrated/sink.bench}
+  - function: xmodapp.sinkString
+    used_as:
+      - {at: arg0, label: migrated/sink.bench}
+  - function: xmodlib/carrier.sink
+    used_as:
+      - {at: arg0, label: migrated/sink.bench}
+  - function: xmodlib/carrier.sinkString
+    used_as:
+      - {at: arg0, label: migrated/sink.bench}
+labels:
+  value_from:
+    - means: a value of bench
+      name: migrated/source.bench
+  used_as:
+    - means: a sink of bench
+      name: migrated/sink.bench

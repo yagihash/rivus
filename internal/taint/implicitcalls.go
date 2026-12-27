@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/libfacts"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -15,7 +16,7 @@ import (
 // given (sort.Search) are not here: the rows of calls of the model say it (callrows.go), from the same table.
 //
 // Here each such method is applied as a call at the site: the operand is its receiver, and what it takes besides is
-// not known (nothing). What it returns goes where the library puts what it prints (implicitRetDest): the result of
+// not known (nothing). What it returns goes where the library puts what it prints (libfacts.Functions): the result of
 // fmt.Sprint*, Errorf and Append*, the content of the writer of fmt.Fprint*, the result of errors.Unwrap. The others do
 // not put it into their result (errors.Is and As answer a bool or fill a pointer, sort.* answers nothing of it; Print*
 // writes to stdout), so what the method returns is dropped there. When the extractor could not tell the type of an operand (or a
@@ -83,23 +84,14 @@ func (e *Engine) implicitFuncs(ci *sg.Instr) []*sg.Func {
 	return out
 }
 
-// implicitRetDest says where what the methods return goes, for the functions of the table whose result holds it. The
-// place is a selector of the model (the same as the `flows` of the function says for its arguments).
-var implicitRetDest = map[string]string{
-	"fmt.Sprint": "result", "fmt.Sprintln": "result", "fmt.Sprintf": "result", "fmt.Errorf": "result",
-	"fmt.Append": "result", "fmt.Appendln": "result", "fmt.Appendf": "result",
-	"fmt.Fprint": "arg0.content", "fmt.Fprintln": "arg0.content", "fmt.Fprintf": "arg0.content",
-	"errors.Unwrap": "result",
-}
-
 // implicitRet are the places that what the methods return goes to at the call (none for a function that is not in
-// implicitRetDest).
+// libfacts.Functions).
 func (s *state) implicitRet(cc *callCtx) []Loc {
-	t, ok := implicitRetDest[cc.sym]
+	f, ok := libfacts.Functions[cc.sym]
 	if !ok {
 		return nil
 	}
-	to, err := model.ParseDest(t)
+	to, err := model.ParseDest(f.To)
 	if err != nil || to.Part != "" { // a part of a position is not where a return value goes (callRowDests)
 		return nil
 	}
@@ -137,7 +129,7 @@ func hasReadBody(fn *sg.Func) bool { return fn != nil && len(fn.Params) != 0 }
 // is all that is left of the value.
 func (s *state) implicitStandsForUnmodeled(cc *callCtx) bool {
 	c := cc.in.Callee
-	if !implicitOnlyCall[cc.sym] || c == nil || len(c.Implicit) == 0 || cc.recv != nil || len(s.eng.callRowsOf(cc.sym)) != 0 {
+	if !libfacts.Functions[cc.sym].Only || c == nil || len(c.Implicit) == 0 || cc.recv != nil || len(s.eng.callRowsOf(cc.sym)) != 0 {
 		return false
 	}
 	for _, id := range c.Implicit {
@@ -147,7 +139,3 @@ func (s *state) implicitStandsForUnmodeled(cc *callCtx) bool {
 	}
 	return true
 }
-
-// implicitOnlyCall are the functions whose result is what the method of the operand returns and nothing of the operand
-// itself (implicitStandsForUnmodeled).
-var implicitOnlyCall = map[string]bool{"errors.Unwrap": true}

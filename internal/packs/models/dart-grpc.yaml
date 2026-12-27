@@ -1,0 +1,38 @@
+# package:grpc (Dart) on the server side: what the library hands to the code,
+# and the calls that connect to an address.
+#
+# The handlers of a service are found from the generated code: protoc_plugin
+# writes `FooServiceBase extends Service` (with the handlers as abstract
+# methods, each taking a `ServiceCall` and the request message), and the code of
+# the project overrides them. The methods of the subclasses of `Service` that
+# take a ServiceCall are the entry points, and the parameters that are not the
+# ServiceCall are the input (the request, or the stream of requests). The
+# generated code has to exist when the analysis runs. A service written in a
+# way that has no such method is declared in the rules of the project, with
+# `kind: param_type` and the generated type.
+
+model: rivus/dart/grpc
+language: dart
+library:
+    module: grpc
+entries:
+    # the wrapper protoc_plugin writes around a handler
+    - type: package:grpc/src/server/service.dart#Service
+      value_from:
+        - as: subtype_parameter
+          exclude_methods:
+            - '*_Pre'
+          label: http.request
+          marker_call: package:grpc/src/server/server.dart#Server.create
+          with_param_type: package:grpc/src/server/call.dart#ServiceCall
+    # The headers the client sent with the call: ServiceCall.clientMetadata
+    # (a Map<String, String>?). The extractor sees it as a call of a getter.
+    - function: package:grpc/src/server/call.dart#ServiceCall.clientMetadata
+      value_from:
+        - at: result
+          label: http.request
+    # SSRF: a channel to a host the caller chose (ClientChannel(host, port: ...)).
+    - function: package:grpc/src/client/http2_channel.dart#ClientChannel.new
+      used_as:
+        - at: arg0
+          label: network.address

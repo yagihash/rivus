@@ -17,7 +17,9 @@ import (
 // through the cells that are its fields. A cut that dropped no name that could be told (an element, a captured variable: "") says
 // nothing about where to write, and stays as it was.
 
-// maxPtrCutHops bounds how many objects a write is followed through below the cut cell.
+// maxPtrCutHops bounds how many objects a write is followed through below the cut cell. It is not wider since the objects a
+// write reaches, and with them the summaries, grow fast with it in code whose objects point to each other. The ptr_cut_limit
+// record says where objects were left beyond it.
 const maxPtrCutHops = 3
 
 // ptrCutMirror adds the objects that the pointer in the cell c points to, and the ones those hold by pointer in their fields.
@@ -55,4 +57,20 @@ func (s *state) ptrCutMirror(c Loc, cutNames []string, add func(Loc)) {
 		slices.SortFunc(next, cmpLoc)
 		frontier = next
 	}
+	for _, t := range frontier {
+		if !seen[t] && (s.hasField(t, cutNames) || s.holdsPointer(t)) {
+			s.eng.notePtrCut(s.fn)
+			return
+		}
+	}
+}
+
+// holdsPointer says whether a field of the object at t holds a pointer to another.
+func (s *state) holdsPointer(t Loc) bool {
+	for slot := range s.ptrAlias {
+		if slot.Root == t.Root && pathDepth(slot.Path) == pathDepth(t.Path)+1 && pathHasPrefix(slot.Path, t.Path) {
+			return true
+		}
+	}
+	return false
 }

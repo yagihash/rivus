@@ -8,7 +8,7 @@ import 'lib.dart';
 
 // The shape of dart_services' _copyPath: the path of an entity is the argument of a Directory or a Link.
 // The type of the entity is dart:io's FileSystemEntity. Before the model of dart:io#FileSystemEntity.path, a package
-// that holds package:file lost the flow without a word (docs/issues/213): the candidate ForwardingFileSystemEntity.path
+// that holds package:file lost the flow without a word: the candidate ForwardingFileSystemEntity.path
 // has no output (its body is dart:io's, which is not read). Without the dependency the flow was found.
 
 pf.LocalEntity<io.File>? _unused;

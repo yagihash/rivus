@@ -55,10 +55,10 @@ func (w *findingWriter) note(u *taint.Uncertainty, at noteAt) error {
 		sccID, sccPkgs, sccGroup, sccDeps = c.ID, c.PackagesCount, c.Functions.Group, c.Functions.Dependencies
 	}
 	res, err := w.tx.Exec(`INSERT INTO uncertainties(place,finding_id,path,seq,kind,attributable,func,file_id,line,col,offset,callsite_id,descr,symbol,snippet,
-		narrowed_from,basis,recv_type,recv_class,scc_id,scc_packages_count,scc_functions_group,scc_functions_dependencies)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,?,?,?,?,?,?,?,?,?,?,?)`,
+		narrowed_from,basis,recv_type,recv_class,scc_id,scc_packages_count,scc_functions_group,scc_functions_dependencies,dependency)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		at.place, nullStr(at.finding), at.path, at.seq, u.Kind, u.AttributableTo, nullStr(u.Func), file, u.Position.Line, u.Position.Column, u.Position.Offset,
-		u.Detail, u.Symbol, u.Snippet, u.NarrowedFrom, u.Basis, recvType, recvClass, sccID, sccPkgs, sccGroup, sccDeps)
+		u.Detail, u.Symbol, u.Snippet, u.NarrowedFrom, u.Basis, recvType, recvClass, sccID, sccPkgs, sccGroup, sccDeps, u.Dependency)
 	if err != nil {
 		return err
 	}
@@ -102,7 +102,7 @@ type stepNotes struct {
 func (d *DB) readNotes(byID map[string]*taint.Finding) (own []*taint.Uncertainty, steps map[stepKey]*stepNotes, err error) {
 	rows, err := d.db.Query(`SELECT u.id, u.place, coalesce(u.finding_id,''), u.path, u.seq, u.kind, u.attributable, coalesce(u.func,''), coalesce(f.path,''),
 		u.line, u.col, u.offset, u.descr, u.symbol, u.snippet, u.narrowed_from, u.basis, u.recv_type, u.recv_class, u.scc_id, u.scc_packages_count,
-		u.scc_functions_group, u.scc_functions_dependencies
+		u.scc_functions_group, u.scc_functions_dependencies, u.dependency
 		FROM uncertainties u LEFT JOIN files f ON f.id = u.file_id ORDER BY u.id`)
 	if err != nil {
 		return nil, nil, err
@@ -121,7 +121,7 @@ func (d *DB) readNotes(byID map[string]*taint.Finding) (own []*taint.Uncertainty
 		var sccPkgs, sccGroup, sccDeps sql.NullInt64
 		p := &u.Position
 		if err := rows.Scan(&id, &at.place, &at.finding, &at.path, &at.seq, &u.Kind, &u.AttributableTo, &u.Func, &p.File, &p.Line, &p.Column, &p.Offset,
-			&u.Detail, &u.Symbol, &u.Snippet, &u.NarrowedFrom, &u.Basis, &recvType, &recvClass, &sccID, &sccPkgs, &sccGroup, &sccDeps); err != nil {
+			&u.Detail, &u.Symbol, &u.Snippet, &u.NarrowedFrom, &u.Basis, &recvType, &recvClass, &sccID, &sccPkgs, &sccGroup, &sccDeps, &u.Dependency); err != nil {
 			rows.Close()
 			return nil, nil, err
 		}

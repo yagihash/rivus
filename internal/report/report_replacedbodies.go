@@ -5,8 +5,8 @@ import (
 	"slices"
 )
 
-// ReplacedBodies is what was taken out of the program by the rows of the rule files with replaces_bodies and, for the
-// code of the project, by the declarations of packages and types with own_code too.
+// ReplacedBodies is what was taken out of the program by the rows of bodies.replaced_by_rows and, for the
+// code of the project, by the declarations of packages and types that are OwnCode too.
 type ReplacedBodies struct {
 	// Functions is how many functions the rows left out, the closures made in them included: a call of one is the model's
 	// row. What the declarations left out is counted in summary.body_replaced_packages and body_replaced_types.

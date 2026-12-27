@@ -1,4 +1,4 @@
-// Holds the constants of zoo_mark to bench/zoo/spec.json and runs its probes (in the variant of ZOO_VARIANT).
+// Holds the constants of zoo_mark to testdata/zoo/spec.json and runs its probes (in the variant of ZOO_VARIANT).
 import 'dart:convert';
 import 'dart:io';
 

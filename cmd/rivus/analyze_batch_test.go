@@ -44,7 +44,8 @@ func batchModule(t *testing.T) (dir string, names []string) {
 	write("fx/c/main.go", body("\tv := source()\n\tsink(v)\n\tsink(\"x\")\n"))
 	names = []string{"a", "b", "c"}
 	for _, n := range names {
-		write(n+".rules.yaml", fmt.Sprintf("ruleset: t@1\nsources:\n  - symbol: example.com/bt/fx/%[1]s.source\n    labels: [t]\nsinks:\n  - symbol: example.com/bt/fx/%[1]s.sink\n    args: [0]\n    category: t\n", n))
+		write(n+".yaml", fmt.Sprintf("model: test/batch_%[1]s\nlanguage: go\nlabels:\n  value_from: [{name: test/source.t, means: t}]\n  used_as: [{name: test/sink.t, means: t}]\nentries:\n- function: example.com/bt/fx/%[1]s.source\n  value_from: [{label: test/source.t, at: result}]\n- function: example.com/bt/fx/%[1]s.sink\n  used_as: [{label: test/sink.t, at: arg0}]\n", n))
+		write(n+".rules.yaml", "rules:\n- rule: t\n  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.t}]}]\n")
 	}
 	return dir, names
 }
@@ -74,7 +75,7 @@ func TestBatchReportsAreThoseOfTheRunsAlone(t *testing.T) {
 	t.Parallel()
 	dir, names := batchModule(t)
 	args := func(n string) []string {
-		return []string{"-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-rules", filepath.Join(dir, n+".rules.yaml"), "-C", filepath.Join(dir, "fx", n)}
+		return []string{"-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-rules", filepath.Join(dir, n+".yaml"), "-rules", filepath.Join(dir, n+".rules.yaml"), "-C", filepath.Join(dir, "fx", n)}
 	}
 	type job struct {
 		Args   []string `json:"args"`
@@ -153,9 +154,9 @@ func TestBatchFailedJobDoesNotStopTheOthers(t *testing.T) {
 	os.WriteFile(stale, []byte("old"), 0o644)
 	spec := fmt.Sprintf(`{"root": %q, "patterns": ["./fx/..."], "jobs": [
 	  {"args": ["-rules", "/no/such/file.yaml", "-C", %q], "output": %q},
-	  {"args": ["-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-rules", %q, "-C", %q], "output": %q}]}`,
+	  {"args": ["-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-rules", %q, "-rules", %q, "-C", %q], "output": %q}]}`,
 		dir, filepath.Join(dir, "fx", "a"), stale,
-		filepath.Join(dir, "c.rules.yaml"), filepath.Join(dir, "fx", "c"), filepath.Join(dir, "ok.out.json"))
+		filepath.Join(dir, "c.yaml"), filepath.Join(dir, "c.rules.yaml"), filepath.Join(dir, "fx", "c"), filepath.Join(dir, "ok.out.json"))
 	specFile := filepath.Join(dir, "batch.json")
 	os.WriteFile(specFile, []byte(spec), 0o644)
 	out, err := exec.Command(binary, "analyze", "-batch", specFile).Output()
@@ -200,8 +201,21 @@ func TestBatchDirectoryAboveThePatterns(t *testing.T) {
 		}
 	}
 	write("main.go", "package main\n\nfunc source() string { return \"s\" }\nfunc sink(v string) {}\n\nfunc main() { sink(source()) }\n")
-	write("root.rules.yaml", "ruleset: t@1\nsources:\n  - symbol: example.com/bt.source\n    labels: [t]\nsinks:\n  - symbol: example.com/bt.sink\n    args: [0]\n    category: t\n")
-	args := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-rules", filepath.Join(dir, "root.rules.yaml"), "-C", dir}
+	rules := modelAndRules(t, `model: test/analyze_batch
+language: go
+labels:
+  value_from: [{name: test/source.t, means: a value of t}]
+  used_as: [{name: test/sink.t, means: a sink of t}]
+entries:
+- function: example.com/bt.source
+  value_from: [{at: result, label: test/source.t}]
+- function: example.com/bt.sink
+  used_as: [{at: arg0, label: test/sink.t}]
+`, `rules:
+- rule: t
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.t}]}]
+`)
+	args := append([]string{"-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-C", dir}, rules...)
 	outFile := filepath.Join(dir, "root.out.json")
 	spec, _ := json.Marshal(map[string]any{"root": dir, "patterns": []string{"./fx/..."}, "jobs": []map[string]any{{"args": args, "output": outFile}}})
 	specFile := filepath.Join(dir, "batch.json")
@@ -239,7 +253,8 @@ func TestBatchMemoryLimitDoesNotLeakToTheNextJob(t *testing.T) {
 	t.Parallel()
 	dir, _ := batchModule(t)
 	mk := func(extra ...string) []string {
-		return append([]string{"-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-rules", filepath.Join(dir, "c.rules.yaml"), "-C", filepath.Join(dir, "fx", "c")}, extra...)
+		args := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-C", filepath.Join(dir, "fx", "c")}
+		return append(append(args, ruleFlags("", filepath.Join(dir, "c.yaml"))...), extra...)
 	}
 	o1, o2 := filepath.Join(dir, "m1.json"), filepath.Join(dir, "m2.json")
 	spec, _ := json.Marshal(map[string]any{"root": dir, "patterns": []string{"./fx/..."}, "jobs": []map[string]any{

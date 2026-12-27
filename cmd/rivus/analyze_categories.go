@@ -115,7 +115,7 @@ func (c *categoryFlags) filter() *report.CategoryFilter {
 	return &report.CategoryFilter{Include: c.inc, Exclude: c.exc}
 }
 
-// noteUnscopedSanitizers says once, for the rule files of the project, that a sanitizer without `neutralises` hides the value from
+// noteUnscopedSanitizers says once, for the rule files of the project, that a sanitizer without Neutralises hides the value from
 // the sinks of every kind. It is the behaviour of before, kept so that the rules that were written for it go on working.
 func noteUnscopedSanitizers(w io.Writer, rules *model.Rules) {
 	n := 0
@@ -134,7 +134,7 @@ func noteUnscopedSanitizers(w io.Writer, rules *model.Rules) {
 		}
 	}
 	if n > 0 {
-		fmt.Fprintf(w, "rivus: %d sanitizer(s) of the project rules (%s ...) have no `neutralises`: each hides the value from the sinks of every kind, not only the kind it is safe for; write `neutralises: [<categories>]`\n", n, first)
+		fmt.Fprintf(w, "rivus: %d check(s) of the project's model files (%s ...) add checked.for_every_rule: each hides the value from every rule, not only the ones it is safe for; to hide it from some rules only, add a check of your own (labels.checks) and name it in their not_reported_when_checked\n", n, first)
 	}
 }
 

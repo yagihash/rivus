@@ -462,7 +462,7 @@ func CapturedOtherReceiver() {
 
 // the variable that holds the receiver is assigned again. The cell holds both pointers and the analysis does not follow the order
 // (as for every variable that is kept in a cell): the write goes to both, so h.out of the first one is a flow that the code does not
-// have (a known false positive of this form: docs/issues). It is not a cell of this test; r.out is the flow that must be found.
+// have (a known false positive of this form). It is not a cell of this test; r.out is the flow that must be found.
 func (h *held) setThenReplace(s string, r *held) {
 	f := func() { _ = h.other }
 	f()

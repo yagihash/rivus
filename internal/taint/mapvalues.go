@@ -42,7 +42,8 @@ var elemKeepers = map[string]bool{
 // mapViewOwner is the map that v is the getter sym (Map.values or Map.entries) of, through copies of it and the methods of elemKeepers,
 // and nil otherwise.
 func mapViewOwner(v *sg.Value, sym string) *sg.Value {
-	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
+	var mark chainMark
+	for v != nil && v.Instr != nil && !mark.seen(v) {
 		in := v.Instr
 		switch {
 		case in.Op == ir.OpCopy && len(in.Args) == 1:
@@ -74,7 +75,8 @@ const symDartMapEntries = "dart:core#Map.entries"
 // variable), and nil otherwise. `e.value` of such an entry is the object that `m[k]` gives, as an element of `m.values` is
 // (the `OpFieldLoad` of computeLocs).
 func mapEntryOwner(v *sg.Value) *sg.Value {
-	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
+	var mark chainMark
+	for v != nil && v.Instr != nil && !mark.seen(v) {
 		in := v.Instr
 		switch {
 		case in.Op == ir.OpCopy && len(in.Args) == 1:

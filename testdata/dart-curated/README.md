@@ -6,7 +6,7 @@ helpers' summaries carry what a callback gives out (the plan for the big SCCs, t
 callbacks being the part that changes). The sample of the extractor (`extractor/dart/test/sample`) tests
 the extractor; this is a set of answers to compare two states of the engine.
 
-The answers are in the source, in the way of `bench/go-curated` (same marks: `@source(tag)`, `@sink(tag)`,
+The answers are in the source, in the way of `testdata/go-curated` (same marks: `@source(tag)`, `@sink(tag)`,
 `@sink(none)`, `@nosink(tag)`, `@miss(silent)` / `@miss(<kind>)`, `@fp`; see `../go-curated/README.md`):
 
 ```dart
@@ -28,16 +28,16 @@ cross-talk of a helper that calls every closure of its type). `rules.yaml`: `sou
 | `futures.dart` | `Future.then` chains, `catchError`, `whenComplete`, `async` closures, `Stream.listen` / `map` |
 | `nesting.dart` | closures in closures, called twice, taking callbacks, generic helpers, `Function`, typedef, currying, composition, local recursion |
 | `tearoff.dart` | tear-offs of methods, static methods, top-level functions, constructors, the sink; function-typed fields; tables; `this.method` as the callback |
-| `callbacks.dart` | a closure that captures a value and is given to a function that calls it later: the widget callback (`Button(onPressed: ...)`, two, not mixed), `Timer.run`, `Timer.periodic`, `scheduleMicrotask`, `Future.delayed`, a write to a captured variable by a timer; the closure that uses its own parameter; a closure that is made and not called. Nine are `@miss` now (the capture is applied where the closure is made, C-7, `docs/DESIGN-capture.md`), `late_taint` (the variable is tainted after the closure is made) and `captured_fn` (PARAM-CALL, C-7 does not fix it; `relay-c-a/b` in `capture.dart` are the same) among them; `seen_and_passed` (called where it is made, and given away) is found; `timer_param` and `never_called` are quiet, and the last is the one C-7 would report |
+| `callbacks.dart` | a closure that captures a value and is given to a function that calls it later: the widget callback (`Button(onPressed: ...)`, two, not mixed), `Timer.run`, `Timer.periodic`, `scheduleMicrotask`, `Future.delayed`, a write to a captured variable by a timer; the closure that uses its own parameter; a closure that is made and not called. Nine are `@miss` now (the capture is applied where the closure is made: the capture rule), `late_taint` (the variable is tainted after the closure is made) and `captured_fn` (a call of a parameter, which the capture rule does not fix; `relay-c-a/b` in `capture.dart` are the same) among them; `seen_and_passed` (called where it is made, and given away) is found; `timer_param` and `never_called` are quiet, and the last is the one the capture rule would report |
 | `classes.dart` | an emitter (callbacks kept in a list), `Lazy`, a builder, default and named callbacks, a getter that returns a function, an extension with a callback |
 | `errors.dart` | `try` / `catch` / `finally`, typed catch, throw from a closure, rethrow, `Future.error`, `onError` |
 | `across.dart` | the helper is in another package (`packages/shared`) |
-| `pub_tar.dart` | the shape of dart-lang/pub's `extractTarGz` (`bench/dart-pub`, GHSA-q739): the name of a tar entry (a getter, the source), read in a `while (await reader.moveNext())` loop, joined into a path, and the `switch` on the type of the entry that gives the path to five file helpers (9 sinks, `pub_name`); all found |
+| `pub_tar.dart` | the shape of dart-lang/pub's `extractTarGz` (GHSA-q739): the name of a tar entry (a getter, the source), read in a `while (await reader.moveNext())` loop, joined into a path, and the `switch` on the type of the entry that gives the path to five file helpers (9 sinks, `pub_name`); all found |
 | `dynamic_calls.dart` | a method of a `dynamic` value (the methods of that name are the candidates) |
 
 ## What is not found yet (`@miss`) and what is reported wrongly (`@fp`)
 
-Every `@miss` and `@fp` is classified by the cause (where in the engine the flow is lost, whether it leaves a trace in `uncertainties`, whether ADR-047 would fix it) in [`../MISSES.md`](../MISSES.md). Of the 34 `@miss`, 27 are `@miss(silent)` (no uncertainty in the function of the source or of the sink; a `dynamic_dispatch` with one candidate does not count) and 7 have a trace, `@miss(<kind>)` (`unresolved_callee` 3 and 1 more together with `unmodeled_library_call`, `dynamic_dispatch` 1, `unmodeled_library_call` 2: these two are the default constructors in `dynamic_calls.dart`, not the lost call); 12 are one cause (`CAP`: what a closure captured is lost when a helper calls it).
+Every `@miss` and `@fp` is marked in the source. Of the 34 `@miss`, 27 are `@miss(silent)` (no uncertainty in the function of the source or of the sink; a `dynamic_dispatch` with one candidate does not count) and 7 have a trace, `@miss(<kind>)` (`unresolved_callee` 3 and 1 more together with `unmodeled_library_call`, `dynamic_dispatch` 1, `unmodeled_library_call` 2: these two are the default constructors in `dynamic_calls.dart`, not the lost call); 12 are one cause (`CAP`: what a closure captured is lost when a helper calls it).
 
 The first run (2026-11-21, the engine before the callback outputs go into the summaries) gave 74 flows found,
 32 not found, 39 sinks quiet, 4 reported wrongly:
@@ -70,4 +70,4 @@ package, so it needs no network), runs the extractor, then `rivus analyze -ir`, 
 annotations. `.dart_tool` is not committed. A flow that is found now makes the test fail with "remove
 @miss"; a flow that is new, or an `@fp` that is gone, fails too. So does a trace that has come to a
 `@miss(silent)` (write its kind: a gain) or gone from a `@miss(<kind>)`. The findings with no step in
-the function of their source are counted (`offSourcePath`, BENCH-2): 0 here, a ceiling.
+the function of their source are counted (`offSourcePath`): 0 here, a ceiling.

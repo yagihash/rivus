@@ -52,7 +52,7 @@ path dependency names and that lies under the project is not a member when the p
 it is still code of the project (not marked `dep`, so its sources and sinks are listed): the command asks
 `cargo metadata` for them (`RIVUS_PATH_DEPS`). Proc macros are
 not read, nor is `std` (the models stand for it). `--no-deps` reads the members only: calls into a
-dependency are then unmodeled library calls, until a model says what they do. `--body-replaced <crate>` (repeatable; `rivus analyze` passes the crates that the rule files and `-body-replaced` declare: `actix-web` and `actix_web` are the same crate) lowers none of the bodies of that dependency: the stream has a `body_not_read` record (`unit`, `functions`) in place of its functions. `--own-packages-only` (`rivus analyze -own-packages-only`) lowers the bodies of the project's own crates only: the ones that `cargo metadata` gives no `source` and that lie under the project, the ones under `--allow-deps-under DIR` and the ones named with `--read-dep <crate>` (both repeatable; what a named crate depends on is not read unless it is named; `--body-replaced` wins). Each crate left out is a `dep_not_read` record with its name; a name that no package has stops the extractor. A flow that went through the body of a dependency disappears unless a model covers it. `cargo check` still compiles the crate, so the time and the memory of the build do not fall; the IR is smaller. The candidates of a
+dependency are then unmodeled library calls, until a model says what they do. `--body-replaced <crate>` (repeatable; `rivus analyze` passes the crates that the model files and `-body-replaced` declare: `actix-web` and `actix_web` are the same crate) lowers none of the bodies of that dependency: the stream has a `body_not_read` record (`unit`, `functions`) in place of its functions. `--own-packages-only` (`rivus analyze -own-packages-only`) lowers the bodies of the project's own crates only: the ones that `cargo metadata` gives no `source` and that lie under the project, the ones under `--allow-deps-under DIR` and the ones named with `--read-dep <crate>` (both repeatable; what a named crate depends on is not read unless it is named; `--body-replaced` wins). Each crate left out is a `dep_not_read` record with its name; a name that no package has stops the extractor. A flow that went through the body of a dependency disappears unless a model covers it. `cargo check` still compiles the crate, so the time and the memory of the build do not fall; the IR is smaller. The candidates of a
 call through `dyn Trait` (or a type parameter) are the impls of every crate that was read: the crate that
 is compiled does not know the others, so the stream is merged first and the candidates are completed
 then (the same for `Drop::drop` of a type of another crate). Closures are the exception: the candidates
@@ -72,12 +72,12 @@ the newest SDK of the Command Line Tools is newer than its linker. Set
 
 ## Symbols
 
-The rules name Rust things by the path of the function: `std::fs::read_to_string`,
+The model and rule files name Rust things by the path of the function: `std::fs::read_to_string`,
 `std::process::Command::new`. A trait method is named by the trait, not by the impl
 (`std::ops::Deref::deref`, `std::iter::Iterator::next`): a rule on it applies to every
 impl. Generic parameters of the impl are left out (`std::option::Option::unwrap`).
 **The receiver is the first argument**: a model says `arg0` for `self` (Rust has no
-receiver apart from the arguments), and a sink's `args: [1]` is the first argument after
+receiver apart from the arguments), and `at: arg1` of a use is the first argument after
 `self`.
 
 ## How MIR is lowered (what is decided)
@@ -108,7 +108,7 @@ receiver apart from the arguments), and a sink's `args: [1]` is the first argume
   `dyn Trait` methods have the impls of the workspace as candidates only.
 - The text of the arguments of a call (the stream has the call as written only), and the
   body in the token-normalized form.
-- Models: `internal/model/builtin/rust-*.yaml` cover the common part of `std`. Others
-  (`reqwest`, `sqlx`) have their sinks in `rust-std.yaml`, and `rust-axum.yaml` and `rust-web.yaml` have sources for
+- Models: `internal/model/builtin/models/rust-*.yaml` cover the common part of `std`. Others
+  (`reqwest`, `sqlx`) have their sinks in `rust-std.yaml`, and `internal/packs/models/rust-axum.yaml` and `rust-web.yaml` have sources for
   `axum` and some other web frameworks (which frameworks are built in is decided one by one). actix-web is built in
-  (`internal/model/builtin/rust-actix-web.yaml`).
+  (`internal/packs/models/rust-actix-web.yaml`).

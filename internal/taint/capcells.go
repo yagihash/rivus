@@ -251,6 +251,7 @@ func (s *state) collectCapMakes() {
 // capCall is the value that a call of a function value calls, when the closure fn may be bound to what that value
 // carries (capBindings): a call of a value (not the place where the closure is made, nor a callback of a row), in
 // code whose closures carry what they captured.
+// Whether the call binds them is the caller's: not in a recursion of a Dart dependency (cutsCaptures).
 func (s *state) capCall(cc *callCtx, fn *sg.Func) *sg.Value {
 	ci := cc.in
 	if cc.made || cc.rd != nil || len(fn.FreeVars) == 0 || !s.capReads(fn) || ci.Callee == nil ||
@@ -267,6 +268,13 @@ type capKey struct {
 	in *sg.Instr
 	fn *sg.Func
 }
+
+// capturedValue and cellValue name the values that no instruction makes and that are arguments of an applied function
+// (notFollowed tells them apart): one that a closure captured, and one that fills a parameter of a callback with a cell.
+const (
+	capturedValue = "capture"
+	cellValue     = "cell"
+)
 
 // capBindings are the values that the closure fn captured, as the called value carries them: one value for each,
 // whose locations are the steps of the closure in the cells of the called value. They are made once for the call and
@@ -289,7 +297,7 @@ func (s *state) capBindings(cc *callCtx, fn *sg.Func, called *sg.Value) []*sg.Va
 		for _, l := range base {
 			ls = append(ls, capSlot(l, s.nameOfClosure(fn), i))
 		}
-		v := &sg.Value{Kind: sg.KResult, Func: s.fn, Name: "capture"}
+		v := &sg.Value{Kind: sg.KResult, Func: s.fn, Name: capturedValue}
 		if s.capLocs == nil {
 			s.capLocs = map[*sg.Value][]Loc{}
 		}

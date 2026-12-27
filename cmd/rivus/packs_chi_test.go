@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// The fixed cases of the pack of chi (internal/packs/files/go-chi.yaml). The library is a stub module that a replace points to, so
+// The fixed cases of the pack of chi (internal/packs/models/go-chi.yaml). The library is a stub module that a replace points to, so
 // nothing is fetched; its names, signatures and the way its functions call each other are those of chi v5.5.0 (context.go).
 // RouteContext takes the routing context out of the request's context, so read with the body the whole of it is tainted by the
 // request, the route patterns the program wrote too. With the pack RouteContext is cut and what comes from the request is a source.
@@ -94,7 +94,8 @@ func analyzeChi(t *testing.T, imports []string, appBody string, args ...string) 
 	t.Helper()
 	root := t.TempDir()
 	writeTree(t, root, chiFiles(imports, appBody))
-	cmd := exec.Command(binary, append([]string{"analyze", "-C", filepath.Join(root, "app")}, args...)...)
+	// the stub stands for a library that is a dependency; a directory that a replace points to is otherwise the project
+	cmd := exec.Command(binary, append([]string{"analyze", "-C", filepath.Join(root, "app"), "-dep-dir", "../chi"}, args...)...)
 	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOTOOLCHAIN=local")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

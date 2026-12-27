@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/libfacts"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
@@ -49,9 +50,6 @@ type writerFrom struct {
 	params      uint64
 }
 
-// keepsWrites are the concrete types of io.Writer whose writes go nowhere else.
-var keepsWrites = map[string]bool{"*os.File": true, "*bytes.Buffer": true, "*strings.Builder": true}
-
 // writerOrigin follows a value back inside its function, through conversions and merges, to the values that c names,
 // the parameters and the values that are made elsewhere. A value of a concrete type that c does not name may still pass
 // its writes on to one that it names (a wrapper), so it counts as made elsewhere, unless its type is known to keep what
@@ -84,13 +82,15 @@ func writerOrigin(v *sg.Value, c *model.ArgTypeCond, canon ir.TypeCanon) writerF
 		case sg.KResult:
 			in := x.Instr
 			switch {
+			case in == nil: // a value that a closure captured, or that a library call hands over: made elsewhere
+				from.open = true
 			case in.Op == ir.OpConvert && in.IR.Operator == "make_interface" && len(in.Args) == 1:
 				// the converted value is of a concrete type: it says what the interface holds
 				typ := string(in.Args[0].Type)
 				switch {
 				case c.HoldsWith(typ, canon):
 					from.holds = true
-				case !keepsWrites[canon.Canon(typ)]:
+				case !libfacts.KeepsWrites[canon.Canon(typ)]:
 					from.open = true
 				}
 			case (in.Op == ir.OpConvert || in.Op == ir.OpCopy || in.Op == ir.OpTypeAssert) && len(in.Args) == 1:
@@ -152,7 +152,7 @@ func (s *state) writerAtCall(site *sites.Site, cond writerCond, cc *callCtx, arg
 }
 
 // headerKeepsOff says that the response that the call is given as v had a Content-Type set that keeps the sink off
-// (unless_header_set), before the call.
+// (UnlessHeaderSet), before the call.
 func (s *state) headerKeepsOff(in *sg.Instr, v *sg.Value) bool {
 	for k, a := range in.Args {
 		if a == v {

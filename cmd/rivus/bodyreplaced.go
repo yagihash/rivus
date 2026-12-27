@@ -12,7 +12,7 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// flagDeclaration is the origin of the declarations that -body-replaced makes.
+// flagDeclaration is the name of the declarations that -body-replaced makes.
 const flagDeclaration = "-body-replaced"
 
 // bodyReplacedSet is the rule set of the packages that -body-replaced names. nil when none is named.
@@ -20,7 +20,7 @@ func (c *common) bodyReplacedSet() (*model.RuleSet, error) {
 	if len(c.bodyReplaced) == 0 {
 		return nil, nil
 	}
-	rs := &model.RuleSet{Origin: flagDeclaration, DefaultOrigin: model.OriginHuman}
+	rs := &model.RuleSet{Origin: flagDeclaration, From: model.FromBodyReplaced, DefaultOrigin: model.OriginHuman}
 	seen := map[string]bool{}
 	for _, p := range c.bodyReplaced {
 		if err := model.CheckPackage(p); err != nil {
@@ -48,8 +48,8 @@ func (r replacedByDeclarations) count() int { return len(r.packages) + len(r.typ
 // dropReplacedBodies removes from the program the functions that the declarations of packages and types name, before the
 // graph is built: they have no body, as they have none under -no-deps, so a call of one is the model when there is a row
 // for it and unmodeled_library_call when there is none. A declaration takes the functions that the extractor marked as a
-// dependency's, and the code of the project only with own_code. A function with a reads_body row (or made in one) is
-// kept, and a function of the project that a row with replaces_bodies stands for is left to dropRowReplacedBodies. It
+// dependency's, and the code of the project only by an OwnCode declaration. A function with a ReadsBody row (or made in one) is
+// kept, and a function of the project that a row of bodies.replaced_by_rows stands for is left to dropRowReplacedBodies. It
 // returns what was left out per declaration (sorted), and warns of the declarations of the user that named nothing.
 func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) replacedByDeclarations {
 	var res replacedByDeclarations
@@ -91,42 +91,42 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 		rules.NoteLeftOut(string(h.ID), ruleName(h))
 		src.Drop(ir.Ref{ID: h.ID, Seq: i})
 	}
-	warnUnmatched := func(source, key, value string) {
+	warnUnmatched := func(from model.SetFrom, source, key, value string) {
 		if warn == nil {
 			return
 		}
-		if source == flagDeclaration {
+		if from == model.FromBodyReplaced {
 			fmt.Fprintf(warn, "rivus: warning: -body-replaced %s: no function of a dependency is in this program (a package of the project is always read, and a package that is not used has nothing to leave out)\n", value)
 			return
 		}
 		// text of a rule file, and the rule files of the analysed directory are loaded by default
-		fmt.Fprintf(warn, "rivus: warning: %s: %s %s names no function of this program that it can leave out (the code of the project is taken only with own_code: true)\n",
+		fmt.Fprintf(warn, "rivus: warning: %s: %s %s names no function of this program that it can leave out\n",
 			sanitizeForTerminal([]byte(source)), key, sanitizeForTerminal([]byte(value)))
 	}
 	for i, d := range decls {
 		// -dep-depth lists every package that is deep enough, some with no function: that is nothing the user wrote
-		if !matched[i] && d.User && d.Source != flagDepDepth {
+		if !matched[i] && d.User && d.From != model.FromDepDepth {
 			res.unmatched = append(res.unmatched, report.UnmatchedDeclaration{Package: d.Package, DeclaredIn: d.Source})
-			warnUnmatched(d.Source, "body_replaced_packages", d.Package)
+			warnUnmatched(d.From, d.Source, "replaced package", d.Package)
 		}
 		if count[i] > 0 || declared[i] > 0 {
-			res.packages = append(res.packages, report.BodyReplacedPackage{Package: d.Package, DeclaredIn: d.Source, Reason: d.Reason, OwnCode: d.OwnCode, Functions: count[i], FunctionsDeclared: declared[i]})
+			res.packages = append(res.packages, report.BodyReplacedPackage{Package: d.Package, DeclaredIn: d.Source, Pack: d.Pack, Reason: d.Reason, OwnCode: d.OwnCode, Functions: count[i], FunctionsDeclared: declared[i]})
 		}
 	}
 	for i, t := range types {
 		k := len(decls) + i
 		if !matched[k] && t.User {
 			res.unmatched = append(res.unmatched, report.UnmatchedDeclaration{Type: t.Type, DeclaredIn: t.Source})
-			warnUnmatched(t.Source, "body_replaced_types", t.Type)
+			warnUnmatched(t.From, t.Source, "bodies.replaced_by_rows type", t.Type)
 		}
 		if count[k] > 0 {
-			res.types = append(res.types, report.BodyReplacedType{Type: t.Type, DeclaredIn: t.Source, Reason: t.Reason, OwnCode: t.OwnCode, Functions: count[k]})
+			res.types = append(res.types, report.BodyReplacedType{Type: t.Type, DeclaredIn: t.Source, Pack: t.Pack, Reason: t.Reason, OwnCode: t.OwnCode, Functions: count[k]})
 		}
 	}
 	return res
 }
 
-// noteLeftOutBodies records the functions that the declarations and the rows with replaces_bodies leave out
+// noteLeftOutBodies records the functions that the declarations and the rows of bodies.replaced_by_rows leave out
 // (dropReplacedBodies, dropRowReplacedBodies) and drops none: `rivus sites` lists the sites in their bodies, and a call
 // of one takes its rows as in analyze.
 func noteLeftOutBodies(src ir.Source, rules *model.Rules) {
@@ -174,8 +174,8 @@ func (c declarationCover) unit(unit string) []int {
 }
 
 // function is the declarations that take the function, the packages by their index in rules.Declared and then the types
-// after them, and whether the body is left out: a reads_body row keeps it, and a function of the project that a row with
-// replaces_bodies stands for is that row's to leave out.
+// after them, and whether the body is left out: a ReadsBody row keeps it, and a function of the project that a row of
+// bodies.replaced_by_rows stands for is that row's to leave out.
 func (c declarationCover) function(h ir.Head) (idx []int, leftOut bool) {
 	id := string(h.ID)
 	name := ruleName(h)
@@ -195,11 +195,36 @@ func (c declarationCover) function(h ir.Head) (idx []int, leftOut bool) {
 			}
 		}
 	}
-	return idx, len(idx) > 0 && !keepsBody(c.rules, id, name) && (h.Dep || len(c.rules.Replacing(name)) == 0)
+	leftOut = len(idx) > 0 && !keepsBody(c.rules, id, name) && (h.Dep || len(c.rules.Replacing(name)) == 0)
+	if leftOut && c.rules.ReadsUnmodeled() && ir.LangOf(h.ID) != ir.LangRust && !c.userDeclared(idx) {
+		leftOut = rowStandsFor(c.rules, id, name)
+	}
+	return idx, leftOut
 }
 
-// ownCodeDeclaredOut is the functions of the project that the declarations with own_code take out. It reads nothing when
-// no declaration has own_code.
+// userDeclared reports whether one of the declarations (indexes as function gives them) is the user's.
+func (c declarationCover) userDeclared(idx []int) bool {
+	n := len(c.rules.Declared)
+	return slices.ContainsFunc(idx, func(i int) bool {
+		if i < n {
+			return c.rules.Declared[i].User
+		}
+		return c.rules.DeclaredTypes[i-n].User
+	})
+}
+
+// rowStandsFor reports whether a model row stands for the body of the function, or of one that the closure is made in, and
+// none of them is one to be read anyway (model.Rules.ReadUnmodeled).
+func rowStandsFor(rules *model.Rules, id, name string) bool {
+	names := []string{name}
+	for _, p := range ir.ParentFuncIDs(id)[1:] {
+		names = append(names, model.ClosureName(p))
+	}
+	return slices.ContainsFunc(names, rules.HasModel) && !slices.ContainsFunc(names, rules.ReadsAnyway)
+}
+
+// ownCodeDeclaredOut is the functions of the project that the OwnCode declarations take out. It reads nothing when
+// no declaration is one.
 func ownCodeDeclaredOut(src ir.Source, rules *model.Rules) map[ir.FuncID]bool {
 	out := map[ir.FuncID]bool{}
 	if src == nil || !rules.HasDeclared() ||
@@ -218,7 +243,7 @@ func ownCodeDeclaredOut(src ir.Source, rules *model.Rules) map[ir.FuncID]bool {
 	return out
 }
 
-// keepsBody reports whether a reads_body row names the function, or one that the closure is made in.
+// keepsBody reports whether a ReadsBody row names the function, or one that the closure is made in.
 func keepsBody(rules *model.Rules, id, name string) bool {
 	if rules.HasReadsBodyRow(name) {
 		return true

@@ -3,6 +3,7 @@ package main
 import (
 	"runtime"
 	"runtime/debug"
+	"runtime/metrics"
 	"testing"
 	"time"
 )
@@ -17,10 +18,12 @@ func resetGC(t *testing.T) {
 	})
 }
 
+// currentPercent only reads. Reading with debug.SetGCPercent means writing the value back, which undoes a switch that the
+// finalizer of the floor (gcCycleDone) made in between; the switch does not happen again.
 func currentPercent() int {
-	p := debug.SetGCPercent(-1)
-	debug.SetGCPercent(p)
-	return p
+	s := []metrics.Sample{{Name: "/gc/gogc:percent"}}
+	metrics.Read(s)
+	return int(s[0].Value.Uint64())
 }
 
 // below the floor the weaker percent; above it the base one

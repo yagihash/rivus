@@ -135,7 +135,7 @@ func TestGraphCallsDart(t *testing.T) {
 	os.WriteFile(irFile, stream, 0o644)
 	rules, _ := filepath.Abs("../../extractor/dart/test/sample/rules.yaml")
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db)
+	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", rules, "-rules", rulesOf(rules), "-no-project-rules", "-db", db)
 	out := runIn(t, binary, dir, nil, "graph", "calls", "-db", db)
 	if again := runIn(t, binary, dir, nil, "graph", "calls", "-db", db); !bytes.Equal(out, again) {
 		t.Errorf("two runs differ")

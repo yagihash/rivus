@@ -48,7 +48,7 @@ type Truth struct {
 	Type     string
 	SinkType string
 	// Hops are the layers that the flow crosses (rows of programs/ and combos/ have them), and OnPath says that the row is counted by the functions of its path
-	// (see pathFuncs); the runners of programs and combos set it, a row of truth/<lang> and of stdlib/ has neither.
+	// (see uncertainForRow); the runners of programs and combos set it, a row of truth/<lang> and of stdlib/ has neither.
 	Hops   []Hop
 	OnPath bool
 	// Axis and AlsoAxes are the axes of the value flow that the row tells apart (rows of programs/ and axes/); empty for a row that has none.

@@ -9,12 +9,13 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// rulesWithRecord is the rules of one file with a verified_versions record (and a row, which the record does not need).
+// rulesWithRecord is the rules of one file with a `checked` record (and a row, which the record does not need).
 func rulesWithRecord(t *testing.T, pkg, versions string) *model.Rules {
 	t.Helper()
-	src := "ruleset: t@1\nverified_versions:\n  - package: " + pkg + "\n    versions: \"" + versions + "\"\n    checked: 2026-11-23\n" +
-		"sinks:\n  - symbol: example.invalid/x.F\n    args: [0]\n    category: command_injection\n"
-	rs, err := model.Parse(strings.NewReader(src), "t.yaml")
+	rs, err := model.Build(model.RuleSet{
+		VerifiedVersions: []model.VerifiedVersion{{Package: pkg, Versions: versions, Checked: "2026-11-23"}},
+		Sinks:            []model.Sink{{Symbol: "example.invalid/x.F", Args: []int{0}, Category: "command_injection"}},
+	}, "t.yaml", false)
 	if err != nil {
 		t.Fatal(err)
 	}

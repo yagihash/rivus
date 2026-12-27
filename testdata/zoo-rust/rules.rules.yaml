@@ -1,0 +1,55 @@
+rules:
+  - extend: command_injection
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/zoo-rust/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: zoo_mark::sink_cmd, at: arg0}
+            - {function: zoo_mark::sink_cmd_own, at: arg0}
+            - {function: zoo_mark::sink_cmd_key, at: arg0}
+            - {function: zoo_mark::sink_cmd_res, at: arg0}
+            - {function: zoo_mark::sink_cmd_bytes, at: arg0}
+            - {function: zoo_mark::sink_any, at: arg0}
+            - {function: zoo_mark::sink_task, at: arg0.task.message_type.http_request.0.url}
+      not_reported_when_checked: [migrated/check.cleaned_cmd]
+  - extend: sql_injection
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/zoo-rust/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: zoo_mark::sink_sql, at: arg0}
+            - {function: zoo_mark::sink_stmt, at: arg0.sql}
+            - {function: zoo_mark::sink_stmt_any, at: arg0.sql}
+      not_reported_when_checked: [migrated/check.cleaned_sql]
+  # the sink of HTML takes every value: the pair of the built-in rule takes what comes from outside
+  - extend: xss
+    add:
+      pairs:
+        - pair: migrated_any_value/testdata/zoo-rust/rules
+          value_from:
+            - {label: "*"}
+          used_as:
+            - {function: zoo_mark::sink_html, at: arg0}
+      not_reported_when_checked: [migrated/check.cleaned_html]
+  - extend: path_traversal
+    add:
+      pairs:
+        - pair: migrated_file_content/testdata/zoo-rust/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - {function: zoo_mark::sink_path, at: arg1}
+      not_reported_when_checked: [migrated/check.cleaned_path]
+  - extend: ssrf
+    add:
+      not_reported_when_checked: [migrated/check.cleaned_url]
+  - extend: open_redirect
+    add:
+      not_reported_when_checked: [migrated/check.cleaned_url]
+  - extend: resource_name
+    add:
+      not_reported_when_checked: [migrated/check.cleaned_resource]

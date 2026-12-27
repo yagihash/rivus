@@ -73,7 +73,7 @@ func checkTwice(t *testing.T, rep report.Report) {
 
 func TestGoFindingOfAValuePassedTwice(t *testing.T) {
 	t.Parallel()
-	checkTwice(t, analyzeTwice(t, testutil.Testdata(), "analyze", "-rules", "rules.yaml", "./twice"))
+	checkTwice(t, analyzeTwice(t, testutil.Testdata(), "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./twice"))
 }
 
 func TestDartFindingOfAValuePassedTwice(t *testing.T) {
@@ -87,5 +87,6 @@ func TestDartFindingOfAValuePassedTwice(t *testing.T) {
 		t.Fatal(err)
 	}
 	fx := dartPackage(t, dart, dir)
-	checkTwice(t, analyzeTwice(t, fx.dir, "analyze", "-ir", fx.ir, "-rules", filepath.Join(fx.dir, "rules.yaml")))
+	// the source (the `Request` of package:shelf) and the files of dart:io are built-in rows: the fixture has no rules
+	checkTwice(t, analyzeTwice(t, fx.dir, "analyze", "-ir", fx.ir))
 }

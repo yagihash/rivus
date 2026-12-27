@@ -25,7 +25,15 @@ func TestRustReexportedTypeRuleThroughAnalyzeLang(t *testing.T) {
 	write(t, filepath.Join(dir, "app", "src", "main.rs"), "fn handle(req: &lib1::Req2) { let _ = std::fs::File::open(req.url()); }\nfn main() {}\n")
 	write(t, filepath.Join(dir, "Cargo.lock"), "version = 3\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\ndependencies = [\"lib1\"]\n\n[[package]]\nname = \"lib1\"\nversion = \"0.1.0\"\n")
 	rules := filepath.Join(t.TempDir(), "rules.yaml")
-	write(t, rules, "ruleset: rivus/rust-names@1\n\nsources:\n  - kind: param_type\n    type: \"&lib1::Req2\"\n    labels: [user_input]\n\nsinks:\n  - symbol: std::fs::File::open\n    args: [0]\n    category: path_traversal\n    accepts: [user_input]\n")
+	write(t, rules, `model: test/rust-names
+language: rust
+entries:
+  - type: "&lib1::Req2"
+    value_from: [{label: http.request, as: parameter}]
+  - function: std::fs::File::open
+    moves: [{from: args, to: result}]
+    used_as: [{label: file.path, at: arg0}]
+`)
 	args := []string{"analyze", "-lang", "rust", "-C", dir, "-rules", rules, "-no-builtin-sources-sinks", "-no-project-rules", "-yes", "-rust-extractor", bin}
 	if runtime.GOOS != "darwin" {
 		args = append(args, "-unsafe-host-exec")

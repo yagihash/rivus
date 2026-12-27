@@ -1,0 +1,32 @@
+# The keys of `moves`, `numeric_moves` and `calls`.
+model: sample/flows
+language: go
+entries:
+  - function: example.com/flows.Append
+    moves:
+      - {from: arg0, to: result0, keep_shape: true, through_pointer: true}
+      - {from: arg1, to: "result0[]", approximate: the elements are not told apart}
+  - function: example.com/flows.Buffer.Bytes
+    moves: [{from: recv, to: result0, alias: true}]
+  - function: example.com/flows.Clone
+    moves: [{from: arg0, to: result0, same_shape: true}]
+  - function: example.com/flows.Copy
+    moves:
+      - {from: arg1, to: arg0, same_shape_if_target: true}
+      - {from: arg1, to: arg2, channel: true}
+  - function: example.com/flows.Join
+    moves:
+      - {from: args, to: result0.value, error_operands: parts}
+      - {from: arg0, to: result0, bare: true}
+  - function: example.com/flows.Add
+    moves: none
+    numeric_moves:
+      - {from: args, to: result0, approximate: an overflow is not followed}
+  - function: example.com/flows.Do
+    moves: [{from: arg1, to: result0}]
+    calls:
+      - {function_at: arg0, with: [arg1], return_to: result0}
+      - {function_at: arg2, with: [{param: 1, from: "arg1[]"}, {param: 0, from: none}], params: 2, mode: go}
+  - function: example.com/flows.Write
+    calls:
+      - {method: write, with: [recv, arg0], checked_by: cell}

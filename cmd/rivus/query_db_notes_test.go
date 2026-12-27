@@ -14,9 +14,25 @@ func TestQueryDBNotesMatchTheSource(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "go.mod"), "module example.com/qn\n\ngo 1.21\n")
 	write(t, filepath.Join(dir, "main.go"), "package main\n\nfunc source() string { return \"s\" }\nfunc sink(v string) {}\nfunc unused(v string) {}\n\nfunc main() { sink(source()) }\n")
-	write(t, filepath.Join(dir, "rules.yaml"), "ruleset: t@1\nsources:\n  - symbol: example.com/qn.source\n    labels: [t]\nsinks:\n"+
-		"  - symbol: example.com/qn.sink\n    args: [0]\n    category: t\n  - symbol: example.com/qn.unused\n    args: [0]\n    category: u\n")
-	flags := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-rules", filepath.Join(dir, "rules.yaml")}
+	rules := modelAndRules(t, `model: test/query_db_notes
+language: go
+labels:
+  value_from: [{name: test/source.t, means: a value of t}]
+  used_as: [{name: test/sink.t, means: a sink of t}, {name: test/sink.u, means: a sink of u}]
+entries:
+- function: example.com/qn.source
+  value_from: [{at: result, label: test/source.t}]
+- function: example.com/qn.sink
+  used_as: [{at: arg0, label: test/sink.t}]
+- function: example.com/qn.unused
+  used_as: [{at: arg0, label: test/sink.u}]
+`, `rules:
+- rule: t
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.t}]}]
+- rule: u
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.u}]}]
+`)
+	flags := append([]string{"-no-builtin-sources-sinks", "-no-project-rules"}, rules...)
 	db := filepath.Join(t.TempDir(), "g.db")
 	runIn(t, binary, dir, nil, append([]string{"analyze", "-db", db, "-detail", "summary"}, append(flags, "./...")...)...)
 

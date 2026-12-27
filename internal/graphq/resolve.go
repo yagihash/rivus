@@ -172,7 +172,11 @@ func (e *Engine) resolvePos(spec, file string, line, col int, includeBuiltin boo
 		}
 		se := &SpecError{Spec: spec, Msg: fmt.Sprintf("no call at %s:%d (the graph has the calls the program makes; a line with none, a declaration for one, is not one)", file, line)}
 		if f, err := e.db.EnclosingFunc(file, line); err == nil && f != nil {
-			se.Candidates = []string{fmt.Sprintf("the function that begins last before the line: %s (%s:%d)", f.FID, file, f.Line)}
+			what := "the function the line is in"
+			if f.EndLine == 0 {
+				what = "the function that begins last before the line (its end is not known)"
+			}
+			se.Candidates = []string{fmt.Sprintf("%s: %s (%s:%d)", what, f.FID, file, f.Line)}
 		}
 		return nil, se
 	case 1:

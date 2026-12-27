@@ -214,5 +214,27 @@
     "to": 181,
     "pr": 1996,
     "reason": "Approved by the user on 2026-12-24: flow_pointer_shared_string of structtype--pointer moves from match to match_caveat, as the value is now also found by a shorter path marked pointer_alias, #1996"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "sheet",
+    "side": "flow",
+    "metric": "uncertain_false_positive",
+    "from": 41,
+    "to": 42,
+    "pr": 2041,
+    "reason": "rivus-bench v0.68.0 removes the data_dependent mark of one control of sheet: it moves from control_data_dependent to uncertain_false_positive. No change of rivus."
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "sheet",
+    "side": "flow",
+    "metric": "uncertain_false_positive",
+    "from": 42,
+    "to": 43,
+    "pr": 2041,
+    "reason": "rivus-bench v0.68.0 removes the data_dependent mark of one control of sheet: it moves from control_data_dependent to uncertain_false_positive. No change of rivus."
   }
 ]

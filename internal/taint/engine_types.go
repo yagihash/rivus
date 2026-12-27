@@ -13,6 +13,9 @@ import (
 
 // Options tunes the analysis.
 type Options struct {
+	// TrackUnread records in each summary the parameters whose data is passed to a call that is not read
+	// (Summary.Unsure), for a caller that has to tell "there is no flow" from "the flow cannot be told".
+	TrackUnread bool
 	// K is the maximum access path depth.
 	K int
 	// KGiven: K was chosen by the user (-k). Without it a Dart function of the project cuts its paths one step deeper than
@@ -34,6 +37,9 @@ type Options struct {
 	// of the process (cmd/rivus: -stop-memory); the engine only reads it, so the result up to the stop does not depend on how
 	// it was decided.
 	MemoryStop *atomic.Bool
+	// MemoryStopAt, when set, says when MemoryStop was set (zero: it was not): the building of the findings ends
+	// runlimit.BuildWithin after that at the latest.
+	MemoryStopAt func() time.Time
 	// TimeUp, when set and true, stops the run as the end of Timeout does, and AfterFunc is called each time the analysis of a
 	// function is published: with them a test stops a run at a chosen point, not by the clock or the memory of the machine
 	// (cmd/rivus, RIVUS_INTERNAL_STOP_AFTER_FUNCS; no flag).
@@ -41,6 +47,8 @@ type Options struct {
 	AfterFunc func()
 	// AfterFinding is AfterFunc for the findings: it is called each time one is built (RIVUS_INTERNAL_STOP_AFTER_FINDINGS).
 	AfterFinding func()
+	// BeforeFindings, when set, is called once, when the analysis is over and the findings are about to be built.
+	BeforeFindings func()
 	// FuncTimeout bounds the time of the analysis of one function, whatever
 	// the budget; a function that exceeds it is treated like one that
 	// exceeded the budget (depth_limit). Zero means the default.
@@ -77,6 +85,8 @@ type Options struct {
 	// elements first leave their function is printed to stderr. Neither changes the findings.
 	PassStats    bool
 	TraceElement string
+	// FuncCosts puts into Result.FuncCosts what each function cost, and into Result.Cycles the large cycles; nothing else differs.
+	FuncCosts bool
 	// PassStatsTop is how many packages packages_top lists (0: all of them), and PassStatsSort is what they are
 	// ordered by: "reanalyses" (the default), "time", "functions" or "elems"; equal values go by name.
 	PassStatsTop  int
@@ -105,9 +115,8 @@ type Engine struct {
 	// root names the files of the project without its directory, for what is hashed (sites.Result.ProjectRoot).
 	root ir.ProjectRoot
 
-	seqKept      seqDecisions           // whether a note of the order stays, decided when a finding is built (seqdrop.go)
-	suppressions []*Suppression         // the places that models removed taint, for the findings that are built after them
-	funcFlows    map[*sg.Func]*funcFlow // what guardedby.go reads of a function, made when a finding asks
+	seqKept   seqDecisions           // whether a note of the order stays, decided when a finding is built (seqdrop.go)
+	funcFlows map[*sg.Func]*funcFlow // what guardedby.go reads of a function, made when a finding asks
 	// the diagnostics
 	pass        int
 	passChanges []PassChange
@@ -123,6 +132,7 @@ type Engine struct {
 	pkgs       map[string]*pkgAcc
 	slow       map[*sg.Func]*slowAcc
 	largestSCC []*sg.Func // the functions of the largest component (-pass-stats only)
+	cycles     []Cycle    // the large components (Options.FuncCosts only)
 	// dispatch caches dispatchGuards by call: what it makes depends on the call
 	// alone, and it is asked at every analysis of the function.
 	dispatch sync.Map // *sg.Instr -> map[*sg.Func][]Guard
@@ -238,6 +248,9 @@ type Engine struct {
 	// makers says where each closure is made (the function and the place): made once, when first asked.
 	makersOnce sync.Once
 	makers     map[string]closureSite
+	// cutCaptures are the closures whose captured values a call in a recursion did not get (capcycle_cut.go).
+	cutCaptures sync.Map // *sg.Func -> bool
+
 	// namedCycles are the functions of a cycle of named calls and closures (inNamedCycle).
 	namedCyclesOnce sync.Once
 	namedCycles     map[*sg.Func]int
@@ -261,6 +274,8 @@ type Engine struct {
 	texts   ir.Texts
 	sites   *sites.Result
 	rules   *model.Rules
+	// namedFields is model.FieldsNamed of the field rules that the sites are made of (wholesource.go).
+	namedFields map[string]map[string]bool
 	// runSites says where the body of a Dart generator runs, for the paths (runsite_path.go); nil without Dart.
 	runSites runSiteLookup
 	opts     Options
@@ -322,6 +337,9 @@ type Engine struct {
 	// capMerged lists the functions among them where such a merge took in the part of a captured value, whose flows
 	// can be lost by it.
 	capMerged map[*sg.Func]bool
+	// aliasCut, mirrorCut and ptrCut are the functions where a limit left flows out (limitcuts.go).
+	aliasCut, mirrorCut, ptrCut map[*sg.Func]bool
+	aliasDeep                   map[*sg.Func]bool
 	// coarse are the dependency functions that are solved at depth 0 (coarse.go), coarseList the components they are in.
 	// Both are made before the run and not changed during it.
 	coarse     map[*sg.Func]*coarseSCC
@@ -351,6 +369,8 @@ type Engine struct {
 	loadOnce    sync.Once                // indexLoadErrors runs once (buildFinding may run in several goroutines)
 	recovered   map[string]string        // recoveredFiles
 	errFuncs    map[string]string        // errorFunctions, made once
+	// called is the functions that a call of another function may reach (calledByOthers), read-only after Run sets it.
+	called map[*sg.Func]bool
 	// callSites lists, for each function, the calls that may reach it.
 	callSites map[*sg.Func][]*sg.Instr
 	// heldNothing: for each package variable that holds nothing, the functions that wrote to it.

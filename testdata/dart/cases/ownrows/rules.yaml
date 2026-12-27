@@ -1,0 +1,14 @@
+# Rules of the ownrows fixture: the parameter of a function of the project is a source.
+model: migrated/testdata/dart/cases/ownrows/rules
+language: dart
+entries:
+  - function: package:ownrows/lib.dart#take
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: package:ownrows/lib.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

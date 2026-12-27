@@ -1,0 +1,37 @@
+# serde_json: what parsing and reading a JSON value returns comes from its input. It was a part of rust-web.yaml.
+
+model: rivus/rust/serde_json
+language: rust
+entries:
+    - function: serde_json::from_str
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::from_slice
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::from_value
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::to_string
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::to_vec
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Value::as_str
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Value::get
+      moves:
+        - from: args
+          to: result
+    - function: serde_json::Map::get
+      moves:
+        - from: args
+          to: result

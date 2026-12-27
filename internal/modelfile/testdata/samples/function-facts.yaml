@@ -1,0 +1,15 @@
+# The other facts: code that a call runs, the parts of a family of functions, settings and package variables.
+model: sample/function-facts
+language: dart
+facts:
+  - {function: "dart:core#Iterable.map", runs: receiver}
+  - {function: example.com/log.Printf, runs: operands, at: arg1, format: arg0}
+  - {function: example.com/sort.Sort, runs: methods, at: arg0, methods: [Len, Less, Swap]}
+  - {function: std::iter::Iterator, runs: receiver}
+  - {function: std::iter::Iterator, runs: given_closures, methods: [fold]}
+  - {function: std::error::Error, runs: converts_error, trait: std::convert::From, method: from, methods: [from]}
+  - {function: "dart:async#StreamController.new", role: controller_new, sync_arg: sync, order_args: [onListen]}
+  - {function: "dart:async#StreamController.add", role: controller_add}
+  - {function: example.com/config.Get, reads_config: true}
+  - {global: example.com/log.Default, holds: nothing}
+entries: []

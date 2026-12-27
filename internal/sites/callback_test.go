@@ -1,6 +1,7 @@
 package sites
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/testutil"
 	"github.com/yagihash/rivus/internal/valuecalls"
 )
@@ -29,13 +31,35 @@ func enumerateGoResolved(t testing.TB, dir string, patterns []string, rules *mod
 	return Enumerate(src, goir.NewTexts(p), rules)
 }
 
-func callbackRules(t *testing.T, src string) *model.Rules {
+func callbackRules(t *testing.T, files ...string) *model.Rules {
 	t.Helper()
-	rs, err := model.Parse(strings.NewReader(src), "cb")
+	return model.Merge(modelSets(t, files...)...)
+}
+
+// modelSets are the rule sets of model files and rule files that are read together.
+func modelSets(t *testing.T, files ...string) []*model.RuleSet {
+	t.Helper()
+	var in []modelfile.File
+	for i, f := range files {
+		in = append(in, modelfile.File{Name: fmt.Sprintf("cb%d.yaml", i), Data: []byte(f)})
+	}
+	set, err := modelfile.Load(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return model.Merge(rs)
+	layered, err := set.Layer(modelfile.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sets []*model.RuleSet
+	for _, f := range layered.Files {
+		rs, err := layered.RuleSet(f.FileID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sets = append(sets, rs)
+	}
+	return sets
 }
 
 // paramsOf lists "function:parameter index" of the sites of the kind callback_param, sorted.
@@ -52,18 +76,21 @@ func callbackSitesOf(res *Result) []string {
 }
 
 func TestCallbackParamMarksTheParametersOfTheFunctionThatIsGiven(t *testing.T) {
-	rules := callbackRules(t, `
-sources:
-  - kind: callback_param
-    symbol: example.com/cases/cases/cbparam.Route
-    operand: 1
-    from: 1
-    labels: [user_input]
-  - kind: callback_param
-    symbol: (*example.com/cases/cases/cbparam.Router).Get
-    operand: 1
-    from: 1
-    labels: [user_input]
+	rules := callbackRules(t, `entries:
+    - callbacks:
+        - function_at: arg1
+          value_from:
+            - at: arg1...
+              label: http.request
+      function: example.com/cases/cases/cbparam.Route
+    - callbacks:
+        - function_at: arg1
+          value_from:
+            - at: arg1...
+              label: http.request
+      function: (*example.com/cases/cases/cbparam.Router).Get
+language: go
+model: migrated/callback-55
 `)
 	res := enumerateGo(t, testutil.Testdata(), []string{"./cases/cbparam"}, rules)
 	got := strings.Join(callbackSitesOf(res), " ")
@@ -97,14 +124,15 @@ sources:
 }
 
 func TestCallbackParamFromAndTo(t *testing.T) {
-	rules := callbackRules(t, `
-sources:
-  - kind: callback_param
-    symbol: example.com/cases/cases/cbparam.Route
-    operand: 1
-    from: 1
-    to: 1
-    labels: [user_input]
+	rules := callbackRules(t, `entries:
+    - callbacks:
+        - function_at: arg1
+          value_from:
+            - at: arg1
+              label: http.request
+      function: example.com/cases/cases/cbparam.Route
+language: go
+model: migrated/callback-100
 `)
 	res := enumerateGo(t, testutil.Testdata(), []string{"./cases/cbparam"}, rules)
 	for _, s := range callbackSitesOf(res) {
@@ -121,7 +149,18 @@ sources:
 }
 
 func TestNoCallbackParamRuleChangesNothing(t *testing.T) {
-	res := enumerateGo(t, testutil.Testdata(), []string{"./cases/cbparam"}, callbackRules(t, "sources:\n  - symbol: a.B\n    labels: [x]\n"))
+	res := enumerateGo(t, testutil.Testdata(), []string{"./cases/cbparam"}, callbackRules(t, `entries:
+    - function: a.B
+      value_from:
+        - at: result
+          label: migrated/source.x
+labels:
+    value_from:
+        - means: a value of x
+          name: migrated/source.x
+language: go
+model: migrated/callback-124
+`))
 	if len(callbackSitesOf(res)) != 0 || len(res.UnresolvedCallbacks) != 0 {
 		t.Errorf("no rule, and a site or a note: %v %v", callbackSitesOf(res), res.UnresolvedCallbacks)
 	}
@@ -136,13 +175,15 @@ func callbackNotes(res *Result) map[string]string {
 }
 
 func routeRules(t *testing.T) *model.Rules {
-	return callbackRules(t, `
-sources:
-  - kind: callback_param
-    symbol: example.com/cases/cases/cbparam.Route
-    operand: 1
-    from: 1
-    labels: [user_input]
+	return callbackRules(t, `entries:
+    - callbacks:
+        - function_at: arg1
+          value_from:
+            - at: arg1...
+              label: http.request
+      function: example.com/cases/cases/cbparam.Route
+language: go
+model: migrated/callback-139
 `)
 }
 
@@ -240,7 +281,7 @@ func TestCallbackFormCacheBuildsOnce(t *testing.T) {
 // rustClosureIR is the IR of Rust as the extractor writes it for a closure that captures nothing and is given to a method: the
 // closure is not a make_closure but an alloc of the type of its environment, converted to a function pointer; the function of the
 // closure is the one at the place that the type names (internal/ir/env.go).
-const rustClosureIR = `{"schema_version":"rivus.ir/5"}
+const rustClosureIR = `{"schema_version":"rivus.ir/6"}
 {"kind":"func","func":{"id":"zoo::reg","symbol":"zoo::reg","file":"src/c.rs","pos":{"line":3,"col":1},"exported":true,"roots":[0],
  "locals":[{"class":"pointer"},{"class":"pointer"},{"class":"string"},{"class":"func"},{"class":"func"}],
  "blocks":[{"id":0,"instrs":[
@@ -262,13 +303,15 @@ func TestCallbackParamRustClosure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules := callbackRules(t, `
-sources:
-  - kind: callback_param
-    symbol: zoo_dep::Router::get
-    operand: 2
-    from: 1
-    labels: [user_input]
+	rules := callbackRules(t, `entries:
+    - callbacks:
+        - function_at: arg2
+          value_from:
+            - at: arg1...
+              label: http.request
+      function: zoo_dep::Router::get
+language: rust
+model: migrated/callback-265
 `)
 	res := Enumerate(ir.MemSource(prog), ir.NewStreamTexts(prog), rules)
 	got := strings.Join(callbackSitesOf(res), " ")

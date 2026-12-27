@@ -36,6 +36,10 @@ type Options struct {
 	// Implementations lists the interface methods (rule symbols) whose
 	// implementations go into the stream.
 	Implementations []string
+	// Roots, when it is set (with All), says which functions the conversion starts from in place of the functions of the
+	// loaded packages: only they and what they can reach are converted. Which functions are of a dependency stays as it
+	// is, and so do the candidates of a call, which come from the call graph of the whole program.
+	Roots func(*ssa.Function) bool
 	// Emit, when it is set, is given each function as it is converted, and Extract does not keep it: the program it
 	// returns has no Funcs. The functions come in the order of the conversion, not sorted by ID (the caller that
 	// needs the order sorts what it keeps: irspill.Builder.SortByID).
@@ -109,7 +113,11 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 			continue
 		}
 		byID[id] = fn
-		if p.Own[fn] || !opts.All {
+		if opts.All && opts.Roots != nil {
+			if opts.Roots(fn) {
+				push(id, fn)
+			}
+		} else if p.Own[fn] || !opts.All {
 			push(id, fn)
 		}
 	}
@@ -343,6 +351,7 @@ func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, g
 		Recv:   fn.Signature.Recv() != nil,
 		Dep:    !p.Own[fn],
 	}
+	c.out.End = c.funcEnd(c.out.Pos)
 	if o := fn.Object(); o != nil {
 		c.out.Exported = o.Exported()
 	}
@@ -554,6 +563,20 @@ func (c *conv) rangePos(pos ir.Pos, x, index ssa.Value) ir.Pos {
 		return p
 	}
 	return pos
+}
+
+// funcEnd is just past the source of the function that begins at start. It is not set for a function that
+// has no syntax (a wrapper, a bound method, the initializer of a package), nor when a //line directive puts
+// the end in another file than the start or on a line before it.
+func (c *conv) funcEnd(start ir.Pos) ir.Pos {
+	syn := c.fn.Syntax()
+	if syn == nil || start.IsZero() {
+		return ir.Pos{}
+	}
+	if end := c.pos(syn.End()); end.File == start.File && end.Line >= start.Line {
+		return end
+	}
+	return ir.Pos{}
 }
 
 func (c *conv) pos(p token.Pos) ir.Pos {

@@ -45,10 +45,12 @@ func analysisArgs(lang Lang, bench, fixture, tmp string) ([]string, error) {
 		return nil, err
 	}
 	rulesFile := filepath.Join(tmp, fixture+".rules.yaml")
-	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
+	ruleFlags, err := writeRules(lang, rulesFile, rules)
+	if err != nil {
 		return nil, err
 	}
-	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
+	args := append(append([]string{}, flowFlags()...), "-detail", "summary")
+	args = append(args, ruleFlags...)
 	if analysisDir != "" {
 		// the same extraction writes the call graph, which the measurement of the calls reads (it does not extract the fixture again)
 		args = append(args, "-db", graphFile(lang, fixture))

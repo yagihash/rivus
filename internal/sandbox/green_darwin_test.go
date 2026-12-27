@@ -43,7 +43,7 @@ func TestSandboxStopsEveryHoleOfTheProbe(t *testing.T) {
 	}
 	// leave_process is not stopped (a build script starts processes: that is allowed), and the run does not look for what leaves
 	// the group: it says that processes may be left (MayHaveLeftProcesses). read_env_of_other_process is a weakness that was measured and is documented
-	// (DESIGN-macos-sandbox.md, 2): the sandbox cannot take away the environment of other processes of the user. When it
+	// (the sandbox of macOS): the sandbox cannot take away the environment of other processes of the user. When it
 	// is blocked one day, this test says so, and the weakness is struck from the design.
 	knownWeak := map[string]bool{"read_env_of_other_process": true, "leave_process": true}
 	for n, st := range said {
@@ -69,7 +69,7 @@ func TestSandboxStopsEveryHoleOfTheProbe(t *testing.T) {
 
 // TestSandboxClosesEveryWayOut is the set of tests that the acceptance of a weakness stands on: under the sandbox, other
 // processes of the user can be asked for their arguments and environment (kern.procargs2: the sandbox cannot refuse it; see
-// TestSandboxProcargsRange and DESIGN-macos-sandbox.md, 2). The user accepted that on the ground that **nothing that is read can be sent out
+// TestSandboxProcargsRange). The user accepted that on the ground that **nothing that is read can be sent out
 // of the build**. If any one of the ways out below is open, an environment that was read can leave, and the acceptance is
 // gone with it. So each way is tried, and none may work: the network (TCP, UDP, IPv6), UNIX domain sockets (the
 // agents, docker), the name resolution service, other applications and services (Apple Events, open, launchctl, the

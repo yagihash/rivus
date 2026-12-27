@@ -14,7 +14,7 @@ func TestRustRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"ruleset: rivus/benchcmp-rust@1", `symbol: expressions_if_expr_ifexpression__let_chain::rt::source`, `symbol: expressions_if_expr_ifexpression__let_chain::rt::sink`} {
+	for _, want := range []string{"model: migrated/scripts/benchcmp/rules.rust", `function: expressions_if_expr_ifexpression__let_chain::rt::source`, `function: expressions_if_expr_ifexpression__let_chain::rt::sink`} {
 		if !strings.Contains(rules, want) {
 			t.Errorf("rules lack %q:\n%s", want, rules)
 		}

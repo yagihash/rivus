@@ -24,12 +24,28 @@ func TestBatchJobHasTheTracedCallsAndGraphOfTheRunAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := "package main\n\nfunc source() string { return \"s\" }\nfunc sink(v string) {}\n\nfunc apply(f func(string), v string) { f(v) }\n\nfunc main() {\n\tapply(sink, source())\n}\n"
-	rules := "ruleset: t@1\nsources:\n  - symbol: example.com/bt/fx/d.source\n    labels: [t]\nsinks:\n  - symbol: example.com/bt/fx/d.sink\n    args: [0]\n    category: t\n"
+	const model = `model: test/batch_traced
+language: go
+labels:
+  value_from: [{name: test/source.t, means: a source of t}]
+  used_as: [{name: test/sink.t, means: a sink of t}]
+entries:
+- function: example.com/bt/fx/d.source
+  value_from: [{at: result, label: test/source.t}]
+- function: example.com/bt/fx/d.sink
+  used_as: [{at: arg0, label: test/sink.t}]
+`
+	const rules = `rules:
+- rule: t
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.t}]}]
+`
 	if err := os.WriteFile(filepath.Join(dir, "fx", "d", "main.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "d.rules.yaml"), []byte(rules), 0o644); err != nil {
-		t.Fatal(err)
+	for file, text := range map[string]string{"d.yaml": model, "d.rules.yaml": rules} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	names = append(names, "d")
 	type job struct {
@@ -38,7 +54,8 @@ func TestBatchJobHasTheTracedCallsAndGraphOfTheRunAlone(t *testing.T) {
 		TracedCalls string   `json:"traced_calls"`
 	}
 	args := func(n, db string) []string {
-		return []string{"-no-builtin-sources-sinks", "-no-project-rules", "-rules", filepath.Join(dir, n+".rules.yaml"), "-db", db, "-C", filepath.Join(dir, "fx", n)}
+		out := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-db", db, "-C", filepath.Join(dir, "fx", n)}
+		return append(out, ruleFlags("", filepath.Join(dir, n+".yaml"))...)
 	}
 	var jobs []job
 	for _, n := range names {
@@ -86,7 +103,7 @@ func TestTracedCallsErrorNamesWhatAskedForTheFile(t *testing.T) {
 	t.Parallel()
 	dir, names := batchModule(t)
 	bad := filepath.Join(dir, "no-such-dir", "traced")
-	args := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-rules", filepath.Join(dir, names[0]+".rules.yaml"), "-C", filepath.Join(dir, "fx", names[0])}
+	args := append([]string{"-no-builtin-sources-sinks", "-no-project-rules", "-C", filepath.Join(dir, "fx", names[0])}, ruleFlags("", filepath.Join(dir, names[0]+".yaml"))...)
 	spec, _ := json.Marshal(map[string]any{"root": dir, "patterns": []string{"./fx/..."}, "jobs": []map[string]any{{"args": args, "output": filepath.Join(dir, "out.json"), "traced_calls": bad}}})
 	specFile := filepath.Join(dir, "batch.json")
 	if err := os.WriteFile(specFile, spec, 0o644); err != nil {

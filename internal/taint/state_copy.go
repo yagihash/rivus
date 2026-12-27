@@ -37,6 +37,9 @@ func (s *state) copyLocSkipping(src, dst Loc, w func(f found) *why, withParams b
 		if !withParams && f.E.Kind == Param {
 			continue
 		}
+		if s.copyAnyType {
+			f.E = f.E.anyType()
+		}
 		if s.inBox && f.E.Kind == Param && !pathHasPrefix(f.Cell.Path, src.Path) {
 			continue // not in the box: what a parameter that was thrown as it is holds is not "/*" of it
 		}

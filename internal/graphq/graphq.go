@@ -26,7 +26,7 @@ const (
 	// followed by callees; a call with more is a frontier.
 	ExpandCandidates = 3
 	// HubCandidates: a dynamic call with more candidates than this is not
-	// used by path (it is named in hub_skipped).
+	// used by path (it is counted in hub_skipped_total).
 	HubCandidates = 20
 	DefaultPaths  = 5
 	// MaxPathHops is the longest path that is searched for.

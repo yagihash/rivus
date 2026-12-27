@@ -23,6 +23,7 @@ const (
 	CodePrefixMatchesNothing    Code = "E-prefix-matches-nothing"
 	CodePosition                Code = "E-position"
 	CodePositionUnimplemented   Code = "E-position-unimplemented"
+	CodeNotYetUsable            Code = "E-not-yet-usable"
 	CodeSignatureSyntax         Code = "E-signature-syntax"
 	CodeUnknownCondition        Code = "E-unknown-condition"
 	CodeConditionField          Code = "E-condition-field"
@@ -35,11 +36,14 @@ const (
 	CodeNoCancelTarget          Code = "E-no-cancel-target"
 	CodeExtendCancelled         Code = "E-extend-cancelled"
 	CodeBodiesConflict          Code = "E-bodies-conflict"
+	CodeKeyConflict             Code = "E-key-conflict"
 	CodeMovesConflict           Code = "E-moves-conflict"
+	CodeValueFromConflict       Code = "E-value-from-conflict"
 	CodeVersionRange            Code = "E-version-range"
 	CodeBundledReplaceUnchecked Code = "E-bundled-replace-unchecked"
 	CodeUserOnly                Code = "E-user-only"
 	CodeBundledOnly             Code = "E-bundled-only"
+	CodeNoCurrentForm           Code = "E-no-current-form"
 )
 
 // Error is one thing that is wrong in one file.

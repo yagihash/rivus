@@ -60,7 +60,7 @@ case "${1:?usage: go-packages.sh <warm|vet|staticcheck|vet-darwin|vet-archs|shar
       echo "== $arch"
       GOARCH=$arch vet_pkgs ./internal/sandbox
     done ;;
-  shard-check) make shard-check N=3 && make shard-check N=5 ;; # the two shard counts of the job `test`
+  shard-check) make shard-check N=4 && make shard-check N=5 ;; # the two shard counts of the job `test`
   test-with-scripts) test_with_scripts "${2:-}" ;;
   *) die "unknown step '$1'" ;;
 esac

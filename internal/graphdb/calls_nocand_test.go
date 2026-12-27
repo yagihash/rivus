@@ -22,7 +22,7 @@ func TestWalkCallsNoCandidatesAndUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, q := range []string{
-		`INSERT INTO funcs (id,fid,symbol,file_id,line,col,offset,entry,init,dep,exported,has_body,lang,body_hash) VALUES (1,'caller','caller',NULL,1,1,0,0,0,0,0,1,'go',NULL)`,
+		`INSERT INTO funcs (id,fid,symbol,file_id,line,col,offset,end_line,end_col,entry,init,dep,exported,has_body,lang,body_hash) VALUES (1,'caller','caller',NULL,1,1,0,0,0,0,0,0,0,1,'go',NULL)`,
 		`INSERT INTO callsites (id,func_id,file_id,line,col,offset,kind,callee,ncand,is_go,implicit_unknown) VALUES (10,1,NULL,5,5,0,'value','f',0,0,1)`,
 	} {
 		if _, err := raw.Exec(q); err != nil {
@@ -62,8 +62,8 @@ func TestWalkCallsContextEdge(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, q := range []string{
-		`INSERT INTO funcs (id,fid,symbol,file_id,line,col,offset,entry,init,dep,exported,has_body,lang,body_hash) VALUES (1,'caller','caller',NULL,1,1,0,0,0,0,0,1,'dart',NULL)`,
-		`INSERT INTO funcs (id,fid,symbol,file_id,line,col,offset,entry,init,dep,exported,has_body,lang,body_hash) VALUES (2,'target','target',NULL,2,1,0,0,0,0,0,1,'dart',NULL)`,
+		`INSERT INTO funcs (id,fid,symbol,file_id,line,col,offset,end_line,end_col,entry,init,dep,exported,has_body,lang,body_hash) VALUES (1,'caller','caller',NULL,1,1,0,0,0,0,0,0,0,1,'dart',NULL)`,
+		`INSERT INTO funcs (id,fid,symbol,file_id,line,col,offset,end_line,end_col,entry,init,dep,exported,has_body,lang,body_hash) VALUES (2,'target','target',NULL,2,1,0,0,0,0,0,0,0,1,'dart',NULL)`,
 		`INSERT INTO callsites (id,func_id,file_id,line,col,offset,kind,callee,ncand,is_go,implicit_unknown) VALUES (10,1,NULL,5,5,0,'value','f',0,0,1)`,
 		`INSERT INTO edges (callsite_id,from_func,to_func,kind,ncand,layer,basis) VALUES (10,1,2,'context',1,'flow','flow')`,
 	} {

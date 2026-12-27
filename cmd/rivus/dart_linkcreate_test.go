@@ -34,7 +34,14 @@ func TestDartLinkCreateTarget(t *testing.T) {
 	}
 	write("app/pubspec.yaml", "name: lk\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
 	write("app/.dart_tool/package_config.json", `{"configVersion":2,"packages":[{"name":"lk","rootUri":"../","packageUri":"lib/","languageVersion":"3.10"}],"generator":"pub","generatorVersion":"3.13.7"}`)
-	write("app/rules.yaml", "ruleset: t/lk@1\nsources:\n  - symbol: package:lk/lib.dart#source\n    labels: [user_input]\n")
+	write("app/rules.yaml", `entries:
+    - function: package:lk/lib.dart#source
+      value_from:
+        - at: result
+          label: http.request
+language: dart
+model: migrated/dart_linkcreate-37
+`)
 	write("app/lib/lib.dart", `import 'dart:io';
 String source() => 'x';
 void targetAsync() { Link('/srv/l').create(source()); }

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/yagihash/rivus/internal/graphdb"
+	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/taint"
 )
 
 // indexCmd is "rivus index".
@@ -73,9 +75,19 @@ func runIndex(args []string) error {
 		fmt.Fprintf(os.Stderr, "rivus: extract: %s\n", l.Lines()[0])
 	}
 	if *c.flow {
-		fmt.Fprintf(os.Stderr, "rivus: wrote %d findings and %d uncertainties into %s\n", len(rep.Findings)-c.o.unstored, len(rep.Uncertainties), path)
+		stored := rep.Findings[:len(rep.Findings)-c.o.unstored]
+		fmt.Fprintf(os.Stderr, "rivus: wrote %s and %d uncertainties into %s\n", findingsCount(stored), len(rep.Uncertainties), path)
 		return incomplete(rep)
 	}
 	fmt.Fprintln(os.Stderr, "rivus: the file has the structure layer only (functions, call sites, edges, sites): there is no flow layer, so it holds no findings and says nothing of whether the code has any. -flow runs the analysis and writes its result into the file")
 	return nil
+}
+
+// findingsCount is how many findings there are, with the number of flows when findings share one.
+func findingsCount(findings []*taint.Finding) string {
+	n, flows := len(findings), report.CountFlows(findings)
+	if flows == n {
+		return fmt.Sprintf("%d findings", n)
+	}
+	return fmt.Sprintf("%d findings (%d flows)", n, flows)
 }

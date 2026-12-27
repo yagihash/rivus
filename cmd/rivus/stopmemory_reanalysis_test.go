@@ -47,6 +47,10 @@ func TestStopMemoryBeforeALaterAnalysis(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// the writings after this end at their times counted from the line of the analysis that was stopped
+		if !o.memStop.fired() || o.memStop.reachedAt().IsZero() {
+			t.Errorf("%s: the run does not keep when -stop-memory stopped it", stage)
+		}
 		said, err := os.ReadFile(log.Name())
 		if err != nil {
 			t.Fatal(err)

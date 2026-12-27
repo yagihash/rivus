@@ -297,3 +297,42 @@ class SharedSlow extends SharedBase {
     dl = StreamController<int>();
   }
 }
+
+// ---- the edges of one add are limited to four listeners ----
+
+void fourListenersF(int x) {
+  final c = StreamController<int>(sync: true);
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.add(x);
+}
+
+void fiveListenersF(int x) {
+  final c = StreamController<int>(sync: true);
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.add(x);
+}

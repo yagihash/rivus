@@ -28,6 +28,9 @@ type callCtx struct {
 	// noResult: the body is read for what it does to the sinks, the arguments, the receiver and
 	// the globals, and what it returns is dropped (the rule is a sanitizer: it says the result is clean)
 	noResult bool
+	// clean: the places of the operands that the rows of a sanitizer write, in a direct call: what the body writes there is
+	// dropped as what it returns is (sanitized.go)
+	clean []Loc
 	// cellCands: the cell of the called value gave candidates (applyFuncCells), so the call is told apart from one that nothing is known of
 	cellCands bool
 	// goEnv: the alloc of the environment of the closure (Rust) that a callback of mode go runs, nil for the others
@@ -45,6 +48,23 @@ func (c *callCtx) argv() []*sg.Value {
 		out = append(out, c.recv)
 	}
 	return append(out, c.args...)
+}
+
+// shape is the call as sites.Arg0 counts its operands (argv).
+func (c *callCtx) shape() sites.CallShape {
+	s := sites.CallShape{N: len(c.args), Dynamic: c.in.Callee != nil && c.in.Callee.Kind == ir.CalleeDynamic, HasRecv: c.recv != nil}
+	if c.recv != nil {
+		s.N++
+	}
+	return s
+}
+
+// argsAs are the arguments of the call as a row counts them, from its arg0: with self first where the row says so.
+func (c *callCtx) argsAs(selfFirst bool) []*sg.Value {
+	if c.recv != nil && sites.Arg0(c.shape().Dynamic, true, selfFirst) == 0 {
+		return c.argv()
+	}
+	return c.args
 }
 
 // builtinName is the name of the builtin a call is of, or "".
@@ -167,8 +187,13 @@ func (s *state) callBody(cc *callCtx) {
 		if site.Given != nil && site.Role == sites.RoleSource {
 			// a source that the call is given and calls: what the function returns is put where the row sends it
 			for _, d := range s.callRowDests(cc, site.RetTo) {
+				// only a root is known to have the type of its variable: a place inside it is of another type
+				var typ ir.TypeID
+				if d.Path == "" {
+					typ = typeOf(d.Root.V)
+				}
 				for _, l := range site.Labels {
-					s.add(d, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol))
+					s.add(d, s.sourceElem(l, site.ID, typ), s.origin(ci.Pos, "source: "+site.Symbol))
 				}
 			}
 			continue
@@ -240,16 +265,17 @@ func (s *state) callBody(cc *callCtx) {
 						continue
 					}
 					for _, l := range site.Labels {
-						s.add(Loc{r, ""}, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol))
+						s.add(Loc{r, ""}, s.sourceElem(l, site.ID, typeOf(r.V)), s.origin(ci.Pos, "source: "+site.Symbol))
 					}
 				}
 			}
 			for _, src := range site.Src {
+				args := sc.argsAs(src.SelfFirst)
 				for _, i := range src.Out {
-					if i >= len(sc.args) {
+					if i >= len(args) {
 						continue
 					}
-					v := sc.args[i]
+					v := args[i]
 					dsts := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
 					dsts = append(dsts, s.loadedPointees(v)...)
 					// variadic destinations: the pointers are the elements of
@@ -261,7 +287,7 @@ func (s *state) callBody(cc *callCtx) {
 					}
 					for _, d := range dsts {
 						for _, l := range site.Labels {
-							s.add(d, RealElem(l, site.ID), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))
+							s.add(d, s.sourceElem(l, site.ID, typeOf(v)), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))
 						}
 					}
 				}
@@ -292,17 +318,16 @@ func (s *state) callBody(cc *callCtx) {
 	modelled := cc.sym != "" && rules.HasModel(cc.sym) && !ownImplStandsForModel(ci)
 	if modelled {
 		s.applyModel(cc)
-		if ci.Callee.Kind != ir.CalleeDynamic && !staticImplOfModelledTrait(ci) {
-			return
-		}
-		// A method of an interface or trait that the model describes is also implemented by
-		// the code (Iterator::next, io.Writer.Write, http.Handler.ServeHTTP of a type of the
-		// project): the model says what the implementations outside the code do, and the code
-		// of the project's own is read (a sanitizer's with its result dropped: noResult; not that of its dependencies: the model is what says
-		// what they do). The two are joined, so what the model gives is never lost: a model
-		// that says `pure` leaves the body alone to say what happens.
+		// The function may also be code of the project: one that is called directly, or an implementation of a method of
+		// an interface or trait that the model describes (Iterator::next, io.Writer.Write, http.Handler.ServeHTTP of a type
+		// of the project). The model says what it says of the function (of the implementations outside the code), and the
+		// code of the project's own is read (a sanitizer's with its result dropped: noResult; not that of its dependencies:
+		// the model is what says what they do). The two are joined, so what the model gives is never lost: a model that says
+		// `moves: none` leaves the body alone to say what happens.
 		fns, _ := s.callees(ci)
-		s.noteDepBodies(ci, cc, fns)
+		if ci.Callee.Kind == ir.CalleeDynamic || staticImplOfModelledTrait(ci) {
+			s.noteDepBodies(ci, cc, fns)
+		}
 		if ci.Callee.Kind == ir.CalleeDynamic && len(fns) == 0 && ir.LangOf(s.fn.IR.ID) == ir.LangGo {
 			// The call has no candidate (the value came out of a library whose body is not read: errors.Unwrap): the model is
 			// all that says what happens, and the place says that the callee is not known, as for a call that has no model.
@@ -317,9 +342,12 @@ func (s *state) callBody(cc *callCtx) {
 	}
 
 	fns, bindings := s.callees(ci)
-	if modelled && len(rules.Sanitizers[cc.sym]) > 0 && !rules.ReadsImpls(cc.sym) {
+	if modelled && s.sanitizesBody(cc.sym) {
 		x := *cc
 		x.noResult = true
+		if ci.Callee.Kind != ir.CalleeDynamic && !staticImplOfModelledTrait(ci) {
+			x.clean = s.sanitizedPlaces(cc)
+		}
 		cc = &x
 	}
 	if modelled {

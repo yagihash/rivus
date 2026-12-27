@@ -1,0 +1,14 @@
+rules:
+  # the sink takes what comes from outside only
+  - rule: test
+    pairs:
+      - pair: input
+        value_from:
+          - {label: http.*}
+          - {label: rpc.*}
+          - {label: cli.*}
+          - {label: vcs.*}
+          - {label: archive.entry_name}
+          - {label: validation.target}
+        used_as:
+          - {label: migrated/sink.test}

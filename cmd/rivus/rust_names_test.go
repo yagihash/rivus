@@ -59,7 +59,16 @@ pub use inner::Req2;
 			write(t, filepath.Join(dir, "app", "Cargo.toml"), "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n"+c.dep+"\n")
 			write(t, filepath.Join(dir, "app", "src", "main.rs"), c.main)
 			rules := filepath.Join(dir, "rules.yaml")
-			write(t, rules, "ruleset: rivus/rust-names@1\n\nsources:\n  - kind: param_type\n    type: \""+c.typ+"\"\n    labels: [user_input]\n\nsinks:\n  - symbol: std::fs::File::open\n    args: [0]\n    category: path_traversal\n    accepts: [user_input]\n")
+			write(t, rules, `model: test/rust_names
+language: rust
+entries:
+- type: "`+c.typ+`"
+  value_from: [{as: parameter, label: http.request}]
+# the row replaces the shipped one, which -no-builtin-sources-sinks would take the use from
+- function: std::fs::File::open
+  moves: [{from: args, to: result}]
+  used_as: [{at: arg0, label: file.path}]
+`)
 			stream, err := exec.Command(bin, dir).Output()
 			if err != nil {
 				t.Fatalf("the extractor failed: %v", err)

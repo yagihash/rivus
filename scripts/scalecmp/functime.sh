@@ -23,7 +23,7 @@ while IFS="$(printf '\037')" read -r name shapes param base fixed own; do
 			d=$work/$name-$n-$w
 			# shellcheck disable=SC2086
 			"$gen" -out "$d" -shapes "$shapes" -"$param" "$n" $fixed $own >/dev/null
-			(cd "$d" && "$rivus" analyze -workers "$w" -no-deps -lang go -detail summary -pass-stats -rules rules.yaml ./... >out.json 2>/dev/null || true)
+			(cd "$d" && "$rivus" analyze -workers "$w" -no-deps -lang go -detail summary -pass-stats -rules rules.yaml -rules rules.rules.yaml ./... >out.json 2>/dev/null || true)
 			jq -r --arg s "$name" --argjson n "$n" --argjson w "$w" '.stats as $t | "\($s)\t\($n)\tworkers=\($w)\tduration_ms=\($t.duration_ms)\tfunc_timeouts=\($t.func_timeouts)\tmax_ms=\(($t.slowest_funcs // [{max_ms:0}])[0].max_ms)\ttop=" + ([($t.slowest_funcs // [])[] | "\(.func)|\(.max_ms)ms|adds=\(.adds)"] | join(" ; "))' "$d/out.json"
 			rm -rf "$d"
 		done

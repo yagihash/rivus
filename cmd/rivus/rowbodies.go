@@ -10,7 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// dropRowReplacedBodies removes from the program the functions that a row of a rule file with replaces_bodies stands for,
+// dropRowReplacedBodies removes from the program the functions that a row of bodies.replaced_by_rows stands for,
 // the code of the project's own included, with the closures made in them: a call of one is the model's row. The extractor
 // read them, and they are taken out of the IR here. The rules are the ones that were expanded and renamed to the names of the
 // program. It adds what the rows did to res, the counts of the project's code that countLeftOut made; with no such row
@@ -29,7 +29,7 @@ func dropRowReplacedBodies(src ir.Source, rules *model.Rules, res *report.Replac
 			res.UnmatchedRows = append(res.UnmatchedRows, report.ReplacedRow{Symbol: r.Symbol, File: r.File})
 			if warn != nil {
 				// both are text of a rule file, and the rule files of the analysed directory are loaded by default
-				fmt.Fprintf(warn, "rivus: warning: %s: the row of %s stands for a body (replaces_bodies) and met no function of this program\n",
+				fmt.Fprintf(warn, "rivus: warning: %s: the row of %s stands for a body (bodies.replaced_by_rows) and met no function of this program\n",
 					sanitizeForTerminal([]byte(r.File)), sanitizeForTerminal([]byte(r.Symbol)))
 			}
 		}
@@ -49,7 +49,7 @@ func dropRowReplacedBodies(src ir.Source, rules *model.Rules, res *report.Replac
 	return res
 }
 
-// rowReplacedFunctions is the functions that the rows with replaces_bodies take out, with the closures made in them, and
+// rowReplacedFunctions is the functions that the rows of bodies.replaced_by_rows take out, with the closures made in them, and
 // the rows that met a function.
 func rowReplacedFunctions(src ir.Source, rules *model.Rules) (met map[*model.ReplacingRow]bool, drop map[ir.FuncID]bool) {
 	met = map[*model.ReplacingRow]bool{}

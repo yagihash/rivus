@@ -41,7 +41,7 @@ func TestDartTestsAreNotReadUnlessAsked(t *testing.T) {
 		} `json:"stats"`
 	}
 	run := func(extra ...string) (result, string) {
-		args := append([]string{"analyze", "-lang", "dart", "-C", sample, "-rules", filepath.Join(sample, "rules.yaml")}, extra...)
+		args := append([]string{"analyze", "-lang", "dart", "-C", sample, "-rules", filepath.Join(sample, "rules.yaml"), "-rules", filepath.Join(sample, "rules.rules.yaml")}, extra...)
 		cmd := exec.Command(binary, args...)
 		cmd.Env = append(os.Environ(), env...)
 		var stderr bytes.Buffer

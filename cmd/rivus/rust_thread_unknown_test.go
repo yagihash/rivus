@@ -21,7 +21,7 @@ func TestRustThreadSpawnUnknownCallee(t *testing.T) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	args := heavyLimits("-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-numeric-taint")
+	args := heavyLimits("-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"), "-numeric-taint")
 	cmd := exec.Command(binary, append([]string{"analyze"}, args...)...)
 	cmd.Dir = dir
 	out, err := cmd.Output()

@@ -17,7 +17,7 @@ func (res *Result) HeaderKeeps(at IRInstr, k int) bool {
 	return k < 64 && res.headerKept[at]&(1<<k) != 0
 }
 
-// keepHeaders reads unless_header_set at the calls that are given a response: a helper that writes to an io.Writer has
+// keepHeaders reads UnlessHeaderSet at the calls that are given a response: a helper that writes to an io.Writer has
 // no header of its own to set, so the condition of a sink that is decided by the caller holds where the caller set it.
 func (res *Result) keepHeaders(irsrc ir.Source, entries *entryEnv) {
 	var conds []*model.HeaderSetCond

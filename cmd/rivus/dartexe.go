@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 
@@ -19,21 +20,33 @@ import (
 // project never build anything for themselves. Every input that can change what it does is in its key (dartExeKey), so a
 // stale executable is never taken for a current one.
 
-// dartSDKVersion is the version of the Dart SDK of the `dart` that `dartCmd` runs (the first word: found on PATH), read from the
-// `version` file of the SDK.
-func dartSDKVersion(dartCmd string) (string, error) {
+// dartSDKLine is the line of `dart --version` that names the version. Only what can be part of a file name is taken: the version is a part
+// of the path of the executable (dartExeKey).
+var dartSDKLine = regexp.MustCompile(`(?m)^Dart SDK version: ([0-9][0-9A-Za-z.+-]*)(?:\s|$)`)
+
+// dartSDKVersion is the version of the Dart SDK of the `dart` that `dartCmd` runs (the first word: found on PATH): the `version` file of
+// the SDK that the program is in, or else (a `dart` outside its SDK, such as a wrapper script) what `dart --version` says when run in dir,
+// where the extractor is compiled, so that a shim picks the same SDK for both.
+func dartSDKVersion(dartCmd, dir string) (string, error) {
 	p, err := exec.LookPath(dartCmd)
 	if err != nil {
 		return "", err
 	}
-	if real, err := filepath.EvalSymlinks(p); err == nil {
-		p = real
+	real := p
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		real = r
 	}
-	b, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(p)), "version"))
-	if err != nil {
-		return "", fmt.Errorf("the Dart SDK of %s has no version file: %v", p, err)
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(real)), "version"))
+	if err == nil {
+		return strings.TrimSpace(string(b)), nil
 	}
-	return strings.TrimSpace(string(b)), nil
+	// p, not the file that it links to: a shim chooses the program by the name it is run as
+	if out, runErr := runVersionIn(dir, p, "--version"); runErr == nil {
+		if m := dartSDKLine.FindStringSubmatch(out); m != nil {
+			return m[1], nil
+		}
+	}
+	return "", fmt.Errorf("the Dart SDK of %s has no version file: %v", real, err)
 }
 
 // dartExeKey is the name of the directory of an executable: the source, the SDK that compiled it and the system.
@@ -42,7 +55,7 @@ func dartExeKey(src, dartCmd string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	v, err := dartSDKVersion(dartCmd)
+	v, err := dartSDKVersion(dartCmd, src)
 	if err != nil {
 		return "", err
 	}

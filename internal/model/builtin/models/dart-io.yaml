@@ -1,0 +1,301 @@
+# dart:io (and dart:html): where untrusted data comes from on the server and
+# the dangerous operations.
+
+model: rivus/dart/io
+language: dart
+entries:
+    # every handler parameter of this type is attacker controlled, and so is what is received from the server (`await for`, `first`, `toList`, ...)
+    - type: dart:io#HttpRequest
+      value_from:
+        - as: parameter
+          label: http.request
+    - function: dart:io#Stdin.readLineSync
+      value_from:
+        - at: result
+          label: http.request
+    - function: dart:io#Stdin.readLine
+      value_from:
+        - at: result
+          label: http.request
+    - function: dart:io#File.readAsString
+      value_from:
+        - at: result
+          label: file.content
+    - function: dart:io#File.readAsStringSync
+      value_from:
+        - at: result
+          label: file.content
+    - function: dart:io#File.readAsLines
+      value_from:
+        - at: result
+          label: file.content
+    - function: dart:io#File.readAsLinesSync
+      value_from:
+        - at: result
+          label: file.content
+    - function: dart:io#File.readAsBytes
+      value_from:
+        - at: result
+          label: file.content
+    - function: dart:io#File.readAsBytesSync
+      value_from:
+        - at: result
+          label: file.content
+    - function: dart:io#HttpRequest.uri
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpRequest.requestedUri
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpRequest.headers
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpRequest.cookies
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpRequest.method
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpRequest.session
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpRequest.connectionInfo
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpRequest.certificate
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpHeaders.value
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpHeaders.operator[]
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpHeaders.forEach
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#Cookie.value
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#Cookie.name
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpResponse.headers
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpRequest.listen
+      moves:
+        - from: recv
+          to: result
+    - function: dart:io#HttpRequest.transform
+      moves:
+        - from: recv
+          to: result
+    # path traversal: the path a file or a directory is made from
+    - function: dart:io#File.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: dart:io#Directory.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: dart:io#Link.new
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: dart:io#File.fromUri
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#Directory.fromUri
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#File.absolute
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#File.parent
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#File.path
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#Directory.path
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#FileSystemEntity.path
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#File.uri
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#FileSystemEntity.resolveSymbolicLinksSync
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#Directory.resolveSymbolicLinksSync
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#Link.resolveSymbolicLinksSync
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:io#HttpResponse.add
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#HttpResponse.addStream
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#File.writeAsString
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#File.writeAsStringSync
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:io#File.writeAsBytes
+      moves:
+        - from: arg0
+          to: recv
+    # command injection
+    - function: dart:io#Process.run
+      used_as:
+        - at: arg0
+          label: process.program
+        - at: arg1
+          label: process.arguments
+    - function: dart:io#Process.runSync
+      used_as:
+        - at: arg0
+          label: process.program
+        - at: arg1
+          label: process.arguments
+    - function: dart:io#Process.start
+      used_as:
+        - at: arg0
+          label: process.program
+        - at: arg1
+          label: process.arguments
+    # the target a link points to (the path of the link itself is Link.new)
+    - function: dart:io#Link.create
+      used_as:
+        - at: arg0
+          label: file.path
+    - function: dart:io#Link.createSync
+      used_as:
+        - at: arg0
+          label: file.path
+    # SSRF: outgoing requests to attacker controlled URLs
+    - function: dart:io#HttpClient.getUrl
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: dart:io#HttpClient.postUrl
+      used_as:
+        - at: arg0
+          label: url.request_target
+    - function: dart:io#HttpClient.openUrl
+      used_as:
+        - at: arg1
+          label: url.request_target
+    - function: dart:io#HttpClient.get
+      used_as:
+        - at: arg0
+          label: network.address
+        - at: arg1
+          label: network.address
+    - function: dart:io#HttpClient.post
+      used_as:
+        - at: arg0
+          label: network.address
+        - at: arg1
+          label: network.address
+    - function: dart:io#HttpClient.open
+      used_as:
+        - at: arg1
+          label: network.address
+        - at: arg2
+          label: network.address
+    - function: dart:io#Socket.connect
+      used_as:
+        - at: arg0
+          label: network.address
+    # HTML injection in the browser
+    - function: dart:html#Element.innerHtml
+      used_as:
+        - at: arg0
+          label: html.markup
+    - function: dart:html#Element.outerHtml
+      used_as:
+        - at: arg0
+          label: html.markup
+    - function: dart:html#Element.setInnerHtml
+      used_as:
+        - at: arg0
+          label: html.markup
+    - function: dart:html#Element.insertAdjacentHtml
+      used_as:
+        - at: arg1
+          label: html.markup

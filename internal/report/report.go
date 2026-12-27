@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/39"
+const SchemaVersion = "rivus.result/45"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -33,8 +33,7 @@ type Report struct {
 	Sites         []*sites.Site        `json:"sites,omitempty"`
 	Findings      []*taint.Finding     `json:"findings"`
 	Uncertainties []*taint.Uncertainty `json:"uncertainties"`
-	// Suppressions are the places where a model decided by an LLM removed
-	// taint: findings that exist only without the model.
+	// Suppressions are the places where a model removed taint (taint.Result.Suppressions): a result that a model of any origin does not let the data through to.
 	Suppressions []*taint.Suppression `json:"suppressions,omitempty"`
 	LoadErrors   []ir.LoadError       `json:"load_errors,omitempty"`
 	// Expansions says what happened to the rules with match: implementations.
@@ -43,19 +42,18 @@ type Report struct {
 	// each of them can remove from the result: a sanitizer, a model that says that nothing flows. They are
 	// read without a flag, and they are written by whoever wrote the code under analysis.
 	ProjectRules []ProjectRules `json:"project_rules,omitempty"`
-	// DeterministicOnly is true when the rules decided by an LLM were left
-	// out (IgnoredModels of them), so that the result depends on rivus and
-	// on rules written or built in, and on nothing else.
-	DeterministicOnly bool        `json:"deterministic_only,omitempty"`
-	IgnoredModels     int         `json:"ignored_models,omitempty"`
-	Stats             taint.Stats `json:"stats"`
-	Summary           Summary     `json:"summary"`
+	Stats        taint.Stats    `json:"stats"`
+	Summary      Summary        `json:"summary"`
+	// Heavy is what cost the most (only "models heavy").
+	Heavy []*HeavyRow `json:"heavy,omitempty"`
 	// FlowStopsMeasured says that the analysis marked the calls with no model that stop a flow (taint.Options.FlowStops);
 	// a report read from a saved index has no marks. For Coverage; not part of the report.
 	FlowStopsMeasured bool `json:"-"`
+	// Costed is what the functions cost, when it was asked for (nil: not asked, or no analysis ran).
+	Costed *Costed `json:"-"`
 }
 
-// ProjectRules counts what a rule file of the analysed project holds.
+// ProjectRules counts what a rule file of the analysed project holds, and names what it takes out of what rivus ships, or may.
 type ProjectRules struct {
 	File        string `json:"file"`
 	Sources     int    `json:"sources"`
@@ -66,8 +64,10 @@ type ProjectRules struct {
 	PureModels int `json:"pure_models"`
 	// DropAll are the sanitizers that remove every label ("*").
 	DropAll int `json:"drop_all_sanitizers"`
-	// Unscoped are the sanitizers without `neutralises`: each hides the value from the sinks of every category.
+	// Unscoped are the sanitizers without Neutralises: each hides the value from the sinks of every category.
 	Unscoped int `json:"sanitizers_without_neutralises,omitempty"`
+	// Removals are what the file takes out of what rivus ships, or may (model.Removals).
+	model.Removals
 }
 
 // projectRules summarizes the rule files that were found in the analysed directory.
@@ -77,7 +77,7 @@ func projectRules(rules *model.Rules) []ProjectRules {
 		if !rs.Project {
 			continue
 		}
-		p := ProjectRules{File: rs.Origin, Sources: len(rs.Sources), Sinks: len(rs.Sinks), Sanitizers: len(rs.Sanitizers), Propagators: len(rs.Propagators)}
+		p := ProjectRules{File: rs.Origin, Sources: len(rs.Sources), Sinks: len(rs.Sinks), Sanitizers: len(rs.Sanitizers), Propagators: len(rs.Propagators), Removals: rs.Removals}
 		for _, pr := range rs.Propagators {
 			if pr.Pure {
 				p.PureModels++
@@ -111,6 +111,8 @@ type AccessPathDepth struct {
 // share of depth_limit is the number that should go down.
 type Summary struct {
 	Findings int `json:"findings"`
+	// Flows is the number of different flows among the findings (taint.Finding.Flow).
+	Flows int `json:"flows"`
 	// Incomplete is true when the analysis did not finish: the whole-run time limit was reached, the
 	// summaries did not converge, a package was read and not built (a type error), or a Dart project has no package_config.json. The findings are then a part of what a complete run would give, and rivus ends with
 	// the exit code of an incomplete analysis. IncompleteReasons says which ("timeout", "not_converged", "func_timeout", "budget", "unread_package:<package>:<kind>"; the stop of
@@ -152,8 +154,7 @@ type Summary struct {
 	// built and applied too, in the function where each happens. Not the same as the numeric_stop notes (one per source).
 	NumericStops NumericStops `json:"numeric_stops"`
 	// ModelStops is, for each model that took a label off data that reached it (a sanitizer, a model that says nothing flows, a flow that
-	// leaves an operand out), the number of calls, the labels and the source sites. A model of any origin is counted, a built-in pure model is
-	// not. The findings are not changed by it. Sorted by symbol. Absent when none.
+	// leaves an operand out), the number of calls, the labels and the source sites. A model of any origin is counted. The findings are not changed by it. Sorted by symbol. Absent when none.
 	ModelStops []taint.ModelStop `json:"model_stops,omitempty"`
 	// MemoryLimitBytes is the soft memory limit the run had (the Go runtime's, as GOMEMLIMIT); absent (0) when there was none.
 	// MemoryLimitSource says where it came from: flag (-max-memory), env (GOMEMLIMIT), default (a quarter of the memory of the
@@ -229,19 +230,19 @@ type Summary struct {
 	// its pubspec.yaml). Absent when no Dart package was read. It never stops the run.
 	DartVersion *DartVersion `json:"dart_version,omitempty"`
 	// BodyReplacedPackages are the packages whose body was not read because a model declares that it stands for it
-	// (body_replaced_packages of a rule file, or -body-replaced; the code of the project only with own_code): a call of
+	// (bodies of a model file, or -body-replaced; the code of the project only by an OwnCode declaration): a call of
 	// their functions is the model
 	// when it has a row for the function, and unmodeled_library_call when it has none; code inside them is not
 	// analysed. Sorted by package. Absent when none was left out.
 	BodyReplacedPackages []BodyReplacedPackage `json:"body_replaced_packages,omitempty"`
-	// BodyReplacedTypes are the types whose methods were left out (body_replaced_types of a rule file), sorted by type.
+	// BodyReplacedTypes are the types whose methods were left out (types in bodies.replaced_by_rows of a model file), sorted by type.
 	// Absent when none was.
 	BodyReplacedTypes []BodyReplacedType `json:"body_replaced_types,omitempty"`
 	// BodyReplacedUnmatched are the declarations of the user (a rule file or -body-replaced) that named no function of
-	// this program: a mistyped name, or code of the project named without own_code. Absent when there is none.
+	// this program: a mistyped name, or code of the project that no OwnCode declaration names. Absent when there is none.
 	BodyReplacedUnmatched []UnmatchedDeclaration `json:"body_replaced_unmatched,omitempty"`
-	// ReplacedBodies is absent when no rule file has a row that stands for bodies (replaces_bodies) and no declaration
-	// with own_code left out code of the project.
+	// ReplacedBodies is absent when no model file has a row that stands for bodies (bodies.replaced_by_rows) and no declaration
+	// of OwnCode left out code of the project.
 	ReplacedBodies *ReplacedBodies `json:"replaced_bodies,omitempty"`
 	// AccessPathDepth is the access path depth of the project and of the dependencies (-k and -dep-k), always: a flow
 	// that goes through a path that was cut at this depth carries access_path_truncated.
@@ -260,7 +261,9 @@ type Summary struct {
 	// Reanalysis says that the code was analysed again without the bodies of the dependency functions that a limit stopped
 	// (see Reanalysis). Absent when the code was analysed once.
 	Reanalysis *Reanalysis `json:"reanalysis,omitempty"`
-	// UnverifiedVersions are the modules that a model has a verified_versions record for, and that the program uses at a
+	// Coarse says that the result was made with coarse settings (only "models heavy").
+	Coarse *Coarse `json:"coarse,omitempty"`
+	// UnverifiedVersions are the modules that a model has a `checked` record for, and that the program uses at a
 	// version outside the records' ranges: the rows were applied to a version that was not checked (the rows are applied all
 	// the same). One entry for each module, sorted by package. Absent when there is none, and for a module that has no record.
 	// The version is the one go.mod (Go), pubspec.lock (Dart: hosted packages) or Cargo.lock (Rust: registry crates) says; a
@@ -318,7 +321,9 @@ type UnmatchedRule struct {
 type BodyReplacedType struct {
 	Type       string `json:"type"`
 	DeclaredIn string `json:"declared_in"`
-	Reason     string `json:"reason"`
+	// Pack is the pack that declares it, "" when no pack does: what summary.packs counts by.
+	Pack   string `json:"-"`
+	Reason string `json:"reason"`
 	// OwnCode says that the declaration takes the code of the project too.
 	OwnCode bool `json:"own_code,omitempty"`
 	// Functions is how many functions (the closures made in the methods included) were left out of the program.
@@ -338,7 +343,9 @@ type BodyReplacedPackage struct {
 	Package string `json:"package"`
 	// DeclaredIn is the rule set that declares it: its file, "builtin:..." or "-body-replaced".
 	DeclaredIn string `json:"declared_in"`
-	Reason     string `json:"reason"`
+	// Pack is the pack that declares it, "" when no pack does: what summary.packs counts by.
+	Pack   string `json:"-"`
+	Reason string `json:"reason"`
 	// OwnCode says that the declaration takes the code of the project too.
 	OwnCode bool `json:"own_code,omitempty"`
 	// Functions is how many functions were read and then left out of the program (the core drops them after the extractor
@@ -407,9 +414,6 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 		Stats:         res.Stats,
 		Expansions:    rules.Expansions,
 		ProjectRules:  projectRules(rules),
-
-		DeterministicOnly: rules.DeterministicOnly,
-		IgnoredModels:     rules.IgnoredModels,
 	}
 	// A rule that was not expanded because it had too many implementations
 	// leaves flows through those implementations unseen: say so.

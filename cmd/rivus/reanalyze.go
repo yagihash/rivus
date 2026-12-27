@@ -101,6 +101,8 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		if prev != nil && rep != nil && rep.Stats.MemoryStopped && rep.Stats.MemoryStoppedStage != stageTaint && rep.Stats.MemoryStoppedStage != stageWrite {
 			// -stop-memory stopped this analysis before it analysed anything: the one before stands, with what it found
 			prev.MarkMemoryStopped(rep.Stats.MemoryStoppedStage)
+			// its line is the one the last guard counts from: the writings end at their times counted from it
+			prevOpts.memStop = oc.memStop
 			o.adopt(prevOpts, prev, earlier[:len(earlier)-1])
 			if o.afterRead != nil && o.graphPath != "" {
 				// the file says of its run what the report says
@@ -109,6 +111,9 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 				}
 			}
 			return prev, nil
+		}
+		if prev != nil && rep != nil && rep.Costed != nil {
+			rep.Costed.Keep(prev.Costed)
 		}
 		var next []report.CutFunction
 		if rep != nil { // an index without the flow layer has no report

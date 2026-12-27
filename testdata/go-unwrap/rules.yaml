@@ -1,10 +1,9 @@
-ruleset: rivus/unwrap@1
-
-sources:
-  - symbol: example.com/unwrap.Source
-    labels: [user_input]
-
-sinks:
-  - symbol: example.com/unwrap.Run
-    args: [0]
-    category: command_injection
+model: migrated/testdata/go-unwrap/rules
+language: go
+entries:
+  - function: example.com/unwrap.Source
+    value_from:
+      - {at: result, label: http.request}
+  - function: example.com/unwrap.Run
+    used_as:
+      - {at: arg0, label: process.arguments}

@@ -11,7 +11,7 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// removedBodies is what the rows with replaces_bodies and the declarations with own_code take out of the program.
+// removedBodies is what the rows of bodies.replaced_by_rows and the OwnCode declarations take out of the program.
 type removedBodies struct {
 	// counts is what they take of the project's code; nil when there is nothing to say of it
 	counts *report.ReplacedBodies
