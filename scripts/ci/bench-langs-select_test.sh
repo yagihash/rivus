@@ -129,7 +129,9 @@ case "$c" in *'"lang":"dart"'*'"dirs":"arg ret nest dyn xmod async try"'*) ;; *)
 # without the combos a job of the groups keeps flow, small and std, and a job of combos only is dropped
 c=$(printf 'scripts/bench/baselines/flow/go.json\nscripts/bench/baselines/flow/dart.json\ninternal/taint/x_test.go\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
 case "$c" in *'"dirs":"a'* | *'"dirs":"d'* | *'"dirs":"r'* | *'"dirs":"x'* | *'"dirs":"n'*) die "a pull request without combos has directions: $c" ;; esac
-[ "$(grep -o '"lang"' <<<"$c" | wc -l | tr -d ' ')" = 2 ] || die "jobs without the combos: $c"
+[ "$(grep -o '"lang"' <<<"$c" | wc -l | tr -d ' ')" = 3 ] || die "jobs without the combos: $c"
+# Go's small cells share a job with directions of the combos, so they keep that job when the combos do not run
+case "$c" in *'"lang":"go","flow":false,"small":true,"std":false,"dirs":""}'*) ;; *) die "the small cells of Go have no job without the combos: $c" ;; esac
 for p in scripts/ci/x.sh Makefile make/30-bench.mk .github/workflows/ci.yml; do
   [ "$(ky script_tests "$p")" = true ] || die "$p did not run the script tests"
 done
