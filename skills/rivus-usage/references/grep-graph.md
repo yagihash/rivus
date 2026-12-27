@@ -23,8 +23,8 @@ rivus graph path -C . --from cases/stdcalls.Fmt --to lib.Sink
 When a path was found, or when none could be drawn but you are still worried, check whether a value flows. First get a hold of the matches of sources and sinks with `sites`, then narrow `analyze` by category.
 
 ```sh example
-rivus sites -rules rules.yaml -role sink ./cases/stdcalls
-rivus analyze -rules rules.yaml -categories test -detail summary ./cases/stdcalls
+rivus sites -rules rules.yaml -rules rules.rules.yaml -role sink ./cases/stdcalls
+rivus analyze -rules rules.yaml -rules rules.rules.yaml -categories test -detail summary ./cases/stdcalls
 ```
 
 - `sites` does no analysis, so it is fast. See whether the place found with grep matches a rule of a sink or a source.
@@ -44,7 +44,7 @@ What the Go standard library calls, in its own code, on what it was given (the `
 - The return value of the called side flows, in `analyze`, into the result of the calling side. In Go, the return values of the `String()`, `Error()` and `GoString()` that `fmt` calls go into the result of `Sprint*`, `Errorf` and `Append*`, the destination written by `Fprint*`, and the result of `errors.Unwrap` (if the result of a `String()` that returns a source reaches a sink, a finding comes out). In Dart, the return value of the `t.toString()` that the interpolation `'x ${t}'` calls goes into the interpolated text. Those whose return value does not go into the result (`errors.Is` and `errors.As` give a bool and a pointer, `sort.*`, and `fmt.Print*` with no result) do not use the return value.
 
 ```sh example
-rivus analyze -rules rules.yaml -categories test -detail summary ./cases/stdcallsret
+rivus analyze -rules rules.yaml -rules rules.rules.yaml -categories test -detail summary ./cases/stdcallsret
 ```
 
 - The differences that remain: `graph` has only the edges and says nothing of the flow of values (`"flows": "not_checked"`). Where the callee cannot be decided, `graph` says `implicit_callee_unknown` and `analyze` says an uncertainty (`implicit_callee_unknown`, `dynamic_dispatch`); neither reads the lack of a path or a finding as "does not reach". A finding of `analyze` may not come out even with an edge in `graph` (the value does not reach the callee, the type cannot be decided, and so on). Then read the `uncertainties` of `analyze`.
