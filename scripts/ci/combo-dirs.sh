@@ -27,21 +27,22 @@ combo_dirs() {
 # place where the groups are defined (bench-langs.sh makes the matrix of the job from it). A measurement is `flow` (bench-flow.sh, artifact bench-flow-<lang>), `small` (bench-small.sh: the
 # default-flag rows, ret and nest, the programs and the axes), `std` (bench-std-measure.sh for the language, artifact bench-std-<lang>) or a direction of the combos (bench-combos-measure.sh,
 # artifact bench-combos-<lang>-<dir>). A job runs each of its measurements as a step of its own that checks its own ratchet, and a failed one does not stop the ones after it, so the
-# ratchets, the baselines and the artifacts are those of one job per measurement; only the checkout and the setup are shared. The lines are packed so that a job is about
-# 500 s at most with its setup (the seconds of each measurement are in the pull request that set the groups; Rust's dyn and async are one direction each and cannot be split further). Every direction of combo_dirs is in exactly one line (pages-artifacts_test.sh checks it),
+# ratchets, the baselines and the artifacts are those of one job per measurement; only the checkout and the setup are shared. The lines are packed by the time each
+# measurement takes in CI, so that no line of a language is much longer than the others and the longest job leaves room under the timeout-minutes of the job bench for a slow runner (the times are in the
+# pull request that set the groups; Rust's dyn and async are one direction each and cannot be split further). Every direction of combo_dirs is in exactly one line (pages-artifacts_test.sh checks it),
 # and every measurement of a language, flow, small and std with them, is in exactly one line (bench-job_test.sh checks it).
 bench_groups() {
   case "$1" in
-    go) echo "flow small std"; echo "arg ret nest xmod try"; echo "dyn async" ;;
+    go) echo "flow std"; echo "small arg ret nest xmod try"; echo "dyn async" ;;
     dart) echo "flow small std"; echo "arg ret nest dyn xmod async try" ;;
     rust) echo "flow std"; echo "small xmod"; echo "dyn arg nest"; echo "async ret try" ;;
     *) echo "flow small std $(combo_dirs "$1" | tr '\n' ' ')" ;;
   esac
 }
 
-# default_groups <lang>: how CI bundles the directions that the job bench-flow-default measures (the ones of the job bench-small, rows, ret and nest, are not here) into jobs, one job per line,
+# default_groups <lang>: how CI bundles the directions that the job bench-flow-default measures (the ones of bench-small.sh in the job bench, rows, ret, nest and try, are not here) into jobs, one job per line,
 # the directions of a job separated by spaces. A job measures each of them as a run of its own (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PARTS) and keeps the artifact
-# bench-flow-default-<lang>-<dir> of each, so the ratchets, the baselines and the artifacts are those of one job per direction. The cells are bundled so that a job, setup included, stays under about 500 s: Go's, Dart's and Rust's are each one job (Go's xmod is the long one, about 4 minutes). Every direction of combo_dirs but ret and nest is in exactly one line (pages-artifacts_test.sh checks it).
+# bench-flow-default-<lang>-<dir> of each, so the ratchets, the baselines and the artifacts are those of one job per direction. The directions of Go, Dart and Rust are each one job, which is well under the timeout-minutes of the job bench-flow-default. Every direction of combo_dirs but ret, nest and try is in exactly one line (pages-artifacts_test.sh checks it).
 default_groups() {
   case "$1" in
     go) echo "arg xmod async dyn" ;;
