@@ -70,6 +70,7 @@ rivus graph callers -C . lib.Sink
 | look up calls (`index`, `graph`, `resolve`) and keep a database | `references/graph.md` |
 | follow a place found with grep to its callers, sources and sinks | `references/grep-graph.md` |
 | your own sources and sinks; add rules; give them from outside | `references/rules.md` |
+| a rule file of the old format is refused: move it to a model file and a rule file | `references/migrate.md` |
 | look into functions that have no model (`models coverage` and so on), and see what a model changed (`diff`) | `references/models.md` |
 | read the `stats` fields of the output | `references/stats.md` |
 
