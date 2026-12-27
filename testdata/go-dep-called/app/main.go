@@ -91,7 +91,97 @@ func kept() {
 
 func param(c string) { sink(depcall.DirectParam(func() string { return c })) }
 
+func relay(f func() string) string { return depcall.ForwardSrc(f) }
+
+func relayTwice(f func() string) (s string) {
+	func() { s = relay(f) }()
+	return
+}
+
+func relayConst(f func() string) string { return depcall.ForwardConst(f) }
+
+func forwarded() {
+	c := source()
+	sink(relayTwice(func() string { return c }))
+}
+
+func forwardedConst() {
+	c := "x"
+	sink(relayConst(func() string { return c }))
+}
+
+func spawned() {
+	c := source()
+	sink(depcall.GoSrc(func() string { return c }))
+}
+
+func deferred() {
+	c := source()
+	sink(depcall.DeferSrc(func() string { return c }))
+}
+
+func inner() {
+	c := source()
+	sink(depcall.InnerSrc(func() string { return c }))
+}
+
+func innerConst() {
+	c := "x"
+	sink(depcall.InnerConst(func() string { return c }))
+}
+
+func innerIdle() {
+	c := source()
+	depcall.InnerIdle(func() string { return c })
+}
+
+func hooked() {
+	c := source()
+	sink(depcall.NewHooked(depcall.WithHook(func() string { return c })))
+}
+
+func hookedConst() {
+	c := "x"
+	sink(depcall.NewHooked(depcall.WithHookConst(func() string { return c })))
+}
+
+func hookIdle() {
+	c := source()
+	sink(depcall.NewHooked(depcall.WithIdle(func() string { return c })))
+}
+
+func registered() {
+	c := source()
+	depcall.Register(func() string { return c })
+	sink(depcall.Fire())
+}
+
+func named() {
+	c := source()
+	depcall.Name("a", func() string { return c })
+	sink(depcall.Call("a"))
+}
+
+func put() {
+	c := source()
+	depcall.Put(&depcall.Data{Run: func() string { return c }})
+	sink(depcall.FirePut())
+}
+
 func main() {
+	forwarded()
+	forwardedConst()
+	spawned()
+	deferred()
+	inner()
+	innerConst()
+	innerIdle()
+	hooked()
+	hookedConst()
+	hookIdle()
+	registered()
+	named()
+	put()
 	directSrc()
 	directConst()
 	directNone()
