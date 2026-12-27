@@ -39,29 +39,31 @@ func TestFlowVarargs(t *testing.T) {
 
 // A sink names the places of its variadic argument; with them, leaving args out does not take all the arguments.
 func TestSinkVarargs(t *testing.T) {
-	parse := func(keys string) (*Sink, error) {
-		rs, err := Parse(strings.NewReader("sinks:\n  - symbol: a.F\n    category: sql\n    "+keys+"\n"), "t")
-		if err != nil {
-			return nil, err
-		}
-		return &rs.Sinks[0], nil
-	}
-	for keys, want := range map[string][]int{
-		"varargs: all":                {2},
-		"varargs: [0, 2]":             nil,
-		"args: [0]\n    varargs: [1]": {0},
+	for _, c := range []struct {
+		name string
+		sink Sink
+		want []int
+	}{
+		{"all", Sink{Varargs: VarargSet{All: true}}, []int{2}},
+		{"places", Sink{Varargs: VarargSet{Index: []int{0, 2}}}, nil},
+		{"args beside places", Sink{Args: []int{0}, Varargs: VarargSet{Index: []int{1}}}, []int{0}},
 	} {
-		s, err := parse(keys)
-		if err != nil {
-			t.Errorf("%q: %v", keys, err)
-			continue
+		c.sink.Symbol, c.sink.Category = "a.F", "sql"
+		s := &built(t, "t", RuleSet{Sinks: []Sink{c.sink}}).Sinks[0]
+		if got := s.WholeArgs(3); !slices.Equal(got, c.want) {
+			t.Errorf("%s: whole arguments %v, want %v", c.name, got, c.want)
 		}
-		if got := s.WholeArgs(3); !slices.Equal(got, want) {
-			t.Errorf("%q: whole arguments %v, want %v", keys, got, want)
-		}
+	}
+}
+
+// A list of places that is empty or wrong, and varargs beside a field, are refused.
+func TestSinkVarargsRefused(t *testing.T) {
+	parse := func(keys string) error {
+		_, err := Parse(strings.NewReader("sinks:\n  - symbol: a.F\n    category: sql\n    "+keys+"\n"), "t")
+		return err
 	}
 	for _, bad := range []string{"varargs: some", "varargs: []", "varargs: [-1]", "varargs: 0", "varargs: all\n    field: Q"} {
-		if _, err := parse(bad); err == nil {
+		if parse(bad) == nil {
 			t.Errorf("%q was accepted", bad)
 		}
 	}

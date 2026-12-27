@@ -23,10 +23,7 @@ func TestBodyReplacedTypeMatchesTheFunctionsOfTheTypeOnly(t *testing.T) {
 			out: []string{"my_crate::m::C", "my_crate::m::CX::inh", "<my_crate::m::CX as my_crate::m::Tr>::t", "<other::X as my_crate::m::C>::t", "my_crate::m::f"},
 		},
 	} {
-		rs, err := Parse(strings.NewReader("ruleset: t@1\nbody_replaced_types:\n  - {type: \""+typ+"\", reason: r}\n"), "t.yaml")
-		if err != nil {
-			t.Fatal(err)
-		}
+		rs := built(t, "t.yaml", RuleSet{Name: "t@1", BodyReplacedTypes: []BodyReplacedType{{Type: typ, Reason: "r"}}})
 		d := Merge(rs).DeclaredTypes[0]
 		for _, name := range c.in {
 			if !d.Matches(name) {

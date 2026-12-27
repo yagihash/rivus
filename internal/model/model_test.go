@@ -77,28 +77,14 @@ func TestParseErrors(t *testing.T) {
 }
 
 func TestMerge(t *testing.T) {
-	a, err := Parse(strings.NewReader(`
-sources:
-  - symbol: a.Src
-    labels: [user_input]
-sinks:
-  - symbol: a.Sink
-    args: [0]
-`), "a")
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := Parse(strings.NewReader(`
-sinks:
-  - symbol: a.Sink
-    accepts: [user_input]
-sanitizers:
-  - symbol: a.San
-    drops: ["*"]
-`), "b")
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := built(t, "a", RuleSet{
+		Sources: []Source{{Symbol: "a.Src", Labels: []string{"user_input"}}},
+		Sinks:   []Sink{{Symbol: "a.Sink", Args: []int{0}}},
+	})
+	b := built(t, "b", RuleSet{
+		Sinks:      []Sink{{Symbol: "a.Sink", Accepts: []string{"user_input"}}},
+		Sanitizers: []Sanitizer{{Symbol: "a.San", Drops: []string{"*"}}},
+	})
 	r := Merge(a, b)
 	if len(r.CallSources["a.Src"]) != 1 || r.CallSources["a.Src"][0].Kind != KindCallResult {
 		t.Errorf("call source not indexed: %+v", r.CallSources)
@@ -112,14 +98,13 @@ sanitizers:
 }
 
 func TestPureModel(t *testing.T) {
-	rs, err := Parse(strings.NewReader("propagators:\n  - symbol: a.Lock\n    pure: true\n"), "t")
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := Merge(rs)
+	r := Merge(built(t, "t", RuleSet{Propagators: []Propagator{{Symbol: "a.Lock", Pure: true}}}))
 	if !r.HasModel("a.Lock") {
 		t.Error("a pure function is modelled")
 	}
+}
+
+func TestPureModelRefusals(t *testing.T) {
 	for name, src := range map[string]string{
 		"neither":     "propagators:\n  - symbol: a.F\n",
 		"contradicts": "propagators:\n  - symbol: a.F\n    pure: true\n    flows: [{from: arg0, to: result}]\n",
@@ -131,24 +116,22 @@ func TestPureModel(t *testing.T) {
 }
 
 func TestOrigins(t *testing.T) {
-	rs, err := Parse(strings.NewReader("sinks:\n  - symbol: a.S\n"), "rules.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	plain := RuleSet{Sinks: []Sink{{Symbol: "a.S"}}}
+	rs := built(t, "rules.yaml", plain)
 	if rs.Sinks[0].Origin != OriginHuman {
 		t.Errorf("a user rule defaults to human, got %q", rs.Sinks[0].Origin)
 	}
-	b, err := ParseBuiltin(strings.NewReader("sinks:\n  - symbol: a.S\n"), "x.yaml")
+	b, err := Build(RuleSet{Sinks: []Sink{{Symbol: "a.S"}}}, "builtin:x.yaml", true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if b.Sinks[0].Origin != OriginBuiltin {
 		t.Errorf("a built-in rule defaults to builtin, got %q", b.Sinks[0].Origin)
 	}
-	d, err := Parse(strings.NewReader("origin: llm\nsinks:\n  - symbol: a.S\n    decided_at: \"2026-11-20\"\n    rationale: r\n    model_version: m\n  - symbol: a.T\n    origin: human\n"), "x")
-	if err != nil {
-		t.Fatal(err)
-	}
+	d := built(t, "x", RuleSet{DefaultOrigin: OriginLLM, Sinks: []Sink{
+		{Symbol: "a.S", Provenance: Provenance{DecidedAt: "2026-11-20", Rationale: "r", ModelVersion: "m"}},
+		{Symbol: "a.T", Provenance: Provenance{Origin: OriginHuman}},
+	}})
 	if d.Sinks[0].Origin != OriginLLM || d.Sinks[1].Origin != OriginHuman {
 		t.Errorf("origins = %q, %q", d.Sinks[0].Origin, d.Sinks[1].Origin)
 	}
@@ -168,27 +151,11 @@ func TestLLMRulesNeedTheirWhy(t *testing.T) {
 }
 
 func TestWithoutOriginLeavesTheLLMRulesOut(t *testing.T) {
-	rs, err := Parse(strings.NewReader(`
-sanitizers:
-  - symbol: a.Human
-    drops: [x]
-  - symbol: a.Machine
-    drops: [x]
-    origin: llm
-    decided_at: d
-    rationale: r
-    model_version: m
-propagators:
-  - symbol: a.P
-    pure: true
-    origin: llm
-    decided_at: d
-    rationale: r
-    model_version: m
-`), "x")
-	if err != nil {
-		t.Fatal(err)
-	}
+	llm := Provenance{Origin: OriginLLM, DecidedAt: "d", Rationale: "r", ModelVersion: "m"}
+	rs := built(t, "x", RuleSet{
+		Sanitizers:  []Sanitizer{{Symbol: "a.Human", Drops: []string{"x"}}, {Symbol: "a.Machine", Drops: []string{"x"}, Provenance: llm}},
+		Propagators: []Propagator{{Symbol: "a.P", Pure: true, Provenance: llm}},
+	})
 	r := WithoutOrigin(OriginLLM, rs)
 	if !r.DeterministicOnly || r.IgnoredModels != 2 {
 		t.Errorf("deterministic = %v, ignored = %d", r.DeterministicOnly, r.IgnoredModels)
@@ -201,20 +168,8 @@ propagators:
 // A global that an LLM decided holds nothing is left out too: with it, the run is not the deterministic one (a read of the variable
 // would give no taint) and the count of the rules left out is short.
 func TestWithoutOriginLeavesTheLLMGlobalsOut(t *testing.T) {
-	rs, err := Parse(strings.NewReader(`
-globals:
-  - symbol: os.Stdout
-    holds: nothing
-  - symbol: os.Stderr
-    holds: nothing
-    origin: llm
-    decided_at: d
-    rationale: r
-    model_version: m
-`), "x")
-	if err != nil {
-		t.Fatal(err)
-	}
+	llm := Provenance{Origin: OriginLLM, DecidedAt: "d", Rationale: "r", ModelVersion: "m"}
+	rs := built(t, "x", RuleSet{Globals: []GlobalRule{{Symbol: "os.Stdout", Holds: "nothing"}, {Symbol: "os.Stderr", Holds: "nothing", Provenance: llm}}})
 	r := WithoutOrigin(OriginLLM, rs)
 	if r.IgnoredModels != 1 {
 		t.Errorf("ignored = %d, want 1", r.IgnoredModels)
@@ -254,24 +209,13 @@ func TestSinkParts(t *testing.T) {
 			t.Errorf("%s: expected an error", name)
 		}
 	}
-	rs, err := Parse(strings.NewReader(`sinks:
-  - symbol: a.Short
-    args: [1]
-    field: A.B
-  - symbol: a.Recv
-    recv: true
-    field: Path
-  - symbol: a.Parts
-    args: [0]
-    parts:
-      - {arg: 1, field: "[].SQL"}
-      - {recv: true, field: X}
-  - symbol: a.Plain
-    args: [2]
-`), "ok")
-	if err != nil {
-		t.Fatal(err)
-	}
+	one := 1
+	rs := built(t, "ok", RuleSet{Sinks: []Sink{
+		{Symbol: "a.Short", Args: []int{1}, Field: "A.B"},
+		{Symbol: "a.Recv", Recv: true, Field: "Path"},
+		{Symbol: "a.Parts", Args: []int{0}, Parts: []SinkPart{{Arg: &one, Field: "[].SQL"}, {Recv: true, Field: "X"}}},
+		{Symbol: "a.Plain", Args: []int{2}},
+	}})
 	short, recv, parts, plain := rs.Sinks[0], rs.Sinks[1], rs.Sinks[2], rs.Sinks[3]
 	if p := short.PartList(); len(p) != 1 || p[0].Arg == nil || *p[0].Arg != 1 || p[0].Field != "A.B" {
 		t.Errorf("short form: %+v", p)
@@ -315,10 +259,11 @@ func TestSinkNamed(t *testing.T) {
 			t.Errorf("%s: expected an error", name)
 		}
 	}
-	rs, err := Parse(strings.NewReader("sinks:\n  - symbol: a.B\n    named: [kind]\n  - symbol: a.C\n    named: [r]\n    field: url\n  - symbol: a.D\n    parts: [{named: r, field: url}]\n"), "ok")
-	if err != nil {
-		t.Fatal(err)
-	}
+	rs := built(t, "ok", RuleSet{Sinks: []Sink{
+		{Symbol: "a.B", Named: []string{"kind"}},
+		{Symbol: "a.C", Named: []string{"r"}, Field: "url"},
+		{Symbol: "a.D", Parts: []SinkPart{{Named: "r", Field: "url"}}},
+	}})
 	if got := rs.Sinks[0].WholeArgs(3); len(got) != 0 {
 		t.Errorf("named and no args is not every argument: %v", got)
 	}
@@ -328,14 +273,10 @@ func TestSinkNamed(t *testing.T) {
 }
 
 func TestCallbackParamIsIndexedBySymbolWithItsSetsCounting(t *testing.T) {
-	a, err := Parse(strings.NewReader("sources:\n  - kind: callback_param\n    symbol: a.Route\n    operand: 1\n    from: 1\n    to: 2\n    labels: [user_input]\n"), "a")
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := Parse(strings.NewReader("self_first: true\nsources:\n  - kind: callback_param\n    symbol: a.Rs\n    operand: 1\n    labels: [user_input]\n"), "b")
-	if err != nil {
-		t.Fatal(err)
-	}
+	one, two := 1, 2
+	route := Source{Kind: KindCallbackParam, Symbol: "a.Route", Operand: &one, From: &one, To: &two, Labels: []string{"user_input"}}
+	a := built(t, "a", RuleSet{Sources: []Source{route}})
+	b := built(t, "b", RuleSet{SelfFirst: true, Sources: []Source{{Kind: KindCallbackParam, Symbol: "a.Rs", Operand: &one, Labels: []string{"user_input"}}}})
 	r := Merge(a, b)
 	g := r.CallbackParams["a.Route"]
 	if len(g) != 1 || *g[0].Operand != 1 || *g[0].From != 1 || *g[0].To != 2 || g[0].SelfFirst {

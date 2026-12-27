@@ -8,11 +8,10 @@ import (
 
 // The rules of a rule file add up: the field and every field of its type, and the file cannot say that one wins.
 func TestFieldSourcesOfRuleFiles(t *testing.T) {
-	const file = "ruleset: a/b\nsources:\n- {kind: field, field: a.T.*, labels: [user_input]}\n- {kind: field, field: a.T.F, labels: [file_content]}\n"
-	rs, err := Parse(strings.NewReader(file), "r.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	rs := built(t, "r.yaml", RuleSet{Name: "a/b", Sources: []Source{
+		{Kind: KindField, Field: "a.T.*", Labels: []string{"user_input"}},
+		{Kind: KindField, Field: "a.T.F", Labels: []string{"file_content"}},
+	}})
 	var got []string
 	for _, s := range FieldSources(Merge(rs).Fields, "a.T.F") {
 		got = append(got, s.Labels...)
@@ -20,6 +19,9 @@ func TestFieldSourcesOfRuleFiles(t *testing.T) {
 	if want := []string{"file_content", "user_input"}; !slices.Equal(got, want) {
 		t.Errorf("labels = %q, want %q", got, want)
 	}
+}
+
+func TestFieldRowsOfRuleFilesRefuse(t *testing.T) {
 	for _, key := range []string{"by_specificity", "byspecificity", "BySpecificity"} {
 		bad := "ruleset: a/b\nsources:\n- {kind: field, field: a.T.F, labels: [x], " + key + ": true}\n"
 		if _, err := Parse(strings.NewReader(bad), "r.yaml"); err == nil {

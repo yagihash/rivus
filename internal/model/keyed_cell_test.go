@@ -19,8 +19,8 @@ func TestParseKeyedReceiver(t *testing.T) {
 			}
 		}
 	}
-	y := "propagators:\n  - symbol: a.B\n    flows: [{from: \"recv[arg0]\", to: result, alias: true}]\n"
-	if _, err := Parse(strings.NewReader(y), "alias"); err == nil || !strings.Contains(err.Error(), "not a part of the receiver") {
+	alias := RuleSet{Propagators: []Propagator{{Symbol: "a.B", Flows: []Flow{{From: "recv[arg0]", To: "result", Alias: true}}}}}
+	if _, err := Build(alias, "alias", false); err == nil || !strings.Contains(err.Error(), "not a part of the receiver") {
 		t.Errorf("alias of recv[arg0]: %v", err)
 	}
 }
