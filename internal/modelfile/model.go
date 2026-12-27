@@ -2,7 +2,6 @@ package modelfile
 
 import (
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 	"time"
@@ -225,8 +224,8 @@ var languages = []string{"go", "dart", "rust"}
 
 func (r *reader) model(o *object) *Model {
 	m := &Model{File: r.file, Bundled: r.bundled, Labels: map[Role][]Label{}}
-	m.Name, _ = o.needText("model")
-	m.Language = r.oneOf(o.need("language"), "language", languages...)
+	m.Name, _ = o.needText("model", kindFree)
+	m.Language = r.oneOf(o.need("language"), "language", kindWord, languages...)
 	r.language = m.Language
 	if v := o.get("library"); v != nil {
 		if lib, ok := r.object(v, "library"); ok {
@@ -296,13 +295,13 @@ func (r *reader) modules(lib *object) []string {
 	case one != nil && many != nil:
 		r.errorf(CodeKeyConflict, many, "keep `modules` and put the name of `module` in it", "library has both `module` and `modules`")
 	case one != nil:
-		if s, ok := r.str(one, "module"); ok && !prefixed(one, s) {
+		if s, ok := r.str(one, "module", kindPackage); ok && !prefixed(one, s) {
 			return []string{s}
 		}
 	case many != nil:
 		var out []string
 		for _, n := range r.list(many, "modules", true) {
-			switch s, ok := r.str(n, "modules"); {
+			switch s, ok := r.str(n, "modules", kindPackage); {
 			case !ok, prefixed(n, s):
 			case s == "std":
 				r.errorf(CodeValue, n, "write `module: std` alone", "`std` cannot be an item of `modules`")
@@ -325,11 +324,11 @@ func (r *reader) checked(n *yaml.Node) Checked {
 		return Checked{}
 	}
 	var c Checked
-	c.Package, _ = o.needText("package")
-	versions, vn := o.needText("versions")
-	with, wn := o.needText("checked_with")
-	c.How = r.oneOf(o.need("how"), "how", "compared_with_bodies", "snippets")
-	on, on2 := o.needText("on")
+	c.Package, _ = o.needText("package", kindFree)
+	versions, vn := o.needText("versions", kindFree)
+	with, wn := o.needText("checked_with", kindFree)
+	c.How = r.oneOf(o.need("how"), "how", kindWord, "compared_with_bodies", "snippets")
+	on, on2 := o.needText("on", kindFree)
 	o.done()
 	c.Versions, c.CheckedWith, c.On = versions, with, on
 	if on2 != nil {
@@ -364,8 +363,8 @@ func (r *reader) labels(n *yaml.Node, m *Model) {
 			if !ok {
 				continue
 			}
-			name, nn := l.needText("name")
-			means, _ := l.needText("means")
+			name, nn := l.needText("name", kindLabel)
+			means, _ := l.needText("means", kindFree)
 			l.done()
 			if nn == nil {
 				continue
@@ -387,8 +386,8 @@ func (r *reader) bodies(n *yaml.Node, m *Model) Bodies {
 		return Bodies{}
 	}
 	b := Bodies{Line: n.Line}
-	b.Default = r.oneOf(o.get("default"), "default", "read", "replaced_by_rows")
-	b.Reason = o.text("reason")
+	b.Default = r.oneOf(o.get("default"), "default", kindWord, "read", "replaced_by_rows")
+	b.Reason = o.text("reason", kindFree)
 	b.Packages = r.bodiesPackages(o.get("packages"), b.Default, m)
 	targets := func(key string) []Target {
 		var out []Target
@@ -397,7 +396,7 @@ func (r *reader) bodies(n *yaml.Node, m *Model) Bodies {
 			if !ok {
 				continue
 			}
-			x := Target{Line: item.Line, Function: t.text("function"), Type: t.text("type")}
+			x := Target{Line: item.Line, Function: t.text("function", kindSymbol), Type: t.text("type", kindType)}
 			t.done()
 			if (x.Function == "") == (x.Type == "") {
 				r.errorf(CodeMissingField, item, "write `{function: ...}` or `{type: ...}`", "an item of %s names a function or a type, one of the two", key)
@@ -436,15 +435,33 @@ func (r *reader) checkBundledBodies(m *Model) {
 	}
 }
 
+// entryKinds are the keys that say what an item of `entries` is, and what each names.
+var entryKinds = []struct {
+	key   string
+	names valueKind
+}{
+	{"function", kindSymbol}, {"type", kindType}, {"field", kindField}, {"marker", kindMethodGlob},
+	{"extend", kindTarget}, {"cancel", kindTarget},
+}
+
+func entryKind(key string) valueKind {
+	return entryKinds[slices.IndexFunc(entryKinds, func(k struct {
+		key   string
+		names valueKind
+	}) bool {
+		return k.key == key
+	})].names
+}
+
 func (r *reader) entry(n *yaml.Node, language string) Entry {
 	o, ok := r.object(n, "an entry")
 	if !ok {
 		return nil
 	}
 	var kinds []string
-	for _, k := range []string{"function", "type", "field", "marker", "extend", "cancel"} {
-		if _, ok := o.vals[k]; ok {
-			kinds = append(kinds, k)
+	for _, k := range entryKinds {
+		if _, ok := o.vals[k.key]; ok {
+			kinds = append(kinds, k.key)
 		}
 	}
 	if _, ok := o.vals["function_pattern"]; ok {
@@ -458,7 +475,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	if r.userOnly(o, kinds[0]) {
 		return nil
 	}
-	name, nn := o.needText(kinds[0])
+	name, nn := o.needText(kinds[0], entryKind(kinds[0]))
 	if nn == nil {
 		return nil
 	}
@@ -468,7 +485,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	case "function":
 		row := &FunctionRow{Line: n.Line, Function: name, Provenance: prov}
 		if v := o.get("signature"); v != nil {
-			if s, ok := r.str(v, "signature"); ok {
+			if s, ok := r.str(v, "signature", kindSignature); ok {
 				row.Signature = s
 				r.signature(v, s, language)
 			}
@@ -496,12 +513,11 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	case "marker":
 		if !HasMarkers(language) {
 			// The expansion finds nothing by a marker in the other languages, and says nothing of it.
-			r.errorf(CodeValue, nn, "write `type:` with `as: subtype_parameter`", "`marker` is only for Go")
-		}
-		r.glob(nn, "marker", name)
-		// A method name is one identifier, so a glob with one of these matches none.
-		if strings.ContainsAny(name, "./ \t") {
-			r.errorf(CodeValue, nn, "write a glob of method names, such as `mustEmbedUnimplemented*`", "marker %q is not a method name", name)
+			fix := "write each function in a row of its own, with `function:`"
+			if hasSubtypes(language) {
+				fix = "write `type:` with `as: subtype_parameter`"
+			}
+			r.errorf(CodeValue, nn, fix, "`marker` is only for Go")
 		}
 		row := &MarkerRow{Line: n.Line, Marker: name, Provenance: prov}
 		if v := o.need("value_from"); v != nil {
@@ -531,7 +547,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 // file to the others that have the row, nor say that a user's row has taken it away. The analysis looks for implementations only in Go, by the method of an
 // interface as written, and elsewhere the key would do nothing without a word.
 func (r *reader) match(v *yaml.Node, name string, nn *yaml.Node, language string) bool {
-	s, ok := r.str(v, "match")
+	s, ok := r.str(v, "match", kindWord)
 	if !ok {
 		return false
 	}
@@ -575,7 +591,7 @@ func (r *reader) provenance(o *object) Provenance {
 		}
 		o.refuse(k, fix, "`%s` is not a key of this format", k)
 	}
-	return Provenance{Rationale: o.text("rationale"), Decision: o.text("decision")}
+	return Provenance{Rationale: o.text("rationale", kindFree), Decision: o.text("decision", kindFree)}
 }
 
 func (r *reader) effects(o *object, form sourceForm) Effects {
@@ -630,7 +646,7 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 	if n == nil {
 		return nil
 	}
-	s, ok := r.str(n, what)
+	s, ok := r.str(n, what, kindPosition)
 	if !ok {
 		return nil
 	}
@@ -738,21 +754,21 @@ func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 			at := o.need("at")
 			u.At = r.position(at, "at", slotSourceAt)
 			if v := o.get("as"); v != nil {
-				u.As = r.oneOf(v, "as", "parameter")
+				u.As = r.oneOf(v, "as", kindSourceAs, "parameter")
 			}
 			u.atRecv = writtenAtRecv(at)
 			if code, fix, what := parameterKeys(u); code != "" {
 				r.errorf(code, n, fix, "%s", what)
 			}
 		case sourceOfType:
-			u.As = r.oneOf(o.need("as"), "as", "parameter", "subtype_parameter")
+			u.As = r.oneOf(o.need("as"), "as", kindSourceAs, "parameter", "subtype_parameter")
 			r.subtypeKeys(o, &u)
 			r.siblingKeys(o, &u)
 		case sourceOfMarker:
-			u.As = r.oneOf(o.need("as"), "as", "parameter")
+			u.As = r.oneOf(o.need("as"), "as", kindSourceAs, "parameter")
 			u.MarkerCall = r.markerCall(o)
 		case sourceOfExtend:
-			u.As = o.text("as")
+			u.As = o.text("as", kindSourceAs)
 			u.MarkerCall = r.markerCall(o)
 			if v := o.get("at"); v != nil {
 				// a wrong `at` has its error and counts as written
@@ -773,7 +789,7 @@ func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 // siblingKeys reads `siblings`, which goes with `as: parameter`, and `siblings_func`, which goes with `siblings: true`.
 func (r *reader) siblingKeys(o *object, u *SourceUse) {
 	u.Siblings = o.flag("siblings")
-	u.SiblingsFunc = o.text("siblings_func")
+	u.SiblingsFunc = o.text("siblings_func", kindPattern)
 	if v := o.get("siblings"); v != nil && u.As == "subtype_parameter" {
 		r.errorf(CodeKeyConflict, v, "take it out, or write `as: parameter`", "%q goes only with `as: parameter`", "siblings")
 	}
@@ -787,49 +803,32 @@ func (r *reader) subtypeKeys(o *object, u *SourceUse) {
 	if u.As == "parameter" {
 		for _, key := range []string{"with_param_type", "exclude_methods", "marker_call"} {
 			if v := o.get(key); v != nil {
-				r.errorf(CodeKeyConflict, v, "take it out, or write `as: subtype_parameter`", "%q goes only with `as: subtype_parameter`", key)
+				fix := "take it out"
+				if hasSubtypes(r.language) {
+					fix += ", or write `as: subtype_parameter`"
+				}
+				r.errorf(CodeKeyConflict, v, fix, "%q goes only with `as: subtype_parameter`", key)
 			}
 		}
 		return
 	}
 	// With no readable `as`, the keys are still read, so that they are not reported as unknown.
 	if u.As == "subtype_parameter" {
-		u.WithParamType, _ = o.needText("with_param_type")
+		u.WithParamType, _ = o.needText("with_param_type", kindType)
 	} else {
-		u.WithParamType = o.text("with_param_type")
+		u.WithParamType = o.text("with_param_type", kindType)
 	}
 	for _, n := range r.list(o.get("exclude_methods"), "exclude_methods", true) {
-		if s, ok := r.str(n, "exclude_methods"); ok {
-			if r.glob(n, "exclude_methods", s) {
-				u.ExcludeMethods = append(u.ExcludeMethods, s)
-			}
+		if s, ok := r.str(n, "exclude_methods", kindMethodGlob); ok {
+			u.ExcludeMethods = append(u.ExcludeMethods, s)
 		}
 	}
 	u.MarkerCall = r.markerCall(o)
 }
 
-// glob checks a glob of method names: the expansion takes one that does not parse as one that matches nothing.
-func (r *reader) glob(n *yaml.Node, what, s string) bool {
-	if _, err := path.Match(s, ""); err != nil {
-		r.errorf(CodeValue, n, "write a glob of method names, such as `*_Pre`", "%s %q is not a glob: %s", what, s, err)
-		return false
-	}
-	return true
-}
-
-// markerCall reads `marker_call`, the symbol that a call in the code is compared with as it is written: one with
-// `/v*` would be equal to none, and so would one of Go with a space outside the type parameters (`(*a.T[K, V]).M`).
-// A symbol of Rust has spaces (`<a::T as b::Tr>::f`).
+// markerCall reads `marker_call`, the symbol that a call in the code is compared with as it is written.
 func (r *reader) markerCall(o *object) string {
-	v := o.get("marker_call")
-	if v == nil {
-		return ""
-	}
-	s, ok := r.str(v, "marker_call")
-	if ok && (r.language == "go" && strings.ContainsAny(model.StripTypeArgs(s), " \t") || model.HasMajorWildcard(s)) {
-		r.errorf(CodeValue, v, "write the symbol of one function, with its major", "marker_call %q is not the symbol of a function", s)
-	}
-	return s
+	return o.text("marker_call", kindCalledSymbol)
 }
 
 func (r *reader) callbackSources(v *yaml.Node) []SourceUse {
@@ -854,7 +853,7 @@ func (r *reader) callbackSources(v *yaml.Node) []SourceUse {
 
 // labelAt reads the `label` of an item and notes that it is used in a role.
 func (r *reader) labelAt(o *object, role Role, prefix bool) string {
-	name, n := o.needText("label")
+	name, n := o.needText("label", kindLabel)
 	if n != nil {
 		r.ref(n, name, role, prefix)
 	}
@@ -877,19 +876,19 @@ func (r *reader) checkUses(v *yaml.Node, key string) []CheckUse {
 				u.Caveat = &Caveat{}
 				if w := c.need("when_used_as"); w != nil {
 					for _, item := range r.list(w, "when_used_as", true) {
-						if s, ok := r.str(item, "when_used_as"); ok {
+						if s, ok := r.str(item, "when_used_as", kindLabel); ok {
 							r.ref(item, s, RoleUse, true)
 							u.Caveat.WhenUsedAs = append(u.Caveat.WhenUsedAs, s)
 						}
 					}
 				}
-				u.Caveat.Says, _ = c.needText("says")
-				u.Caveat.Confirm = c.text("confirm")
+				u.Caveat.Says, _ = c.needText("says", kindFree)
+				u.Caveat.Confirm = c.text("confirm", kindFree)
 				c.done()
 			}
 		}
 		for _, item := range r.list(o.get("only_on_values_from"), "only_on_values_from", true) {
-			if s, ok := r.str(item, "only_on_values_from"); ok {
+			if s, ok := r.str(item, "only_on_values_from", kindLabel); ok {
 				r.ref(item, s, RoleSource, true)
 				u.OnlyOnValuesFrom = append(u.OnlyOnValuesFrom, s)
 			}
@@ -938,7 +937,7 @@ func (r *reader) store(o *object, label, storeLabel string) *Store {
 		return nil
 	}
 	st := &Store{}
-	st.Name, _ = s.needText("name")
+	st.Name, _ = s.needText("name", kindFree)
 	kv := s.need("key")
 	s.done()
 	if kv == nil {
@@ -948,9 +947,9 @@ func (r *reader) store(o *object, label, storeLabel string) *Store {
 	if !ok {
 		return st
 	}
-	st.Fixed = k.text("fixed")
-	st.TypeOfValue = k.text("type_of_value")
-	st.FromNames = k.text("from_names")
+	st.Fixed = k.text("fixed", kindFree)
+	st.TypeOfValue = k.text("type_of_value", kindFree)
+	st.FromNames = k.text("from_names", kindFree)
 	if a := k.get("constant_argument"); a != nil {
 		st.ConstantArgument = r.position(a, "constant_argument", slotConditionOn)
 		st.Prefix = k.flag("prefix")
@@ -981,7 +980,7 @@ func (r *reader) condition(n *yaml.Node) Condition {
 	if !ok {
 		return Condition{}
 	}
-	fact, fn := o.needText("fact")
+	fact, fn := o.needText("fact", kindWord)
 	c := Condition{Fact: fact}
 	fields, known := conditionFields[fact]
 	if !known {
@@ -1015,18 +1014,18 @@ func (r *reader) condition(n *yaml.Node) Condition {
 				continue
 			}
 			if f == "types" {
-				c.Types = r.strings(v, f)
+				c.Types = r.strings(v, f, kindCondition)
 			} else {
-				c.Values = r.strings(v, f)
+				c.Values = r.strings(v, f, kindCondition)
 			}
 		case "via":
-			c.Via, _ = r.str(v, f)
+			c.Via, _ = r.str(v, f, kindCondition)
 		case "set":
-			c.Set, _ = r.str(v, f)
+			c.Set, _ = r.str(v, f, kindCondition)
 		case "key":
-			c.Key, _ = r.str(v, f)
+			c.Key, _ = r.str(v, f, kindCondition)
 		case "seal":
-			c.Seal, _ = r.str(v, f)
+			c.Seal, _ = r.str(v, f, kindCondition)
 		case "ignore_case":
 			c.IgnoreCase = o.flag(f)
 		case "media_type":

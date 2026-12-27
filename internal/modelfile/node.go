@@ -17,6 +17,8 @@ type reader struct {
 	refs    []labelRef
 	// language is that of a model file; in one of Rust, `recv` is read as arg0 (ReceiverAsArg0)
 	language string
+	// judged are the values that str has judged, by their nodes
+	judged map[*yaml.Node]valueKind
 }
 
 func (r *reader) errorf(code Code, n *yaml.Node, fix, format string, args ...any) {
@@ -71,18 +73,18 @@ func (o *object) need(key string) *yaml.Node {
 }
 
 // text is the string of a key that may be left out.
-func (o *object) text(key string) string {
+func (o *object) text(key string, kind valueKind) string {
 	if v := o.get(key); v != nil {
-		s, _ := o.r.str(v, key)
+		s, _ := o.r.str(v, key, kind)
 		return s
 	}
 	return ""
 }
 
 // needText is text for a key that has to be there.
-func (o *object) needText(key string) (string, *yaml.Node) {
+func (o *object) needText(key string, kind valueKind) (string, *yaml.Node) {
 	if v := o.need(key); v != nil {
-		if s, ok := o.r.str(v, key); ok {
+		if s, ok := o.r.str(v, key, kind); ok {
 			return s, v
 		}
 	}
@@ -125,8 +127,9 @@ func (o *object) refuse(key, fix, format string, args ...any) {
 	o.keys = slices.Delete(o.keys, i, i+1)
 }
 
-// str is a scalar with something in it and no space around it.
-func (r *reader) str(n *yaml.Node, what string) (string, bool) {
+// str is a scalar with something in it and no space around it. A value that can never meet anything (unmatchable) is an
+// error, and is returned all the same, so that the rest of its row is read.
+func (r *reader) str(n *yaml.Node, what string, kind valueKind) (string, bool) {
 	if n.Kind != yaml.ScalarNode || n.Tag == "!!null" {
 		r.errorf(CodeValue, n, "write one value", "%q is not a single value", what)
 		return "", false
@@ -134,6 +137,13 @@ func (r *reader) str(n *yaml.Node, what string) (string, bool) {
 	if n.Value == "" || n.Value != strings.TrimSpace(n.Value) || printable(n.Value) != n.Value {
 		r.errorf(CodeValue, n, "write a value with no space around it and no control character", "%q is empty, or has a space or a control character that does not belong: %q", what, n.Value)
 		return "", false
+	}
+	if r.judged == nil {
+		r.judged = map[*yaml.Node]valueKind{}
+	}
+	r.judged[n] = kind
+	if why, fix := unmatchable(kind, r.language, n.Value); why != "" {
+		r.errorf(CodeValue, n, fix, why, what, n.Value)
 	}
 	return n.Value, true
 }
@@ -153,10 +163,10 @@ func (r *reader) list(n *yaml.Node, what string, nonEmpty bool) []*yaml.Node {
 	return n.Content
 }
 
-func (r *reader) strings(n *yaml.Node, what string) []string {
+func (r *reader) strings(n *yaml.Node, what string, kind valueKind) []string {
 	var out []string
 	for _, v := range r.list(n, what, true) {
-		if s, ok := r.str(v, what); ok {
+		if s, ok := r.str(v, what, kind); ok {
 			out = append(out, s)
 		}
 	}
@@ -164,11 +174,15 @@ func (r *reader) strings(n *yaml.Node, what string) []string {
 }
 
 // oneOf is str for a value of a fixed set.
-func (r *reader) oneOf(n *yaml.Node, what string, allowed ...string) string {
+func (r *reader) oneOf(n *yaml.Node, what string, kind valueKind, allowed ...string) string {
 	if n == nil {
 		return ""
 	}
-	s, ok := r.str(n, what)
+	before := len(r.errs)
+	s, ok := r.str(n, what, kind)
+	if len(r.errs) > before {
+		return ""
+	}
 	if ok && !slices.Contains(allowed, s) {
 		r.errorf(CodeValue, n, "write one of "+strings.Join(allowed, ", "), "%q cannot be %q", what, s)
 		return ""

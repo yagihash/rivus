@@ -103,10 +103,7 @@ func (r *reader) call(n *yaml.Node) (Call, bool) {
 	c := Call{}
 	c.FunctionAt = r.position(o.get("function_at"), "function_at", slotCallFunction)
 	if v := o.get("method"); v != nil {
-		if s, ok := r.str(v, "method"); ok {
-			if identLen(s) != len(s) {
-				r.errorf(CodeValue, v, "write the name of the method", "method %q is not a name", s)
-			}
+		if s, ok := r.str(v, "method", kindMethodName); ok {
 			c.Method = s
 		}
 	}
@@ -122,8 +119,8 @@ func (r *reader) call(n *yaml.Node) (Call, bool) {
 		}
 	}
 	c.ReturnTo = r.position(o.get("return_to"), "return_to", slotCallReturn)
-	c.Mode = r.oneOf(o.get("mode"), "mode", model.CallModeCall, model.CallModeGo, model.CallModeDefer)
-	c.CheckedBy = r.oneOf(o.get("checked_by"), "checked_by", model.CallsCheckedByCell)
+	c.Mode = r.oneOf(o.get("mode"), "mode", kindWord, model.CallModeCall, model.CallModeGo, model.CallModeDefer)
+	c.CheckedBy = r.oneOf(o.get("checked_by"), "checked_by", kindWord, model.CallsCheckedByCell)
 	o.done()
 	return c, true
 }

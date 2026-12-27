@@ -508,7 +508,8 @@ func (p *Propagator) validateCalls(what string) error {
 		}
 		if c.Method != "" {
 			for _, r := range strings.ReplaceAll(c.Method, SelfPlaceholder, "") {
-				if !(r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')) {
+				// the placeholder can stand before what is left, so a digit is taken anywhere
+				if !IdentifierRune(r, false) {
 					return fmt.Errorf("%s.method: %q is not a method name", w, c.Method)
 				}
 			}

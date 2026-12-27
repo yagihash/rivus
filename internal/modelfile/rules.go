@@ -79,7 +79,7 @@ type RuleUse struct {
 func (r *reader) rules(o *object) *RuleFile {
 	f := &RuleFile{File: r.file, Bundled: r.bundled}
 	if v := r.sideKey(o, "rule_set", true); v != nil {
-		f.Name, _ = r.str(v, "rule_set")
+		f.Name, _ = r.str(v, "rule_set", kindFree)
 	}
 	if v := o.need("rules"); v != nil {
 		for _, n := range r.list(v, "rules", true) {
@@ -110,7 +110,7 @@ func (r *reader) rule(n *yaml.Node) RuleEntry {
 	if r.userOnly(o, kinds[0]) {
 		return nil
 	}
-	id, nn := o.needText(kinds[0])
+	id, nn := o.needText(kinds[0], kindFree)
 	if nn == nil {
 		return nil
 	}
@@ -199,7 +199,7 @@ func (r *reader) pairs(v *yaml.Node) []Pair {
 			continue
 		}
 		p := Pair{Line: n.Line}
-		p.Name, _ = o.needText("pair")
+		p.Name, _ = o.needText("pair", kindFree)
 		from, uses := o.get("value_from"), o.get("used_as")
 		if from == nil || uses == nil {
 			r.errorf(CodeEmptyList, n, "give the pair both value_from and used_as", "the pair %q has no sources or no uses", p.Name)
@@ -223,7 +223,7 @@ func (r *reader) selection(v *yaml.Node) Selection {
 		if o, ok := r.object(v, "value_from"); ok {
 			if x := o.need("any_except"); x != nil {
 				for _, item := range r.list(x, "any_except", true) {
-					if name, ok := r.str(item, "any_except"); ok {
+					if name, ok := r.str(item, "any_except", kindLabel); ok {
 						r.ref(item, name, RoleSource, true)
 						s.AnyExcept = append(s.AnyExcept, name)
 					}
@@ -251,7 +251,7 @@ func (r *reader) ruleUses(v *yaml.Node) []RuleUse {
 		}
 		var u RuleUse
 		if _, byName := o.vals["function"]; byName {
-			u.Function, _ = o.needText("function")
+			u.Function, _ = o.needText("function", kindSymbol)
 			u.At = r.ruleUseAt(u.Function, o.need("at"))
 		} else {
 			u.Label = r.labelAt(o, RoleUse, true)
@@ -277,7 +277,7 @@ func (r *reader) ruleUseAt(function string, at *yaml.Node) *Position {
 func (r *reader) checks(v *yaml.Node, key string) []string {
 	var out []string
 	for _, item := range r.list(v, key, true) {
-		if name, ok := r.str(item, key); ok {
+		if name, ok := r.str(item, key, kindLabel); ok {
 			r.ref(item, name, RoleCheck, false)
 			out = append(out, name)
 		}

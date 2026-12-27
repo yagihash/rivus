@@ -62,8 +62,8 @@ func (r *reader) moves(v *yaml.Node) Moves {
 		f.SameShapeIfTarget = o.flag("same_shape_if_target")
 		f.Bare = o.flag("bare")
 		f.Channel = o.flag("channel")
-		f.ErrorOperands = r.oneOf(o.get("error_operands"), "error_operands", model.ErrorOperandsBare, model.ErrorOperandsParts)
-		f.Approximate = o.text("approximate")
+		f.ErrorOperands = r.oneOf(o.get("error_operands"), "error_operands", kindWord, model.ErrorOperandsBare, model.ErrorOperandsParts)
+		f.Approximate = o.text("approximate", kindFree)
 		o.done()
 		if len(r.errs) == before {
 			row := f.row()
@@ -90,7 +90,7 @@ func (r *reader) numericMoves(v *yaml.Node) []NumericFlow {
 		before := len(r.errs)
 		var f NumericFlow
 		f.From, f.To = r.ends(o)
-		f.Approximate = o.text("approximate")
+		f.Approximate = o.text("approximate", kindFree)
 		o.done()
 		if len(r.errs) == before {
 			row := Flow{From: f.From, To: f.To, Approximate: f.Approximate}.row()
