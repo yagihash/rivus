@@ -10,13 +10,20 @@ import (
 	"testing"
 )
 
-const dartLimitRules = `ruleset: rivus/dart-limitnotes@1
-sources:
-  - symbol: package:limitnotes/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:limitnotes/lib.dart#sink
-    category: test
+const dartLimitModel = `model: test/dart_limitnotes
+language: dart
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: package:limitnotes/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:limitnotes/lib.dart#sink
+  used_as: [{at: args, label: test/sink.test}]
+`
+
+const dartLimitRules = `rules:
+- rule: test
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.test}]}]
 `
 
 // dartLimitAnalyze runs analyze on a package of one lib/lib.dart, which declares source() and sink().
@@ -33,15 +40,14 @@ func dartLimitAnalyze(t *testing.T, src string) limitReport {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "lib", "lib.dart"), "String source() => 'tainted';\nvoid sink(String s) {}\n"+src)
 	write(t, filepath.Join(dir, "pubspec.yaml"), "name: limitnotes\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	rules := filepath.Join(t.TempDir(), "rules.yaml")
-	write(t, rules, dartLimitRules)
+	rules := modelAndRules(t, dartLimitModel, dartLimitRules)
 	words := strings.Fields(dart)
 	get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get")...)
 	get.Dir = dir
 	if out, err := get.CombinedOutput(); err != nil {
 		t.Fatalf("dart pub get: %v\n%s", err, out)
 	}
-	cmd := exec.Command(binary, "analyze", "-lang", "dart", "-rules", rules, ".")
+	cmd := exec.Command(binary, append(append([]string{"analyze", "-lang", "dart"}, rules...), ".")...)
 	cmd.Dir = dir
 	cmd.Stdin = noInput()
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))

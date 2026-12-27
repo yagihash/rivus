@@ -442,7 +442,7 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 	// copy of all that every function wrote to it, and that number says nothing
 	// about the parameters.
 	if e.Kind == Param && e.path != 0 && s.paramElems[t.loc] > maxCellElems {
-		t.capLost = capPrefix(e.Path()) != ""
+		t.capLost = capScope(e.Path()) != ""
 		t.e.path = 0
 		t.widened = true
 	}

@@ -1,0 +1,10 @@
+rules:
+  - add:
+      pairs:
+        - pair: migrated_file_content/testdata/go-unwrap/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - function: example.com/unwrap.Run
+              at: arg0
+    extend: command_injection

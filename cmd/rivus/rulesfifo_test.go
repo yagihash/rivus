@@ -49,7 +49,7 @@ func TestProjectRuleFileThatIsRegularIsRead(t *testing.T) {
 	if err := os.MkdirAll(rules, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(rules, "a.yaml"), []byte("sources: []\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(rules, "a.yaml"), []byte("rules: []\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	c := &common{dir: dir, noBuiltin: true}

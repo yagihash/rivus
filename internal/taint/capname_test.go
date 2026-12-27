@@ -49,7 +49,7 @@ func closureSummaries(t *testing.T, root, idFile, posFile string) string {
 		if sum == nil {
 			continue
 		}
-		text, _, _ := summaryText(sum)
+		text, _, _ := e.summaryText(sum)
 		lines = append(lines, strings.ReplaceAll(e.funcID(fn)+" "+text, root, "ROOT"))
 	}
 	slices.Sort(lines)

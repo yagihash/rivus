@@ -27,6 +27,7 @@ func (lw *lowering) storedData(row *Row) {
 			lw.no(s.part.Ref, "value_from", storedRead+" needs `moves: none`, a move that no check covers, or `calls` beside it")
 			continue
 		}
+		lw.join(&lw.rs.Propagators[i].Provenance, s.part)
 		lw.rs.Propagators[i].Boundary = model.BoundaryStoredData
 	}
 }

@@ -1,0 +1,100 @@
+# axum: the web framework (crate `axum`, 0.8). Where untrusted requests come from: the extractors that carry what the client
+# wrote are sources, as the types of the parameters of a handler. Not sources (ADR-108: who wrote the value): State (the
+# application's own value), Extension (set by a layer of the application), MatchedPath (the route pattern, written by the
+# application), ConnectInfo (the address of the peer, a narrow value).
+# `axum::extract::Request` is an alias of http::Request<Body>, and the extractor writes it `axum::http::Request`.
+# The response that redirects to a place the client chose (open redirect) is a sink. The argument is the first of an associated
+# function (no receiver). `Html(..)` is the constructor of a tuple struct and is no call: it has no row.
+# It was a part of rust-web.yaml; the other web frameworks are still there.
+
+model: rivus/rust/axum
+language: rust
+library:
+    module: axum
+checked:
+    - package: axum
+      versions: '>=0.8.0 <0.9.0'
+      checked_with: 0.8.9
+      how: snippets
+      "on": "2026-11-23"
+entries:
+    - type: axum::extract::Query
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::extract::Path
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::extract::Json
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::extract::Form
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::body::Bytes
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::extract::RawQuery
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::extract::RawForm
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::extract::Multipart
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::http::Uri
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::http::HeaderMap
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: '&axum::http::HeaderMap'
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::http::Request
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: '&axum::http::Request'
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::http::request::Parts
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::extract::OriginalUri
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::extract::RawPathParams
+      value_from:
+        - as: parameter
+          label: http.request
+    - type: axum::body::Body
+      value_from:
+        - as: parameter
+          label: http.request
+    - function: axum::response::Redirect::to
+      used_as:
+        - at: arg0
+          label: http.redirect_location
+    - function: axum::response::Redirect::temporary
+      used_as:
+        - at: arg0
+          label: http.redirect_location
+    - function: axum::response::Redirect::permanent
+      used_as:
+        - at: arg0
+          label: http.redirect_location

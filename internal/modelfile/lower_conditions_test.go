@@ -1,7 +1,6 @@
 package modelfile
 
 import (
-	"reflect"
 	"strings"
 	"testing"
 
@@ -10,7 +9,6 @@ import (
 
 const (
 	headerFact = `{fact: earlier_header_is, on: %on, via: a.W.Header, set: a.H.Set, seal: a.W.Seal, key: Content-Type, values: [text/plain, "*+json"], ignore_case: true, media_type: true}`
-	headerCond = `{%obj, via: a.W.Header, set: a.H.Set, seal: a.W.Seal, key: Content-Type, values: [text/plain, "*+json"], ignore_case: true, media_type: true}`
 )
 
 // conditioned is a use at arg1 with the conditions, of the one rule.
@@ -18,50 +16,37 @@ func conditioned(keys string) codeCase {
 	return ruled(oneRule(everySource, sqlUse, ""), "used_as: [{label: sql.statement, at: arg1, "+keys+"}]\n")
 }
 
-// A use with conditions makes the sink that the current form makes of the four conditions.
+// A use with conditions makes a sink with the four conditions.
 func TestRuleSetOfConditions(t *testing.T) {
-	header := func(on, obj string) (string, string) {
-		return strings.Replace(headerFact, "%on", on, 1), "unless_header_set: " + strings.Replace(headerCond, "%obj", obj, 1)
-	}
-	argHeader, argHeaderWant := header("arg0", "arg: 0")
-	recvHeader, recvHeaderWant := header("recv", "recv: true")
+	header := func(on string) string { return strings.Replace(headerFact, "%on", on, 1) }
+	argHeader, recvHeader := header("arg0"), header("recv")
 	const (
 		typeFact  = `{fact: argument_type_is, of: arg0, types: [a.W]}`
 		valueFact = `{fact: argument_constant_is, of: arg0, values: [text/plain], media_type: true}`
-		valueWant = `unless_arg_value: {arg: 0, values: [text/plain], media_type: true}`
 		entryFact = `{fact: argument_map_entry_is, of: arg2, key: Content-Type, values: [text/plain], ignore_case: true, media_type: true}`
-		entryWant = `unless_arg_entry: {arg: 2, key: Content-Type, values: [text/plain], ignore_case: true, media_type: true}`
 	)
 	for _, c := range []struct {
-		name, keys, want string
+		name, keys string
 	}{
-		{"type", "only_when: [" + typeFact + "]", "when_arg_type: {arg: 0, types: [a.W]}"},
-		{"type of the receiver", "only_when: [{fact: argument_type_is, of: recv, types: [a.W]}]", "when_arg_type: {recv: true, types: [a.W]}"},
-		{"constant", "not_when: [" + valueFact + "]", valueWant},
-		{"map entry", "not_when: [" + entryFact + "]", entryWant},
-		{"map entry of a named argument", "not_when: [{fact: argument_map_entry_is, of: named.headers, key: k, values: [v]}]", "unless_arg_entry: {named: headers, key: k, values: [v]}"},
-		{"header on an argument", "not_when: [" + argHeader + "]", argHeaderWant},
-		{"header on the receiver", "not_when: [" + recvHeader + "]", recvHeaderWant},
-		{"all four", "only_when: [" + typeFact + "], not_when: [" + argHeader + ", " + valueFact + ", " + entryFact + "]",
-			"when_arg_type: {arg: 0, types: [a.W]}\n    " + argHeaderWant + "\n    " + valueWant + "\n    " + entryWant},
+		{"type", "only_when: [" + typeFact + "]"},
+		{"type of the receiver", "only_when: [{fact: argument_type_is, of: recv, types: [a.W]}]"},
+		{"constant", "not_when: [" + valueFact + "]"},
+		{"map entry", "not_when: [" + entryFact + "]"},
+		{"map entry of a named argument", "not_when: [{fact: argument_map_entry_is, of: named.headers, key: k, values: [v]}]"},
+		{"header on an argument", "not_when: [" + argHeader + "]"},
+		{"header on the receiver", "not_when: [" + recvHeader + "]"},
+		{"all four", "only_when: [" + typeFact + "], not_when: [" + argHeader + ", " + valueFact + ", " + entryFact + "]"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got, err := lower(t, conditioned(c.keys), "m.yaml", Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, err := model.Parse(strings.NewReader("sinks:\n  - symbol: a.F\n    args: [1]\n    category: sql\n    "+c.want+"\n"), "want.yaml")
-			if err != nil {
-				t.Fatal(err)
+			for i := range got.Sinks {
+				got.Sinks[i].Provenance = model.Provenance{}
+				got.Sinks[i].UsersUse = false
 			}
-			for _, sinks := range [][]model.Sink{got.Sinks, want.Sinks} {
-				for i := range sinks {
-					sinks[i].Provenance = model.Provenance{}
-				}
-			}
-			if !reflect.DeepEqual(got.Sinks, want.Sinks) {
-				t.Errorf("got\n%s\nwant\n%s", canonical(got.Sinks), canonical(want.Sinks))
-			}
+			sameAsGolden(t, got.Sinks)
 		})
 	}
 }

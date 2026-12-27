@@ -125,7 +125,7 @@ func checkCounted(t *testing.T, shape, lang, dir string, env []string) {
 	c := countedCases[shape]
 	for name, want := range c.want[lang] {
 		t.Run(name, func(t *testing.T) {
-			args := []string{"analyze", "-workers", "1", "-no-deps", "-lang", lang, "-rules", "rules.yaml"}
+			args := []string{"analyze", "-workers", "1", "-no-deps", "-lang", lang, "-rules", "rules.yaml", "-rules", "rules.rules.yaml"}
 			if name != "default" {
 				args = append(args, name)
 			}

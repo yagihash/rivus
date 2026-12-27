@@ -2,18 +2,25 @@
 # includes the runtime of the programs as `mod progrt` (harness/rt/rust/prog/progrt.rs), and every file of the program starts with a `use` of
 #   progrt::{source_at, source_string_at, sink_at, sink_string_at}
 # The value of a sink is its second argument (the first is the id of the call site).
-ruleset: rivus/benchcmp-rust-prog@1
-
-sources:
-  - symbol: {{.Crate}}::progrt::source_at
-    labels: [bench]
-  - symbol: {{.Crate}}::progrt::source_string_at
-    labels: [bench]
-
-sinks:
-  - symbol: {{.Crate}}::progrt::sink_at
-    args: [1]
-    category: bench
-  - symbol: {{.Crate}}::progrt::sink_string_at
-    args: [1]
-    category: bench
+model: migrated/scripts/benchcmp/rules.prog.rust
+language: rust
+entries:
+  - function: {{.Crate}}::progrt::source_at
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: {{.Crate}}::progrt::source_string_at
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: {{.Crate}}::progrt::sink_at
+    used_as:
+      - {at: arg1, label: migrated/sink.bench}
+  - function: {{.Crate}}::progrt::sink_string_at
+    used_as:
+      - {at: arg1, label: migrated/sink.bench}
+labels:
+  value_from:
+    - means: a value of bench
+      name: migrated/source.bench
+  used_as:
+    - means: a sink of bench
+      name: migrated/sink.bench

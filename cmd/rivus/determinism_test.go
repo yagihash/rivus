@@ -257,7 +257,7 @@ func TestDeterministicLargeSCC(t *testing.T) {
 // TestDeterministicGlobalWriters: the writers of gwriters are in the same level, and the
 // path of the finding starts in the first of them: always the same one.
 func TestDeterministicGlobalWriters(t *testing.T) {
-	sameEveryTime(t, testutil.Testdata(), 2, "-rules", "rules.yaml", "./cases/paramshare/gwriters")
+	sameEveryTime(t, testutil.Testdata(), 2, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/paramshare/gwriters")
 }
 
 // TestDeterministicParamshare: the four global cases of paramshare.
@@ -267,7 +267,7 @@ func TestDeterministicParamshare(t *testing.T) {
 	}
 	for _, p := range []string{"globalw", "gwrite", "gwritehelper", "gqueue"} {
 		t.Run(p, func(t *testing.T) {
-			sameEveryTime(t, testutil.Testdata(), 2, "-rules", "rules.yaml", "./cases/paramshare/"+p)
+			sameEveryTime(t, testutil.Testdata(), 2, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/paramshare/"+p)
 		})
 	}
 }
@@ -284,7 +284,7 @@ func TestDeterministicCuratedGo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sameEveryTime(t, dir, 2, "-sites", "-pass-stats", "-rules", "rules.yaml", "./...")
+	sameEveryTime(t, dir, 2, "-sites", "-pass-stats", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")
 }
 
 // TestDeterministicCuratedDart needs RIVUS_DART, TestDeterministicCuratedRust RIVUS_RUST.
@@ -304,17 +304,24 @@ func sameEveryTimeIR(t *testing.T, dir string, stream []byte) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sameEveryTime(t, dir, 2, "-pass-stats", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
+	rules := filepath.Join(dir, "rules.yaml")
+	args := append([]string{"-pass-stats", "-sites", "-ir", irFile, "-rules", rules}, pairFlags("", rules)...)
+	sameEveryTime(t, dir, 2, args...)
 }
 
-// TestSelfAnalysisConverges: rivus analysed by rivus finishes inside the clock (-timeout 300s) and converges.
+// selfGuardTimeout stops a self-analysis that does not end. It judges nothing about speed: the seconds move with the
+// machine and with the tests that run beside this one, so the work (adds_total) is what scripts/ci/self-check.sh judges.
+// It is shorter than the -timeout of go test (30m), so that a stopped run still says its stats.
+const selfGuardTimeout = "20m"
+
+// TestSelfAnalysisConverges: rivus analysed by rivus ends and converges.
 // A run that goes wrong does not go a little over: it does not finish at all, so one run catches it. The
 // determinism of the engine is seen on small inputs (testdata/scc through TestDeterministicLargeSCC, which compares
 // the whole output under -workers 1, 2, 16 and the default); this test used to run rivus three times under
 // other GOMAXPROCS and compare the findings only.
 //
 // The bodies of the dependencies are read one level deep only (-dep-depth 1): with every body the
-// run never finished inside the clock. When the run does not finish, the stats that tell how big the
+// run never finished. When the run does not finish, the stats that tell how big the
 // summaries grew are logged.
 func TestSelfAnalysisConverges(t *testing.T) {
 	// A pull request runs with -short and skips this, unless its CI asks for it (RIVUS_SELF_ANALYSIS=1: the change touches what moves the amount of summary).
@@ -324,7 +331,7 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	start := time.Now()
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
-	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "300s", "./...")
+	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", selfGuardTimeout, "./...")
 	var rep struct {
 		Stats         map[string]any       `json:"stats"`
 		Uncertainties []*taint.Uncertainty `json:"uncertainties"`
@@ -335,8 +342,11 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	converged, _ := rep.Stats["converged"].(bool)
 	timedOut, _ := rep.Stats["timed_out"].(bool)
 	if !converged || timedOut {
-		shown := showStats(rep.Stats)
-		t.Errorf("the run did not finish inside the clock (converged=%v timed_out=%v)\n%s", converged, timedOut, shown)
+		why := "the run did not converge"
+		if timedOut {
+			why = "the run did not finish (stopped by the guard clock, -timeout " + selfGuardTimeout + ")"
+		}
+		t.Errorf("%s (converged=%v timed_out=%v)\n%s", why, converged, timedOut, showStats(rep.Stats))
 		return
 	}
 	// functions is logged so that summary_elems per function (the work for each function, apart from the amount of code) can be compared
@@ -415,10 +425,10 @@ func TestPassStatsChangeNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	var plain, with map[string]any
-	if err := json.Unmarshal(stable(t, analyzeWith(t, dir, "", "-rules", "rules.yaml", "./...")), &plain); err != nil {
+	if err := json.Unmarshal(stable(t, analyzeWith(t, dir, "", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")), &plain); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(stable(t, analyzeWith(t, dir, "", "-pass-stats", "-rules", "rules.yaml", "./...")), &with); err != nil {
+	if err := json.Unmarshal(stable(t, analyzeWith(t, dir, "", "-pass-stats", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")), &with); err != nil {
 		t.Fatal(err)
 	}
 	st := with["stats"].(map[string]any)
@@ -506,7 +516,7 @@ func TestNarrowedRunIsTheSameEveryTime(t *testing.T) {
 // output with -workers 1 and with -workers 16 is also compared with the first one: a different degree of
 // parallelism changes the order of work, and an order that reaches the output shows here.
 func TestDeterministicWideLevel(t *testing.T) {
-	args := []string{"-pass-stats", "-rules", "rules.yaml", "./..."}
+	args := []string{"-pass-stats", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./..."}
 	first := analyzeWith(t, testutil.Testdata(), "", args...)
 	var rep struct {
 		Stats struct {

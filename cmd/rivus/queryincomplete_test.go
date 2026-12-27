@@ -38,7 +38,7 @@ func (w *workspace) runCode(args ...string) ([]byte, int) {
 // index makes the JSON index (the graph file and the index are in the workspace, not in the user's cache) and says the exit code.
 func (w *workspace) index(name string, extra ...string) (string, int) {
 	w.t.Helper()
-	args := append([]string{"index", "-flow", "-rules", "rules.yaml", "-db", w.out(name + ".db")}, extra...)
+	args := append([]string{"index", "-flow", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", w.out(name + ".db")}, extra...)
 	_, code := w.runCode(append(args, "./main")...)
 	return w.out(name + ".db"), code
 }
@@ -113,12 +113,12 @@ func TestQueryIndexOfACompleteAnalysis(t *testing.T) {
 func TestQueryOfTheSourceSaysIncomplete(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
-	out, code := w.runCode("query", "-rules", "rules.yaml", "-sink", sinkSym, "./main")
+	out, code := w.runCode("query", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-sink", sinkSym, "./main")
 	if code != 0 {
 		t.Errorf("exit code %d", code)
 	}
 	wantState(t, w.top(out), false, []string{})
-	out, code = w.runCode("query", "-rules", "rules.yaml", "-timeout", "1ns", "-sink", sinkSym, "./main")
+	out, code = w.runCode("query", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-timeout", "1ns", "-sink", sinkSym, "./main")
 	if code != exitIncomplete {
 		t.Errorf("exit code %d, want %d", code, exitIncomplete)
 	}
@@ -178,7 +178,7 @@ func TestCoverageReadsTheDB(t *testing.T) {
 func TestQuerySaysFunctionLimits(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
-	out, code := w.runCode("query", "-rules", "rules.yaml", "-func-timeout", "1ns", "-sink", sinkSym, "./main")
+	out, code := w.runCode("query", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-func-timeout", "1ns", "-sink", sinkSym, "./main")
 	if code != exitIncomplete {
 		t.Errorf("exit code %d, want %d", code, exitIncomplete)
 	}

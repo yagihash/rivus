@@ -52,10 +52,10 @@ func TestDiffAfterAModelCutsAFlow(t *testing.T) {
 	w := newWorkspace(t)
 	w.write("lib/lib.go", diffLib)
 	w.write("main/main.go", diffMain)
-	w.write("pure.yaml", "ruleset: tmp/pure@1\nreplaces_bodies: true\npropagators:\n  - symbol: example.com/tmp/lib.Clean\n    pure: true\n")
+	w.write("pure.yaml", "model: test/pure\nlanguage: go\nbodies:\n  replaced_by_rows: [{function: example.com/tmp/lib.Clean}]\nentries:\n  - function: example.com/tmp/lib.Clean\n    moves: none\n")
 	for _, detail := range []string{"snippet", "summary"} {
-		before := w.analyzeTo("before-"+detail+".json", false, "-rules", "rules.yaml", "-detail", detail, "./main")
-		after := w.analyzeTo("after-"+detail+".json", false, "-rules", "rules.yaml", "-rules", "pure.yaml", "-detail", detail, "./main")
+		before := w.analyzeTo("before-"+detail+".json", false, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-detail", detail, "./main")
+		after := w.analyzeTo("after-"+detail+".json", false, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-rules", "pure.yaml", "-detail", detail, "./main")
 
 		d := w.diff(before, after)
 		if d.Summary != (report.DiffSummary{Removed: 1, Unchanged: 1}) || len(d.Sinks) != 1 {
@@ -79,7 +79,7 @@ func TestDiffAfterAModelCutsAFlow(t *testing.T) {
 
 	// a package that does not build leaves the result incomplete: that is said first
 	w.write("broken/broken.go", "package broken\n\nfunc F() { undefined() }\n")
-	stopped := w.analyzeTo("stopped.json", true, "-rules", "rules.yaml", "./...")
+	stopped := w.analyzeTo("stopped.json", true, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")
 	d := w.diff(w.out("before-snippet.json"), stopped)
 	if len(d.Warnings) == 0 || !strings.HasPrefix(d.Warnings[0], "the NEW result is incomplete (unread_package:") {
 		t.Errorf("warnings: %v", d.Warnings)

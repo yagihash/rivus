@@ -42,7 +42,7 @@ in_filter isolation_darwin internal/sandbox/probe/x.go || die "the matcher does 
 
 bad=
 # the Go code of the module and its dependencies are the input of the self-analysis, whether or not they are the analyzer
-for f in cmd/rivus/main.go internal/report/report.go internal/taint/engine.go internal/model/builtin/go-pure.yaml scripts/benchcmp/main.go go.mod go.sum; do
+for f in cmd/rivus/main.go internal/report/report.go internal/taint/engine.go internal/model/builtin/models/go-pure.yaml scripts/benchcmp/main.go go.mod go.sum; do
   in_filter self "$f" || bad+=" $f(not in self)"
 done
 for f in cmd/rivus/main_test.go internal/taint/engine_test.go internal/report/testdata/x.go scripts/benchcmp/main_test.go scripts/benchcmp/testdata/x.go scripts/ci/lib.sh docs/index.md README.md; do

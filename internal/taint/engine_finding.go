@@ -191,9 +191,6 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 		}
 		seenModel[k] = true
 		f.Models = append(f.Models, m)
-		if m.Origin == "llm" {
-			f.LLMInfluenced = true
-		}
 	}
 	for _, s := range src.Src {
 		addModel(*modelRef(src.Symbol, model.RoleSource, s.Provenance))
@@ -205,15 +202,6 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	}
 	for _, k := range rf.site.Sink {
 		addModel(*modelRef(rf.site.Symbol, model.RoleSink, k.Provenance))
-	}
-
-	// a model decided by an LLM that cut another way from this source, in a function of this path: the finding
-	// stands, but what it shows was decided in part by that model
-	for _, sp := range e.suppressions {
-		if sp.Model.Origin != "llm" || !slices.Contains(sp.Origins, rf.origin) || !slices.Contains(allFuncs, sp.Func) {
-			continue
-		}
-		addModel(sp.Model)
 	}
 
 	fp := fingerprint.Combine(src.Fingerprint, rf.site.Fingerprint)

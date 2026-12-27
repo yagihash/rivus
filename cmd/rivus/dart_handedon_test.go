@@ -31,7 +31,7 @@ func TestDartYieldStarHopIsAtTheLoop(t *testing.T) {
 	}
 	extractor := driftAbs(t, "extractor", "dart")
 	env := []string{"RIVUS_DART_EXTRACTOR=" + os.Getenv("RIVUS_DART") + " run " + filepath.Join(extractor, "bin", "rivus_dart.dart")}
-	if err := json.Unmarshal(runIn(t, binary, dir, env, "analyze", "-lang", "dart", "-rules", "rules.yaml", "./..."), &doc); err != nil {
+	if err := json.Unmarshal(runIn(t, binary, dir, env, "analyze", "-lang", "dart", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./..."), &doc); err != nil {
 		t.Fatal(err)
 	}
 	moved := 0
@@ -75,7 +75,7 @@ func TestDartAwaitForHopIsAtTheAwait(t *testing.T) {
 	}
 	extractor := driftAbs(t, "extractor", "dart")
 	env := []string{"RIVUS_DART_EXTRACTOR=" + os.Getenv("RIVUS_DART") + " run " + filepath.Join(extractor, "bin", "rivus_dart.dart")}
-	if err := json.Unmarshal(runIn(t, binary, dir, env, "analyze", "-lang", "dart", "-rules", "rules.yaml", "./..."), &doc); err != nil {
+	if err := json.Unmarshal(runIn(t, binary, dir, env, "analyze", "-lang", "dart", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./..."), &doc); err != nil {
 		t.Fatal(err)
 	}
 	src, err := os.ReadFile(filepath.Join(dir, "lib", "seqorder.dart"))
@@ -130,7 +130,7 @@ func TestDartYieldStarHopIsAtItsOwnLoop(t *testing.T) {
 	}
 	extractor := driftAbs(t, "extractor", "dart")
 	env := []string{"RIVUS_DART_EXTRACTOR=" + os.Getenv("RIVUS_DART") + " run " + filepath.Join(extractor, "bin", "rivus_dart.dart")}
-	if err := json.Unmarshal(runIn(t, binary, dir, env, "analyze", "-lang", "dart", "-rules", "rules.yaml", "./..."), &doc); err != nil {
+	if err := json.Unmarshal(runIn(t, binary, dir, env, "analyze", "-lang", "dart", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./..."), &doc); err != nil {
 		t.Fatal(err)
 	}
 	src, err := os.ReadFile(filepath.Join(dir, "lib", "handedon.dart"))

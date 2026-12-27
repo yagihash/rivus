@@ -69,7 +69,7 @@ func TestModelsCoverageListsTheCallsThatStopAFlow(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	w.write("main/main.go", stoppedMain)
-	out := w.run("models", "coverage", "-rules", "rules.yaml", "./main")
+	out := w.run("models", "coverage", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./main")
 	var cov report.Coverage
 	if err := json.Unmarshal(out, &cov); err != nil {
 		t.Fatal(err)
@@ -90,11 +90,11 @@ func TestModelsCoverageListsTheCallsThatStopAFlow(t *testing.T) {
 	if !reflect.DeepEqual(cov.Packages, wantPkg) {
 		t.Errorf("packages = %+v, want %+v", cov.Packages, wantPkg)
 	}
-	if again := w.run("models", "coverage", "-rules", "rules.yaml", "./main"); !bytes.Equal(out, again) {
+	if again := w.run("models", "coverage", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./main"); !bytes.Equal(out, again) {
 		t.Errorf("a second run differs:\n%s\n%s", out, again)
 	}
 	var top report.Coverage
-	if err := json.Unmarshal(w.run("models", "coverage", "-rules", "rules.yaml", "-top", "1", "./main"), &top); err != nil {
+	if err := json.Unmarshal(w.run("models", "coverage", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-top", "1", "./main"), &top); err != nil {
 		t.Fatal(err)
 	}
 	if len(top.Symbols) != 1 || len(top.Packages) != 1 || len(top.Stopped) != 1 {
@@ -108,7 +108,7 @@ func TestModelsCoverageFromAnIndexDoesNotMeasureStops(t *testing.T) {
 	w := newWorkspace(t)
 	w.write("main/main.go", stoppedMain)
 	db := w.out("index.db")
-	w.run("index", "-flow", "-rules", "rules.yaml", "-db", db, "./main")
+	w.run("index", "-flow", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", db, "./main")
 	var cov report.Coverage
 	if err := json.Unmarshal(w.run("models", "coverage", "-db", db), &cov); err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func TestModelsCoverageListsTheDartCallsThatStopAFlow(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "unmodeled_stops")
 	var cov report.Coverage
-	rivusJSON(t, &cov, "models", "coverage", "-rules", filepath.Join(fx.dir, "rules.yaml"), "-ir", fx.ir)
+	rivusJSON(t, &cov, "models", "coverage", "-rules", filepath.Join(fx.dir, "rules.yaml"), "-rules", filepath.Join(fx.dir, "rules.rules.yaml"), "-ir", fx.ir)
 	const store = "package:unmodeled_stops/lib.dart#Store."
 	want := []stoppedRow{
 		{store + "direct", 3, 2},

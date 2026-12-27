@@ -12,11 +12,11 @@ import (
 type BodyReplacedType struct {
 	// Type is `pkg.T` of Go (the import path and the name, without type arguments), `package:p/f.dart#C` of Dart, or
 	// `crate::T` of Rust.
-	Type string `yaml:"type" json:"type"`
+	Type string `json:"type"`
 	// OwnCode makes the declaration take the code of the project too; without it, only the code of the dependencies.
-	OwnCode bool `yaml:"own_code" json:"own_code,omitempty"`
+	OwnCode bool `json:"own_code,omitempty"`
 	// Reason says why the model can stand for the code (it is shown in the summary of the report).
-	Reason string `yaml:"reason" json:"reason"`
+	Reason string `json:"reason"`
 }
 
 // Package is the package (the Rust crate) that declares the type, in the spelling of Type: the import path of Go,
@@ -39,6 +39,9 @@ type TypeDeclaration struct {
 	Source string
 	// User says that the user wrote it (not a built-in rule or a pack).
 	User bool
+	// From and Pack are as in Declaration.
+	From SetFrom
+	Pack string
 	// name is the type as the program names it (Canonicalize renames it, the report keeps Type as written).
 	name string
 }
@@ -206,7 +209,7 @@ func mergeTypeDeclarations(sets []*RuleSet) []TypeDeclaration {
 	var out []TypeDeclaration
 	for _, rs := range sets {
 		for _, t := range rs.BodyReplacedTypes {
-			out = append(out, TypeDeclaration{BodyReplacedType: t, Source: rs.Origin, User: rs.userWritten(), name: typeName(t.Type)})
+			out = append(out, TypeDeclaration{BodyReplacedType: t, Source: rs.Origin, User: rs.userWritten(), From: rs.From, Pack: rs.packRef(), name: typeName(t.Type)})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {

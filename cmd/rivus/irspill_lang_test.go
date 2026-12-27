@@ -85,7 +85,7 @@ func TestIRSpillDartSameResult(t *testing.T) {
 	}
 	sample := filepath.Join(extractor, "test", "sample")
 	irspillSameResult(t, sample, "-lang", "dart", "-dart-extractor", dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"),
-		"-rules", filepath.Join(sample, "rules.yaml"))
+		"-rules", filepath.Join(sample, "rules.yaml"), "-rules", filepath.Join(sample, "rules.rules.yaml"))
 }
 
 // irspillRustSample copies the sample crate into a temporary directory, with the crate it depends on inside it: the
@@ -93,7 +93,7 @@ func TestIRSpillDartSameResult(t *testing.T) {
 // irspillRustArgs are the flags that read the sample with the Rust extractor: without a sandbox (not macOS), the code of
 // the sample, which is the repository's own, runs on this machine.
 func irspillRustArgs(bin, sample string) []string {
-	args := []string{"-lang", "rust", "-rust-extractor", bin, "-yes", "-rules", filepath.Join(sample, "rules.yaml")}
+	args := []string{"-lang", "rust", "-rust-extractor", bin, "-yes", "-rules", filepath.Join(sample, "rules.yaml"), "-rules", filepath.Join(sample, "rules.rules.yaml")}
 	if runtime.GOOS != "darwin" {
 		args = append(args, "-unsafe-host-exec")
 	}
@@ -161,7 +161,7 @@ func TestIRSpillReadFailureDart(t *testing.T) {
 	extractor, _ := filepath.Abs("../../extractor/dart")
 	sample := filepath.Join(extractor, "test", "sample")
 	irspillReadFailure(t, sample, []string{"RIVUS_DART_EXTRACTOR=" + dart + " run " + filepath.Join(extractor, "bin", "rivus_dart.dart")},
-		"-lang", "dart", "-rules", filepath.Join(sample, "rules.yaml"))
+		"-lang", "dart", "-rules", filepath.Join(sample, "rules.yaml"), "-rules", filepath.Join(sample, "rules.rules.yaml"))
 }
 
 func TestIRSpillReadFailureRust(t *testing.T) {

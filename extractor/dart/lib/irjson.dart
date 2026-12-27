@@ -1,8 +1,8 @@
 // The neutral IR as the Go side reads it (internal/ir: JSON Lines,
-// "rivus.ir/5"). Only what the extractor writes is here.
+// "rivus.ir/6"). Only what the extractor writes is here.
 import 'dart:convert';
 
-const schemaVersion = 'rivus.ir/5';
+const schemaVersion = 'rivus.ir/6';
 
 /// A position: a range in a file. The offset counts UTF-16 code units, the
 /// way Dart counts; the core only compares offsets of the same file.
@@ -86,6 +86,7 @@ class FuncOut {
   bool init = false; // the initializer of a variable: an entry, but not where a program starts
   List<String> overrides = const []; // the methods of the supertypes (outside dart:*) that this one overrides
   Pos pos = Pos.none;
+  Pos end = Pos.none; // just past the source of the function; none for one that was made here
   final List<Param> params = [];
   final List<String> results = [];
   final List<Local> locals = [];
@@ -99,6 +100,7 @@ class FuncOut {
         'blocks': blocks.map((b) => b.toJson()).toList(),
         'roots': [0],
         if (!pos.isNone) 'pos': pos.toJson(),
+        if (!end.isNone) 'end': end.toJson(),
         if (exported) 'exported': true,
         if (dep) 'dep': true,
         if (entry) 'entry': true,

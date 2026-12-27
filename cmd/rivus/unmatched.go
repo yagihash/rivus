@@ -24,7 +24,7 @@ const roleSanitizer = "sanitizer"
 // A rule that does not name a function or a type (a field, a marker, extends) is not judged, and neither is one with `match:`
 // (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
 // stands for a major of a Go module (`/v2` and up; none is not one).
-// The names are read through the aliases of the program, as the rules are (canonicalizeRules). replaced are the names in
+// The names are read through the aliases of the program, as the rules are (model.Rules.Fit). replaced are the names in
 // the bodies of the project that were left out: a row that has only those to meet is marked as such.
 func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool, replaced progNames) []report.UnmatchedRule {
 	type row struct {
@@ -243,16 +243,8 @@ func listedRules(un []report.UnmatchedRule) string {
 	return strings.Join(parts, "; ")
 }
 
-// userRuleSet: the rule set is a file that the user gave with -rules, or one that the project brings. The built-in sets and the
-// sets that rivus makes from flags are not.
-func (c *common) userRuleSet(rs *model.RuleSet) bool {
-	if rs.Project {
-		return true
-	}
-	for _, p := range c.rules {
-		if rs.Origin == p {
-			return true
-		}
-	}
-	return false
+// userRuleSet: the rule set is a file that the user gave with -rules, or one that the project brings. The built-in sets, the
+// packs and the sets that rivus makes from flags or a query are not.
+func userRuleSet(rs *model.RuleSet) bool {
+	return rs.From == model.FromUser || rs.From == model.FromProject
 }

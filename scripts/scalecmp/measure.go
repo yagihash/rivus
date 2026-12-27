@@ -34,7 +34,7 @@ type Run struct {
 
 // rivusArgs: -workers is fixed, because some counts depend on it; -no-deps and -lang go keep the
 // input to what goscalegen wrote.
-var rivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "go", "-detail", "summary", "-rules", "rules.yaml", "./..."}
+var rivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "go", "-detail", "summary", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./..."}
 
 // parseOutput takes the counts out of the JSON that rivus wrote. A count that is missing is an error:
 // a gate must not pass over what it could not read.

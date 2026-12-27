@@ -1,13 +1,17 @@
-ruleset: rivus/dart-sample@1
-
-sources:
-  - symbol: package:sample/lib.dart#source
-    labels: [user_input]
-
-sinks:
-  - symbol: package:sample/lib.dart#sink
-    category: test
-
-sanitizers:
-  - symbol: package:sample/lib.dart#sanitize
-    drops: [user_input]
+model: migrated/extractor/dart/test/sample/rules
+language: dart
+labels:
+  used_as:
+    - {name: migrated/sink.test, means: a sink of test}
+entries:
+  - function: package:sample/lib.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:sample/lib.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+  - function: package:sample/lib.dart#sanitize
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: checked.for_every_rule, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}

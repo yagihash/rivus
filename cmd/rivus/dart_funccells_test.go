@@ -38,14 +38,18 @@ func TestDartFuncCells(t *testing.T) {
 		}
 	}
 	write("pubspec.yaml", "name: fc\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write("rules.yaml", `ruleset: t/fc@1
-sources:
-  - symbol: package:fc/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:fc/lib.dart#sink
-    args: [0]
-    category: cmd
+	rules := modelAndRules(t, `model: test/dart_funccells
+language: dart
+labels:
+  used_as: [{name: test/sink.cmd, means: a sink of cmd}]
+entries:
+- function: package:fc/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:fc/lib.dart#sink
+  used_as: [{at: arg0, label: test/sink.cmd}]
+`, `rules:
+- rule: cmd
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.cmd}]}]
 `)
 	var b strings.Builder
 	b.WriteString(`String source() => 'x';
@@ -77,7 +81,7 @@ void many() {
 		t.Fatalf("dart pub get: %v\n%s", err, out)
 	}
 	run := func(workers string) []byte {
-		cmd := exec.Command(binary, "analyze", "-workers", workers, "-rules", "rules.yaml", "./...")
+		cmd := exec.Command(binary, append(append([]string{"analyze", "-workers", workers}, rules...), "./...")...)
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 		out, err := cmd.Output()

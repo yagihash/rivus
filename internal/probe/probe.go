@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
 	"github.com/yagihash/rivus/internal/taint"
@@ -36,6 +38,9 @@ type Config struct {
 	// Whole analyses everything that the loaded packages reach as well as the targets. It is there to show that the
 	// narrowed analysis gives the same summaries.
 	Whole bool
+	// Numeric analyses as analyze does with -numeric-taint and compares the numeric_flows of the rows too. The flows that
+	// only -numeric-taint makes, in a body or in a row, are marked (Entry.Numeric).
+	Numeric bool
 }
 
 // Report is what was found.
@@ -85,12 +90,6 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, r := range []*model.Rules{analysis, rows} {
-		if err := expand(r, prog); err != nil {
-			return nil, err
-		}
-	}
-
 	opts := goir.Options{All: true, Roots: rootsOf(targets)}
 	if cfg.Whole {
 		narrow := opts.Roots
@@ -100,17 +99,11 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	// after the conversion, which names the instances: a row without type arguments is made for each, as analyze does
+	// after the conversion, which names the instances and the aliases
 	for _, r := range []*model.Rules{analysis, rows} {
-		r.ExpandInstances(converted.InstancesWithCanonical())
-		if err := r.Validate(); err != nil {
+		if _, err := r.Fit(converted, prog, model.DefaultMaxImplementations); err != nil {
 			return nil, err
 		}
-	}
-	if len(converted.TypeAliases) > 0 {
-		c := converted.CanonType()
-		analysis.Canonicalize(c)
-		rows.Canonicalize(c)
 	}
 	texts := goir.NewTexts(prog)
 	src := ir.MemSource(converted)
@@ -122,28 +115,41 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	rep.Stats.Build = time.Since(start)
 
 	start = time.Now()
-	topts := taint.DefaultOptions()
-	topts.TrackUnread = true
-	topts.CharTaint = true // as analyze does for Go without -numeric-taint
-	eng := taint.New(graph, texts, st, analysis, topts)
-	eng.SetLoadErrors(prog.LoadErrors)
-	eng.Run()
+	analyse := func(numeric bool) *bodies {
+		topts := taint.DefaultOptions()
+		topts.TrackUnread = true
+		// as analyze does for Go: it follows one character without -numeric-taint, which follows every number
+		topts.NumericTaint, topts.CharTaint = numeric, !numeric
+		eng := taint.New(graph, texts, st, analysis, topts)
+		eng.SetLoadErrors(prog.LoadErrors)
+		eng.Run()
+		return &bodies{eng: eng, graph: graph, sites: st}
+	}
+	b := analyse(cfg.Numeric)
+	// to tell what -numeric-taint adds to a body (body.beyond)
+	var plain *bodies
+	if cfg.Numeric {
+		plain = analyse(false)
+	}
 	rep.Stats.Analyze = time.Since(start)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	rep.Stats.Functions = len(graph.Funcs)
-	if err := rep.dump(eng); err != nil {
+	if err := rep.dump(b.eng); err != nil {
 		return nil, err
 	}
 
-	b := &bodies{eng: eng, graph: graph, sites: st}
 	for _, t := range targets {
-		row := rowOf(rows, t)
+		row := rowOf(rows, t, cfg.Numeric)
 		if !row.any {
 			rep.Missing = append(rep.Missing, t.symbol)
 		}
-		rep.Funcs = append(rep.Funcs, compare(t, row, b.of(t)))
+		of := b.of(t)
+		if plain != nil {
+			of.numeric = of.beyond(plain.of(t))
+		}
+		rep.Funcs = append(rep.Funcs, compare(t, row, of))
 	}
 	return rep, nil
 }
@@ -170,14 +176,26 @@ func (r *Report) dump(eng *taint.Engine) error {
 	return nil
 }
 
-// rules are the built-in rules and those of the files.
-func rules(files []string) (*model.Rules, error) {
-	sets, err := builtin.Load()
+// rules are the built-in rules and those of the model and rule files, layered as the CLI layers them.
+func rules(paths []string) (*model.Rules, error) {
+	var files []modelfile.File
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil, fmt.Errorf("probe: %w", err)
+		}
+		files = append(files, modelfile.File{Name: p, Data: data})
+	}
+	y, err := builtin.Layer(files, modelfile.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("probe: %w", err)
+	}
+	sets, err := y.Load()
 	if err != nil {
 		return nil, err
 	}
-	for _, f := range files {
-		set, err := readRules(f)
+	for _, p := range paths {
+		set, err := y.UserRuleSet(p)
 		if err != nil {
 			return nil, err
 		}
@@ -188,11 +206,4 @@ func rules(files []string) (*model.Rules, error) {
 		return nil, err
 	}
 	return r, nil
-}
-
-// expand makes the rows that stand for implementations, major versions and instances, as analyze does.
-func expand(r *model.Rules, prog *gossa.Program) error {
-	r.ExpandMajors(prog.PackagePaths())
-	r.Expand(prog, model.DefaultMaxImplementations)
-	return r.Validate()
 }

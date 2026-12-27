@@ -1,32 +1,18 @@
 package taint
 
 import (
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 
-	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
 func runFold(t *testing.T) (*Engine, *Result) {
 	t.Helper()
 	dir := filepath.Join(testutil.Testdata(), "..", "summaryfold")
-	f, err := os.Open(filepath.Join(dir, "rules.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	rs, err := model.Parse(f, "rules.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := model.Merge(rs)
-	if err := rules.Validate(); err != nil {
-		t.Fatal(err)
-	}
+	rules := testutil.Layered(t, nil, filepath.Join(dir, "rules.yaml"))
 	l := loadIR(t, dir, "./...")
 	e := l.engine(l.sites(rules), rules, DefaultOptions())
 	return e, e.Run()

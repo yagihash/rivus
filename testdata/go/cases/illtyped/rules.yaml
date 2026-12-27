@@ -1,11 +1,15 @@
 # Rules of the case. The module is its own: a package with a type error in the module of the other cases
 # would break every test that loads them all.
-ruleset: rivus/testdata-illtyped@1
-
-sources:
-  - symbol: example.com/illtyped/lib.Source
-    labels: [user_input]
-
-sinks:
-  - symbol: example.com/illtyped/lib.Sink
-    category: test
+model: migrated/testdata/go/cases/illtyped/rules
+language: go
+entries:
+  - function: example.com/illtyped/lib.Source
+    value_from:
+      - {at: result, label: http.request}
+  - function: example.com/illtyped/lib.Sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

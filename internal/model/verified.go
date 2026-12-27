@@ -14,13 +14,13 @@ import (
 // change with it. Comparing it with the versions a project uses is a separate piece of work.
 type VerifiedVersion struct {
 	// Package is the module path (Go), the package name (Dart) or the crate (Rust).
-	Package string `yaml:"package" json:"package"`
+	Package string `json:"package"`
 	// Versions is the range that was checked: a version, or comparators (`^1.4.0`, `>=1.0.0 <2.0.0`, `~1.2`).
-	Versions string `yaml:"versions" json:"versions"`
+	Versions string `json:"versions"`
 	// CheckedWith is the one version that was read, and is inside Versions (optional).
-	CheckedWith string `yaml:"checked_with" json:"checked_with,omitempty"`
+	CheckedWith string `json:"checked_with,omitempty"`
 	// Checked is the day, YYYY-MM-DD.
-	Checked string `yaml:"checked" json:"checked"`
+	Checked string `json:"checked"`
 }
 
 var (

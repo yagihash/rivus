@@ -33,30 +33,34 @@ func TestDartNamedArgumentSinks(t *testing.T) {
 		}
 	}
 	write("pubspec.yaml", "name: dx\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write("rules.yaml", `ruleset: t/dx@1
-sources:
-  - symbol: package:dx/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:dx/lib.dart#Query.new
-    named: [kind]
-    category: by_name
-  - symbol: package:dx/lib.dart#Client.list
-    named: [prefix]
-    category: by_name
-  - symbol: package:dx/lib.dart#Client.get
-    args: [0]
-    category: positional
-  - symbol: package:dx/lib.dart#Client.get
-    named: [name]
-    category: second_category
-  - symbol: package:dx/lib.dart#Client.send
-    parts:
-      - {named: request, field: url}
-    category: part
-  - symbol: package:dx/lib.dart#Client.misspelt
-    named: [prefx]
-    category: misspelt
+	rules := modelAndRules(t, `model: test/dart_named
+language: dart
+labels:
+  used_as: [{name: test/sink.by_name, means: a sink of by_name}, {name: test/sink.misspelt, means: a sink of misspelt}, {name: test/sink.part, means: a sink of part}, { name: test/sink.positional, means: a sink of positional}, {name: test/sink.second_category, means: a sink of second_category}]
+entries:
+- function: package:dx/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:dx/lib.dart#Query.new
+  used_as: [{at: named.kind, label: test/sink.by_name}]
+- function: package:dx/lib.dart#Client.list
+  used_as: [{at: named.prefix, label: test/sink.by_name}]
+- function: package:dx/lib.dart#Client.get
+  used_as: [{at: arg0, label: test/sink.positional}, {at: named.name, label: test/sink.second_category}]
+- function: package:dx/lib.dart#Client.send
+  used_as: [{at: named.request.url, label: test/sink.part}]
+- function: package:dx/lib.dart#Client.misspelt
+  used_as: [{at: named.prefx, label: test/sink.misspelt}]
+`, `rules:
+- rule: by_name
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.by_name}]}]
+- rule: misspelt
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.misspelt}]}]
+- rule: part
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.part}]}]
+- rule: positional
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.positional}]}]
+- rule: second_category
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.second_category}]}]
 `)
 	write("lib/lib.dart", `String source() => 'x';
 class Query { Query({String? namespace, String? kind, int? limit}); }
@@ -83,7 +87,7 @@ void wrongName(Client c) { c.misspelt(source(), prefix: 'p'); }
 	if out, err := get.CombinedOutput(); err != nil {
 		t.Fatalf("dart pub get: %v\n%s", err, out)
 	}
-	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, append(append([]string{"analyze"}, rules...), "./...")...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	out, err := cmd.Output()

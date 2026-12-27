@@ -19,7 +19,7 @@ func TestRustKeepShapeKeepsModelOnFinding(t *testing.T) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	args := append([]string{"analyze"}, heavyLimits("-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-numeric-taint")...)
+	args := append([]string{"analyze"}, heavyLimits("-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"), "-numeric-taint")...)
 	cmd := exec.Command(binary, args...)
 	cmd.Dir = dir
 	out, err := cmd.Output()

@@ -66,7 +66,7 @@ func TestRustReachesWhatTheFrameworkRuns(t *testing.T) {
 	os.WriteFile(irFile, stream, 0o644)
 	db := filepath.Join(dir, "g.db")
 	rules, _ := filepath.Abs("../../extractor/rust/test/sample/rules.yaml")
-	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db)
+	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", rules, "-rules", rulesOf(rules), "-no-project-rules", "-db", db)
 	for id, w := range want {
 		q := graphStage3(t, dir, "path", "-db", db, "--from-entry", "--to", id)
 		if q.Reachable != w {

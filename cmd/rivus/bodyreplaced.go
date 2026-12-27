@@ -12,7 +12,7 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// flagDeclaration is the origin of the declarations that -body-replaced makes.
+// flagDeclaration is the name of the declarations that -body-replaced makes.
 const flagDeclaration = "-body-replaced"
 
 // bodyReplacedSet is the rule set of the packages that -body-replaced names. nil when none is named.
@@ -20,7 +20,7 @@ func (c *common) bodyReplacedSet() (*model.RuleSet, error) {
 	if len(c.bodyReplaced) == 0 {
 		return nil, nil
 	}
-	rs := &model.RuleSet{Origin: flagDeclaration, DefaultOrigin: model.OriginHuman}
+	rs := &model.RuleSet{Origin: flagDeclaration, From: model.FromBodyReplaced, DefaultOrigin: model.OriginHuman}
 	seen := map[string]bool{}
 	for _, p := range c.bodyReplaced {
 		if err := model.CheckPackage(p); err != nil {
@@ -91,11 +91,11 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 		rules.NoteLeftOut(string(h.ID), ruleName(h))
 		src.Drop(ir.Ref{ID: h.ID, Seq: i})
 	}
-	warnUnmatched := func(source, key, value string) {
+	warnUnmatched := func(from model.SetFrom, source, key, value string) {
 		if warn == nil {
 			return
 		}
-		if source == flagDeclaration {
+		if from == model.FromBodyReplaced {
 			fmt.Fprintf(warn, "rivus: warning: -body-replaced %s: no function of a dependency is in this program (a package of the project is always read, and a package that is not used has nothing to leave out)\n", value)
 			return
 		}
@@ -105,22 +105,22 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 	}
 	for i, d := range decls {
 		// -dep-depth lists every package that is deep enough, some with no function: that is nothing the user wrote
-		if !matched[i] && d.User && d.Source != flagDepDepth {
+		if !matched[i] && d.User && d.From != model.FromDepDepth {
 			res.unmatched = append(res.unmatched, report.UnmatchedDeclaration{Package: d.Package, DeclaredIn: d.Source})
-			warnUnmatched(d.Source, "body_replaced_packages", d.Package)
+			warnUnmatched(d.From, d.Source, "body_replaced_packages", d.Package)
 		}
 		if count[i] > 0 || declared[i] > 0 {
-			res.packages = append(res.packages, report.BodyReplacedPackage{Package: d.Package, DeclaredIn: d.Source, Reason: d.Reason, OwnCode: d.OwnCode, Functions: count[i], FunctionsDeclared: declared[i]})
+			res.packages = append(res.packages, report.BodyReplacedPackage{Package: d.Package, DeclaredIn: d.Source, Pack: d.Pack, Reason: d.Reason, OwnCode: d.OwnCode, Functions: count[i], FunctionsDeclared: declared[i]})
 		}
 	}
 	for i, t := range types {
 		k := len(decls) + i
 		if !matched[k] && t.User {
 			res.unmatched = append(res.unmatched, report.UnmatchedDeclaration{Type: t.Type, DeclaredIn: t.Source})
-			warnUnmatched(t.Source, "body_replaced_types", t.Type)
+			warnUnmatched(t.From, t.Source, "body_replaced_types", t.Type)
 		}
 		if count[k] > 0 {
-			res.types = append(res.types, report.BodyReplacedType{Type: t.Type, DeclaredIn: t.Source, Reason: t.Reason, OwnCode: t.OwnCode, Functions: count[k]})
+			res.types = append(res.types, report.BodyReplacedType{Type: t.Type, DeclaredIn: t.Source, Pack: t.Pack, Reason: t.Reason, OwnCode: t.OwnCode, Functions: count[k]})
 		}
 	}
 	return res

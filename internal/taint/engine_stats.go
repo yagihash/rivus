@@ -181,11 +181,10 @@ func (e *Engine) addsStats(st *Stats) {
 type Result struct {
 	Findings      []*Finding     `json:"findings"`
 	Uncertainties []*Uncertainty `json:"uncertainties"`
-	// Suppressions are the places where a model removed taint that the output lists: a sanitizer decided by an LLM, and a cut of
-	// a result (a pure model, or flows that leave an operand out) by any model that is not built in, one that a person wrote
-	// in a rule file included.
+	// Suppressions are the places where a model removed taint that the output lists: a cut of
+	// a result (a pure model, or flows that leave an operand out) by a model of any origin, a built-in one included.
 	Suppressions []*Suppression `json:"suppressions,omitempty"`
-	// ModelStops is where models of any origin (a built-in sanitizer included, a built-in pure model not) removed taint, counted for each model
+	// ModelStops is where models of any origin (built-in ones included) removed taint, counted for each model
 	// (summary.model_stops). Not in the output of the engine: the report makes it.
 	ModelStops []ModelStop `json:"-"`
 	Stats      Stats       `json:"stats"`
@@ -194,6 +193,8 @@ type Result struct {
 	Unfinished []UnfinishedFunc `json:"-"`
 	// FuncCosts is what each function cost (Options.FuncCosts). Not in the output of the engine: "models heavy" lists it.
 	FuncCosts []FuncCost `json:"-"`
+	// Cycles is the large groups of functions that call each other (Options.FuncCosts), listed beside FuncCosts.
+	Cycles []Cycle `json:"-"`
 	// FindingsNotBuilt is the number of flows that were not made into findings because a limit of the run was reached while
 	// the findings were built. Not in the output of the engine: a note of depth_limit says it.
 	FindingsNotBuilt int `json:"-"`

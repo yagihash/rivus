@@ -15,11 +15,11 @@ type BodyReplaced struct {
 	// Dart package, the name of a Rust crate. It names the package it says and no other (`example.com/m/a` does not
 	// take `example.com/m/a/b`). With `/...` at the end it names the package and everything under it, as the go
 	// tool does (`example.com/m/a/...`).
-	Package string `yaml:"package" json:"package"`
+	Package string `json:"package"`
 	// OwnCode makes the declaration take the code of the project too; without it, only the code of the dependencies.
-	OwnCode bool `yaml:"own_code" json:"own_code,omitempty"`
+	OwnCode bool `json:"own_code,omitempty"`
 	// Reason says why the model can stand for the code: what was checked (it is shown in the summary of the report).
-	Reason string `yaml:"reason" json:"reason"`
+	Reason string `json:"reason"`
 }
 
 // Subpackages is the ending of a package that names the package and what is under it.
@@ -97,6 +97,9 @@ type Declaration struct {
 	Source string
 	// User says that the user wrote it (a rule file or a flag: not a built-in rule or a pack).
 	User bool
+	// From and Pack are RuleSet.From of that set, and the pack it is ("" for none).
+	From SetFrom
+	Pack string
 }
 
 // declaredSet answers whether a unit is named by any declaration.
@@ -154,7 +157,7 @@ func mergeDeclarations(sets []*RuleSet) []Declaration {
 	var out []Declaration
 	for _, rs := range sets {
 		for _, b := range rs.BodyReplaced {
-			out = append(out, Declaration{BodyReplaced: b, Source: rs.Origin, User: rs.userWritten()})
+			out = append(out, Declaration{BodyReplaced: b, Source: rs.Origin, User: rs.userWritten(), From: rs.From, Pack: rs.packRef()})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {

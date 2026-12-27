@@ -168,18 +168,20 @@ func TestEnumerateCallsOfFunctionValues(t *testing.T) {
 
 func givenSinkResult(t *testing.T) *Result {
 	t.Helper()
-	rules := callbackRules(t, `
-sinks:
-  - symbol: example.com/cases/cases/givensink.Sink
-    args: [0]
-    category: command_injection
-propagators:
-  - symbol: slices.IndexFunc
-    pure: true
-    calls: [{fn: arg1, with: [arg0]}]
-  - symbol: slices.ContainsFunc
-    pure: true
-    calls: [{fn: arg1, with: [arg0]}]
+	rules := callbackRules(t, `model: t/givensink
+language: go
+entries:
+- function: example.com/cases/cases/givensink.Sink
+  used_as: [{label: process.arguments, at: arg0}]
+- function: slices.IndexFunc
+  moves: none
+  calls: [{function_at: arg1, with: [arg0]}]
+- function: slices.ContainsFunc
+  moves: none
+  calls: [{function_at: arg1, with: [arg0]}]
+`, `rules:
+- rule: command_injection
+  pairs: [{pair: input, value_from: [{label: "*"}], used_as: [{label: process.arguments}]}]
 `)
 	return enumerateGo(t, testutil.Testdata(), []string{"./cases/givensink"}, rules)
 }
@@ -239,18 +241,18 @@ func TestSinkOfFunctionGivenToAFunctionWithoutARow(t *testing.T) {
 
 func givenSourceResult(t *testing.T) *Result {
 	t.Helper()
-	rules := callbackRules(t, `
-sources:
-  - symbol: example.com/cases/cases/givensource.Src
-    labels: [user_input]
-  - symbol: example.com/cases/cases/givensource.SrcB
-    labels: [user_input]
-propagators:
-  - symbol: (*regexp.Regexp).ReplaceAllStringFunc
-    calls: [{fn: arg1, with: [arg0], ret: result0}]
-  - symbol: slices.IndexFunc
-    pure: true
-    calls: [{fn: arg1, with: [arg0]}]
+	rules := callbackRules(t, `model: t/givensource
+language: go
+entries:
+- function: example.com/cases/cases/givensource.Src
+  value_from: [{label: http.request, at: result}]
+- function: example.com/cases/cases/givensource.SrcB
+  value_from: [{label: http.request, at: result}]
+- function: (*regexp.Regexp).ReplaceAllStringFunc
+  calls: [{function_at: arg1, with: [arg0], return_to: result0}]
+- function: slices.IndexFunc
+  moves: none
+  calls: [{function_at: arg1, with: [arg0]}]
 `)
 	return enumerateGo(t, testutil.Testdata(), []string{"./cases/givensource"}, rules)
 }

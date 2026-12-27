@@ -181,14 +181,16 @@ entries:
 		}
 		sets = append(sets, rs)
 	}
-	// a rule of a rule file adds up with the function rows, and the sink
-	old, err := model.Parse(strings.NewReader("ruleset: t/old\n"+
-		"sources: [{kind: param_type, type: \"*zz.Ctx\", labels: [database]}]\n"+
-		"sinks: [{symbol: zz.Out, args: [0], category: injection, accepts: [user_input]}]\n"), "old.yaml")
+	// a rule of another set adds up with the function rows, and the sink
+	other, err := model.Build(model.RuleSet{
+		Name:    "t/other",
+		Sources: []model.Source{{Kind: model.KindParamType, Type: "*zz.Ctx", Labels: []string{"acme/database"}}},
+		Sinks:   []model.Sink{{Symbol: "zz.Out", Args: []int{0}, Category: "injection", Accepts: []string{"user_input"}}},
+	}, "other.yaml", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules := model.Merge(append(sets, old)...)
+	rules := model.Merge(append(sets, other)...)
 	if err := rules.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -232,10 +234,10 @@ entries:
 		"writes 0": req, "bothWays 0": file,
 		"(*zz.Req).atRecv 0": file, "(*zz.Req).atRecv 1": req,
 		"(*zz.Req).atArg 0": req, "(*zz.Req).atArg 1": file,
-		// the rule of a rule file stays beside the function row, and alone under `none`
-		"sib 0": "database " + req, "sib 1": file, "sib 2": req,
-		"sibGone 0":  "database",
-		"sibTyped 0": "database " + file, "sibTyped 1": req, "sibTyped 2": req,
+		// the rule of the other set stays beside the function row, and alone under `none`
+		"sib 0": "acme/database " + req, "sib 1": file, "sib 2": req,
+		"sibGone 0":  "acme/database",
+		"sibTyped 0": "acme/database " + file, "sibTyped 1": req, "sibTyped 2": req,
 		"(*zz.T).sub 1": file, "(*zz.T).sub 2": req,
 		"(*zz.T).subKept 1": req, "(*zz.T).subKept 2": req,
 		"(*zz.T).mark 1": req, "(*zz.T).mark 2": file,

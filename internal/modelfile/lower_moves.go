@@ -20,6 +20,7 @@ type modelCheck struct {
 	label string
 	said  map[string]string
 	part  RowPart
+	more  []RowPart // of the other checks on the same move
 }
 
 // covers says how far a check at `at` reaches a flow that writes to `to`: the whole of what it writes, a part of it, or
@@ -98,6 +99,9 @@ func (lw *lowering) everyOrigin() []string {
 	return sortedSet(names)
 }
 
+// saysMoves says whether moves makes a sanitizer or a propagator of a row that says these effects.
+func saysMoves(e Effects) bool { return len(e.Moves.Flows) > 0 || e.Moves.None || len(e.Calls) > 0 }
+
 // moves are the moves and the checks of a function. A flow that a check covers is a flow of a sanitizer, the others are
 // those of a propagator: each sanitizer and propagator of a function passes on what its own flows carry, so no flow is
 // in two of them. A check on a place that a call returns to, or on a part of it, is refused: the rules have no check for
@@ -149,6 +153,7 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 				twice && before != c.caveat:
 				lw.no(s.part.Ref, "adds_check", "two checks on one move differ in only_on_values_from or in caveat")
 			default:
+				old.more = append(old.more, s.part)
 				old.said[c.label] = c.caveat
 				old.adds = sortedSet(append(slices.Clone(old.adds), c.adds...))
 				old.forEvery = old.forEvery || c.forEvery
@@ -162,7 +167,7 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 		}
 	}
 	var plain []model.Flow
-	var plainPart RowPart
+	var plainParts []RowPart
 	sanitizers := map[string]int{}
 	for i, f := range flows {
 		if strings.HasSuffix(f.v.From.Text, model.ContentSuffix) {
@@ -171,9 +176,7 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 		out := lw.flow(f)
 		c := on[i]
 		if c == nil {
-			if len(plain) == 0 {
-				plainPart = f.part
-			}
+			plainParts = append(plainParts, f.part)
 			plain = append(plain, out)
 			continue
 		}
@@ -201,20 +204,24 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 			}
 			lw.rs.Sanitizers = append(lw.rs.Sanitizers, san)
 		}
+		lw.join(&lw.rs.Sanitizers[n].Provenance, f.part, c.part)
+		lw.join(&lw.rs.Sanitizers[n].Provenance, c.more...)
 		lw.rs.Sanitizers[n].Flows = append(lw.rs.Sanitizers[n].Flows, out)
 	}
 	// the calls of a function are on its one propagator, which there is for them alone too
-	calls, callsPart := lw.calls(row)
+	calls, callParts := lw.calls(row)
 	p := model.Propagator{Symbol: row.Name, Flows: plain, Calls: calls}
 	switch {
 	case len(plain) > 0:
-		p.Provenance = lw.origin(plainPart)
+		p.Provenance = lw.origin(plainParts[0])
 	case none != nil:
 		p.Provenance, p.Pure = lw.origin(*none), true
 	case len(calls) > 0:
-		p.Provenance = lw.origin(callsPart)
+		p.Provenance = lw.origin(callParts[0])
 	default:
 		return
 	}
+	lw.join(&p.Provenance, plainParts...)
+	lw.join(&p.Provenance, callParts...)
 	lw.rs.Propagators = append(lw.rs.Propagators, p)
 }

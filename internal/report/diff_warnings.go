@@ -39,10 +39,27 @@ func diffWarnings(old, cur *Report) []string {
 			var files []string
 			for _, p := range r.ProjectRules {
 				files = append(files, p.File)
+				for _, n := range p.CancelledRows {
+					files = append(files, p.File+" cancels "+n.Language+" "+n.Name)
+				}
+				for _, id := range p.CancelledRules {
+					files = append(files, p.File+" cancels rule "+id)
+				}
+				for _, n := range p.ReplacedRows {
+					files = append(files, p.File+" replaces "+n.Language+" "+n.Name+" (drops: "+strings.Join(n.Dropped, "; ")+")")
+				}
+				for _, n := range p.ExtendedRows {
+					files = append(files, fmt.Sprintf("%s extends %s %s (checks: %s; moves: %t)", p.File, n.Language, n.Name, strings.Join(n.Checks, "; "), n.Moves))
+				}
+				for _, c := range p.ExtendedRules {
+					files = append(files, p.File+" adds check "+c.Check+" to rule "+c.Rule)
+				}
+				for _, n := range p.RemovedSources {
+					files = append(files, p.File+" says no source of "+n.Language+" "+n.Name)
+				}
 			}
 			return files
 		}},
-		{"deterministic_only", func(r *Report) any { return r.DeterministicOnly }},
 		{"access_path_depth (-k, -dep-k)", func(r *Report) any { return r.Summary.AccessPathDepth }},
 		{"categories left out (-categories, -skip-categories)", func(r *Report) any {
 			var names []string

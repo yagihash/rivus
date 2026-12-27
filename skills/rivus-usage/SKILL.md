@@ -50,9 +50,9 @@ Write the flags before the patterns (packages). A flag such as `-rules` after th
 Examples (against rivus's own test code; in your own project, drop `-rules` and use `./...` or `-C <dir>`):
 
 ```sh example
-rivus sites -rules rules.yaml ./cases/hello
-rivus analyze -rules rules.yaml -detail summary ./cases/hello
-rivus query -rules rules.yaml -sink example.com/cases/lib.Sink ./cases/hello
+rivus sites -rules rules.yaml -rules rules.rules.yaml ./cases/hello
+rivus analyze -rules rules.yaml -rules rules.rules.yaml -detail summary ./cases/hello
+rivus query -rules rules.yaml -rules rules.rules.yaml -sink example.com/cases/lib.Sink ./cases/hello
 ```
 
 ```sh example
@@ -70,6 +70,7 @@ rivus graph callers -C . lib.Sink
 | look up calls (`index`, `graph`, `resolve`) and keep a database | `references/graph.md` |
 | follow a place found with grep to its callers, sources and sinks | `references/grep-graph.md` |
 | your own sources and sinks; add rules; give them from outside | `references/rules.md` |
+| a rule file of the old format is refused: move it to a model file and a rule file | `references/migrate.md` |
 | look into functions that have no model (`models coverage` and so on), and see what a model changed (`diff`) | `references/models.md` |
 | read the `stats` fields of the output | `references/stats.md` |
 

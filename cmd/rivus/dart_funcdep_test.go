@@ -45,14 +45,18 @@ String Function(String) wrap(String Function(String) f) => (x) => f(x);
 `)
 	write("app/pubspec.yaml", "name: fv\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\ndependencies:\n  dep: ^1.0.0\n")
 	write("app/.dart_tool/package_config.json", `{"configVersion":2,"packages":[{"name":"dep","rootUri":"file://`+filepath.ToSlash(depDir)+`","packageUri":"lib/","languageVersion":"3.10"},{"name":"fv","rootUri":"../","packageUri":"lib/","languageVersion":"3.10"}],"generator":"pub","generatorVersion":"3.13.7"}`)
-	write("app/rules.yaml", `ruleset: t/fv@1
-sources:
-  - symbol: package:fv/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:fv/lib.dart#sink
-    args: [0]
-    category: cmd
+	rules := modelAndRules(t, `model: test/dart_funcdep
+language: dart
+labels:
+  used_as: [{name: test/sink.cmd, means: a sink of cmd}]
+entries:
+- function: package:fv/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:fv/lib.dart#sink
+  used_as: [{at: arg0, label: test/sink.cmd}]
+`, `rules:
+- rule: cmd
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.cmd}]}]
 `)
 	write("app/lib/lib.dart", `import 'package:dep/dep.dart' as dep;
 String source() => 'x';
@@ -64,7 +68,7 @@ void sdk() { final l = [source()]; l.forEach((s) { sink(s); }); }
 void own() { final f = (String s) => s; sink(f(source())); }
 `)
 	run := func(extra ...string) []byte {
-		args := append([]string{"analyze", "-rules", "rules.yaml"}, extra...)
+		args := append(append([]string{"analyze"}, rules...), extra...)
 		cmd := exec.Command(binary, append(args, "./...")...)
 		cmd.Dir = filepath.Join(root, "app")
 		cmd.Env = append(os.Environ(), "PUB_CACHE="+cache, "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))

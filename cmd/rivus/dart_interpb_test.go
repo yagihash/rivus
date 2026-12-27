@@ -48,7 +48,7 @@ func TestDartInterpolationToStringResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
-		args := append([]string{"analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml")}, flags...)
+		args := append([]string{"analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml")}, flags...)
 		c := exec.Command(binary, args...)
 		c.Dir = dir
 		out, err := c.Output()

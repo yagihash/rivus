@@ -91,25 +91,26 @@ func (s *state) builtin(cc *callCtx, name string) {
 func (s *state) applyModel(cc *callCtx) {
 	s.noteStreamCall(cc)
 	rules := s.eng.rules
-	if cc.in.Callee != nil && cc.in.Callee.Kind == ir.CalleeDynamic && cc.recv != nil && rules.SelfFirst[cc.sym] {
-		// a call through a trait whose model names the receiver arg0 (Rust): the receiver is the first of the
-		// operands, as it is for a call of the function itself (Iterator::next, IntoIterator::into_iter)
-		c2 := *cc
-		c2.recv, c2.args = nil, append([]*sg.Value{cc.recv}, cc.args...)
-		cc = &c2
-	}
-	for _, san := range rules.Sanitizers[cc.sym] {
-		flows := san.Flows
-		if len(flows) == 0 {
-			flows = []model.Flow{{From: "args", To: "result"}}
-			if cc.recv != nil {
-				// a method: what it is called on is data too (`text.Clean()`), and what the sanitizer does not drop goes on
-				flows = append(flows, model.Flow{From: "recv", To: "result"})
-			}
+	// a call through a trait whose model names the receiver arg0 (Rust): the receiver is the first of the
+	// operands, as it is for a call of the function itself (Iterator::next, IntoIterator::into_iter). A row of
+	// checks counts so by its own set too: a function that only has checks has no flow row that marks it.
+	counted := func(selfFirst bool) *callCtx {
+		args := cc.argsAs(selfFirst)
+		if len(args) == len(cc.args) {
+			return cc
 		}
+		c2 := *cc
+		c2.recv, c2.args = nil, args
+		return &c2
+	}
+	flowsCtx := counted(rules.SelfFirst[cc.sym])
+	for _, san := range rules.Sanitizers[cc.sym] {
+		cc := counted(san.SelfFirst || rules.SelfFirst[cc.sym])
+		flows := san.FlowsFor(cc.recv != nil)
 		o := op{drops: san.Drops, adds: san.Adds, scoped: san.Neutralises != nil}
 		s.applyFlows(cc, flows, &o, "sanitized by "+cc.sym, modelRef(cc.sym, model.RoleSanitizer, san.Provenance))
 	}
+	cc = flowsCtx
 	for _, p := range rules.Propagators[cc.sym] {
 		p := p
 		if p.Boundary != "" {
@@ -186,9 +187,20 @@ func (s *state) noteNumericStopOfUncovered(cc *callCtx, flows []model.Flow) {
 		s.countNumericStop(numeric, f.E)
 		if f.E.Kind == Real {
 			s.noteNumericStop(f.E, nil, numeric)
-		} else if f.E.Kind == Param && !s.eng.opts.NumericTaint {
-			s.noteNumStopped(int(f.E.Param), s.eng.funcID(s.fn))
+		} else if f.E.Kind == Param {
+			s.paramStoppedAtModel(int(f.E.Param))
 		}
+	}
+}
+
+// paramStoppedAtModel records that the data of the parameter p went into a number or a bool that a model gives nothing.
+// Without -numeric-taint that is a stop at a number like any other. With it, the callers are not told, but with
+// TrackUnread the absence of a flow from p is still not one the body was seen to have.
+func (s *state) paramStoppedAtModel(p int) {
+	if !s.eng.opts.NumericTaint {
+		s.noteNumStopped(p, s.eng.funcID(s.fn))
+	} else if s.eng.opts.TrackUnread {
+		s.addUnsure(p)
 	}
 }
 
@@ -209,8 +221,8 @@ func (s *state) noteNumericStopOfPure(cc *callCtx) {
 		s.countNumericStop(numeric, f.E)
 		if f.E.Kind == Real {
 			s.noteNumericStop(f.E, nil, numeric)
-		} else if f.E.Kind == Param && !s.eng.opts.NumericTaint {
-			s.noteNumStopped(int(f.E.Param), s.eng.funcID(s.fn))
+		} else if f.E.Kind == Param {
+			s.paramStoppedAtModel(int(f.E.Param))
 		}
 	}
 }
@@ -235,32 +247,30 @@ func (s *state) selectVals(cc *callCtx, sel model.Selector) []*sg.Value {
 	return nil
 }
 
-// suppressed records that a model removed a label. Every such place feeds the counts of Result.ModelStops; only
-// a place that Result.Suppressions lists (listed: a sanitizer decided by an LLM, or a cut by a model that is not
-// built-in; the callers decide) is also a row of it.
-func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem, listed bool) {
+// suppressed records that a model removed a label, one record for each model (symbol, role and origin) and place.
+// Every record feeds the counts of Result.ModelStops; Suppression.listed says which are rows of
+// Result.Suppressions too.
+func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem) {
 	if s.suppressions == nil {
 		s.suppressions = map[string]*Suppression{}
 	}
-	key := m.Symbol + "|" + posKey(cc.in.Pos)
+	key := m.Symbol + "|" + m.Role + "|" + m.Origin + "|" + posKey(cc.in.Pos)
 	sp := s.suppressions[key]
 	if sp == nil {
 		sp = &Suppression{Model: *m, Func: s.eng.funcID(s.fn), pos: cc.in.Pos}
 		s.suppressions[key] = sp
 	}
-	sp.listed = sp.listed || listed
 	sp.Labels = addSorted(sp.Labels, e.Label())
 	sp.Origins = addSorted(sp.Origins, e.Origin())
 }
 
-// suppressedByCut records what a model that is not a built-in one (decided by an LLM, or written by a person in
-// a rule file) does not let through to a result of a call: with `pure`, or with flows that leave an operand out
-// of a result, what the call would have returned from that operand (the guess of a call that is not modelled)
-// is gone. The finding that this removes cannot say so; the record can. A built-in model is not recorded: it
-// is checked by a person and by the tests, and recording every one of them would fill the output. A result that is
-// a number or a bool is the business of the numeric stop, not of this record.
+// suppressedByCut records what a model, whatever its origin (built-in ones included), does not let through to a
+// result of a call: with `pure`, or with flows that leave an operand out of a result, what the call would have
+// returned from that operand (the guess of a call that is not modelled) is gone. The finding that this removes
+// cannot say so; the record can. A result that is a number or a bool is the business of the numeric stop, not of
+// this record, and only the data of a source is recorded (not that of a parameter).
 func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef) {
-	if mref == nil || mref.Origin == model.OriginBuiltin || len(cc.in.Dsts) == 0 {
+	if len(cc.in.Dsts) == 0 {
 		return
 	}
 	for i, d := range cc.in.Dsts {
@@ -287,7 +297,7 @@ func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef
 			}
 			for _, f := range s.flatten(s.locs(v)) {
 				if f.E.Kind == Real {
-					s.suppressed(cc, mref, f.E, true)
+					s.suppressed(cc, mref, f.E)
 				}
 			}
 		}
@@ -306,7 +316,7 @@ func addSorted(list []string, v string) []string {
 }
 
 func modelRef(symbol, role string, p model.Provenance) *ModelRef {
-	return &ModelRef{Symbol: symbol, Role: role, Origin: p.Origin, DecidedAt: p.DecidedAt, ModelVersion: p.ModelVersion, Rationale: p.Rationale}
+	return &ModelRef{Symbol: symbol, Role: role, Origin: p.Origin, Rationale: p.Rationale}
 }
 
 func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, mref *ModelRef) {
@@ -562,7 +572,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					elems = sanitize(elems, *o, s.eng.rules)
 					kind = desc
 					if mref != nil && f.E.Kind == Real && o.drops1(f.E.Label()) {
-						s.suppressed(cc, mref, f.E, mref.Origin == model.OriginLLM)
+						s.suppressed(cc, mref, f.E)
 					}
 				}
 				for _, e := range elems {
@@ -609,7 +619,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 // so the data must reach the fields it is stored in (`w.data`, `rec.Body`) through the whole writer.
 func (s *state) contentOnly(to model.Selector, v *sg.Value, selfFirst bool) bool {
 	// in a set with self_first (Rust) the receiver is arg0
-	if to.Kind == model.SelRecv || (selfFirst && to.Kind == model.SelArg && to.Index == 0) {
+	if to.AtReceiver(selfFirst) {
 		// a writer of the Rust standard library (`Vec<u8>`, `String`, `File`) has no body to apply, and its
 		// models read the whole writer
 		if isStdType(string(v.Type)) {

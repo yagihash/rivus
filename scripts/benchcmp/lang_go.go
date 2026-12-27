@@ -13,8 +13,9 @@ func init() { RegisterLang(goLang()) }
 
 func goLang() Lang {
 	return Lang{
-		Name:  "go",
-		Title: "Go",
+		Name:     "go",
+		Title:    "Go",
+		RuleFile: benchRuleFile,
 		Rules: func(_, fixture string) (string, error) {
 			return render("rules", goRulesTmpl, struct{ Package string }{path.Join(modulePath, "fixtures/go", fixture)})
 		},

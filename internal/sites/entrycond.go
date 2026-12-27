@@ -130,11 +130,7 @@ func newEntryEnv(irsrc ir.Source, rules *model.Rules) *entryEnv {
 
 // holds reports whether the call has the map argument that the condition names, with the entry that makes the
 // sink not apply.
-func (e *entryEnv) holds(fn *ir.Func, in ir.Instr, hasRecv bool, c *model.ArgEntryCond) bool {
-	off := 0
-	if hasRecv {
-		off = 1
-	}
+func (e *entryEnv) holds(fn *ir.Func, in ir.Instr, off int, c *model.ArgEntryCond) bool {
 	at := -1
 	if c.Named != "" {
 		for i, n := range in.ArgNames {

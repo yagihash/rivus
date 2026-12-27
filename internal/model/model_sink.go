@@ -2,35 +2,41 @@ package model
 
 // Sink is a dangerous operation.
 type Sink struct {
-	Provenance `yaml:",inline"`
-	Symbol     string `yaml:"symbol"`
+	Provenance
+	Symbol string
 	// Args are the argument positions (receiver excluded) that are dangerous.
 	// Empty means every argument. Use "recv" in Selectors for the receiver.
-	Args []int `yaml:"args"`
+	Args []int
 	// Named are the names of named parameters (Dart) that are dangerous, whatever their position:
 	// `named: [kind]`. A call that does not pass the name has no such argument. The site is made from
 	// the call, which carries the names of the parameters (ir.Instr.ArgNames): sites.sinksAt turns them
 	// into positions, and what is read after that is Args.
-	Named []string `yaml:"named"`
+	Named []string
 	// NamedUnresolved are the names of Named that no call of the symbol in the program has: a
 	// misspelling, or a parameter that was renamed. sinksAt sets it, and the sink then reads the whole
 	// call (the taint engine says so: named_unresolved). Not a field of the rules.
-	NamedUnresolved []string `yaml:"-"`
+	NamedUnresolved []string
 	// UndecidedArg is set by the sites of a call whose when_arg_type cannot be decided: a value that reaches the sink
 	// gives a note, not a finding. Not a field of the rules.
-	UndecidedArg bool `yaml:"-"`
+	UndecidedArg bool
 	// HeaderUnread is set by the sites of a call whose unless_header_set cannot be read to the end: every response that
 	// the writer is seen to be has the header, but it may be another: a finding here has a note. Not a field of the rules.
-	HeaderUnread bool `yaml:"-"`
+	HeaderUnread bool
 	// Recv marks the receiver as dangerous too.
-	Recv bool `yaml:"recv"`
+	Recv bool
+	// SelfFirst is what the set of the row says (RuleSet.SelfFirst): the positions count the receiver as arg0. Not a
+	// field of the rules: Merge and Expand set it.
+	SelfFirst bool
+	// UsersUse says of a sink of a shipped rule (Origin) that a user's file has a use that it is made of. Not a field of
+	// the rules: the layering sets it.
+	UsersUse bool
 	// Varargs are the variadic elements that are dangerous (VarargSet). A sink that names them does not
 	// take every argument for having no args.
-	Varargs VarargSet `yaml:"varargs"`
+	Varargs VarargSet
 	// Accepts lists the labels the sink reacts to. Empty means any label.
-	Accepts  []string `yaml:"accepts"`
-	Category string   `yaml:"category"`
-	Match    string   `yaml:"match"`
+	Accepts  []string
+	Category string
+	Match    string
 	// WhenArgType makes the sink apply only to calls whose argument Arg may be
 	// a value of one of Types (as the IR writes the type): fmt.Fprint writes to
 	// a response only when its first argument is a net/http.ResponseWriter,
@@ -38,36 +44,36 @@ type Sink struct {
 	// (conversions, variables, merges), so a response received as an io.Writer
 	// counts; a value made elsewhere that may be of the type gives a note, not a
 	// finding.
-	WhenArgType *ArgTypeCond `yaml:"when_arg_type"`
+	WhenArgType *ArgTypeCond
 	// UnlessArgEntry takes the sink away from a call whose map argument has the entry that the condition
 	// names, written as constants (see ArgEntryCond).
-	UnlessArgEntry *ArgEntryCond `yaml:"unless_arg_entry"`
+	UnlessArgEntry *ArgEntryCond
 	// UnlessArgValue takes the sink away from a call whose argument is a constant of the list (see ArgValueCond).
-	UnlessArgValue *ArgValueCond `yaml:"unless_arg_value"`
+	UnlessArgValue *ArgValueCond
 	// UnlessHeaderSet takes the sink away from a call on a response object when a constant header was set on it
 	// before, on every path (see HeaderSetCond).
-	UnlessHeaderSet *HeaderSetCond `yaml:"unless_header_set"`
+	UnlessHeaderSet *HeaderSetCond
 	// MaxImplementations bounds the expansion of match: implementations.
-	MaxImplementations int `yaml:"max_implementations"`
+	MaxImplementations int
 	// Parts say, for a position, which part of the value is dangerous: the field (a list of names) below
 	// it. A position that Args or Recv name is dangerous whole, whatever Parts say of it. With Parts
 	// and no Args, only the positions of Parts are read.
-	Parts []SinkPart `yaml:"parts"`
+	Parts []SinkPart
 	// Field is the short form of one part: args: [1] with field: A.B, or recv: true with field: A.
-	Field string `yaml:"field"`
+	Field string
 }
 
 // SinkPart is a position of a call and the field below it that is dangerous.
 type SinkPart struct {
 	// Arg is the position of an argument (the receiver is not one of them); Recv: true is the receiver.
-	Arg  *int `yaml:"arg"`
-	Recv bool `yaml:"recv"`
+	Arg  *int
+	Recv bool
 	// Named is the name of a named parameter (Dart) in place of Arg.
-	Named string `yaml:"named"`
+	Named string
 	// Field is the names of the fields from the value to the dangerous one, separated by dots. "[]" is
 	// an element of a slice, an array or a map. The names are those the IR has; the steps that are
 	// not names (the pointer behind a field, the pointer in an interface) are not written.
-	Field string `yaml:"field"`
+	Field string
 }
 
 // PartList is the parts of the sink: Parts, or the one that the short form (field) makes.
@@ -126,9 +132,9 @@ func (s *Sink) WholeRecv() bool { return s.Recv && s.Field == "" }
 // makes the condition on the type of the receiver instead (Arg is then not read). A call that has
 // no receiver does not satisfy a condition on one.
 type ArgTypeCond struct {
-	Arg   int      `yaml:"arg"`
-	Recv  bool     `yaml:"recv"`
-	Types []string `yaml:"types"`
+	Arg   int
+	Recv  bool
+	Types []string
 }
 
 // Holds reports whether the type satisfies the condition.

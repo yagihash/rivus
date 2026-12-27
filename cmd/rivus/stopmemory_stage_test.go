@@ -95,13 +95,13 @@ func checkStopped(t *testing.T, r stageRun, stage string) {
 func TestStopMemoryStages(t *testing.T) {
 	t.Parallel()
 	dir := genTarget(t)
-	args := []string{"analyze", "-workers", "1", "-rules", "rules.yaml", "-stop-memory", "64GiB", "./..."}
+	args := []string{"analyze", "-workers", "1", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-stop-memory", "64GiB", "./..."}
 	base := runStage(t, dir, "", args...)
 	if base.code != 0 || base.rep.Stats.MemoryStopped || base.rep.Stats.Stage != "" || len(base.rep.Findings) == 0 {
 		t.Fatalf("not at the limit: exit %d, %+v\n%s", base.code, base.rep.Stats, base.stderr)
 	}
 	// a run under a limit has the same phases and findings as one without
-	free := runStage(t, dir, "", "analyze", "-workers", "1", "-rules", "rules.yaml", "./...")
+	free := runStage(t, dir, "", "analyze", "-workers", "1", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")
 	if len(free.rep.Summary.MemoryPhases) == 0 || !slices.Equal(base.rep.Summary.MemoryPhases, free.rep.Summary.MemoryPhases) || len(base.rep.Findings) != len(free.rep.Findings) {
 		t.Errorf("phases %v and %d findings under a limit, %v and %d without", base.rep.Summary.MemoryPhases, len(base.rep.Findings), free.rep.Summary.MemoryPhases, len(free.rep.Findings))
 	}
@@ -124,7 +124,7 @@ func TestStopMemoryWritesNoDatabase(t *testing.T) {
 		{"analyze", "-stop-memory", "64GiB"},
 	} {
 		db := filepath.Join(t.TempDir(), "graph.db")
-		r := runStage(t, dir, stageLoad, append(c, "-rules", "rules.yaml", "-db", db, "./...")...)
+		r := runStage(t, dir, stageLoad, append(c, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-db", db, "./...")...)
 		if r.code != exitIncomplete || !strings.Contains(r.stderr, "at the load stage") {
 			t.Errorf("%v: exit %d\n%s", c, r.code, r.stderr)
 		}
@@ -201,7 +201,7 @@ func TestStopMemoryReadingAnIRFile(t *testing.T) {
 	if err := os.WriteFile(out, ir, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r := runStage(t, dir, stageExtract, "analyze", "-ir", out, "-rules", "rules.yaml", "-stop-memory", "64GiB")
+	r := runStage(t, dir, stageExtract, "analyze", "-ir", out, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-stop-memory", "64GiB")
 	checkStopped(t, r, stageExtract)
 	// the read failed because it was stopped: that is not said as a failure of its own
 	if strings.Contains(r.stderr, "had failed") {
@@ -238,7 +238,7 @@ func TestStopMemoryBeforeTheAnswer(t *testing.T) {
 		return cmd.ProcessState.ExitCode(), out.Bytes(), errb.String()
 	}
 	// a finding of a complete run is the bookmark of resolve and names the sink of query
-	code, out, stderr := command("", "analyze", "-rules", "rules.yaml", "./...")
+	code, out, stderr := command("", "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")
 	var full struct {
 		Findings []struct {
 			Sink struct {
@@ -258,7 +258,7 @@ func TestStopMemoryBeforeTheAnswer(t *testing.T) {
 		{"resolve", "-bookmarks", bookmarks},
 		{"models", "coverage"},
 	} {
-		code, out, stderr := command(stageLoad, append(args, "-rules", "rules.yaml", "-stop-memory", "64GiB", "./...")...)
+		code, out, stderr := command(stageLoad, append(args, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-stop-memory", "64GiB", "./...")...)
 		var ans struct {
 			Incomplete bool              `json:"incomplete"`
 			Reasons    []string          `json:"incomplete_reasons"`

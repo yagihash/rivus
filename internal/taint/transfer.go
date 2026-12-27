@@ -583,11 +583,16 @@ func toOtherNumber(dst, x *sg.Value) bool {
 	if dst.Class != ir.ClassNumber || x.Class != ir.ClassNumber || dst.Type == x.Type {
 		return false
 	}
-	switch string(dst.Type) {
+	return !IsCharacterType(dst.Type)
+}
+
+// IsCharacterType reports whether a number type is one of a character: a byte, a rune or a char. By the name of the type.
+func IsCharacterType(t ir.TypeID) bool {
+	switch string(t) {
 	case "byte", "uint8", "rune", "int32", "char":
-		return false
+		return true
 	}
-	return true
+	return false
 }
 
 // tableLookup is the part of an index_load that -char-taint adds: a value looked up by an index that is a character (or was

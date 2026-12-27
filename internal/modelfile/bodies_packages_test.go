@@ -2,6 +2,7 @@ package modelfile
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -16,13 +17,10 @@ func packagesModel(packages string) codeCase {
 
 func TestBodiesPackagesSayTheSameAsBodyReplacedPackages(t *testing.T) {
 	for _, packages := range [][]string{{"example.com/v", "example.com/v/attribute"}, {"example.com/v/attribute/..."}} {
-		list, rows := packages[0], "{package: \""+packages[0]+"\", reason: r}"
-		for _, p := range packages[1:] {
-			list, rows = list+", "+p, rows+", {package: \""+p+"\", reason: r}"
-		}
-		same(t, packagesModel("["+list+"]"), "ruleset: a/b\npack: {name: b, lang: go, dependencies: [example.com/v]}\n"+
-			"verified_versions: [{package: example.com/v, versions: \">=1.0.0\", checked_with: \"1.0.0\", checked: 2026-01-01}]\n"+
-			"body_replaced_packages: ["+rows+"]\n")
+		list := strings.Join(packages, ", ")
+		t.Run(list, func(t *testing.T) {
+			same(t, packagesModel("["+list+"]"))
+		})
 	}
 }
 
@@ -58,6 +56,60 @@ func TestBodiesOfPackagesThatAreNotListed(t *testing.T) {
 	}
 }
 
+// A module of a Dart library is written by its name, and its package is `package:name`.
+func TestBodiesOfADartLibrary(t *testing.T) {
+	const head = "model: a/b\nlanguage: dart\nlibrary: {module: tele}\n" +
+		"checked: [{package: tele, versions: \">=1.0.0\", checked_with: \"1.0.0\", how: compared_with_bodies, on: 2026-01-01}]\n"
+	for _, c := range []struct{ name, packages, declared string }{
+		{"all of it", "", "package:tele"},
+		{"the package", "packages: [\"package:tele\"], ", "package:tele"},
+		{"the package and what is under it", "packages: [\"package:tele/...\"], ", "package:tele/..."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files := codeCase{"bundled.yaml", head + "bodies: {default: replaced_by_rows, " + c.packages + "reason: r}\nentries: []\n"}
+			same(t, files)
+			l := layered(t, files, Options{})
+			if got := l.BodiesOf(BodyQuery{Language: "dart", Module: "tele", Package: "package:tele"}).Value; got != BodiesReplaced {
+				t.Errorf("BodiesOf = %s", got)
+			}
+			for pkg, replaced := range map[string]bool{"package:tele": true, "package:tele_x": false} {
+				if got := l.underReplaced("dart", pkg+"/a.dart#f"); got != replaced {
+					t.Errorf("underReplaced %s = %v", pkg, got)
+				}
+			}
+		})
+	}
+	// a name that no package of the library has would declare nothing
+	for _, pkg := range []string{"tele", "package:other", "package:tel", "package:tele_x", "package:tele_x/...", "package:tele/src"} {
+		t.Run(pkg, func(t *testing.T) {
+			got := loadText(t, codeCase{"bundled.yaml", head + "bodies: {default: replaced_by_rows, packages: [\"" + pkg + "\"]}\nentries: []\n"})
+			want := "bundled.yaml:5: E-value: \"" + pkg + "\" is not in the library of this file; name a package of `library`, or add its module there"
+			if got != want {
+				t.Errorf("got  %q\nwant %q", got, want)
+			}
+		})
+	}
+}
+
+func TestDartLibraryIsWrittenByItsName(t *testing.T) {
+	for _, library := range []string{"{module: \"package:tele\"}", "{modules: [other, \"package:tele\"]}"} {
+		got := loadText(t, codeCase{"m.yaml", "model: a/b\nlanguage: dart\nlibrary: " + library + "\nentries: []\n"})
+		want := "m.yaml:3: E-value: \"package:tele\" is not the name of a library; write \"tele\""
+		if got != want {
+			t.Errorf("got  %q\nwant %q", got, want)
+		}
+	}
+}
+
+// A Go file names its packages by their import paths.
+func TestBodiesPackagesOfGoTakeNoDartName(t *testing.T) {
+	got := loadText(t, codeCase{"bundled.yaml", otelHead + "bodies: {default: replaced_by_rows, packages: [\"package:example.com/v\"]}\nentries: []\n"})
+	want := "bundled.yaml:5: E-value: \"package:example.com/v\" is not in the library of this file; name a package of `library`, or add its module there"
+	if got != want {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
 // A listed tree also holds the modules of the library that are under it, and a package belongs to the longest module.
 func TestBodiesPackagesOfNestedModules(t *testing.T) {
 	const v, sdk, metric = "example.com/v", "example.com/v/sdk", "example.com/v/sdk/metric"
@@ -66,10 +118,10 @@ func TestBodiesPackagesOfNestedModules(t *testing.T) {
 		replaced map[string]bool // a module of the library, asked of the package of the same path
 		declared []string
 	}{
-		{v + "/...", map[string]bool{v: true, sdk: true, metric: true}, []string{v + "/...", sdk + "/...", metric + "/..."}},
-		{sdk + "/...", map[string]bool{v: false, sdk: true, metric: true}, []string{sdk + "/...", metric + "/..."}},
+		{v + "/...", map[string]bool{v: true, sdk: true, metric: true}, []string{v + "/..."}},
+		{sdk + "/...", map[string]bool{v: false, sdk: true, metric: true}, []string{sdk + "/..."}},
 		{sdk, map[string]bool{v: false, sdk: true, metric: false}, []string{sdk}},
-		{sdk + "/..., " + metric, map[string]bool{v: false, sdk: true, metric: true}, []string{sdk + "/...", metric + "/..."}},
+		{sdk + "/..., " + metric, map[string]bool{v: false, sdk: true, metric: true}, []string{sdk + "/..."}},
 	} {
 		t.Run(c.packages, func(t *testing.T) {
 			files := codeCase{"m.yaml", "model: a/b\nlanguage: go\nlibrary: {modules: [" + v + ", " + sdk + ", " + metric + "]}\n" +

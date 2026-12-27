@@ -82,14 +82,18 @@ func TestDartGraphKeepsFindingPaths(t *testing.T) {
 	words := strings.Fields(dart)
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "pubspec.yaml"), "name: fs\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n")
-	write(t, filepath.Join(dir, "rules.yaml"), `ruleset: t/fs@1
-sources:
-  - symbol: package:fs/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:fs/lib.dart#sink
-    args: [0]
-    category: cmd
+	rules := modelAndRules(t, `model: test/analyze_graph_paths
+language: dart
+labels:
+  used_as: [{name: test/sink.cmd, means: a sink of cmd}]
+entries:
+- function: package:fs/lib.dart#source
+  value_from: [{at: result, label: http.request}]
+- function: package:fs/lib.dart#sink
+  used_as: [{at: arg0, label: test/sink.cmd}]
+`, `rules:
+- rule: cmd
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: test/sink.cmd}]}]
 `)
 	write(t, filepath.Join(dir, "lib/lib.dart"), `String source() => 'x';
 void sink(Object o) {}
@@ -110,5 +114,5 @@ void direct() { final g = (String x) { sink(x); }; g(source()); }
 		t.Fatalf("dart pub get: %v\n%s", err, out)
 	}
 	env := []string{"RIVUS_DART_EXTRACTOR=" + dart + " run " + filepath.Join(extractor, "bin", "rivus_dart.dart")}
-	checkGraphKeepsPaths(t, dir, env, "-rules", "rules.yaml", "./...")
+	checkGraphKeepsPaths(t, dir, env, append(rules, "./...")...)
 }

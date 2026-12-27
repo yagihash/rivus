@@ -7,20 +7,19 @@ import (
 )
 
 // Position is a place of a call or of a callback, as a file writes it: `recv`, `argN`, `args`, `result`, `resultN`,
-// `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`). A field whose
-// name is one that the grammar reads otherwise (quotedOnly) is written quoted: `arg0."value"`. There is one
+// `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`), or
+// `argN...` (the argument N and every one after it), which takes no steps. A field whose
+// name is one that the grammar reads otherwise (QuotedOnly) is written quoted: `arg0."value"`. There is one
 // grammar for every section; which shapes a section takes is what slot says.
 // The arguments of a model file of Rust count `self` as `arg0`, and `recv` is read there as another name of `arg0`,
-// except in callbacks[].value_from[].at, which is about the callback. On a call through a trait the analysis does not do
-// so for used_as, for value_from at an argument, or for adds_check in a row whose moves are all checked and that has no
-// calls or numeric_moves: there `arg0` is still the argument after `self`. In Go and Dart the receiver is `recv` and is
-// not one of the `argN`.
+// except in callbacks[].value_from[].at, which is about the callback. The analysis counts them so on a call through a
+// trait too (sites.Arg0). In Go and Dart the receiver is `recv` and is not one of the `argN`.
 type Position struct {
-	Text  string // as written, but a leading `recv` that was read as arg0 (receiverAsArg0) is arg0 here
+	Text  string // as written, but a leading `recv` that was read as arg0 (ReceiverAsArg0) is arg0 here
 	Base  Base
-	Index int      // of argN, resultN and varargN; -1 for the others
+	Index int      // of argN, argN..., resultN and varargN; -1 for the others
 	Name  string   // of named.x
-	Steps []string // quotes are kept only on a field that needs them (quotedOnly)
+	Steps []string // quotes are kept only on a field that needs them (QuotedOnly)
 }
 
 // Base is what a position starts from.
@@ -35,26 +34,28 @@ const (
 	BaseResults
 	BaseNamed
 	BaseVarargs
+	BaseArgsFrom // argN...
 )
 
 // slot is where a position is written.
 type slot int
 
 const (
-	slotSourceAt    slot = iota // value_from[].at
-	slotCheckAt                 // adds_check[].at, removes_check[].at
-	slotUseAt                   // used_as[].at
-	slotFrom                    // moves[].from
-	slotTo                      // moves[].to
-	slotFunctionAt              // callbacks[].function_at
-	slotCallbackArg             // callbacks[].value_from[].at
-	slotConditionOn             // of, on
-	slotCallWith                // calls[].with[]
-	slotCallReturn              // calls[].return_to
+	slotSourceAt     slot = iota // value_from[].at
+	slotCheckAt                  // adds_check[].at, removes_check[].at
+	slotUseAt                    // used_as[].at
+	slotFrom                     // moves[].from
+	slotTo                       // moves[].to
+	slotFunctionAt               // callbacks[].function_at, and the positions of a fact that are one argument
+	slotCallFunction             // calls[].function_at
+	slotCallbackArg              // callbacks[].value_from[].at
+	slotConditionOn              // of, on
+	slotCallWith                 // calls[].with[]
+	slotCallReturn               // calls[].return_to
 )
 
-// receiverAsArg0 writes a position that starts at the receiver as one that starts at arg0.
-func receiverAsArg0(s string) string {
+// ReceiverAsArg0 writes a position that starts at the receiver as one that starts at arg0.
+func ReceiverAsArg0(s string) string {
 	if rest, ok := strings.CutPrefix(s, "recv"); ok && (rest == "" || rest[0] == '.' || rest[0] == '[') {
 		return "arg0" + rest
 	}
@@ -78,6 +79,10 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 		case st == ".return":
 			return p, CodePositionUnimplemented, "what a callback returns (`argN.return`) cannot be named as a position yet"
 		}
+	}
+	// only the lowering of callbacks reads a range of arguments: anywhere else it would be read as something else
+	if p.Base == BaseArgsFrom && at != slotCallbackArg {
+		return p, CodePosition, "a range of arguments (`argN...`) is read only in callbacks[].value_from[].at"
 	}
 	if p.Base == BaseNamed && at != slotUseAt && at != slotConditionOn {
 		return p, CodePositionUnimplemented, "a named argument (`named.x`) can only be named by used_as and by a condition for now"
@@ -103,8 +108,8 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 		if fields {
 			return p, CodePositionUnimplemented, "selecting a field here (`argN.Field`) is not implemented yet"
 		}
-		if at == slotCallbackArg && p.Base != BaseArg && p.Base != BaseArgs {
-			return bad("a value that a callback receives is at argN or args of the callback")
+		if at == slotCallbackArg && p.Base != BaseArg && p.Base != BaseArgs && p.Base != BaseArgsFrom {
+			return bad("a value that a callback receives is at argN, argN... or args of the callback")
 		}
 		if at == slotSourceAt && len(p.Steps) > 0 {
 			return bad("a source is at a whole position, without steps")
@@ -135,6 +140,14 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 		if p.Base != BaseArg || len(p.Steps) > 0 {
 			return bad("the function of a callback is one argument: argN")
 		}
+	case slotCallFunction:
+		// a method of a function type calls its receiver
+		if fields {
+			return p, CodePositionUnimplemented, "a function held in a field (`argN.Field`) cannot be called yet"
+		}
+		if (p.Base != BaseArg && p.Base != BaseRecv) || len(p.Steps) > 0 {
+			return bad("the function that is called is the receiver or one argument: recv or argN")
+		}
 	case slotConditionOn:
 		if (p.Base != BaseArg && p.Base != BaseRecv && p.Base != BaseNamed) || len(p.Steps) > 0 {
 			return bad("a condition is about one argument (argN, named.x) or the receiver")
@@ -161,10 +174,10 @@ func isField(step string) bool {
 	return strings.HasPrefix(step, ".")
 }
 
-// quotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at) means something else than the field of
+// QuotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at) means something else than the field of
 // that name. In moves[].to a flow cannot go to a field by name yet: a name that isField takes for a field is refused,
 // quoted or not, and so is a quoted .content, .value or .wrapped.
-func quotedOnly(name string) bool {
+func QuotedOnly(name string) bool {
 	switch name {
 	case "content", "value", "wrapped", "yield", "return":
 		return true
@@ -234,6 +247,10 @@ func splitPosition(s string) (Position, bool) {
 		}
 		p.Index = n
 	}
+	if rest == "..." && p.Base == BaseArg {
+		p.Base = BaseArgsFrom
+		return p, true
+	}
 	for rest != "" {
 		var n int
 		switch rest[0] {
@@ -244,7 +261,7 @@ func splitPosition(s string) (Position, bool) {
 					return p, false
 				}
 				step := "." + rest[2:2+n]
-				if quotedOnly(rest[2 : 2+n]) {
+				if QuotedOnly(rest[2 : 2+n]) {
 					step = rest[:n+3]
 				}
 				p.Steps = append(p.Steps, step)

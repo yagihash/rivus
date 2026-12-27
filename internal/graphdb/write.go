@@ -267,7 +267,7 @@ func write(path string, in *Input) (*Counts, error) {
 		q   string
 	}{
 		{&w.insFile, `INSERT INTO files(id,path,sha256,size,kind) VALUES(?,?,?,?,?)`},
-		{&w.insFunc, `INSERT INTO funcs(id,fid,symbol,file_id,line,col,offset,entry,init,dep,exported,has_body,lang,body_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`},
+		{&w.insFunc, `INSERT INTO funcs(id,fid,symbol,file_id,line,col,offset,end_line,end_col,entry,init,dep,exported,has_body,lang,body_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`},
 		{&w.insCall, `INSERT INTO callsites(func_id,file_id,line,col,offset,kind,callee,ncand,is_go,implicit_unknown) VALUES(?,?,?,?,?,?,?,?,?,?)`},
 		{&w.insEdge, `INSERT INTO edges(callsite_id,from_func,to_func,kind,ncand,layer,basis,basis_ref) VALUES(?,?,?,?,?,?,?,?)`},
 		{&w.insRef, `INSERT INTO refs(owner_func,file_id,line,col,offset,target_func,via_callee,kind) VALUES(?,?,?,?,?,?,?,?)`},
@@ -534,14 +534,16 @@ func (w *writer) funcRow(fid, symbol string, pos ir.Pos, body bool, fn *sg.Func,
 	w.nFuncs++
 	id := w.nFuncs
 	var entry, init, dep, exported bool
+	var end ir.Pos
 	if fn != nil {
+		end = fn.IR.End
 		entry, init, dep, exported = fn.Entry, fn.Init, fn.Dep, fn.Exported
 	}
 	var bh any
 	if bodyHash != "" {
 		bh = bodyHash
 	}
-	if _, err := w.insFunc.Exec(id, fid, symbol, nullInt(file), pos.Line, pos.Col, pos.Offset,
+	if _, err := w.insFunc.Exec(id, fid, symbol, nullInt(file), pos.Line, pos.Col, pos.Offset, end.Line, end.Col,
 		b2i(entry), b2i(init), b2i(dep), b2i(exported), b2i(body), LangOf(fid), bh); err != nil {
 		return 0, err
 	}

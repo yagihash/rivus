@@ -8,7 +8,8 @@ import (
 
 // The SQL drivers of Dart (testdata/dart/cases/dartsql: sqlite3, postgres, mysql1, mysql_client and drift): the text of a statement is a
 // sql_injection sink, the bound parameters, a constant and a number (the default numeric stop) are not. A function whose name ends in Q has
-// a finding, one that does not has none.
+// a finding, one that does not has none. The sinks are the built-in rows of dart-sql.yaml and the source is stdin: the fixture has
+// no rules of its own.
 func TestDartSQLDrivers(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "dartsql")

@@ -1,11 +1,13 @@
 # Rules of the open-world fixture of the narrowing of the candidates of a closure call (docs/DESIGN-capture.md).
-ruleset: rivus/bench-rust-curated-ffi@1
-
-sources:
-  - symbol: curated_ffi::source
-    labels: [user_input]
-
-sinks:
-  - symbol: curated_ffi::sink
-    category: test
-    accepts: [user_input]
+model: migrated/testdata/rust-curated-ffi/rules
+language: rust
+labels:
+  used_as:
+    - {name: migrated/sink.test, means: a sink of test}
+entries:
+  - function: curated_ffi::source
+    value_from:
+      - {at: result, label: http.request}
+  - function: curated_ffi::sink
+    used_as:
+      - {at: args, label: migrated/sink.test}

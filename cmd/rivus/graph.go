@@ -183,7 +183,6 @@ func (o *analyzeOpts) flagValues(patterns []string) map[string]string {
 		"max-implementations": fmt.Sprint(o.maxImpl),
 		"no-builtin-rules":    fmt.Sprint(o.noBuiltin),
 		"no-project-rules":    fmt.Sprint(o.noProject),
-		"deterministic-only":  fmt.Sprint(o.deterministic),
 	}
 	if o.kSet {
 		// only when given: the default depth of a Dart function of the project is not the value of -k (taint.Options.KGiven), and a

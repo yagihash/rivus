@@ -49,14 +49,17 @@ func main() {
 	})
 }
 `)
-	rules := brRules(t, app, "sharedalias.yaml", `ruleset: t@1
-body_replaced_packages:
-  - package: example.com/lib
-    reason: the body is the model
-propagators:
-  - symbol: example.com/lib.Pair
+	rules := brRules(t, app, "sharedalias.yaml", `model: test/sharedalias
+language: go
+library: {module: example.com/lib}
+bodies:
+  default: replaced_by_rows
+  packages: [example.com/lib]
+  reason: the body is the model
+entries:
+  - function: example.com/lib.Pair
     shared_fields: [0, 1]
-    flows: [{from: arg0, to: result0, alias: true}]
+    moves: [{from: arg0, to: result0, alias: true}]
 `)
 	out := runIn(t, binary, app, nil, "analyze", "-rules", rules, "./...")
 	var got fvReport

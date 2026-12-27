@@ -78,10 +78,7 @@ var pairSamples = []pairSample{
 	callSample("calls.mode", "{function_at: arg1, mode: go}"),
 	callSample("calls.checked_by", "{function_at: arg1, checked_by: cell}"),
 	{name: "signature", needs: carried, keys: "signature: func(string) string"},
-	{name: "origin", needs: carried, keys: "origin: llm\ndecided_at: 2026-01-02\nrationale: why\nmodel_version: m1"},
-	{name: "decided_at", needs: carried, keys: "decided_at: 2026-01-02"},
 	{name: "rationale", needs: carried, keys: "rationale: why"},
-	{name: "model_version", needs: carried, keys: "model_version: m1"},
 	{name: "decision", needs: carried, keys: "decision: d1", refused: true},
 }
 
@@ -341,8 +338,9 @@ func TestPairSamplesWriteEveryKey(t *testing.T) {
 		t.Fatal("no key was asked")
 	}
 	for _, k := range slices.Sorted(maps.Keys(known)) {
-		// function names the row itself
-		if k != "function" && !written[k] {
+		// function names the row itself, and match says which functions the row is about, not what it says of them:
+		// TestMatchImplementations has it beside the keys
+		if k != "function" && k != "match" && !written[k] {
 			t.Errorf("no sample of pairSamples writes %q", k)
 		}
 	}

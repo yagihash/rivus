@@ -104,8 +104,6 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	guardStage(stop, "analyze: prepare")
 	stop.checkpoint()
 	src := l.source()
-	// the rules are renamed to the names of the program first: a reads_body row keeps a body from a declaration
-	canonicalizeRules(rules, src)
 	expandSubtypes(rules, src)
 	left := countLeftOut(src, l.texts, rules) // before any body is dropped
 	replaced := dropReplacedBodies(src, rules, os.Stderr)
@@ -133,7 +131,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	st := enumerateAside(&o.common, src, l.texts, rules)
 	phase("sites")
 	stop.checkpoint()
-	unmatched := unmatchedRules(src, rules.Sets, o.userRuleSet, left.names)
+	unmatched := unmatchedRules(src, rules.Sets, userRuleSet, left.names)
 	noteUnmatchedRules(os.Stderr, unmatched)
 	var bodies map[string]string
 	if o.afterRead != nil {
@@ -181,7 +179,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	opts.PassStatsTop = o.passStatsTop
 	opts.PassStatsSort = o.passStatsSort
 	opts.FlowStops = o.flowStops
-	opts.FuncCosts = o.heavy != nil
+	opts.FuncCosts = o.funcCosts
 	opts.TraceElement = o.traceElement
 	opts.SCCCoarsenN = o.sccCoarsen
 	if o.verbose {
@@ -322,13 +320,13 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 			f.Close()
 		}
 	}
-	if o.heavy != nil {
-		o.heavy.add(res, rules)
-	}
 	var excluded []report.CategoryExcluded
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)
 	rep = report.Build(packages, l.loadErrors(), st, res, rules)
 	rep.FlowStopsMeasured = o.flowStops
+	if o.funcCosts {
+		rep.Costed = report.CostedOf(res, rules)
+	}
 	rep.Summary.CategoriesExcluded = excluded
 	rep.Summary.UnmatchedRules = unmatched
 	noteBodiesReplaced(o.packSummary, replaced.packages, replaced.types)

@@ -21,7 +21,14 @@ import (
 // files yet), and gives the names of the functions, found in src by head, that have a finding.
 func wholeSourceFindings(t *testing.T, stream []byte, src, head, file, sinks string) []string {
 	t.Helper()
-	set, err := modelfile.Load([]modelfile.File{{Name: "m.yaml", Data: []byte(file)}})
+	return modelFindings(t, stream, src, head, []modelfile.File{{Name: "m.yaml", Data: []byte(file)}}, sinks)
+}
+
+// modelFindings is wholeSourceFindings for several model files, which are layered.
+func modelFindings(t *testing.T, stream []byte, src, head string, files []modelfile.File, sinks string) []string {
+	t.Helper()
+	files = append(slices.Clip(files), modelfile.File{Name: "sink.yaml", Data: []byte(sinks)})
+	set, err := modelfile.Load(files)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,15 +36,15 @@ func wholeSourceFindings(t *testing.T, stream []byte, src, head, file, sinks str
 	if err != nil {
 		t.Fatal(err)
 	}
-	rs, err := layered.RuleSet(modelfile.FileID{Name: "m.yaml"})
-	if err != nil {
-		t.Fatal(err)
+	var sets []*model.RuleSet
+	for _, f := range files {
+		rs, err := layered.RuleSet(modelfile.FileID{Name: f.Name, Bundled: f.Bundled})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sets = append(sets, rs)
 	}
-	sink, err := model.Parse(strings.NewReader(sinks), "sink.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := model.Merge(rs, sink)
+	rules := model.Merge(sets...)
 	if err := rules.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +136,13 @@ entries:
 		t.Fatalf("the extractor failed: %v\n%s", err, stderr.String())
 	}
 	got := wholeSourceFindings(t, stream, src, "void ", file,
-		"ruleset: t/sink\nsinks: [{symbol: \"package:zz/lib.dart#out\", args: [0], category: injection, accepts: [user_input]}]\n")
+		`rules:
+  - rule: injection
+    pairs:
+      - pair: input
+        value_from: [{label: "http.*"}, {label: "rpc.*"}, {label: "cli.*"}, {label: "vcs.*"}, {label: archive.entry_name}, {label: validation.target}]
+        used_as: [{function: "package:zz/lib.dart#out", at: arg0}]
+`)
 	if want := []string{"keptCell", "keptPath", "keptUrl", "keptWritten"}; !slices.Equal(got, want) {
 		t.Errorf("findings in %q, want %q", got, want)
 	}
@@ -175,7 +188,13 @@ entries:
 		"src/lib.rs": src,
 	})
 	got := wholeSourceFindings(t, zooRustStream(t, dir), src, "fn ", file,
-		"ruleset: t/sink\nsinks: [{symbol: \"zz::out\", args: [0], category: injection, accepts: [user_input]}]\n")
+		`rules:
+  - rule: injection
+    pairs:
+      - pair: input
+        value_from: [{label: "http.*"}, {label: "rpc.*"}, {label: "cli.*"}, {label: "vcs.*"}, {label: archive.entry_name}, {label: validation.target}]
+        used_as: [{function: "zz::out", at: arg0}]
+`)
 	if want := []string{"kept_opaque", "kept_path", "kept_url", "kept_written"}; !slices.Equal(got, want) {
 		t.Errorf("findings in %q, want %q", got, want)
 	}

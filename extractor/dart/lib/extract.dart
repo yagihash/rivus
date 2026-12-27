@@ -923,6 +923,7 @@ class _Lower extends RecursiveAstVisitor<void> {
       ..entry = true
       ..init = true;
     out.pos = unit.pos(v, v.offset);
+    out.end = unit.at(v.end);
     final scan = _Scan();
     scan._stack.add(v);
     v.accept(scan);
@@ -960,6 +961,7 @@ class _Lower extends RecursiveAstVisitor<void> {
       ..entry = true
       ..init = true;
     out.pos = unit.pos(node, node.offset);
+    out.end = unit.at(node.end);
     final scan = _Scan();
     scan._stack.add(node);
     node.accept(scan);
@@ -1010,6 +1012,7 @@ class _Lower extends RecursiveAstVisitor<void> {
       ..dep = unit.dep
       ..exported = !(fe.name ?? '').startsWith('_');
     out.pos = unit.pos(node, node.offset);
+    out.end = unit.at(node.end);
     final f = FnLower(prog, unit, out, cells: const {}, assigned: const {});
     final params = <(Object, String, DartType?)>[(thisKey, 'this', cls.thisType)];
     for (final pe in acc.formalParameters) {
@@ -1202,6 +1205,7 @@ class _Lower extends RecursiveAstVisitor<void> {
       ..dep = unit.dep
       ..exported = !(ext.name ?? '').startsWith('_');
     out.pos = unit.pos(node, node.offset);
+    out.end = unit.at(node.namePart.end);
     final f = FnLower(prog, unit, out, cells: const {}, assigned: const {});
     final params = <(Object, String, DartType?)>[for (final pe in orderedParams(ctor)) (pe, pe.name ?? '', pe.type)];
     f.lowerInit(
@@ -1284,6 +1288,7 @@ class _Lower extends RecursiveAstVisitor<void> {
       ..exported = !(el.name ?? '').startsWith('_');
     final at = unit.at(node.offset);
     out.pos = unit.pos(node, node.offset);
+    out.end = unit.at(node.end);
 
     final scan = _Scan();
     // the function itself is the outermost one: its parameters and variables

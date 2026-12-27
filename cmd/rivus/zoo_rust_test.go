@@ -289,7 +289,7 @@ func zooRustStream(t *testing.T, dir string) []byte {
 func zooRustCopy(t *testing.T, root string) string {
 	t.Helper()
 	dst := t.TempDir()
-	for _, f := range []string{"Cargo.toml", "Cargo.lock", "rules.yaml", "zoo-mark", "cells", "dep", "reqwest"} {
+	for _, f := range []string{"Cargo.toml", "Cargo.lock", "rules.yaml", "rules.rules.yaml", "zoo-mark", "cells", "dep", "reqwest"} {
 		if out, err := exec.Command("cp", "-R", filepath.Join(root, f), filepath.Join(dst, f)).CombinedOutput(); err != nil {
 			t.Fatalf("cp %s: %v\n%s", f, err, out)
 		}
@@ -406,7 +406,7 @@ func TestZooMarkIndependentRust(t *testing.T) {
 		if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(binary, "analyze", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
+		cmd := exec.Command(binary, "analyze", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"))
 		cmd.Dir = dir
 		out, err := cmd.Output()
 		err = notFailed(err) // exit code 4: the zoo has cells that stop by the pass limit on purpose (F/state/global-chain); TestZoo* hold that the others converge

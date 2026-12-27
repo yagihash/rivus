@@ -9,6 +9,7 @@ package ir
 // eachPos calls f for every position of the function.
 func (fn *Func) eachPos(f func(*Pos)) {
 	f(&fn.Pos)
+	f(&fn.End)
 	for bi := range fn.Blocks {
 		b := &fn.Blocks[bi]
 		f(&b.Term.Pos)
@@ -97,6 +98,7 @@ func (fn *Func) intern(in interner) {
 	fn.ID = FuncID(in.of(string(fn.ID)))
 	fn.Symbol = in.of(fn.Symbol)
 	fn.Pos.File = in.of(fn.Pos.File)
+	fn.End.File = in.of(fn.End.File)
 	fn.File = in.of(fn.File)
 	for i := range fn.Params {
 		fn.Params[i].Type = TypeID(in.of(string(fn.Params[i].Type)))

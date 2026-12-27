@@ -1,0 +1,10 @@
+rules:
+  - add:
+      pairs:
+        - pair: migrated_file_content/testdata/go-errors-as/rules
+          value_from:
+            - {label: file.content}
+          used_as:
+            - function: example.com/errs.Run
+              at: arg0
+    extend: command_injection

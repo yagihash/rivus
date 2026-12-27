@@ -402,6 +402,7 @@ var notLimits = map[string]string{
 	"internal/taint/summary_expand.go:elemSeenList":       "the size at which a set turns from a list into a map",
 	"internal/taint/summary_expand.go:elemSeenKeep":       "the largest map that is kept for reuse",
 	"internal/taint/passsizes.go:passSizeTop":             "how many rows a stats table has",
+	"internal/taint/diagstats.go:SCCPackagesListed":       "how many packages of a component a diagnostic lists",
 	"internal/taint/engine_schedule.go:parallelSCC":       "the size from which a component is solved in parallel",
 	"internal/taint/ptrcells.go:aliasCheckEvery":          "how often the clock is looked at",
 	"internal/taint/transfer.go:clockEvery":               "how often the clock is looked at",

@@ -51,7 +51,7 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 			irFile := filepath.Join(dir, "p.jsonl")
 			os.WriteFile(irFile, stream, 0o644)
 			db := filepath.Join(dir, "g.db")
-			runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", s.rules, "-no-project-rules", "-db", db)
+			runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", s.rules, "-rules", rulesOf(s.rules), "-no-project-rules", "-db", db)
 
 			prog, err := ir.Read(bytes.NewReader(stream))
 			if err != nil {
@@ -204,16 +204,16 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 				}
 			}
 			// the sites are the sites of "rivus sites"
-			sites := runIn(t, binary, dir, nil, "sites", "-ir", irFile, "-rules", s.rules, "-no-project-rules")
+			sites := runIn(t, binary, dir, nil, "sites", "-ir", irFile, "-rules", s.rules, "-rules", rulesOf(s.rules), "-no-project-rules")
 			if n := strings.Count(string(sites), `"id": "s2:`); n != c.Sites {
 				t.Errorf("the file has %d sites, rivus sites lists %d", c.Sites, n)
 			}
 			// the key is the IR stream: -C says it is to be held against it
-			if f := graphInfoOf(t, binary, dir, nil, "-db", db, "-C", dir, "-ir", irFile, "-rules", s.rules, "-no-project-rules"); f.Snapshot.Fresh == nil || !*f.Snapshot.Fresh {
+			if f := graphInfoOf(t, binary, dir, nil, "-db", db, "-C", dir, "-ir", irFile, "-rules", s.rules, "-rules", rulesOf(s.rules), "-no-project-rules"); f.Snapshot.Fresh == nil || !*f.Snapshot.Fresh {
 				t.Errorf("fresh: %v", f.Snapshot.Reasons)
 			}
 			os.WriteFile(irFile, append(stream, '\n'), 0o644)
-			if f := graphInfoOf(t, binary, dir, nil, "-db", db, "-C", dir, "-ir", irFile, "-rules", s.rules, "-no-project-rules"); *f.Snapshot.Fresh {
+			if f := graphInfoOf(t, binary, dir, nil, "-db", db, "-C", dir, "-ir", irFile, "-rules", s.rules, "-rules", rulesOf(s.rules), "-no-project-rules"); *f.Snapshot.Fresh {
 				t.Errorf("the stream changed")
 			}
 		})
@@ -320,11 +320,11 @@ func TestGraphFreshWithExplicitIRAndNoDir(t *testing.T) {
 	if err := os.Mkdir(gone, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	runIn(t, binary, gone, nil, "index", "-ir", ir, "-rules", rules, "-no-project-rules", "-db", db)
+	runIn(t, binary, gone, nil, "index", "-ir", ir, "-rules", rules, "-rules", rulesOf(rules), "-no-project-rules", "-db", db)
 	if err := os.Remove(gone); err != nil {
 		t.Fatal(err)
 	}
-	q := graphQuery(t, dir, "callees", "-db", db, "-ir", ir, "-rules", rules, "-no-project-rules", "package:sample/exception_flows.dart#Boom.new")
+	q := graphQuery(t, dir, "callees", "-db", db, "-ir", ir, "-rules", rules, "-rules", rulesOf(rules), "-no-project-rules", "package:sample/exception_flows.dart#Boom.new")
 	if q.Snapshot.Stale || q.Snapshot.Fresh == nil || !*q.Snapshot.Fresh {
 		t.Errorf("fresh: %+v", q.Snapshot)
 	}

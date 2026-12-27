@@ -1,11 +1,8 @@
 package modelfile
 
 import (
-	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/yagihash/rivus/internal/model"
 )
 
 const storedEntry = "entries:\n- function: a.F\n  "
@@ -13,49 +10,34 @@ const storedEntry = "entries:\n- function: a.F\n  "
 const storedItem = "{label: store.read, at: args}"
 
 func TestRuleSetOfStoredData(t *testing.T) {
-	const set = "ruleset: a/b\n"
 	const stored = "value_from: [" + storedItem + "]\n"
-	const boundary = "propagators: [{symbol: a.F, pure: true, boundary: stored_data}]\n"
-	const input = "sources: [{symbol: a.F, labels: [user_input]}]\n"
 	for _, c := range []struct {
-		name    string
-		file    codeCase
-		current string
+		name string
+		file codeCase
 	}{
 		{"the two bundled rows of database/sql",
 			bundledModel("entries:\n- function: (*database/sql.Row).Scan\n  moves: none\n  " + stored +
-				"- function: (*database/sql.Rows).Scan\n  moves: none\n  " + stored),
-			set + "propagators:\n- {symbol: (*database/sql.Row).Scan, pure: true, boundary: stored_data}\n" +
-				"- {symbol: (*database/sql.Rows).Scan, pure: true, boundary: stored_data}\n"},
+				"- function: (*database/sql.Rows).Scan\n  moves: none\n  " + stored)},
 		{"no other origin beside another label",
-			userModel(storedEntry + "moves: none\n  value_from: [{label: http.request, at: result0}, " + storedItem + "]\n"),
-			set + input + boundary},
+			userModel(storedEntry + "moves: none\n  value_from: [{label: http.request, at: result0}, " + storedItem + "]\n")},
 		{"another label at the same place",
-			userModel(storedEntry + "moves: none\n  value_from: [{label: store.read, at: result0}, {label: http.request, at: result0}]\n"),
-			set + input + boundary},
+			userModel(storedEntry + "moves: none\n  value_from: [{label: store.read, at: result0}, {label: http.request, at: result0}]\n")},
 		{"another label at an argument, store.read at the result",
-			userModel(storedEntry + "moves: none\n  value_from: [{label: http.request, at: arg0}, {label: store.read, at: result0}]\n"),
-			set + "sources: [{symbol: a.F, out: [0], labels: [user_input]}]\n" + boundary},
+			userModel(storedEntry + "moves: none\n  value_from: [{label: http.request, at: arg0}, {label: store.read, at: result0}]\n")},
 		{"said twice",
-			userModel(storedEntry + "moves: none\n  value_from: [" + storedItem + ", {label: store.read, at: result0}]\n"),
-			set + boundary},
+			userModel(storedEntry + "moves: none\n  value_from: [" + storedItem + ", {label: store.read, at: result0}]\n")},
 		{"a move",
-			userModel(storedEntry + "moves: [{from: arg0, to: result0}]\n  " + stored),
-			set + "propagators: [{symbol: a.F, flows: [{from: arg0, to: result0}], boundary: stored_data}]\n"},
+			userModel(storedEntry + "moves: [{from: arg0, to: result0}]\n  " + stored)},
 		{"calls",
-			userModel(storedEntry + "calls: [{function_at: arg0}]\n  " + stored),
-			set + "propagators: [{symbol: a.F, calls: [{fn: arg0}], boundary: stored_data}]\n"},
+			userModel(storedEntry + "calls: [{function_at: arg0}]\n  " + stored)},
 		{"a move that a check does not cover",
 			userModel(storedEntry + "moves: [{from: arg0, to: result0}, {from: arg0, to: arg1}]\n  " + stored +
-				"  adds_check: [{label: checked.for_every_rule, at: result0}]\n"),
-			set + "sanitizers: [{symbol: a.F, drops: [\"*\"], flows: [{from: arg0, to: result0}]}]\n" +
-				"propagators: [{symbol: a.F, flows: [{from: arg0, to: arg1}], boundary: stored_data}]\n"},
+				"  adds_check: [{label: checked.for_every_rule, at: result0}]\n")},
 		{"added by extend",
 			codeCase{"bundled.yaml", head + storedEntry + "moves: none\n",
-				"m.yaml", userHead + "entries:\n- extend: a.F\n  add: {value_from: [{label: store.read, at: args}]}\n"},
-			set + boundary},
+				"m.yaml", userHead + "entries:\n- extend: a.F\n  add: {value_from: [{label: store.read, at: args}]}\n"}},
 	} {
-		t.Run(c.name, func(t *testing.T) { same(t, c.file, c.current) })
+		t.Run(c.name, func(t *testing.T) { same(t, c.file) })
 	}
 }
 
@@ -80,29 +62,22 @@ func TestStoredDataRefused(t *testing.T) {
 	}
 }
 
-// A rule cannot name store.read, which gives no origin. One that takes every source but it takes what it took before,
-// and one that leaves another out, so picks it, takes the same as the current form.
+// A rule cannot name store.read, which gives no origin. One that takes every source, and one that leaves another out, so
+// picks it, are taken: the row stays a boundary of stored data.
 func TestStoredDataInRules(t *testing.T) {
 	const row = head + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0}]\n  moves: none\n  value_from: [" + storedItem + "]\n"
-	const current = "ruleset: a/b\npropagators: [{symbol: a.F, pure: true, boundary: stored_data}]\nsinks: [{symbol: a.F, args: [0], category: sql"
-	for name, c := range map[string]struct{ from, accepts string }{
-		"every label":                            {"[{label: \"*\"}]", ""},
-		"every source but a prefix":              {"{any_except: [store.*]}", ""},
-		"every source but it":                    {everySource, ""},
-		"every source but the content of a file": {"{any_except: [file.content]}", ", accepts: [user_input]"},
+	for name, from := range map[string]string{
+		"every label":                            "[{label: \"*\"}]",
+		"every source but a prefix":              "{any_except: [store.*]}",
+		"every source but it":                    everySource,
+		"every source but the content of a file": "{any_except: [file.content]}",
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := lower(t, codeCase{"m.yaml", row, "bundled-rules.yaml", oneRule(c.from, sqlUse, "")}, "m.yaml", Options{})
+			got, err := lower(t, codeCase{"m.yaml", row, "bundled-rules.yaml", oneRule(from, sqlUse, "")}, "m.yaml", Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, err := model.Parse(strings.NewReader(current+c.accepts+"}]\n"), "want.yaml")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if g, w := rules(got), rules(want); !reflect.DeepEqual(g, w) {
-				t.Errorf("got\n%s\nwant\n%s", canonical(g), canonical(w))
-			}
+			sameAsGolden(t, rules(got))
 		})
 	}
 	for name, from := range map[string]string{

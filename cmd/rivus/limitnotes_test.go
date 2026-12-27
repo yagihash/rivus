@@ -259,7 +259,16 @@ func TestLimitNoteCallbackParamCopies(t *testing.T) {
 func limitCallbackParam(t *testing.T, src string) limitReport {
 	t.Helper()
 	rules := filepath.Join(t.TempDir(), "cb.yaml")
-	write(t, rules, "sources:\n  - kind: callback_param\n    symbol: example.com/app.Route\n    operand: 0\n    from: 0\n    labels: [user_input]\n")
+	write(t, rules, `entries:
+    - callbacks:
+        - function_at: arg0
+          value_from:
+            - at: args
+              label: http.request
+      function: example.com/app.Route
+language: go
+model: migrated/limitnotes-262
+`)
 	return limitAnalyze(t, src, "-rules", rules)
 }
 
@@ -281,7 +290,15 @@ func TestLimitNoteImplementationMethods(t *testing.T) {
 		b.WriteString("func h(w http.ResponseWriter, r *http.Request) { lib.Use(&T{}, r.FormValue(\"x\")) }\nfunc main() { http.HandleFunc(\"/\", h) }\n")
 		write(t, filepath.Join(app, "main.go"), b.String())
 		rules := filepath.Join(root, "replaced.yaml")
-		write(t, rules, "ruleset: t@1\nbody_replaced_packages:\n  - package: example.com/lib\n    reason: the body is the model\n")
+		write(t, rules, `model: test/replaced
+language: go
+library: {module: example.com/lib}
+bodies:
+  default: replaced_by_rows
+  packages: [example.com/lib]
+  reason: the body is the model
+entries: []
+`)
 		r := limitRun(t, app, "-rules", rules)
 		if n <= 8 {
 			if !r.found("M1") {

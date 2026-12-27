@@ -284,7 +284,7 @@ func TestAcceptZoo(t *testing.T) {
 	for _, d := range zooGoDepDirs {
 		args = append(args, "-dep-dir", d)
 	}
-	acceptBoth(t, dir, append(args, "-rules", filepath.Join(dir, "rules.yaml")), "./cells/...")
+	acceptBoth(t, dir, append(args, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml")), "./cells/...")
 }
 
 func TestAcceptCurated(t *testing.T) {
@@ -292,7 +292,7 @@ func TestAcceptCurated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	acceptBoth(t, dir, []string{"-rules", filepath.Join(dir, "rules.yaml")}, "./...")
+	acceptBoth(t, dir, []string{"-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml")}, "./...")
 }
 
 // The comparison sees a difference: a result with one finding left out is not the same.
@@ -302,7 +302,7 @@ func TestAcceptSeesAMissingFinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	ex := accept.Current
-	a := acceptRun(t, &ex, dir, []string{"-rules", filepath.Join(dir, "rules.yaml")}, "./...")
+	a := acceptRun(t, &ex, dir, []string{"-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml")}, "./...")
 	var fs []any
 	if err := json.Unmarshal([]byte(a.items["findings"]), &fs); err != nil || len(fs) < 2 {
 		t.Fatalf("findings: %v, %d", err, len(fs))
@@ -360,7 +360,7 @@ func zooArgs(t *testing.T) (string, []string) {
 	for _, d := range zooGoDepDirs {
 		args = append(args, "-dep-dir", d)
 	}
-	return dir, append(args, "-rules", filepath.Join(dir, "rules.yaml"))
+	return dir, append(args, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"))
 }
 
 func TestAcceptSpillZoo(t *testing.T) {
@@ -373,7 +373,7 @@ func TestAcceptSpillCurated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	acceptSpillBoth(t, dir, []string{"-rules", filepath.Join(dir, "rules.yaml")}, "./...")
+	acceptSpillBoth(t, dir, []string{"-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml")}, "./...")
 }
 
 // The order of the load (RIVUS_INTERNAL_LOAD_ORDER) changes nothing with the IR in the file: each order gives the
@@ -383,7 +383,7 @@ func TestAcceptSpillLoadOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"-rules", filepath.Join(dir, "rules.yaml")}
+	args := []string{"-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml")}
 	base := acceptMemory(t, dir, args, "./...")
 	for _, seed := range []string{"a", "b"} {
 		t.Setenv("RIVUS_INTERNAL_LOAD_ORDER", seed)

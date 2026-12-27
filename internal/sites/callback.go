@@ -15,7 +15,7 @@ const CallbackUnresolvedPrefix = "callback_param_unresolved:"
 
 // callbackTarget is a function that a call of the symbol of a callback_param source is given, and the source.
 type callbackTarget struct {
-	src    model.CallbackParam
+	src    model.Source
 	symbol string
 }
 
@@ -80,7 +80,7 @@ func callbackTargets(irsrc ir.Source, rules *model.Rules, res *Result) map[ir.Fu
 						}
 						dup := false
 						for _, t := range out[id] {
-							if t.symbol == in.Callee.Symbol && t.src.Source.Origin == src.Source.Origin && reflect.DeepEqual(t.src.Source, src.Source) {
+							if t.symbol == in.Callee.Symbol && t.src.Origin == src.Origin && reflect.DeepEqual(t.src, src) {
 								dup = true
 							}
 						}

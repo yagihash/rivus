@@ -1,45 +1,75 @@
-ruleset: example.com/lib
-
-propagators:
-  - symbol: example.com/lib.Upper
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/lib.Join
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/lib.First
-    flows: [{from: args, to: result}]
-  - symbol: example.com/lib.Wrap
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/lib.Asm
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/lib.Apply
-    flows: [{from: arg1, to: result}]
-  - symbol: example.com/lib.Encode
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/lib.Save
-    pure: true
-  - symbol: example.com/lib.Remember
-    pure: true
-  - symbol: example.com/lib.Renumber
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/lib.RenumberPure
-    pure: true
-  - symbol: (*example.com/lib.Box).RenumberKept
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/lib.Number
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/lib.Year
-    flows: [{from: arg0, to: result}]
-  - symbol: example.com/lib.Spell
-    flows: [{from: arg0, to: result}]
-  - symbol: (*example.com/lib/internal/base.Named).SetName
-    flows: [{from: arg0, to: recv}]
-  - symbol: (*example.com/lib.Box).Set
-    flows: [{from: arg0, to: recv}]
-
-sinks:
-  - symbol: example.com/lib.Run
-    args: [0]
-    category: command_injection
-  - symbol: example.com/lib.Safe
-    args: [0]
-    category: command_injection
+model: internal/probe/rows
+language: go
+entries:
+  - function: example.com/lib.Upper
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Join
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.First
+    moves: [{from: args, to: result}]
+  - function: example.com/lib.Wrap
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Asm
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Apply
+    moves: [{from: arg1, to: result}]
+  - function: example.com/lib.Encode
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Save
+    moves: none
+  - function: example.com/lib.Remember
+    moves: none
+  - function: example.com/lib.Renumber
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.RenumberPure
+    moves: none
+  - function: (*example.com/lib.Box).RenumberKept
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Number
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Year
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Spell
+    moves: [{from: arg0, to: result}]
+  - function: (*example.com/lib/internal/base.Named).SetName
+    moves: [{from: arg0, to: recv}]
+  - function: (*example.com/lib.Box).Set
+    moves: [{from: arg0, to: recv}]
+  - function: (*example.com/lib.Queue).Len
+    moves: none
+  - function: (*example.com/lib.Queue).Count
+    moves: none
+    numeric_moves: [{from: recv, to: result}]
+  - function: example.com/lib.TypeName
+    moves: none
+  - function: example.com/lib.Refuse
+    moves: none
+    numeric_moves: [{from: arg0, to: result0}]
+  - function: example.com/lib.Version
+    moves: none
+  - function: example.com/lib.Parsed
+    moves: none
+  - function: example.com/lib.Kill
+    moves: none
+  - function: example.com/lib.Zero
+    moves: [{from: arg0, to: result}]
+    numeric_moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Spelled
+    moves: none
+  - function: example.com/lib.Same
+    moves: none
+  - function: example.com/lib.Counted
+    moves: none
+    numeric_moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Waits
+    moves: none
+  - function: example.com/lib.Letter
+    moves: none
+  - function: example.com/lib.Octet
+    moves: none
+  - function: example.com/lib.Run
+    used_as:
+      - {at: arg0, label: process.arguments}
+  - function: example.com/lib.Safe
+    used_as:
+      - {at: arg0, label: process.arguments}

@@ -127,6 +127,9 @@ func (e *Engine) Run() *Result {
 	}
 	sccs, callers := order(fns, callees)
 	e.called = calledByOthers(fns)
+	if e.opts.FuncCosts {
+		e.cycles = largeCycles(sccs)
+	}
 	e.recursive = recursiveFuncs(sccs, callees)
 	e.usingResults = usingResults(e.recursive, callees)
 	levels := levelsOf(sccs, callees)

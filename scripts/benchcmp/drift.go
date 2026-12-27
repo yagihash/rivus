@@ -169,8 +169,9 @@ func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*d
 			rules, err := lang.Rules(bench, fixture)
 			if err == nil {
 				rulesFile := filepath.Join(tmp, fixture+".rules.yaml")
-				if err = os.WriteFile(rulesFile, []byte(rules), 0o600); err == nil {
-					args := append(append([]string{}, rivusFlags...), "-rules", rulesFile)
+				var ruleFlags []string
+				if ruleFlags, err = writeRules(lang, rulesFile, rules); err == nil {
+					args := append(append([]string{}, rivusFlags...), ruleFlags...)
 					var res *graphcheck.Result
 					if res, err = run(fixture, append(args, lang.Args(bench, fixture)...)); err == nil {
 						outs[i] = out{res: res}

@@ -52,7 +52,7 @@ func TestIRSpillReadFailureStopsTheRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"analyze", "-C", dir, "-v", "-rules", filepath.Join(dir, "rules.yaml"), "./..."}
+	args := []string{"analyze", "-C", dir, "-v", "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml"), "./..."}
 	run := func(env ...string) (int, string) {
 		cmd := exec.Command(faultBinary(t), args...)
 		cmd.Env = append(cmd.Environ(), env...)
@@ -109,7 +109,7 @@ func TestIRSpillTMPDIRNotWritable(t *testing.T) {
 	} else if err := os.WriteFile(irFile, out, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"analyze", "-C", dir, "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml")}
+	args := []string{"analyze", "-C", dir, "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-rules", filepath.Join(dir, "rules.rules.yaml")}
 	run := func(tmp string) (int, string, string) {
 		cmd := exec.Command(binary, args...)
 		cmd.Env = append(cmd.Environ(), "TMPDIR="+tmp)

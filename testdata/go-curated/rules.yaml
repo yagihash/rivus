@@ -1,64 +1,75 @@
 # Rules of the curated Go benchmark. The framework (web), the ORM (orm) and the
 # command helper (sys) are small copies of what Gitea, gogs and gin-vue-admin
 # use; the rules name them the way the rules for the real ones do.
-ruleset: rivus/bench-go-curated@1
-
-sources:
-  - symbol: (*curated/web.Context).Query
-    labels: [user_input]
-  - symbol: (*curated/web.Context).Param
-    labels: [user_input]
-  - symbol: (*curated/web.Context).PostForm
-    labels: [user_input]
-  - symbol: (*curated/web.Context).GetHeader
-    labels: [user_input]
+model: migrated/testdata/go-curated/rules
+language: go
+entries:
+  - function: (*curated/web.Context).Query
+    value_from:
+      - {at: result, label: http.request}
+  - function: (*curated/web.Context).Param
+    value_from:
+      - {at: result, label: http.request}
+  - function: (*curated/web.Context).PostForm
+    value_from:
+      - {at: result, label: http.request}
+  - function: (*curated/web.Context).GetHeader
+    value_from:
+      - {at: result, label: http.request}
   # the binders fill their argument, as ShouldBindJSON does
-  - symbol: (*curated/web.Context).Bind
-    out: [0]
-    labels: [user_input]
+  - function: (*curated/web.Context).Bind
+    value_from:
+      - {at: arg0, label: http.request}
 
   # the shapes of the Gitea CVEs (gitea/): the handlers take the context by its type,
   # what the OAuth2 library says about the user is a source, as in bench/gitea/rules.yaml
-  - kind: param_type
-    type: "*curated/gitea/context.Context"
-    labels: [user_input]
-  - kind: param_type
-    type: "curated/gitea/goth.User"
-    labels: [user_input]
+  - type: "*curated/gitea/context.Context"
+    value_from:
+      - {as: parameter, label: http.request}
+  - type: "curated/gitea/goth.User"
+    value_from:
+      - {as: parameter, label: http.request}
 
-sinks:
-  - symbol: (curated/gitea/storage.ObjectStorage).Delete
-    args: [0]
-    category: path_traversal
-  - symbol: (curated/gitea/storage.ObjectStorage).Open
-    args: [0]
-    category: path_traversal
-  - symbol: (curated/gitea/storage.ObjectStorage).Save
-    args: [0]
-    category: path_traversal
+  - function: (curated/gitea/storage.ObjectStorage).Delete
+    used_as:
+      - {at: arg0, label: file.path}
+  - function: (curated/gitea/storage.ObjectStorage).Open
+    used_as:
+      - {at: arg0, label: file.path}
+  - function: (curated/gitea/storage.ObjectStorage).Save
+    used_as:
+      - {at: arg0, label: file.path}
   # gogs/git-module: the hook file is read in the dependency, so the call is the sink
-  - symbol: (*curated/ext/gitmodule.Repository).Hook
-    args: [1]
-    category: path_traversal
+  - function: (*curated/ext/gitmodule.Repository).Hook
+    used_as:
+      - {at: arg1, label: file.path}
   # a dependency: the entry point is the sink
-  - symbol: curated/ext/openidgo.Verify
-    args: [0]
-    category: ssrf
-  - symbol: (*curated/orm.DB).Exec
-    args: [0]
-    category: sql_injection
-  - symbol: (*curated/orm.DB).Where
-    args: [0]
-    category: sql_injection
-  - symbol: curated/sys.Run
-    category: command_injection
-  - symbol: (*curated/web.Context).Redirect
-    category: open_redirect
-  - symbol: (*curated/web.Context).HTML
-    category: xss
+  - function: curated/ext/openidgo.Verify
+    used_as:
+      - {at: arg0, label: url.request_target}
+  - function: (*curated/orm.DB).Exec
+    used_as:
+      - {at: arg0, label: sql.statement}
+  - function: (*curated/orm.DB).Where
+    used_as:
+      - {at: arg0, label: sql.statement}
+  - function: curated/sys.Run
+    used_as:
+      - {at: args, label: process.arguments}
+  - function: (*curated/web.Context).Redirect
+    used_as:
+      - {at: args, label: http.redirect_location}
+  - function: (*curated/web.Context).HTML
+    used_as:
+      - {at: args, label: html.response_body}
 
-sanitizers:
-  - symbol: curated/valid.Ident
-    drops: [user_input]
-  - symbol: curated/valid.Quote
-    drops: [user_input]
+  - function: curated/valid.Ident
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: checked.for_every_rule, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
+  - function: curated/valid.Quote
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: checked.for_every_rule, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}

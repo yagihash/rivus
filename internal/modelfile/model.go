@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -22,8 +23,11 @@ type Model struct {
 	Checked  []Checked
 	Labels   map[Role][]Label // the user's own
 	Bodies   Bodies
-	Entries  []Entry
-	Facts    []Fact // bundled files only
+	// ReadImpls says that a check on a function of the file does not drop what the project's own implementation of it
+	// returns: they are methods of traits (model.RuleSet.ReadImplsOf). Only bundled files of Rust say it.
+	ReadImpls bool
+	Entries   []Entry
+	Facts     []Fact // bundled files only
 }
 
 // Checked is what a model file was compared with.
@@ -60,6 +64,10 @@ type FunctionRow struct {
 	Line      int
 	Function  string
 	Signature string
+	// Implementations is `match: implementations`: Function is the method of an interface, and what the row says is
+	// also said of every method that implements it in the modules of the project (those that a replace points to a
+	// directory included; not the other dependencies).
+	Implementations bool
 	Effects
 	Provenance
 }
@@ -164,7 +172,7 @@ type CheckUse struct {
 	OnlyOnValuesFrom []string
 }
 
-// Caveat is where a check is not enough.
+// Caveat is where a check is not enough. Confirm, what to look at to know that it is enough, may be left out.
 type Caveat struct {
 	WhenUsedAs    []string
 	Says, Confirm string
@@ -209,11 +217,8 @@ type Condition struct {
 
 // Provenance is where a row or a rule comes from.
 type Provenance struct {
-	Origin       string // human, llm, or "" (not said)
-	DecidedAt    string
-	Rationale    string
-	ModelVersion string
-	Decision     string
+	Rationale string
+	Decision  string
 }
 
 var languages = []string{"go", "dart", "rust"}
@@ -237,6 +242,9 @@ func (r *reader) model(o *object) *Model {
 	if v := r.sideKey(o, "record_only", true); v != nil {
 		r.object(v, "record_only") // kept for people; the analysis does not read what is in it
 	}
+	if v := r.sideKey(o, "read_impls", true); v != nil {
+		m.ReadImpls = r.readImpls(v, m.Language)
+	}
 	if v := r.sideKey(o, "labels", false); v != nil {
 		r.labels(v, m)
 	}
@@ -259,22 +267,43 @@ func (r *reader) model(o *object) *Model {
 	return m
 }
 
+// readImpls is the value of `read_impls`, which only says something when it is true and the file is of Rust.
+func (r *reader) readImpls(n *yaml.Node, language string) bool {
+	switch {
+	case !isTrue(n):
+		r.errorf(CodeValue, n, "write `read_impls: true`, or take the key out", "`read_impls` only takes true")
+	case language != "" && language != "rust": // "" has its own error
+		r.errorf(CodeValue, n, "take it out", "`read_impls` is only for Rust")
+	default:
+		return true
+	}
+	return false
+}
+
 // modules reads the names of `library`: `module` is the short form of `modules` with one item. The standard library is
 // only written the short way: it is always loaded, so it does not go with others.
 func (r *reader) modules(lib *object) []string {
 	one, many := lib.get("module"), lib.get("modules")
+	// a Dart library is written by its name alone: WholeModule makes the package of it
+	prefixed := func(n *yaml.Node, s string) bool {
+		name, ok := strings.CutPrefix(s, "package:")
+		if ok = ok && r.language == "dart"; ok {
+			r.errorf(CodeValue, n, fmt.Sprintf("write %q", name), "%q is not the name of a library", s)
+		}
+		return ok
+	}
 	switch {
 	case one != nil && many != nil:
 		r.errorf(CodeKeyConflict, many, "keep `modules` and put the name of `module` in it", "library has both `module` and `modules`")
 	case one != nil:
-		if s, ok := r.str(one, "module"); ok {
+		if s, ok := r.str(one, "module"); ok && !prefixed(one, s) {
 			return []string{s}
 		}
 	case many != nil:
 		var out []string
 		for _, n := range r.list(many, "modules", true) {
 			switch s, ok := r.str(n, "modules"); {
-			case !ok:
+			case !ok, prefixed(n, s):
 			case s == "std":
 				r.errorf(CodeValue, n, "write `module: std` alone", "`std` cannot be an item of `modules`")
 			case slices.Contains(out, s):
@@ -444,6 +473,9 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 				r.signature(v, s, language)
 			}
 		}
+		if v := o.get("match"); v != nil {
+			row.Implementations = r.match(v, name, nn, language)
+		}
 		row.Effects = r.effects(o, sourceOfFunction)
 		if !saysSomething(o) {
 			r.errorf(CodeMissingField, n, "add value_from, adds_check, removes_check, used_as, moves, numeric_moves, reorders, shared_fields, callbacks or calls (`moves: none` for a function that moves nothing)", "the row of %q says nothing about it", name)
@@ -462,7 +494,7 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		}
 		out = row
 	case "marker":
-		if language != "go" {
+		if !HasMarkers(language) {
 			// The expansion finds nothing by a marker in the other languages, and says nothing of it.
 			r.errorf(CodeValue, nn, "write `type:` with `as: subtype_parameter`", "`marker` is only for Go")
 		}
@@ -495,6 +527,32 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	return out
 }
 
+// match reads the `match` of a function row. It is for user's files: the layering does not carry it from one bundled
+// file to the others that have the row, nor say that a user's row has taken it away. The analysis looks for implementations only in Go, by the method of an
+// interface as written, and elsewhere the key would do nothing without a word.
+func (r *reader) match(v *yaml.Node, name string, nn *yaml.Node, language string) bool {
+	s, ok := r.str(v, "match")
+	if !ok {
+		return false
+	}
+	_, _, method := model.SplitInterfaceMethod(name)
+	switch {
+	case r.bundled:
+		r.errorf(CodeValue, v, "take `match` out", "a bundled file has no `match`")
+	case s != model.MatchImplementations:
+		r.errorf(CodeValue, v, "write `match: "+model.MatchImplementations+"`, or take `match` out", "match %q is not known", s)
+	case language != "go":
+		r.errorf(CodeValue, v, "name each implementation in a row of its own", "`match` is only for Go")
+	case !method:
+		r.errorf(CodeValue, nn, "write the method of an interface, such as `(pkg.Interface).Method`, or take `match` out", "%q is not the method of an interface", name)
+	case model.HasMajorWildcard(name):
+		r.errorf(CodeValue, nn, "write the symbol with the major of the module", "`match: %s` does not take /v* in %q", s, name)
+	default:
+		return true
+	}
+	return false
+}
+
 func saysSomething(o *object) bool {
 	for _, k := range []string{"value_from", "adds_check", "removes_check", "used_as", "moves", "numeric_moves", "callbacks", "calls"} {
 		if _, ok := o.vals[k]; ok {
@@ -509,24 +567,15 @@ func saysSomething(o *object) bool {
 }
 
 func (r *reader) provenance(o *object) Provenance {
-	var p Provenance
-	if v := o.get("origin"); v != nil {
-		if r.bundled {
-			p.Origin = r.oneOf(v, "origin", "human", "llm", "builtin")
-		} else if v.Value == "builtin" {
-			r.errorf(CodeBundledOnly, v, "write human or llm, or leave it out", "`origin: builtin` is only for bundled files")
-		} else {
-			p.Origin = r.oneOf(v, "origin", "human", "llm")
+	// Who wrote a row or a rule cannot be checked, so no key says it: the file that holds it does (lowering.origin).
+	for _, k := range []string{"origin", "decided_at", "model_version"} {
+		fix := "take it out"
+		if r.bundled && r.language != "" { // only a bundled model file has `checked`
+			fix += "; if you checked it, say how in `checked`"
 		}
+		o.refuse(k, fix, "`%s` is not a key of this format", k)
 	}
-	p.DecidedAt = o.text("decided_at")
-	p.Rationale = o.text("rationale")
-	p.ModelVersion = o.text("model_version")
-	p.Decision = o.text("decision")
-	if p.Origin == "llm" && (p.DecidedAt == "" || p.Rationale == "" || p.ModelVersion == "") {
-		r.errorf(CodeMissingField, o.node, "add decided_at, rationale and model_version", "%s with `origin: llm` does not say all of when, why and by which model", o.what)
-	}
-	return p
+	return Provenance{Rationale: o.text("rationale"), Decision: o.text("decision")}
 }
 
 func (r *reader) effects(o *object, form sourceForm) Effects {
@@ -588,7 +637,7 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 	written := s
 	// a value that a callback receives is at a position of the callback, which has no self
 	if r.language == "rust" && at != slotCallbackArg {
-		written = receiverAsArg0(s)
+		written = ReceiverAsArg0(s)
 	}
 	p, code, why := parsePosition(written, at)
 	if code != "" {
@@ -645,8 +694,11 @@ func parameterKeys(u SourceUse) (code Code, fix, what string) {
 	return "", "", ""
 }
 
+// HasMarkers reports whether a model file of the language can have a `marker` row.
+func HasMarkers(language string) bool { return language == "go" }
+
 // writtenAtRecv reports whether `at` is written as the receiver: in a model file of Rust it is read as arg0.
-func writtenAtRecv(at *yaml.Node) bool { return at != nil && receiverAsArg0(at.Value) != at.Value }
+func writtenAtRecv(at *yaml.Node) bool { return at != nil && ReceiverAsArg0(at.Value) != at.Value }
 
 // sourcesOnly reads `value_from` of a row that cannot say `none`; fix is what to write instead.
 func (r *reader) sourcesOnly(v *yaml.Node, form sourceForm, fix string) []SourceUse {
@@ -832,7 +884,7 @@ func (r *reader) checkUses(v *yaml.Node, key string) []CheckUse {
 					}
 				}
 				u.Caveat.Says, _ = c.needText("says")
-				u.Caveat.Confirm, _ = c.needText("confirm")
+				u.Caveat.Confirm = c.text("confirm")
 				c.done()
 			}
 		}

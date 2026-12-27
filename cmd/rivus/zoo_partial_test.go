@@ -28,7 +28,7 @@ func TestZooPartialCallersSaysItIsPartialDart(t *testing.T) {
 	if err := os.WriteFile(irFile, zooDartStream(t, cellsDir), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(binary, "analyze", "-sites", "-ir", irFile, "-rules", filepath.Join(cellsDir, "rules.yaml"))
+	cmd := exec.Command(binary, "analyze", "-sites", "-ir", irFile, "-rules", filepath.Join(cellsDir, "rules.yaml"), "-rules", filepath.Join(cellsDir, "rules.rules.yaml"))
 	cmd.Dir = cellsDir
 	out, err := cmd.Output()
 	err = notFailed(err) // exit code 4: the zoo has cells that stop by the pass limit on purpose (F/state/global-chain); TestZoo* hold that the others converge

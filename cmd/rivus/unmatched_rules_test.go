@@ -17,7 +17,10 @@ import (
 // there, and the built-in rules never are. The exit code and the findings are the same.
 func TestUnmatchedRulesAreSaid(t *testing.T) {
 	t.Parallel()
-	args := []string{"analyze", "-ir", "../../testdata/ir/rust_reexport.jsonl", "-rules", "../../testdata/ir/unmatched_rules.yaml"}
+	rules := []string{
+		"-rules", "../../testdata/ir/unmatched_rules.yaml", "-rules", "../../testdata/ir/unmatched_rules.rules.yaml",
+	}
+	args := append([]string{"analyze", "-ir", "../../testdata/ir/rust_reexport.jsonl"}, rules...)
 	run := func(t *testing.T, args []string) (report.Report, string, int) {
 		t.Helper()
 		cmd := exec.Command(binary, args...)
@@ -62,7 +65,7 @@ func TestUnmatchedRulesAreSaid(t *testing.T) {
 		t.Errorf("stderr does not say it:\n%s", stderr)
 	}
 	// the same findings and exit code as with the rows that meet the program only
-	base, _, baseCode := run(t, []string{"analyze", "-ir", "../../testdata/ir/rust_reexport.jsonl", "-rules", "../../testdata/ir/rust_reexport_rules.yaml"})
+	base, _, baseCode := run(t, []string{"analyze", "-ir", "../../testdata/ir/rust_reexport.jsonl", "-rules", "../../testdata/ir/rust_reexport_rules.yaml", "-rules", "../../testdata/ir/rust_reexport_rules.rules.yaml"})
 	if len(rep.Findings) != 1 || len(base.Findings) != 1 || code != baseCode {
 		t.Errorf("findings = %d (base %d), exit code = %d (base %d): the met rows still find the flow, and the exit code does not change", len(rep.Findings), len(base.Findings), code, baseCode)
 	}
@@ -81,7 +84,7 @@ func TestUnmatchedRulesAreSaid(t *testing.T) {
 		}
 	}
 	write(t, noAlias, strings.Join(kept, "\n")+"\n")
-	rep, _, _ = run(t, []string{"analyze", "-ir", noAlias, "-rules", "../../testdata/ir/unmatched_rules.yaml"})
+	rep, _, _ = run(t, append([]string{"analyze", "-ir", noAlias}, rules...))
 	if n := len(rep.Summary.UnmatchedRules); n != 8 || len(rep.Findings) != 0 {
 		t.Errorf("without aliases: unmatched = %d, findings = %d, want 8, 0", n, len(rep.Findings))
 	}

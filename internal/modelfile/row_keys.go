@@ -46,9 +46,13 @@ func (lw *lowering) rowKeys(row *Row) {
 			continue
 		}
 		p := &lw.rs.Propagators[i]
-		p.Reorders = p.Reorders || part.Reorders
+		if part.Reorders && !p.Reorders {
+			p.Reorders = true
+			lw.join(&p.Provenance, part)
+		}
 		for _, f := range part.SharedFields {
 			if !slices.Contains(p.SharedFields, f) {
+				lw.join(&p.Provenance, part)
 				p.SharedFields = append(p.SharedFields, f)
 			}
 		}

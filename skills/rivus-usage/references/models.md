@@ -1,13 +1,13 @@
 # models: look into functions that have no model
 
-A model says, for a function whose body rivus does not read (or cannot read), how taint passes through it (a row of `propagators`). A call of a function without one gives `unmodeled_library_call`, and the flow beyond it breaks (it can be a miss; `references/output.md`).
+A model says, for a function whose body rivus does not read (or cannot read), how taint passes through it (`moves` of a row in a model file). A call of a function without one gives `unmodeled_library_call`, and the flow beyond it breaks (it can be a miss; `references/output.md`).
 
 ## models coverage
 
 Which functions, once they get a model, reduce the uncertainties most:
 
 ```sh example
-rivus models coverage -rules rules.yaml -top 5 ./cases/uncertain
+rivus models coverage -rules rules.yaml -rules rules.rules.yaml -top 5 ./cases/uncertain
 ```
 
 - The output is JSON (`rivus.coverage/1`). `symbols[]` is in the order of effect. Each row has `symbol`, `kind` (`unmodeled_library_call`, `reflection`, `dynamic_dispatch` that needs a model), `attributable_to`, `calls` (the number of calls), `functions` (the number of functions that call it), `findings` (the number of findings that pass through that call) and `stub` (the row of a model to start writing), `package` (the package of the symbol) and `stopped_calls`.
@@ -22,10 +22,10 @@ rivus models coverage -rules rules.yaml -top 5 ./cases/uncertain
 - `-top N`: the top N. `-db <file>`: from the findings in a saved database (`rivus index -flow -db`, `rivus analyze -db`). It makes the same check as `query -db` (`references/graph.md`): a database made from an input other than the current one is refused with exit code 6; with `-stale` the output carries `stale: true` and `stale_reasons` (with `-yaml`, as comment lines). `-C` says where the source is (without it, the directory the database recorded). The other flags are the same as `analyze` (`references/analyze.md`).
 
 ```sh example
-rivus models coverage -rules rules.yaml -yaml -top 2 ./cases/uncertain
+rivus models coverage -rules rules.yaml -rules rules.rules.yaml -yaml -top 2 ./cases/uncertain
 ```
 
-- `-yaml`: prints it as a rule file to fill in. The rows of `flows` are **provisional** and carry `TODO`. Decide how the value moves, remove `TODO`, and add `origin: human` once you checked. Only the places that can be written (pointer, slice, map, interface) go in as candidates, from `recv` and the argument types.
+- `-yaml`: prints a model file to fill in (`model:`, `language:`, `entries:`). A function that no file has a row for is written as `function:` with `moves:`, one that has a row as `extend:` with `add:` (a `function:` entry would replace the row). Where neither can be written, a comment says why. The moves are **provisional** and carry `TODO`: decide how the value moves, then remove `TODO`. Only places that can be written (pointer, slice, map, interface) are proposed as destinations.
 - After writing, pass it with `-rules` (`references/rules.md`), run `models coverage` again, and see whether the rows decreased.
 
 ## models versions
@@ -34,7 +34,7 @@ rivus models coverage -rules rules.yaml -yaml -top 2 ./cases/uncertain
 rivus models versions
 ```
 
-The range of versions of the packages the models were checked for (`verified_versions`: `package`, `versions`, `checked_with`, `checked`, `source`). If the version the target project uses is outside the range, that model differs from the version it was checked for (a replacement pack is then not put in, and the bodies are read: `references/rules.md`). With `-rules`, those of the project's rules are also printed.
+The range of versions of the packages the models were checked for (`verified_versions`: `package`, `versions`, `checked_with`, `checked`, `source`). If the version the target project uses is outside the range, that model differs from the version it was checked for (a replacement pack is then not put in, and the bodies are read: `references/rules.md`).
 
 ## diff: what a model changed
 

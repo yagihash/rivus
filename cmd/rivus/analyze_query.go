@@ -142,7 +142,7 @@ const queryCategory = "query"
 // sink query makes the symbol a sink for any label, a source query makes
 // its result a source.
 func adHocRules(q report.Query) []*model.RuleSet {
-	rs := &model.RuleSet{Name: "query", Origin: "query"}
+	rs := &model.RuleSet{Name: "query", Origin: "query", From: model.FromQuery}
 	if q.Sink != "" {
 		rs.Sinks = append(rs.Sinks, model.Sink{Symbol: q.Sink, Category: queryCategory})
 	}

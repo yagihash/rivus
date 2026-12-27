@@ -8,34 +8,11 @@ import (
 )
 
 func (p Provenance) validate(what string) error {
-	if len(p.Decision) > 0 && p.Origin != OriginGenerated {
-		return fmt.Errorf("%s: decision is for the rows of origin generated (got origin %q)", what, p.Origin)
-	}
 	switch p.Origin {
 	case OriginBuiltin, OriginHuman:
 		return nil
-	case OriginGenerated:
-		if err := p.Decision.validate(what); err != nil {
-			return err
-		}
-		return nil
-	case OriginLLM:
-		var missing []string
-		if p.DecidedAt == "" {
-			missing = append(missing, "decided_at")
-		}
-		if p.Rationale == "" {
-			missing = append(missing, "rationale")
-		}
-		if p.ModelVersion == "" {
-			missing = append(missing, "model_version")
-		}
-		if len(missing) > 0 {
-			return fmt.Errorf("%s: a rule decided by an LLM needs %s", what, strings.Join(missing, ", "))
-		}
-		return nil
 	}
-	return fmt.Errorf("%s: unknown origin %q (want %s, %s, %s or %s)", what, p.Origin, OriginBuiltin, OriginHuman, OriginLLM, OriginGenerated)
+	return fmt.Errorf("%s: unknown origin %q (want %s or %s)", what, p.Origin, OriginBuiltin, OriginHuman)
 }
 
 // checkFields refuses the fields that the kind of a source does not read.
@@ -51,7 +28,7 @@ func (s *Source) checkFields(what string) error {
 		has("from", s.From != nil)
 		has("to", s.To != nil)
 	}
-	if s.Kind != KindField && s.Kind != KindParam && s.Kind != KindParamType {
+	if s.Kind != KindField && s.Kind != KindParam && s.Kind != KindParamType && s.Match != MatchImplementations {
 		has("by_specificity", s.BySpecificity)
 	}
 	if s.Kind != KindParam || !s.BySpecificity {
@@ -127,15 +104,6 @@ func (rs *RuleSet) validate() error {
 		return err
 	}
 	if err := rs.validatePack(); err != nil {
-		return err
-	}
-	if err := rs.validateRejected(); err != nil {
-		return err
-	}
-	if err := rs.validateDeferred(); err != nil {
-		return err
-	}
-	if err := rs.validateAdoptRules(); err != nil {
 		return err
 	}
 	checkMatch := func(m, sym, what string) error {
@@ -462,14 +430,8 @@ func (rs *RuleSet) validate() error {
 		if len(p.Flows) > 0 && p.Pure {
 			return fmt.Errorf("%s: pure: true and flows contradict each other", what)
 		}
-		if p.FlowsUnlessBody && (len(p.NumericFlows) > 0 || len(p.Calls) > 0) {
-			return fmt.Errorf("%s: flows_unless_body leaves a callee whose body is read to that body alone, so it cannot have numeric_flows or calls (they would be applied there)", what)
-		}
-		// pure, reorders and boundary are applied to a callee whose body is read too (the engine reads them before flows_unless_body),
-		// so a row that says them with flows_unless_body would contradict it. The cut of a model that is not a built-in one is only
-		// recorded for the call (suppressedByCut) and changes nothing that flows, so it is not refused here.
-		if p.FlowsUnlessBody && (p.Pure || p.Reorders || p.Boundary != "") {
-			return fmt.Errorf("%s: flows_unless_body leaves a callee whose body is read to that body alone, so it cannot have pure, reorders or boundary (they would be applied there)", what)
+		if err := p.CheckFlowsUnlessBody(); err != nil {
+			return fmt.Errorf("%s: %w", what, err)
 		}
 		if len(p.SharedFields) > 0 {
 			if err := ValidateSharedFields(p.SharedFields, what); err != nil {
@@ -863,19 +825,6 @@ func validateRustRuns(c RunsRow, what string) error {
 	}
 	if len(c.Methods) == 0 {
 		return fmt.Errorf("%s: runs: %s needs methods", what, c.Runs)
-	}
-	return nil
-}
-
-// rejectBuiltinOnlyRuns is an error for a rule file that comes from outside and has a runs row of a kind that only rivus' own
-// rules use: the Go extractor reads operands, chain and methods rows from the embedded rivus/go/runs set alone, so in a user's file
-// such a row would pass the check and never be read.
-func (rs *RuleSet) rejectBuiltinOnlyRuns() error {
-	for i, c := range rs.Runs {
-		switch c.Runs {
-		case RunsOperands, RunsChain, RunsMethods:
-			return fmt.Errorf("runs[%d] (%q): runs: %s is for the rules that rivus embeds (the Go extractor reads it from the built-in rivus/go/runs only); a rule file can use receiver, type_impl, converts_error, held_closures and given_closures", i, c.Symbol, c.Runs)
-		}
 	}
 	return nil
 }

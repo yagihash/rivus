@@ -6,7 +6,8 @@ import (
 )
 
 // The Dart counterpart of TestGoFixedURLHost (testdata/dart/cases/fixedhost): interpolation, Uri.parse and the redirects
-// of shelf.
+// of shelf. The sources (the `Request` of package:shelf), the redirects and the requests of dart:io are built-in rows: the fixture
+// has no rules of its own.
 func TestDartFixedURLHost(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "fixedhost")

@@ -38,7 +38,7 @@ var gcpUncertain = map[string]string{
 // reason.
 const gcpTimeBudget = 20 * time.Minute
 
-// TestGCPRows is the gate of the dead rows of the Google Cloud model (internal/packs/files/go-gcp.yaml) and of
+// TestGCPRows is the gate of the dead rows of the Google Cloud model (internal/packs/models/go-gcp.yaml) and of
 // its decoys, on the sample testdata/gcp (the official modules of Cloud Spanner and BigQuery; the code builds the
 // calls and does not send them). Every sink of the rule set must be hit by a finding of a vulnerable case (V*);
 // no fixed case (F*) and no decoy (D*) may have a finding; no path of a row may name a field that the program

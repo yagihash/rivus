@@ -108,7 +108,7 @@ receiver apart from the arguments), and a sink's `args: [1]` is the first argume
   `dyn Trait` methods have the impls of the workspace as candidates only.
 - The text of the arguments of a call (the stream has the call as written only), and the
   body in the token-normalized form.
-- Models: `internal/model/builtin/rust-*.yaml` cover the common part of `std`. Others
-  (`reqwest`, `sqlx`) have their sinks in `rust-std.yaml`, and `rust-axum.yaml` and `rust-web.yaml` have sources for
+- Models: `internal/model/builtin/models/rust-*.yaml` cover the common part of `std`. Others
+  (`reqwest`, `sqlx`) have their sinks in `rust-std.yaml`, and `internal/packs/models/rust-axum.yaml` and `rust-web.yaml` have sources for
   `axum` and some other web frameworks (which frameworks are built in is decided one by one). actix-web is built in
-  (`internal/model/builtin/rust-actix-web.yaml`).
+  (`internal/packs/models/rust-actix-web.yaml`).

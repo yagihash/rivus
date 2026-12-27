@@ -13,32 +13,27 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-const dartUnmodeledPack = `ruleset: rivus/dart/tele-replace@1
-pack:
-  name: tele-replace
-  lang: dart
-  dependencies: [tele]
-body_replaced_packages:
-  - package: package:tele
-    reason: "the rows stand for tele"
-verified_versions:
-  - package: tele
-    versions: ">=1.0.0 <2.0.0"
-    checked_with: 1.2.0
-    checked: 2026-01-01
-propagators:
-  - symbol: package:tele/tele.dart#tagged
-    flows: [{from: arg0, to: result}]
-  - symbol: package:tele/tele.dart#Box.shown
-    flows: [{from: recv, to: result}]
-  - symbol: package:tele/tele.dart#Box.put
-    flows: [{from: arg0, to: recv}]
-  - symbol: package:tele/tele.dart#Made.new
-    flows: [{from: arg0, to: result}]
-  - symbol: package:tele/tele.dart#fixed
-    flows: [{from: arg0, to: result}]
-  - symbol: package:tele/tele.dart#moved
-    flows: [{from: arg0, to: result}]
+const dartUnmodeledPack = `model: rivus/dart/tele-replace
+language: dart
+library: {module: tele}
+bodies:
+  default: replaced_by_rows
+  packages: ["package:tele"]
+  reason: the rows stand for tele
+checked: [{package: tele, versions: ">=1.0.0 <2.0.0", checked_with: 1.2.0, how: compared_with_bodies, "on": "2026-01-01"}]
+entries:
+  - function: "package:tele/tele.dart#tagged"
+    moves: [{from: arg0, to: result}]
+  - function: "package:tele/tele.dart#Box.shown"
+    moves: [{from: recv, to: result}]
+  - function: "package:tele/tele.dart#Box.put"
+    moves: [{from: arg0, to: recv}]
+  - function: "package:tele/tele.dart#Made.new"
+    moves: [{from: arg0, to: result}]
+  - function: "package:tele/tele.dart#fixed"
+    moves: [{from: arg0, to: result}]
+  - function: "package:tele/tele.dart#moved"
+    moves: [{from: arg0, to: result}]
 `
 
 // Each function of the library drops what it is given, unless its name or comment says otherwise: a finding through one
@@ -111,14 +106,13 @@ func writeDartUnmodeledProject(t *testing.T, body string) (dir, cache string) {
 		"app/pubspec.lock": "packages:\n  tele:\n    dependency: \"direct main\"\n    source: hosted\n    version: \"1.2.0\"\n",
 		"app/.dart_tool/package_config.json": `{"configVersion":2,"packages":[{"name":"tele","rootUri":"file://` + filepath.ToSlash(dep) +
 			`","packageUri":"lib/","languageVersion":"3.10"},{"name":"app","rootUri":"../","packageUri":"lib/","languageVersion":"3.10"}],"generator":"pub","generatorVersion":"3.13.7"}`,
-		"app/rules.yaml": `ruleset: t/app@1
-sources:
-  - symbol: package:app/lib.dart#source
-    labels: [user_input]
-sinks:
-  - symbol: package:app/lib.dart#sink
-    args: [0]
-    category: cmd
+		"app/rules.yaml": `model: t/app
+language: dart
+entries:
+  - function: package:app/lib.dart#source
+    value_from: [{at: result, label: http.request}]
+  - function: package:app/lib.dart#sink
+    used_as: [{label: process.program, at: arg0}]
 `,
 		"app/lib/lib.dart": `import 'package:tele/tele.dart';
 String source() => 'x';
@@ -138,7 +132,10 @@ func analyzeDartReading(t *testing.T, dir string, read bool, flags ...string) *r
 	o := &analyzeOpts{}
 	o.register(fs)
 	o.readUnmodeled = read
-	args := append([]string{"-C", dir, "-lang", "dart", "-rules", filepath.Join(dir, "rules.yaml")}, flags...)
+	args := append([]string{"-C", dir, "-lang", "dart"}, flags...)
+	if rules := filepath.Join(dir, "rules.yaml"); fileExists(rules) {
+		args = append(args, "-rules", rules)
+	}
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
 	}
@@ -147,6 +144,25 @@ func analyzeDartReading(t *testing.T, dir string, read bool, flags ...string) *r
 		t.Fatal(err)
 	}
 	return rep
+}
+
+// useShippedEnds gives the source and the sink of the project to what rivus ships and takes the user's rule file away. A
+// test that sets on a pack's rule set what no file can say needs it: a user's file makes the run read the pack's file.
+func useShippedEnds(t *testing.T, dir string) {
+	t.Helper()
+	path := filepath.Join(dir, "lib", "lib.dart")
+	src, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ends := strings.NewReplacer(
+		"import 'package:tele/tele.dart';", "import 'dart:io';\nimport 'package:tele/tele.dart';",
+		"String source() => 'x';", "String source() => stdin.readLineSync()!;",
+		"void sink(Object o) {}", "void sink(Object o) {\n  Process.run(o as String, []);\n}")
+	writeTree(t, dir, map[string]string{"lib/lib.dart": ends.Replace(string(src))})
+	if err := os.Remove(filepath.Join(dir, "rules.yaml")); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // dartReadingEnv points the analysis at the extractor of the tree and at the pub cache of the project.
@@ -232,10 +248,9 @@ func dartNotes(rep *report.Report) []string {
 
 // A declaration of a type leaves the external constructor of the type assumed too.
 func TestReadUnmodeledDartType(t *testing.T) {
-	pack := strings.Replace(dartUnmodeledPack, `body_replaced_packages:
-  - package: package:tele
-`, `body_replaced_types:
-  - type: package:tele/tele.dart#Far
+	pack := strings.Replace(dartUnmodeledPack, `  default: replaced_by_rows
+  packages: ["package:tele"]
+`, `  replaced_by_rows: [{type: "package:tele/tele.dart#Far"}]
 `, 1)
 	shipPacks(t, pack)
 	dir, cache := writeDartUnmodeledProject(t, "sink(Far(q));")
@@ -314,10 +329,10 @@ func TestReadUnmodeledDartSignaturesAndReadAnyway(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			packs := []string{dartUnmodeledPack}
 			if c.later {
-				rows := "ruleset: rivus/dart/tele-rows@1\npack:\n  name: tele-rows\n  lang: dart\n  dependencies: [tele]\n" +
-					"verified_versions:\n  - package: tele\n    versions: \">=1.0.0 <2.0.0\"\n    checked_with: 1.2.0\n    checked: 2026-01-01\npropagators:\n"
+				rows := "model: rivus/dart/tele-rows\nlanguage: dart\nlibrary: {module: tele}\n" +
+					"checked: [{package: tele, versions: \">=1.0.0 <2.0.0\", checked_with: 1.2.0, how: snippets, \"on\": \"2026-01-01\"}]\nentries:\n"
 				for sym := range c.signature {
-					rows += "  - symbol: " + sym + "\n    flows: [{from: arg0, to: result}]\n"
+					rows += "  - function: \"" + sym + "\"\n    moves: [{from: arg0, to: result}]\n"
 				}
 				packs = append(packs, rows)
 			}
@@ -327,14 +342,15 @@ func TestReadUnmodeledDartSignaturesAndReadAnyway(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, p := range all {
-				for i := range p.RuleSet.Propagators {
-					p.RuleSet.Propagators[i].Signature = c.signature[p.RuleSet.Propagators[i].Symbol]
+				for i := range p.RuleSet().Propagators {
+					p.RuleSet().Propagators[i].Signature = c.signature[p.RuleSet().Propagators[i].Symbol]
 				}
-				if p.RuleSet.BodyReplaced != nil {
-					p.RuleSet.ReadAnyway, p.RuleSet.ReadAnywayTypes = c.anyway, c.types
+				if p.RuleSet().BodyReplaced != nil {
+					p.RuleSet().ReadAnyway, p.RuleSet().ReadAnywayTypes = c.anyway, c.types
 				}
 			}
 			dir, cache := writeDartUnmodeledProject(t, c.body)
+			useShippedEnds(t, dir)
 			dartReadingEnv(t, cache)
 			rep := analyzeDartReading(t, dir, true)
 			if got, left := len(rep.Findings), bodiesLeftOut(rep); got != c.findings || left != c.left {

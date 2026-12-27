@@ -3,14 +3,11 @@ package taint
 import (
 	"bytes"
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 
-	"github.com/yagihash/rivus/internal/model"
-	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/testutil"
 )
@@ -25,23 +22,7 @@ func runCoarse(t *testing.T, dep func(id string) bool, mod func(*Options)) (*Eng
 func runCoarsePre(t *testing.T, dep func(id string) bool, mod func(*Options), pre func(*Engine)) (*Engine, *Result) {
 	t.Helper()
 	dir := filepath.Join(testutil.Testdata(), "..", "scccoarse")
-	sets, err := builtin.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	f, err := os.Open(filepath.Join(dir, "rules.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	rs, err := model.Parse(f, "rules.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := model.Merge(append(sets, rs)...)
-	if err := rules.Validate(); err != nil {
-		t.Fatal(err)
-	}
+	rules := testutil.Layered(t, nil, filepath.Join(dir, "rules.yaml"))
 	l := loadIR(t, dir, "./...")
 	for _, fn := range l.sg.Funcs {
 		fn.Dep = dep(fn.ID)
@@ -379,7 +360,7 @@ func TestCoarseNoteOnHops(t *testing.T) {
 		if sum.Coarse != nil {
 			continue
 		}
-		if txt, _, _ := summaryText(sum); strings.Contains(txt, "scc_coarsened:") {
+		if txt, _, _ := e.summaryText(sum); strings.Contains(txt, "scc_coarsened:") {
 			found = true
 		}
 	}

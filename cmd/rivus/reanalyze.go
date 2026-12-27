@@ -112,6 +112,9 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 			}
 			return prev, nil
 		}
+		if prev != nil && rep != nil && rep.Costed != nil {
+			rep.Costed.Keep(prev.Costed)
+		}
 		var next []report.CutFunction
 		if rep != nil { // an index without the flow layer has no report
 			next = reanalysisCuts(rep, oc.cuts, dropped)

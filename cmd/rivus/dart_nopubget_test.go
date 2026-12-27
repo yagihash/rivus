@@ -34,7 +34,7 @@ func TestDartNoPackageConfigMakesTheRunIncomplete(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err == nil {
 		t.Fatalf("%s has a package_config.json: the fixed case is the one without it", dir)
 	}
-	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 	var out bytes.Buffer

@@ -28,7 +28,7 @@ func TestClosureWriteToField(t *testing.T) {
 		}
 	}
 	var rep report.Report
-	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "./cases/closurewrite"), &rep); err != nil {
+	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/closurewrite"), &rep); err != nil {
 		t.Fatal(err)
 	}
 	got := map[int]bool{}

@@ -1,251 +1,189 @@
-# Rules: your own sources and sinks
+# Model files and rule files: your own sources and sinks
 
-rivus has the rules of the standard library and of some libraries built in. A project writes its own entry points (functions that wrap a request), its own sinks, and the models of the frameworks it uses.
+rivus has models and rules for the standard library and some libraries built in. A project writes its own entry points, sinks and models of the frameworks it uses, in two kinds of file:
+
+- A **model file** (`model:`) says what a function does: where values come from, how they move, what checks them, where they are used.
+- A **rule file** (`rules:`) says which sources must not reach which uses.
 
 ## How to put them in
 
-- `<the analysed directory>/.rivus/rules/*.yaml`: read with no flag (in name order; the names read are printed on standard error; symbolic links and files that are not regular are refused).
-- `-rules file.yaml`: adds one (it can be repeated).
-- `-rules builtin:name`: puts in a pack that rivus bundles (the model of one library) even when the program does not use it (with the language, as in `builtin:go/gin`, it narrows to one). `-rules-exclude builtin:name`: takes off a pack that comes in by itself.
-- `-no-project-rules`: do not read `.rivus/rules/`. `-no-builtin-rules`: do not read the built-in rules (the automatic packs stop too; a pack named with `-rules builtin:name` still comes in). `-no-builtin-sources-sinks`: take off only the built-in sources and sinks (to try with your own sources and sinks alone; the other sections are read).
-- `-deterministic-only`: do not use the rules that an LLM decided (`origin: llm`).
-- The list of the rules read is `rules` of the output. One file is one YAML document, and a field it does not know is an error.
+- `<the analysed directory>/.rivus/rules/*.yaml` (and `*.yml`): read with no flag, in name order (the names are printed on standard error; symbolic links and files that are not regular are refused).
+- `-rules file.yaml`: adds one (it can be repeated). A file that writes rows or rules of its own cannot be given twice (also a project file again by `-rules`): they are duplicates.
+- `-rules builtin:name`: puts in a bundled pack even when the program does not use its library (`builtin:go/gin` narrows to one language). `-rules-exclude builtin:name`: takes off a pack that comes in by itself.
+- `-no-project-rules`: do not read `.rivus/rules/`. `-no-builtin-rules`: do not read the built-in files (automatic packs stop too; a named pack still comes in). The bundled rule file still applies to the uses in your rows.
+- `-no-builtin-sources-sinks`: take off the built-in sources and sinks only. A built-in use stays a sink only under a rule of yours; an `extend` that repeats a built-in use can be dropped with it, with no sink and no message, so write a `function:` row for that place.
+- One file is one YAML document. A key that is not known, or anything else that cannot take effect, is an error with the file, line, code and fix. A file of the older format is refused.
+- The list of the files read is `rules` of the output.
 
-Before analysing, check what matches with `rivus sites -rules file.yaml ./...` (fast).
+Before analysing, check what matches with `rivus sites` (fast). `summary.unmatched_rules` names your rows that met nothing.
 
 ```sh example
-rivus sites -rules rules.yaml ./cases/hello
+rivus sites -rules rules.yaml -rules rules.rules.yaml ./cases/hello
 ```
 
 ## Bundled packs
 
-A pack holds the model of one library (sources, sinks, propagators and so on) in the same form as rules. The standard library and the models that carry a value as it is are built in, and what is specific to a library is a pack.
-
-What to add: libraries that many projects depend on, such as widely used general web frameworks and database drivers. Do not add a pack each time you try real code. A library or an entry point of that project alone goes in `.rivus/rules/`.
-
-The bundled packs, by name:
+A pack holds the models of one library. Add one to rivus only for a library that many projects depend on; what is specific to one project goes in `.rivus/rules/`.
 
 - Go: chi, echo, gcp, gin, go-github, grpc, otel-contrib, sqlx, storage, validator, validator-v9
 - Dart: dart_frog, dio, gcp, github, googleapis_auth, grpc, protobuf, shelf, shelf_router, sqflite, sql
 - Rust: actix-web, axum, google-cloud-storage, grpc, octocrab, web
 
-How to use:
+- A pack comes in when the program uses its library: the project, or a dependency whose body was read, calls a function of it, holds its type, or imports its driver with a blank import. A library that is only declared does not count. With `-no-deps`, `-dep-depth` or bodies that are replaced, a use inside a body that was not read cannot be seen.
+- Replacement packs have no source or sink but keep the library's bodies from being read. They come in only for a version that was checked (else `summary.packs.not_loaded` says `version_outside_verified` or `version_unknown`, also with `-rules builtin:name`). To read the bodies: `-rules-exclude builtin:name` or `-read-declared-bodies`.
+- `summary.packs` says which came in and why others did not (`references/output.md`). With `outside_verified_versions: true` the rows were not checked for the version in use. A row of `deps_unread` means a version could not be read, or is not to be trusted.
 
-- Automatic: when the program read uses a library, its pack comes in. Using means that the project's code, or the code of a dependency whose body was read, calls a function of that library, holds its type, or (for a driver imported with a blank import) the function is in the program. An indirect dependency (a template engine or an SQL driver through a framework) also comes in if the framework's body was read. The same for go.work and a go.mod in a lower directory. The manifest (go.mod, pubspec.yaml, Cargo.toml) is not looked at. The pack of a library that is only declared and not used does not come in (it would match nothing). With the settings that do not read the bodies of dependencies (`-no-deps`, `-dep-depth`, `-body-replaced`), a call inside a body that was not read cannot be seen, so the pack of a library beyond it does not come in. The version comes from the go build, pubspec.lock and Cargo.lock (it does not go to the network). No flag is needed.
-- Take off: `-rules-exclude builtin:name` (it can be repeated). To stop all the automatic ones, `-no-builtin-rules`.
-- Put in by name: `-rules builtin:name`. It comes in even when the program does not use it. It comes in with `-no-builtin-rules` too.
-- Replacement packs: a pack that has no source and no sink but declares packages or types as replaced (`body_replaced_packages`, `body_replaced_types`) stands for the code of a library, whose bodies are then not read (the rows of the pack say what a call does). It comes in by use like any pack, but only when the version in use is in its `verified_versions`: with another or an unknown version the bodies are read as without the pack, `summary.packs.not_loaded` has `version_outside_verified` or `version_unknown`, and stderr says so (`-rules builtin:name` does not override this). To read the bodies again: `-rules-exclude builtin:name`, `-read-declared-bodies`, or a row of your own with `reads_body: true` (for that function). `bodies_replaced` of `loaded` is the number of functions it left out.
-- Where to read: `summary.packs` of the output (`references/output.md`). The `how` of `loaded` is `auto` or `explicit`. When `outside_verified_versions` is `true`, the version in use is outside the range the pack was checked for: it is in, and whether its rows fit has not been checked. `excluded` is the packs taken off. `not_loaded` is why the pack of a library the project names did not come in (`no_use_in_program`, `beyond_read_depth`, `excluded`, and for a replacement pack `version_outside_verified`, `version_unknown`), and `beyond_read_depth` is a sign that it may be used beyond a body that was not read (dropping `-no-deps`, `-dep-depth` or `-own-packages-only` checks it, or naming the library with `-read-dep`). `used_in` of `loaded` says whether the user is the project (`project`) or a dependency (`dependency`). `deps_unread` has two kinds of row. A `{lang, file, reason}` row is a lock file that could not be read or was not there, so the versions of that language's libraries are not known (the pack comes in by use, and `range` becomes `unknown_version`). A `{lang, module, reason}` row is a module of a loaded Go pack that go.work replaces (a `replace` in `go.work`, in the single or the block form): the version the build names may not be the code that is read, so its `range` is not to be trusted.
-
-## The form
+## A model file
 
 ```yaml example
-ruleset: example/myproject@1
-
-sources:
-  # the return value of a function is a source
-  - symbol: example.com/app/req.Param
-    labels: [user_input]
-  # an argument that a framework passes is a source (from 0; the receiver is not counted; recv: true for the receiver too)
-  - kind: param
-    symbol: example.com/app/web.Handle
-    params: [1]
-    labels: [user_input]
-  # every argument of a function that takes a value of this type is a source (Dart: also what is received of this type from a `Stream`: `await for`, `first`, `toList`, ...)
-  - kind: param_type
-    type: "*net/http.Request"
-    labels: [user_input]
-  # siblings: true also makes the String arguments of a function that takes that type sources (the path argument of dart_frog's onRequest(RequestContext, String id)).
-  # siblings_func narrows the functions to add with a pattern of the symbol (* is any text). Only kind: param_type takes it
-  - kind: param_type
-    type: "package:dart_frog/src/_internal.dart#RequestContext"
-    siblings: true
-    siblings_func: "*/routes/*#onRequest"
-    labels: [user_input]
-  # every field of this type is a source
-  - kind: field
-    field: example.com/app/models.Comment.*
-    labels: [stored]
-
-sinks:
-  - symbol: example.com/app/db.Exec
-    args: [0]
-    category: sql
-  # without args, all the arguments. Without accepts, it reacts to any label
-  - symbol: os/exec.Command
-    category: command
-    accepts: [user_input]
-
-sanitizers:
-  - symbol: example.com/app/clean.Path
-    drops: [user_input]
-
-propagators:
-  # argument 0 of the call reaches the return value (a function with no model breaks the flow without this)
-  - symbol: example.com/app/strs.Join
-    flows: [{from: arg0, to: result}]
+model: example/myproject
+language: go            # go, dart or rust
+labels:                 # your own labels (organization/area.thing)
+  value_from: [{name: example/source.stored, means: "a value kept by the project"}]
+  checks: [{name: example/check.column, means: "one of the allowed column names"}]
+entries:
+  - function: example.com/app/req.Param     # what a call gives
+    value_from: [{label: http.request, at: result}]
+  - function: example.com/app/web.Handle    # an argument that a framework passes (from 0, the receiver not counted)
+    value_from: [{label: http.request, at: arg1, as: parameter}]
+  - type: "*example.com/app/web.Request"    # every parameter of this type
+    value_from: [{label: http.request, as: parameter}]
+  - field: example.com/app/models.Comment.* # every field of this type
+    value_from: [{label: example/source.stored}]
+  - function: example.com/app/db.Exec       # a sink
+    used_as: [{label: sql.statement, at: arg0}]
+  - function: example.com/app/strs.Join     # how a value moves (a function with no model breaks the flow)
+    moves: [{from: arg0, to: result}]
+  - function: example.com/app/valid.Column  # a check on the result
+    moves: [{from: arg0, to: result}]
+    adds_check: [{label: example/check.column, at: result}]
 ```
 
-- Sections: `sources`, `sinks`, `sanitizers`, `propagators` (how a function carries a value; `from` / `to` of `flows` are `recv`, `arg0`, `args`, `result`, `results`, and for Go `varargs` and `vararg0`). Besides these, `globals` (`holds: nothing` and the like), `config_reads` (functions that read configuration. When tracing where a value used for a branch comes from, it stops at that call and gives a `config_read` note. A row of `config_reads` alone is not a model of the call (write the flow of the result in a row of `propagators`; the built-in ones are `pure: true` for environment variables and flags, and for the path argument of a function that reads a file they flow from the argument to the result with `flows`). `config_read` does not appear for where a sink's argument comes from. `origin` and `rationale` can be written as in the other sections), `runs` (a row says what a library function runs in that call; it is not a model of the call. `runs: receiver`: the body of the `sync*` / `async*` that is the receiver, in Dart: `toList`, `forEach` and so on. Rust: `type_impl` (`trait` and `method` name the impl of the type argument that the call runs, as `std::mem::drop` runs `Drop::drop`), `converts_error` (`trait`, `method` and `methods`: the call of a method of the trait `symbol` converts the error with the `From` impl), `held_closures` and `given_closures` (`methods`: the methods of the trait `symbol` that run the closures the receiver holds, or that the call is given). These take no `at`, `format` or `methods` besides what is said here. `operands`, `chain` and `methods` (with `at`, `format`, `methods`) are for the built-in `rivus/go/runs` only: the Go extractor reads no other file, so a rule file that has one is refused when it is loaded, with the row and the reason), `body_replaced_packages` and `body_replaced_types` (do not read the bodies of packages or of the methods of types, and replace them with models, below), `replaces_bodies` (the rows of the file also stand for the bodies of the project's own functions, below), `verified_versions` (the versions the model was checked for).
-- Go variadic parameters: `vararg0`, `vararg1`, ... are the places of the variadic arguments, counted from 0, and `varargs` is every one of them (in `from` and `to`; `argN` is the parameter, so `argN` of the variadic one is the whole slice). `to: varargs` writes where the arguments point: `{from: arg0, to: varargs}` is the built-in row of `fmt.Sscanf`. A sink names them with `varargs: all` or a list, such as `varargs: [0]` for the condition of `db.First(&u, cond, values...)`; with `varargs`, leave `args` out unless other arguments are sinks too. When the places cannot be told apart at the call (`f(x...)` with a slice made elsewhere), every element is taken and a `model_approximation` note says so. They do not go with `keep_shape`, `alias`, `same_shape`, `channel`, `field` or a part (`.value`, `[]`), nor in `calls`. Dart and Rust have no variadic parameters.
+- **Labels.** Sources: `http.request` (also `.body`, `.query`, `.path`, `.header`), `rpc.request.message`, `rpc.request.metadata`, `cli.argument`, `cli.stdin`, `file.content`, `archive.entry_name`, `vcs.post_text`, `vcs.file_content`, `validation.target`; `store.read` only marks a read from a datastore (no rule can name it: declare a label of your own for stored values). Uses: `sql.statement`, `sql.bind_value`, `url.request_target`, `network.address`, `file.path`, `http.redirect_location`, `process.program`, `process.arguments`, `html.response_body`, `html.markup`, `api.resource_name`, `store.write`. Checks: `html.escaped`, `js.string_escaped`, `json.encoded`, `url.percent_encoded`, `url.host_fixed`, `converted.number`, `checked.for_every_rule` (hides under every rule). Your own are declared under `value_from`, `checks` or `used_as` of `labels`. `store.write` needs `store: {name: ..., key: ...}`, with one of `fixed`, `type_of_value`, `from_names` or `constant_argument` in `key`.
+- **A use** makes a sink only where a rule is about it: by its label, or by naming the function and place. A source is followed to a use only where a pair takes its label: `any_except` pairs take your labels, `xss` lists only built-in ones.
+- **Kinds of entry**: `function`, `type`, `field`, `marker` (Go: the parameters of the implementations of an interface with a matching method), `extend`, `cancel`. A type row's `as` is `parameter` (with `siblings: true` and `siblings_func`, the string parameters beside it) or `subtype_parameter` (with `with_param_type`; the type is a base class).
+- `value_from: none` says that a function or field is not a source.
+- **A `function:` row for a function that a built-in file has replaces that row whole**, with its sources, sinks and checks. To add to it, use `extend` with `add`. `cancel: <name>` takes it out.
+- **A check can make findings disappear**, so write one only after reading the function. It hides under a rule that names it in `not_reported_when_checked` (the built-in rules name `converted.number`, `url.host_fixed`). `caveat` and `only_on_values_from` narrow it. In an `extend`, write `moves` beside the check: without the built-in row (`-no-builtin-rules`), a check alone does nothing. On a function of the project whose body is read, it holds for the result and, in a direct call, what `moves` writes; sinks inside are still reported.
+- `facts` and `checked` are for the files rivus embeds, and refused in yours. Not writable yet: `calls` of a method of an operand (`{Self}`), what a call writes through its parameters or throws, records of checked versions, a check that relabels, roles, reads of configuration, globals and what a call runs.
 
 ```yaml example
-ruleset: example/finder@1
-sinks:
-  - symbol: (*example.com/app/orm.DB).First
-    varargs: [0]
-    category: sql
+model: example/extend
+language: go
+entries:
+  - extend: (*net/http.Client).Do
+    add:
+      used_as: [{label: url.request_target, at: arg0}]
+  - extend: net/url.QueryEscape
+    add:
+      moves: [{from: arg0, to: result}]
+      adds_check: [{label: url.percent_encoded, at: result}]
 ```
 
-- A flow may name a part of a value: `to: recv.value`, `to: argN.value`, `to: result.value` and `to: result[].value` write the data to a part of its own named `value`, held apart from the value as a whole, and `from: recv.value` (or `argN.value`) reads only that part. Use it for a value that a type holds but does not print (an error that holds the value that was rejected). A name is letters, digits and `_`; `content`, `Some`, `Ok` and `Err` are not names of a part. `keep_shape`, `same_shape`, `alias` and `channel` do not go with a part.
-- A flow from `args` may say how it reads the operands of the Go type `error` (`error_operands`). `bare` reads their text without the named parts, as the built-in rows of `fmt.Sprint*` and `fmt.Fprint*` do; a sink on a symbol with such a flow reads its `args` the same way (`fmt.Fprintf` to a response). `parts` carries only those parts, to a named part of the destination (`to: result.wrapped`), as `fmt.Errorf` does so that `errors.As` still finds them. An operand is told apart only when the arguments are written at the call, not passed on as `args...`.
-- A flow with `keep_shape` from an argument that is an interface may say `through_pointer: true`: what the pointer in the interface refers to is read too, as a type assertion reads it (the built-in row of `errors.AsType`). It goes with one result (`to: result` or `resultN`): `argN`, `recv` and `results` are refused.
-- A flow may name the part of the receiver that an argument picks: `recv[argN]` in `from` or `to` (`{from: "recv[arg0]", to: result}` for a generated getter `$_getSZ(i)`, `{from: arg1, to: "recv[arg0]"}` for the setter `$_setString(i, v)`; quote it in YAML flow style). When `argN` is a string or integer constant at the modelled call, it is the part of that value, held apart from the other parts, as the cell of a constant key of a map is. Otherwise (also a constant that reaches the call through a parameter) it is every part (`recv[]`). A row that reads or writes `recv` still reads every part and writes the whole. Give it only to functions whose arguments name the parts in the same way: an accessor that takes another name for the same part (a protobuf tag number, not the field index) writes and reads `recv[]`. `alias` does not go with it.
-- The form of `symbol`: for Go, `import/path.Func`, `(*import/path.T).Method`. A method of a generic interface or type, and the `type` of `param_type`, is written without type arguments and then names every instance that the program has (`(path.Stream).Recv`, `(*path.Req).Value`, `*path.Req`; also through a type alias); written with all of them, `(path.Stream[path.Msg]).Recv`, it names that instance only, and the rows of both are applied to it. Dart and Rust names go in the same field (copy the `symbol` of the output, or the output of `rivus sites`, as it is).
-- A Rust rule may be written with the public path that the crate shows (including the alias of `pub use`: `axum::extract::Query`). The names of the output (the functions and types on a finding's path) are the names at the place of definition (`axum::extract::query::Query`); the extractor gives the alias to the public path, and rivus reads the rule's name as that. `extern crate`, `extern crate as` and a rename by Cargo's `package =` all become the crate's own name (`lib1::Req`). When you copy a name of the output into a rule, it can be used as it is.
-- A Dart rule may also be written with the name that the library shows with `export` (`package:lib1/lib1.dart#Req`). A name that `hide` or `show` keeps out is not a public name, and the rule appears in `summary.unmatched_rules`. It may also be written with the name of the output (the name of the library of definition).
-- `match: implementations` spreads an interface method to all of its implementations (the limit is `max_implementations`; the number expanded is `expansions` of the output).
-- When a sink points to a part of a value only: `field: A.B` (`[]` is an element) or `parts`. A named argument (Dart) is `named`.
-- To take a sink off by a constant entry of a map argument (Dart): `unless_arg_entry`. If the map argument (`named: headers` or `arg: N`) has an entry of `key` and its value is a constant that is one of `values`, the call is not a sink. `ignore_case: true` ignores the case of the key, and `media_type: true` ignores `; charset=...` and the case of the value (write `values` in lower case; `*+json` is a value with the same ending). What is read is only a map literal written in the call's argument, and a top-level map literal that is not assigned again. A map that comes from an argument or from a function's return value, and one whose key or value is not a constant, stays a sink. An example (xss of the built-in shelf `Response`):
+### Positions
+
+`recv`, `argN`, `args`, `result`, `resultN`, `results`; `named.x` (Dart, in `used_as` and conditions); `varargs`, `varargN` (Go). **In Rust the receiver is `arg0`**: in a rule file `at: recv.sql` is not an error and finds nothing, so write `arg0` everywhere.
+
+- Go: `varargN` is one variadic argument and `varargs` all of them (`argN` of the variadic parameter is the whole slice). Where they cannot be told apart (`f(x...)`), all are taken, with a `model_approximation` note.
+- `used_as` may name a part: `arg0.Query`, `arg1[].SQL`. A field named `content`, `value`, `wrapped`, `yield` or `return` is quoted: `arg0."value"`.
+- In `moves`, `.value` is a part held apart from the whole (a value that is kept but not printed), and `recv[argN]` the part that a constant argument picks (quote it). `moves: none` says that nothing moves.
+- A move may say `alias`, `keep_shape`, `through_pointer`, `same_shape`, `bare`, `channel`, `error_operands` or `approximate: "why"`.
+
+### Sinks that depend on the call
+
+`only_when` and `not_when` of a use take facts: `argument_type_is` (`of`, `types`), `argument_constant_is` (`of`, `values`), `argument_map_entry_is` (`of`, `key`, `values`; Dart), `earlier_header_is` (`on`, `via`, `set`, `key`, `values`, `seal`; Go). `media_type: true` ignores `; charset=...` and case (values in lower case; `*+json` matches the ending), `ignore_case: true` the case of the key.
 
 ```yaml example
-ruleset: example/shelf-xss@1
-sinks:
-  - symbol: package:shelf/src/response.dart#Response.ok
-    args: [0]
-    category: xss
-    unless_arg_entry:
-      named: headers
-      key: content-type
-      ignore_case: true
-      media_type: true
-      values: [application/json, "*+json", text/plain]
+model: example/xss
+language: go
+entries:
+  - function: (net/http.ResponseWriter).Write
+    used_as:
+      - label: html.response_body
+        at: arg0
+        not_when:
+          - fact: earlier_header_is
+            "on": recv
+            via: (net/http.ResponseWriter).Header
+            set: (net/http.Header).Set
+            seal: (net/http.ResponseWriter).WriteHeader
+            key: content-type
+            ignore_case: true
+            media_type: true
+            values: [application/json, "*+json", text/plain]
 ```
-- To take a sink off by a constant header set earlier in the same function (Go): `unless_header_set`. `recv: true` (or `arg: N`) is the response object, `via` is the method that takes the header map from that object, `set` is the method that writes `(key, value)` to that map, and `key` and `values` (`ignore_case` and `media_type` as in `unless_arg_entry`) are the values to take off. Only when a call that Sets `key` to one of the constant `values` always runs (dominates) before the sink's call, and there is no other call (of another function) that is given the object or the header between and before, the call is not a sink. If `seal` (optional; `WriteHeader` in the built-in) is written, a call of it that is after the Set (on a path where the Set always comes first) is not counted as a call in between (the header at that time is sent and fixed, and Content-Type does not change). A call of `seal` before the Set, or on a path where the Set is not first, leaves the sink as before. A Set in another function, a conditional Set, a value that is not a constant, and a form where a call that is not a write with the same condition as the sink comes in between, stay a sink. Where the sink has a `when_arg_type` and the response is received as another type (an `io.Writer`), the writer is followed back inside the function to the responses it can be (conversions, variables, merges, closures that only write to it), and the header must be set on every one of them. If it may also be a value made elsewhere (a parameter, a field, a result), the sink stays, and a finding through it has a `dynamic_dispatch` uncertainty. Where the writer is a parameter of the function that has the sink, the header is read in the caller that gives the response: a Set that always runs before that call takes the sink off for that caller. An example (xss of the built-in `net/http` `Write`):
+
+- A sink is taken off only for constants that are sure: a header `Set` in the same function on every path before the write (and no other call given the writer in between), a map literal written in the call. Types such as `text/plain` or `application/json` are taken as not interpreted as HTML; `nosniff` is not looked at. Read `summary.sinks_suppressed_by_condition` and pass this premise on.
+- Without any condition written, an `ssrf` or `open_redirect` sink (Go, Dart) is not reported when the constant text before the value fixes the host (`"https://api.example.com/users/" + name`).
+
+### Calls of what a function is given
+
+`callbacks` says that the function at `function_at` receives values from outside; `calls` says that the function calls what it is given (`function_at`), or for Rust a `method` of its receiver's trait, `with` which operands, and where the result goes (`return_to`). Also `params`, `mode` (`call`, `go`, `defer`).
 
 ```yaml example
-ruleset: example/net-http-xss@1
-sinks:
-  - symbol: (net/http.ResponseWriter).Write
-    args: [0]
-    category: xss
-    unless_header_set:
-      recv: true
-      via: (net/http.ResponseWriter).Header
-      set: (net/http.Header).Set
-      key: content-type
-      ignore_case: true
-      media_type: true
-      values: [application/json, "*+json", text/plain]
-```
-- To take a sink off by a constant of an API that passes the Content-Type as an argument (Go): `unless_arg_value`. If the argument `arg: N` is a constant that is one of `values`, it is not a sink (`media_type` is the same). A value that is not a constant stays a sink. An example (the built-in gin `Context.Data`):
-
-```yaml example
-ruleset: example/gin-data@1
-sinks:
-  - symbol: (*github.com/gin-gonic/gin.Context).Data
-    args: [2]
-    category: xss
-    unless_arg_value:
-      arg: 1
-      media_type: true
-      values: [application/json, text/plain]
-```
-- The premise of the conditions that take an xss sink off by Content-Type (`unless_header_set`, `unless_arg_value`, `unless_arg_entry`): types such as `text/plain`, `text/csv`, `application/octet-stream` and `application/json` (and `*+json`) are taken as types that today's browsers do not interpret as HTML. The sniffing of old browsers is not looked at. Whether `X-Content-Type-Options: nosniff` is set is not looked at either (it is taken off even when it is not set). The number of calls taken off appears in `summary.sinks_suppressed_by_condition` (`references/output.md`), so pass on this premise and read that number.
-- Every `ssrf` and `open_redirect` sink (built-in, pack or your own rule) has one condition that no rule writes, in Go and Dart: a call is not a sink when the constant text in front of the value names the host, `http`, `https`, `ws` or `wss`, `://`, a host, then `/`, `?` or `#` (`"https://api.example.com/users/" + name`, `'$api/users/$id'` with a `const api`, `fmt.Sprintf("https://api.example.com/%s", name)`, the same inside `Uri.parse`). The value cannot change where the request or the redirect goes. It stays a sink with no `/`, `?` or `#` after the host, a value inside the host, a relative or `//` URL, another scheme, a beginning that is not a constant (a parameter, a field, a Go variable, the result of a call, a `string` of a `[]byte` or `[]rune`), a URL built in another function than the call, or one built by `url.URL` or `Uri.https`. What it says is about the host only: `../` in a path, or a query parameter that the server follows, is not looked at. These calls count in `summary.sinks_suppressed_by_condition` with `reason: fixed_url_host`.
-- A rule can have `origin` (`human` and so on) and `rationale`. It appears in `models[].origin` of the output.
-
-Examples are in the repository's `testdata/examples/rules/` (such as `go-database-sql.yaml`, which makes a value read from a database a source) and in `testdata/go/rules.yaml` (small rules for tests).
-
-## Methods that a function calls on what it is given (`calls:`)
-
-A row of `calls:` in a `propagators:` row says that the function calls something of its operands. `fn:` calls a function value (`{fn: arg0, with: [recv]}`). `on:` with `method:` calls a method, by name, of an operand, as the `accept` of a visitor calls `visitor.visitX(this)` (Go and Dart). `method:` without `on` is for Rust traits (the method of what the writer holds).
-
-```yaml example
-ruleset: example/visitor@1
-propagators:
-  # accept(v) calls v.visitLit(this) for the class LitImpl, v.visitNum(this) for Num, and so on
-  - symbol: package:app/ast.dart#Node.accept
+model: example/calls
+language: go
+entries:
+  - function: example.com/app/web.Route
+    callbacks:
+      - function_at: arg1
+        value_from: [{label: http.request, at: arg1...}]
+  - function: example.com/app/iter.Map
     calls:
-      - {on: arg0, method: "visit{Self}", self_strip_suffix: Impl, with: [recv]}
-  # Validate(v) asks v for its value
-  - symbol: example.com/app/check.Validate
-    calls:
-      - {on: arg0, method: ValidatorValue}
+      - {function_at: arg1, with: [arg0], return_to: result}
 ```
 
-- `on` is `recv` or `argN`. `with` is what the method is given (from the operands of the call), in the order of its parameters. A row with `on` has no `fn`, `ret`, `throw`, `writes` or `mode`: what the method returns is not carried. Its `symbol` does not take `/v*`: write one row for each major of the module.
-- `{Self}` in `method` is the name of the class (Go: the type) that declares the method that the call runs, as written there. `self_strip_suffix` takes that ending off the class name first (`LitImpl` gives `visitLit`). It needs `{Self}`.
-- The methods are looked for in the type of the operand. Dart: the class and its subtypes, or what they get from a superclass, mixin or interface (every line of supertypes is followed to the first class that has the method, and all found are called). Go: the methods of the type (a value that is not a pointer does not have those of a pointer receiver); for a parameter of an interface type whose value is not seen, those of every implementation of the interface. That last one needs the Go code to be loaded (with `-ir` only the values of a concrete type are found).
-- Only methods of the code under analysis are called. When no method has the name, nothing is called, an `unresolved_callee` uncertainty says it (the detail starts with `calls_on_unresolved:`), and `summary.calls_on_unresolved` counts the calls. The types of the parameters are not used to guess, and not every method is called.
-- As any row of `propagators`, it stands for the body of a function of a dependency that it names, and takes the place of the default that rivus applies to a package whose body it does not read. A function of the project is analysed from its body as well ("Rows that stand for a body").
-
-## Roles of library functions (`roles:`)
-
-A `roles:` row says which part of a family of functions a library function plays. It is not a model: a role row gives the function no source, sink or propagator. Give it one with a `propagators:` (or source or sink) row as usual, as the `dart:async` pack does for the same symbols. Today only Dart's `StreamController` analysis (a controller made with `sync: true` calls its listeners inside `add`) reads roles, so a row has no effect on Go or Rust code. A rule file of your own may write `roles:` as well as the built-in packs (`origin: builtin` is the only thing a file from outside cannot say); the built-in rows are in the `dart:async` pack.
+## A rule file
 
 ```yaml example
-ruleset: example/stream-roles@1
-roles:
-  - symbol: dart:async#StreamController.new
-    role: controller_new
-    sync_arg: sync
-    order_args: [onListen, onCancel, onPause, onResume]
-  - symbol: dart:async#StreamController.add
-    role: controller_add
+rules:
+  - extend: sql_injection
+    add:
+      not_reported_when_checked: [example/check.column]
+  - rule: stored_to_log
+    pairs:
+      - pair: stored
+        value_from: [{label: example/source.stored}]
+        used_as: [{function: example.com/app/log.Print, at: args}]
 ```
 
-- `symbol` and `role` are required. `role` is one of `controller_new` (the call makes a controller), `controller_add` (adds an event to the receiver), `stream_listen` (registers the callback that is the first argument), `subscription_pause` (stops the receiver subscription from calling its callback) and `subscription_replace` (replaces its callback).
-- `controller_new` needs `sync_arg` (the named argument that makes the controller call its listeners in `add`), and may have `order_args` (callbacks that change the order of the calls: a controller given one is not read). The other roles take neither. Another value of `role` is an error when the file is read.
+- The id of a rule is the category of its findings. The built-in ones are `sql_injection`, `ssrf`, `path_traversal`, `open_redirect`, `command_injection`, `xss` and `resource_name`.
+- A pair's `value_from` is a list of labels (`http.*` is a prefix) or `{any_except: [...]}`; its `used_as` names labels, or a `function` with `at`. The analysis does not yet tell the built-in source labels apart, but for `file.content`: take all the others or none (`[{label: http.*}, {label: rpc.*}, {label: cli.*}, {label: vcs.*}, {label: archive.entry_name}, {label: validation.target}]`, or `any_except`). The output calls them `user_input`. Two rules at the same places have to take the same sources: a rule of yours over `sql.statement` takes `{any_except: [file.content]}`, as `sql_injection` does.
+- `extend` adds `pairs`, `to_pair` (sources or uses to a pair that is there) and checks; `cancel` takes a rule out. `also_report_when_checked` reports again what a reserved check hides.
 
-## Bodies that are not read (`body_replaced_packages`, `body_replaced_types`)
+## Names
 
-A declaration says that the models stand for the code of a whole package or type: a call of one of its functions is the model's row when there is one, and `unmodeled_library_call` when there is none. `reason` (what was checked) is required and is shown in the summary.
+- `function` is the symbol in the output or in `rivus sites`: Go `import/path.Func`, `(*import/path.T).Method`. Without type arguments, a generic name means every instance.
+- A Rust or Dart name may be the public one (`pub use`, `export`) or the one at the definition.
+- `match: implementations` (Go, a method of an interface) says it of every implementation in the project.
+
+## Bodies that are not read (`bodies`)
+
+A function of the project is analysed from its body even when it has a row. `bodies` says that your rows are all there is to know:
 
 ```yaml example
-ruleset: myapp/replaced@1
-body_replaced_packages:
-  - {package: example.com/app/gen/..., own_code: true, reason: "generated code, modelled by the rows"}
-body_replaced_types:
-  - {type: "example.com/app.Client", own_code: true, reason: "a wrapper of the HTTP client"}
+model: example/replace
+language: go
+library: {module: example.com/app/gen}
+bodies:
+  default: replaced_by_rows       # everything of library
+  reason: "generated code, modelled by the rows"
+  read_anyway: [{function: example.com/app/gen.Keep}]
+  replaced_by_rows: [{function: example.com/app.normalize}]   # one function, or {type: ...}
+entries:
+  - function: example.com/app.normalize
+    moves: [{from: arg0, to: result}]
+  - function: example.com/app/gen.Keep      # read all the same; these moves hold where it is not read
+    moves: [{from: arg0, to: result}]
 ```
 
-- Without `own_code: true`, a declaration is of the dependencies only: the code of the project is read, except that a Go package of the project outside the patterns given to `rivus` is left out by `body_replaced_packages` as a dependency is (and listed with `functions_declared`). With it, the code of the project is left out too (and the dependencies it names are still left out). `own_code` is for your own rule files; the built-in rules and packs cannot say it.
-- `package` is the import path of a Go package, `package:name` of a Dart package, a Rust crate; `PATH/...` is it and what is under it.
-- `type` is `pkg.T` (Go), `package:name/file.dart#C` (Dart) or `crate::T` (Rust; a module of that path is taken too). It takes the methods the type declares, with a pointer receiver or not, and their closures; in Dart, the constructors too; in Rust, the trait impls for the type. A method got by embedding or inheriting is the method of the type that declares it. A Rust tuple constructor is not taken.
-- A function with a `reads_body: true` row is read although a declaration names it.
-- A function value handed to a replaced package or type that no row calls (as an argument, or in a field of a struct or an element of a slice that is handed over) is noted as `func_value_into_dependency`: a flow in which the library calls it is not followed. Write a row that says it calls it (`calls`), or read the bodies. In Go, a struct that another function made and returned is not looked into, so a function in it is not noted.
-- What was left out is in `summary.body_replaced_packages` and `summary.body_replaced_types`. With `own_code`, `summary.replaced_bodies` counts what the project's code lost: the functions, with and without a model row, the sinks they had and the functions that only they reached (`references/output.md`). A declaration of yours that named no function is in `summary.body_replaced_unmatched` and warned on stderr (a mistyped name, or code of the project without `own_code`). Sinks and sources in code that was left out are not in the result: say so before "no finding".
-- A call through an interface, an abstract class or a trait takes the rows of the implementations that were left out, as said below for `replaces_bodies` ("A call through an interface").
+- **The findings and sources inside a body that is taken away are gone**, the project's own code too. Check what a function does first, and read `summary.replaced_bodies` afterwards (`references/output.md`).
+- A function in `replaced_by_rows` needs a row in the same file, with `calls` or with `moves` that no check covers. `packages` narrows `default` (`PATH/...` is a tree).
+- A replaced function with no row (also a closure made in a replaced function) is `unmodeled_library_call`. A closure that a replaced function returns is lost with it: keep such a wrapper in `read_anyway`. A function kept under a replaced library needs a row of yours with `moves` and no check.
+- A function value given to replaced code that no row calls is noted as `func_value_into_dependency`; write `calls` for it.
+- Through an interface or trait, each implementation gives what its body does, or if that was replaced, what its own rows say. A row of the interface method itself takes the place of the rows of the replaced ones.
 - `-read-declared-bodies` reads every body, to compare.
-
-## Rows that stand for a body (`replaces_bodies`)
-
-A function of the project is analysed from its body even when a model has a row for it, so it costs what its body costs. A file with `replaces_bodies: true` says that its rows that say what a function does are all there is to know of the function: the body is not analysed. It is for the rule files of the user (`-rules` and the project's), not for built-in rules and packs (refused when loaded). The default is unchanged.
-
-```yaml example
-ruleset: example/replace@1
-replaces_bodies: true
-propagators:
-  - {symbol: example.com/app.normalize, flows: [{from: arg0, to: result}]}
-  # an exception: the row applies and the body is read too
-  - {symbol: example.com/app.keep, pure: true, reads_body: true}
-```
-
-- A row stands for the body when it is a row of `propagators` with `flows`, `numeric_flows`, `pure` or `calls`. Rows of `sources`, `sinks`, `sanitizers`, `globals`, `config_reads`, `roles` and `runs` do not: a function with only those rows keeps its body. When a function has both, the body goes, and the other rows apply at the call as before. A function of a dependency that such a row names is left out too.
-- **What is inside a body that is taken away is gone**: the findings at the sinks in it (and in the closures made in it) disappear, and so do its sources. Check what the function does before writing the row.
-- A call of the function is the row. A function with no row whose body is gone (a closure of a function taken away) is an `unmodeled_library_call`, as a call into a dependency that is not read.
-- Name the function by its `symbol` in the output or in `rivus sites` (Go methods: `(*path.T).M`; a generic function, or a method of a generic type or interface, without its type arguments names every instance). A closure has the name of the output (Go `path.F$1`); the number follows the order in which the closures are written, so it moves when the source does. `match: implementations` (Go) takes away the bodies of all the implementations in the project. `flows_unless_body` means the body where there is one, so in such a file it needs `reads_body: true` (an error otherwise). A row of the name with `reads_body: true`, in any rule file of yours (with or without `replaces_bodies`; not a built-in one or a pack), keeps the body, also against `body_replaced_packages` and `body_replaced_types`.
-- **A call through an interface** (a Dart abstract class, a Rust trait; also a method held as a value) reaches several implementations, and each is taken by itself: one whose body is read gives what its body does; one whose body was left out (by `replaces_bodies`, `body_replaced_packages` or `body_replaced_types`, of the project or of a dependency) gives what its own rows say (`flows`, `pure`, `calls`, sources, sinks, sanitizers); one that has no body and no row stays guessed, and the `unmodeled_library_call` note names it. The results are joined. **A row of the method of the interface itself comes first**: where it has a row of `propagators`, that row stands for every implementation without a body, and their rows that say what they do are not looked at (the bodies that are read are still added; a sink of an implementation's row is still a sink of the call). **The functions given to such a call** are taken to be called where nothing says otherwise: where the method has no row and every implementation without a body that the call reaches has a row of `calls`, those rows say which are called, and nothing is assumed beside them; where one of them has none, the assumption stays. `rivus sites` lists the sinks of these rows as `analyze` does.
-- **A function that returns a closure** (a middleware-style wrapper): the closure goes with it, and in Go the call of what it returned was resolved to that closure, so it is an `unmodeled_library_call` and does not reach the function that was passed in, whatever the flows of the row say. The findings through it disappear; give such a wrapper `reads_body: true`, or no row.
-- `summary.replaced_bodies` says what this took out of the project's own code: the number of functions (`project`, with and without a model row), the sinks their bodies had (`sinks`) and which functions they are (`top`, `all`); see `references/output.md`. Read it after writing such rows, to check that the sinks that are gone are the ones you meant.
-- A named function that only the functions taken away reach is still analysed; `summary.replaced_bodies.reached_only_from_replaced` counts them.
-- A row that met no function is listed in `summary.replaced_bodies.unmatched_rows` and warned on stderr. `-read-declared-bodies` reads every body, to compare.
 
 ## Giving them from outside
 
-Rules that another tool or an LLM made are also passed to `-rules` in the same form. The `origin` of that file says who decided (`llm` can be taken off with `-deterministic-only`). `origin: builtin` can be said only by rivus itself (a file from outside is refused). Before giving them, check with `rivus sites -rules` where they match, and look up the functions that have no model with `rivus models coverage` (`references/models.md`).
-
-A sanitizer takes the taint off a value that went through that function. The moment it is written in a rule, findings may disappear, so write a sanitizer after checking it (the project's rules sit next to the code under analysis, so when you read, look at their content too).
-
-On a function of the project whose body is read, a sanitizer says only that its result is clean, and, in a direct call, what arrives at the places its `flows` write (`to`; a variadic one, and a writer named by its `.content`, as a whole; a named part such as `.value` covers no field): what the body returns and what it writes there is dropped. The sinks in the body and its writes to other places are reported.
+Files that another tool or an LLM made are passed to `-rules` the same way. Before giving them, check where they match with `rivus sites -rules`, read their checks and `bodies`, and find the functions with no model with `rivus models coverage` (`references/models.md`). The project's own files sit next to the code under analysis: read them too. Examples are in the repository's `testdata/go/rules.yaml` and `rules.rules.yaml`.

@@ -1,0 +1,348 @@
+# dart:async: streams, futures and completers. The value put into a controller
+# or a completer comes out of its stream or its future.
+
+model: rivus/dart/async
+language: dart
+facts:
+    # The parts of a StreamController, a listen and a subscription that the analysis of a sync controller reads (internal/taint synclisten.go):
+    # a controller made with `sync: true` calls its listeners in the call of add. A callback of onListen, onCancel, onPause or onResume
+    # changes the order of the calls, so a controller that is given one is not read.
+    - function: dart:async#StreamController.new
+      order_args:
+        - onListen
+        - onCancel
+        - onPause
+        - onResume
+      role: controller_new
+      sync_arg: sync
+    - function: dart:async#StreamController.broadcast
+      order_args:
+        - onListen
+        - onCancel
+        - onPause
+        - onResume
+      role: controller_new
+      sync_arg: sync
+    - function: dart:async#StreamController.add
+      role: controller_add
+    - function: dart:async#Stream.listen
+      role: stream_listen
+    - function: dart:async#StreamSubscription.pause
+      role: subscription_pause
+    - function: dart:async#StreamSubscription.onData
+      role: subscription_replace
+    # Methods that listen to a Stream until it ends: when the receiver is an async* generator, its body runs at the call.
+    # A method that gives a lazy Stream (map, where) or takes the callback of a subscription (listen) is not one: the body may run elsewhere.
+    - function: dart:async#Stream.toList
+      runs: receiver
+    - function: dart:async#Stream.toSet
+      runs: receiver
+    - function: dart:async#Stream.forEach
+      runs: receiver
+    - function: dart:async#Stream.fold
+      runs: receiver
+    - function: dart:async#Stream.reduce
+      runs: receiver
+    - function: dart:async#Stream.join
+      runs: receiver
+    - function: dart:async#Stream.any
+      runs: receiver
+    - function: dart:async#Stream.every
+      runs: receiver
+    - function: dart:async#Stream.contains
+      runs: receiver
+    - function: dart:async#Stream.elementAt
+      runs: receiver
+    - function: dart:async#Stream.firstWhere
+      runs: receiver
+    - function: dart:async#Stream.lastWhere
+      runs: receiver
+    - function: dart:async#Stream.singleWhere
+      runs: receiver
+    - function: dart:async#Stream.drain
+      runs: receiver
+entries:
+    - function: dart:async#Stream.listen
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:async#StreamSubscription.onData
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:async#Stream.forEach
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:async#StreamController.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#StreamController.broadcast
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Completer.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Completer.sync
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Future.new
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Future.value
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Future.error
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Future.delayed
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Future.microtask
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Future.sync
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Stream.fromIterable
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Stream.fromFuture
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Stream.value
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#Stream.error
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#StreamTransformer.fromHandlers
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#StreamTransformer.fromBind
+      moves:
+        - from: args
+          to: result
+    - function: dart:async#StreamController.stream
+      moves:
+        - from: recv
+          to: result
+          alias: true
+    - function: dart:async#StreamController.sink
+      moves:
+        - from: recv
+          to: result
+          alias: true
+    - function: dart:async#Completer.future
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#StreamIterator.current
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#StreamSink.add
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.first
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.last
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.single
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.toList
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.toSet
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.join
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.asBroadcastStream
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.take
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.skip
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.where
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          with:
+            - recv
+    - function: dart:async#Stream.expand
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.cast
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.distinct
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.handleError
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.timeout
+      moves:
+        - from: recv
+          to: result
+    - function: dart:async#Stream.transform
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:async#Stream.map
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          return_to: result0
+          with:
+            - recv
+    - function: dart:async#Stream.asyncMap
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+      calls:
+        - function_at: arg0
+          return_to: result0
+          with:
+            - recv
+    - function: dart:async#Stream.asyncExpand
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:async#Future.then
+      calls:
+        - function_at: arg0
+          return_to: result0
+          with:
+            - recv
+    - function: dart:async#Future.catchError
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+          return_to: result0
+          with:
+            - recv
+    - function: dart:async#Future.whenComplete
+      moves:
+        - from: recv
+          to: result
+      calls:
+        - function_at: arg0
+    - function: dart:async#Future.timeout
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:async#Future.wait
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:async#Future.any
+      moves:
+        - from: recv
+          to: result
+        - from: args
+          to: result
+    - function: dart:async#StreamController.add
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:async#StreamController.addError
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:async#StreamController.addStream
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:async#Completer.complete
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:async#Completer.completeError
+      moves:
+        - from: arg0
+          to: recv
+    - function: dart:async#StreamController.close
+      moves: none
+    - function: dart:async#StreamController.hasListener
+      moves: none
+    - function: dart:async#StreamController.isPaused
+      moves: none
+    - function: dart:async#StreamController.isClosed
+      moves: none
+    - function: dart:async#Completer.isCompleted
+      moves: none
+    - function: dart:async#StreamIterator.moveNext
+      moves: none
+    - function: dart:async#StreamIterator.cancel
+      moves: none
+    - function: dart:async#Stream.isBroadcast
+      moves: none
+    - function: dart:async#StreamSink.close
+      moves: none
+    - function: dart:async#unawaited
+      moves: none
+    - function: dart:async#Timer.cancel
+      moves: none

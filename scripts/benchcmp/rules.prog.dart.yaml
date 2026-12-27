@@ -2,30 +2,35 @@
 # put in front of its first line (no line moves, as the take of rivus-bench does it), and prog.dart has
 #   int source(String id), String sourceString(String id), void sink(String id, int v), void sinkString(String id, String v)
 # The value of a sink is its second argument. The probes (p, pe, px, t, d of rt.dart) are pure, as in rules.dart.yaml.
-ruleset: rivus/benchcmp-dart-prog@1
-
-sources:
-  - symbol: "package:rivus_bench_rt/prog.dart#source"
-    labels: [bench]
-  - symbol: "package:rivus_bench_rt/prog.dart#sourceString"
-    labels: [bench]
-
-sinks:
-  - symbol: "package:rivus_bench_rt/prog.dart#sink"
-    args: [1]
-    category: bench
-  - symbol: "package:rivus_bench_rt/prog.dart#sinkString"
-    args: [1]
-    category: bench
-
-propagators:
-  - symbol: "package:rivus_bench_rt/rt.dart#p"
-    pure: true
-  - symbol: "package:rivus_bench_rt/rt.dart#pe"
-    pure: true
-  - symbol: "package:rivus_bench_rt/rt.dart#px"
-    pure: true
-  - symbol: "package:rivus_bench_rt/rt.dart#t"
-    pure: true
-  - symbol: "package:rivus_bench_rt/rt.dart#d"
-    pure: true
+model: migrated/scripts/benchcmp/rules.prog.dart
+language: dart
+entries:
+  - function: package:rivus_bench_rt/prog.dart#source
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: package:rivus_bench_rt/prog.dart#sourceString
+    value_from:
+      - {at: result, label: migrated/source.bench}
+  - function: package:rivus_bench_rt/rt.dart#p
+    moves: none
+  - function: package:rivus_bench_rt/rt.dart#pe
+    moves: none
+  - function: package:rivus_bench_rt/rt.dart#px
+    moves: none
+  - function: package:rivus_bench_rt/rt.dart#t
+    moves: none
+  - function: package:rivus_bench_rt/rt.dart#d
+    moves: none
+  - function: package:rivus_bench_rt/prog.dart#sink
+    used_as:
+      - {at: arg1, label: migrated/sink.bench}
+  - function: package:rivus_bench_rt/prog.dart#sinkString
+    used_as:
+      - {at: arg1, label: migrated/sink.bench}
+labels:
+  value_from:
+    - means: a value of bench
+      name: migrated/source.bench
+  used_as:
+    - means: a sink of bench
+      name: migrated/sink.bench
