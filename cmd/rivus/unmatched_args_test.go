@@ -71,6 +71,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 )
 
 type T struct{}
@@ -129,6 +130,8 @@ func main() {
 	U{}.Mv(q)
 	U{}.Via(q)
 	strconv.Quote(q)
+	strconv.Itoa(len(q))
+	strings.Map(func(r rune) rune { return r }, q)
 }
 `,
 		"m.yaml": `model: test/mine
@@ -195,6 +198,12 @@ entries:
   - extend: strconv.Quote
     add:
       moves: [{from: arg0, to: result}, {from: arg3, to: result}]
+  - extend: strconv.Itoa
+    add:
+      numeric_moves: [{from: arg4, to: result}]
+  - extend: strings.Map
+    add:
+      calls: [{function_at: arg0, with: [arg1, arg5]}, {function_at: arg6}]
 `,
 		"r.yaml": `rules:
   - rule: mine
@@ -235,6 +244,8 @@ entries:
 		"v.yaml propagator (example.com/p.U).Mv arg1",
 		"v.yaml propagator (example.com/p.U).Via arg2",
 		"x.yaml propagator strconv.Quote arg3",
+		"x.yaml propagator strconv.Itoa arg4",
+		"x.yaml propagator strings.Map arg5,arg6",
 	})
 }
 
