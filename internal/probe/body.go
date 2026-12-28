@@ -98,11 +98,7 @@ func (b *bodies) of(t target) body {
 		if from == "" {
 			continue
 		}
-		categories := site.Categories
-		if len(categories) == 0 {
-			categories = []string{site.Category}
-		}
-		for _, c := range categories {
+		for _, c := range site.AllCategories() {
 			f := flow{from, sinkPrefix + c}
 			if r.Unsure {
 				out.doubted[f] = true

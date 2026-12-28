@@ -8,6 +8,9 @@ import (
 
 var db *sql.DB
 
+// cleanSQL checks s for SQL (model.yaml).
+func cleanSQL(s string) string { return s }
+
 // source is the input of the program (model.yaml).
 func source() string { return "x" }
 
@@ -98,6 +101,32 @@ func typeUnread() { depsinks.Boxed(box, "data", source()) }
 
 func typeSafe() { depsinks.Boxed(depsinks.Quiet{}, "data", source()) }
 
+// the row of Duo names a: it answers for a, and says nothing of b
+func otherArg() { depsinks.Duo("ls", source()) }
+
+func namedArg() { depsinks.Duo(source(), "ls") }
+
+// the condition that says safe is that of a row of cmd: it says nothing of s
+func otherArgSafe() { depsinks.Pair("data", "ls", source()) }
+
+// the row names the argument of Run, not the receiver
+func otherRecv() { depsinks.Label(source()).Run("ls") }
+
+// the row answers for the command: the query of the same place inside is told
+func otherCategory() { depsinks.Wrap(source()) }
+
+func otherCategorySafe() { depsinks.Guarded("data", source()) }
+
+// a value checked for SQL: what is left of a sink of two categories is judged by its own rules.
+// cleanedBoth is the control: a sink of one category each.
+func cleaned() { depsinks.Wrap(cleanSQL(source())) }
+
+func cleanedSafe() { depsinks.Guarded("data", cleanSQL(source())) }
+
+func cleanedRun() { depsinks.Guarded("run", cleanSQL(source())) }
+
+func cleanedBoth() { depsinks.Both(db, cleanSQL(source())) }
+
 // the sources of a dependency are not the program's inputs
 func ownInput() {
 	depsinks.OwnInput()
@@ -129,4 +158,14 @@ func main() {
 	constant()
 	neighbor()
 	deep()
+	otherArg()
+	namedArg()
+	otherArgSafe()
+	otherRecv()
+	otherCategory()
+	otherCategorySafe()
+	cleaned()
+	cleanedSafe()
+	cleanedRun()
+	cleanedBoth()
 }

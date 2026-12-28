@@ -1,6 +1,14 @@
 model: fixture/depsinks
 language: go
+labels:
+  checks:
+    - {name: fixture/check.cleaned_sql, means: a value checked for SQL}
 entries:
+  - function: example.com/app.cleanSQL
+    moves:
+      - {from: args, to: result}
+    adds_check:
+      - {label: fixture/check.cleaned_sql, at: result, only_on_values_from: [http.request, http.request.body, http.request.query, http.request.path, http.request.header, rpc.request.message, rpc.request.metadata, cli.argument, cli.stdin, archive.entry_name, vcs.post_text, vcs.file_content, validation.target]}
   - function: example.com/app.source
     value_from:
       - {at: result, label: http.request}
@@ -36,3 +44,30 @@ entries:
           - {fact: argument_type_is, of: arg0, types: [example.invalid/depsinks.Quiet]}
         not_when:
           - {fact: argument_constant_is, of: arg1, values: [data]}
+  - function: example.invalid/depsinks.Duo
+    used_as:
+      - at: arg0
+        label: process.program
+  - function: example.invalid/depsinks.Pair
+    used_as:
+      - at: arg1
+        label: process.program
+        not_when:
+          - {fact: argument_constant_is, of: arg0, values: [data]}
+  - function: (example.invalid/depsinks.Label).Run
+    used_as:
+      - at: arg0
+        label: process.program
+  - function: example.invalid/depsinks.Raw
+    used_as:
+      - {at: arg0, label: process.program}
+      - {at: arg0, label: sql.statement}
+  - function: example.invalid/depsinks.Wrap
+    used_as:
+      - {at: arg0, label: process.program}
+  - function: example.invalid/depsinks.Guarded
+    used_as:
+      - at: arg1
+        label: process.program
+        not_when:
+          - {fact: argument_constant_is, of: arg0, values: [data]}
