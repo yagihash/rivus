@@ -1,0 +1,38 @@
+# The uses at the receiver of the functions of recvuse.go.
+model: example.com/recvuse
+language: go
+entries:
+  - function: example.com/recvuse.source
+    value_from: [{label: http.request, at: result}]
+  - function: (example.com/recvuse.V).Run
+    used_as: [{label: sql.statement, at: recv}]
+  - function: (*example.com/recvuse.P).Run
+    used_as: [{label: sql.statement, at: recv}]
+  - function: (example.com/recvuse.I).Do
+    used_as: [{label: sql.statement, at: recv}]
+  - function: (example.com/recvuse.M).Go
+    match: implementations
+    used_as: [{label: sql.statement, at: recv}]
+  - function: (example.com/recvuse.W).Unless
+    used_as:
+      - {label: sql.statement, at: recv, not_when: [{fact: argument_constant_is, of: arg0, values: [safe]}]}
+  - function: (example.com/recvuse.W).Only
+    used_as:
+      - {label: sql.statement, at: recv, only_when: [{fact: argument_type_is, of: arg0, types: [string]}]}
+  - function: (example.com/recvuse.W).Both
+    used_as:
+      - {label: sql.statement, at: recv}
+      - {label: sql.statement, at: arg0}
+  - function: (example.com/recvuse.W).All
+    used_as:
+      - {label: sql.statement, at: args}
+      - {label: sql.statement, at: recv}
+  - function: (example.com/recvuse.W).Field
+    used_as: [{label: sql.statement, at: recv.q}]
+  - function: example.com/recvuse.Whole
+    used_as: [{label: sql.statement, at: arg0}]
+  - function: example.com/recvuse.Plain
+    used_as: [{label: sql.statement, at: recv}]
+  - extend: (*net/http.Client).Do
+    add:
+      used_as: [{label: url.request_target, at: recv}]

@@ -5,7 +5,7 @@ type Sink struct {
 	Provenance
 	Symbol string
 	// Args are the argument positions (receiver excluded) that are dangerous.
-	// Empty means every argument. Use "recv" in Selectors for the receiver.
+	// Empty means every argument (NoArgs for a sink of the receiver alone).
 	Args []int
 	// Named are the names of named parameters (Dart) that are dangerous, whatever their position:
 	// `named: [kind]`. A call that does not pass the name has no such argument. The site is made from
@@ -67,6 +67,10 @@ type Sink struct {
 	// Field is the short form of one part: args: [1] with field: A.B, or recv: true with field: A.
 	Field string
 }
+
+// NoArgs is Args of a sink that takes no argument, only the receiver: no position would be every argument. It is a
+// position that no call has, so WholeArgs gives none.
+func NoArgs() []int { return []int{-1} }
 
 // SinkPart is a position of a call and the field below it that is dangerous.
 type SinkPart struct {
