@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -24,6 +25,7 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/runlimit"
 	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/sites"
 	"github.com/yagihash/rivus/internal/taint"
 )
 
@@ -131,6 +133,11 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	stop.checkpoint()
 	guardStage(stop, "analyze: sites")
 	st := enumerateAside(&o.common, src, l.texts, rules)
+	// the sinks inside dependencies are listed while there is IR to read (the graph drops it)
+	var depSites *sites.Result
+	if o.limits.depSinks {
+		depSites = enumerateDepSinksAside(&o.common, src, l.texts, rules)
+	}
 	phase("sites")
 	stop.checkpoint()
 	if l.withoutNone != nil {
@@ -230,6 +237,9 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		runtime.SetBlockProfileRate(1000)
 	}
 	stop.enter(stageTaint)
+	if depSites != nil {
+		opts.DependencySinks = &taint.DependencySinks{Sites: depSites, Limit: cmp.Or(o.limits.depSinkLimit, taint.DefaultDependencySinkLimit)}
+	}
 	eng := taint.New(graph, l.texts, st, rules, opts)
 	eng.SetLoadErrors(l.loadErrors())
 	// Internal, for the measurement of a large component: its summaries after each round (no flag, not in -h)
@@ -242,6 +252,21 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	lastguard.Analyzing(o.timeout)
 	guardStage(stop, "analyze: taint")
 	res = eng.Run()
+	if o.verbose && opts.DependencySinks != nil {
+		fmt.Fprintf(os.Stderr, "rivus: %d ways to sinks inside dependencies (limit %d)\n", res.DependencySinkReaches, opts.DependencySinks.Limit)
+	}
+	if res.DependencySinksOverLimit {
+		limit := opts.DependencySinks.Limit
+		// the first run has what is left of -timeout taken from it, and the engine of it is let go
+		opts.DependencySinks = nil
+		if o.timeout > 0 {
+			opts.Timeout = max(time.Until(o.deadline), time.Nanosecond)
+		}
+		eng = taint.New(graph, l.texts, st, rules, opts)
+		eng.SetLoadErrors(l.loadErrors())
+		res = eng.Run()
+		res.NoteDependencySinksGivenUp(limit)
+	}
 	lastguard.Outside()
 	guardStage(stop, "report: build findings")
 	if res.Stats.MemoryStopped {

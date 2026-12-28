@@ -218,6 +218,9 @@ func (s *state) guardsAtSink(in *sg.Instr, f found) []Guard {
 }
 
 func (s *state) recordFinding(origin string, site *sites.Site, label string, steps *rope, guards []Guard, unsure bool, decision writerDecision) {
+	if s.inDep() && s.eng.deps != nil && s.eng.deps.inside[site.ID] != nil {
+		return // data that reaches a sink inside a dependency with no call of the project to report it at
+	}
 	k := findingKey{origin, site.ID}
 	rf := s.findings[k]
 	if rf == nil {

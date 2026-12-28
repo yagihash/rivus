@@ -163,7 +163,7 @@ func (s *state) unfilledReads() {
 			continue
 		}
 		s.unfilledLeft = append(s.unfilledLeft, p)
-		site := s.eng.sites.ByID[p.site]
+		site := s.eng.siteOf(p.site)
 		if site == nil {
 			continue
 		}

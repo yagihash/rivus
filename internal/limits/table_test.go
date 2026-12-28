@@ -82,6 +82,10 @@ var constants = []limit{
 	{file: "internal/taint/elemidx.go", name: "maxViewOffset", value: "8", class: 'a',
 		past: "the element at an index of a view is \"any element\"",
 		why:  "the step is \"[]\", which every index reads (elemidx.go)"},
+	{file: "internal/taint/depsinks.go", name: "DefaultDependencySinkLimit", value: "500000", class: 'b',
+		past:  "where sinks inside dependencies are collected (off by default) and the summaries hold more ways to them than this, the run reports none of them",
+		note:  "depth_limit: \"dependency_sink_limit:\"",
+		tests: []string{"cmd/rivus/dep_sinks_test.go:TestDependencySinks"}},
 	{file: "internal/taint/engine_finding.go", name: "maxOtherSources", value: "5", class: 'd',
 		past: "a finding names only this many of the other sources that reach its sink",
 		why:  "the finding itself is kept; only the list beside it is cut (engine_finding.go)"},
@@ -419,4 +423,6 @@ var notLimits = map[string]string{
 
 // notLimitOptions are the fields of taint.Options that bound nothing that a flow goes through.
 var notLimitOptions = []string{"KGiven", "TimeUp", "MemoryStopAt", "AfterFunc", "AfterFinding", "BeforeFindings", "Workers", "NumericTaint", "CharTaint", "PassStats", "TraceElement",
-	"PassStatsTop", "PassStatsSort", "FlowStops", "FuncCosts", "SlowFunc", "SlowThreshold", "TrackUnread"}
+	"PassStatsTop", "PassStatsSort", "FlowStops", "FuncCosts", "SlowFunc", "SlowThreshold", "TrackUnread",
+	// adds sinks to look for; its Limit is DefaultDependencySinkLimit
+	"DependencySinks"}

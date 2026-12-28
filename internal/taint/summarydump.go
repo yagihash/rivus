@@ -66,7 +66,7 @@ func (e *Engine) summaryText(sum *Summary) (string, int, int) {
 	sort.Strings(outs)
 	var sinks []string
 	for _, k := range sum.Sinks {
-		acc := append([]string(nil), e.sites.ByID[k.Site].Labels...)
+		acc := append([]string(nil), e.siteOf(k.Site).Labels...)
 		sort.Strings(acc)
 		sinks = append(sinks, fmt.Sprintf("sink %q %s guards[%s] field=%q unsure=%t %s accepts[%s] steps[%s]",
 			k.Site, k.Elem.String(), guardsKey(k.Guards), k.Field, k.Unsure, k.Writer, strings.Join(acc, ","), stepsText(k.Steps)))

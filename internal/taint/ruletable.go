@@ -77,7 +77,7 @@ func newRuleTable(rules *model.Rules, st *sites.Result) *ruleTable {
 
 // names says whether a rule of the use of the sink site stops at the check.
 func (t *ruleTable) names(siteID, check string) bool {
-	u := t.uses[siteID]
+	u := t.uses[listedSite(siteID)]
 	return u != nil && slices.ContainsFunc(u.rules, func(r *findingRule) bool { return r.notIf[check] })
 }
 
@@ -85,7 +85,7 @@ func (t *ruleTable) names(siteID, check string) bool {
 // A label that a check was put on is one if the use takes one of the origins that the check was put on, and the checks of the label
 // do not stop all the rules of the use.
 func (t *ruleTable) finds(siteID, label string) bool {
-	u := t.uses[siteID]
+	u := t.uses[listedSite(siteID)]
 	if u == nil {
 		return true // not a sink site of this run: nothing is known that would hide it
 	}

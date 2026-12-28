@@ -20,6 +20,10 @@ type internalLimits struct {
 	// RIVUS_INTERNAL_STOP_AFTER_STORED and _WRITTEN: the same after this many findings are written into the graph file and
 	// into the JSON (0: none)
 	stopAfterStored, stopAfterWritten int
+	// RIVUS_INTERNAL_DEP_SINKS=1 collects the sinks inside dependencies too (taint.DependencySinks), with
+	// RIVUS_INTERNAL_DEP_SINKS_LIMIT ways to them at most (0: the engine's default). For measuring; no flag.
+	depSinks     bool
+	depSinkLimit int
 }
 
 // readInternalLimits reads them, once for a run. A value that is not one is ignored and said in one line on w.
@@ -51,6 +55,20 @@ func readInternalLimits(getenv func(string) string, w io.Writer) internalLimits 
 			l.stopAfterBuilt = n
 		} else {
 			fmt.Fprintf(w, "rivus: RIVUS_INTERNAL_STOP_AFTER_FINDINGS: %q is not a number of 0 or more; ignored\n", v)
+		}
+	}
+	switch v := getenv("RIVUS_INTERNAL_DEP_SINKS"); v {
+	case "", "0":
+	case "1":
+		l.depSinks = true
+	default:
+		fmt.Fprintf(w, "rivus: RIVUS_INTERNAL_DEP_SINKS: %q is not 0 or 1; ignored\n", v)
+	}
+	if v := getenv("RIVUS_INTERNAL_DEP_SINKS_LIMIT"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			l.depSinkLimit = n
+		} else {
+			fmt.Fprintf(w, "rivus: RIVUS_INTERNAL_DEP_SINKS_LIMIT: %q is not a number of 0 or more; ignored\n", v)
 		}
 	}
 	for name, to := range map[string]*int{"RIVUS_INTERNAL_STOP_AFTER_STORED": &l.stopAfterStored, "RIVUS_INTERNAL_STOP_AFTER_WRITTEN": &l.stopAfterWritten} {

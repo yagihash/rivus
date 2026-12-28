@@ -111,6 +111,11 @@ func resolveAside(c *common, src ir.Source) {
 	_ = aside(c, func() error { c.memStop.stall(stageLoad); valuecalls.Resolve(src); return nil })
 }
 
+func enumerateDepSinksAside(c *common, src ir.Source, texts ir.Texts, rules *model.Rules) (st *sites.Result) {
+	_ = aside(c, func() error { st = sites.EnumerateDependencySinks(src, texts, rules); return nil })
+	return st
+}
+
 func enumerateAside(c *common, src ir.Source, texts ir.Texts, rules *model.Rules) (st *sites.Result) {
 	_ = aside(c, func() error { st = sites.Enumerate(src, texts, rules); return nil })
 	return st
