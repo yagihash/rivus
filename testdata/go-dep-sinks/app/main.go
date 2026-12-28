@@ -61,6 +61,29 @@ func configured() {
 	depsinks.RunConfigured()
 }
 
+// kind is not a constant: a condition on it is not read.
+var kind string
+
+// safe calls: a condition of the row says that they are no command sink, so the command inside is not told either; the
+// query inside is of another category.
+func notWhenSafe() { depsinks.Typed(db, "data", source()) }
+
+func onlyWhenSafe() { depsinks.Allowed(db, "data", source()) }
+
+// hit calls: the sink of the row alone tells the command.
+func notWhenHit() { depsinks.Typed(db, "run", source()) }
+
+func onlyWhenHit() { depsinks.Allowed(db, "run", source()) }
+
+// unread calls: not_when keeps the sink of the row; only_when takes it away without having read the argument, so the
+// sink inside is told.
+func notWhenUnread() { depsinks.Typed(db, kind, source()) }
+
+func onlyWhenUnread() { depsinks.Allowed(db, kind, source()) }
+
+// a condition of one implementation says nothing of a call that may reach the other
+func otherImpl() { depsinks.NewKinded(kind == "").Exec("data", source()) }
+
 // the sources of a dependency are not the program's inputs
 func ownInput() {
 	depsinks.OwnInput()
@@ -70,6 +93,13 @@ func ownInput() {
 func main() {
 	configured()
 	ownInput()
+	notWhenSafe()
+	onlyWhenSafe()
+	notWhenHit()
+	onlyWhenHit()
+	notWhenUnread()
+	onlyWhenUnread()
+	otherImpl()
 	again()
 	mixed()
 	dynamic()

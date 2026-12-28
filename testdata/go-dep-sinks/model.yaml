@@ -10,3 +10,21 @@ entries:
   - function: example.invalid/depsinks.Modeled
     used_as:
       - {at: arg0, label: process.program}
+  - function: example.invalid/depsinks.Typed
+    used_as:
+      - at: arg2
+        label: process.program
+        not_when:
+          - {fact: argument_constant_is, of: arg1, values: [data]}
+  - function: example.invalid/depsinks.Allowed
+    used_as:
+      - at: arg2
+        label: process.program
+        only_when:
+          - {fact: argument_constant_is, of: arg1, values: [run]}
+  - function: (example.invalid/depsinks.Quiet).Exec
+    used_as:
+      - at: arg1
+        label: process.program
+        not_when:
+          - {fact: argument_constant_is, of: arg0, values: [data]}

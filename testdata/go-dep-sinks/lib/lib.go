@@ -85,3 +85,30 @@ func Input() string { return input() }
 
 // OwnInput runs what it reads itself.
 func OwnInput() { One(input()) }
+
+// Typed runs s as a command and as a query; the rules of the app say that kind "data" runs no command.
+func Typed(db *sql.DB, kind, s string) { Both(db, s) }
+
+// Allowed is Typed, and the rules of the app say that it runs a command only for kind "run".
+func Allowed(db *sql.DB, kind, s string) { Both(db, s) }
+
+// Kinded is a sink behind a call through an interface, where the rules say something of one implementation only.
+type Kinded interface{ Exec(kind, s string) }
+
+// Quiet is the implementation that the rules name.
+type Quiet struct{}
+
+// Exec runs nothing: the rules of the app say that it is a sink but for kind "data".
+func (Quiet) Exec(kind, s string) {}
+
+type loud struct{}
+
+func (loud) Exec(kind, s string) { One(s) }
+
+// NewKinded is one of the two.
+func NewKinded(quiet bool) Kinded {
+	if quiet {
+		return Quiet{}
+	}
+	return loud{}
+}

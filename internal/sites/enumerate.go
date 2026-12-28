@@ -187,7 +187,9 @@ func enumerateIn(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map[i
 					}
 					hasRecv := in.Callee.Kind == ir.CalleeDynamic || (in.Callee.Kind == ir.CalleeStatic && in.Callee.Recv)
 					shape := CallShape{Dynamic: in.Callee.Kind == ir.CalleeDynamic, HasRecv: hasRecv}
-					ownSinks := sinksAt(fn, in, hasRecv, rules.Sinks[sym], canon, known, entries, at, sym)
+					ownSinks, taken := sinksAndTaken(fn, in, hasRecv, rules.Sinks[sym], canon, known, entries, at, sym)
+					own := IRInstr{Func: fn.ID, Block: bi, Instr: ii}
+					entries.saySafe(own, taken)
 					for _, sinks := range byCategory(shape, ownSinks) {
 						add(&Site{Role: RoleSink, Kind: "call", Symbol: sym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos})
 					}
@@ -232,7 +234,12 @@ func enumerateIn(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map[i
 							// positions, category and labels) adds no site: the call has one finding, not one for each
 							// name it is written under
 							implShape := CallShape{Dynamic: shape.Dynamic, HasRecv: true}
-							for _, sinks := range byCategory(implShape, uncovered(implShape, sinksAt(fn, in, true, rules.Sinks[csym], canon, known, entries, at, csym, sym), ownSinks)) {
+							implSinks, taken := sinksAndTaken(fn, in, true, rules.Sinks[csym], canon, known, entries, at, csym, sym)
+							// a dynamic call may reach another implementation, so the rows of one say nothing of the call
+							if direct {
+								entries.saySafe(own, taken)
+							}
+							for _, sinks := range byCategory(implShape, uncovered(implShape, implSinks, ownSinks)) {
 								add(&Site{Role: RoleSink, Kind: "call", Symbol: csym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos, Callee: string(id)})
 							}
 						}
@@ -292,6 +299,7 @@ func enumerateIn(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map[i
 	})
 	if !deps {
 		res.keepHeaders(irsrc, entries)
+		res.safeByCondition = entries.safe
 	}
 	res.SuppressedByCondition = entries.suppressedCounts()
 	return res
@@ -592,7 +600,12 @@ func isConstantRef(form *irssa.Form, r irssa.Ref, depth int) bool {
 // this call. hasRecv says that the first of in.Args is the receiver: when_arg_type counts the arguments
 // from the arg0 of the row (Arg0), as args does, and recv: true is the condition on the receiver.
 func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon ir.TypeCanon, known namedNames, entries *entryEnv, at *IRRef, syms ...string) []model.Sink {
-	var out []model.Sink
+	out, _ := sinksAndTaken(fn, in, hasRecv, sinks, canon, known, entries, at, syms...)
+	return out
+}
+
+// sinksAndTaken is sinksAt, with the sinks that a condition (`not_when`, `only_when`) took away.
+func sinksAndTaken(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon ir.TypeCanon, known namedNames, entries *entryEnv, at *IRRef, syms ...string) (out []model.Sink, taken []takenSink) {
 	for _, s := range sinks {
 		// A sink whose names the call does not pass is none, so a condition has nothing to take away from it.
 		first := Arg0(in.Callee.Kind == ir.CalleeDynamic, hasRecv, s.SelfFirst)
@@ -631,29 +644,37 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 		}
 		if c := s.Unless.ArgEntry; c != nil && entries.holds(fn, in, first, c) {
 			entries.suppress(fn, at, in, s, "arg_entry")
+			taken = append(taken, takenSink{s.Category, true})
 			continue
 		}
 		if c := s.Unless.ArgValue; c != nil && entries.argValueHolds(fn, in, first, c) {
 			entries.suppress(fn, at, in, s, "arg_value")
+			taken = append(taken, takenSink{s.Category, true})
 			continue
 		}
 		if c := s.Unless.HeaderSet; c != nil {
 			read := entries.headerSetHolds(fn, in, hasRecv, first, c, s.WhenArgType, canon)
 			if read == headerSet {
 				entries.suppress(fn, at, in, s, "header_set")
+				taken = append(taken, takenSink{s.Category, true})
 				continue
 			}
 			rs.HeaderUnread = read == headerUnread
 		}
+		// A fact of `only_when` that does not hold may be one that was not read: only a constant that was read and is
+		// not in the list says that the call is safe.
 		if c := s.Only.ArgEntry; c != nil && !entries.holds(fn, in, first, c) {
+			taken = append(taken, takenSink{s.Category, false})
 			continue
 		}
 		if c := s.Only.ArgValue; c != nil && !entries.argValueHolds(fn, in, first, c) {
+			taken = append(taken, takenSink{s.Category, argValueRead(fn, in, first, c)})
 			continue
 		}
 		if c := s.Only.HeaderSet; c != nil && entries.headerSetHolds(fn, in, hasRecv, first, c, s.WhenArgType, canon) != headerSet {
 			// where the callers say what the writer is, they say what header it has too (keepHeaders)
 			if !rs.UndecidedArg || s.WhenArgType.Of == model.CondVararg {
+				taken = append(taken, takenSink{s.Category, false})
 				continue
 			}
 			rs.CallerMustSetHeader = true
@@ -664,7 +685,7 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 		}
 		out = append(out, rs)
 	}
-	return out
+	return out, taken
 }
 
 // byCategory splits the sinks of a call by category: a symbol that has rows of several categories has a site for each (the
