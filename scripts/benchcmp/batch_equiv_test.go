@@ -12,7 +12,7 @@ import (
 )
 
 // The measurements that read the ground truth with the analysis in the middle run the analyses of Go by batches: the rows are those of a run of rivus for each
-// unit, and nothing is left to run alone. These tests do that for the combos (the arguments direction, a paired direction and the other module), the programs
+// unit, and nothing that a batch can load is left to run alone. These tests do that for the combos (the arguments direction, a paired direction and the other module), the programs
 // (with calls) and the standard library, with a fake rivus (axes: prefetch_test.go).
 
 // batchFake is a rivus that answers a batch with the canned result for each job, and a run alone with the same. Each run is noted in the file calls.
@@ -35,9 +35,9 @@ func batchFake(t *testing.T) (fake, calls string) {
 	return fake, calls
 }
 
-// batchedAndAlone runs the measurement without batches and with them, and says that the results are the same, that the batched run made only batches (as
-// many as wantBatches) and that every analysis that the batches made was used (nothing was left over, nothing ran alone).
-func batchedAndAlone[R any](t *testing.T, run func(rivus string) (R, error), wantAlone, wantBatches int) {
+// batchedAndAlone runs the measurement without batches and with them, and says that the results are the same, that the batched run made wantBatches batches
+// and wantUnbatched runs alone (the analyses that are not batched), and that every analysis that the batches made was used (nothing was left over).
+func batchedAndAlone[R any](t *testing.T, run func(rivus string) (R, error), wantAlone, wantBatches, wantUnbatched int) {
 	t.Helper()
 	fake, calls := batchFake(t)
 	var log bytes.Buffer
@@ -74,13 +74,14 @@ func batchedAndAlone[R any](t *testing.T, run func(rivus string) (R, error), wan
 		t.Errorf("the results with batches differ:\n%+v\n%+v", batched, alone)
 	}
 	got := read()
-	if len(got) != wantBatches {
-		t.Errorf("%d runs of rivus with batches, want %d batches: %v", len(got), wantBatches, got)
-	}
+	batches := 0
 	for _, g := range got {
-		if g != "analyze -batch" {
-			t.Errorf("a run alone with batches: %q", g)
+		if g == "analyze -batch" {
+			batches++
 		}
+	}
+	if unbatched := len(got) - batches; batches != wantBatches || unbatched != wantUnbatched {
+		t.Errorf("with batches: %d batches and %d runs alone, want %d and %d: %v", batches, unbatched, wantBatches, wantUnbatched, got)
 	}
 	if log.Len() != 0 {
 		t.Errorf("analyses of the batches were left over: %s", log.String())
@@ -116,10 +117,14 @@ func TestCombosBatchedRowsAreTheRowsOfOneRunEach(t *testing.T) {
 	writeFiles(t, bench, files)
 	for _, calls := range []bool{false, true} {
 		t.Run(fmt.Sprintf("calls=%v", calls), func(t *testing.T) {
-			// 5 analyses: a, b and b--ret, c and c@xwork; with 2 workers, 2 batches
+			// 5 analyses: a, b and b--ret in 2 batches (2 workers); c and c@xwork are modules of their own, which a batch cannot load, and run alone
 			batchedAndAlone(t, func(rivus string) ([]comboResult, error) {
 				return runCombos("go", rivus, bench, 2, calls)
-			}, 5, 2)
+			}, 5, 2, 2)
+			// the other module alone plans nothing: no batch is run at all
+			batchedAndAlone(t, func(rivus string) ([]comboResult, error) {
+				return runCombos("go", rivus, bench, 2, calls, dirXmod)
+			}, 2, 0, 2)
 		})
 	}
 }
@@ -136,7 +141,7 @@ func TestProgramsBatchedRowsAreTheRowsOfOneRunEach(t *testing.T) {
 	writeFiles(t, bench, files)
 	batchedAndAlone(t, func(rivus string) ([]progResult, error) {
 		return runPrograms("go", rivus, bench, 2, true)
-	}, 3, 2)
+	}, 3, 2, 0)
 }
 
 func TestStdBatchedRowsAreTheRowsOfOneRunEach(t *testing.T) {
@@ -149,7 +154,7 @@ func TestStdBatchedRowsAreTheRowsOfOneRunEach(t *testing.T) {
 	writeFiles(t, bench, files)
 	batchedAndAlone(t, func(rivus string) ([]stdResult, error) {
 		return runStd("go", rivus, bench, 2)
-	}, 3, 2)
+	}, 3, 2, 0)
 }
 
 // A batch whose answer cannot be trusted (not one entry for each job, an entry for another output) or that says a job failed (exit 1, with its error) is an error
