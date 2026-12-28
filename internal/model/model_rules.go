@@ -141,6 +141,9 @@ type Rules struct {
 	Fields         map[string][]Source // by "pkg.Type.Field"
 	Sinks          map[string][]Sink
 	Sanitizers     map[string][]Sanitizer
+	// SourceChecks are the checks that sources say a value has from the start (Source.Checked). They are with no
+	// function; whoever asks what checks there are reads them beside Sanitizers.
+	SourceChecks []Sanitizer
 	// Derived are the labels that a sanitizer with neutralises gives to what it lets through, by name.
 	Derived map[string]*DerivedLabel
 	// Added are the labels that any sanitizer adds, with neutralises or without.
@@ -230,6 +233,7 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 		}
 		for _, s := range rs.sources() {
 			s.of.set = rs
+			r.addSourceChecks(s)
 			switch s.Kind {
 			case KindCallResult:
 				r.CallSources[s.Symbol] = append(r.CallSources[s.Symbol], s)

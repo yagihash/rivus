@@ -1,0 +1,52 @@
+# Rules of the alreadychecked fixture: the sources, the check and the sinks are plain functions of lib/lib.dart.
+model: migrated/testdata/dart/cases/alreadychecked/rules
+language: dart
+labels:
+  checks:
+    - {name: migrated/check.test, means: a check of test}
+  used_as:
+    - {name: migrated/sink.safe, means: a sink that the check is enough for}
+    - {name: migrated/sink.out, means: a sink that no check is enough for}
+entries:
+  - function: package:alreadychecked/lib.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:alreadychecked/lib.dart#checkedSource
+    value_from:
+      - at: result
+        label: http.request
+        already_checked: [{label: migrated/check.test, guaranteed_by: the test}]
+  - function: package:alreadychecked/lib.dart#chk
+    moves: [{from: arg0, to: result}]
+    adds_check: [{label: migrated/check.test, at: result}]
+  - field: package:alreadychecked/lib.dart#Record.plain
+    value_from:
+      - {label: http.request}
+  - field: package:alreadychecked/lib.dart#Record.checked
+    value_from:
+      - label: http.request
+        already_checked: [{label: migrated/check.test, guaranteed_by: the test}]
+  - function: package:alreadychecked/lib.dart#each
+    callbacks: [{function_at: arg0, value_from: [{label: http.request, at: arg0}]}]
+  - function: package:alreadychecked/lib.dart#checkedEach
+    callbacks:
+      - function_at: arg0
+        value_from:
+          - label: http.request
+            at: arg0
+            already_checked: [{label: migrated/check.test, guaranteed_by: the test}]
+  - function: package:alreadychecked/lib.dart#parameterDirect
+    value_from:
+      - at: arg0
+        as: parameter
+        label: http.request
+        already_checked: [{label: migrated/check.test, guaranteed_by: the test}]
+  - function: package:alreadychecked/lib.dart#parameterPassed
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+  - function: package:alreadychecked/lib.dart#safe
+    used_as:
+      - {at: args, label: migrated/sink.safe}
+  - function: package:alreadychecked/lib.dart#out
+    used_as:
+      - {at: args, label: migrated/sink.out}

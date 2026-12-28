@@ -164,6 +164,35 @@ entries:
       - {function_at: arg1, with: [arg0], return_to: result}
 ```
 
+### A value that is checked from the start (`already_checked`)
+
+An item of `value_from` may say that its value needs no function to check it: whoever makes the value already did. Each check is `{label, guaranteed_by}`: `label` as in `adds_check`, and `guaranteed_by` (required) says who sees to it. The value is then what it would be after one call of a function whose `adds_check` names those labels, and a rule hides it only where it names them in `not_reported_when_checked`, so declare a label of your own and add it to the rules that the guarantee covers. It works in every `value_from` that makes a source (not on `store.read`, which only marks a call).
+
+```yaml example
+model: example/checked-source
+language: go
+labels:
+  checks: [{name: example/check.hex, means: "hexadecimal of a fixed length"}]
+entries:
+  - field: example.com/app/ci.Commit.SHA
+    value_from:
+      - label: vcs.file_content
+        already_checked:
+          - {label: example/check.hex, guaranteed_by: "the platform computes the SHA; no user writes it"}
+```
+
+```yaml example
+rules:
+  - extend: command_injection
+    add:
+      not_reported_when_checked: [example/check.hex]
+```
+
+- **`already_checked` or `value_from: none`?** `none` says that the value is not from outside at all, and takes it out of every rule. `already_checked` keeps it a source, and hides it only from the rules that name the check: a rule that the guarantee says nothing about (a hex string is still a path or a host name) goes on reporting it. **When in doubt, write `already_checked`.**
+- **Every item that makes the same place a source with the same label has to say it**, with the same checks, else the value is not checked: an `extend` of another file, a built-in row you `extend`, or two `match: implementations` rows that meet on one method. The built-in source labels are one label to the analysis but for `file.content`, so an item without it under `http.request` takes it from one under `vcs.file_content` too. To mark a source of a built-in row, replace the row (a `function:` row) or `cancel` it and write it whole. A row that wins over a broader one (a field over `T.*`, a function's parameter over its type) says it alone.
+- A check for every rule (`checked.for_every_rule`) hides the value everywhere.
+- Where another value without the check is joined to a checked one, or is assigned to the same variable, the finding stays.
+
 ## A rule file
 
 ```yaml example

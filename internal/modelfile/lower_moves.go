@@ -68,12 +68,7 @@ func (lw *lowering) checkOf(s said[CheckUse]) (modelCheck, bool) {
 		}
 		c.drops = sortedSet(c.drops)
 	}
-	if s.v.Label == forEveryRule {
-		c.forEvery = true
-	} else if name, ok := currentName(RoleCheck, s.v.Label); ok {
-		c.adds = []string{name}
-	} else {
-		lw.no(s.part.Ref, "adds_check.label", s.v.Label+" has no name in the analysis")
+	if !lw.addCheck(&c, s.v.Label, s.part.Ref, "adds_check.label") {
 		return c, false
 	}
 	if cv := s.v.Caveat; cv != nil {
@@ -87,6 +82,42 @@ func (lw *lowering) checkOf(s said[CheckUse]) (modelCheck, bool) {
 		}
 	}
 	return c, true
+}
+
+// addCheck puts the check of a label on c, false where the label has none; key is where it is written.
+func (lw *lowering) addCheck(c *modelCheck, label string, at Ref, key string) bool {
+	if label == forEveryRule {
+		c.forEvery = true
+		return true
+	}
+	name, ok := currentName(RoleCheck, label)
+	if !ok {
+		lw.no(at, key, label+" has no name in the analysis")
+		return false
+	}
+	c.adds = sortedSet(append(slices.Clone(c.adds), name))
+	return true
+}
+
+// checkSanitizer is what the check c does to a value, with no function and no flow; key is where it is written.
+func (lw *lowering) checkSanitizer(c modelCheck, key string) model.Sanitizer {
+	adds := c.adds
+	if c.forEvery {
+		adds = nil // hidden from every rule, whatever else was added
+	}
+	san := model.Sanitizer{Provenance: lw.origin(c.part), Drops: c.drops, Adds: adds}
+	if c.forEvery {
+		if san.Drops == nil {
+			san.Drops = []string{"*"}
+		}
+		return san
+	}
+	if san.Drops == nil {
+		san.Drops = lw.everyOrigin()
+	}
+	san.Neutralises = &[]string{} // which rules it hides from is for the rules to say
+	lw.neutralise(&san, c.part.Ref, key)
+	return san
 }
 
 // everyOrigin is the name of every label that says where a value is from. A check that no rule hides on has to name the
@@ -197,19 +228,8 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 		if !ok {
 			n = len(lw.rs.Sanitizers)
 			sanitizers[k] = n
-			san := model.Sanitizer{Provenance: lw.origin(c.part), Symbol: row.Name, Drops: c.drops, Adds: c.adds}
-			switch {
-			case c.forEvery:
-				if san.Drops == nil {
-					san.Drops = []string{"*"}
-				}
-			default:
-				if san.Drops == nil {
-					san.Drops = lw.everyOrigin()
-				}
-				san.Neutralises = &[]string{} // which rules it hides from is for the rules to say
-				lw.neutralise(&san, c.part.Ref)
-			}
+			san := lw.checkSanitizer(*c, "adds_check")
+			san.Symbol = row.Name
 			lw.rs.Sanitizers = append(lw.rs.Sanitizers, san)
 		}
 		lw.join(&lw.rs.Sanitizers[n].Provenance, f.part, c.part)
