@@ -203,6 +203,8 @@ type Source struct {
 	// param and no labels, it keeps what a call gives, as match: implementations copied it, out of the function
 	// (preferOwnRows). A rule file cannot write it: it is for the rules made of model files.
 	BySpecificity bool
+	// of is where the rule of the index comes from. Not a field of the rules.
+	of rowFrom
 	// ArgsCountRecv, with BySpecificity and kind: param, says that Params counts the receiver as the first argument
 	// (Rust model files).
 	ArgsCountRecv bool

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
 )
@@ -39,4 +40,29 @@ func noteRemovals(w io.Writer, rules *model.Rules) {
 				sanitizeForTerminal([]byte(rs.Origin)), note.file, len(r.CancelledRows), len(r.CancelledRules), lost, len(r.ExtendedRows), len(r.ExtendedRules), len(r.RemovedSources), note.field)
 		}
 	}
+}
+
+// noteOutranked tells on w, on one line, the users' rows with match: implementations of which a fact is in effect at no
+// implementation that the program has, since each of them has a row of its own for it. A row that lost at some of them
+// only is in the report alone.
+func noteOutranked(w io.Writer, rules *model.Rules) {
+	var rows []string
+	for _, note := range removalNotes {
+		for _, rs := range rules.FileSets(note.from) {
+			for _, row := range rules.Outranked(rs) {
+				if row.LostEverywhere() {
+					rows = append(rows, fmt.Sprintf("%s (%s)", row.Name, rs.Origin))
+				}
+			}
+		}
+	}
+	if len(rows) == 0 {
+		return
+	}
+	n := len(rows)
+	if n > unmatchedShown {
+		rows = append(rows[:unmatchedShown], fmt.Sprintf("... %d more", n-unmatchedShown))
+	}
+	fmt.Fprintf(w, "rivus: warning: %d rule(s) of your rule files with `match: implementations` lost a fact at every implementation that the program has to the rows of those functions themselves: %s. They are in outranked_rows of rule_files[] and project_rules[]\n",
+		n, sanitizeForTerminal([]byte(strings.Join(rows, "; "))))
 }
