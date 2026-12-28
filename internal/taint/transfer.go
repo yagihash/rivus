@@ -56,7 +56,7 @@ func (s *state) analyze() {
 				continue // an arm that the constants given to the parameters cannot reach (funcspec_branch.go)
 			}
 			for _, in := range b.Instrs {
-				if s.adds > s.eng.opts.Budget {
+				if s.adds-s.uncheckedAdds > s.eng.opts.Budget {
 					s.exceeded, s.exceededBy = true, degBudget
 					return
 				}

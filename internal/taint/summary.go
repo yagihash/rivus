@@ -234,7 +234,7 @@ func (s *state) summarize() *Summary {
 					if e.Kind != Param {
 						oe.Flat = flatNotParam
 					} else {
-						oe.Flat = s.flatCauseOf(Loc{r, p}, e, len(cm[p]) <= maxDynamicKeepCell)
+						oe.Flat = s.flatCauseOf(Loc{r, p}, e, countedElems(cm[p]) <= maxDynamicKeepCell)
 					}
 					oe.KeepShape = oe.Flat == flatNone
 				}
@@ -373,13 +373,13 @@ func widen(elems []OutElem, recursive, descends bool) (out []OutElem, merged, tr
 	return out, len(out) < len(elems), trimmed
 }
 
-// overMaxOutElems reports whether an output has more elements than it holds. The function values (funccells.go) are not
-// parts of a parameter: they are not counted, or they would make the elements that stand for the parts of a parameter be
-// merged where nothing of the parameter grew.
+// overMaxOutElems reports whether an output has more elements than it holds. The function values (funccells.go) and the
+// second values of already_checked (unchecked.go) are not counted, or they would make the elements that stand for the
+// parts of a parameter be merged where nothing of the parameter grew.
 func overMaxOutElems(elems []OutElem) bool {
 	n := 0
 	for _, oe := range elems {
-		if !isFuncElem(oe.E) {
+		if !isFuncElem(oe.E) && !oe.E.unchecked() {
 			n++
 		}
 	}

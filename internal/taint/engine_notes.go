@@ -167,7 +167,7 @@ func (e *Engine) summaryOf(fn *sg.Func) *Summary {
 func sanitizes(sum *Summary) bool {
 	for _, o := range sum.Outputs {
 		for _, oe := range o.Elems {
-			if oe.E.Kind == Real || oe.E.Mods() != "" {
+			if oe.E.Kind == Real && !oe.E.unchecked() || oe.E.Mods() != "" {
 				return true
 			}
 		}

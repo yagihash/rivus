@@ -18,7 +18,8 @@ func (e *Engine) undecidedSinkNotes(flows map[findingKey]*rawFinding) []*Uncerta
 			continue
 		}
 		delete(flows, k)
-		if seen[rf.site.ID] != nil {
+		// a second value of already_checked is no tainted data: it is taken out as the others are, and says nothing
+		if isUnchecked(k.origin) || seen[rf.site.ID] != nil {
 			continue
 		}
 		c := rf.site.Sink[0].WhenArgType

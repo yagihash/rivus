@@ -13,12 +13,27 @@ import (
 // (already_checked). Where such a source gives a value, the value as it would be with nothing said of it goes along
 // with it, under an origin of its own. A flow of that origin to a sink that the source's own origin does not reach is
 // one that already_checked alone took away: what a function's check stops, it stops on both. The second value is never
-// part of a finding, and nothing that the output counts by origin counts it.
+// part of a finding, and no limit on the work or on the size of a set counts it (Elem.unchecked), so that it takes
+// nothing from the real values. The measures of the work in the stats (adds, summary_elems) do count it: it is work done.
 
 // uncheckedPrefix is before the site ID in the origin of the value as it would be without already_checked.
 const uncheckedPrefix = "unchecked:"
 
 func isUnchecked(origin string) bool { return strings.HasPrefix(origin, uncheckedPrefix) }
+
+// unchecked reports whether e is the second value: the value as it would be without already_checked.
+func (e Elem) unchecked() bool { return e.Kind == Real && isUnchecked(e.Origin()) }
+
+// countedElems is how many elements of a cell the limits count.
+func countedElems(set Set) int {
+	n := 0
+	for e := range set {
+		if !e.unchecked() {
+			n++
+		}
+	}
+	return n
+}
 
 // appliedCheck is one item of already_checked that was put on a value of the source site.
 type appliedCheck struct {
