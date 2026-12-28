@@ -80,7 +80,11 @@ func (s *state) checkPart(cc *callCtx, site *sites.Site, p model.SinkPart) {
 
 // fieldReader is who reads a field, as the notes of the read say it: a sink that names a part (checkPart) or a flow of a
 // model that starts at a field (applyFlows).
-type fieldReader struct{ symbol, who, what string }
+type fieldReader struct {
+	symbol, who, what string
+	// byType: the names are also held to the fields that the type of the value declares (Engine.undeclaredField)
+	byType bool
+}
 
 // fieldHit is a value that a read of a field finds. note is the uncertainty of one that may not be in the field. rest are
 // the names that are still to be read below the element of a parameter, which only the caller can tell.
@@ -94,11 +98,19 @@ type fieldHit struct {
 func (s *state) readField(in *sg.Instr, r fieldReader, v *sg.Value, field string, names []string) []fieldHit {
 	var out []fieldHit
 	locs := s.locs(v)
+	why := ""
 	if bad := s.eng.unknownFieldNames(names); len(bad) > 0 {
-		// A name that the program does not have: a misspelling, or a field that was renamed. Nothing
-		// could be told apart by it: the value is read whole, and the rule says so.
+		why = fmt.Sprintf("which is no field the program has (%s)", strings.Join(bad, ", "))
+	} else if r.byType {
+		if typ, name, ok := s.eng.undeclaredField(v.Type, names); ok {
+			why = fmt.Sprintf("but %s declares no field %s", typ, name)
+		}
+	}
+	if why != "" {
+		// A misspelling, a field that was renamed or one of another type. Nothing could be told apart by
+		// it: the value is read whole, and the rule says so.
 		note := s.newNote(in, KindFieldUnresolved,
-			fmt.Sprintf("%s names the field %s, which is no field the program has (%s): %s reads the value whole", r.who, field, strings.Join(bad, ", "), r.what), r.symbol)
+			fmt.Sprintf("%s names the field %s, %s: %s reads the value whole", r.who, field, why, r.what), r.symbol)
 		for _, f := range s.flatten(locs) {
 			out = append(out, fieldHit{found: f, note: note})
 		}

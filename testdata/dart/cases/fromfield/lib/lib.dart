@@ -34,6 +34,7 @@ void out(String s) {}
 String urlOf(Req r) => '';
 String nestedOf(Req r) => '';
 String valueOf(Req r) => '';
+String addrOf(Req r) => '';
 void into(Req r, Dst d) {}
 
 void wantValue() => out(urlOf(Req()..url = get()));
@@ -46,6 +47,9 @@ void noNested() => out(nestedOf(Req()
 
 void wantInherited() => out(urlOf(Sub()..url = get()));
 void noInherited() => out(urlOf(Sub()..other = get()));
+
+// Only Client has addr: nothing could be told apart in a Req, so it is read whole.
+void wantOtherType() => out(addrOf(Req()..other = get()));
 
 void wantQuoted() => out(valueOf(Req()..value = get()));
 void noQuoted() => out(valueOf(Req()..url = get()));

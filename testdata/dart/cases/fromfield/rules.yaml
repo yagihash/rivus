@@ -16,6 +16,8 @@ entries:
   moves: [{from: arg0.inner.url, to: result}]
 - function: package:fromfield/lib.dart#valueOf
   moves: [{from: 'arg0."value"', to: result}]
+- function: package:fromfield/lib.dart#addrOf
+  moves: [{from: arg0.addr, to: result}]
 - function: package:fromfield/lib.dart#into
   moves: [{from: arg0.url, to: arg1}]
 - function: package:fromfield/lib.dart#Client.address

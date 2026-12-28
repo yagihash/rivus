@@ -61,8 +61,8 @@ func noNested()   { Out(NestedOf(Req{In: Inner{Other: Get()}, URL: Get()})) }
 func wantEmbedded() { Out(HostOf(Req{Base: Base{Host: Get()}})) }
 func noEmbedded()   { Out(HostOf(Req{Base: Base{Port: Get()}})) }
 
-// A promoted name is not the path of the field (it is Base.Host), for a flow as for a sink that names a field.
-func noPromoted() { Out(PromotedOf(Req{Base: Base{Host: Get()}})) }
+// A promoted name is no field that Req declares (the path is Base.Host): the value is read whole.
+func wantPromoted() { Out(PromotedOf(Req{Base: Base{Host: Get()}})) }
 
 func wantQuoted() { Out(ValueOf(Req{value: Get()})) }
 func noQuoted()   { Out(ValueOf(Req{URL: Get()})) }

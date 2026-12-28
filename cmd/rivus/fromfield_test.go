@@ -42,7 +42,9 @@ func TestFlowFromAFieldNotes(t *testing.T) {
 	write(t, filepath.Join(dir, "go.mod"), "module zz\n\ngo 1.27\n")
 	write(t, filepath.Join(dir, "main.go"), `package main
 
-type Req struct{ URL, Other string; F, G int }
+type Req struct{ URL, Other string; F, G int; In Inner }
+type Inner struct{ URL string }
+type Server struct{ Addr string }
 
 func Get() string          { return "" }
 func GetN() int            { return 0 }
@@ -55,7 +57,7 @@ func unknown() { Out(URLOf(Req{Other: Get()})) }
 func number()  { OutN(Num(Req{F: GetN()})) }
 func beside()  { OutN(Num(Req{G: GetN()})) }
 
-func main() { var r Req; r.URL, r.Other = "", "" }
+func main() { var r Req; var s Server; r.URL, r.Other, r.In.URL, s.Addr = "", "", "", "" }
 `)
 	const head = `model: t/fields
 language: go
@@ -89,6 +91,15 @@ entries:
 		return u.Kind == "field_unresolved" && strings.Contains(u.Detail, "Ulr")
 	}) {
 		t.Errorf("no field_unresolved for Ulr: %+v", r.Uncertainties)
+	}
+	// a name that only another type has, also below a field: nothing could be told apart, so the value is read whole
+	for _, name := range []string{"Addr", "In.Addr"} {
+		r, found = run(t, "  moves: [{from: arg0."+name+", to: result}]\n")
+		if !slices.Equal(found, []string{"unknown"}) || !slices.ContainsFunc(r.Uncertainties, func(u struct{ Kind, Detail string }) bool {
+			return u.Kind == "field_unresolved" && strings.Contains(u.Detail, "declares no field Addr")
+		}) {
+			t.Errorf("%s: findings in %q, uncertainties %+v", name, found, r.Uncertainties)
+		}
 	}
 	// what the fields beside the one read hold is stopped by the model, and the run records it; what moves is not recorded
 	stopped := func(r fromFieldRun) bool {
