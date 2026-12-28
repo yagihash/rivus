@@ -13,7 +13,7 @@ import (
 // summary tells a caller which part of the argument moves. A value that is surely in the field is first, so that its hop has
 // no note.
 func (s *state) flowField(cc *callCtx, from model.Selector, v *sg.Value, notes map[found]*Uncertainty) []found {
-	r := fieldReader{symbol: cc.sym, who: "the model of " + cc.sym, what: "the flow", byType: true}
+	r := fieldReader{symbol: cc.sym, who: "the model of " + cc.sym, what: "the flow", byType: true, standard: cc.standard}
 	var sure, unsure []found
 	for _, h := range s.readField(cc.in, r, v, strings.ReplaceAll(from.Field, "/", "."), strings.Split(from.Field, "/")) {
 		f := h.found
