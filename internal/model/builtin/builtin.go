@@ -123,15 +123,6 @@ func (y Layering) Cancelled(language, name string) bool {
 	})
 }
 
-// RuleSet is the rule set of the shipped file of that name. Every call makes its own, so the caller may change it.
-func RuleSet(name string) (*model.RuleSet, error) {
-	y, err := shipped()
-	if err != nil {
-		return nil, err
-	}
-	return y.RuleSet(name)
-}
-
 // RuleSet is the rule set of the shipped file of that name, with what the user's files make of it.
 func (y Layering) RuleSet(name string) (*model.RuleSet, error) {
 	rs, err := y.l.RuleSet(modelfile.FileID{Name: name, Bundled: true})
@@ -173,13 +164,10 @@ func (y Layering) Removals(name string) model.Removals {
 	return y.l.Removals(modelfile.FileID{Name: name})
 }
 
-// Load is the rule sets that every run has: the built-in model files in file name order, then the rule file.
+// Load is the rule sets that every run has: the built-in model files in file name order, then the rule file. They are the
+// caller's to change.
 func Load() ([]*model.RuleSet, error) {
-	y, err := shipped()
-	if err != nil {
-		return nil, err
-	}
-	out, err := y.Load()
+	out, err := load(RuleSet)
 	if err != nil {
 		return nil, fmt.Errorf("built-in rules are invalid: %w", err)
 	}
@@ -187,14 +175,16 @@ func Load() ([]*model.RuleSet, error) {
 }
 
 // Load is Load of this layering.
-func (y Layering) Load() ([]*model.RuleSet, error) {
+func (y Layering) Load() ([]*model.RuleSet, error) { return load(y.RuleSet) }
+
+func load(ruleSet func(name string) (*model.RuleSet, error)) ([]*model.RuleSet, error) {
 	names, err := builtinFiles()
 	if err != nil {
 		return nil, err
 	}
 	out := make([]*model.RuleSet, 0, len(names))
 	for _, n := range names {
-		rs, err := y.RuleSet(path.Base(n))
+		rs, err := ruleSet(path.Base(n))
 		if err != nil {
 			return nil, err
 		}

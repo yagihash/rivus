@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
@@ -18,7 +19,7 @@ import (
 // Pack is a pack: what it is chosen by, and the rule set that a run which chose it uses.
 type Pack struct {
 	profile profile
-	rules   *model.RuleSet
+	rules   ruleSetFunc
 	model   modelfile.File
 }
 
@@ -37,16 +38,39 @@ func (p *Pack) Named(name string) bool {
 // Ref is how the pack is named in a flag after `builtin:`: lang/name.
 func (p *Pack) Ref() string { return p.profile.ref }
 
-// RuleSet is the rules of the pack.
-func (p *Pack) RuleSet() *model.RuleSet { return p.rules }
+// RuleSet is the rules of the pack. Of a shipped pack every call returns a copy, which the caller may change; a pack of
+// LoadFS holds one set and returns it.
+func (p *Pack) RuleSet() (*model.RuleSet, error) { return p.rules() }
 
-// Load reads the packs that rivus ships, in the order of their names.
+type ruleSetFunc = func() (*model.RuleSet, error)
+
+// Load is the packs that rivus ships, in the order of their names. They are read once in a process; the rules of a pack are
+// made when they are first asked for (RuleSet).
 func Load() ([]*Pack, error) {
+	all, err := shipped()
+	return slices.Clone(all), err
+}
+
+var shipped = sync.OnceValues(func() ([]*Pack, error) {
 	names, err := yamlNames(packmodels.Files)
 	if err != nil {
 		return nil, err
 	}
-	return packsOf(packmodels.Files, names, builtin.RuleSet)
+	return packsOf(packmodels.Files, names, shippedPack)
+})
+
+// shippedPack is what packsOf reads of one shipped pack: the header of its file, or its rules where the header cannot say
+// what choosing it needs.
+func shippedPack(name string) (*model.RuleSet, ruleSetFunc, error) {
+	rules := func() (*model.RuleSet, error) { return builtin.RuleSet(name) }
+	header, ok, err := builtin.Header(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !ok {
+		header, err = rules()
+	}
+	return header, rules, err
 }
 
 // LoadFS reads the `*.yaml` files at the top of fsys as packs: model files, and the rule files that say what their rows
@@ -86,14 +110,22 @@ func LoadFS(fsys fs.FS) ([]*Pack, error) {
 		}
 		names = slices.DeleteFunc(names, func(n string) bool { return n == f.File })
 	}
-	return packsOf(fsys, names, ruleSet)
+	// every file is lowered here: what is wrong with one is an error of the load
+	return packsOf(fsys, names, func(n string) (*model.RuleSet, ruleSetFunc, error) {
+		rs, err := ruleSet(n)
+		if err != nil {
+			return nil, nil, err
+		}
+		return rs, func() (*model.RuleSet, error) { return rs, nil }, nil
+	})
 }
 
-func packsOf(fsys fs.FS, names []string, ruleSet func(name string) (*model.RuleSet, error)) ([]*Pack, error) {
+// packsOf makes the packs of the files of names. read gives what the profile of a pack is made of, and its rules.
+func packsOf(fsys fs.FS, names []string, read func(name string) (*model.RuleSet, ruleSetFunc, error)) ([]*Pack, error) {
 	var out []*Pack
 	seen := map[string]string{}
 	for _, n := range names {
-		rs, err := ruleSet(n)
+		rs, rules, err := read(n)
 		if err != nil {
 			return nil, fmt.Errorf("a built-in pack is invalid: %w", err)
 		}
@@ -104,7 +136,7 @@ func packsOf(fsys fs.FS, names []string, ruleSet func(name string) (*model.RuleS
 		if err != nil {
 			return nil, err
 		}
-		pack := &Pack{profile: profileOf(rs), rules: rs, model: modelfile.File{Name: n, Data: data, Bundled: true}}
+		pack := &Pack{profile: profileOf(rs), rules: rules, model: modelfile.File{Name: n, Data: data, Bundled: true}}
 		if prev, dup := seen[pack.Ref()]; dup {
 			return nil, fmt.Errorf("a built-in pack is invalid: %s and %s are both the pack %s", prev, n, pack.Ref())
 		}
@@ -160,7 +192,11 @@ func AllSets() ([]*model.RuleSet, error) {
 	}
 	out := make([]*model.RuleSet, 0, len(all))
 	for _, p := range all {
-		out = append(out, p.RuleSet())
+		rs, err := p.RuleSet()
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rs)
 	}
 	return out, nil
 }
