@@ -1,0 +1,9 @@
+# A sink on the host of the request that is sent, so that the cases see what the URL holds there.
+model: ex/fixedurl
+language: go
+entries:
+  - extend: (*net/http.Client).Do
+    add:
+      used_as:
+        - at: arg0.URL.Host
+          label: url.request_target

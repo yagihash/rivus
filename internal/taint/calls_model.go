@@ -573,6 +573,9 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 				}
 			}
 		}
+		if to.Kind == model.SelResult && cc.standard {
+			dsts, fieldNote = s.fixedURLDests(cc, from, to, dsts, fieldNote)
+		}
 		if fieldNote != nil {
 			approx = append(approx, fieldNote)
 		}
