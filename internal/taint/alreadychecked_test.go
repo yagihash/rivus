@@ -176,3 +176,15 @@ func TestAlreadyCheckedIsAsAChecked(t *testing.T) {
 		t.Errorf("findings:\n got %q\nwant %q", got, want)
 	}
 }
+
+// A label that only the check of a source gives is one the rules name, so that a table of checks does not treat its
+// values as those of a label that nothing names.
+func TestAlreadyCheckedLabelIsNamed(t *testing.T) {
+	rules := model.Merge(&model.RuleSet{Sources: []model.Source{{Kind: model.KindCallResult, Symbol: "a.F", Labels: []string{"o"},
+		Checked: map[string]model.Sanitizer{"o": {Drops: []string{"o"}, Adds: []string{"c"}}}}}})
+	for label, want := range map[string]bool{"o": true, "c": true, "other": false} {
+		if got := namedLabel(rules, label); got != want {
+			t.Errorf("namedLabel(%q) = %t, want %t", label, got, want)
+		}
+	}
+}

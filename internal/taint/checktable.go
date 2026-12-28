@@ -104,13 +104,11 @@ func (s labelState) elem(from Elem) Elem {
 	return x
 }
 
-// namedLabel says whether a sanitizer of the rules drops or adds the label.
+// namedLabel says whether a check of the rules drops or adds the label.
 func namedLabel(rules *model.Rules, label string) bool {
-	for _, rows := range rules.Sanitizers {
-		for _, r := range rows {
-			if slices.Contains(r.Drops, label) || slices.Contains(r.Adds, label) {
-				return true
-			}
+	for r := range everyCheck(rules) {
+		if slices.Contains(r.Drops, label) || slices.Contains(r.Adds, label) {
+			return true
 		}
 	}
 	return false
