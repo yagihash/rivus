@@ -83,10 +83,32 @@ entries:
       moves:
         - from: arg1
           to: result
+    # go1.27.5 src/net/http/request.go NewRequestWithContext (NewRequest calls it): URL is url.Parse(url) and Host its host;
+    # Method is method; Body wraps body, GetBody gives a snapshot of it and ContentLength is its length; ctx is what
+    # (*Request).Context gives. Form, PostForm and MultipartForm are filled from the URL's query and the body when the
+    # request is parsed (ParseForm, FormValue), and the rows of those methods do not write them back, so they are written here.
     - function: net/http.NewRequest
       moves:
-        - from: args
-          to: result0
+        - from: arg1
+          to: result0.URL
+        - from: arg1
+          to: result0.Host
+        - from: arg1
+          to: result0.Form
+        - from: arg0
+          to: result0.Method
+        - from: arg2
+          to: result0.Body
+        - from: arg2
+          to: result0.GetBody
+        - from: arg2
+          to: result0.ContentLength
+        - from: arg2
+          to: result0.Form
+        - from: arg2
+          to: result0.PostForm
+        - from: arg2
+          to: result0.MultipartForm
         - from: arg0
           to: result1
         - from: arg1
@@ -94,10 +116,31 @@ entries:
       used_as:
         - at: arg1
           label: url.request_target
+      rationale: each argument goes to the fields that it makes; Form, PostForm and MultipartForm are what a later ParseForm or FormValue fills in from them
     - function: net/http.NewRequestWithContext
       moves:
-        - from: args
-          to: result0
+        - from: arg2
+          to: result0.URL
+        - from: arg2
+          to: result0.Host
+        - from: arg2
+          to: result0.Form
+        - from: arg1
+          to: result0.Method
+        - from: arg3
+          to: result0.Body
+        - from: arg3
+          to: result0.GetBody
+        - from: arg3
+          to: result0.ContentLength
+        - from: arg3
+          to: result0.Form
+        - from: arg3
+          to: result0.PostForm
+        - from: arg3
+          to: result0.MultipartForm
+        - from: arg0
+          to: result0.ctx
         - from: arg1
           to: result1
         - from: arg2
@@ -105,6 +148,7 @@ entries:
       used_as:
         - at: arg2
           label: url.request_target
+      rationale: each argument goes to the fields that it makes; Form, PostForm and MultipartForm are what a later ParseForm or FormValue fills in from them
     # SSRF: outgoing requests to attacker controlled URLs.
     - function: net/http.Get
       used_as:

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 
 	"github.com/yagihash/rivus/internal/sites"
@@ -41,6 +42,15 @@ type callCtx struct {
 	boxed uint64
 	// only: the call is seen as a call of this one function, not of all that the instruction may run (calledFns).
 	only *callee
+	// standard: the move that is applied is one of a standard library model of rivus (ofMove)
+	standard bool
+}
+
+// ofMove is c while a move of a row is applied (model.Flow.Standard).
+func (c *callCtx) ofMove(fl model.Flow) *callCtx {
+	c2 := *c
+	c2.standard = fl.Standard
+	return &c2
 }
 
 // argv lists the operands in parameter order (receiver first).

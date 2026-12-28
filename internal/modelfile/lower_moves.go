@@ -181,6 +181,7 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 			lw.no(f.part.Ref, "moves.from", "what a writer was given (.content) can be written to, not read from")
 		}
 		out := lw.flow(f)
+		out.Standard = lw.standard(f.part)
 		c := on[i]
 		if c == nil {
 			plainParts = append(plainParts, f.part)

@@ -332,8 +332,9 @@ func modelRef(symbol, role string, p model.Provenance) *ModelRef {
 	return &ModelRef{Symbol: symbol, Role: role, Origin: p.Origin, Rationale: p.Rationale}
 }
 
-func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, mref *ModelRef) {
+func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string, mref *ModelRef) {
 	for _, fl := range flows {
+		cc := call.ofMove(fl)
 		from, err1 := model.ParseSource(fl.From)
 		to, err2 := model.ParseDest(fl.To)
 		if err1 != nil || err2 != nil {

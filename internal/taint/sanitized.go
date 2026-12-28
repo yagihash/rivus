@@ -59,7 +59,7 @@ func (s *state) sanitizedPlaces(cc *callCtx) (whole []Loc, elems checkedElems) {
 			to.Content = false
 			for _, v := range s.selectVals(cc, to) {
 				// with a field that cannot be placed the flow writes the value whole, which says nothing of what the body writes there
-				if dsts, note := s.argDests(cc, fl.Channel, to, v); note == nil {
+				if dsts, note := s.argDests(cc.ofMove(fl), fl.Channel, to, v); note == nil {
 					whole = append(whole, dsts...)
 				}
 			}

@@ -3,7 +3,6 @@ package builtin_test
 import (
 	"go/types"
 	"os"
-	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -30,7 +29,6 @@ func TestGoRowsThatSayResultAreForOneResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	re := regexp.MustCompile(`^(?:\((\*?)([^)]+)\)\.([A-Za-z0-9_]+)|([^.()]+(?:/[^.()]+)*)\.([A-Za-z0-9_]+))$`)
 	type want struct{ sym, pkg, typ, name string }
 	var wants []want
 	seen := map[string]bool{}
@@ -44,21 +42,12 @@ func TestGoRowsThatSayResultAreForOneResult(t *testing.T) {
 			for _, f := range p.Flows {
 				first = first || f.To == "result"
 			}
-			m := re.FindStringSubmatch(p.Symbol)
-			if !first || m == nil || strings.ContainsAny(p.Symbol, ":#") || seen[p.Symbol] {
+			pkg, typ, name, ok := goSymbol(p.Symbol)
+			if !first || !ok || seen[p.Symbol] {
 				continue
 			}
 			seen[p.Symbol] = true
-			var w want
-			if m[2] != "" {
-				i := strings.LastIndex(m[2], ".")
-				if i < 0 {
-					continue
-				}
-				w = want{p.Symbol, m[2][:i], m[2][i+1:], m[3]}
-			} else {
-				w = want{p.Symbol, m[4], "", m[5]}
-			}
+			w := want{p.Symbol, pkg, typ, name}
 			wants = append(wants, w)
 			pkgs[w.pkg] = true
 		}
@@ -78,17 +67,7 @@ func TestGoRowsThatSayResultAreForOneResult(t *testing.T) {
 			t.Errorf("%s: package %s could not be loaded", w.sym, w.pkg)
 			continue
 		}
-		var fn *types.Func
-		if w.typ == "" {
-			fn, _ = pkg.Scope().Lookup(w.name).(*types.Func)
-		} else if tn, ok := pkg.Scope().Lookup(w.typ).(*types.TypeName); ok {
-			start := tn.Type()
-			if !types.IsInterface(start) {
-				start = types.NewPointer(start)
-			}
-			f, _, _ := types.LookupFieldOrMethod(start, true, pkg, w.name)
-			fn, _ = f.(*types.Func)
-		}
+		fn := lookupFunc(pkg, w.typ, w.name)
 		if fn == nil {
 			continue // TestBuiltinStdlibSymbolsExist says it
 		}

@@ -106,7 +106,9 @@ func rowsHash(rows []model.Sanitizer) string {
 		if r.Neutralises != nil {
 			n = append([]string{}, *r.Neutralises...)
 		}
-		fmt.Fprintf(h, "%q|%q|%q|%+v|%q|%d|%v|%v|%v\n", r.Symbol, r.Drops, r.Adds, r.Flows, r.Match, r.MaxImplementations, r.AllowSanitizerExpansion, r.Neutralises != nil, n)
+		// Standard is who wrote the move, not what the row says: it is left out of what is hashed
+		flows := strings.NewReplacer(" Standard:true", "", " Standard:false", "").Replace(fmt.Sprintf("%+v", r.Flows))
+		fmt.Fprintf(h, "%q|%q|%q|%s|%q|%d|%v|%v|%v\n", r.Symbol, r.Drops, r.Adds, flows, r.Match, r.MaxImplementations, r.AllowSanitizerExpansion, r.Neutralises != nil, n)
 	}
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }

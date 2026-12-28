@@ -17,7 +17,8 @@
 // of them is "not in the body", and a "pure" row agrees. A comparison made by a call of a library (strings.HasPrefix) is
 // "cannot confirm". One character read out of a text is followed, as in analyze for Go.
 //
-// Positions are compared whole: the paths, cells and fields below a parameter or a result are not told apart, and
+// Positions are compared whole: the paths, cells and fields below a parameter or a result are not told apart (a flow that
+// the rows say of a field only is marked so: Entry.FieldsOnly), and
 // labels are not compared (a sanitizer row is compared by where the data goes). A call through an interface reaches the
 // implementations that the loaded program has, as it does in analyze.
 package probe
