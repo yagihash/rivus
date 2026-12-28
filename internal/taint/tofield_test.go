@@ -115,3 +115,40 @@ entries:
 		t.Errorf("findings in %q, want %q", got, want)
 	}
 }
+
+// A variadic call is given variables: each is told by its own type, and the slice that holds them says nothing.
+func TestFlowIntoAFieldOfAVariadicArgument(t *testing.T) {
+	const code = `package main
+
+type Res struct{ F, G string }
+
+func Get() string              { return "" }
+func Out(s string)             {}
+func Scan(v string, r ...any)  {}
+
+func wantScanned() {
+	var r Res
+	Scan(Get(), &r)
+	Out(r.F)
+}
+func noScanned() {
+	var r Res
+	Scan(Get(), &r)
+	Out(r.G)
+}
+
+func main() {}
+`
+	const rows = `model: a/b
+language: go
+entries:
+- function: zz.Get
+  value_from: [{label: http.request, at: result}]
+- function: zz.Scan
+  moves: [{from: arg0, to: arg1.F}]
+`
+	got := wholeSourceRun(t, map[string]string{"go.mod": "module zz\n\ngo 1.27\n", "zz.go": code}, rows, ".")
+	if want := []string{"wantScanned"}; !slices.Equal(got, want) {
+		t.Errorf("findings in %q, want %q", got, want)
+	}
+}

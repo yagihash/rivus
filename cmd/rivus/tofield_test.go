@@ -122,6 +122,7 @@ func Out(s string)             {}
 func MakeBox(v string) Box[string] { return Box[string]{} }
 func Fill(v string, r any)     {}
 func FillList(v string, l List) {}
+func Scan(v string, r ...any)   {}
 func Wash(v string, r any)     { r.(*Res).Other = v }
 
 func forward(r any) { Fill(Get(), r) }
@@ -132,6 +133,11 @@ func named() {
 	l := List{{}}
 	FillList(Get(), l)
 	Out(l[0].Other)
+}
+func scanned() {
+	var r Res
+	Scan(Get(), &r)
+	Out(r.URL)
 }
 func host() {
 	r, _ := http.NewRequest("GET", Get(), nil)
@@ -179,6 +185,8 @@ entries:
 - function: zz.Wash
   moves: [{from: arg0, to: arg1.URL}]
   adds_check: [{label: checked.for_every_rule, at: arg1}]
+- function: zz.Scan
+  moves: [{from: arg0, to: arg1.URL}]
 - function: zz.FillList
   moves: [{from: arg0, to: arg1.URL}]
 - function: net/http.NewRequest
@@ -193,11 +201,11 @@ labels:
   pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: t/sink.test}]}]
 `
 	r, found := fromFieldAnalyze(t, dir, nil, append(modelAndRules(t, model, rules), "./...")...)
-	if want := []string{"genericField", "host", "named", "passed", "path", "washed"}; !slices.Equal(found, want) {
+	if want := []string{"genericField", "host", "named", "passed", "path", "scanned", "washed"}; !slices.Equal(found, want) {
 		t.Errorf("findings in %q, want %q", found, want)
 	}
 	for _, u := range r.Uncertainties {
-		if u.Kind == "field_unresolved" && (strings.Contains(u.Detail, "zz.MakeBox") || strings.Contains(u.Detail, "net/")) {
+		if u.Kind == "field_unresolved" && (strings.Contains(u.Detail, "zz.MakeBox") || strings.Contains(u.Detail, "zz.Scan") || strings.Contains(u.Detail, "net/")) {
 			t.Errorf("a field that is written alone has a note: %s", u.Detail)
 		}
 	}

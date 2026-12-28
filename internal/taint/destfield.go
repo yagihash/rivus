@@ -154,10 +154,12 @@ func (s *state) fieldDests(cc *callCtx, to model.Selector, v *sg.Value, locs []L
 	return out, nil
 }
 
-// argFieldDests is fieldDests for the argument v, whose places are here, and for the variables that a variadic call was
-// given: each is told by its own type.
+// argFieldDests is fieldDests for the argument v, whose places are here, and for the values that were put into it where it
+// is a slice. A slice of interfaces made here, as a variadic call makes one, is told by each of its elements: the slice
+// says nothing of them and is not written.
 func (s *state) argFieldDests(cc *callCtx, to model.Selector, v *sg.Value, here []Loc) ([]Loc, *Uncertainty) {
-	out, note := s.fieldDests(cc, to, sg.Unboxed(v), here)
+	var out []Loc
+	var note *Uncertainty
 	add := func(e *sg.Value, locs []Loc) {
 		l, n := s.fieldDests(cc, to, e, locs)
 		out = append(out, l...)
@@ -166,6 +168,9 @@ func (s *state) argFieldDests(cc *callCtx, to model.Selector, v *sg.Value, here 
 		}
 	}
 	elems := s.variadicElems(v)
+	if len(elems) == 0 || !interfaceSlice(string(v.Type)) {
+		add(sg.Unboxed(v), here)
+	}
 	for _, e := range elems {
 		add(sg.Unboxed(e), s.elemDests(e))
 	}
