@@ -16,6 +16,9 @@ type fromFieldRun struct {
 		Sink struct{ Func string } `json:"sink"`
 	} `json:"findings"`
 	Uncertainties []struct{ Kind, Detail string } `json:"uncertainties"`
+	Summary       struct {
+		ModelStops []struct{ Symbol string } `json:"model_stops"`
+	} `json:"summary"`
 }
 
 func fromFieldAnalyze(t *testing.T, dir string, env []string, args ...string) (r fromFieldRun, found []string) {
@@ -52,7 +55,7 @@ func unknown() { Out(URLOf(Req{Other: Get()})) }
 func number()  { OutN(Num(Req{F: GetN()})) }
 func beside()  { OutN(Num(Req{G: GetN()})) }
 
-func main() {}
+func main() { var r Req; r.URL, r.Other = "", "" }
 `)
 	const head = `model: t/fields
 language: go
@@ -87,8 +90,17 @@ entries:
 	}) {
 		t.Errorf("no field_unresolved for Ulr: %+v", r.Uncertainties)
 	}
-	if _, found := run(t, "  moves: [{from: arg0.Other, to: result}]\n"); !slices.Equal(found, []string{"unknown"}) {
-		t.Errorf("findings in %q, want unknown alone", found)
+	// what the fields beside the one read hold is stopped by the model, and the run records it; what moves is not recorded
+	stopped := func(r fromFieldRun) bool {
+		return slices.ContainsFunc(r.Summary.ModelStops, func(m struct{ Symbol string }) bool { return m.Symbol == "zz.URLOf" })
+	}
+	r, found = run(t, "  moves: [{from: arg0.Other, to: result}]\n")
+	if !slices.Equal(found, []string{"unknown"}) || stopped(r) {
+		t.Errorf("findings in %q, want unknown alone and nothing stopped: %+v", found, r.Summary.ModelStops)
+	}
+	r, found = run(t, "  moves: [{from: arg0.URL, to: result}]\n")
+	if len(found) > 0 || !stopped(r) {
+		t.Errorf("taint beside the field read: findings in %q, stops %+v", found, r.Summary.ModelStops)
 	}
 	if _, found := run(t, "  moves: [{from: arg0.Other, to: result}]\n  adds_check: [{label: checked.for_every_rule, at: result}]\n"); len(found) > 0 {
 		t.Errorf("a check on the flow from a field: findings in %q", found)
