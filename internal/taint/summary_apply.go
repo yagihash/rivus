@@ -521,6 +521,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					continue
 				}
 			}
+			decision := writer.decision
+			if x.E.Kind == Real {
+				decision = writer.onReal()
+			}
 			switch x.E.Kind {
 			case Real:
 				if !s.eng.table.finds(sr.Site, x.E.Label()) {
@@ -528,7 +532,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				}
 				// A flow that is not shorter is dropped, unless the guards of
 				// the one kept could differ from it: then they are compared.
-				if rf := s.findings[findingKey{x.E.Origin(), sr.Site}]; rf != nil && rf.steps != nil && stepsLen >= rf.steps.len() && len(rf.guards) == 0 && !(rf.unsure && !unsure) && !(writer.decided && !rf.decided) {
+				if rf := s.findings[findingKey{x.E.Origin(), sr.Site}]; rf != nil && rf.steps != nil && stepsLen >= rf.steps.len() && len(rf.guards) == 0 && !(rf.unsure && !unsure) && decision <= rf.decision {
 					rf.labels[x.E.Label()] = true
 					continue
 				}
@@ -543,7 +547,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			} else if cc.goEnv != nil && s.eng.copiedFreeVar(cc.goEnv, fn, *sr) {
 				hopNotes = withoutBackgroundNote(notes)
 			}
-			call := newRec(s.eng.funcID(s.fn), desc, packPos(cc.in.Pos), nil, appendNote(hopNotes, fnote))
+			var guess *Uncertainty
+			if decision == writerGuessed && sr.Writer.decision != writerGuessed {
+				guess = s.guessNote(s.eng.sites.ByID[sr.Site], cc.in)
+			}
+			call := newRec(s.eng.funcID(s.fn), desc, packPos(cc.in.Pos), nil, appendNote(appendNote(hopNotes, fnote), guess))
 			call.kind = stepCall
 			steps = cat(cat(steps, leaf(call)), sr.Steps)
 			var chain []Guard
@@ -566,7 +574,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			switch x.E.Kind {
 			case Real:
 				if s.eng.table.finds(sr.Site, x.E.Label()) {
-					s.recordFinding(x.E.Origin(), s.eng.sites.ByID[sr.Site], x.E.Label(), steps, gs, unsure, writer.decided)
+					s.recordFinding(x.E.Origin(), s.eng.sites.ByID[sr.Site], x.E.Label(), steps, gs, unsure, decision)
 				}
 			case Param:
 				s.noteSinkReach(sinkKeyOf(x.E, sr.Site, field, unsure, writer, gs), &SinkReach{Elem: x.E, Site: sr.Site, Steps: steps, Guards: gs, Field: field, Unsure: unsure, Writer: writer})

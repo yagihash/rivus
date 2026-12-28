@@ -124,6 +124,8 @@ func headerNot(a string)          {}
 func neither(a string)            {}
 func twice(a string)              {}
 func variCond(f string, a ...string) {}
+func variType(a ...string)          {}
+func noVari(a string, b []string)   {}
 
 type C struct{ Name string }
 
@@ -262,6 +264,11 @@ entries:
     used_as: [{label: sql.statement, at: arg2, only_when: [{fact: argument_type_is, of: arg2, types: [string]}]}]
   - function: example.com/p.variCond
     used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg7, types: [string]}]}]
+  # a condition on a variadic argument of a function that has none, beside one of a function that does
+  - function: example.com/p.variType
+    used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: vararg9, types: [string]}]}]
+  - function: example.com/p.noVari
+    used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: vararg0, types: [string]}]}]
   # the receiver is not an argN, and a condition on it names no argument
   - function: (example.com/p.C).M
     used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg1, types: [string]}]}]
@@ -405,6 +412,7 @@ entries:
 		"c.yaml sink example.com/p.headerNot arg3",
 		"c.yaml sink example.com/p.neither arg4,arg5",
 		"c.yaml sink example.com/p.twice arg2",
+		"c.yaml sink example.com/p.noVari vararg0",
 		"c.yaml sink (example.com/p.C).M arg1",
 		"c.yaml sink strings.Repeat arg8",
 		"v.yaml propagator example.com/p.mvFrom arg5",

@@ -18,6 +18,8 @@ type argPlace struct {
 	name  string
 	// recv: the receiver (index and name are then not read)
 	recv bool
+	// vararg: index counts the variadic arguments, which only a variadic function has
+	vararg bool
 	// selfFirst says that index counts the receiver as arg0 (model.Sink.SelfFirst, model.Source.ArgsCountRecv).
 	selfFirst bool
 }
@@ -29,12 +31,16 @@ func (p argPlace) String() string {
 	if p.name != "" {
 		return "named." + p.name
 	}
+	if p.vararg {
+		return "vararg" + strconv.Itoa(p.index)
+	}
 	return "arg" + strconv.Itoa(p.index)
 }
 
 // sinkPlaces are the arguments that a sink names, those that its conditions look at too: a condition on an argument that
 // no call has takes the sink away (WhenArgType) or never holds (the others). The variadic elements (Varargs) are not
-// among them: how many there are is for each call to say.
+// among them: how many there are is for each call to say. A condition on a variadic element is, for a function that is
+// not variadic has none.
 func sinkPlaces(s model.Sink, selfFirst bool) []argPlace {
 	var out []argPlace
 	for _, i := range s.Args {
@@ -57,8 +63,13 @@ func sinkPlaces(s model.Sink, selfFirst bool) []argPlace {
 		}
 	}
 	arg := func(i int) { out = append(out, argPlace{index: i, selfFirst: selfFirst}) }
-	if c := s.WhenArgType; c != nil && !c.Recv {
-		arg(c.Arg)
+	if c := s.WhenArgType; c != nil {
+		switch c.Of {
+		case model.CondArg:
+			arg(c.Arg)
+		case model.CondVararg:
+			out = append(out, argPlace{index: c.Arg, vararg: true})
+		}
 	}
 	if c := s.UnlessArgEntry; c != nil {
 		if c.Arg != nil {
@@ -231,6 +242,12 @@ func (s *argShape) has(p argPlace, variadic *bool) bool {
 	}
 	if p.name != "" {
 		return s.callNames[p.name] || !s.exact && s.declNames[p.name]
+	}
+	if p.vararg {
+		if variadic != nil {
+			return *variadic
+		}
+		return s.sliceLast
 	}
 	n := s.plain
 	if p.selfFirst {

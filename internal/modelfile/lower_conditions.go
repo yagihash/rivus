@@ -37,8 +37,13 @@ func (lw *lowering) conditionsOf(at Ref, u Use) (out conditions, ok bool) {
 		case out.argType != nil:
 			no("only_when", "%s is written twice", c.Fact)
 		default:
-			out.argType = &model.ArgTypeCond{Recv: c.Of.Base == BaseRecv, Types: c.Types}
-			if c.Of.Base == BaseArg {
+			out.argType = &model.ArgTypeCond{Types: c.Types}
+			switch c.Of.Base {
+			case BaseRecv:
+				out.argType.Of = model.CondRecv
+			case BaseVarargs:
+				out.argType.Of, out.argType.Arg = model.CondVararg, c.Of.Index
+			default:
 				out.argType.Arg = c.Of.Index
 			}
 		}

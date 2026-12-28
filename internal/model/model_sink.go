@@ -137,14 +137,25 @@ func (s *Sink) WholeRecv() bool { return s.Recv && s.Field == "" }
 // ArgTypeCond is a condition on the type of the value of an argument: its static type, or the static type of a value
 // that it comes from inside the function. When that cannot be decided, the sink gives a note.
 //
-// Arg counts the arguments as args does: the receiver of a method is not one of them. Recv: true
-// makes the condition on the type of the receiver instead (Arg is then not read). A call that has
-// no receiver does not satisfy a condition on one.
+// Of says which value the condition is about. Arg counts the arguments as args does (the receiver of a method is not one
+// of them) for CondArg, and the variadic arguments from 0 for CondVararg; it is not read for CondRecv. A call that has no
+// receiver does not satisfy a condition on one, and a call that is not given the variadic argument does not satisfy a
+// condition on it.
 type ArgTypeCond struct {
+	Of    CondOf
 	Arg   int
-	Recv  bool
 	Types []string
 }
+
+// CondOf is which value of a call a condition on a type is about.
+type CondOf uint8
+
+// The values of CondOf.
+const (
+	CondArg CondOf = iota
+	CondRecv
+	CondVararg
+)
 
 // Holds reports whether the type satisfies the condition.
 func (c *ArgTypeCond) Holds(t string) bool {

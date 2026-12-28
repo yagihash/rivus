@@ -905,3 +905,21 @@ func TestCaseCallbacksAny(t *testing.T) {
 }
 
 func TestGlobalElementsDoNotWidenParams(t *testing.T) { checkCase(t, "globalwide") }
+
+// The condition of a sink on the type of a variadic argument (of: varargN): what is put at the place says, and where
+// the slice is passed on as it is, the callers say. Where nothing can say, the sink is taken and the finding says so.
+func TestConditionOnTheTypeOfAVariadicArgument(t *testing.T) {
+	checkCase(t, "varargtype")
+	res, _ := runCase(t, "varargtype")
+	const guess = "cannot be told here or by the callers"
+	for _, f := range res.Findings {
+		want := strings.Contains(f.Source.Snippet, "the type is not told")
+		got := false
+		for _, u := range f.Uncertainties {
+			got = got || strings.Contains(u.Detail, guess)
+		}
+		if got != want {
+			t.Errorf("%s: a note that the type cannot be told = %v, want %v", f.Source.Snippet, got, want)
+		}
+	}
+}

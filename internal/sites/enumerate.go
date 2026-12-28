@@ -568,25 +568,29 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 			continue
 		}
 		if c := s.WhenArgType; c != nil {
-			pos := c.Arg
-			switch {
-			case c.Recv:
-				pos = 0
-				if !hasRecv {
+			var held argType
+			switch c.Of {
+			case model.CondVararg:
+				held = entries.varargType(fn, at, in, c, canon)
+			default:
+				pos := c.Arg + first
+				if c.Of == model.CondRecv {
+					pos = 0
+					if !hasRecv {
+						continue
+					}
+				}
+				if pos < 0 || pos >= len(in.Args) {
 					continue
 				}
-			default:
-				pos += first
+				held = entries.argType(fn, at, in.Args[pos], c, canon)
 			}
-			if pos < 0 || pos >= len(in.Args) {
-				continue
-			}
-			switch entries.argType(fn, at, in.Args[pos], c, canon) {
+			switch held {
 			case argOther:
 				continue
 			case argUndecided:
 				// a call on a receiver that is not decided has its note already (dynamic_dispatch)
-				if c.Recv {
+				if c.Of == model.CondRecv {
 					continue
 				}
 				rs.UndecidedArg = true

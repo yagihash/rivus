@@ -54,6 +54,7 @@ const (
 	slotConditionOn              // of, on
 	slotCallWith                 // calls[].with[]
 	slotCallReturn               // calls[].return_to
+	slotTypeOf                   // of of argument_type_is
 )
 
 // ReceiverAsArg0 writes a position that starts at the receiver as one that starts at arg0.
@@ -86,7 +87,7 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 	if p.Base == BaseArgsFrom && at != slotCallbackArg {
 		return p, CodePosition, "a range of arguments (`argN...`) is read only in callbacks[].value_from[].at"
 	}
-	if p.Base == BaseNamed && at != slotUseAt && at != slotConditionOn {
+	if p.Base == BaseNamed && at != slotUseAt && at != slotConditionOn && at != slotTypeOf {
 		return p, CodePositionUnimplemented, "a named argument (`named.x`) can only be named by used_as and by a condition for now"
 	}
 	fields := false // a step that selects a field
@@ -153,6 +154,11 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 	case slotConditionOn:
 		if (p.Base != BaseArg && p.Base != BaseRecv && p.Base != BaseNamed) || len(p.Steps) > 0 {
 			return bad("a condition is about one argument (argN, named.x) or the receiver")
+		}
+	case slotTypeOf:
+		one := p.Base == BaseArg || p.Base == BaseRecv || p.Base == BaseNamed || p.Base == BaseVarargs && p.Index >= 0
+		if !one || len(p.Steps) > 0 {
+			return bad("the condition on a type is about one argument (argN, varargN, named.x) or the receiver")
 		}
 	case slotCallWith:
 		if _, err := model.ParseSource(s); err != nil || fields || (p.Base != BaseRecv && p.Base != BaseArg) {

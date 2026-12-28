@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/yagihash/rivus/internal/model"
 )
 
 // undecidedSinkNotes takes out of the flows that reach a sink those of the sites that are not known to be one (the type
@@ -12,7 +14,7 @@ import (
 func (e *Engine) undecidedSinkNotes(flows map[findingKey]*rawFinding) []*Uncertainty {
 	seen := map[string]*Uncertainty{}
 	for k, rf := range flows {
-		if rf.site == nil || !rf.site.Undecided() || rf.decided {
+		if rf.site == nil || !rf.site.Undecided() || rf.decision != writerPending {
 			continue
 		}
 		delete(flows, k)
@@ -20,8 +22,12 @@ func (e *Engine) undecidedSinkNotes(flows map[findingKey]*rawFinding) []*Uncerta
 			continue
 		}
 		c := rf.site.Sink[0].WhenArgType
-		u := newUncertainty(KindDynamicDispatch, fmt.Sprintf("tainted data is given to %s, and whether argument %d is a %s "+
-			"is decided at run time: it is made elsewhere, so this call was not taken as a sink", rf.site.Symbol, c.Arg, strings.Join(c.Types, " or ")), rf.site.Symbol)
+		which := "argument"
+		if c.Of == model.CondVararg {
+			which = "variadic argument"
+		}
+		u := newUncertainty(KindDynamicDispatch, fmt.Sprintf("tainted data is given to %s, and whether %s %d is a %s "+
+			"is decided at run time: it is made elsewhere, so this call was not taken as a sink", rf.site.Symbol, which, c.Arg, strings.Join(c.Types, " or ")), rf.site.Symbol)
 		u.Func = rf.site.Func
 		u.pos = rf.site.Pos()
 		e.fill(u)

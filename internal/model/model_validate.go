@@ -251,7 +251,10 @@ func (rs *RuleSet) validate() error {
 			if c.Arg < 0 {
 				return fmt.Errorf("%s: when_arg_type: arg %d is not an argument position (the receiver is recv: true)", what, c.Arg)
 			}
-			if c.Recv && c.Arg != 0 {
+			if c.Of > CondVararg {
+				return fmt.Errorf("%s: when_arg_type: there is no value %d", what, c.Of)
+			}
+			if c.Of == CondRecv && c.Arg != 0 {
 				return fmt.Errorf("%s: when_arg_type: recv: true is the condition on the receiver, and arg %d is not read", what, c.Arg)
 			}
 			if len(c.Types) == 0 {

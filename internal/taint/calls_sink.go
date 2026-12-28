@@ -21,9 +21,9 @@ type rawFinding struct {
 	// unsure: the only ways known to reach the sink are ones that do not tell the field (field_imprecision):
 	// a way that does tell it is the finding, and the ones that do not are dropped (a sure flow wins).
 	unsure bool
-	// decided: a caller gave a response to a sink that is not one in itself (writercond.go): a way that was decided
-	// wins over the ways that only give a note.
-	decided bool
+	// decision: of a sink that is not one in itself (writercond.go): a way that was decided wins over the ways that
+	// only give a note, and one that a caller gave over a guess.
+	decision writerDecision
 }
 
 // sinkKey is what a summary keeps apart: the element, the sink, the part of the value that is read below
@@ -121,7 +121,16 @@ func (s *state) checkSink(cc *callCtx, site *sites.Site) {
 // uncertainty of a way that does not tell the field (field_imprecision, field_unresolved): nil for a sure
 // one. field is the part still to be matched by the caller, for a symbolic element ("" for all of it).
 func (s *state) reach(site *sites.Site, f found, in *sg.Instr, note *Uncertainty, field string) {
-	steps := cat(s.trace(f.Cell, f.Orig), leaf(s.sinkStep(site, in, note)))
+	w := s.writerAtSink(site, in)
+	decision := w.decision
+	if f.E.Kind == Real {
+		decision = w.onReal()
+	}
+	var guess *Uncertainty
+	if decision == writerGuessed {
+		guess = s.guessNote(site, in)
+	}
+	steps := cat(s.trace(f.Cell, f.Orig), leaf(s.sinkStep(site, in, note, guess)))
 	gs := s.guardsAtSink(in, f)
 	if site.Callee != "" && f.E.Kind == Param {
 		if vg := s.valueGuards(in)[site.Callee]; len(vg) > 0 {
@@ -136,9 +145,8 @@ func (s *state) reach(site *sites.Site, f found, in *sg.Instr, note *Uncertainty
 		if !s.eng.table.finds(site.ID, f.E.Label()) {
 			return
 		}
-		s.recordFinding(f.E.Origin(), site, f.E.Label(), steps, gs, note != nil, false)
+		s.recordFinding(f.E.Origin(), site, f.E.Label(), steps, gs, note != nil, decision)
 	case Param:
-		w := s.writerAtSink(site, in)
 		k := sinkKeyOf(f.E, site.ID, field, note != nil, w, gs)
 		s.noteSinkReach(k, &SinkReach{Elem: f.E, Site: site.ID, Steps: steps, Guards: gs, Field: field, Unsure: note != nil, Writer: w})
 	}
@@ -163,9 +171,9 @@ func (s *state) noteSinkReach(k sinkKey, sr *SinkReach) {
 func mergeSinkReach(old, nw *SinkReach) *SinkReach {
 	keep := old
 	switch {
-	case old.Writer.decided != nw.Writer.decided:
-		// the path shown is one that a caller decided
-		if nw.Writer.decided {
+	case old.Writer.decision != nw.Writer.decision:
+		// the path shown is one of the higher decision
+		if nw.Writer.decision > old.Writer.decision {
 			keep = nw
 		}
 	case nw.Steps.len() < old.Steps.len():
@@ -184,8 +192,8 @@ func mergeSinkReach(old, nw *SinkReach) *SinkReach {
 	return &c
 }
 
-func (s *state) sinkStep(site *sites.Site, in *sg.Instr, note *Uncertainty) stepRec {
-	notes := appendNote(s.sinkNotes, note)
+func (s *state) sinkStep(site *sites.Site, in *sg.Instr, note, guess *Uncertainty) stepRec {
+	notes := appendNote(appendNote(s.sinkNotes, note), guess)
 	for i := range site.Sink {
 		if site.Sink[i].HeaderUnread {
 			notes = appendNote(notes, s.newNote(in, KindDynamicDispatch,
@@ -209,7 +217,7 @@ func (s *state) guardsAtSink(in *sg.Instr, f found) []Guard {
 	return all
 }
 
-func (s *state) recordFinding(origin string, site *sites.Site, label string, steps *rope, guards []Guard, unsure, decided bool) {
+func (s *state) recordFinding(origin string, site *sites.Site, label string, steps *rope, guards []Guard, unsure bool, decision writerDecision) {
 	k := findingKey{origin, site.ID}
 	rf := s.findings[k]
 	if rf == nil {
@@ -222,10 +230,10 @@ func (s *state) recordFinding(origin string, site *sites.Site, label string, ste
 		rf.steps = steps
 		rf.guards = guards
 		rf.unsure = unsure
-		rf.decided = decided
-	case decided != rf.decided:
-		if decided {
-			rf.steps, rf.guards, rf.unsure, rf.decided = steps, guards, unsure, true
+		rf.decision = decision
+	case decision != rf.decision:
+		if decision > rf.decision {
+			rf.steps, rf.guards, rf.unsure, rf.decision = steps, guards, unsure, decision
 		}
 	case rf.unsure && !unsure:
 		// a way that tells the field: the finding is that one, with no uncertainty of the field
