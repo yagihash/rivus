@@ -13,17 +13,20 @@ func TestReturnedParam(t *testing.T) { checkCase(t, "retparam") }
 
 // The result of a call that only hands back its receiver has no object of its own: a chain of such calls is one object, whatever
 // its length (each result would otherwise hold one more object than the last, and the work would grow with the cube of the length
-// without the counters of the work saying it). A function that may hand back something else keeps the result's own object.
+// without the counters of the work saying it). A function that may hand back something else keeps the result's own object, and so
+// does the call of a function value that the caller does not decide itself: what else the value holds may write to it.
 func TestReturnedParamHasNoObjectOfItsOwn(t *testing.T) {
 	l := loadModule(t, "package zz\n\ntype O struct{ A string }\n\n"+
 		"func (o *O) W(s string) *O { o.A = s; return o }\n\n"+
 		"func (o *O) orNil(c bool) *O {\n\tif c {\n\t\treturn nil\n\t}\n\treturn o\n}\n\n"+
 		"func (o *O) orNew(c bool) *O {\n\tif c {\n\t\treturn o\n\t}\n\treturn &O{}\n}\n\n"+
 		"func F(o *O, s string) {\n\to.W(s).W(s).W(s).orNil(s == \"\")\n}\n\n"+
-		"func G(o *O, s string) {\n\to.orNew(s == \"\")\n}\n")
+		"func G(o *O, s string) {\n\to.orNew(s == \"\")\n}\n\n"+
+		"func H(o *O) {\n\tf := func(p *O) *O { return p }\n\tf(o)\n}\n\n"+
+		"var hook = func(p *O) *O { return p }\n\nfunc I(o *O) {\n\thook(o)\n}\n")
 	e := l.engine(l.sites(emptyRules()), emptyRules(), DefaultOptions())
 	e.Run()
-	want := map[string]int{"zz.F": 1, "zz.G": 2} // the locations of the result of each call
+	want := map[string]int{"zz.F": 1, "zz.G": 2, "zz.H": 1, "zz.I": 2} // the locations of the result of each call
 	checked := 0
 	for fn := range e.summaries {
 		n, ok := want[fn.ID]
@@ -34,7 +37,7 @@ func TestReturnedParamHasNoObjectOfItsOwn(t *testing.T) {
 		st.analyze()
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
-				if in.Op != ir.OpCall || !strings.Contains(in.Callee.Symbol, "zz.") {
+				if in.Op != ir.OpCall || len(in.Dsts) == 0 || in.Callee.Kind != ir.CalleeValue && !strings.Contains(in.Callee.Symbol, "zz.") {
 					continue
 				}
 				checked++
@@ -44,8 +47,8 @@ func TestReturnedParamHasNoObjectOfItsOwn(t *testing.T) {
 			}
 		}
 	}
-	if checked != 5 {
-		t.Errorf("%d calls checked, want 5", checked)
+	if checked != 7 {
+		t.Errorf("%d calls checked, want 7", checked)
 	}
 }
 

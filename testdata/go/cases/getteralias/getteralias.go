@@ -89,6 +89,17 @@ func Initialized() {
 	lib.Sink(get().right().v)     // @sink(none)
 }
 
+func second(x, y *mid) *leaf { return y.l }
+
+// Through a function value the field is of the argument, not of the one before it.
+func FuncValue() {
+	x, y := &mid{l: &leaf{}}, &mid{l: &leaf{}}
+	f := second
+	f(x, y).v = lib.Source() // @source(funcvalue)
+	lib.Sink(y.l.v)          // @sink(funcvalue)
+	lib.Sink(x.l.v)          // @sink(none)
+}
+
 // Missed: an element of a list is not said.
 func Element() {
 	six.first().v = lib.Source()

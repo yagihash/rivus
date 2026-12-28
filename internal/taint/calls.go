@@ -88,19 +88,7 @@ func builtinName(ci *sg.Instr) string {
 }
 
 func (s *state) call(ci *sg.Instr) {
-	cc := &callCtx{in: ci, sym: ci.Callee.Symbol}
-	if builtinName(ci) != "" {
-		cc.sym = "" // a builtin has no symbol the rules could name
-	}
-	if cc.sym == "" {
-		cc.sym = s.replacedClosureName(ci)
-	}
-	cc.recv, cc.args = ci.Recv(), ci.CallArgs()
-	cc.roots = callRoots(ci)
-	if vc := ci.Callee.ValueCands; ci.Callee.Kind == ir.CalleeValue && len(vc) == 1 {
-		// A call of a function value that can reach one function is a call of it.
-		cc = s.valueCtx(cc, vc[0])
-	}
+	cc := s.callOf(ci)
 
 	// A call only reads the cells its operands point to. If none of them
 	// changed since the last time, applying the callee again would add
@@ -119,6 +107,35 @@ func (s *state) call(ci *sg.Instr) {
 	} else {
 		delete(s.callSigs, ci)
 	}
+}
+
+// callOf is the call as what is applied at it sees it: the name the rules know the callee by, and its operands.
+func (s *state) callOf(ci *sg.Instr) *callCtx {
+	cc := &callCtx{in: ci, sym: ci.Callee.Symbol}
+	if builtinName(ci) != "" {
+		cc.sym = "" // a builtin has no symbol the rules could name
+	}
+	if cc.sym == "" {
+		cc.sym = s.replacedClosureName(ci)
+	}
+	cc.recv, cc.args = ci.Recv(), ci.CallArgs()
+	cc.roots = callRoots(ci)
+	if vc := ci.Callee.ValueCands; ci.Callee.Kind == ir.CalleeValue && len(vc) == 1 {
+		// A call of a function value that can reach one function is a call of it.
+		cc = s.valueCtx(cc, vc[0])
+	}
+	return cc
+}
+
+// paramOperands are the operands of the call in the order of the parameters of fn (the values its closure captured follow them):
+// the one that is the value being called is not among them.
+func (c *callCtx) paramOperands(fn *sg.Func) []*sg.Value {
+	args := c.argv()
+	if callee := c.in.Callee; callee != nil && callee.RecvBox && len(args) > 0 && !ir.IsClosureID(fn.ID) {
+		// a function item that a box holds takes the arguments of the call, not the box (a closure takes it as its environment)
+		args = args[1:]
+	}
+	return args
 }
 
 // valueCtx is the call seen as a call of the candidate: the rules name it, and

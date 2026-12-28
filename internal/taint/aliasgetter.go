@@ -22,7 +22,7 @@ func (s *state) fieldGetterAliases() []AliasOut {
 // (callBody): a function whose body is not read (readsBody), and a direct call of a sanitizer of the project's own (sanitizesBody: the row says the result
 // is clean). What a call through an interface reaches in the project's own code is read.
 func (s *state) rowStandsForBody(in *sg.Instr, fn *sg.Func) bool {
-	rules, sym := s.eng.rules, in.Callee.Symbol
+	rules, sym := s.eng.rules, s.callOf(in).sym
 	if !rules.HasModel(sym) || ownImplStandsForModel(in) {
 		return false
 	}

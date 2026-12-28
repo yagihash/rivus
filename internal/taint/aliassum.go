@@ -452,8 +452,10 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 	}
 	var out []Loc
 	var argv, args []*sg.Value
-	// a model's row or a rule's site at this call puts what it says on the result's own object
-	only := sum.ResultIsParam && len(in.Dsts) > 0 && in.Dsts[0] == v && !s.eng.rules.HasModel(in.Callee.Symbol) &&
+	// a model's row or a rule's site at this call puts what it says on the result's own object. So may a function that a function
+	// value holds besides the one that is known, unless this function says which it is (Static).
+	only := sum.ResultIsParam && len(in.Dsts) > 0 && in.Dsts[0] == v && !s.eng.rules.HasModel(s.callOf(in).sym) &&
+		(in.Callee.Kind != ir.CalleeValue || in.Static != nil) &&
 		len(s.eng.sites.ByIRInstr[sites.IRInstr{Func: s.fn.IR.ID, Block: in.IRBlock, Instr: in.IRIndex}]) == 0
 	for _, a := range sum.Aliases {
 		if a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
@@ -468,7 +470,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 			continue
 		}
 		if argv == nil {
-			argv = append(append([]*sg.Value(nil), in.Args...), bindings...)
+			argv = append(s.callOf(in).paramOperands(fns[0].fn), bindings...)
 		}
 		// (Go: the argument itself, not a field of it)
 		self := a.TPath == "" && !dart && !s.eng.prog.HasEnv

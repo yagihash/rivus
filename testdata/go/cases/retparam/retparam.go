@@ -160,11 +160,72 @@ func Param() {
 
 func tagged(o *obj, s string) *obj { return o }
 
+func second(x, y *obj) *obj { return y }
+
+// A call of a function value is a call of the function: its operands are the arguments, not the value that is called.
+func FuncVar() {
+	f := handBack
+	o := &obj{a: lib.Source()} // @source(funcread)
+	lib.Sink(f(o).a)           // @sink(funcread)
+	p := &obj{}
+	f(p).b = lib.Source() // @source(funcwrite)
+	lib.Sink(p.b)         // @sink(funcwrite)
+}
+
+func handBack(o *obj) *obj { return o }
+
+func MethodValue() {
+	o := &obj{a: lib.Source()} // @source(methodvalue)
+	f := o.self
+	lib.Sink(f().a) // @sink(methodvalue)
+	g := (*obj).self
+	p := &obj{}
+	g(p).b = lib.Source() // @source(methodexpr)
+	lib.Sink(p.b)         // @sink(methodexpr)
+}
+
+func Literal() {
+	f := func(p *obj) *obj { return p }
+	o := &obj{}
+	f(o).a = lib.Source() // @source(literal)
+	lib.Sink(o.a)         // @sink(literal)
+}
+
+var hook = func(p *obj) *obj { return p }
+
+func Hook() {
+	o := &obj{a: lib.Source()} // @source(hook)
+	lib.Sink(hook(o).a)        // @sink(hook)
+}
+
+type holder struct{ f func(*obj) *obj }
+
+func Held() {
+	h := &holder{f: handBack}
+	o := &obj{a: lib.Source()} // @source(held)
+	lib.Sink(h.f(o).a)         // @sink(held)
+}
+
+func Second() {
+	f := second
+	x, y := &obj{}, &obj{}
+	f(x, y).a = lib.Source() // @source(second)
+	lib.Sink(y.a)            // @sink(second)
+	lib.Sink(x.a)            // @sink(none)
+}
+
 // What a row carries into the result is kept.
 func Carried() {
 	o := &obj{}
 	s := lib.Source()        // @source(carried)
 	lib.Sink(tagged(o, s).b) // @sink(carried)
+}
+
+func CarriedByValue() {
+	f := tagged
+	o := &obj{}
+	s := lib.Source()   // @source(carriedvalue)
+	lib.Sink(f(o, s).b) // @sink(carriedvalue)
 }
 
 var shared = &obj{}
