@@ -106,7 +106,20 @@ entries:
 
 ### Sinks that depend on the call
 
-`only_when` of a use takes `argument_type_is` (`of`, `types`); `not_when` takes `argument_constant_is` (`of`, `values`), `argument_map_entry_is` (`of`, `key`, `values`; Dart) and `earlier_header_is` (`on`, `via`, `set`, `key`, `values`, `seal`; Go); each fact at most once. `media_type: true` ignores `; charset=...` and case (values in lower case; `*+json` matches the ending), `ignore_case: true` the case of the key. `values` takes a `*` only as the first character (`*suffix`, with or without `media_type`): a constant with a `*` elsewhere cannot be written. `types` are compared as written (`*net/http.Request` is the pointer type).
+`only_when` of a use takes `argument_type_is` (`of`, `types`); `not_when` takes `argument_constant_is` (`of`, `values`), `argument_map_entry_is` (`of`, `key`, `values`; Dart) and `earlier_header_is` (`on`, `via`, `set`, `key`, `values`, `seal`; Go); each fact at most once. `media_type: true` ignores `; charset=...` and case (values in lower case; `*+json` matches the ending), `ignore_case: true` the case of the key. `values` takes a `*` only as the first character (`*suffix`, with or without `media_type`): a constant with a `*` elsewhere cannot be written. `types` are compared as written (`*net/http.Request` is the pointer type). `of` of `argument_type_is` may be `varargN` (Go only), one variadic argument. A call that is not given it does not satisfy the condition. Where the arguments are passed on as a slice (`f(x...)`), the callers say what it is; where nothing can, the use is taken and the finding has a `dynamic_dispatch` note.
+
+```yaml example
+model: example/orm
+language: go
+entries:
+  - function: (*example.com/orm.DB).First
+    used_as:
+      # a string first is SQL; a number is a primary key
+      - label: sql.statement
+        at: vararg0
+        only_when:
+          - {fact: argument_type_is, of: vararg0, types: [string]}
+```
 
 ```yaml example
 model: example/xss

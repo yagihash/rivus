@@ -116,7 +116,7 @@ func TestSinksRefused(t *testing.T) {
 		{"unknown match", sink(func(s *Sink) { s.Match = "fuzzy" }), "unknown match"},
 		{"when_arg_type no types", argType(ArgTypeCond{}), "needs types"},
 		{"when_arg_type negative", argType(ArgTypeCond{Arg: -1, Types: v}), "not an argument position"},
-		{"when_arg_type recv and arg", argType(ArgTypeCond{Recv: true, Arg: 1, Types: v}), "is not read"},
+		{"when_arg_type recv and arg", argType(ArgTypeCond{Of: CondRecv, Arg: 1, Types: v}), "is not read"},
 		{"entry: no argument", entry(ArgEntryCond{Key: "k", Values: v}), "by arg"},
 		{"entry: both", entry(ArgEntryCond{Arg: &zero, Named: "h", Key: "k", Values: v}), "by arg"},
 		{"entry: no key", entry(ArgEntryCond{Named: "h", Values: v}), "needs key"},

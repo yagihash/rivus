@@ -673,6 +673,11 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 		r.errorf(code, n, fix, "%s %q: %s", what, s, why)
 		return nil
 	}
+	// the other sections read a variadic argument in every language, as they always did
+	if at == slotTypeOf && p.Base == BaseVarargs && r.language != "go" {
+		r.errorf(CodePosition, n, "name an argument (argN)", "%s %q: only Go has variadic arguments", what, s)
+		return nil
+	}
 	return &p
 }
 
@@ -1014,7 +1019,11 @@ func (r *reader) condition(n *yaml.Node) Condition {
 		}
 		switch f {
 		case "of":
-			c.Of = r.position(v, f, slotConditionOn)
+			at := slotConditionOn
+			if fact == "argument_type_is" {
+				at = slotTypeOf
+			}
+			c.Of = r.position(v, f, at)
 		case "on":
 			c.On = r.position(v, f, slotConditionOn)
 		case "types", "values":

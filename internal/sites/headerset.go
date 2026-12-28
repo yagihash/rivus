@@ -241,7 +241,7 @@ func (e *entryEnv) headerSetHolds(fn *ir.Func, in ir.Instr, hasRecv bool, off in
 	if !ok {
 		return headerNotSet
 	}
-	if typ != nil && !typ.HoldsWith(string(fn.Locals[in.Args[obj]].Type), canon) && (typ.Recv && obj == 0 || !typ.Recv && obj == typ.Arg+off) {
+	if typ != nil && !typ.HoldsWith(string(fn.Locals[in.Args[obj]].Type), canon) && (typ.Of == model.CondRecv && obj == 0 || typ.Of == model.CondArg && obj == typ.Arg+off) {
 		return e.tracedHeaderSet(h, z, in.Args[obj], c, typ, canon)
 	}
 	objKey, ok := h.key(in.Args[obj])

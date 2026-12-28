@@ -204,6 +204,20 @@ entries:
     used_as:
       - {at: arg1, label: migrated/sink.test, only_when: [{fact: argument_type_is, of: arg0, types: [example.com/cases/cases/recvcond.Web]}]}
 
+  # conditions on the type of a variadic argument (testdata/go/cases/varargtype)
+  - function: (example.com/cases/cases/varargtype.DB).First
+    used_as:
+      - {at: vararg0, label: migrated/sink.test, only_when: [{fact: argument_type_is, of: vararg0, types: [string]}]}
+  - function: (example.com/cases/cases/varargtype.DB).Second
+    used_as:
+      - {at: vararg1, label: migrated/sink.test, only_when: [{fact: argument_type_is, of: vararg1, types: [string]}]}
+  - function: (example.com/cases/cases/varargtype.DB).Named
+    used_as:
+      - {at: vararg0, label: migrated/sink.test, only_when: [{fact: argument_type_is, of: vararg0, types: [example.com/cases/cases/varargtype/kind.Query]}]}
+  - function: (example.com/cases/cases/varargtype.DB).Texts
+    used_as:
+      - {at: vararg0, label: migrated/sink.test, only_when: [{fact: argument_type_is, of: vararg0, types: [string]}]}
+
   # sinks that name a part of the value (testdata/go/cases/fieldsink)
   - function: example.com/cases/lib.SinkReq
     used_as:
