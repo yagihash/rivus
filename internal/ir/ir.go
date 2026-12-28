@@ -749,6 +749,10 @@ type Program struct {
 	// Types are the supertypes of the classes the program has, for the rules
 	// that speak of "every subclass of" (extends:).
 	Types []TypeInfo `json:"types,omitempty"`
+	// LibraryTypes are the struct types of the Go packages none of whose functions was converted (the standard library mostly),
+	// kept apart from Types: they only say that a field a rule names is declared, where the program never uses its name. The Go
+	// extractor runs in the process: they are not part of the stream.
+	LibraryTypes []TypeInfo `json:"-"`
 	// Globals are the package variables the functions use.
 	Globals []Global `json:"globals,omitempty"`
 	// TypeAliases are the names that stand for another type (Go's `type A = B`).
