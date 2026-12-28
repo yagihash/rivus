@@ -81,6 +81,14 @@ entries:
       adds_check: [{label: url.percent_encoded, at: result}]
 ```
 
+```yaml example
+model: example/fields
+language: go
+entries:
+  - function: example.com/app/client.URLOf   # only the URL of the argument comes out
+    moves: [{from: arg0.URL, to: result}]
+```
+
 ### Positions
 
 `recv`, `argN`, `args`, `result`, `resultN`, `results`; `named.x` (Dart, in `used_as` and conditions); `varargs`, `varargN` (Go). **In Rust the receiver is `arg0`**: in a rule file `at: recv.sql` is refused, so write `arg0` everywhere.
@@ -89,6 +97,7 @@ entries:
 - Go: beside a body that is read, `adds_check` at `varargN` takes only what the body writes to that argument for clean, and at `varargs` to every one. Where the arguments cannot be told apart, or two of them may be the same place, what the body writes there is still reported.
 - `used_as: [{label: sql.statement, at: recv}]` (Go, Dart) is for a receiver that is itself what is used (`query.Run()`): the receiver is read whole, and no argument unless another use names it. At a function with no receiver it takes nothing and is listed in `summary.unmatched_rules` (`at`).
 - `used_as` may name a part: `arg0.Query`, `arg1[].SQL`. A field named `content`, `value`, `wrapped`, `yield` or `return` is quoted: `arg0."value"`.
+- `from` of `moves` and `numeric_moves` may be a field of `argN` or `recv` (`arg0.URL`, `recv.cfg.addr`): only what the field holds moves (through a pointer, what the pointed value's field holds), and all of it where the whole argument is a source. Write a field of an embedded struct of Go through that struct (`arg0.Base.Host`, not the promoted `arg0.Host`). No other step goes with it (`[]`, `.value`), nor a key such as `alias` or `keep_shape`, and `to` takes no field of an argument.
 - In `moves`, `.value` is a part held apart from the whole (a value that is kept but not printed), and `recv[argN]` the part that a constant argument picks (quote it). `moves: none` says that nothing moves.
 - A move may say `alias`, `keep_shape`, `through_pointer`, `same_shape`, `bare`, `channel`, `error_operands` or `approximate: "why"`.
 

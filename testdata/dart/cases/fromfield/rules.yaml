@@ -1,0 +1,24 @@
+# Rules of the fromfield fixture: the source and the sink are plain functions of lib/lib.dart.
+model: test/dart_fromfield
+language: dart
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: package:fromfield/lib.dart#get
+  value_from: [{label: http.request, at: result}]
+- function: package:fromfield/lib.dart#getReq
+  value_from: [{label: http.request, at: result}]
+- function: package:fromfield/lib.dart#out
+  used_as: [{label: test/sink.test, at: arg0}]
+- function: package:fromfield/lib.dart#urlOf
+  moves: [{from: arg0.url, to: result}]
+- function: package:fromfield/lib.dart#nestedOf
+  moves: [{from: arg0.inner.url, to: result}]
+- function: package:fromfield/lib.dart#valueOf
+  moves: [{from: 'arg0."value"', to: result}]
+- function: package:fromfield/lib.dart#into
+  moves: [{from: arg0.url, to: arg1}]
+- function: package:fromfield/lib.dart#Client.address
+  moves: [{from: recv.addr, to: result}]
+- function: package:fromfield/lib.dart#Client.take
+  moves: [{from: arg0.url, to: recv}]

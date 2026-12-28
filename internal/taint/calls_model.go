@@ -344,12 +344,24 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		var keepSkip func(f found) bool // what the copy of the shape leaves out (readCell)
 		var viaIndex *sg.Instr          // the index call that a model stands for, whose result a source is (state_notes.go)
 		mapRead := false                // a value that is read is a map (mapkeyalias.go)
+		fieldNotes := map[found]*Uncertainty{}
 		for _, v := range s.selectVals(cc, from) {
 			if isMapType(v.Type) {
 				mapRead = true
 			}
 			if c := indexModelCall(v); c != nil {
 				viaIndex = c
+			}
+			if from.Field != "" {
+				fs := s.flowField(cc, from, v, fieldNotes)
+				if s.order != nil && s.bodilessStaticCall(cc.in) {
+					fs = s.unseenAtCall(fs, cc.in)
+				}
+				src = append(src, fs...)
+				if o == nil {
+					capSrc = append(capSrc, s.heldCaps(suffix(s.locs(v), from.Field))...)
+				}
+				continue
 			}
 			if fl.KeepShape && o == nil && to.Kind == model.SelResult {
 				l, skip := s.readCell(cc, from, v, s.locs(v))
@@ -602,6 +614,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					}
 					if approx != nil {
 						wm.setNotes(append(append([]*Uncertainty(nil), wm.notes()...), approx...))
+					}
+					if n := fieldNotes[f]; n != nil {
+						wm.setNotes(appendNote(wm.notes(), n))
 					}
 					s.add(d, e, wm)
 				}
