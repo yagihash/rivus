@@ -264,6 +264,9 @@ func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem) {
 	sp.Origins = addSorted(sp.Origins, e.Origin())
 }
 
+// taintFrom tells the data of one source apart from that of another, whatever path holds it.
+type taintFrom struct{ label, origin string }
+
 // suppressedByCut records what a model, whatever its origin (built-in ones included), does not let through to a
 // result of a call: with `moves: none`, or with moves that leave an operand out of a result, what the call would have
 // returned from that operand (the guess of a call that is not modelled) is gone. The finding that this removes
@@ -278,7 +281,8 @@ func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef
 			continue
 		}
 		// an operand that goes to a named part of the result is kept too: applyFlows writes it there, so it is not gone
-		kept := map[*sg.Value]bool{}
+		// of an operand that a flow reads a field of (`from: arg0.URL`), only what the field read takes is kept
+		kept, keptOfField := map[*sg.Value]bool{}, map[*sg.Value]map[taintFrom]bool{}
 		if !p.Pure {
 			for _, fl := range p.Flows {
 				to, err1 := model.ParseDest(fl.To)
@@ -287,7 +291,16 @@ func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef
 					continue
 				}
 				for _, v := range s.selectVals(cc, from) {
-					kept[v] = true
+					if from.Field == "" {
+						kept[v] = true
+						continue
+					}
+					if keptOfField[v] == nil {
+						keptOfField[v] = map[taintFrom]bool{}
+					}
+					for _, f := range s.flowField(cc, from, v, map[found]*Uncertainty{}) {
+						keptOfField[v][taintFrom{f.E.Label(), f.E.Origin()}] = true
+					}
 				}
 			}
 		}
@@ -296,7 +309,7 @@ func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef
 				continue
 			}
 			for _, f := range s.flatten(s.locs(v)) {
-				if f.E.Kind == Real {
+				if f.E.Kind == Real && !keptOfField[v][taintFrom{f.E.Label(), f.E.Origin()}] {
 					s.suppressed(cc, mref, f.E)
 				}
 			}
@@ -344,12 +357,24 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		var keepSkip func(f found) bool // what the copy of the shape leaves out (readCell)
 		var viaIndex *sg.Instr          // the index call that a model stands for, whose result a source is (state_notes.go)
 		mapRead := false                // a value that is read is a map (mapkeyalias.go)
+		fieldNotes := map[found]*Uncertainty{}
 		for _, v := range s.selectVals(cc, from) {
 			if isMapType(v.Type) {
 				mapRead = true
 			}
 			if c := indexModelCall(v); c != nil {
 				viaIndex = c
+			}
+			if from.Field != "" {
+				fs := s.flowField(cc, from, v, fieldNotes)
+				if s.order != nil && s.bodilessStaticCall(cc.in) {
+					fs = s.unseenAtCall(fs, cc.in)
+				}
+				src = append(src, fs...)
+				if o == nil {
+					capSrc = append(capSrc, s.heldCaps(suffix(s.locs(v), from.Field))...)
+				}
+				continue
 			}
 			if fl.KeepShape && o == nil && to.Kind == model.SelResult {
 				l, skip := s.readCell(cc, from, v, s.locs(v))
@@ -602,6 +627,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					}
 					if approx != nil {
 						wm.setNotes(append(append([]*Uncertainty(nil), wm.notes()...), approx...))
+					}
+					if n := fieldNotes[f]; n != nil {
+						wm.setNotes(appendNote(wm.notes(), n))
 					}
 					s.add(d, e, wm)
 				}

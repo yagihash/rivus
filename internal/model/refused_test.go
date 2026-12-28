@@ -254,7 +254,7 @@ func TestFlowsRefused(t *testing.T) {
 		{"bare from a part", f("recv.value", "result", bare(func(*Flow) {})), "bare"},
 		{"part keep_shape", f("arg0", "result.value", keep), "named part"},
 		{"part alias", f("recv.value", "result", alias), "named part"},
-		{"part same_shape", f("arg0.v", "result", same), "named part"},
+		{"part same_shape", f("arg0.value", "result", same), "named part"},
 		{"field of the result, alias", f("arg0", "result.0", alias), "not a field of it"},
 		{"field of the result, keep_shape", f("arg0", "result.0", keep), "not a field of it"},
 		{"through_pointer without keep_shape", f("arg0", "result", func(f *Flow) { f.ThroughPointer = true }), "through_pointer"},

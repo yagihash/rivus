@@ -493,7 +493,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					if x.From != nil {
 						cell = x.From.Cell.Path
 					}
-					fnote = s.fieldNote(cc.in.Pos, sr.Field, s.whyUnsure(cell), cell)
+					fnote = s.fieldNote(cc.in.Pos, "the sink", sr.Field, s.whyUnsure(cell), cell)
 				}
 			}
 			var steps *rope
