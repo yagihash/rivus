@@ -188,3 +188,42 @@ func main() {
 		}
 	}
 }
+
+// A method of a generic interface that a struct embeds is named with the type arguments, as the call of it is.
+func TestImplementationsRowOfEmbeddedGenericInterface(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"go.mod": "module example.com/g\n\ngo 1.27\n",
+		"lib/lib.go": `package lib
+
+func Sink(string) {}
+
+type GI[X any] interface{ Load(x X) X }
+
+type J interface{ Load(s string) string }
+
+type Emb struct{ GI[string] }
+`,
+		"main.go": `package main
+
+import . "example.com/g/lib"
+
+func emb(e Emb) { Sink(e.Load("")) }
+
+func main() { emb(Emb{}) }
+`,
+	})
+	got := sinksOfRules(t, dir, `model: test/embedded-generic
+language: go
+entries:
+- function: example.com/g/lib.Sink
+  used_as: [{label: sql.statement, at: arg0}]
+- function: (example.com/g/lib.J).Load
+  match: implementations
+  value_from: [{label: http.request, at: result}]
+`)
+	if want := []string{"example.com/g.emb"}; !slices.Equal(got, want) {
+		t.Errorf("findings = %q, want %q", got, want)
+	}
+}
