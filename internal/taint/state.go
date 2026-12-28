@@ -541,6 +541,9 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 		// the hop that put the element into the cell below the cut: the cell stands for everything under it
 		w = s.withCutNote(w, at.Root, t.loc.Path, pathDepth(fullPath), "stored")
 	}
+	if t.widened {
+		w = s.withCellWidenedNote(w)
+	}
 	set[e] = w
 	if e.Kind == Param {
 		if s.paramElems == nil {
