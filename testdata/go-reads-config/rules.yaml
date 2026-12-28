@@ -1,0 +1,10 @@
+model: ex/rules
+language: go
+entries:
+  - function: ex.source
+    value_from: [{label: http.request, at: result}]
+  - function: ex.sink
+    used_as: [{label: file.path, at: arg0}]
+  - function: ex.sanitize
+    moves: [{from: arg0, to: result}]
+    adds_check: [{label: checked.for_every_rule, at: result}]

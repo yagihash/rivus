@@ -20,6 +20,8 @@ const (
 	roleSanitizer = "sanitizer"
 	// rolePropagator is a row that says how values pass through a function (moves, numeric_moves, calls).
 	rolePropagator = "propagator"
+	// roleConfigRead is a function that an entry says `reads_config` of.
+	roleConfigRead = "config_read"
 )
 
 // userRow is a source, sink, sanitizer or propagator row of a user's file, with the arguments it names.
@@ -37,7 +39,7 @@ type userRow struct {
 	broad []model.BroadSet
 }
 
-// judgedRows are the rows of the user's files that name a function, a type or a field, the rows of one file that name the same as one
+// judgedRows are the rows of the user's files that name a function, a type or a field (and the functions that they say read configuration), the rows of one file that name the same as one
 // (with the arguments of all of them). A propagator of a function that the file also has a row of another role for is only asked about its places:
 // that the program does not have the name is told of once.
 func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRow {
@@ -118,6 +120,19 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 	for _, r := range rows {
 		if r.role == rolePropagator && said[[2]string{r.symbol, r.file}] {
 			r.placesOnly, r.saysSet = true, false
+		}
+	}
+	// A function that a file says reads configuration is met as any row is. Where another row of the file already tells that
+	// the program does not have the name, it is not said twice.
+	for _, rs := range sets {
+		if !user(rs) {
+			continue
+		}
+		for _, c := range rs.ConfigReads {
+			told := slices.ContainsFunc(rows, func(r *userRow) bool { return r.symbol == c.Symbol && r.file == rs.Origin && !r.placesOnly })
+			if !told {
+				row(roleConfigRead, "", c.Symbol, "", rs.Origin, "", nil)
+			}
 		}
 	}
 	// after the rows of every file, so that a row that is a set's own stays one

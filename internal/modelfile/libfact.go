@@ -108,9 +108,7 @@ func (r *reader) facts(v *yaml.Node) []Fact {
 		before := len(r.errs)
 		name, nn := o.needText(kind, factNames(kind))
 		if nn != nil && (kind == "function" || kind == "global") {
-			if err := model.CheckMajorWildcard(name, kind); err != nil {
-				r.errorf(CodeValue, nn, "write `/v*` only for the major version in a module path", "%s", err)
-			}
+			r.checkMajorWildcard(nn, name, kind)
 		}
 		var f Fact
 		which := sort // what two items of one name may not both be
@@ -164,6 +162,13 @@ func (r *reader) facts(v *yaml.Node) []Fact {
 		out = append(out, f)
 	}
 	return out
+}
+
+// checkMajorWildcard reports a `/v*` of the name of a fact that is not at a major version of a module path.
+func (r *reader) checkMajorWildcard(n *yaml.Node, name, kind string) {
+	if err := model.CheckMajorWildcard(name, kind); err != nil {
+		r.errorf(CodeValue, n, "write `/v*` only for the major version in a module path", "%s", err)
+	}
 }
 
 // present are those of keys that o has.

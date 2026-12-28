@@ -1,0 +1,8 @@
+model: ex/reads
+language: go
+entries:
+  - function: ex.readConf
+    reads_config: true
+  # The bundled row of the function stays beside this.
+  - function: os.ReadFile
+    reads_config: true
