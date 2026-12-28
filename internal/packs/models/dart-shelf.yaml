@@ -8,7 +8,7 @@
 # header's gets `application/octet-stream; charset=...` when the caller gave none); the caller sets it with `headers:`. The row does not
 # look at the headers, except for one thing (`not_when`: argument_map_entry_is): a response that says a Content-Type of a kind that a browser does not
 # run as HTML (JSON, text/plain, text/csv, octet-stream, a raster image, audio, video, a playlist, PDF) in the `headers:` of the same call, or in a top-level
-# const/final map literal that it is given, is not a place for xss (shelf does not say a Content-Type of its own for a `String` body, so
+# const/final map literal that it is given, is not a place for xss (text/css is one for css_injection; shelf does not say a Content-Type of its own for a `String` body, so
 # a response without one is still a sink). The Content-Type that is HTML, SVG, XML, unknown, or not a constant, is a sink as before. The
 # change of a response (`Response.change`) adds to the headers it already has, so it has no such condition.
 # `Handler` and `Middleware` (`Pipeline`, `Cascade`, `createMiddleware`) have no row on purpose: a handler is a function value that
@@ -91,10 +91,91 @@ entries:
           to: result
     # shelf: the body of a response (the content type is the caller's; the body is not escaped)
     # a response that says in this call (or in a constant map that it is given) a Content-Type that is not HTML is not a place for xss
+    # (text/css is one for css_injection)
     - function: package:shelf/src/response.dart#Response.new
       used_as:
         - at: named.body
           label: html.response_body
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: named.body
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
           not_when:
             - fact: argument_map_entry_is
               ignore_case: true
@@ -137,6 +218,86 @@ entries:
       used_as:
         - at: arg0
           label: html.response_body
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: arg0
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
           not_when:
             - fact: argument_map_entry_is
               ignore_case: true
@@ -195,6 +356,86 @@ entries:
                 - application/json
                 - '*+json'
                 - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: named.body
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
                 - text/csv
                 - application/octet-stream
                 - image/png
@@ -229,6 +470,86 @@ entries:
           label: http.redirect_location
         - at: named.body
           label: html.response_body
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: named.body
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
           not_when:
             - fact: argument_map_entry_is
               ignore_case: true
@@ -283,6 +604,86 @@ entries:
                 - application/json
                 - '*+json'
                 - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: named.body
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
                 - text/csv
                 - application/octet-stream
                 - image/png
@@ -315,6 +716,86 @@ entries:
       used_as:
         - at: named.body
           label: html.response_body
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: named.body
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
           not_when:
             - fact: argument_map_entry_is
               ignore_case: true
@@ -367,6 +848,86 @@ entries:
                 - application/json
                 - '*+json'
                 - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: arg0
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
                 - text/csv
                 - application/octet-stream
                 - image/png
@@ -399,6 +960,86 @@ entries:
       used_as:
         - at: arg0
           label: html.response_body
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: arg0
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
           not_when:
             - fact: argument_map_entry_is
               ignore_case: true
@@ -451,6 +1092,86 @@ entries:
                 - application/json
                 - '*+json'
                 - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: arg0
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
                 - text/csv
                 - application/octet-stream
                 - image/png
@@ -483,6 +1204,86 @@ entries:
       used_as:
         - at: named.body
           label: html.response_body
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: named.body
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
           not_when:
             - fact: argument_map_entry_is
               ignore_case: true

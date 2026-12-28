@@ -54,6 +54,10 @@ func TestRuleSetOfAUse(t *testing.T) {
 		{"xss first", ruled(oneRule(everySource, sqlUse, "- rule: ssrf\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n- rule: xss\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n"),
 			"used_as: [{label: sql.statement, at: arg0}]\n"),
 			[]model.Sink{{Symbol: "a.F", Args: []int{0}, Category: "xss"}, {Symbol: "a.F", Args: []int{0}, Category: "sql"}, {Symbol: "a.F", Args: []int{0}, Category: "ssrf"}}},
+		// the first category decides whether the finding has the note of an escaping function
+		{"css_injection first", ruled(oneRule(everySource, sqlUse, "- rule: aaa\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n- rule: css_injection\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: sql.*}]}]\n"),
+			"used_as: [{label: sql.statement, at: arg0}]\n"),
+			[]model.Sink{{Symbol: "a.F", Args: []int{0}, Category: "css_injection"}, {Symbol: "a.F", Args: []int{0}, Category: "aaa"}, {Symbol: "a.F", Args: []int{0}, Category: "sql"}}},
 		{"two rules at two arguments", ruled(oneRule(everySource, sqlUse, "- rule: path\n  pairs: [{pair: input, value_from: {any_except: [store.read]}, used_as: [{label: file.path}]}]\n"),
 			"used_as: [{label: sql.statement, at: arg0}, {label: file.path, at: arg1}]\n"),
 			[]model.Sink{{Symbol: "a.F", Args: []int{0}, Category: "sql"}, {Symbol: "a.F", Args: []int{1}, Category: "path"}}},

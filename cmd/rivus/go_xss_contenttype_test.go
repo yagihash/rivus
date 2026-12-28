@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,16 +19,24 @@ import (
 // A write to a response whose Content-Type was set to a constant that a browser does not run as HTML (`not_when` of
 // go-net-http.yaml), on every path before it and with nothing in the way, is not an xss sink; the bytes of json.Marshal are
 // an xss sink with a context_dependent_sanitizer note (they escape < > & only); everything else is a sink as before (testdata/go/cases/xsscontenttype). A function whose name ends in Q has an
-// xss finding at its write, one that does not has none.
+// xss finding at its write, one whose name ends in CSS a css_injection finding and no xss (the type is text/css), any other
+// none of the two.
 func TestGoXSSContentType(t *testing.T) {
 	t.Parallel()
 	src, err := os.ReadFile("../../testdata/go/cases/xsscontenttype/app.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]bool{}
-	for _, m := range regexp.MustCompile(`(?m)^func (\w+)\(w http\.ResponseWriter`).FindAllStringSubmatch(string(src), -1) {
-		want[m[1]] = strings.HasSuffix(m[1], "Q") && m[1] != "marshalExecQ"
+	want := map[string][]string{}
+	for _, m := range regexp.MustCompile(`(?m)^func (\w+)\(w (?:http\.ResponseWriter|io\.Writer)`).FindAllStringSubmatch(string(src), -1) {
+		switch {
+		case strings.HasSuffix(m[1], "CSS"):
+			want[m[1]] = []string{"css_injection"}
+		case strings.HasSuffix(m[1], "Q") && m[1] != "marshalExecQ":
+			want[m[1]] = []string{"xss"}
+		default:
+			want[m[1]] = nil
+		}
 	}
 	if len(want) < 50 {
 		t.Fatalf("read %d functions of the fixture", len(want))
@@ -34,13 +44,20 @@ func TestGoXSSContentType(t *testing.T) {
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
 		var rep report.Report
 		rivusJSON(t, &rep, append(append([]string{"analyze"}, flags...), "./cases/xsscontenttype")...)
-		got := map[string]bool{}
+		got := map[string][]string{}
 		noted := map[string]bool{}
 		other := map[string]bool{}
 		for _, f := range rep.Findings {
 			name := f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]
-			if f.Category == "xss" {
-				got[name] = true
+			if f.Category == "xss" || f.Category == "css_injection" {
+				for _, c := range f.Categories {
+					if !slices.Contains(got[name], c) {
+						got[name] = append(got[name], c)
+					}
+				}
+				if len(f.Categories) == 0 && !slices.Contains(got[name], f.Category) {
+					got[name] = append(got[name], f.Category)
+				}
 				for _, u := range f.Uncertainties {
 					if u.Kind == "context_dependent_sanitizer" {
 						noted[name] = true
@@ -51,25 +68,29 @@ func TestGoXSSContentType(t *testing.T) {
 			}
 		}
 		for name, q := range want {
-			if got[name] != q {
-				t.Errorf("%v: %s: xss finding = %v, want %v", flags, name, got[name], q)
+			if !slices.Equal(got[name], q) {
+				t.Errorf("%v: %s: categories of the response findings = %v, want %v", flags, name, got[name], q)
 			}
 		}
-		// every write that has no xss finding because of the header is counted, once; the sinks that stay are not
-		var n int
+		// every write that the header takes off a rule is counted, once: off xss (text/css among them), and off css_injection
+		// where the type is safe and not text/css; the sinks that stay are not
+		n := map[string]int{}
 		for _, c := range rep.Summary.SinksSuppressedByCondition {
-			if c.Lang != "go" || c.Category != "xss" || c.Reason != "header_set" {
+			if c.Lang != "go" || c.Reason != "header_set" {
 				t.Errorf("%v: unexpected row of sinks_suppressed_by_condition: %+v", flags, c)
 			}
-			n += c.Count
+			n[c.Category] += c.Count
 		}
-		if n != 44 {
-			t.Errorf("%v: %d sinks counted as taken away by the header, want 44", flags, n)
+		if want := map[string]int{"xss": 55, "css_injection": 44}; !maps.Equal(n, want) {
+			t.Errorf("%v: sinks counted as taken away by the header = %v, want %v", flags, n, want)
 		}
 		for name := range got {
 			if strings.HasPrefix(name, "marshal") && name != "marshalExecQ" && !noted[name] {
 				t.Errorf("%v: %s: an xss finding of a Marshal'd value without a context_dependent_sanitizer note", flags, name)
 			}
+		}
+		if !noted["escapedCSS"] {
+			t.Errorf("%v: escapedCSS: no context_dependent_sanitizer note on the css_injection finding", flags)
 		}
 		if !noted["marshalQ"] {
 			t.Errorf("%v: marshalQ has no context_dependent_sanitizer note", flags)
@@ -101,6 +122,7 @@ func main() {}
 func dataJSON(c *gin.Context)  { c.Data(200, "application/json; charset=utf-8", []byte(c.Query("q"))) }
 func dataConst(c *gin.Context) { c.Data(200, jsonType, []byte(c.Query("q"))) }
 func dataPlain(c *gin.Context) { c.Data(200, "text/plain", []byte(c.Query("q"))) }
+func dataCSS(c *gin.Context)   { c.Data(200, "text/css", []byte(c.Query("q"))) }
 func dataPDF(c *gin.Context)   { c.Data(200, "application/pdf", []byte(c.Query("q"))) }
 func dataHTMLQ(c *gin.Context) { c.Data(200, "text/html", []byte(c.Query("q"))) }
 func dataSVGQ(c *gin.Context)  { c.Data(200, "image/svg+xml", []byte(c.Query("q"))) }
@@ -137,19 +159,26 @@ func TestGoGinDataContentType(t *testing.T) {
 	if err := json.Unmarshal(out, &rep); err != nil {
 		t.Fatal(err)
 	}
-	got := map[string]bool{}
+	got, css := map[string]bool{}, []string{}
 	for _, f := range rep.Findings {
-		if f.Category == "xss" {
-			got[f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]] = true
+		name := f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]
+		switch f.Category {
+		case "xss":
+			got[name] = true
+		case "css_injection":
+			css = append(css, name)
 		}
 	}
-	for _, name := range []string{"dataJSON", "dataConst", "dataPlain", "dataPDF", "jsonBody", "dataHTMLQ", "dataSVGQ", "dataVarQ", "stringQ"} {
+	if !slices.Equal(css, []string{"dataCSS"}) {
+		t.Errorf("css_injection findings at %v, want dataCSS only", css)
+	}
+	for _, name := range []string{"dataJSON", "dataConst", "dataPlain", "dataCSS", "dataPDF", "jsonBody", "dataHTMLQ", "dataSVGQ", "dataVarQ", "stringQ"} {
 		if q := strings.HasSuffix(name, "Q"); got[name] != q {
 			t.Errorf("%s: xss finding = %v, want %v", name, got[name], q)
 		}
 	}
-	// the four calls that the constant took away are counted; text/html, image/svg+xml and the variable are not
-	want := []sites.Suppressed{{Lang: "go", Category: "xss", Reason: "arg_value", Count: 4}}
+	// the five calls that the constant took away are counted; text/html, image/svg+xml and the variable are not
+	want := []sites.Suppressed{{Lang: "go", Category: "xss", Reason: "arg_value", Count: 5}}
 	if !reflect.DeepEqual(rep.Summary.SinksSuppressedByCondition, want) {
 		t.Errorf("summary.sinks_suppressed_by_condition = %+v, want %+v", rep.Summary.SinksSuppressedByCondition, want)
 	}

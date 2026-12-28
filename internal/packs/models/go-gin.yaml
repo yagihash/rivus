@@ -334,7 +334,7 @@ entries:
         - at: arg2
           label: html.response_body
     # Data is given the Content-Type as its argument: a constant that a browser does not run as HTML (`not_when`: argument_constant_is) is not a place
-    # for xss (JSON, text/plain, ... as in go-net-http.yaml). `JSON`, `XML`, `HTML` and the like encode or render, and have no row.
+    # for xss (JSON, text/plain, ... as in go-net-http.yaml; text/css is one for css_injection). `JSON`, `XML`, `HTML` and the like encode or render, and have no row.
     - function: (*github.com/gin-gonic/gin.Context).Data
       used_as:
         - at: arg2
@@ -347,6 +347,7 @@ entries:
                 - application/json
                 - '*+json'
                 - text/plain
+                - text/css
                 - text/csv
                 - application/octet-stream
                 - image/png
@@ -375,3 +376,11 @@ entries:
                 - application/vnd.apple.mpegurl
                 - application/x-mpegurl
                 - application/pdf
+        - at: arg2
+          label: css.response_body
+          only_when:
+            - fact: argument_constant_is
+              media_type: true
+              of: arg1
+              values:
+                - text/css

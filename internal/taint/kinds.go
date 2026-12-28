@@ -33,7 +33,7 @@ var Kinds = []KindInfo{
 	{KindDependencyBodyUnread, AttributableRivus, "Among the candidates of a call of an interface that has a model there was a dependency function whose body was not read."},
 	{KindProjectBodyUnread, AttributableRivus, "The extractor could not read the body of a function of the project."},
 	{KindModelApproximation, AttributableRivus, "The flow model declares itself an approximation."},
-	{KindContextDependentSanitizer, AttributableTarget, "The value passed an escaping function, and whether it is harmless depends on the output context (body, attribute value, URL, script). It may be dangerous in this context."},
+	{KindContextDependentSanitizer, AttributableTarget, "The value passed an escaping function, and whether it is harmless depends on the output context (body, attribute value, URL, script, style sheet). It may be dangerous in this context."},
 	{KindNumericStop, AttributableRivus, "The data of the source became a number or a bool, and it is not followed from there (the default)."},
 	{KindUnsupported, AttributableRivus, "A construct that the extractor could not lower, or a write that is not followed (to an object a closure captured, Dart; to a writer held in a field of a parameter, Go), or a write through a reference whose objects rivus cannot all tell (Go and Dart: taken from a package variable, a type assertion or what a function returns, and in Dart also from a field typed by a type parameter or a kept sink or controller), so another name of the object may not see it: what happens there is not in the analysis, or only in part."},
 	{KindContainerImprecision, AttributableRivus, "The elements of a container are not told apart (recorded only where it affected a conclusion)."},

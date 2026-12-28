@@ -600,7 +600,7 @@ entries:
     # A check of `adds_check` hides the value only from the rules that list it in `not_reported_when_checked`; to every other sink the value still goes,
     # gives (ADR-115). An escaping function whose output is safe in some places of HTML and not in others claims no category: the
     # value goes on to the xss sinks too, with the label that `adds` gives and a context_dependent_sanitizer note that says which places are
-    # safe (`context_dependent` of the flow). The note is a caveat of the xss findings only (engine_finding.go): a finding of another category keeps it only in the notes of the path's steps.
+    # safe (`context_dependent` of the flow). The note is a caveat of the xss and css_injection findings only (model.HasEscapeCaveat): a finding of another category keeps it only in the notes of the path's steps.
     #
     # html.EscapeString and HTMLEscapeString escape < > & ' " : safe in the text and in a quoted attribute; not in an unquoted attribute
     # (a space ends the value) and not in a URL (`javascript:` has none of those characters).

@@ -3,12 +3,16 @@ package xsscontenttype
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"os/exec"
+	"strings"
+	"time"
 )
 
-// A function whose name ends in Q has an xss finding at its write, one that does not has none
+// A function whose name ends in Q has an xss finding at its write, one whose name ends in CSS has a css_injection
+// finding and no xss, any other none
 // (cmd/rivus/go_xss_contenttype_test.go).
 
 const jsonType = "application/json"
@@ -269,9 +273,86 @@ func appXMLQ(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(q(r)))
 }
 
-func cssQ(w http.ResponseWriter, r *http.Request) {
+// text/css: not xss but css_injection, at every writer
+func writeCSS(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/css")
 	w.Write([]byte(q(r)))
+}
+
+func fprintCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "Text/CSS; charset=utf-8")
+	fmt.Fprint(w, q(r))
+}
+
+func fprintlnCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css")
+	fmt.Fprintln(w, q(r))
+}
+
+func fprintfCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css")
+	fmt.Fprintf(w, "a { color: %s }", q(r))
+}
+
+func fprintfFormatCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css")
+	fmt.Fprintf(w, q(r))
+}
+
+func ioWriteStringCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css")
+	io.WriteString(w, q(r))
+}
+
+func ioWriterCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css")
+	var out io.Writer = w
+	out.Write([]byte(q(r)))
+}
+
+func serveContentCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css")
+	http.ServeContent(w, r, "a.css", time.Time{}, strings.NewReader(q(r)))
+}
+
+// a type that can be text/css or another safe one is css_injection: neither rule may drop it
+func textOrCSSMixedCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain")
+	if r.URL.Path == "/a.css" {
+		w.Header().Set("Content-Type", "text/css")
+	}
+	fmt.Fprint(w, q(r))
+}
+
+func cssOrJSONMixedCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css")
+	if r.URL.Path == "/a.json" {
+		w.Header().Set("Content-Type", "application/json")
+	}
+	w.Write([]byte(q(r)))
+}
+
+// the finding is at the write of the helper
+func emitMixedCSS(w io.Writer, s string) { fmt.Fprint(w, s) }
+
+func textOrCSSThroughHelper(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain")
+	if r.URL.Path == "/a.css" {
+		w.Header().Set("Content-Type", "text/css")
+	}
+	emitMixedCSS(w, q(r))
+}
+
+// the escaping for HTML is not known to hold in a style sheet: the finding stays, with the note
+func escapedCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css")
+	w.Write([]byte(html.EscapeString(q(r))))
+}
+
+// a <style> inside HTML is part of the HTML
+func styleElementQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html")
+	fmt.Fprintf(w, "<style>%s</style>", q(r))
 }
 
 func dashQ(w http.ResponseWriter, r *http.Request) {

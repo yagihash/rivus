@@ -34,5 +34,6 @@ used_as:
   - {name: process.arguments, means: "the arguments of a program"}
   - {name: html.response_body, means: "the body of an HTML response"}
   - {name: html.markup, means: "markup of a page"}
+  - {name: css.response_body, means: "the body of a CSS response"}
   - {name: api.resource_name, means: "the name of a resource of an API"}
   - {name: store.write, means: "a value written to a datastore"}

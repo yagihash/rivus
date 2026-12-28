@@ -219,10 +219,100 @@ entries:
     # becomes text/html), so a write without such a Set is a sink as before, and so are text/html, image/svg+xml, xml, an unknown type, a
     # value that is not a constant, a Set under a condition or in another function. The other writers below carry the same condition;
     # where they are given the response as an io.Writer, it is followed back to the response inside the function.
+    # A response whose Content-Type is such a constant of text/css is not a place for xss but one for css_injection (the label
+    # css.response_body); a <style> inside HTML is part of the HTML and stays with xss. The css use takes exactly what
+    # `not_when` of the xss use takes off and is not safe without text/css (`only_when` of the whole list, `not_when` of the list
+    # without text/css): a response that can be text/css or another safe type is css_injection, not nothing.
     - function: (net/http.ResponseWriter).Write
       used_as:
         - at: arg0
           label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": recv
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
+        - at: arg0
+          label: css.response_body
+          only_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": recv
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
           not_when:
             - fact: earlier_header_is
               ignore_case: true
@@ -282,6 +372,7 @@ entries:
                 - application/json
                 - '*+json'
                 - text/plain
+                - text/css
                 - text/csv
                 - application/octet-stream
                 - image/png
@@ -316,6 +407,95 @@ entries:
               of: arg0
               types:
                 - net/http.ResponseWriter
+        - at: arg1
+          label: css.response_body
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
     - function: fmt.Fprintln
       used_as:
         - at: arg1
@@ -332,6 +512,7 @@ entries:
                 - application/json
                 - '*+json'
                 - text/plain
+                - text/css
                 - text/csv
                 - application/octet-stream
                 - image/png
@@ -366,6 +547,95 @@ entries:
               of: arg0
               types:
                 - net/http.ResponseWriter
+        - at: arg1
+          label: css.response_body
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
     - function: fmt.Fprintf
       used_as:
         - at: arg1
@@ -382,6 +652,145 @@ entries:
                 - application/json
                 - '*+json'
                 - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+        - at: arg1
+          label: css.response_body
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
+        - at: arg2
+          label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
                 - text/csv
                 - application/octet-stream
                 - image/png
@@ -417,7 +826,53 @@ entries:
               types:
                 - net/http.ResponseWriter
         - at: arg2
-          label: html.response_body
+          label: css.response_body
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
           not_when:
             - fact: earlier_header_is
               ignore_case: true
@@ -459,11 +914,6 @@ entries:
                 - application/x-mpegurl
                 - application/pdf
               via: (net/http.ResponseWriter).Header
-          only_when:
-            - fact: argument_type_is
-              of: arg0
-              types:
-                - net/http.ResponseWriter
     - function: io.WriteString
       used_as:
         - at: arg1
@@ -480,6 +930,7 @@ entries:
                 - application/json
                 - '*+json'
                 - text/plain
+                - text/css
                 - text/csv
                 - application/octet-stream
                 - image/png
@@ -514,11 +965,195 @@ entries:
               of: arg0
               types:
                 - net/http.ResponseWriter
+        - at: arg1
+          label: css.response_body
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
     # The Write of an io.Writer that is made of a response in the function.
     - function: (io.Writer).Write
       used_as:
         - at: arg0
           label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": recv
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
+          only_when:
+            - fact: argument_type_is
+              of: recv
+              types:
+                - net/http.ResponseWriter
+        - at: arg0
+          label: css.response_body
+          only_when:
+            - fact: argument_type_is
+              of: recv
+              types:
+                - net/http.ResponseWriter
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": recv
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
           not_when:
             - fact: earlier_header_is
               ignore_case: true
@@ -560,11 +1195,6 @@ entries:
                 - application/x-mpegurl
                 - application/pdf
               via: (net/http.ResponseWriter).Header
-          only_when:
-            - fact: argument_type_is
-              of: recv
-              types:
-                - net/http.ResponseWriter
     # go1.27.5 src/net/http/fs.go serveContent: writes the content (arg4) to w; the Content-Type is the one already set, or mime.TypeByExtension of
     # the name (arg2), or DetectContentType of the content, so a name that ends in .html (or HTML content) is served as text/html. The name is not written.
     # Like the other writers, a constant non-HTML Content-Type set before is not a place for xss.
@@ -572,6 +1202,92 @@ entries:
       used_as:
         - at: arg4
           label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
+        - at: arg4
+          label: css.response_body
+          only_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
           not_when:
             - fact: earlier_header_is
               ignore_case: true

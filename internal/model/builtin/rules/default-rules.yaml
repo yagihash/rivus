@@ -447,6 +447,20 @@ rules:
             - label: html.markup
       not_reported_when_checked:
         - converted.number
+    - rule: css_injection
+      pairs:
+        - pair: input
+          value_from:
+            - label: http.*
+            - label: rpc.*
+            - label: cli.*
+            - label: vcs.*
+            - label: archive.entry_name
+            - label: validation.target
+          used_as:
+            - label: css.response_body
+      not_reported_when_checked:
+        - converted.number
     - rule: resource_name
       pairs:
         - pair: input
