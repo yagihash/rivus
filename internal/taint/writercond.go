@@ -2,6 +2,7 @@ package taint
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -271,7 +272,7 @@ func (s *state) writerAtCall(site *sites.Site, cond writerCond, cc *callCtx, arg
 			} else {
 				x = writerOrigin(argv[i], c, s.eng.sites.Canon)
 			}
-			if x.holds && !(c.Of != model.CondVararg && s.headerKeepsOff(cc.in, argv[i])) {
+			if x.holds && (c.Of == model.CondVararg || s.headerAllows(site, cc.in, argv[i])) {
 				return writerCond{decision: writerGiven}, true
 			}
 			out.params |= x.params
@@ -288,13 +289,8 @@ func (s *state) guessNote(site *sites.Site, in *sg.Instr) *Uncertainty {
 		c.Arg, site.Symbol, strings.Join(c.Types, " or ")), site.Symbol)
 }
 
-// headerKeepsOff says that the response that the call is given as v had a Content-Type set that keeps the sink off
-// (UnlessHeaderSet), before the call.
-func (s *state) headerKeepsOff(in *sg.Instr, v *sg.Value) bool {
-	for k, a := range in.Args {
-		if a == v {
-			return s.eng.sites.HeaderKeeps(sites.IRInstr{Func: s.fn.IR.ID, Block: in.IRBlock, Instr: in.IRIndex}, k)
-		}
-	}
-	return false
+// headerAllows says that the header that was set on the response that the call is given as v, before the call, leaves
+// the sink of the site on.
+func (s *state) headerAllows(site *sites.Site, in *sg.Instr, v *sg.Value) bool {
+	return s.eng.sites.HeaderAllows(site, sites.IRInstr{Func: s.fn.IR.ID, Block: in.IRBlock, Instr: in.IRIndex}, slices.Index(in.Args, v))
 }

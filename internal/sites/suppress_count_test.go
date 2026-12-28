@@ -34,7 +34,7 @@ func TestSinksAtDoesNotCountUnresolvedNamedSink(t *testing.T) {
 
 	// The name is known to the symbol but this call does not pass it: no sink here.
 	known := namedNames{"f": {"body": true}}
-	named := model.Sink{Category: "xss", Named: []string{"body"}, UnlessArgValue: cond}
+	named := model.Sink{Category: "xss", Named: []string{"body"}, Unless: model.Facts{ArgValue: cond}}
 	e := &entryEnv{}
 	if got := sinksAt(fn, in, false, []model.Sink{named}, nil, known, e, at, "f"); len(got) != 0 {
 		t.Fatalf("sinks = %+v, want none", got)
@@ -43,7 +43,7 @@ func TestSinksAtDoesNotCountUnresolvedNamedSink(t *testing.T) {
 		t.Fatalf("suppressedCounts = %+v, want none", got)
 	}
 
-	plain := model.Sink{Category: "xss", Args: []int{0}, UnlessArgValue: cond}
+	plain := model.Sink{Category: "xss", Args: []int{0}, Unless: model.Facts{ArgValue: cond}}
 	e = &entryEnv{}
 	sinksAt(fn, in, false, []model.Sink{plain}, nil, namedNames{}, e, at, "f")
 	if got := e.suppressedCounts(); len(got) != 1 || got[0].Count != 1 {

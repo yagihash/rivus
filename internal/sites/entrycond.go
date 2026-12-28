@@ -10,7 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// The condition UnlessArgEntry (model.ArgEntryCond) reads a map that a call is given, from the constants that write
+// The condition model.ArgEntryCond reads a map that a call is given, from the constants that write
 // it. Two places are read, and nothing else:
 //
 //   - a literal in the call's own argument (an alloc that only index_stores of its entries and this call use);
@@ -19,16 +19,16 @@ import (
 //     `h.addAll(..)`): a const, a final, or a var that nothing assigns again.
 //
 // A map from a parameter, from a call's result, from a local variable or from a mutated global is not read: the
-// condition does not hold, and the sink stays.
+// condition does not hold.
 
 // entryEnv is what the condition needs of the whole program: the globals, which are read on first use.
 type entryEnv struct {
 	irsrc ir.Source
 	// byPkg are the facts of the globals, by the package prefix of the functions scanned for them.
 	byPkg map[string]map[string]*globalFact
-	// writers are the symbols of the sinks that carry UnlessHeaderSet: calls that only write the body.
+	// writers are the symbols of the sinks that carry a header condition: calls that only write the body.
 	writers map[string]bool
-	// lastHeader is the reading of the function that the last UnlessHeaderSet was asked about.
+	// lastHeader is the reading of the function that the last header condition was asked about.
 	lastHeader *headerFn
 	// lastForm is the SSA form of the function that the last fixedHostHolds was asked about.
 	lastForm *irssa.Form
@@ -112,7 +112,7 @@ func newEntryEnv(irsrc ir.Source, rules *model.Rules) *entryEnv {
 	e := &entryEnv{irsrc: irsrc, byPkg: map[string]map[string]*globalFact{}, writers: map[string]bool{}}
 	for sym, sinks := range rules.Sinks {
 		for _, s := range sinks {
-			if s.UnlessHeaderSet != nil {
+			if s.Unless.HeaderSet != nil || s.Only.HeaderSet != nil {
 				e.writers[sym] = true
 			}
 		}
@@ -120,8 +120,7 @@ func newEntryEnv(irsrc ir.Source, rules *model.Rules) *entryEnv {
 	return e
 }
 
-// holds reports whether the call has the map argument that the condition names, with the entry that makes the
-// sink not apply.
+// holds reports whether the call has the map argument that the condition names, with the entry.
 func (e *entryEnv) holds(fn *ir.Func, in ir.Instr, off int, c *model.ArgEntryCond) bool {
 	at := -1
 	if c.Named != "" {
@@ -390,7 +389,5 @@ func memberName(sym string) string {
 
 // sameConditions: two sinks of a symbol say the same of when they apply, as far as the conditions that read values go.
 func sameConditions(a, b model.Sink) bool {
-	return reflect.DeepEqual(a.UnlessArgEntry, b.UnlessArgEntry) &&
-		reflect.DeepEqual(a.UnlessArgValue, b.UnlessArgValue) &&
-		reflect.DeepEqual(a.UnlessHeaderSet, b.UnlessHeaderSet)
+	return reflect.DeepEqual(a.Unless, b.Unless) && reflect.DeepEqual(a.Only, b.Only)
 }
