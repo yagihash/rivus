@@ -27,14 +27,14 @@ func TestParseDestResultField(t *testing.T) {
 			t.Errorf("ParseDest(%q) = %+v", in, got)
 		}
 	}
-	// a source, a call row's selector and the like do not take a field
+	// a call row's selector takes no field, and the source of a flow only one of recv or argN (parseSourceField)
 	for _, in := range []string{"result.0", "arg0.0", "recv.0"} {
-		if _, err := ParseSource(in); err == nil {
-			t.Errorf("ParseSource(%q) succeeded", in)
-		}
 		if _, err := ParseSelector(in); err == nil {
 			t.Errorf("ParseSelector(%q) succeeded", in)
 		}
+	}
+	if _, err := ParseSource("result.0"); err == nil {
+		t.Error(`ParseSource("result.0") succeeded`)
 	}
 }
 

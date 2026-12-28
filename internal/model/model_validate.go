@@ -634,6 +634,9 @@ func validateFlows(flows []Flow, what string) error {
 		if (f.KeepShape || f.Alias || f.SameShape || f.Channel) && (to.Part != "" || src.Part != "") {
 			return fmt.Errorf("%s.flows[%d]: a named part goes with a plain flow, not with keep_shape, same_shape, alias or channel", what, i)
 		}
+		if src.Field != "" && (f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel || f.Bare || f.ThroughPointer || f.ErrorOperands != "") {
+			return fmt.Errorf("%s.flows[%d]: a field of the source goes with a plain flow, not with keep_shape, same_shape, same_shape_if_target, alias, channel, bare or through_pointer", what, i)
+		}
 		if f.Bare && (f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel || src.Part != "") {
 			return fmt.Errorf("%s.flows[%d]: bare goes with a plain flow, not with keep_shape, same_shape, same_shape_if_target, alias, channel or a named part of the source", what, i)
 		}
