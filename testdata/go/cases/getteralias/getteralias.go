@@ -1,6 +1,6 @@
 // Package getteralias: a function that returns a pointer held in a field of its parameter hands back that object, not a copy: what is
-// written through the result is read by the next call. A parameter returned as it is, an element of a list, and a call of more than
-// one implementation are not followed.
+// written through the result is read by the next call. An element of a list and a call of more than
+// one implementation are not followed (a parameter returned as it is: the case retparam).
 package getteralias
 
 import "example.com/cases/lib"

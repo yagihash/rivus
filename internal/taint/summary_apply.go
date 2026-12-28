@@ -213,12 +213,16 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			s.limited[a.Param] = true
 		}
 	}
+	resultUnread := s.resultIsArgument(cc, sum)
 	for _, o := range sum.Outputs {
 		var dsts []Loc
 		var mirrored map[Loc]int // destinations that are there only because of ptrAlias / copyOf
 		var seeds []Loc          // the places that mirror says the rest of
 		switch o.Kind {
 		case OutResult:
+			if o.Index == 0 && resultUnread {
+				continue // the result is the arguments themselves, which have what the function did to them (OutParam): nothing reads its own object
+			}
 			if cc.noResult {
 				continue // a sanitizer says the result is clean: the body is read for the rest
 			}

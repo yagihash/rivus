@@ -10,8 +10,8 @@ import (
 
 // fieldGetterAliases are the aliasRet entries of a Go function: a result that is a pointer held in (or the address of) a field of a
 // parameter (`return g.l`, `return &g.in`). Without them the caller reads the result as an object of its own, and what it writes
-// through it is not seen by the next reader of the field. A parameter handed back as it is (`return g`) is not said, and nor is an
-// element of a list or a map: which element it is is not told.
+// through it is not seen by the next reader of the field. A parameter handed back as it is (`return g`) is paramResultAliases'. An
+// element of a list or a map is not said: which element it is is not told.
 func (s *state) fieldGetterAliases() []AliasOut {
 	return slices.DeleteFunc(s.retSummaryAliases(), func(a AliasOut) bool {
 		return !slices.ContainsFunc(strings.Split(a.TPath, "/"), func(seg string) bool { return seg != "" && seg != "*" })

@@ -1,0 +1,197 @@
+// Package retparam: a function that returns a parameter or its receiver itself hands back that object, so what is written
+// through the result is written to what was passed. A copy and another object are not it.
+package retparam
+
+import "example.com/cases/lib"
+
+type obj struct {
+	a, b string
+	next *obj
+}
+
+func (o *obj) with(v string) *obj { o.a = v; return o }
+
+func (o *obj) self() *obj { return o }
+
+func (o *obj) again() *obj { return o.self() }
+
+func pick(c bool, x, y *obj) *obj {
+	if c {
+		return x
+	}
+	return y
+}
+
+func (o *obj) orNew(c bool) *obj {
+	if c {
+		return o
+	}
+	return &obj{}
+}
+
+func (o *obj) mixed(c bool) *obj {
+	x := &obj{}
+	if c {
+		x = o
+	}
+	return x
+}
+
+func (o *obj) outer(c bool) *obj { return o.orNew(c) }
+
+func (o *obj) nilOr(c bool) (*obj, error) {
+	if c {
+		return nil, nil
+	}
+	return o, nil
+}
+
+func loop(o *obj, n int) *obj {
+	for range n {
+		o = o.self()
+	}
+	return o
+}
+
+func (o *obj) recurse(n int) *obj {
+	if n > 0 {
+		return o.recurse(n - 1)
+	}
+	return o
+}
+
+func (o *obj) clone() *obj { c := *o; return &c }
+
+func (o *obj) child() *obj { return &obj{next: o} }
+
+func (o *obj) second() *obj { return o.next }
+
+func Chain() {
+	o := &obj{}
+	o.with("x").with(lib.Source()) // @source(chain)
+	lib.Sink(o.a)                  // @sink(chain)
+	lib.Sink(o.b)                  // @sink(none)
+}
+
+func TwoLevels() {
+	o := &obj{}
+	o.again().b = lib.Source() // @source(levels)
+	lib.Sink(o.b)              // @sink(levels)
+}
+
+func Either(c bool) {
+	x, y, z := &obj{}, &obj{}, &obj{}
+	pick(c, x, y).a = lib.Source() // @source(either)
+	lib.Sink(x.a)                  // @sink(either)
+	lib.Sink(y.a)                  // @sink(either)
+	lib.Sink(z.a)                  // @sink(none)
+}
+
+func OrNew(c bool) {
+	o := &obj{}
+	n := o.orNew(c)
+	n.a = lib.Source() // @source(ornew)
+	lib.Sink(o.a)      // @sink(ornew)
+	lib.Sink(n.a)      // @sink(ornew)
+}
+
+func Mixed(c bool) {
+	o := &obj{}
+	o.mixed(c).a = lib.Source() // @source(mixed)
+	lib.Sink(o.a)               // @sink(mixed)
+}
+
+func Outer(c bool) {
+	o := &obj{}
+	o.outer(c).a = lib.Source() // @source(outer)
+	lib.Sink(o.a)               // @sink(outer)
+}
+
+func NilOr(c bool) {
+	o := &obj{}
+	n, _ := o.nilOr(c)
+	n.a = lib.Source() // @source(nilor)
+	lib.Sink(o.a)      // @sink(nilor)
+}
+
+func Loop() {
+	o := &obj{}
+	loop(o, 3).a = lib.Source() // @source(loop)
+	lib.Sink(o.a)               // @sink(loop)
+}
+
+func Recursion() {
+	o := &obj{}
+	o.recurse(3).a = lib.Source() // @source(recurse)
+	lib.Sink(o.a)                 // @sink(recurse)
+}
+
+// What is returned instead of the receiver is in the result's own object.
+func (o *obj) orLoaded(c bool) *obj {
+	if c {
+		return o
+	}
+	return &obj{a: lib.Source()} // @source(orloaded)
+}
+
+func OrLoaded(c bool) {
+	o := &obj{}
+	n := o.orLoaded(c)
+	lib.Sink(n.a) // @sink(orloaded)
+}
+
+func (o *obj) loaded() *obj { return o }
+
+// A row of the rules speaks of what the call returns: it is kept.
+func Row() {
+	o := &obj{}
+	n := o.loaded() // @source(row)
+	lib.Sink(n.a)   // @sink(row)
+}
+
+// A rule speaks of the parameter that is handed back: what it says is in the result.
+func handle(o *obj) *obj { return o } // @source(param)
+
+func Param() {
+	o := &obj{}
+	n := handle(o)
+	lib.Sink(n.a) // @sink(param)
+}
+
+func tagged(o *obj, s string) *obj { return o }
+
+// What a row carries into the result is kept.
+func Carried() {
+	o := &obj{}
+	s := lib.Source()        // @source(carried)
+	lib.Sink(tagged(o, s).b) // @sink(carried)
+}
+
+var shared = &obj{}
+
+// A result is not said to be what a package variable points to.
+func Global() {
+	p := shared.self()
+	p.a = lib.Source() // @source(global)
+	lib.Sink(p.a)      // @sink(global)
+	lib.Sink(shared.a) // @sink(none)
+}
+
+func Copy() {
+	o := &obj{}
+	o.clone().a = lib.Source()
+	lib.Sink(o.a) // @sink(none)
+}
+
+func Other() {
+	o := &obj{next: &obj{}}
+	o.child().a = lib.Source()
+	lib.Sink(o.a) // @sink(none)
+}
+
+func Field() {
+	o := &obj{next: &obj{}}
+	o.second().a = lib.Source() // @source(field)
+	lib.Sink(o.next.a)          // @sink(field)
+	lib.Sink(o.a)               // @sink(none)
+}

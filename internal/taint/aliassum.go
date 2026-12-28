@@ -9,6 +9,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/sites"
 )
 
 // Objects held in the fields of other objects.
@@ -168,7 +169,7 @@ func (s *state) retGlobalAliases() []AliasOut {
 // steps of the closure values (capSummaryAliases); Go
 // gets the parameters that the function itself stores into a field of another (paramStoreAliases) or of a struct that it hands back by
 // value (resultCellAliases), the results that are held in a
-// field of a parameter (fieldGetterAliases) and the steps of the closure values that stand for the object of a parameter
+// field of a parameter (fieldGetterAliases) or are a parameter itself (paramResultAliases) and the steps of the closure values that stand for the object of a parameter
 // (capSummaryAliases); Rust gets the references it hands back (retSummaryAliases)
 // and reads the cells of a result also through its copies (rustSlotAliases).
 func (s *state) summaryAliases(sum *Summary) []AliasOut {
@@ -179,9 +180,14 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		} else {
 			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases()...), s.fieldGetterAliases()...)
 			out = append(out, s.resultCellAliases()...)
+			self, only := s.paramResultAliases()
+			out = append(out, self...)
+			sum.ResultIsParam = only
 		}
 		out = append(out, s.retGlobalAliases()...)
 		out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
+		// (an entry that was left out would leave the result without what it is)
+		sum.ResultIsParam = sum.ResultIsParam && !sum.AliasesDeep && !sum.AliasesCut
 		return out
 	}
 	var out []AliasOut
@@ -421,23 +427,34 @@ func (s *state) loadCopies() (changed bool) {
 	return changed
 }
 
+// retAliased is what the summary of the function a call calls says that the pointer it hands back is.
+type retAliased struct {
+	locs []Loc
+	// args are the arguments that the result is, when it is nothing but them (Summary.ResultIsParam): the result then has no
+	// object of its own, and locs are theirs. nil when it may be something else as well.
+	args []*sg.Value
+}
+
 // retAliasLocs are the places that the pointer a call hands back points to, from the summary of the function it calls: the places
 // of the argument that the result is (aliasRet), and for Dart the objects held in them (retPointees). Nothing when the call is not of one function, or its summary says none.
-func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
+func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 	if in.Callee == nil || !(in.StaticID != "" || len(in.Candidates) == 1) {
-		return nil
+		return retAliased{}
 	}
 	dart := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart
 	fns, bindings := s.callees(in)
 	if len(fns) != 1 || fns[0].fn == nil {
-		return nil
+		return retAliased{}
 	}
 	sum := s.sumOf(fns[0].fn)
 	if sum == nil {
-		return nil
+		return retAliased{}
 	}
 	var out []Loc
-	var argv []*sg.Value
+	var argv, args []*sg.Value
+	// a model's row or a rule's site at this call puts what it says on the result's own object
+	only := sum.ResultIsParam && len(in.Dsts) > 0 && in.Dsts[0] == v && !s.eng.rules.HasModel(in.Callee.Symbol) &&
+		len(s.eng.sites.ByIRInstr[sites.IRInstr{Func: s.fn.IR.ID, Block: in.IRBlock, Instr: in.IRIndex}]) == 0
 	for _, a := range sum.Aliases {
 		if a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
 			continue
@@ -447,28 +464,42 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
 			continue
 		}
 		if a.Kind != aliasRet || (!dart && !s.eng.prog.HasEnv && s.rowStandsForBody(in, fns[0].fn)) {
+			only = false
 			continue
 		}
 		if argv == nil {
 			argv = append(append([]*sg.Value(nil), in.Args...), bindings...)
 		}
-		if a.Param >= len(argv) || argv[a.Param] == nil {
+		// (Go: the argument itself, not a field of it)
+		self := a.TPath == "" && !dart && !s.eng.prog.HasEnv
+		// In a call cycle the argument is often a part of a parameter, and the result would add each round's part to it: the
+		// parts are then merged into the whole, which loses its shape. The callers outside the cycle are told.
+		if a.Param >= len(argv) || argv[a.Param] == nil || self && s.inSameCycle(fns[0].fn) {
+			only = false
 			continue
 		}
+		args = append(args, argv[a.Param])
 		for _, l := range s.locs(argv[a.Param]) {
+			if self && inGlobalPointer(l) {
+				only = false
+				continue
+			}
 			out = append(out, Loc{l.Root, l.Path + a.TPath})
 			if dart {
 				out = append(out, s.retPointees(l, a.TPath)...)
 			}
 		}
 	}
-	return out
+	if !only {
+		args = nil
+	}
+	return retAliased{out, args}
 }
 
 // retAliasOuts are the entries of the summary of the callee of a call that say that its result idx is a reference into a parameter
 // (aliasRet), when retAliasLocs reads them for this call: the result is then those places of the arguments.
 func (s *state) retAliasOuts(in *sg.Instr, sum *Summary, v *sg.Value, idx int) []AliasOut {
-	if !s.eng.prog.HasEnv || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || !pointerLike(v) || len(s.retAliasLocs(in, v)) == 0 {
+	if !s.eng.prog.HasEnv || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || !pointerLike(v) || len(s.retAliasLocs(in, v).locs) == 0 {
 		return nil
 	}
 	var out []AliasOut
