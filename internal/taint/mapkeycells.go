@@ -156,9 +156,9 @@ func keyedPosition(sel model.Selector, v *sg.Value) bool {
 // (skip, nil: nothing). A source with a key (`argN[argM]`, Selector.KeyArg) of a map reads the cell of the key (and "[]", any key)
 // and the whole map but the keys of it and the values under the other constant keys: a write through an alias of the whole map
 // (the value that get_mut, values_mut and iter_mut hand out) lands beside the cells, not in one, and may be a write to this key.
-// What a parameter holds is read at the cells only (a summary says which cell of the parameter it reads, and the caller's cell is
-// found by it), so the whole map is read for what is known here. The cells of the other sources are suffixed to each location,
-// as before. A part of a receiver (`recv[argM]`) with a constant is read at its own cell only, which sees what was written under
+// What a parameter holds as the map itself is read at the cells only (a summary says which cell of the parameter it reads, and the
+// caller's cell is found by it). The value of a parameter that was put into the map (in a cell, or written through values_mut or
+// iter_mut) is a value of the map like any other. The cells of the other sources are suffixed to each location, as before. A part of a receiver (`recv[argM]`) with a constant is read at its own cell only, which sees what was written under
 // any key; a "[]" read of a parameter would see, at the caller, every part of the receiver.
 func (s *state) readCell(cc *callCtx, sel model.Selector, v *sg.Value, locs []Loc) ([]Loc, func(f found) bool) {
 	if sel.Part != "" {
@@ -189,8 +189,8 @@ func (s *state) readCell(cc *callCtx, sel model.Selector, v *sg.Value, locs []Lo
 		out = append(out, s.mapCellLocs(v, locs, c)...)
 	}
 	return out, func(f found) bool {
-		if f.E.Kind == Param && !hasElementCell(f.E.Path()) {
-			return true // the whole of a parameter: its cells are read by the cells above
+		if f.E.Kind == Param && !hasElementCell(f.E.Path()) && !hasElementCell(f.Cell.Path) && !s.writtenToEveryKey(f.Cell) {
+			return true // the whole of a parameter that is at the whole of the map: its cells are read by the cells above
 		}
 		for i := 0; i < len(f.Cell.Path); {
 			seg, end := segAt(f.Cell.Path, i)

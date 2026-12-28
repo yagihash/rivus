@@ -66,7 +66,7 @@ func TestRuleSetRefusesConditions(t *testing.T) {
 		files codeCase
 		say   string
 	}{
-		{"a constant in only_when", conditioned("only_when: [" + value + "]"), "only_when: argument_constant_is can only be in not_when"},
+		{"two constants in only_when", conditioned("only_when: [" + value + ", " + value + "]"), "only_when: argument_constant_is is written twice"},
 		{"a type in not_when", conditioned("not_when: [" + typ + "]"), "not_when: argument_type_is can only be in only_when"},
 		{"two types", conditioned("only_when: [" + typ + ", " + typ + "]"), "written twice"},
 		{"two constants", conditioned("not_when: [" + value + ", " + value + "]"), "written twice"},
@@ -91,5 +91,29 @@ func TestRuleSetRefusesConditions(t *testing.T) {
 				t.Errorf("got %v, want an error about %q with a line of a file", err, c.say)
 			}
 		})
+	}
+}
+
+// Each fact read from constants is said on either side, and the two sides of one use may say different values.
+func TestRuleSetOfConditionsOnBothSides(t *testing.T) {
+	side := func(v string) string {
+		return "[{fact: argument_constant_is, of: arg0, values: [" + v + "]}, " +
+			"{fact: argument_map_entry_is, of: arg2, key: k, values: [" + v + "]}, " +
+			"{fact: earlier_header_is, on: recv, via: a.W.Header, set: a.H.Set, key: k, values: [" + v + "]}]"
+	}
+	got, err := lower(t, conditioned("only_when: "+side("a")+", not_when: "+side("b")), "m.yaml", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name  string
+		facts model.Facts
+		value string
+	}{{"only_when", got.Sinks[0].Only, "a"}, {"not_when", got.Sinks[0].Unless, "b"}} {
+		f := c.facts
+		if f.ArgValue == nil || f.ArgEntry == nil || f.HeaderSet == nil ||
+			f.ArgValue.Values[0] != c.value || f.ArgEntry.Values[0] != c.value || f.HeaderSet.Values[0] != c.value {
+			t.Errorf("%s: facts = %+v, want the three with the value %q", c.name, f, c.value)
+		}
 	}
 }

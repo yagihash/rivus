@@ -71,18 +71,20 @@ func sinkPlaces(s model.Sink, selfFirst bool) []argPlace {
 			out = append(out, argPlace{index: c.Arg, vararg: true})
 		}
 	}
-	if c := s.UnlessArgEntry; c != nil {
-		if c.Arg != nil {
-			arg(*c.Arg)
-		} else {
-			out = append(out, argPlace{name: c.Named})
+	for _, f := range []model.Facts{s.Unless, s.Only} {
+		if c := f.ArgEntry; c != nil {
+			if c.Arg != nil {
+				arg(*c.Arg)
+			} else {
+				out = append(out, argPlace{name: c.Named})
+			}
 		}
-	}
-	if c := s.UnlessArgValue; c != nil {
-		arg(c.Arg)
-	}
-	if c := s.UnlessHeaderSet; c != nil && c.Arg != nil {
-		arg(*c.Arg)
+		if c := f.ArgValue; c != nil {
+			arg(c.Arg)
+		}
+		if c := f.HeaderSet; c != nil && c.Arg != nil {
+			arg(*c.Arg)
+		}
 	}
 	return out
 }

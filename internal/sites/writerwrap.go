@@ -1,6 +1,8 @@
 package sites
 
 import (
+	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -11,31 +13,69 @@ import (
 // The writes through an io.Writer that the function is given are decided by its callers, in the analysis of the flow
 // of data (taint/writercond.go). Two things about them are read here, from the whole program, before it.
 
-// HeaderKeeps reports whether the operand k of the call at `at` is a response that had a Content-Type set that keeps off
-// the sink that the call reaches through the function it calls.
-func (res *Result) HeaderKeeps(at IRInstr, k int) bool {
-	return k < 64 && res.headerKept[at]&(1<<k) != 0
+// headerKept are the operands of calls that are given a response that the condition holds for, a bit for each operand.
+type headerKept struct {
+	cond *model.HeaderSetCond
+	at   map[IRInstr]uint64
 }
 
-// keepHeaders reads UnlessHeaderSet at the calls that are given a response: a helper that writes to an io.Writer has
-// no header of its own to set, so the condition of a sink that is decided by the caller holds where the caller set it.
+// sameReading says that two header conditions hold for a response at the same places: which operand of the sink is the
+// response (Recv, Arg) is not read where a caller gives it.
+func sameReading(a, b *model.HeaderSetCond) bool {
+	x, y := *a, *b
+	x.Recv, x.Arg, y.Recv, y.Arg = false, nil, false, nil
+	return reflect.DeepEqual(x, y)
+}
+
+func (res *Result) keptFor(c *model.HeaderSetCond, at IRInstr, k int) bool {
+	for _, kept := range res.headerKept {
+		if sameReading(kept.cond, c) {
+			return k < 64 && kept.at[at]&(1<<k) != 0
+		}
+	}
+	return false
+}
+
+// HeaderAllows reports whether the operand k of the call at `at`, a response that is given to the function it calls,
+// leaves one of the sinks of the site on: the header that the call set keeps off a sink of `not_when`, and a sink that
+// needs it (`only_when`) is on only with it. k < 0 is a response that is no operand of the call, with no header seen.
+func (res *Result) HeaderAllows(site *Site, at IRInstr, k int) bool {
+	has := func(c *model.HeaderSetCond) bool { return k >= 0 && res.keptFor(c, at, k) }
+	for _, s := range site.Sink {
+		if c := s.Unless.HeaderSet; c != nil && has(c) {
+			continue
+		}
+		if s.CallerMustSetHeader && !has(s.Only.HeaderSet) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// keepHeaders reads the header conditions at the calls that are given a response: a helper that writes to an io.Writer
+// has no header of its own to set, so the condition of a sink that is decided by the caller holds where the caller set it.
 func (res *Result) keepHeaders(irsrc ir.Source, entries *entryEnv) {
-	var conds []*model.HeaderSetCond
-	seen := map[*model.HeaderSetCond]bool{}
+	add := func(c *model.HeaderSetCond) {
+		if c != nil && !slices.ContainsFunc(res.headerKept, func(k headerKept) bool { return sameReading(k.cond, c) }) {
+			res.headerKept = append(res.headerKept, headerKept{c, map[IRInstr]uint64{}})
+		}
+	}
 	for _, s := range res.Sites {
 		for _, k := range s.Sink {
-			if c := k.UnlessHeaderSet; k.UndecidedArg && c != nil && !seen[c] {
-				seen[c] = true
-				conds = append(conds, c)
+			if k.UndecidedArg {
+				add(k.Unless.HeaderSet)
+				add(k.Only.HeaderSet)
 			}
 		}
 	}
-	if len(conds) == 0 {
+	if len(res.headerKept) == 0 {
 		return
 	}
 	ir.WalkProject(irsrc, func(ref ir.Ref, fn *ir.Func) bool {
 		var h *headerFn
-		for _, c := range conds {
+		for _, kept := range res.headerKept {
+			c := kept.cond
 			if !calls(fn, c.Via) {
 				continue
 			}
@@ -55,10 +95,7 @@ func (res *Result) keepHeaders(irsrc ir.Source, entries *entryEnv) {
 					for k, a := range in.Args {
 						key, ok := h.key(a)
 						if ok && k < 64 && h.setDominates(instrLoc{bi, ii}, key, c, writers) {
-							if res.headerKept == nil {
-								res.headerKept = map[IRInstr]uint64{}
-							}
-							res.headerKept[IRInstr{Func: ref.ID, Block: bi, Instr: ii}] |= 1 << k
+							kept.at[IRInstr{Func: ref.ID, Block: bi, Instr: ii}] |= 1 << k
 						}
 					}
 				}

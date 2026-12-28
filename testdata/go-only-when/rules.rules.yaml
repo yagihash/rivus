@@ -1,0 +1,5 @@
+rules:
+  - rule: plain
+    pairs: [{pair: own, value_from: [{label: test/source.own}], used_as: [{label: test/sink.plain}]}]
+  - rule: css
+    pairs: [{pair: own, value_from: [{label: test/source.own}], used_as: [{label: test/sink.css}]}]

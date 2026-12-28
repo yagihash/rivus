@@ -596,21 +596,34 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 				rs.UndecidedArg = true
 			}
 		}
-		if c := s.UnlessArgEntry; c != nil && entries.holds(fn, in, first, c) {
+		if c := s.Unless.ArgEntry; c != nil && entries.holds(fn, in, first, c) {
 			entries.suppress(fn, at, in, s, "arg_entry")
 			continue
 		}
-		if c := s.UnlessArgValue; c != nil && entries.argValueHolds(fn, in, first, c) {
+		if c := s.Unless.ArgValue; c != nil && entries.argValueHolds(fn, in, first, c) {
 			entries.suppress(fn, at, in, s, "arg_value")
 			continue
 		}
-		if c := s.UnlessHeaderSet; c != nil {
+		if c := s.Unless.HeaderSet; c != nil {
 			read := entries.headerSetHolds(fn, in, hasRecv, first, c, s.WhenArgType, canon)
 			if read == headerSet {
 				entries.suppress(fn, at, in, s, "header_set")
 				continue
 			}
 			rs.HeaderUnread = read == headerUnread
+		}
+		if c := s.Only.ArgEntry; c != nil && !entries.holds(fn, in, first, c) {
+			continue
+		}
+		if c := s.Only.ArgValue; c != nil && !entries.argValueHolds(fn, in, first, c) {
+			continue
+		}
+		if c := s.Only.HeaderSet; c != nil && entries.headerSetHolds(fn, in, hasRecv, first, c, s.WhenArgType, canon) != headerSet {
+			// where the callers say what the writer is, they say what header it has too (keepHeaders)
+			if !rs.UndecidedArg || s.WhenArgType.Of == model.CondVararg {
+				continue
+			}
+			rs.CallerMustSetHeader = true
 		}
 		if entries.fixedHostHolds(fn, in, at, first, rs) {
 			entries.suppress(fn, at, in, s, "fixed_url_host")
@@ -792,7 +805,7 @@ func uncovered(call CallShape, sinks, own []model.Sink) []model.Sink {
 next:
 	for _, s := range sinks {
 		for _, o := range own {
-			if call.sameArg0(o, s) && o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && o.UndecidedArg == s.UndecidedArg && o.HeaderUnread == s.HeaderUnread && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
+			if call.sameArg0(o, s) && o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && o.UndecidedArg == s.UndecidedArg && o.HeaderUnread == s.HeaderUnread && o.CallerMustSetHeader == s.CallerMustSetHeader && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
 				sameConditions(o, s) &&
 				reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Accepts, s.Accepts) && reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.Varargs, s.Varargs) {
 				continue next
