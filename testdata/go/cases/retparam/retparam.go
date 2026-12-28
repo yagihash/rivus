@@ -214,6 +214,44 @@ func Second() {
 	lib.Sink(x.a)            // @sink(none)
 }
 
+// Through an interface the receiver is what the interface value points to, not the value itself.
+type selfer interface{ self() *obj }
+
+func selfOf(i selfer) *obj { return i.self() }
+
+type boxed struct{ i selfer }
+
+func Interface() {
+	o := &obj{a: lib.Source()} // @source(iface)
+	var i selfer = o
+	lib.Sink(i.self().a)  // @sink(iface)
+	lib.Sink(selfOf(o).a) // @sink(iface)
+}
+
+func InterfaceField() {
+	o := &obj{a: lib.Source()} // @source(ifacefield)
+	x := &boxed{i: o}
+	lib.Sink(x.i.self().a)  // @sink(ifacefield)
+	lib.Sink(selfOf(x.i).a) // @sink(ifacefield)
+}
+
+func InterfaceValue() {
+	o := &obj{a: lib.Source()} // @source(ifacevalue)
+	var i selfer = o
+	f := i.self
+	lib.Sink(f().a) // @sink(ifacevalue)
+	g := selfer.self
+	lib.Sink(g(o).a) // @sink(ifacevalue)
+}
+
+func InterfaceWrite() {
+	o, p := &obj{}, &obj{}
+	var i selfer = o
+	i.self().a = lib.Source() // @source(ifacewrite)
+	lib.Sink(o.a)             // @sink(ifacewrite)
+	lib.Sink(p.a)             // @sink(none)
+}
+
 // What a row carries into the result is kept.
 func Carried() {
 	o := &obj{}

@@ -481,7 +481,13 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 			continue
 		}
 		args = append(args, argv[a.Param])
-		for _, l := range s.locs(argv[a.Param]) {
+		places := s.locs(argv[a.Param])
+		if self && !pointerLike(argv[a.Param]) {
+			// an interface value that is called through: the object is what it points to, and the result keeps its own
+			places = s.boxedPlaces(argv[a.Param])
+			only = false
+		}
+		for _, l := range places {
 			if self && inGlobalPointer(l) {
 				only = false
 				continue

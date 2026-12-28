@@ -82,6 +82,13 @@ func (s *state) resultIsArgument(cc *callCtx, sum *Summary) bool {
 	return sum.ResultIsParam && cc.rd == nil && len(cc.in.Dsts) > 0 && s.retAliasLocs(cc.in, cc.in.Dsts[0]).args != nil
 }
 
+// boxedPlaces are the places of the object that the interface value v holds, where the callee takes the pointer itself (a call
+// through an interface with one implementation): below the "/*" that the value keeps it at (a parameter), and where the pointers
+// that the value was made of point.
+func (s *state) boxedPlaces(v *sg.Value) []Loc {
+	return append(suffix(s.locs(v), "*"), s.ifaceTargets(v, "")...)
+}
+
 // inGlobalPointer says that the place is in what a package variable points to. A result is not said to be it: every function
 // that reads the variable would then see the writes through every such result.
 func inGlobalPointer(l Loc) bool {
