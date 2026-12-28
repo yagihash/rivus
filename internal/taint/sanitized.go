@@ -124,6 +124,14 @@ func (cc *callCtx) uncheckedDsts(param int, dsts []Loc) []Loc {
 	return out
 }
 
+// listOf is the destinations dsts of the output o as applySummary writes them: without what a row of the call checked.
+func (cc *callCtx) listOf(o *Output, dsts []Loc) *dstList {
+	if o.Kind == OutParam {
+		dsts = cc.uncheckedDsts(o.Index, dsts)
+	}
+	return &dstList{locs: dsts}
+}
+
 // writesSanitized says whether a write of the body to path below the argument v is wholly at or below places that are clean.
 func (s *state) writesSanitized(cc *callCtx, v *sg.Value, path string) bool {
 	if len(cc.clean) == 0 {

@@ -281,6 +281,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		// the destinations that mirror adds depend on what the cut of the write of an element dropped (capCutMirror): they are made
 		// once for each set of names
 		baseDsts := dsts
+		var base *dstList // baseDsts, when there is no mirror to say more of them
 		var byNames map[string]dstSet
 		var ptrCut map[Loc]bool
 		var counts map[Loc]int
@@ -298,7 +299,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			if len(oe.Guards) > 0 && !info.feasible(oe.Guards) {
 				continue // the call passes constants that rule this flow out
 			}
-			dsts, mirrored, ptrCut, counts = baseDsts, nil, nil, nil
+			var list *dstList
+			mirrored, ptrCut, counts = nil, nil, nil
 			if len(seeds) > 0 {
 				key := ""
 				if len(oe.CutNames) > 0 {
@@ -307,15 +309,18 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				ds, ok := byNames[key]
 				if !ok {
 					ds = s.mirroredDsts(baseDsts, seeds, oe.CutNames)
+					ds.list = cc.listOf(&o, ds.dsts)
 					if byNames == nil {
 						byNames = map[string]dstSet{}
 					}
 					byNames[key] = ds
 				}
-				dsts, mirrored, ptrCut, counts = ds.dsts, ds.mirrored, ds.ptrCut, ds.counts
-			}
-			if o.Kind == OutParam {
-				dsts = cc.uncheckedDsts(o.Index, dsts)
+				list, mirrored, ptrCut, counts = ds.list, ds.mirrored, ds.ptrCut, ds.counts
+			} else {
+				if base == nil {
+					base = cc.listOf(&o, baseDsts)
+				}
+				list = base
 			}
 			if cc.made && o.Kind == OutGlobal && o.Path == "" && oe.E.Kind == Param && oe.E.Mods() == "" &&
 				oe.E.Param >= 0 && int(oe.E.Param) < len(argv) && identityOfGlobal(s.fn, argv[oe.E.Param], oe.E.Path(), o.Global) {
@@ -338,7 +343,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				xs = s.expandElem(oe.E, argv)
 			}
 			if o.Kind == OutParam && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
-				s.pendLostWrite(cc.in, dsts)
+				s.pendLostWrite(cc.in, list.locs)
 			}
 			if o.Kind == OutParam && o.Index < len(argv) && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
 				s.noteUnknownDest(cc.in, argv[o.Index])
@@ -359,18 +364,18 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				// it changes nothing, and its reason (the largest thing made) is
 				// not needed.
 				var nf ref
-				dsts := dsts
+				list := list
 				if x.From != nil {
 					nf = ref{x.From.Cell, x.From.Orig}
 					if hasCapSeg(x.Rel) {
-						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
+						list = list.under(x.Rel) // what a closure captured stays below its step (capcells.go)
 					} else if rel := s.fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
-						dsts = capDsts(dsts, rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
+						list = list.under(rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
 					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && keepsElemKind(x.Rel) && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo {
-						dsts = capDsts(dsts, x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
+						list = list.under(x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
 					}
 				}
-				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(dsts, x.E, nf, x.From != nil, len(extra) == 0) {
+				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(list.targets(s), x.E, nf, x.From != nil, len(extra) == 0) {
 					continue
 				}
 				var w *why
@@ -429,7 +434,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				var chain chainAnswer
 				// a write that the callee cut already carries what it dropped: a cut here drops what is above it (noteCut)
 				s.inCutNames = oe.CutNames
-				for _, d := range dsts {
+				for _, d := range list.locs {
 					if ptrCut[d] && (isFuncElem(x.E) || selfCopy) {
 						// a function value in a cut cell is a closure stored there, and a cell copied into itself (`st.count = st.count`,
 						// cut: the whole of the cell) adds nothing to what the pointer points to: neither is held by that object
