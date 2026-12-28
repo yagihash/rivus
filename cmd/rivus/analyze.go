@@ -713,6 +713,14 @@ func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, sessi
 				path, g.Funcs, g.CallSites, g.Edges, g.Sites, g.Files, time.Since(started).Milliseconds())
 		})
 	}
+	return c.analyzeAndWrite(out, pats)
+}
+
+// analyzeAndWrite runs the analysis of pats and writes its report to out, once the flags are checked and c.o is set up.
+// It is apart from analyzeArgs to keep that function small: the work of rivus's analysis of its own code grows faster than
+// the size of a function.
+func (c *analyzeCmd) analyzeAndWrite(out io.Writer, pats []string) error {
+	o, detail, withSites := &c.o, c.detail, c.withSites
 	rep, err := o.analyze(pats)
 	if err != nil {
 		return err

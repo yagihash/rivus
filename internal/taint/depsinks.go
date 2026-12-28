@@ -117,8 +117,8 @@ func (e *Engine) countInside(old, sum *Summary) {
 }
 
 // atProjectCall is the way sr of the summary of a callee as the call cc of the function has it: in a function of the
-// project, a way to a sink inside a dependency is a way to a site at the call. false: the call has a sink of its own of
-// the same category, and that one alone is reported.
+// project, a way to a sink inside a dependency is a way to a site at the call. false: the rows of the call answer for
+// the category, and the sink inside is not reported.
 func (s *state) atProjectCall(cc *callCtx, sr *SinkReach) (*SinkReach, bool) {
 	d := s.eng.deps
 	if d == nil || s.inDep() {
@@ -128,7 +128,7 @@ func (s *state) atProjectCall(cc *callCtx, sr *SinkReach) (*SinkReach, bool) {
 	if dep == nil {
 		return sr, true
 	}
-	if s.hasOwnSink(cc.in, dep) {
+	if s.answeredByRows(cc.in, dep) {
 		return nil, false
 	}
 	c := *sr
@@ -136,17 +136,27 @@ func (s *state) atProjectCall(cc *callCtx, sr *SinkReach) (*SinkReach, bool) {
 	return &c, true
 }
 
-// hasOwnSink says whether the rules make the call a sink of a category of dep.
-func (s *state) hasOwnSink(in *sg.Instr, dep *sites.Site) bool {
-	for _, own := range s.eng.sites.ByIRInstr[sites.IRInstr{Func: s.fn.IR.ID, Block: in.IRBlock, Instr: in.IRIndex}] {
-		// a site that only gives a note is no finding that could stand for the one inside
-		if own.Role == sites.RoleSink && !own.NoteOnly && slices.ContainsFunc(categoriesOfSite(dep), func(c string) bool {
-			return slices.Contains(categoriesOfSite(own), c)
-		}) {
-			return true
+// answeredByRows says whether the rows of the call say what it does with the categories of dep: they make it a sink of
+// one of them, or a condition of theirs says that it is safe for every one of them.
+func (s *state) answeredByRows(in *sg.Instr, dep *sites.Site) bool {
+	at := sites.IRInstr{Func: s.fn.IR.ID, Block: in.IRBlock, Instr: in.IRIndex}
+	undecided := map[string]bool{}
+	for _, own := range s.eng.sites.ByIRInstr[at] {
+		if own.Role != sites.RoleSink {
+			continue
+		}
+		for _, c := range categoriesOfSite(own) {
+			// a site that only gives a note is no finding that could stand for the one inside
+			if own.NoteOnly {
+				undecided[c] = true
+			} else if slices.Contains(categoriesOfSite(dep), c) {
+				return true
+			}
 		}
 	}
-	return false
+	return !slices.ContainsFunc(categoriesOfSite(dep), func(c string) bool {
+		return undecided[c] || !s.eng.sites.SafeByCondition(at, c)
+	})
 }
 
 func categoriesOfSite(s *sites.Site) []string {
