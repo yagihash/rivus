@@ -113,6 +113,8 @@ Where the method's own row says something of a kind, the match row says nothing 
 it says something else, such as another argument. So `moves: none` on the method leaves no move and no check of the match
 row, and a use of the method's own row is the only use. Of a kind that the own row does not have, the match row holds.
 `bodies` settings are not part of a row, so they stay.
+What a `match` row of yours loses in this way (P50) is listed in `outranked_rows`. A type of a dependency that no alias
+or embedding of the code analysed brings in is not reached by the `match` row at all, so it is not listed.
 
 ## Extending
 
@@ -141,6 +143,12 @@ The same holds for rules and for model rows.
   the facts `dropped`), `extended_rows` (checks added, or moves where the bundled row has none), `extended_rules` (checks
   added to a rule) and `removed_sources`. When a file takes something away in one of these ways, one line on stderr says
   so too; a replaced row with nothing dropped does not count.
+- `outranked_rows` of the same entries: your `match: implementations` rows that lost a fact to the row of an
+  implementation itself. For each row, `language`, `name` and `functions` (the first 20 by name; `more_functions` counts
+  the others), each with `lost`, a list of `{fact, to}`: `fact` is `moves`, `used_as`, `value_from` or `adds_check`, and
+  `to` says whose row won, `bundled` or `user`. Parameters are decided one by one, so `value_from` is listed also where
+  only some of them were lost. One line on stderr names the rows of which a fact is in effect at no implementation that
+  the program has.
 - `summary.unmatched_rules` and stderr: your rows, and the functions that your rules name, that matched nothing.
   A `match: implementations` row is listed when no function of the program's own code implements it, or it could not be
   expanded. A `marker` row or a `subtype_parameter` row is listed when no function of the program fits it.

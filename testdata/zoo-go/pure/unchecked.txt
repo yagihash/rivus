@@ -111,15 +111,11 @@
 (*github.com/getsentry/sentry-go.HTTPTransport).FlushWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.HTTPTransport).SendEvent  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.HTTPTransport).SendEventWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Hub).AddBreadcrumb  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).CaptureException  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).CaptureMessage  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).ConfigureScope  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).Flush  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).FlushWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Hub).GetTraceparent  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Hub).GetTraceparentW3C  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Hub).LastEventID  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).PopScope  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).Recover  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).RecoverWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -137,8 +133,6 @@
 (*github.com/getsentry/sentry-go.MockTransport).Configure  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.MockTransport).Flush  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.MockTransport).FlushWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).AddAttachment  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).AddBreadcrumb  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).AddEventProcessor  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).Clear  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).ClearAttachments  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -148,26 +142,9 @@
 (*github.com/getsentry/sentry-go.Scope).RemoveExtra  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).RemoveTag  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).SetAttributes  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetContexts  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetExtra  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetExtras  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetFingerprint  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetLevel  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetPropagationContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetRequest  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetRequestBody  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetTag  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetTags  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetUser  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Span).Finish  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Span).IsTransaction  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Span).SetContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Span).SetData  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Span).SetDynamicSamplingContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Span).SetTag  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Span).ToSentryTrace  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Span).ToTraceparent  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/attribute.Builder).Valid  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/internal/protocol.Dsn).SetOrgID  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/logrus.Hook).AddTags  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -314,6 +291,9 @@
 (encoding/binary.bigEndian).Uint32  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 (encoding/binary.littleEndian).PutUint32  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (encoding/binary.littleEndian).Uint32  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(github.com/getsentry/sentry-go.DataCollection).CollectQueryParams  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go.DynamicSamplingContext).HasEntries  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go.DynamicSamplingContext).IsFrozen  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
 (github.com/getsentry/sentry-go.LogEntry).Bool  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.LogEntry).BoolSlice  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.LogEntry).Emit  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -348,13 +328,16 @@
 (github.com/getsentry/sentry-go.Meter).Gauge  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.Meter).SetAttributes  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.Meter).WithCtx  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(github.com/getsentry/sentry-go.MetricValue).Float64  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go.MetricValue).Int64  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go.MetricValue).Type  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
 (github.com/getsentry/sentry-go.Sampled).Bool  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.Sampled).String  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(github.com/getsentry/sentry-go.SpanID).Hex  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(github.com/getsentry/sentry-go.SpanID).String  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.SpanStatus).String  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(github.com/getsentry/sentry-go.TraceID).Hex  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(github.com/getsentry/sentry-go.TraceID).String  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(github.com/getsentry/sentry-go.TracesSampler).Sample  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go.User).IsEmpty  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go/internal/protocol.Dsn).GetOrgID  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go/internal/protocol.Dsn).GetPort  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
 (github.com/getsentry/sentry-go/slog.Option).NewSentryHandler  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/labstack/echo/v4.Context).ParamNames  # echo: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_echo_test.go
 (github.com/labstack/echo/v4.Context).Path  # echo: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_echo_test.go
@@ -1011,12 +994,8 @@ gopkg.in/go-playground/validator.v9/translations/zh_tw.RegisterDefaultTranslatio
 (*go.opentelemetry.io/otel/exporters/zipkin.Exporter).MarshalLog  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/exporters/zipkin.Exporter).Shutdown  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/log.Record).AttributesLen  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(*go.opentelemetry.io/otel/log.Record).ObservedTimestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(*go.opentelemetry.io/otel/log.Record).SetObservedTimestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/log.Record).SetSeverity  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(*go.opentelemetry.io/otel/log.Record).SetTimestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/log.Record).Severity  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(*go.opentelemetry.io/otel/log.Record).Timestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/log.Record).WalkAttributes  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.BatchProcessor).Enabled  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.BatchProcessor).ForceFlush  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
@@ -1028,17 +1007,13 @@ gopkg.in/go-playground/validator.v9/translations/zh_tw.RegisterDefaultTranslatio
 (*go.opentelemetry.io/otel/sdk/log.Record).AttributesLen  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).DroppedAttributes  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).InstrumentationScope  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(*go.opentelemetry.io/otel/sdk/log.Record).ObservedTimestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).Resource  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(*go.opentelemetry.io/otel/sdk/log.Record).SetObservedTimestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).SetSeverity  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).SetSpanID  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(*go.opentelemetry.io/otel/sdk/log.Record).SetTimestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).SetTraceFlags  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).SetTraceID  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).Severity  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).SpanID  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
-(*go.opentelemetry.io/otel/sdk/log.Record).Timestamp  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).TraceFlags  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).TraceID  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go
 (*go.opentelemetry.io/otel/sdk/log.Record).WalkAttributes  # OpenTelemetry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_otel_test.go

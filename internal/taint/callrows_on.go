@@ -86,12 +86,27 @@ func (e *Engine) onTargets(ci *sg.Instr, sym string, row model.CallRow, recv *sg
 	return t
 }
 
-// OnCalls tells what the rows of calls with on call, for a caller outside the analysis: the call graph has an edge to the
-// functions that the analysis calls.
+// OnCalls tells what the analysis calls on what a call gives it (the rows of calls with on, and a function with no body
+// and no model), for a caller outside the analysis: the call graph has an edge to the functions that the analysis calls.
 type OnCalls struct{ eng Engine }
 
-// NewOnCalls answers for the functions of prog.
-func NewOnCalls(prog *sg.Program) *OnCalls { return &OnCalls{Engine{prog: prog}} }
+// NewOnCalls answers for the functions of prog under the rules.
+func NewOnCalls(prog *sg.Program, rules *model.Rules) *OnCalls {
+	return &OnCalls{Engine{prog: prog, rules: rules}}
+}
+
+// NoModel are the functions that the analysis takes a call of a function with no body and no model to call: the
+// function values it is given (noModelGiven). all is false when a function is given that is not told which one it is.
+func (o *OnCalls) NoModel(in *sg.Instr) (ids []ir.FuncID, all bool) {
+	given, untold := o.eng.noModelGiven(in)
+	for _, g := range given {
+		for _, id := range g.ids {
+			ids = append(ids, ir.FuncID(id))
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids), !untold
+}
 
 // Callees are the functions that the row (with on) calls at the call. all is false when the name of a method of the row
 // was not found.

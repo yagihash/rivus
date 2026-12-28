@@ -55,30 +55,49 @@ func (e *Engine) noModelCallee(ci *sg.Instr) bool {
 	return e.skippedBody(ids, sym) == nil && e.replacedUnit(ci) == ""
 }
 
-// noModelRows are the rows of calls that stand for the function values given to a call that noModelCallee reports:
-// each is called, and what it returns is the result (when the call has one). The rows name the function
-// (callbackFuncs, callBindings and givenToModel read them); what the function is called with is not by position, see
-// noModelCallbacks.
-func (e *Engine) noModelRows(ci *sg.Instr) []callRowRef {
+// noModelFn is a function value given to a function that has no body and no model: the argument it is given at, and
+// the functions it is.
+type noModelFn struct {
+	arg int
+	ids []string
+}
+
+// noModelGiven are the function values that a call that noModelCallee reports is given. The analysis
+// (noModelRows) and the call graph (OnCalls.NoModel) both go by it. untold is true when the call also gives a function
+// that is not told which one it is (a parameter, a field, more than a few, one with no body in the program).
+func (e *Engine) noModelGiven(ci *sg.Instr) (given []noModelFn, untold bool) {
 	if !e.noModelCallee(ci) {
-		return nil
+		return nil, false
 	}
-	why := "has no body and no model (or no implementation is known)"
-	if len(ci.Candidates) > 0 {
-		why = "has no model and may run an implementation of the Dart SDK, which is not read"
-	}
-	args := ci.CallArgs()
-	var out []callRowRef
-	for i, a := range args {
+	for i, a := range ci.CallArgs() {
 		cs, ok := e.callbacksOf(a)
 		if !ok {
-			continue // not told which function it is: what goes in comes out already (the default of the call)
+			untold = untold || (!sg.IsNull(a) && isFuncOperand(e, a))
+			continue // what goes in comes out already (the default of the call)
 		}
 		ids := make([]string, len(cs))
 		for k, c := range cs {
 			ids[k] = c.ID
 		}
 		sort.Strings(ids)
+		given = append(given, noModelFn{i, ids})
+	}
+	return given, untold
+}
+
+// noModelRows are the rows of calls that stand for the function values given to a call that noModelCallee reports:
+// each is called, and what it returns is the result (when the call has one). The rows name the function
+// (callbackFuncs, callBindings and givenToModel read them); what the function is called with is not by position, see
+// noModelCallbacks.
+func (e *Engine) noModelRows(ci *sg.Instr) []callRowRef {
+	given, _ := e.noModelGiven(ci)
+	why := "has no body and no model (or no implementation is known)"
+	if len(ci.Candidates) > 0 {
+		why = "has no model and may run an implementation of the Dart SDK, which is not read"
+	}
+	var out []callRowRef
+	for _, g := range given {
+		i, ids := g.arg, g.ids
 		row := model.CallRow{
 			Fn: fmt.Sprintf("arg%d", i),
 			Assumed: "assumed_call: " + ci.Callee.Symbol + " " + why + ", and is given the function " + strings.Join(ids, " or ") +

@@ -923,7 +923,7 @@ entries:
       rationale: the number or bool that v (recv) holds
     - function: (go.opentelemetry.io/otel/attribute.Value).Type
       moves: none
-      rationale: a constant of the kind of the value
+      rationale: 'the kind that the constructor of the value fixed, one of a few constants and not the value'
     - function: (go.opentelemetry.io/otel/attribute.KeyValue).String
       moves:
         - from: recv
@@ -1275,16 +1275,16 @@ entries:
       rationale: a constant name of the kind, or the number of an unknown kind
     - function: (go.opentelemetry.io/otel/attribute.Key).Defined
       moves: none
-      rationale: a comparison with the zero value
+      rationale: 'a bool of a comparison, not the value compared: as the rows of bytes.Equal and strings.Contains'
     - function: (go.opentelemetry.io/otel/attribute.KeyValue).Valid
       moves: none
-      rationale: a comparison with the zero value
+      rationale: 'a bool of a comparison, not the value compared: as the rows of bytes.Equal and strings.Contains'
     - function: (go.opentelemetry.io/otel/attribute.EncoderID).Valid
       moves: none
-      rationale: a comparison with the zero value
+      rationale: 'a bool of a comparison, not the value compared: as the rows of bytes.Equal and strings.Contains'
     - function: (go.opentelemetry.io/otel/attribute.Distinct).Valid
       moves: none
-      rationale: a comparison with the zero value
+      rationale: 'a bool of a comparison, not the value compared: as the rows of bytes.Equal and strings.Contains'
     - function: go.opentelemetry.io/otel/attribute.DefaultEncoder
       moves: none
       rationale: the encoder of the package, which holds nothing of the program
@@ -1377,7 +1377,7 @@ entries:
       rationale: a comparison
     - function: (*go.opentelemetry.io/otel/attribute.Set).Equals
       moves: none
-      rationale: a comparison
+      rationale: 'a bool of a comparison, not the value compared: as the rows of bytes.Equal and strings.Contains'
     - function: (*go.opentelemetry.io/otel/attribute.Set).Equivalent
       moves:
         - from: recv
@@ -1432,33 +1432,29 @@ entries:
         - from: arg0
           to: result
       rationale: a set of the attributes (arg0); the second argument is not used
-    # The calls row gives the filter the slice whole: a value put in one element of a slice literal does not reach the fields
-    # of the filter's parameter through it (the same holds for the rows of slices.ContainsFunc and the like).
     - function: go.opentelemetry.io/otel/attribute.NewSetWithFiltered
       moves:
         - from: arg0
           to: result0
-          approximate: 'the filter is given the slice whole: a value put in one element of a slice literal may not be followed into it'
         - from: arg0
           to: result1
       calls:
         - function_at: arg1
           params: 1
           with:
-            - arg0
+            - "arg0[]"
       rationale: the attributes (arg0) split by the filter (arg1), which is called with each
     - function: go.opentelemetry.io/otel/attribute.NewSetWithSortableFiltered
       moves:
         - from: arg0
           to: result0
-          approximate: 'the filter is given the slice whole: a value put in one element of a slice literal may not be followed into it'
         - from: arg0
           to: result1
       calls:
         - function_at: arg2
           params: 1
           with:
-            - arg0
+            - "arg0[]"
       rationale: the attributes (arg0) split by the filter (arg2), which is called with each
     - function: (*go.opentelemetry.io/otel/attribute.Sortable).Len
       moves: none
@@ -1468,7 +1464,7 @@ entries:
       rationale: the number of elements of the receiver
     - function: (*go.opentelemetry.io/otel/attribute.Sortable).Less
       moves: none
-      rationale: compares or swaps elements of the receiver among themselves
+      rationale: 'a bool of a comparison, not the value compared: as the rows of bytes.Equal and strings.Contains'
     - function: (*go.opentelemetry.io/otel/attribute.Sortable).Swap
       moves: none
       rationale: compares or swaps elements of the receiver among themselves
@@ -3135,25 +3131,42 @@ entries:
       rationale: f (arg0) is called with each attribute of the record (recv)
     - function: (*go.opentelemetry.io/otel/log.Record).AttributesLen
       moves: none
-      rationale: a number, a time or a fixed word
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of attributes of the record (recv)
     - function: (*go.opentelemetry.io/otel/log.Record).ObservedTimestamp
-      moves: none
-      rationale: a number, a time or a fixed word
+      moves:
+        - from: recv
+          to: result
+      rationale: a field of the record (recv)
     - function: (*go.opentelemetry.io/otel/log.Record).SetObservedTimestamp
-      moves: none
-      rationale: a number, a time or a fixed word
+      moves:
+        - from: arg0
+          to: recv
+      rationale: a field of the record (recv)
     - function: (*go.opentelemetry.io/otel/log.Record).SetSeverity
       moves: none
-      rationale: a number, a time or a fixed word
+      numeric_moves:
+        - from: arg0
+          to: recv
+      rationale: a number that the record (recv) keeps
     - function: (*go.opentelemetry.io/otel/log.Record).SetTimestamp
-      moves: none
-      rationale: a number, a time or a fixed word
+      moves:
+        - from: arg0
+          to: recv
+      rationale: a field of the record (recv)
     - function: (*go.opentelemetry.io/otel/log.Record).Severity
       moves: none
-      rationale: a number, a time or a fixed word
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a number that the record (recv) keeps
     - function: (*go.opentelemetry.io/otel/log.Record).Timestamp
-      moves: none
-      rationale: a number, a time or a fixed word
+      moves:
+        - from: recv
+          to: result
+      rationale: a field of the record (recv)
     - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetBody
       moves:
         - from: arg0
@@ -3204,25 +3217,42 @@ entries:
       rationale: f (arg0) is called with each attribute of the record (recv)
     - function: (*go.opentelemetry.io/otel/sdk/log.Record).AttributesLen
       moves: none
-      rationale: a number, a time or a fixed word
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of attributes of the record (recv)
     - function: (*go.opentelemetry.io/otel/sdk/log.Record).ObservedTimestamp
-      moves: none
-      rationale: a number, a time or a fixed word
+      moves:
+        - from: recv
+          to: result
+      rationale: a field of the record (recv)
     - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetObservedTimestamp
-      moves: none
-      rationale: a number, a time or a fixed word
+      moves:
+        - from: arg0
+          to: recv
+      rationale: a field of the record (recv)
     - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetSeverity
       moves: none
-      rationale: a number, a time or a fixed word
+      numeric_moves:
+        - from: arg0
+          to: recv
+      rationale: a number that the record (recv) keeps
     - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetTimestamp
-      moves: none
-      rationale: a number, a time or a fixed word
+      moves:
+        - from: arg0
+          to: recv
+      rationale: a field of the record (recv)
     - function: (*go.opentelemetry.io/otel/sdk/log.Record).Severity
       moves: none
-      rationale: a number, a time or a fixed word
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a number that the record (recv) keeps
     - function: (*go.opentelemetry.io/otel/sdk/log.Record).Timestamp
-      moves: none
-      rationale: a number, a time or a fixed word
+      moves:
+        - from: recv
+          to: result
+      rationale: a field of the record (recv)
     - function: (*go.opentelemetry.io/otel/log.Record).SetErr
       moves:
         - from: arg0
@@ -3240,7 +3270,10 @@ entries:
       rationale: the attributes of the record (recv)
     - function: (*go.opentelemetry.io/otel/sdk/log.Record).DroppedAttributes
       moves: none
-      rationale: a number, a time or a fixed word
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the number of attributes of the record (recv) that a limit dropped
     - function: (*go.opentelemetry.io/otel/sdk/log.Record).SetSpanID
       moves: none
       rationale: a number, a time or a fixed word
@@ -3261,7 +3294,10 @@ entries:
       rationale: a number, a time or a fixed word
     - function: (go.opentelemetry.io/otel/log.Severity).String
       moves: none
-      rationale: a number, a time or a fixed word
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a constant name of the level, or the number of an unknown level
     - function: (*go.opentelemetry.io/otel/sdk/log.Record).InstrumentationScope
       moves: none
       rationale: the names of the set-up

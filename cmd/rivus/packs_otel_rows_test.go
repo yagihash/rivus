@@ -64,6 +64,7 @@ func (v Value) MarshalJSON() ([]byte, error)             { return nil, nil }
 func NewSet(kv ...KeyValue) Set                          { return Set{} }
 func NewSetWithSortable(kv []KeyValue, _ *Sortable) Set  { return Set{} }
 func NewSetWithFiltered(kv []KeyValue, f Filter) (Set, []KeyValue) { return Set{}, nil }
+func NewSetWithSortableFiltered(kv []KeyValue, _ *Sortable, f Filter) (Set, []KeyValue) { return Set{}, nil }
 func (s *Set) Get(i int) (KeyValue, bool)                { return KeyValue{}, false }
 func (s *Set) Filter(f Filter) (Set, []KeyValue)         { return Set{}, nil }
 func (s *Set) ToSlice() []KeyValue                      { return nil }
@@ -134,6 +135,19 @@ func TestOtelCoreRows(t *testing.T) {
 		attribute.NewSetWithFiltered(s.ToSlice(), func(kv attribute.KeyValue) bool {
 			return exec.Command(kv.Value.AsString()).Run() == nil
 		})`, true},
+		{"a filter of a new set is given each element of a literal", attr,
+			`attribute.NewSetWithFiltered([]attribute.KeyValue{attribute.String("k", q)}, func(kv attribute.KeyValue) bool {
+			return exec.Command(kv.Value.AsString()).Run() == nil
+		})`, true},
+		{"a filter of a new set is given each element appended", attr,
+			`var kvs []attribute.KeyValue
+		kvs = append(kvs, attribute.String("k", q))
+		attribute.NewSetWithSortableFiltered(kvs, nil, func(kv attribute.KeyValue) bool {
+			return exec.Command(kv.Value.AsString()).Run() == nil
+		})`, true},
+		{"what a filter of a new set dropped", attr,
+			`_, dropped := attribute.NewSetWithFiltered([]attribute.KeyValue{attribute.String("k", q)}, nil)
+		exec.Command(dropped[0].Value.AsString()).Run()`, true},
 		{"the elements of a map value", attr,
 			`exec.Command(attribute.Map("k", attribute.String("a", q)).Value.AsMap()[0].Value.AsString()).Run()`, true},
 		{"the elements of a map value of a key", attr,
@@ -214,19 +228,19 @@ func TestOtelCoreRows(t *testing.T) {
 	}
 }
 
-// The filter of a new set is given the slice whole, which does not reach a value put in one element of a literal: the row
-// says so on the flow, so that the miss is not silent.
-func TestOtelNewSetFilterNotesTheLimit(t *testing.T) {
+// The filter of a new set is given the elements, and nothing of what another set holds: of two filters in one program, only
+// the one over a value from outside has a finding.
+func TestOtelNewSetFilterOfCleanElements(t *testing.T) {
 	rep := analyzeAt(t, writeOtelCoreProject(t, otelMain(`"go.opentelemetry.io/otel/attribute"`,
-		`		attribute.NewSetWithFiltered([]attribute.KeyValue{attribute.String("k", q)}, func(kv attribute.KeyValue) bool {
+		`		attribute.NewSetWithFiltered([]attribute.KeyValue{attribute.String("k", "v")}, func(kv attribute.KeyValue) bool {
+			return exec.Command(kv.Value.AsString()).Run() == nil
+		})
+		attribute.NewSetWithFiltered([]attribute.KeyValue{attribute.String("k", q)}, func(kv attribute.KeyValue) bool {
 			return exec.Command(kv.Value.AsString()).Run() == nil
 		})`)))
-	for _, u := range rep.Uncertainties {
-		if u.Symbol == "go.opentelemetry.io/otel/attribute.NewSetWithFiltered" && u.Kind == "model_approximation" {
-			return
-		}
+	if got := len(rep.Findings); got != 1 {
+		t.Errorf("findings = %d, want 1", got)
 	}
-	t.Error("no model_approximation at NewSetWithFiltered")
 }
 
 // With -numeric-taint, a number comes out only where the body writes it: into the name of an unknown kind, and into the

@@ -223,7 +223,7 @@ type writer struct {
 	// syncStar moves the edges of the calls of Dart sync* functions to the loops that run their bodies (syncstar.go).
 	syncStar *runsite.SyncStar
 	rules    *model.Rules
-	// on tells what the rows of calls with on call.
+	// on tells what the analysis calls on what a call gives (the rows of calls with on, a function with no model).
 	on *taint.OnCalls
 	// flow is whether the graph is written after the taint analysis (LayerFlow).
 	flow bool
@@ -261,7 +261,7 @@ func write(path string, in *Input) (*Counts, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: runsite.NewSyncStar(in.Graph, in.Rules), rules: in.Rules, on: taint.NewOnCalls(in.Graph), flow: in.Meta.Flow}
+	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: runsite.NewSyncStar(in.Graph, in.Rules), rules: in.Rules, on: taint.NewOnCalls(in.Graph, in.Rules), flow: in.Meta.Flow}
 	for _, p := range []struct {
 		dst **sql.Stmt
 		q   string

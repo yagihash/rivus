@@ -108,7 +108,49 @@ import (
 
 var last string
 
+type TraceID [16]byte
+
+func (id TraceID) Hex() []byte                  { return nil }
+func (id TraceID) String() string               { return "" }
+func (id TraceID) MarshalText() ([]byte, error) { return nil, nil }
+
+type SpanID [8]byte
+
+func (id SpanID) Hex() []byte                  { return nil }
+func (id SpanID) String() string               { return "" }
+func (id SpanID) MarshalText() ([]byte, error) { return nil, nil }
+
+func (s *Span) ToSentryTrace() string                  { return "" }
+func (s *Span) ToTraceparent() string                  { return "" }
+func (s *Span) MarshalJSON() ([]byte, error)           { return nil, nil }
+func (s *Span) SetContext(k string, v map[string]any)  {}
+func (h *Hub) GetTraceparent() string                  { return "" }
+func (h *Hub) GetTraceparentW3C() string               { return "" }
+func (h *Hub) LastEventID() EventID                    { return "" }
+func (h *Hub) AddBreadcrumb(b *Breadcrumb, hint any)   {}
+func (h *Hub) Scope() *Scope                           { return &Scope{} }
+
+type User struct{ ID string }
+type Breadcrumb struct{ Message string }
+type Attachment struct{ Filename string }
+
+func (s *Scope) AddBreadcrumb(b *Breadcrumb, limit int) {}
+func (s *Scope) AddAttachment(a *Attachment)            {}
+func (s *Scope) SetUser(u User)                         {}
+func (s *Scope) SetRequest(r *http.Request)             {}
+func (s *Scope) SetRequestBody(b []byte)                {}
+func (s *Scope) SetTags(tags map[string]string)         {}
+func (s *Scope) SetContext(k string, v map[string]any)  {}
+func (s *Scope) SetContexts(c map[string]map[string]any) {}
+func (s *Scope) SetFingerprint(f []string)              {}
+func (s *Scope) SetLevel(l Level)                       {}
+func (s *Scope) SetExtra(k string, v any)               {}
+func (s *Scope) SetExtras(e map[string]any)             {}
+func (s *Scope) SetAttributes(a ...string)              {}
+
 type Span struct {
+	TraceID         TraceID
+	SpanID          SpanID
 	Op, Description string
 	Tags            map[string]string
 	Data            map[string]any
@@ -209,6 +251,7 @@ func (h *Hub) BindClient(c *Client)    {}
 func (h *Hub) PushScope() *Scope      { return &Scope{} }
 
 func Init(o ClientOptions) error { return nil }
+func LastEventID() EventID          { return "" }
 `,
 		"main.go": main,
 	})
@@ -521,11 +564,334 @@ func TestSentryReplacementPack(t *testing.T) {
 		exec.Command(err.Error()).Run()`,
 			rows: true,
 		},
+		{
+			name: "a tag of a span read back from its field",
+			imports: `"context"
+	` + sentry,
+			body: `		s := sentry.StartSpan(context.Background(), "op")
+		s.SetTag("k", q)
+		exec.Command(s.Tags["k"]).Run()`,
+			rows: true,
+		},
+		{
+			name: "the data of a span read back from its field",
+			imports: `"context"
+	` + sentry,
+			body: `		s := sentry.StartSpan(context.Background(), "op")
+		s.SetData("k", q)
+		exec.Command(s.Data["k"].(string)).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the sampling context given to a scope and read back as baggage",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetPropagationContext(sentry.PropagationContext{DSC: q})
+		exec.Command(sentry.NewHub(nil, sc).GetBaggage()).Run()`,
+			rows: true,
+		},
+		{
+			name: "the sampling context given to a span and read back as baggage",
+			imports: `"context"
+	` + sentry,
+			body: `		s := sentry.StartSpan(context.Background(), "op")
+		s.SetDynamicSamplingContext(q)
+		exec.Command(s.ToBaggage()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back a breadcrumb to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.AddBreadcrumb(&sentry.Breadcrumb{Message: q}, 1)
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a breadcrumb added on a hub comes back from the scope of the hub",
+			imports: sentry,
+			body: `		hub := sentry.NewHub(nil, sentry.NewScope())
+		hub.AddBreadcrumb(&sentry.Breadcrumb{Message: q}, nil)
+		exec.Command(hub.Scope().ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back an attachment to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.AddAttachment(&sentry.Attachment{Filename: q})
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back a user to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetUser(sentry.User{ID: q})
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back a request to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetRequest(&http.Request{Host: q})
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back a request body to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetRequestBody([]byte(q))
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back the key of a tag to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetTag(q, "v")
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back the value of a tag to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetTag("k", q)
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back tags to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetTags(map[string]string{"k": q})
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back the key of a context to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetContext(q, nil)
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back the value of a context to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetContext("k", map[string]any{"v": q})
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back contexts to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetContexts(map[string]map[string]any{"k": {"v": q}})
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back a fingerprint to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetFingerprint([]string{q})
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back a level to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetLevel(sentry.Level(q))
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back the key of an extra to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetExtra(q, 1)
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back the value of an extra to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetExtra("k", q)
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a scope gives back extras to ApplyToEvent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetExtras(map[string]any{"k": q})
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "an attribute of a scope is only sent",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetAttributes(q)
+		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+		},
+		{
+			name:    "TraceID.String gives the digits of the id",
+			imports: sentry,
+			body: `		var id sentry.TraceID
+		copy(id[:], q)
+		exec.Command(id.String()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "TraceID.Hex gives the digits of the id",
+			imports: sentry,
+			body: `		var id sentry.TraceID
+		copy(id[:], q)
+		exec.Command(string(id.Hex())).Run()`,
+			rows: true,
+		},
+		{
+			name:    "TraceID.MarshalText gives the digits of the id",
+			imports: sentry,
+			body: `		var id sentry.TraceID
+		copy(id[:], q)
+		b, _ := id.MarshalText()
+		exec.Command(string(b)).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the error of TraceID.MarshalText keeps the flow it had with no row",
+			imports: sentry,
+			body: `		var id sentry.TraceID
+		copy(id[:], q)
+		_, err := id.MarshalText()
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "SpanID.String gives the digits of the id",
+			imports: sentry,
+			body: `		var id sentry.SpanID
+		copy(id[:], q)
+		exec.Command(id.String()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "SpanID.Hex gives the digits of the id",
+			imports: sentry,
+			body: `		var id sentry.SpanID
+		copy(id[:], q)
+		exec.Command(string(id.Hex())).Run()`,
+			rows: true,
+		},
+		{
+			name:    "SpanID.MarshalText gives the digits of the id",
+			imports: sentry,
+			body: `		var id sentry.SpanID
+		copy(id[:], q)
+		b, _ := id.MarshalText()
+		exec.Command(string(b)).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the error of SpanID.MarshalText keeps the flow it had with no row",
+			imports: sentry,
+			body: `		var id sentry.SpanID
+		copy(id[:], q)
+		_, err := id.MarshalText()
+		exec.Command(err.Error()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "Span.ToSentryTrace holds the ids of the span",
+			imports: sentry,
+			body: `		s := &sentry.Span{}
+		copy(s.TraceID[:], q)
+		exec.Command(s.ToSentryTrace()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "Span.ToTraceparent holds the ids of the span",
+			imports: sentry,
+			body: `		s := &sentry.Span{}
+		copy(s.TraceID[:], q)
+		exec.Command(s.ToTraceparent()).Run()`,
+			rows: true,
+		},
+		{
+			name: "Hub.GetTraceparent holds the ids of the span of the hub",
+			imports: `"context"
+	` + sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetSpan(sentry.StartSpan(context.WithValue(r.Context(), "k", q), "op"))
+		exec.Command(sentry.NewHub(nil, sc).GetTraceparent()).Run()`,
+			rows: true,
+		},
+		{
+			name: "Hub.GetTraceparentW3C holds the ids of the span of the hub",
+			imports: `"context"
+	` + sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetSpan(sentry.StartSpan(context.WithValue(r.Context(), "k", q), "op"))
+		exec.Command(sentry.NewHub(nil, sc).GetTraceparentW3C()).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a hub gives back the id of its last event",
+			imports: sentry,
+			body: `		sc := sentry.NewScope()
+		sc.SetTag("k", q)
+		exec.Command(string(sentry.NewHub(nil, sc).LastEventID())).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the package LastEventID takes no value of the program",
+			imports: sentry,
+			body: `		(&sentry.Scope{}).SetTag("k", q)
+		exec.Command(string(sentry.LastEventID())).Run()`,
+		},
+		{
+			name:    "Span.MarshalJSON gives back what SetTag was given",
+			imports: sentry,
+			body: `		s := &sentry.Span{}
+		s.SetTag("k", q)
+		b, _ := s.MarshalJSON()
+		exec.Command(string(b)).Run()`,
+			rows: true,
+		},
+		{
+			name:    "Span.MarshalJSON gives back what SetData was given",
+			imports: sentry,
+			body: `		s := &sentry.Span{}
+		s.SetData("k", q)
+		b, _ := s.MarshalJSON()
+		exec.Command(string(b)).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a context of a span is only sent",
+			imports: sentry,
+			body: `		s := &sentry.Span{}
+		s.SetContext("k", map[string]any{"v": q})
+		b, _ := s.MarshalJSON()
+		exec.Command(string(b)).Run()`,
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			dir := writeSentryProject(t, "v0.50.1", otelMain(c.imports, c.body))
 			rep := analyzeAt(t, dir)
+			if rep.Summary.Unread != nil {
+				t.Fatalf("the program was not read: %+v", rep.Summary.Unread)
+			}
 			if got := len(rep.Findings) > 0; got != c.rows {
 				t.Errorf("with the pack: finding = %v, want %v", got, c.rows)
 			}
@@ -551,22 +917,6 @@ func TestSentryReplacementPack(t *testing.T) {
 		exec.Command(s.Op).Run()`,
 		},
 		{
-			name: "a tag of a span read back from its field",
-			imports: `"context"
-	` + sentry,
-			body: `		s := sentry.StartSpan(context.Background(), "op")
-		s.SetTag("k", q)
-		exec.Command(s.Tags["k"]).Run()`,
-		},
-		{
-			name: "the data of a span read back from its field",
-			imports: `"context"
-	` + sentry,
-			body: `		s := sentry.StartSpan(context.Background(), "op")
-		s.SetData("k", q)
-		exec.Command(s.Data["k"].(string)).Run()`,
-		},
-		{
 			name: "the description of an option read back from the span",
 			imports: `"context"
 	` + sentry,
@@ -582,21 +932,6 @@ func TestSentryReplacementPack(t *testing.T) {
 		s := sentry.StartSpan(context.Background(), "op", sentry.ContinueFromRequest(r))
 		exec.Command(s.ToBaggage()).Run()`,
 			noted: true,
-		},
-		{
-			name:    "the sampling context given to a scope and read back as baggage",
-			imports: sentry,
-			body: `		sc := sentry.NewScope()
-		sc.SetPropagationContext(sentry.PropagationContext{DSC: q})
-		exec.Command(sentry.NewHub(nil, sc).GetBaggage()).Run()`,
-		},
-		{
-			name: "the sampling context given to a span and read back as baggage",
-			imports: `"context"
-	` + sentry,
-			body: `		s := sentry.StartSpan(context.Background(), "op")
-		s.SetDynamicSamplingContext(q)
-		exec.Command(s.ToBaggage()).Run()`,
 		},
 		{
 			name:    "the event given to a function of the options",

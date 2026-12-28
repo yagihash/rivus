@@ -7,19 +7,21 @@
 # its function. Functions that v0.50.1 does not have any more have rows too. v1.0.0 (beta) is not covered.
 #
 # How the rows were decided:
-#   - what is only sent (Capture*, Scope.Set*, breadcrumbs, logs, metrics) and the set-up is pure;
+#   - what is only sent (Capture*, logs, metrics) and the set-up is pure;
+#   - what a method of the same type can give back is carried to the receiver: the setters of a scope that ApplyToEvent
+#     reads (Hub.AddBreadcrumb too, which adds to the scope of the hub), Span.SetTag and Span.SetData (MarshalJSON) and Span.SetDynamicSamplingContext (ToBaggage). A row cannot name a
+#     field, so everything read from the receiver then carries it, the context of a span included;
 #   - an id that the program set on an event or a check-in comes back from Capture*, so it is carried (the whole argument, as a
 #     row cannot name a field: a random id is reported as coming from the event too);
 #   - what a getter gives back is carried: the span of a scope, the client of a hub, the options and the SDK identifier of a
 #     client. So a value that a getter of the configuration returns, the options included, keeps its flow;
 #   - an error that can hold an argument (a DSN that does not parse, a driver name) keeps its flow;
-#   - Span.SetTag and Span.SetData are pure too, although Span.Tags and Span.Data hold what is given: a program that reads them
-#     back misses that path silently. Carried to the span, it would taint what is read from its Context;
+#   - a method that had no row keeps all that the guess of a call carried (the receiver and the arguments to the results), though
+#     the body of a filter or a getter does not use each of them;
 #   - the context keeps its flow through StartSpan, StartTransaction, Span.Context, NewLogger and the hub on a context;
 #   - the operation, the name and the options of a span are not carried. A program that reads them back from the fields of
 #     Span misses that path; carried, a query given as the description would taint every context after it. The baggage that a
-#     ContinueFrom* option takes from a request is not carried either, nor is a sampling context given to
-#     Scope.SetPropagationContext or Span.SetDynamicSamplingContext: carried, it would reach the context of the span;
+#     ContinueFrom* option takes from a request is not carried either;
 #   - functions given: WithScope, ConfigureScope, WithMonitor (its error comes back) and HandleFunc are called (calls). The
 #     scope that Hub.WithScope and Hub.ConfigureScope give carries all that the hub holds, so what the hub holds only in its
 #     client may be reported as read from the span of that scope. The scope of the package functions is that of the global
@@ -27,7 +29,7 @@
 # A function of the declared packages with no row is guessed (arguments to results, with a note).
 #
 # Not written: the functions that the program puts in a field of ClientOptions (BeforeSend, TracesSampler) are called by the
-# SDK with an event, and no row can say it; DataCollection.Filter*, the getters of Dsn, the values of attribute, the other types of internal.
+# SDK with an event, and no row can say it; the values of attribute, the other types of internal.
 # The pack does not apply to a program that has another module under the declared tree (zerolog, or fiber, iris, negroni or
 # martini as modules of their own): it has no checked version.
 
@@ -173,65 +175,92 @@ entries:
       moves: none
       rationale: what is given goes to Sentry; nothing of it comes back
     - function: (*github.com/getsentry/sentry-go.Hub).AddBreadcrumb
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
-    # The setters of a scope other than SetSpan and SetPropagationContext (see their rows) write to fields that only
-    # ApplyToEvent gives back. Not carried: a scope would give its span,
-    # the baggage and the client all that was set on it. Reading a set value back from the event of ApplyToEvent is missed.
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope of the hub keeps the breadcrumb, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).AddBreadcrumb
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the breadcrumb, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).ClearBreadcrumbs
       moves: none
       rationale: what is given goes to Sentry; nothing of it comes back
     - function: (*github.com/getsentry/sentry-go.Scope).AddAttachment
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the attachment, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).ClearAttachments
       moves: none
       rationale: what is given goes to Sentry; nothing of it comes back
     - function: (*github.com/getsentry/sentry-go.Scope).SetUser
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the user, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).SetRequest
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the request, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).SetRequestBody
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the body, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).SetAttributes
       moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      rationale: what is given goes to Sentry with logs and metrics; no method of the scope gives it back
     - function: (*github.com/getsentry/sentry-go.Scope).RemoveAttribute
       moves: none
       rationale: what is given goes to Sentry; nothing of it comes back
     - function: (*github.com/getsentry/sentry-go.Scope).SetTag
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+      rationale: the scope keeps the tag, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).SetTags
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the tags, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).RemoveTag
       moves: none
       rationale: what is given goes to Sentry; nothing of it comes back
     - function: (*github.com/getsentry/sentry-go.Scope).SetContext
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+      rationale: the scope keeps the context, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).SetContexts
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the contexts, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).RemoveContext
       moves: none
       rationale: what is given goes to Sentry; nothing of it comes back
     - function: (*github.com/getsentry/sentry-go.Scope).SetFingerprint
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the fingerprint, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).SetLevel
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the level, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).SetPropagationContext
-      moves: none
-      rationale: 'not carried, although Hub.GetBaggage gives back its sampling context: carried to the scope, it would taint the context of its span'
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the propagation context, which ApplyToEvent writes to an event and Hub.GetBaggage gives back
     - function: (*github.com/getsentry/sentry-go.Scope).SetSpan
       moves:
         - from: arg0
@@ -243,11 +272,13 @@ entries:
     - function: github.com/getsentry/sentry-go.LastEventID
       moves: none
       rationale: a random id
-    # Not carried although CaptureEvent keeps the id of its event in the hub: that would taint the whole hub with the event.
-    # Reading back an id that the program set on an event is missed.
+    # The Capture* of a hub do not carry their event to the hub, although the hub keeps its id for LastEventID: that would
+    # taint the whole hub with the event. Reading back by LastEventID an id that the program set on an event is missed.
     - function: (*github.com/getsentry/sentry-go.Hub).LastEventID
-      moves: none
-      rationale: a random id
+      moves:
+        - from: recv
+          to: result
+      rationale: the id of the last event that the hub captured
     - function: github.com/getsentry/sentry-go.Flush
       moves: none
       rationale: 'whether the queue was sent in time: a bool'
@@ -383,7 +414,7 @@ entries:
       rationale: the event processor is kept and called later with events of the SDK
     - function: (*github.com/getsentry/sentry-go.Scope).AddEventProcessor
       moves: none
-      rationale: the event processor is kept and called later with events of the SDK
+      rationale: the event processor is kept and called later with events of the SDK; no method of the scope gives it back
     - function: github.com/getsentry/sentry-go.Init
       moves:
         - from: arg0
@@ -494,47 +525,85 @@ entries:
     - function: (*github.com/getsentry/sentry-go.Span).Finish
       moves: none
       rationale: what is given goes to Sentry; nothing of it comes back
-    # Span.SetTag, SetData, SetContext and SetDynamicSamplingContext write to the span and stay pure: carried, what they are
-    # given would taint what is read from the Context of the span.
     - function: (*github.com/getsentry/sentry-go.Span).SetTag
-      moves: none
-      rationale: 'kept in Span.Tags; not carried, or every context of the span would carry it: reading the field back is missed'
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+      rationale: kept in Span.Tags, which MarshalJSON writes
     - function: (*github.com/getsentry/sentry-go.Span).SetData
-      moves: none
-      rationale: 'kept in Span.Data; not carried, or every context of the span would carry it: reading the field back is missed'
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+      rationale: kept in Span.Data, which MarshalJSON writes
     - function: (*github.com/getsentry/sentry-go.Span).SetContext
       moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      rationale: what is given goes to Sentry with the transaction; no method of the span gives it back
     - function: (*github.com/getsentry/sentry-go.Span).SetDynamicSamplingContext
-      moves: none
-      rationale: 'not carried, although ToBaggage and GetBaggage give it back: carried to the span, it would taint what is read from its Context'
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the transaction keeps the sampling context, which ToBaggage gives back
     - function: (*github.com/getsentry/sentry-go.Span).ToSentryTrace
-      moves: none
-      rationale: a number, a bool, or hex digits of an id
+      moves:
+        - from: recv
+          to: result
+      rationale: a header with the ids of the span
     - function: (*github.com/getsentry/sentry-go.Span).ToTraceparent
-      moves: none
-      rationale: a number, a bool, or hex digits of an id
+      moves:
+        - from: recv
+          to: result
+      rationale: a header with the ids of the span
     - function: (*github.com/getsentry/sentry-go.Span).IsTransaction
       moves: none
       rationale: a number, a bool, or hex digits of an id
     - function: (*github.com/getsentry/sentry-go.Hub).GetTraceparent
-      moves: none
-      rationale: a number, a bool, or hex digits of an id
+      moves:
+        - from: recv
+          to: result
+      rationale: a header with the ids of the span or of the scope
     - function: (*github.com/getsentry/sentry-go.Hub).GetTraceparentW3C
-      moves: none
-      rationale: a number, a bool, or hex digits of an id
+      moves:
+        - from: recv
+          to: result
+      rationale: a header with the ids of the span or of the scope
     - function: (github.com/getsentry/sentry-go.TraceID).String
-      moves: none
-      rationale: a number, a bool, or hex digits of an id
+      moves:
+        - from: recv
+          to: result
+      rationale: the hex digits of the receiver
     - function: (github.com/getsentry/sentry-go.TraceID).Hex
-      moves: none
-      rationale: a number, a bool, or hex digits of an id
+      moves:
+        - from: recv
+          to: result
+      rationale: the hex digits of the receiver
+    - function: (github.com/getsentry/sentry-go.TraceID).MarshalText
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: the hex digits of the receiver; the error is always nil, and keeps the flow that the function had with no row
     - function: (github.com/getsentry/sentry-go.SpanID).String
-      moves: none
-      rationale: a number, a bool, or hex digits of an id
+      moves:
+        - from: recv
+          to: result
+      rationale: the hex digits of the receiver
     - function: (github.com/getsentry/sentry-go.SpanID).Hex
-      moves: none
-      rationale: a number, a bool, or hex digits of an id
+      moves:
+        - from: recv
+          to: result
+      rationale: the hex digits of the receiver
+    - function: (github.com/getsentry/sentry-go.SpanID).MarshalText
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: the hex digits of the receiver; the error is always nil, and keeps the flow that the function had with no row
     - function: (github.com/getsentry/sentry-go.SpanStatus).String
       moves: none
       rationale: a number, a bool, or hex digits of an id
@@ -994,11 +1063,17 @@ entries:
       moves: none
       rationale: 'configuration of the SDK: holds nothing that the program reads back'
     - function: (*github.com/getsentry/sentry-go.Scope).SetExtra
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back (before v0.46)
+      moves:
+        - from: arg0
+          to: recv
+        - from: arg1
+          to: recv
+      rationale: the scope keeps the extra, which ApplyToEvent writes to an event (before v0.46)
     - function: (*github.com/getsentry/sentry-go.Scope).SetExtras
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back (before v0.46)
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope keeps the extras, which ApplyToEvent writes to an event (before v0.46)
     - function: (*github.com/getsentry/sentry-go.Scope).RemoveExtra
       moves: none
       rationale: what is given goes to Sentry; nothing of it comes back (before v0.46)
@@ -1660,3 +1735,210 @@ entries:
     - function: (*github.com/getsentry/sentry-go/zap.SentryCore).Write
       moves: none
       rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterRequestHeaders
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterResponseHeaders
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterQueryString
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterURL
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterCookies
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterSetCookies
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterHTTPBody
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the body (arg0); the content type (arg1) and the configuration (recv) only choose how to filter, and are kept as they were carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).CollectQueryParams
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a bool read from the configuration (recv)
+    - function: (github.com/getsentry/sentry-go.Dsn).RequestHeaders
+      moves:
+        - from: recv
+          to: result
+      rationale: headers with the keys of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetScheme
+      moves:
+        - from: recv
+          to: result
+      rationale: the scheme of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetPublicKey
+      moves:
+        - from: recv
+          to: result
+      rationale: the public key of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetSecretKey
+      moves:
+        - from: recv
+          to: result
+      rationale: the secret key of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetHost
+      moves:
+        - from: recv
+          to: result
+      rationale: the host of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetPath
+      moves:
+        - from: recv
+          to: result
+      rationale: the path of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetProjectID
+      moves:
+        - from: recv
+          to: result
+      rationale: the project id of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetPort
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the port of the DSN (recv), a number
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetOrgID
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the organization id of the DSN (recv), a number
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetAPIURL
+      moves:
+        - from: recv
+          to: result
+      rationale: a URL made of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).String
+      moves:
+        - from: recv
+          to: result
+      rationale: the DSN (recv) as text
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: the DSN (recv) as JSON; the error keeps the flow that the function had with no row
+    - function: (github.com/getsentry/sentry-go.DynamicSamplingContext).String
+      moves:
+        - from: recv
+          to: result
+      rationale: the entries of the receiver as a baggage header
+    - function: (github.com/getsentry/sentry-go.DynamicSamplingContext).HasEntries
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a bool read from the receiver
+    - function: (github.com/getsentry/sentry-go.DynamicSamplingContext).IsFrozen
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a bool read from the receiver
+    - function: (github.com/getsentry/sentry-go.MetricValue).Type
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the kind of the value of the receiver, a number
+    - function: (github.com/getsentry/sentry-go.MetricValue).Int64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result0
+      rationale: the number that the receiver holds, and whether it is of this type
+    - function: (github.com/getsentry/sentry-go.MetricValue).Float64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result0
+      rationale: the number that the receiver holds, and whether it is of this type
+    - function: (github.com/getsentry/sentry-go.MetricValue).AsInterface
+      moves:
+        - from: recv
+          to: result
+      rationale: the number that the receiver holds
+    - function: (github.com/getsentry/sentry-go.MetricValue).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: the number of the receiver as JSON; the error keeps the flow that the function had with no row
+    - function: (github.com/getsentry/sentry-go.Option[T]).Or
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: the value of the option (recv) or the default (arg0)
+    - function: (github.com/getsentry/sentry-go.PropagationContext).Map
+      moves:
+        - from: recv
+          to: result
+      rationale: a map of what the receiver holds
+    - function: (github.com/getsentry/sentry-go.TraceContext).Map
+      moves:
+        - from: recv
+          to: result
+      rationale: a map of what the receiver holds
+    - function: (github.com/getsentry/sentry-go.SpanStatus).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: 'the name of the status (recv) as JSON, from a fixed table: recv and the error keep the flow that the function had with no row'
+    - function: (github.com/getsentry/sentry-go.TracesSampler).Sample
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      calls:
+        - function_at: recv
+          params: 1
+          with:
+            - arg0
+          return_to: result
+      rationale: the receiver is called with the sampling context (arg0) and its number comes back; arg0 is also carried to the result as it was with no row
+    - function: (github.com/getsentry/sentry-go.User).IsEmpty
+      moves: none
+      rationale: whether the fields of the receiver are empty
