@@ -52,6 +52,10 @@ type share struct {
 // has the row: a check has to be where the move is that it covers, and a sink must not make sinks of a file that has
 // none. The sinks that rules name by the function go to one file, the first that has a use of its own, or else the first.
 func shareOf(row *Row, file FileID) (share, bool) {
+	// most rows have nothing of the file, and are told apart before anything is made
+	if !slices.ContainsFunc(row.Parts, func(p RowPart) bool { return p.File == file && (!p.Extend || row.Alone) }) {
+		return share{}, false
+	}
 	var files []FileID // of the base parts, which are in the order of the files
 	own := map[FileID][]RowPart{}
 	said := map[FileID]*[factKinds]bool{}
@@ -66,9 +70,6 @@ func shareOf(row *Row, file FileID) (share, bool) {
 		for k, e := range byKind(p.Effects) {
 			said[p.File][k] = said[p.File][k] || says(e)
 		}
-	}
-	if said[file] == nil {
-		return share{}, false
 	}
 	if len(files) == 1 {
 		return share{Row: *row, named: true}, true

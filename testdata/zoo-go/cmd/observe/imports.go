@@ -102,6 +102,7 @@ import (
 	_ "zoo/cells/guard/one_branch"
 	_ "zoo/cells/guard/reapply_loop"
 	_ "zoo/cells/guard/sanitize_before"
+	_ "zoo/cells/net_http/client_do_error"
 	_ "zoo/cells/net_http/request_literal"
 	_ "zoo/cells/san/other_kind"
 	_ "zoo/cells/state/atomic_box"

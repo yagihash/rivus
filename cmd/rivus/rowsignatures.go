@@ -27,7 +27,11 @@ func (o *analyzeOpts) listRowSignatures(rules *model.Rules, langs []string) erro
 			return err
 		}
 		for _, p := range shipped {
-			sets = append(sets, p.RuleSet())
+			rs, err := p.RuleSet()
+			if err != nil {
+				return err
+			}
+			sets = append(sets, rs)
 		}
 	}
 	o.rowSignatures = model.DartRowSignatures(sets)

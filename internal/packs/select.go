@@ -210,7 +210,11 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 		}
 		sum.Loaded = append(sum.Loaded, l)
 		sum.DepsUnread = mergeUnread(sum.DepsUnread, &Manifest{Unread: replacedOf(&p.profile, req.Manifest)})
-		sel.Sets = append(sel.Sets, p.RuleSet())
+		rs, err := p.RuleSet()
+		if err != nil {
+			return nil, err
+		}
+		sel.Sets = append(sel.Sets, rs)
 	}
 	// A lock file that is not there changes what a run says only when a pack of the language was loaded (its version is then not known).
 	// With no pack loaded from that language the note says nothing about the result: many projects do not commit pubspec.lock or Cargo.lock.

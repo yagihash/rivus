@@ -84,6 +84,9 @@ type fieldReader struct {
 	symbol, who, what string
 	// byType: the names are also held to the fields that the type of the value declares (Engine.undeclaredField)
 	byType bool
+	// standard: the names are of a move of a standard library model of rivus (model.Flow.Standard), which are not looked
+	// for in the program, as in fieldDests
+	standard bool
 }
 
 // fieldHit is a value that a read of a field finds. note is the uncertainty of one that may not be in the field. rest are
@@ -98,7 +101,11 @@ type fieldHit struct {
 func (s *state) readField(in *sg.Instr, r fieldReader, v *sg.Value, field string, names []string) []fieldHit {
 	var out []fieldHit
 	locs := s.locs(v)
-	if why := s.unresolvedField(v.Type, names, r.byType); why != "" {
+	why := ""
+	if !r.standard {
+		why = s.unresolvedField(v.Type, names, r.byType)
+	}
+	if why != "" {
 		// A misspelling, a field that was renamed or one of another type. Nothing could be told apart by
 		// it: the value is read whole, and the rule says so.
 		note := s.newNote(in, KindFieldUnresolved,

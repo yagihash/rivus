@@ -298,7 +298,7 @@ func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef
 					if keptOfField[v] == nil {
 						keptOfField[v] = map[taintFrom]bool{}
 					}
-					for _, f := range s.flowField(cc, from, v, map[found]*Uncertainty{}) {
+					for _, f := range s.flowField(cc.ofMove(fl), from, v, map[found]*Uncertainty{}) {
 						keptOfField[v][taintFrom{f.E.Label(), f.E.Origin()}] = true
 					}
 				}
