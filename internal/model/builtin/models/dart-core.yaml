@@ -50,8 +50,8 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
-            - recv
+            - "recv[k]"
+            - recv[]
     # a method of a dynamic value that no method of the program has the name of (when one has, the call is
     # a dynamic call to those methods and has no model): what it returns may come from the receiver and
     # from the arguments (the receiver is the first)
@@ -919,16 +919,16 @@ entries:
       calls:
         - function_at: arg0
           with:
-            - recv
-            - recv
+            - "recv[k]"
+            - recv[]
     # the new map is made of what the function returns (a MapEntry made from the key and the value)
     - function: dart:core#Map.map
       calls:
         - function_at: arg0
           return_to: result0
           with:
-            - recv
-            - recv
+            - "recv[k]"
+            - recv[]
     - function: dart:core#Iterable.takeWhile
       moves:
         - from: recv
