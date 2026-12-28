@@ -2,6 +2,7 @@
 // member, which is not code that is read: it must still come out. Each function that has a sink is one shape.
 String source() => '';
 void sink(String s) {}
+String sinkBoth(String k, String v) => v;
 
 // --- the classes of the project ---------------------------------------------
 
@@ -130,6 +131,12 @@ void takeWhileCb() {
     sink(v);
     return true;
   });
+}
+
+// a sink that is given by name: it is a sink at the call that is given it
+void updateAllSink() {
+  final m = {'k': source()};
+  m.updateAll(sinkBoth);
 }
 
 // --- iterators of the project ------------------------------------------------
