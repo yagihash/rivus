@@ -570,6 +570,7 @@ github.com/getsentry/sentry-go.NewGaugeMetric  # Sentry: not in the zoo; the flo
 github.com/getsentry/sentry-go.NewHTTPSyncTransport  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.NewHTTPTransport  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.NewMeter  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+github.com/getsentry/sentry-go.NewMockLogEntry  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_funcs_test.go
 github.com/getsentry/sentry-go.NewNoopClient  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.NewPropagationContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.NewScope  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
