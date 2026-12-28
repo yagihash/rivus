@@ -131,6 +131,8 @@ The list of kinds (in the order of the table `internal/taint/kinds.go` in the co
 
 `access_path_truncated`, `container_element_imprecision`, `pointer_alias`, `global_var` and `char_transform` are put only on the steps of a path and do not appear in the overall `uncertainties`. `concurrency` appears in `reference_notes` on a step of a path, and in the overall `uncertainties` only for the unfilled read (see the table above).
 
+A `depth_limit` on a step of a path whose detail begins with `cell_widened:` says that one place held too many parts of an argument to keep them apart, so the whole argument is taken to be there: the flow may exist only because of that.
+
 ## Reference notes (`reference_notes`)
 
 Apart from the notes that count in the judgment (`uncertainties`, the `notes` of a step), a finding and the steps of a path may have `reference_notes`. They are notes that do not decide whether there is a flow, and are not counted in `confidence`. Only `concurrency` (the result may change with the order of execution) is in them now. They do not change whether there is a flow, but the information that it may change with the order can help in reading. A finding with only `reference_notes` is `no_uncertainty_on_path`, and its `uncertainties` is empty. It does not go in the numbers of `summary` (`on_findings` and so on) either.
