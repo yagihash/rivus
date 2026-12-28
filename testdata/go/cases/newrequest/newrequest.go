@@ -48,9 +48,9 @@ func methodMethod() {
 }
 
 func urlHost() {
-	v := lib.Source() // @source(urlHost)
-	q, _ := http.NewRequest("GET", "http://x/"+v, nil)
-	lib.Sink(q.Host) // @sink(urlHost)
+	v := lib.Source()                                // @source(urlHost)
+	q, _ := http.NewRequest("GET", "http://"+v, nil) // @sink(urlHost)
+	lib.Sink(q.Host)                                 // @sink(urlHost)
 }
 
 func urlProto() {
