@@ -77,6 +77,7 @@ the `extend` applies.
 | P54 | The two rows say facts of different kinds | the facts of both rows | match-other-kind |
 | P55 | A `match: implementations` row, and a rule that names an implementation by its function | both uses | match-rule-named |
 | P56 | A `bodies` setting for the interface method, and the row of an implementation | the setting stays, without the facts of the match row | match-bodies |
+| P57 | A function entry of yours that says `reads_config` and nothing else, and a bundled row of the function | the bundled row stays, and the function also reads configuration | reads-config-only |
 
 ## Which row is more specific
 

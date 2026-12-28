@@ -1,0 +1,5 @@
+model: ex/reads
+language: dart
+entries:
+  - function: package:userconfig/main.dart#readConf
+    reads_config: true
