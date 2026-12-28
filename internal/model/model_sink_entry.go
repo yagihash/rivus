@@ -2,15 +2,15 @@ package model
 
 import "strings"
 
-// ArgEntryCond is a condition on a map that a call is given, read from the constants that write it: the sink does
-// not apply when the map has an entry whose key is Key and whose value is one of Values. It is for a rule of the
-// kind "a response whose Content-Type is JSON is not a place where HTML is injected": UnlessArgEntry on a sink.
+// ArgEntryCond is a condition on a map that a call is given, read from the constants that write it: it holds when
+// the map has an entry whose key is Key and whose value is one of Values (Facts.ArgEntry). It is for a rule of the
+// kind "a response whose Content-Type is JSON is not a place where HTML is injected".
 //
 // The argument is Named (a named parameter, Dart) or Arg (a position, the receiver not counted). The map is read
 // only where it is written as constants: a literal in the call's own argument, or a top-level variable that is never
 // assigned again and whose value is a literal. A map from anywhere else (a parameter, a call's result), a key that
-// is not a constant, or a value that is not one never satisfies the condition, so the sink stays (a condition on a
-// value can only take a sink away when the value is known).
+// is not a constant, or a value that is not one never satisfies the condition (it holds only where the value is
+// known).
 type ArgEntryCond struct {
 	Arg   *int
 	Named string

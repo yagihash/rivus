@@ -261,54 +261,11 @@ func (rs *RuleSet) validate() error {
 				return fmt.Errorf("%s: when_arg_type needs types: without them the condition never holds and the sink never applies", what)
 			}
 		}
-		if c := s.UnlessArgEntry; c != nil {
-			if (c.Arg == nil) == (c.Named == "") {
-				return fmt.Errorf("%s: unless_arg_entry: say the argument by arg (a position) or by named, one of the two", what)
-			}
-			if c.Arg != nil && *c.Arg < 0 {
-				return fmt.Errorf("%s: unless_arg_entry: arg %d is not an argument position", what, *c.Arg)
-			}
-			if c.Named != "" {
-				if err := checkParamName(c.Named, what+": unless_arg_entry: named"); err != nil {
-					return err
-				}
-			}
-			if c.Key == "" {
-				return fmt.Errorf("%s: unless_arg_entry needs key", what)
-			}
-			if len(c.Values) == 0 {
-				return fmt.Errorf("%s: unless_arg_entry needs values: without them the condition never holds", what)
-			}
-			for _, v := range c.Values {
-				if v == "" || v == "*" {
-					return fmt.Errorf("%s: unless_arg_entry: values: %q matches nothing useful (a suffix is *text)", what, v)
-				}
-				if c.MediaType && v != strings.ToLower(v) {
-					return fmt.Errorf("%s: unless_arg_entry: values: %q is compared in lower case (media_type), write it so", what, v)
-				}
-			}
+		if err := validateFacts(s.Unless, what+": unless_"); err != nil {
+			return err
 		}
-		if c := s.UnlessArgValue; c != nil {
-			if c.Arg < 0 {
-				return fmt.Errorf("%s: unless_arg_value: arg %d is not an argument position", what, c.Arg)
-			}
-			if err := checkValueList(c.Values, c.MediaType, what+": unless_arg_value"); err != nil {
-				return err
-			}
-		}
-		if c := s.UnlessHeaderSet; c != nil {
-			if c.Recv == (c.Arg != nil) {
-				return fmt.Errorf("%s: unless_header_set: say the object by recv: true or by arg (a position), one of the two", what)
-			}
-			if c.Arg != nil && *c.Arg < 0 {
-				return fmt.Errorf("%s: unless_header_set: arg %d is not an argument position", what, *c.Arg)
-			}
-			if c.Via == "" || c.Set == "" || c.Key == "" {
-				return fmt.Errorf("%s: unless_header_set needs via, set and key", what)
-			}
-			if err := checkValueList(c.Values, c.MediaType, what+": unless_header_set"); err != nil {
-				return err
-			}
+		if err := validateFacts(s.Only, what+": only_"); err != nil {
+			return err
 		}
 	}
 	for i, s := range rs.Sanitizers {
@@ -848,6 +805,60 @@ func ValidateSharedFields(fields []int, what string) error {
 			return fmt.Errorf("%s: shared_fields has %d: a field is a number from 0, named once", what, f)
 		}
 		seen[f] = true
+	}
+	return nil
+}
+
+// validateFacts checks the facts of one side of a sink; prefix says the sink and the side.
+func validateFacts(f Facts, prefix string) error {
+	if c := f.ArgEntry; c != nil {
+		if (c.Arg == nil) == (c.Named == "") {
+			return fmt.Errorf("%sarg_entry: say the argument by arg (a position) or by named, one of the two", prefix)
+		}
+		if c.Arg != nil && *c.Arg < 0 {
+			return fmt.Errorf("%sarg_entry: arg %d is not an argument position", prefix, *c.Arg)
+		}
+		if c.Named != "" {
+			if err := checkParamName(c.Named, prefix+"arg_entry: named"); err != nil {
+				return err
+			}
+		}
+		if c.Key == "" {
+			return fmt.Errorf("%sarg_entry needs key", prefix)
+		}
+		if len(c.Values) == 0 {
+			return fmt.Errorf("%sarg_entry needs values: without them the condition never holds", prefix)
+		}
+		for _, v := range c.Values {
+			if v == "" || v == "*" {
+				return fmt.Errorf("%sarg_entry: values: %q matches nothing useful (a suffix is *text)", prefix, v)
+			}
+			if c.MediaType && v != strings.ToLower(v) {
+				return fmt.Errorf("%sarg_entry: values: %q is compared in lower case (media_type), write it so", prefix, v)
+			}
+		}
+	}
+	if c := f.ArgValue; c != nil {
+		if c.Arg < 0 {
+			return fmt.Errorf("%sarg_value: arg %d is not an argument position", prefix, c.Arg)
+		}
+		if err := checkValueList(c.Values, c.MediaType, prefix+"arg_value"); err != nil {
+			return err
+		}
+	}
+	if c := f.HeaderSet; c != nil {
+		if c.Recv == (c.Arg != nil) {
+			return fmt.Errorf("%sheader_set: say the object by recv: true or by arg (a position), one of the two", prefix)
+		}
+		if c.Arg != nil && *c.Arg < 0 {
+			return fmt.Errorf("%sheader_set: arg %d is not an argument position", prefix, *c.Arg)
+		}
+		if c.Via == "" || c.Set == "" || c.Key == "" {
+			return fmt.Errorf("%sheader_set needs via, set and key", prefix)
+		}
+		if err := checkValueList(c.Values, c.MediaType, prefix+"header_set"); err != nil {
+			return err
+		}
 	}
 	return nil
 }

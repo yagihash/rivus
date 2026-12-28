@@ -7,11 +7,11 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// The writer of a sink that carries UnlessHeaderSet can be a response received as another type (when_arg_type: an
+// The writer of a sink that carries a header condition can be a response received as another type (when_arg_type: an
 // http.ResponseWriter written to as an io.Writer). The condition then follows the writer back to the responses it can
 // be, through conversions, variables, merges and closures that only write to it, and needs a good Set on every one of
-// them. A value that may be a response made elsewhere (a parameter, a field, a result) cannot be followed: the sink
-// stays, and it says so when every response that is seen has its Set.
+// them. A value that may be a response made elsewhere (a parameter, a field, a result) cannot be followed: the
+// condition does not hold, and a sink of `not_when` says so when every response that is seen has its Set.
 
 // writerTrace follows the values of one function, for one condition on the type of the writer.
 type writerTrace struct {

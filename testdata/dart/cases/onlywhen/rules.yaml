@@ -1,0 +1,16 @@
+# Rules of the onlywhen fixture.
+model: test/onlywhen
+language: dart
+labels:
+  value_from:
+    - {name: test/source.own, means: a value of the test}
+  used_as:
+    - {name: test/sink.plain, means: a use unless the response is CSS}
+    - {name: test/sink.css, means: a use when the response is CSS}
+entries:
+  - function: package:onlywhen/lib.dart#source
+    value_from: [{label: test/source.own, at: result}]
+  - function: package:onlywhen/lib.dart#respond
+    used_as:
+      - {label: test/sink.plain, at: arg1, not_when: [{fact: argument_map_entry_is, of: arg0, key: content-type, values: [text/css], ignore_case: true, media_type: true}]}
+      - {label: test/sink.css, at: arg1, only_when: [{fact: argument_map_entry_is, of: arg0, key: content-type, values: [text/css], ignore_case: true, media_type: true}]}

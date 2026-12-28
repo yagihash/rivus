@@ -1,5 +1,15 @@
 package model
 
+// Facts are the conditions on what a call is given that are read from constants, at most one of each kind.
+type Facts struct {
+	// ArgValue: an argument is a constant of the list (see ArgValueCond).
+	ArgValue *ArgValueCond
+	// ArgEntry: the map argument has the entry that the condition names, written as constants (see ArgEntryCond).
+	ArgEntry *ArgEntryCond
+	// HeaderSet: a constant header was set on the response object before the call, on every path (see HeaderSetCond).
+	HeaderSet *HeaderSetCond
+}
+
 // Sink is a dangerous operation.
 type Sink struct {
 	Provenance
@@ -22,6 +32,9 @@ type Sink struct {
 	// HeaderUnread is set by the sites of a call whose UnlessHeaderSet cannot be read to the end: every response that
 	// the writer is seen to be has the header, but it may be another: a finding here has a note. Not a field of the rules.
 	HeaderUnread bool
+	// CallerMustSetHeader is set by the sites of a call whose Only.HeaderSet is not seen in this function, while a
+	// caller says what the writer is: the sink applies only through a caller that set the header. Not a field of the rules.
+	CallerMustSetHeader bool
 	// Recv marks the receiver as dangerous too.
 	Recv bool
 	// SelfFirst says that the positions count the receiver as arg0 (RuleSet.selfFirst). Not a field of the rules: Merge
@@ -50,14 +63,11 @@ type Sink struct {
 	// counts; a value made elsewhere that may be of the type gives a note, not a
 	// finding.
 	WhenArgType *ArgTypeCond
-	// UnlessArgEntry takes the sink away from a call whose map argument has the entry that the condition
-	// names, written as constants (see ArgEntryCond).
-	UnlessArgEntry *ArgEntryCond
-	// UnlessArgValue takes the sink away from a call whose argument is a constant of the list (see ArgValueCond).
-	UnlessArgValue *ArgValueCond
-	// UnlessHeaderSet takes the sink away from a call on a response object when a constant header was set on it
-	// before, on every path (see HeaderSetCond).
-	UnlessHeaderSet *HeaderSetCond
+	// Unless takes the sink away from a call that one of its facts holds at (`not_when`).
+	Unless Facts `json:",omitzero"`
+	// Only takes the sink away from a call unless every one of its facts holds at it (`only_when`). A fact holds at
+	// the same calls on either side, so a fact that cannot be decided leaves the sink of Unless and not that of Only.
+	Only Facts `json:",omitzero"`
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int
 	// Parts say, for a position, which part of the value is dangerous: the field (a list of names) below

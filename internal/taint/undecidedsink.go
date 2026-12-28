@@ -18,7 +18,7 @@ func (e *Engine) undecidedSinkNotes(flows map[findingKey]*rawFinding) []*Uncerta
 			continue
 		}
 		delete(flows, k)
-		if seen[rf.site.ID] != nil {
+		if seen[rf.site.ID] != nil || rf.site.CallerMustSetHeader() {
 			continue
 		}
 		c := rf.site.Sink[0].WhenArgType
