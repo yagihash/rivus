@@ -157,7 +157,7 @@
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 2,
         "match_caveat": 0,
         "control_ok": 2
       }
@@ -166,7 +166,7 @@
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 2,
         "match_caveat": 0,
         "control_ok": 2
       }
@@ -175,7 +175,7 @@
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 2,
         "match_caveat": 0,
         "control_ok": 2
       }
@@ -193,7 +193,7 @@
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 2,
         "match_caveat": 0,
         "control_ok": 2
       }

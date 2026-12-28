@@ -27,12 +27,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		n.CoarsenedSCC = sum.Coarse.info
 		notes = appendNote(notes, n)
 	}
-	callArgs := cc.argv()
-	if c := cc.in.Callee; c != nil && c.RecvBox && len(callArgs) > 0 && !ir.IsClosureID(fn.ID) {
-		// a function item that a box holds takes the arguments of the call, not the box (a closure takes it as its environment)
-		callArgs = callArgs[1:]
-	}
-	argv := append(callArgs, bindings...)
+	argv := append(cc.paramOperands(fn), bindings...)
 	if want := len(fn.Params) + len(fn.FreeVars); len(argv) < want && len(bindings) == 0 && len(argv)+len(fn.FreeVars) == want {
 		if called := s.capCall(cc, fn); called != nil && s.cutsCaptures() {
 			if s.eng.usesCaptures(sum, len(fn.Params)) {
@@ -213,12 +208,16 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			s.limited[a.Param] = true
 		}
 	}
+	resultUnread := s.resultIsArgument(cc, sum)
 	for _, o := range sum.Outputs {
 		var dsts []Loc
 		var mirrored map[Loc]int // destinations that are there only because of ptrAlias / copyOf
 		var seeds []Loc          // the places that mirror says the rest of
 		switch o.Kind {
 		case OutResult:
+			if o.Index == 0 && resultUnread {
+				continue // the result is the arguments themselves, which have what the function did to them (OutParam): nothing reads its own object
+			}
 			if cc.noResult {
 				continue // a sanitizer says the result is clean: the body is read for the rest
 			}

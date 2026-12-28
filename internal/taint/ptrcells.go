@@ -526,11 +526,18 @@ func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg
 		add(direct, []Loc{{own(v), ""}})
 		add(direct, suffix(slots, "*"))
 		add(alias, s.elemPointees(slots))
-		add(alias, s.retAliasLocs(in, v))
-	case in.Op == ir.OpCall && in.Callee != nil && pointerLike(v) && len(s.retAliasLocs(in, v)) > 0 && !s.hasAliasArg(in):
+		add(alias, s.retAliasLocs(in, v).locs)
+	case in.Op == ir.OpCall && in.Callee != nil && pointerLike(v) && len(s.retAliasLocs(in, v).locs) > 0 && !s.hasAliasArg(in):
 		// a function that hands back an object that it was given: the places of the argument are there only because of ptrAlias
+		ra := s.retAliasLocs(in, v)
+		if ra.args != nil {
+			for _, a := range ra.args {
+				s.splitAlias(a, alias, direct, seen) // the result is the argument: what is known of it is known of the result
+			}
+			return
+		}
 		add(direct, []Loc{{own(v), ""}})
-		add(alias, s.retAliasLocs(in, v))
+		add(alias, ra.locs)
 	case in.Op == sg.OpPhi && pointerLike(v):
 		for _, e := range in.Args {
 			s.splitAlias(e, alias, direct, seen)
