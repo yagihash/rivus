@@ -25,18 +25,31 @@ func (s *state) declaredField(t ir.TypeID, names []string) bool {
 		return false
 	}
 	decls, canon := e.allDeclarations(), e.prog.IR.CanonType()
+	elems := 0 // the "[]" written since the last name: each takes one container of the type it is written on
 	for _, n := range names {
 		if n == "[]" {
-			continue // the containers are peeled off the type below
+			elems++
+			continue
 		}
-		_, base := peelType(canon.Canon(string(t)))
+		steps, base := peelType(canon.Canon(string(t)))
 		next, d := decls.Field(base, n)
-		if d != ir.DeclYes {
+		if d != ir.DeclYes || elems > containers(steps) {
 			return false
 		}
-		t = next
+		t, elems = next, 0
 	}
-	return true
+	steps, _ := peelType(canon.Canon(string(t)))
+	return elems <= containers(steps)
+}
+
+// containers is how many containers are among the steps that peelType took off a type.
+func containers(steps []string) (n int) {
+	for _, st := range steps {
+		if st == "[]" {
+			n++
+		}
+	}
+	return n
 }
 
 // allDeclarations are the types of the program and those of the libraries (ir.Program.LibraryTypes).
