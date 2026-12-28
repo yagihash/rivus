@@ -2,6 +2,7 @@ package taint
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -20,12 +21,15 @@ import (
 // For such a call the rows of calls that stand for it are made here, as for a package whose body is not read
 // (bodyreplaced.go): each function value that is given, and that the program has a body for, is taken to be called,
 // and what it returns is taken to reach the result of the call (assumed_call, the function named in the note).
-// A function that has a model, or a body, is not affected: its rows, or its body, say what it does.
+// A function that has a model, or a body, is not affected: its rows, or its body, say what it does. The one exception is a
+// member of the Dart SDK whose implementations that are read all have a body (mayRunSDKImpl): the SDK's own, which are not
+// read, may be what runs, so the rows are made beside the bodies.
 
-// noModelCallee reports whether the call is of a function that has no body in the program and no model, that is a
-// call that stays unmodeled: a function without a body (not a foreign function, reflection, a body that could not
-// be read, or a package whose rows are declared to stand for its body: those say it their own way), or a method of
-// an interface that no implementation of the program is known for.
+// noModelCallee reports whether the call may run code that has no body in the program and no model, that is a call
+// that stays unmodeled: a function without a body (not a foreign function, reflection, a body that could not be read,
+// or a package whose rows are declared to stand for its body: those say it their own way), a method of an interface
+// that no implementation of the program is known for, or a member of the Dart SDK whose known implementations all have
+// a body (the SDK's own are not among them).
 func (e *Engine) noModelCallee(ci *sg.Instr) bool {
 	if e.rules == nil || ci.Callee == nil || ci.Callee.FFI {
 		return false
@@ -35,7 +39,11 @@ func (e *Engine) noModelCallee(ci *sg.Instr) bool {
 		return false
 	}
 	if ci.StaticID == "" {
-		return ci.Callee.Kind == ir.CalleeDynamic && len(ci.Candidates) == 0
+		if ci.Callee.Kind != ir.CalleeDynamic {
+			return false
+		}
+		bare := func(id ir.FuncID) bool { return e.prog.ByID[string(id)] == nil }
+		return len(ci.Candidates) == 0 || mayRunSDKImpl(ci) && !slices.ContainsFunc(ci.Candidates, bare)
 	}
 	if ci.Static != nil {
 		return false
@@ -47,13 +55,17 @@ func (e *Engine) noModelCallee(ci *sg.Instr) bool {
 	return e.skippedBody(ids, sym) == nil && e.replacedUnit(ci) == ""
 }
 
-// noModelRows are the rows of calls that stand for the function values given to a function that has no body and no
-// model: each is called, and what it returns is the result (when the call has one). The rows name the function
+// noModelRows are the rows of calls that stand for the function values given to a call that noModelCallee reports:
+// each is called, and what it returns is the result (when the call has one). The rows name the function
 // (callbackFuncs, callBindings and givenToModel read them); what the function is called with is not by position, see
 // noModelCallbacks.
 func (e *Engine) noModelRows(ci *sg.Instr) []callRowRef {
 	if !e.noModelCallee(ci) {
 		return nil
+	}
+	why := "has no body and no model (or no implementation is known)"
+	if len(ci.Candidates) > 0 {
+		why = "has no model and may run an implementation of the Dart SDK, which is not read"
 	}
 	args := ci.CallArgs()
 	var out []callRowRef
@@ -69,7 +81,7 @@ func (e *Engine) noModelRows(ci *sg.Instr) []callRowRef {
 		sort.Strings(ids)
 		row := model.CallRow{
 			Fn: fmt.Sprintf("arg%d", i),
-			Assumed: "assumed_call: " + ci.Callee.Symbol + " has no body and no model (or no implementation is known), and is given the function " + strings.Join(ids, " or ") +
+			Assumed: "assumed_call: " + ci.Callee.Symbol + " " + why + ", and is given the function " + strings.Join(ids, " or ") +
 				" as its argument " + fmt.Sprint(i) + ": it is taken to be called by it, with what any of the other operands holds in any of its parameters",
 		}
 		if len(ci.Dsts) > 0 {
@@ -81,7 +93,7 @@ func (e *Engine) noModelRows(ci *sg.Instr) []callRowRef {
 	return out
 }
 
-// noModelCallbacks applies the function values given to a call that has no body and no model. What the library
+// noModelCallbacks applies the function values given to a call that noModelCallee reports. What the library
 // hands them is not known, so each of the other operands (the arguments, then the receiver) may reach every
 // parameter (the union: each operand in turn is bound to all of the parameters; a number or a bool carries nothing
 // into the body, as everywhere). The result of the function is the result of the call, when there is one.

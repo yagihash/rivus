@@ -39,6 +39,16 @@ class MyUri implements Uri {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+class MyMap implements Map<String, String> {
+  void updateAll(String update(String k, String v)) {}
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class MyStream implements Stream<String> {
+  Stream<String> takeWhile(bool test(String e)) => const Stream.empty();
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
 // --- an element of the SDK's iterators --------------------------------------
 
 void mapEntries() {
@@ -104,6 +114,23 @@ void patternAllMatches() {
 }
 
 void uriToFilePath() => sink(Uri.file(source()).toFilePath());
+
+// --- a function that is given to the member: the SDK's implementations call it
+
+void updateAllCb() {
+  final m = {'k': source()};
+  m.updateAll((k, v) {
+    sink(v);
+    return v;
+  });
+}
+
+void takeWhileCb() {
+  Stream.value(source()).takeWhile((v) {
+    sink(v);
+    return true;
+  });
+}
 
 // --- iterators of the project ------------------------------------------------
 

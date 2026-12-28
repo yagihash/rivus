@@ -15,6 +15,7 @@ func TestSDKMemberWithAnImplementationInTheProject(t *testing.T) {
 	for _, fn := range []string{
 		"mapEntries", "mapValues", "mapped", "byHand", "listFor", "setFor", "splitFor", "listForEach$1",
 		"setLookup", "listAsMap", "patternAllMatches", "uriToFilePath", "ownFixed",
+		"updateAllCb$1", "takeWhileCb$1",
 	} {
 		if !got[fn] {
 			t.Errorf("no finding in %s", fn)
