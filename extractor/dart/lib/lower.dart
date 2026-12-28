@@ -750,7 +750,7 @@ class FnLower {
     if (custom != null) {
       // the loop is also what the class's own iterator says it is: `moveNext` runs and `current` is the element (the value that the
       // models of `iter.next` give stays, for a value that is a list at run time though the static type is `Iterable`)
-      final cv = _customStep(this, custom, over!, at);
+      final cv = _customStep(this, custom, over!, at, et);
       final w = local('', ec == 'pointer' || ec == 'container' ? et : null);
       emit('copy', dsts: [w], args: [v], at: at);
       if (cv != null) emit('copy', dsts: [w], args: [cv], at: at);
