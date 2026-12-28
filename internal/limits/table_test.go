@@ -403,6 +403,8 @@ var bounds = []limit{
 var notLimits = map[string]string{
 	"internal/model/outranked.go:outrankedShown":          "how many functions a row of the report names: the others are counted",
 	"internal/taint/capdropped.go:maxDepCandidates":       "how far the note on a dropped capture is passed up inside a dependency: no flow is cut by it",
+	"internal/taint/recheck.go:recheckBudget":             "how long a finding's path is walked again before the answer is unknown: no finding or flow is cut by it",
+	"internal/taint/recheck.go:recheckRepeat":             "how many times one type may be in a path of that walk before the answer is unknown: no finding or flow is cut by it",
 	"internal/taint/capcut.go:uncutFew":                   "the size at which a set turns from a list into a map",
 	"internal/taint/summary_expand.go:elemSeenList":       "the size at which a set turns from a list into a map",
 	"internal/taint/summary_expand.go:elemSeenKeep":       "the largest map that is kept for reuse",
