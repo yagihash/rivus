@@ -33,6 +33,9 @@ func Marshal(m Message) ([]byte, error) {
 }
 
 func Unmarshal(b []byte, m Message) error { return nil }
+
+func Int32(v int32) *int32 { return new(int32) }
+func Int64(v int64) *int64 { return new(int64) }
 `,
 		v + pb + "/reflect/protoreflect/value.go": `package protoreflect
 
@@ -47,6 +50,11 @@ func (extension) ValueOf(v any) any     { return nil }
 func (extension) InterfaceOf(v any) any { return nil }
 
 func Extension() ExtensionType { return extension{} }
+
+type Value struct{ n int64 }
+
+func ValueOfInt64(n int64) Value { return Value{} }
+func (v Value) Int() int64       { return v.n }
 `,
 		v + pb + "/types/known/wrapperspb/wrappers.go": `package wrapperspb
 
@@ -60,6 +68,10 @@ func (s *StringValue) GetValue() string { return s.v }
 type Message interface{ Raw() []byte }
 
 func Marshal(m Message) ([]byte, error) { return nil, nil }
+
+type Properties struct{ OrigName string }
+
+func (p *Properties) Parse(tag string) {}
 `,
 		"main.go": main,
 	})
@@ -108,6 +120,7 @@ func TestProtobufReplacementPacks(t *testing.T) {
 		name, imports, body string
 		// whether there is a finding with the pack, and with the bodies read
 		rows, bodies bool
+		flags        []string
 	}{
 		{name: "a message comes out of its bytes", imports: pb, body: roundtrip, rows: true},
 		{name: "two messages do not mix", imports: pb, body: unrelated, bodies: true},
@@ -125,6 +138,36 @@ func TestProtobufReplacementPacks(t *testing.T) {
 			rows: true,
 		},
 		{
+			name:    "a pointer to a number holds it",
+			imports: pb + "\n\t\"strconv\"",
+			body: `		n, _ := strconv.Atoi(q)
+		exec.Command(strconv.Itoa(int(*proto.Int64(int64(n))))).Run()`,
+			rows:  true,
+			flags: []string{"-numeric-taint"},
+		},
+		{
+			name:    "a value of reflection gives back its number",
+			imports: `"google.golang.org/protobuf/reflect/protoreflect"` + "\n\t\"strconv\"",
+			body: `		n, _ := strconv.Atoi(q)
+		exec.Command(strconv.Itoa(int(protoreflect.ValueOfInt64(int64(n)).Int()))).Run()`,
+			rows:  true,
+			flags: []string{"-numeric-taint"},
+		},
+		{
+			name:    "a pointer to a rune holds it",
+			imports: pb,
+			body:    `		exec.Command(string(*proto.Int32([]rune(q)[0]))).Run()`,
+			rows:    true,
+		},
+		{
+			name:    "a parsed tag holds its parts",
+			imports: golang,
+			body: `		var p proto.Properties
+		p.Parse(q)
+		exec.Command(p.OrigName).Run()`,
+			rows: true,
+		},
+		{
 			name:    "the bytes of github.com/golang/protobuf hold the message",
 			imports: golang,
 			body: `		b, _ := proto.Marshal(&Msg{Name: q})
@@ -135,14 +178,14 @@ func TestProtobufReplacementPacks(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			dir := writeProtobufProject(t, "v1.36.12", "v1.5.4", protobufMain(c.imports, c.body))
-			rep := analyzeAt(t, dir)
+			rep := analyzeAt(t, dir, c.flags...)
 			if got := len(rep.Findings) > 0; got != c.rows {
 				t.Errorf("with the pack: finding = %v, want %v", got, c.rows)
 			}
 			if l, not := packOf(rep, core); l == nil {
 				t.Errorf("%s: not loaded = %+v", core, not)
 			}
-			read := analyzeAt(t, dir, "-rules-exclude", "builtin:protobuf-replace")
+			read := analyzeAt(t, dir, append([]string{"-rules-exclude", "builtin:protobuf-replace"}, c.flags...)...)
 			if got := len(read.Findings) > 0; got != c.bodies {
 				t.Errorf("with the bodies read: finding = %v, want %v", got, c.bodies)
 			}

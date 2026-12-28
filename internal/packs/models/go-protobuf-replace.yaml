@@ -12,11 +12,11 @@
 #   - descriptors, types and registries come from the .proto files;
 #   - a getter of a well known type (types/known) gives a part of its message (a write through a message that a getter gave
 #     is not seen).
-# Compared with the bodies of v1.36.12 and v1.5.4 with scripts/probe. Not seen:
+# A number or a bool that is made from a value moves with -numeric-taint (numeric_moves).
+# Compared with the bodies of v1.36.12 and v1.5.4 with scripts/probe (with -numeric too). Not seen:
 #   - a write through reflection (m.ProtoReflect().Set(...)) does not reach m, as the row makes a new value of it;
-#   - what a program itself puts where the rows expect what comes from the .proto files: the names of a map given to
-#     EnumName of golang/protobuf, a descriptor given to dynamicpb, a registry of its own; nor the bytes that the error
-#     of UnmarshalJSONEnum of golang/protobuf quotes.
+#   - what a program itself puts where the rows expect what comes from the .proto files: a descriptor given to dynamicpb,
+#     a registry of its own.
 
 model: rivus/go/protobuf-replace
 language: go
@@ -120,25 +120,45 @@ entries:
     rationale: nothing of a value comes back
   - function: google.golang.org/protobuf/proto.Bool
     moves: none
-    rationale: a pointer to a number
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/proto.Int32
-    moves: none
-    rationale: nothing of a value comes back
+    moves:
+      - from: arg0
+        to: result
+    rationale: what is read out of the value
   - function: google.golang.org/protobuf/proto.Int64
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/proto.Float32
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/proto.Float64
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/proto.Uint32
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/proto.Uint64
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/proto.String
     moves:
       - from: args
@@ -291,16 +311,29 @@ entries:
     rationale: the message (arg1) is read from arg0
   - function: (google.golang.org/protobuf/encoding/protowire.Number).IsValid
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.ParseError
     moves: none
     rationale: nothing of a value comes back
   - function: google.golang.org/protobuf/encoding/protowire.ConsumeField
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result0
+      - from: arg0
+        to: result1
+      - from: arg0
+        to: result2
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.ConsumeFieldValue
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg2
+        to: result0
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.AppendTag
     moves:
       - from: args
@@ -308,7 +341,12 @@ entries:
     rationale: holds what is given
   - function: google.golang.org/protobuf/encoding/protowire.ConsumeTag
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result0
+      - from: arg0
+        to: result1
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.SizeTag
     moves: none
     rationale: nothing of a value comes back
@@ -319,7 +357,10 @@ entries:
     rationale: holds what is given
   - function: google.golang.org/protobuf/encoding/protowire.ConsumeVarint
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result0
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.SizeVarint
     moves: none
     rationale: nothing of a value comes back
@@ -330,7 +371,10 @@ entries:
     rationale: holds what is given
   - function: google.golang.org/protobuf/encoding/protowire.ConsumeFixed32
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result0
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.SizeFixed32
     moves: none
     rationale: nothing of a value comes back
@@ -341,7 +385,10 @@ entries:
     rationale: holds what is given
   - function: google.golang.org/protobuf/encoding/protowire.ConsumeFixed64
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result0
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.SizeFixed64
     moves: none
     rationale: nothing of a value comes back
@@ -354,6 +401,9 @@ entries:
     moves:
       - from: args
         to: result0
+    numeric_moves:
+      - from: arg0
+        to: result1
     rationale: holds what is given
   - function: google.golang.org/protobuf/encoding/protowire.SizeBytes
     moves: none
@@ -367,6 +417,9 @@ entries:
     moves:
       - from: args
         to: result0
+    numeric_moves:
+      - from: arg0
+        to: result1
     rationale: holds what is given
   - function: google.golang.org/protobuf/encoding/protowire.AppendGroup
     moves:
@@ -377,25 +430,50 @@ entries:
     moves:
       - from: args
         to: result0
+    numeric_moves:
+      - from: arg1
+        to: result1
     rationale: holds what is given
   - function: google.golang.org/protobuf/encoding/protowire.SizeGroup
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg1
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.DecodeTag
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+      - from: arg0
+        to: result1
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.EncodeTag
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+      - from: arg1
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.DecodeZigZag
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.EncodeZigZag
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.DecodeBool
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/encoding/protowire.EncodeBool
     moves: none
     rationale: nothing of a value comes back
@@ -406,7 +484,10 @@ entries:
     rationale: a part of the receiver
   - function: (google.golang.org/protobuf/reflect/protoreflect.Name).IsValid
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.FullName).IsValid
     moves: none
     rationale: nothing of a value comes back
@@ -643,7 +724,10 @@ entries:
     rationale: holds what is given
   - function: (google.golang.org/protobuf/reflect/protoreflect.Value).IsValid
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.Value).Interface
     moves:
       - from: recv
@@ -651,16 +735,28 @@ entries:
     rationale: a part of the receiver
   - function: (google.golang.org/protobuf/reflect/protoreflect.Value).Bool
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.Value).Int
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.Value).Uint
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.Value).Float
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.Value).String
     moves:
       - from: recv
@@ -673,7 +769,10 @@ entries:
     rationale: a part of the receiver
   - function: (google.golang.org/protobuf/reflect/protoreflect.Value).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.Value).Message
     moves:
       - from: recv
@@ -696,7 +795,10 @@ entries:
     rationale: a part of the receiver
   - function: (google.golang.org/protobuf/reflect/protoreflect.MapKey).IsValid
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.MapKey).Interface
     moves:
       - from: recv
@@ -704,13 +806,22 @@ entries:
     rationale: a part of the receiver
   - function: (google.golang.org/protobuf/reflect/protoreflect.MapKey).Bool
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.MapKey).Int
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.MapKey).Uint
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.MapKey).String
     moves:
       - from: recv
@@ -729,28 +840,46 @@ entries:
     rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
   - function: (google.golang.org/protobuf/reflect/protoreflect.Syntax).String
     moves: none
-    rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.Syntax).GoString
     moves: none
-    rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.Cardinality).IsValid
     moves: none
     rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
   - function: (google.golang.org/protobuf/reflect/protoreflect.Cardinality).String
     moves: none
-    rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.Cardinality).GoString
     moves: none
-    rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.Kind).IsValid
     moves: none
     rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
   - function: (google.golang.org/protobuf/reflect/protoreflect.Kind).String
     moves: none
-    rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.Kind).GoString
     moves: none
-    rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.FieldNumbers).Len
     moves: none
     rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
@@ -1033,7 +1162,10 @@ entries:
     rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
   - function: (google.golang.org/protobuf/reflect/protoreflect.EnumType).New
     moves: none
-    rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.EnumType).Descriptor
     moves: none
     rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
@@ -1102,7 +1234,10 @@ entries:
     rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
   - function: (google.golang.org/protobuf/reflect/protoreflect.Enum).Number
     moves: none
-    rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protoreflect.SourceLocations).ByPath
     moves: none
     rationale: 'a descriptor or a type: made from the .proto files, nothing of a value'
@@ -1150,7 +1285,10 @@ entries:
     rationale: 'descriptors and types: made from the .proto files, nothing of a value'
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Files).NumFiles
     moves: none
-    rationale: 'descriptors and types: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Files).RangeFiles
     moves: none
     calls:
@@ -1162,7 +1300,10 @@ entries:
     rationale: the function is called with each file
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Files).NumFilesByPackage
     moves: none
-    rationale: 'descriptors and types: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Files).RangeFilesByPackage
     moves: none
     calls:
@@ -1210,7 +1351,10 @@ entries:
     rationale: 'descriptors and types: made from the .proto files, nothing of a value'
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Types).NumEnums
     moves: none
-    rationale: 'descriptors and types: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Types).RangeEnums
     moves: none
     calls:
@@ -1222,7 +1366,10 @@ entries:
     rationale: the function is called with each type
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Types).NumMessages
     moves: none
-    rationale: 'descriptors and types: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Types).RangeMessages
     moves: none
     calls:
@@ -1234,7 +1381,10 @@ entries:
     rationale: the function is called with each type
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Types).NumExtensions
     moves: none
-    rationale: 'descriptors and types: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Types).RangeExtensions
     moves: none
     calls:
@@ -1246,7 +1396,10 @@ entries:
     rationale: the function is called with each type
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Types).NumExtensionsByMessage
     moves: none
-    rationale: 'descriptors and types: made from the .proto files, nothing of a value'
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/reflect/protoregistry.Types).RangeExtensionsByMessage
     moves: none
     calls:
@@ -1334,7 +1487,10 @@ entries:
     rationale: a part of the receiver
   - function: (google.golang.org/protobuf/reflect/protopath.Values).Len
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protopath.Values).Index
     moves:
       - from: recv
@@ -1392,7 +1548,10 @@ entries:
     rationale: a part of the receiver
   - function: (google.golang.org/protobuf/reflect/protopath.Step).ListIndex
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protopath.Step).MapIndex
     moves:
       - from: recv
@@ -1400,7 +1559,10 @@ entries:
     rationale: a part of the receiver
   - function: (google.golang.org/protobuf/reflect/protopath.Step).Kind
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/reflect/protopath.Step).String
     moves:
       - from: recv
@@ -1408,7 +1570,10 @@ entries:
     rationale: a part of the receiver
   - function: (google.golang.org/protobuf/types/known/structpb.NullValue).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/known/structpb.NullValue).String
     moves:
       - from: recv
@@ -1483,7 +1648,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/known/structpb.Value).GetNumberValue
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/known/structpb.Value).GetStringValue
     moves:
       - from: recv
@@ -1491,7 +1659,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/known/structpb.Value).GetBoolValue
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/known/structpb.Value).GetStructValue
     moves:
       - from: recv
@@ -1766,7 +1937,10 @@ entries:
     rationale: the message holds the bytes
   - function: (*google.golang.org/protobuf/types/dynamicpb.Message).IsValid
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: google.golang.org/protobuf/types/dynamicpb.NewMessageType
     moves: none
     rationale: a type, made from a descriptor
@@ -1822,7 +1996,10 @@ entries:
     rationale: holds the receiver and what is given
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldDescriptorProto_Type).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldDescriptorProto_Type).String
     moves:
       - from: recv
@@ -1843,13 +2020,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldDescriptorProto_Type).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldDescriptorProto_Label).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldDescriptorProto_Label).String
     moves:
       - from: recv
@@ -1870,13 +2052,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldDescriptorProto_Label).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FileOptions_OptimizeMode).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FileOptions_OptimizeMode).String
     moves:
       - from: recv
@@ -1897,13 +2084,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FileOptions_OptimizeMode).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_CType).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_CType).String
     moves:
       - from: recv
@@ -1924,13 +2116,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_CType).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_JSType).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_JSType).String
     moves:
       - from: recv
@@ -1951,13 +2148,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_JSType).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.MethodOptions_IdempotencyLevel).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.MethodOptions_IdempotencyLevel).String
     moves:
       - from: recv
@@ -1978,6 +2180,8 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.MethodOptions_IdempotencyLevel).EnumDescriptor
     moves: none
@@ -2209,7 +2413,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldDescriptorProto).GetNumber
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldDescriptorProto).GetLabel
     moves:
       - from: recv
@@ -2237,7 +2444,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldDescriptorProto).GetOneofIndex
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldDescriptorProto).GetJsonName
     moves:
       - from: recv
@@ -2347,7 +2557,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumValueDescriptorProto).GetNumber
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumValueDescriptorProto).GetOptions
     moves:
       - from: recv
@@ -2428,10 +2641,16 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.MethodDescriptorProto).GetClientStreaming
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.MethodDescriptorProto).GetServerStreaming
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).Reset
     moves: none
     rationale: nothing of the message
@@ -2468,13 +2687,22 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).GetJavaMultipleFiles
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).GetJavaGenerateEqualsAndHash
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).GetJavaStringCheckUtf8
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).GetOptimizeFor
     moves:
       - from: recv
@@ -2487,22 +2715,37 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).GetCcGenericServices
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).GetJavaGenericServices
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).GetPyGenericServices
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).GetPhpGenericServices
     moves: none
     rationale: nothing of a value comes back
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).GetDeprecated
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).GetCcEnableArenas
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FileOptions).GetObjcClassPrefix
     moves:
       - from: recv
@@ -2569,16 +2812,28 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.MessageOptions).GetMessageSetWireFormat
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.MessageOptions).GetNoStandardDescriptorAccessor
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.MessageOptions).GetDeprecated
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.MessageOptions).GetMapEntry
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.MessageOptions).GetUninterpretedOption
     moves:
       - from: recv
@@ -2615,7 +2870,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldOptions).GetPacked
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldOptions).GetJstype
     moves:
       - from: recv
@@ -2623,13 +2881,22 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldOptions).GetLazy
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldOptions).GetDeprecated
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldOptions).GetWeak
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldOptions).GetUninterpretedOption
     moves:
       - from: recv
@@ -2690,10 +2957,16 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumOptions).GetAllowAlias
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumOptions).GetDeprecated
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumOptions).GetUninterpretedOption
     moves:
       - from: recv
@@ -2725,7 +2998,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumValueOptions).GetDeprecated
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumValueOptions).GetUninterpretedOption
     moves:
       - from: recv
@@ -2757,7 +3033,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.ServiceOptions).GetDeprecated
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.ServiceOptions).GetUninterpretedOption
     moves:
       - from: recv
@@ -2789,7 +3068,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.MethodOptions).GetDeprecated
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.MethodOptions).GetIdempotencyLevel
     moves:
       - from: recv
@@ -2831,13 +3113,22 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.UninterpretedOption).GetPositiveIntValue
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.UninterpretedOption).GetNegativeIntValue
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.UninterpretedOption).GetDoubleValue
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.UninterpretedOption).GetStringValue
     moves:
       - from: recv
@@ -2917,10 +3208,16 @@ entries:
     rationale: nothing of the message
   - function: (*google.golang.org/protobuf/types/descriptorpb.DescriptorProto_ExtensionRange).GetStart
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.DescriptorProto_ExtensionRange).GetEnd
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.DescriptorProto_ExtensionRange).GetOptions
     moves:
       - from: recv
@@ -2947,10 +3244,16 @@ entries:
     rationale: nothing of the message
   - function: (*google.golang.org/protobuf/types/descriptorpb.DescriptorProto_ReservedRange).GetStart
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.DescriptorProto_ReservedRange).GetEnd
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumDescriptorProto_EnumReservedRange).Reset
     moves: none
     rationale: nothing of the message
@@ -2972,10 +3275,16 @@ entries:
     rationale: nothing of the message
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumDescriptorProto_EnumReservedRange).GetStart
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumDescriptorProto_EnumReservedRange).GetEnd
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.UninterpretedOption_NamePart).Reset
     moves: none
     rationale: nothing of the message
@@ -3002,7 +3311,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.UninterpretedOption_NamePart).GetIsExtension
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.SourceCodeInfo_Location).Reset
     moves: none
     rationale: nothing of the message
@@ -3078,13 +3390,22 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.GeneratedCodeInfo_Annotation).GetBegin
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.GeneratedCodeInfo_Annotation).GetEnd
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.Edition).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.Edition).String
     moves:
       - from: recv
@@ -3105,13 +3426,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.Edition).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.SymbolVisibility).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.SymbolVisibility).String
     moves:
       - from: recv
@@ -3132,13 +3458,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.SymbolVisibility).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.ExtensionRangeOptions_VerificationState).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.ExtensionRangeOptions_VerificationState).String
     moves:
       - from: recv
@@ -3159,13 +3490,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.ExtensionRangeOptions_VerificationState).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_OptionRetention).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_OptionRetention).String
     moves:
       - from: recv
@@ -3186,13 +3522,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_OptionRetention).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_OptionTargetType).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_OptionTargetType).String
     moves:
       - from: recv
@@ -3213,13 +3554,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FieldOptions_OptionTargetType).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_FieldPresence).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_FieldPresence).String
     moves:
       - from: recv
@@ -3240,13 +3586,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_FieldPresence).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_EnumType).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_EnumType).String
     moves:
       - from: recv
@@ -3267,13 +3618,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_EnumType).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_RepeatedFieldEncoding).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_RepeatedFieldEncoding).String
     moves:
       - from: recv
@@ -3294,13 +3650,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_RepeatedFieldEncoding).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_Utf8Validation).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_Utf8Validation).String
     moves:
       - from: recv
@@ -3321,13 +3682,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_Utf8Validation).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_MessageEncoding).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_MessageEncoding).String
     moves:
       - from: recv
@@ -3348,13 +3714,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_MessageEncoding).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_JsonFormat).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_JsonFormat).String
     moves:
       - from: recv
@@ -3375,13 +3746,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_JsonFormat).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_EnforceNamingStyle).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_EnforceNamingStyle).String
     moves:
       - from: recv
@@ -3402,13 +3778,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_EnforceNamingStyle).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_VisibilityFeature_DefaultSymbolVisibility).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_VisibilityFeature_DefaultSymbolVisibility).String
     moves:
       - from: recv
@@ -3429,13 +3810,18 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.FeatureSet_VisibilityFeature_DefaultSymbolVisibility).EnumDescriptor
     moves: none
     rationale: nothing of the message
   - function: (google.golang.org/protobuf/types/descriptorpb.GeneratedCodeInfo_Annotation_Semantic).Enum
     moves: none
-    rationale: nothing of the message
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/types/descriptorpb.GeneratedCodeInfo_Annotation_Semantic).String
     moves:
       - from: recv
@@ -3456,6 +3842,8 @@ entries:
     moves:
       - from: arg0
         to: recv
+      - from: arg0
+        to: result0
     rationale: the value that is read
   - function: (google.golang.org/protobuf/types/descriptorpb.GeneratedCodeInfo_Annotation_Semantic).EnumDescriptor
     moves: none
@@ -3492,7 +3880,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldDescriptorProto).GetProto3Optional
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumDescriptorProto).GetVisibility
     moves:
       - from: recv
@@ -3505,7 +3896,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.MessageOptions).GetDeprecatedLegacyJsonFieldConflicts
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.MessageOptions).GetFeatures
     moves:
       - from: recv
@@ -3513,10 +3907,16 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldOptions).GetUnverifiedLazy
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldOptions).GetDebugRedact
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldOptions).GetRetention
     moves:
       - from: recv
@@ -3549,7 +3949,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumOptions).GetDeprecatedLegacyJsonFieldConflicts
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumOptions).GetFeatures
     moves:
       - from: recv
@@ -3562,7 +3965,10 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumValueOptions).GetDebugRedact
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.EnumValueOptions).GetFeatureSupport
     moves:
       - from: recv
@@ -3692,7 +4098,10 @@ entries:
     rationale: nothing of the message
   - function: (*google.golang.org/protobuf/types/descriptorpb.ExtensionRangeOptions_Declaration).GetNumber
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.ExtensionRangeOptions_Declaration).GetFullName
     moves:
       - from: recv
@@ -3705,10 +4114,16 @@ entries:
     rationale: a part of the receiver
   - function: (*google.golang.org/protobuf/types/descriptorpb.ExtensionRangeOptions_Declaration).GetReserved
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.ExtensionRangeOptions_Declaration).GetRepeated
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/types/descriptorpb.FieldOptions_EditionDefault).Reset
     moves: none
     rationale: nothing of the message
@@ -3875,7 +4290,10 @@ entries:
     rationale: the same message, or its text
   - function: (google.golang.org/protobuf/internal/impl.Export).EnumStringOf
     moves: none
-    rationale: the name of a constant
+    numeric_moves:
+      - from: arg1
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/internal/impl.Export).NewError
     moves:
       - from: args
@@ -3886,7 +4304,10 @@ entries:
     rationale: the descriptor of the file
   - function: (google.golang.org/protobuf/internal/impl.Export).EnumOf
     moves: none
-    rationale: types, numbers and the state of the runtime
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/internal/impl.Export).EnumDescriptorOf
     moves: none
     rationale: types, numbers and the state of the runtime
@@ -3906,8 +4327,13 @@ entries:
     moves: none
     rationale: types, numbers and the state of the runtime
   - function: (google.golang.org/protobuf/internal/impl.Export).UnmarshalJSONEnum
-    moves: none
-    rationale: types, numbers and the state of the runtime
+    moves:
+      - from: arg1
+        to: result1
+    numeric_moves:
+      - from: arg1
+        to: result0
+    rationale: what is read out of the value
   - function: (google.golang.org/protobuf/internal/impl.Export).MessageStateOf
     moves: none
     rationale: types, numbers and the state of the runtime
@@ -3916,13 +4342,19 @@ entries:
     rationale: types, numbers and the state of the runtime
   - function: (google.golang.org/protobuf/internal/impl.Export).Present
     moves: none
-    rationale: types, numbers and the state of the runtime
+    numeric_moves:
+      - from: arg1
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/internal/impl.Export).SetPresent
     moves: none
     rationale: types, numbers and the state of the runtime
   - function: (google.golang.org/protobuf/internal/impl.Export).SetPresentNonAtomic
     moves: none
-    rationale: types, numbers and the state of the runtime
+    numeric_moves:
+      - from: arg1
+        to: arg0
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/internal/impl.Export).ClearPresent
     moves: none
     rationale: types, numbers and the state of the runtime
@@ -3931,7 +4363,10 @@ entries:
     rationale: types, numbers and the state of the runtime
   - function: (google.golang.org/protobuf/internal/impl.Export).MessageFieldStringOf
     moves: none
-    rationale: types, numbers and the state of the runtime
+    numeric_moves:
+      - from: arg1
+        to: result
+    rationale: a number or a bool made from the value
   - function: (google.golang.org/protobuf/internal/impl.Export).AtomicSetPointer
     moves:
       - from: arg1
@@ -3972,7 +4407,10 @@ entries:
     rationale: the types of the message
   - function: (*google.golang.org/protobuf/internal/impl.EnumInfo).New
     moves: none
-    rationale: the types of the message
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*google.golang.org/protobuf/internal/impl.EnumInfo).Descriptor
     moves: none
     rationale: the types of the message
@@ -4024,22 +4462,40 @@ entries:
     rationale: the fields of arg1 are copied into arg0
   - function: github.com/golang/protobuf/proto.DecodeVarint
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*github.com/golang/protobuf/proto.Buffer).DecodeVarint
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*github.com/golang/protobuf/proto.Buffer).DecodeFixed64
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*github.com/golang/protobuf/proto.Buffer).DecodeFixed32
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*github.com/golang/protobuf/proto.Buffer).DecodeZigzag64
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*github.com/golang/protobuf/proto.Buffer).DecodeZigzag32
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*github.com/golang/protobuf/proto.Buffer).DecodeRawBytes
     moves:
       - from: recv
@@ -4093,22 +4549,37 @@ entries:
     rationale: holds what is given
   - function: (*github.com/golang/protobuf/proto.Buffer).EncodeVarint
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: recv
+    rationale: a number or a bool made from the value
   - function: github.com/golang/protobuf/proto.SizeVarint
     moves: none
     rationale: nothing of a value comes back
   - function: (*github.com/golang/protobuf/proto.Buffer).EncodeFixed64
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: recv
+    rationale: a number or a bool made from the value
   - function: (*github.com/golang/protobuf/proto.Buffer).EncodeFixed32
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: recv
+    rationale: a number or a bool made from the value
   - function: (*github.com/golang/protobuf/proto.Buffer).EncodeZigzag64
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: recv
+    rationale: a number or a bool made from the value
   - function: (*github.com/golang/protobuf/proto.Buffer).EncodeZigzag32
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: recv
+    rationale: a number or a bool made from the value
   - function: (*github.com/golang/protobuf/proto.Buffer).EncodeRawBytes
     moves:
       - from: arg0
@@ -4217,39 +4688,75 @@ entries:
     rationale: a part of the receiver
   - function: github.com/golang/protobuf/proto.Bool
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: github.com/golang/protobuf/proto.Int32
-    moves: none
-    rationale: nothing of a value comes back
+    moves:
+      - from: arg0
+        to: result
+    rationale: what is read out of the value
   - function: github.com/golang/protobuf/proto.Int
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: github.com/golang/protobuf/proto.Int64
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: github.com/golang/protobuf/proto.Float32
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: github.com/golang/protobuf/proto.Float64
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: github.com/golang/protobuf/proto.Uint32
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: github.com/golang/protobuf/proto.Uint64
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: result
+    rationale: a number or a bool made from the value
   - function: github.com/golang/protobuf/proto.String
     moves:
       - from: args
         to: result
     rationale: holds what is given
   - function: github.com/golang/protobuf/proto.EnumName
-    moves: none
-    rationale: types and names of the .proto files
+    moves:
+      - from: arg0
+        to: result
+      - from: arg1
+        to: result
+    rationale: what is read out of the value
   - function: github.com/golang/protobuf/proto.UnmarshalJSONEnum
-    moves: none
-    rationale: nothing of a value comes back
+    moves:
+      - from: arg1
+        to: result1
+      - from: arg2
+        to: result1
+    numeric_moves:
+      - from: arg0
+        to: result0
+      - from: arg1
+        to: result0
+    rationale: what is read out of the value
   - function: (*github.com/golang/protobuf/proto.Buffer).DebugPrint
     moves: none
     rationale: nothing of a value comes back
@@ -4277,7 +4784,10 @@ entries:
     rationale: nothing of a value comes back
   - function: (*github.com/golang/protobuf/proto.StructProperties).Len
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: recv
+        to: result
+    rationale: a number or a bool made from the value
   - function: (*github.com/golang/protobuf/proto.StructProperties).Less
     moves: none
     rationale: nothing of a value comes back
@@ -4290,11 +4800,17 @@ entries:
         to: result
     rationale: a part of the receiver
   - function: (*github.com/golang/protobuf/proto.Properties).Parse
-    moves: none
-    rationale: nothing of a value comes back
+    moves:
+      - from: arg0
+        to: recv
+    rationale: what is read out of the value
   - function: (*github.com/golang/protobuf/proto.Properties).Init
-    moves: none
-    rationale: nothing of a value comes back
+    moves:
+      - from: arg1
+        to: recv
+      - from: arg2
+        to: recv
+    rationale: what is read out of the value
   - function: github.com/golang/protobuf/proto.GetProperties
     moves: none
     rationale: types and names of the .proto files
@@ -4323,10 +4839,16 @@ entries:
     moves:
       - from: arg1
         to: arg0
+    numeric_moves:
+      - from: recv
+        to: arg0
     rationale: the text of the message (arg1) is written to arg0
   - function: (*github.com/golang/protobuf/proto.TextMarshaler).Text
     moves:
       - from: arg0
+        to: result
+    numeric_moves:
+      - from: recv
         to: result
     rationale: the text of the message
   - function: github.com/golang/protobuf/proto.MarshalText
@@ -4369,7 +4891,10 @@ entries:
     rationale: nothing of a value comes back
   - function: (*github.com/golang/protobuf/proto.Buffer).SetDeterministic
     moves: none
-    rationale: nothing of a value comes back
+    numeric_moves:
+      - from: arg0
+        to: recv
+    rationale: a number or a bool made from the value
   - function: github.com/golang/protobuf/proto.RegisterMapType
     moves: none
     rationale: nothing of a value comes back
@@ -4562,8 +5087,10 @@ entries:
     moves: none
     rationale: nothing of a value comes back
   - function: (*google.golang.org/protobuf/types/known/timestamppb.Timestamp).CheckValid
-    moves: none
-    rationale: nothing of a value comes back
+    moves:
+      - from: recv
+        to: result
+    rationale: what is read out of the value
   - function: (*google.golang.org/protobuf/types/known/timestamppb.Timestamp).Reset
     moves: none
     rationale: nothing of a value comes back
@@ -4607,8 +5134,10 @@ entries:
     moves: none
     rationale: nothing of a value comes back
   - function: (*google.golang.org/protobuf/types/known/durationpb.Duration).CheckValid
-    moves: none
-    rationale: nothing of a value comes back
+    moves:
+      - from: recv
+        to: result
+    rationale: what is read out of the value
   - function: (*google.golang.org/protobuf/types/known/durationpb.Duration).Reset
     moves: none
     rationale: nothing of a value comes back

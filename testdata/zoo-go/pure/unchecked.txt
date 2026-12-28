@@ -1427,8 +1427,6 @@ go.opentelemetry.io/otel/attribute.EmptySet  # OpenTelemetry: not in the zoo; th
 (*github.com/golang/protobuf/proto.Buffer).SetDeterministic  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*github.com/golang/protobuf/proto.InternalMessageInfo).DiscardUnknown  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*github.com/golang/protobuf/proto.InternalMessageInfo).Size  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
-(*github.com/golang/protobuf/proto.Properties).Init  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
-(*github.com/golang/protobuf/proto.Properties).Parse  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*github.com/golang/protobuf/proto.RequiredNotSetError).RequiredNotSet  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*github.com/golang/protobuf/proto.StructProperties).Len  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*github.com/golang/protobuf/proto.StructProperties).Less  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
@@ -1637,7 +1635,6 @@ go.opentelemetry.io/otel/attribute.EmptySet  # OpenTelemetry: not in the zoo; th
 (*google.golang.org/protobuf/types/known/anypb.Any).MessageIs  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*google.golang.org/protobuf/types/known/anypb.Any).ProtoMessage  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*google.golang.org/protobuf/types/known/anypb.Any).Reset  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
-(*google.golang.org/protobuf/types/known/durationpb.Duration).CheckValid  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*google.golang.org/protobuf/types/known/durationpb.Duration).Descriptor  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*google.golang.org/protobuf/types/known/durationpb.Duration).IsValid  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*google.golang.org/protobuf/types/known/durationpb.Duration).ProtoMessage  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
@@ -1661,7 +1658,6 @@ go.opentelemetry.io/otel/attribute.EmptySet  # OpenTelemetry: not in the zoo; th
 (*google.golang.org/protobuf/types/known/structpb.Value).GetNumberValue  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*google.golang.org/protobuf/types/known/structpb.Value).ProtoMessage  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*google.golang.org/protobuf/types/known/structpb.Value).Reset  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
-(*google.golang.org/protobuf/types/known/timestamppb.Timestamp).CheckValid  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*google.golang.org/protobuf/types/known/timestamppb.Timestamp).Descriptor  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*google.golang.org/protobuf/types/known/timestamppb.Timestamp).IsValid  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*google.golang.org/protobuf/types/known/timestamppb.Timestamp).ProtoMessage  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
@@ -1720,7 +1716,6 @@ go.opentelemetry.io/otel/attribute.EmptySet  # OpenTelemetry: not in the zoo; th
 (google.golang.org/protobuf/internal/impl.Export).SetPresent  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (google.golang.org/protobuf/internal/impl.Export).SetPresentNonAtomic  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (google.golang.org/protobuf/internal/impl.Export).UnmarshalField  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
-(google.golang.org/protobuf/internal/impl.Export).UnmarshalJSONEnum  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (google.golang.org/protobuf/proto.MarshalOptions).Size  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (google.golang.org/protobuf/proto.UnmarshalOptions).UnmarshalState  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (google.golang.org/protobuf/reflect/protodesc.FileOptions).New  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
@@ -1992,7 +1987,6 @@ github.com/golang/protobuf/proto.ClearAllExtensions  # protobuf is not in the zo
 github.com/golang/protobuf/proto.ClearExtension  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.DecodeVarint  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.DiscardUnknown  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
-github.com/golang/protobuf/proto.EnumName  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.EnumValueMap  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.Equal  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.ExtensionDescs  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
@@ -2003,7 +1997,6 @@ github.com/golang/protobuf/proto.GetProperties  # protobuf is not in the zoo; th
 github.com/golang/protobuf/proto.GetStats  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.HasExtension  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.Int  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
-github.com/golang/protobuf/proto.Int32  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.Int64  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.MessageName  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.MessageType  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
@@ -2019,7 +2012,6 @@ github.com/golang/protobuf/proto.Size  # protobuf is not in the zoo; the pack is
 github.com/golang/protobuf/proto.SizeVarint  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.Uint32  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.Uint64  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
-github.com/golang/protobuf/proto.UnmarshalJSONEnum  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.UnmarshalMessageSet  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/proto.UnmarshalMessageSetJSON  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 github.com/golang/protobuf/ptypes.Is  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
@@ -2050,7 +2042,6 @@ google.golang.org/protobuf/proto.Equal  # protobuf is not in the zoo; the pack i
 google.golang.org/protobuf/proto.Float32  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 google.golang.org/protobuf/proto.Float64  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 google.golang.org/protobuf/proto.HasExtension  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
-google.golang.org/protobuf/proto.Int32  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 google.golang.org/protobuf/proto.Int64  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 google.golang.org/protobuf/proto.MessageName  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 google.golang.org/protobuf/proto.RangeExtensions  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
