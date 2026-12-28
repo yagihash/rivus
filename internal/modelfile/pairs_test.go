@@ -40,6 +40,7 @@ var pairSamples = []pairSample{
 	{name: "reads_config", keys: "reads_config: true"},
 	{name: "value_from", keys: "value_from: [{label: http.request.body, at: result0}]"},
 	{name: "value_from.as", keys: "value_from: [{label: http.request, at: arg0, as: parameter}]"},
+	{name: "value_from.already_checked", keys: "value_from: [{label: http.request.body, at: result0, already_checked: [{label: html.escaped, guaranteed_by: g}]}]"},
 	{name: "value_from.store", keys: "value_from: [{label: store.read, at: result0, store: {name: db, key: {fixed: k}}}]", refused: true},
 	{name: "adds_check", needs: "moves: [{from: arg0, to: result0}]", keys: "adds_check: [{label: html.escaped, at: result0}]"},
 	{name: "adds_check.caveat", needs: "moves: [{from: arg0, to: result0}]",
@@ -71,6 +72,7 @@ var pairSamples = []pairSample{
 	{name: "reorders", needs: carried, keys: "reorders: true"},
 	{name: "shared_fields", needs: carried, keys: "shared_fields: [0, 1]"},
 	{name: "callbacks", keys: "callbacks: [{function_at: arg1, value_from: [{label: cli.argument, at: arg0}]}]"},
+	{name: "callbacks.value_from.already_checked", keys: "callbacks: [{function_at: arg1, value_from: [{label: cli.argument, at: arg0, already_checked: [{label: html.escaped, guaranteed_by: g}]}]}]"},
 	callSample("calls.function_at", "{function_at: arg1}"),
 	callSample("calls.method", "{method: write}"),
 	callSample("calls.with", "{function_at: arg1, with: [arg0]}"),
@@ -93,6 +95,8 @@ var pairRules = []struct{ name, use string }{
 // rules or with stands for every one.
 var sameAsOne = []struct{ rules, without, with, why string }{
 	{"by function", "used_as", "", "the rule names the function at arg0 and makes the sink without the row's use"},
+	{"", "value_from.already_checked", "value_from", "an item of the label without it leaves the value unchecked, so that what one says never hides what another says is a source (labelSet)"},
+	{"", "callbacks.value_from.already_checked", "callbacks", "an item of the label without it leaves the value unchecked, so that what one says never hides what another says is a source (labelSet)"},
 }
 
 // pairRow is the keys of a function row as YAML values.

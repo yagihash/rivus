@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"iter"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +20,29 @@ type op struct {
 	// scoped: the sanitizer has neutralises. A value that went through another scoped sanitizer before has the
 	// label that one gave, and this one adds its own to it (chained sanitizers: each neutralises its own categories).
 	scoped bool
+}
+
+// opOf is what a check of the rules does to a value.
+func opOf(c model.Sanitizer) op {
+	return op{drops: c.Drops, adds: c.Adds, scoped: c.Neutralises != nil}
+}
+
+// everyCheck is every check that the rules have, those of functions and those of sources.
+func everyCheck(rules *model.Rules) iter.Seq[model.Sanitizer] {
+	return func(yield func(model.Sanitizer) bool) {
+		for _, rows := range rules.Sanitizers {
+			for _, r := range rows {
+				if !yield(r) {
+					return
+				}
+			}
+		}
+		for _, r := range rules.SourceChecks {
+			if !yield(r) {
+				return
+			}
+		}
+	}
 }
 
 func (o op) drops1(label string) bool {
@@ -99,14 +123,12 @@ func (o op) commutes(rules *model.Rules) bool {
 			return false
 		}
 	}
-	for _, rows := range rules.Sanitizers {
-		for _, r := range rows {
-			if r.Neutralises == nil || len(r.Adds) == 0 || !slices.ContainsFunc(r.Drops, o.drops1) {
-				continue
-			}
-			if !within(r.Drops, o.drops) || len(o.adds) == 1 && !within(o.drops, r.Drops) {
-				return false
-			}
+	for r := range everyCheck(rules) {
+		if r.Neutralises == nil || len(r.Adds) == 0 || !slices.ContainsFunc(r.Drops, o.drops1) {
+			continue
+		}
+		if !within(r.Drops, o.drops) || len(o.adds) == 1 && !within(o.drops, r.Drops) {
+			return false
 		}
 	}
 	return true

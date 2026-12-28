@@ -52,10 +52,11 @@ func typeParams(fn *ir.Func, rules *model.Rules, canon ir.TypeCanon, add func(ki
 		labels string
 	}
 	siblingDone := map[sibKey]bool{}
-	labelsKey := func(labels []string) string {
-		l := append([]string(nil), labels...)
+	// with what it checks: a rule that leaves the value unchecked is not dropped for one that says it is checked
+	labelsKey := func(src model.Source) string {
+		l := append([]string(nil), src.Labels...)
 		sort.Strings(l)
-		return strings.Join(l, ",")
+		return strings.Join(l, ",") + "\x00" + src.CheckedText()
 	}
 	// whether a row that names the function has parameter i to itself, over the type rule src
 	named := func(src model.Source, i int) bool {
@@ -73,8 +74,8 @@ func typeParams(fn *ir.Func, rules *model.Rules, canon ir.TypeCanon, add func(ki
 				}
 				if src.Siblings && src.SiblingsFunc.Match(fn.Symbol) {
 					for j, other := range fn.Params {
-						if j != i && !other.Captured && other.Class == ir.ClassString && !named(src, j) && !siblingDone[sibKey{j, labelsKey(src.Labels)}] {
-							siblingDone[sibKey{j, labelsKey(src.Labels)}] = true
+						if j != i && !other.Captured && other.Class == ir.ClassString && !named(src, j) && !siblingDone[sibKey{j, labelsKey(src)}] {
+							siblingDone[sibKey{j, labelsKey(src)}] = true
 							add(model.KindParamType, t, src, j)
 						}
 					}

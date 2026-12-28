@@ -107,7 +107,7 @@ func (s *state) applyModel(cc *callCtx) {
 	for _, san := range rules.Sanitizers[cc.sym] {
 		cc := counted(san.SelfFirst || rules.SelfFirst[cc.sym])
 		flows := san.FlowsFor(cc.recv != nil)
-		o := op{drops: san.Drops, adds: san.Adds, scoped: san.Neutralises != nil}
+		o := opOf(san)
 		s.applyFlows(cc, flows, &o, "sanitized by "+cc.sym, modelRef(cc.sym, model.RoleSanitizer, san.Provenance))
 	}
 	cc = flowsCtx
