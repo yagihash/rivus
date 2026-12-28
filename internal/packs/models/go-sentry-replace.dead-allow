@@ -128,9 +128,11 @@
 (github.com/getsentry/sentry-go.Sampled).Bool | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.Sampled).String | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.SpanID).Hex | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(github.com/getsentry/sentry-go.SpanID).MarshalText | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.SpanID).String | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.SpanStatus).String | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.TraceID).Hex | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(github.com/getsentry/sentry-go.TraceID).MarshalText | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.TraceID).String | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go/slog.Option).NewSentryHandler | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.AddBreadcrumb | dependency | Sentry is not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
