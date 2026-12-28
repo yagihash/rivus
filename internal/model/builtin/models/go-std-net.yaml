@@ -83,14 +83,26 @@ entries:
         - from: arg0
           to: result1
       rationale: the reference resolved against u; the error quotes ref
-    # (*URL).ResolveReference(ref): a new URL made of the fields of u and of ref.
+    # go1.27.5 src/net/url/url.go ResolveReference(ref): a copy of ref (url := *ref), with Scheme, User, Host, RawQuery,
+    # Opaque and Fragment of u where ref has none, each to the same field; setPath of the two EscapedPath() (made of Path
+    # and RawPath) writes Path and RawPath.
     - function: (*net/url.URL).ResolveReference
       moves:
         - from: recv
           to: result
+          keep_shape: true
         - from: arg0
           to: result
-      rationale: made of u and ref
+          keep_shape: true
+        - from: recv.Path
+          to: result.RawPath
+        - from: recv.RawPath
+          to: result.Path
+        - from: arg0.Path
+          to: result.RawPath
+        - from: arg0.RawPath
+          to: result.Path
+      rationale: a URL made of the fields of u and of ref, each in its own field
     # (*URL).EscapedPath: a text made of the fields of u.
     - function: (*net/url.URL).EscapedPath
       moves:
@@ -354,11 +366,13 @@ entries:
       moves: none
       rationale: writes a constant text
     # go1.27.5 src/net/http/request.go Clone: *r2 = *r, then deep copies of URL, Header, Trailer, Form, PostForm,
-    # MultipartForm; r2.ctx = ctx. As (*net/http.Request).WithContext of go-stdlib-more.yaml (recv and arg0 to result).
+    # MultipartForm; r2.ctx = ctx. Each field of r stays where it was, as with (*net/http.Request).WithContext of
+    # go-stdlib-more.yaml; the context has no field of its own that a model names.
     - function: (*net/http.Request).Clone
       moves:
         - from: recv
           to: result
+          keep_shape: true
         - from: arg0
           to: result
       rationale: a deep copy of r with the context ctx (arg0)

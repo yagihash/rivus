@@ -143,10 +143,10 @@ func passBody() {
 
 func withContextURL() {
 	v := lib.Source() // @source(withContextURL)
-	// the rows of WithContext and Clone give the whole request to the whole result, so Method holds the URL after them
+	// WithContext and Clone keep each field of the request where it was, so Method does not hold the URL after them
 	q, _ := http.NewRequest("GET", "http://x/"+v, nil)
 	lib.Sink(q.WithContext(context.Background()).URL.Path) // @sink(withContextURL)
-	lib.Sink(q.WithContext(context.Background()).Method)   // @sink(withContextURL)
+	lib.Sink(q.WithContext(context.Background()).Method)
 }
 
 func withContextBody() {
@@ -158,10 +158,10 @@ func withContextBody() {
 
 func cloneURL() {
 	v := lib.Source() // @source(cloneURL)
-	// the rows of WithContext and Clone give the whole request to the whole result, so Method holds the URL after them
+	// WithContext and Clone keep each field of the request where it was, so Method does not hold the URL after them
 	q, _ := http.NewRequest("GET", "http://x/"+v, nil)
 	lib.Sink(q.Clone(context.Background()).URL.Path) // @sink(cloneURL)
-	lib.Sink(q.Clone(context.Background()).Method)   // @sink(cloneURL)
+	lib.Sink(q.Clone(context.Background()).Method)
 }
 
 func cloneBody() {

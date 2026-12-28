@@ -558,12 +558,21 @@ entries:
       moves:
         - from: recv
           to: result
+    # go1.27.5 src/net/url/url.go joinPath: a copy of u (url := *u), then setPath of the joined u.EscapedPath() (made of
+    # Path and RawPath) and elem, which writes Path and RawPath. The other fields stay where they were.
     - function: (*net/url.URL).JoinPath
       moves:
         - from: recv
           to: result
+          keep_shape: true
+        - from: recv.Path
+          to: result.RawPath
+        - from: recv.RawPath
+          to: result.Path
         - from: args
-          to: result
+          to: result.Path
+        - from: args
+          to: result.RawPath
     - function: (net/url.Values).Get
       moves:
         - from: recv
