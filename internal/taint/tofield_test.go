@@ -53,6 +53,12 @@ entries:
   moves: [{from: arg1, to: arg2.F}]
 - function: zz.List
   moves: [{from: arg1, to: result.Items.G}, {from: arg1, to: result.ByName.G}]
+- function: zz.FillList
+  moves: [{from: arg1, to: arg2.F}]
+- function: zz.FillIface
+  moves: [{from: arg1, to: arg2.F}]
+- function: zz.RetList
+  moves: [{from: arg1, to: result.F}]
 - function: zz.Move
   moves: [{from: arg0.F, to: result0.F}]
 - function: zz.OutRes

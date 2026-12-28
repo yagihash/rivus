@@ -64,8 +64,8 @@ var unlistedSteps = [][]string{nil, {"*"}, {"*", "[]"}, {"*", "[]", "*"}, {"[]"}
 // fieldPaths are the paths from the location of v to the field that names spell, as a read of it spells them: the pointers
 // and the containers on the way are steps of their own. The declared types give the path where they are listed. The struct
 // of a library need not be listed: v is taken for one where its type or its class says so, and what stands before a name
-// below it is not known (unlistedSteps). Where not even the steps before the first name can be told (an interface, a named
-// slice or pointer type), why says so.
+// below it is not known (unlistedSteps), nor below a pointer to a type that is not listed. Where not even the steps before
+// the first name can be told (an interface, a named slice or pointer type, each given as it is), why says so.
 func (s *state) fieldPaths(v *sg.Value, names []string) (paths []string, why string) {
 	e := s.eng
 	if e.prog == nil || e.prog.IR == nil {
@@ -99,12 +99,11 @@ func (s *state) fieldPaths(v *sg.Value, names []string) (paths []string, why str
 			case i == 0 && !told:
 				return nil, fmt.Sprintf("and the type %q does not say where a field of it is", base)
 			default:
+				// before the first name too: what a pointer to a named type refers to may be a slice, a map or a reference
 				listed = false
-				if i > 0 {
-					options = nil
-					for _, u := range unlistedSteps {
-						options = append(options, append(append([]string(nil), steps...), u...))
-					}
+				options = nil
+				for _, u := range unlistedSteps {
+					options = append(options, append(append([]string(nil), steps...), u...))
 				}
 			}
 		}

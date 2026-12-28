@@ -22,29 +22,43 @@ type Lists struct {
 	ByName map[string]Leaf
 }
 
+// named types are not listed: behind a pointer, what stands before the field is not known
+type Rows []Res
+
+type Table map[string]Res
+
+type PRes *Res
+
+type Iface interface{ X() }
+
+func (*Res) X() {}
+
 func Get() string    { return "" }
 func Out(s string)   {}
 func OutRes(r Res)   {}
 func OutPtr(r *Res)  {}
 func OutLeaf(l Leaf) {}
 
-func Make(a, v string) Res         { return Res{} }
-func MakePtr(a, v string) *Res     { return nil }
-func Nested(a, v string) Res       { return Res{} }
-func NestedPtr(a, v string) *Res   { return nil }
-func ThroughP(a, v string) Res     { return Res{} }
-func Pointed(a, v string) *Res     { return nil }
-func Two(a, v string) (int, Res)   { return 0, Res{} }
-func Any(a, v string) any          { return nil }
-func FillF(a, v string, r *Res)    {}
-func (c *Client) Set(a, v string)  {}
-func FillPP(a, v string, r **Res)  {}
-func FillAny(a, v string, r any)   {}
-func RetPP(a, v string) **Res      { return nil }
-func FillS(a, v string, r []Res)   {}
-func FillV(a, v string, r ...*Res) {}
-func List(a, v string) Lists       { return Lists{} }
-func Move(r Res) Res               { return Res{} }
+func Make(a, v string) Res            { return Res{} }
+func MakePtr(a, v string) *Res        { return nil }
+func Nested(a, v string) Res          { return Res{} }
+func NestedPtr(a, v string) *Res      { return nil }
+func ThroughP(a, v string) Res        { return Res{} }
+func Pointed(a, v string) *Res        { return nil }
+func Two(a, v string) (int, Res)      { return 0, Res{} }
+func Any(a, v string) any             { return nil }
+func FillF(a, v string, r *Res)       {}
+func (c *Client) Set(a, v string)     {}
+func FillPP(a, v string, r **Res)     {}
+func FillAny(a, v string, r any)      {}
+func RetPP(a, v string) **Res         { return nil }
+func FillS(a, v string, r []Res)      {}
+func FillV(a, v string, r ...*Res)    {}
+func List(a, v string) Lists          { return Lists{} }
+func Move(r Res) Res                  { return Res{} }
+func FillList(a, v string, r *Rows)   {}
+func FillIface(a, v string, r *Iface) {}
+func RetList(a, v string) *Rows       { return nil }
 
 func wantValue() { r := Make("", Get()); Out(r.F) }
 func noValue()   { r := Make("", Get()); Out(r.G) }
@@ -121,6 +135,60 @@ func wantInElems() { Out(List("", Get()).Items[0].G) }
 func noInElems()   { Out(List("", Get()).Items[0].H) }
 func wantInMap()   { Out(List("", Get()).ByName["k"].G) }
 func noInMap()     { Out(List("", Get()).ByName["k"].H) }
+
+// a pointer to a named slice, map, pointer or interface
+func wantNamedSliceDecoded() {
+	var l Rows
+	FillAny("", Get(), &l)
+	Out(l[0].F)
+}
+func noNamedSliceDecoded() {
+	var l Rows
+	FillAny("", Get(), &l)
+	Out(l[0].G)
+}
+func wantNamedSlice() {
+	l := Rows{{}}
+	FillList("", Get(), &l)
+	Out(l[0].F)
+}
+func noNamedSlice() {
+	l := Rows{{}}
+	FillList("", Get(), &l)
+	Out(l[0].G)
+}
+func wantNamedMap() {
+	var m Table
+	FillAny("", Get(), &m)
+	Out(m["k"].F)
+}
+func noNamedMap() {
+	var m Table
+	FillAny("", Get(), &m)
+	Out(m["k"].G)
+}
+func wantNamedPointer() {
+	var p PRes
+	FillAny("", Get(), &p)
+	Out(p.F)
+}
+func noNamedPointer() {
+	var p PRes
+	FillAny("", Get(), &p)
+	Out(p.G)
+}
+func wantIfacePtr() {
+	var i Iface = &Res{}
+	FillIface("", Get(), &i)
+	Out(i.(*Res).F)
+}
+func noIfacePtr() {
+	var i Iface = &Res{}
+	FillIface("", Get(), &i)
+	Out(i.(*Res).G)
+}
+func wantRetNamedSlice() { Out((*RetList("", Get()))[0].F) }
+func noRetNamedSlice()   { Out((*RetList("", Get()))[0].G) }
 
 func wantWhole()        { OutRes(Make("", Get())) }
 func wantWholePointer() { OutPtr(MakePtr("", Get())) }
