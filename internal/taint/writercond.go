@@ -134,10 +134,13 @@ func writerOrigin(v *sg.Value, c *model.ArgTypeCond, canon ir.TypeCanon) writerF
 	return from
 }
 
-// sliceOrigin follows a variadic slice that is passed on as it is back to the parameters that it may be. A slice that
-// is made another way, or one whose places the function writes or moves, is made elsewhere.
-func (s *state) sliceOrigin(v *sg.Value) (params uint64, open bool) {
+// sliceOrigin follows a variadic slice that call is given as it is back to the parameters that it may be. It is the
+// caller's slice only when every use of it, and of each value on the way back to the parameter, is one that is known not
+// to write into it (readsSlice): a slice that the function hands to another call, views another way, takes the address
+// of an element of or stores into is made elsewhere, as is one that does not come from a parameter.
+func (s *state) sliceOrigin(v *sg.Value, call *sg.Instr) (params uint64, open bool) {
 	seen := map[*sg.Value]bool{}
+	way := map[*sg.Instr]bool{call: true} // the instructions that lead the slice to the call
 	work := []*sg.Value{v}
 	for len(work) > 0 {
 		x := work[len(work)-1]
@@ -146,28 +149,54 @@ func (s *state) sliceOrigin(v *sg.Value) (params uint64, open bool) {
 			continue
 		}
 		seen[x] = true
-		for _, u := range s.usesOf(x) {
-			open = open || u.Op == ir.OpIndexStore && len(u.Args) > 0 && u.Args[0] == x
-		}
 		switch {
 		case (x.Kind == sg.KParam || x.Kind == sg.KFreeVar) && x.Param < 64:
 			params |= 1 << x.Param
 		case x.Kind == sg.KConst:
 		case x.Kind == sg.KPhi:
+			way[x.Instr] = true
 			work = append(work, x.Instr.Args...)
 		case x.Kind == sg.KResult && x.Instr != nil && len(x.Instr.Args) == 1 && x.Instr.IR != nil &&
 			(x.Instr.Op == ir.OpConvert || x.Instr.Op == ir.OpCopy && (!x.Instr.IR.View || x.Instr.IR.Elem == 1)):
+			way[x.Instr] = true
 			work = append(work, x.Instr.Args[0])
 		default:
 			open = true
 		}
 	}
+	for x := range seen {
+		given := 0 // the places of call that x is given at: one, or the call may write through another
+		for _, u := range s.usesOf(x) {
+			switch {
+			case u == call:
+				given++
+			case !way[u] && !readsSlice(u, x):
+				open = true
+			}
+		}
+		open = open || given > 1
+	}
 	return params, open
 }
 
-// conditionFrom is where the value that c names comes from, when the call is given v for it: v is that value, or, for a
+// readsSlice says that the instruction in cannot write into the slice x, nor keep it: it reads an element, takes the
+// length, or compares it (with nil).
+func readsSlice(in *sg.Instr, x *sg.Value) bool {
+	switch in.Op {
+	case ir.OpIndexLoad:
+		return in.Args[0] == x
+	case ir.OpBinop:
+		return true
+	case ir.OpCall:
+		name := builtinName(in)
+		return name == "len" || name == "cap"
+	}
+	return false
+}
+
+// conditionFrom is where the value that c names comes from, when call is given v for it: v is that value, or, for a
 // condition on a variadic argument, the slice of the variadic arguments.
-func (s *state) conditionFrom(v *sg.Value, c *model.ArgTypeCond) (from writerFrom, slices uint64, passed bool) {
+func (s *state) conditionFrom(v *sg.Value, call *sg.Instr, c *model.ArgTypeCond) (from writerFrom, slices uint64, passed bool) {
 	canon := s.eng.sites.Canon
 	if c.Of != model.CondVararg {
 		return writerOrigin(v, c, canon), 0, false
@@ -177,7 +206,7 @@ func (s *state) conditionFrom(v *sg.Value, c *model.ArgTypeCond) (from writerFro
 	}
 	elems, ok := s.varargSlots(v)
 	if !ok {
-		params, open := s.sliceOrigin(v)
+		params, open := s.sliceOrigin(v, call)
 		return writerFrom{open: open}, params, true
 	}
 	for _, e := range elems[c.Arg] {
@@ -204,7 +233,7 @@ func (s *state) writerAtSink(site *sites.Site, in *sg.Instr) writerCond {
 	if at < 0 || at >= len(args) {
 		return writerCond{open: true}
 	}
-	from, slices, passed := s.conditionFrom(args[at], c)
+	from, slices, passed := s.conditionFrom(args[at], in, c)
 	out := writerCond{params: from.params, slices: slices, passed: passed, open: from.open || from.holds}
 	if out.params == 0 && out.slices == 0 {
 		out.open = true
@@ -237,7 +266,7 @@ func (s *state) writerAtCall(site *sites.Site, cond writerCond, cc *callCtx, arg
 			var x writerFrom
 			if slice {
 				var slices uint64
-				x, slices, _ = s.conditionFrom(argv[i], c)
+				x, slices, _ = s.conditionFrom(argv[i], cc.in, c)
 				out.slices |= slices
 			} else {
 				x = writerOrigin(argv[i], c, s.eng.sites.Canon)

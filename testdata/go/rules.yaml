@@ -214,6 +214,9 @@ entries:
   - function: (example.com/cases/cases/varargtype.DB).Named
     used_as:
       - {at: vararg0, label: migrated/sink.test, only_when: [{fact: argument_type_is, of: vararg0, types: [example.com/cases/cases/varargtype/kind.Query]}]}
+  - function: (example.com/cases/cases/varargtype.DB).Look
+    used_as:
+      - {at: arg0, label: migrated/sink.test, only_when: [{fact: argument_type_is, of: vararg0, types: [string]}]}
   - function: (example.com/cases/cases/varargtype.DB).Texts
     used_as:
       - {at: vararg0, label: migrated/sink.test, only_when: [{fact: argument_type_is, of: vararg0, types: [string]}]}

@@ -19,6 +19,9 @@ func (DB) Second(conds ...any) {}
 func (DB) Named(conds ...any) {}
 
 //go:noinline
+func (DB) Look(v any, conds ...any) {}
+
+//go:noinline
 func (DB) Texts(conds ...string) {}
 
 var db DB
@@ -186,4 +189,110 @@ func filled(conds ...any) {
 
 func Filled() {
 	filled(1)
+}
+
+// Each of the ways below writes what a caller gave into the slice, past the number that the caller put there.
+
+func set(conds []any, v any) { conds[0] = v }
+
+func putHelper(v any, conds ...any) {
+	set(conds, v)
+	db.First(&x, conds...) // @sink(puthelper)
+}
+
+func PutHelper() {
+	putHelper(lib.Source(), 1) // @source(puthelper) the type is not told
+}
+
+func putView(v any, conds ...any) {
+	t := conds[:]
+	t[0] = v
+	db.First(&x, conds...) // @sink(putview)
+}
+
+func PutView() {
+	putView(lib.Source(), 1) // @source(putview) the type is not told
+}
+
+func putPartView(v any, conds ...any) {
+	t := conds[0:1]
+	t[0] = v
+	db.First(&x, conds...) // @sink(putpart)
+}
+
+func PutPartView() {
+	putPartView(lib.Source(), 1) // @source(putpart) the type is not told
+}
+
+func putCopy(v any, conds ...any) {
+	copy(conds, []any{v})
+	db.First(&x, conds...) // @sink(putcopy)
+}
+
+func PutCopy() {
+	putCopy(lib.Source(), 1) // @source(putcopy) the type is not told
+}
+
+func putElem(v any, conds ...any) {
+	p := &conds[0]
+	*p = v
+	db.First(&x, conds...) // @sink(putelem)
+}
+
+func PutElem() {
+	putElem(lib.Source(), 1) // @source(putelem) the type is not told
+}
+
+func putLoop(v any, conds ...any) {
+	for i := range conds {
+		conds[i] = v
+	}
+	db.First(&x, conds...) // @sink(putloop)
+}
+
+func PutLoop() {
+	putLoop(lib.Source(), 1) // @source(putloop) the type is not told
+}
+
+func putClosure(v any, conds ...any) {
+	func() { conds[0] = v }()
+	db.First(&x, conds...) // @sink(putclosure)
+}
+
+func PutClosure() {
+	putClosure(lib.Source(), 1) // @source(putclosure) the type is not told
+}
+
+// A slice that is only read is still the caller's: the number that the caller put there keeps the sink off.
+func look(v any, conds ...any) {
+	if conds == nil || len(conds) == 0 {
+		return
+	}
+	for _, c := range conds {
+		_ = c
+	}
+	_ = conds[0]
+	db.Look(v, conds...) // @sink(look)
+}
+
+func LookString() {
+	look(lib.Source(), "a") // @source(look)
+}
+
+func LookNumber() {
+	look(lib.Source(), 1)
+}
+
+// One slice given twice to a call: the function writes through the one and reads the other.
+func setFirst(v any, other []any, conds ...any) {
+	other[0] = v
+	db.First(&x, conds...) // @sink(puttwice)
+}
+
+func putTwice(v any, conds ...any) {
+	setFirst(v, conds, conds...)
+}
+
+func PutTwice() {
+	putTwice(lib.Source(), 1) // @source(puttwice) the type is not told
 }
