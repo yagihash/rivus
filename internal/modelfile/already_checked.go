@@ -9,7 +9,7 @@ func (r *reader) alreadyChecked(o *object) []CheckedUse {
 		if !ok {
 			continue
 		}
-		u := CheckedUse{Label: r.labelAt(c, RoleCheck, false)}
+		u := CheckedUse{Label: r.labelAt(c, RoleCheck, false), line: n.Line}
 		u.GuaranteedBy, _ = c.needText("guaranteed_by", kindFree)
 		c.done()
 		out = append(out, u)

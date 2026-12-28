@@ -39,7 +39,8 @@ func WriteJSONUntil(w io.Writer, v any, stop runlimit.Check, stage string) error
 				listOf("sites", &shell.Sites),
 				listOf("findings", &shell.Findings),
 				listOf("uncertainties", &shell.Uncertainties),
-				listOf("suppressions", &shell.Suppressions)}
+				listOf("suppressions", &shell.Suppressions),
+				listOf("already_checked", &shell.AlreadyChecked)}
 		}
 	case *QueryResult:
 		mark = r.MarkCut

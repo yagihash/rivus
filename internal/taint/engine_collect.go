@@ -238,6 +238,7 @@ func (e *Engine) collect(st Stats) *Result {
 	})
 
 	res.ModelStops = stops.list()
+	res.CheckedFlows, res.AppliedChecks = e.takeUnchecked(merged)
 	if e.opts.BeforeFindings != nil {
 		e.opts.BeforeFindings()
 	}

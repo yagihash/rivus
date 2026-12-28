@@ -196,7 +196,10 @@ type Source struct {
 	// Checked are the labels of Labels that the source gives to a value that is checked from the start, each with the
 	// check: what a sanitizer does to a label (Drops, Adds, Neutralises), with no function. Read it by SharedCheck.
 	Checked map[string]Sanitizer
-	Match   string
+	// Guarantees are, for each label of Checked, the items of the model files that say the check, so that what was not
+	// reported for them can be traced to who said it. They say nothing of what the rule does.
+	Guarantees map[string][]Guarantee
+	Match      string
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int
 	// BySpecificity, with kind: field, param, param_type or call_result, lets the more specific of two rules win: the rule of one

@@ -175,6 +175,7 @@ type SourceUse struct {
 type CheckedUse struct {
 	Label        string
 	GuaranteedBy string
+	line         int // where the item is written
 }
 
 // CheckUse is one item of `adds_check` or `removes_check`.

@@ -34,6 +34,7 @@ func (r *Report) WithDetail(level string) (*Report, error) {
 	case DetailSummary:
 		out := *r
 		out.Sites = nil
+		out.AlreadyChecked = withoutSnippets(r.AlreadyChecked)
 		if rb := r.Summary.ReplacedBodies; rb != nil {
 			c := *rb
 			c.All = nil

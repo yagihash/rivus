@@ -328,6 +328,11 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	}
 	var excluded []report.CategoryExcluded
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)
+	res.CheckedFlows = o.categories.filter().ApplyChecked(res.CheckedFlows)
+	unused := unusedChecks(rules.Sets, res.AppliedChecks, unmatched)
+	noteUnusedChecks(os.Stderr, unused)
+	unmatched = append(unmatched, unused...)
+	sortUnmatched(unmatched)
 	rep = report.Build(packages, l.loadErrors(), st, res, rules)
 	rep.FlowStopsMeasured = o.flowStops
 	if o.funcCosts {

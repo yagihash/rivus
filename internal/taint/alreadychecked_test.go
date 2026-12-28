@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -204,6 +205,47 @@ func TestAlreadyCheckedIsAsAChecked(t *testing.T) {
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
 		t.Errorf("findings:\n got %q\nwant %q", got, want)
+	}
+
+	// The findings and the flows that already_checked took away are together what there is with nothing said of the
+	// values, wherever a source gives one. A flow is a source place and a sink place: with the checks, one place can be
+	// two sites.
+	flow := func(src, sink SiteRef) string {
+		return fmt.Sprintf("%s:%d > %s", src.Func, src.Position.Offset, sink.ID)
+	}
+	var with, without []string
+	for _, f := range res.Findings {
+		with = append(with, flow(f.Source, f.Sink))
+	}
+	if len(res.CheckedFlows) == 0 {
+		t.Fatal("no flow is taken away")
+	}
+	for _, f := range res.CheckedFlows {
+		with = append(with, flow(f.Source, f.Sink))
+		if len(f.Checks) == 0 {
+			t.Errorf("a flow with no check: %s to %s", f.Source.Func, f.Sink.Func)
+		}
+	}
+	for _, rows := range [][]model.Source{rules.ParamTypes} {
+		for i := range rows {
+			rows[i].Checked, rows[i].Guarantees = nil, nil
+		}
+	}
+	for _, m := range []map[string][]model.Source{rules.CallSources, rules.ParamFuncs, rules.CallbackParams, rules.Fields} {
+		for _, rows := range m {
+			for i := range rows {
+				rows[i].Checked, rows[i].Guarantees = nil, nil
+			}
+		}
+	}
+	l = loadIR(t, dir, "./...")
+	for _, f := range l.engine(l.sites(rules), rules, DefaultOptions()).Run().Findings {
+		without = append(without, flow(f.Source, f.Sink))
+	}
+	slices.Sort(with)
+	slices.Sort(without)
+	if !slices.Equal(with, without) {
+		t.Errorf("findings and checked flows:\n got %q\nwant %q", with, without)
 	}
 }
 

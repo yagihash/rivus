@@ -166,7 +166,7 @@ entries:
 
 ### A value that is checked from the start (`already_checked`)
 
-An item of `value_from` may say that its value needs no function to check it: whoever makes the value already did. Each check is `{label, guaranteed_by}`: `label` as in `adds_check`, and `guaranteed_by` (required) says who sees to it. The value is then what it would be after one call of a function whose `adds_check` names those labels, and a rule hides it only where it names them in `not_reported_when_checked`, so declare a label of your own and add it to the rules that the guarantee covers. It works in every `value_from` that makes a source (not on `store.read`, which only marks a call).
+An item of `value_from` may say that its value needs no function to check it: whoever makes the value already did. Each check is `{label, guaranteed_by}`: `label` as in `adds_check`, and `guaranteed_by` (required) says who sees to it. The value is then what it would be after one call of a function whose `adds_check` names those labels, and a rule hides it only where it names them in `not_reported_when_checked`, so declare a label of your own and add it to the rules that the guarantee covers. It works in every `value_from` that makes a source (not on `store.read`, which only marks a call). What it takes away is in the output: `already_checked` lists the flows with your reason and `summary.already_checked` counts them, and an item that was put on no value is in `summary.unmatched_rules` (`references/output.md`), so read them after writing one. Labels that the output does not tell apart (`cli.argument` and `http.request` are both `user_input`) are one label here too: an item of either without the check leaves the value unchecked.
 
 ```yaml example
 model: example/checked-source

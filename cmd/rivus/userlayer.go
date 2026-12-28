@@ -276,6 +276,16 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 		}
 		out.users[f.path] = rs
 	}
+	// the items of already_checked name their file too, in whichever set the row that has them is
+	for _, rs := range out.standard {
+		restoreGuaranteeFiles(rs, back)
+	}
+	for _, rs := range out.packs {
+		restoreGuaranteeFiles(rs, back)
+	}
+	for _, rs := range out.users {
+		restoreGuaranteeFiles(rs, back)
+	}
 	return out, nil
 }
 
@@ -289,6 +299,22 @@ func restorePaths(rs *model.RuleSet, back *strings.Replacer) {
 	for i := range rs.BodyReplacedTypes {
 		rs.BodyReplacedTypes[i].Reason = back.Replace(rs.BodyReplacedTypes[i].Reason)
 	}
+}
+
+// restoreGuaranteeFiles puts the paths back into the items of already_checked of the sources of rs.
+func restoreGuaranteeFiles(rs *model.RuleSet, back *strings.Replacer) {
+	if rs == nil {
+		return
+	}
+	for _, s := range rs.Sources {
+		for _, items := range s.Guarantees {
+			for i := range items {
+				items[i].File = back.Replace(items[i].File)
+			}
+		}
+	}
+	restoreGuaranteeFiles(rs.ByExtends, back)
+	restoreGuaranteeFiles(rs.ByNames, back)
 }
 
 // withPaths puts the paths of the user's files back into an error of the layering.

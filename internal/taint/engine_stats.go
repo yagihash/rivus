@@ -4,6 +4,8 @@ import "github.com/yagihash/rivus/internal/extractstats"
 
 import "github.com/yagihash/rivus/internal/ir"
 
+import "github.com/yagihash/rivus/internal/model"
+
 // Stats describes a run.
 type Stats struct {
 	Functions  int  `json:"functions"`
@@ -190,7 +192,11 @@ type Result struct {
 	// ModelStops is where models of any origin (built-in ones included) removed taint, counted for each model
 	// (summary.model_stops). Not in the output of the engine: the report makes it.
 	ModelStops []ModelStop `json:"-"`
-	Stats      Stats       `json:"stats"`
+	// CheckedFlows are the flows that already_checked of a source took away, and AppliedChecks the items of
+	// already_checked that were put on a value (unchecked.go). Not in the output of the engine: the report makes it.
+	CheckedFlows  []*CheckedFlow           `json:"-"`
+	AppliedChecks map[model.Guarantee]bool `json:"-"`
+	Stats         Stats                    `json:"stats"`
 	// Unfinished are the functions that were still to be analysed when a limit of the whole run stopped it
 	// (summary.functions_unfinished). Not in the output of the engine: the report makes it.
 	Unfinished []UnfinishedFunc `json:"-"`

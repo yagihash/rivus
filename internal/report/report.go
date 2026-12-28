@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/51"
+const SchemaVersion = "rivus.result/52"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -35,7 +35,10 @@ type Report struct {
 	Uncertainties []*taint.Uncertainty `json:"uncertainties"`
 	// Suppressions are the places where a model removed taint (taint.Result.Suppressions): a result that a model of any origin does not let the data through to.
 	Suppressions []*taint.Suppression `json:"suppressions,omitempty"`
-	LoadErrors   []ir.LoadError       `json:"load_errors,omitempty"`
+	// AlreadyChecked are the flows that are not findings because their source says the value is checked from the start
+	// (already_checked of a model file). Summary.AlreadyChecked counts them.
+	AlreadyChecked []*taint.CheckedFlow `json:"already_checked,omitempty"`
+	LoadErrors     []ir.LoadError       `json:"load_errors,omitempty"`
 	// Expansions says what happened to the rules with match: implementations.
 	Expansions []model.Expansion `json:"expansions,omitempty"`
 	// ProjectRules are the rule files that the analysed directory brought (<dir>/.rivus/rules), with what
@@ -158,6 +161,10 @@ type Summary struct {
 	// ModelStops is, for each model that took a label off data that reached it (a sanitizer, a model that says nothing flows, a flow that
 	// leaves an operand out), the number of calls, the labels and the source sites. A model of any origin is counted. The findings are not changed by it. Sorted by symbol. Absent when none.
 	ModelStops []taint.ModelStop `json:"model_stops,omitempty"`
+	// AlreadyChecked is, for each check of already_checked, the number of flows (one source and one sink) that are not
+	// findings because the source says the value has the check. A flow that a function's check stops is not in it. Sorted
+	// by label. Absent when none.
+	AlreadyChecked []CheckedCount `json:"already_checked,omitempty"`
 	// MemoryLimitBytes is the soft memory limit the run had (the Go runtime's, as GOMEMLIMIT); absent (0) when there was none.
 	// MemoryLimitSource says where it came from: flag (-max-memory), env (GOMEMLIMIT), default (a quarter of the memory of the
 	// machine) or none. MemoryLimitNote is why there was none, or that -max-memory overrode a GOMEMLIMIT. The limit changes how the
@@ -323,6 +330,10 @@ type UnmatchedRule struct {
 	// BodyRead says that the row met a function of the project whose body is read, and that its `moves: none` does not take
 	// the flows of the body away in a direct call. What else the row says is in effect.
 	BodyRead bool `json:"body_read,omitempty"`
+	// AlreadyChecked is the check of an item of already_checked that was put on no value, and Line where the item is
+	// written in File.
+	AlreadyChecked string `json:"already_checked,omitempty"`
+	Line           int    `json:"line,omitempty"`
 	// NoSource says that the row met a function and that its `value_from: none` took no source away: no row makes a source
 	// of what a call of the function gives or of one of its arguments. What comes from the receiver is not taken away.
 	NoSource bool `json:"no_source,omitempty"`
@@ -435,11 +446,13 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 		Findings:      res.Findings,
 		Uncertainties: res.Uncertainties,
 		Suppressions:  res.Suppressions,
-		LoadErrors:    loadErrors,
-		Stats:         res.Stats,
-		Expansions:    rules.Expansions,
-		ProjectRules:  ruleFileSummaries(rules, model.FromProject),
-		RuleFiles:     ruleFileSummaries(rules, model.FromUser),
+
+		AlreadyChecked: res.CheckedFlows,
+		LoadErrors:     loadErrors,
+		Stats:          res.Stats,
+		Expansions:     rules.Expansions,
+		ProjectRules:   ruleFileSummaries(rules, model.FromProject),
+		RuleFiles:      ruleFileSummaries(rules, model.FromUser),
 	}
 	// A rule that was not expanded because it had too many implementations
 	// leaves flows through those implementations unseen: say so.
@@ -485,6 +498,7 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 	r.Summary.CallsOnUnresolved = unresolvedSites(r.Uncertainties, taint.CallsOnUnresolvedPrefix)
 	r.Summary.NumericStops = numericStopsOf(res.NumericStops)
 	r.Summary.ModelStops = res.ModelStops
+	r.Summary.AlreadyChecked = checkedCounts(res.CheckedFlows)
 	r.Summary.ValueCandidates = res.ValueCandidates
 	if r.Summary.ValueCandidates == nil {
 		r.Summary.ValueCandidates = map[string]int{}

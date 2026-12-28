@@ -20,6 +20,9 @@ type numericStop struct {
 // into a number, or measured.
 func (s *state) noteNumericStop(e Elem, w *why, v *sg.Value) {
 	origin := e.Origin()
+	if isUnchecked(origin) {
+		return
+	}
 	if _, ok := s.numericStops[origin]; ok {
 		return
 	}
@@ -37,6 +40,9 @@ func (s *state) noteNumericStop(e Elem, w *why, v *sg.Value) {
 // that is a character read, every element counts (a parameter's too: the text is the parameter); otherwise only the data
 // of a source does (the symbolic elements of parameters are everywhere and say nothing).
 func (s *state) countNumericStop(v *sg.Value, e Elem) {
+	if e.Kind == Real && isUnchecked(e.Origin()) {
+		return
+	}
 	if isCharRead(v) {
 		s.charCount++
 	} else if e.Kind == Real {
