@@ -242,3 +242,60 @@ pub fn alias_iter_mut() {
     m.iter_mut().for_each(|(_, v)| *v = source_str()); // @source(map-alias-iter-mut)
     sink_str(m["k"].clone()); // @sink(map-alias-iter-mut)
 }
+
+// A value that the function is given is held in the cell of its key as a value made here is: the same key finds it, and another does
+// not.
+fn param_same_in(v: String) {
+    let mut m = HashMap::new();
+    m.insert("k", v);
+    sink_str(m.get("k").unwrap().clone()); // @sink(map-param-same)
+}
+
+pub fn param_same() {
+    param_same_in(source_str()); // @source(map-param-same)
+}
+
+fn param_ref_in(v: &str) {
+    let mut m = BTreeMap::new();
+    m.insert("k", v);
+    sink_str(m["k"].to_string()); // @sink(map-param-ref)
+}
+
+pub fn param_ref() {
+    param_ref_in(&source_str()); // @source(map-param-ref)
+}
+
+fn param_ret_in(v: String) -> String {
+    let mut m = HashMap::new();
+    m.insert("k", v);
+    m.get("k").unwrap().clone()
+}
+
+pub fn param_ret() {
+    let v = param_ret_in(source_str()); // @source(map-param-ret)
+    sink_str(v); // @sink(map-param-ret)
+}
+
+fn param_other_in(v: String) {
+    let mut m = HashMap::new();
+    m.insert("k", v);
+    m.insert("j", "v".to_string());
+    sink_str(m.get("j").unwrap().clone()); // @sink(none)
+}
+
+pub fn param_other_clean() {
+    param_other_in(source_str());
+}
+
+fn param_values_mut_in(s: String) {
+    let mut m = HashMap::new();
+    m.insert("k", "v".to_string());
+    for v in m.values_mut() {
+        *v = s.clone();
+    }
+    sink_str(m["k"].clone()); // @sink(map-param-values-mut)
+}
+
+pub fn param_values_mut() {
+    param_values_mut_in(source_str()); // @source(map-param-values-mut)
+}
