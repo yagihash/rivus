@@ -36,7 +36,7 @@ func dropRepeated(xs []expanded) []expanded {
 	if len(xs) < 2 {
 		return xs
 	}
-	seen := make(map[repeatKey]bool, len(xs))
+	seen := make(map[repeatKey]int, len(xs)) // the place in out of the one that is kept
 	out := make([]expanded, 0, len(xs))
 	for _, x := range xs {
 		if !x.Unguarded && (x.E.Kind != Param || x.E.Path() == "") {
@@ -44,10 +44,11 @@ func dropRepeated(xs []expanded) []expanded {
 			if x.From != nil {
 				k.read, k.isElement = true, foundIsElement(*x.From)
 			}
-			if seen[k] {
+			if at, ok := seen[k]; ok {
+				out[at].mark = out[at].mark.meet(x.mark)
 				continue
 			}
-			seen[k] = true
+			seen[k] = len(out)
 		}
 		out = append(out, x)
 	}

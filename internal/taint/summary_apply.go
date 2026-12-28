@@ -374,7 +374,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						list = list.under(x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
 					}
 				}
-				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(list.targets(s), x.E, nf, x.From != nil, len(extra) == 0) {
+				mark := x.mark.then(oe.mark)
+				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(list.targets(s), x.E, nf, x.From != nil, len(extra) == 0, mark) {
 					continue
 				}
 				var w *why
@@ -384,6 +385,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					w = &why{fn: s.fn, desc: desc}
 				}
 				w.kind = stepCall
+				w.mark = mark
 				if x.Unguarded {
 					w.markUnguarded()
 				}
@@ -580,7 +582,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					s.recordFinding(x.E.Origin(), s.eng.siteOf(sr.Site), x.E.Label(), steps, gs, unsure, decision)
 				}
 			case Param:
-				s.noteSinkReach(sinkKeyOf(x.E, sr.Site, field, unsure, writer, gs), &SinkReach{Elem: x.E, Site: sr.Site, Steps: steps, Guards: gs, Field: field, Unsure: unsure, Writer: writer})
+				s.noteSinkReach(sinkKeyOf(x.E, sr.Site, field, unsure, writer, gs), &SinkReach{mark: x.mark.then(sr.mark), Elem: x.E, Site: sr.Site, Steps: steps, Guards: gs, Field: field, Unsure: unsure, Writer: writer})
 			}
 		}
 	}

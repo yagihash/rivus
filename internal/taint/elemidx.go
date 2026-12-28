@@ -381,7 +381,7 @@ func (s *state) mixElemsOf(v *sg.Value, sym string, in *sg.Instr) {
 			}
 			dl := Loc{l.Root, l.Path + collapseIdx(f.Rel)}
 			f.E = s.carried(f)
-			if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true) {
+			if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true, s.markOf(f)) {
 				continue
 			}
 			s.add(dl, f.E, s.whyFn(in, "elements moved by "+sym)(f))

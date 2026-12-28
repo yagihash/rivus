@@ -528,11 +528,12 @@ func (s *state) putHeldCaps(d Loc, fs []found, kind string, in *sg.Instr, mref *
 	for _, f := range fs {
 		dl := Loc{d.Root, d.Path + f.Rel}
 		e := s.carried(f)
-		if s.plainExists(dl, e, ref{f.Cell, f.Orig}, true) {
+		if s.plainExists(dl, e, ref{f.Cell, f.Orig}, true, s.markOf(f)) {
 			continue
 		}
 		wm := newWhyFrom(s.fn, kind, f.Cell, f.Orig)
 		wm.pos = packPos(in.Pos)
+		wm.mark = s.markOf(f)
 		wm.setModel(mref)
 		if toCell {
 			wm = s.withContainerNote(wm, "", f.Cell.Path, d.Path)

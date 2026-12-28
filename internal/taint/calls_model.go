@@ -620,6 +620,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 				for _, e := range elems {
 					wm := newWhyFrom(s.fn, kind, f.Cell, f.Orig)
 					wm.pos = packPos(cc.in.Pos)
+					wm.mark = s.markOf(f)
 					if f.Cut {
 						wm = s.withCutNote(wm, f.Cell.Root, f.E.Path(), -1, "read")
 					}
@@ -681,6 +682,11 @@ func (s *state) contentOnly(to model.Selector, v *sg.Value, selfFirst bool) bool
 func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
 	dsts := s.unmodeledPrepare(cc, note)
 	src := s.flatten(valuesLocs(s, cc.argv()))
+	if guessed := s.markEvent(markGuessed); guessed != 0 {
+		for i := range src {
+			src[i].then = src[i].then.then(guessed)
+		}
+	}
 	s.countUnmodeled(cc, func() bool { return len(src) > 0 })
 	for _, d := range dsts {
 		s.put(d, src, s.whyNote(cc.in, unmodeledDesc(cc), note))

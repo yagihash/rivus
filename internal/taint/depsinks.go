@@ -9,6 +9,9 @@ package taint
 // (Result.DependencySinksOverLimit) and the caller runs it again without them, so that what the run finds otherwise is
 // not lost to what the sinks of the dependencies cost. The count does not depend on the clock or the memory of the
 // machine.
+//
+// Such a run also carries, beside each element, the mark of how it got there (flowmark.go). No mark decides a finding
+// or a note.
 
 import (
 	"cmp"

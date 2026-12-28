@@ -117,7 +117,7 @@ type elemRec struct {
 // sameOutElem compares all the fields of two elements. The lists are compared by their entries (none is the same whether it
 // is nil or not), the ropes by the pointer.
 func sameOutElem(a, b OutElem) bool {
-	return a.E == b.E && a.Steps == b.Steps && a.Lead == b.Lead && a.KeepShape == b.KeepShape && a.Flat == b.Flat &&
+	return a.E == b.E && a.Steps == b.Steps && a.Lead == b.Lead && a.KeepShape == b.KeepShape && a.Flat == b.Flat && a.mark == b.mark &&
 		slices.Equal(a.CutNames, b.CutNames) && slices.EqualFunc(a.Guards, b.Guards, sameGuard)
 }
 

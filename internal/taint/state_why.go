@@ -38,6 +38,7 @@ type why struct {
 	// what the element is at is not where the caller's cells had it (flatCauseOf)
 	flat  flatCause
 	kind  stepKind // what the step of this hop is (stepsOf)
+	mark  flowMark // the mark with which the element arrives (flowmark.go)
 	from  *ref
 	steps *rope // steps taken inside a callee, spliced in from its summary
 	// rare holds what few hops have (the notes, the model, the guards): a hop
@@ -196,6 +197,7 @@ func (s *state) whyOf(r ref) *why {
 func (s *state) whyFn(in *sg.Instr, kind string) func(f found) *why {
 	return func(f found) *why {
 		w := newWhyFrom(s.fn, kind, f.Cell, f.Orig)
+		w.mark = s.markOf(f)
 		if in != nil {
 			w.pos = packPos(in.Pos)
 		}

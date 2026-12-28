@@ -50,6 +50,7 @@ func dropRepeatedParts(list []OutElem) []OutElem {
 	dropped := make([]bool, len(list))
 	took := map[int][]string{} // by the place of what reads a dropped part: what the part's cut dropped
 	cut := map[key][]string{}  // the same for the whole parameter: its cut may have dropped it too
+	var marks map[int]flowMark // by the place of what reads a dropped part and has a mark: what they have in common
 	for _, p := range parts {
 		oe := list[p.at]
 		whole, shorter, taker := false, false, -1
@@ -75,6 +76,10 @@ func dropRepeatedParts(list []OutElem) []OutElem {
 		}
 		dropped[p.at] = true
 		took[taker] = unionNames(took[taker], oe.CutNames)
+		meetMark(&marks, taker, list[taker].mark, oe.mark)
+		for _, i := range kept[key{param: oe.E.Param, mods: oe.E.Mods()}] {
+			meetMark(&marks, i, list[i].mark, oe.mark) // the whole reads the part too
+		}
 		k := key{param: oe.E.Param, mods: oe.E.Mods()}
 		cut[k] = unionNames(cut[k], oe.CutNames)
 	}
@@ -87,12 +92,30 @@ func dropRepeatedParts(list []OutElem) []OutElem {
 			continue
 		}
 		oe.CutNames = unionNames(oe.CutNames, took[i])
+		if m, ok := marks[i]; ok {
+			oe.mark = m
+		}
 		if oe.E.Kind == Param && oe.E.Path() == "" {
 			oe.CutNames = unionNames(oe.CutNames, cut[key{param: oe.E.Param, mods: oe.E.Mods()}])
 		}
 		out = append(out, oe)
 	}
 	return out
+}
+
+// meetMark notes in marks that the element at the place i, which has the mark have, stands for one with the mark
+// dropped too. An element without a mark keeps none.
+func meetMark(marks *map[int]flowMark, i int, have, dropped flowMark) {
+	if have == 0 {
+		return
+	}
+	if m, ok := (*marks)[i]; ok {
+		have = m
+	}
+	if *marks == nil {
+		*marks = map[int]flowMark{}
+	}
+	(*marks)[i] = have.meet(dropped)
 }
 
 // dropRepeats is the one decision of when the repeated parts of an output go (dropRepeatedParts), and reports whether any

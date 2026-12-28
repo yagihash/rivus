@@ -59,8 +59,8 @@ func TestTargetsKeepEveryDistinctDestination(t *testing.T) {
 			if len(targets) != sc.targets {
 				t.Errorf("targets = %d places, want %d", len(targets), sc.targets)
 			}
-			got := some.addsNothing(targets, e, from, true, sc.cutToo)
-			want := all.addsNothing(sc.dsts, e, from, true, sc.cutToo)
+			got := some.addsNothing(targets, e, from, true, sc.cutToo, 0)
+			want := all.addsNothing(sc.dsts, e, from, true, sc.cutToo, 0)
 			if got != sc.nothing || want != sc.nothing {
 				t.Errorf("addsNothing of the targets = %v, of all = %v, want %v", got, want, sc.nothing)
 			}
@@ -85,7 +85,7 @@ func TestTargetsOfAWidenedCell(t *testing.T) {
 	s.add(dsts[0], e, &why{})
 	s.widened, s.truncated = false, false
 	targets := (&dstList{locs: dsts}).targets(s)
-	if len(targets) != 1 || !s.addsNothing(targets, e, ref{}, false, true) || !s.widened || !s.truncated {
+	if len(targets) != 1 || !s.addsNothing(targets, e, ref{}, false, true, 0) || !s.widened || !s.truncated {
 		t.Errorf("targets = %v, widened = %v, truncated = %v", targets, s.widened, s.truncated)
 	}
 }
