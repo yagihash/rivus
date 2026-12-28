@@ -310,7 +310,7 @@ func (s *state) rowOperands(cc *callCtx, row model.CallRow, ref func(k int) bool
 		if sel, err := model.ParseSource(t); err == nil {
 			with[k] = pick(cc.recv, cc.args, sel)
 			if sel.Cell != "" && with[k] != nil {
-				with[k], cellWith = s.cellOperand(cc, k, with[k], sel.Cell, ref != nil && ref(k)), true
+				with[k], cellWith = s.cellOperand(cc, k, with[k], sel, ref != nil && ref(k)), true
 			}
 		}
 		if with[k] == nil {
@@ -342,7 +342,8 @@ func (s *state) rowRedirect(cc *callCtx, row model.CallRow) *redirect {
 
 // cellOperand is the value that fills a parameter of a callback with a cell of what an operand holds (`with: ["recv[]"]`): one
 // value for the call and the parameter, whose locations are the cell of the operand's.
-func (s *state) cellOperand(cc *callCtx, param int, operand *sg.Value, cell string, ref bool) *sg.Value {
+func (s *state) cellOperand(cc *callCtx, param int, operand *sg.Value, sel model.Selector, ref bool) *sg.Value {
+	cell := sel.Cell
 	k := cellWithKey{cc.in, param}
 	v := s.cellWiths[k]
 	if v == nil {
@@ -366,13 +367,24 @@ func (s *state) cellOperand(cc *callCtx, param int, operand *sg.Value, cell stri
 		}
 		s.capLocs[v] = append(refs, slots...)
 	}
-	if cell == "[]" && elementsOfIterable(cc.sym) {
+	if cell == "[]" && givesWholeOperand(cc.sym, sel) {
 		// A list keeps what the closures that were put in it captured at its own level (a summary that returns or stores the
 		// list does not put them below the element cell), so an element is the list as well as its cell: the callback reads
 		// the function it is given, and what that function captured. A map is not given the whole: its keys are not values.
 		s.capLocs[v] = append(s.capLocs[v], whole...)
 	}
 	return v
+}
+
+// givesWholeOperand says whether a callback that is given a cell of the operand sel of the symbol is given the whole operand
+// as well: the operand is a list or a set, not a map. A row cannot say which it is (`recv[]` is also the values of a map), so
+// the symbols are named here, and TestDartCellRowsAreDecided holds them to the built-in rows.
+func givesWholeOperand(sym string, sel model.Selector) bool {
+	if sym == "dart:core#Function.apply" {
+		// the positional arguments (arg1) are a list; the named ones (arg2) are a map
+		return sel.Kind == model.SelArg && sel.Index == 1
+	}
+	return elementsOfIterable(sym)
 }
 
 // elementsOfIterable says whether the members of the library that the symbol names give a callback an element of the receiver
