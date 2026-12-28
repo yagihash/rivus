@@ -107,14 +107,16 @@ func NotDeferred() {
 	_ = s
 }
 
-// A later write of a clean value is not taken to run before the call: a panic may come between. The value that the
-// statement sees is kept too.
+// The next two are known false findings: the value is always overwritten with a clean one before the call runs, with no
+// return and no panic in between. A later write is never taken to run before the call, for where a panic may come between
+// the two it does not. Here the value that the statement sees is kept.
 func OverwrittenAfter() {
 	s := lib.Source()              // @source(after)
 	defer func() { lib.Sink(s) }() // @sink(after)
 	s = "a"
 }
 
+// And here the value that is written after the statement.
 func OverwrittenTwiceAfter() {
 	s := "a"
 	defer func() { lib.Sink(s) }() // @sink(twice)
