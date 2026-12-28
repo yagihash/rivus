@@ -365,7 +365,7 @@ func TestSelfAnalysisConverges(t *testing.T) {
 			kinds[u.Kind]++
 		}
 		b, err := json.Marshal(map[string]any{
-			"summary_elems": rep.Stats["summary_elems"], "functions": rep.Stats["functions"],
+			"summary_elems": rep.Stats["summary_elems"], "summary_sink_reaches": rep.Stats["summary_sink_reaches"], "functions": rep.Stats["functions"],
 			"passes": rep.Stats["passes"], "seconds": time.Since(start).Seconds(),
 			// not 0: the clock cut a function, and the numbers depend on the load of the machine
 			"func_timeouts": rep.Stats["func_timeouts"],
@@ -394,10 +394,11 @@ func TestSelfAnalysisConverges(t *testing.T) {
 // absent one means. Two kinds: the omitempty fields (largest_summary, largest_summary_elems,
 // out_widened_outputs) are absent when zero (a number) or empty (a string; largest_summary is the
 // name of a function, so absent is "" and not 0); the others (passes, summary_elems,
-// summary_steps, budget_exhausted) are not omitempty, so absent is not expected and says so.
+// summary_sink_reaches, summary_steps, budget_exhausted) are not omitempty, so absent is not expected and says so.
 var statsShown = []struct{ key, absent string }{
 	{"passes", "(absent: not omitempty, the output lacks it)"},
 	{"summary_elems", "(absent: not omitempty, the output lacks it)"},
+	{"summary_sink_reaches", "(absent: not omitempty, the output lacks it)"},
 	{"largest_summary", `"" (no output: omitted when empty)`},
 	{"largest_summary_elems", "0 (no output: omitted when zero)"},
 	{"summary_steps", "(absent: not omitempty, the output lacks it)"},
