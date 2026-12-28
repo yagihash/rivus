@@ -11,8 +11,8 @@ import (
 //   - the closure reads the captured variable (a load, a field load, an index load, an address derived from it) and does not
 //     write it, give it to a call, store it, return it or capture it again: the cell is not written but where this function
 //     writes it;
-//   - every use of the closure value is a call of it, right here and not in a goroutine (a defer makes an edge that turns the
-//     order off altogether): the closure reads the cell where that call is, and nowhere else.
+//   - every use of the closure value is a call of it, right here and not in a goroutine: the closure reads the cell where
+//     that call is, and nowhere else. A deferred call reads when the function returns (isDeferred, cellorder.go).
 //
 // The call is then the read of the cell: `x := source(); f := func() int { return x }; x = 20; r := f()` does not see the
 // source, for the store of 20 runs before the call on every way to it (strong.go). The decision is made from the
