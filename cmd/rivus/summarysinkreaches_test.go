@@ -19,6 +19,18 @@ func TestStatsCountSinkReaches(t *testing.T) {
 		{"one sink", "func run(s string) { exec.Command(s).Run() }\n", 2},
 		{"a second sink", "func run(s string) { exec.Command(s).Run(); os.Remove(s) }\n", 4},
 		{"a function with no sink", "func run(s string) { exec.Command(s).Run() }\n\nfunc upper(s string) string { return strings.ToUpper(s) }\n", 2},
+		// Counted by hand: a function holds one way for each part of its parameters and each sink, however many
+		// calls or paths bring it there. run 1, outer 1, twice 1, mid 1, diamond 1, rec 1; two 2 (two parameters),
+		// fields 2 (two fields), joined 2 (two parameters in one value).
+		{"one way by several calls and paths", "func run(s string) { exec.Command(s).Run() }\n\n" +
+			"func twice(s string) { run(s); run(s) }\n\n" +
+			"func mid(s string) { run(s) }\n\n" +
+			"func diamond(s string) { run(s); mid(s) }\n\n" +
+			"func rec(s string, n int) {\n\tif n > 0 {\n\t\trun(s)\n\t\trec(s, n-1)\n\t}\n}\n\n" +
+			"func two(a, b string) { run(a); run(b) }\n\n" +
+			"type pair struct{ a, b string }\n\n" +
+			"func fields(p pair) { run(p.a); run(p.b) }\n\n" +
+			"func joined(a, b string) { run(a + b) }\n", 12},
 	} {
 		dir := writeFiles(t, map[string]string{"go.mod": "module reaches\n\ngo 1.27\n", "a.go": head + tc.code + tail})
 		for _, workers := range []string{"1", "4"} {

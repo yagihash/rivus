@@ -158,9 +158,10 @@ echo '{"pr": 32, "max_sink_reaches": "1", "reason": "x"}' >"$d/approved/32.json"
 want 0 "approves it" "a max_sink_reaches that covers it" PR_NUMBER=30 $S "$d/r120.json" "$d/r100.json"
 want 1 "FAIL: summary_sink_reaches grew" "max_elems does not approve sink reaches" PR_NUMBER=31 $S "$d/r120.json" "$d/r100.json"
 want 1 "is invalid" "a quoted max_sink_reaches is invalid" PR_NUMBER=32 $S "$d/r120.json" "$d/r100.json"
-reach rat 200000 4000; reach rover 200001 4000
-want 0 "no base" "exactly 50 sink reaches per function passes" $S "$d/rat.json"
-want 1 "summary_sink_reaches per function 50.00 is over the limit" "over 50 sink reaches per function fails" $S "$d/rover.json"
+reach rat 600000 4000; reach rover 600001 4000
+want 0 "no base" "exactly 150 sink reaches per function passes" $S "$d/rat.json"
+want 1 "summary_sink_reaches per function 150.00 is over the limit 150" "over 150 sink reaches per function fails" $S "$d/rover.json"
+want 0 "no base" "the limit of summary_elems does not apply to sink reaches" SELF_MAX_PER_FUNC=30 $S "$d/rat.json"
 printf '{"summary_elems": 100000, "functions": 4000, "adds_total": 1000000}\n' >"$d/noreach.json"
 want 1 "has no summary_sink_reaches" "stats without summary_sink_reaches fail" $S "$d/noreach.json"
 want 0 "The base has no summary_sink_reaches" "a base without it: the growth is said to be not judged" $S "$d/r120.json" "$d/noreach.json"

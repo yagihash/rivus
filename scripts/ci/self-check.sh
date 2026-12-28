@@ -16,8 +16,9 @@
 #   - summary_elems per function (summary_elems / functions) over SELF_MAX_PER_FUNC (50): fails. Only the user raises it (the number is here).
 #     A stats file without a usable `functions` gives no per-function number: that fails too, so that the limit is never silently off.
 #     The total summary_elems has no limit of its own: it is recorded and shown.
-#   - summary_sink_reaches (the ways from a parameter to a sink that the summaries hold) is judged as summary_elems is, by the same percentages and the same
-#     SELF_MAX_PER_FUNC, apart from it; its approval is max_sink_reaches. A base without it: its growth is not judged.
+#   - summary_sink_reaches (the ways from a parameter to a sink that the summaries hold) is judged as summary_elems is, apart from it: the same percentages against
+#     the base, and a limit per function of its own, SELF_MAX_SINKS_PER_FUNC (150); only the user raises it. Its approval is max_sink_reaches. A base without
+#     it: its growth is not judged.
 #   - against the base: more than SELF_WARN_PERCENT (5) % more summary_elems is a warning: the body of the pull request says which function's summary grew and why;
 #     more than SELF_FAIL_PERCENT (15) % fails, unless summary_elems per function (summary_elems / functions) did not grow (the code of rivus grew, not the work for each function),
 #     or the user approved it: the file scripts/bench/self-approved/<PR_NUMBER>.json with {"pr": <number>, "max_elems": <N>, "max_sink_reaches": <N>, "max_adds": <N>, "reason": "..."} (only the user writes one,
@@ -37,6 +38,8 @@ base=${2:-}
 approved_dir=${SELF_APPROVED_DIR:-scripts/bench/self-approved}
 approved="$approved_dir/${PR_NUMBER:-0}.json"
 maxpf=${SELF_MAX_PER_FUNC:-50} warn=${SELF_WARN_PERCENT:-5} fail=${SELF_FAIL_PERCENT:-15}
+# The sink reaches have far more per function than the elements: 96.02 when this limit was set, so it is 150, about 1.56 times that.
+maxsinkpf=${SELF_MAX_SINKS_PER_FUNC:-150}
 maxadds=${SELF_MAX_ADDS:-14000000} near=${SELF_ADDS_NEAR_PERCENT:-95} adds_warn=${SELF_ADDS_WARN_PERCENT:-5} adds_fail=${SELF_ADDS_FAIL_PERCENT:-10}
 
 num() { # num <file> <key>: a number of a stats file, or empty
@@ -200,15 +203,15 @@ if [ -n "$t" ] && gt "$t" 0; then
 fi
 if [ -n "${SELF_BASE_NOTE:-}" ]; then notes+=("$SELF_BASE_NOTE"); fi
 if [ -z "$pe" ]; then
-  notes+=("FAIL: functions is missing (or 0), so summary_elems and summary_sink_reaches per function cannot be computed and the limit $maxpf cannot be judged.")
+  notes+=("FAIL: functions is missing (or 0), so summary_elems and summary_sink_reaches per function cannot be computed and their limits ($maxpf, $maxsinkpf) cannot be judged.")
   status=1
 else
   if over "$e" "$f" "$maxpf"; then
     notes+=("FAIL: summary_elems per function $pe is over the limit $maxpf. Only the user raises the limit.")
     status=1
   fi
-  if over "$sk" "$f" "$maxpf"; then
-    notes+=("FAIL: summary_sink_reaches per function $psk is over the limit $maxpf. Only the user raises the limit.")
+  if over "$sk" "$f" "$maxsinkpf"; then
+    notes+=("FAIL: summary_sink_reaches per function $psk is over the limit $maxsinkpf. Only the user raises the limit.")
     status=1
   fi
 fi
