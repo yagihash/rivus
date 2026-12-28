@@ -100,7 +100,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	pkgs := map[*types.Package]bool{} // the packages of the functions that are converted
 	var impls []ir.Implementations
 	for _, sym := range opts.Implementations {
-		is, err := p.Implementations(sym)
+		is, err := p.ImplementationIDs(sym)
 		if err != nil {
 			return nil, fmt.Errorf("implementations of %s: %w", sym, err)
 		}

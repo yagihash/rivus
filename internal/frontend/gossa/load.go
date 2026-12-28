@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"maps"
 	"os"
 	"os/exec"
@@ -108,6 +109,8 @@ type Program struct {
 	// file that the options and the build constraints let in.
 	TargetFiles int
 
+	// instances are the instances of each generic type that the functions are methods of, by their names (addInstance).
+	instances map[*types.TypeName]map[string]types.Type
 	// Funcs lists every function that has a body, sorted by FuncID.
 	Funcs []*ssa.Function
 	// Own reports whether a function belongs to one of the loaded packages
@@ -544,6 +547,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		}
 	}
 	for fn := range allFunctions(prog) {
+		p.addInstance(fn)
 		if len(fn.Blocks) == 0 {
 			// a declared function of a package that was not read: the count that the report says
 			if opts.Deps && opts.ReplacedFunc != nil && fn.Object() != nil && (fn.Synthetic == "" || fn.Synthetic == noSyntax || fn.Synthetic == noSyntaxOld) && fn.Origin() == nil {
@@ -676,7 +680,7 @@ func (p *Program) File(pos token.Pos) *ast.File {
 // positions, the loading errors.
 func (p *Program) ReleaseSSA() {
 	p.SSA, p.LiftedResult = nil, nil
-	p.Funcs, p.Own, p.OwnPkgs = nil, nil, nil
+	p.Funcs, p.Own, p.OwnPkgs, p.instances = nil, nil, nil, nil
 	// the loaded packages carry the types and the syntax of every dependency
 	p.Initial = nil
 	// the loaded packages carry the types and the syntax of every dependency
