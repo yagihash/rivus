@@ -386,6 +386,7 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 			return s.aliasLocs(v, in.Args[i], ownRoot)
 		}
 		if pointerLike(v) {
+			ownRoot = append(ownRoot, s.elementResultLocs(in)...)
 			if ls := s.retAliasLocs(in, v); len(ls) > 0 {
 				// a function that hands back an object that it was given: the same object, not a copy of it (aliassum.go)
 				return append(ownRoot, ls...)
