@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/49"
+const SchemaVersion = "rivus.result/50"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -70,13 +70,16 @@ type RuleFileSummary struct {
 	Unscoped int `json:"sanitizers_without_neutralises,omitempty"`
 	// Removals are what the file takes out of what rivus ships, or may (model.Removals).
 	model.Removals
+	// OutrankedRows are the rows of the file with match: implementations that lost a fact at an implementation to the row
+	// of that function itself (model.Rules.Outranked).
+	OutrankedRows []model.OutrankedRow `json:"outranked_rows,omitempty"`
 }
 
 // ruleFileSummaries summarizes the rule files of one place (model.Rules.FileSets).
 func ruleFileSummaries(rules *model.Rules, from model.SetFrom) []RuleFileSummary {
 	var out []RuleFileSummary
 	for _, rs := range rules.FileSets(from) {
-		p := RuleFileSummary{File: rs.Origin, Sources: len(rs.Sources), Sinks: len(rs.Sinks), Sanitizers: len(rs.Sanitizers), Propagators: len(rs.Propagators), Removals: rs.Removals}
+		p := RuleFileSummary{File: rs.Origin, Sources: len(rs.Sources), Sinks: len(rs.Sinks), Sanitizers: len(rs.Sanitizers), Propagators: len(rs.Propagators), Removals: rs.Removals, OutrankedRows: rules.Outranked(rs)}
 		for _, pr := range rs.Propagators {
 			if pr.Pure {
 				p.PureModels++
