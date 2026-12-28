@@ -1,5 +1,82 @@
 # Changelog
 
+## [v0.5.1](https://github.com/yagihash/rivus/compare/v0.5.0...v0.5.1) - 2026-12-28
+
+### Features
+- feat(modelfile): let used_as name the whole receiver (at: recv) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2243
+- feat(taint): let moves start at a field of an argument (from: arg0.URL) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2245
+- feat(taint): let moves write into a named field (to: result0.URL) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2251
+- feat(modelfile): take varargN in the condition on an argument's type by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2255
+### Bug Fixes
+- fix(go): apply user's cancel/replacement of std calls rows to extraction by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2196
+- fix(taint): note cut-off callers in a Dart dependency beside near ones by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2019
+- fix(cli): say which arguments of a user's row the function does not have by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2195
+- fix(modelfile): refuse a value that can never meet anything by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2197
+- fix(cli): tell of a field: row that names no field of the program by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2198
+- fix(modelfile): check on one varargN covers only it (findings may rise) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2199
+- fix(modelfile): refuse a * in a condition that can never match by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2201
+- fix(cli): tell of a moves or calls row that names nothing in the program by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2200
+- fix(model): own row beats a match: implementations row; findings change by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2203
+- fix(cli): tell of a moves: none row that takes no flow of a read body away by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2204
+- fix(sites): keep your argument-type sinks without the built-in rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2209
+- fix(taint): read the body a read_anyway row keeps; findings change by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2205
+- fix(modelfile): refuse signature and decision in a user's file by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2211
+- fix(modelfile): warn of user's model keys that change nothing by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2213
+- fix(taint): note a closure a Go dependency calls without its captures by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2216
+- fix(cli): say which extends of yours changed nothing by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2215
+- fix(modelfile): refuse a varargN check on a move to varargs by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2217
+- fix(cli): tell of a value_from: none that takes no source away by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2219
+- fix(taint): a check on one vararg keeps the others' findings by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2218
+- fix(cli): tell of an argument number of moves and calls that nothing has by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2222
+- fix(cli): tell of argument numbers of value_from and callbacks by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2224
+- fix(taint): reach element fields in calls callbacks (adds findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2223
+- fix(cli): tell of an argument of a use's condition that nothing has by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2225
+- fix(models): pass elements to slices callbacks, finding more flows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2226
+- fix(cli): tell of an argument number of a match: implementations row by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2228
+- fix(models): give Dart list and set callbacks elements (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2227
+- fix(cli): tell of a match: implementations row that no function fits by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2229
+- fix(cli): tell of a marker or subtype_parameter row that finds nothing by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2232
+- fix(taint): keep the forgotten-type mark across calls (findings +) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2231
+- fix(packs): mark gRPC stream messages as a source (may add findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2235
+- fix(go): say in analyze when the code of a marker_call is missing by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2234
+- fix(models): pass keys and values apart to maps callbacks (findings change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2237
+- fix(models): no xss for audio, video or PDF responses (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2238
+- fix(taint): note every closure a Go dependency calls without captures by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2236
+- fix(taint): give Function.apply the whole list (Dart findings can grow) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2240
+- fix(models): match: implementations reaches generic types (findings change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2239
+- fix(models): give Dart Map callbacks key and value (findings change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2241
+- fix(cli): report what a -rules file takes from what rivus ships by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2242
+- fix(packs): follow otel filter and log record flows (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2246
+- fix(cli): report what a user's match row loses to an own row by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2247
+- fix(packs): carry sentry-go values read back (may change findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2248
+- fix(packs): rows for sentry-go methods (findings may change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2249
+- fix(graph): draw edges to Dart callbacks of functions with no model by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2250
+- fix(packs): rows for sentry functions with none (findings may change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2252
+- fix(taint): keep SDK values when code implements the member (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2244
+- fix(packs): carry sentry event ids back (findings may change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2254
+- fix(models): split http.NewRequest by field (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2256
+- fix(packs): carry sentry hook, core and wrappers (findings may change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2258
+- fix(models): report the URL in http.Client.Do errors (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2259
+### Dependencies
+- chore(deps): lock file maintenance by @renovate[bot] in https://github.com/yagihash/rivus/pull/2208
+### Other changes
+- chore: stop comments naming things that are gone by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2191
+- test(modelfile): table of what each key of a user's file does by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2194
+- test(bench): watch the Go shapes with their library in a dependency by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2202
+- ci: run the Go tests for a change of skills/ alone by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2206
+- test(bench): watch the Dart shapes whose library is a dependency by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2207
+- test(modelfile): make the which-file-wins table say only what rivus does by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2210
+- docs(skill): move the table of which file wins into the skill by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2212
+- docs(skill): make rules.md and migrate.md say what rivus does now by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2214
+- ci: even out the Go bench jobs and raise their timeout by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2220
+- test(modelfile): let no key of the key table be silently dropped by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2221
+- refactor(cli): keep what a run writes apart from the options by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2230
+- docs(skill): match the row and notice references to what rivus does by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2233
+- perf(taint): ask each distinct destination once in addsNothing by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2253
+- docs(skills): say how models work inside dependencies by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2257
+- docs: say that a sink inside a dependency is not looked for by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2260
+- perf(packs): make the shipped rule sets once, and only those a run uses by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2261
+
 ## [v0.5.0](https://github.com/yagihash/rivus/compare/v0.4.8...v0.5.0) - 2026-12-27
 
 ### Features
