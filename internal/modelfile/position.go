@@ -127,13 +127,13 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 			return bad("not a position that a flow can start from")
 		}
 	case slotTo:
-		// model.ParseDest takes any last name as a part, so a name that is meant as a field would load and do nothing
+		// model.ParseDest takes a last name that it cannot read as a field for a part, which would load and do nothing
 		sel, err := model.ParseDest(s)
 		if err != nil && !fields {
 			return bad("not a position that a flow can go to")
 		}
 		if err != nil || (sel.Part != "" && isField("."+sel.Part)) {
-			return p, CodePositionUnimplemented, "a flow into a field cannot be written yet: after a dot, `to` takes the parts .content, .value and .wrapped, and the fields of a result that are written as result.0 or result.Some.0.1"
+			return p, CodePositionUnimplemented, "a flow into a field is written as recv.Field, argN.Field or resultN.Field, then more fields, or as result.0 or result.Some.0.1: no other step goes with it yet"
 		}
 	case slotFunctionAt:
 		if fields {
@@ -176,9 +176,8 @@ func isField(step string) bool {
 	return strings.HasPrefix(step, ".")
 }
 
-// QuotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at, moves[].from) means something else than the field of
-// that name. In moves[].to a flow cannot go to a field by name yet: a name that isField takes for a field is refused,
-// quoted or not, and so is a quoted .content, .value or .wrapped.
+// QuotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at, moves[].from, moves[].to) means something
+// else than the field of that name.
 func QuotedOnly(name string) bool {
 	switch name {
 	case "content", "value", "wrapped", "yield", "return":

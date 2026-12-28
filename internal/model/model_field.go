@@ -12,8 +12,9 @@ import (
 // a model says it, so `result.0` of an Option is a field that the value does not have. Only a destination takes one, and only
 // of a single result (`result`, `resultN`).
 //
-// The source of a flow can name a field of the receiver or of an argument instead (`recv.URL`, `arg0.a.b`, parseSourceField):
-// only what the field holds moves. The other places that name a position (`calls:`) refuse a field.
+// A field can also be named by its name (parseNamedField). The source of a flow names one of the receiver or of an argument
+// (`recv.URL`, `arg0.a.b`): only what the field holds moves. A destination names one of them or of a single result
+// (`result0.URL`): the value moves into the field alone. The other places that name a position (`calls:`) refuse a field.
 //
 // Selector.Field is the steps joined with "/" and without a leading one ("Some.0/1"), the way a path of a location goes below its
 // root.
@@ -59,12 +60,15 @@ func isFieldNumber(t string) bool {
 	return t != "" && (t == "0" || (t[0] != '0' && strings.Trim(t, "0123456789") == ""))
 }
 
-// parseSourceField parses `recv.F`, `argN.F.G`: the fields that the source of a flow reads. A name of a part (`.value`,
-// `.wrapped`) or `.content` is a field only when it is quoted (`arg0."value"`). ok is false for every other text.
-func parseSourceField(s string) (Selector, bool) {
+// parseNamedField parses `recv.F`, `argN.F.G`, and with results `resultN.F`: the fields that the source of a flow reads or
+// that its destination writes. A name of a part (`.value`, `.wrapped`) or `.content` is a field only when it is quoted
+// (`arg0."value"`). A name is an identifier, so that a numbered field (parseResultField) is none. ok is false for every
+// other text.
+func parseNamedField(s string, results bool) (Selector, bool) {
 	steps := strings.Split(s, ".")
 	base, err := ParseSelector(steps[0])
-	if err != nil || len(steps) < 2 || base.All || (base.Kind != SelArg && base.Kind != SelRecv) {
+	if err != nil || len(steps) < 2 || base.All ||
+		(base.Kind != SelArg && base.Kind != SelRecv && (!results || base.Kind != SelResult)) {
 		return Selector{}, false
 	}
 	for i, st := range steps[1:] {
@@ -76,11 +80,35 @@ func parseSourceField(s string) (Selector, bool) {
 		} else if st == "content" || st == "value" || st == "wrapped" {
 			return Selector{}, false
 		}
-		if st == "" || strings.ContainsAny(st, "[]\"/* \t") {
+		if !isFieldName(st) {
 			return Selector{}, false
 		}
 		steps[i+1] = st
 	}
 	base.Field = strings.Join(steps[1:], "/")
 	return base, true
+}
+
+func isFieldName(s string) bool {
+	for i, r := range s {
+		if !IdentifierRune(r, i == 0) {
+			return false
+		}
+	}
+	return s != ""
+}
+
+// FieldPath are the names of Selector.Field where it names fields by name, and nil where it is empty or a numbered field of a
+// result (`result.0`, `result.Some.0.1`), which the program need not use anywhere.
+func (s Selector) FieldPath() []string {
+	if s.Field == "" {
+		return nil
+	}
+	names := strings.Split(s.Field, "/")
+	for _, n := range names {
+		if !isFieldName(n) {
+			return nil
+		}
+	}
+	return names
 }

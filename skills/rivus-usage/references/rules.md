@@ -87,6 +87,8 @@ language: go
 entries:
   - function: example.com/app/client.URLOf   # only the URL of the argument comes out
     moves: [{from: arg0.URL, to: result}]
+  - function: example.com/app/client.NewRequest   # the second argument goes into the URL of the result, and nowhere else
+    moves: [{from: arg1, to: result0.URL}]
 ```
 
 ### Positions
@@ -97,7 +99,8 @@ entries:
 - Go: beside a body that is read, `adds_check` at `varargN` takes only what the body writes to that argument for clean, and at `varargs` to every one. Where the arguments cannot be told apart, or two of them may be the same place, what the body writes there is still reported.
 - `used_as: [{label: sql.statement, at: recv}]` (Go, Dart) is for a receiver that is itself what is used (`query.Run()`): the receiver is read whole, and no argument unless another use names it. At a function with no receiver it takes nothing and is listed in `summary.unmatched_rules` (`at`).
 - `used_as` may name a part: `arg0.Query`, `arg1[].SQL`. A field named `content`, `value`, `wrapped`, `yield` or `return` is quoted: `arg0."value"`.
-- `from` of `moves` and `numeric_moves` may be a field of `argN` or `recv` (`arg0.URL`, `recv.cfg.addr`): only what the field holds moves (through a pointer, what the pointed value's field holds), and all of it where the whole argument is a source. A name that the type of the argument does not declare reads the value whole, with `field_unresolved`: write a field of an embedded struct of Go through that struct (`arg0.Base.Host`, not the promoted `arg0.Host`). Where the fields of the type are not listed (an interface, a generic type, a type declared in a function), a name is only held to the fields of the whole program. No other step goes with it (`[]`, `.value`), nor a key such as `alias` or `keep_shape`, and `to` takes no field of an argument.
+- `from` of `moves` and `numeric_moves` may be a field of `argN` or `recv` (`arg0.URL`, `recv.cfg.addr`): only what the field holds moves (through a pointer, what the pointed value's field holds), and all of it where the whole argument is a source. A name that the type of the argument does not declare reads the value whole, with `field_unresolved`: write a field of an embedded struct of Go through that struct (`arg0.Base.Host`, not the promoted `arg0.Host`). Where the fields of the type are not listed (an interface, a generic type, a type declared in a function), a name is only held to the fields of the whole program. No other step goes with it (`[]`, `.value`), nor a key such as `alias` or `keep_shape`.
+- `to` of `moves` may be a field of one result, `argN` or `recv` (`result0.URL`, `arg1.cfg.addr`, `recv.addr`): the value moves into that field alone, so a use of the whole value finds it and a read of another field does not. Names are read as in `from`, and a name that the type does not declare writes the value whole, with `field_unresolved`. No other step goes with a field (`[]`, `.value`, a number as in `result.0.URL`), nor does `results` or `args` take one, nor a key such as `alias`, `keep_shape`, `same_shape`, `same_shape_if_target` or `channel`.
 - In `moves`, `.value` is a part held apart from the whole (a value that is kept but not printed), and `recv[argN]` the part that a constant argument picks (quote it). `moves: none` says that nothing moves.
 - A move may say `alias`, `keep_shape`, `through_pointer`, `same_shape`, `bare`, `channel`, `error_operands` or `approximate: "why"`.
 

@@ -1,0 +1,26 @@
+# Rules of the tofield fixture: the source and the sink are plain functions of lib/lib.dart.
+model: test/dart_tofield
+language: dart
+labels:
+  used_as: [{name: test/sink.test, means: a sink of test}]
+entries:
+- function: package:tofield/lib.dart#get
+  value_from: [{label: http.request, at: result}]
+- function: package:tofield/lib.dart#out
+  used_as: [{label: test/sink.test, at: arg0}]
+- function: package:tofield/lib.dart#outRes
+  used_as: [{label: test/sink.test, at: arg0}]
+- function: package:tofield/lib.dart#make
+  moves: [{from: arg1, to: result.url}]
+- function: package:tofield/lib.dart#nested
+  moves: [{from: arg1, to: result.inner.url}]
+- function: package:tofield/lib.dart#anyRes
+  moves: [{from: arg1, to: result.url}]
+- function: package:tofield/lib.dart#move
+  moves: [{from: arg0.url, to: result.url}]
+- function: package:tofield/lib.dart#quoted
+  moves: [{from: arg1, to: 'result."value"'}]
+- function: package:tofield/lib.dart#fill
+  moves: [{from: arg1, to: arg2.url}]
+- function: package:tofield/lib.dart#Client.set
+  moves: [{from: arg1, to: recv.addr}]

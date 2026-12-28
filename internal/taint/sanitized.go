@@ -191,5 +191,5 @@ func (s *state) argDests(cc *callCtx, channel bool, to model.Selector, v *sg.Val
 	}
 	// a variadic destination: the pointers that were stored in the slice the call was given
 	// (row.Columns(&a, &b)) are where the data goes, as for a source that fills its arguments
-	return append(here, s.sliceElemDests(v)...)
+	return s.fieldDests(append(here, s.sliceElemDests(v)...), to)
 }

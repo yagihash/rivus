@@ -628,8 +628,8 @@ func validateFlows(flows []Flow, what string) error {
 		if f.Alias && src.Kind == SelRecv && src.KeyArg != 0 {
 			return fmt.Errorf("%s.flows[%d]: alias needs the whole argument, not a part of the receiver", what, i)
 		}
-		if (f.KeepShape || f.Alias) && to.Field != "" {
-			return fmt.Errorf("%s.flows[%d]: keep_shape and alias go with the whole result, not a field of it", what, i)
+		if (f.KeepShape || f.Alias || f.Channel) && to.Field != "" {
+			return fmt.Errorf("%s.flows[%d]: keep_shape, alias and channel go with the whole position, not a field of it", what, i)
 		}
 		if (f.KeepShape || f.Alias || f.SameShape || f.Channel) && (to.Part != "" || src.Part != "") {
 			return fmt.Errorf("%s.flows[%d]: a named part goes with a plain flow, not with keep_shape, same_shape, alias or channel", what, i)
