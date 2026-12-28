@@ -490,7 +490,27 @@ func (s *state) callBody(cc *callCtx) {
 			// the function that a parameter holds is called here and no function is known (a box in a field): the callers are told
 			s.markUnresolvedParams(ci.Callee.ValueUnresolvedParams)
 		}
+	case invoke && mayRunSDKImpl(cc):
+		// The SDK's own implementations of a member are never among the candidates, so the bodies applied above are not all that
+		// may run. Without the default, one class of the code that implements the member (Iterator.current) would drop what
+		// every value of the SDK gives through it.
+		s.unmodeled(cc, s.newNote(ci, KindUnmodeledLibraryCall, sdkMemberDetail, cc.sym))
+		s.noModelCallbacks(cc)
 	}
+}
+
+// sdkMemberDetail is the detail of the guess at a call of a member of the Dart SDK whose candidates are all code that is read.
+const sdkMemberDetail = "the member has no model: the implementations that are read are followed, and those of the Dart SDK are guessed"
+
+// mayRunSDKImpl says that a call through an interface may run an implementation of the Dart SDK: the member is one the SDK
+// declares, and the receiver is not known to be of a type from outside it. Not the member of a `dynamic` receiver
+// (dart:core#dynamic.name), which is a name and no member of the SDK. Not a receiver whose static type is a class of the code
+// or of a package, also where it inherits the member from the SDK (MapBase.values): no value of the SDK has that type.
+func mayRunSDKImpl(cc *callCtx) bool {
+	if !strings.HasPrefix(cc.sym, "dart:") || strings.HasPrefix(cc.sym, "dart:core#dynamic.") {
+		return false
+	}
+	return cc.recv == nil || !strings.HasPrefix(string(cc.recv.Type), "package:") && !strings.HasPrefix(string(cc.recv.Type), "file:")
 }
 
 // markUnresolvedParams records that the functions held in what is passed at these parameters are called in this function and are not known
