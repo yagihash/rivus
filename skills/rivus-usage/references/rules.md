@@ -176,6 +176,51 @@ rules:
 - A Rust or Dart name may be the public one (`pub use`, `export`) or the one at the definition.
 - `match: implementations` (Go, a method of an interface) says it of every implementation in the project. A row of an implementation itself, bundled or yours, wins one kind of fact at a time, and the other kinds of the `match` row still hold (the kinds: `references/precedence.md`). The `match` row's `numeric_moves`, `reorders`, `shared_fields` and `store.read` go with its moves. For a generic type with an instance that implements the interface, the row is on the method for every instance, as a row written without the type arguments is, so a check it adds can also hide a finding of an instance that does not implement it.
 
+## Models and dependencies
+
+rivus reads the code of your dependencies too, but it looks for sources and sinks **only in the code of your project**. In a model, what says how a value moves (`moves`, `calls`) and `bodies` work inside a dependency as well. What makes a source (`value_from`) or a sink (`used_as`) does not: a call written inside a dependency is never one, whether the row is yours, built in or of a bundled pack, a pack that only a dependency's use brought in included.
+
+So, for a library that wraps another one, or a framework that has no model (the names are those of a Go module `example.com/dep`):
+
+| What your code and the dependency do | Finding? | What to write |
+|---|---|---|
+| Your handler gets `r` and passes it to the dependency, which reads `FormValue`, the query, a header, a cookie, the body or `PathValue` and returns it | yes | nothing |
+| A middleware of the dependency puts a value into the context, and your handler takes it out | yes | nothing |
+| The dependency's `ServeHTTP` gets `r`, wraps it in a `*dep.Ctx` and passes that to your handler | no | a source on the type: `value_from` with `as: parameter` |
+| Your code passes an outside value to the dependency, which runs it (`dep.Run(v)` that calls `exec.Command`, a library that wraps SQL) | no | a sink on the function that your code calls: `used_as` |
+
+A source for the parameters of your handlers that take the wrapper:
+
+```yaml example
+model: example/wrapper-source
+language: go
+entries:
+  - type: "*example.com/dep.Ctx"
+    value_from: [{label: http.request, as: parameter}]
+```
+
+A sink at the wrapping function:
+
+```yaml example
+model: example/wrapper-sink
+language: go
+entries:
+  - function: example.com/dep.Run
+    used_as: [{label: process.program, at: arg0}]
+```
+
+The same way, where a function of the dependency reads an outside value by itself and returns it to you, put `value_from: [{label: ..., at: result}]` on the function that your code calls, not on what it calls inside.
+
+The last two lines of the table hold for Dart and Rust too (the type is written like `package:dep/dep.dart#Ctx` or `dep::Ctx`, the function like `package:dep/dep.dart#run` or `dep::run`).
+
+What counts as your project, not as a dependency:
+
+- Go: the main modules (those of `go.work` too) and a module that a `replace` of `go.mod` points to a directory, unless `-dep-dir` names it.
+- Dart: the packages under the analysed directory, and those under `-allow-deps-under`.
+- Rust: the members of the workspace, and the path dependencies under the analysed directory.
+
+`summary.dependency_sites` of the output says that dependencies were read and not searched (`references/output.md`).
+
 ## Bodies that are not read (`bodies`)
 
 A function of the project is analysed from its body even when it has a row: in a direct call the flows of the row are added to those of the body, so `moves: none` alone takes no flow of the body away (`summary.unmatched_rules` lists it with `body_read`). `bodies` says that your rows are all there is to know:
