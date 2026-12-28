@@ -251,6 +251,9 @@ func (s *state) selectVals(cc *callCtx, sel model.Selector) []*sg.Value {
 // Every record feeds the counts of Result.ModelStops; Suppression.listed says which are rows of
 // Result.Suppressions too.
 func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem) {
+	if isUnchecked(e.Origin()) {
+		return
+	}
 	if s.suppressions == nil {
 		s.suppressions = map[string]*Suppression{}
 	}

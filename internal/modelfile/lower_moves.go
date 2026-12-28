@@ -9,7 +9,7 @@ import (
 )
 
 // forEveryRule is the check that no rule reports past.
-const forEveryRule = "checked.for_every_rule"
+const forEveryRule = model.CheckForEveryRule
 
 // modelCheck is what the checks on one flow do to the value that moves along it.
 type modelCheck struct {

@@ -24,7 +24,7 @@ func (s *state) notePayloadEmpty(e Elem, ep string, locs []Loc) {
 	holder := ep[:strings.Index(ep, payloadStep)]
 	for _, l := range locs {
 		for _, f := range s.collect(l) {
-			if f.E.Kind == Real && underPath(f.Rel, holder) {
+			if f.E.Kind == Real && !f.E.unchecked() && underPath(f.Rel, holder) {
 				s.payloadEmpty = int(e.Param) + 1
 				return
 			}

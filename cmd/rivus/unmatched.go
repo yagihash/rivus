@@ -217,8 +217,14 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 	}
 	out = append(out, bodyReadRows(sets, user, names, canon)...)
 	out = append(out, noSourceRows(src, noneRows(sets, user), withoutNone, names)...)
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i], out[j]
+	sortUnmatched(out)
+	return out
+}
+
+// sortUnmatched sorts the rows by file, role and name.
+func sortUnmatched(un []report.UnmatchedRule) {
+	sort.SliceStable(un, func(i, j int) bool {
+		a, b := un[i], un[j]
 		if a.File != b.File {
 			return a.File < b.File
 		}
@@ -227,7 +233,6 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 		}
 		return a.Symbol+a.Type < b.Symbol+b.Type
 	})
-	return out
 }
 
 // emptySets are the names of the rows of match: implementations that the program has no function for.

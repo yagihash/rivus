@@ -28,6 +28,7 @@ func (s *state) addSource(dst Loc, site *sites.Site, rules []model.Source, typ i
 			x.path = e.path
 			s.add(dst, x, w)
 		}
+		s.addUnchecked(dst, site, rules, label, e.path, w)
 	}
 }
 

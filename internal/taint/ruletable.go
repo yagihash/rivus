@@ -75,6 +75,12 @@ func newRuleTable(rules *model.Rules, st *sites.Result) *ruleTable {
 	return t
 }
 
+// names says whether a rule of the use of the sink site stops at the check.
+func (t *ruleTable) names(siteID, check string) bool {
+	u := t.uses[siteID]
+	return u != nil && slices.ContainsFunc(u.rules, func(r *findingRule) bool { return r.notIf[check] })
+}
+
 // finds says whether a value with the label, in the use of the sink site, is a finding. A label that the use names always is one.
 // A label that a check was put on is one if the use takes one of the origins that the check was put on, and the checks of the label
 // do not stop all the rules of the use.

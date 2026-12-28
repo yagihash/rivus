@@ -273,7 +273,10 @@ type state struct {
 	// does not carry what was captured, so flows can be lost by it, not only added.
 	capMerged bool
 	adds      int
-	exceeded  bool
+	// uncheckedAdds is the part of adds that is second values of already_checked, which Budget does not count: they
+	// must not cut a function short before the real values are all there.
+	uncheckedAdds int
+	exceeded      bool
 	// exceededBy says which limit stopped the analysis (degBudget, degFuncTimeout, degRunTimeout)
 	exceededBy uint8
 	// limit is when the clock stops this analysis (timeLimit says which one), looked at by outOfTime from inside one
@@ -547,6 +550,9 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 	}
 	s.changed = true
 	s.adds++
+	if e.unchecked() {
+		s.uncheckedAdds++
+	}
 	if s.rootVer == nil {
 		s.rootVer = map[Root]int{}
 	}

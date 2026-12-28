@@ -293,6 +293,8 @@ type Engine struct {
 	sharedFields map[string]map[string]bool
 	// namedParts: a flow of the rules writes a named part (partiface.go: writesNamedParts).
 	namedParts bool
+	// appliedChecks are the items of already_checked that were put on a value (appliedCheck, unchecked.go).
+	appliedChecks sync.Map
 	// table says which values that reach which sink are a finding (ruletable.go). Read only.
 	table *ruleTable
 

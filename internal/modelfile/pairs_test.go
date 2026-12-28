@@ -95,8 +95,6 @@ var pairRules = []struct{ name, use string }{
 // rules or with stands for every one.
 var sameAsOne = []struct{ rules, without, with, why string }{
 	{"by function", "used_as", "", "the rule names the function at arg0 and makes the sink without the row's use"},
-	{"", "value_from.already_checked", "value_from", "an item of the label without it leaves the value unchecked, so that what one says never hides what another says is a source (labelSet)"},
-	{"", "callbacks.value_from.already_checked", "callbacks", "an item of the label without it leaves the value unchecked, so that what one says never hides what another says is a source (labelSet)"},
 }
 
 // pairRow is the keys of a function row as YAML values.

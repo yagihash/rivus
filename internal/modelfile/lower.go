@@ -306,8 +306,9 @@ func (lw *lowering) typeKeys(p RowPart) {
 // sourceValue is what an item of value_from gives: a label, and the check that its value has from the start, nil where
 // it says none.
 type sourceValue struct {
-	label string
-	check *model.Sanitizer
+	label      string
+	check      *model.Sanitizer
+	guarantees []model.Guarantee // the items that say the check
 }
 
 // sourceValue reads an item of value_from: its label is "" where it has none.
@@ -322,7 +323,12 @@ func (lw *lowering) sourceValue(s said[SourceUse]) sourceValue {
 		lw.no(s.part.Ref, "value_from.label", fmt.Sprintf("%q has no name in the analysis", s.v.Label))
 		return sourceValue{}
 	}
-	return sourceValue{name, lw.alreadyChecked(s)}
+	check := lw.alreadyChecked(s)
+	var said []model.Guarantee
+	if check != nil {
+		said = lw.guarantees(s)
+	}
+	return sourceValue{name, check, said}
 }
 
 // alreadyChecked is the check that the items of already_checked make together, as the items of adds_check on one move
@@ -342,11 +348,25 @@ func (lw *lowering) alreadyChecked(s said[SourceUse]) *model.Sanitizer {
 	return &san
 }
 
+// guarantees are the items of already_checked as they are written, once the check they make is known to be one.
+func (lw *lowering) guarantees(s said[SourceUse]) []model.Guarantee {
+	var out []model.Guarantee
+	for _, u := range s.v.AlreadyChecked {
+		check := u.Label
+		if check != forEveryRule {
+			check, _ = currentName(RoleCheck, check) // alreadyChecked has refused a label without one
+		}
+		out = append(out, model.Guarantee{Check: check, GuaranteedBy: u.GuaranteedBy, File: s.part.File.Name, Line: u.line, Bundled: s.part.File.Bundled})
+	}
+	return model.JoinGuarantees(nil, out)
+}
+
 // labelSet are the labels of one source rule, and of each the check that every item that gave it says, nil where the
 // items do not say the same one: an item that does not say it is not outvoted by one that does.
 type labelSet struct {
 	labels []string
 	checks map[string]*model.Sanitizer
+	said   map[string][]model.Guarantee
 }
 
 func (l *labelSet) add(v sourceValue) {
@@ -358,12 +378,19 @@ func (l *labelSet) add(v sourceValue) {
 		v.check = nil
 	}
 	l.checks[v.label] = v.check
+	// kept also where no check comes of them, so that they are said to have checked nothing
+	if len(v.guarantees) > 0 {
+		if l.said == nil {
+			l.said = map[string][]model.Guarantee{}
+		}
+		l.said[v.label] = model.JoinGuarantees(l.said[v.label], v.guarantees)
+	}
 	l.labels = sortedSet(append(l.labels, v.label))
 }
 
 // on writes the labels and their checks on a rule.
 func (l labelSet) on(src *model.Source) {
-	src.Labels, src.Checked = l.labels, nil
+	src.Labels, src.Checked, src.Guarantees = l.labels, nil, nil
 	for label, c := range l.checks {
 		if c == nil {
 			continue
@@ -373,13 +400,15 @@ func (l labelSet) on(src *model.Source) {
 		}
 		src.Checked[label] = *c
 	}
+	src.Guarantees = maps.Clone(l.said)
 }
 
-// key is equal for two sets that make the same rule.
+// key is equal for two sets that make the same rule, written by the same items.
 func (l labelSet) key() string {
 	var src model.Source
 	l.on(&src)
-	return strings.Join(src.Labels, ",") + " " + src.CheckedText()
+	// fmt writes a map by the order of its keys
+	return strings.Join(src.Labels, ",") + " " + src.CheckedText() + fmt.Sprint(src.Guarantees)
 }
 
 func valueFrom(e Effects) []SourceUse { return e.ValueFrom }

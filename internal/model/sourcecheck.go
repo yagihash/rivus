@@ -1,11 +1,48 @@
 package model
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 )
+
+// CheckForEveryRule is the check that hides a value from every rule.
+const CheckForEveryRule = "checked.for_every_rule"
+
+// Guarantee is one item of `already_checked` as a model file writes it: the check, the reason that no function is
+// needed to make it, and where it is written. Bundled: the file is one that rivus ships.
+type Guarantee struct {
+	Check        string
+	GuaranteedBy string
+	File         string
+	Line         int
+	Bundled      bool
+}
+
+// CompareGuarantees orders by where the items are written.
+func CompareGuarantees(a, b Guarantee) int {
+	return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Check, b.Check), cmp.Compare(a.GuaranteedBy, b.GuaranteedBy))
+}
+
+// JoinGuarantees is the items of both, once each, in the order of CompareGuarantees.
+func JoinGuarantees(a, b []Guarantee) []Guarantee {
+	out := slices.Concat(a, b)
+	slices.SortFunc(out, CompareGuarantees)
+	return slices.Compact(out)
+}
+
+// SharedGuarantees are the items of the rules of srcs that say the check of the label, when SharedCheck finds one.
+func SharedGuarantees(srcs []Source, label string) []Guarantee {
+	var out []Guarantee
+	for _, s := range srcs {
+		if slices.Contains(s.Labels, label) {
+			out = JoinGuarantees(out, s.Guarantees[label])
+		}
+	}
+	return out
+}
 
 // SharedCheck is the check that a value with the label has from the start at a place that the rules of srcs make a
 // source: the one that every rule among them that gives the label says. A rule that gives the label with no check, or
