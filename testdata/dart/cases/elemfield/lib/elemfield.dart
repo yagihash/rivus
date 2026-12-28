@@ -1,6 +1,7 @@
 // A field of an element that was taken out of a list, a set or a map that a caller filled: every way that hands the
 // element out gives the object, so its field has what the caller put there. A function whose name ends in F has a flow
-// that is found, C has none. (cmd/rivus/dart_elemfield_test.go)
+// that is found, C has none, X has none but one is reported, with a note that says why it may be wrong.
+// (cmd/rivus/dart_elemfield_test.go)
 import 'lib.dart';
 
 class O {
@@ -100,6 +101,18 @@ void write(List<O> l) {
 void writtenF() {
   final l = [O('', '')];
   write(l);
+  sink(l[0].a);
+}
+
+// the positions of the elements of a list are not told apart: a write through the last one is read at the first too,
+// with a note that says so
+void writeLast(List<O> l) {
+  l.last.a = source();
+}
+
+void writtenOtherX() {
+  final l = [O('', ''), O('', '')];
+  writeLast(l);
   sink(l[0].a);
 }
 
