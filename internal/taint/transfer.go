@@ -123,7 +123,7 @@ func (s *state) seedParam(v *sg.Value, idx int) {
 	s.add(Loc{r, ""}, seed, s.origin(v.Pos, "param"))
 	if v.Kind == sg.KParam {
 		for _, site := range s.eng.sites.ByIRParam[sites.IRParam{Func: s.fn.IR.ID, Index: idx}] {
-			s.addSource(Loc{r, ""}, site, v.Type, s.origin(v.Pos, "source: parameter "+site.Symbol))
+			s.addSource(Loc{r, ""}, site, site.Src, v.Type, s.origin(v.Pos, "source: parameter "+site.Symbol))
 		}
 	}
 }
@@ -550,7 +550,7 @@ func (s *state) fieldSources(in *sg.Instr, base []Loc, field string) {
 			pos = in.Pos
 		}
 		for _, l := range base {
-			s.addSource(Loc{l.Root, pathJoin(l.Path, field)}, site, typeOf(v), s.origin(pos, "source: field "+site.Symbol))
+			s.addSource(Loc{l.Root, pathJoin(l.Path, field)}, site, site.Src, typeOf(v), s.origin(pos, "source: field "+site.Symbol))
 		}
 	}
 }

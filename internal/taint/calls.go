@@ -205,7 +205,7 @@ func (s *state) callBody(cc *callCtx) {
 				if d.Path == "" {
 					typ = typeOf(d.Root.V)
 				}
-				s.addSource(d, site, typ, s.origin(ci.Pos, "source: "+site.Symbol))
+				s.addSource(d, site, site.Src, typ, s.origin(ci.Pos, "source: "+site.Symbol))
 			}
 			continue
 		}
@@ -275,7 +275,7 @@ func (s *state) callBody(cc *callCtx) {
 					if beside && s.numericRoot(r) {
 						continue
 					}
-					s.addSource(Loc{r, ""}, site, typeOf(r.V), s.origin(ci.Pos, "source: "+site.Symbol))
+					s.addSource(Loc{r, ""}, site, site.Src, typeOf(r.V), s.origin(ci.Pos, "source: "+site.Symbol))
 				}
 			}
 			for _, src := range site.Src {
@@ -295,7 +295,7 @@ func (s *state) callBody(cc *callCtx) {
 						s.noteUnknownDest(ci, e)
 					}
 					for _, d := range dsts {
-						s.addSource(d, site, typeOf(v), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))
+						s.addSource(d, site, filling(site.Src, sc, v), typeOf(v), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))
 					}
 				}
 			}

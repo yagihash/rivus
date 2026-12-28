@@ -14,9 +14,9 @@ const alreadyCheckedSrc = `package zz
 
 type T struct{ Plain, Checked string }
 
-type Req struct{ Q string }
+type Req struct{ Q, None string }
 
-type CReq struct{ Q string }
+type CReq struct{ Q, None string }
 
 func In() string                  { return "" }
 func InC() string                 { return "" }
@@ -65,6 +65,20 @@ func wrapTwo(s string) string { return Two(s) }
 func Two(s string) string     { return "" }
 func InY() string             { return "" }
 
+// a field that is said to be no source stays one whether or not the type's value is checked
+func noneDirect(r CReq) { Out(r.None) }
+func nonePassed(r Req)  { Out(r.None) }
+
+// a call that fills two arguments, of which the rule of one says it is checked: the other rule takes nothing from it
+func twoFirst()  { var a, b string; Two2(&a, &b); Safe(a) }
+func twoSecond() { var a, b string; Two2(&a, &b); Safe(b) }
+
+// the same argument made a source by another model too, without the check
+func twoExtended() { var a, b string; Two3(&a, &b); Safe(a) }
+
+func Two2(a, b *string) {}
+func Two3(a, b *string) {}
+
 // hidden from every rule
 func everyRule() { Out(Every()) }
 func Every() string { return "" }
@@ -83,6 +97,18 @@ entries:
   adds_check: [{label: a/check.x, at: result0}, {label: a/check.z, at: result0}]
 - function: zz.InY
   value_from: [{label: http.request, at: result0, already_checked: [{label: a/check.y, guaranteed_by: g}]}]
+- function: zz.Two2
+  value_from:
+    - {label: http.request, at: arg0, already_checked: [{label: a/check.x, guaranteed_by: g}]}
+    - {label: http.request, at: arg1}
+- function: zz.Two3
+  value_from:
+    - {label: http.request, at: arg0, already_checked: [{label: a/check.x, guaranteed_by: g}]}
+    - {label: http.request, at: arg1}
+- field: zz.CReq.None
+  value_from: none
+- field: zz.Req.None
+  value_from: none
 - function: zz.Safe
   used_as: [{label: sql.statement, at: arg0}]
 - function: zz.Out
@@ -120,6 +146,9 @@ entries:
 const alreadyCheckedOther = `model: c/d
 language: go
 entries:
+- extend: zz.Two3
+  add:
+    value_from: [{label: http.request, at: arg0}]
 - extend: zz.Both
   add:
     value_from: [{label: http.request, at: result0}]
@@ -165,7 +194,8 @@ func TestAlreadyCheckedIsAsAChecked(t *testing.T) {
 	}
 	want = append(want, "joinedUnchecked sql_injection", "variableUnchecked sql_injection", "twoModels sql_injection",
 		"siblingBoth sql_injection", "siblingChecked path_traversal",
-		"thenTwo path_traversal")
+		"thenTwo path_traversal",
+		"twoSecond sql_injection", "twoExtended sql_injection")
 	slices.Sort(want)
 	var got []string
 	for k := range found {

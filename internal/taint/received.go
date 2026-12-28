@@ -12,6 +12,6 @@ func (s *state) receivedSources(in *sg.Instr) {
 		if site.Role != sites.RoleSource {
 			continue
 		}
-		s.addSource(Loc{own(in.Dsts[2]), ""}, site, typeOf(in.Dsts[2]), s.origin(in.Pos, "source: received "+site.Symbol))
+		s.addSource(Loc{own(in.Dsts[2]), ""}, site, site.Src, typeOf(in.Dsts[2]), s.origin(in.Pos, "source: received "+site.Symbol))
 	}
 }
