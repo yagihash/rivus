@@ -127,6 +127,8 @@ func (s *Span) SetContext(k string, v map[string]any)  {}
 func (h *Hub) GetTraceparent() string                  { return "" }
 func (h *Hub) GetTraceparentW3C() string               { return "" }
 func (h *Hub) LastEventID() EventID                    { return "" }
+func (h *Hub) AddBreadcrumb(b *Breadcrumb, hint any)   {}
+func (h *Hub) Scope() *Scope                           { return &Scope{} }
 
 type User struct{ ID string }
 type Breadcrumb struct{ Message string }
@@ -603,6 +605,14 @@ func TestSentryReplacementPack(t *testing.T) {
 			body: `		sc := sentry.NewScope()
 		sc.AddBreadcrumb(&sentry.Breadcrumb{Message: q}, 1)
 		exec.Command(sc.ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
+			rows: true,
+		},
+		{
+			name:    "a breadcrumb added on a hub comes back from the scope of the hub",
+			imports: sentry,
+			body: `		hub := sentry.NewHub(nil, sentry.NewScope())
+		hub.AddBreadcrumb(&sentry.Breadcrumb{Message: q}, nil)
+		exec.Command(hub.Scope().ApplyToEvent(&sentry.Event{}, nil, nil).Message).Run()`,
 			rows: true,
 		},
 		{

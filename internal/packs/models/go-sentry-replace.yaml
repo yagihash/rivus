@@ -9,7 +9,7 @@
 # How the rows were decided:
 #   - what is only sent (Capture*, logs, metrics) and the set-up is pure;
 #   - what a method of the same type can give back is carried to the receiver: the setters of a scope that ApplyToEvent
-#     reads, Span.SetTag and Span.SetData (MarshalJSON) and Span.SetDynamicSamplingContext (ToBaggage). A row cannot name a
+#     reads (Hub.AddBreadcrumb too, which adds to the scope of the hub), Span.SetTag and Span.SetData (MarshalJSON) and Span.SetDynamicSamplingContext (ToBaggage). A row cannot name a
 #     field, so everything read from the receiver then carries it, the context of a span included;
 #   - an id that the program set on an event or a check-in comes back from Capture*, so it is carried (the whole argument, as a
 #     row cannot name a field: a random id is reported as coming from the event too);
@@ -173,8 +173,10 @@ entries:
       moves: none
       rationale: what is given goes to Sentry; nothing of it comes back
     - function: (*github.com/getsentry/sentry-go.Hub).AddBreadcrumb
-      moves: none
-      rationale: what is given goes to Sentry; nothing of it comes back
+      moves:
+        - from: arg0
+          to: recv
+      rationale: the scope of the hub keeps the breadcrumb, which ApplyToEvent writes to an event
     - function: (*github.com/getsentry/sentry-go.Scope).AddBreadcrumb
       moves:
         - from: arg0
