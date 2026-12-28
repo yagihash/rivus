@@ -55,7 +55,7 @@ func TestAddsNothingComparesChainsOfACutTarget(t *testing.T) {
 				tg.set[tg.e] = old
 				s.guardEpoch++
 				epoch := s.guardEpoch
-				nothing := s.addsNothing([]Loc{l}, sc.e, newSrc, true, true)
+				nothing := s.addsNothing([]Loc{l}, sc.e, newSrc, true, true, 0)
 				if nothing != sameChain {
 					t.Fatalf("addsNothing = %v, want %v", nothing, sameChain)
 				}

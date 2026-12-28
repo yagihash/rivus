@@ -152,7 +152,7 @@ var widenPad = func() []OutElem {
 
 func (c *absorbCheck) widened(list []OutElem) {
 	padded := append(slices.Clip(list), widenPad...)
-	got, _, _ := widen(padded, false, false)
+	got, _, _ := widen(padded, false, false, 0)
 	c.one("widen", padded, got)
 }
 

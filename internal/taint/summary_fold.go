@@ -84,6 +84,7 @@ func (s *state) foldGroup(outs []Output, members []int, idx int) (Output, bool) 
 	var param int32 = -1
 	var first OutElem
 	seen := map[string]bool{}
+	var mark flowMark
 	for k, m := range members {
 		o := outs[m]
 		if o.Widened || len(o.Elems) != 1 || len(o.Path) < 2 || o.Path[0] != '/' || strings.Contains(o.Path[1:], "/") {
@@ -94,10 +95,11 @@ func (s *state) foldGroup(outs []Output, members []int, idx int) (Output, bool) 
 			return Output{}, false
 		}
 		if k == 0 {
-			param, first = oe.E.Param, oe
+			param, first, mark = oe.E.Param, oe, oe.mark
 		} else if oe.E.Param != param || !sameSteps(first.Steps, oe.Steps) {
 			return Output{}, false
 		}
+		mark = mark.meet(oe.mark)
 		seen[o.Path[1:]] = true
 	}
 	if s.fn.IR == nil || idx >= len(s.fn.IR.Results) || int(param) >= len(s.fn.Params) ||
@@ -105,7 +107,7 @@ func (s *state) foldGroup(outs []Output, members []int, idx int) (Output, bool) 
 		return Output{}, false
 	}
 	oe := first
-	oe.E = ParamElem(int(param), "")
+	oe.E, oe.mark = ParamElem(int(param), ""), mark
 	return Output{Kind: OutResult, Index: idx, Path: "", Elems: []OutElem{oe}}, true
 }
 

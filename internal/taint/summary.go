@@ -52,6 +52,8 @@ type OutElem struct {
 	// (summary_apply.go). A model or an unmodeled call carries everything into one cell, and then the places are not kept;
 	// nor does an element that widen made of parts it does not name (flattenMerged).
 	KeepShape bool
+	// mark: what happened to the value on the way (flowmark.go).
+	mark flowMark
 	// Flat is why KeepShape is false (flatcause.go), not in signature(). A diagnostic, except flatWidened, which a join reads
 	// to keep the shape away (flattenWithMerged).
 	Flat flatCause
@@ -75,9 +77,11 @@ type Output struct {
 
 // Summary is what the rest of the program needs to know about a function.
 type Summary struct {
-	Func    string
-	Outputs []Output
-	Sinks   []*SinkReach
+	Func string
+	// mergeMark is the mark that widen gives an element which stands for parts it does not name: 0 in a run without marks.
+	mergeMark flowMark
+	Outputs   []Output
+	Sinks     []*SinkReach
 	// Opaque are the parameters whose memory a function that is not read had (opaqueParams)
 	Opaque []int
 	// LimitedParams are the parameters whose value this function (or a function it passes the parameter to) calls through a
@@ -154,7 +158,7 @@ type CharStop struct {
 // summarize turns the final state of the analysis into a summary.
 func (s *state) summarize() *Summary {
 	s.startSummary()
-	sum := &Summary{Func: s.eng.funcID(s.fn), Descends: s.descends || s.eng.usingResults[s.fn]}
+	sum := &Summary{Func: s.eng.funcID(s.fn), Descends: s.descends || s.eng.usingResults[s.fn], mergeMark: s.markEvent(markWidened)}
 
 	roots := make([]Root, 0, len(s.cells))
 	for r := range s.cells {
@@ -232,7 +236,7 @@ func (s *state) summarize() *Summary {
 					s.guardOverflow = true
 				}
 				tr := s.traceWithLead(Loc{r, p}, e)
-				oe := OutElem{E: e, Steps: tr.steps, Lead: tr.lead, Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e)}
+				oe := OutElem{E: e, Steps: tr.steps, Lead: tr.lead, Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e), mark: s.marks.get(ref{Loc{r, p}, e})}
 				if kind == OutResult || kind == OutParam {
 					if e.Kind != Param {
 						oe.Flat = flatNotParam
@@ -244,7 +248,7 @@ func (s *state) summarize() *Summary {
 				elems = append(elems, oe)
 			}
 			if len(elems) > 0 {
-				w, merged, trimmed := widen(elems, s.eng.recursive[s.fn] != 0, sum.Descends)
+				w, merged, trimmed := widen(elems, s.eng.recursive[s.fn] != 0, sum.Descends, sum.mergeMark)
 				if merged {
 					sum.WidenedOutputs++
 				}
@@ -317,7 +321,7 @@ const outWidenedDetail = "out_widened: the value was taken from an output of the
 // widen returns the elements, whether it merged any (false when there are maxOutElems or fewer, or when no two elements
 // stood for parts of the same parameter) and whether it dropped any: in a function of a call cycle (recursive) the
 // repeated parts go first (dropRepeats; descends is Summary.Descends).
-func widen(elems []OutElem, recursive, descends bool) (out []OutElem, merged, trimmed bool) {
+func widen(elems []OutElem, recursive, descends bool, mergeMark flowMark) (out []OutElem, merged, trimmed bool) {
 	if recursive {
 		elems, trimmed = dropRepeats(elems, descends)
 	}
@@ -343,8 +347,12 @@ func widen(elems []OutElem, recursive, descends bool) (out []OutElem, merged, tr
 		// lose the flow of what a closure captured
 		cp := capScope(oe.E.Path())
 		k := key{int(oe.E.Param), oe.E.Mods(), cp}
+		// the mark of the merged element is what the ways of its members have in common: a part is widened by the merge,
+		// an element that was at the whole already is not
+		mark := oe.mark
 		if oe.E.Path() != cp {
 			stands[k] = true
+			mark = mark.then(mergeMark)
 		}
 		cur, ok := into[k]
 		if ok && oe.Flat == flatWidened {
@@ -355,6 +363,7 @@ func widen(elems []OutElem, recursive, descends bool) (out []OutElem, merged, tr
 			w := oe
 			w.E.path = intern(cp)
 			w.E = readingToo(w.E, oe.E)
+			w.mark = mark
 			into[k] = w
 			continue
 		}
@@ -362,6 +371,7 @@ func widen(elems []OutElem, recursive, descends bool) (out []OutElem, merged, tr
 			cur.Steps, cur.Lead = oe.Steps, oe.Lead
 		}
 		cur.E = readingToo(cur.E, oe.E)
+		cur.mark = cur.mark.meet(mark)
 		cur.CutNames = unionNames(cur.CutNames, oe.CutNames)
 		cur.Guards, _ = orGuards(cur.Guards, oe.Guards) // not told as one condition: none describes them (nil)
 		into[k] = cur
@@ -455,6 +465,10 @@ func (sum *Summary) signature() string {
 			x.Add(guardsKey(e.Guards))
 			x.AddJoined(e.CutNames, ",")
 			x.AddBool(e.KeepShape)
+			if e.mark != 0 {
+				x.Add("mark")
+				x.AddInt(int(e.mark))
+			}
 		}
 	}
 	for _, k := range sum.Sinks {
@@ -464,6 +478,10 @@ func (sum *Summary) signature() string {
 		x.Add(guardsKey(k.Guards))
 		x.Add(k.Field)
 		x.AddBool(k.Unsure)
+		if k.mark != 0 {
+			x.Add("mark")
+			x.AddInt(int(k.mark))
+		}
 		if k.Writer != (writerCond{}) {
 			x.Add(k.Writer.String())
 		}
@@ -580,7 +598,8 @@ func absorbWhole(list []OutElem) []OutElem {
 	if len(wholes) == 0 {
 		return list
 	}
-	cut := map[int][]string{} // by the place of a whole: what the cuts of its parts dropped, its cut may have dropped too
+	cut := map[int][]string{}  // by the place of a whole: what the cuts of its parts dropped, its cut may have dropped too
+	var marks map[int]flowMark // by the place of a whole that has a mark: what it has in common with its parts'
 	dropped := make([]bool, len(list))
 	for i, oe := range list {
 		if oe.E.Kind != Param || isWhole(oe.E) {
@@ -592,6 +611,7 @@ func absorbWhole(list []OutElem) []OutElem {
 				continue
 			}
 			cut[j] = unionNames(cut[j], oe.CutNames)
+			meetMark(&marks, j, w.mark, oe.mark)
 			dropped[i] = true
 		}
 	}
@@ -601,6 +621,9 @@ func absorbWhole(list []OutElem) []OutElem {
 			continue
 		}
 		oe.CutNames = unionNames(oe.CutNames, cut[i])
+		if m, ok := marks[i]; ok {
+			oe.mark = m
+		}
 		out = append(out, oe)
 	}
 	return out

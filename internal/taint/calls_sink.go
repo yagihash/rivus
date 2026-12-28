@@ -78,6 +78,8 @@ type SinkReach struct {
 	Unsure bool
 	// Writer is what a caller has to say before the sink is one (writercond.go).
 	Writer writerCond
+	// mark: what happened to the value on the way (flowmark.go); what every way of this key has in common.
+	mark flowMark
 }
 
 func (s *state) checkSink(cc *callCtx, site *sites.Site) {
@@ -148,7 +150,7 @@ func (s *state) reach(site *sites.Site, f found, in *sg.Instr, note *Uncertainty
 		s.recordFinding(f.E.Origin(), site, f.E.Label(), steps, gs, note != nil, decision)
 	case Param:
 		k := sinkKeyOf(f.E, site.ID, field, note != nil, w, gs)
-		s.noteSinkReach(k, &SinkReach{Elem: f.E, Site: site.ID, Steps: steps, Guards: gs, Field: field, Unsure: note != nil, Writer: w})
+		s.noteSinkReach(k, &SinkReach{mark: s.markOf(f), Elem: f.E, Site: site.ID, Steps: steps, Guards: gs, Field: field, Unsure: note != nil, Writer: w})
 	}
 }
 
@@ -181,11 +183,12 @@ func mergeSinkReach(old, nw *SinkReach) *SinkReach {
 	}
 	w := old.Writer.union(nw.Writer)
 	dropGuards := !sameGuards(old.Guards, nw.Guards) && len(keep.Guards) > 0
-	if !dropGuards && w == keep.Writer {
+	m := old.mark.meet(nw.mark)
+	if !dropGuards && w == keep.Writer && m == keep.mark {
 		return keep
 	}
 	c := *keep
-	c.Writer = w
+	c.Writer, c.mark = w, m
 	if dropGuards {
 		c.Guards = nil
 	}

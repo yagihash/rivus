@@ -1,0 +1,418 @@
+package taint
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sites"
+)
+
+// every mark an element can have
+var allMarks = []flowMark{0, markWidened, markGuessed, markWidened | markGuessed, markWidenedThenGuessed}
+
+func TestFlowMarkThen(t *testing.T) {
+	const w, g, d = markWidened, markGuessed, markWidenedThenGuessed
+	for _, c := range []struct{ first, later, want flowMark }{
+		{0, w, w}, {0, g, g}, {0, 0, 0},
+		{w, g, d},         // widened, then guessed
+		{g, w, g | w},     // guessed, then widened: not the third mark
+		{g | w, g, d},     // and guessed again after that
+		{w, w, w},         //
+		{g, g, g},         //
+		{w, g | w, d},     // a callee that guessed and then widened what the caller had widened
+		{g, g | w, g | w}, //
+		{d, w, d}, {d, g, d}, {0, d, d}, {w, d, d},
+	} {
+		if got := c.first.then(c.later); got != c.want {
+			t.Errorf("%q then %q = %q, want %q", c.first, c.later, got, c.want)
+		}
+	}
+}
+
+// One entry for two ways says the same as two entries would: after any steps before and after, the entry is widened and
+// then guessed exactly when both ways are, whether the steps are what happened in a caller or in a callee.
+func TestFlowMarkMeetKeepsTheAnswer(t *testing.T) {
+	d := func(m flowMark) bool { return m == markWidenedThenGuessed }
+	for _, a := range allMarks {
+		for _, b := range allMarks {
+			for _, x := range allMarks {
+				for _, y := range allMarks {
+					met := x.then(a.meet(b)).then(y)
+					if want := d(x.then(a).then(y)) && d(x.then(b).then(y)); d(met) != want {
+						t.Errorf("%q, the ways %q and %q, then %q: widened then guessed = %t, want %t", x, a, b, y, d(met), want)
+					}
+				}
+			}
+		}
+	}
+}
+
+// markModule has a call that is not followed (G has no implementation) and a write that is cut at the depth limit (deep).
+const markModule = `package zz
+
+import "strconv"
+
+type G interface{ G(string) string }
+
+type L4 struct{ v string }
+type L3 struct{ d *L4 }
+type L2 struct{ c *L3 }
+type L1 struct{ b *L2 }
+type Top struct{ a *L1 }
+
+func deep(v string) *Top { return &Top{a: &L1{b: &L2{c: &L3{d: &L4{v: v}}}}} }
+
+func read(t *Top) string { return t.a.b.c.d.v }
+
+func plain(s string) string { return s }
+
+func guessed(x G, s string) string { return x.G(s) }
+
+func widenedThenGuessed(x G, s string) string { return x.G(deep(s).a.b.c.d.v) }
+
+func guessedThenWidened(x G, s string) *Top { return deep(x.G(s)) }
+
+func guessedWidenedGuessed(x G, s string) string { return x.G(read(guessedThenWidened(x, s))) }
+
+// the caller widened, the callee guesses
+func guessesWhatWasWidened(x G, s string) string { return guessed(x, read(deep(s))) }
+
+// the callee widened, the caller guesses
+func widenedByCallee(s string) string { return read(deep(s)) }
+func guessesAfterCallee(x G, s string) string { return x.G(widenedByCallee(s)) }
+
+func sink(s string) {}
+
+func sinkPlain(s string)                { sink(s) }
+func sinkGuessed(x G, s string)         { sink(x.G(s)) }
+func sinkWidened(s string)              { sink(read(deep(s))) }
+func sinkWidenedThenGuessed(x G, s string) { sink(x.G(read(deep(s)))) }
+func callsSinkGuessed(x G, s string)    { sinkGuessed(x, read(deep(s))) }
+
+// a model moves the mark with the value
+func modeled(x G, s string) string { return strconv.Quote(x.G(s)) }
+
+// an output with more elements than it holds is widened
+type Big struct {
+	f0 string
+	f1 string
+	f2 string
+	f3 string
+	f4 string
+	f5 string
+	f6 string
+	f7 string
+	f8 string
+	f9 string
+	f10 string
+	f11 string
+	f12 string
+	f13 string
+	f14 string
+	f15 string
+	f16 string
+	f17 string
+	f18 string
+	f19 string
+	f20 string
+	f21 string
+	f22 string
+	f23 string
+	f24 string
+	f25 string
+	f26 string
+	f27 string
+	f28 string
+	f29 string
+}
+
+func many(b *Big, i int) string {
+	v := ""
+	switch i {
+	case 0:
+		v = b.f0
+	case 1:
+		v = b.f1
+	case 2:
+		v = b.f2
+	case 3:
+		v = b.f3
+	case 4:
+		v = b.f4
+	case 5:
+		v = b.f5
+	case 6:
+		v = b.f6
+	case 7:
+		v = b.f7
+	case 8:
+		v = b.f8
+	case 9:
+		v = b.f9
+	case 10:
+		v = b.f10
+	case 11:
+		v = b.f11
+	case 12:
+		v = b.f12
+	case 13:
+		v = b.f13
+	case 14:
+		v = b.f14
+	case 15:
+		v = b.f15
+	case 16:
+		v = b.f16
+	case 17:
+		v = b.f17
+	case 18:
+		v = b.f18
+	case 19:
+		v = b.f19
+	case 20:
+		v = b.f20
+	case 21:
+		v = b.f21
+	case 22:
+		v = b.f22
+	case 23:
+		v = b.f23
+	case 24:
+		v = b.f24
+	case 25:
+		v = b.f25
+	case 26:
+		v = b.f26
+	case 27:
+		v = b.f27
+	case 28:
+		v = b.f28
+	case 29:
+		v = b.f29
+	}
+	return v
+}
+
+// the callee reads two cells of its caller that hold one element, by a marked way and by an unmarked one
+type Pair struct{ a, b string }
+type H interface{ H(*Pair) string }
+
+func viaH(h H, p *Pair) string { return h.H(p) }
+
+func twoCells(h H, x G, s string) string {
+	p := &Pair{}
+	p.a = x.G(read(deep(s)))
+	p.b = s
+	return viaH(h, p)
+}
+
+// one way without a mark takes the mark away
+func either(x G, s string, b bool) string {
+	r := x.G(read(deep(s)))
+	if b {
+		r = s
+	}
+	return r
+}
+`
+
+func markRun(t *testing.T, src string, rules *model.Rules, marking bool) (*Engine, *Result) {
+	t.Helper()
+	l := loadModule(t, src)
+	opts := DefaultOptions()
+	if marking {
+		// no sinks of dependencies: only the marks of such a run
+		opts.DependencySinks = &DependencySinks{Sites: &sites.Result{}, Limit: DefaultDependencySinkLimit}
+	}
+	e := l.engine(l.sites(rules), rules, opts)
+	return e, e.Run()
+}
+
+func markRules() *model.Rules {
+	r := emptyRules()
+	r.Propagators = map[string][]model.Propagator{"strconv.Quote": {{Symbol: "strconv.Quote", Flows: []model.Flow{{From: "arg0", To: "result"}}}}}
+	r.CallSources = map[string][]model.Source{"zz.input": {{Kind: model.KindCallResult, Symbol: "zz.input", Labels: []string{"http_param"}}}}
+	r.Sinks["zz.sink"] = []model.Sink{{Symbol: "zz.sink", Args: []int{0}}}
+	return r
+}
+
+// summaryMarks is, for the function zz.name, the marks of the elements of the parameter p in its first result and in its
+// sinks ("none" for an element without a mark).
+func summaryMarks(t *testing.T, e *Engine, name string, p int32) (result, sink []string) {
+	t.Helper()
+	text := func(m flowMark) string {
+		if m == 0 {
+			return "none"
+		}
+		return m.String()
+	}
+	for fn, sum := range e.summaries {
+		if fn.ID != "zz."+name {
+			continue
+		}
+		for _, o := range sum.Outputs {
+			for _, oe := range o.Elems {
+				if o.Kind == OutResult && oe.E.Kind == Param && oe.E.Param == p {
+					result = append(result, text(oe.mark))
+				}
+			}
+		}
+		for _, k := range sum.Sinks {
+			if k.Elem.Param == p {
+				sink = append(sink, text(k.mark))
+			}
+		}
+		return result, sink
+	}
+	t.Fatalf("no summary of %s", name)
+	return nil, nil
+}
+
+func TestFlowMarksOfSummaries(t *testing.T) {
+	on, _ := markRun(t, markModule, markRules(), true)
+	off, _ := markRun(t, markModule, markRules(), false)
+	for _, c := range []struct {
+		fn    string
+		param int32
+		sink  bool
+		want  string // of every element
+	}{
+		{"plain", 0, false, "none"},
+		{"guessed", 1, false, "guessed"},
+		{"widenedByCallee", 0, false, "widened"},
+		{"widenedThenGuessed", 1, false, "widened_then_guessed"},
+		{"guessedThenWidened", 1, false, "guessed,widened"},
+		{"guessedWidenedGuessed", 1, false, "widened_then_guessed"},
+		{"guessesWhatWasWidened", 1, false, "widened_then_guessed"},
+		{"guessesAfterCallee", 1, false, "widened_then_guessed"},
+		{"either", 1, false, "none"},
+		{"modeled", 1, false, "guessed"},
+		{"many", 0, false, "widened"},
+		{"twoCells", 2, false, "guessed"},
+		{"sinkPlain", 0, true, "none"},
+		{"sinkGuessed", 1, true, "guessed"},
+		{"sinkWidened", 0, true, "widened"},
+		{"sinkWidenedThenGuessed", 1, true, "widened_then_guessed"},
+		{"callsSinkGuessed", 1, true, "widened_then_guessed"},
+	} {
+		for _, run := range []struct {
+			e    *Engine
+			want string
+		}{{on, c.want}, {off, "none"}} {
+			got, sink := summaryMarks(t, run.e, c.fn, c.param)
+			if c.sink {
+				got = sink
+			}
+			if len(got) == 0 {
+				t.Errorf("%s: no element of parameter %d", c.fn, c.param)
+			}
+			for _, m := range got {
+				if m != run.want {
+					t.Errorf("%s (marks carried: %t): %v, want all %q", c.fn, run.e == on, got, run.want)
+					break
+				}
+			}
+		}
+	}
+}
+
+// What a run finds and notes does not change when it carries marks, also where a value reaches one cell or one sink both
+// by a marked way and by an unmarked one.
+func TestFlowMarksChangeNoFindingAndNoNote(t *testing.T) {
+	src := markModule + `
+func input() string { return "" }
+
+func run(x G, b bool) {
+	v := input()
+	t := &Top{a: &L1{b: &L2{c: &L3{d: &L4{v: v}}}}}
+	sink(x.G(t.a.b.c.d.v))
+	next(x, v)
+	for i := 0; i < 2; i++ {
+		t.a.b.c.d.v = x.G(t.a.b.c.d.v)
+		sink(t.a.b.c.d.v)
+	}
+	sink(either(x, v, b))
+	sinkWidenedThenGuessed(x, v)
+	callsSinkGuessed(x, v)
+}
+
+func next(x G, v string) {
+	t := deep(v)
+	sink(x.G(t.a.b.c.d.v))
+	sink(x.G(v))
+	t.a.b.c.d.v = v
+	sink(x.G(read(t)))
+}
+`
+	report := func(res *Result) string {
+		b, err := json.MarshalIndent(struct {
+			F []*Finding
+			U []*Uncertainty
+		}{res.Findings, res.Uncertainties}, "", " ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	_, off := markRun(t, src, markRules(), false)
+	e, on := markRun(t, src, markRules(), true)
+	if a, b := report(off), report(on); a != b {
+		t.Errorf("without marks:\n%s\nwith:\n%s", a, b)
+	}
+	if len(off.Findings) == 0 || !strings.Contains(report(off), KindAccessPathTruncated) {
+		t.Fatalf("the module gives no finding with a cut to compare: %s", report(off))
+	}
+	marked := 0
+	for _, sum := range e.summaries {
+		for _, k := range sum.Sinks {
+			if k.mark != 0 {
+				marked++
+			}
+		}
+	}
+	if marked == 0 {
+		t.Error("no way to a sink has a mark: the run compares nothing")
+	}
+}
+
+// A mark that gets lower in a pass where nothing else changes is handed on by one more pass, which counts nothing again.
+func TestFlowMarkIsLoweredByAPassOfItsOwn(t *testing.T) {
+	src := markModule + `
+var sum byte
+
+func input() string { return "" }
+
+// the value without a mark reaches a by way of b, one pass after b got it from c
+func around(x G, s string, n int) string {
+	marked := x.G(read(deep(s)))
+	a, b, c := marked, marked, marked
+	for i := 0; i < n; i++ {
+		sum = s[i]
+		a = b
+		b = c
+		c = s
+	}
+	return a
+}
+`
+	on, onRes := markRun(t, src, markRules(), true)
+	_, offRes := markRun(t, src, markRules(), false)
+	if got, _ := summaryMarks(t, on, "around", 1); len(got) == 0 || slices.ContainsFunc(got, func(m string) bool { return m != "none" }) {
+		t.Errorf("around: %v, want no mark", got)
+	}
+	chars := func(res *Result) (n int) {
+		for _, c := range res.NumericStops {
+			n += c.Char
+		}
+		return n
+	}
+	if chars(offRes) == 0 {
+		t.Fatal("the module stops nothing at a character read: nothing to count")
+	}
+	if a, b := chars(offRes), chars(onRes); a != b {
+		t.Errorf("char reads: %d without marks, %d with", a, b)
+	}
+}

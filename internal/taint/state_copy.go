@@ -53,7 +53,7 @@ func (s *state) copyLocSkipping(src, dst Loc, w func(f found) *why, withParams b
 		}
 		dl := Loc{dst.Root, dst.Path + rel}
 		f.E = s.carried(f)
-		if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true) {
+		if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true, s.markOf(f)) {
 			continue
 		}
 		note := s.withContainerNote
@@ -94,7 +94,7 @@ func (s *state) flatten(locs []Loc) []found {
 func (s *state) put(dst Loc, fs []found, w func(f found) *why) {
 	for _, f := range fs {
 		f.E = s.carried(f).WithWhole()
-		if s.plainExists(dst, f.E, ref{f.Cell, f.Orig}, true) {
+		if s.plainExists(dst, f.E, ref{f.Cell, f.Orig}, true, s.markOf(f)) {
 			continue
 		}
 		s.add(dst, f.E, s.withContainerNote(w(f), "", f.Cell.Path, dst.Path))

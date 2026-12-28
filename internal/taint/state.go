@@ -52,6 +52,8 @@ type found struct {
 	// Cut: the path of E was cut at the depth limit when it was extended to the read path (a read below a cell that
 	// holds the element): the hop that carries it carries access_path_truncated. It is not part of what the element is.
 	Cut bool
+	// then is what the hop that takes it does to its mark (flowmark.go). Not part of what the element is.
+	then flowMark
 }
 
 // isBoxed says whether the parameter is one of state.boxed.
@@ -269,6 +271,10 @@ type state struct {
 	seqAt     *seqCtx
 	truncated bool
 	widened   bool
+	// marks of the elements of the cells that have one (flowmark.go); nil until one does. lowered: one got lower in
+	// this pass, which asks for another pass as changed does.
+	marks   cellMarks
+	lowered bool
 	// capMerged: a widening merged a part that was below a captured value into the whole of a parameter. The whole
 	// does not carry what was captured, so flows can be lost by it, not only added.
 	capMerged bool
@@ -492,7 +498,13 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 	}
 	at, fullPath := l, l.Path
 	l, e, set := t.loc, t.e, t.set
+	var m flowMark
+	if w != nil {
+		m = w.mark
+	}
+	m = s.targetMark(t, m)
 	if old, ok := set[e]; ok {
+		s.lowerMark(ref{l, e}, m)
 		// The element is already here. If it came with other guards, the
 		// guards recorded for it do not describe it any more.
 		if old != nil && w != nil {
@@ -528,6 +540,7 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 		// the cell holds all of what the parameter has below the path already: the same element with its own shape adds nothing, and
 		// its reason (a call through the candidates of a dispatch, say) must not replace the one that put the whole element there
 		if _, ok := set[e.WithWhole()]; ok {
+			s.lowerMark(ref{l, e.WithWhole()}, m)
 			return
 		}
 	}
@@ -545,6 +558,7 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 		w = s.withCellWidenedNote(w)
 	}
 	set[e] = w
+	s.marks.set(ref{l, e}, m)
 	if e.Kind == Param {
 		if s.paramElems == nil {
 			s.paramElems = map[Loc]int{}

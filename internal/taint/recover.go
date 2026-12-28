@@ -155,23 +155,25 @@ func (s *state) expandPanic(e Elem) []expanded {
 	case panicFrame:
 		// what the caller throws: both shapes, as the value a handler receives (exception_value)
 		var out []expanded
-		seen := map[Elem]bool{}
+		seen := map[Elem]int{} // the place in out
+		add := func(x Elem, f found) {
+			m := s.markOf(f)
+			if at, ok := seen[x]; ok {
+				out[at].mark = out[at].mark.meet(m)
+				return
+			}
+			seen[x] = len(out)
+			out = append(out, expanded{E: x, From: &f, Rel: f.Rel, mark: m})
+		}
 		for _, l := range []Loc{{excRoot(), ""}, {excRoot(), "/*"}} {
 			for _, f := range s.collect(Loc{l.Root, l.Path + e.Path()}) {
-				f := f
 				if f.E.Kind == Real {
 					for _, x := range applyCheck(e.checks(), f.E, s.eng.rules) {
-						if x = s.markedBy(x, e); !seen[x] {
-							seen[x] = true
-							out = append(out, expanded{E: x, From: &f, Rel: f.Rel})
-						}
+						add(s.markedBy(x, e), f)
 					}
 					continue
 				}
-				if x := s.markedBy(f.E.withChecks(thenCheck(f.E.checks(), e.checks(), s.eng.rules)), e); !seen[x] {
-					seen[x] = true
-					out = append(out, expanded{E: x, From: &f, Rel: f.Rel})
-				}
+				add(s.markedBy(f.E.withChecks(thenCheck(f.E.checks(), e.checks(), s.eng.rules)), e), f)
 			}
 		}
 		return out
