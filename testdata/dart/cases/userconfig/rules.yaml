@@ -1,0 +1,10 @@
+model: ex/rules
+language: dart
+entries:
+  - function: package:userconfig/main.dart#source
+    value_from: [{label: http.request, at: result}]
+  - function: package:userconfig/main.dart#sink
+    used_as: [{label: file.path, at: arg0}]
+  - function: package:userconfig/main.dart#sanitize
+    moves: [{from: arg0, to: result}]
+    adds_check: [{label: checked.for_every_rule, at: result}]

@@ -306,7 +306,7 @@ type Summary struct {
 	Packs *packs.Summary `json:"packs,omitempty"`
 }
 
-// UnmatchedRule is a rule that met nothing in the program, or whose `moves: none` met a body that is read (Summary.UnmatchedRules): the role (source, sink, sanitizer, propagator), the kind of a
+// UnmatchedRule is a rule that met nothing in the program, or whose `moves: none` met a body that is read (Summary.UnmatchedRules): the role (source, sink, sanitizer, propagator, or config_read for a `reads_config` entry), the kind of a
 // source, the symbol (a field source: the field) or (a param_type source) the type it names, and the rule file.
 type UnmatchedRule struct {
 	Role   string `json:"role"`
