@@ -47,6 +47,12 @@ type DB struct{}
 
 func Open(driverName, dataSourceName string) (*DB, error) { return &DB{}, errors.New("") }
 func Register(name string, drv any) error                   { return nil }
+
+type Option struct{ V string }
+
+func WithDatabaseName(name string) Option           { return Option{V: name} }
+func WrapDriver(drv any, o ...Option) (any, error)    { return o, nil }
+func WrapConnector(c any, o ...Option) (any, error) { return o, nil }
 `,
 		"vendor/" + sentry + "/zap/zap.go": `package zap
 
@@ -61,8 +67,11 @@ func Context(ctx context.Context) Field { return Field{} }
 
 type Entry struct{ Message string }
 
-type SentryCore struct{}
+type SentryCore struct{ option Option }
 
+type Option struct{ Level []string }
+
+func NewSentryCore(ctx context.Context, o Option) *SentryCore { return &SentryCore{option: o} }
 func (c *SentryCore) With(f []Field) *SentryCore  { return &SentryCore{} }
 func (c *SentryCore) Sync() error                 { return errors.New("") }
 func (c *SentryCore) Write(e Entry, f []Field) error { return errors.New(e.Message) }
@@ -93,9 +102,16 @@ import (
 	sentry "github.com/getsentry/sentry-go"
 )
 
-type Hook struct{}
+type Hook struct {
+	options sentry.ClientOptions
+	client  *sentry.Client
+}
 
-func NewLogHook(levels []string, o sentry.ClientOptions) (*Hook, error) { return &Hook{}, errors.New("") }
+func NewLogHook(levels []string, o sentry.ClientOptions) (*Hook, error) {
+	return &Hook{options: o}, errors.New("")
+}
+
+func NewLogHookFromClient(levels []string, c *sentry.Client) *Hook { return &Hook{client: c} }
 func New(levels []string, o sentry.ClientOptions) (*Hook, error)        { return &Hook{}, nil }
 func NewEventHook(levels []string, o sentry.ClientOptions) (*Hook, error) { return &Hook{}, nil }
 `,
@@ -226,7 +242,7 @@ type ClientOptions struct {
 	Release    string
 }
 
-type Client struct{}
+type Client struct{ V string }
 
 func NewClient(o ClientOptions) (*Client, error) { return &Client{}, nil }
 func (c *Client) Options() ClientOptions         { return ClientOptions{} }
@@ -464,6 +480,96 @@ func TestSentryReplacementPack(t *testing.T) {
 			body: `		_, err := sentrylogrus.NewLogHook(nil, sentry.ClientOptions{Release: q})
 		exec.Command(err.Error()).Run()`,
 			rows: true,
+		},
+		{
+			name: "a logrus hook holds its levels",
+			imports: `"fmt"
+	` + sentry + `
+	sentrylogrus "github.com/getsentry/sentry-go/logrus"`,
+			body: `		h, _ := sentrylogrus.NewLogHook([]string{q}, sentry.ClientOptions{})
+		exec.Command(fmt.Sprint(h)).Run()`,
+			rows: true,
+		},
+		{
+			name: "a logrus hook gives back nothing of its options",
+			imports: `"fmt"
+	` + sentry + `
+	sentrylogrus "github.com/getsentry/sentry-go/logrus"`,
+			body: `		h, _ := sentrylogrus.NewLogHook(nil, sentry.ClientOptions{Release: q})
+		exec.Command(fmt.Sprint(h)).Run()`,
+			bodies: true,
+		},
+		{
+			name: "a logrus hook of a client holds its levels",
+			imports: `"fmt"
+	sentrylogrus "github.com/getsentry/sentry-go/logrus"`,
+			body: `		exec.Command(fmt.Sprint(sentrylogrus.NewLogHookFromClient([]string{q}, nil))).Run()`,
+			rows: true,
+		},
+		{
+			name: "a logrus hook of a client gives back nothing of the client",
+			imports: `"fmt"
+	` + sentry + `
+	sentrylogrus "github.com/getsentry/sentry-go/logrus"`,
+			body: `		c := &sentry.Client{V: q}
+		exec.Command(fmt.Sprint(sentrylogrus.NewLogHookFromClient(nil, c))).Run()`,
+			bodies: true,
+		},
+		{
+			name: "a core of zap holds its context",
+			imports: `"context"
+	"fmt"
+	sentryzap "github.com/getsentry/sentry-go/zap"`,
+			body: `		c := sentryzap.NewSentryCore(context.WithValue(r.Context(), "k", q), sentryzap.Option{})
+		exec.Command(fmt.Sprint(c)).Run()`,
+			rows: true,
+		},
+		{
+			name: "a wrapped driver holds the driver",
+			imports: `"fmt"
+	"github.com/getsentry/sentry-go/sql"`,
+			body: `		d, _ := sql.WrapDriver(q)
+		exec.Command(fmt.Sprint(d)).Run()`,
+			rows: true,
+		},
+		{
+			name: "a wrapped driver gives back nothing of its options",
+			imports: `"fmt"
+	"github.com/getsentry/sentry-go/sql"`,
+			body: `		d, _ := sql.WrapDriver(nil, sql.Option{V: q})
+		exec.Command(fmt.Sprint(d)).Run()`,
+			bodies: true,
+		},
+		{
+			name: "a wrapped connector holds the connector",
+			imports: `"fmt"
+	"github.com/getsentry/sentry-go/sql"`,
+			body: `		c, _ := sql.WrapConnector(q)
+		exec.Command(fmt.Sprint(c)).Run()`,
+			rows: true,
+		},
+		{
+			name: "a wrapped connector gives back nothing of its options",
+			imports: `"fmt"
+	"github.com/getsentry/sentry-go/sql"`,
+			body: `		c, _ := sql.WrapConnector(nil, sql.Option{V: q})
+		exec.Command(fmt.Sprint(c)).Run()`,
+			bodies: true,
+		},
+		{
+			name:    "an option of a wrapper gives back nothing",
+			imports: `"github.com/getsentry/sentry-go/sql"`,
+			body:    `		exec.Command(sql.WithDatabaseName(q).V).Run()`,
+			bodies:  true,
+		},
+		{
+			name: "a core of zap gives back nothing of its options",
+			imports: `"context"
+	"fmt"
+	sentryzap "github.com/getsentry/sentry-go/zap"`,
+			body: `		o := sentryzap.Option{Level: []string{q}}
+		exec.Command(fmt.Sprint(sentryzap.NewSentryCore(context.Background(), o))).Run()`,
+			bodies: true,
 		},
 		{
 			name: "the context of a request of echo keeps the hub",
@@ -1028,8 +1134,8 @@ func TestSentryReplacementPack(t *testing.T) {
 		if l == nil {
 			t.Fatalf("the pack is not loaded: %+v", not)
 		}
-		if l.BodiesReplaced != 3 || len(rep.Summary.BodyReplacedPackages) != 1 {
-			t.Errorf("bodies_replaced = %d, packages = %+v, want 3 functions of one declared tree", l.BodiesReplaced, rep.Summary.BodyReplacedPackages)
+		if l.BodiesReplaced != 4 || len(rep.Summary.BodyReplacedPackages) != 1 {
+			t.Errorf("bodies_replaced = %d, packages = %+v, want 4 functions of one declared tree", l.BodiesReplaced, rep.Summary.BodyReplacedPackages)
 		}
 	})
 	t.Run("a program that does not use the library", func(t *testing.T) {
