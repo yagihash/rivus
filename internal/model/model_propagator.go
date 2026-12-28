@@ -445,8 +445,9 @@ type Selector struct {
 	// is applied to), the whole position is meant, as with no cell. `recv[argM]` is a part of a receiver of any type (a generated
 	// accessor whose argument picks the field: `recv[arg0]` of `$_getSZ(0)`).
 	KeyArg int
-	// Field is a field of the result that a destination writes to (`result.0`, `result.Some.0.1`: model_field.go): the steps below the
-	// result joined with "/". Empty: the whole result.
+	// Field is, in a destination, a field of the result that it writes to (`result.0`, `result.Some.0.1`), and in the source of a
+	// flow, a field of recv or argN that is read (`arg0.URL`, `recv.a.b`): model_field.go. Both are the steps below the position
+	// joined with "/". Empty: the whole position.
 	Field string
 	// Part is a named part of the position (`recv.value`, `result.value`, `result[].value`): a step `#<name>` of its own below
 	// the value, as the content step is, so what is written to it is held apart from the value as a whole (a validator's
@@ -539,6 +540,9 @@ func parseDestWhole(s string) (Selector, error) {
 // position (`calls:`, a destination) takes ParseSelector, which refuses one.
 func ParseSource(s string) (Selector, error) {
 	if sel, ok := parseVararg(s); ok {
+		return sel, nil
+	}
+	if sel, ok := parseSourceField(s); ok {
 		return sel, nil
 	}
 	if base, name, ok := splitPart(s); ok {

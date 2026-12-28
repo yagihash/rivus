@@ -121,8 +121,8 @@ The list of kinds (in the order of the table `internal/taint/kinds.go` in the co
 | `access_path_truncated` | rivus | A path goes through an access path that was cut at the depth limit, and everything below the cut was treated as tainted. |
 | `char_transform` | rivus | A value read as one character from a string (or derived from it) went into a place of a number or a bool (with `-char-taint`). |
 | `recursion_approximation` | rivus | A group of recursive functions did not reach a fixed point and stopped at an approximation. |
-| `field_imprecision` | rivus | Taint that cannot be said to be in the field reached a sink that names a field. |
-| `field_unresolved` | rivus | The field that the sink names is not in the program (a misspelling, for example), so the sink was treated as a whole. |
+| `field_imprecision` | rivus | Taint that cannot be said to be in the field reached a sink that names a field, or moved by a flow that starts at one (`from: arg0.Field`). |
+| `field_unresolved` | rivus | The field that a sink or the `from` of a move names is not in the program (a misspelling, for example), or the `from` of a move names one that the type of the value does not declare, so the value was read as a whole. |
 | `named_unresolved` | rivus | The argument name that the sink gave with `named:` is in no call of the program, so the call was treated as a whole. |
 | `global_holds_nothing` | rivus | A function wrote taint into a variable that a rule declared to hold nothing (one per variable). |
 | `guarded_by_check` | target | Before the sink, the path has a branch that tests the tainted value and does not go on to the sink on one side (`guarded_by` of the finding names them). Whether the check is enough is for the reader: it is not a sanitizer. |

@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -119,8 +120,8 @@ func parsePosition(s string, at slot) (Position, Code, string) {
 			return bad("not a position that a check can be at")
 		}
 	case slotFrom:
-		if fields {
-			return p, CodePositionUnimplemented, "a flow from a field (`argN.Field`) is not implemented yet"
+		if fields && ((p.Base != BaseArg && p.Base != BaseRecv) || slices.ContainsFunc(p.Steps, func(st string) bool { return !isField(st) })) {
+			return p, CodePositionUnimplemented, "a flow from a field is written as recv.Field or argN.Field, then more fields: no other step goes with it yet"
 		}
 		if !flowSource(p, s) {
 			return bad("not a position that a flow can start from")
@@ -175,7 +176,7 @@ func isField(step string) bool {
 	return strings.HasPrefix(step, ".")
 }
 
-// QuotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at) means something else than the field of
+// QuotedOnly says whether an unquoted `.name` in a path of fields (used_as[].at, moves[].from) means something else than the field of
 // that name. In moves[].to a flow cannot go to a field by name yet: a name that isField takes for a field is refused,
 // quoted or not, and so is a quoted .content, .value or .wrapped.
 func QuotedOnly(name string) bool {

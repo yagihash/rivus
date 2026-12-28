@@ -10,7 +10,10 @@ import (
 // ones the Rust extractor names (a tuple's `0`, `1`, ..., an enum variant's field `Variant.N`), so a flow can write the key
 // and the value of an `Option<(&K, &V)>` (BTreeMap::first_key_value) apart. The Option or the Result is not looked through:
 // a model says it, so `result.0` of an Option is a field that the value does not have. Only a destination takes one, and only
-// of a single result (`result`, `resultN`); the other places that name a position (`from:`, `calls:`) refuse it as before.
+// of a single result (`result`, `resultN`).
+//
+// The source of a flow can name a field of the receiver or of an argument instead (`recv.URL`, `arg0.a.b`, parseSourceField):
+// only what the field holds moves. The other places that name a position (`calls:`) refuse a field.
 //
 // Selector.Field is the steps joined with "/" and without a leading one ("Some.0/1"), the way a path of a location goes below its
 // root.
@@ -54,4 +57,30 @@ func parseResultField(s string) (sel Selector, ok bool, err error) {
 
 func isFieldNumber(t string) bool {
 	return t != "" && (t == "0" || (t[0] != '0' && strings.Trim(t, "0123456789") == ""))
+}
+
+// parseSourceField parses `recv.F`, `argN.F.G`: the fields that the source of a flow reads. A name of a part (`.value`,
+// `.wrapped`) or `.content` is a field only when it is quoted (`arg0."value"`). ok is false for every other text.
+func parseSourceField(s string) (Selector, bool) {
+	steps := strings.Split(s, ".")
+	base, err := ParseSelector(steps[0])
+	if err != nil || len(steps) < 2 || base.All || (base.Kind != SelArg && base.Kind != SelRecv) {
+		return Selector{}, false
+	}
+	for i, st := range steps[1:] {
+		if name, quoted := strings.CutPrefix(st, `"`); quoted {
+			if name, quoted = strings.CutSuffix(name, `"`); !quoted {
+				return Selector{}, false
+			}
+			st = name
+		} else if st == "content" || st == "value" || st == "wrapped" {
+			return Selector{}, false
+		}
+		if st == "" || strings.ContainsAny(st, "[]\"/* \t") {
+			return Selector{}, false
+		}
+		steps[i+1] = st
+	}
+	base.Field = strings.Join(steps[1:], "/")
+	return base, true
 }
