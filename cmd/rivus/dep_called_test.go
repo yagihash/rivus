@@ -31,9 +31,9 @@ func TestDepCalledCapture(t *testing.T) {
 		}
 		return string(b)
 	}
-	analyze := func(t *testing.T, app string, env []string) (findings, noted []string) {
+	analyze := func(t *testing.T, app string, env []string, model string) (findings, noted []string) {
 		t.Helper()
-		out := runIn(t, binary, app, env, "analyze", "-rules", filepath.Join(fixture, "model.yaml"), "-rules", filepath.Join(fixture, "rules.yaml"), "./...")
+		out := runIn(t, binary, app, env, "analyze", "-rules", model, "-rules", filepath.Join(fixture, "rules.yaml"), "./...")
 		var rep report.Report
 		if err := json.Unmarshal(out, &rep); err != nil {
 			t.Fatalf("%v\n%s", err, out)
@@ -54,12 +54,25 @@ func TestDepCalledCapture(t *testing.T) {
 	t.Run("dependency", func(t *testing.T) {
 		t.Parallel()
 		app, env := moduleCacheApp(t, "example.invalid/depcall", read("app/go.mod"), read("app/main.go"), map[string]string{"go.mod": read("lib/go.mod"), "lib.go": read("lib/lib.go")})
-		findings, noted := analyze(t, app, env)
+		findings, noted := analyze(t, app, env, filepath.Join(fixture, "model.yaml"))
 		if want := []string{"option", "rowed", "std"}; !slices.Equal(findings, want) {
 			t.Errorf("findings in %v, want %v", findings, want)
 		}
-		if want := []string{"DirectDrop", "DirectParam", "DirectSrc", "Fill", "KeptSrc", "PassedSrc", "WrappedSrc"}; !slices.Equal(noted, want) {
+		if want := []string{"DeferSrc", "DirectDrop", "DirectParam", "DirectSrc", "Fill", "ForwardSrc", "GoSrc", "InnerSrc", "KeptSrc", "Name", "PassedSrc", "Put", "Register", "WithHook", "WrappedSrc"}; !slices.Equal(noted, want) {
 			t.Errorf("notes on %v, want %v", noted, want)
+		}
+	})
+
+	// a project whose module path has no dot is not taken for the standard library
+	t.Run("module without a dot", func(t *testing.T) {
+		t.Parallel()
+		rename := func(s string) string { return strings.ReplaceAll(s, "example.com/app", "app") }
+		app, env := moduleCacheApp(t, "example.invalid/depcall", rename(read("app/go.mod")), read("app/main.go"), map[string]string{"go.mod": read("lib/go.mod"), "lib.go": read("lib/lib.go")})
+		model := filepath.Join(t.TempDir(), "model.yaml")
+		write(t, model, rename(read("model.yaml")))
+		_, noted := analyze(t, app, env, model)
+		if !slices.Contains(noted, "ForwardSrc") {
+			t.Errorf("notes on %v, want one on ForwardSrc", noted)
 		}
 	})
 
@@ -70,8 +83,8 @@ func TestDepCalledCapture(t *testing.T) {
 		write(t, filepath.Join(app, "main.go"), read("app/main.go"))
 		write(t, filepath.Join(app, "lib", "go.mod"), read("lib/go.mod"))
 		write(t, filepath.Join(app, "lib", "lib.go"), read("lib/lib.go"))
-		findings, noted := analyze(t, app, nil)
-		for _, f := range []string{"directSrc", "passedSrc", "wrappedSrc", "param", "filled", "option", "rowed", "std"} {
+		findings, noted := analyze(t, app, nil, filepath.Join(fixture, "model.yaml"))
+		for _, f := range []string{"directSrc", "passedSrc", "wrappedSrc", "param", "filled", "option", "rowed", "std", "forwarded", "spawned", "deferred", "inner", "hooked", "registered", "named"} {
 			if !slices.Contains(findings, f) {
 				t.Errorf("no finding in %s: %v", f, findings)
 			}
