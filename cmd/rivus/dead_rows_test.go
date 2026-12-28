@@ -15,6 +15,7 @@ import (
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sites"
 )
 
 // A row of the built-in model that no code ever calls is a silent miss: the spelling of its key is not the one the
@@ -107,9 +108,19 @@ func deadReadIR(t *testing.T, stream []byte) *ir.Program {
 	return p
 }
 
+// A row of a field with used_as is of no call: what hits it is an assignment, which is told by the sites of the zoo.
+// An assignment above the named place (`q.URL = u`) is a hit too, so the names below it are held by the cases of the row.
 func goZooSymbols(t *testing.T, set map[string]bool) {
 	t.Helper()
-	goZooIR(t, func(_ string, p *ir.Program) { irSymbols(set, p) })
+	rules := model.Merge(shippedSets(t)...)
+	goZooIR(t, func(_ string, p *ir.Program) {
+		irSymbols(set, p)
+		for _, s := range sites.Enumerate(ir.MemSource(p), ir.NewStreamTexts(p), rules).ByID {
+			if s.Kind == sites.KindFieldWrite {
+				set[s.Symbol] = true
+			}
+		}
+	})
 }
 
 // goZooIR hands the IR of each Go tree of the zoo and the curated targets (and its directory) to visit.
