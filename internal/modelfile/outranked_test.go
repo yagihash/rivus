@@ -152,7 +152,7 @@ func TestOutrankedParameters(t *testing.T) {
 		{"another parameter", param("arg1"), param("arg0"), nil},
 		{"the row says none", param("arg0"), "value_from: none", everywhere},
 		{"the match row says none, the own row a parameter", "value_from: none", param("arg0"), lost},
-		{"the match row says none, the own row a result", "value_from: none", "value_from: [{label: http.request, at: result}]", everywhere},
+		{"the match row says none, the own row a result", "value_from: none", "value_from: [{label: http.request, at: result}]", lost},
 		{"both say none", "value_from: none", "value_from: none", everywhere},
 		{"the match row says none, the own row moves", "value_from: none", "moves: none", nil},
 	} {

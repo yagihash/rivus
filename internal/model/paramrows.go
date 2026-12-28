@@ -94,12 +94,12 @@ func (s *Source) outrankedBy(params, results []Source) (by winners, kept bool) {
 		return by, kept
 	}
 	// `value_from: none` names no parameter: whatever source a row of the method itself says is one that it was to take
-	// away, and it is in effect at no place only where that row decides them all, or gives the result a source.
+	// away. It is in effect nowhere only where that row decides every parameter: a source at the result leaves it to
+	// take the parameters from the broad rules.
 	kept = true
 	for _, r := range results {
 		if r.copied != copiedByMatch && r.BySpecificity {
 			by.add(r.of)
-			kept = false
 		}
 	}
 	for _, r := range params {
