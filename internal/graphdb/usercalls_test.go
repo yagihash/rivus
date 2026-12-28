@@ -138,11 +138,22 @@ func TestUserCallsRowDrawsEdgeDart(t *testing.T) {
 	if got, want := userCallEdges(t, user, f, cb), []string{pkg + "f:6 " + pkg + "f.closure+"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("with the user's rule:\n got %q\nwant %q", got, want)
 	}
+	// without a row the function has no body and no model, and the analysis takes the closure to be called: the same edge
 	for name, rules := range map[string]*model.Rules{"built-in only": builtinOnly, "no rules": none} {
-		for _, e := range userCallEdges(t, rules, f, cb) {
-			if strings.HasSuffix(e, pkg+"f.closure+") {
-				t.Errorf("%s: edge %q", name, e)
-			}
+		if got, want := userCallEdges(t, rules, f, cb), []string{pkg + "f:6 " + pkg + "f.closure+"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s:\n got %q\nwant %q", name, got, want)
+		}
+	}
+	// a row of the user's that says nothing moves is a model: no closure is called
+	quiet := model.Merge(graphdb.ModelSet(t, `model: user/dartquiet
+language: dart
+entries:
+- function: dart:core#Box.each
+  moves: none
+`))
+	for _, e := range userCallEdges(t, quiet, f, cb) {
+		if strings.HasSuffix(e, pkg+"f.closure+") {
+			t.Errorf("moves none: edge %q", e)
 		}
 	}
 }

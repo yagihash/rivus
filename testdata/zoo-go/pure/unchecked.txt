@@ -291,6 +291,9 @@
 (encoding/binary.bigEndian).Uint32  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 (encoding/binary.littleEndian).PutUint32  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (encoding/binary.littleEndian).Uint32  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(github.com/getsentry/sentry-go.DataCollection).CollectQueryParams  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go.DynamicSamplingContext).HasEntries  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go.DynamicSamplingContext).IsFrozen  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
 (github.com/getsentry/sentry-go.LogEntry).Bool  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.LogEntry).BoolSlice  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.LogEntry).Emit  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -325,9 +328,16 @@
 (github.com/getsentry/sentry-go.Meter).Gauge  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.Meter).SetAttributes  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.Meter).WithCtx  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(github.com/getsentry/sentry-go.MetricValue).Float64  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go.MetricValue).Int64  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go.MetricValue).Type  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
 (github.com/getsentry/sentry-go.Sampled).Bool  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.Sampled).String  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.SpanStatus).String  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
+(github.com/getsentry/sentry-go.TracesSampler).Sample  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go.User).IsEmpty  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go/internal/protocol.Dsn).GetOrgID  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
+(github.com/getsentry/sentry-go/internal/protocol.Dsn).GetPort  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_methods_test.go
 (github.com/getsentry/sentry-go/slog.Option).NewSentryHandler  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/labstack/echo/v4.Context).ParamNames  # echo: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_echo_test.go
 (github.com/labstack/echo/v4.Context).Path  # echo: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_echo_test.go
