@@ -39,6 +39,10 @@ type userRow struct {
 	broad []model.BroadSet
 }
 
+// namesFunction says whether the symbol of the row is the name of a function, so that what is told of the row is told of
+// the function. That of a field row is a field, which in Dart is written as a getter or a method of that name is.
+func (r *userRow) namesFunction() bool { return r.kind != model.KindField }
+
 // judgedRows are the rows of the user's files that name a function, a type or a field (and the functions that they say read configuration), the rows of one file that name the same as one
 // (with the arguments of all of them). A propagator of a function that the file also has a row of another role for is only asked about its places:
 // that the program does not have the name is told of once.
@@ -112,8 +116,7 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 	}
 	said := map[[2]string]bool{}
 	for _, r := range rows {
-		// the symbol of a field row is a field, which in Dart is written as a getter or a method of that name is
-		if r.role != rolePropagator && r.kind != model.KindField {
+		if r.role != rolePropagator && r.namesFunction() {
 			said[[2]string{r.symbol, r.file}] = true
 		}
 	}
@@ -129,7 +132,9 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 			continue
 		}
 		for _, c := range rs.ConfigReads {
-			told := slices.ContainsFunc(rows, func(r *userRow) bool { return r.symbol == c.Symbol && r.file == rs.Origin && !r.placesOnly })
+			told := slices.ContainsFunc(rows, func(r *userRow) bool {
+				return r.symbol == c.Symbol && r.file == rs.Origin && r.namesFunction() && !r.placesOnly
+			})
 			if !told {
 				row(roleConfigRead, "", c.Symbol, "", rs.Origin, "", nil)
 			}
