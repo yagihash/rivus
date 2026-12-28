@@ -90,11 +90,11 @@ func (s *state) fieldPaths(v *sg.Value, names []string) (paths []string, why str
 				steps = []string{"*"} // an object of Dart is held by reference
 			}
 			options = [][]string{steps}
-			next, d := e.declaredField(base, n, map[string]bool{})
+			next, d := ir.Declarations(e.typeInfo).Field(base, n)
 			switch {
-			case d == declNo:
+			case d == ir.DeclNo:
 				return nil, fmt.Sprintf("but %s declares no field %s", base, n)
-			case d == declYes:
+			case d == ir.DeclYes:
 				t = next
 			case i == 0 && !told:
 				return nil, fmt.Sprintf("and the type %q does not say where a field of it is", base)

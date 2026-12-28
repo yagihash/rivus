@@ -26,7 +26,7 @@ func placeOf(p Position) (sinkPlace, string) {
 	}
 	at := sinkPlace{p.Base, p.Index, p.Name, strings.Join(field, ".")}
 	switch p.Base {
-	case BaseArg, BaseNamed, BaseRecv:
+	case BaseArg, BaseNamed, BaseRecv, BaseValue:
 	case BaseArgs, BaseVarargs:
 		if at.field != "" {
 			return at, "a part is of one position: argN, named.x or recv"
@@ -50,6 +50,8 @@ func sinkAt(places []sinkPlace) (model.Sink, string) {
 	var s model.Sink
 	for _, p := range places {
 		switch {
+		case p.base == BaseValue:
+			s.FieldWrite = true
 		case p.base == BaseRecv && p.field == "":
 			s.Recv = true
 		case every:

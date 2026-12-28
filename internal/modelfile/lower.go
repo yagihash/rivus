@@ -203,7 +203,9 @@ func (lw *lowering) row(s share) {
 		}
 	}
 	if row.Kind == RowField {
-		// Nothing but value_from is written of a field, and a rule that names a function of the same name is not about it.
+		// Nothing but value_from and used_as is written of a field, and a rule that names a function of the same name is
+		// not about it.
+		lw.sinks(row, false)
 		lw.fieldSources(row)
 		return
 	}
