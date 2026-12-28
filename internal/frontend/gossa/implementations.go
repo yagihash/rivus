@@ -50,8 +50,8 @@ func rowSymbol(fn *types.Func) string {
 	return fn.Origin().FullName()
 }
 
-// funcID is the ID of the function of a method, or "" for the declaration of a method of a generic type, which is no
-// function of the program.
+// funcID is the ID of the function of a method, or "" for the declaration of a method of a generic type, which a call
+// does not run: it runs an instance of it.
 func funcID(fn *types.Func) string {
 	if recv := fn.Signature().Recv(); recv != nil && fn.Origin() == fn {
 		t := types.Unalias(recv.Type())
