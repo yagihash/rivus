@@ -33,6 +33,12 @@ func (r *Record) AttributesLen() int               { return 0 }
 
 import "time"
 
+type KeyValue struct{}
+
+func String(k, v string) KeyValue { return KeyValue{} }
+
+func (r *Record) AddAttributes(kvs ...KeyValue) {}
+
 type Severity int
 
 func (s Severity) String() string { return "" }
@@ -45,6 +51,7 @@ import (
 	"go.opentelemetry.io/otel/log"
 )
 ` + record("log.Severity") + `
+func (r *Record) AddAttributes(kvs ...log.KeyValue) {}
 func (r *Record) DroppedAttributes() int { return 0 }
 `,
 		"main.go": main,
@@ -94,17 +101,26 @@ func TestOtelLogRecordRows(t *testing.T) {
 		exec.Command(rec.Severity().String()).Run()`, true, true},
 			{"the name of a severity that was not given", `rec.SetSeverity(log.Severity(1))
 		exec.Command(rec.Severity().String()).Run()`, true, false},
-			{"the number of attributes", `rec.SetSeverity(log.Severity(n))
+			{"the number of attributes", `rec.AddAttributes(log.String("k", q))
 		exec.Command(fmt.Sprint(rec.AttributesLen())).Run()`, true, true},
+			{"the number of attributes without numeric taint", `rec.AddAttributes(log.String("k", q))
+		exec.Command(fmt.Sprint(rec.AttributesLen())).Run()`, false, false},
 			{"the number of attributes of an empty record", `exec.Command(fmt.Sprint(rec.AttributesLen())).Run()`, true, false},
 		}
 		if rec.name == "sdk" {
-			cases = append(cases, struct {
-				name, body string
-				numeric    bool
-				want       bool
-			}{"the number of dropped attributes", `rec.SetSeverity(log.Severity(n))
-		exec.Command(fmt.Sprint(rec.DroppedAttributes())).Run()`, true, true})
+			const dropped = `rec.AddAttributes(log.String("k", q))
+		exec.Command(fmt.Sprint(rec.DroppedAttributes())).Run()`
+			for _, numeric := range []bool{true, false} {
+				name := "the number of dropped attributes"
+				if !numeric {
+					name += " without numeric taint"
+				}
+				cases = append(cases, struct {
+					name, body string
+					numeric    bool
+					want       bool
+				}{name, dropped, numeric, numeric})
+			}
 		}
 		for _, c := range cases {
 			t.Run(rec.name+": "+c.name, func(t *testing.T) {
