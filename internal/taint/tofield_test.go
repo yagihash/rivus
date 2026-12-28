@@ -41,6 +41,18 @@ entries:
   moves: [{from: arg1, to: arg2.F}]
 - function: (*zz.Client).Set
   moves: [{from: arg1, to: recv.Addr}]
+- function: zz.FillPP
+  moves: [{from: arg1, to: arg2.F}]
+- function: zz.FillAny
+  moves: [{from: arg1, to: arg2.F}]
+- function: zz.RetPP
+  moves: [{from: arg1, to: result.F}]
+- function: zz.FillS
+  moves: [{from: arg1, to: arg2.F}]
+- function: zz.FillV
+  moves: [{from: arg1, to: arg2.F}]
+- function: zz.List
+  moves: [{from: arg1, to: result.Items.G}, {from: arg1, to: result.ByName.G}]
 - function: zz.Move
   moves: [{from: arg0.F, to: result0.F}]
 - function: zz.OutRes
@@ -79,7 +91,8 @@ func Keep(f func(string) Res, v string) Res { return Res{} }
 
 func nothingKept() { Each(Make, Get()) }
 func wantKept()    { Out(Keep(Make, Get()).F) }
-func noKept()      { Out(Keep(Make, Get()).G) }
+// the types of the result of the function given are not there: written whole
+func wantKeptWhole() { Out(Keep(Make, Get()).G) }
 
 func main() {}
 `
@@ -98,7 +111,7 @@ entries:
   calls: [{function_at: arg0, params: 1, with: [arg1], return_to: result}]
 `
 	got := wholeSourceRun(t, map[string]string{"go.mod": "module zz\n\ngo 1.27\n", "zz.go": code}, rows, ".")
-	if want := []string{"wantKept"}; !slices.Equal(got, want) {
+	if want := []string{"wantKept", "wantKeptWhole"}; !slices.Equal(got, want) {
 		t.Errorf("findings in %q, want %q", got, want)
 	}
 }

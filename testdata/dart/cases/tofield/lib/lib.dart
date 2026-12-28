@@ -34,6 +34,7 @@ Object anyRes(String a, String v) => Res();
 Res move(Res r) => Res();
 Res quoted(String a, String v) => Res();
 void fill(String a, String v, Res r) {}
+void fillAll(String a, String v, List<Res> r) {}
 
 void wantValue() => out(make('', get()).url);
 void noValue() => out(make('', get()).other);
@@ -87,6 +88,13 @@ void noArg() {
   final r = Res();
   fill('', get(), r);
   out(r.other);
+}
+
+// the elements of a list are not told apart from the list by its type: written whole
+void wantElems() {
+  final rs = [Res()];
+  fillAll('', get(), rs);
+  out(rs[0].url);
 }
 
 void wantRecv() {

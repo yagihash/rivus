@@ -98,3 +98,114 @@ func TestDartFlowIntoAField(t *testing.T) {
 	}
 	dartFieldCases(t, dart, "tofield")
 }
+
+// Where nothing tells where the field is (an interface that is passed on, a named slice type), the value is written whole
+// and the run says so; a check on such a flow does not hide what the body writes beside the field. The type of a generic
+// struct or of a library need not be listed: the field is written alone.
+func TestFlowIntoAFieldOfAnUntoldType(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "go.mod"), "module zz\n\ngo 1.27\n")
+	write(t, filepath.Join(dir, "main.go"), `package main
+
+import (
+	"net/http"
+	"net/url"
+)
+
+type Res struct{ URL, Other string }
+type Box[T any] struct{ URL, Other T }
+type List []Res
+
+func Get() string              { return "" }
+func Out(s string)             {}
+func MakeBox(v string) Box[string] { return Box[string]{} }
+func Fill(v string, r any)     {}
+func FillList(v string, l List) {}
+func Wash(v string, r any)     { r.(*Res).Other = v }
+
+func forward(r any) { Fill(Get(), r) }
+
+func generic() { Out(MakeBox(Get()).Other) }
+func genericField() { Out(MakeBox(Get()).URL) }
+func named() {
+	l := List{{}}
+	FillList(Get(), l)
+	Out(l[0].Other)
+}
+func host() {
+	r, _ := http.NewRequest("GET", Get(), nil)
+	Out(r.URL.Host)
+}
+func method() {
+	r, _ := http.NewRequest("GET", Get(), nil)
+	Out(r.Method)
+}
+func path() {
+	u, _ := url.Parse(Get())
+	Out(u.Path)
+}
+func scheme() {
+	u, _ := url.Parse(Get())
+	Out(u.Scheme)
+}
+func passed() {
+	var r Res
+	forward(&r)
+	Out(r.Other)
+}
+func washed(r any) {
+	Wash(Get(), r)
+	Out(r.(*Res).Other)
+}
+
+func main() {
+	var r Res
+	r.URL = ""
+	washed(&r)
+}
+`)
+	const model = `model: t/fields
+language: go
+entries:
+- function: zz.Get
+  value_from: [{label: http.request, at: result}]
+- function: zz.Out
+  used_as: [{label: t/sink.test, at: arg0}]
+- function: zz.MakeBox
+  moves: [{from: arg0, to: result.URL}]
+- function: zz.Fill
+  moves: [{from: arg0, to: arg1.URL}]
+- function: zz.Wash
+  moves: [{from: arg0, to: arg1.URL}]
+  adds_check: [{label: checked.for_every_rule, at: arg1}]
+- function: zz.FillList
+  moves: [{from: arg0, to: arg1.URL}]
+- function: net/http.NewRequest
+  moves: [{from: arg1, to: result0.URL.Host}]
+- function: net/url.Parse
+  moves: [{from: arg0, to: result0.Path}]
+labels:
+  used_as: [{name: t/sink.test, means: a sink of test}]
+`
+	const rules = `rules:
+- rule: test
+  pairs: [{pair: input, value_from: [{label: '*'}], used_as: [{label: t/sink.test}]}]
+`
+	r, found := fromFieldAnalyze(t, dir, nil, append(modelAndRules(t, model, rules), "./...")...)
+	if want := []string{"genericField", "host", "named", "passed", "path", "washed"}; !slices.Equal(found, want) {
+		t.Errorf("findings in %q, want %q", found, want)
+	}
+	for _, u := range r.Uncertainties {
+		if u.Kind == "field_unresolved" && (strings.Contains(u.Detail, "zz.MakeBox") || strings.Contains(u.Detail, "net/")) {
+			t.Errorf("a field that is written alone has a note: %s", u.Detail)
+		}
+	}
+	for _, symbol := range []string{"zz.FillList", "zz.Fill "} {
+		if !slices.ContainsFunc(r.Uncertainties, func(u struct{ Kind, Detail string }) bool {
+			return u.Kind == "field_unresolved" && strings.Contains(u.Detail, symbol) && strings.Contains(u.Detail, "does not say where")
+		}) {
+			t.Errorf("no field_unresolved of %s: %+v", symbol, r.Uncertainties)
+		}
+	}
+}

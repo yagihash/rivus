@@ -17,23 +17,34 @@ type Client struct{ Addr, Name string }
 
 type Box struct{ R Res }
 
+type Lists struct {
+	Items  []*Leaf
+	ByName map[string]Leaf
+}
+
 func Get() string    { return "" }
 func Out(s string)   {}
 func OutRes(r Res)   {}
 func OutPtr(r *Res)  {}
 func OutLeaf(l Leaf) {}
 
-func Make(a, v string) Res        { return Res{} }
-func MakePtr(a, v string) *Res    { return nil }
-func Nested(a, v string) Res      { return Res{} }
-func NestedPtr(a, v string) *Res  { return nil }
-func ThroughP(a, v string) Res    { return Res{} }
-func Pointed(a, v string) *Res    { return nil }
-func Two(a, v string) (int, Res)  { return 0, Res{} }
-func Any(a, v string) any         { return nil }
-func FillF(a, v string, r *Res)   {}
-func (c *Client) Set(a, v string) {}
-func Move(r Res) Res              { return Res{} }
+func Make(a, v string) Res         { return Res{} }
+func MakePtr(a, v string) *Res     { return nil }
+func Nested(a, v string) Res       { return Res{} }
+func NestedPtr(a, v string) *Res   { return nil }
+func ThroughP(a, v string) Res     { return Res{} }
+func Pointed(a, v string) *Res     { return nil }
+func Two(a, v string) (int, Res)   { return 0, Res{} }
+func Any(a, v string) any          { return nil }
+func FillF(a, v string, r *Res)    {}
+func (c *Client) Set(a, v string)  {}
+func FillPP(a, v string, r **Res)  {}
+func FillAny(a, v string, r any)   {}
+func RetPP(a, v string) **Res      { return nil }
+func FillS(a, v string, r []Res)   {}
+func FillV(a, v string, r ...*Res) {}
+func List(a, v string) Lists       { return Lists{} }
+func Move(r Res) Res               { return Res{} }
 
 func wantValue() { r := Make("", Get()); Out(r.F) }
 func noValue()   { r := Make("", Get()); Out(r.G) }
@@ -57,10 +68,59 @@ func noPointed()   { Out(Pointed("", Get()).G) }
 func wantSecond() { _, r := Two("", Get()); Out(r.F) }
 func noSecond()   { _, r := Two("", Get()); Out(r.G) }
 
-func wantAssertPtr() { Out(Any("", Get()).(*Res).F) }
-func noAssertPtr()   { Out(Any("", Get()).(*Res).G) }
-func wantAssert()    { Out(Any("", Get()).(Res).F) }
-func noAssert()      { Out(Any("", Get()).(Res).G) }
+// an interface does not tell where the field is: the value is written whole
+func wantAssertPtr()      { Out(Any("", Get()).(*Res).F) }
+func wantAssertPtrWhole() { Out(Any("", Get()).(*Res).G) }
+func wantAssert()         { Out(Any("", Get()).(Res).F) }
+func wantAssertWhole()    { Out(Any("", Get()).(Res).G) }
+
+// more than one pointer, and containers, stand before the field
+func wantPtrPtr() {
+	r := &Res{}
+	FillPP("", Get(), &r)
+	Out(r.F)
+}
+func noPtrPtr() {
+	r := &Res{}
+	FillPP("", Get(), &r)
+	Out(r.G)
+}
+func wantDecoded() {
+	var r *Res
+	FillAny("", Get(), &r)
+	Out(r.F)
+}
+func noDecoded() {
+	var r *Res
+	FillAny("", Get(), &r)
+	Out(r.G)
+}
+func wantRetPP() { Out((*RetPP("", Get())).F) }
+func noRetPP()   { Out((*RetPP("", Get())).G) }
+func wantElems() {
+	rs := make([]Res, 1)
+	FillS("", Get(), rs)
+	Out(rs[0].F)
+}
+func noElems() {
+	rs := make([]Res, 1)
+	FillS("", Get(), rs)
+	Out(rs[0].G)
+}
+func wantVariadic() {
+	var r Res
+	FillV("", Get(), &r)
+	Out(r.F)
+}
+func noVariadic() {
+	var r Res
+	FillV("", Get(), &r)
+	Out(r.G)
+}
+func wantInElems() { Out(List("", Get()).Items[0].G) }
+func noInElems()   { Out(List("", Get()).Items[0].H) }
+func wantInMap()   { Out(List("", Get()).ByName["k"].G) }
+func noInMap()     { Out(List("", Get()).ByName["k"].H) }
 
 func wantWhole()        { OutRes(Make("", Get())) }
 func wantWholePointer() { OutPtr(MakePtr("", Get())) }
@@ -147,5 +207,7 @@ func noRecv() {
 	c.Set("", Get())
 	Out(c.Name)
 }
+
+func keepLists(l Lists) { _ = l.Items[0].G + l.Items[0].H + l.ByName["k"].G }
 
 func keep(r *Res) { _ = r.F + r.G + r.In.G + r.In.H + r.P.G + r.P.H + *r.S }

@@ -22,5 +22,7 @@ entries:
   moves: [{from: arg1, to: 'result."value"'}]
 - function: package:tofield/lib.dart#fill
   moves: [{from: arg1, to: arg2.url}]
+- function: package:tofield/lib.dart#fillAll
+  moves: [{from: arg1, to: arg2.url}]
 - function: package:tofield/lib.dart#Client.set
   moves: [{from: arg1, to: recv.addr}]

@@ -530,16 +530,13 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			} else if to.Index < len(cc.roots) {
 				dsts = append(dsts, Loc{cc.roots[to.Index], ""})
 			}
-			// (a type assertion of an interface reads a part or a named field below what the interface refers to)
-			if to.Part != "" || to.FieldPath() != nil {
+			if to.Part != "" {
 				dsts = append(dsts, interfacePointees(cc.in, dsts)...)
 			}
 			if to.Field != "" && len(dsts) > 0 {
-				// a field of the result (`result0.URL`; `result.Some.0.1`: the second field of the tuple in an Option)
-				at := to
-				// the value of the root, not of cc.in.Dsts: a function that the call is given has a result of its own
-				at.Field, fieldNote = s.destField(cc, to, cc.roots[to.Index].V)
-				dsts = s.fieldDests(dsts, at)
+				// a field of the result (`result0.URL`; `result.Some.0.1`: the second field of the tuple in an Option). The type is
+				// that of the root, not of cc.in.Dsts: a function that the call is given has a result of its own
+				dsts, fieldNote = s.fieldDests(cc, to, cc.roots[to.Index].V, dsts)
 			}
 			if to.Cell != "" {
 				dsts = suffix(dsts, to.Cell) // a cell of the result (`result[]`: the values of the map that is returned)
@@ -557,11 +554,11 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 		} else {
 			for _, v := range s.selectVals(cc, to) {
-				at := to
-				if to.Field != "" {
-					at.Field, fieldNote = s.destField(cc, to, v)
+				at, note := s.argDests(cc, fl.Channel, to, v)
+				dsts = append(dsts, at...)
+				if note != nil {
+					fieldNote = note
 				}
-				dsts = append(dsts, s.argDests(cc, fl.Channel, at, v)...)
 				// (a destination that names a cell or a part is not written by the pointer it was loaded from)
 				if to.Cell == "" && to.Part == "" && len(src) > 0 {
 					s.noteWriterFieldWrite(cc.in, cc.sym, v)
