@@ -165,6 +165,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 					if sym == "" {
 						continue
 					}
+					entries.noteFixedURL(res, fn, IRInstr{Func: fn.ID, Block: bi, Instr: ii}, in)
 					if srcs := rules.CallSources[sym]; len(srcs) > 0 {
 						add(&Site{Role: RoleSource, Kind: model.KindCallResult, Symbol: sym, Labels: labelsOf(srcs), IR: at, Src: srcs, irpos: in.Pos})
 					}

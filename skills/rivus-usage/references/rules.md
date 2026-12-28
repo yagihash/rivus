@@ -163,7 +163,7 @@ entries:
 ```
 
 - A fact holds only for constants that are sure: a header `Set` in the same function on every path before the write (and no other call given the writer in between), a map literal written in the call. Types such as `text/plain` or `application/json` are taken as not interpreted as HTML; `nosniff` is not looked at. Read `summary.sinks_suppressed_by_condition` and pass this premise on.
-- Without any condition written, an `ssrf` or `open_redirect` sink (Go, Dart) is not reported when the constant text before the value fixes the host (`"https://api.example.com/users/" + name`).
+- Without any condition written, an `ssrf` or `open_redirect` sink (Go, Dart) is not reported when the constant text before the value fixes the host (`"https://api.example.com/users/" + name`). In Go, the URL that `url.Parse`, `url.ParseRequestURI`, `(*url.URL).Parse` and `http.NewRequest` (`WithContext`) make from such a string has a `Host` and a `Scheme` that hold nothing of the value, so a sink of a rule that reads them (`at: arg0.URL.Host`) is not reached by it; the path and the query hold it as before.
 
 ### Calls of what a function is given
 

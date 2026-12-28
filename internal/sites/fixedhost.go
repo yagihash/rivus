@@ -23,6 +23,9 @@ import (
 // variable of a package, a Dart one that is assigned again, the result of another call, a conversion from []byte or
 // []rune), and a URL built in another function than the call. It says nothing about other
 // dangers on the same host (`../` rewriting the path, a query parameter the server follows): those are not ssrf.
+//
+// The same reading says of a URL that net/url or net/http makes from such a string (Go) that its Host and Scheme hold
+// nothing of the rest of the string, for the sinks that read those fields of the URL (fixedurl.go).
 
 // fixedHostDepth bounds the walk over the definitions of a value (a loop can prepend to itself without end).
 const fixedHostDepth = 32
