@@ -62,16 +62,17 @@ PIN=${PIN:-"
   TestRustExtractorSaysItsSourceHash:0"}
 # TestSelfAnalysisConverges is skipped by -short unless RIVUS_SELF_ANALYSIS is set (a pull request that touches what moves the summary: filter `self` of ci.yml); then it is the longest test, pinned to shard 1 in PIN4.
 # PIN4 is the same for 4 shards, which is what a pull request runs. It pins the tests that took about 5 s or more in a run with -short when the pins were chosen,
-# placed so that the jobs of the four shards end at about the same time without the self-analysis, with shard 1 left about a minute short, since
-# TestSelfAnalysisConverges (some 4 minutes) is added to it when it runs. The job of a shard is its setup (shard 2 also runs the extractor checks, about 2 minutes), then the tests
-# without t.Parallel one after the other, then the parallel ones together: only the first ones add up to the time of the shard, and TestSelfAnalysisConverges is one
-# of them, so no other test runs beside it. A test that is not pinned goes over the shards 0 to 2. Another count uses PIN.
+# placed so that the jobs of the four shards end at about the same time without the self-analysis. The job of a shard is its setup (shard 2 also
+# runs the extractor checks, about 2 minutes), then the tests without t.Parallel one after the other, then the parallel ones together: only the first ones add
+# up to the time of the shard, and TestSelfAnalysisConverges is one of them, so no other test runs beside it. It takes some 4 minutes of shard 1, so when it
+# runs (RIVUS_SELF_ANALYSIS, which is the same in every shard of a run) the tests of PIN4_SELF leave shard 1 (the later pin of a name wins).
+# A test that is not pinned goes over the shards 0 to 2. Another count uses PIN.
 PIN4=${PIN4:-"
   TestAcceptCurated:2 TestAcceptSpillCurated:2 TestAcceptSpillLoadOrder:2 TestAcceptSpillZoo:3 TestAcceptZoo:3
   TestAnalyzeCategoryFilter:0
   TestBodyReplacedCallbacksAreTakenToBeCalled:2 TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:3
   TestBodyReplacedIsDeterministic:0 TestBodyReplacedNamesThePackageAndNoOtherUnlessSaid:3 TestBodyReplacedOfADartPackage:0
-  TestBodyReplacedTypesAndPackagesOfTheProject:3 TestBuiltinRowsAreHitByTheZoo:2 TestCharTaint:3 TestDartClosedWorldIsSaid:2
+  TestBodyReplacedTypesAndPackagesOfTheProject:3 TestBuiltinRowsAreHitByTheZoo:3 TestCharTaint:3 TestDartClosedWorldIsSaid:2
   TestDartExeSameIR:0 TestDartTestsAreNotReadUnlessAsked:2 TestDepthBoundaryGo:2 TestDepthSummaryValues:0
   TestDeterministicCuratedDart:0 TestDeterministicCuratedRust:0 TestDeterministicGlobalWriters:3 TestDeterministicWideLevel:3
   TestDriftGoHandlerFunc:2 TestDriftRatchetDart:3 TestDriftRatchetGo:3 TestFindingFlow:2
@@ -83,7 +84,7 @@ PIN4=${PIN4:-"
   TestMemoryLimitExceededReport:3 TestNarrowedRunIsTheSameEveryTime:3 TestNoBuiltinSourcesSinks:3
   TestNoBuiltinSourcesSinksSites:2 TestNoReanalysisWhenTheRunsTimeIsUsedUp:2 TestOtelCoreNumericRows:2 TestOtelCoreRows:0
   TestOtelHTTPSinks:0 TestOtelReplacementPacks:2 TestOtelTraceRows:3 TestPackagesOfTheSameModuleAreTheProject:3
-  TestReadUnmodeled:3 TestReadUnmodeledDart:2 TestReadUnmodeledDartSignaturesAndReadAnyway:0
+  TestReadUnmodeled:1 TestReadUnmodeledDart:2 TestReadUnmodeledDartSignaturesAndReadAnyway:0
   TestReanalysisAfterADependencyFunctionIsStoppedByTheWorkLimit:0 TestReanalysisStopsAtTheLastRound:2 TestReplacementPack:3
   TestResolveAFirstCallThatWasRemovedIsNotGivenTheOtherCall:3 TestResolveLinesAddedAndCallsSwappedAndAnArgumentChanged:0
   TestRowsStandForTheBodiesOfTheProject:2 TestRustAliasHeldOutputIsStable:3 TestScaleHeavyCtxsccDart:3
@@ -103,12 +104,16 @@ PIN4=${PIN4:-"
   TestOtelLogRecordRows:0 TestOtelMetricConfigRows:1 TestOtelMetricCreatorRows:0 TestOtelMetricPureRows:0 TestOwnPackagesOnlyOfRust:1
   TestReadAnywayMovesOnlyWhereTheBodyIsNotRead:0 TestReadAnywayReadsTheBodyOfADependency:1 TestRowWithoutTypeArgumentsMeetsEveryInstance:2
   TestRowsOfImplementationsApplyToCallsThroughInterfaces:0 TestSentryReplacementPackFunctions:0 TestSentryReplacementPackMethods:1
-  TestStdCallEdgesFollowUserRows:1 TestUnmatchedBroadRows:1 TestUnmatchedImplementations:0 TestUserExtendBesideFlags:0
+  TestStdCallEdgesFollowUserRows:1 TestUnmatchedBroadRows:1 TestUnmatchedImplementations:0 TestUserExtendBesideFlags:1
   TestUserExtendThatSaysWhatIsBundled:1 TestUserFilesLayeredWithBuiltin:0 TestUserRuleExtendThatSaysWhatIsBundled:1
   TestUserRuleExtendThatSaysWhatIsBundledWhereTheRowsAreOut:2 TestZooCharReadsDart:1 TestZooMarkIndependentRust:2 TestZooRust:0 TestZooTruthDart:2
   TestSelfAnalysisConverges:1
   TestRustExtractorSaysItsSourceHash:0"}
-if [ "$n" = 4 ]; then PIN=$PIN4; fi
+PIN4_SELF=${PIN4_SELF:-"TestOtelMetricConfigRows:0 TestScaleSynth:2 TestSentryReplacementPackMethods:3"}
+if [ "$n" = 4 ]; then
+  PIN=$PIN4
+  if [ -n "${RIVUS_SELF_ANALYSIS:-}" ]; then PIN="$PIN4 $PIN4_SELF"; fi
+fi
 if [ -n "${ALL:-}" ]; then
   all=$ALL
 else
