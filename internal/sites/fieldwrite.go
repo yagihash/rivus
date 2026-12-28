@@ -78,7 +78,12 @@ func restBelow(path string, i int, field string) (rest string, ok bool) {
 
 // typePlace is where path names the type of the local: the length of the type at its head.
 func (w *fieldWrites) typePlace(path string, l ir.LocalID) (int, bool) {
-	key := TypeKey(w.canon.Canon(string(w.fn.Locals[l].Type)))
+	return TypeHead(path, TypeKey(w.canon.Canon(string(w.fn.Locals[l].Type))), w.canon)
+}
+
+// TypeHead is where the path of a field sink ("pkg.Type.F.G") names the type of the key (TypeKey): the length of the type
+// at its head, which names of a field follow.
+func TypeHead(path, key string, canon ir.TypeCanon) (int, bool) {
 	if key == "" {
 		return 0, false
 	}
@@ -86,7 +91,7 @@ func (w *fieldWrites) typePlace(path string, l ir.LocalID) (int, bool) {
 		if path[i] != '.' {
 			continue
 		}
-		if head := path[:i]; model.MatchMajor(head, key) || w.canon.Canon(head) == key {
+		if head := path[:i]; model.MatchMajor(head, key) || canon.Canon(head) == key {
 			return i, true
 		}
 	}

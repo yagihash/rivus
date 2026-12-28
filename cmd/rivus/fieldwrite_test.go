@@ -184,36 +184,67 @@ func main() {}
 	}
 }
 
-// A row whose path is no field of the program is said to have met nothing; one that is met is not.
+// A row whose path is no field of the program, or has a name that a listed type does not declare, is said to have met
+// nothing; one that is met is not.
 func TestAssignmentSinkThatMeetsNothing(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	write(t, filepath.Join(dir, "go.mod"), "module zz\n\ngo 1.27\n")
-	write(t, filepath.Join(dir, "main.go"), `package main
+	const source = `package main
 
-type URL struct{ Host string }
+type URL struct{ Host, RawQuery string }
 type Request struct{ URL *URL }
+type Any struct{ V any }
+type Outer struct{ URL }
 
-func main() { var q Request; q.URL = &URL{}; q.URL.Host = "" }
-`)
-	model := strings.Replace(fieldWriteModel, "net/http.Request.URL.Host", "zz.Request.URL.Host", 1) +
-		"- field: zz.Request.Missing.Host\n  used_as: [{label: t/url.host, at: value}]\n"
-	out := runIn(t, binary, dir, nil, append([]string{"analyze"}, append(modelAndRules(t, model, fieldWriteRules), "./...")...)...)
-	var r struct {
-		Summary struct {
-			Unmatched []struct{ Role, Kind, Symbol string } `json:"unmatched_rules"`
-		} `json:"summary"`
-	}
-	if err := json.Unmarshal(out, &r); err != nil {
-		t.Fatal(err)
-	}
-	var sinks []string
-	for _, u := range r.Summary.Unmatched {
-		if u.Role == "sink" {
-			sinks = append(sinks, u.Kind+" "+u.Symbol)
+func Get() string { return "" }
+
+func below(q *Request) { q.URL.Host = Get() }
+func untold(a *Any)    { a.V = Get() }
+func embedded(o *Outer) { o.Host = Get() }
+
+func main() {}
+`
+	rows := func(paths ...string) string {
+		m := strings.Replace(fieldWriteModel, "net/http.Request.URL.Host", paths[0], 1)
+		for _, p := range paths[1:] {
+			m += "- field: " + p + "\n  used_as: [{label: t/url.host, at: value}]\n"
 		}
+		return m
 	}
-	if !slices.Equal(sinks, []string{"field zz.Request.Missing.Host"}) {
-		t.Errorf("sinks that met nothing: %v", sinks)
+	for name, c := range map[string]struct {
+		paths, unmet []string
+	}{
+		"met":                        {[]string{"zz.Request.URL.Host"}, nil},
+		"no field of the program":    {[]string{"zz.Request.Missing.Host"}, []string{"zz.Request.Missing.Host"}},
+		"a misspelled last name":     {[]string{"zz.Request.URL.Hots"}, []string{"zz.Request.URL.Hots"}},
+		"a misspelled middle name":   {[]string{"zz.Request.ULR.Host"}, []string{"zz.Request.ULR.Host"}},
+		"beside a row that is met":   {[]string{"zz.Request.URL.Host", "zz.Request.URL.Hots"}, []string{"zz.Request.URL.Hots"}},
+		"a type that does not tell":  {[]string{"zz.Any.V.Host"}, nil},
+		"an embedded field":          {[]string{"zz.Outer.URL.Host"}, nil},
+		"an embedded field left out": {[]string{"zz.Outer.Host"}, []string{"zz.Outer.Host"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			write(t, filepath.Join(dir, "go.mod"), "module zz\n\ngo 1.27\n")
+			write(t, filepath.Join(dir, "main.go"), source)
+			out := runIn(t, binary, dir, nil, append([]string{"analyze"}, append(modelAndRules(t, rows(c.paths...), fieldWriteRules), "./...")...)...)
+			var r struct {
+				Summary struct {
+					Unmatched []struct{ Role, Kind, Symbol string } `json:"unmatched_rules"`
+				} `json:"summary"`
+			}
+			if err := json.Unmarshal(out, &r); err != nil {
+				t.Fatal(err)
+			}
+			var sinks []string
+			for _, u := range r.Summary.Unmatched {
+				if u.Role == "sink" {
+					sinks = append(sinks, u.Symbol)
+				}
+			}
+			if !slices.Equal(sinks, c.unmet) {
+				t.Errorf("sinks that met nothing: %v, want %v", sinks, c.unmet)
+			}
+		})
 	}
 }

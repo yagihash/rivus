@@ -188,13 +188,17 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 		}
 	}
 	names := programNames(src, nil, shapes)
+	decls := ir.Declarations{}
+	for i := range src.Header().Types {
+		decls[string(src.Header().Types[i].ID)] = &src.Header().Types[i]
+	}
 	empty := emptySets(expansions)
 	filled := broadSets(expansions)
 	var out []report.UnmatchedRule
 	for _, r := range rows {
 		met := func(n progNames) bool {
 			if r.kind == model.KindField && r.role == sites.RoleSink {
-				return n.hasFieldOfPath(r.symbol, canon)
+				return !misnamed(r.symbol, decls, canon) && n.hasFieldOfPath(r.symbol, canon)
 			}
 			if r.kind == model.KindField {
 				return n.hasField(r.symbol) || n.hasField(sites.CanonFieldKey(canon, r.symbol))
@@ -450,6 +454,24 @@ func (n progNames) hasFieldOfPath(path string, canon ir.TypeCanon) bool {
 		}
 	}
 	return false
+}
+
+// misnamed: the type at the head of a field sink's path is listed, and the names below it are not the ones that the
+// listed types declare (ir.Declarations.Undeclared), so no assignment can be at the place however the program looks.
+// Where no listed type is at the head, the types do not tell.
+func misnamed(path string, decls ir.Declarations, canon ir.TypeCanon) bool {
+	found := false
+	for id := range decls {
+		i, ok := sites.TypeHead(path, sites.TypeKey(canon.Canon(id)), canon)
+		if !ok {
+			continue
+		}
+		if _, _, bad := decls.Undeclared(canon, ir.TypeID(id), strings.Split(path[i+1:], ".")); !bad {
+			return false // the path is right for one of the types that it names (`/v*`)
+		}
+		found = true
+	}
+	return found
 }
 
 // hasField: the program has the field of this key; a `/v*` of it is a major of the module.
