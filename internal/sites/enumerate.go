@@ -642,21 +642,23 @@ func sinksAndTaken(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, c
 				rs.UndecidedArg = true
 			}
 		}
+		// where the type of an argument is not decided, it is not known that the row speaks of the call at all
+		take := func(read bool) { taken = append(taken, takenSink{s.Category, read && !rs.UndecidedArg}) }
 		if c := s.Unless.ArgEntry; c != nil && entries.holds(fn, in, first, c) {
 			entries.suppress(fn, at, in, s, "arg_entry")
-			taken = append(taken, takenSink{s.Category, true})
+			take(true)
 			continue
 		}
 		if c := s.Unless.ArgValue; c != nil && entries.argValueHolds(fn, in, first, c) {
 			entries.suppress(fn, at, in, s, "arg_value")
-			taken = append(taken, takenSink{s.Category, true})
+			take(true)
 			continue
 		}
 		if c := s.Unless.HeaderSet; c != nil {
 			read := entries.headerSetHolds(fn, in, hasRecv, first, c, s.WhenArgType, canon)
 			if read == headerSet {
 				entries.suppress(fn, at, in, s, "header_set")
-				taken = append(taken, takenSink{s.Category, true})
+				take(true)
 				continue
 			}
 			rs.HeaderUnread = read == headerUnread
@@ -664,17 +666,17 @@ func sinksAndTaken(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, c
 		// A fact of `only_when` that does not hold may be one that was not read: only a constant that was read and is
 		// not in the list says that the call is safe.
 		if c := s.Only.ArgEntry; c != nil && !entries.holds(fn, in, first, c) {
-			taken = append(taken, takenSink{s.Category, false})
+			take(false)
 			continue
 		}
 		if c := s.Only.ArgValue; c != nil && !entries.argValueHolds(fn, in, first, c) {
-			taken = append(taken, takenSink{s.Category, argValueRead(fn, in, first, c)})
+			take(argValueRead(fn, in, first, c))
 			continue
 		}
 		if c := s.Only.HeaderSet; c != nil && entries.headerSetHolds(fn, in, hasRecv, first, c, s.WhenArgType, canon) != headerSet {
 			// where the callers say what the writer is, they say what header it has too (keepHeaders)
 			if !rs.UndecidedArg || s.WhenArgType.Of == model.CondVararg {
-				taken = append(taken, takenSink{s.Category, false})
+				take(false)
 				continue
 			}
 			rs.CallerMustSetHeader = true

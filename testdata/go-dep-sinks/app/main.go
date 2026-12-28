@@ -84,6 +84,20 @@ func onlyWhenUnread() { depsinks.Allowed(db, kind, source()) }
 // a condition of one implementation says nothing of a call that may reach the other
 func otherImpl() { depsinks.NewKinded(kind == "").Exec("data", source()) }
 
+// box holds a Quiet or not: whether the row of Boxed speaks of a call on it is not decided.
+var box any = 3
+
+func init() {
+	if kind == "" {
+		box = depsinks.Quiet{}
+	}
+}
+
+// the condition that says safe is that of a row that may not speak of the call, so the sink inside is told
+func typeUnread() { depsinks.Boxed(box, "data", source()) }
+
+func typeSafe() { depsinks.Boxed(depsinks.Quiet{}, "data", source()) }
+
 // the sources of a dependency are not the program's inputs
 func ownInput() {
 	depsinks.OwnInput()
@@ -100,6 +114,8 @@ func main() {
 	notWhenUnread()
 	onlyWhenUnread()
 	otherImpl()
+	typeUnread()
+	typeSafe()
 	again()
 	mixed()
 	dynamic()

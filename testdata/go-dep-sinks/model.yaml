@@ -28,3 +28,11 @@ entries:
         label: process.program
         not_when:
           - {fact: argument_constant_is, of: arg0, values: [data]}
+  - function: example.invalid/depsinks.Boxed
+    used_as:
+      - at: arg2
+        label: process.program
+        only_when:
+          - {fact: argument_type_is, of: arg0, types: [example.invalid/depsinks.Quiet]}
+        not_when:
+          - {fact: argument_constant_is, of: arg1, values: [data]}

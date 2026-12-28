@@ -112,3 +112,6 @@ func NewKinded(quiet bool) Kinded {
 	}
 	return loud{}
 }
+
+// Boxed runs s; the row of the app speaks of it only where w is a Quiet, and says that kind "data" runs no command.
+func Boxed(w any, kind, s string) { One(s) }

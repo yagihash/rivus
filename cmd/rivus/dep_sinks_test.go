@@ -89,6 +89,7 @@ func TestDependencySinks(t *testing.T) {
 		"twice command_injection in One",
 		"twice command_injection in One",
 		"two command_injection in One",
+		"typeUnread command_injection in One",
 	}
 	with := func(more ...string) []string { return append(slices.Clone(env), more...) }
 

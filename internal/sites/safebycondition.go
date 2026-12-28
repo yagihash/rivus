@@ -11,7 +11,7 @@ type safeAt struct {
 }
 
 // takenSink is a sink that a condition of its row took away from a call. read says that the fact that decided it was
-// read.
+// read, and that the row is known to speak of the call (its when_arg_type is decided).
 type takenSink struct {
 	category string
 	read     bool
