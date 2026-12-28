@@ -563,10 +563,12 @@ entries:
       moves:
         - from: recv
           to: result
+    # go1.27.5 src/net/http/request.go WithContext: *r2 = *r; r2.ctx = ctx.
     - function: (*net/http.Request).WithContext
       moves:
         - from: recv
           to: result
+          keep_shape: true
         - from: arg0
           to: result
     - function: net.ParseIP
