@@ -532,8 +532,6 @@ github.com/getsentry/sentry-go.AddBreadcrumb  # Sentry: not in the zoo; the flow
 github.com/getsentry/sentry-go.AddGlobalEventProcessor  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.Bit  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.Byte  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-github.com/getsentry/sentry-go.CaptureCheckIn  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-github.com/getsentry/sentry-go.CaptureEvent  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.CaptureException  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.CaptureMessage  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.ConfigureScope  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -593,7 +591,6 @@ github.com/getsentry/sentry-go.TransactionName  # Sentry: not in the zoo; the fl
 github.com/getsentry/sentry-go.TransctionSource  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.Week  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.WithAttributes  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-github.com/getsentry/sentry-go.WithDescription  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.WithOpName  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.WithScope  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go.WithScopeOverride  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
