@@ -292,7 +292,7 @@ func (p *Program) signatureOf(symbol string) *types.Signature {
 // implementers are the concrete methods of the packages of the code under analysis that implement the method target
 // of iface.
 func (p *Program) implementers(iface *types.Interface, target *types.Func) []*types.Func {
-	return p.methodsOfTypes(target.Name(), func(cand types.Type) *types.Func {
+	return p.methodsOfTypes(target.Name(), true, func(cand types.Type) *types.Func {
 		if !types.Implements(cand, iface) {
 			return nil
 		}

@@ -119,6 +119,15 @@ func TestImplementationsOfGenericTypes(t *testing.T) {
 		"go.mod": "module example.com/g\n\ngo 1.27\n",
 		"main.go": `package main
 
+import "strings"
+
+// an alias of a type of a dependency
+type Aliased = strings.Replacer
+
+type Replacer interface{ Replace(s string) string }
+
+type GReplacer[X any] interface{ Replace(x X) X }
+
 type I interface{ Get(s string) string }
 
 type GI[X any] interface{ Load(x X) X }
@@ -176,6 +185,9 @@ func main() {
 			[]string{"(example.com/g.GBox[T]).Load"}},
 		{"functions of a generic interface", p.ImplementationIDs, "(example.com/g.GI).Load",
 			[]string{"(example.com/g.GBox[int]).Load"}},
+		// an alias of a type of a dependency is asked for an interface without type parameters only
+		{"alias", p.Implementations, "(example.com/g.Replacer).Replace", []string{"(*strings.Replacer).Replace"}},
+		{"alias, generic interface", p.Implementations, "(example.com/g.GReplacer).Replace", nil},
 	} {
 		got, err := c.of(c.symbol)
 		if err != nil {

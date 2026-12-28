@@ -10,14 +10,15 @@ import (
 
 // methodsOfTypes are the methods that match finds on the types that the packages of the code under analysis declare:
 // on each type as it is declared and on its pointer, and for a generic type that has a method of the name also on each
-// instance of it that the program uses, whose method set can fit where the declared one does not (Get(T) T).
-func (p *Program) methodsOfTypes(method string, match func(cand types.Type) *types.Func) []*types.Func {
+// instance of it that the program uses, whose method set can fit where the declared one does not (Get(T) T). With
+// aliases, the types that the packages name by an alias are asked too, which can be types of a dependency.
+func (p *Program) methodsOfTypes(method string, aliases bool, match func(cand types.Type) *types.Func) []*types.Func {
 	var out []*types.Func
 	for _, op := range p.OwnPkgs {
 		scope := op.Pkg.Scope()
 		for _, name := range scope.Names() {
 			tn, ok := scope.Lookup(name).(*types.TypeName)
-			if !ok || types.IsInterface(tn.Type()) {
+			if !ok || tn.IsAlias() && !aliases || types.IsInterface(tn.Type()) {
 				continue
 			}
 			cands := []types.Type{tn.Type()}
@@ -77,7 +78,7 @@ func (p *Program) genericImplementers(generic *types.Named, method string) []*ty
 	if !ok {
 		return nil
 	}
-	return p.methodsOfTypes(method, func(cand types.Type) *types.Func {
+	return p.methodsOfTypes(method, false, func(cand types.Type) *types.Func {
 		return implementsInstance(cand, generic, iface, method)
 	})
 }
