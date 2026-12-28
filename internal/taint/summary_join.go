@@ -53,6 +53,12 @@ func joinSummaries(old, cur *Summary) *Summary {
 					// the names of both stay, whichever of the two is kept
 					oe.CutNames = unionNames(have.CutNames, oe.CutNames)
 					have.CutNames = oe.CutNames
+					// and so does what their marks have in common. Only the mark is stored here: the cases below decide the rest.
+					oe.mark = have.mark.meet(oe.mark)
+					have.mark = oe.mark
+					kept := m[oe.E]
+					kept.mark = oe.mark
+					m[oe.E] = kept
 				}
 				if ok && flattenWithMerged(&have, &oe) {
 					m[oe.E] = have
@@ -95,7 +101,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 		}
 		return a.path < b.path
 	})
-	out := &Summary{Func: cur.Func, Descends: old.Descends || cur.Descends}
+	out := &Summary{Func: cur.Func, Descends: old.Descends || cur.Descends, mergeMark: cur.mergeMark}
 	for _, k := range keys {
 		list := make([]OutElem, 0, len(elems[k]))
 		for _, oe := range elems[k] {
@@ -104,7 +110,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 		sort.Slice(list, func(i, j int) bool { return lessElem(list[i].E, list[j].E) })
 		list, trimmed := dropRepeats(list, wasTrimmed[k] || out.Descends)
 		trimmed = trimmed || wasTrimmed[k]
-		w, merged, _ := widen(absorbWhole(list), false, false)
+		w, merged, _ := widen(absorbWhole(list), false, false, out.mergeMark)
 		merged = merged || wasWidened[k]
 		if merged {
 			out.WidenedOutputs++

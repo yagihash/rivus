@@ -85,3 +85,57 @@ func Input() string { return input() }
 
 // OwnInput runs what it reads itself.
 func OwnInput() { One(input()) }
+
+// Typed runs s as a command and as a query; the rules of the app say that kind "data" runs no command.
+func Typed(db *sql.DB, kind, s string) { Both(db, s) }
+
+// Allowed is Typed, and the rules of the app say that it runs a command only for kind "run".
+func Allowed(db *sql.DB, kind, s string) { Both(db, s) }
+
+// Kinded is a sink behind a call through an interface, where the rules say something of one implementation only.
+type Kinded interface{ Exec(kind, s string) }
+
+// Quiet is the implementation that the rules name.
+type Quiet struct{}
+
+// Exec runs nothing: the rules of the app say that it is a sink but for kind "data".
+func (Quiet) Exec(kind, s string) {}
+
+type loud struct{}
+
+func (loud) Exec(kind, s string) { One(s) }
+
+// NewKinded is one of the two.
+func NewKinded(quiet bool) Kinded {
+	if quiet {
+		return Quiet{}
+	}
+	return loud{}
+}
+
+// Boxed runs s; the row of the app speaks of it only where w is a Quiet, and says that kind "data" runs no command.
+func Boxed(w any, kind, s string) { One(s) }
+
+// Duo runs a and b; the row of the app names a only.
+func Duo(a, b string) {
+	One(a)
+	One(b)
+}
+
+// Pair runs s; the row of the app speaks of cmd, and says that kind "data" makes it none.
+func Pair(kind, cmd, s string) { One(s) }
+
+// Label runs its receiver; the row of the app names the argument of Run.
+type Label string
+
+// Run runs l.
+func (l Label) Run(s string) { One(string(l)) }
+
+// Raw does nothing: the rules of the app say that it runs s as a command and as a query, at one place.
+func Raw(s string) {}
+
+// Wrap is Raw one function deep; the row of the app says of it that it runs s as a command.
+func Wrap(s string) { Raw(s) }
+
+// Guarded is Wrap, and the row of the app says that kind "data" runs no command.
+func Guarded(kind, s string) { Raw(s) }

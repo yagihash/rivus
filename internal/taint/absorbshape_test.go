@@ -100,7 +100,7 @@ func TestWidenReadsWhatItsPartsRead(t *testing.T) {
 		}
 		list = append(list, OutElem{E: c.odd})
 		for _, order := range []string{"last", "first"} {
-			got, merged, _ := widen(list, false, false)
+			got, merged, _ := widen(list, false, false, 0)
 			if !merged || len(got) != 1 || got[0].E != c.want {
 				t.Errorf("%s (%s): got %v, merged %v, want %s", c.name, order, elemsOf(got), merged, c.want)
 			}

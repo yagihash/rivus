@@ -43,6 +43,7 @@ func TestElemTableMakesOneColumnOfEqualColumns(t *testing.T) {
 		"Steps":             func(o *OutElem) { o.Steps = &rope{n: 1} },
 		"Lead":              func(o *OutElem) { o.Lead = &rope{n: 1} },
 		"KeepShape":         func(o *OutElem) { o.KeepShape = true },
+		"mark":              func(o *OutElem) { o.mark = markGuessed },
 		"Flat":              func(o *OutElem) { o.Flat++ },
 		"CutNames":          func(o *OutElem) { o.CutNames[0] = "m" },
 		"no guard":          func(o *OutElem) { o.Guards = nil },
@@ -90,7 +91,7 @@ func TestElemTableComparesEveryField(t *testing.T) {
 		typ    reflect.Type
 		fields []string
 	}{
-		{reflect.TypeFor[OutElem](), []string{"E", "Steps", "Lead", "Guards", "CutNames", "KeepShape", "Flat"}},
+		{reflect.TypeFor[OutElem](), []string{"E", "Steps", "Lead", "Guards", "CutNames", "KeepShape", "mark", "Flat"}},
 		{reflect.TypeFor[Guard](), []string{"Func", "Params", "Cond", "Polarity", "Call", "disp", "fn", "pos", "block", "cond", "k"}},
 		{reflect.TypeFor[GuardCall](), []string{"Caller", "Snippet", "Args", "fn", "instr", "pos"}},
 		{reflect.TypeFor[dispatchSpec](), []string{"recv", "all", "fnID", "env", "ids"}},

@@ -8,6 +8,9 @@ import (
 
 var db *sql.DB
 
+// cleanSQL checks s for SQL (model.yaml).
+func cleanSQL(s string) string { return s }
+
 // source is the input of the program (model.yaml).
 func source() string { return "x" }
 
@@ -61,6 +64,69 @@ func configured() {
 	depsinks.RunConfigured()
 }
 
+// kind is not a constant: a condition on it is not read.
+var kind string
+
+// safe calls: a condition of the row says that they are no command sink, so the command inside is not told either; the
+// query inside is of another category.
+func notWhenSafe() { depsinks.Typed(db, "data", source()) }
+
+func onlyWhenSafe() { depsinks.Allowed(db, "data", source()) }
+
+// hit calls: the sink of the row alone tells the command.
+func notWhenHit() { depsinks.Typed(db, "run", source()) }
+
+func onlyWhenHit() { depsinks.Allowed(db, "run", source()) }
+
+// unread calls: not_when keeps the sink of the row; only_when takes it away without having read the argument, so the
+// sink inside is told.
+func notWhenUnread() { depsinks.Typed(db, kind, source()) }
+
+func onlyWhenUnread() { depsinks.Allowed(db, kind, source()) }
+
+// a condition of one implementation says nothing of a call that may reach the other
+func otherImpl() { depsinks.NewKinded(kind == "").Exec("data", source()) }
+
+// box holds a Quiet or not: whether the row of Boxed speaks of a call on it is not decided.
+var box any = 3
+
+func init() {
+	if kind == "" {
+		box = depsinks.Quiet{}
+	}
+}
+
+// the condition that says safe is that of a row that may not speak of the call, so the sink inside is told
+func typeUnread() { depsinks.Boxed(box, "data", source()) }
+
+func typeSafe() { depsinks.Boxed(depsinks.Quiet{}, "data", source()) }
+
+// the row of Duo names a: it answers for a, and says nothing of b
+func otherArg() { depsinks.Duo("ls", source()) }
+
+func namedArg() { depsinks.Duo(source(), "ls") }
+
+// the condition that says safe is that of a row of cmd: it says nothing of s
+func otherArgSafe() { depsinks.Pair("data", "ls", source()) }
+
+// the row names the argument of Run, not the receiver
+func otherRecv() { depsinks.Label(source()).Run("ls") }
+
+// the row answers for the command: the query of the same place inside is told
+func otherCategory() { depsinks.Wrap(source()) }
+
+func otherCategorySafe() { depsinks.Guarded("data", source()) }
+
+// a value checked for SQL: what is left of a sink of two categories is judged by its own rules.
+// cleanedBoth is the control: a sink of one category each.
+func cleaned() { depsinks.Wrap(cleanSQL(source())) }
+
+func cleanedSafe() { depsinks.Guarded("data", cleanSQL(source())) }
+
+func cleanedRun() { depsinks.Guarded("run", cleanSQL(source())) }
+
+func cleanedBoth() { depsinks.Both(db, cleanSQL(source())) }
+
 // the sources of a dependency are not the program's inputs
 func ownInput() {
 	depsinks.OwnInput()
@@ -70,6 +136,15 @@ func ownInput() {
 func main() {
 	configured()
 	ownInput()
+	notWhenSafe()
+	onlyWhenSafe()
+	notWhenHit()
+	onlyWhenHit()
+	notWhenUnread()
+	onlyWhenUnread()
+	otherImpl()
+	typeUnread()
+	typeSafe()
 	again()
 	mixed()
 	dynamic()
@@ -83,4 +158,14 @@ func main() {
 	constant()
 	neighbor()
 	deep()
+	otherArg()
+	namedArg()
+	otherArgSafe()
+	otherRecv()
+	otherCategory()
+	otherCategorySafe()
+	cleaned()
+	cleanedSafe()
+	cleanedRun()
+	cleanedBoth()
 }

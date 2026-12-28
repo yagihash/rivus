@@ -35,7 +35,7 @@ func TestWidenByCapturedSteps(t *testing.T) {
 			if merges {
 				want = []string{c.into}
 			}
-			got, merged, _ := widen(list, false, false)
+			got, merged, _ := widen(list, false, false, 0)
 			if paths := pathsOf(got); merged != merges || !slices.Equal(paths, want) {
 				t.Errorf("%s, %d parts: widen = %q (merged %v), want %q", c.name, n, paths, merged, want)
 			}

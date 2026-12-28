@@ -112,7 +112,7 @@ func TestWidenMergesThePartsThatStay(t *testing.T) {
 			}
 		}
 	}
-	got, merged, trimmed := widen(list, true, true)
+	got, merged, trimmed := widen(list, true, true, 0)
 	if !merged || trimmed || len(got) != 1 || got[0].E != ParamElem(0, "") || got[0].KeepShape {
 		t.Errorf("got %v, merged %v, trimmed %v, want one flat plain whole", elemsOf(got), merged, trimmed)
 	}

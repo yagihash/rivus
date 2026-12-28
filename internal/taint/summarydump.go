@@ -58,7 +58,7 @@ func (e *Engine) summaryText(sum *Summary) (string, int, int) {
 		for _, oe := range o.Elems {
 			elems++
 			steps += oe.Steps.len()
-			es = append(es, oe.E.String()+" guards["+guardsKey(oe.Guards)+"] steps["+stepsText(oe.Steps)+"]")
+			es = append(es, oe.E.String()+markText(oe.mark)+" guards["+guardsKey(oe.Guards)+"] steps["+stepsText(oe.Steps)+"]")
 		}
 		sort.Strings(es)
 		outs = append(outs, fmt.Sprintf("out %s %d %q %q widened=%t trimmed=%t {%s}", o.Kind, o.Index, g, o.Path, o.Widened, o.Trimmed, strings.Join(es, " | ")))
@@ -69,7 +69,7 @@ func (e *Engine) summaryText(sum *Summary) (string, int, int) {
 		acc := append([]string(nil), e.siteOf(k.Site).Labels...)
 		sort.Strings(acc)
 		sinks = append(sinks, fmt.Sprintf("sink %q %s guards[%s] field=%q unsure=%t %s accepts[%s] steps[%s]",
-			k.Site, k.Elem.String(), guardsKey(k.Guards), k.Field, k.Unsure, k.Writer, strings.Join(acc, ","), stepsText(k.Steps)))
+			k.Site, k.Elem.String()+markText(k.mark), guardsKey(k.Guards), k.Field, k.Unsure, k.Writer, strings.Join(acc, ","), stepsText(k.Steps)))
 	}
 	sort.Strings(sinks)
 	ints := func(name string, v []int) string {
@@ -91,6 +91,14 @@ func (e *Engine) summaryText(sum *Summary) (string, int, int) {
 	parts = append(parts, ints("opaque", sum.Opaque), ints("limited", sum.LimitedParams), ints("unresolved", sum.UnresolvedParams),
 		"charstop["+strings.Join(stops, ",")+"]", "widenedoutputs="+strconv.Itoa(sum.WidenedOutputs))
 	return strings.Join(parts, "\n"), elems, steps
+}
+
+// markText is the mark of an entry of a summary, "" for none (every entry of a run that carries no marks).
+func markText(m flowMark) string {
+	if m == 0 {
+		return ""
+	}
+	return " mark[" + m.String() + "]"
 }
 
 // stepsText is the steps of a path in order, each with its place, the model that decided it and its notes.

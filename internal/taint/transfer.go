@@ -49,8 +49,11 @@ func (s *state) analyze() {
 	s.seed()
 	s.seedSpec()
 	s.seedResults()
+	// forMarks: the pass is made only to hand on a mark that got lower, so it says nothing that the passes before did not
+	forMarks := false
 	for iter := 0; iter < 50; iter++ {
-		s.changed = false
+		s.changed, s.lowered = false, false
+		chars, numbers := s.charCount, s.numericCount
 		for _, b := range s.fn.Blocks {
 			if s.spec != nil && s.spec.live != nil && !s.spec.live[b.Index] {
 				continue // an arm that the constants given to the parameters cannot reach (funcspec_branch.go)
@@ -80,7 +83,11 @@ func (s *state) analyze() {
 			s.exceeded, s.exceededBy = true, s.timeLimit
 			return
 		}
-		if !s.changed {
+		if forMarks && !s.changed {
+			s.charCount, s.numericCount = chars, numbers // the counts are of each attempt to add: these were counted
+		}
+		forMarks = !s.changed && s.lowered
+		if !s.changed && !s.lowered {
 			s.unboundCaptures()
 			s.unfilledReads()
 			s.lostWrites()
@@ -92,7 +99,9 @@ func (s *state) analyze() {
 		s.exceeded, s.exceededBy = true, s.timeLimit
 		return
 	}
-	s.eng.noteNotConverged(s.fn)
+	if !forMarks {
+		s.eng.noteNotConverged(s.fn)
+	}
 	s.unboundCaptures()
 	s.unfilledReads()
 	s.lostWrites()

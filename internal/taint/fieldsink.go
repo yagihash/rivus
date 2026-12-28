@@ -72,7 +72,7 @@ func (s *state) checkPart(cc *callCtx, site *sites.Site, p model.SinkPart) {
 	if v == nil {
 		return
 	}
-	r := fieldReader{symbol: site.Symbol, who: "the sink " + site.Symbol, what: "the sink"}
+	r := fieldReader{symbol: site.Symbol, who: "the sink " + site.Symbol, what: "the sink", unusedIfDeclared: true}
 	for _, h := range s.readField(cc.in, r, v, p.Field, model.FieldNames(p.Field)) {
 		s.reach(site, h.found, cc.in, h.note, strings.Join(h.rest, "."))
 	}
@@ -90,6 +90,9 @@ type fieldReader struct {
 	// declared: the names are held to the declared types alone, not to the names that the program uses (a sink of an
 	// assignment)
 	declared bool
+	// unusedIfDeclared: a name that no instruction of the program uses is read as a field where the declared types have
+	// the whole path (declaredField; a sink that names a part)
+	unusedIfDeclared bool
 }
 
 // fieldHit is a value that a read of a field finds. note is the uncertainty of one that may not be in the field. rest are
@@ -111,6 +114,7 @@ func (s *state) readField(in *sg.Instr, r fieldReader, v *sg.Value, field string
 		if typ, name, ok := s.eng.undeclaredField(v.Type, names); ok {
 			why = fmt.Sprintf("but %s declares no field %s", typ, name)
 		}
+	case r.unusedIfDeclared && s.declaredField(v.Type, names):
 	default:
 		why = s.unresolvedField(v.Type, names, r.byType)
 	}

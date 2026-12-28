@@ -188,6 +188,15 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	out.Instances = instances.sorted()
 	out.TypeAliases = typeAliases(p)
 	out.Types = structTypes(pkgs)
+	if opts.All && p.SSA != nil {
+		rest := map[*types.Package]bool{}
+		for _, pkg := range p.SSA.AllPackages() {
+			if pkg.Pkg != nil && !pkgs[pkg.Pkg] {
+				rest[pkg.Pkg] = true
+			}
+		}
+		out.LibraryTypes = structTypes(rest)
+	}
 	return out, nil
 }
 

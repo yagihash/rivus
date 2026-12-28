@@ -229,7 +229,10 @@ type Engine struct {
 	// typeInfoOnce makes typeInfo and subtypes (loadTypes): the types of the program by ID, and the types that extend each.
 	typeInfoOnce sync.Once
 	typeInfo     map[string]*ir.TypeInfo
-	subtypes     map[string][]string
+	// fieldDeclsOnce makes fieldDecls (Engine.allDeclarations).
+	fieldDeclsOnce sync.Once
+	fieldDecls     ir.Declarations
+	subtypes       map[string][]string
 	// typeClasses: the class of each type that a value of the program has (gocopied.go)
 	typeClassOnce sync.Once
 	typeClasses   map[ir.TypeID]ir.TypeClass

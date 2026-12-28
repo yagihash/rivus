@@ -9,6 +9,9 @@ package taint
 // (Result.DependencySinksOverLimit) and the caller runs it again without them, so that what the run finds otherwise is
 // not lost to what the sinks of the dependencies cost. The count does not depend on the clock or the memory of the
 // machine.
+//
+// Such a run also carries, beside each element, the mark of how it got there (flowmark.go). No mark decides a finding
+// or a note.
 
 import (
 	"cmp"
@@ -68,7 +71,7 @@ func newDependencySinks(d *DependencySinks) *dependencySinks {
 // that is listed has it.
 const liftedSep = "@"
 
-// listedSite is the ID of the listed site that the site of id takes its rows from: id itself, but for a site at a call.
+// listedSite is the ID of the listed site that the site of id is of: id itself, but for a site at a call.
 func listedSite(id string) string {
 	if i := strings.Index(id, liftedSep); i >= 0 {
 		return id[:i]
@@ -113,10 +116,10 @@ func (e *Engine) countInside(old, sum *Summary) {
 	}
 }
 
-// atProjectCall is the way sr of the summary of a callee as the call cc of the function has it: in a function of the
-// project, a way to a sink inside a dependency is a way to a site at the call. false: the call has a sink of its own of
-// the same category, and that one alone is reported.
-func (s *state) atProjectCall(cc *callCtx, sr *SinkReach) (*SinkReach, bool) {
+// atProjectCall is the way sr of the summary of the callee fn as the call cc of the function has it: in a function of the
+// project, a way to a sink inside a dependency is a way to a site at the call, of the categories that the rows of the
+// call do not answer for. false: they answer for all of them, and the sink inside is not reported.
+func (s *state) atProjectCall(cc *callCtx, fn *sg.Func, sr *SinkReach) (*SinkReach, bool) {
 	d := s.eng.deps
 	if d == nil || s.inDep() {
 		return sr, true
@@ -125,36 +128,53 @@ func (s *state) atProjectCall(cc *callCtx, sr *SinkReach) (*SinkReach, bool) {
 	if dep == nil {
 		return sr, true
 	}
-	if s.hasOwnSink(cc.in, dep) {
+	left := s.unanswered(cc.in, dep, s.operandOf(cc, fn, sr.Elem))
+	if len(left) == 0 {
 		return nil, false
 	}
 	c := *sr
-	c.Site = s.liftedSite(cc.in, dep).ID
+	c.Site = s.liftedSite(cc.in, dep, left).ID
 	return &c, true
 }
 
-// hasOwnSink says whether the rules make the call a sink of a category of dep.
-func (s *state) hasOwnSink(in *sg.Instr, dep *sites.Site) bool {
-	for _, own := range s.eng.sites.ByIRInstr[sites.IRInstr{Func: s.fn.IR.ID, Block: in.IRBlock, Instr: in.IRIndex}] {
+// operandOf is the operand of the call that the element e of the summary of fn starts from. It is not known for what is
+// no parameter, for a value that a closure captured, and where what is applied is not given the operands of the call (a
+// callback that a row of calls makes).
+func (s *state) operandOf(cc *callCtx, fn *sg.Func, e Elem) sites.Operand {
+	op := sites.Operand{Call: cc.shape(), Place: -1}
+	argv, params := cc.argv(), cc.paramOperands(fn)
+	if e.Kind == Param && int(e.Param) < len(params) && slices.Equal(argv, s.callOf(cc.in).argv()) {
+		op.Place = int(e.Param) + len(argv) - len(params)
+	}
+	return op
+}
+
+// unanswered are the categories of dep that the rows of the call do not answer for, as to the operand: they answer for
+// one where a row that reads the operand makes the call a sink of it, or a condition of such a row says that it is safe.
+// What the rows say of another operand answers nothing.
+func (s *state) unanswered(in *sg.Instr, dep *sites.Site, operand sites.Operand) []string {
+	at := sites.IRInstr{Func: s.fn.IR.ID, Block: in.IRBlock, Instr: in.IRIndex}
+	sink, undecided := map[string]bool{}, map[string]bool{}
+	for _, own := range s.eng.sites.ByIRInstr[at] {
+		if own.Role != sites.RoleSink || !own.SpeaksOf(operand) {
+			continue
+		}
 		// a site that only gives a note is no finding that could stand for the one inside
-		if own.Role == sites.RoleSink && !own.NoteOnly && slices.ContainsFunc(categoriesOfSite(dep), func(c string) bool {
-			return slices.Contains(categoriesOfSite(own), c)
-		}) {
-			return true
+		to := sink
+		if own.NoteOnly {
+			to = undecided
+		}
+		for _, c := range own.AllCategories() {
+			to[c] = true
 		}
 	}
-	return false
+	return slices.DeleteFunc(slices.Clone(dep.AllCategories()), func(c string) bool {
+		return sink[c] || !undecided[c] && s.eng.sites.SafeByCondition(at, c, operand)
+	})
 }
 
-func categoriesOfSite(s *sites.Site) []string {
-	if len(s.Categories) > 0 {
-		return s.Categories
-	}
-	return []string{s.Category}
-}
-
-func (s *state) liftedSite(in *sg.Instr, dep *sites.Site) *sites.Site {
-	id := fmt.Sprintf("%s%s%s:%d:%d:%d", dep.ID, liftedSep, s.fn.ID, in.IRBlock, in.IRIndex, in.Pos.Offset)
+func (s *state) liftedSite(in *sg.Instr, dep *sites.Site, categories []string) *sites.Site {
+	id := fmt.Sprintf("%s%s%s:%d:%d:%d:%s", dep.ID, liftedSep, s.fn.ID, in.IRBlock, in.IRIndex, in.Pos.Offset, strings.Join(categories, ","))
 	if have, ok := s.eng.deps.lifted.Load(id); ok {
 		return have.(*sites.Site)
 	}
@@ -168,17 +188,15 @@ func (s *state) liftedSite(in *sg.Instr, dep *sites.Site) *sites.Site {
 			}
 		}
 	}
-	site := s.eng.sites.AtCall(s.eng.texts, sites.Call{Func: s.fn.ID, Symbol: symbol, Pos: in.Pos, Ordinal: len(before) + 1}, dep, id)
+	site := s.eng.sites.AtCall(s.eng.texts, sites.Call{Func: s.fn.ID, Symbol: symbol, Pos: in.Pos, Ordinal: len(before) + 1}, dep, categories, id)
+	s.eng.table.lift(site) // before the ID can be seen
 	have, _ := s.eng.deps.lifted.LoadOrStore(id, site)
 	return have.(*sites.Site)
 }
 
 // calledName is what the call instruction names: the function or method, "" for a function value.
 func calledName(in *sg.Instr) string {
-	if in.Callee != nil && in.Callee.Symbol != "" {
-		return in.Callee.Symbol
-	}
-	return string(in.StaticID)
+	return cmp.Or(calleeSymbol(in), string(in.StaticID))
 }
 
 // widenedPath says whether a hop of the path of the finding says that the value was widened: the flow may exist only

@@ -95,18 +95,11 @@ func (s *state) call(ci *sg.Instr) {
 	// nothing: skip it. This matters for functions with many calls, which
 	// are otherwise revisited in every iteration of the fixed point.
 	before := s.callSig(cc)
-	if prev, ok := s.callSigs[ci]; ok && prev == before {
+	if s.skips(ci, before) {
 		return
 	}
 	s.callBody(cc)
-	if s.callSig(cc) == before {
-		if s.callSigs == nil {
-			s.callSigs = map[*sg.Instr]int{}
-		}
-		s.callSigs[ci] = before
-	} else {
-		delete(s.callSigs, ci)
-	}
+	s.applied(ci, before, s.callSig(cc))
 }
 
 // callOf is the call as what is applied at it sees it: the name the rules know the callee by, and its operands.
@@ -150,15 +143,50 @@ func (s *state) valueCtx(cc *callCtx, c ir.ValueCand) *callCtx {
 	return &x
 }
 
-// callSig changes whenever something is added to a cell the call reads. The
-// versions only grow, so their sum is enough.
-func (s *state) callSig(cc *callCtx) int {
-	sum := 1
+// callSignature is what is compared to tell whether applying a call again could add or lower anything.
+type callSignature struct {
+	elems  int // changes whenever something is added to a cell the call reads; the versions only grow, so their sum is enough
+	lowers int // changes whenever a mark gets lower in one (flowmark.go), which adds nothing
+}
+
+func (g *callSignature) read(s *state, r Root) {
+	g.elems += s.rootVer[r]
+	g.lowers += s.lowerVer[r]
+}
+
+// skips says whether the call at in is not applied: nothing it reads got an element since it was. A mark that got lower
+// there since is not handed on (applying the call also joins reasons, so a run with marks would differ from one without):
+// what it gave has a mark that may be too high, and the function gives no marks (staleMarks).
+func (s *state) skips(in *sg.Instr, now callSignature) bool {
+	prev, ok := s.callSigs[in]
+	if !ok || prev.elems != now.elems {
+		return false
+	}
+	if prev.lowers != now.lowers {
+		s.staleMarks = true
+	}
+	return true
+}
+
+// applied remembers what the call at in was applied to, unless applying it added to what it reads.
+func (s *state) applied(in *sg.Instr, before, after callSignature) {
+	if before.elems != after.elems {
+		delete(s.callSigs, in)
+		return
+	}
+	if s.callSigs == nil {
+		s.callSigs = map[*sg.Instr]callSignature{}
+	}
+	s.callSigs[in] = before
+}
+
+func (s *state) callSig(cc *callCtx) callSignature {
+	sig := callSignature{elems: 1}
 	add := func(v *sg.Value) {
 		for _, l := range s.locs(v) {
-			sum += s.rootVer[l.Root]
+			sig.read(s, l.Root)
 		}
-		sum += s.markSig(v, cc.in)
+		sig.elems += s.markSig(v, cc.in)
 	}
 	for _, v := range cc.argv() {
 		add(v)
@@ -166,7 +194,7 @@ func (s *state) callSig(cc *callCtx) int {
 	if s.resWatch[cc.in] {
 		// the callee reads what is put into its result later (resultseed.go)
 		for _, r := range cc.roots {
-			sum += s.rootVer[r]
+			sig.read(s, r)
 		}
 	}
 	for _, b := range cc.in.Bindings {
@@ -183,9 +211,9 @@ func (s *state) callSig(cc *callCtx) int {
 	}
 	// a deferred call reads what this function throws: what recover() in the callee returns (recover.go)
 	if cc.in.IR != nil && cc.in.IR.Defer {
-		sum += s.rootVer[excRoot()]
+		sig.read(s, excRoot())
 	}
-	return sum
+	return sig
 }
 
 // callee is a function a call may reach; fn is nil when it has no body in
