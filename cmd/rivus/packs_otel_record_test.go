@@ -108,17 +108,20 @@ func TestOtelLogRecordRows(t *testing.T) {
 		}
 		for _, c := range cases {
 			t.Run(rec.name+": "+c.name, func(t *testing.T) {
-				dir := writeOtelRecordProject(t, otelMain(rec.imports, "		"+input+rec.decl+c.body))
+				// The control is a flow that needs no row, so that a case that finds nothing else is known to be analysed.
+				control := "\n\t\texec.Command(q).Run()"
+				dir := writeOtelRecordProject(t, otelMain(rec.imports, "		"+input+rec.decl+c.body+control))
 				var flags []string
 				if c.numeric {
 					flags = append(flags, "-numeric-taint")
 				}
 				rep := analyzeAt(t, dir, flags...)
-				if rep.Summary.Incomplete {
-					t.Fatalf("the program was not read: %v", rep.Uncertainties)
+				want := 1
+				if c.want {
+					want = 2
 				}
-				if got := len(rep.Findings) > 0; got != c.want {
-					t.Errorf("finding = %v, want %v", got, c.want)
+				if got := len(rep.Findings); got != want {
+					t.Errorf("findings = %d, want %d: %v", got, want, rep.Uncertainties)
 				}
 			})
 		}

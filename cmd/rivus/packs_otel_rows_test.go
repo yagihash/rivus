@@ -145,10 +145,6 @@ func TestOtelCoreRows(t *testing.T) {
 		attribute.NewSetWithSortableFiltered(kvs, nil, func(kv attribute.KeyValue) bool {
 			return exec.Command(kv.Value.AsString()).Run() == nil
 		})`, true},
-		{"a filter of a new set given clean elements", attr,
-			`attribute.NewSetWithFiltered([]attribute.KeyValue{attribute.String("k", "v")}, func(kv attribute.KeyValue) bool {
-			return exec.Command(kv.Value.AsString()).Run() == nil
-		})`, false},
 		{"what a filter of a new set dropped", attr,
 			`_, dropped := attribute.NewSetWithFiltered([]attribute.KeyValue{attribute.String("k", q)}, nil)
 		exec.Command(dropped[0].Value.AsString()).Run()`, true},
@@ -229,6 +225,21 @@ func TestOtelCoreRows(t *testing.T) {
 				t.Errorf("finding = %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+// The filter of a new set is given the elements, and nothing of what another set holds: of two filters in one program, only
+// the one over a value from outside has a finding.
+func TestOtelNewSetFilterOfCleanElements(t *testing.T) {
+	rep := analyzeAt(t, writeOtelCoreProject(t, otelMain(`"go.opentelemetry.io/otel/attribute"`,
+		`		attribute.NewSetWithFiltered([]attribute.KeyValue{attribute.String("k", "v")}, func(kv attribute.KeyValue) bool {
+			return exec.Command(kv.Value.AsString()).Run() == nil
+		})
+		attribute.NewSetWithFiltered([]attribute.KeyValue{attribute.String("k", q)}, func(kv attribute.KeyValue) bool {
+			return exec.Command(kv.Value.AsString()).Run() == nil
+		})`)))
+	if got := len(rep.Findings); got != 1 {
+		t.Errorf("findings = %d, want 1", got)
 	}
 }
 
