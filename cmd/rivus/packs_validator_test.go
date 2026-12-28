@@ -56,6 +56,7 @@ func (v *Validate) Struct(s interface{}) error {
 }
 
 type FieldError interface {
+	Error() string
 	Value() interface{}
 	Field() string
 }

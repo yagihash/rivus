@@ -325,9 +325,11 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 		e.noteClockSkip(fn, s.exceededBy) // the summary is not whole: not kept, as when analyze is stopped
 		return nil
 	}
+	var prev *Summary
 	if ent != nil {
-		sum = joinSummaries(ent.sum, sum)
+		prev = ent.sum
 	}
+	sum = joinSummaries(prev, sum)
 	if sum.AliasesCut {
 		e.noteAliasCut(fn)
 	}

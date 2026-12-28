@@ -20,8 +20,9 @@ import (
 // below a longer part is then only where the element that takes it puts it: a flow from there to another place of the
 // output is missed. Those that stay may still pass maxOutElems, and widen merges them (more flows than there are, never
 // fewer). A part with a step of its own (Eq/Hi when Eq is not there) stays, as do parts below a step that holds a captured
-// value, and parts without a shape. dropRepeats says when they are dropped; a join also drops every part under a flat
-// whole. Which parts the code wrote itself is not told apart from those the recursion made.
+// value, and parts without a shape. dropRepeats says when they are dropped; a join, which every summary passes
+// (joinSummaries), also drops the parts that a flat whole reads (absorbWhole). Which parts the code wrote itself is not
+// told apart from those the recursion made.
 func dropRepeatedParts(list []OutElem) []OutElem {
 	type key struct {
 		param  int32
