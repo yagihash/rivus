@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Judges the self-analysis (TestSelfAnalysisConverges: rivus analysing rivus) of a pull request against its base. Usage:
 #   scripts/ci/self-check.sh <this run's stats.json> [<the base's stats.json>]
-# A stats file is what the test writes (RIVUS_SELF_STATS_OUT): {"summary_elems": N, "functions": N, "passes": N, "func_timeouts": N, "seconds": S,
+# A stats file is what the test writes (RIVUS_SELF_STATS_OUT): {"summary_elems": N, "summary_sink_reaches": N, "functions": N, "passes": N, "func_timeouts": N, "seconds": S,
 # "budget": N, "budget_exhausted": N, "budget_funcs": [name, ...], "adds_max_single_run": N,
 # "adds_total": N, "reanalyses": N, "cell_paths_total": N,
 # "uncertainties": N, "uncertainty_kinds": {kind: N, ...}}. budget is the work limit of one analysis.
@@ -16,11 +16,14 @@
 #   - summary_elems per function (summary_elems / functions) over SELF_MAX_PER_FUNC (50): fails. Only the user raises it (the number is here).
 #     A stats file without a usable `functions` gives no per-function number: that fails too, so that the limit is never silently off.
 #     The total summary_elems has no limit of its own: it is recorded and shown.
+#   - summary_sink_reaches (the ways from a parameter to a sink that the summaries hold) is judged as summary_elems is, apart from it: the same percentages against
+#     the base, and a limit per function of its own, SELF_MAX_SINKS_PER_FUNC (150); only the user raises it. Its approval is max_sink_reaches. A base without
+#     it: its growth is not judged.
 #   - against the base: more than SELF_WARN_PERCENT (5) % more summary_elems is a warning: the body of the pull request says which function's summary grew and why;
 #     more than SELF_FAIL_PERCENT (15) % fails, unless summary_elems per function (summary_elems / functions) did not grow (the code of rivus grew, not the work for each function),
-#     or the user approved it: the file scripts/bench/self-approved/<PR_NUMBER>.json with {"pr": <number>, "max_elems": <N>, "max_adds": <N>, "reason": "..."} (only the user writes one,
-#     as for scripts/bench/loosen.json). An approval covers summary_elems up to its max_elems and adds_total up to its max_adds; without one of the two, that value is not approved.
-#     Only the file of this pull request is read; a file that is not one JSON object, whose "pr" differs from its name, or whose max_elems or max_adds is not a number is invalid and fails.
+#     or the user approved it: the file scripts/bench/self-approved/<PR_NUMBER>.json with {"pr": <number>, "max_elems": <N>, "max_sink_reaches": <N>, "max_adds": <N>, "reason": "..."} (only the user writes one,
+#     as for scripts/bench/loosen.json). An approval covers summary_elems up to its max_elems, summary_sink_reaches up to its max_sink_reaches and adds_total up to its max_adds; a value the file does not name is not approved.
+#     Only the file of this pull request is read; a file that is not one JSON object, whose "pr" differs from its name, or whose max_elems, max_sink_reaches or max_adds is not a number is invalid and fails.
 #   - the time is written and never judged.
 #   - adds_total, reanalyses and cell_paths_total are shown with the base's and the ratio, "-" where the base has none; reanalyses and cell_paths_total are never judged.
 #   - uncertainties (the entries of the report's list) is one row, with the base's and the ratio as above, and the five kinds with the most entries of this run; never judged.
@@ -35,6 +38,8 @@ base=${2:-}
 approved_dir=${SELF_APPROVED_DIR:-scripts/bench/self-approved}
 approved="$approved_dir/${PR_NUMBER:-0}.json"
 maxpf=${SELF_MAX_PER_FUNC:-50} warn=${SELF_WARN_PERCENT:-5} fail=${SELF_FAIL_PERCENT:-15}
+# The sink reaches have far more per function than the elements: 96.02 when this limit was set, so it is 150, about 1.56 times that.
+maxsinkpf=${SELF_MAX_SINKS_PER_FUNC:-150}
 maxadds=${SELF_MAX_ADDS:-14000000} near=${SELF_ADDS_NEAR_PERCENT:-95} adds_warn=${SELF_ADDS_WARN_PERCENT:-5} adds_fail=${SELF_ADDS_FAIL_PERCENT:-10}
 
 num() { # num <file> <key>: a number of a stats file, or empty
@@ -42,11 +47,13 @@ num() { # num <file> <key>: a number of a stats file, or empty
 }
 e=$(num "$cur" summary_elems) f=$(num "$cur" functions) s=$(num "$cur" seconds)
 [ -n "$e" ] || die "$cur has no summary_elems"
+sk=$(num "$cur" summary_sink_reaches)
+[ -n "$sk" ] || die "$cur has no summary_sink_reaches"
 n=$(num "$cur" adds_total) bn=
 x=$(num "$cur" budget_exhausted) t=$(num "$cur" func_timeouts) a=$(num "$cur" adds_max_single_run) l=$(num "$cur" budget)
-be= bf= bs= bx= bt= ba= bl=
+be= bsk= bf= bs= bx= bt= ba= bl=
 if [ -n "$base" ] && [ -f "$base" ]; then
-  be=$(num "$base" summary_elems) bf=$(num "$base" functions) bs=$(num "$base" seconds)
+  be=$(num "$base" summary_elems) bsk=$(num "$base" summary_sink_reaches) bf=$(num "$base" functions) bs=$(num "$base" seconds)
   bn=$(num "$base" adds_total)
   bx=$(num "$base" budget_exhausted) bt=$(num "$base" func_timeouts) ba=$(num "$base" adds_max_single_run) bl=$(num "$base" budget)
 fi
@@ -70,47 +77,68 @@ above() { awk -v a="$1" -v b="$2" -v p="$3" 'BEGIN { exit !(a * 100 > b * p) }';
 approval() {
   [ -f "$approved" ] || { echo no; return; }
   jq -rs --argjson pr "${PR_NUMBER:-0}" --arg k "$1" --argjson v "$2" '
-    if length == 1 and (.[0] | type == "object" and .pr == $pr and all(.max_elems, .max_adds; type == "number" or type == "null"))
+    if length == 1 and (.[0] | type == "object" and .pr == $pr and all(.max_elems, .max_sink_reaches, .max_adds; type == "number" or type == "null"))
     then (if (.[0][$k] | type) == "number" and .[0][$k] >= $v then "yes" else "no" end)
     else "invalid" end' "$approved" 2>/dev/null || echo invalid
 }
-invalid="FAIL: $approved is invalid (the number in the file name and the pr inside differ, a max_elems or max_adds is not a number, or it cannot be read)."
+invalid="FAIL: $approved is invalid (the number in the file name and the pr inside differ, a max_elems, max_sink_reaches or max_adds is not a number, or it cannot be read)."
 cause="A common cause: a field added to an analysis setting or to the type of a large table can make the same function be analysed one more round."
 
-pe=$(per "$e" "$f") bpe=
+pe=$(per "$e" "$f") bpe= psk=$(per "$sk" "$f") bpsk=
 since=
 if [ -n "${SELF_BASE_SHA:-}" ] && [ -n "${SELF_BASE_AHEAD:-}" ]; then since=" (base is the commit ${SELF_BASE_SHA} of the previous run: the changes of the ${SELF_BASE_AHEAD} commits that entered main after it are in the ratio too)"; fi
 status=0 notes=()
+
+# per_ratio <value> <base>: the change of value per function against the base's, in percent, by the raw counts; empty without both numbers of functions
+per_ratio() {
+  if [ -n "$f" ] && [ -n "$bf" ] && gt "$f" 0 && gt "$bf" 0 && gt "$2" 0; then
+    awk -v a="$1" -v f="$f" -v b="$2" -v g="$bf" 'BEGIN { printf "%.1f", (a * g / (f * b) - 1) * 100 }'
+  fi
+}
+# size_growth <name> <value> <base> <approval key>: judges a size of the summaries against the base's
+size_growth() {
+  local name=$1 r rf
+  r=$(pct "$2" "$3")
+  rf=$(per_ratio "$2" "$3")
+  gt "$r" "$warn" || return 0
+  if [ -n "$rf" ] && ! gt "$rf" 0; then
+    notes+=("$name grew by ${r}% but per function did not (${rf}%): rivus's own code grew, not the work for each function.")
+  elif gt "$r" "$fail"; then
+    case $(approval "$4" "$2") in
+      yes) notes+=("$name grew by ${r}% (over ${fail}%), but $approved approves it.") ;;
+      invalid)
+        notes+=("$invalid")
+        status=1 ;;
+      *)
+        notes+=("FAIL: $name grew by ${r}% (over ${fail}%) and per function did not fall. The user's approval is needed: a $4 in $approved (only the user writes it). Stop and ask.$since")
+        status=1 ;;
+    esac
+  else
+    notes+=("WARN: $name grew by ${r}% (over ${warn}%). Say in the PR body which functions' summaries grew, and why.$since")
+  fi
+}
+# ratio <value> <base>: the change in percent, empty without a base to divide by
+ratio() { if [ -n "$2" ] && gt "$2" 0; then echo "$(pct "$1" "$2")%"; fi; }
+# percent <number>: with its sign of percent, empty for no number
+percent() { if [ -n "$1" ]; then echo "$1%"; fi; }
+
 rep=("## Self-analysis (TestSelfAnalysisConverges)" "" "| | this PR | base | ratio |" "|---|---|---|---|")
 if [ -n "$be" ] && [ "$be" != 0 ]; then
   bpe=$(per "$be" "$bf")
-  r=$(pct "$e" "$be") rf=
-  [ -n "$pe" ] && [ -n "$bpe" ] && rf=$(awk -v a="$pe" -v b="$bpe" 'BEGIN { printf "%.1f", (a / b - 1) * 100 }')
-  rep+=("| summary_elems | $e | $be | ${r}% |" "| functions | ${f:-?} | ${bf:-?} | |" "| per function | ${pe:-?} | ${bpe:-?} | ${rf:+${rf}%} |" "| time (recorded only) | ${s:-?} s | ${bs:-?} s | |")
-  if gt "$r" "$warn"; then
-    if [ -n "$rf" ] && ! gt "$rf" 0; then
-      notes+=("summary_elems grew by ${r}% but per function did not (${rf}%): rivus's own code grew, not the work for each function.")
-    else
-      if gt "$r" "$fail"; then
-        case $(approval max_elems "$e") in
-          yes) notes+=("summary_elems grew by ${r}% (over ${fail}%), but $approved approves it.") ;;
-          invalid)
-            notes+=("$invalid")
-            status=1 ;;
-          *)
-            notes+=("FAIL: summary_elems grew by ${r}% (over ${fail}%) and per function did not fall. The user's approval is needed: the approval is $approved (only the user writes it). Stop and ask.$since")
-            status=1 ;;
-        esac
-      else
-        notes+=("WARN: summary_elems grew by ${r}% (over ${warn}%). Say in the PR body which functions' summaries grew, and why.$since")
-      fi
-    fi
+  if [ -n "$bsk" ]; then bpsk=$(per "$bsk" "$bf"); fi
+  rep+=("| summary_elems | $e | $be | $(ratio "$e" "$be") |" "| summary_sink_reaches | $sk | ${bsk:--} | $(ratio "$sk" "$bsk") |" "| functions | ${f:-?} | ${bf:-?} | |"
+    "| per function | ${pe:-?} | ${bpe:-?} | $(percent "$(per_ratio "$e" "$be")") |" "| sink reaches per function | ${psk:-?} | ${bpsk:--} | $(percent "$(per_ratio "$sk" "${bsk:-0}")") |" "| time (recorded only) | ${s:-?} s | ${bs:-?} s | |")
+  size_growth summary_elems "$e" "$be" max_elems
+  if [ -n "$bsk" ] && [ "$bsk" != 0 ]; then
+    size_growth summary_sink_reaches "$sk" "$bsk" max_sink_reaches
+  else
+    notes+=("The base has no summary_sink_reaches (or 0): its growth (+${warn}% / +${fail}%) was not judged.")
   fi
 else
-  rep+=("| summary_elems | $e | no base | |" "| functions | ${f:-?} | | |" "| per function | ${pe:-?} | | |" "| time (recorded only) | ${s:-?} s | | |")
+  rep+=("| summary_elems | $e | no base | |" "| summary_sink_reaches | $sk | no base | |" "| functions | ${f:-?} | | |" "| per function | ${pe:-?} | | |" "| sink reaches per function | ${psk:-?} | | |" "| time (recorded only) | ${s:-?} s | | |")
   notes+=("The base's values could not be read (the main CI run of the base commit has no self-analysis artifact): the ratios are not judged, only the limits.")
   # not a failure, but not to be missed: the ratio was not watched
-  rep=("> **⚠ no base: the ratios (summary_elems +${warn}% / +${fail}%, adds_total +${adds_warn}% / +${adds_fail}%) were not judged. Only the limits were.**" "" "${rep[@]}")
+  rep=("> **⚠ no base: the ratios (summary_elems and summary_sink_reaches +${warn}% / +${fail}%, adds_total +${adds_warn}% / +${adds_fail}%) were not judged. Only the limits were.**" "" "${rep[@]}")
 fi
 # the rows of the limits end the table, with a base or without one (the base column is then empty)
 cbx= cbt= cba=
@@ -170,16 +198,22 @@ else
 fi
 clock=
 if [ -n "$t" ] && gt "$t" 0; then
-  clock="func_timeouts is $t: the clock cut functions, so adds_total and summary_elems depend on the load of the machine"
+  clock="func_timeouts is $t: the clock cut functions, so adds_total, summary_elems and summary_sink_reaches depend on the load of the machine"
   notes+=("WARN: $clock")
 fi
 if [ -n "${SELF_BASE_NOTE:-}" ]; then notes+=("$SELF_BASE_NOTE"); fi
 if [ -z "$pe" ]; then
-  notes+=("FAIL: functions is missing (or 0), so summary_elems per function cannot be computed and the limit $maxpf cannot be judged.")
+  notes+=("FAIL: functions is missing (or 0), so summary_elems and summary_sink_reaches per function cannot be computed and their limits ($maxpf, $maxsinkpf) cannot be judged.")
   status=1
-elif over "$e" "$f" "$maxpf"; then
-  notes+=("FAIL: summary_elems per function $pe is over the limit $maxpf. Only the user raises the limit.")
-  status=1
+else
+  if over "$e" "$f" "$maxpf"; then
+    notes+=("FAIL: summary_elems per function $pe is over the limit $maxpf. Only the user raises the limit.")
+    status=1
+  fi
+  if over "$sk" "$f" "$maxsinkpf"; then
+    notes+=("FAIL: summary_sink_reaches per function $psk is over the limit $maxsinkpf. Only the user raises the limit.")
+    status=1
+  fi
 fi
 rep+=("")
 [ ${#notes[@]} -eq 0 ] || rep+=("${notes[@]/#/- }")
