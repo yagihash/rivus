@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/48"
+const SchemaVersion = "rivus.result/49"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -41,9 +41,11 @@ type Report struct {
 	// ProjectRules are the rule files that the analysed directory brought (<dir>/.rivus/rules), with what
 	// each of them can remove from the result: a sanitizer, a model that says that nothing flows. They are
 	// read without a flag, and they are written by whoever wrote the code under analysis.
-	ProjectRules []ProjectRules `json:"project_rules,omitempty"`
-	Stats        taint.Stats    `json:"stats"`
-	Summary      Summary        `json:"summary"`
+	ProjectRules []RuleFileSummary `json:"project_rules,omitempty"`
+	// RuleFiles are the same of the rule files that -rules names.
+	RuleFiles []RuleFileSummary `json:"rule_files,omitempty"`
+	Stats     taint.Stats       `json:"stats"`
+	Summary   Summary           `json:"summary"`
 	// Heavy is what cost the most (only "models heavy").
 	Heavy []*HeavyRow `json:"heavy,omitempty"`
 	// FlowStopsMeasured says that the analysis marked the calls with no model that stop a flow (taint.Options.FlowStops);
@@ -53,8 +55,8 @@ type Report struct {
 	Costed *Costed `json:"-"`
 }
 
-// ProjectRules counts what a rule file of the analysed project holds, and names what it takes out of what rivus ships, or may.
-type ProjectRules struct {
+// RuleFileSummary counts what a rule file holds, and names what it takes out of what rivus ships, or may.
+type RuleFileSummary struct {
 	File        string `json:"file"`
 	Sources     int    `json:"sources"`
 	Sinks       int    `json:"sinks"`
@@ -70,14 +72,11 @@ type ProjectRules struct {
 	model.Removals
 }
 
-// projectRules summarizes the rule files that were found in the analysed directory.
-func projectRules(rules *model.Rules) []ProjectRules {
-	var out []ProjectRules
-	for _, rs := range rules.Sets {
-		if !rs.Project {
-			continue
-		}
-		p := ProjectRules{File: rs.Origin, Sources: len(rs.Sources), Sinks: len(rs.Sinks), Sanitizers: len(rs.Sanitizers), Propagators: len(rs.Propagators), Removals: rs.Removals}
+// ruleFileSummaries summarizes the rule files of one place (model.Rules.FileSets).
+func ruleFileSummaries(rules *model.Rules, from model.SetFrom) []RuleFileSummary {
+	var out []RuleFileSummary
+	for _, rs := range rules.FileSets(from) {
+		p := RuleFileSummary{File: rs.Origin, Sources: len(rs.Sources), Sinks: len(rs.Sinks), Sanitizers: len(rs.Sanitizers), Propagators: len(rs.Propagators), Removals: rs.Removals}
 		for _, pr := range rs.Propagators {
 			if pr.Pure {
 				p.PureModels++
@@ -436,7 +435,8 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 		LoadErrors:    loadErrors,
 		Stats:         res.Stats,
 		Expansions:    rules.Expansions,
-		ProjectRules:  projectRules(rules),
+		ProjectRules:  ruleFileSummaries(rules, model.FromProject),
+		RuleFiles:     ruleFileSummaries(rules, model.FromUser),
 	}
 	// A rule that was not expanded because it had too many implementations
 	// leaves flows through those implementations unseen: say so.

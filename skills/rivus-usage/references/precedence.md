@@ -22,7 +22,7 @@ the `extend` applies.
 | # | Situation | Outcome | Test |
 |---|---|---|---|
 | P01 | You write a row for something no bundled file has | added | add-new |
-| P02 | You write a function row that a bundled file also has | your-row-whole; a file of `.rivus/rules/` that drops a bundled fact is named in `project_rules[].replaced_rows` and on stderr; a file given by `-rules` is not | cli-override-row |
+| P02 | You write a function row that a bundled file also has | your-row-whole; a file that drops a bundled fact is named on stderr and in `replaced_rows` of `project_rules[]` (`.rivus/rules/`) or `rule_files[]` (`-rules`) | cli-override-row |
 | P03 | `cancel` a bundled function row or rule | removed | cancel |
 | P04 | `cancel` it and write your own | your-row-whole; no warning | cancel-and-write |
 | P05 | `cancel` something that does not exist | error E-no-cancel-target | cancel-missing |
@@ -50,7 +50,7 @@ the `extend` applies.
 | P27 | One label declared twice for the same role / for two roles | accepted / error E-label-role-conflict | label-dup |
 | P28 | A source, sink, sanitizer or propagator row of yours, or a function that a rule of yours names, matches nothing in the program | listed in `summary.unmatched_rules` and on stderr | cli-unused |
 | P29 | One flow matches two rules | one finding; its `categories` lists both rules | cli-two-rules |
-| P30 | You write `value_from: none` for a function a bundled file makes a source | your-row-whole; a file of `.rivus/rules/` that drops a bundled fact is named in `project_rules[].replaced_rows` and on stderr; a file given by `-rules` is not | cli-override-none |
+| P30 | You write `value_from: none` for a function a bundled file makes a source | your-row-whole; a file that drops a bundled fact is named on stderr and in `replaced_rows` of `project_rules[]` (`.rivus/rules/`) or `rule_files[]` (`-rules`) | cli-override-none |
 | P31 | `extend` with `value_from: none` a row that says nothing of sources | union | extend-none |
 | P32 | A `field: T.F` row and a `field: T.*` row | the row of `T.F` alone | field-specific |
 | P33 | Rows of `T.F` and `T.*` in several files: the more specific first, then yours | the bundled `T.F` over your `T.*`; your `T.F` over the bundled one | field-specific-across |
@@ -137,10 +137,10 @@ The same holds for rules and for model rows.
 ## What the output lists
 
 - `rules`: the files that were loaded.
-- `project_rules[]`, for the files of `.rivus/rules/` alone: `cancelled_rows`, `cancelled_rules`, `replaced_rows` (with
+- `project_rules[]` (the files of `.rivus/rules/`) and `rule_files[]` (the files of `-rules`), entries of one shape: `cancelled_rows`, `cancelled_rules`, `replaced_rows` (with
   the facts `dropped`), `extended_rows` (checks added, or moves where the bundled row has none), `extended_rules` (checks
   added to a rule) and `removed_sources`. When a file takes something away in one of these ways, one line on stderr says
-  so too; a replaced row with nothing dropped does not count. A file given by `-rules` gets none of this.
+  so too; a replaced row with nothing dropped does not count.
 - `summary.unmatched_rules` and stderr: your rows, and the functions that your rules name, that matched nothing.
   A `match: implementations` row is listed when no function of the program's own code implements it, or it could not be
   expanded. A `marker` row or a `subtype_parameter` row is listed when no function of the program fits it.
