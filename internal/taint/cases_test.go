@@ -98,8 +98,13 @@ func pairKey(src, sink line) string {
 // runCase analyses testdata/go/cases/<name>/... and returns the result.
 func runCase(t testing.TB, name string) (*Result, *sites.Result) {
 	t.Helper()
+	return runCaseRules(t, name, testutil.Rules(t))
+}
+
+// runCaseRules is runCase with rules of the caller.
+func runCaseRules(t testing.TB, name string, rules *model.Rules) (*Result, *sites.Result) {
+	t.Helper()
 	prog := loadIR(t, testutil.Testdata(), "./cases/"+name+"/...")
-	rules := testutil.Rules(t)
 	rules.Expand(prog.gossa, 0)
 	st := prog.sites(rules)
 	eng := prog.engine(st, rules, DefaultOptions())
@@ -108,7 +113,13 @@ func runCase(t testing.TB, name string) (*Result, *sites.Result) {
 
 func checkCase(t *testing.T, name string) {
 	t.Helper()
-	res, _ := runCase(t, name)
+	checkCaseRules(t, name, testutil.Rules(t))
+}
+
+// checkCaseRules is checkCase with rules of the caller.
+func checkCaseRules(t *testing.T, name string, rules *model.Rules) {
+	t.Helper()
+	res, _ := runCaseRules(t, name, rules)
 	exp := readExpectations(t, "cases/"+name)
 	want := exp.pairs()
 	got := map[string]bool{}

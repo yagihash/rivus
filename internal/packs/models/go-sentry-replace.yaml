@@ -14,6 +14,9 @@
 #     carries it, the context of a span included;
 #   - an id that the program set on an event or a check-in comes back from Capture*, so it is carried (the whole argument, as a
 #     row cannot name a field: a random id is reported as coming from the event too);
+#   - the Capture* of an event fill the event given with the options of the client and what the scope holds. That is not
+#     carried to the event: a row cannot name a field, so the whole event would carry all that a hub holds, the request of
+#     a hub taken from a request's context included. A program that reads a filled field after the capture is missed;
 #   - what a getter gives back is carried: the span of a scope, the client of a hub, the options and the SDK identifier of a
 #     client. So a value that a getter of the configuration returns, the options included, keeps its flow;
 #   - an error that can hold an argument (a DSN that does not parse, a driver name) keeps its flow;
@@ -115,11 +118,15 @@ entries:
       moves: none
       rationale: what is given goes to Sentry; the result is a random id
     - function: github.com/getsentry/sentry-go.CaptureEvent
-      moves: none
-      rationale: what is given goes to Sentry; the result is a random id
+      moves:
+        - from: arg0
+          to: result
+      rationale: the result is the id of the event (arg0), which the program may have set
     - function: github.com/getsentry/sentry-go.CaptureCheckIn
-      moves: none
-      rationale: what is given goes to Sentry; the result is a random id
+      moves:
+        - from: arg0
+          to: result
+      rationale: the result is the id of the check-in (arg0), which the program may have set
     - function: github.com/getsentry/sentry-go.Recover
       moves: none
       rationale: what is given goes to Sentry; the result is a random id
@@ -136,7 +143,9 @@ entries:
       moves:
         - from: arg0
           to: result
-      rationale: the result is the id of the event (arg0), which the program may have set
+      rationale: >-
+        the result is the id of the event (arg0), which the program may have set. The options and the scope that are
+        written into the event given (prepareEvent, Scope.ApplyToEvent) are not carried: see the head of the file
     - function: (*github.com/getsentry/sentry-go.Hub).CaptureCheckIn
       moves:
         - from: arg0
@@ -146,7 +155,9 @@ entries:
       moves:
         - from: arg0
           to: result
-      rationale: the result is the id of the event (arg0), which the program may have set
+      rationale: >-
+        the result is the id of the event (arg0), which the program may have set. The options and the scope that are
+        written into the event given (prepareEvent, Scope.ApplyToEvent) are not carried: see the head of the file
     - function: (*github.com/getsentry/sentry-go.Hub).Recover
       moves: none
       rationale: what is given goes to Sentry; the result is a random id
@@ -163,7 +174,9 @@ entries:
       moves:
         - from: arg0
           to: result
-      rationale: the result is the id of the event (arg0), which the program may have set
+      rationale: >-
+        the result is the id of the event (arg0), which the program may have set. The options and the scope that are
+        written into the event given (prepareEvent, Scope.ApplyToEvent) are not carried: see the head of the file
     - function: (*github.com/getsentry/sentry-go.Client).CaptureCheckIn
       moves:
         - from: arg0
@@ -705,8 +718,12 @@ entries:
       moves: none
       rationale: 'an option of a span: the values go to Sentry (carried, they would reach Context of the span)'
     - function: github.com/getsentry/sentry-go.WithDescription
-      moves: none
-      rationale: 'an option of a span: the values go to Sentry (carried, they would reach Context of the span)'
+      moves:
+        - from: arg0
+          to: result
+      rationale: >-
+        the option holds the description (arg0), which it writes to the span it is applied to. StartSpan and the like
+        do not carry their options, so it does not reach the span or its context through them
     - function: github.com/getsentry/sentry-go.WithOpName
       moves: none
       rationale: 'an option of a span: the values go to Sentry (carried, they would reach Context of the span)'

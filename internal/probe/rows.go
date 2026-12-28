@@ -11,14 +11,23 @@ type row struct {
 	// any says that some row names the symbol; flows that a row says where the data goes (a propagator or a
 	// sanitizer), without which the flows of the body are not held against it.
 	any, flows bool
-	says       map[flow]bool
+	says       map[flow]extent
 	// numeric are those of says that only NumericFlows say.
 	numeric map[flow]bool
 }
 
+// extent is how much of its two positions a row says a flow of: the zero value is a flow that no row says.
+type extent int
+
+const (
+	// ofAField: the rows that say the flow read or write a field (`arg0.F`, `result0.F`); none says it of the whole.
+	ofAField extent = iota + 1
+	ofTheWhole
+)
+
 // rowOf is what the rows say of the target; with numeric, their NumericFlows too.
 func rowOf(rules *model.Rules, t target, numeric bool) row {
-	r := row{says: map[flow]bool{}, numeric: map[flow]bool{}}
+	r := row{says: map[flow]extent{}, numeric: map[flow]bool{}}
 	add := func(flows []model.Flow) {
 		r.flows = true
 		for _, f := range flows {
@@ -30,10 +39,14 @@ func rowOf(rules *model.Rules, t target, numeric bool) row {
 			if err != nil {
 				continue
 			}
+			said := ofTheWhole
+			if from.Field != "" || to.Field != "" {
+				said = ofAField
+			}
 			for _, a := range t.selected(from) {
 				for _, b := range t.selected(to) {
 					if a != b {
-						r.says[flow{a, b}] = true
+						r.says[flow{a, b}] = max(r.says[flow{a, b}], said)
 					}
 				}
 			}
@@ -65,7 +78,7 @@ func rowOf(rules *model.Rules, t target, numeric bool) row {
 			positions = append(positions, argPosition(t.params-1))
 		}
 		for _, p := range positions {
-			r.says[flow{p, sinkPrefix + s.Category}] = true
+			r.says[flow{p, sinkPrefix + s.Category}] = ofTheWhole
 		}
 	}
 	// last, so that what another row or a sink says without the flag is not taken for a flow of numbers
@@ -75,7 +88,7 @@ func rowOf(rules *model.Rules, t target, numeric bool) row {
 			add(p.NumericFlows)
 		}
 		for f := range r.says {
-			if !before[f] {
+			if before[f] == 0 {
 				r.numeric[f] = true
 			}
 		}

@@ -89,7 +89,26 @@ func TestVerdicts(t *testing.T) {
 	}
 }
 
-// What is analysed for some functions is what the analysis of everything says
+// What is analysed for some functions is what the analysis of everything says// A flow that the rows say of a field only has a row, and is told from one that they say of the whole.
+func TestRowsOfAFieldAreToldFromRowsOfTheWhole(t *testing.T) {
+	r := probeLib(t, Config{Packages: []string{"example.com/lib"}})
+	got := map[string][]Entry{}
+	for _, f := range r.Funcs {
+		got[strings.TrimPrefix(f.Symbol, "example.com/lib.")] = f.Entries
+	}
+	for name, want := range map[string]Entry{
+		"MakePair":    {From: "arg0", To: "result0", Verdict: Match, FieldsOnly: true},
+		"FirstOfPair": {From: "arg0", To: "result0", Verdict: Match, FieldsOnly: true},
+		"WholePair":   {From: "arg0", To: "result0", Verdict: Match},
+		"EmptyPair":   {From: "arg0", To: "result0", Verdict: NotInBody, FieldsOnly: true},
+		"Upper":       {From: "arg0", To: "result0", Verdict: Match},
+	} {
+		if !slices.Contains(got[name], want) {
+			t.Errorf("%s: %+v does not have %+v", name, got[name], want)
+		}
+	}
+}
+
 // about them, and no more functions than they reach are analysed.
 func TestRestrictedIsAsWhole(t *testing.T) {
 	targets := Config{Funcs: []string{"example.com/lib.Encode", "example.com/lib.Run", "example.com/lib.Hooked"}}
