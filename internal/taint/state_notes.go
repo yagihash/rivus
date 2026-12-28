@@ -54,6 +54,12 @@ func (s *state) withCellWidenedNote(w *why) *why {
 	return &c
 }
 
+// saysWidened says whether the note says that the value was widened where it is: the flow may exist only because of
+// that. It is what markWidened is on a path that is read.
+func saysWidened(u *Uncertainty) bool {
+	return u.Kind == KindAccessPathTruncated || u.Kind == KindDepthLimit && (u.Detail == outWidenedDetail || u.Detail == cellWidenedDetail)
+}
+
 func deepText(n int) string {
 	if n > 0 {
 		return "a path " + itoa(n) + " levels deep"

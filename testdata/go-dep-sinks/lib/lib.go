@@ -221,3 +221,9 @@ func Far(n *Nested, s string) {
 	Deep(n)
 	One(hop1(s))
 }
+
+// Split runs a, which was spread and then guessed, and b by another sink.
+func Split(g Guesser, a, b string) {
+	_ = exec.Command(g.Guess(spread(a))).Run()
+	One(hop1(b))
+}

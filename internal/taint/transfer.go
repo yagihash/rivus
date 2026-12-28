@@ -49,6 +49,10 @@ func (s *state) analyze() {
 	s.seed()
 	s.seedSpec()
 	s.seedResults()
+	// A mark gets lower one copy in a pass. A function that is left before its fixed point (the pass limit, the budget, a
+	// clock) may hold one that is still too high, so it gives no marks (dropMarks).
+	fixed := false
+	defer func() { s.staleMarks = s.staleMarks || !fixed }()
 	// forMarks: the pass is made only to hand on a mark that got lower, so it says nothing that the passes before did not
 	forMarks := false
 	for iter := 0; iter < 50; iter++ {
@@ -92,6 +96,7 @@ func (s *state) analyze() {
 			s.unfilledReads()
 			s.lostWrites()
 			s.sayUnknownDests()
+			fixed = true
 			return
 		}
 	}

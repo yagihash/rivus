@@ -2,6 +2,7 @@ package taint
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -439,6 +440,58 @@ func around(x G, s string, n int) string {
 				t.Errorf("char reads: %d without marks, %d with", a, b)
 			}
 		})
+	}
+}
+
+// A function that is left before its fixed point may not have handed a lower mark on, so it gives none: after the pass
+// limit (more copies in a row than there are passes), and after any budget.
+func TestFlowMarkOfAFunctionLeftBeforeItsFixedPoint(t *testing.T) {
+	const n = 60
+	var body strings.Builder
+	for i := range n {
+		fmt.Fprintf(&body, "\tv%d := marked\n", i)
+	}
+	body.WriteString("\tfor i := 0; i < len(s); i++ {\n")
+	for i := range n - 1 {
+		fmt.Fprintf(&body, "\t\tv%d = v%d\n", i, i+1)
+	}
+	fmt.Fprintf(&body, "\t\tv%d = s\n\t}\n\treturn v0\n}\n", n-1)
+	l := loadModule(t, markModule+"\nfunc chain(x G, s string) string {\n\tmarked := x.G(read(deep(s)))\n"+body.String())
+	rules := markRules()
+	st := l.sites(rules)
+	full := DefaultOptions().Budget
+	// the small budgets cut the function at one place after another; the full one runs out of passes
+	for _, budget := range []int{100, 150, 200, 300, 500, 1000, 2000, full} {
+		opts := DefaultOptions()
+		opts.Budget = budget
+		opts.DependencySinks = &DependencySinks{Sites: &sites.Result{}, Limit: DefaultDependencySinkLimit}
+		e := l.engine(st, rules, opts)
+		e.Run()
+		got, _ := summaryMarks(t, e, "chain", 1)
+		if budget == full && len(got) == 0 {
+			t.Fatal("chain gives nothing: nothing to look at")
+		}
+		if slices.ContainsFunc(got, func(m string) bool { return m != "none" }) {
+			t.Errorf("budget %d: %v, want no mark", budget, got)
+		}
+	}
+}
+
+// Every note that says a value was widened counts as one.
+func TestSaysWidened(t *testing.T) {
+	for _, c := range []struct {
+		kind, detail string
+		want         bool
+	}{
+		{KindAccessPathTruncated, "", true},
+		{KindDepthLimit, outWidenedDetail, true},
+		{KindDepthLimit, cellWidenedDetail, true},
+		{KindDepthLimit, "guard_limit: …", false},
+		{KindUnmodeledLibraryCall, "", false},
+	} {
+		if got := saysWidened(&Uncertainty{Kind: c.kind, Detail: c.detail}); got != c.want {
+			t.Errorf("%s %q: %t, want %t", c.kind, c.detail, got, c.want)
+		}
 	}
 }
 

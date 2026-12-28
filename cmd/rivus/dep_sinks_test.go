@@ -100,13 +100,15 @@ func TestDependencySinks(t *testing.T) {
 		"otherImpl command_injection in One",
 		"shared command_injection in Either", // one function finds only the marked way, another the unmarked one
 		"sibling command_injection in Other", // only the field beside the one that is run is from the source
+		"split command_injection in One",     // the sink that is reached as it is, not the one of the marked way
 		"through command_injection in One",
 		"twice command_injection in One",
 		"twice command_injection in One",
 		"two command_injection in One",
 		"typeUnread command_injection in One",
 	}
-	widened := []string{"deep command_injection in Deep", "sibling command_injection in Other"}
+	// the path of either is that of its marked way, the shorter one: the other way still makes it a finding
+	widened := []string{"deep command_injection in Deep", "either command_injection in Either", "sibling command_injection in Other"}
 	with := func(more ...string) []string { return append(slices.Clone(env), more...) }
 
 	t.Run("off", func(t *testing.T) {

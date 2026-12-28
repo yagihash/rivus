@@ -195,12 +195,9 @@ func calledName(in *sg.Instr) string {
 	return string(in.StaticID)
 }
 
-// widenedPath says whether a hop of the path of the finding says that the value was widened: the flow may exist only
-// because of that.
+// widenedPath says whether a hop of the path of the finding says that the value was widened.
 func widenedPath(f *Finding) bool {
-	return slices.ContainsFunc(f.Uncertainties, func(u *Uncertainty) bool {
-		return u.Kind == KindAccessPathTruncated || u.Kind == KindDepthLimit && u.Detail == outWidenedDetail
-	})
+	return slices.ContainsFunc(f.Uncertainties, saysWidened)
 }
 
 // settleDependencyFindings keeps, of the findings of sinks inside dependencies, one for each source, call and category:

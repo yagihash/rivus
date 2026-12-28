@@ -136,6 +136,12 @@ func far() {
 	depsinks.Far(&n, n.A.B.C)
 }
 
+// two sinks behind one call, one of which is reached by the marked way only
+func split() {
+	s := source()
+	depsinks.Split(nil, s, s)
+}
+
 // the sources of a dependency are not the program's inputs
 func ownInput() {
 	depsinks.OwnInput()
@@ -175,4 +181,5 @@ func main() {
 	sharedGuessed()
 	sharedPlain()
 	far()
+	split()
 }
