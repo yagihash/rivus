@@ -1,0 +1,9 @@
+# A sink on the sending of a request, so that the cases see what (*http.Client).Do is given.
+model: ex/newrequest
+language: go
+entries:
+  - extend: (*net/http.Client).Do
+    add:
+      used_as:
+        - at: arg0
+          label: url.request_target

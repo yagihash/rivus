@@ -195,6 +195,9 @@ type RunsRow struct {
 type Flow struct {
 	From string
 	To   string
+	// Standard says that a model of rivus's own of the standard library wrote the move: not a pack's, and not a user's,
+	// by a row or by an `extend` of one of rivus's. Not a key of a file.
+	Standard bool `json:"-"`
 	// Alias says that the result is the same storage as the argument (a call
 	// that hands back a reference to what it was given: Deref::deref, a lock
 	// guard): what is written through the result is written to the argument.

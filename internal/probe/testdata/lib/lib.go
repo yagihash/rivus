@@ -179,3 +179,18 @@ func Letter(c rune) string { return string(c) }
 
 // Octet does the same with a byte.
 func Octet(c byte) string { return string([]byte{c}) }
+
+// Pair has two fields, for the rows that name one.
+type Pair struct{ A, B string }
+
+// MakePair puts its argument in A, as its row says.
+func MakePair(s string) Pair { return Pair{A: s} }
+
+// FirstOfPair returns A, as its row says.
+func FirstOfPair(p Pair) string { return p.A }
+
+// WholePair is said by one row of the whole and by another of a field.
+func WholePair(s string) Pair { return Pair{A: s} }
+
+// EmptyPair is said by its row to put its argument in A, and does not.
+func EmptyPair(s string) Pair { return Pair{} }

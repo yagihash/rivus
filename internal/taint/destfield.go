@@ -130,13 +130,20 @@ func (s *state) fieldPaths(v *sg.Value, names []string) (paths []string, why str
 // fieldDests are the places below locs, the places of the value v, that a flow into the field to.Field writes. Where the
 // name is not there, or where the field is cannot be told, the value is written whole and the note says so. A numbered
 // field of a result is written as it is.
+//
+// The names of a move of a standard library model of rivus are not looked for in the program: they are checked against the declared types of the
+// library (TestShippedRowsNameRealFields), and a field that the program never names is still not the rest of the value. A
+// user's name that the program does not have may be a misspelling, so the value is written whole.
 func (s *state) fieldDests(cc *callCtx, to model.Selector, v *sg.Value, locs []Loc) ([]Loc, *Uncertainty) {
 	names := to.FieldPath()
 	if names == nil {
 		return suffixField(locs, to.Field), nil
 	}
 	var paths []string
-	why := s.unresolvedField(v.Type, names, false)
+	var why string
+	if !cc.standard {
+		why = s.unresolvedField(v.Type, names, false)
+	}
 	if why == "" {
 		paths, why = s.fieldPaths(v, names)
 	}

@@ -29,6 +29,9 @@ type Entry struct {
 	// Numeric says of a NotInRow or a NotInBody, with Config.Numeric, that the flow is one of numbers: the body has it,
 	// or the row says it (in NumericFlows alone), only for -numeric-taint.
 	Numeric bool
+	// FieldsOnly says of a Match or a NotInBody that the rows say the flow of a field only (`arg0.F`, `result0.F`): no row
+	// says it of the whole of From and To. The body is compared whole, so it does not tell which field.
+	FieldsOnly bool
 }
 
 // FuncReport is the verdicts of one target.
@@ -44,21 +47,24 @@ func compare(t target, r row, b body) FuncReport {
 	// the flows of the body are held against the rows where a row says where data goes, and where there is no row
 	compareFlows := r.flows || !r.any
 	all := map[flow]bool{}
-	for _, set := range []map[flow]bool{r.says, b.flows, b.doubted} {
+	for f := range r.says {
+		all[f] = true
+	}
+	for _, set := range []map[flow]bool{b.flows, b.doubted} {
 		for f := range set {
 			all[f] = true
 		}
 	}
 	named := map[string]bool{}
 	for f := range all {
-		if !compareFlows && !f.isSink() && !r.says[f] {
+		if !compareFlows && !f.isSink() && r.says[f] == 0 {
 			continue
 		}
 		var v Verdict
 		switch {
 		case b.why != "" || b.unread[f.from] || b.doubted[f] && !b.flows[f]:
 			v = CannotConfirm
-		case b.flows[f] && r.says[f]:
+		case b.flows[f] && r.says[f] != 0:
 			v = Match
 		case b.flows[f]:
 			v = NotInRow
@@ -67,7 +73,8 @@ func compare(t target, r row, b body) FuncReport {
 		}
 		named[f.from] = true
 		numeric := v == NotInRow && b.numeric[f] || v == NotInBody && r.numeric[f]
-		rep.Entries = append(rep.Entries, Entry{From: f.from, To: f.to, Verdict: v, Numeric: numeric})
+		fields := (v == Match || v == NotInBody) && r.says[f] == ofAField
+		rep.Entries = append(rep.Entries, Entry{From: f.from, To: f.to, Verdict: v, Numeric: numeric, FieldsOnly: fields})
 	}
 	for _, from := range t.froms() {
 		switch {
