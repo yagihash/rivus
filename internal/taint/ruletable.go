@@ -3,6 +3,7 @@ package taint
 import (
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sites"
@@ -13,6 +14,10 @@ import (
 type ruleTable struct {
 	// uses is what the table says of each sink site, by site ID. Sites that the table says the same of share one entry.
 	uses map[string]*sinkUse
+	// byID are the rules by id, and lifted the uses of the sites that are made at calls while the code is analysed
+	// (depsinks.go), by site ID: the only part that is written then.
+	byID   map[string]*findingRule
+	lifted sync.Map
 	// checks are the labels that a sanitizer with neutralises gives to what it lets through (model.Rules.Derived).
 	checks map[string]*model.DerivedLabel
 }
@@ -35,12 +40,12 @@ func newRuleTable(rules *model.Rules, st *sites.Result) *ruleTable {
 	if rules != nil {
 		t.checks = rules.Derived
 	}
-	byID := map[string]*findingRule{}
+	t.byID = map[string]*findingRule{}
 	rule := func(id string) *findingRule {
-		r := byID[id]
+		r := t.byID[id]
 		if r == nil {
 			r = &findingRule{notIf: map[string]bool{}}
-			byID[id] = r
+			t.byID[id] = r
 		}
 		return r
 	}
@@ -61,10 +66,10 @@ func newRuleTable(rules *model.Rules, st *sites.Result) *ruleTable {
 		key := strings.Join(ids, "\x00") + "\x01" + strings.Join(site.Labels, "\x00")
 		u := same[key]
 		if u == nil {
-			u = &sinkUse{from: site.Labels}
 			for _, id := range ids {
-				u.rules = append(u.rules, rule(id))
+				rule(id)
 			}
+			u = t.useOf(site)
 			same[key] = u
 		}
 		t.uses[site.ID] = u
@@ -72,9 +77,35 @@ func newRuleTable(rules *model.Rules, st *sites.Result) *ruleTable {
 	return t
 }
 
+// useOf is what the table says of the site, from its categories and labels. A category that no listed site has (there
+// is none at a call: a site there has categories of the sink it stands for) has no rule.
+func (t *ruleTable) useOf(site *sites.Site) *sinkUse {
+	u := &sinkUse{from: site.Labels}
+	for _, id := range site.AllCategories() {
+		if r := t.byID[id]; r != nil {
+			u.rules = append(u.rules, r)
+		}
+	}
+	return u
+}
+
+// lift adds a site that is made at a call: it has its own use, as it may have only some of the categories of the sink it
+// stands for. Safe to call while the table is read.
+func (t *ruleTable) lift(site *sites.Site) { t.lifted.Store(site.ID, t.useOf(site)) }
+
+func (t *ruleTable) use(siteID string) *sinkUse {
+	if u := t.uses[siteID]; u != nil {
+		return u
+	}
+	if u, ok := t.lifted.Load(siteID); ok {
+		return u.(*sinkUse)
+	}
+	return nil
+}
+
 // names says whether a rule of the use of the sink site stops at the check.
 func (t *ruleTable) names(siteID, check string) bool {
-	u := t.uses[listedSite(siteID)]
+	u := t.use(siteID)
 	return u != nil && slices.ContainsFunc(u.rules, func(r *findingRule) bool { return r.notIf[check] })
 }
 
@@ -82,7 +113,7 @@ func (t *ruleTable) names(siteID, check string) bool {
 // A label that a check was put on is one if the use takes one of the origins that the check was put on, and the checks of the label
 // do not stop all the rules of the use.
 func (t *ruleTable) finds(siteID, label string) bool {
-	u := t.uses[listedSite(siteID)]
+	u := t.use(siteID)
 	if u == nil {
 		return true // not a sink site of this run: nothing is known that would hide it
 	}

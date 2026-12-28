@@ -37,11 +37,11 @@ func (o Operand) spokenBy(rows []model.Sink) bool {
 		if recv && rows[i].WholeRecv() {
 			return true
 		}
-		first := o.Call.arg0(rows[i].SelfFirst)
-		for _, p := range rows[i].PartList() {
-			if recv && p.Recv || p.Arg != nil && first+*p.Arg == o.Place {
-				return true
-			}
+	}
+	// a part of what is read whole is left out, and has been said above
+	for _, p := range SinkPartsAt(rows, o.Call) {
+		if recv && p.Recv || p.Arg != nil && *p.Arg == o.Place {
+			return true
 		}
 	}
 	return false

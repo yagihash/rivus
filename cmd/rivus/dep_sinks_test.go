@@ -33,7 +33,7 @@ func TestDependencySinks(t *testing.T) {
 	// "<function of the source> <category>", and, for a sink inside a dependency, " in <function that has the sink>"
 	analyze := func(t *testing.T, env []string, more ...string) (findings, notes []string) {
 		t.Helper()
-		args := append([]string{"analyze", "-no-project-rules", "-rules", filepath.Join(fixture, "model.yaml")}, more...)
+		args := append([]string{"analyze", "-no-project-rules", "-rules", filepath.Join(fixture, "model.yaml"), "-rules", filepath.Join(fixture, "rules.yaml")}, more...)
 		var rep report.Report
 		if err := json.Unmarshal(runIn(t, binary, app, env, append(args, "./...")...), &rep); err != nil {
 			t.Fatal(err)
@@ -60,6 +60,8 @@ func TestDependencySinks(t *testing.T) {
 	}
 	// the sink that a model row names at the call: the one inside the call is not told beside it
 	without := []string{
+		"cleaned command_injection",
+		"cleanedRun command_injection",
 		"modeled command_injection",
 		"namedArg command_injection",
 		"notWhenHit command_injection",
@@ -71,6 +73,9 @@ func TestDependencySinks(t *testing.T) {
 		"again command_injection in Again",
 		"both command_injection in Both",
 		"both sql_injection in Both",
+		"cleaned command_injection",
+		"cleanedBoth command_injection in Both",
+		"cleanedRun command_injection",
 		"direct command_injection in One",
 		"dynamic command_injection in One",
 		"four command_injection in One",

@@ -71,7 +71,7 @@ func newDependencySinks(d *DependencySinks) *dependencySinks {
 // that is listed has it.
 const liftedSep = "@"
 
-// listedSite is the ID of the listed site that the site of id takes its rows from: id itself, but for a site at a call.
+// listedSite is the ID of the listed site that the site of id is of: id itself, but for a site at a call.
 func listedSite(id string) string {
 	if i := strings.Index(id, liftedSep); i >= 0 {
 		return id[:i]
@@ -189,6 +189,7 @@ func (s *state) liftedSite(in *sg.Instr, dep *sites.Site, categories []string) *
 		}
 	}
 	site := s.eng.sites.AtCall(s.eng.texts, sites.Call{Func: s.fn.ID, Symbol: symbol, Pos: in.Pos, Ordinal: len(before) + 1}, dep, categories, id)
+	s.eng.table.lift(site) // before the ID can be seen
 	have, _ := s.eng.deps.lifted.LoadOrStore(id, site)
 	return have.(*sites.Site)
 }

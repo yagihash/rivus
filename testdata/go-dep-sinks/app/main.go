@@ -8,6 +8,9 @@ import (
 
 var db *sql.DB
 
+// cleanSQL checks s for SQL (model.yaml).
+func cleanSQL(s string) string { return s }
+
 // source is the input of the program (model.yaml).
 func source() string { return "x" }
 
@@ -114,6 +117,16 @@ func otherCategory() { depsinks.Wrap(source()) }
 
 func otherCategorySafe() { depsinks.Guarded("data", source()) }
 
+// a value checked for SQL: what is left of a sink of two categories is judged by its own rules.
+// cleanedBoth is the control: a sink of one category each.
+func cleaned() { depsinks.Wrap(cleanSQL(source())) }
+
+func cleanedSafe() { depsinks.Guarded("data", cleanSQL(source())) }
+
+func cleanedRun() { depsinks.Guarded("run", cleanSQL(source())) }
+
+func cleanedBoth() { depsinks.Both(db, cleanSQL(source())) }
+
 // the sources of a dependency are not the program's inputs
 func ownInput() {
 	depsinks.OwnInput()
@@ -151,4 +164,8 @@ func main() {
 	otherRecv()
 	otherCategory()
 	otherCategorySafe()
+	cleaned()
+	cleanedSafe()
+	cleanedRun()
+	cleanedBoth()
 }

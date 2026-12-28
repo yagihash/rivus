@@ -1,0 +1,5 @@
+rules:
+  # a value checked for SQL is no SQL injection
+  - extend: sql_injection
+    add:
+      not_reported_when_checked: [fixture/check.cleaned_sql]

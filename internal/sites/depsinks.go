@@ -55,7 +55,7 @@ func (res *Result) AtCall(texts ir.Texts, call Call, dep *Site, categories []str
 	out := &Site{
 		ID: id, Public: fingerprint.IDPrefix + content, Inside: dep,
 		Role: RoleSink, Kind: "call", Func: call.Func, Symbol: call.Symbol,
-		Category: categories[0], Labels: dep.Labels,
+		Category: categories[0],
 		Position: call.Pos.Position(), Snippet: texts.Snippet(call.Pos),
 		Fingerprint: map[string]string{
 			fingerprint.Structural: fingerprint.Hash(parts...),
@@ -66,6 +66,7 @@ func (res *Result) AtCall(texts ir.Texts, call Call, dep *Site, categories []str
 		Sink:  slices.DeleteFunc(slices.Clone(dep.Sink), func(k model.Sink) bool { return !slices.Contains(categories, k.Category) }),
 		irpos: call.Pos,
 	}
+	out.Labels = acceptsOf(out.Sink)
 	if len(categories) > 1 {
 		out.Categories = categories
 	}
