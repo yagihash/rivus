@@ -75,10 +75,18 @@ entries:
       moves:
         - from: recv
           to: result
+    # go1.27.5 src/net/http/client.go (*Client).do: every error is a *url.Error whose URL is stripPassword of the request's
+    # URL (of the redirected request after a redirect) and whose Op is the method, so both are in its text. The header and the
+    # body of the request are not.
     - function: (*net/http.Client).Do
       moves:
         - from: arg0
           to: result0
+        - from: arg0.URL
+          to: result1
+        - from: arg0.Method
+          to: result1
+      rationale: the response is for the request; the error quotes its URL and its method
     - function: net/http.MaxBytesReader
       moves:
         - from: arg1
