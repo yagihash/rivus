@@ -286,8 +286,10 @@ type Finding struct {
 	// DependencySink is set when the sink is inside a dependency: Sink is then the call of the project that goes there,
 	// and this is the sink itself (depsinks.go). Absent unless the run collected the sinks inside dependencies.
 	DependencySink *DependencySink `json:"dependency_sink,omitempty"`
-	Labels         []string        `json:"labels"`
-	Paths          []Path          `json:"paths"`
+	// mark is what every way of the flow has in common (flowmark.go).
+	mark   flowMark
+	Labels []string `json:"labels"`
+	Paths  []Path   `json:"paths"`
 	// OtherSources are more sources of the same kind (a parameter of the same
 	// type, in other functions) that reach this sink with the same labels. The
 	// finding shows the shortest path; the rest are not repeated as findings,

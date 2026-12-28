@@ -24,6 +24,8 @@ type rawFinding struct {
 	// decision: of a sink that is not one in itself (writercond.go): a way that was decided wins over the ways that
 	// only give a note, and one that a caller gave over a guess.
 	decision writerDecision
+	// mark: what every way found so far has in common (flowmark.go), whichever of them the steps are of.
+	mark flowMark
 }
 
 // sinkKey is what a summary keeps apart: the element, the sink, the part of the value that is read below
@@ -147,7 +149,7 @@ func (s *state) reach(site *sites.Site, f found, in *sg.Instr, note *Uncertainty
 		if !s.eng.table.finds(site.ID, f.E.Label()) {
 			return
 		}
-		s.recordFinding(f.E.Origin(), site, f.E.Label(), steps, gs, note != nil, decision)
+		s.recordFinding(f.E.Origin(), site, f.E.Label(), steps, gs, note != nil, decision, s.markOf(f))
 	case Param:
 		k := sinkKeyOf(f.E, site.ID, field, note != nil, w, gs)
 		s.noteSinkReach(k, &SinkReach{mark: s.markOf(f), Elem: f.E, Site: site.ID, Steps: steps, Guards: gs, Field: field, Unsure: note != nil, Writer: w})
@@ -220,17 +222,18 @@ func (s *state) guardsAtSink(in *sg.Instr, f found) []Guard {
 	return all
 }
 
-func (s *state) recordFinding(origin string, site *sites.Site, label string, steps *rope, guards []Guard, unsure bool, decision writerDecision) {
+func (s *state) recordFinding(origin string, site *sites.Site, label string, steps *rope, guards []Guard, unsure bool, decision writerDecision, mark flowMark) {
 	if s.inDep() && s.eng.deps != nil && s.eng.deps.inside[site.ID] != nil {
 		return // data that reaches a sink inside a dependency with no call of the project to report it at
 	}
 	k := findingKey{origin, site.ID}
 	rf := s.findings[k]
 	if rf == nil {
-		rf = &rawFinding{origin: origin, site: site, labels: map[string]bool{}}
+		rf = &rawFinding{origin: origin, site: site, labels: map[string]bool{}, mark: mark}
 		s.findings[k] = rf
 	}
 	rf.labels[label] = true
+	rf.mark = rf.mark.meet(mark)
 	switch {
 	case rf.steps == nil:
 		rf.steps = steps

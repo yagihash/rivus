@@ -441,3 +441,31 @@ func around(x G, s string, n int) string {
 		})
 	}
 }
+
+// A finding has the mark that every visit that found it gives, and none where a visit may have marked too high.
+func TestFindingMarkAcrossVisits(t *testing.T) {
+	const d = markWidenedThenGuessed
+	k := findingKey{"source", "sink"}
+	visit := func(m flowMark, stale bool) *state {
+		return &state{staleMarks: stale, findings: map[findingKey]*rawFinding{k: {mark: m, labels: map[string]bool{}}}}
+	}
+	none := func(stale bool) *state { return &state{staleMarks: stale} }
+	for _, c := range []struct {
+		name      string
+		now, prev *state
+		want      flowMark
+	}{
+		{"both marked", visit(d, false), visit(d, false), d},
+		{"the earlier one is not", visit(d, false), visit(0, false), 0},
+		{"the later one is not", visit(0, false), visit(d, false), 0},
+		{"only the earlier one found it", none(false), visit(d, false), d},
+		{"only the earlier one, too high", none(false), visit(d, true), 0},
+		{"the earlier one is too high", visit(d, false), visit(d, true), 0},
+		{"the later one is too high", visit(d, true), visit(d, false), 0},
+	} {
+		keepEarlier(c.now, c.prev)
+		if got := c.now.findings[k].markIn(c.now.staleMarks); got != c.want {
+			t.Errorf("%s: mark %q, want %q", c.name, got, c.want)
+		}
+	}
+}

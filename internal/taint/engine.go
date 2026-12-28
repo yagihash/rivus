@@ -538,7 +538,7 @@ func (s *state) kept() *state {
 	return &state{
 		eng: s.eng, fn: s.fn,
 		findings: s.findings, suppressions: s.suppressions, uncertain: s.uncertain,
-		numericStops: s.numericStops, numericCount: s.numericCount, charCount: s.charCount,
+		numericStops: s.numericStops, numericCount: s.numericCount, charCount: s.charCount, staleMarks: s.staleMarks,
 		adds: s.adds, exceeded: s.exceeded, exceededBy: s.exceededBy, flow: s.flow,
 	}
 }
@@ -617,12 +617,16 @@ func keepEarlier(s, prev *state) {
 		s.findings = map[findingKey]*rawFinding{}
 	}
 	for k, pf := range prev.findings {
+		mark := pf.markIn(prev.staleMarks)
 		cur := s.findings[k]
 		if cur == nil {
-			s.findings[k] = pf
+			cp := *pf
+			cp.mark = mark
+			s.findings[k] = &cp
 			continue
 		}
 		cp := *cur
+		cp.mark = cur.markIn(s.staleMarks).meet(mark)
 		cp.labels = map[string]bool{}
 		for l := range cur.labels {
 			cp.labels[l] = true

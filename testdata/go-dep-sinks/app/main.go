@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"net"
 
 	"example.invalid/depsinks"
 )
@@ -98,6 +99,43 @@ func typeUnread() { depsinks.Boxed(box, "data", source()) }
 
 func typeSafe() { depsinks.Boxed(depsinks.Quiet{}, "data", source()) }
 
+// only the field beside the one that is run is from the source: the sink is told all the same, with the mark of the cut
+func sibling() {
+	var n depsinks.Sibling
+	n.A.B.C = source()
+	depsinks.Other(&n)
+}
+
+// inside the dependency the value only looks like it may reach the address that is dialed
+func guessed() { depsinks.NewDB().Exec(source()) }
+
+// the same value at a sink of this program is a finding
+func guessedOwn() { _, _ = net.Dial("tcp", depsinks.NewDB().Exec(source())) }
+
+// the two ways to one sink: the source takes both, or only the marked one
+func either() {
+	s := source()
+	depsinks.Either(nil, s, s)
+}
+
+func neither() { depsinks.Either(nil, source(), "ls") }
+
+// one source and one call into the dependency, from two functions: the one that is looked at first only has the marked way
+func shared() string { return source() }
+
+func relayed(s string) { depsinks.Either(nil, "", s) }
+
+func sharedGuessed() { relayed(depsinks.Blur(nil, shared())) }
+
+func sharedPlain() { relayed(shared()) }
+
+// the clear way is told, though the widened one is shorter
+func far() {
+	var n depsinks.Nested
+	n.A.B.C = source()
+	depsinks.Far(&n, n.A.B.C)
+}
+
 // the sources of a dependency are not the program's inputs
 func ownInput() {
 	depsinks.OwnInput()
@@ -129,4 +167,12 @@ func main() {
 	constant()
 	neighbor()
 	deep()
+	sibling()
+	guessed()
+	guessedOwn()
+	either()
+	neither()
+	sharedGuessed()
+	sharedPlain()
+	far()
 }

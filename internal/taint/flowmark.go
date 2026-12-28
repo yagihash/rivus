@@ -1,7 +1,8 @@
 package taint
 
 // Marks of how an element got where it is, carried only by the runs that collect the sinks inside dependencies
-// (Options.DependencySinks): in the other runs every mark is 0. Nothing reads them to decide a finding or a note.
+// (Options.DependencySinks): in the other runs every mark is 0. They decide one thing: whether a flow to a sink inside a
+// dependency is a finding or a note (settleDependencyFindings).
 //
 // A mark is not part of the element (Elem): a cell, an output and a sink hold one entry for each element, as in a run
 // without marks, so what is found, its first reason and the limits that count elements do not move. The entry has the
@@ -103,6 +104,15 @@ func (s *state) targetMark(t target, m flowMark) flowMark {
 		return m.then(s.markEvent(markWidened))
 	}
 	return m
+}
+
+// markIn is the mark of the finding as a state holds it: none where some mark of the state may be too high (stale:
+// state.staleMarks).
+func (rf *rawFinding) markIn(stale bool) flowMark {
+	if stale {
+		return 0
+	}
+	return rf.mark
 }
 
 // dropMarks takes every mark out of what the summary gives. No mark is the lowest (meet), so this claims nothing about

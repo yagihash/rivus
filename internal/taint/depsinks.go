@@ -10,8 +10,9 @@ package taint
 // not lost to what the sinks of the dependencies cost. The count does not depend on the clock or the memory of the
 // machine.
 //
-// Such a run also carries, beside each element, the mark of how it got there (flowmark.go). No mark decides a finding
-// or a note.
+// Such a run also carries, beside each element, the mark of how it got there (flowmark.go). A flow to a sink inside a
+// dependency whose every way was widened and after that carried by a call with no body and no model is a note and no
+// finding (settleDependencyFindings).
 
 import (
 	"cmp"
@@ -203,7 +204,8 @@ func widenedPath(f *Finding) bool {
 }
 
 // settleDependencyFindings keeps, of the findings of sinks inside dependencies, one for each source, call and category:
-// the shortest of those whose path was not widened. Those that have only widened paths are no finding; each call,
+// the shortest of those whose path was not widened, else the shortest of the widened ones. A flow whose every way was
+// widened and then guessed (markWidenedThenGuessed) is no finding: where a group has only such flows, each call,
 // category and sink of them is told in a note.
 func (e *Engine) settleDependencyFindings(res *Result) {
 	if e.deps == nil {
@@ -214,6 +216,7 @@ func (e *Engine) settleDependencyFindings(res *Result) {
 		sink, category string
 		dep            DependencySink
 	}
+	groupOf := func(f *Finding) group { return group{f.Source.ID, f.Sink.ID, f.Category} }
 	var out, inside []*Finding
 	for _, f := range res.Findings {
 		if f.DependencySink == nil {
@@ -222,23 +225,28 @@ func (e *Engine) settleDependencyFindings(res *Result) {
 			inside = append(inside, f)
 		}
 	}
+	widened := map[*Finding]int{}
+	for _, f := range inside {
+		if widenedPath(f) {
+			widened[f] = 1
+		}
+	}
 	// the built findings are in the order of their flows, which a stable sort keeps among equals
 	slices.SortStableFunc(inside, func(a, b *Finding) int {
-		return cmp.Or(cmp.Compare(a.PathSteps, b.PathSteps),
+		return cmp.Or(cmp.Compare(widened[a], widened[b]), cmp.Compare(a.PathSteps, b.PathSteps),
 			cmp.Compare(a.DependencySink.Position.File, b.DependencySink.Position.File),
 			cmp.Compare(a.DependencySink.Position.Offset, b.DependencySink.Position.Offset))
 	})
 	kept := map[group]bool{}
 	for _, f := range inside {
-		g := group{f.Source.ID, f.Sink.ID, f.Category}
-		if !kept[g] && !widenedPath(f) {
+		if g := groupOf(f); !kept[g] && f.mark != markWidenedThenGuessed {
 			kept[g] = true
 			out = append(out, f)
 		}
 	}
 	notes := map[place]*Finding{}
 	for _, f := range inside {
-		if widenedPath(f) && !kept[group{f.Source.ID, f.Sink.ID, f.Category}] {
+		if !kept[groupOf(f)] {
 			k := place{f.Sink.ID, f.Category, *f.DependencySink}
 			if notes[k] == nil {
 				notes[k] = f
@@ -253,13 +261,17 @@ func (e *Engine) settleDependencyFindings(res *Result) {
 		a, b := keys[i], keys[j]
 		return cmp.Or(cmp.Compare(a.sink, b.sink), cmp.Compare(a.category, b.category),
 			cmp.Compare(a.dep.Position.File, b.dep.Position.File), cmp.Compare(a.dep.Position.Offset, b.dep.Position.Offset),
-			cmp.Compare(a.dep.Symbol, b.dep.Symbol)) < 0
+			cmp.Compare(a.dep.Symbol, b.dep.Symbol), cmp.Compare(a.dep.Func, b.dep.Func)) < 0
 	})
 	for _, k := range keys {
 		f := notes[k]
-		u := newUncertainty(KindDepthLimit, fmt.Sprintf("dependency_sink_widened: tainted data may reach a %s sink inside a dependency from this call (%s in %s, %s:%d), "+
-			"but only through a value that was widened (access_path_truncated or out_widened): it is not reported as a finding",
-			k.category, k.dep.Symbol, k.dep.Func, k.dep.Position.File, k.dep.Position.Line), f.Sink.Symbol)
+		at := k.dep.Func
+		if p := k.dep.Position; p.File != "" { // a function that the compiler made (`F$bound`) has no place
+			at = fmt.Sprintf("%s, %s:%d", at, p.File, p.Line)
+		}
+		u := newUncertainty(KindDepthLimit, fmt.Sprintf("dependency_sink_guessed: tainted data may reach a %s sink inside a dependency from this call (%s in %s), "+
+			"but only through a value that was widened and after that carried by a call with no body and no model: it is not reported as a finding",
+			k.category, k.dep.Symbol, at), f.Sink.Symbol)
 		u.Func, u.Position, u.Snippet = f.Sink.Func, f.Sink.Position, f.Sink.Snippet
 		res.Uncertainties = append(res.Uncertainties, u)
 	}
