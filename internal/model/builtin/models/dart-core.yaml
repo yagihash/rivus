@@ -354,6 +354,8 @@ entries:
           to: result
         - from: arg0
           to: recv[k]
+        - from: recv[]
+          to: result
       calls:
         - function_at: arg1
           return_to: recv[]
@@ -489,13 +491,19 @@ entries:
       moves:
         - from: recv
           to: result
+        - from: recv[]
+          to: result
     - function: dart:core#Iterable.last
       moves:
         - from: recv
           to: result
+        - from: recv[]
+          to: result
     - function: dart:core#Iterable.single
       moves:
         - from: recv
+          to: result
+        - from: recv[]
           to: result
     - function: dart:core#Iterable.join
       moves:
@@ -512,6 +520,8 @@ entries:
     - function: dart:core#Iterable.elementAt
       moves:
         - from: recv
+          to: result
+        - from: recv[]
           to: result
     - function: dart:core#Iterable.skip
       moves:
@@ -533,6 +543,8 @@ entries:
       moves:
         - from: recv
           to: result
+        - from: recv[]
+          to: result
       calls:
         - function_at: arg0
           with:
@@ -541,6 +553,8 @@ entries:
       moves:
         - from: recv
           to: result
+        - from: recv[]
+          to: result
       calls:
         - function_at: arg0
           with:
@@ -548,6 +562,8 @@ entries:
     - function: dart:core#Iterable.singleWhere
       moves:
         - from: recv
+          to: result
+        - from: recv[]
           to: result
       calls:
         - function_at: arg0
@@ -575,9 +591,13 @@ entries:
       moves:
         - from: recv
           to: result
+        - from: recv[]
+          to: result
     - function: dart:core#List.elementAt
       moves:
         - from: recv
+          to: result
+        - from: recv[]
           to: result
     - function: dart:core#List.reversed
       moves:
@@ -595,14 +615,20 @@ entries:
       moves:
         - from: recv
           to: result
+        - from: recv[]
+          to: result
     - function: dart:core#List.removeAt
       moves:
         - from: recv
+          to: result
+        - from: recv[]
           to: result
       reorders: true
     - function: dart:core#List.removeFirst
       moves:
         - from: recv
+          to: result
+        - from: recv[]
           to: result
     # a map holds its keys in the cell [k] and its values in [] (index_store): keys and values are told apart
     - function: dart:core#Map.values
@@ -620,6 +646,8 @@ entries:
     - function: dart:core#Map.remove
       moves:
         - from: recv
+          to: result
+        - from: recv[]
           to: result
     - function: dart:convert#jsonDecode
       moves:
@@ -963,11 +991,15 @@ entries:
           to: result
         - from: args
           to: result
+        - from: recv[]
+          to: result
     - function: dart:collection#Queue.removeLast
       moves:
         - from: recv
           to: result
         - from: args
+          to: result
+        - from: recv[]
           to: result
     - function: dart:collection#Queue.first
       moves:
@@ -975,11 +1007,15 @@ entries:
           to: result
         - from: args
           to: result
+        - from: recv[]
+          to: result
     - function: dart:collection#Queue.last
       moves:
         - from: recv
           to: result
         - from: args
+          to: result
+        - from: recv[]
           to: result
     - function: dart:core#StringBuffer.write
       moves:

@@ -56,6 +56,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		globals:         newGlobalStore(),
 		aliasArgs:       aliasArgs,
 		aliasValueCells: rules.AliasValueCells(),
+		elementResults:  rules.ElementResults(),
 
 		sharedFields: rules.SharedFields(),
 		namedParts:   writesNamedParts(rules),

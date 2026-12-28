@@ -440,7 +440,8 @@ type Selector struct {
 	// what it holds as values (the cells that an index_store writes: internal/taint/transfer.go). Empty: the whole position.
 	// Only a recv or an argN has one as a source; a destination also takes a single result (ParseDest: `to: "recv[k]"` writes to
 	// the keys of a map, `to: "recv[]"` to its values, as an index_store of a keyed element does; `to: "result[]"` to the values
-	// of the map that the call returns).
+	// of the map that the call returns). A move `recv[] -> result` also says that the result is one of the elements
+	// (Rules.ElementResults).
 	Cell string
 	// KeyArg is, for `argN[argM]` and `recv[argM]`, the position of the argument M that names the key: the cell is the one of that key
 	// where the argument is a constant (a string or an integer literal), and any key ("[]") where it is not. KeyArg is M+1 (0:

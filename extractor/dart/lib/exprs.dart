@@ -204,14 +204,15 @@ MethodElement? lookUpMethod(DartType? t, String name) {
 }
 
 /// The step of a loop that [_customIterator] asked: `moveNext` of the iterator is called, and `current` is read; returns what it gives.
-int? _customStep(FnLower f, (int, DartType) iterator, Expression over, Pos at) {
+int? _customStep(FnLower f, (int, DartType) iterator, Expression over, Pos at, DartType? element) {
   final (it, t) = iterator;
   if (t is! InterfaceType) return null;
   final m = lookUpMethod(t, 'moveNext');
   if (m != null) _call(f, m, it, const [], m.returnType, over, at, recvClass: t.element);
   for (final c in <InterfaceElement>[t.element, for (final s in t.element.allSupertypes) s.element]) {
     final g = c.getGetter('current');
-    if (g != null && !g.isStatic) return _call(f, g, it, const [], g.returnType, over, at, isGetter: true, recvClass: t.element);
+    // [element] is the type of what the loop takes: the getter that is declared with a type parameter would say nothing of it
+    if (g != null && !g.isStatic) return _call(f, g, it, const [], element ?? g.returnType, over, at, isGetter: true, recvClass: t.element);
   }
   return null;
 }
@@ -558,9 +559,9 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   // the call ends its block inside a try: what follows it (the copies below) is in the next block
   f.mayThrow();
   // `l.removeLast()` and `l.removeAt(i)` hand out the element itself, so `xs.removeLast().f = v` writes to the object that was added.
-  // The model's flow (the list as a whole to the result) stays; the element read is added to it, as `xs[0]` reads it (any element).
-  // Only for an object: a value (a number, a string) has no storage to share, and the read would only add the note that the elements
-  // of the container are not told apart to a result that was exact (bench-std: List.removeLast).
+  // The element read replaces the result, as `xs[0]` reads it (any element): the model's flow of the list as a whole to the result would
+  // reach the fields of the element that were never tainted. Only for an object: a value (a number, a string) has no storage to share, and
+  // the read would only add the note that the elements of the container are not told apart to a result that was exact (bench-std: List.removeLast).
   if ((sym == 'dart:core#List.removeLast' || sym == 'dart:core#List.removeAt') && recv != null && typeClass(resultType) == 'pointer') {
     final e = f.tmp(resultType);
     f.emit('index_load', dsts: [e], args: [recv, f.constant('int', '0', null, pos)], at: pos);

@@ -247,5 +247,27 @@
     "to": 10,
     "pr": 2226,
     "reason": "The same two flows are reported; the callback now reads an element of the slice, so they carry container_element_imprecision, as the loop written by hand does."
+  },
+  {
+    "file": "axes/dart.json",
+    "lang": "dart",
+    "program": "index--write-last",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 2264,
+    "reason": "Approved by the user on 2026-12-28 (A). A field of an element that a call hands out is now followed, so a write through xs.last reaches the caller's list; the positions of the elements of a list are not told apart, so the control that reads xs[0] is reported too, with container_element_imprecision. The flow rows of the shape stop being silent misses, #2264"
+  },
+  {
+    "file": "axes/dart.json",
+    "lang": "dart",
+    "program": "index--param-get-fld",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 2264,
+    "reason": "Approved by the user on 2026-12-28 (A). The same two flows are reported; the field is now read through the element, so they carry container_element_imprecision, as a read by index does, #2264"
   }
 ]
