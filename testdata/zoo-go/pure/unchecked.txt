@@ -117,9 +117,6 @@
 (*github.com/getsentry/sentry-go.Hub).ConfigureScope  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).Flush  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).FlushWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Hub).GetTraceparent  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Hub).GetTraceparentW3C  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Hub).LastEventID  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).PopScope  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).Recover  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Hub).RecoverWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -137,8 +134,6 @@
 (*github.com/getsentry/sentry-go.MockTransport).Configure  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.MockTransport).Flush  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.MockTransport).FlushWithContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).AddAttachment  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).AddBreadcrumb  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).AddEventProcessor  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).Clear  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).ClearAttachments  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -148,26 +143,9 @@
 (*github.com/getsentry/sentry-go.Scope).RemoveExtra  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).RemoveTag  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Scope).SetAttributes  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetContexts  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetExtra  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetExtras  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetFingerprint  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetLevel  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetPropagationContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetRequest  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetRequestBody  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetTag  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetTags  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Scope).SetUser  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Span).Finish  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Span).IsTransaction  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go.Span).SetContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Span).SetData  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Span).SetDynamicSamplingContext  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Span).SetTag  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Span).ToSentryTrace  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(*github.com/getsentry/sentry-go.Span).ToTraceparent  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/attribute.Builder).Valid  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/internal/protocol.Dsn).SetOrgID  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (*github.com/getsentry/sentry-go/logrus.Hook).AddTags  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -350,11 +328,7 @@
 (github.com/getsentry/sentry-go.Meter).WithCtx  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.Sampled).Bool  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.Sampled).String  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(github.com/getsentry/sentry-go.SpanID).Hex  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(github.com/getsentry/sentry-go.SpanID).String  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go.SpanStatus).String  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(github.com/getsentry/sentry-go.TraceID).Hex  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-(github.com/getsentry/sentry-go.TraceID).String  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/getsentry/sentry-go/slog.Option).NewSentryHandler  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 (github.com/labstack/echo/v4.Context).ParamNames  # echo: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_echo_test.go
 (github.com/labstack/echo/v4.Context).Path  # echo: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_echo_test.go
