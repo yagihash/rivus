@@ -129,6 +129,9 @@ type Summary struct {
 	// Aliases are the cells of the result and of the parameters that hold a pointer to a parameter (aliassum.go). Internal, like
 	// LimitedParams: in signature(), not in the result or the index.
 	Aliases []AliasOut
+	// ResultIsParam says that the first result is never anything but the parameters that the aliasRet entries of Aliases name
+	// (retparam.go). Internal, like Aliases.
+	ResultIsParam bool
 	// Coarse is set on the summary of a dependency function that is solved at depth 0 because its component is large
 	// (coarse.go). Internal: not in signature(), the result or the index.
 	Coarse *coarseSCC
@@ -508,6 +511,9 @@ func (sum *Summary) signature() string {
 	}
 	if sum.SinkInside {
 		x.Add("sinkinside")
+	}
+	if sum.ResultIsParam {
+		x.Add("resultisparam")
 	}
 	for _, a := range sum.Aliases {
 		x.Add("alias")

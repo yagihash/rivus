@@ -23,6 +23,18 @@ entries:
       - {at: recv, as: parameter, label: http.request}
       - {at: arg0, as: parameter, label: http.request}
 
+  # A function that hands back its parameter and that a row speaks of (testdata/go/cases/retparam).
+  - function: (*example.com/cases/cases/retparam.obj).loaded
+    value_from:
+      - {at: result, label: http.request}
+  - function: example.com/cases/cases/retparam.handle
+    value_from:
+      - {at: arg0, as: parameter, label: http.request}
+
+  - function: example.com/cases/cases/retparam.tagged
+    moves:
+      - {from: arg1, to: result}
+
   # Parameters that taint the object they point to (testdata/go/cases/paramshare).
   - function: example.com/cases/cases/paramshare/ptr.runB
     value_from:

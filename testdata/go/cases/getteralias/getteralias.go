@@ -1,6 +1,6 @@
 // Package getteralias: a function that returns a pointer held in a field of its parameter hands back that object, not a copy: what is
-// written through the result is read by the next call. A parameter returned as it is, an element of a list, and a call of more than
-// one implementation are not followed.
+// written through the result is read by the next call. An element of a list and a call of more than
+// one implementation are not followed (a parameter returned as it is: the case retparam).
 package getteralias
 
 import "example.com/cases/lib"
@@ -87,6 +87,17 @@ func Initialized() {
 	get().left().v = lib.Source() // @source(init)
 	lib.Sink(get().left().v)      // @sink(init)
 	lib.Sink(get().right().v)     // @sink(none)
+}
+
+func second(x, y *mid) *leaf { return y.l }
+
+// Through a function value the field is of the argument, not of the one before it.
+func FuncValue() {
+	x, y := &mid{l: &leaf{}}, &mid{l: &leaf{}}
+	f := second
+	f(x, y).v = lib.Source() // @source(funcvalue)
+	lib.Sink(y.l.v)          // @sink(funcvalue)
+	lib.Sink(x.l.v)          // @sink(none)
 }
 
 // Missed: an element of a list is not said.
