@@ -14,6 +14,11 @@ entries:
     value_from:
       - {at: result, label: http.request}
 
+  # A pointer that is tainted as a whole (testdata/go/cases/recheckwalk).
+  - function: example.com/cases/cases/recheckwalk.received
+    value_from:
+      - {at: result, label: http.request}
+
   # Entry points declared by function (testdata/go/cases/entry).
   - function: example.com/cases/cases/entry.Handle
     value_from:

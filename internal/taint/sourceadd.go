@@ -17,19 +17,30 @@ import (
 func (s *state) addSource(dst Loc, site *sites.Site, rules []model.Source, typ ir.TypeID, w *why) {
 	for _, label := range site.Labels {
 		e := s.sourceElem(label, site.ID, typ)
-		check, ok := model.SharedCheck(rules, label)
-		if !ok {
-			s.add(dst, e, w)
-			continue
-		}
-		for _, x := range sanitize([]Elem{e}, opOf(check), s.eng.rules) {
-			// the check leaves the value the same whole value, unlike a call of a sanitizer: the fields that
-			// have their own row stay what the row says
-			x.path = e.path
+		values, checked := s.checkedSource(e, rules, label)
+		for _, x := range values {
 			s.add(dst, x, w)
 		}
-		s.addUnchecked(dst, site, rules, label, e.path, w)
+		if checked {
+			s.addUnchecked(dst, site, rules, label, e.path, w)
+		}
 	}
+}
+
+// checkedSource is what a source gives for the element e of a label: e itself, or, where the rules say that the value is
+// checked from the start (checked), what a sanitizer with that check would make of it.
+func (s *state) checkedSource(e Elem, rules []model.Source, label string) (values []Elem, checked bool) {
+	check, ok := model.SharedCheck(rules, label)
+	if !ok {
+		return []Elem{e}, false
+	}
+	for _, x := range sanitize([]Elem{e}, opOf(check), s.eng.rules) {
+		// the check leaves the value the same whole value, unlike a call of a sanitizer: the fields that
+		// have their own row stay what the row says
+		x.path = e.path
+		values = append(values, x)
+	}
+	return values, true
 }
 
 // filling are the rules of srcs that fill the argument v of the call.
