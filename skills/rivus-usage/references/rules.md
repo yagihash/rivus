@@ -99,15 +99,15 @@ A `field:` entry with `used_as` makes an assignment to the field a sink; its onl
 ```yaml example
 model: example/redirected
 language: go
-labels:
-  used_as: [{name: example/url.host, means: the host a request goes to}]
 entries:
   - field: net/http.Request.URL.Host
-    used_as: [{label: example/url.host, at: value}]
-    rationale: the request goes to the host of its URL
+    used_as: [{label: url.request_target, at: value}]
+    rationale: the request is sent to the host of its URL
 ```
 
-- With that row, `q.URL.Host = v`, `u := q.URL; u.Host = v` (the field read in the same function), and `q.URL = u` or `&http.Request{URL: u}` (what `u` holds at `Host`) are sinks. `u.Host = v` on a `url.URL` of its own, a copy (`u := *q.URL`) and another field (`Header`, `URL.RawQuery`) are not.
+This is the row that the built-in models have, so `ssrf` reports such an assignment without a file of yours, also in the `Director` and `Rewrite` of a `httputil.ReverseProxy`. It is reported even if the request is never sent or a later line assigns a fixed host. `pr.In` of a `Rewrite` is not a source by itself, and a value read from a file (`file.content`) is not reported at an assignment. A row of yours for the same field replaces the built-in one, so one with a label of your own only takes the assignment off `ssrf`.
+
+- With such a row, `q.URL.Host = v`, `u := q.URL; u.Host = v` (the field read in the same function), and `q.URL = u` or `&http.Request{URL: u}` (what `u` holds at `Host`) are sinks. `u.Host = v` on a `url.URL` of its own, a copy (`u := *q.URL`), a write through the pointer (`*q.URL = *u`) and another field (`Header`, `URL.RawQuery`) are not.
 - A variable taken from the field in another function (a helper that is given `q.URL`, a closure that captures it) is not followed.
 - Names are not looked for in the program, so a name that the program never uses is quiet. A name that a listed type does not declare puts the row in `summary.unmatched_rules`; an assignment above the named place (`q.URL = u`) then also reads the assigned value whole, with `field_unresolved`. An embedded field is named like any other (`Outer.URL.Host`, not `Outer.Host`). The declarations of a package whose functions are not read (the standard library mostly) are not listed, so a misspelled name below such a type is not noticed: check the row with `rivus sites`. A path that meets no field of the program at all is in `summary.unmatched_rules`.
 - No `*`, `[]`, quoted name, condition or `store`; `extend` cannot add `used_as` to a field; Dart and Rust refuse it.

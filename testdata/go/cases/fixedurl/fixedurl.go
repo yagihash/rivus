@@ -78,29 +78,29 @@ func urlParseFixed() {
 func parseHost() {
 	v := lib.Source() // @source(parseHost)
 	q, _ := http.NewRequest("GET", "http://a", nil)
-	q.URL, _ = url.Parse("http://" + v + "/x")
-	http.DefaultClient.Do(q) // @sink(parseHost)
+	q.URL, _ = url.Parse("http://" + v + "/x") // @sink(parseHost)
+	http.DefaultClient.Do(q)                   // @sink(parseHost)
 }
 
 func parseWhole() {
 	v := lib.Source() // @source(parseWhole)
 	q, _ := http.NewRequest("GET", "http://a", nil)
-	q.URL, _ = url.Parse(v)
+	q.URL, _ = url.Parse(v)  // @sink(parseWhole)
 	http.DefaultClient.Do(q) // @sink(parseWhole)
 }
 
 func parseOpenHost() {
 	v := lib.Source() // @source(parseOpenHost)
 	q, _ := http.NewRequest("GET", "http://a", nil)
-	q.URL, _ = url.Parse("http://a" + v)
-	http.DefaultClient.Do(q) // @sink(parseOpenHost)
+	q.URL, _ = url.Parse("http://a" + v) // @sink(parseOpenHost)
+	http.DefaultClient.Do(q)             // @sink(parseOpenHost)
 }
 
 func urlParseRelative() {
 	v := lib.Source() // @source(urlParseRelative)
 	q, _ := http.NewRequest("GET", "http://a", nil)
-	q.URL, _ = q.URL.Parse("//" + v)
-	http.DefaultClient.Do(q) // @sink(urlParseRelative)
+	q.URL, _ = q.URL.Parse("//" + v) // @sink(urlParseRelative)
+	http.DefaultClient.Do(q)         // @sink(urlParseRelative)
 }
 
 func literal() {
@@ -113,7 +113,7 @@ func pathToHost() {
 	v := lib.Source() // @source(pathToHost)
 	u, _ := url.Parse("http://a/" + v)
 	q, _ := http.NewRequest("GET", "http://a", nil)
-	q.URL.Host = u.Path
+	q.URL.Host = u.Path      // @sink(pathToHost)
 	http.DefaultClient.Do(q) // @sink(pathToHost)
 }
 

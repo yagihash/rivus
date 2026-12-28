@@ -193,7 +193,7 @@ entries:
           label: url.request_target
       rationale: the URL of the request; the form values are the body
     # go1.27.5 src/net/http/httputil/reverseproxy.go NewSingleHostReverseProxy: every request is sent to target (scheme, host, path prefix).
-    # The sending side (Client.Do, Transport.RoundTrip) stays a flow only, so a request that did not come from NewRequest is not a sink there.
+    # The sending side (Client.Do, Transport.RoundTrip) stays a flow only, so a request that did not come from NewRequest is not a sink there (an assignment to its URL is one: the field row below).
     - function: net/http/httputil.NewSingleHostReverseProxy
       used_as:
         - at: arg0
@@ -205,6 +205,15 @@ entries:
         - at: arg0
           label: url.request_target
       rationale: the outgoing request is sent to target
+    # go1.27.5 src/net/http/transport.go (*Transport).roundTrip: a request is sent to the host of its URL, so an assignment to
+    # it (also `q.URL = u` and `&http.Request{URL: u}`, for what u holds at Host) sends the request elsewhere. This covers
+    # what no sending function sees, such as the Director or Rewrite of a httputil.ReverseProxy. The assignments are judged one
+    # by one, so a later assignment of a fixed host, or a request that is never sent, does not take the finding off.
+    - field: net/http.Request.URL.Host
+      used_as:
+        - at: value
+          label: url.request_target
+      rationale: the request is sent to the host of its URL
     # Open redirect.
     - function: net/http.Redirect
       used_as:
