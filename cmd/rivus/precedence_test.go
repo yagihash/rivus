@@ -175,8 +175,8 @@ func checkPrecedenceRun(t *testing.T, outcome string, p precedenceRun) {
 		}
 	}
 	switch outcome {
-	case "your-row-whole; a file of `.rivus/rules/` that drops a bundled fact is named in `project_rules[].replaced_rows` and on stderr; a file given by `-rules` is not":
-		const warning = "this project rule file takes from what rivus ships"
+	case "your-row-whole; a file that drops a bundled fact is named on stderr and in `replaced_rows` of `project_rules[]` (`.rivus/rules/`) or `rule_files[]` (`-rules`)":
+		const warning = "takes from what rivus ships"
 		project := p
 		project.files = map[string]string{"app/.rivus/rules/own.yaml": p.files["own.yaml"]}
 		for name, data := range p.files {
@@ -195,8 +195,10 @@ func checkPrecedenceRun(t *testing.T, outcome string, p precedenceRun) {
 			t.Error("the use of your row is no sink")
 		}
 		rep, stderr = p.run(t, "-rules", "../own.yaml")
-		if len(rep.ProjectRules) != 0 || strings.Contains(stderr, warning) {
-			t.Errorf("said for a file given by -rules: %+v\n%s", rep.ProjectRules, stderr)
+		i := slices.IndexFunc(rep.RuleFiles, func(f report.RuleFileSummary) bool { return len(f.ReplacedRows) > 0 })
+		if len(rep.ProjectRules) != 0 || i < 0 || !strings.HasSuffix(rep.RuleFiles[i].File, "own.yaml") ||
+			rep.RuleFiles[i].ReplacedRows[0].Name != p.targets[0] || !strings.Contains(stderr, warning) {
+			t.Errorf("project_rules %+v, rule_files %+v, want the dropped facts of %s in rule_files\n%s", rep.ProjectRules, rep.RuleFiles, p.targets[0], stderr)
 		}
 	case "not applied, and said on stderr; in `summary.unmatched_rules` where it adds a source, or a use whose label a loaded rule takes":
 		rep, stderr := p.run(t)

@@ -21,7 +21,17 @@ const (
 
 // analyzeRemovals runs analyze in w and returns what the report says of the project's rule files, and the lines on
 // stderr that tell of one that takes something out.
-func analyzeRemovals(t *testing.T, w *workspace, args ...string) ([]report.ProjectRules, []string) {
+func analyzeRemovals(t *testing.T, w *workspace, args ...string) ([]report.RuleFileSummary, []string) {
+	t.Helper()
+	rep, told, stderr, err := runRemovals(t, w, args...)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	return rep.ProjectRules, told
+}
+
+// runRemovals is analyzeRemovals with the whole report, and with a run that fails handed back.
+func runRemovals(t *testing.T, w *workspace, args ...string) (rep report.Report, told []string, stderr string, err error) {
 	t.Helper()
 	cmd := exec.Command(binary, append(append([]string{"analyze"}, args...), "./main")...)
 	cmd.Stdin = noInput()
@@ -29,19 +39,17 @@ func analyzeRemovals(t *testing.T, w *workspace, args ...string) ([]report.Proje
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {
-		t.Fatalf("%v\n%s", err, errOut.String())
+		return rep, nil, errOut.String(), err
 	}
-	var rep report.Report
 	if err := json.Unmarshal(out.Bytes(), &rep); err != nil {
 		t.Fatal(err)
 	}
-	var told []string
 	for line := range strings.Lines(errOut.String()) {
 		if strings.Contains(line, "takes from what rivus ships") {
 			told = append(told, strings.TrimSpace(line))
 		}
 	}
-	return rep.ProjectRules, told
+	return rep, told, errOut.String(), nil
 }
 
 func row(name string) model.RowName { return model.RowName{Language: "go", Name: name} }
@@ -120,23 +128,6 @@ func TestProjectRemovalsAreReported(t *testing.T) {
 	}
 }
 
-// What a file of -rules takes out is the will of who passes it, and -no-project-rules reads nothing of the project.
-func TestRemovalsOfOtherFilesAreNotReported(t *testing.T) {
-	t.Parallel()
-	w := newWorkspace(t)
-	w.write("main/main.go", "package main\n\nfunc main() {}\n")
-	w.write("own.yaml", removalsModel+"- cancel: os/exec.Command\n")
-	w.write(".rivus/rules/p.yaml", "rules:\n- cancel: command_injection\n")
-	if rules, told := analyzeRemovals(t, w, "-no-project-rules", "-rules", "own.yaml"); len(rules) != 0 || len(told) != 0 {
-		t.Errorf("project_rules %+v, told %q, want neither", rules, told)
-	}
-	rules, told := analyzeRemovals(t, w, "-rules", "own.yaml")
-	want := model.Removals{CancelledRules: []string{"command_injection"}}
-	if len(rules) != 1 || !reflect.DeepEqual(rules[0].Removals, want) || len(told) != 1 {
-		t.Errorf("project_rules %+v, told %q, want the project's file alone", rules, told)
-	}
-}
-
 // A file that the project brings has what it can remove counted: the checks, the models that say that nothing moves,
 // and the checks that every rule hides on.
 func TestProjectRemovalCountsOfTheNewFormat(t *testing.T) {
@@ -148,7 +139,7 @@ func TestProjectRemovalCountsOfTheNewFormat(t *testing.T) {
 		"- function: example.com/tmp/lib.HTML\n  moves: [{from: arg0, to: result}]\n  adds_check: [{label: html.escaped, at: result}]\n"+
 		"- function: example.com/tmp/lib.Quiet\n  moves: none\n")
 	rules, told := analyzeRemovals(t, w)
-	want := report.ProjectRules{Sanitizers: 2, Propagators: 1, PureModels: 1, DropAll: 1, Unscoped: 1}
+	want := report.RuleFileSummary{Sanitizers: 2, Propagators: 1, PureModels: 1, DropAll: 1, Unscoped: 1}
 	if len(rules) != 1 {
 		t.Fatalf("project_rules %+v", rules)
 	}

@@ -9,6 +9,7 @@ The output of `rivus analyze` is one JSON (`schema_version` is `rivus.result/N`)
 | `suppressions` | the places where a model stopped the data of a source, to trace why there is no finding: `{model, func, position, snippet, labels, origins}` (`model` is `{symbol, role, origin, ...}`). A call whose result a model of any origin (a built-in one too) does not let the data through to (a pure model, a flow that leaves an operand out; not a result that is a number or a bool). A sanitizer makes no row. What makes no row is under `model_stops`. Absent when none |
 | `summary` | the counts and their breakdown. Read it first |
 | `stats` | what the run did (`references/stats.md`) |
+| `project_rules`, `rule_files` | the rule files of the analysed directory (`.rivus/rules/`) and of `-rules`, one entry for each file: `file`, the numbers of `sources`, `sinks`, `sanitizers`, `propagators`, `pure_models`, `drop_all_sanitizers` and `sanitizers_without_neutralises`, and what the file takes out of what rivus ships, or may (`references/precedence.md`, "What the output lists"). Each is absent when there is no such file |
 | `sites` | only with `-sites`: the places of sources and sinks |
 | `rules`, `target`, `packages`, `expansions` | the rules used, the revision analysed, the packages, the expansion of rules (the number of `match:` expansions and their limit) |
 
