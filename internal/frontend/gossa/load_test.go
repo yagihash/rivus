@@ -3,6 +3,7 @@ package gossa
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -106,6 +107,94 @@ func TestImplementations(t *testing.T) {
 	for _, bad := range []string{"os.Open", "(*impl.Store).Save", "(example.com/cases/cases/impl.Store).Nope", "(example.com/cases/cases/impl.memStore).Save", "(no/such.Pkg).M"} {
 		if _, err := p.Implementations(bad); err == nil {
 			t.Errorf("%q should not be accepted", bad)
+		}
+	}
+}
+
+// The methods of generic types are named for rows by their declaration, and as functions by the instance. A type with no
+// instance that implements the interface is not listed, and nothing is listed twice.
+func TestImplementationsOfGenericTypes(t *testing.T) {
+	dir := t.TempDir()
+	for name, src := range map[string]string{
+		"go.mod": "module example.com/g\n\ngo 1.27\n",
+		"main.go": `package main
+
+import "strings"
+
+// an alias of a type of a dependency
+type Aliased = strings.Replacer
+
+type Replacer interface{ Replace(s string) string }
+
+type GReplacer[X any] interface{ Replace(x X) X }
+
+type I interface{ Get(s string) string }
+
+type GI[X any] interface{ Load(x X) X }
+
+type Box[T any] struct{}
+
+func (*Box[T]) Get(string) string { return "" }
+
+type Cell[T ~string] struct{}
+
+func (Cell[T]) Get(s T) T { return s }
+
+type Other[T ~string] struct{}
+
+func (Other[T]) Get(s T) T { return s }
+
+type GBox[T any] struct{}
+
+func (GBox[T]) Load(T) T { var z T; return z }
+
+type Outer struct{ *Box[int] }
+
+type name string
+
+func main() {
+	(&Box[int]{}).Get("")
+	(&Box[bool]{}).Get("")
+	Outer{}.Get("")
+	Cell[string]{}.Get("")
+	Cell[name]{}.Get("")
+	Other[name]{}.Get("")
+	GBox[int]{}.Load(0)
+}
+`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := Load(dir, []string{"./..."}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name   string
+		of     func(string) ([]string, error)
+		symbol string
+		want   []string
+	}{
+		{"rows", p.Implementations, "(example.com/g.I).Get",
+			[]string{"(*example.com/g.Box[T]).Get", "(example.com/g.Cell[T]).Get"}},
+		{"functions", p.ImplementationIDs, "(example.com/g.I).Get",
+			[]string{"(*example.com/g.Box[bool]).Get", "(*example.com/g.Box[int]).Get", "(example.com/g.Cell[string]).Get"}},
+		{"rows of a generic interface", p.Implementations, "(example.com/g.GI).Load",
+			[]string{"(example.com/g.GBox[T]).Load"}},
+		{"functions of a generic interface", p.ImplementationIDs, "(example.com/g.GI).Load",
+			[]string{"(example.com/g.GBox[int]).Load"}},
+		// an alias of a type of a dependency is asked for an interface without type parameters only
+		{"alias", p.Implementations, "(example.com/g.Replacer).Replace", []string{"(*strings.Replacer).Replace"}},
+		{"alias, generic interface", p.Implementations, "(example.com/g.GReplacer).Replace", nil},
+	} {
+		got, err := c.of(c.symbol)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}
 }

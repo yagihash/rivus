@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/types"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -17,8 +18,67 @@ import (
 // The symbol has the form "(pkg/path.Interface).Method". The search covers
 // the packages that were loaded from source: dependencies are boundaries
 // and bring their own models. The result lists the symbols of the
-// concrete methods, such as "(*example.com/m.Handler).ServeHTTP".
+// concrete methods, such as "(*example.com/m.Handler).ServeHTTP", named as
+// a call is matched with a row (Symbol): a method of a generic type by its
+// declaration, "(example.com/m.Box[T]).Get", for all of its instances. So a
+// generic type with one instance that implements the interface has its method
+// listed, and the calls of its other instances are matched too.
 func (p *Program) Implementations(symbol string) ([]string, error) {
+	funcs, err := p.implementingMethods(symbol)
+	if err != nil {
+		return nil, err
+	}
+	return sortedNames(funcs, rowSymbol), nil
+}
+
+// ImplementationIDs is Implementations by the IDs of the functions (FuncID): a method of a generic type once for each
+// instance that implements the interface, such as "(example.com/m.Box[int]).Get".
+func (p *Program) ImplementationIDs(symbol string) ([]string, error) {
+	funcs, err := p.implementingMethods(symbol)
+	if err != nil {
+		return nil, err
+	}
+	return sortedNames(funcs, funcID), nil
+}
+
+// rowSymbol is the name of a method as Symbol gives it for a call. A method of an interface (one that a struct embeds)
+// keeps its type arguments, as the call through the interface does.
+func rowSymbol(fn *types.Func) string {
+	if recv := fn.Signature().Recv(); recv != nil && types.IsInterface(recv.Type()) {
+		return fn.FullName()
+	}
+	return fn.Origin().FullName()
+}
+
+// funcID is the ID of the function of a method, or "" for the declaration of a method of a generic type, which a call
+// does not run: it runs an instance of it.
+func funcID(fn *types.Func) string {
+	if recv := fn.Signature().Recv(); recv != nil && fn.Origin() == fn {
+		t := types.Unalias(recv.Type())
+		if ptr, ok := t.(*types.Pointer); ok {
+			t = types.Unalias(ptr.Elem())
+		}
+		if named, ok := t.(*types.Named); ok && named.TypeParams().Len() > 0 {
+			return ""
+		}
+	}
+	return fn.FullName()
+}
+
+// sortedNames are the names that name gives the methods, sorted, each once, without the empty ones.
+func sortedNames(funcs []*types.Func, name func(*types.Func) string) []string {
+	out := make([]string, 0, len(funcs))
+	for _, fn := range funcs {
+		if n := name(fn); n != "" {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// implementingMethods are the methods that implement the interface method symbol.
+func (p *Program) implementingMethods(symbol string) ([]*types.Func, error) {
 	typeStr, method, ok := model.SplitInterfaceMethod(symbol)
 	if !ok {
 		return nil, fmt.Errorf("%q is not the symbol of an interface method, which looks like \"(pkg.Interface).Method\"", symbol)
@@ -172,7 +232,7 @@ func (p *Program) OnImplementations(symbol, on string, match func(string) bool) 
 	out := map[string][]string{}
 	for i := 0; i < iface.NumMethods(); i++ {
 		if m := iface.Method(i); match(m.Name()) {
-			if impls := p.implementers(iface, m); len(impls) > 0 {
+			if impls := sortedNames(p.implementers(iface, m), funcID); len(impls) > 0 {
 				out[m.Name()] = impls
 			}
 		}
@@ -229,47 +289,18 @@ func (p *Program) signatureOf(symbol string) *types.Signature {
 	return sig
 }
 
-// implementers lists the concrete methods of the packages of the code under analysis that implement the method target
+// implementers are the concrete methods of the packages of the code under analysis that implement the method target
 // of iface.
-func (p *Program) implementers(iface *types.Interface, target *types.Func) []string {
-	method := target.Name()
-	found := map[string]bool{}
-	for _, op := range p.OwnPkgs {
-		names := make([]string, 0, len(op.Members))
-		for n := range op.Members {
-			names = append(names, n)
+func (p *Program) implementers(iface *types.Interface, target *types.Func) []*types.Func {
+	return p.methodsOfTypes(target.Name(), true, func(cand types.Type) *types.Func {
+		if !types.Implements(cand, iface) {
+			return nil
 		}
-		sort.Strings(names)
-		for _, n := range names {
-			tm, ok := op.Members[n].(*ssa.Type)
-			if !ok {
-				continue
-			}
-			t := tm.Type()
-			if types.IsInterface(t) {
-				continue
-			}
-			if named, ok := t.(*types.Named); ok && named.TypeParams().Len() > 0 {
-				continue // a generic type has no single method set
-			}
-			for _, cand := range []types.Type{t, types.NewPointer(t)} {
-				if !types.Implements(cand, iface) {
-					continue
-				}
-				sel := types.NewMethodSet(cand).Lookup(target.Pkg(), method)
-				if sel == nil {
-					continue
-				}
-				if fn, ok := sel.Obj().(*types.Func); ok {
-					found[fn.FullName()] = true
-				}
-			}
+		sel := types.NewMethodSet(cand).Lookup(target.Pkg(), target.Name())
+		if sel == nil {
+			return nil
 		}
-	}
-	out := make([]string, 0, len(found))
-	for s := range found {
-		out = append(out, s)
-	}
-	sort.Strings(out)
-	return out
+		fn, _ := sel.Obj().(*types.Func)
+		return fn
+	})
 }

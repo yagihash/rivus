@@ -2,40 +2,85 @@ package gossa
 
 import (
 	"go/types"
-	"sort"
+	"maps"
+	"slices"
+
+	"golang.org/x/tools/go/ssa"
 )
 
-// genericImplementers are the concrete methods of the packages of the code under analysis that implement the method of
-// the generic interface for some type arguments. The arguments are those that each type's own methods ask for.
-func (p *Program) genericImplementers(generic *types.Named, method string) []string {
-	iface, ok := generic.Underlying().(*types.Interface)
-	if !ok {
-		return nil
-	}
-	found := map[string]bool{}
+// methodsOfTypes are the methods that match finds on the types that the packages of the code under analysis declare:
+// on each type as it is declared and on its pointer, and for a generic type that has a method of the name also on each
+// instance of it that the program uses, whose method set can fit where the declared one does not (Get(T) T). With
+// aliases, the types that the packages name by an alias are asked too, which can be types of a dependency.
+func (p *Program) methodsOfTypes(method string, aliases bool, match func(cand types.Type) *types.Func) []*types.Func {
+	var out []*types.Func
 	for _, op := range p.OwnPkgs {
 		scope := op.Pkg.Scope()
 		for _, name := range scope.Names() {
 			tn, ok := scope.Lookup(name).(*types.TypeName)
-			if !ok || tn.IsAlias() || types.IsInterface(tn.Type()) {
+			if !ok || tn.IsAlias() && !aliases || types.IsInterface(tn.Type()) {
 				continue
 			}
-			if named, ok := tn.Type().(*types.Named); !ok || named.TypeParams().Len() > 0 {
-				continue
+			cands := []types.Type{tn.Type()}
+			if named, ok := tn.Type().(*types.Named); ok && named.TypeParams().Len() > 0 && hasMethod(named, method) {
+				cands = slices.AppendSeq(cands, maps.Values(p.instances[named.Obj()]))
 			}
-			for _, cand := range []types.Type{tn.Type(), types.NewPointer(tn.Type())} {
-				if fn := implementsInstance(cand, generic, iface, method); fn != nil {
-					found[fn.FullName()] = true
+			for _, t := range cands {
+				for _, cand := range []types.Type{t, types.NewPointer(t)} {
+					if fn := match(cand); fn != nil {
+						out = append(out, fn)
+					}
 				}
 			}
 		}
 	}
-	out := make([]string, 0, len(found))
-	for s := range found {
-		out = append(out, s)
-	}
-	sort.Strings(out)
 	return out
+}
+
+func hasMethod(t types.Type, name string) bool {
+	set := types.NewMethodSet(types.NewPointer(t))
+	for i := range set.Len() {
+		if set.At(i).Obj().Name() == name {
+			return true
+		}
+	}
+	return false
+}
+
+// addInstance records the receiver of fn when it is an instance of a generic type. Load gives it every function, while
+// the bodies, which are what refers to most instances, are still there: they are let go of as they are converted.
+func (p *Program) addInstance(fn *ssa.Function) {
+	recv := fn.Signature.Recv()
+	if recv == nil {
+		return
+	}
+	t := types.Unalias(recv.Type())
+	if ptr, ok := t.(*types.Pointer); ok {
+		t = types.Unalias(ptr.Elem())
+	}
+	named, ok := t.(*types.Named)
+	if !ok || named.TypeArgs().Len() == 0 {
+		return
+	}
+	if p.instances == nil {
+		p.instances = map[*types.TypeName]map[string]types.Type{}
+	}
+	if p.instances[named.Obj()] == nil {
+		p.instances[named.Obj()] = map[string]types.Type{}
+	}
+	p.instances[named.Obj()][types.TypeString(named, nil)] = named
+}
+
+// genericImplementers are the concrete methods of the packages of the code under analysis that implement the method of
+// the generic interface for some type arguments. The arguments are those that each type's own methods ask for.
+func (p *Program) genericImplementers(generic *types.Named, method string) []*types.Func {
+	iface, ok := generic.Underlying().(*types.Interface)
+	if !ok {
+		return nil
+	}
+	return p.methodsOfTypes(method, false, func(cand types.Type) *types.Func {
+		return implementsInstance(cand, generic, iface, method)
+	})
 }
 
 // implementsInstance is the method of cand named method when cand implements an instance of the generic interface.
