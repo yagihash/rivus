@@ -93,10 +93,13 @@ type Stats struct {
 	LoadDependent bool `json:"load_dependent,omitempty"`
 
 	// Sizes of the summaries, to see where the time goes.
-	SummaryElems   int    `json:"summary_elems"`
-	SummarySteps   int    `json:"summary_steps"`
-	LargestSummary string `json:"largest_summary,omitempty"`
-	LargestElems   int    `json:"largest_summary_elems,omitempty"`
+	SummaryElems int `json:"summary_elems"`
+	// SummarySinkReaches is the number of ways from a parameter to a sink that the summaries hold (SinkReach), over all
+	// functions. Neither SummaryElems nor AddsTotal counts them.
+	SummarySinkReaches int    `json:"summary_sink_reaches"`
+	SummarySteps       int    `json:"summary_steps"`
+	LargestSummary     string `json:"largest_summary,omitempty"`
+	LargestElems       int    `json:"largest_summary_elems,omitempty"`
 	// SummaryElemBytesEst is a guide to the memory of the summaries: SummaryElems times the size of one element record (OutElem
 	// itself; the steps it points to are shared and the guards and names are small, so they are left out: a lower guide, not a measure).
 	// CellPathsTotal is the number of (root, path) cells that the function analyses built, summed over all analyses (the re-analyses

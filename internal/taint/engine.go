@@ -331,6 +331,7 @@ func (e *Engine) Run() *Result {
 			}
 		}
 		st.SummaryElems += n
+		st.SummarySinkReaches += len(sum.Sinks)
 		st.SummaryElemBytesEst += int64(n) * int64(unsafe.Sizeof(OutElem{}))
 		st.SummarySteps += steps
 		// The summaries are in a map: ties go to the smaller name, so that
