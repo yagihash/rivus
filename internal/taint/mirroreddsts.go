@@ -3,6 +3,7 @@ package taint
 // dstSet is where one output of a summary is written, with what mirror adds to it for one set of cut names.
 type dstSet struct {
 	dsts     []Loc
+	list     *dstList    // dsts as the output writes them (applySummary)
 	counts   map[Loc]int // how many times each destination is in dsts (plainDst)
 	mirrored map[Loc]int
 	ptrCut   map[Loc]bool // the destinations that only ptrCutMirror adds
