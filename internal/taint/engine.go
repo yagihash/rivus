@@ -34,6 +34,11 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 	if opts.FuncTimeout <= 0 {
 		opts.FuncTimeout = DefaultOptions().FuncTimeout
 	}
+	var deps *dependencySinks
+	if d := opts.DependencySinks; d != nil && st != nil {
+		deps = newDependencySinks(d)
+		st = st.WithDependencySinks(d.Sites)
+	}
 	// the loaders have checked the rules (Rules.Validate, after the expansion too): what is wrong there
 	// costs its own symbol, not the alias models of the others
 	aliasArgs, _ := rules.AliasArgs()
@@ -61,6 +66,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		sharedFields: rules.SharedFields(),
 		namedParts:   writesNamedParts(rules),
 		table:        newRuleTable(rules, st),
+		deps:         deps,
 	}
 	if st != nil {
 		e.root = st.ProjectRoot
@@ -168,6 +174,9 @@ func (e *Engine) Run() *Result {
 		if e.opts.MemoryStop != nil && e.opts.MemoryStop.Load() {
 			memHit.Store(true)
 			return true
+		}
+		if e.deps != nil && e.deps.over.Load() {
+			return true // the run is given up: what is left is not analysed
 		}
 		return e.opts.TimeUp != nil && e.opts.TimeUp.Load() || !deadline.IsZero() && time.Now().After(deadline)
 	}
@@ -306,6 +315,9 @@ func (e *Engine) Run() *Result {
 			break
 		}
 	}
+	if e.deps != nil && e.deps.over.Load() {
+		return &Result{DependencySinksOverLimit: true, DependencySinkReaches: e.deps.reach.Load()}
+	}
 	st.Reanalyses = int(reanalyses.Load() + e.specRuns.Load())
 	st.SpecValueApplies = int(e.specValueApplies.Load())
 	st.ValueCandidatesExamined, st.CaptureScanElems = e.candidatesExamined.Load(), e.captureScanElems.Load()
@@ -388,6 +400,9 @@ func (e *Engine) Run() *Result {
 	e.ropes.drop()
 	e.columns.drop()
 	res := e.collect(st)
+	if e.deps != nil {
+		res.DependencySinkReaches = e.deps.reach.Load()
+	}
 	if st.TimedOut || st.MemoryStopped {
 		res.Unfinished = e.unfinished()
 	}
@@ -566,6 +581,7 @@ func (e *Engine) commit(fn *sg.Func, r *fnResult, callers map[*sg.Func][]*sg.Fun
 		}
 		e.markSpecUsers(fn)
 	}
+	e.countInside(e.summaries[fn], sum)
 	e.summaries[fn] = sum
 	e.pendingGlobals = append(e.pendingGlobals, r.writes...)
 	e.pendingReaders = append(e.pendingReaders, r.reads...)

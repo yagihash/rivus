@@ -1,0 +1,262 @@
+package taint
+
+// Sinks inside dependencies. A sink is looked for in the functions of the project only, unless the run is given
+// Options.DependencySinks: then the sinks of the dependencies are sites too, their summaries carry the ways to them as
+// they carry the ways to any sink, and where such a way reaches a call of the project (applySummary) it becomes a way to
+// a site at that call (sites.AtCall). A finding is made of that site only, never of the one inside the dependency.
+//
+// The ways to sinks inside dependencies that the summaries hold are counted. Over the limit, the run is given up
+// (Result.DependencySinksOverLimit) and the caller runs it again without them, so that what the run finds otherwise is
+// not lost to what the sinks of the dependencies cost. The count does not depend on the clock or the memory of the
+// machine.
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/sites"
+)
+
+// DefaultDependencySinkLimit is the number of ways to sinks inside dependencies that the summaries of a run may hold.
+// It is chosen to be above what the programs that the analysis finishes hold (up to a few hundred thousand, for a
+// program whose database driver has many sinks) and to give up on one whose dependencies make them grow without
+// end (generated protobuf and gRPC code that no model stands for).
+const DefaultDependencySinkLimit = 500000
+
+// DependencySinks is the setting that collects the sinks inside dependencies.
+type DependencySinks struct {
+	// Sites are the sinks of the functions of the dependencies (sites.EnumerateDependencySinks).
+	Sites *sites.Result
+	// Limit is the most ways to them that the summaries may hold.
+	Limit int
+}
+
+// DependencySink is where the sink of a finding really is, when the finding is at a call of the project that goes into a
+// dependency.
+type DependencySink struct {
+	Symbol   string      `json:"symbol"`
+	Func     string      `json:"func"`
+	Position ir.Position `json:"position"`
+}
+
+// dependencySinks is the state of the setting in one run.
+type dependencySinks struct {
+	inside map[string]*sites.Site // the sinks of the dependencies by ID; read only
+	limit  int
+	reach  atomic.Int64 // the ways that the summaries hold now
+	over   atomic.Bool
+	// lifted are the sites made at the calls of the project, by ID. The functions are analysed at the same time.
+	lifted sync.Map
+}
+
+func newDependencySinks(d *DependencySinks) *dependencySinks {
+	out := &dependencySinks{inside: map[string]*sites.Site{}, limit: d.Limit}
+	for _, s := range d.Sites.Sites {
+		out.inside[s.ID] = s
+	}
+	return out
+}
+
+// liftedSep is between the ID of a sink of a dependency and the call, in the ID of the site at a call. No ID of a site
+// that is listed has it.
+const liftedSep = "@"
+
+// listedSite is the ID of the listed site that the site of id takes its rows from: id itself, but for a site at a call.
+func listedSite(id string) string {
+	if i := strings.Index(id, liftedSep); i >= 0 {
+		return id[:i]
+	}
+	return id
+}
+
+// siteOf is the site of id, listed or made at a call.
+func (e *Engine) siteOf(id string) *sites.Site {
+	if s := e.sites.ByID[id]; s != nil || e.deps == nil {
+		return s
+	}
+	if s, ok := e.deps.lifted.Load(id); ok {
+		return s.(*sites.Site)
+	}
+	return nil
+}
+
+// isInside says whether the site of id is a sink of a dependency, at it or at a call.
+func (e *Engine) isInside(id string) bool {
+	return e.deps != nil && e.deps.inside[listedSite(id)] != nil
+}
+
+// countInside notes that the summary of a function went from old to sum.
+func (e *Engine) countInside(old, sum *Summary) {
+	if e.deps == nil {
+		return
+	}
+	count := func(s *Summary) (n int64) {
+		if s == nil {
+			return 0
+		}
+		for _, sr := range s.Sinks {
+			if e.isInside(sr.Site) {
+				n++
+			}
+		}
+		return n
+	}
+	if d := count(sum) - count(old); d != 0 && e.deps.reach.Add(d) > int64(e.deps.limit) {
+		e.deps.over.Store(true)
+	}
+}
+
+// atProjectCall is the way sr of the summary of a callee as the call cc of the function has it: in a function of the
+// project, a way to a sink inside a dependency is a way to a site at the call. false: the call has a sink of its own of
+// the same category, and that one alone is reported.
+func (s *state) atProjectCall(cc *callCtx, sr *SinkReach) (*SinkReach, bool) {
+	d := s.eng.deps
+	if d == nil || s.inDep() {
+		return sr, true
+	}
+	dep := d.inside[sr.Site]
+	if dep == nil {
+		return sr, true
+	}
+	if s.hasOwnSink(cc.in, dep) {
+		return nil, false
+	}
+	c := *sr
+	c.Site = s.liftedSite(cc.in, dep).ID
+	return &c, true
+}
+
+// hasOwnSink says whether the rules make the call a sink of a category of dep.
+func (s *state) hasOwnSink(in *sg.Instr, dep *sites.Site) bool {
+	for _, own := range s.eng.sites.ByIRInstr[sites.IRInstr{Func: s.fn.IR.ID, Block: in.IRBlock, Instr: in.IRIndex}] {
+		// a site that only gives a note is no finding that could stand for the one inside
+		if own.Role == sites.RoleSink && !own.NoteOnly && slices.ContainsFunc(categoriesOfSite(dep), func(c string) bool {
+			return slices.Contains(categoriesOfSite(own), c)
+		}) {
+			return true
+		}
+	}
+	return false
+}
+
+func categoriesOfSite(s *sites.Site) []string {
+	if len(s.Categories) > 0 {
+		return s.Categories
+	}
+	return []string{s.Category}
+}
+
+func (s *state) liftedSite(in *sg.Instr, dep *sites.Site) *sites.Site {
+	id := fmt.Sprintf("%s%s%s:%d:%d:%d", dep.ID, liftedSep, s.fn.ID, in.IRBlock, in.IRIndex, in.Pos.Offset)
+	if have, ok := s.eng.deps.lifted.Load(id); ok {
+		return have.(*sites.Site)
+	}
+	symbol := calledName(in)
+	// the calls of the same name before this one in the function tell the calls of one line of text apart
+	before := map[int]bool{}
+	for _, b := range s.fn.Blocks {
+		for _, other := range b.Instrs {
+			if other.Callee != nil && calledName(other) == symbol && other.Pos.File == in.Pos.File && other.Pos.Offset < in.Pos.Offset {
+				before[other.Pos.Offset] = true
+			}
+		}
+	}
+	site := s.eng.sites.AtCall(s.eng.texts, sites.Call{Func: s.fn.ID, Symbol: symbol, Pos: in.Pos, Ordinal: len(before) + 1}, dep, id)
+	have, _ := s.eng.deps.lifted.LoadOrStore(id, site)
+	return have.(*sites.Site)
+}
+
+// calledName is what the call instruction names: the function or method, "" for a function value.
+func calledName(in *sg.Instr) string {
+	if in.Callee != nil && in.Callee.Symbol != "" {
+		return in.Callee.Symbol
+	}
+	return string(in.StaticID)
+}
+
+// widenedPath says whether a hop of the path of the finding says that the value was widened: the flow may exist only
+// because of that.
+func widenedPath(f *Finding) bool {
+	return slices.ContainsFunc(f.Uncertainties, func(u *Uncertainty) bool {
+		return u.Kind == KindAccessPathTruncated || u.Kind == KindDepthLimit && u.Detail == outWidenedDetail
+	})
+}
+
+// settleDependencyFindings keeps, of the findings of sinks inside dependencies, one for each source, call and category:
+// the shortest of those whose path was not widened. Those that have only widened paths are no finding; each call,
+// category and sink of them is told in a note.
+func (e *Engine) settleDependencyFindings(res *Result) {
+	if e.deps == nil {
+		return
+	}
+	type group struct{ source, sink, category string }
+	type place struct {
+		sink, category string
+		dep            DependencySink
+	}
+	var out, inside []*Finding
+	for _, f := range res.Findings {
+		if f.DependencySink == nil {
+			out = append(out, f)
+		} else {
+			inside = append(inside, f)
+		}
+	}
+	// the built findings are in the order of their flows, which a stable sort keeps among equals
+	slices.SortStableFunc(inside, func(a, b *Finding) int {
+		return cmp.Or(cmp.Compare(a.PathSteps, b.PathSteps),
+			cmp.Compare(a.DependencySink.Position.File, b.DependencySink.Position.File),
+			cmp.Compare(a.DependencySink.Position.Offset, b.DependencySink.Position.Offset))
+	})
+	kept := map[group]bool{}
+	for _, f := range inside {
+		g := group{f.Source.ID, f.Sink.ID, f.Category}
+		if !kept[g] && !widenedPath(f) {
+			kept[g] = true
+			out = append(out, f)
+		}
+	}
+	notes := map[place]*Finding{}
+	for _, f := range inside {
+		if widenedPath(f) && !kept[group{f.Source.ID, f.Sink.ID, f.Category}] {
+			k := place{f.Sink.ID, f.Category, *f.DependencySink}
+			if notes[k] == nil {
+				notes[k] = f
+			}
+		}
+	}
+	keys := make([]place, 0, len(notes))
+	for k := range notes {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := keys[i], keys[j]
+		return cmp.Or(cmp.Compare(a.sink, b.sink), cmp.Compare(a.category, b.category),
+			cmp.Compare(a.dep.Position.File, b.dep.Position.File), cmp.Compare(a.dep.Position.Offset, b.dep.Position.Offset),
+			cmp.Compare(a.dep.Symbol, b.dep.Symbol)) < 0
+	})
+	for _, k := range keys {
+		f := notes[k]
+		u := newUncertainty(KindDepthLimit, fmt.Sprintf("dependency_sink_widened: tainted data may reach a %s sink inside a dependency from this call (%s in %s, %s:%d), "+
+			"but only through a value that was widened (access_path_truncated or out_widened): it is not reported as a finding",
+			k.category, k.dep.Symbol, k.dep.Func, k.dep.Position.File, k.dep.Position.Line), f.Sink.Symbol)
+		u.Func, u.Position, u.Snippet = f.Sink.Func, f.Sink.Position, f.Sink.Snippet
+		res.Uncertainties = append(res.Uncertainties, u)
+	}
+	res.Findings = out
+}
+
+// NoteDependencySinksGivenUp adds, to the result of a run without the sinks inside dependencies, that they were given up
+// because there were more ways to them than limit.
+func (r *Result) NoteDependencySinksGivenUp(limit int) {
+	r.Uncertainties = append(r.Uncertainties, newUncertainty(KindDepthLimit, fmt.Sprintf(
+		"dependency_sink_limit: the summaries had more than %d ways to sinks inside dependencies: the sinks inside dependencies are not reported by this run; "+
+			"the rest of the result is as without them", limit), ""))
+}

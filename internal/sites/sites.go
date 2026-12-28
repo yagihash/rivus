@@ -64,6 +64,11 @@ type Site struct {
 	// of the `ret` of the row: result0, an operand).
 	RetTo string `json:"-"`
 
+	// Inside is set for the site that stands, at a call of the project, for a sink inside the dependency that the call
+	// goes into: the sink itself (depsinks.go). Public is the ID that the output gives the site, when it is not ID.
+	Inside *Site  `json:"-"`
+	Public string `json:"-"`
+
 	Sink  []model.Sink   `json:"-"`
 	Src   []model.Source `json:"-"`
 	irpos ir.Pos

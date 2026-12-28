@@ -245,6 +245,7 @@ func (e *Engine) collect(st Stats) *Result {
 	built := e.buildFindings(merged)
 	res.Findings = built.findings
 	res.noteNotBuilt(built)
+	e.settleDependencyFindings(res)
 	sort.SliceStable(res.Uncertainties, func(i, j int) bool {
 		a, b := res.Uncertainties[i], res.Uncertainties[j]
 		if a.Position.File != b.Position.File {

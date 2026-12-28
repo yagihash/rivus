@@ -50,6 +50,12 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 // enumerateOnly is Enumerate without the resolution of the calls of function values, and, when only is not nil, of the
 // functions of only alone and without the callback sources.
 func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map[ir.FuncID]bool) *Result {
+	return enumerateIn(irsrc, texts, rules, only, false)
+}
+
+// enumerateIn is enumerateOnly over the functions of the project, or, with deps, over those of the dependencies, of
+// which only the sinks are listed (depsinks.go).
+func enumerateIn(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map[ir.FuncID]bool, deps bool) *Result {
 	prog := irsrc.Header()
 	res := &Result{
 		ByIRInstr: map[IRInstr][]*Site{},
@@ -73,7 +79,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 	res.Fields = fields
 	fieldSinkPaths := slices.Sorted(maps.Keys(rules.FieldSinks))
 	var callbacks map[ir.FuncID][]callbackTarget
-	if only == nil {
+	if only == nil && !deps {
 		callbacks = callbackTargets(irsrc, rules, res)
 	}
 	for seq, n := 0, irsrc.Len(); seq < n; seq++ {
@@ -81,9 +87,11 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 		if head.Gone || only != nil && !only[head.ID] {
 			continue
 		}
-		if head.Dep {
-			// Sites are listed in the functions of the project only
-			res.DependencyFunctions++
+		if head.Dep != deps {
+			// Sites are listed in the functions of the project only (those of the dependencies are a list of their own)
+			if head.Dep {
+				res.DependencyFunctions++
+			}
 			continue
 		}
 		fnRef := ir.Ref{ID: head.ID, Seq: seq}
@@ -263,6 +271,10 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 				add(st)
 			}
 		}
+		if deps {
+			// a source in a dependency is not one of the program's inputs
+			raw = slices.DeleteFunc(raw, func(s *Site) bool { return s.Role != RoleSink })
+		}
 		if len(raw) == 0 {
 			continue
 		}
@@ -278,7 +290,9 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 		}
 		return a.ID < b.ID
 	})
-	res.keepHeaders(irsrc, entries)
+	if !deps {
+		res.keepHeaders(irsrc, entries)
+	}
 	res.SuppressedByCondition = entries.suppressedCounts()
 	return res
 }

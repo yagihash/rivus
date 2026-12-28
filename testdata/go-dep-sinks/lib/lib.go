@@ -1,0 +1,87 @@
+// Package depsinks is a dependency whose functions run commands and queries that no model row names.
+package depsinks
+
+import (
+	"database/sql"
+	"os/exec"
+)
+
+// One runs s one function deep.
+func One(s string) { _ = exec.Command(s).Run() }
+
+// Two is One two functions deep.
+func Two(s string) { One(s) }
+
+// Four is One four functions deep.
+func Four(s string) { three(s) }
+
+func three(s string) { Two(s) }
+
+// Both runs s as a command and as a query.
+func Both(db *sql.DB, s string) {
+	_ = exec.Command(s).Run()
+	_, _ = db.Query(s)
+}
+
+// Modeled runs s, and the rules of the app name it as a sink of the same category.
+func Modeled(s string) { One(s) }
+
+// Constant runs a command that does not come from its argument, and passes s on to nothing.
+func Constant(s string) {
+	_ = s
+	_ = exec.Command("ls").Run()
+}
+
+// Neighbor runs cmd; other is only measured.
+func Neighbor(cmd, other string) int {
+	_ = exec.Command(cmd).Run()
+	return len(other)
+}
+
+// Nested is deeper than the paths of a dependency are told apart.
+type Nested struct {
+	A struct{ B struct{ C string } }
+}
+
+// Deep runs a field three fields down.
+func Deep(n *Nested) { _ = exec.Command(n.A.B.C).Run() }
+
+// Fixed runs a command that the source cannot choose.
+func Fixed() { One("ls") }
+
+// Again runs s twice: two sinks of one category behind one call.
+func Again(s string) {
+	One(s)
+	_ = exec.Command(s).Run()
+}
+
+// Mixed runs s as it is, and a field of n that is deeper than the paths are told apart.
+func Mixed(n *Nested, s string) {
+	Deep(n)
+	_ = exec.Command(s).Run()
+}
+
+// Runner is a sink behind a call through an interface.
+type Runner interface{ Run(string) }
+
+type shell struct{}
+
+func (shell) Run(s string) { One(s) }
+
+// NewRunner is the one Runner there is.
+func NewRunner() Runner { return shell{} }
+
+// Command is run by RunConfigured, with no argument of the call.
+var Command string
+
+// RunConfigured runs what was put in Command.
+func RunConfigured() { _ = exec.Command(Command).Run() }
+
+// input is a source of the rules of the app, read inside the dependency only.
+func input() string { return "x" }
+
+// Input returns what the dependency reads itself.
+func Input() string { return input() }
+
+// OwnInput runs what it reads itself.
+func OwnInput() { One(input()) }

@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"sort"
@@ -17,7 +18,7 @@ import (
 func position(p ir.Pos) ir.Position { return p.Position() }
 
 func (e *Engine) siteRef(s *sites.Site) SiteRef {
-	return SiteRef{ID: s.ID, Symbol: s.Symbol, Func: s.Func, Position: s.Position, Snippet: s.Snippet, Fingerprint: s.Fingerprint}
+	return SiteRef{ID: cmp.Or(s.Public, s.ID), Symbol: s.Symbol, Func: s.Func, Position: s.Position, Snippet: s.Snippet, Fingerprint: s.Fingerprint}
 }
 
 func (e *Engine) buildFinding(rf *rawFinding) *Finding {
@@ -31,6 +32,9 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 		Category:   rf.site.Category,
 		Categories: rf.site.Categories,
 		Confidence: ConfidenceReview,
+	}
+	if in := rf.site.Inside; in != nil {
+		f.DependencySink = &DependencySink{Symbol: in.Symbol, Func: in.Func, Position: in.Position}
 	}
 	for l := range rf.labels {
 		f.Labels = append(f.Labels, l)

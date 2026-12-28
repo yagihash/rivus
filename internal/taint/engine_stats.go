@@ -184,8 +184,12 @@ func (e *Engine) addsStats(st *Stats) {
 
 // Result is the outcome of a run.
 type Result struct {
-	Findings      []*Finding     `json:"findings"`
-	Uncertainties []*Uncertainty `json:"uncertainties"`
+	// DependencySinksOverLimit says that the run was given up because there were more ways to sinks inside dependencies
+	// than its limit: nothing else of the result is set but DependencySinkReaches.
+	DependencySinkReaches    int64          `json:"-"` // the ways to sinks inside dependencies that the summaries held
+	DependencySinksOverLimit bool           `json:"-"`
+	Findings                 []*Finding     `json:"findings"`
+	Uncertainties            []*Uncertainty `json:"uncertainties"`
 	// Suppressions are the places where a model removed taint that the output lists: a cut of
 	// a result (a pure model, or flows that leave an operand out) by a model of any origin, a built-in one included.
 	Suppressions []*Suppression `json:"suppressions,omitempty"`

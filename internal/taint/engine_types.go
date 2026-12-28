@@ -13,6 +13,9 @@ import (
 
 // Options tunes the analysis.
 type Options struct {
+	// DependencySinks, when set, collects the sinks inside dependencies too (depsinks.go). Off by default, and there is no
+	// flag.
+	DependencySinks *DependencySinks
 	// TrackUnread records in each summary the parameters whose data is passed to a call that is not read
 	// (Summary.Unsure), for a caller that has to tell "there is no flow" from "the flow cannot be told".
 	TrackUnread bool
@@ -297,6 +300,8 @@ type Engine struct {
 	appliedChecks sync.Map
 	// table says which values that reach which sink are a finding (ruletable.go). Read only.
 	table *ruleTable
+	// deps is the state of Options.DependencySinks, nil without it (depsinks.go).
+	deps *dependencySinks
 
 	// mu guards what the analyses of the functions of one level write together:
 	// the summaries, the states, the marks of the functions to analyse again,

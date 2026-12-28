@@ -283,8 +283,11 @@ type Finding struct {
 	// Categories are all the categories of the rows that name the sink with the same positions (Category is the first);
 	// only when there are two or more.
 	Categories []string `json:"categories,omitempty"`
-	Labels     []string `json:"labels"`
-	Paths      []Path   `json:"paths"`
+	// DependencySink is set when the sink is inside a dependency: Sink is then the call of the project that goes there,
+	// and this is the sink itself (depsinks.go). Absent unless the run collected the sinks inside dependencies.
+	DependencySink *DependencySink `json:"dependency_sink,omitempty"`
+	Labels         []string        `json:"labels"`
+	Paths          []Path          `json:"paths"`
 	// OtherSources are more sources of the same kind (a parameter of the same
 	// type, in other functions) that reach this sink with the same labels. The
 	// finding shows the shortest path; the rest are not repeated as findings,

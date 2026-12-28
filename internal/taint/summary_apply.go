@@ -453,6 +453,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		}
 	}
 	for _, sr := range sum.Sinks {
+		sr, ok := s.atProjectCall(cc, sr)
+		if !ok {
+			continue
+		}
 		if s.outOfTime() {
 			return
 		}
@@ -516,7 +520,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			var writer writerCond
 			if sr.Writer != writer {
 				var keep bool
-				if writer, keep = s.writerAtCall(s.eng.sites.ByID[sr.Site], sr.Writer, cc, argv); !keep {
+				if writer, keep = s.writerAtCall(s.eng.siteOf(sr.Site), sr.Writer, cc, argv); !keep {
 					continue
 				}
 			}
@@ -548,7 +552,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 			var guess *Uncertainty
 			if decision == writerGuessed && sr.Writer.decision != writerGuessed {
-				guess = s.guessNote(s.eng.sites.ByID[sr.Site], cc.in)
+				guess = s.guessNote(s.eng.siteOf(sr.Site), cc.in)
 			}
 			call := newRec(s.eng.funcID(s.fn), desc, packPos(cc.in.Pos), nil, appendNote(appendNote(hopNotes, fnote), guess))
 			call.kind = stepCall
@@ -573,7 +577,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			switch x.E.Kind {
 			case Real:
 				if s.eng.table.finds(sr.Site, x.E.Label()) {
-					s.recordFinding(x.E.Origin(), s.eng.sites.ByID[sr.Site], x.E.Label(), steps, gs, unsure, decision)
+					s.recordFinding(x.E.Origin(), s.eng.siteOf(sr.Site), x.E.Label(), steps, gs, unsure, decision)
 				}
 			case Param:
 				s.noteSinkReach(sinkKeyOf(x.E, sr.Site, field, unsure, writer, gs), &SinkReach{Elem: x.E, Site: sr.Site, Steps: steps, Guards: gs, Field: field, Unsure: unsure, Writer: writer})

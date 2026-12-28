@@ -1,0 +1,12 @@
+model: fixture/depsinks
+language: go
+entries:
+  - function: example.com/app.source
+    value_from:
+      - {at: result, label: http.request}
+  - function: example.invalid/depsinks.input
+    value_from:
+      - {at: result, label: http.request}
+  - function: example.invalid/depsinks.Modeled
+    used_as:
+      - {at: arg0, label: process.program}
