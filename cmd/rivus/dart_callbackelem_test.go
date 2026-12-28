@@ -33,7 +33,7 @@ func TestDartCallbackElements(t *testing.T) {
 				t.Errorf("%v: %s: a finding on a flow that is not there", flags, m[1])
 			}
 		}
-		if cases < 76 {
+		if cases < 78 {
 			t.Fatalf("only %d cases read from the fixture", cases)
 		}
 	}

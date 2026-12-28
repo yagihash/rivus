@@ -14,6 +14,14 @@ class Reg {
   }
 }
 
+// The same with a list that a method inserts into (the element is put by the model of List.insert).
+class Ins {
+  final List<F> l = [];
+  void on(F f) {
+    l.insert(0, f);
+  }
+}
+
 class T {
   final String f;
   final String g;
@@ -96,3 +104,5 @@ void noneCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.n
 void anyCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.any((v) { sink(v()); return true; }); }
 void whereCapturedN() { final s = source(); final r = Reg(); r.on(() => s); r.l.where((v) { sink(v()); return true; }); }
 void otherElementCapturedN() { final s = source(); final r = Reg(); r.on(() => 'a'); r.on(() => s); r.l.removeWhere((v) { sink(v()); return true; }); }
+void applyInsertedCapturedN() { final s = source(); final r = Ins(); r.on(() => s); Function.apply((F v) { sink(v()); }, r.l); }
+void applyOtherListCapturedC() { final s = source(); final r = Ins(); final o = Ins(); o.on(() => s); r.on(() => 'a'); Function.apply((F v) { sink(v()); }, r.l); }
