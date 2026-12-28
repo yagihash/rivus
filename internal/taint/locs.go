@@ -375,7 +375,7 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 			if s.eng.prog.HasEnv && pointerLike(v) {
 				// a Deref of the project's own: its body says which part of the argument it hands back (`&self.0`), where the model
 				// would say the whole argument
-				if ls := s.retAliasLocs(in, v); len(ls) > 0 {
+				if ls := s.retAliasLocs(in, v).locs; len(ls) > 0 {
 					return append(ownRoot, ls...)
 				}
 			}
@@ -386,10 +386,14 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 			return s.aliasLocs(v, in.Args[i], ownRoot)
 		}
 		if pointerLike(v) {
+			ra := s.retAliasLocs(in, v)
+			if ra.args != nil {
+				return ra.locs // nothing but what was passed (retparam.go)
+			}
 			ownRoot = append(ownRoot, s.elementResultLocs(in)...)
-			if ls := s.retAliasLocs(in, v); len(ls) > 0 {
+			if len(ra.locs) > 0 {
 				// a function that hands back an object that it was given: the same object, not a copy of it (aliassum.go)
-				return append(ownRoot, ls...)
+				return append(ownRoot, ra.locs...)
 			}
 		}
 	}

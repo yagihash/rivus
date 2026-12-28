@@ -204,6 +204,8 @@ func joinSummaries(old, cur *Summary) *Summary {
 	var many bool
 	out.Aliases, _, many = boundAliases(out.Aliases, math.MaxInt)
 	out.AliasesCut = many || old.AliasesCut || cur.AliasesCut
+	// once it may be something else, it stays so
+	out.ResultIsParam = old.ResultIsParam && cur.ResultIsParam && !many
 	out.AliasesDeep = old.AliasesDeep || cur.AliasesDeep
 	stopped := map[int]string{}
 	for _, sum := range []*Summary{old, cur} {
