@@ -214,7 +214,7 @@ type state struct {
 	// order: rootVer[r] is the length of addLog[r], so a number of it is a place
 	// in the log, and what was added since is what follows.
 	addLog       map[Root][]string
-	callSigs     map[*sg.Instr]int
+	callSigs     map[*sg.Instr]callSignature
 	sortedElems  map[Loc]cachedElems
 	sortedPaths  map[Root]cachedPaths
 	collectMemo  map[Loc][]found // active during one summary application
@@ -275,6 +275,10 @@ type state struct {
 	// this pass, which asks for another pass as changed does.
 	marks   cellMarks
 	lowered bool
+	// lowerVer: how many times a mark got lower in the cells of each root. staleMarks: a call was left with what it gave
+	// before one did (skips).
+	lowerVer   map[Root]int
+	staleMarks bool
 	// capMerged: a widening merged a part that was below a captured value into the whole of a parameter. The whole
 	// does not carry what was captured, so flows can be lost by it, not only added.
 	capMerged bool

@@ -53,10 +53,12 @@ func joinSummaries(old, cur *Summary) *Summary {
 					// the names of both stay, whichever of the two is kept
 					oe.CutNames = unionNames(have.CutNames, oe.CutNames)
 					have.CutNames = oe.CutNames
-					// and so does what their marks have in common
+					// and so does what their marks have in common. Only the mark is stored here: the cases below decide the rest.
 					oe.mark = have.mark.meet(oe.mark)
 					have.mark = oe.mark
-					m[oe.E] = have
+					kept := m[oe.E]
+					kept.mark = oe.mark
+					m[oe.E] = kept
 				}
 				if ok && flattenWithMerged(&have, &oe) {
 					m[oe.E] = have

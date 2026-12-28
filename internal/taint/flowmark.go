@@ -105,6 +105,19 @@ func (s *state) targetMark(t target, m flowMark) flowMark {
 	return m
 }
 
+// dropMarks takes every mark out of what the summary gives. No mark is the lowest (meet), so this claims nothing about
+// how any value got there: for a function where some mark may be too high (state.staleMarks).
+func (sum *Summary) dropMarks() {
+	for _, o := range sum.Outputs {
+		for i := range o.Elems {
+			o.Elems[i].mark = 0
+		}
+	}
+	for _, r := range sum.Sinks {
+		r.mark = 0
+	}
+}
+
 // lowerMark is the mark of an element that a cell holds and that arrives there again with m. What was copied from the
 // cell has to be told of a lower mark: the function is gone over again (state.lowered).
 func (s *state) lowerMark(r ref, m flowMark) {
@@ -118,5 +131,9 @@ func (s *state) lowerMark(r ref, m flowMark) {
 	if n := old.meet(m); n != old {
 		s.marks.set(r, n)
 		s.lowered = true
+		if s.lowerVer == nil {
+			s.lowerVer = map[Root]int{}
+		}
+		s.lowerVer[r.Loc.Root]++
 	}
 }

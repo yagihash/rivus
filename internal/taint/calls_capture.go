@@ -68,29 +68,22 @@ func (s *state) captured(in *sg.Instr) {
 		s.noteAppliedByCalls(in, fn, reached)
 		return // every call that may reach it is given it by the functions it is passed to, and binds what it carries (capcells.go)
 	}
-	sigOf := func() int {
-		sum := 1
+	sigOf := func() callSignature {
+		sig := callSignature{elems: 1}
 		for _, v := range in.Args {
 			for _, l := range s.locs(v) {
-				sum += s.rootVer[l.Root]
+				sig.read(s, l.Root)
 			}
 		}
-		return sum
+		return sig
 	}
-	// the cells of the captured values are all it reads: if none grew, there is nothing to add
+	// the cells of the captured values are all it reads (skips)
 	before := sigOf()
-	if prev, ok := s.callSigs[in]; ok && prev == before {
+	if s.skips(in, before) {
 		return
 	}
 	s.applyMade(in, fn)
-	if s.callSigs == nil {
-		s.callSigs = map[*sg.Instr]int{}
-	}
-	if sigOf() == before {
-		s.callSigs[in] = before
-	} else {
-		delete(s.callSigs, in)
-	}
+	s.applied(in, before, sigOf())
 }
 
 func (s *state) applyMade(in *sg.Instr, fn *sg.Func) {

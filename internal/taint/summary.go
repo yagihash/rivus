@@ -296,6 +296,9 @@ func (s *state) summarize() *Summary {
 	sum.Unsure = s.unsureParams()
 	sum.SinkInside = s.sinkInside
 	sum.Aliases = s.summaryAliases(sum)
+	if s.staleMarks {
+		sum.dropMarks()
+	}
 	sum.Sig = sum.signature()
 	return sum
 }

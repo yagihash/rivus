@@ -378,10 +378,26 @@ func next(x G, v string) {
 	}
 }
 
-// A mark that gets lower in a pass where nothing else changes is handed on by one more pass, which counts nothing again.
+// No mark stays higher than what all ways have in common. A mark that gets lower adds no element: copies are gone over
+// again. A call is not applied again for it, so a function where one was left with what it gave (its result, the ways to
+// a sink in it or at it, a model, a closure that is applied where it is made) gives no mark.
 func TestFlowMarkIsLoweredByAPassOfItsOwn(t *testing.T) {
-	src := markModule + `
+	for _, c := range []struct {
+		name, body, ret string
+		sink            bool // the marks to look at are those of the ways to a sink, not of the result
+	}{
+		{name: "copies", ret: "a"},
+		{name: "callee result", body: "r = plain(a)", ret: "r"},
+		{name: "sink in a callee", body: "sinkPlain(a)", ret: "r", sink: true},
+		{name: "direct sink", body: "sink(a)", ret: "r", sink: true},
+		{name: "model", body: "r = strconv.Quote(a)", ret: "r"},
+		{name: "closure", body: "keep = func() { sink(a) }", ret: "r", sink: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src := markModule + `
 var sum byte
+
+var keep func()
 
 func input() string { return "" }
 
@@ -389,30 +405,39 @@ func input() string { return "" }
 func around(x G, s string, n int) string {
 	marked := x.G(read(deep(s)))
 	a, b, c := marked, marked, marked
+	r := ""
+	_ = r
 	for i := 0; i < n; i++ {
 		sum = s[i]
+		` + c.body + `
 		a = b
 		b = c
 		c = s
 	}
-	return a
+	return ` + c.ret + `
 }
 `
-	on, onRes := markRun(t, src, markRules(), true)
-	_, offRes := markRun(t, src, markRules(), false)
-	if got, _ := summaryMarks(t, on, "around", 1); len(got) == 0 || slices.ContainsFunc(got, func(m string) bool { return m != "none" }) {
-		t.Errorf("around: %v, want no mark", got)
-	}
-	chars := func(res *Result) (n int) {
-		for _, c := range res.NumericStops {
-			n += c.Char
-		}
-		return n
-	}
-	if chars(offRes) == 0 {
-		t.Fatal("the module stops nothing at a character read: nothing to count")
-	}
-	if a, b := chars(offRes), chars(onRes); a != b {
-		t.Errorf("char reads: %d without marks, %d with", a, b)
+			on, onRes := markRun(t, src, markRules(), true)
+			_, offRes := markRun(t, src, markRules(), false)
+			got, sinks := summaryMarks(t, on, "around", 1)
+			if c.sink {
+				got = sinks
+			}
+			if len(got) == 0 || slices.ContainsFunc(got, func(m string) bool { return m != "none" }) {
+				t.Errorf("around: %v, want no mark", got)
+			}
+			chars := func(res *Result) (n int) {
+				for _, c := range res.NumericStops {
+					n += c.Char
+				}
+				return n
+			}
+			if chars(offRes) == 0 {
+				t.Fatal("the module stops nothing at a character read: nothing to count")
+			}
+			if a, b := chars(offRes), chars(onRes); a != b {
+				t.Errorf("char reads: %d without marks, %d with", a, b)
+			}
+		})
 	}
 }
