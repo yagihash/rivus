@@ -72,19 +72,39 @@ func (s *state) checkPart(cc *callCtx, site *sites.Site, p model.SinkPart) {
 	if v == nil {
 		return
 	}
-	names := model.FieldNames(p.Field)
+	r := fieldReader{symbol: site.Symbol, who: "the sink " + site.Symbol, what: "the sink"}
+	for _, h := range s.readField(cc.in, r, v, p.Field, model.FieldNames(p.Field)) {
+		s.reach(site, h.found, cc.in, h.note, strings.Join(h.rest, "."))
+	}
+}
+
+// fieldReader is who reads a field, as the notes of the read say it: a sink that names a part (checkPart) or a flow of a
+// model that starts at a field (applyFlows).
+type fieldReader struct{ symbol, who, what string }
+
+// fieldHit is a value that a read of a field finds. note is the uncertainty of one that may not be in the field. rest are
+// the names that are still to be read below the element of a parameter, which only the caller can tell.
+type fieldHit struct {
+	found
+	note *Uncertainty
+	rest []string
+}
+
+// readField is the one read of a field that a model names below a value (field as written, names its steps).
+func (s *state) readField(in *sg.Instr, r fieldReader, v *sg.Value, field string, names []string) []fieldHit {
+	var out []fieldHit
 	locs := s.locs(v)
 	if bad := s.eng.unknownFieldNames(names); len(bad) > 0 {
 		// A name that the program does not have: a misspelling, or a field that was renamed. Nothing
-		// could be told apart by it: the sink is read whole, and the rule says so.
-		note := s.newNote(cc.in, KindFieldUnresolved,
-			fmt.Sprintf("the sink %s names the field %s, which is no field the program has (%s): the sink reads the value whole", site.Symbol, p.Field, strings.Join(bad, ", ")), site.Symbol)
+		// could be told apart by it: the value is read whole, and the rule says so.
+		note := s.newNote(in, KindFieldUnresolved,
+			fmt.Sprintf("%s names the field %s, which is no field the program has (%s): %s reads the value whole", r.who, field, strings.Join(bad, ", "), r.what), r.symbol)
 		for _, f := range s.flatten(locs) {
-			s.reach(site, f, cc.in, note, "")
+			out = append(out, fieldHit{found: f, note: note})
 		}
-		return
+		return out
 	}
-	opaque := s.touchedByOpaque(v, cc.in)
+	opaque := s.touchedByOpaque(v, in)
 	for _, l := range locs {
 		for _, f := range s.collect(l) {
 			kind, rest := partAbove, names
@@ -93,21 +113,22 @@ func (s *state) checkPart(cc *callCtx, site *sites.Site, p model.SinkPart) {
 			}
 			switch kind {
 			case partBelow:
-				s.reach(site, f, cc.in, nil, "")
+				out = append(out, fieldHit{found: f})
 			case partAbove:
 				if f.E.Kind == Param {
 					// the caller says what is in the field
-					s.reach(site, f, cc.in, nil, strings.Join(rest, "."))
+					out = append(out, fieldHit{found: f, rest: rest})
 				} else {
-					s.reach(site, f, cc.in, s.fieldNote(cc.in.Pos, p.Field, s.whyUnsure(f.Cell.Path), f.Cell.Path), "")
+					out = append(out, fieldHit{found: f, note: s.fieldNote(in.Pos, r.what, field, s.whyUnsure(f.Cell.Path), f.Cell.Path)})
 				}
 			}
 			if opaque && !(kind == partAbove && f.E.Kind != Param) {
 				// a function that is not read had the value: it may have moved the taint into the field
-				s.reach(site, f, cc.in, s.fieldNote(cc.in.Pos, p.Field, "opaque_callee", f.Cell.Path), "")
+				out = append(out, fieldHit{found: f, note: s.fieldNote(in.Pos, r.what, field, "opaque_callee", f.Cell.Path)})
 			}
 		}
 	}
+	return out
 }
 
 // whyUnsure says why the cell that holds a field the sink names does not tell it: the value is a
@@ -123,9 +144,9 @@ func (s *state) whyUnsure(cellPath string) string {
 }
 
 // fieldNote is the uncertainty of a sink that read a field that is not told apart.
-func (s *state) fieldNote(pos ir.Pos, field, why, cell string) *Uncertainty {
+func (s *state) fieldNote(pos ir.Pos, reader, field, why, cell string) *Uncertainty {
 	return s.pathNote(KindFieldImprecision,
-		fmt.Sprintf("why: %s; the sink reads the field %s of the value, and the taint is at %q, where the fields are not told apart", why, field, cell), pos)
+		fmt.Sprintf("why: %s; %s reads the field %s of the value, and the taint is at %q, where the fields are not told apart", why, reader, field, cell), pos)
 }
 
 // touchedByOpaque reports whether the value (or what it points to) was given to a function that the
