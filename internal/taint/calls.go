@@ -490,7 +490,25 @@ func (s *state) callBody(cc *callCtx) {
 			// the function that a parameter holds is called here and no function is known (a box in a field): the callers are told
 			s.markUnresolvedParams(ci.Callee.ValueUnresolvedParams)
 		}
+	case invoke && mayRunSDKImpl(ci):
+		// The SDK's own implementations of a member are never among the candidates, so the bodies applied above are not all that
+		// may run. Without the default, one class of the code that implements the member (Iterator.current) would drop what
+		// every value of the SDK gives through it.
+		s.unmodeled(cc, s.newNote(ci, KindUnmodeledLibraryCall, sdkMemberDetail, cc.sym))
+		s.noModelCallbacks(cc)
 	}
+}
+
+// sdkMemberDetail is the detail of the guess at a call of a member of the Dart SDK whose candidates are all code that is read.
+const sdkMemberDetail = "the member has no model: the implementations that are read are followed, and those of the Dart SDK are guessed"
+
+// mayRunSDKImpl is ir.MayRunSDKImpl of the call.
+func mayRunSDKImpl(ci *sg.Instr) bool {
+	var recv ir.TypeID
+	if v := ci.Recv(); v != nil {
+		recv = v.Type
+	}
+	return ir.MayRunSDKImpl(ci.Callee.Symbol, recv)
 }
 
 // markUnresolvedParams records that the functions held in what is passed at these parameters are called in this function and are not known
