@@ -22,7 +22,7 @@ A file of the old format (`ruleset:`, `sources:`, `sinks:` and so on) is refused
 | `parts[]` `arg`, `recv`, `named`, `field`; short `field` | the part in `at`: `arg0.A.B`, `recv.A`, `named.x.A`, `[]` for an element (`content`, `value`, `wrapped`, `yield`, `return` quoted) |
 | `category` of rivus | a label of `used_as` (`sql.statement` for `sql_injection`, see `references/rules.md`); no rule to write |
 | `category` of your own | a label under `labels.used_as`, and a `rule:` of that name |
-| `accepts` | the `value_from` of a pair. A sink without `accepts` took every source: under a built-in rule that leaves some out (`file.content`; for `xss`, your own labels too), `extend:` it with a pair `{function, at}` from those, on a sink without conditions |
+| `accepts` | the `value_from` of a pair. A sink without `accepts` took every source: under a built-in rule that leaves some out (`file.content`; for `xss` and `css_injection`, your own labels too), `extend:` it with a pair `{function, at}` from those, on a sink without conditions |
 | `when_arg_type` (`arg`, `recv`, `types`) | `only_when: [{fact: argument_type_is, of: argN or recv, types}]` |
 | `unless_arg_value` (`arg`, `values`, `media_type`) | `not_when: [{fact: argument_constant_is, of: argN, ...}]` |
 | `unless_arg_entry` (`arg`, `named`, `key`, `values`, `ignore_case`, `media_type`) | `not_when: [{fact: argument_map_entry_is, of: argN or named.x, ...}]` |

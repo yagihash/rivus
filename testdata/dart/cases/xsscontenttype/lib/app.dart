@@ -1,9 +1,11 @@
-// A function whose name ends in Q has an xss finding (the body is the request's query), one that does not has none
+// A function whose name ends in Q has an xss finding (the body is the request's query), one whose name ends in CSS
+// a css_injection finding, any other none
 // (cmd/rivus/dart_xss_contenttype_test.go). The Content-Type that is a constant of a kind that is not HTML takes the sink away;
 // all the rest (HTML, SVG, XML, an unknown type, no Content-Type, a value that is not a constant, a map from elsewhere) keeps it.
 import 'package:shelf/shelf.dart';
 
 const jsonHeaders = {'Content-Type': 'application/json'};
+const cssHeaders = {'Content-Type': 'text/css'};
 final finalJson = {'content-type': 'application/json; charset=utf-8'};
 final htmlHeaders = {'Content-Type': 'text/html'};
 final reassigned = {'Content-Type': 'application/json'};
@@ -52,6 +54,22 @@ Response viaAliasMutatedQ(Request r) => Response.ok(q(r), headers: viaAlias);
 Response viaAliasInlineMutatedQ(Request r) => Response.ok(q(r), headers: viaAliasInline);
 Response viaMethodAliasMutatedQ(Request r) => Response.ok(q(r), headers: viaMethodAlias);
 Response ctypeMixedQ(Request r) => Response.ok(q(r), headers: {'Content-Type': 'application/json', 'content-type': 'text/html'});
+
+// text/css: css_injection and no xss, at every constructor that has the condition
+Response newCSS(Request r) => Response(200, body: q(r), headers: {'Content-Type': 'text/css'});
+Response okCSS(Request r) => Response.ok(q(r), headers: {'content-type': 'Text/CSS; charset=utf-8'});
+Response okConstCSS(Request r) => Response.ok(q(r), headers: cssHeaders);
+Response movedPermanentlyCSS(Request r) => Response.movedPermanently('/a', body: q(r), headers: {'Content-Type': 'text/css'});
+Response foundCSS(Request r) => Response.found('/a', body: q(r), headers: {'Content-Type': 'text/css'});
+Response seeOtherCSS(Request r) => Response.seeOther('/a', body: q(r), headers: {'Content-Type': 'text/css'});
+Response badRequestCSS(Request r) => Response.badRequest(body: q(r), headers: {'Content-Type': 'text/css'});
+Response internalServerErrorCSS(Request r) => Response.internalServerError(body: q(r), headers: {'Content-Type': 'text/css'});
+Response unauthorizedCSS(Request r) => Response.unauthorized(q(r), headers: {'Content-Type': 'text/css'});
+Response forbiddenCSS(Request r) => Response.forbidden(q(r), headers: {'Content-Type': 'text/css'});
+Response notFoundCSS(Request r) => Response.notFound(q(r), headers: {'Content-Type': 'text/css'});
+
+// a map that says both text/css and another safe type is css_injection
+Response ctypeMixedCSS(Request r) => Response.ok(q(r), headers: {'Content-Type': 'application/json', 'content-type': 'text/css'});
 
 void touch() {
   final h = viaAlias;

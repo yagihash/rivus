@@ -107,7 +107,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 			}
 		}
 		for _, n := range st.Notes {
-			if n.Kind == KindContextDependentSanitizer && rf.site.Category != CategoryXSS {
+			if n.Kind == KindContextDependentSanitizer && !model.HasEscapeCaveat(rf.site.Category) {
 				// the escaping is for HTML: for a sink of another category it is no caveat of its own
 				continue
 			}

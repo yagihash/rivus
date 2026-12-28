@@ -69,6 +69,7 @@ entries:
                 - application/json
                 - '*+json'
                 - text/plain
+                - text/css
                 - text/csv
                 - application/octet-stream
                 - image/png
@@ -97,7 +98,15 @@ entries:
                 - application/vnd.apple.mpegurl
                 - application/x-mpegurl
                 - application/pdf
-      rationale: written to the response with the Content-Type given; not a place for xss when that is a constant a browser does not run as HTML
+        - at: arg2
+          label: css.response_body
+          only_when:
+            - fact: argument_constant_is
+              media_type: true
+              of: arg1
+              values:
+                - text/css
+      rationale: written to the response with the Content-Type given; not a place for xss when that is a constant a browser does not run as HTML (text/css is one for css_injection)
     # context.go Redirect(code int, url string): Location: url
     - function: (github.com/labstack/echo/v4.Context).Redirect
       used_as:

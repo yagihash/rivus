@@ -110,11 +110,91 @@ entries:
       moves:
         - from: recv
           to: result
-    # a response that says in this call a Content-Type that is not HTML is not a place for xss (as the shelf `Response`)
+    # a response that says in this call a Content-Type that is not HTML is not a place for xss (as the shelf `Response`; text/css is one for css_injection)
     - function: package:dart_frog/src/_internal.dart#Response.new
       used_as:
         - at: named.body
           label: html.response_body
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: named.body
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
           not_when:
             - fact: argument_map_entry_is
               ignore_case: true
@@ -157,6 +237,86 @@ entries:
       used_as:
         - at: named.body
           label: html.response_body
+          not_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+        - at: named.body
+          label: css.response_body
+          only_when:
+            - fact: argument_map_entry_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              of: named.headers
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
           not_when:
             - fact: argument_map_entry_is
               ignore_case: true

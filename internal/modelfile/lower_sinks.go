@@ -408,9 +408,9 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 		out = append(out, madeSink{s, x.from})
 	}
 	// Of the categories at the same positions, the first one names the finding and decides whether it has the note of
-	// xss, so xss goes first.
+	// an escaping function, so a category that has the note goes first.
 	rank := func(s madeSink) int {
-		if s.Category == "xss" {
+		if model.HasEscapeCaveat(s.Category) {
 			return 0
 		}
 		return 1

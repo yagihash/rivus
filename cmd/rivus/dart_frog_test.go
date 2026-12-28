@@ -20,7 +20,7 @@ func TestDartFrog(t *testing.T) {
 		for _, pre := range []string{"Response ", "Future<Response> "} {
 			if name, ok := strings.CutPrefix(line, pre); ok {
 				name = name[:strings.IndexByte(name, '(')]
-				want[name] = strings.HasSuffix(name, "Q")
+				want[name] = strings.HasSuffix(name, "Q") || strings.HasSuffix(name, "CSS")
 			}
 		}
 	}
@@ -49,7 +49,11 @@ func TestDartFrog(t *testing.T) {
 			if strings.Contains(f.Sink.Func, "/routes/twice.dart#") {
 				twice++
 			}
-			got[f.Sink.Func[strings.LastIndex(f.Sink.Func, "#")+1:]] = true
+			name := f.Sink.Func[strings.LastIndex(f.Sink.Func, "#")+1:]
+			got[name] = true
+			if _, fixed := want[name]; fixed && (f.Category == "css_injection") != strings.HasSuffix(name, "CSS") {
+				t.Errorf("%v: %s: category %s", flags, name, f.Category)
+			}
 		}
 		for name, q := range want {
 			if strings.HasPrefix(name, "number") && flags != nil {

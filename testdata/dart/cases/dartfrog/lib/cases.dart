@@ -1,4 +1,5 @@
-// A function whose name ends in Q has a finding, one that does not has none (cmd/rivus/dart_frog_test.go). The handlers are the
+// A function whose name ends in Q has a finding, one whose name ends in CSS a css_injection finding, one that is
+// neither has none (cmd/rivus/dart_frog_test.go). The handlers are the
 // routes of routes/; what they do with the request is here, so that each case has a name of its own.
 import 'dart:convert';
 
@@ -20,6 +21,15 @@ Future<Response> formQ(RequestContext context) async {
 
 Response bytesQ(RequestContext context) => Response.bytes(body: utf8.encode(context.request.uri.queryParameters['q']!));
 Response redirectQ(RequestContext context) => Response.movedPermanently(location: context.request.uri.queryParameters['next']!);
+
+// text/css: css_injection and no xss
+Response queryCSS(RequestContext context) =>
+    Response(body: context.request.uri.queryParameters['q']!, headers: {'Content-Type': 'text/css'});
+Response bytesCSS(RequestContext context) => Response.bytes(
+    body: utf8.encode(context.request.uri.queryParameters['q']!), headers: {'content-type': 'text/css; charset=utf-8'});
+// an unknown type and HTML stay xss
+Response htmlHeaderQ(RequestContext context) =>
+    Response(body: context.request.uri.queryParameters['q']!, headers: {'Content-Type': 'text/html'});
 
 // no finding: Response.json says its own Content-Type, and a body that says a Content-Type that is not HTML
 Response jsonResponse(RequestContext context) => Response.json(body: {'q': context.request.uri.queryParameters['q']});
