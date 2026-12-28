@@ -61,9 +61,11 @@ func TestDependencySinks(t *testing.T) {
 	// the sink that a model row names at the call: the one inside the call is not told beside it
 	without := []string{
 		"modeled command_injection",
+		"namedArg command_injection",
 		"notWhenHit command_injection",
 		"notWhenUnread command_injection",
 		"onlyWhenHit command_injection",
+		"otherCategory command_injection",
 	}
 	inside := []string{
 		"again command_injection in Again",
@@ -74,6 +76,7 @@ func TestDependencySinks(t *testing.T) {
 		"four command_injection in One",
 		"mixed command_injection in Mixed", // the way of the field below the paths' depth is not told beside the clear one
 		"modeled command_injection",
+		"namedArg command_injection",
 		"notWhenHit command_injection",
 		"notWhenHit sql_injection in Both",
 		"notWhenSafe sql_injection in Both",
@@ -84,7 +87,13 @@ func TestDependencySinks(t *testing.T) {
 		"onlyWhenSafe sql_injection in Both",
 		"onlyWhenUnread command_injection in Both",
 		"onlyWhenUnread sql_injection in Both",
+		"otherArg command_injection in One",
+		"otherArgSafe command_injection in One",
+		"otherCategory command_injection",
+		"otherCategory sql_injection in Wrap",
+		"otherCategorySafe sql_injection in Guarded",
 		"otherImpl command_injection in One",
+		"otherRecv command_injection in One",
 		"through command_injection in One",
 		"twice command_injection in One",
 		"twice command_injection in One",

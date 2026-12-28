@@ -57,10 +57,7 @@ func newRuleTable(rules *model.Rules, st *sites.Result) *ruleTable {
 		if site.Role != sites.RoleSink {
 			continue
 		}
-		ids := site.Categories
-		if len(ids) == 0 && site.Category != "" {
-			ids = []string{site.Category}
-		}
+		ids := site.AllCategories()
 		key := strings.Join(ids, "\x00") + "\x01" + strings.Join(site.Labels, "\x00")
 		u := same[key]
 		if u == nil {

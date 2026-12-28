@@ -98,6 +98,22 @@ func typeUnread() { depsinks.Boxed(box, "data", source()) }
 
 func typeSafe() { depsinks.Boxed(depsinks.Quiet{}, "data", source()) }
 
+// the row of Duo names a: it answers for a, and says nothing of b
+func otherArg() { depsinks.Duo("ls", source()) }
+
+func namedArg() { depsinks.Duo(source(), "ls") }
+
+// the condition that says safe is that of a row of cmd: it says nothing of s
+func otherArgSafe() { depsinks.Pair("data", "ls", source()) }
+
+// the row names the argument of Run, not the receiver
+func otherRecv() { depsinks.Label(source()).Run("ls") }
+
+// the row answers for the command: the query of the same place inside is told
+func otherCategory() { depsinks.Wrap(source()) }
+
+func otherCategorySafe() { depsinks.Guarded("data", source()) }
+
 // the sources of a dependency are not the program's inputs
 func ownInput() {
 	depsinks.OwnInput()
@@ -129,4 +145,10 @@ func main() {
 	constant()
 	neighbor()
 	deep()
+	otherArg()
+	namedArg()
+	otherArgSafe()
+	otherRecv()
+	otherCategory()
+	otherCategorySafe()
 }

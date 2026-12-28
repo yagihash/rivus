@@ -42,18 +42,20 @@ type Call struct {
 	Ordinal int
 }
 
-// AtCall is the site that stands at the call for the sink dep inside a dependency, with the rows of dep. id tells it
-// from every other site. The ID that the output gives is that of the call and the category: the sinks of one category
+// AtCall is the site that stands at the call for the sink dep inside a dependency, with the rows of dep of the
+// categories (some of dep.AllCategories, in their order, at least one). id tells it from every other site. The ID that the output gives is that of the call and the category: the sinks of one category
 // inside one call are one site to a reader, whichever of them is reached.
-func (res *Result) AtCall(texts ir.Texts, call Call, dep *Site, id string) *Site {
+func (res *Result) AtCall(texts ir.Texts, call Call, dep *Site, categories []string, id string) *Site {
 	expr := fingerprint.Hash(texts.Expr(call.Pos))
 	in, sym := res.ProjectRoot.Relative(call.Func), res.ProjectRoot.Relative(call.Symbol)
-	parts := []string{in, RoleSink, sym, dep.Category, "inside_dependency", itoa(call.Ordinal)}
+	parts := []string{in, RoleSink, sym, categories[0], "inside_dependency", itoa(call.Ordinal)}
+	// sites of several categories are told apart by all of them: one that was left some of them is another site
+	parts = append(parts, categories[1:]...)
 	content := fingerprint.Hash(append(slices.Clip(parts), expr)...)
 	out := &Site{
 		ID: id, Public: fingerprint.IDPrefix + content, Inside: dep,
 		Role: RoleSink, Kind: "call", Func: call.Func, Symbol: call.Symbol,
-		Category: dep.Category, Categories: dep.Categories, Labels: dep.Labels,
+		Category: categories[0], Labels: dep.Labels,
 		Position: call.Pos.Position(), Snippet: texts.Snippet(call.Pos),
 		Fingerprint: map[string]string{
 			fingerprint.Structural: fingerprint.Hash(parts...),
@@ -61,7 +63,11 @@ func (res *Result) AtCall(texts ir.Texts, call Call, dep *Site, id string) *Site
 			fingerprint.Expr:       expr,
 			fingerprint.Body:       fingerprint.Hash(texts.Body(ir.FuncID(call.Func))),
 		},
-		Sink: dep.Sink, irpos: call.Pos,
+		Sink:  slices.DeleteFunc(slices.Clone(dep.Sink), func(k model.Sink) bool { return !slices.Contains(categories, k.Category) }),
+		irpos: call.Pos,
+	}
+	if len(categories) > 1 {
+		out.Categories = categories
 	}
 	if out.Symbol == "" {
 		out.Symbol = strings.TrimSpace(texts.Expr(call.Pos))

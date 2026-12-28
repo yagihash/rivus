@@ -125,9 +125,9 @@ type Result struct {
 	// SuppressedByCondition counts the sinks that a `not_when` of a rule (Sink.Unless) and the constant beginning of a URL (fixedhost.go) took away from a call: they are in no finding and no uncertainty, so this is where they show.
 	// A call and a category are counted once per condition, however many symbols name the same call. Sorted.
 	SuppressedByCondition []Suppressed
-	// safeByCondition says, of the calls of the project, the categories that a condition of the call's own row decided
+	// safeByCondition holds, for the calls of the project, the sinks that a condition of the call's own row took away
 	// (SafeByCondition).
-	safeByCondition map[safeAt]bool
+	safeByCondition map[safeAt][]takenSink
 	// Canon are the type aliases of the program.
 	Canon ir.TypeCanon
 	// Fields are the field rules by the type behind its aliases: the ones that the sites of field reads are made of.
@@ -208,6 +208,17 @@ func SinkPartsAt(sinks []model.Sink, c CallShape) []model.SinkPart {
 		}
 	}
 	return out
+}
+
+// AllCategories are the categories of the site: Categories, or Category alone. nil for a site that has none.
+func (s *Site) AllCategories() []string {
+	switch {
+	case len(s.Categories) > 0:
+		return s.Categories
+	case s.Category != "":
+		return []string{s.Category}
+	}
+	return nil
 }
 
 // categoriesOf are the distinct categories of the sinks in order, or nil when there is one.
