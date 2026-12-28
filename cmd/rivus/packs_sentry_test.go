@@ -163,7 +163,7 @@ func (s *Span) Context() context.Context                             { return co
 func (s *Span) ToBaggage() string                                    { return "" }
 func (s *Span) SetTag(k, v string)                                   {}
 func (s *Span) SetData(k string, v any)                              {}
-func WithDescription(d string) SpanOption                            { return func(s *Span) { s.Description = d } }
+func WithDescription(d string) SpanOption                            { return func(s *Span) {} }
 func ContinueFromRequest(r *http.Request) SpanOption                 { return func(s *Span) {} }
 
 type Request struct{ URL string }
@@ -212,6 +212,8 @@ type CheckIn struct{ ID EventID }
 
 func (c *Client) CaptureEvent(e *Event, hint any, scope any) *EventID        { return nil }
 func (h *Hub) CaptureCheckIn(c *CheckIn, monitorConfig any) *EventID         { return nil }
+func CaptureEvent(e *Event) *EventID                                        { return nil }
+func CaptureCheckIn(c *CheckIn, monitorConfig any) *EventID                 { return nil }
 func (s *Scope) ApplyToEvent(e *Event, hint any, client *Client) *Event      { return &Event{} }
 
 type MockLogEntry struct{ Attributes map[string]any }
@@ -495,6 +497,25 @@ func TestSentryReplacementPack(t *testing.T) {
 			imports: sentry,
 			body:    `		exec.Command(string(*(&sentry.Hub{}).CaptureCheckIn(&sentry.CheckIn{ID: sentry.EventID(q)}, nil))).Run()`,
 			rows:    true,
+		},
+		{
+			name:    "the id of an event comes back from the package function",
+			imports: sentry,
+			body:    `		exec.Command(string(*sentry.CaptureEvent(&sentry.Event{EventID: sentry.EventID(q)}))).Run()`,
+			rows:    true,
+		},
+		{
+			name:    "the id of a check-in comes back from the package function",
+			imports: sentry,
+			body:    `		exec.Command(string(*sentry.CaptureCheckIn(&sentry.CheckIn{ID: sentry.EventID(q)}, nil))).Run()`,
+			rows:    true,
+		},
+		{
+			name: "an option of a span holds its description",
+			imports: `"fmt"
+	` + sentry,
+			body: `		exec.Command(fmt.Sprint(sentry.WithDescription(q))).Run()`,
+			rows: true,
 		},
 		{
 			name:    "a mock entry keeps what is given",
@@ -932,6 +953,14 @@ func TestSentryReplacementPack(t *testing.T) {
 		s := sentry.StartSpan(context.Background(), "op", sentry.ContinueFromRequest(r))
 		exec.Command(s.ToBaggage()).Run()`,
 			noted: true,
+		},
+		{
+			name:    "a field of an event that a capture filled from the client",
+			imports: sentry,
+			body: `		c, _ := sentry.NewClient(sentry.ClientOptions{Release: q})
+		e := &sentry.Event{}
+		c.CaptureEvent(e, nil, nil)
+		exec.Command(e.Message).Run()`,
 		},
 		{
 			name:    "the event given to a function of the options",
