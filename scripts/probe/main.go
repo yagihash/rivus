@@ -87,6 +87,9 @@ func print(out io.Writer, r *probe.Report, matches bool) error {
 				if e.Numeric {
 					mark = " (numeric flow)"
 				}
+				if e.FieldsOnly {
+					mark += " (the rows say a field only)"
+				}
 				fmt.Fprintf(out, "%s: %s -> %s: %s%s%s\n", f.Symbol, e.From, orNothing(e.To), e.Verdict, mark, why)
 			}
 		}

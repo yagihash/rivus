@@ -67,6 +67,14 @@ entries:
     moves: none
   - function: example.com/lib.Octet
     moves: none
+  - function: example.com/lib.MakePair
+    moves: [{from: arg0, to: result0.A}]
+  - function: example.com/lib.FirstOfPair
+    moves: [{from: arg0.A, to: result}]
+  - function: example.com/lib.WholePair
+    moves: [{from: arg0, to: result}, {from: arg0, to: result0.A}]
+  - function: example.com/lib.EmptyPair
+    moves: [{from: arg0, to: result0.A}]
   - function: example.com/lib.Run
     used_as:
       - {at: arg0, label: process.arguments}

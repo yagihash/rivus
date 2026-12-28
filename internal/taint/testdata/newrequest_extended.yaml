@@ -1,0 +1,7 @@
+# A move that a user adds to the row of http.NewRequest, to a field that is misspelled.
+model: ex/q
+language: go
+entries:
+  - extend: net/http.NewRequest
+    add:
+      moves: [{from: arg1, to: result0.Methd}]

@@ -198,7 +198,16 @@ func (lw *lowering) record() {
 		lw.rs.VerifiedVersions = append(lw.rs.VerifiedVersions, model.VerifiedVersion{Package: c.Package, Versions: c.Versions, CheckedWith: c.CheckedWith, Checked: c.On})
 	}
 	// a bundled file of a library is loaded where one of its modules is used, as a pack is; the standard library is always
-	if m.Bundled && len(m.Modules) > 0 && !slices.Contains(m.Modules, "std") {
+	if m.Bundled && ofLibraries(m) {
 		lw.rs.Pack = &model.Pack{Name: m.Name[strings.LastIndexByte(m.Name, '/')+1:], Lang: m.Language, Dependencies: slices.Clone(m.Modules)}
 	}
+}
+
+// ofLibraries says that the file is loaded where one of its libraries is used: it is not of the standard library.
+func ofLibraries(m *Model) bool { return len(m.Modules) > 0 && !slices.Contains(m.Modules, "std") }
+
+// standard says that the part is written in a standard library model of rivus (model.Flow.Standard).
+func (lw *lowering) standard(p RowPart) bool {
+	m := lw.l.models[p.File]
+	return p.File.Bundled && m != nil && !ofLibraries(m)
 }

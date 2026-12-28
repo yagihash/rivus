@@ -1,0 +1,9 @@
+# The row of http.NewRequest written again by a user.
+model: ex/replaced
+language: go
+entries:
+  - cancel: net/http.NewRequest
+  - function: net/http.NewRequest
+    moves:
+      - from: arg1
+        to: result0.Trailer
