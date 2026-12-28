@@ -1084,12 +1084,16 @@ entries:
       rationale: 'configuration of the SDK: holds nothing that the program reads back'
     - function: github.com/getsentry/sentry-go/logrus.NewLogHook
       moves:
+        - from: arg0
+          to: result0
         - from: arg1
           to: result1
-      rationale: the error of a DSN (arg1) that does not parse holds its text
+      rationale: 'the hook gives back the levels (arg0) from Levels; the error of a DSN (arg1) that does not parse holds its text. The options are not carried to the hook: no method of Hook gives the client back'
     - function: github.com/getsentry/sentry-go/logrus.NewLogHookFromClient
-      moves: none
-      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+      moves:
+        - from: arg0
+          to: result
+      rationale: 'the hook gives back the levels (arg0) from Levels. The client (arg1) is not carried: no method of Hook gives it back'
     - function: github.com/getsentry/sentry-go/otel.NewOtelIntegration
       moves: none
       rationale: 'configuration of the SDK: holds nothing that the program reads back'
@@ -1097,8 +1101,10 @@ entries:
       moves: none
       rationale: 'configuration of the SDK: holds nothing that the program reads back'
     - function: github.com/getsentry/sentry-go/zap.NewSentryCore
-      moves: none
-      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+      moves:
+        - from: arg0
+          to: result
+      rationale: 'the core holds ctx (arg0): Sync formats the client of its hub and printing the core shows it. The options (arg1) are levels, a flag and a duration that no method gives back'
     - function: github.com/getsentry/sentry-go/zap.Context
       moves:
         - from: arg0
@@ -1115,11 +1121,15 @@ entries:
       moves: none
       rationale: 'configuration of the SDK: holds nothing that the program reads back'
     - function: github.com/getsentry/sentry-go/sql.WrapDriver
-      moves: none
-      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+      moves:
+        - from: arg0
+          to: result0
+      rationale: 'the result wraps the driver (arg0). The options (arg1) are not carried: no function or method gives their config back'
     - function: github.com/getsentry/sentry-go/sql.WrapConnector
-      moves: none
-      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+      moves:
+        - from: arg0
+          to: result0
+      rationale: 'the result wraps the connector (arg0). The options (arg1) are not carried: no function or method gives their config back'
     - function: github.com/getsentry/sentry-go/sql.Register
       moves:
         - from: arg0
@@ -1127,22 +1137,22 @@ entries:
       rationale: the error of a driver name (arg0) that no database system is known for holds it
     - function: github.com/getsentry/sentry-go/sql.WithDatabaseSystem
       moves: none
-      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+      rationale: 'an option holds its arguments in the config of a wrapper, which no function or method gives back'
     - function: github.com/getsentry/sentry-go/sql.WithDatabaseName
       moves: none
-      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+      rationale: 'an option holds its arguments in the config of a wrapper, which no function or method gives back'
     - function: github.com/getsentry/sentry-go/sql.WithDatabaseUser
       moves: none
-      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+      rationale: 'an option holds its arguments in the config of a wrapper, which no function or method gives back'
     - function: github.com/getsentry/sentry-go/sql.WithDriverName
       moves: none
-      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+      rationale: 'an option holds its arguments in the config of a wrapper, which no function or method gives back'
     - function: github.com/getsentry/sentry-go/sql.WithServerAddress
       moves: none
-      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+      rationale: 'an option holds its arguments in the config of a wrapper, which no function or method gives back'
     - function: github.com/getsentry/sentry-go/sql.WithServerSocketAddress
       moves: none
-      rationale: 'configuration of the SDK: holds nothing that the program reads back'
+      rationale: 'an option holds its arguments in the config of a wrapper, which no function or method gives back'
     - function: (*github.com/getsentry/sentry-go.Scope).SetExtra
       moves:
         - from: arg0
