@@ -33,8 +33,8 @@ type Sink struct {
 	// OfRow says that a use of the row of the function makes the sink, not only a rule that names the function. Not a
 	// field of the rules: the lowering of model files sets it.
 	OfRow bool `json:"-" yaml:"-"`
-	// byMatch says that the sink is a copy that a row with match: implementations made. Not a field of the rules.
-	byMatch bool
+	// of is where the sink of the index comes from. Not a field of the rules.
+	of rowFrom
 	// Varargs are the variadic elements that are dangerous (VarargSet). A sink that names them does not
 	// take every argument for having no args.
 	Varargs VarargSet

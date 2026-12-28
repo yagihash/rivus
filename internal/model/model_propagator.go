@@ -43,8 +43,8 @@ type Sanitizer struct {
 	// implementations of an interface. Over-matching a sanitizer makes taint
 	// disappear (a missed flow), so it is off unless asked for.
 	AllowSanitizerExpansion bool
-	// byMatch says that the row is a copy that a row with match: implementations made. Not a field of the rules.
-	byMatch bool
+	// of is where the row of the index comes from. Not a field of the rules.
+	of rowFrom
 }
 
 // FlowsFor are the flows that the row moves values along in a call with or without a receiver: its Flows, and without
@@ -115,8 +115,8 @@ type Propagator struct {
 	replacing *ReplacingRow
 	// readImpls and selfFirst are what the set of the row says (Rules.addSets): the marks of a symbol are those of its rows.
 	readImpls, selfFirst bool
-	// byMatch says that the row is a copy that a row with match: implementations made. Not a field of the rules.
-	byMatch bool
+	// of is where the row of the index comes from. Not a field of the rules.
+	of rowFrom
 }
 
 // Holds values of a global rule.

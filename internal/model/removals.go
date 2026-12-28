@@ -15,6 +15,47 @@ type Removals struct {
 	RemovedSources []RowName `json:"removed_sources,omitempty"`
 }
 
+// The facts that a row with match: implementations can lose, as LostFact names them: the keys of a rule file.
+const (
+	FactMoves     = "moves"
+	FactUsedAs    = "used_as"
+	FactValueFrom = "value_from"
+	FactAddsCheck = "adds_check"
+)
+
+var factOrder = []string{FactMoves, FactUsedAs, FactValueFrom, FactAddsCheck}
+
+// Whose row a fact was lost to (LostFact.To).
+const (
+	ToBundled = "bundled"
+	ToUser    = "user"
+)
+
+// OutrankedRow is a row of the file with match: implementations that lost a fact to the row of an implementation itself.
+type OutrankedRow struct {
+	RowName
+	// Functions are the implementations where it lost, the first by name; MoreFunctions counts the others.
+	Functions     []OutrankedFunction `json:"functions"`
+	MoreFunctions int                 `json:"more_functions,omitempty"`
+	// everywhere says that some fact of the row is in effect at no implementation that the program has.
+	everywhere bool
+}
+
+// LostEverywhere reports whether some fact of the row is in effect at no implementation that the program has.
+func (o OutrankedRow) LostEverywhere() bool { return o.everywhere }
+
+// OutrankedFunction is an implementation and what the row lost at it.
+type OutrankedFunction struct {
+	Name string     `json:"name"`
+	Lost []LostFact `json:"lost"`
+}
+
+// LostFact is a fact that the row does not say of a function, and whose row says it instead.
+type LostFact struct {
+	Fact string `json:"fact"`
+	To   string `json:"to"`
+}
+
 // RowName is the function, type, field or marker of a row, in its language.
 type RowName struct {
 	Language string `json:"language"`

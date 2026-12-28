@@ -77,6 +77,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		l.gossa.ReleaseSSA()
 	}
 	noteRemovals(os.Stderr, rules)
+	noteOutranked(os.Stderr, rules)
 	noteUnreceivedLabels(os.Stderr, rules)
 	noteIdleLines(os.Stderr, rules)
 	if !o.listsUnmatched {

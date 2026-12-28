@@ -173,6 +173,8 @@ type Rules struct {
 	DeclaredTypes []TypeDeclaration
 	// keptUnits are the units that have a function with a ReadsBody row (SkipsPackage).
 	keptUnits map[string]bool
+	// outranked are the rows with match: implementations that lost a fact, by their file (preferOwnRows).
+	outranked map[setID][]OutrankedRow
 	// Verified are the VerifiedVersion records of all the sets, by package.
 	Verified []Verified
 	declared *declaredSet
@@ -227,6 +229,7 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 			}
 		}
 		for _, s := range rs.sources() {
+			s.of.set = rs
 			switch s.Kind {
 			case KindCallResult:
 				r.CallSources[s.Symbol] = append(r.CallSources[s.Symbol], s)
@@ -244,9 +247,11 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 			}
 		}
 		for _, s := range rs.sinks() {
+			s.of.set = rs
 			r.Sinks[s.Symbol] = append(r.Sinks[s.Symbol], s)
 		}
 		for _, s := range rs.sanitizers() {
+			s.of.set = rs
 			r.Sanitizers[s.Symbol] = append(r.Sanitizers[s.Symbol], s)
 			r.addDerived(s)
 		}
@@ -256,6 +261,7 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 		}
 		for _, p := range rs.Propagators {
 			p.readImpls, p.selfFirst = rs.ReadImpls, rs.CountsSelfFirst(p.Symbol)
+			p.of.set = rs
 			r.Propagators[p.Symbol] = append(r.Propagators[p.Symbol], p)
 			if len(p.Calls) > 0 {
 				r.Calls[p.Symbol] = true

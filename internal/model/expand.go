@@ -189,6 +189,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				expand(RoleSource, s.Symbol, s.MaxImplementations, BroadSet{}, func(c string) {
 					cp := s
 					cp.Symbol, cp.Match, cp.copied = c, MatchExact, copiedByMatch
+					cp.of = rowFrom{rs, s.Symbol}
 					if s.Kind == KindParam {
 						r.ParamFuncs[c] = append(r.ParamFuncs[c], cp)
 					} else {
@@ -202,7 +203,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				s := s
 				expand(RoleSink, s.Symbol, s.MaxImplementations, BroadSet{}, func(c string) {
 					cp := s
-					cp.Symbol, cp.Match, cp.byMatch = c, MatchExact, true
+					cp.Symbol, cp.Match, cp.of = c, MatchExact, rowFrom{rs, s.Symbol}
 					r.Sinks[c] = append(r.Sinks[c], cp)
 				})
 			}
@@ -212,7 +213,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				s := s
 				expand(RoleSanitizer, s.Symbol, s.MaxImplementations, BroadSet{}, func(c string) {
 					cp := s
-					cp.Symbol, cp.Match, cp.byMatch = c, MatchExact, true
+					cp.Symbol, cp.Match, cp.of = c, MatchExact, rowFrom{rs, s.Symbol}
 					r.Sanitizers[c] = append(r.Sanitizers[c], cp)
 				})
 			}
@@ -222,7 +223,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				p := p
 				expand(RolePropagator, p.Symbol, p.MaxImplementations, BroadSet{}, func(c string) {
 					cp := p
-					cp.Symbol, cp.Match, cp.byMatch = c, MatchExact, true
+					cp.Symbol, cp.Match, cp.of = c, MatchExact, rowFrom{rs, p.Symbol}
 					r.Propagators[c] = append(r.Propagators[c], cp)
 				})
 			}
