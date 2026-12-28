@@ -612,7 +612,6 @@ github.com/getsentry/sentry-go/httpclient.WithTracePropagationTargets  # Sentry:
 github.com/getsentry/sentry-go/iris.New  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/logrus.NewEventHookFromClient  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/logrus.NewFromClient  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-github.com/getsentry/sentry-go/logrus.NewLogHookFromClient  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/martini.New  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/negroni.New  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/negroni.PanicHandlerFunc  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
@@ -626,9 +625,6 @@ github.com/getsentry/sentry-go/sql.WithDatabaseUser  # Sentry: not in the zoo; t
 github.com/getsentry/sentry-go/sql.WithDriverName  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/sql.WithServerAddress  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/getsentry/sentry-go/sql.WithServerSocketAddress  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-github.com/getsentry/sentry-go/sql.WrapConnector  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-github.com/getsentry/sentry-go/sql.WrapDriver  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
-github.com/getsentry/sentry-go/zap.NewSentryCore  # Sentry: not in the zoo; the flows of the pack are run on stubs by cmd/rivus/packs_sentry_test.go
 github.com/go-chi/chi/v5.RouteContext  # chi: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_chi_test.go
 go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.SemVersion  # OpenTelemetry: not in the zoo; checked against the bodies, no case runs it
 go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters/interceptor.All  # OpenTelemetry: not in the zoo; run on stubs by cmd/rivus/packs_otel_contrib_rows_test.go
