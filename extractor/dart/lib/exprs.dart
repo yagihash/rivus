@@ -558,6 +558,15 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   f._lastCall = instr;
   // the call ends its block inside a try: what follows it (the copies below) is in the next block
   f.mayThrow();
+  // `l.removeLast()` and `l.removeAt(i)` hand out the element itself, so `xs.removeLast().f = v` writes to the object that was added.
+  // The element read replaces the result, as `xs[0]` reads it (any element): the model's flow of the list as a whole to the result would
+  // reach the fields of the element that were never tainted. Only for an object: a value (a number, a string) has no storage to share, and
+  // the read would only add the note that the elements of the container are not told apart to a result that was exact (bench-std: List.removeLast).
+  if ((sym == 'dart:core#List.removeLast' || sym == 'dart:core#List.removeAt') && recv != null && typeClass(resultType) == 'pointer') {
+    final e = f.tmp(resultType);
+    f.emit('index_load', dsts: [e], args: [recv, f.constant('int', '0', null, pos)], at: pos);
+    f.emit('copy', dsts: [d], args: [e], at: pos);
+  }
   return d;
 }
 

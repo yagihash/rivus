@@ -1,0 +1,7 @@
+model: migrated/testdata/go/cases/elempick
+language: go
+entries:
+  - function: (example.com/cases/cases/elempick.Picker).Pick
+    moves:
+      - {from: "arg0[]", to: result}
+      - {from: "arg1[]", to: result}

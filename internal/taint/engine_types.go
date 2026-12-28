@@ -287,7 +287,7 @@ type Engine struct {
 	// aliasValueCells: the calls whose alias result is the cell of the values of a map, not the whole map (a model flow with alias from `arg0[]`).
 	aliasValueCells map[string]bool
 	// elementResults: the calls whose result is an element of an operand (model.Rules.ElementResults).
-	elementResults map[string]model.Selector
+	elementResults map[string][]model.Selector
 	// sharedFields: the fields of the result of a call that are the same memory (a model with shared_fields), by
 	// symbol and field name (sharedcells.go).
 	sharedFields map[string]map[string]bool

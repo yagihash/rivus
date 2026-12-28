@@ -80,11 +80,11 @@ func (r *Rules) AliasValueCells() map[string]bool {
 }
 
 // ElementResults gives, for the functions that have a move from the cell of the elements of an operand to the result
-// (`recv[] -> result`), that operand: the result is one of its elements. A move with alias, keep_shape, same_shape or
+// (`recv[] -> result`), those operands: the result is an element of one of them. A move with alias, keep_shape, same_shape or
 // channel says by itself what the result is, and so do the sets with SelfFirst (Rust: its references are alias and
 // keep_shape): none of them is one of these.
-func (r *Rules) ElementResults() map[string]Selector {
-	out := map[string]Selector{}
+func (r *Rules) ElementResults() map[string][]Selector {
+	out := map[string][]Selector{}
 	for sym, ps := range r.Propagators {
 		if r.SelfFirst[sym] {
 			continue
@@ -101,7 +101,9 @@ func (r *Rules) ElementResults() map[string]Selector {
 					continue
 				}
 				if from.Kind == SelRecv || from.Kind == SelArg {
-					out[sym] = Selector{Kind: from.Kind, Index: from.Index}
+					if s := (Selector{Kind: from.Kind, Index: from.Index}); !slices.Contains(out[sym], s) {
+						out[sym] = append(out[sym], s)
+					}
 				}
 			}
 		}

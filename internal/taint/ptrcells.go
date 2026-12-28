@@ -520,6 +520,13 @@ func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg
 		slots := suffix(s.locs(in.Args[0]), "[]")
 		add(direct, suffix(slots, "*"))
 		add(alias, s.elemPointees(slots))
+	case in.Op == ir.OpCall && pointerLike(v) && len(s.elementResultSlots(in)) > 0:
+		// an element that a call hands out: the objects that were put into the container are there only because of ptrAlias
+		slots := s.elementResultSlots(in)
+		add(direct, []Loc{{own(v), ""}})
+		add(direct, suffix(slots, "*"))
+		add(alias, s.elemPointees(slots))
+		add(alias, s.retAliasLocs(in, v))
 	case in.Op == ir.OpCall && in.Callee != nil && pointerLike(v) && len(s.retAliasLocs(in, v)) > 0 && !s.hasAliasArg(in):
 		// a function that hands back an object that it was given: the places of the argument are there only because of ptrAlias
 		add(direct, []Loc{{own(v), ""}})

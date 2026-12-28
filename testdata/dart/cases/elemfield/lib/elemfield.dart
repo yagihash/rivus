@@ -1,6 +1,6 @@
 // A field of an element that was taken out of a list, a set or a map that a caller filled: every way that hands the
 // element out gives the object, so its field has what the caller put there. A function whose name ends in F has a flow
-// that is found, C has none, X has none but one is reported, with a note that says why it may be wrong.
+// that is found, C has none, X has none but one is reported, with a note that says why it may be wrong, and P has one that goes through aliasing and says so.
 // (cmd/rivus/dart_elemfield_test.go)
 import 'lib.dart';
 
@@ -116,6 +116,39 @@ void writtenOtherX() {
   sink(l[0].a);
 }
 
+// the field that was never tainted of an element that is taken out of a list of this function
+void removeLastOtherC() {
+  final l = [O(source(), '')];
+  sink(l.removeLast().b);
+}
+
+void removeAtOtherC() {
+  final l = [O(source(), '')];
+  sink(l.removeAt(0).b);
+}
+
+// a write through an element that a call handed out is read through the name that it was put in with: by aliasing
+void aliasLastP() {
+  final x = O('', ''), y = O('', '');
+  final l = [x, y];
+  l.last.a = source();
+  sink(x.a);
+}
+
+void aliasRemoveLastP() {
+  final x = O('', ''), y = O('', '');
+  final l = [x, y];
+  l.removeLast().a = source();
+  sink(x.a);
+}
+
+void aliasRemoveAtP() {
+  final x = O('', ''), y = O('', '');
+  final l = [x, y];
+  l.removeAt(1).a = source();
+  sink(x.a);
+}
+
 void emptyC() {
   sink(<O>[].first.a);
 }
@@ -138,6 +171,11 @@ void main() {
   mapRemoveF({'k': O(source(), '')});
   removeAtF([O(source(), '')]);
   removeLastF([O(source(), '')]);
+  removeLastOtherC();
+  removeAtOtherC();
+  aliasLastP();
+  aliasRemoveLastP();
+  aliasRemoveAtP();
   nestedF([
     [O(source(), '')]
   ]);

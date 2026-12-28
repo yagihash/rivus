@@ -22,8 +22,17 @@ func otherField(s []*T) {
 	lib.Sink(slices.MaxFunc(s, func(a, b *T) int { return 0 }).G)
 }
 
+// a write through the element that was taken out is read through the name that it was put in with: by aliasing
+func writeMax() {
+	x, y := &T{}, &T{}
+	s := []*T{x, y}
+	slices.MaxFunc(s, func(a, b *T) int { return 0 }).F = lib.Source() // @source(write)
+	lib.Sink(x.F)                                                      // @sink(write)
+}
+
 func Run() {
 	maxField([]*T{{F: lib.Source()}}) // @source(max)
 	minField([]*T{{F: lib.Source()}}) // @source(min)
 	otherField([]*T{{F: lib.Source()}})
+	writeMax()
 }

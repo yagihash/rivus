@@ -12,31 +12,40 @@ import (
 
 // elementResultLocs are those places for the pointer that the call returns: nothing when the call hands out no element.
 func (s *state) elementResultLocs(in *sg.Instr) []Loc {
-	v := s.elementOwner(in)
-	if v == nil {
-		return nil
-	}
-	whole := append([]Loc(nil), s.locs(v)...)
-	return s.elemRefLocs(suffix(append(whole, s.pointeeOfInterface(v)...), "[]"))
+	return s.elemRefLocs(s.elementResultSlots(in))
 }
 
-// elementOwner is the operand that the result of the call is an element of. A model says it (`recv[] -> result`). A call
-// of a member of a container of an SDK that has no model is a guess (the result may come from anything that went in):
-// an element of the receiver is one of those.
-func (s *state) elementOwner(in *sg.Instr) *sg.Value {
+// elementResultSlots are the element cells of the containers that the result of the call is an element of. splitAlias
+// reads them too, so that what a write through the result reaches by aliasing is what elementResultLocs added.
+func (s *state) elementResultSlots(in *sg.Instr) []Loc {
+	var slots []Loc
+	for _, v := range s.elementOwners(in) {
+		whole := append([]Loc(nil), s.locs(v)...)
+		slots = append(slots, suffix(append(whole, s.pointeeOfInterface(v)...), "[]")...)
+	}
+	return slots
+}
+
+// elementOwners are the operands that the result of the call is an element of. A model says them (`recv[] -> result`). A
+// call of a member of a container of an SDK that has no model is a guess (the result may come from anything that went
+// in): an element of the receiver is one of those.
+func (s *state) elementOwners(in *sg.Instr) []*sg.Value {
 	if in.Callee == nil {
 		return nil
 	}
 	sym := in.Callee.Symbol
-	if sel, ok := s.eng.elementResults[sym]; ok {
-		if i := sel.Operand(in.Recv() != nil); i >= 0 && i < len(in.Args) {
-			return in.Args[i]
+	if sels, ok := s.eng.elementResults[sym]; ok {
+		var out []*sg.Value
+		for _, sel := range sels {
+			if i := sel.Operand(in.Recv() != nil); i >= 0 && i < len(in.Args) {
+				out = append(out, in.Args[i])
+			}
 		}
-		return nil
+		return out
 	}
 	recv := in.Recv()
 	if recv == nil || recv.Class != ir.ClassContainer || len(s.eng.rules.Propagators[sym]) > 0 || !ir.MayRunSDKImpl(sym, recv.Type) {
 		return nil
 	}
-	return recv
+	return []*sg.Value{recv}
 }
