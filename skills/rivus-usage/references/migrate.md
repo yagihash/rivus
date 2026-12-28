@@ -18,7 +18,7 @@ A file of the old format (`ruleset:`, `sources:`, `sinks:` and so on) is refused
 | `kind: callback_param`; `operand`, `from`, `to` | `callbacks: [{function_at: argN, value_from: [{at: ...}]}]`: N is `operand`; `at` is one `argM` each, `argM...` or `args` |
 | `marker`, `marker_call` | `marker:` (Go only) with `as: parameter`, `marker_call` |
 | `extends`, `with_param_type`, `exclude_methods` | `type:` (the base) with `as: subtype_parameter` and the other two (and `marker_call`) |
-| `sinks[]` `symbol`; `args`, `recv`, `named`, `varargs` | `function:`, one `used_as` for each `at`: `argN` (none of `args`, `named`, `varargs`, `parts`, `field`: `args`), `named.x`, `varargs`, `varargN`. The whole receiver (Go, Dart): none |
+| `sinks[]` `symbol`; `args`, `recv`, `named`, `varargs` | `function:`, one `used_as` for each `at`: `argN` (none of `args`, `named`, `varargs`, `parts`, `field`: `args`), `named.x`, `varargs`, `varargN`. The whole receiver (Go, Dart): `recv` |
 | `parts[]` `arg`, `recv`, `named`, `field`; short `field` | the part in `at`: `arg0.A.B`, `recv.A`, `named.x.A`, `[]` for an element (`content`, `value`, `wrapped`, `yield`, `return` quoted) |
 | `category` of rivus | a label of `used_as` (`sql.statement` for `sql_injection`, see `references/rules.md`); no rule to write |
 | `category` of your own | a label under `labels.used_as`, and a `rule:` of that name |

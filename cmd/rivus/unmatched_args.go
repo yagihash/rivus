@@ -11,15 +11,21 @@ import (
 	"github.com/yagihash/rivus/internal/sites"
 )
 
-// argPlace is an argument that a row of a user's file names: a number (name is ""), or the name of a named parameter.
+// argPlace is what a row of a user's file names of a call: an argument, by a number (name is "") or by the name of a named
+// parameter, or the receiver whole.
 type argPlace struct {
 	index int
 	name  string
+	// recv: the receiver (index and name are then not read)
+	recv bool
 	// selfFirst says that index counts the receiver as arg0 (model.Sink.SelfFirst, model.Source.ArgsCountRecv).
 	selfFirst bool
 }
 
 func (p argPlace) String() string {
+	if p.recv {
+		return "recv"
+	}
 	if p.name != "" {
 		return "named." + p.name
 	}
@@ -32,7 +38,12 @@ func (p argPlace) String() string {
 func sinkPlaces(s model.Sink, selfFirst bool) []argPlace {
 	var out []argPlace
 	for _, i := range s.Args {
-		out = append(out, argPlace{index: i, selfFirst: selfFirst})
+		if i >= 0 { // not model.NoArgs
+			out = append(out, argPlace{index: i, selfFirst: selfFirst})
+		}
+	}
+	if s.WholeRecv() {
+		out = append(out, argPlace{recv: true})
 	}
 	for _, n := range s.Named {
 		out = append(out, argPlace{name: n})
@@ -118,6 +129,8 @@ type argShape struct {
 	plain, self int
 	// sliceLast: the last argument of one of them in Go is a slice, so it may be the variadic one.
 	sliceLast bool
+	// recv: one of them has a receiver.
+	recv bool
 	// found: a declaration or a call of the name was read. Without one there is nothing to say of its arguments.
 	// exact: a call has the name as its own symbol, so it was resolved to this function and names every named parameter of
 	// it. A call that only may reach it (dynamic dispatch, a call of the method that it overrides) does not.
@@ -169,6 +182,7 @@ func (a argShapes) declared(f *ir.Func) {
 			plain--
 		}
 		s.plain, s.self = max(s.plain, plain), max(s.self, n)
+		s.recv = s.recv || f.Recv
 		s.sliceLast = s.sliceLast || plain > 0 && ir.LangOf(f.ID) == ir.LangGo && isSliceType(last)
 	}
 	a.each(f.Symbol, note)
@@ -192,6 +206,7 @@ func (a argShapes) called(f *ir.Func, in *ir.Instr) {
 	note := func(s *argShape) {
 		s.found = true
 		s.plain, s.self = max(s.plain, plain), max(s.self, self)
+		s.recv = s.recv || hasRecv
 		s.sliceLast = s.sliceLast || sliceLast
 		for _, n := range in.ArgNames {
 			if n != "" {
@@ -211,6 +226,9 @@ func (a argShapes) called(f *ir.Func, in *ir.Instr) {
 // has reports whether the shape has the place. variadic is what the types say of the name (nil: they say nothing, and a
 // slice at the end of a Go function is then taken as one that may be variadic).
 func (s *argShape) has(p argPlace, variadic *bool) bool {
+	if p.recv {
+		return s.recv
+	}
 	if p.name != "" {
 		return s.callNames[p.name] || !s.exact && s.declNames[p.name]
 	}

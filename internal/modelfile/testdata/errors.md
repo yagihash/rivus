@@ -62,7 +62,7 @@ rule, in the `pairs` of an `extend` and in its `to_pair` (`TestRuleUseAtReceiver
 
 | at | `a::T::run` | `example.com/a.T.Run` | `package:a/a.dart#T.run` |
 |---|---|---|---|
-| `recv` | E-position | E-no-current-form | E-no-current-form |
+| `recv` | E-position | ok | ok |
 | `recv.f` | E-position | ok | ok |
 | `recv[0]` | E-position | E-position | E-position |
 | `arg0` | ok | ok | ok |

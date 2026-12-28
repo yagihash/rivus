@@ -87,6 +87,7 @@ entries:
 
 - Go: `varargN` is one variadic argument and `varargs` all of them (`argN` of the variadic parameter is the whole slice). Where they cannot be told apart (`f(x...)`), all are taken, with a `model_approximation` note. A check (`adds_check`) at `varargN` on a move to `varargs` is refused, as one at `argN` on a move to `args` is: write `at: varargs`, or move to `varargN`.
 - Go: beside a body that is read, `adds_check` at `varargN` takes only what the body writes to that argument for clean, and at `varargs` to every one. Where the arguments cannot be told apart, or two of them may be the same place, what the body writes there is still reported.
+- `used_as: [{label: sql.statement, at: recv}]` (Go, Dart) is for a receiver that is itself what is used (`query.Run()`): the receiver is read whole, and no argument unless another use names it. At a function with no receiver it takes nothing and is listed in `summary.unmatched_rules` (`at`).
 - `used_as` may name a part: `arg0.Query`, `arg1[].SQL`. A field named `content`, `value`, `wrapped`, `yield` or `return` is quoted: `arg0."value"`.
 - In `moves`, `.value` is a part held apart from the whole (a value that is kept but not printed), and `recv[argN]` the part that a constant argument picks (quote it). `moves: none` says that nothing moves.
 - A move may say `alias`, `keep_shape`, `through_pointer`, `same_shape`, `bare`, `channel`, `error_operands` or `approximate: "why"`.

@@ -14,8 +14,8 @@ import (
 // The uses of a row become sinks where a rule is about them: the id of the rule is the category, the sources of its pairs
 // are what the sink accepts, and the checks that a rule names are what the sanitizers neutralise. A rule is about a use by
 // the label of the use, or by naming the function and the place; a function so named that no row is about gets its sinks
-// from the rule set of the rule file. A use is at an argument, a named argument, the variadic arguments, or a part of an
-// argument or of the receiver (lower_places.go). The conditions of a use are those of the sink (lower_conditions.go).
+// from the rule set of the rule file. A use is at an argument, a named argument, the variadic arguments, the receiver,
+// or a part of an argument or of the receiver (lower_places.go). The conditions of a use are those of the sink (lower_conditions.go).
 //
 // The analysis makes one site of the sinks of a call that are of one category, and one of the sinks of several categories
 // that are at the same positions, and takes their sources together. So a rule has to take the same sources at every
@@ -383,9 +383,10 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 			all = x.at[places[0]]
 		}
 		for _, p := range places {
-			// every argument takes the sources of `args` and its own; else each place takes the same ones
+			// every argument takes the sources of `args` and its own; else each place takes the same ones. The receiver is
+			// no argument: `args` gives it nothing.
 			of := x.at[p]
-			if atEvery {
+			if atEvery && p.base != BaseRecv {
 				of = lw.together(all, of)
 			}
 			x.refuse = x.refuse || !slices.Equal(of.labels, all.labels)
