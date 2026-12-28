@@ -1,0 +1,14 @@
+# Rules of the sdkimpldep fixture: the source and the sink are plain functions of lib/lib.dart.
+model: migrated/testdata/dart/cases/sdkimpldep/rules
+language: dart
+entries:
+  - function: package:sdkimpldep/lib.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:sdkimpldep/lib.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test
