@@ -9,8 +9,9 @@
 # How the rows were decided:
 #   - what is only sent (Capture*, logs, metrics) and the set-up is pure;
 #   - what a method of the same type can give back is carried to the receiver: the setters of a scope that ApplyToEvent
-#     reads (Hub.AddBreadcrumb too, which adds to the scope of the hub), Span.SetTag and Span.SetData (MarshalJSON) and Span.SetDynamicSamplingContext (ToBaggage). A row cannot name a
-#     field, so everything read from the receiver then carries it, the context of a span included;
+#     reads (Hub.AddBreadcrumb too, which adds to the scope of the hub), Span.SetTag and Span.SetData (MarshalJSON) and
+#     Span.SetDynamicSamplingContext (ToBaggage). A row cannot name a field, so everything read from the receiver then
+#     carries it, the context of a span included;
 #   - an id that the program set on an event or a check-in comes back from Capture*, so it is carried (the whole argument, as a
 #     row cannot name a field: a random id is reported as coming from the event too);
 #   - what a getter gives back is carried: the span of a scope, the client of a hub, the options and the SDK identifier of a
@@ -26,6 +27,9 @@
 #     scope that Hub.WithScope and Hub.ConfigureScope give carries all that the hub holds, so what the hub holds only in its
 #     client may be reported as read from the span of that scope. The scope of the package functions is that of the global
 #     hub, which carries nothing;
+#   - what is set on the scope that Hub.Scope gives does not come back from the hub (hub.Scope().SetTag(...) then
+#     hub.Scope().ApplyToEvent(...)); nor does what is set on the scope that the package function ConfigureScope lends,
+#     or what is given to the package function AddBreadcrumb, from CurrentHub().Scope();
 # A function of the declared packages with no row is guessed (arguments to results, with a note).
 #
 # Not written: the functions that the program puts in a field of ClientOptions (BeforeSend, TracesSampler) are called by the
@@ -299,16 +303,16 @@ entries:
       rationale: 'whether the queue was sent in time: a bool'
     - function: github.com/getsentry/sentry-go.NewScope
       moves: none
-      rationale: a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed
+      rationale: takes no value of the program; what another call set on the global hub is not followed
     - function: github.com/getsentry/sentry-go.PushScope
       moves: none
-      rationale: a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed
+      rationale: takes no value of the program; what another call set on the global hub is not followed
     - function: github.com/getsentry/sentry-go.PopScope
       moves: none
-      rationale: a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed
+      rationale: takes no value of the program; what another call set on the global hub is not followed
     - function: github.com/getsentry/sentry-go.CurrentHub
       moves: none
-      rationale: a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed
+      rationale: takes no value of the program; what another call set on the global hub is not followed
     - function: (*github.com/getsentry/sentry-go.Hub).PushScope
       moves:
         - from: recv
@@ -316,7 +320,7 @@ entries:
       rationale: a copy of the scope on top of the hub (recv), with the span that GetSpan gives back
     - function: (*github.com/getsentry/sentry-go.Hub).PopScope
       moves: none
-      rationale: a scope or a hub gives back nothing of what was set on it, but the span (GetSpan), the baggage (GetBaggage) and the client (Hub.Client); what another call set on the global hub is not followed
+      rationale: drops the top scope; gives nothing back
     - function: (*github.com/getsentry/sentry-go.Hub).BindClient
       moves:
         - from: arg0
@@ -559,7 +563,7 @@ entries:
       rationale: a header with the ids of the span
     - function: (*github.com/getsentry/sentry-go.Span).IsTransaction
       moves: none
-      rationale: a number, a bool, or hex digits of an id
+      rationale: a bool
     - function: (*github.com/getsentry/sentry-go.Hub).GetTraceparent
       moves:
         - from: recv
@@ -637,6 +641,66 @@ entries:
         - from: arg1
           to: result1
       rationale: both headers in one; the error is that of the parser of baggage
+    - function: github.com/getsentry/sentry-go.DynamicSamplingContextFromHeader
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: the sentry- members of the header (arg0); the error of a header that does not parse holds its text
+    - function: github.com/getsentry/sentry-go.ParseTraceParentContext
+      moves:
+        - from: arg0
+          to: result0
+      rationale: the ids and the sampling decision read from the header (arg0); the bool only says whether the header parsed, and takes nothing of it
+    - function: github.com/getsentry/sentry-go.PropagationContextFromHeaders
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+        - from: arg1
+          to: result0
+        - from: arg1
+          to: result1
+      rationale: the ids of the trace header (arg0) and the members of the baggage header (arg1), whose error holds its text; arg0 to the error is what the function had with no row
+    - function: github.com/getsentry/sentry-go.DynamicSamplingContextFromScope
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+      rationale: the trace id of the scope (arg0) and the options and the DSN of the client (arg1)
+    - function: github.com/getsentry/sentry-go.DynamicSamplingContextFromTransaction
+      moves:
+        - from: arg0
+          to: result
+      rationale: the ids and the name of the span (arg0) and the options of the client of the hub on its context; what another call set on the global hub is not followed
+    - function: github.com/getsentry/sentry-go.NewDsn
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+      rationale: the parts of the URL (arg0); the error of a URL that does not parse holds its text
+    - function: github.com/getsentry/sentry-go.NewFrame
+      moves:
+        - from: arg0
+          to: result
+      rationale: the names, the file and the line of the runtime frame (arg0)
+    - function: github.com/getsentry/sentry-go.Float64MetricValue
+      moves:
+        - from: arg0
+          to: result
+      rationale: a value that holds the number (arg0)
+    - function: github.com/getsentry/sentry-go.Int64MetricValue
+      moves:
+        - from: arg0
+          to: result
+      rationale: a value that holds the number (arg0)
+    - function: github.com/getsentry/sentry-go.NewMockLogEntry
+      moves: none
+      rationale: takes no value of the program
     - function: github.com/getsentry/sentry-go.WithTransactionName
       moves: none
       rationale: 'an option of a span: the values go to Sentry (carried, they would reach Context of the span)'
