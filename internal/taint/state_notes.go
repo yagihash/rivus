@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -34,6 +35,22 @@ func (s *state) withCutNote(w *why, root Root, kept string, fullDepth int, verb 
 		"an access path was cut at depth "+itoa(s.k())+s.dartDepthNote()+" ("+scope+" function "+s.eng.funcID(s.fn)+"): the value was "+verb+" at "+rn+kept+
 			" from "+deepText(fullDepth)+"; what is below the cut is taken to be tainted as well, so the flow from here "+
 			"may exist only because of the cut (more flows than there are, never fewer)", w.pos.pos())))
+	return &c
+}
+
+// cellWidenedDetail is the note on a hop that put an element into a cell that already held more than maxCellElems
+// symbolic elements (targetOf): the part of the parameter it stood for is dropped, and the whole of it is stored.
+var cellWidenedDetail = "cell_widened: a place held more than " + itoa(maxCellElems) + " parts of parameters, so the part the value came from was dropped and the whole of the parameter is taken to be there: the flow from here may exist only because of the merge (more flows than there are; the part of a captured value is not in the whole, so flows can be lost too)"
+
+// withCellWidenedNote is the hop with the depth_limit note of cellWidenedDetail added (a copy, as withCutNote). Only a
+// hop whose element was widened has it; the flows that go on from the cell go through that hop.
+func (s *state) withCellWidenedNote(w *why) *why {
+	if w == nil || s.fn == nil || slices.ContainsFunc(w.notes(), func(u *Uncertainty) bool { return u.Detail == cellWidenedDetail }) {
+		return w
+	}
+	c := *w
+	c.rare = w.copyRare()
+	c.setNotes(appendNote(c.notes(), s.pathNote(KindDepthLimit, cellWidenedDetail, w.pos.pos())))
 	return &c
 }
 
