@@ -161,7 +161,7 @@ rules:
 
 - `function` is the symbol in the output or in `rivus sites`: Go `import/path.Func`, `(*import/path.T).Method`. Without type arguments, a generic name means every instance.
 - A Rust or Dart name may be the public one (`pub use`, `export`) or the one at the definition.
-- `match: implementations` (Go, a method of an interface) says it of every implementation in the project. A row of an implementation itself, bundled or yours, wins one kind of fact at a time, and the other kinds of the `match` row still hold (the kinds: `references/precedence.md`). The `match` row's `numeric_moves`, `reorders`, `shared_fields` and `store.read` go with its moves.
+- `match: implementations` (Go, a method of an interface) says it of every implementation in the project. A row of an implementation itself, bundled or yours, wins one kind of fact at a time, and the other kinds of the `match` row still hold (the kinds: `references/precedence.md`). The `match` row's `numeric_moves`, `reorders`, `shared_fields` and `store.read` go with its moves. For a generic type with an instance that implements the interface, the row is on the method for every instance, as a row written without the type arguments is, so a check it adds can also hide a finding of an instance that does not implement it.
 
 ## Bodies that are not read (`bodies`)
 

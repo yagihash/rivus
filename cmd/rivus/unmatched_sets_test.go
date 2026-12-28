@@ -98,9 +98,8 @@ type None interface {
 			want: []string{"r.yaml propagator (example.com/s/lib.None).Zap"}, said: []string{noneFits}},
 		{name: "none, a source", symbol: "None).Zot", rules: row("None).Zot", "  value_from: [{label: http.request, at: result}]\n"),
 			want: []string{"r.yaml source (example.com/s/lib.None).Zot"}, said: []string{noneFits}},
-		// the only implementation is a generic type, which is not looked at
-		{name: "a generic implementation", symbol: "Generic).Zop", rules: row("Generic).Zop", used),
-			want: []string{"r.yaml sink (example.com/s/lib.Generic).Zop"}, said: []string{"types with type parameters are not looked at"}},
+		// the only implementation is a generic type
+		{name: "a generic implementation", symbol: "Generic).Zop", rules: row("Generic).Zop", used)},
 		{name: "over the limit", symbol: "Two).Zip", rules: row("Two).Zip", used), args: []string{"-max-implementations", "1"},
 			said: []string{overLimit}},
 		{name: "no such interface", symbol: "Nope).Zap", rules: row("Nope).Zap", used),
@@ -131,7 +130,7 @@ type None interface {
 				}
 			}
 			// the row with a wrong argument says on its one line that nothing fits it either
-			if c.name == "none and a wrong argument" && !strings.Contains(lines[0], "no function of the program's own code fits it (types with type parameters are not looked at)") {
+			if c.name == "none and a wrong argument" && !strings.Contains(lines[0], "no function of the program's own code fits it") {
 				t.Errorf("stderr does not say that nothing fits: %q", lines[0])
 			}
 		})
