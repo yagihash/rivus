@@ -58,7 +58,10 @@ func (s *state) sanitizedPlaces(cc *callCtx) (whole []Loc, elems checkedElems) {
 			// a writer's content is a name of the model: the body writes it into the fields of the writer, so the whole writer is meant
 			to.Content = false
 			for _, v := range s.selectVals(cc, to) {
-				whole = append(whole, s.argDests(cc, fl.Channel, to, v)...)
+				// with a field that cannot be placed the flow writes the value whole, which says nothing of what the body writes there
+				if dsts, note := s.argDests(cc, fl.Channel, to, v); note == nil {
+					whole = append(whole, dsts...)
+				}
 			}
 		}
 	}
@@ -166,8 +169,9 @@ func pathCovers(place, p string) bool {
 	return true
 }
 
-// argDests are the places of the argument v that a flow to the position `to` writes.
-func (s *state) argDests(cc *callCtx, channel bool, to model.Selector, v *sg.Value) []Loc {
+// argDests are the places of the argument v that a flow to the position `to` writes. The note is that of a field that is
+// not placed (fieldDests).
+func (s *state) argDests(cc *callCtx, channel bool, to model.Selector, v *sg.Value) ([]Loc, *Uncertainty) {
 	here := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
 	if channel {
 		here = s.writeThroughHandle(here)
@@ -199,5 +203,8 @@ func (s *state) argDests(cc *callCtx, channel bool, to model.Selector, v *sg.Val
 	}
 	// a variadic destination: the pointers that were stored in the slice the call was given
 	// (row.Columns(&a, &b)) are where the data goes, as for a source that fills its arguments
-	return append(here, s.sliceElemDests(v)...)
+	if to.Field != "" {
+		return s.argFieldDests(cc, to, v, here)
+	}
+	return append(here, s.sliceElemDests(v)...), nil
 }

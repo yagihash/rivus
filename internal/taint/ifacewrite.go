@@ -126,9 +126,7 @@ func (s *state) sliceElemDests(v *sg.Value) []Loc {
 	var out []Loc
 	elems := s.variadicElems(v)
 	for _, e := range elems {
-		out = append(out, s.locs(e)...)
-		out = append(out, s.pointeeOfInterface(e)...)
-		out = append(out, s.loadedPointees(e)...)
+		out = append(out, s.elemDests(e)...)
 	}
 	if len(elems) == 0 && v != nil && interfaceSlice(string(v.Type)) {
 		slots := suffix(s.locs(v), "[]")
@@ -136,6 +134,12 @@ func (s *state) sliceElemDests(v *sg.Value) []Loc {
 		out = append(out, s.elemPointees(slots)...)
 	}
 	return out
+}
+
+// elemDests are the places that writing through e, an element of a variadic slice, writes.
+func (s *state) elemDests(e *sg.Value) []Loc {
+	out := append(append([]Loc(nil), s.locs(e)...), s.pointeeOfInterface(e)...)
+	return append(out, s.loadedPointees(e)...)
 }
 
 func interfaceSlice(typ string) bool {

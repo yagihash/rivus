@@ -125,7 +125,14 @@ func TestDartFlowFromAField(t *testing.T) {
 	if dart == "" {
 		skipOrFail(t, "RIVUS_DART")
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "dart", "cases", "fromfield"))
+	dartFieldCases(t, dart, "fromfield")
+}
+
+// dartFieldCases runs the Dart fixture testdata/dart/cases/name, whose functions named want... have a finding and no
+// others do.
+func dartFieldCases(t *testing.T, dart, name string) {
+	t.Helper()
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "dart", "cases", name))
 	if err != nil {
 		t.Fatal(err)
 	}

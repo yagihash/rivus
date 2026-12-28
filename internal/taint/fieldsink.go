@@ -98,15 +98,7 @@ type fieldHit struct {
 func (s *state) readField(in *sg.Instr, r fieldReader, v *sg.Value, field string, names []string) []fieldHit {
 	var out []fieldHit
 	locs := s.locs(v)
-	why := ""
-	if bad := s.eng.unknownFieldNames(names); len(bad) > 0 {
-		why = fmt.Sprintf("which is no field the program has (%s)", strings.Join(bad, ", "))
-	} else if r.byType {
-		if typ, name, ok := s.eng.undeclaredField(v.Type, names); ok {
-			why = fmt.Sprintf("but %s declares no field %s", typ, name)
-		}
-	}
-	if why != "" {
+	if why := s.unresolvedField(v.Type, names, r.byType); why != "" {
 		// A misspelling, a field that was renamed or one of another type. Nothing could be told apart by
 		// it: the value is read whole, and the rule says so.
 		note := s.newNote(in, KindFieldUnresolved,

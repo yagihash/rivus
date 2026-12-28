@@ -216,7 +216,7 @@ func (r *reader) operandMethodsTo(n *yaml.Node) *Position {
 		return nil
 	}
 	to, err := model.ParseDest(p.Text)
-	if err != nil || to.Part != "" || (to.Kind != model.SelResult && to.Kind != model.SelArg) {
+	if err != nil || to.Part != "" || to.FieldPath() != nil || (to.Kind != model.SelResult && to.Kind != model.SelArg) {
 		r.errorf(CodePosition, n, "write result, argN or argN.content", "operand_methods_to %q: not where what a method returns can go", p.Text)
 		return nil
 	}

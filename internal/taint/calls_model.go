@@ -521,6 +521,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			pairKeys = literalPairKeys(cc.in.Args[0], s.fn.Blocks)
 		}
 		var dsts []Loc
+		var fieldNote *Uncertainty // of a destination that names a field that is not there
 		if to.Kind == model.SelResult {
 			if to.All {
 				for _, r := range cc.roots {
@@ -532,8 +533,10 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if to.Part != "" {
 				dsts = append(dsts, interfacePointees(cc.in, dsts)...)
 			}
-			if to.Field != "" {
-				dsts = suffix(dsts, to.Field) // a field of the result (`result.Some.0.1`: the second field of the tuple in an Option)
+			if to.Field != "" && len(dsts) > 0 {
+				// a field of the result (`result0.URL`; `result.Some.0.1`: the second field of the tuple in an Option). The type is
+				// that of the root, not of cc.in.Dsts: a function that the call is given has a result of its own
+				dsts, fieldNote = s.fieldDests(cc, to, cc.roots[to.Index].V, dsts)
 			}
 			if to.Cell != "" {
 				dsts = suffix(dsts, to.Cell) // a cell of the result (`result[]`: the values of the map that is returned)
@@ -551,7 +554,11 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 		} else {
 			for _, v := range s.selectVals(cc, to) {
-				dsts = append(dsts, s.argDests(cc, fl.Channel, to, v)...)
+				at, note := s.argDests(cc, fl.Channel, to, v)
+				dsts = append(dsts, at...)
+				if note != nil {
+					fieldNote = note
+				}
 				// (a destination that names a cell or a part is not written by the pointer it was loaded from)
 				if to.Cell == "" && to.Part == "" && len(src) > 0 {
 					s.noteWriterFieldWrite(cc.in, cc.sym, v)
@@ -561,6 +568,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					}
 				}
 			}
+		}
+		if fieldNote != nil {
+			approx = append(approx, fieldNote)
 		}
 		for _, d := range dsts {
 			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref, approx, to.Cell != "" && !sameCell)

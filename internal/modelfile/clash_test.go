@@ -71,9 +71,9 @@ func TestQuotedFields(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", at, got, want)
 		}
 	}
-	// a quoted step is a field by name, which a flow cannot go to yet
+	// a quoted step is a field by name, also where a flow goes to it
 	to := userModel("entries:\n- function: a.F\n  moves: [{from: arg0, to: 'result.\"value\"'}]\n")
-	if got := loadText(t, to); !strings.Contains(got, string(CodePositionUnimplemented)) {
+	if got := loadText(t, to); got != "" {
 		t.Errorf("a flow into a quoted field: %q", got)
 	}
 	// quotes that change nothing are dropped from the steps, so that one field has one form
