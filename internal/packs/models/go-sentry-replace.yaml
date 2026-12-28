@@ -16,6 +16,8 @@
 #   - what a getter gives back is carried: the span of a scope, the client of a hub, the options and the SDK identifier of a
 #     client. So a value that a getter of the configuration returns, the options included, keeps its flow;
 #   - an error that can hold an argument (a DSN that does not parse, a driver name) keeps its flow;
+#   - a method that had no row keeps all that the guess of a call carried (the receiver and the arguments to the results), though
+#     the body of a filter or a getter does not use each of them;
 #   - the context keeps its flow through StartSpan, StartTransaction, Span.Context, NewLogger and the hub on a context;
 #   - the operation, the name and the options of a span are not carried. A program that reads them back from the fields of
 #     Span misses that path; carried, a query given as the description would taint every context after it. The baggage that a
@@ -27,7 +29,7 @@
 # A function of the declared packages with no row is guessed (arguments to results, with a note).
 #
 # Not written: the functions that the program puts in a field of ClientOptions (BeforeSend, TracesSampler) are called by the
-# SDK with an event, and no row can say it; DataCollection.Filter*, the getters of Dsn, the values of attribute, the other types of internal.
+# SDK with an event, and no row can say it; the values of attribute, the other types of internal.
 # The pack does not apply to a program that has another module under the declared tree (zerolog, or fiber, iris, negroni or
 # martini as modules of their own): it has no checked version.
 
@@ -1733,3 +1735,210 @@ entries:
     - function: (*github.com/getsentry/sentry-go/zap.SentryCore).Write
       moves: none
       rationale: what is given goes to Sentry; nothing of it comes back
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterRequestHeaders
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterResponseHeaders
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterQueryString
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterURL
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterCookies
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterSetCookies
+      moves:
+        - from: arg0
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the argument (arg0); the body only reads the configuration (recv) to choose what to hide, and recv is kept as it was carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).FilterHTTPBody
+      moves:
+        - from: arg0
+          to: result
+        - from: arg1
+          to: result
+        - from: recv
+          to: result
+      rationale: the filtered text of the body (arg0); the content type (arg1) and the configuration (recv) only choose how to filter, and are kept as they were carried with no row
+    - function: (github.com/getsentry/sentry-go.DataCollection).CollectQueryParams
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a bool read from the configuration (recv)
+    - function: (github.com/getsentry/sentry-go.Dsn).RequestHeaders
+      moves:
+        - from: recv
+          to: result
+      rationale: headers with the keys of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetScheme
+      moves:
+        - from: recv
+          to: result
+      rationale: the scheme of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetPublicKey
+      moves:
+        - from: recv
+          to: result
+      rationale: the public key of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetSecretKey
+      moves:
+        - from: recv
+          to: result
+      rationale: the secret key of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetHost
+      moves:
+        - from: recv
+          to: result
+      rationale: the host of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetPath
+      moves:
+        - from: recv
+          to: result
+      rationale: the path of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetProjectID
+      moves:
+        - from: recv
+          to: result
+      rationale: the project id of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetPort
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the port of the DSN (recv), a number
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetOrgID
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the organization id of the DSN (recv), a number
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).GetAPIURL
+      moves:
+        - from: recv
+          to: result
+      rationale: a URL made of the DSN (recv)
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).String
+      moves:
+        - from: recv
+          to: result
+      rationale: the DSN (recv) as text
+    - function: (github.com/getsentry/sentry-go/internal/protocol.Dsn).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: the DSN (recv) as JSON; the error keeps the flow that the function had with no row
+    - function: (github.com/getsentry/sentry-go.DynamicSamplingContext).String
+      moves:
+        - from: recv
+          to: result
+      rationale: the entries of the receiver as a baggage header
+    - function: (github.com/getsentry/sentry-go.DynamicSamplingContext).HasEntries
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a bool read from the receiver
+    - function: (github.com/getsentry/sentry-go.DynamicSamplingContext).IsFrozen
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: a bool read from the receiver
+    - function: (github.com/getsentry/sentry-go.MetricValue).Type
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result
+      rationale: the kind of the value of the receiver, a number
+    - function: (github.com/getsentry/sentry-go.MetricValue).Int64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result0
+      rationale: the number that the receiver holds, and whether it is of this type
+    - function: (github.com/getsentry/sentry-go.MetricValue).Float64
+      moves: none
+      numeric_moves:
+        - from: recv
+          to: result0
+      rationale: the number that the receiver holds, and whether it is of this type
+    - function: (github.com/getsentry/sentry-go.MetricValue).AsInterface
+      moves:
+        - from: recv
+          to: result
+      rationale: the number that the receiver holds
+    - function: (github.com/getsentry/sentry-go.MetricValue).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: the number of the receiver as JSON; the error keeps the flow that the function had with no row
+    - function: (github.com/getsentry/sentry-go.Option[T]).Or
+      moves:
+        - from: recv
+          to: result
+        - from: arg0
+          to: result
+      rationale: the value of the option (recv) or the default (arg0)
+    - function: (github.com/getsentry/sentry-go.PropagationContext).Map
+      moves:
+        - from: recv
+          to: result
+      rationale: a map of what the receiver holds
+    - function: (github.com/getsentry/sentry-go.TraceContext).Map
+      moves:
+        - from: recv
+          to: result
+      rationale: a map of what the receiver holds
+    - function: (github.com/getsentry/sentry-go.SpanStatus).MarshalJSON
+      moves:
+        - from: recv
+          to: result0
+        - from: recv
+          to: result1
+      rationale: 'the name of the status (recv) as JSON, from a fixed table: recv and the error keep the flow that the function had with no row'
+    - function: (github.com/getsentry/sentry-go.TracesSampler).Sample
+      moves: none
+      numeric_moves:
+        - from: arg0
+          to: result
+      calls:
+        - function_at: recv
+          params: 1
+          with:
+            - arg0
+          return_to: result
+      rationale: the receiver is called with the sampling context (arg0) and its number comes back; arg0 is also carried to the result as it was with no row
+    - function: (github.com/getsentry/sentry-go.User).IsEmpty
+      moves: none
+      rationale: whether the fields of the receiver are empty
