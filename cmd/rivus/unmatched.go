@@ -90,7 +90,9 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 			}
 		}
 		for _, s := range rs.Sinks {
-			if s.Symbol != "" {
+			if s.FieldWrite {
+				row(sites.RoleSink, model.KindField, s.Symbol, "", file, "", nil)
+			} else if s.Symbol != "" {
 				row(sites.RoleSink, "", s.Symbol, "", file, s.Match, sinkPlaces(s, rs.CountsSelfFirst(s.Symbol)))
 			}
 		}
@@ -191,6 +193,9 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 	var out []report.UnmatchedRule
 	for _, r := range rows {
 		met := func(n progNames) bool {
+			if r.kind == model.KindField && r.role == sites.RoleSink {
+				return n.hasFieldOfPath(r.symbol, canon)
+			}
 			if r.kind == model.KindField {
 				return n.hasField(r.symbol) || n.hasField(sites.CanonFieldKey(canon, r.symbol))
 			}
@@ -431,6 +436,20 @@ func (n progNames) addField(key string) {
 	}
 	n.fields[key] = true
 	n.fields[key[:strings.LastIndexByte(key, '.')]+".*"] = true
+}
+
+// hasFieldOfPath: the program has a field on the way of a field sink's path ("pkg.Type.F.G"): where the type ends is not
+// written, so each head of the path that ends before a "." is asked.
+func (n progNames) hasFieldOfPath(path string, canon ir.TypeCanon) bool {
+	for i := range len(path) + 1 {
+		if i < len(path) && path[i] != '.' {
+			continue
+		}
+		if head := path[:i]; strings.Contains(head, ".") && (n.hasField(head) || n.hasField(sites.CanonFieldKey(canon, head))) {
+			return true
+		}
+	}
+	return false
 }
 
 // hasField: the program has the field of this key; a `/v*` of it is a major of the module.

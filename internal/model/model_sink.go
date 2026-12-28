@@ -35,6 +35,10 @@ type Sink struct {
 	// CallerMustSetHeader is set by the sites of a call whose Only.HeaderSet is not seen in this function, while a
 	// caller says what the writer is: the sink applies only through a caller that set the header. Not a field of the rules.
 	CallerMustSetHeader bool
+	// FieldWrite says that the sink is an assignment, not a call: Symbol is a type and the names of the fields below it
+	// ("pkg.Type.F.G"), and the dangerous value is what is assigned there (internal/sites, fieldwrite.go). It names no
+	// position.
+	FieldWrite bool `json:",omitempty"`
 	// Recv marks the receiver as dangerous too.
 	Recv bool
 	// SelfFirst says that the positions count the receiver as arg0 (RuleSet.selfFirst). Not a field of the rules: Merge

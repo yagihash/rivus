@@ -209,7 +209,7 @@ func (c *checker) rows(set *Set) {
 				from.ValueFrom = e.ValueFrom
 			case *FieldRow:
 				kind, rowKind, name = "field", RowField, e.Field
-				from.ValueFrom, from.ValueFromNone = e.ValueFrom, e.ValueFromNone
+				from.ValueFrom, from.ValueFromNone, from.UsedAs = e.ValueFrom, e.ValueFromNone, e.UsedAs
 			case *MarkerRow:
 				kind, rowKind, name = "marker", RowMarker, e.Marker
 				from.ValueFrom = e.ValueFrom

@@ -172,7 +172,10 @@ type Rules struct {
 	CallbackParams map[string][]Source
 	Fields         map[string][]Source // by "pkg.Type.Field"
 	Sinks          map[string][]Sink
-	Sanitizers     map[string][]Sanitizer
+	// FieldSinks are the sinks that are assignments to a field (Sink.FieldWrite), by their Symbol. They are of no call,
+	// so they are apart from Sinks.
+	FieldSinks map[string][]Sink
+	Sanitizers map[string][]Sanitizer
 	// SourceChecks are the checks that sources say a value has from the start (Source.Checked). They are with no
 	// function; whoever asks what checks there are reads them beside Sanitizers.
 	SourceChecks []Sanitizer
@@ -232,6 +235,7 @@ func Merge(sets ...*RuleSet) *Rules {
 		ParamFuncs:     map[string][]Source{},
 		CallbackParams: map[string][]Source{},
 		Sinks:          map[string][]Sink{},
+		FieldSinks:     map[string][]Sink{},
 		Sanitizers:     map[string][]Sanitizer{},
 		Derived:        map[string]*DerivedLabel{},
 		Added:          map[string]bool{},
@@ -284,6 +288,10 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 		}
 		for _, s := range rs.sinks() {
 			s.of.set = rs
+			if s.FieldWrite {
+				r.FieldSinks[s.Symbol] = append(r.FieldSinks[s.Symbol], s)
+				continue
+			}
 			r.Sinks[s.Symbol] = append(r.Sinks[s.Symbol], s)
 		}
 		for _, s := range rs.sanitizers() {

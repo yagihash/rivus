@@ -92,6 +92,26 @@ entries:
     moves: [{from: arg1, to: result0.URL}]
 ```
 
+### Assignments as sinks (Go)
+
+A `field:` entry with `used_as` makes an assignment to the field a sink; its only position is `at: value`, what is assigned. The field is the type and the names below it, as in `at: arg0.URL.Host`. It may stand alone or beside `value_from`; a rule takes its label as any other, and the finding's sink is the line of the assignment.
+
+```yaml example
+model: example/redirected
+language: go
+labels:
+  used_as: [{name: example/url.host, means: the host a request goes to}]
+entries:
+  - field: net/http.Request.URL.Host
+    used_as: [{label: example/url.host, at: value}]
+    rationale: the request goes to the host of its URL
+```
+
+- With that row, `q.URL.Host = v`, `u := q.URL; u.Host = v` (the field read in the same function), and `q.URL = u` or `&http.Request{URL: u}` (what `u` holds at `Host`) are sinks. `u.Host = v` on a `url.URL` of its own, a copy (`u := *q.URL`) and another field (`Header`, `URL.RawQuery`) are not.
+- A variable taken from the field in another function (a helper that is given `q.URL`, a closure that captures it) is not followed.
+- Names are not looked for in the program, so a name that the program never uses is quiet. A name that a listed type does not declare reads the assigned value whole, with `field_unresolved`. The declarations of a package whose functions are not read (the standard library mostly) are not listed, so a misspelled name below such a type is not noticed: check the row with `rivus sites`. A path that meets no field of the program at all is in `summary.unmatched_rules`.
+- No `*`, `[]`, quoted name, condition or `store`; `extend` cannot add `used_as` to a field; Dart and Rust refuse it.
+
 ### Positions
 
 `recv`, `argN`, `args`, `result`, `resultN`, `results`; `named.x` (Dart, in `used_as` and conditions); `varargs`, `varargN` (Go). **In Rust the receiver is `arg0`**: in a rule file `at: recv.sql` is refused, so write `arg0` everywhere.
