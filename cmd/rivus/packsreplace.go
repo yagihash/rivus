@@ -57,7 +57,11 @@ func (r *replacing) decide(lang string, present *packs.Deps) ([]*model.RuleSet, 
 		r.decided[p.Ref()] = d
 		if d.Apply && !r.added[p.Ref()] {
 			r.added[p.Ref()] = true
-			sets = append(sets, p.RuleSet())
+			rs, err := p.RuleSet()
+			if err != nil {
+				return nil, err
+			}
+			sets = append(sets, rs)
 		}
 	}
 	return sets, nil
