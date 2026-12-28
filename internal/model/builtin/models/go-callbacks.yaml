@@ -192,6 +192,8 @@ entries:
       moves:
         - from: arg0
           to: result0
+        - from: "arg0[]"
+          to: result0
       calls:
         - function_at: arg1
           params: 2
@@ -201,6 +203,8 @@ entries:
     - function: slices.MinFunc
       moves:
         - from: arg0
+          to: result0
+        - from: "arg0[]"
           to: result0
       calls:
         - function_at: arg1

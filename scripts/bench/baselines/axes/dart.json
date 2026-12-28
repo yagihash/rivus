@@ -1496,10 +1496,10 @@
     },
     "index--param-first-fld": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 2
       }
     },
@@ -1542,9 +1542,9 @@
     "index--param-get-fld": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
-        "match": 2,
-        "match_caveat": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
         "control_ok": 0
       }
     },
@@ -1559,10 +1559,10 @@
     },
     "index--param-next-fld": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 2
       }
     },
@@ -1622,11 +1622,11 @@
     },
     "index--write-last": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "control_ok": 2
+        "match_caveat": 2,
+        "control_ok": 0
       }
     },
     "index--write-local": {

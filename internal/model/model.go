@@ -193,7 +193,10 @@ type Source struct {
 	// probably missing, and the report says so.
 	MarkerCall string
 	Labels     []string
-	Match      string
+	// Checked are the labels of Labels that the source gives to a value that is checked from the start, each with the
+	// check: what a sanitizer does to a label (Drops, Adds, Neutralises), with no function. Read it by SharedCheck.
+	Checked map[string]Sanitizer
+	Match   string
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int
 	// BySpecificity, with kind: field, param, param_type or call_result, lets the more specific of two rules win: the rule of one

@@ -152,9 +152,11 @@ type Moves struct {
 // SourceUse is one item of `value_from`.
 type SourceUse struct {
 	Label string
-	At    *Position // nil for a type row and a field row
-	As    string    // of a type row: parameter or subtype_parameter; of a marker row and, where given, of a function row: parameter
-	Store *Store
+	// AlreadyChecked are the checks that the value has from the start.
+	AlreadyChecked []CheckedUse
+	At             *Position // nil for a type row and a field row
+	As             string    // of a type row: parameter or subtype_parameter; of a marker row and, where given, of a function row: parameter
+	Store          *Store
 	// Of parameter only: the other string parameters of a function that takes the row's type give values too;
 	// SiblingsFunc is a pattern for the functions where they do ("" is every function).
 	Siblings     bool
@@ -166,6 +168,13 @@ type SourceUse struct {
 	MarkerCall     string   // of subtype_parameter and a marker row: a function whose call says that there should be such methods
 	line           int      // where the item is written
 	atRecv         bool     // of a function row and an extend: `at` is written as the receiver
+}
+
+// CheckedUse is one item of `already_checked`: a check that the value of a source has from the start, and who sees to
+// it.
+type CheckedUse struct {
+	Label        string
+	GuaranteedBy string
 }
 
 // CheckUse is one item of `adds_check` or `removes_check`.
@@ -831,7 +840,7 @@ func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 			}
 		}
 		u.Store = r.store(o, u.Label, storedRead)
-		r.alreadyChecked(o)
+		u.AlreadyChecked = r.alreadyChecked(o)
 		o.done()
 		out = append(out, u)
 	}
@@ -896,7 +905,7 @@ func (r *reader) callbackSources(v *yaml.Node) []SourceUse {
 		}
 		u := SourceUse{Label: r.labelAt(o, RoleSource, false), At: r.position(o.need("at"), "at", slotCallbackArg)}
 		u.Store = r.store(o, u.Label, storedRead)
-		r.alreadyChecked(o)
+		u.AlreadyChecked = r.alreadyChecked(o)
 		o.done()
 		out = append(out, u)
 	}

@@ -442,7 +442,7 @@ func (lw *lowering) together(a, b accepted) accepted {
 }
 
 // neutralise writes on each sanitizer the rules that name its check.
-func (lw *lowering) neutralise(san *model.Sanitizer, at Ref) {
+func (lw *lowering) neutralise(san *model.Sanitizer, at Ref, key string) {
 	var ids []string
 	for i, check := range san.Adds {
 		var of []string
@@ -455,7 +455,7 @@ func (lw *lowering) neutralise(san *model.Sanitizer, at Ref) {
 			}
 		}
 		if i > 0 && !slices.Equal(ids, of) {
-			lw.no(at, "adds_check", "two checks on one move are named by different rules")
+			lw.no(at, key, "two checks on one move or one source are named by different rules")
 			return
 		}
 		ids = of

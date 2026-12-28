@@ -79,6 +79,38 @@ func (r *Rules) AliasValueCells() map[string]bool {
 	return out
 }
 
+// ElementResults gives, for the functions that have a move from the cell of the elements of an operand to the result
+// (`recv[] -> result`), those operands: the result is an element of one of them. A move with alias, keep_shape, same_shape or
+// channel says by itself what the result is, and so do the sets with SelfFirst (Rust: its references are alias and
+// keep_shape): none of them is one of these.
+func (r *Rules) ElementResults() map[string][]Selector {
+	out := map[string][]Selector{}
+	for sym, ps := range r.Propagators {
+		if r.SelfFirst[sym] {
+			continue
+		}
+		for _, p := range ps {
+			for _, f := range p.Flows {
+				if f.Alias || f.KeepShape || f.SameShape || f.SameShapeIfTarget || f.Channel {
+					continue
+				}
+				from, err1 := ParseSource(f.From)
+				to, err2 := ParseDest(f.To)
+				if err1 != nil || err2 != nil || from.Cell != "[]" || from.KeyArg != 0 || from.Field != "" || from.All ||
+					to.Kind != SelResult || to.Index != 0 || to.Cell != "" || to.Part != "" || to.Field != "" {
+					continue
+				}
+				if from.Kind == SelRecv || from.Kind == SelArg {
+					if s := (Selector{Kind: from.Kind, Index: from.Index}); !slices.Contains(out[sym], s) {
+						out[sym] = append(out[sym], s)
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
 // SharedFields gives, for the functions whose model has shared_fields, the names of the result's fields that are the
 // same memory (Propagator.SharedFields), by symbol.
 func (r *Rules) SharedFields() map[string]map[string]bool {
@@ -141,6 +173,9 @@ type Rules struct {
 	Fields         map[string][]Source // by "pkg.Type.Field"
 	Sinks          map[string][]Sink
 	Sanitizers     map[string][]Sanitizer
+	// SourceChecks are the checks that sources say a value has from the start (Source.Checked). They are with no
+	// function; whoever asks what checks there are reads them beside Sanitizers.
+	SourceChecks []Sanitizer
 	// Derived are the labels that a sanitizer with neutralises gives to what it lets through, by name.
 	Derived map[string]*DerivedLabel
 	// Added are the labels that any sanitizer adds, with neutralises or without.
@@ -230,6 +265,7 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 		}
 		for _, s := range rs.sources() {
 			s.of.set = rs
+			r.addSourceChecks(s)
 			switch s.Kind {
 			case KindCallResult:
 				r.CallSources[s.Symbol] = append(r.CallSources[s.Symbol], s)

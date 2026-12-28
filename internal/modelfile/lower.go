@@ -303,18 +303,83 @@ func (lw *lowering) typeKeys(p RowPart) {
 	}
 }
 
-// sourceLabel is the current name of a label of value_from, "" where it has none.
-func (lw *lowering) sourceLabel(s said[SourceUse]) string {
-	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "As", "Store", "Siblings", "SiblingsFunc", "WithParamType", "ExcludeMethods", "MarkerCall", "line", "atRecv")
+// sourceValue is what an item of value_from gives: a label, and the check that its value has from the start, nil where
+// it says none.
+type sourceValue struct {
+	label string
+	check *model.Sanitizer
+}
+
+// sourceValue reads an item of value_from: its label is "" where it has none.
+func (lw *lowering) sourceValue(s said[SourceUse]) sourceValue {
+	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "As", "Store", "Siblings", "SiblingsFunc", "WithParamType", "ExcludeMethods", "MarkerCall", "AlreadyChecked", "line", "atRecv")
 	if s.v.Store != nil {
 		lw.no(s.part.Ref, "value_from.store", "data stores are not tracked by place")
-		return ""
+		return sourceValue{}
 	}
 	name, ok := currentName(RoleSource, s.v.Label)
 	if !ok {
 		lw.no(s.part.Ref, "value_from.label", fmt.Sprintf("%q has no name in the analysis", s.v.Label))
+		return sourceValue{}
 	}
-	return name
+	return sourceValue{name, lw.alreadyChecked(s)}
+}
+
+// alreadyChecked is the check that the items of already_checked make together, as the items of adds_check on one move
+// make one; nil where there are none.
+func (lw *lowering) alreadyChecked(s said[SourceUse]) *model.Sanitizer {
+	const key = "value_from.already_checked"
+	if len(s.v.AlreadyChecked) == 0 {
+		return nil
+	}
+	c := modelCheck{part: s.part}
+	for _, u := range s.v.AlreadyChecked {
+		if !lw.addCheck(&c, u.Label, s.part.Ref, key+".label") {
+			return nil
+		}
+	}
+	san := lw.checkSanitizer(c, key)
+	return &san
+}
+
+// labelSet are the labels of one source rule, and of each the check that every item that gave it says, nil where the
+// items do not say the same one: an item that does not say it is not outvoted by one that does.
+type labelSet struct {
+	labels []string
+	checks map[string]*model.Sanitizer
+}
+
+func (l *labelSet) add(v sourceValue) {
+	old, seen := l.checks[v.label]
+	if l.checks == nil {
+		l.checks = map[string]*model.Sanitizer{}
+	}
+	if seen && (old == nil || v.check == nil || !model.SameCheck(*old, *v.check)) {
+		v.check = nil
+	}
+	l.checks[v.label] = v.check
+	l.labels = sortedSet(append(l.labels, v.label))
+}
+
+// on writes the labels and their checks on a rule.
+func (l labelSet) on(src *model.Source) {
+	src.Labels, src.Checked = l.labels, nil
+	for label, c := range l.checks {
+		if c == nil {
+			continue
+		}
+		if src.Checked == nil {
+			src.Checked = map[string]model.Sanitizer{}
+		}
+		src.Checked[label] = *c
+	}
+}
+
+// key is equal for two sets that make the same rule.
+func (l labelSet) key() string {
+	var src model.Source
+	l.on(&src)
+	return strings.Join(src.Labels, ",") + " " + src.CheckedText()
 }
 
 func valueFrom(e Effects) []SourceUse { return e.ValueFrom }
@@ -322,10 +387,11 @@ func valueFrom(e Effects) []SourceUse { return e.ValueFrom }
 func (lw *lowering) typeSources(row *Row) {
 	var types, subtypes []*model.Source // one rule for each way of picking the parameters or the methods
 	byWay := map[string]*model.Source{}
+	of := map[*model.Source]*labelSet{}
 	for _, s := range gather(row.Parts, valueFrom) {
-		name := lw.sourceLabel(s)
+		v := lw.sourceValue(s)
 		switch {
-		case name == "":
+		case v.label == "":
 		case s.v.At != nil:
 			lw.no(s.part.Ref, "value_from.at", "a type gives values as parameters, not at a position")
 		case s.v.As == "parameter":
@@ -336,25 +402,26 @@ func (lw *lowering) typeSources(row *Row) {
 				if s.v.SiblingsFunc != "" {
 					src.SiblingsFunc = model.NewSymbolPattern(s.v.SiblingsFunc)
 				}
-				byWay[way] = src
+				byWay[way], of[src] = src, &labelSet{}
 				types = append(types, src)
 			}
-			src.Labels = sortedSet(append(src.Labels, name))
+			of[src].add(v)
 		case s.v.As == "subtype_parameter":
 			way := canonical([]any{s.v.As, s.v.WithParamType, s.v.ExcludeMethods, s.v.MarkerCall})
 			src := byWay[way]
 			if src == nil {
 				src = &model.Source{Provenance: lw.origin(s.part), Kind: model.KindParam, Extends: row.Name, BySpecificity: true,
 					WithParamType: s.v.WithParamType, ExcludeMethods: s.v.ExcludeMethods, MarkerCall: s.v.MarkerCall}
-				byWay[way] = src
+				byWay[way], of[src] = src, &labelSet{}
 				subtypes = append(subtypes, src)
 			}
-			src.Labels = sortedSet(append(src.Labels, name))
+			of[src].add(v)
 		default:
 			lw.no(s.part.Ref, "value_from.as", "a type gives values only as a parameter")
 		}
 	}
 	for _, src := range append(types, subtypes...) {
+		of[src].on(src)
 		lw.rs.Sources = append(lw.rs.Sources, *src)
 	}
 }
@@ -362,25 +429,26 @@ func (lw *lowering) typeSources(row *Row) {
 // fieldSources makes the rule of a field row. It is BySpecificity: the row of a field wins over the row of every field of
 // its type, and a row that says `value_from: none` is a rule without labels.
 func (lw *lowering) fieldSources(row *Row) {
-	var labels []string
+	var labels labelSet
 	var parts []RowPart
 	for _, s := range gather(row.Parts, valueFrom) {
-		name := lw.sourceLabel(s)
-		if name == "" {
+		v := lw.sourceValue(s)
+		if v.label == "" {
 			continue
 		}
-		labels = append(labels, name)
+		labels.add(v)
 		parts = append(parts, s.part)
 	}
 	none := slices.IndexFunc(row.Parts, func(p RowPart) bool { return p.ValueFromNone > 0 })
-	if len(labels) == 0 {
+	if len(labels.labels) == 0 {
 		if none < 0 {
 			return
 		}
 		parts = row.Parts[none : none+1]
 	}
 	src := model.Source{Provenance: lw.origin(parts[0]), Kind: model.KindField, Field: row.Name,
-		Labels: sortedSet(labels), BySpecificity: true}
+		BySpecificity: true}
+	labels.on(&src)
 	lw.join(&src.Provenance, parts...)
 	lw.rs.Sources = append(lw.rs.Sources, src)
 }
@@ -389,38 +457,40 @@ func (lw *lowering) fieldSources(row *Row) {
 func (lw *lowering) markerSources(row *Row) {
 	var rules []*model.Source
 	byCall := map[string]*model.Source{}
+	of := map[*model.Source]*labelSet{}
 	for _, s := range gather(row.Parts, valueFrom) {
-		name := lw.sourceLabel(s)
-		if name == "" {
+		v := lw.sourceValue(s)
+		if v.label == "" {
 			continue
 		}
 		src := byCall[s.v.MarkerCall]
 		if src == nil {
 			src = &model.Source{Provenance: lw.origin(s.part), Kind: model.KindParam, Match: model.MatchImplementations,
 				Marker: row.Name, MarkerCall: s.v.MarkerCall, BySpecificity: true}
-			byCall[s.v.MarkerCall] = src
+			byCall[s.v.MarkerCall], of[src] = src, &labelSet{}
 			rules = append(rules, src)
 		}
 		lw.join(&src.Provenance, s.part)
-		src.Labels = sortedSet(append(src.Labels, name))
+		of[src].add(v)
 	}
 	for _, src := range rules {
+		of[src].on(src)
 		lw.rs.Sources = append(lw.rs.Sources, *src)
 	}
 }
 
 // labelled is the labels that a place of a function gets.
 type labelled struct {
-	labels []string
-	parts  []RowPart // that say them
+	labelSet
+	parts []RowPart // that say them
 }
 
-func (lw *lowering) add(at map[int]*labelled, i int, name string, p RowPart) {
+func (lw *lowering) add(at map[int]*labelled, i int, v sourceValue, p RowPart) {
 	if at[i] == nil {
 		at[i] = &labelled{}
 	}
 	at[i].parts = append(at[i].parts, p)
-	at[i].labels = sortedSet(append(at[i].labels, name))
+	at[i].add(v)
 }
 
 // sources are the value_from of a function: what a call gives, at its result or at the arguments it writes to, and, for an
@@ -433,17 +503,17 @@ func (lw *lowering) sources(row *Row) {
 		if marksStoredData(s.v) {
 			continue // storedData has it
 		}
-		name := lw.sourceLabel(s)
-		if name == "" {
+		v := lw.sourceValue(s)
+		if v.label == "" {
 			continue
 		}
 		p := s.v.At
 		if s.v.As == "parameter" {
 			switch {
 			case p != nil && p.Base == BaseArg && len(p.Steps) == 0:
-				lw.add(params, p.Index, name, s.part)
+				lw.add(params, p.Index, v, s.part)
 			case p != nil && p.Base == BaseRecv && len(p.Steps) == 0:
-				lw.add(params, recv, name, s.part)
+				lw.add(params, recv, v, s.part)
 			default:
 				lw.no(s.part.Ref, "value_from.at", "a function receives values at one argument (argN) or at its receiver (recv)")
 			}
@@ -451,9 +521,9 @@ func (lw *lowering) sources(row *Row) {
 		}
 		switch {
 		case p != nil && (p.Base == BaseResult && p.Index <= 0 || p.Base == BaseResults) && len(p.Steps) == 0:
-			lw.add(at, result, name, s.part)
+			lw.add(at, result, v, s.part)
 		case p != nil && p.Base == BaseArg && len(p.Steps) == 0:
-			lw.add(at, p.Index, name, s.part)
+			lw.add(at, p.Index, v, s.part)
 		default:
 			lw.no(s.part.Ref, "value_from.at", "a function gives values at its results (result, result0) or at one argument (argN)")
 		}
@@ -466,7 +536,8 @@ func (lw *lowering) sources(row *Row) {
 			lw.no(r.parts[0].Ref, "value_from.at", "a function cannot give values both at a result and at an argument")
 			return
 		}
-		src := model.Source{Provenance: lw.origin(r.parts[0]), Kind: model.KindCallResult, Symbol: row.Name, Labels: r.labels, BySpecificity: true}
+		src := model.Source{Provenance: lw.origin(r.parts[0]), Kind: model.KindCallResult, Symbol: row.Name, BySpecificity: true}
+		r.on(&src)
 		lw.join(&src.Provenance, r.parts...)
 		lw.rs.Sources = append(lw.rs.Sources, src)
 		return
@@ -474,15 +545,16 @@ func (lw *lowering) sources(row *Row) {
 	// one rule for the arguments that get the same labels
 	rules := map[string]int{}
 	for _, i := range slices.Sorted(maps.Keys(at)) {
-		k := strings.Join(at[i].labels, ",")
+		k := at[i].key()
 		if n, ok := rules[k]; ok {
 			lw.rs.Sources[n].Out = append(lw.rs.Sources[n].Out, i)
 			lw.join(&lw.rs.Sources[n].Provenance, at[i].parts...)
 			continue
 		}
 		rules[k] = len(lw.rs.Sources)
-		src := model.Source{Provenance: lw.origin(at[i].parts[0]), Kind: model.KindCallResult, Symbol: row.Name, Out: []int{i}, Labels: at[i].labels,
+		src := model.Source{Provenance: lw.origin(at[i].parts[0]), Kind: model.KindCallResult, Symbol: row.Name, Out: []int{i},
 			BySpecificity: true}
+		at[i].on(&src)
 		lw.join(&src.Provenance, at[i].parts...)
 		lw.rs.Sources = append(lw.rs.Sources, src)
 	}
@@ -505,8 +577,8 @@ func (lw *lowering) callbacks(row *Row) {
 			continue
 		}
 		for _, u := range c.v.ValueFrom {
-			name := lw.sourceLabel(said[SourceUse]{u, c.part})
-			if name == "" {
+			v := lw.sourceValue(said[SourceUse]{u, c.part})
+			if v.label == "" {
 				continue
 			}
 			k := place{operand: f.Index}
@@ -526,11 +598,12 @@ func (lw *lowering) callbacks(row *Row) {
 				order = append(order, k)
 			}
 			at[k].parts = append(at[k].parts, c.part)
-			at[k].labels = sortedSet(append(at[k].labels, name))
+			at[k].add(v)
 		}
 	}
 	for _, k := range order {
-		src := model.Source{Provenance: lw.origin(at[k].parts[0]), Kind: model.KindCallbackParam, Symbol: row.Name, Operand: &k.operand, Labels: at[k].labels}
+		src := model.Source{Provenance: lw.origin(at[k].parts[0]), Kind: model.KindCallbackParam, Symbol: row.Name, Operand: &k.operand}
+		at[k].on(&src)
 		// a range from the first argument says no From, as args does
 		if !k.open {
 			src.From, src.To = &k.from, &k.from
@@ -546,16 +619,18 @@ func (lw *lowering) callbacks(row *Row) {
 // arguments (args) and the receiver (recv, nil where it is not named). They are BySpecificity, so that they win over the
 // broad rules (model.Source.Overridden), and `value_from: none` is a rule without labels, which names every parameter.
 func (lw *lowering) paramSources(row *Row, args map[int]*labelled, recv *labelled) {
-	param := func(p RowPart, labels []string) model.Source {
-		return model.Source{Provenance: lw.origin(p), Kind: model.KindParam, Symbol: row.Name, Labels: labels,
+	param := func(p RowPart, labels labelSet) model.Source {
+		src := model.Source{Provenance: lw.origin(p), Kind: model.KindParam, Symbol: row.Name,
 			BySpecificity: true, ArgsCountRecv: lw.rs.SelfFirst}
+		labels.on(&src)
+		return src
 	}
 	if i := slices.IndexFunc(row.Parts, func(p RowPart) bool { return p.ValueFromNone > 0 }); i >= 0 {
-		lw.rs.Sources = append(lw.rs.Sources, param(row.Parts[i], nil))
+		lw.rs.Sources = append(lw.rs.Sources, param(row.Parts[i], labelSet{}))
 		return
 	}
 	if recv != nil {
-		src := param(recv.parts[0], recv.labels)
+		src := param(recv.parts[0], recv.labelSet)
 		lw.join(&src.Provenance, recv.parts...)
 		src.Recv = true
 		lw.rs.Sources = append(lw.rs.Sources, src)
@@ -563,14 +638,14 @@ func (lw *lowering) paramSources(row *Row, args map[int]*labelled, recv *labelle
 	// one rule for the arguments that get the same labels
 	rules := map[string]int{}
 	for _, i := range slices.Sorted(maps.Keys(args)) {
-		k := strings.Join(args[i].labels, ",")
+		k := args[i].key()
 		if n, ok := rules[k]; ok {
 			lw.rs.Sources[n].Params = append(lw.rs.Sources[n].Params, i)
 			lw.join(&lw.rs.Sources[n].Provenance, args[i].parts...)
 			continue
 		}
 		rules[k] = len(lw.rs.Sources)
-		src := param(args[i].parts[0], args[i].labels)
+		src := param(args[i].parts[0], args[i].labelSet)
 		lw.join(&src.Provenance, args[i].parts...)
 		src.Params = []int{i}
 		lw.rs.Sources = append(lw.rs.Sources, src)
