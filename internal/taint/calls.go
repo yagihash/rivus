@@ -71,6 +71,18 @@ func (c *callCtx) shape() sites.CallShape {
 	return s
 }
 
+// counted is the call as a row that counts its receiver as arg0 sees it (Rust: the receiver is the first of the operands, as it
+// is for a call of the function itself).
+func (c *callCtx) counted(selfFirst bool) *callCtx {
+	args := c.argsAs(selfFirst)
+	if len(args) == len(c.args) {
+		return c
+	}
+	c2 := *c
+	c2.recv, c2.args = nil, args
+	return &c2
+}
+
 // argsAs are the arguments of the call as a row counts them, from its arg0: with self first where the row says so.
 func (c *callCtx) argsAs(selfFirst bool) []*sg.Value {
 	if c.recv != nil && sites.Arg0(c.shape().Dynamic, true, selfFirst) == 0 {

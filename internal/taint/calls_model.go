@@ -94,15 +94,7 @@ func (s *state) applyModel(cc *callCtx) {
 	// a call through a trait whose model names the receiver arg0 (Rust): the receiver is the first of the
 	// operands, as it is for a call of the function itself (Iterator::next, IntoIterator::into_iter). A row of
 	// checks counts so by its own set too: a function that only has checks has no flow row that marks it.
-	counted := func(selfFirst bool) *callCtx {
-		args := cc.argsAs(selfFirst)
-		if len(args) == len(cc.args) {
-			return cc
-		}
-		c2 := *cc
-		c2.recv, c2.args = nil, args
-		return &c2
-	}
+	counted := cc.counted
 	flowsCtx := counted(rules.SelfFirst[cc.sym])
 	for _, san := range rules.Sanitizers[cc.sym] {
 		cc := counted(san.SelfFirst || rules.SelfFirst[cc.sym])

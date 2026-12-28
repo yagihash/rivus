@@ -12,8 +12,8 @@ import (
 )
 
 // The calls of recheck (recheck.go): the sources and sinks of the finding, the builtins, the rules, and the walk of a
-// function of the path in the place of the call. Which arguments a sink reads and what a source gives are asked of the
-// functions that the first analysis uses.
+// function of the path in the place of the call. Which arguments a sink reads, which operands a row of the rules counts
+// and what a source gives are asked of the functions that the first analysis uses.
 
 // sourceElems are what the source site of the finding gives a value of type typ.
 func (f *reFrame) sourceElems(site *sites.Site, typ ir.TypeID) map[Elem]bool {

@@ -16,11 +16,14 @@ import (
 func TestRecheckDoesNotJoinWhatNoRunJoins(t *testing.T) {
 	const pkg = "example.com/cases/cases/recheckwalk."
 	dir := testutil.Testdata()
-	src, err := os.ReadFile(filepath.Join(dir, "cases", "recheckwalk", "walk.go"))
-	if err != nil {
-		t.Fatal(err)
+	lines := map[string][]string{}
+	for _, name := range []string{"walk.go", "rules.go"} {
+		src, err := os.ReadFile(filepath.Join(dir, "cases", "recheckwalk", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines[name] = strings.Split(string(src), "\n")
 	}
-	lines := strings.Split(string(src), "\n")
 	prog := loadIR(t, dir, "./cases/recheckwalk")
 	rules := testutil.Rules(t)
 	rules.Expand(prog.gossa, 0)
@@ -48,6 +51,9 @@ func TestRecheckDoesNotJoinWhatNoRunJoins(t *testing.T) {
 		{name: "RealTaintedPointerOtherField", reaches: true},
 		{name: "RealFilledAgain", reaches: true},
 		{name: "NotThePointerItself"},
+		{name: "RealThroughPropagator", reaches: true},
+		{name: "RealThroughCallback", sink: pkg + "RealThroughCallback$1", reaches: true},
+		{name: "RealThroughImplicit", path: []string{"(" + pkg + "shown).String"}, reaches: true},
 		{name: "RealBoxOfEachRound", path: []string{pkg + "fresh", pkg + "clean"}, reaches: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -59,7 +65,7 @@ func TestRecheckDoesNotJoinWhatNoRunJoins(t *testing.T) {
 			var sourceID, sinkID []string
 			for _, s := range st.Sites {
 				switch {
-				case s.Role == sites.RoleSource && s.Func == source && strings.Contains(lines[s.Position.Line-1], "// @walk"):
+				case s.Role == sites.RoleSource && s.Func == source && strings.Contains(lines[filepath.Base(s.Position.File)][s.Position.Line-1], "// @walk"):
 					sourceID = append(sourceID, s.ID)
 				case s.Role == sites.RoleSink && s.Func == sink:
 					sinkID = append(sinkID, s.ID)

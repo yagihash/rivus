@@ -14,9 +14,9 @@ import (
 // recheck walks the functions of the path of a finding again, without cutting or merging an access path, and says
 // whether the value of its source reaches its sink. It is an interpretation of those functions alone: every
 // instruction is followed with the object (which allocation, parameter or global) and the path of fields that it reads
-// and writes, a call of a function of the path is walked in the place of the call, and a call that is not read and has no
-// model moves what the first analysis moves, its operands into its results (recheck_rules.go says what is done with the
-// rows of the rules). The answer is
+// and writes, a call of a function of the path is walked in the place of the call, and a call that is not read moves what
+// the first analysis moves (the rows of the rules, and for a call with no model, its operands into its results). The
+// answer is
 // "reaches" or "unknown": it never says that the value does not reach.
 //
 // The memory is flow sensitive (a strong write only to the one object of an address that no loop makes), so a value that
