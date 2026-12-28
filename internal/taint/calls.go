@@ -502,16 +502,13 @@ func (s *state) callBody(cc *callCtx) {
 // sdkMemberDetail is the detail of the guess at a call of a member of the Dart SDK whose candidates are all code that is read.
 const sdkMemberDetail = "the member has no model: the implementations that are read are followed, and those of the Dart SDK are guessed"
 
-// mayRunSDKImpl says that a call through an interface may run an implementation of the Dart SDK: the member is one the SDK
-// declares, and the receiver is not known to be of a type from outside it. Not the member of a `dynamic` receiver
-// (dart:core#dynamic.name), which is a name and no member of the SDK. Not a receiver whose static type is a class of the code
-// or of a package, also where it inherits the member from the SDK (MapBase.values): no value of the SDK has that type.
+// mayRunSDKImpl is ir.MayRunSDKImpl of the call.
 func mayRunSDKImpl(ci *sg.Instr) bool {
-	sym, recv := ci.Callee.Symbol, ci.Recv()
-	if !strings.HasPrefix(sym, "dart:") || strings.HasPrefix(sym, "dart:core#dynamic.") {
-		return false
+	var recv ir.TypeID
+	if v := ci.Recv(); v != nil {
+		recv = v.Type
 	}
-	return recv == nil || !strings.HasPrefix(string(recv.Type), "package:") && !strings.HasPrefix(string(recv.Type), "file:")
+	return ir.MayRunSDKImpl(ci.Callee.Symbol, recv)
 }
 
 // markUnresolvedParams records that the functions held in what is passed at these parameters are called in this function and are not known

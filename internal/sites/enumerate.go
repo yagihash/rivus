@@ -875,7 +875,7 @@ func givenSinks(irsrc ir.Source, fn *ir.Func, rc rowCall, rules *model.Rules, ca
 			}
 			calls = append(calls, givenCall{fn: i, alts: [][]int{with}})
 		}
-	} else if noModelCall(irsrc, in, rc.sym, rules) {
+	} else if noModelCall(irsrc, fn, in, rc.sym, rules) {
 		// each function value that is given is called, with any one of the other operands in every parameter
 		for i := off; i < len(in.Args); i++ {
 			var others []int
@@ -1034,8 +1034,8 @@ func hasBody(irsrc ir.Source, id ir.FuncID, rules *model.Rules) bool {
 }
 
 // noModelCall says that the call is of a function that has no body in the program and no model (unmodeledcb.go: a
-// function of the standard library, or of a dependency that is not read), and that stays an unmodeled call.
-func noModelCall(irsrc ir.Source, in ir.Instr, sym string, rules *model.Rules) bool {
+// function of the standard library, or of a dependency that is not read), and that stays an unmodeled call. fn holds the call.
+func noModelCall(irsrc ir.Source, fn *ir.Func, in ir.Instr, sym string, rules *model.Rules) bool {
 	c := in.Callee
 	if c.FFI || sym == "" || rules.HasModel(sym) || len(rules.CallSources[sym]) > 0 {
 		return false
@@ -1044,7 +1044,18 @@ func noModelCall(irsrc ir.Source, in ir.Instr, sym string, rules *model.Rules) b
 		return false
 	}
 	if c.Kind != ir.CalleeStatic || c.Func == "" {
-		return c.Kind == ir.CalleeDynamic && len(c.Candidates) == 0
+		if c.Kind != ir.CalleeDynamic {
+			return false
+		}
+		if len(c.Candidates) == 0 {
+			return true
+		}
+		var recv ir.TypeID
+		if len(in.Args) > 0 && int(in.Args[0]) < len(fn.Locals) {
+			recv = fn.Locals[in.Args[0]].Type
+		}
+		bare := func(id ir.FuncID) bool { return !hasBody(irsrc, id, rules) }
+		return ir.MayRunSDKImpl(sym, recv) && !slices.ContainsFunc(c.Candidates, bare)
 	}
 	id := string(c.Func)
 	if _, ok := irsrc.Lookup(c.Func); ok {
