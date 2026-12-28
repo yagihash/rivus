@@ -1,0 +1,12 @@
+# The uses at the receiver of the members of lib/recvuse.dart.
+model: testdata/dart/cases/recvuse
+language: dart
+entries:
+  - function: package:recvuse/recvuse.dart#source
+    value_from: [{label: http.request, at: result}]
+  - function: package:recvuse/recvuse.dart#Q.run
+    used_as: [{label: sql.statement, at: recv}]
+  - function: package:recvuse/recvuse.dart#Q.body
+    used_as: [{label: sql.statement, at: recv}]
+  - function: package:recvuse/recvuse.dart#plain
+    used_as: [{label: sql.statement, at: recv}]

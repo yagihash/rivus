@@ -33,6 +33,8 @@ void addRow(String symbol, int row, Map<String, String> markers, Rec r, Object? 
 
 const recv = {'recv': 'RECV'};
 const elem = {'recv[]': 'RECV'};
+// a map: the key and the value have a marker each
+const entry = {'recv[k]': 'KEY', 'recv[]': 'RECV'};
 
 Future<void> main() async {
   {
@@ -130,14 +132,14 @@ Future<void> main() async {
   }
   {
     final r = Rec();
-    final m = <String, String>{'RECV': 'RECV'};
+    final m = <String, String>{'KEY': 'RECV'};
     m.removeWhere((k, v) { r.see([k, v]); return false; });
-    add('dart:core#Map.removeWhere', recv, r, m);
+    add('dart:core#Map.removeWhere', entry, r, m);
   }
   {
     final r = Rec();
-    final res = <String, String>{'RECV': 'RECV'}.map((k, v) { r.see([k, v]); return MapEntry('Ж', 'Ж'); });
-    add('dart:core#Map.map', recv, r, res);
+    final res = <String, String>{'KEY': 'RECV'}.map((k, v) { r.see([k, v]); return MapEntry('Ж', 'Ж'); });
+    add('dart:core#Map.map', entry, r, res);
   }
   {
     final r = Rec();
@@ -170,8 +172,8 @@ Future<void> main() async {
   // a forEach on a List or a Set is written by the extractor as Iterable.forEach (they inherit it), so it is the one row
   {
     final r = Rec();
-    <String, String>{'RECV': 'RECV'}.forEach((k, v) { r.see([k, v]); });
-    add('dart:core#Map.forEach', recv, r, '');
+    <String, String>{'KEY': 'RECV'}.forEach((k, v) { r.see([k, v]); });
+    add('dart:core#Map.forEach', entry, r, '');
   }
   {
     final r = Rec();

@@ -6,8 +6,9 @@ import (
 	"testing"
 )
 
-// The built-in rows that call a function with the elements of a list or a set give it the element, so that a field of the
-// element is read in it, and what a function that is an element captured. A case of testdata/dart/cases/callbackelem whose
+// The built-in rows that call a function with the elements of a list or a set give it the element, and those of a map give
+// it a key and a value, each from its own cell: a field of the element is read in it, and what a function that is an
+// element captured. A case of testdata/dart/cases/callbackelem whose
 // name ends in N has the finding, one that ends in C has none.
 func TestDartCallbackElements(t *testing.T) {
 	t.Parallel()
@@ -33,7 +34,7 @@ func TestDartCallbackElements(t *testing.T) {
 				t.Errorf("%v: %s: a finding on a flow that is not there", flags, m[1])
 			}
 		}
-		if cases < 78 {
+		if cases < 159 {
 			t.Fatalf("only %d cases read from the fixture", cases)
 		}
 	}

@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -231,7 +232,7 @@ func (rs *RuleSet) validate() error {
 			return err
 		}
 		for _, a := range s.Args {
-			if a < 0 {
+			if a < 0 && !(s.Recv && slices.Equal(s.Args, NoArgs())) {
 				return fmt.Errorf("%s: args: %d is not an argument position (the receiver is recv: true)", what, a)
 			}
 		}

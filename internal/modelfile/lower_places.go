@@ -26,11 +26,7 @@ func placeOf(p Position) (sinkPlace, string) {
 	}
 	at := sinkPlace{p.Base, p.Index, p.Name, strings.Join(field, ".")}
 	switch p.Base {
-	case BaseArg, BaseNamed:
-	case BaseRecv:
-		if at.field == "" {
-			return at, "a use is not at the whole receiver, only at a part of it (recv.Field)"
-		}
+	case BaseArg, BaseNamed, BaseRecv:
 	case BaseArgs, BaseVarargs:
 		if at.field != "" {
 			return at, "a part is of one position: argN, named.x or recv"
@@ -47,12 +43,15 @@ func comparePlaces(a, b sinkPlace) int {
 
 // sinkAt is a sink of the positions of places, which are in the order of comparePlaces, or why one sink cannot have them.
 // A sink that names no position takes every argument, so where one of places is that, the other arguments are not
-// written; a part of the receiver beside it would take that meaning away.
+// written; a part of the receiver beside it would take that meaning away. The receiver whole is not an argument: it stands
+// beside `args`, and alone it takes no argument (model.NoArgs).
 func sinkAt(places []sinkPlace) (model.Sink, string) {
 	every := slices.ContainsFunc(places, func(p sinkPlace) bool { return p.base == BaseArgs })
 	var s model.Sink
 	for _, p := range places {
 		switch {
+		case p.base == BaseRecv && p.field == "":
+			s.Recv = true
 		case every:
 			if p.base == BaseRecv {
 				return s, "a part of the receiver cannot be a use beside every argument (args)"
@@ -72,6 +71,9 @@ func sinkAt(places []sinkPlace) (model.Sink, string) {
 		case !s.Varargs.All:
 			s.Varargs.Index = append(s.Varargs.Index, p.index)
 		}
+	}
+	if s.Recv && !every && len(s.Args)+len(s.Named)+len(s.Parts) == 0 && s.Varargs.Empty() {
+		s.Args = model.NoArgs()
 	}
 	return s, ""
 }

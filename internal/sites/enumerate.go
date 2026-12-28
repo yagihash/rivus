@@ -773,7 +773,7 @@ func resolveNamed(s model.Sink, in ir.Instr, off int, known namedNames, syms []s
 		if !s.Recv {
 			return cp, false
 		}
-		cp.Args = []int{-1} // only the receiver: no position is not every argument
+		cp.Args = model.NoArgs() // only the receiver
 	}
 	return cp, true
 }

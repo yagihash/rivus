@@ -109,16 +109,29 @@ func TestProjectAdditionsThatHideAreReported(t *testing.T) {
 	}
 }
 
-// The same additions in a file of -rules are the will of who passes it.
-func TestAdditionsOfARulesFlagFileAreNotReported(t *testing.T) {
+// The same additions in a file of -rules are said of that file, in rule_files[], and not of the project's.
+func TestAdditionsOfARulesFlagFileAreReported(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	w.write("main/main.go", "package main\n\nfunc main() {}\n")
 	w.write("own.yaml", removalsModel+"- extend: os.DirFS\n  add: {moves: none, value_from: none}\n")
 	w.write("own-rules.yaml", "rules:\n- extend: xss\n  add: {not_reported_when_checked: [checked.for_every_rule]}\n")
 	w.write(".rivus/rules/p.yaml", removalsModel+"- function: example.com/tmp/lib.Run\n  used_as: [{label: sql.statement, at: arg0}]\n")
-	rules, told := analyzeRemovals(t, w, "-rules", "own.yaml", "-rules", "own-rules.yaml")
-	if len(rules) != 1 || !reflect.DeepEqual(rules[0].Removals, model.Removals{}) || len(told) != 0 {
-		t.Errorf("project_rules %+v, told %q, want the project's file alone, with nothing taken out", rules, told)
+	rep, told, stderr, err := runRemovals(t, w, "-rules", "own.yaml", "-rules", "own-rules.yaml")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	want := map[string]model.Removals{
+		"own.yaml": {
+			ExtendedRows:   []model.ExtendedRow{{RowName: row("os.DirFS"), Moves: true}},
+			RemovedSources: []model.RowName{row("os.DirFS")},
+		},
+		"own-rules.yaml": {ExtendedRules: []model.RuleCheck{{Rule: "xss", Check: "checked.for_every_rule"}}},
+	}
+	if got := removalsOf(rep.RuleFiles); !reflect.DeepEqual(got, want) || len(told) != 2 {
+		t.Errorf("rule_files %+v, told %q, want %+v and a line for each", got, told, want)
+	}
+	if got := removalsOf(rep.ProjectRules); !reflect.DeepEqual(got, map[string]model.Removals{"p.yaml": {}}) {
+		t.Errorf("project_rules %+v, want the project's file alone, with nothing taken out", got)
 	}
 }

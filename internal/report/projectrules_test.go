@@ -27,14 +27,20 @@ func TestProjectRulesAreCounted(t *testing.T) {
 			{Symbol: "example.com/a.Pass", Flows: []model.Flow{{From: "args", To: "result"}}},
 		},
 	})
-	project.Project = true
+	project.From = model.FromProject
 	own := build("extra.yaml", model.RuleSet{Sanitizers: []model.Sanitizer{{Symbol: "example.com/b.C", Drops: []string{"*"}}}})
-	got := projectRules(model.Merge(project, own))
+	own.From = model.FromUser
+	merged := model.Merge(project, own, project) // a file that was given twice is one
+	got := ruleFileSummaries(merged, model.FromProject)
 	if len(got) != 1 {
 		t.Fatalf("%d project rule files, want 1 (only what the analysed directory brought): %+v", len(got), got)
 	}
 	p := got[0]
 	if p.File != ".rivus/rules/x.yaml" || p.Sources != 1 || p.Sanitizers != 2 || p.DropAll != 1 || p.Propagators != 2 || p.PureModels != 1 {
 		t.Errorf("counts: %+v", p)
+	}
+	given := ruleFileSummaries(merged, model.FromUser)
+	if len(given) != 1 || given[0].File != "extra.yaml" || given[0].Sanitizers != 1 || given[0].DropAll != 1 {
+		t.Errorf("rule files of -rules: %+v, want extra.yaml alone", given)
 	}
 }
