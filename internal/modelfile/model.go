@@ -28,7 +28,9 @@ type Model struct {
 	// returns: they are methods of traits (model.RuleSet.ReadImplsOf). Only bundled files of Rust say it.
 	ReadImpls bool
 	Entries   []Entry
-	Facts     []Fact // bundled files only
+	// Facts are those of `facts`, which only a bundled file has, and a *ConfigReadFact for each entry of a user's file that
+	// says `reads_config`.
+	Facts []Fact
 }
 
 // Checked is what a model file was compared with.
@@ -258,9 +260,19 @@ func (r *reader) model(o *object) *Model {
 		m.Facts = r.facts(v)
 	}
 	if v := o.need("entries"); v != nil {
+		reads := map[string]bool{} // the functions that an entry has said `reads_config` of
 		for _, n := range r.list(v, "entries", false) {
-			if e := r.entry(n, m.Language); e != nil {
+			e, read := r.entry(n, m.Language)
+			if e != nil {
 				m.Entries = append(m.Entries, e)
+			}
+			switch {
+			case read == nil:
+			case reads[read.Function]:
+				r.errorf(CodeDuplicateRow, n, "keep one of the two", "two entries say `reads_config` of %q", read.Function)
+			default:
+				reads[read.Function] = true
+				m.Facts = append(m.Facts, read)
 			}
 		}
 	}
@@ -458,10 +470,13 @@ func entryKind(key string) valueKind {
 	})].names
 }
 
-func (r *reader) entry(n *yaml.Node, language string) Entry {
+// entry reads one item of `entries`. `reads_config` of a function is not part of its row, and so does not replace the
+// bundled row of the function: it is returned apart, as the fact that `facts` of a bundled file makes. The Entry is nil
+// for an item that says nothing else.
+func (r *reader) entry(n *yaml.Node, language string) (Entry, *ConfigReadFact) {
 	o, ok := r.object(n, "an entry")
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	var kinds []string
 	for _, k := range entryKinds {
@@ -471,21 +486,22 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 	}
 	if _, ok := o.vals["function_pattern"]; ok {
 		r.errorf(CodePositionUnimplemented, n, "write one row for each function, with `function:`", "functions named by a pattern (`function_pattern`) are not implemented yet")
-		return nil
+		return nil, nil
 	}
 	if len(kinds) != 1 {
 		r.errorf(CodeMissingField, n, "give each entry one of function, type, field, marker, extend or cancel", "an entry has %d of function, type, field, marker, extend and cancel", len(kinds))
-		return nil
+		return nil, nil
 	}
 	if r.userOnly(o, kinds[0]) {
-		return nil
+		return nil, nil
 	}
 	name, nn := o.needText(kinds[0], entryKind(kinds[0]))
 	if nn == nil {
-		return nil
+		return nil, nil
 	}
 	prov := r.provenance(o)
 	var out Entry
+	var read *ConfigReadFact
 	switch kinds[0] {
 	case "function":
 		row := &FunctionRow{Line: n.Line, Function: name, Provenance: prov}
@@ -499,7 +515,12 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 			row.Implementations = r.match(v, name, nn, language)
 		}
 		row.Effects = r.effects(o, sourceOfFunction)
-		if !saysSomething(o) {
+		if o.get("reads_config") != nil {
+			read = r.readsConfig(o, name, nn)
+			if !saysSomething(o) {
+				break // no row
+			}
+		} else if !saysSomething(o) {
 			r.errorf(CodeMissingField, n, "add value_from, adds_check, removes_check, used_as, moves, numeric_moves, reorders, shared_fields, callbacks or calls (`moves: none` for a function that moves nothing)", "the row of %q says nothing about it", name)
 		}
 		out = row
@@ -533,9 +554,11 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		row := &ExtendRow{Line: n.Line, Target: name, Provenance: prov}
 		if v := o.need("add"); v != nil {
 			if a, ok := r.object(v, "add"); ok {
+				reads := a.get("reads_config") != nil
+				a.refuse("reads_config", "write it in an entry of its own: `function:` with `reads_config: true`", "`add` does not take `reads_config`")
 				row.Add = r.effects(a, sourceOfExtend)
 				a.done()
-				if !saysSomething(a) {
+				if !reads && !saysSomething(a) {
 					r.errorf(CodeEmptyList, v, "write what to add", "`add` adds nothing")
 				}
 			}
@@ -545,7 +568,22 @@ func (r *reader) entry(n *yaml.Node, language string) Entry {
 		out = &CancelRow{Line: n.Line, Target: name, Provenance: prov}
 	}
 	o.done()
-	return out
+	return out, read
+}
+
+// readsConfig reads `reads_config` of a function entry. A bundled file says it in `facts`.
+func (r *reader) readsConfig(o *object, function string, nn *yaml.Node) *ConfigReadFact {
+	if r.bundled {
+		r.errorf(CodeUserOnly, o.get("reads_config"), "write it in `facts`", "`reads_config` of an entry is only for a user's files")
+		return nil
+	}
+	r.holds(o, "reads_config")
+	if v := o.get("match"); v != nil {
+		r.errorf(CodeKeyConflict, v, "take `match` out, or write `reads_config` in an entry of its own, which is about this function alone",
+			"`reads_config` is not said of the implementations: it cannot go with `match`")
+	}
+	r.checkMajorWildcard(nn, function, "function")
+	return &ConfigReadFact{Line: o.keyLine("reads_config"), Function: function}
 }
 
 // match reads the `match` of a function row. It is for user's files: the layering does not carry it from one bundled

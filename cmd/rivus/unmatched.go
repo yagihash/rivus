@@ -20,6 +20,8 @@ const (
 	roleSanitizer = "sanitizer"
 	// rolePropagator is a row that says how values pass through a function (moves, numeric_moves, calls).
 	rolePropagator = "propagator"
+	// roleConfigRead is a function that an entry says `reads_config` of.
+	roleConfigRead = "config_read"
 )
 
 // userRow is a source, sink, sanitizer or propagator row of a user's file, with the arguments it names.
@@ -37,7 +39,11 @@ type userRow struct {
 	broad []model.BroadSet
 }
 
-// judgedRows are the rows of the user's files that name a function, a type or a field, the rows of one file that name the same as one
+// namesFunction says whether the symbol of the row is the name of a function, so that what is told of the row is told of
+// the function. That of a field row is a field, which in Dart is written as a getter or a method of that name is.
+func (r *userRow) namesFunction() bool { return r.kind != model.KindField }
+
+// judgedRows are the rows of the user's files that name a function, a type or a field (and the functions that they say read configuration), the rows of one file that name the same as one
 // (with the arguments of all of them). A propagator of a function that the file also has a row of another role for is only asked about its places:
 // that the program does not have the name is told of once.
 func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRow {
@@ -110,14 +116,28 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 	}
 	said := map[[2]string]bool{}
 	for _, r := range rows {
-		// the symbol of a field row is a field, which in Dart is written as a getter or a method of that name is
-		if r.role != rolePropagator && r.kind != model.KindField {
+		if r.role != rolePropagator && r.namesFunction() {
 			said[[2]string{r.symbol, r.file}] = true
 		}
 	}
 	for _, r := range rows {
 		if r.role == rolePropagator && said[[2]string{r.symbol, r.file}] {
 			r.placesOnly, r.saysSet = true, false
+		}
+	}
+	// A function that a file says reads configuration is met as any row is. Where another row of the file already tells that
+	// the program does not have the name, it is not said twice.
+	for _, rs := range sets {
+		if !user(rs) {
+			continue
+		}
+		for _, c := range rs.ConfigReads {
+			told := slices.ContainsFunc(rows, func(r *userRow) bool {
+				return r.symbol == c.Symbol && r.file == rs.Origin && r.namesFunction() && !r.placesOnly
+			})
+			if !told {
+				row(roleConfigRead, "", c.Symbol, "", rs.Origin, "", nil)
+			}
 		}
 	}
 	// after the rows of every file, so that a row that is a set's own stays one

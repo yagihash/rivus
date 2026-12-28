@@ -157,6 +157,7 @@ var precedenceCases = map[string]precedenceCase{
 		"bundled.yaml", paramRows("a/b", "- type: a.T\n  value_from: "+asParameter),
 		"m.yaml", paramRows("c/d", "- function: a.F\n  moves: none"),
 	}},
+	"reads-config-only": {files: codeCase{"bundled.yaml", bundledRow, "m.yaml", userHead + "entries:\n- {function: a.F, reads_config: true}\n"}, on: funcF},
 	"extend-same-use": {
 		files: codeCase{"bundled-rules.yaml", oneRule(everySource, sqlUse, ""), "bundled.yaml", bundledRow,
 			"m.yaml", userHead + "entries:\n- extend: a.F\n  add: {used_as: [{label: sql.statement, at: arg0}]}\n"},
@@ -188,8 +189,8 @@ func precedenceTable(t *testing.T) []precedenceRow {
 
 func TestPrecedence(t *testing.T) {
 	rows := precedenceTable(t)
-	if len(rows) != 56 {
-		t.Errorf("the table has %d rows, want 56", len(rows))
+	if len(rows) != 57 {
+		t.Errorf("the table has %d rows, want 57", len(rows))
 	}
 	seen := map[string]bool{}
 	for i, r := range rows {
@@ -298,6 +299,22 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		}
 	}
 	switch outcome {
+	case "the bundled row stays, and the function also reads configuration":
+		l, _, err := layer(t, c.files, c.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(l.Rows) != 1 || len(l.Rows[0].Parts) != 1 || !l.Rows[0].Parts[0].File.Bundled || len(l.Overridden) != 0 {
+			t.Errorf("rows %+v, overridden %+v, want the bundled row alone", l.Rows, l.Overridden)
+		}
+		rs, err := lower(t, c.files, "m.yaml", c.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rs.ConfigReads) != 1 || rs.ConfigReads[0].Symbol != "a.F" {
+			t.Errorf("config reads %+v", rs.ConfigReads)
+		}
+		return
 	case "the row of the implementation alone", "the facts of both rows", "both uses",
 		"the setting stays, without the facts of the match row":
 		for _, files := range []codeCase{c.files, c.also} {

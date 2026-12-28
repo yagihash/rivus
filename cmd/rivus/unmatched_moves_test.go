@@ -73,6 +73,9 @@ func TestUnmatchedMoves(t *testing.T) {
 				add(&own, "field", prefix+"T.x", "value_from: [{label: http.request}]")
 				add(&own, "function", prefix+"T.x", "moves: none")
 				want = append(want, "own.yaml propagator "+prefix+"T.x")
+				add(&own, "field", prefix+"T.y", "value_from: [{label: http.request}]")
+				add(&own, "function", prefix+"T.y", "reads_config: true")
+				want = append(want, "own.yaml config_read "+prefix+"T.y")
 			}
 			if lang == "go" {
 				// an extend of a bundled row: the user's is told of, the bundled one is not
@@ -97,8 +100,10 @@ func TestUnmatchedMoves(t *testing.T) {
 				instrs, locals = append(instrs, in), append(locals, `{"class":"other"}`)
 			}
 			if lang == "dart" {
-				instrs = append(instrs, fmt.Sprintf(`{"op":"field_load","dsts":[%d],"args":[0],"field":"x"}`, len(locals)))
-				locals = append(locals, `{"class":"other"}`)
+				for _, field := range []string{"x", "y"} {
+					instrs = append(instrs, fmt.Sprintf(`{"op":"field_load","dsts":[%d],"args":[0],"field":%q}`, len(locals), field))
+					locals = append(locals, `{"class":"other"}`)
+				}
 				locals[0] = fmt.Sprintf(`{"class":"pointer","type":%q}`, prefix+"T")
 			}
 			dir := t.TempDir()
