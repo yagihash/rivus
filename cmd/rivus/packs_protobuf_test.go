@@ -1,0 +1,183 @@
+package main
+
+import (
+	"testing"
+
+	"github.com/yagihash/rivus/internal/packs"
+)
+
+// writeProtobufProject is a program that vendors stubs of the protobuf modules. The bodies of the stubs do the opposite of
+// what the shipped rows say (a function that carries a value drops it, and Marshal mixes the values of all its calls through
+// a shared buffer, as the real one does through shared state), so a finding tells whether the rows or the bodies were used.
+func writeProtobufProject(t *testing.T, version, golangVersion, main string) string {
+	t.Helper()
+	root := t.TempDir()
+	const (
+		pb     = "google.golang.org/protobuf"
+		golang = "github.com/golang/protobuf"
+		v      = "vendor/"
+	)
+	writeTree(t, root, map[string]string{
+		"go.mod": "module example.com/app\n\ngo 1.21\n\nrequire (\n\t" + golang + " " + golangVersion + "\n\t" + pb + " " + version + "\n)\n",
+		"vendor/modules.txt": "# " + golang + " " + golangVersion + "\n## explicit; go 1.21\n" + golang + "/proto\n" +
+			"# " + pb + " " + version + "\n## explicit; go 1.21\n" + pb + "/proto\n" + pb + "/reflect/protoreflect\n" + pb + "/types/known/wrapperspb\n",
+		v + pb + "/proto/proto.go": `package proto
+
+type Message interface{ Raw() []byte }
+
+var shared []byte
+
+func Marshal(m Message) ([]byte, error) {
+	shared = append(shared, m.Raw()...)
+	return shared, nil
+}
+
+func Unmarshal(b []byte, m Message) error { return nil }
+`,
+		v + pb + "/reflect/protoreflect/value.go": `package protoreflect
+
+type ExtensionType interface {
+	ValueOf(v any) any
+	InterfaceOf(v any) any
+}
+
+type extension struct{}
+
+func (extension) ValueOf(v any) any     { return nil }
+func (extension) InterfaceOf(v any) any { return nil }
+
+func Extension() ExtensionType { return extension{} }
+`,
+		v + pb + "/types/known/wrapperspb/wrappers.go": `package wrapperspb
+
+type StringValue struct{ v string }
+
+func String(v string) *StringValue      { return &StringValue{} }
+func (s *StringValue) GetValue() string { return s.v }
+`,
+		v + golang + "/proto/proto.go": `package proto
+
+type Message interface{ Raw() []byte }
+
+func Marshal(m Message) ([]byte, error) { return nil, nil }
+`,
+		"main.go": main,
+	})
+	return root
+}
+
+func protobufMain(imports, body string) string {
+	return `package main
+
+import (
+	"net/http"
+	"os/exec"
+` + imports + `
+)
+
+type Msg struct{ Name string }
+
+func (m *Msg) Raw() []byte { return []byte(m.Name) }
+
+func main() {
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("q")
+` + body + `
+	})
+}
+`
+}
+
+// The shipped protobuf pack stands for the bodies at the checked versions: a message and its bytes hold one another, two
+// messages do not mix, and outside those versions the bodies are read.
+func TestProtobufReplacementPacks(t *testing.T) {
+	const (
+		core   = "go/protobuf-replace"
+		pb     = `"google.golang.org/protobuf/proto"`
+		golang = `"github.com/golang/protobuf/proto"`
+	)
+	const roundtrip = `		b, _ := proto.Marshal(&Msg{Name: q})
+		var out Msg
+		proto.Unmarshal(b, &out)
+		exec.Command(out.Name).Run()`
+	const unrelated = `		a, _ := proto.Marshal(&Msg{Name: q})
+		b, _ := proto.Marshal(&Msg{Name: "ls"})
+		_ = a
+		exec.Command(string(b)).Run()`
+	cases := []struct {
+		name, imports, body string
+		// whether there is a finding with the pack, and with the bodies read
+		rows, bodies bool
+	}{
+		{name: "a message comes out of its bytes", imports: pb, body: roundtrip, rows: true},
+		{name: "two messages do not mix", imports: pb, body: unrelated, bodies: true},
+		{
+			name:    "a well known type gives back its value",
+			imports: `"google.golang.org/protobuf/types/known/wrapperspb"`,
+			body:    `		exec.Command(wrapperspb.String(q).GetValue()).Run()`,
+			rows:    true,
+		},
+		{
+			name:    "an extension type converts the value it is given",
+			imports: `"google.golang.org/protobuf/reflect/protoreflect"`,
+			body: `		x := protoreflect.Extension()
+		exec.Command(x.InterfaceOf(x.ValueOf(q)).(string)).Run()`,
+			rows: true,
+		},
+		{
+			name:    "the bytes of github.com/golang/protobuf hold the message",
+			imports: golang,
+			body: `		b, _ := proto.Marshal(&Msg{Name: q})
+		exec.Command(string(b)).Run()`,
+			rows: true,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := writeProtobufProject(t, "v1.36.12", "v1.5.4", protobufMain(c.imports, c.body))
+			rep := analyzeAt(t, dir)
+			if got := len(rep.Findings) > 0; got != c.rows {
+				t.Errorf("with the pack: finding = %v, want %v", got, c.rows)
+			}
+			if l, not := packOf(rep, core); l == nil {
+				t.Errorf("%s: not loaded = %+v", core, not)
+			}
+			read := analyzeAt(t, dir, "-rules-exclude", "builtin:protobuf-replace")
+			if got := len(read.Findings) > 0; got != c.bodies {
+				t.Errorf("with the bodies read: finding = %v, want %v", got, c.bodies)
+			}
+		})
+	}
+	t.Run("a well known type after the last", func(t *testing.T) {
+		body := `		exec.Command(wrapperspb.String(q).GetValue()).Run()`
+		rep := analyzeAt(t, writeProtobufProject(t, "v1.36.13", "v1.5.4", protobufMain(`"google.golang.org/protobuf/types/known/wrapperspb"`, body)))
+		if len(rep.Findings) != 0 {
+			t.Errorf("findings = %d, want the body that drops the value", len(rep.Findings))
+		}
+		if l, not := packOf(rep, core); l != nil || not == nil || not.Reason != packs.VersionOutsideVerified {
+			t.Errorf("%s: loaded = %+v, not loaded = %+v", core, l, not)
+		}
+	})
+	// Outside the checked versions the bodies are read: what the stubs do is what is found.
+	const both = pb + `
+	_ ` + golang
+	for _, c := range []struct {
+		name, version, golangVersion, imports, body string
+		finding                                     bool
+	}{
+		{"protobuf before the first", "v1.24.0", "v1.5.4", pb, unrelated, true},
+		{"protobuf after the last", "v1.36.13", "v1.5.4", pb, unrelated, true},
+		{"protobuf after the last drops", "v1.36.13", "v1.5.4", pb, roundtrip, false},
+		{"golang/protobuf after the last", "v1.36.12", "v1.5.5", both, unrelated, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rep := analyzeAt(t, writeProtobufProject(t, c.version, c.golangVersion, protobufMain(c.imports, c.body)))
+			if got := len(rep.Findings) > 0; got != c.finding {
+				t.Errorf("finding = %v, want %v", got, c.finding)
+			}
+			if l, not := packOf(rep, core); l != nil || not == nil || not.Reason != packs.VersionOutsideVerified {
+				t.Errorf("%s: loaded = %+v, not loaded = %+v", core, l, not)
+			}
+		})
+	}
+}
