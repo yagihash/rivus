@@ -21,7 +21,7 @@ import (
 // most findings are not true flows: a write through the rebound receiver is not a strong update there, and the children of a node are
 // not told apart.
 var scaleHeavyFindings = map[string]map[string]int{
-	"go":   {"wide": 18, "wrap": 4, "wrapwide": 5, "bigdep": 4, "recvswap": 266, "twice": 1},
+	"go":   {"wide": 12, "wrap": 4, "wrapwide": 4, "bigdep": 4, "recvswap": 266, "twice": 1},
 	"dart": {"wide": 12, "wrap": 4, "wrapwide": 4, "bigdep": 4, "recvswap": 246, "twice": 1},
 }
 
@@ -113,7 +113,8 @@ func TestScaleHeavyGo(t *testing.T) {
 			if err != nil {
 				t.Fatalf("analyze: %v", err)
 			}
-			checkScaleHeavy(t, dir, out, want, shape == "twice", nil)
+			// the setters of the wide shapes hand back their receiver: each finding must be one of the true flows
+			checkScaleHeavy(t, dir, out, want, shape == "twice" || shape == "wide" || shape == "wrapwide", nil)
 		})
 	}
 }
