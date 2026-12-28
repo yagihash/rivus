@@ -8,8 +8,9 @@ import (
 )
 
 // writeGRPCProject is a program that vendors a stub of the gRPC module, with a service as protoc-gen-go-grpc writes it. Serve
-// of the stub calls the handlers that were registered, as the real one does; the bodies of the other packages do the opposite
-// of what the shipped rows say, so a finding tells whether the rows or the bodies were used.
+// of the stub calls the handlers that were registered, and a call of a client the interceptor, the stats handler and the codec,
+// as the real ones do; the bodies of the other packages do the opposite of what the shipped rows say, so a finding tells
+// whether the rows or the bodies were used.
 func writeGRPCProject(t *testing.T, version, imports, methods, rest string) string {
 	t.Helper()
 	root := t.TempDir()
@@ -20,13 +21,18 @@ func writeGRPCProject(t *testing.T, version, imports, methods, rest string) stri
 	writeTree(t, root, map[string]string{
 		"go.mod": "module example.com/app\n\ngo 1.21\n\nrequire " + g + " " + version + "\n",
 		"vendor/modules.txt": "# " + g + " " + version + "\n## explicit; go 1.21\n" +
-			g + "\n" + g + "/credentials\n" + g + "/metadata\n" + g + "/resolver\n" + g + "/status\n",
+			g + "\n" + g + "/credentials\n" + g + "/encoding\n" + g + "/internal/stats\n" + g + "/metadata\n" +
+			g + "/resolver\n" + g + "/stats\n" + g + "/status\n",
 		v + "/server.go": `package grpc
 
 import (
 	"context"
 	"errors"
 	"fmt"
+
+	"google.golang.org/grpc/encoding"
+	istats "google.golang.org/grpc/internal/stats"
+	"google.golang.org/grpc/stats"
 )
 
 type ServerStream interface {
@@ -58,11 +64,78 @@ func (s *Server) Serve() {
 	}
 }
 
-type ClientConn struct{}
+type UnaryClientInterceptor func(ctx context.Context, req any)
+
+type ClientConn struct {
+	interceptor UnaryClientInterceptor
+	handlers    []stats.Handler
+	handler     stats.Handler
+}
+
+type DialOption func(*ClientConn)
+
+func WithUnaryInterceptor(f UnaryClientInterceptor) DialOption {
+	return func(c *ClientConn) { c.interceptor = f }
+}
+
+func WithStatsHandler(h stats.Handler) DialOption {
+	return func(c *ClientConn) { c.handlers = append(c.handlers, h) }
+}
+
+func NewClient(opts ...DialOption) *ClientConn {
+	c := &ClientConn{}
+	for _, o := range opts {
+		o(c)
+	}
+	c.handler = istats.NewCombinedHandler(c.handlers...)
+	return c
+}
+
+type ClientConnInterface interface {
+	Invoke(ctx context.Context, method string, in, out any) error
+}
 
 func (c *ClientConn) Invoke(ctx context.Context, method string, in, out any) error {
+	if c.interceptor != nil {
+		c.interceptor(ctx, in)
+	}
+	if c.handler != nil {
+		c.handler.HandleRPC(in)
+	}
+	if codec := encoding.GetCodec("x"); codec != nil {
+		_, _ = codec.Marshal(in)
+	}
 	return errors.New(fmt.Sprint(in))
 }
+`,
+		v + "/encoding/encoding.go": `package encoding
+
+type Codec interface {
+	Marshal(v any) ([]byte, error)
+}
+
+var codecs = map[string]Codec{}
+
+func RegisterCodec(c Codec)        { codecs["x"] = c }
+func GetCodec(name string) Codec { return codecs[name] }
+`,
+		v + "/stats/stats.go": `package stats
+
+type Handler interface{ HandleRPC(payload any) }
+`,
+		v + "/internal/stats/stats.go": `package stats
+
+import "google.golang.org/grpc/stats"
+
+type combined []stats.Handler
+
+func (c combined) HandleRPC(p any) {
+	for _, h := range c {
+		h.HandleRPC(p)
+	}
+}
+
+func NewCombinedHandler(h ...stats.Handler) stats.Handler { return combined(h) }
 `,
 		v + "/credentials/credentials.go": `package credentials
 
@@ -147,7 +220,7 @@ var desc = grpc.ServiceDesc{Streams: []grpc.StreamDesc{{Handler: chatHandler}}}
 
 func RegisterEchoServer(s *grpc.Server, srv EchoServer) { s.RegisterService(&desc, srv) }
 
-type EchoClient struct{ CC *grpc.ClientConn }
+type EchoClient struct{ CC grpc.ClientConnInterface }
 
 func (c EchoClient) Say(ctx context.Context, in *Note) (*Note, error) {
 	out := new(Note)
@@ -188,8 +261,9 @@ var (
 	return root
 }
 
-// The shipped gRPC pack stands for the bodies of the packages under google.golang.org/grpc at the checked versions. The package
-// grpc itself is read, so what a handler is given and what it reads from a stream are still found.
+// The shipped gRPC pack stands for the bodies of packages under google.golang.org/grpc at the checked versions. The package
+// grpc, its registry of codecs and its internal packages are read, so what a handler is given, what it reads from a stream and
+// what a client hands to the functions a program registers are still found.
 func TestGRPCReplacementPack(t *testing.T) {
 	const (
 		core = "go/grpc-replace"
@@ -205,6 +279,12 @@ func TestGRPCReplacementPack(t *testing.T) {
 	inSay := func(body string) string { return strings.Replace(say, "%s", body, 1) + noChat }
 	inChat := func(body string) string {
 		return noSay + "func (s *server) Chat(st pb.Echo_ChatServer) error {\n" + body + "\n\treturn nil\n}\n"
+	}
+	// a handler of an HTTP request that sends the query with the client of conn
+	send := func(conn string) string {
+		return `	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = pb.EchoClient{CC: ` + conn + `}.Say(r.Context(), &pb.Note{Text: r.URL.Query().Get("q")})
+	})`
 	}
 	cases := []struct {
 		name, imports, methods, rest string
@@ -255,8 +335,42 @@ func TestGRPCReplacementPack(t *testing.T) {
 			rows: true,
 		},
 		{
-			// The answer is the server's: that it quotes what was sent is not said by the rows.
-			name:    "the error of a call does not hold what was sent",
+			name:    "an interceptor of a client is given what is sent",
+			imports: `"net/http"`,
+			methods: noSay + noChat,
+			rest: send(`grpc.NewClient(grpc.WithUnaryInterceptor(func(_ context.Context, req any) {
+			exec.Command(req.(*pb.Note).GetText()).Run()
+		}))`),
+			rows: true, bodies: true,
+		},
+		{
+			name:    "a stats handler of a client is given what is sent",
+			imports: `"net/http"`,
+			methods: noSay + noChat + `
+type handler struct{}
+
+func (handler) HandleRPC(p any) { exec.Command(p.(*pb.Note).GetText()).Run() }
+`,
+			rest: send(`grpc.NewClient(grpc.WithStatsHandler(handler{}))`),
+			rows: true, bodies: true,
+		},
+		{
+			name: "a registered codec is given what is sent",
+			imports: `"net/http"
+	"google.golang.org/grpc/encoding"`,
+			methods: noSay + noChat + `
+type codec struct{}
+
+func (codec) Marshal(v any) ([]byte, error) {
+	exec.Command(v.(*pb.Note).GetText()).Run()
+	return nil, nil
+}
+`,
+			rest: "	encoding.RegisterCodec(codec{})\n" + send(`&grpc.ClientConn{}`),
+			rows: true, bodies: true,
+		},
+		{
+			name:    "the error of a call holds what the call puts in it",
 			imports: `"net/http"`,
 			methods: noSay + noChat,
 			rest: `	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -265,7 +379,7 @@ func TestGRPCReplacementPack(t *testing.T) {
 			exec.Command(err.Error()).Run()
 		}
 	})`,
-			bodies: true,
+			rows: true, bodies: true,
 		},
 	}
 	for _, c := range cases {
