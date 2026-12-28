@@ -120,6 +120,11 @@ func callerRaw(w http.ResponseWriter) {
 	raw(w, lib.Src())
 }
 
+func rawOther(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/html")
+	raw(w, lib.Src())
+}
+
 // Both sides of one use: CSS or plain text, but not plain text.
 func pick(out io.Writer, s string) { lib.Pick(out, s) }
 
@@ -157,6 +162,7 @@ func main() {
 	deepMatch(nil)
 	elsewhere(&holder{})
 	callerRaw(nil)
+	rawOther(nil)
 	pickCSS(nil)
 	pickPlain(nil)
 	pickNone(nil)

@@ -44,6 +44,11 @@ entries:
   - function: example.com/onlywhen/lib.Raw
     used_as:
       - {label: test/sink.plain, at: arg1, only_when: [{fact: argument_type_is, of: arg0, types: [net/http.ResponseWriter]}]}
+      - label: test/sink.css
+        at: arg1
+        only_when:
+          - {fact: argument_type_is, of: arg0, types: [net/http.ResponseWriter]}
+          - {fact: earlier_header_is, "on": arg0, via: (net/http.ResponseWriter).Header, set: (net/http.Header).Set, key: content-type, values: [text/css], ignore_case: true, media_type: true}
   - function: example.com/onlywhen/lib.Pick
     used_as:
       - label: test/sink.css

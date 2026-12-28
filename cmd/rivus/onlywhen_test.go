@@ -23,12 +23,12 @@ func TestGoOnlyWhenIsTheComplementOfNotWhen(t *testing.T) {
 	}
 	// by the function that holds the source: the sink of the helpers is in the helper
 	want := []string{
-		"callerBranch plain", "callerMatch css", "callerOther plain", "callerRaw plain", "callerUndecided plain",
+		"callerBranch plain", "callerMatch css", "callerOther plain", "callerRaw css", "callerRaw plain", "callerUndecided plain",
 		"constantBranch plain", "constantMatch css", "constantOther plain", "constantUndecided plain",
 		"deepMatch css",
 		"headerBranch plain", "headerMatch css", "headerOther plain", "headerUndecided plain",
 		"mapBranch plain", "mapMatch plain", "mapOther plain", "mapUndecided plain",
-		"pickCSS css",
+		"pickCSS css", "rawOther plain",
 		"writerMatch css", "writerOther plain",
 	}
 	found, noted := onlyWhenOutcome(rep, ".")
