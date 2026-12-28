@@ -125,6 +125,9 @@ type Result struct {
 	// SuppressedByCondition counts the sinks that a `not_when` of a rule (Sink.Unless) and the constant beginning of a URL (fixedhost.go) took away from a call: they are in no finding and no uncertainty, so this is where they show.
 	// A call and a category are counted once per condition, however many symbols name the same call. Sorted.
 	SuppressedByCondition []Suppressed
+	// safeByCondition says, of the calls of the project, the categories that a condition of the call's own row decided
+	// (SafeByCondition).
+	safeByCondition map[safeAt]bool
 	// Canon are the type aliases of the program.
 	Canon ir.TypeCanon
 	// Fields are the field rules by the type behind its aliases: the ones that the sites of field reads are made of.

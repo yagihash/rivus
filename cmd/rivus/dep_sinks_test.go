@@ -59,7 +59,12 @@ func TestDependencySinks(t *testing.T) {
 		return findings, notes
 	}
 	// the sink that a model row names at the call: the one inside the call is not told beside it
-	without := []string{"modeled command_injection"}
+	without := []string{
+		"modeled command_injection",
+		"notWhenHit command_injection",
+		"notWhenUnread command_injection",
+		"onlyWhenHit command_injection",
+	}
 	inside := []string{
 		"again command_injection in Again",
 		"both command_injection in Both",
@@ -69,10 +74,22 @@ func TestDependencySinks(t *testing.T) {
 		"four command_injection in One",
 		"mixed command_injection in Mixed", // the way of the field below the paths' depth is not told beside the clear one
 		"modeled command_injection",
+		"notWhenHit command_injection",
+		"notWhenHit sql_injection in Both",
+		"notWhenSafe sql_injection in Both",
+		"notWhenUnread command_injection",
+		"notWhenUnread sql_injection in Both",
+		"onlyWhenHit command_injection",
+		"onlyWhenHit sql_injection in Both",
+		"onlyWhenSafe sql_injection in Both",
+		"onlyWhenUnread command_injection in Both",
+		"onlyWhenUnread sql_injection in Both",
+		"otherImpl command_injection in One",
 		"through command_injection in One",
 		"twice command_injection in One",
 		"twice command_injection in One",
 		"two command_injection in One",
+		"typeUnread command_injection in One",
 	}
 	with := func(more ...string) []string { return append(slices.Clone(env), more...) }
 
