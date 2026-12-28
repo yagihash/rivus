@@ -1,6 +1,7 @@
 package sites
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"sort"
@@ -70,6 +71,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 		}
 	}
 	res.Fields = fields
+	fieldSinkPaths := slices.Sorted(maps.Keys(rules.FieldSinks))
 	var callbacks map[ir.FuncID][]callbackTarget
 	if only == nil {
 		callbacks = callbackTargets(irsrc, rules, res)
@@ -95,6 +97,7 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 			raw = append(raw, s)
 		}
 		var rowCalls []rowCall
+		var writes *fieldWrites // made at the first assignment to a field
 		declared := 0
 		for _, p := range fn.Params {
 			if !p.Captured {
@@ -226,6 +229,18 @@ func enumerateOnly(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map
 						}
 					}
 				case ir.OpFieldLoad, ir.OpFieldStore, ir.OpAddrOf:
+					if in.Op == ir.OpFieldStore && len(fieldSinkPaths) > 0 {
+						if writes == nil {
+							writes = newFieldWrites(fn, canon, rules.FieldSinks, fieldSinkPaths)
+						}
+						pos := in.Pos
+						if pos.IsZero() {
+							pos = in.AddrPos
+						}
+						for _, st := range fieldWriteSites(writes.of(in), at, pos) {
+							add(st)
+						}
+					}
 					key := InstrFieldKey(canon, fn, &in)
 					if key == "" {
 						continue
@@ -432,6 +447,9 @@ func (res *Result) finishIR(fn *ir.Func, texts ir.Texts, raw []*Site) {
 func literalOnlyIR(form *irssa.Form, s *Site) bool {
 	at := s.IR
 	in := form.Func.Blocks[at.Block].Instrs[at.Instr]
+	if s.Kind == KindFieldWrite {
+		return isConstantRef(form, form.Operand(at.Block, at.Instr, 1), 0)
+	}
 	if in.Op != ir.OpCall {
 		return false
 	}

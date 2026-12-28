@@ -90,7 +90,9 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 			}
 		}
 		for _, s := range rs.Sinks {
-			if s.Symbol != "" {
+			if s.FieldWrite {
+				row(sites.RoleSink, model.KindField, s.Symbol, "", file, "", nil)
+			} else if s.Symbol != "" {
 				row(sites.RoleSink, "", s.Symbol, "", file, s.Match, sinkPlaces(s, rs.CountsSelfFirst(s.Symbol)))
 			}
 		}
@@ -186,11 +188,18 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 		}
 	}
 	names := programNames(src, nil, shapes)
+	decls := ir.Declarations{}
+	for i := range src.Header().Types {
+		decls[string(src.Header().Types[i].ID)] = &src.Header().Types[i]
+	}
 	empty := emptySets(expansions)
 	filled := broadSets(expansions)
 	var out []report.UnmatchedRule
 	for _, r := range rows {
 		met := func(n progNames) bool {
+			if r.kind == model.KindField && r.role == sites.RoleSink {
+				return !misnamed(r.symbol, decls, canon) && n.hasFieldOfPath(r.symbol, canon)
+			}
 			if r.kind == model.KindField {
 				return n.hasField(r.symbol) || n.hasField(sites.CanonFieldKey(canon, r.symbol))
 			}
@@ -431,6 +440,38 @@ func (n progNames) addField(key string) {
 	}
 	n.fields[key] = true
 	n.fields[key[:strings.LastIndexByte(key, '.')]+".*"] = true
+}
+
+// hasFieldOfPath: the program has a field on the way of a field sink's path ("pkg.Type.F.G"): where the type ends is not
+// written, so each head of the path that ends before a "." is asked.
+func (n progNames) hasFieldOfPath(path string, canon ir.TypeCanon) bool {
+	for i := range len(path) + 1 {
+		if i < len(path) && path[i] != '.' {
+			continue
+		}
+		if head := path[:i]; strings.Contains(head, ".") && (n.hasField(head) || n.hasField(sites.CanonFieldKey(canon, head))) {
+			return true
+		}
+	}
+	return false
+}
+
+// misnamed: the type at the head of a field sink's path is listed, and the names below it are not the ones that the
+// listed types declare (ir.Declarations.Undeclared), so no assignment can be at the place however the program looks.
+// Where no listed type is at the head, the types do not tell.
+func misnamed(path string, decls ir.Declarations, canon ir.TypeCanon) bool {
+	found := false
+	for id := range decls {
+		i, ok := sites.TypeHead(path, sites.TypeKey(canon.Canon(id)), canon)
+		if !ok {
+			continue
+		}
+		if _, _, bad := decls.Undeclared(canon, ir.TypeID(id), strings.Split(path[i+1:], ".")); !bad {
+			return false // the path is right for one of the types that it names (`/v*`)
+		}
+		found = true
+	}
+	return found
 }
 
 // hasField: the program has the field of this key; a `/v*` of it is a major of the module.

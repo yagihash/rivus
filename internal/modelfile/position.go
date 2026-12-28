@@ -37,6 +37,7 @@ const (
 	BaseNamed
 	BaseVarargs
 	BaseArgsFrom // argN...
+	BaseValue    // what is assigned to a field (field_use.go); only a use of a `field:` row has it
 )
 
 // slot is where a position is written.

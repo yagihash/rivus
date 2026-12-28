@@ -84,13 +84,15 @@ type TypeRow struct {
 	Provenance
 }
 
-// FieldRow says that reading a field gives values from outside.
+// FieldRow says that reading a field gives values from outside, or that assigning to it is a dangerous use.
 type FieldRow struct {
 	Line      int
 	Field     string
 	ValueFrom []SourceUse
 	// ValueFromNone is the line of `value_from: none`, as in Effects.
 	ValueFromNone int
+	// UsedAs are the uses of what is assigned to the field (field_use.go).
+	UsedAs []Use
 	Provenance
 }
 
@@ -542,8 +544,18 @@ func (r *reader) entry(n *yaml.Node, language string) (Entry, *ConfigReadFact) {
 		out = row
 	case "field":
 		row := &FieldRow{Line: n.Line, Field: name, Provenance: prov}
-		if v := o.need("value_from"); v != nil {
-			row.ValueFrom, row.ValueFromNone = r.valueFrom(v, sourceOfField)
+		uses := o.get("used_as")
+		if uses != nil {
+			row.UsedAs = r.fieldUses(uses, nn, name, language)
+		}
+		var from *yaml.Node
+		if uses == nil {
+			from = o.need("value_from")
+		} else {
+			from = o.get("value_from")
+		}
+		if from != nil {
+			row.ValueFrom, row.ValueFromNone = r.valueFrom(from, sourceOfField)
 		}
 		out = row
 	case "marker":
