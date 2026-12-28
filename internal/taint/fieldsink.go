@@ -87,6 +87,9 @@ type fieldReader struct {
 	// standard: the names are of a move of a standard library model of rivus (model.Flow.Standard), which are not looked
 	// for in the program, as in fieldDests
 	standard bool
+	// declared: the names are held to the declared types alone, not to the names that the program uses (a sink of an
+	// assignment)
+	declared bool
 }
 
 // fieldHit is a value that a read of a field finds. note is the uncertainty of one that may not be in the field. rest are
@@ -102,7 +105,13 @@ func (s *state) readField(in *sg.Instr, r fieldReader, v *sg.Value, field string
 	var out []fieldHit
 	locs := s.locs(v)
 	why := ""
-	if !r.standard {
+	switch {
+	case r.standard:
+	case r.declared:
+		if typ, name, ok := s.eng.undeclaredField(v.Type, names); ok {
+			why = fmt.Sprintf("but %s declares no field %s", typ, name)
+		}
+	default:
 		why = s.unresolvedField(v.Type, names, r.byType)
 	}
 	if why != "" {

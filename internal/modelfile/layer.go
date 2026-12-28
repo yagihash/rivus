@@ -558,7 +558,7 @@ func rowPart(x entry[Entry]) RowPart {
 	case *TypeRow:
 		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
 	case *FieldRow:
-		p.ValueFrom, p.ValueFromNone, p.Provenance = e.ValueFrom, e.ValueFromNone, e.Provenance
+		p.ValueFrom, p.ValueFromNone, p.UsedAs, p.Provenance = e.ValueFrom, e.ValueFromNone, e.UsedAs, e.Provenance
 	case *MarkerRow:
 		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
 	case *ExtendRow:

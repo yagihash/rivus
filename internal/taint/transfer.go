@@ -241,6 +241,7 @@ func (s *state) transfer(in *sg.Instr) {
 		base := s.locs(in.Args[0])
 		field := in.IR.Field
 		s.fieldSources(in, base, field)
+		s.fieldWriteSinks(in)
 		s.noteElemPtrStore(in)
 		s.noteUnknownStore(in)
 		s.storeAlias(in, suffix(s.writeLocs(in.Args[0]), field), in.Args[1], s.aliasSuffix(in.Args[0], field))

@@ -23,11 +23,14 @@ const (
 // Roles are the roles of a site: the one list that the check of "rivus sites -role", its help and the completion read.
 var Roles = []string{RoleSource, RoleSink}
 
+// KindFieldWrite is the kind of a sink site that is an assignment to a field (fieldwrite.go).
+const KindFieldWrite = "field_write"
+
 // Site is one place where a rule matches.
 type Site struct {
 	ID       string `json:"id"`
 	Role     string `json:"role"`
-	Kind     string `json:"kind"` // call_result, param_type, field, call
+	Kind     string `json:"kind"` // call_result, param_type, field, call, field_write
 	Func     string `json:"func"`
 	Symbol   string `json:"symbol"`
 	Category string `json:"category,omitempty"`
