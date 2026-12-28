@@ -94,9 +94,9 @@ func TestSinksRefused(t *testing.T) {
 		change(&s)
 		return sinks(s)
 	}
-	entry := func(c ArgEntryCond) RuleSet { return sink(func(s *Sink) { s.UnlessArgEntry = &c }) }
-	value := func(c ArgValueCond) RuleSet { return sink(func(s *Sink) { s.UnlessArgValue = &c }) }
-	header := func(c HeaderSetCond) RuleSet { return sink(func(s *Sink) { s.UnlessHeaderSet = &c }) }
+	entry := func(c ArgEntryCond) RuleSet { return sink(func(s *Sink) { s.Unless.ArgEntry = &c }) }
+	value := func(c ArgValueCond) RuleSet { return sink(func(s *Sink) { s.Unless.ArgValue = &c }) }
+	header := func(c HeaderSetCond) RuleSet { return sink(func(s *Sink) { s.Unless.HeaderSet = &c }) }
 	argType := func(c ArgTypeCond) RuleSet { return sink(func(s *Sink) { s.WhenArgType = &c }) }
 	v := []string{"v"}
 	set := HeaderSetCond{Recv: true, Via: "(p.W).Header", Set: "(p.H).Set", Key: "content-type", Values: []string{"text/plain"}}

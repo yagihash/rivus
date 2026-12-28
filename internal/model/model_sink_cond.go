@@ -5,9 +5,9 @@ import (
 	"strings"
 )
 
-// ArgValueCond is a condition on an argument that is a constant string: the sink does not apply when the argument
-// is a constant that is one of Values (UnlessArgValue). It is for an API that is given the Content-Type of the
-// response as an argument. An argument that is not a constant never satisfies it, so the sink stays.
+// ArgValueCond is a condition on an argument that is a constant string: it holds when the argument is a constant that
+// is one of Values (Facts.ArgValue). It is for an API that is given the Content-Type of the
+// response as an argument. An argument that is not a constant never satisfies it.
 type ArgValueCond struct {
 	Arg       int
 	MediaType bool
@@ -20,7 +20,7 @@ func (c *ArgValueCond) ValueMatches(v string) bool {
 }
 
 // HeaderSetCond is a condition on the headers of a response that a function sets before it writes the body:
-// the sink does not apply to a call on the object when, in the same function, a call of Set with a constant key
+// it holds at a call on the object when, in the same function, a call of Set with a constant key
 // (Key) and a constant value (one of Values) is made on the header map that Via gives for that object, the call
 // runs on every path before the sink, and between them (and before it) nothing else touches the object or its
 // header map, except the calls of the other sinks that carry this same condition (they only write).
@@ -29,7 +29,7 @@ func (c *ArgValueCond) ValueMatches(v string) bool {
 // on the object and returns the header map (`(net/http.ResponseWriter).Header`); Set is the symbol of the method
 // that is called on that map with the key at position 0 and the value at position 1 (`(net/http.Header).Set`).
 // A header that is set in another function, under a condition, from a value that is not a constant, or after
-// something else that may write the headers (a call that is given the object) is not read: the sink stays.
+// something else that may write the headers (a call that is given the object) is not read: it does not hold.
 //
 // Seal (optional) is the method that sends the headers as they are now and fixes them (`WriteHeader`). A call of it
 // after the Set changes nothing in the headers: the Set is already in what was sent, and a later change of the header

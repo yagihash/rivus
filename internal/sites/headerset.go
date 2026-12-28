@@ -5,7 +5,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// The condition UnlessHeaderSet (model.HeaderSetCond) is read from one function, before the analysis of the flow of
+// The condition model.HeaderSetCond is read from one function, before the analysis of the flow of
 // data: a call of Set with a constant key and a constant value, made on the header map of a response object, that
 // runs on every path before the call of the sink on that object. It is a fact about the order of the calls in the
 // function, and it is read only when nothing else can change what it says:
@@ -20,7 +20,7 @@ import (
 // A writer that is received as another type than the one of the sink's when_arg_type is followed back to the responses
 // it can be (headerorigin.go).
 //
-// A sink that is not so read stays a sink.
+// Where it is not so read, the condition does not hold.
 
 // headerFn is what is known of one function for the condition: where its instructions are, and what uses each local.
 type headerFn struct {

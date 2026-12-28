@@ -78,6 +78,17 @@ func (s *Site) Undecided() bool {
 	return len(s.Sink) > 0
 }
 
+// CallerMustSetHeader says that the site is a sink only through a caller that set the header that its rows ask for
+// (`only_when`): without one there is no finding and no note.
+func (s *Site) CallerMustSetHeader() bool {
+	for i := range s.Sink {
+		if !s.Sink[i].CallerMustSetHeader {
+			return false
+		}
+	}
+	return len(s.Sink) > 0
+}
+
 // Pos is the place of the site in the IR (the position of the call, or of the parameter).
 func (s *Site) Pos() ir.Pos { return s.irpos }
 
@@ -101,16 +112,16 @@ type Result struct {
 	// DependencyFunctions is the number of functions of dependencies in the program. Sites are listed only in the
 	// functions of the project, so none is searched for in these.
 	DependencyFunctions int
-	// SuppressedByCondition counts the sinks that a condition of a rule (UnlessHeaderSet, UnlessArgValue,
-	// UnlessArgEntry) and the constant beginning of a URL (fixedhost.go) took away from a call: they are in no finding and no uncertainty, so this is where they show.
+	// SuppressedByCondition counts the sinks that a `not_when` of a rule (Sink.Unless) and the constant beginning of a URL (fixedhost.go) took away from a call: they are in no finding and no uncertainty, so this is where they show.
 	// A call and a category are counted once per condition, however many symbols name the same call. Sorted.
 	SuppressedByCondition []Suppressed
 	// Canon are the type aliases of the program.
 	Canon ir.TypeCanon
 	// Fields are the field rules by the type behind its aliases: the ones that the sites of field reads are made of.
 	Fields map[string][]model.Source
-	// headerKept are the operands of calls that are given a response whose Content-Type keeps a sink off (writerwrap.go).
-	headerKept map[IRInstr]uint64
+	// headerKept are, for each header condition, the operands of calls that are given a response that it holds for
+	// (writerwrap.go).
+	headerKept []headerKept
 }
 
 // Suppressed is how many sinks of one category a kind of condition took away, in the code of one language.

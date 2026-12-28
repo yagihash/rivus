@@ -1,0 +1,55 @@
+# The same condition in not_when of one rule and in only_when of another: each call of main.go is of one of them.
+model: test/onlywhen
+language: go
+labels:
+  value_from:
+    - {name: test/source.own, means: a value of the test}
+  used_as:
+    - {name: test/sink.plain, means: a use unless the response is CSS}
+    - {name: test/sink.css, means: a use when the response is CSS}
+entries:
+  - function: example.com/onlywhen/lib.Src
+    value_from: [{label: test/source.own, at: result}]
+  - function: example.com/onlywhen/lib.Data
+    used_as:
+      - {label: test/sink.plain, at: arg1, not_when: [{fact: argument_constant_is, of: arg0, values: [text/css], media_type: true}]}
+      - {label: test/sink.css, at: arg1, only_when: [{fact: argument_constant_is, of: arg0, values: [text/css], media_type: true}]}
+  - function: example.com/onlywhen/lib.Respond
+    used_as:
+      - {label: test/sink.plain, at: arg1, not_when: [{fact: argument_map_entry_is, of: arg0, key: content-type, values: [text/css], ignore_case: true, media_type: true}]}
+      - {label: test/sink.css, at: arg1, only_when: [{fact: argument_map_entry_is, of: arg0, key: content-type, values: [text/css], ignore_case: true, media_type: true}]}
+  - function: example.com/onlywhen/lib.Emit
+    used_as:
+      - label: test/sink.plain
+        at: arg1
+        not_when:
+          - {fact: earlier_header_is, "on": arg0, via: (net/http.ResponseWriter).Header, set: (net/http.Header).Set, key: content-type, values: [text/css], ignore_case: true, media_type: true}
+      - label: test/sink.css
+        at: arg1
+        only_when:
+          - {fact: earlier_header_is, "on": arg0, via: (net/http.ResponseWriter).Header, set: (net/http.Header).Set, key: content-type, values: [text/css], ignore_case: true, media_type: true}
+  # a writer that the callers say the type and the header of
+  - function: example.com/onlywhen/lib.Out
+    used_as:
+      - label: test/sink.plain
+        at: arg1
+        only_when: [{fact: argument_type_is, of: arg0, types: [net/http.ResponseWriter]}]
+        not_when:
+          - {fact: earlier_header_is, "on": arg0, via: (net/http.ResponseWriter).Header, set: (net/http.Header).Set, key: content-type, values: [text/css], ignore_case: true, media_type: true}
+      - label: test/sink.css
+        at: arg1
+        only_when:
+          - {fact: argument_type_is, of: arg0, types: [net/http.ResponseWriter]}
+          - {fact: earlier_header_is, "on": arg0, via: (net/http.ResponseWriter).Header, set: (net/http.Header).Set, key: content-type, values: [text/css], ignore_case: true, media_type: true}
+  - function: example.com/onlywhen/lib.Raw
+    used_as:
+      - {label: test/sink.plain, at: arg1, only_when: [{fact: argument_type_is, of: arg0, types: [net/http.ResponseWriter]}]}
+  - function: example.com/onlywhen/lib.Pick
+    used_as:
+      - label: test/sink.css
+        at: arg1
+        only_when:
+          - {fact: argument_type_is, of: arg0, types: [net/http.ResponseWriter]}
+          - {fact: earlier_header_is, "on": arg0, via: (net/http.ResponseWriter).Header, set: (net/http.Header).Set, key: content-type, values: [text/css, text/plain]}
+        not_when:
+          - {fact: earlier_header_is, "on": arg0, via: (net/http.ResponseWriter).Header, set: (net/http.Header).Set, key: content-type, values: [text/plain]}
