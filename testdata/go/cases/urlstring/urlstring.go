@@ -302,6 +302,123 @@ func prefixed() {
 	http.Get("//" + u.String()) // @sink(prefixed)
 }
 
+func hostlessReplacedOnOnePath(c bool) {
+	v := lib.Source() // @source(hostlessReplacedOnOnePath)
+	var u url.URL
+	if c {
+		p, _ := url.Parse(os.Getenv("BASE"))
+		u = *p
+	}
+	u.Scheme = "http"
+	u.Path = v
+	http.Get(u.String()) // @sink(hostlessReplacedOnOnePath)
+}
+
+func hostlessOverwritten() {
+	v := lib.Source() // @source(hostlessOverwritten)
+	u := &url.URL{Scheme: "http", Host: "a"}
+	*u = url.URL{Scheme: "http"}
+	u.Path = v
+	http.Get(u.String()) // @sink(hostlessOverwritten)
+}
+
+type holder struct{ u url.URL }
+
+func hostlessInStruct() {
+	v := lib.Source() // @source(hostlessInStruct)
+	var h holder
+	h.u.Scheme = "http"
+	h.u.Path = v
+	http.Get(h.u.String()) // @sink(hostlessInStruct)
+}
+
+func hostlessInSlice() {
+	v := lib.Source() // @source(hostlessInSlice)
+	us := []url.URL{{Scheme: "http", Path: v}}
+	for i := range us {
+		http.Get(us[i].String()) // @sink(hostlessInSlice)
+	}
+}
+
+func hostlessEmptyOnOnePath(c bool) {
+	v := lib.Source() // @source(hostlessEmptyOnOnePath)
+	h := ""
+	if c {
+		h = "a"
+	}
+	u := &url.URL{Scheme: "http", Host: h, Path: v}
+	http.Get(u.String()) // @sink(hostlessEmptyOnOnePath)
+}
+
+var base, _ = url.Parse(os.Getenv("BASE"))
+
+func packageURL() {
+	v := lib.Source() // @source(packageURL)
+	u := *base
+	u.Path = v
+	http.Get(u.String()) // @sink(none)
+}
+
+type client struct{ base *url.URL }
+
+func (c *client) get(v string) {
+	u := *c.base
+	u.Path = v
+	http.Get(u.String()) // @sink(none)
+}
+
+func fieldURL() {
+	v := lib.Source() // @source(fieldURL)
+	b, _ := url.Parse(os.Getenv("BASE"))
+	(&client{base: b}).get(v)
+}
+
+func capturedVariable() {
+	v := lib.Source() // @source(capturedVariable)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path = v
+	func() { u.Fragment = "" }()
+	http.Get(u.String()) // @sink(none)
+}
+
+func (c *client) overwritten(p *url.URL, v string) {
+	*p = url.URL{Scheme: "http", Path: v}
+	http.Get(p.String()) // @sink(hostlessThroughParameter)
+}
+
+func hostlessThroughParameter() {
+	v := lib.Source() // @source(hostlessThroughParameter)
+	b, _ := url.Parse(os.Getenv("BASE"))
+	(&client{}).overwritten(b, v)
+}
+
+func (c *client) replaced(v string) {
+	c.base = &url.URL{Scheme: "http", Path: v}
+	http.Get(c.base.String()) // @sink(hostlessInField)
+}
+
+func hostlessInField() {
+	v := lib.Source() // @source(hostlessInField)
+	(&client{}).replaced(v)
+}
+
+func hostlessInMap(m map[string]*url.URL) {
+	v := lib.Source() // @source(hostlessInMap)
+	m["a"] = &url.URL{Scheme: "http", Path: v}
+	http.Get(m["a"].String()) // @sink(hostlessInMap)
+}
+
+func hostlessThroughMerged(c bool) {
+	v := lib.Source() // @source(hostlessThroughMerged)
+	u := &url.URL{Scheme: "http", Host: "a"}
+	p := u
+	if c {
+		p, _ = url.Parse(os.Getenv("BASE"))
+	}
+	*p = url.URL{Scheme: "http", Path: v}
+	http.Get(u.String()) // @sink(hostlessThroughMerged)
+}
+
 func otherRule() {
 	v := lib.Source() // @source(otherRule)
 	u, _ := url.Parse(os.Getenv("BASE"))
