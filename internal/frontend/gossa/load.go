@@ -324,6 +324,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	var pkgs []*packages.Package
 	// shared: the packages are the session's, so what Load lets go of after the build (below) stays
 	shared := false
+	var files projectFiles
 	sums := newParsedSums()
 	told := false
 	tell := func(pkgs []*packages.Package) error {
@@ -344,14 +345,14 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		}
 	}
 	if len(sub) > 0 && !replacesShared(sub, absDir, opts) {
-		pkgs, shared = sub, true
+		pkgs, files, shared = sub, opts.Session.files, true
 	} else {
 		cfg := loadConfig(absDir, opts)
 		pats := shakeOrder(cfg, patterns)
 		if opts.HashParsed {
 			sums.install(cfg)
 		}
-		pkgs, err = packages.Load(cfg, pats...)
+		pkgs, files, err = loadPackages(cfg, pats...)
 		if err != nil {
 			return nil, fmt.Errorf("load packages: %w", err)
 		}
@@ -412,6 +413,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	seenErr := map[string]bool{}
 	packages.Visit(pkgs, nil, func(pkg *packages.Package) {
 		for _, e := range pkg.Errors {
+			e.Msg = files.trim(e.Msg)
 			key := pkg.PkgPath + "\x00" + e.Error()
 			if seenErr[key] {
 				continue
@@ -479,7 +481,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	}
 	prog, ssaPkgs := mk(pkgs, mode)
 	p.SSA = prog
-	p.addUnread(pkgs, ssaPkgs)
+	p.addUnread(pkgs, ssaPkgs, files)
 	if len(pkgs) > 0 {
 		p.Fset = pkgs[0].Fset
 	} else {

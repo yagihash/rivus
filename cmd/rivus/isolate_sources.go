@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/yagihash/rivus/internal/frontend/gossa"
 )
 
 // The sources are checked before the fetch stage: every Cargo.toml of the project (a symbolic link is refused) and Cargo.lock
@@ -147,7 +149,7 @@ func manifestPlaces(dir string) (places []manifestPlace, err error) {
 			// A link to a directory is not followed by the walk, but cargo follows it. One that points inside the project is
 			// walked at the place it points to; one that points outside is refused. (A link that points nowhere is no place.)
 			if real, err := filepath.EvalSymlinks(path); err == nil {
-				if fi, err := os.Stat(real); err == nil && fi.IsDir() && !within(root, real) {
+				if fi, err := os.Stat(real); err == nil && fi.IsDir() && !gossa.Within(root, real) {
 					rel, _ := filepath.Rel(dir, path)
 					return fmt.Errorf("%s is a symbolic link to a directory outside the project (%s). The sandbox reads the project directory only, and the manifests there are not known. "+
 						"Point -C at a directory that holds both, or move the directory into the project", rel, real)
@@ -186,19 +188,13 @@ func manifestPlaces(dir string) (places []manifestPlace, err error) {
 			if err != nil {
 				continue // it does not exist: cargo finds nothing there
 			}
-			if !within(root, real) {
+			if !gossa.Within(root, real) {
 				return nil, fmt.Errorf("%s: path = %q leaves the project (%s). The sandbox reads the project directory only, so cargo cannot read it, and the manifests there are not known. "+
 					"Point -C at the root of the workspace that holds both, or put the crate inside the project (-unsafe-host-exec reads it without the sandbox: only for code you trust)", rel, p, real)
 			}
 		}
 	}
 	return places, nil
-}
-
-// within says whether the (resolved) path p is root or inside it.
-func within(root, p string) bool {
-	r, err := filepath.Rel(root, p)
-	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
 }
 
 // collectPathDeps adds to paths the directories that the table v (at path) names for cargo to read: the `path` of a

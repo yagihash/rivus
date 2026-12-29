@@ -28,6 +28,8 @@ type Session struct {
 	// under one of them has packages that the session did not load, and is loaded by itself.
 	covered []string
 	sums    *parsedSums
+	// files trims the messages of pkgs: their names start from where the session's `go list` ran.
+	files projectFiles
 }
 
 // NewSession loads patterns in dir once. Only the options that decide what is loaded (Tests, Deps) are kept.
@@ -40,11 +42,11 @@ func NewSession(dir string, patterns []string, opts Options) (*Session, error) {
 	pats := shakeOrder(cfg, patterns)
 	sums := newParsedSums()
 	sums.install(cfg)
-	pkgs, err := packages.Load(cfg, pats...)
+	pkgs, files, err := loadPackages(cfg, pats...)
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{sums: sums, covered: coveredDirs(absDir, patterns), opts: Options{Tests: opts.Tests, Deps: opts.Deps}, pkgs: pkgs}
+	s := &Session{sums: sums, covered: coveredDirs(absDir, patterns), opts: Options{Tests: opts.Tests, Deps: opts.Deps}, pkgs: pkgs, files: files}
 	for _, p := range pkgs {
 		s.dirs = append(s.dirs, resolved(packageDir(p)))
 	}
