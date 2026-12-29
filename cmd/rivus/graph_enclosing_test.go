@@ -26,12 +26,12 @@ func checkEnclosing(t *testing.T, db, file string, cases []lineIn) {
 		t.Fatal(err)
 	}
 	defer d.Close()
-	path, _, err := d.ResolveFile(file)
-	if err != nil || path == "" {
+	m, err := d.ResolveFile(file)
+	if err != nil || m.Path == "" {
 		t.Fatalf("no file %s in the graph: %v", file, err)
 	}
 	for _, c := range cases {
-		f, err := d.EnclosingFunc(path, c.line)
+		f, err := d.EnclosingFunc(m.Path, c.line)
 		if err != nil {
 			t.Fatal(err)
 		}

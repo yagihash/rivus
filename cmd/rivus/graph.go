@@ -326,6 +326,10 @@ A target is one of (the kind is told from its form):
   file:line                          the calls on that line (if several: the answer lists them to choose from)
   site:<id>, or --site <id>          a site of "rivus sites"
 A file is named as the graph has it (relative to the analysed directory), or by an absolute path.
+A position may also be written as a //line directive gives it (parser.y:10 of a goyacc grammar), here and in
+places and --avoid-call; a position of the code is taken first. A directive that gives no column leaves a column
+nothing to narrow. A line of such a file on which the graph has no code is not found. The answer prints the
+positions of the code.
 
 What a target means, for a function F and a call C (a call is a place in a function, where it calls another):
   callers F   who calls F                       callees F   what F calls
