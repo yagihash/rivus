@@ -33,7 +33,7 @@ func (s *state) replacedHeldFuncs(cc *callCtx) {
 	if says {
 		for _, p := range e.rules.Propagators[cc.sym] {
 			for _, r := range p.Calls {
-				at, _, _ := strings.Cut(r.Fn+r.On, ".")
+				at, _, _ := strings.Cut(r.Fn, ".")
 				named[at] = true
 			}
 		}

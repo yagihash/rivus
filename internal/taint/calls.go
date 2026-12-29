@@ -38,8 +38,6 @@ type callCtx struct {
 	cellCands bool
 	// goEnv: the alloc of the environment of the closure (Rust) that a callback of mode go runs, nil for the others
 	goEnv *sg.Value
-	// boxed: what state.boxed starts as (the rows of calls that give a method interface values)
-	boxed uint64
 	// only: the call is seen as a call of this one function, not of all that the instruction may run (calledFns).
 	only *callee
 	// standard: the move that is applied is one of a standard library model of rivus (ofMove)

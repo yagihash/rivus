@@ -439,8 +439,6 @@ func (p *Propagator) validateCalls(what string) error {
 						hint = "; to pass nothing write {param: N, from: none}"
 					case field == "ret":
 						hint = "; leave ret out when the result is dropped"
-					case field == "throw":
-						hint = "; leave throw out and it is thrown out of the caller"
 					}
 				}
 				return sel, fmt.Errorf("%s.%s: %q is not a position (recv or argN%s)%s", w, field, text, map[bool]string{true: ", resultN", false: ""}[results], hint)
@@ -450,33 +448,14 @@ func (p *Propagator) validateCalls(what string) error {
 		if (c.Fn == "") == (c.Method == "") {
 			return fmt.Errorf("%s: exactly one of fn (the argument that is called) and method (the method of the receiver's trait that is called) is required", w)
 		}
-		if c.On != "" {
-			if c.Method == "" {
-				return fmt.Errorf("%s.on: it says the operand whose method is called, so it is written with method", w)
-			}
-			if _, err := pos("on", c.On, false); err != nil {
-				return err
-			}
-			// as with match: implementations, what an interface method is implemented by is looked up for the symbol as written
-			if HasMajorWildcard(p.Symbol) {
-				return fmt.Errorf("%s.on: a row with on does not take /v* in the symbol %q (write the symbol with the major of the module)", w, p.Symbol)
-			}
-		}
-		if strings.Contains(c.Method, SelfPlaceholder) && c.On == "" {
-			return fmt.Errorf("%s.method: %s is for a row with on", w, SelfPlaceholder)
-		}
-		if c.SelfStripSuffix != "" && !strings.Contains(c.Method, SelfPlaceholder) {
-			return fmt.Errorf("%s.self_strip_suffix: it is for a method with %s", w, SelfPlaceholder)
-		}
 		if c.Method != "" {
-			for _, r := range strings.ReplaceAll(c.Method, SelfPlaceholder, "") {
-				// the placeholder can stand before what is left, so a digit is taken anywhere
+			for _, r := range c.Method {
 				if !IdentifierRune(r, false) {
 					return fmt.Errorf("%s.method: %q is not a method name", w, c.Method)
 				}
 			}
-			if c.Ret != "" || c.Throw != "" || len(c.Writes) > 0 || c.Mode != "" {
-				return fmt.Errorf("%s: a row with a method calls it as a call is: ret, throw, writes and mode are not for it", w)
+			if c.Ret != "" || c.Mode != "" {
+				return fmt.Errorf("%s: a row with a method calls it as a call is: ret and mode are not for it", w)
 			}
 		} else if _, err := pos("fn", c.Fn, false); err != nil {
 			return err
@@ -510,19 +489,6 @@ func (p *Propagator) validateCalls(what string) error {
 					return err
 				}
 			} else if _, err := pos("ret", c.Ret, true); err != nil {
-				return err
-			}
-		}
-		if c.Throw != "" {
-			if _, err := pos("throw", c.Throw, true); err != nil {
-				return err
-			}
-		}
-		for k, x := range c.Writes {
-			if k < 0 {
-				return fmt.Errorf("%s.writes: %d is not a parameter position", w, k)
-			}
-			if _, err := pos(fmt.Sprintf("writes[%d]", k), x, true); err != nil {
 				return err
 			}
 		}

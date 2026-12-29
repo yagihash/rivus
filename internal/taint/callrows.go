@@ -12,7 +12,7 @@ import (
 // The rows of `calls` in a model say that a library function calls a function it was given. Where the
 // function that was passed can be told (a function, or a closure made right there: one to four of them),
 // its summary is applied at the call, with the values the row names for its parameters, its captured values
-// bound, and its result, throw and writes sent where the row says. Where it cannot, the flows that stand for
+// bound, and its result sent where the row says. Where it cannot, the flows that stand for
 // the row (model.Propagator.DerivedFlows) are used, and each use is an assumed_call.
 
 // maxCallbacks is how many functions one row is made concrete for. More are not told: the flows stand for it.
@@ -20,10 +20,9 @@ const maxCallbacks = 4
 
 // redirect says where the outputs of the callback go, when they are not the outputs of a call of it.
 type redirect struct {
-	ret, throw []Loc
-	// throwSet: throw goes to throw (which may be nowhere), not out of the caller
-	throwSet bool
-	writes   map[int][]Loc
+	ret []Loc
+	// noThrow: what the callback throws does not leave the caller (it runs on its own, or later)
+	noThrow bool
 }
 
 // callbacksOf are the functions the value is, when they are told (ExactClosures, one to four) and the program
@@ -140,10 +139,6 @@ func (e *Engine) callbackFuncs(ci *sg.Instr) []*sg.Func {
 		return out
 	}
 	for _, r := range rows {
-		if row := r.row(); row.On != "" {
-			out = append(out, e.onTargets(ci, ci.Callee.Symbol, row, ci.Recv(), ci.CallArgs()).fns...)
-			continue
-		}
 		if m := r.row().Method; m != "" {
 			out = append(out, e.methodImpls(ci.Callee.Symbol, m)...)
 			continue
@@ -195,10 +190,6 @@ func (s *state) callBindings(cc *callCtx) []*sg.Value {
 // applyCallRow applies one row of calls at the call.
 func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *ModelRef) {
 	row := p.Calls[i]
-	if row.On != "" {
-		s.applyOnRow(cc, row)
-		return
-	}
 	if row.Method != "" {
 		s.applyMethodRow(cc, row)
 		return
@@ -320,22 +311,11 @@ func (s *state) rowOperands(cc *callCtx, row model.CallRow, ref func(k int) bool
 	return with, cellWith
 }
 
-// rowRedirect is where what the function called by a row of calls returns, throws and writes goes.
+// rowRedirect is where what the function called by a row of calls returns and throws goes.
 func (s *state) rowRedirect(cc *callCtx, row model.CallRow) *redirect {
-	dests := func(t string) []Loc { return s.callRowDests(cc, t) }
-	background := row.Mode == model.CallModeGo || row.Mode == model.CallModeDefer
-	rd := &redirect{throwSet: row.Throw != "" || background}
+	rd := &redirect{noThrow: row.Mode == model.CallModeGo || row.Mode == model.CallModeDefer}
 	if row.Ret != "" {
-		rd.ret = dests(row.Ret)
-	}
-	if row.Throw != "" && !background {
-		rd.throw = dests(row.Throw)
-	}
-	if len(row.Writes) > 0 {
-		rd.writes = map[int][]Loc{}
-		for k, t := range row.Writes {
-			rd.writes[k] = dests(t)
-		}
+		rd.ret = s.callRowDests(cc, row.Ret)
 	}
 	return rd
 }

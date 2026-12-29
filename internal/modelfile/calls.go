@@ -67,7 +67,7 @@ func CallKey(key string) (string, bool) {
 
 // The words of package model for the keys of a row of calls, as they are written here.
 var callKeys = strings.NewReplacer("fn (", "function_at (", ".fn:", ".function_at:", "a row of fn ", "a row of function_at ",
-	"or flows that say", "or moves that say", "ret needs", "return_to needs", "leave ret out", "leave return_to out", ".ret:", ".return_to:", "ret, throw, writes and mode are", "return_to and mode are")
+	"or flows that say", "or moves that say", "ret needs", "return_to needs", "leave ret out", "leave return_to out", ".ret:", ".return_to:", "ret and mode are", "return_to and mode are")
 
 // calls reads the `calls` of a row whose flows are flows.
 func (r *reader) calls(v *yaml.Node, flows []Flow) []Call {

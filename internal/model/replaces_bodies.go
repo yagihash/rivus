@@ -39,8 +39,8 @@ func (rs *RuleSet) validateReplacesBodies() error {
 	return nil
 }
 
-// markReplacing gives the rows that stand for bodies their ReplacingRow. It writes into the rows of the set, as expandOn
-// does: match: implementations copies the rows from the set.
+// markReplacing gives the rows that stand for bodies their ReplacingRow. It writes into the rows of the set:
+// match: implementations copies the rows from the set.
 func (rs *RuleSet) markReplacing() {
 	if !rs.ReplacesBodies {
 		return
