@@ -380,8 +380,8 @@ func next(x G, v string) {
 }
 
 // No mark stays higher than what all ways have in common. A mark that gets lower adds no element: copies are gone over
-// again. A call is not applied again for it, so a function where one was left with what it gave (its result, the ways to
-// a sink in it or at it, a model, a closure that is applied where it is made) gives no mark.
+// again, and a call that reads it is applied again (its result, the ways to a sink in it or at it, a model, a closure
+// that is applied where it is made). The marks of what no lower one reaches stay.
 func TestFlowMarkIsLoweredByAPassOfItsOwn(t *testing.T) {
 	for _, c := range []struct {
 		name, body, ret string
@@ -403,7 +403,8 @@ var keep func()
 func input() string { return "" }
 
 // the value without a mark reaches a by way of b, one pass after b got it from c
-func around(x G, s string, n int) string {
+func around(x G, s string, n int, other string) string {
+	sink(x.G(other))
 	marked := x.G(read(deep(s)))
 	a, b, c := marked, marked, marked
 	r := ""
@@ -426,6 +427,9 @@ func around(x G, s string, n int) string {
 			}
 			if len(got) == 0 || slices.ContainsFunc(got, func(m string) bool { return m != "none" }) {
 				t.Errorf("around: %v, want no mark", got)
+			}
+			if _, apart := summaryMarks(t, on, "around", 3); len(apart) == 0 || slices.ContainsFunc(apart, func(m string) bool { return m != "guessed" }) {
+				t.Errorf("around, the parameter that nothing lowers: %v, want guessed", apart)
 			}
 			chars := func(res *Result) (n int) {
 				for _, c := range res.NumericStops {
