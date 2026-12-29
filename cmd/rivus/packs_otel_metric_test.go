@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/taint"
 )
 
 // writeOtelMetricProject is a program that vendors stubs of the metric packages of OpenTelemetry Go. The bodies of the stubs
@@ -287,19 +287,36 @@ func (Float64Observer) Observe(float64) {}
 	return root
 }
 
-func checkOtelMetric(t *testing.T, imports, body string, want bool, row string, args ...string) {
-	t.Helper()
-	rep := analyzeAt(t, writeOtelMetricProject(t, otelMain(imports, "\t\t"+body)), args...)
-	if got := len(rep.Findings) > 0; got != want {
-		t.Errorf("finding = %v, want %v", got, want)
-	}
-	checkNotGuessed(t, rep, row)
+// otelMetricCase is a case of a table of the metric rows: whether it has a finding, and the row that must not be guessed.
+type otelMetricCase struct {
+	packCase
+	want bool
+	row  string
 }
 
-// checkNotGuessed fails when the report says that the function of row was guessed for want of a row.
-func checkNotGuessed(t *testing.T, rep *report.Report, row string) {
+// analyzeOtelMetric analyses the cases as one program, once for each set of flags.
+func analyzeOtelMetric(t *testing.T, cases []otelMetricCase, flagSets ...[]string) [][]caseResult {
 	t.Helper()
-	for _, u := range rep.Uncertainties {
+	programs := make([]packCase, len(cases))
+	for i, c := range cases {
+		programs[i] = c.packCase
+		programs[i].body = "\t\t" + c.body
+	}
+	return analyzeCases(t, writeOtelMetricProject, programs, flagSets...)
+}
+
+func checkOtelMetric(t *testing.T, c otelMetricCase, res caseResult) {
+	t.Helper()
+	if got := len(res.findings) > 0; got != c.want {
+		t.Errorf("finding = %v, want %v", got, c.want)
+	}
+	checkNotGuessed(t, res.uncertainties, c.row)
+}
+
+// checkNotGuessed fails when the uncertainties say that the function of row was guessed for want of a row.
+func checkNotGuessed(t *testing.T, uncertainties []*taint.Uncertainty, row string) {
+	t.Helper()
+	for _, u := range uncertainties {
 		// A call of an interface method with no implementation in the program says that a model would resolve it.
 		missing := u.Kind == "unmodeled_library_call" ||
 			u.Kind == "dynamic_dispatch" && strings.Contains(u.Detail, "a model for the interface method would resolve this")
@@ -314,7 +331,9 @@ func checkNotGuessed(t *testing.T, rep *report.Report, row string) {
 func TestOtelMetricCreatorRows(t *testing.T) {
 	const imports = `"fmt"
 	"go.opentelemetry.io/otel/metric"`
+	const only = `"go.opentelemetry.io/otel/metric"`
 	const meter = "var meter metric.Meter\n\t\t"
+	var cases []otelMetricCase
 	for _, c := range []string{
 		"Int64Counter",
 		"Int64UpDownCounter",
@@ -331,30 +350,30 @@ func TestOtelMetricCreatorRows(t *testing.T) {
 		"Float64ObservableUpDownCounter",
 		"Float64ObservableGauge",
 	} {
-		t.Run("the error of "+c, func(t *testing.T) {
-			checkOtelMetric(t, `"go.opentelemetry.io/otel/metric"`,
-				meter+"_, err := meter."+c+"(q)\n\t\texec.Command(err.Error()).Run()", true, ")."+c)
-		})
-		t.Run("the instrument of "+c, func(t *testing.T) {
-			checkOtelMetric(t, imports,
-				meter+"i, _ := meter."+c+"(q)\n\t\texec.Command(fmt.Sprint(i)).Run()", false, ")."+c)
-		})
+		cases = append(cases,
+			otelMetricCase{packCase{name: "the error of " + c, imports: only,
+				body: meter + "_, err := meter." + c + "(q)\n\t\texec.Command(err.Error()).Run()"}, true, ")." + c},
+			otelMetricCase{packCase{name: "the instrument of " + c, imports: imports,
+				body: meter + "i, _ := meter." + c + "(q)\n\t\texec.Command(fmt.Sprint(i)).Run()"}, false, ")." + c})
 	}
-	t.Run("the error of a registration names the instrument", func(t *testing.T) {
-		checkOtelMetric(t, `"go.opentelemetry.io/otel/metric"`,
-			meter+`_, err := meter.RegisterCallback(nil, struct {
+	cases = append(cases, otelMetricCase{packCase{name: "the error of a registration names the instrument", imports: only,
+		body: meter + `_, err := meter.RegisterCallback(nil, struct {
 			metric.Int64ObservableCounter
 			name string
 		}{name: q})
-		exec.Command(err.Error()).Run()`, true, ").RegisterCallback")
-	})
-	t.Run("a number in the name of an instrument", func(t *testing.T) {
-		checkOtelMetric(t, `"strconv"
+		exec.Command(err.Error()).Run()`}, true, ").RegisterCallback"})
+	numeric := []otelMetricCase{{packCase{name: "a number in the name of an instrument", imports: `"strconv"
 	"go.opentelemetry.io/otel/metric"`,
-			meter+`n, _ := strconv.Atoi(q)
+		body: meter + `n, _ := strconv.Atoi(q)
 		_, err := meter.Int64Counter(strconv.Itoa(n))
-		exec.Command(err.Error()).Run()`, true, ").Int64Counter", "-numeric-taint")
-	})
+		exec.Command(err.Error()).Run()`}, true, ").Int64Counter"}}
+
+	results := analyzeOtelMetric(t, cases, nil)[0]
+	numericResults := analyzeOtelMetric(t, numeric, []string{"-numeric-taint"})[0]
+	cases, results = append(cases, numeric...), append(results, numericResults...)
+	for i, c := range cases {
+		t.Run(c.name, func(t *testing.T) { checkOtelMetric(t, c, results[i]) })
+	}
 }
 
 // The accessors of a config give back what it holds.
@@ -403,19 +422,17 @@ func TestOtelMetricConfigRows(t *testing.T) {
 		{"MeterConfig", "InstrumentationVersion"},
 		{"MeterConfig", "SchemaURL"},
 	}
-	for _, c := range cases {
-		for _, numeric := range []bool{false, true} {
-			name, args := c.config+"."+c.method, []string{}
-			if numeric {
-				name, args = name+" with numeric taint", []string{"-numeric-taint"}
-			}
-			t.Run(name, func(t *testing.T) {
-				checkOtelMetric(t, `"fmt"
+	rows := make([]otelMetricCase, len(cases))
+	for i, c := range cases {
+		rows[i] = otelMetricCase{packCase{name: c.config + "." + c.method, imports: `"fmt"
 	"go.opentelemetry.io/otel/metric"`,
-					"cfg := metric.New"+c.config+"(metric.WithDescription(q))\n\t\texec.Command(fmt.Sprint(cfg."+c.method+"())).Run()",
-					true, "."+c.config+")."+c.method, args...)
-			})
-		}
+			body: "cfg := metric.New" + c.config + "(metric.WithDescription(q))\n\t\texec.Command(fmt.Sprint(cfg." + c.method + "())).Run()"},
+			true, "." + c.config + ")." + c.method}
+	}
+	results := analyzeOtelMetric(t, rows, nil, []string{"-numeric-taint"})
+	for i, c := range rows {
+		t.Run(c.name, func(t *testing.T) { checkOtelMetric(t, c, results[0][i]) })
+		t.Run(c.name+" with numeric taint", func(t *testing.T) { checkOtelMetric(t, c, results[1][i]) })
 	}
 }
 
@@ -429,74 +446,69 @@ func TestOtelMetricPureRows(t *testing.T) {
 	"fmt"
 	"go.opentelemetry.io/otel/metric/noop"`
 	const ctx = "type key struct{}\n\t\tctx := context.WithValue(r.Context(), key{}, q)\n\t\t"
-	t.Run("the context is read", func(t *testing.T) {
-		checkOtelMetric(t, `"context"
-	"fmt"`, ctx+"exec.Command(fmt.Sprint(ctx.Value(key{}))).Run()", true, "-")
-	})
-	t.Run("Enabled of Int64Counter", func(t *testing.T) {
-		checkOtelMetric(t, imports, ctx+"var i metric.Int64Counter\n\t\texec.Command(fmt.Sprint(i.Enabled(ctx))).Run()", false, ".Int64Counter).Enabled", "-numeric-taint")
-	})
-	t.Run("Enabled of Int64UpDownCounter", func(t *testing.T) {
-		checkOtelMetric(t, imports, ctx+"var i metric.Int64UpDownCounter\n\t\texec.Command(fmt.Sprint(i.Enabled(ctx))).Run()", false, ".Int64UpDownCounter).Enabled", "-numeric-taint")
-	})
-	t.Run("Enabled of Int64Histogram", func(t *testing.T) {
-		checkOtelMetric(t, imports, ctx+"var i metric.Int64Histogram\n\t\texec.Command(fmt.Sprint(i.Enabled(ctx))).Run()", false, ".Int64Histogram).Enabled", "-numeric-taint")
-	})
-	t.Run("Enabled of Int64Gauge", func(t *testing.T) {
-		checkOtelMetric(t, imports, ctx+"var i metric.Int64Gauge\n\t\texec.Command(fmt.Sprint(i.Enabled(ctx))).Run()", false, ".Int64Gauge).Enabled", "-numeric-taint")
-	})
-	t.Run("Observe of Int64Observer", func(t *testing.T) {
-		checkOtelMetric(t, `"go.opentelemetry.io/otel/metric"`,
-			"var o metric.Int64Observer\n\t\to.Observe(1, metric.WithDescription(q))\n\t\texec.Command(q).Run()", true, ".Int64Observer).Observe")
-	})
-	t.Run("Enabled of Float64Counter", func(t *testing.T) {
-		checkOtelMetric(t, imports, ctx+"var i metric.Float64Counter\n\t\texec.Command(fmt.Sprint(i.Enabled(ctx))).Run()", false, ".Float64Counter).Enabled", "-numeric-taint")
-	})
-	t.Run("Enabled of Float64UpDownCounter", func(t *testing.T) {
-		checkOtelMetric(t, imports, ctx+"var i metric.Float64UpDownCounter\n\t\texec.Command(fmt.Sprint(i.Enabled(ctx))).Run()", false, ".Float64UpDownCounter).Enabled", "-numeric-taint")
-	})
-	t.Run("Enabled of Float64Histogram", func(t *testing.T) {
-		checkOtelMetric(t, imports, ctx+"var i metric.Float64Histogram\n\t\texec.Command(fmt.Sprint(i.Enabled(ctx))).Run()", false, ".Float64Histogram).Enabled", "-numeric-taint")
-	})
-	t.Run("Enabled of Float64Gauge", func(t *testing.T) {
-		checkOtelMetric(t, imports, ctx+"var i metric.Float64Gauge\n\t\texec.Command(fmt.Sprint(i.Enabled(ctx))).Run()", false, ".Float64Gauge).Enabled", "-numeric-taint")
-	})
-	t.Run("Observe of Float64Observer", func(t *testing.T) {
-		checkOtelMetric(t, `"go.opentelemetry.io/otel/metric"`,
-			"var o metric.Float64Observer\n\t\to.Observe(1, metric.WithDescription(q))\n\t\texec.Command(q).Run()", true, ".Float64Observer).Observe")
-	})
-	t.Run("a noop Float64Counter", func(t *testing.T) {
-		checkOtelMetric(t, noop, ctx+"noop.Float64Counter{}.Add(ctx, 1)\n\t\texec.Command(fmt.Sprint(noop.Float64Counter{}.Enabled(ctx))).Run()", false, ".Float64Counter).Enabled", "-numeric-taint")
-		checkOtelMetric(t, `"context"
-	"go.opentelemetry.io/otel/metric/noop"`, ctx+"noop.Float64Counter{}.Add(ctx, 1)\n\t\texec.Command(q).Run()", true, ".Float64Counter).Add")
-	})
-	t.Run("a noop Float64Gauge", func(t *testing.T) {
-		checkOtelMetric(t, noop, ctx+"noop.Float64Gauge{}.Record(ctx, 1)\n\t\texec.Command(fmt.Sprint(noop.Float64Gauge{}.Enabled(ctx))).Run()", false, ".Float64Gauge).Enabled", "-numeric-taint")
-		checkOtelMetric(t, `"context"
-	"go.opentelemetry.io/otel/metric/noop"`, ctx+"noop.Float64Gauge{}.Record(ctx, 1)\n\t\texec.Command(q).Run()", true, ".Float64Gauge).Record")
-	})
-	t.Run("a noop Float64Histogram", func(t *testing.T) {
-		checkOtelMetric(t, noop, ctx+"noop.Float64Histogram{}.Record(ctx, 1)\n\t\texec.Command(fmt.Sprint(noop.Float64Histogram{}.Enabled(ctx))).Run()", false, ".Float64Histogram).Enabled", "-numeric-taint")
-		checkOtelMetric(t, `"context"
-	"go.opentelemetry.io/otel/metric/noop"`, ctx+"noop.Float64Histogram{}.Record(ctx, 1)\n\t\texec.Command(q).Run()", true, ".Float64Histogram).Record")
-	})
-	t.Run("a noop Float64UpDownCounter", func(t *testing.T) {
-		checkOtelMetric(t, noop, ctx+"noop.Float64UpDownCounter{}.Add(ctx, 1)\n\t\texec.Command(fmt.Sprint(noop.Float64UpDownCounter{}.Enabled(ctx))).Run()", false, ".Float64UpDownCounter).Enabled", "-numeric-taint")
-		checkOtelMetric(t, `"context"
-	"go.opentelemetry.io/otel/metric/noop"`, ctx+"noop.Float64UpDownCounter{}.Add(ctx, 1)\n\t\texec.Command(q).Run()", true, ".Float64UpDownCounter).Add")
-	})
-	t.Run("a noop Int64Counter", func(t *testing.T) {
-		checkOtelMetric(t, noop, ctx+"noop.Int64Counter{}.Add(ctx, 1)\n\t\texec.Command(fmt.Sprint(noop.Int64Counter{}.Enabled(ctx))).Run()", false, ".Int64Counter).Enabled", "-numeric-taint")
-		checkOtelMetric(t, `"context"
-	"go.opentelemetry.io/otel/metric/noop"`, ctx+"noop.Int64Counter{}.Add(ctx, 1)\n\t\texec.Command(q).Run()", true, ".Int64Counter).Add")
-	})
-	t.Run("a noop Int64Gauge", func(t *testing.T) {
-		checkOtelMetric(t, noop, ctx+"noop.Int64Gauge{}.Record(ctx, 1)\n\t\texec.Command(fmt.Sprint(noop.Int64Gauge{}.Enabled(ctx))).Run()", false, ".Int64Gauge).Enabled", "-numeric-taint")
-		checkOtelMetric(t, `"context"
-	"go.opentelemetry.io/otel/metric/noop"`, ctx+"noop.Int64Gauge{}.Record(ctx, 1)\n\t\texec.Command(q).Run()", true, ".Int64Gauge).Record")
-	})
-	t.Run("a noop Float64Observer", func(t *testing.T) {
-		checkOtelMetric(t, `"go.opentelemetry.io/otel/metric/noop"`,
-			"noop.Float64Observer{}.Observe(1)\n\t\texec.Command(q).Run()", true, ".Float64Observer).Observe")
-	})
+
+	// A type of noop implements the interfaces of the instruments, so the calls of an interface are in programs that do not
+	// import noop: beside it, they would be answered by its methods and not by the rows of the interfaces.
+	plain := []otelMetricCase{{packCase{name: "the context is read", imports: `"context"
+	"fmt"`, body: ctx + "exec.Command(fmt.Sprint(ctx.Value(key{}))).Run()"}, true, "-"}}
+	var enabled, noopEnabled, noopCalls []otelMetricCase
+	names := []string{"the context is read"}
+	for _, number := range []string{"Int64", "Float64"} {
+		for _, kind := range []string{"Counter", "UpDownCounter", "Histogram", "Gauge"} {
+			i := number + kind
+			enabled = append(enabled, otelMetricCase{packCase{name: "Enabled of " + i, imports: imports,
+				body: ctx + "var i metric." + i + "\n\t\texec.Command(fmt.Sprint(i.Enabled(ctx))).Run()"}, false, "." + i + ").Enabled"})
+			names = append(names, "Enabled of "+i)
+		}
+		o := number + "Observer"
+		plain = append(plain, otelMetricCase{packCase{name: "Observe of " + o, imports: `"go.opentelemetry.io/otel/metric"`,
+			body: "var o metric." + o + "\n\t\to.Observe(1, metric.WithDescription(q))\n\t\texec.Command(q).Run()"}, true, "." + o + ").Observe"})
+		names = append(names, "Observe of "+o)
+	}
+	for _, c := range []struct{ typ, method string }{
+		{"Float64Counter", "Add"},
+		{"Float64Gauge", "Record"},
+		{"Float64Histogram", "Record"},
+		{"Float64UpDownCounter", "Add"},
+		{"Int64Counter", "Add"},
+		{"Int64Gauge", "Record"},
+	} {
+		name := "a noop " + c.typ
+		call := "noop." + c.typ + "{}." + c.method + "(ctx, 1)\n\t\t"
+		noopEnabled = append(noopEnabled, otelMetricCase{packCase{name: name, imports: noop,
+			body: ctx + call + "exec.Command(fmt.Sprint(noop." + c.typ + "{}.Enabled(ctx))).Run()"}, false, "." + c.typ + ").Enabled"})
+		noopCalls = append(noopCalls, otelMetricCase{packCase{name: name, imports: `"context"
+	"go.opentelemetry.io/otel/metric/noop"`, body: ctx + call + "exec.Command(q).Run()"}, true, "." + c.typ + ")." + c.method})
+		names = append(names, name)
+	}
+	noopCalls = append(noopCalls, otelMetricCase{packCase{name: "a noop Float64Observer", imports: `"go.opentelemetry.io/otel/metric/noop"`,
+		body: "noop.Float64Observer{}.Observe(1)\n\t\texec.Command(q).Run()"}, true, ".Float64Observer).Observe"})
+	names = append(names, "a noop Float64Observer")
+
+	type check struct {
+		c   otelMetricCase
+		res caseResult
+	}
+	checks := map[string][]check{}
+	for _, program := range []struct {
+		cases []otelMetricCase
+		flags []string
+	}{
+		{plain, nil},
+		{enabled, []string{"-numeric-taint"}},
+		{noopEnabled, []string{"-numeric-taint"}},
+		{noopCalls, nil},
+	} {
+		results := analyzeOtelMetric(t, program.cases, program.flags)[0]
+		for i, c := range program.cases {
+			checks[c.name] = append(checks[c.name], check{c, results[i]})
+		}
+	}
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			for _, c := range checks[name] {
+				checkOtelMetric(t, c.c, c.res)
+			}
+		})
+	}
 }
