@@ -541,7 +541,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			if x.E.Kind == Real {
 				decision = writer.onReal()
 			}
-			mark := s.arrivedMark(x.E, x.mark.then(sr.mark), cc.in)
+			mark := s.besideMark(x.E, s.arrivedMark(x.E, x.mark.then(sr.mark), cc.in), sr.Elem, sum.Had, argv)
 			switch x.E.Kind {
 			case Real:
 				if !s.eng.table.finds(sr.Site, x.E.Label()) {

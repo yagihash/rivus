@@ -175,6 +175,41 @@ func madeByDependencyQ(w http.ResponseWriter, r *http.Request) {
 	http.DefaultClient.Do(dep.Request(v))
 }
 
+func scanned(v string) *http.Request {
+	q, _ := http.NewRequest("GET", v, nil)
+	fmt.Sscan(v, &q.URL.Host)
+	return q
+}
+
+// The function that wrote the request returns it: what it was given is not the caller's to see.
+func returnedScannedQ(w http.ResponseWriter, r *http.Request) {
+	http.DefaultClient.Do(scanned(r.FormValue("u")))
+}
+
+func scannedFrom(r *http.Request) *http.Request { return scanned(r.FormValue("u")) }
+
+func sourceInHelperQ(w http.ResponseWriter, r *http.Request) { http.DefaultClient.Do(scannedFrom(r)) }
+
+// The callee is given the URL of the request beside the request: that they are one object is the caller's to know.
+func scanInto(q *http.Request, u *url.URL, v string) {
+	fmt.Sscan(v, &u.Host)
+	http.DefaultClient.Do(q)
+}
+
+func scannedBesideQ(w http.ResponseWriter, r *http.Request) {
+	v := r.FormValue("u")
+	q, _ := http.NewRequest("GET", v, nil)
+	scanInto(q, q.URL, v)
+}
+
+func scanThrough(q *http.Request, u *url.URL, v string) { scanInto(q, u, v) }
+
+func scannedBesideDeeperQ(w http.ResponseWriter, r *http.Request) {
+	v := r.FormValue("u")
+	q, _ := http.NewRequest("GET", v, nil)
+	scanThrough(q, q.URL, v)
+}
+
 // onlyWritten has no finding where the request is made: the one where it is sent stays.
 func onlyWritten(w http.ResponseWriter, r *http.Request) {
 	q, _ := http.NewRequest("GET", "http://a.example/", nil)
@@ -186,7 +221,7 @@ func main() {
 	for _, h := range []http.HandlerFunc{sent, withContext, clone, ctor, sentByHelper, madeByHelper, copiedURL, sscanQ,
 		unmarshalQ, scannedByHelperQ, scannedBeforeHelperQ, pathToHostQ, sameValueQ, bodyValueQ, rewrittenByHelperQ, rewrittenAndSentQ, valueCopyQ, reparsedQ,
 		ownPair, passedQ, returned,
-		madeByDependencyQ, notReadQ, onlyWritten} {
+		madeByDependencyQ, notReadQ, returnedScannedQ, sourceInHelperQ, scannedBesideQ, scannedBesideDeeperQ, onlyWritten} {
 		http.Handle("/", h)
 	}
 }

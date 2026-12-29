@@ -164,12 +164,33 @@ func (s *state) copiesInto(cc *callCtx, to model.Selector) bool {
 		slices.ContainsFunc(cc.args, func(v *sg.Value) bool { return typeOf(v) == result })
 }
 
-// arrivedMark is the mark m of the element e at a sink that the instruction in reaches: a function that is not read and
-// had the data may have written the field since (unreadhad.go). Said of a parameter's element too, whatever mark it has:
+// arrivedMark is the mark m of the element e at a sink that the instruction in reaches, or in what a summary gives (in
+// is nil): a function that is not read and had the data may have written the field since (unreadhad.go), and a caller
+// does not learn of that from the summary's elements. Said of a parameter's element too, whatever mark it has:
 // the caller's mark comes before it.
 func (s *state) arrivedMark(e Elem, m flowMark, in *sg.Instr) flowMark {
 	if s.eng.made != nil && s.hadByOther(e, in) {
 		m = m.then(markCut)
+	}
+	return m
+}
+
+// besideMark is the mark m of the element e at a sink of a callee that reads its parameter own. had are the parameters
+// whose data a function that is not read had inside the callee: another one that holds data of e's source may be the
+// same object as the one sent (q.URL beside q), which only the caller can tell.
+func (s *state) besideMark(e Elem, m flowMark, own Elem, had []int, argv []*sg.Value) flowMark {
+	if s.eng.made == nil || own.Kind != Param {
+		return m
+	}
+	for _, i := range had {
+		if i == int(own.Param) || i >= len(argv) {
+			continue
+		}
+		for given := range s.givenData(argv[i]) {
+			if hadKeyOf(given) == hadKeyOf(e) {
+				return m.then(markCut)
+			}
+		}
 	}
 	return m
 }

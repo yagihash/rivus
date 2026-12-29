@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"iter"
 	"slices"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -22,18 +23,32 @@ type hadKey struct {
 
 // noteHad remembers whose data the value gives a function that is not read, at the call by.
 func (s *state) noteHad(v *sg.Value, by *sg.Instr) {
-	if len(s.eng.receivedEmpty) == 0 && s.eng.made == nil || v == nil {
+	if len(s.eng.receivedEmpty) == 0 && s.eng.made == nil {
 		return
 	}
-	switch v.Class {
-	case ir.ClassPointer, ir.ClassContainer, ir.ClassInterface, ir.ClassStruct, ir.ClassFunc:
-	default:
-		return
+	for e := range s.givenData(v) {
+		s.addHad(e, by)
 	}
-	// collect, not flatten: what a closure that is given captured counts as well
-	for _, l := range append(slices.Clone(s.locs(v)), s.pointeeOfInterface(v)...) {
-		for _, f := range s.collect(l) {
-			s.addHad(f.E, by)
+}
+
+// givenData is the data that a function that is not read gets with the value.
+func (s *state) givenData(v *sg.Value) iter.Seq[Elem] {
+	return func(yield func(Elem) bool) {
+		if v == nil {
+			return
+		}
+		switch v.Class {
+		case ir.ClassPointer, ir.ClassContainer, ir.ClassInterface, ir.ClassStruct, ir.ClassFunc:
+		default:
+			return
+		}
+		// collect, not flatten: what a closure that is given captured counts as well
+		for _, l := range append(slices.Clone(s.locs(v)), s.pointeeOfInterface(v)...) {
+			for _, f := range s.collect(l) {
+				if !yield(f.E) {
+					return
+				}
+			}
 		}
 	}
 }
