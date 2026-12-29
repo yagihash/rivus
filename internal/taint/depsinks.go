@@ -241,7 +241,7 @@ func (e *Engine) settleDependencyFindings(res *Result) {
 	})
 	kept := map[group]bool{}
 	for _, f := range inside {
-		if g := groupOf(f); !kept[g] && f.mark != markWidenedThenGuessed {
+		if g := groupOf(f); !kept[g] && f.mark&markWidenedThenGuessed == 0 {
 			kept[g] = true
 			out = append(out, f)
 		}

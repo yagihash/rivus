@@ -245,6 +245,7 @@ func (e *Engine) collect(st Stats) *Result {
 	if e.opts.BeforeFindings != nil {
 		e.opts.BeforeFindings()
 	}
+	e.leaveOutMade(merged)
 	built := e.buildFindings(merged)
 	res.Findings = built.findings
 	res.noteNotBuilt(built)

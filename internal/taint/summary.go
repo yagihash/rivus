@@ -300,7 +300,7 @@ func (s *state) summarize() *Summary {
 	sum.SinkInside = s.sinkInside
 	sum.Aliases = s.summaryAliases(sum)
 	if s.staleMarks {
-		sum.dropMarks()
+		sum.dropMarks(s.lowestMark())
 	}
 	sum.Sig = sum.signature()
 	return sum

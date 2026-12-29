@@ -11,7 +11,8 @@ import (
 // the variadic arguments, a slice, a map or a struct, where the mark of the memory (noteOpaque) does not get. So
 // emptyreceived.go asks by the data instead: whose value such a function was given, in any of those. It errs to the side
 // of the finding: a function given only a part of a received value counts too. Kept only where some type has
-// empty_when_received.
+// empty_when_received, or the rules have a pair of madeplace.go (whose question is the same: such a function may have
+// written the field).
 
 // hadKey is whose value a function that is not read had: a source (Real), or a parameter of this function.
 type hadKey struct {
@@ -21,7 +22,7 @@ type hadKey struct {
 
 // noteHad remembers whose data the value gives a function that is not read, at the call by.
 func (s *state) noteHad(v *sg.Value, by *sg.Instr) {
-	if len(s.eng.receivedEmpty) == 0 || v == nil {
+	if len(s.eng.receivedEmpty) == 0 && s.eng.made == nil || v == nil {
 		return
 	}
 	switch v.Class {
@@ -37,12 +38,17 @@ func (s *state) noteHad(v *sg.Value, by *sg.Instr) {
 	}
 }
 
+// hadKeyOf is whose value the element is.
+func hadKeyOf(e Elem) hadKey {
+	if e.Kind == Param {
+		return hadKey{param: e.Param}
+	}
+	return hadKey{origin: e.origin}
+}
+
 // addHad notes one element that such a function was given.
 func (s *state) addHad(e Elem, by *sg.Instr) {
-	k := hadKey{origin: e.origin}
-	if e.Kind == Param {
-		k = hadKey{param: e.Param}
-	}
+	k := hadKeyOf(e)
 	old, ok := s.had[k]
 	if ok && (old == by || old == multiMark) {
 		return
@@ -61,7 +67,7 @@ func (s *state) addHad(e Elem, by *sg.Instr) {
 
 // hadByOther reports whether a function that is not read, called other than by self, had data of the source of f.
 func (s *state) hadByOther(f Elem, self *sg.Instr) bool {
-	by, ok := s.had[hadKey{origin: f.origin}]
+	by, ok := s.had[hadKeyOf(f)]
 	return ok && by != self
 }
 
