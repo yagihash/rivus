@@ -81,15 +81,18 @@ func TestOtelLogRecordRows(t *testing.T) {
 		_, _, _ = at, n, fmt.Sprint
 		`
 	)
+	type recordCase struct {
+		name, body string
+		numeric    bool
+		want       bool
+	}
+	var wants []bool
+	var programs []packCase
 	for _, rec := range []struct{ name, imports, decl string }{
 		{"api", api, "var rec log.Record\n\t\t"},
 		{"sdk", sdk, "var rec sdklog.Record\n\t\t_ = log.Severity(0)\n\t\t"},
 	} {
-		cases := []struct {
-			name, body string
-			numeric    bool
-			want       bool
-		}{
+		cases := []recordCase{
 			{"the time", `rec.SetTimestamp(at)
 		exec.Command(fmt.Sprint(rec.Timestamp())).Run()`, false, true},
 			{"the observed time", `rec.SetObservedTimestamp(at)
@@ -115,31 +118,30 @@ func TestOtelLogRecordRows(t *testing.T) {
 				if !numeric {
 					name += " without numeric taint"
 				}
-				cases = append(cases, struct {
-					name, body string
-					numeric    bool
-					want       bool
-				}{name, dropped, numeric, numeric})
+				cases = append(cases, recordCase{name, dropped, numeric, numeric})
 			}
 		}
 		for _, c := range cases {
-			t.Run(rec.name+": "+c.name, func(t *testing.T) {
-				// The control is a flow that needs no row, so that a case that finds nothing else is known to be analysed.
-				control := "\n\t\texec.Command(q).Run()"
-				dir := writeOtelRecordProject(t, otelMain(rec.imports, "		"+input+rec.decl+c.body+control))
-				var flags []string
-				if c.numeric {
-					flags = append(flags, "-numeric-taint")
-				}
-				rep := analyzeAt(t, dir, flags...)
-				want := 1
-				if c.want {
-					want = 2
-				}
-				if got := len(rep.Findings); got != want {
-					t.Errorf("findings = %d, want %d: %v", got, want, rep.Uncertainties)
-				}
-			})
+			// The control is a flow that needs no row, so that a case that finds nothing else is known to be analysed.
+			control := "\n\t\texec.Command(q).Run()"
+			p := packCase{name: rec.name + ": " + c.name, imports: rec.imports, body: "		" + input + rec.decl + c.body + control}
+			if c.numeric {
+				p.flags = []string{"-numeric-taint"}
+			}
+			programs = append(programs, p)
+			wants = append(wants, c.want)
 		}
+	}
+	results := analyzeCasesByFlags(t, writeOtelRecordProject, programs)
+	for i, p := range programs {
+		t.Run(p.name, func(t *testing.T) {
+			want := 1
+			if wants[i] {
+				want = 2
+			}
+			if got := len(results[i].findings); got != want {
+				t.Errorf("findings = %d, want %d: %v", got, want, results[i].rep.Uncertainties)
+			}
+		})
 	}
 }

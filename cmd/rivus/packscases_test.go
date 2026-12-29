@@ -19,6 +19,8 @@ type packCase struct {
 	name, imports, body string
 	// alone gives the case a program of its own, for one whose result another case would change.
 	alone bool
+	// flags are those of the analysis, for a table analysed by analyzeCasesByFlags.
+	flags []string
 }
 
 // caseResult is what one analysis says of a case. findings and uncertainties are those whose position is in the file of
@@ -56,6 +58,28 @@ func analyzeCases(t *testing.T, write func(t *testing.T, main string) string, ca
 	}
 	for _, program := range programs {
 		analyzeProgram(t, write, cases, program, flagSets, results)
+	}
+	return results
+}
+
+// analyzeCasesByFlags is analyzeCases for cases that each have flags of their own: the cases of the same flags share a
+// program, so that no program has a case that runs with other flags. The result is indexed by the case.
+func analyzeCasesByFlags(t *testing.T, write func(t *testing.T, main string) string, cases []packCase) []caseResult {
+	t.Helper()
+	groups := map[string][]int{}
+	for i, c := range cases {
+		key := strings.Join(c.flags, " ")
+		groups[key] = append(groups[key], i)
+	}
+	results := make([]caseResult, len(cases))
+	for _, key := range slices.Sorted(maps.Keys(groups)) {
+		var group []packCase
+		for _, i := range groups[key] {
+			group = append(group, cases[i])
+		}
+		for n, got := range analyzeCases(t, write, group, group[0].flags)[0] {
+			results[groups[key][n]] = got
+		}
 	}
 	return results
 }
