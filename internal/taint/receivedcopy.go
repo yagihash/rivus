@@ -45,21 +45,3 @@ func (s *state) movedElem(f found, shape moveShape) Elem {
 	}
 	return s.carried(f).WithWhole()
 }
-
-// beyondCopied is what the context beside a copy (src) carries that the copied value does not have itself. The context of
-// a request (r.Context()) has all that the request has, and no field of the copy is filled from its context.
-func (s *state) beyondCopied(cc *callCtx, to model.Selector, src []found) []found {
-	v := s.copiedValue(cc, to)
-	if v == nil {
-		return src
-	}
-	// an element as whoever reads the value sees it, without what says how it was read
-	bare := func(e Elem) Elem { return operandElem(e.anyType()) }
-	own := map[Elem]bool{}
-	for _, f := range s.flatten(s.locs(v)) {
-		if f.Rel == "" {
-			own[bare(f.E)] = true
-		}
-	}
-	return slices.DeleteFunc(slices.Clone(src), func(f found) bool { return own[bare(f.E)] })
-}

@@ -570,7 +570,7 @@ entries:
           to: result
           keep_shape: true
         - from: arg0
-          to: result
+          to: result.ctx
     - function: net.ParseIP
       moves:
         - from: arg0

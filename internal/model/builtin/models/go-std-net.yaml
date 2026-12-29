@@ -367,14 +367,15 @@ entries:
       rationale: writes a constant text
     # go1.27.5 src/net/http/request.go Clone: *r2 = *r, then deep copies of URL, Header, Trailer, Form, PostForm,
     # MultipartForm; r2.ctx = ctx. Each field of r stays where it was, as with (*net/http.Request).WithContext of
-    # go-stdlib-more.yaml; the context has no field of its own that a model names.
+    # go-stdlib-more.yaml. The context goes to the field ctx only: moved to the whole result, what it holds of the
+    # received request would be in the URL of the copy too.
     - function: (*net/http.Request).Clone
       moves:
         - from: recv
           to: result
           keep_shape: true
         - from: arg0
-          to: result
+          to: result.ctx
       rationale: a deep copy of r with the context ctx (arg0)
     # go1.27.5 src/net/http/roundtrip.go / transport.go RoundTrip: sends req (arg0) and returns the response read for it
     # (Response.Request is req). The errors quote parts of req: badStringError("unsupported protocol scheme", scheme),
