@@ -153,3 +153,18 @@ func TestRemoveTreeOfALink(t *testing.T) {
 	wantGone(t, link)
 	wantMode(t, outDir, 0o500)
 }
+
+// An empty path names nothing: it is not the working directory.
+func TestRemoveTreeOfNoPath(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	defer chmod(t, sub, 0o700)
+	t.Chdir(dir)
+	if err := RemoveTree(""); err != nil {
+		t.Fatal(err)
+	}
+	wantMode(t, sub, 0o500)
+}

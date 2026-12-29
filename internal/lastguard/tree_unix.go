@@ -12,6 +12,9 @@ import (
 // removeTree is RemoveTree; listed, if not nil, is called between the listing of a directory and the use of what was
 // listed, for a test that changes it there.
 func removeTree(p string, listed func(dir string)) error {
+	if p == "" {
+		return nil // filepath.Clean would make it the working directory
+	}
 	clean := filepath.Clean(p)
 	// the directories above p are the caller's, and are followed; nothing from p down is
 	if above, err := unix.Open(filepath.Dir(clean), unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0); err == nil {
