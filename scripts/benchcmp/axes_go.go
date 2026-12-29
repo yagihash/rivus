@@ -14,8 +14,8 @@ import (
 )
 
 // The dependencies of the Go axes (rivus-bench v0.67.0): the fixtures of some axes are modules of their own, which call a module that is in a module cache
-// committed in the bench, not in the one of the user. _meta.json of axes/go says where that cache is and which axes need it (`mod_cache`); a bench without
-// the key has none.
+// committed in the bench, not in the one of the user. _meta.json of axes/go says where that cache is and, per module of it, which axes need it (`mod_cache`:
+// `dir` and `modules`); a bench without the key has none.
 
 // modCache is the module cache of the bench. The zero value is a bench that has none.
 type modCache struct {
@@ -50,8 +50,10 @@ func readModCache(bench string) (modCache, error) {
 	}
 	var meta struct {
 		ModCache *struct {
-			Dir  string   `json:"dir"`
-			Axes []string `json:"axes"`
+			Dir     string `json:"dir"`
+			Modules []struct {
+				Axes []string `json:"axes"`
+			} `json:"modules"`
 		} `json:"mod_cache"`
 	}
 	if err := json.Unmarshal(b, &meta); err != nil {
@@ -61,8 +63,16 @@ func readModCache(bench string) (modCache, error) {
 	if m == nil {
 		return modCache{}, nil
 	}
-	if !filepath.IsLocal(m.Dir) || len(m.Axes) == 0 {
-		return modCache{}, fmt.Errorf("%s: mod_cache needs a dir below the checkout and at least one axis, got dir %q, axes %q", f, m.Dir, m.Axes)
+	// one cache holds every module, so only the axes matter; a module without one would be measured without the cache
+	var axes []string
+	for i, mod := range m.Modules {
+		if len(mod.Axes) == 0 {
+			return modCache{}, fmt.Errorf("%s: mod_cache.modules[%d] names no axis", f, i)
+		}
+		axes = append(axes, mod.Axes...)
+	}
+	if !filepath.IsLocal(m.Dir) || len(axes) == 0 {
+		return modCache{}, fmt.Errorf("%s: mod_cache needs a dir below the checkout and at least one module with an axis, got dir %q, %d modules", f, m.Dir, len(m.Modules))
 	}
 	dir, err := filepath.Abs(filepath.Join(bench, m.Dir))
 	if err != nil {
@@ -71,7 +81,7 @@ func readModCache(bench string) (modCache, error) {
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		return modCache{}, fmt.Errorf("%s: mod_cache.dir %q is not a directory of the checkout", f, m.Dir)
 	}
-	return modCache{dir: dir, axes: m.Axes}, nil
+	return modCache{dir: dir, axes: axes}, nil
 }
 
 // goModulePath is the module path of the go.mod in dir.

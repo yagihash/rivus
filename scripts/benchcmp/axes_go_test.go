@@ -15,13 +15,16 @@ func TestAxesGoModCache(t *testing.T) {
 		return `{"fixture":"` + fixture + `","id":"int--flow","flow":true,"func":"f","source":"fixture.go:1:1","sink":"fixture.go:2:1","type":"int","axis":"` + axis + `","variant":"v","pair":"p"}` + "\n"
 	}
 	writeFiles(t, bench, map[string]string{
-		"axes/go/_meta.json":                              `{"mod_cache":{"axes":["options"],"dir":"harness/rt/go-modcache"}}`,
+		"axes/go/_meta.json":                              `{"mod_cache":{"dir":"harness/rt/go-modcache","modules":[{"module":"example.invalid/a","version":"v1.0.0","axes":["options"]},{"module":"example.invalid/b","version":"v1.0.0","axes":["dep"]}]}}`,
 		"harness/rt/go-modcache/x/y.go":                   "",
 		"axes/go/fixtures/ctx--local/fixture.go":          "package main\n",
 		"axes/go/truth/ctx--local.flow.jsonl":             row("ctx--local", "ctx"),
 		"axes/go/fixtures/options--func-const/go.mod":     "module optionsapp\n",
 		"axes/go/fixtures/options--func-const/fixture.go": "package main\n",
 		"axes/go/truth/options--func-const.flow.jsonl":    row("options--func-const", "options"),
+		"axes/go/fixtures/dep--call/go.mod":               "module depapp\n",
+		"axes/go/fixtures/dep--call/fixture.go":           "package main\n",
+		"axes/go/truth/dep--call.flow.jsonl":              row("dep--call", "dep"),
 	})
 	t.Setenv("GOMODCACHE", "/the/user/cache")
 	tmp := t.TempDir()
@@ -63,17 +66,34 @@ echo '{"findings":[],"summary":{},"stats":{}}'`)
 	}
 	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 	sort.Strings(lines) // the fixtures run at the same time: the order of the runs is not fixed
-	if len(lines) != 2 {
+	if len(lines) != 3 {
 		t.Fatalf("runs:\n%s", b)
 	}
 	want := []string{
 		"/the/user/cache " + modulePath + "/axes/go/fixtures/ctx--local.source ",
 		filepath.Join(bench, "harness/rt/go-modcache") + " optionsapp.source ",
+		filepath.Join(bench, "harness/rt/go-modcache") + " depapp.source ",
 	}
 	sort.Strings(want)
 	for i, want := range want {
 		if !strings.HasPrefix(lines[i], want) {
 			t.Errorf("run %d: %q, want the prefix %q", i, lines[i], want)
+		}
+	}
+}
+
+// A mod_cache that would leave a fixture to the cache of the user is refused.
+func TestReadModCacheRefused(t *testing.T) {
+	for name, meta := range map[string]string{
+		"no module":           `{"mod_cache":{"dir":"cache","modules":[]}}`,
+		"module without axes": `{"mod_cache":{"dir":"cache","modules":[{"axes":["dep"]},{"module":"example.invalid/b"}]}}`,
+		"axes beside the dir": `{"mod_cache":{"dir":"cache","axes":["options"]}}`,
+		"dir outside":         `{"mod_cache":{"dir":"../cache","modules":[{"axes":["dep"]}]}}`,
+	} {
+		bench := t.TempDir()
+		writeFiles(t, bench, map[string]string{"axes/go/_meta.json": meta, "cache/x": ""})
+		if _, err := readModCache(bench); err == nil {
+			t.Errorf("%s: accepted", name)
 		}
 	}
 }
