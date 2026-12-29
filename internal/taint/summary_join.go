@@ -2,6 +2,7 @@ package taint
 
 import (
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/yagihash/rivus/internal/sg"
@@ -220,6 +221,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 	// once it may be something else, it stays so
 	out.ResultIsParam = old.ResultIsParam && cur.ResultIsParam && !many
 	out.AliasesDeep = old.AliasesDeep || cur.AliasesDeep
+	out.Unfollowed = distinctAliases(append(slices.Clone(old.Unfollowed), cur.Unfollowed...))
 	stopped := map[int]string{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, c := range sum.CharStopped {
