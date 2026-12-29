@@ -118,10 +118,9 @@ func (s *state) follow(cutting, making bool) (restore func()) {
 	return func() { s.cutting, s.making = wasCutting, wasMaking }
 }
 
-// movePlace is what a move of a model does to the places of what it moves. Only a move of rivus's own of the standard
-// library from a whole value to a whole result of its type leaves them as they are (a copy: WithContext, Clone). The
-// context that such a call is given beside the value is no part of what the copy holds in its fields: what it carries
-// keeps the mark, or `q.WithContext(r.Context())` would be a second way for a request made of r.
+// movePlace is what a move of a model does to the places of what it moves. A copy (moveShapeOf) leaves them as they are.
+// The context that a copy is given beside the value is no part of what the copy holds in its fields: what it carries keeps
+// the mark, or `q.WithContext(r.Context())` would be a second way for a request made of r.
 func (s *state) movePlace(cc *callCtx, fl model.Flow, from, to model.Selector, sanitized bool) (cutting, making bool) {
 	if s.eng.made == nil || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo {
 		return false, false
@@ -129,21 +128,43 @@ func (s *state) movePlace(cc *callCtx, fl model.Flow, from, to model.Selector, s
 	if s.eng.made.makes(cc.sym, from, to) {
 		return false, s.sinksHere(cc, from)
 	}
-	if !fl.Standard || sanitized || to.Kind != model.SelResult || to.All || to.Index >= len(cc.roots) ||
-		from.Field != "" || from.Cell != "" || from.Part != "" || to.Field != "" || to.Cell != "" || to.Part != "" {
-		return true, false
-	}
-	vals := s.selectVals(cc, from)
-	if len(vals) != 1 {
-		return true, false
-	}
-	if typeOf(vals[0]) == typeOf(cc.roots[to.Index].V) {
+	switch s.moveShapeOf(cc, fl, from, to, sanitized) {
+	case copyMove:
 		return false, false
-	}
-	if typeOf(vals[0]) == "context.Context" && s.copiesInto(cc, to) {
+	case besideCopyMove:
 		return false, true
 	}
 	return true, false
+}
+
+// moveShape is what a move of a model is to the value that a call returns.
+type moveShape uint8
+
+const (
+	otherMove moveShape = iota
+	// copyMove: only a move of rivus's own of the standard library from a whole value to a whole result of its type is a
+	// copy of the value (WithContext, Clone).
+	copyMove
+	// besideCopyMove moves the context that such a call is given beside the value it copies.
+	besideCopyMove
+)
+
+func (s *state) moveShapeOf(cc *callCtx, fl model.Flow, from, to model.Selector, sanitized bool) moveShape {
+	if !fl.Standard || sanitized || to.Kind != model.SelResult || to.All || to.Index >= len(cc.roots) ||
+		from.Field != "" || from.Cell != "" || from.Part != "" || to.Field != "" || to.Cell != "" || to.Part != "" {
+		return otherMove
+	}
+	vals := s.selectVals(cc, from)
+	if len(vals) != 1 {
+		return otherMove
+	}
+	if typeOf(vals[0]) == typeOf(cc.roots[to.Index].V) {
+		return copyMove
+	}
+	if typeOf(vals[0]) == "context.Context" && s.copiedValue(cc, to) != nil {
+		return besideCopyMove
+	}
+	return otherMove
 }
 
 // sinksHere reports whether this call is a sink of what the selector takes that gives a finding: a row's condition may
@@ -157,11 +178,16 @@ func (s *state) sinksHere(cc *callCtx, from model.Selector) bool {
 	})
 }
 
-// copiesInto reports whether the call also copies a value of the type of the result into it (`to`).
-func (s *state) copiesInto(cc *callCtx, to model.Selector) bool {
+// copiedValue is the value of the type of the result that the call also copies into it (`to`), nil for none.
+func (s *state) copiedValue(cc *callCtx, to model.Selector) *sg.Value {
 	result := typeOf(cc.roots[to.Index].V)
-	return (cc.recv != nil && cc.recv.Type == result) ||
-		slices.ContainsFunc(cc.args, func(v *sg.Value) bool { return typeOf(v) == result })
+	if cc.recv != nil && cc.recv.Type == result {
+		return cc.recv
+	}
+	if i := slices.IndexFunc(cc.args, func(v *sg.Value) bool { return typeOf(v) == result }); i >= 0 {
+		return cc.args[i]
+	}
+	return nil
 }
 
 // arrivedMark is the mark m of the element e at a sink that the instruction in reaches, or in what a summary gives (in

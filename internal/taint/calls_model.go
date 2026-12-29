@@ -357,9 +357,10 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 			continue // no rule writes a named part: there is none to keep
 		}
 		s.cutting, s.making = s.movePlace(cc, fl, from, to, o != nil)
+		shape := s.receivedMove(cc, fl, from, to, o != nil)
 		var src, capSrc []found
-		wholeMap := false // a map is copied whole into the result: each key keeps its cell (mapkeycells.go)
-		var keep []Loc
+		wholeMap := false      // a map is copied whole into the result: each key keeps its cell (mapkeycells.go)
+		var keep, copied []Loc // copied: the places of the received value that a copy of it reads
 		sameShape := false
 		keepsShape := fl.SameShape || (fl.SameShapeIfTarget && s.sourceIsTargetType(cc, from, to))
 		var keepSkip func(f found) bool // what the copy of the shape leaves out (readCell)
@@ -393,6 +394,9 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 					views = views[:len(views)-len(l)]
 				}
 				keep = append(keep, views...)
+				if shape == copyMove {
+					copied = append(copied, l...)
+				}
 				if fl.ThroughPointer {
 					s.loadThroughPointer(cc, to, l)
 				}
@@ -442,6 +446,9 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 			if o == nil && fl.ErrorOperands != model.ErrorOperandsParts {
 				capSrc = append(capSrc, s.heldCaps(l)...)
 			}
+		}
+		if shape == besideCopyMove {
+			src = s.beyondCopied(cc, to, src)
 		}
 		if len(keep) > 0 {
 			var rs []Loc
@@ -496,7 +503,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 			}
 			for _, d := range rs {
 				for _, sl := range keep {
-					s.copyLocFiltered(sl, d, hop, sameShape, keepSkip)
+					s.copyLocSkipping(sl, d, hop, sameShape, viewSkip(sl, copied, keepSkip), keepSkip != nil)
 				}
 			}
 		}
@@ -612,7 +619,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 						d = Loc{d.Root, pathJoin(d.Path, seg)}
 					}
 				}
-				elems := []Elem{s.carried(f).WithWhole()}
+				elems := []Elem{s.movedElem(f, shape)}
 				kind := "propagated by " + cc.sym
 				if o != nil {
 					elems = sanitize(elems, *o, s.eng.rules)
