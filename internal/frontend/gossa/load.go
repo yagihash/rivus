@@ -90,6 +90,9 @@ type Options struct {
 	// GoEnv is the environment of the go commands of the load. An untrusted one turns cgo off: the files that use it are
 	// then recorded as unread.
 	GoEnv goenv.Env
+	// LoadOrder is for the tests of the extractor only: a seed that makes the load in another order (see loadOrderEnv,
+	// which is read when it is empty). The analysis never sets it.
+	LoadOrder string
 }
 
 // LoadError records something rivus could not see. It maps to the
@@ -360,7 +363,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		pkgs, files, shared = sub, opts.Session.files, true
 	} else {
 		cfg := loadConfig(absDir, opts)
-		pats := shakeOrder(cfg, patterns)
+		pats := shakeOrder(cfg, patterns, opts.loadOrder())
 		if opts.HashParsed {
 			sums.install(cfg)
 		}
@@ -378,7 +381,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	if opts.OnTypes != nil {
 		opts.OnTypes(pkgs)
 	}
-	shakePackages(pkgs)
+	shakePackages(pkgs, opts.loadOrder())
 
 	p := &Program{
 		Dir:     absDir,
