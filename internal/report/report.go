@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/58"
+const SchemaVersion = "rivus.result/59"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -306,6 +306,8 @@ type Summary struct {
 	// met nothing in the program: no function, call, type or field of it has the name they write. The rule finds nothing, and the result does not
 	// otherwise say so. So are the `moves: none` rows that take no flow of a body away (UnmatchedRule.BodyRead) (the built-in rules are not listed). Sorted by file, role and name. Absent when none.
 	UnmatchedRules []UnmatchedRule `json:"unmatched_rules,omitempty"`
+	// SignatureChecks are the model entries with a `signature` that was not found to be the function's.
+	SignatureChecks []SignatureCheck `json:"signature_checks,omitempty"`
 	// Packs says which packs of rivus (the models of single libraries, loaded when the program uses the library) the run loaded, at
 	// which versions of their libraries, whether a version is outside the range the rows were checked against, which ones were left out
 	// (-rules-exclude), and which manifests could not be read. Absent when there is nothing to say.

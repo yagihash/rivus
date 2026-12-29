@@ -2,6 +2,8 @@ package sigcheck
 
 import (
 	"go/types"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -15,6 +17,8 @@ const (
 	Match
 	// Mismatch: the function is there with another type.
 	Mismatch
+	// Undecided: the function is there, and its type cannot be held against the row's (Reason says why).
+	Undecided
 )
 
 func (r Result) String() string {
@@ -23,9 +27,19 @@ func (r Result) String() string {
 		return "match"
 	case Mismatch:
 		return "mismatch"
+	case Undecided:
+		return "undecided"
 	}
 	return "not found"
 }
+
+// Why a Check is Undecided.
+const (
+	// TypeArguments: the type arguments that the symbol writes cannot be put in the declaration.
+	TypeArguments = "type_arguments"
+	// TypeErrors: the type of the function has a type that the program did not resolve.
+	TypeErrors = "type_errors"
+)
 
 // Index finds the functions of a program by their symbols.
 type Index struct {
@@ -58,24 +72,54 @@ func NewIndex(roots []*types.Package) *Index {
 // Check holds the signature that a row writes for symbol (a go/types FullName) against the program. An empty
 // signature asks only for the name. One that does not read as a type matches nothing.
 func (ix *Index) Check(symbol, signature string) Result {
+	r, _ := ix.Judge(symbol, signature)
+	return r
+}
+
+// Judge is Check, with why the result is Undecided ("" for another result).
+func (ix *Index) Judge(symbol, signature string) (Result, string) {
 	sigs, declared := ix.functions(symbol)
-	if !declared || signature == "" && len(sigs) == 0 {
-		return NotFound
-	}
-	if signature == "" {
-		return Match
+	switch {
+	case !declared || signature == "" && len(sigs) == 0:
+		return NotFound, ""
+	case signature == "":
+		return Match, ""
 	}
 	s, err := Parse(signature)
 	if err != nil {
-		return Mismatch
+		return Mismatch, ""
+	}
+	if len(sigs) == 0 {
+		return Undecided, TypeArguments
 	}
 	for _, sig := range sigs {
 		if s.matches(sig) {
-			return Match
+			return Match, ""
 		}
 	}
-	return Mismatch
+	for _, sig := range sigs {
+		if strings.Contains(types.TypeString(sig, nil), "invalid type") {
+			return Undecided, TypeErrors
+		}
+	}
+	return Mismatch, ""
 }
+
+// Types are the types of the functions that symbol names, as go/types writes them (the receiver left out), each once.
+func (ix *Index) Types(symbol string) []string {
+	sigs, _ := ix.functions(symbol)
+	var out []string
+	for _, sig := range sigs {
+		if t := types.TypeString(sig, nil); !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Paths are the import paths of the indexed packages, in order.
+func (ix *Index) Paths() []string { return slices.Sorted(maps.Keys(ix.packages)) }
 
 // functions gives the types of the functions that symbol names: `path.Name`, `(path.T).Name` or `(*path.T).Name`, the
 // FullName of go/types. A method of a generic type is also found without the type parameters of its receiver. Type
@@ -112,8 +156,14 @@ func (ix *Index) functions(symbol string) (sigs []*types.Signature, declared boo
 			continue
 		}
 		// the FullName tells the receivers apart, and leaves out a method that another type declares
+		// a method of an alias has the receiver of the type behind it in its FullName, and a row names it by the alias too
+		// (model.Rules.Canonicalize)
+		aliased := false
+		if tn, ok := p.Scope().Lookup(typ).(*types.TypeName); ok && tn.IsAlias() {
+			aliased = true
+		}
 		switch full := f.FullName(); {
-		case full == symbol || bareReceiver(full) == symbol:
+		case full == symbol || bareReceiver(full) == symbol || aliased:
 			sigs, declared = append(sigs, f.Signature()), true
 		case generic && bareReceiver(full) == bareReceiver(symbol):
 			declared = true

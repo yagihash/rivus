@@ -49,6 +49,9 @@ func Run(s []string) string {
 		{"cancel of calls", row("  - cancel: slices.SortFunc\n"), nil, stringCall},
 		{"cancel of runs", row("  - cancel: fmt.Sprint\n"), cmpCall, nil},
 		{"row without calls", row("  - function: slices.SortFunc\n    moves: none\n"), nil, stringCall},
+		// the entry is not used, so the calls of the shipped row are made
+		{"row without calls for another type", row("  - function: slices.SortFunc\n    signature: func(int)\n    moves: none\n"), cmpCall, stringCall},
+		{"row without calls for the type", row("  - function: slices.SortFunc\n    signature: \"func[S ~[]E, E any](S, func(E, E) int)\"\n    moves: none\n"), nil, stringCall},
 		{"row with calls", row("  - function: slices.SortFunc\n    calls: [{function_at: arg1, with: [arg0, arg0]}]\n"), cmpCall, stringCall},
 		{"cancel and row with calls", row("  - cancel: slices.SortFunc\n") + "  - function: slices.SortFunc\n    calls: [{function_at: arg1}]\n", cmpCall, stringCall},
 		{"row for a runs function", row("  - function: fmt.Sprint\n    moves: none\n"), cmpCall, stringCall},
@@ -95,7 +98,7 @@ func Run(s []string) string {
 
 // A user's file that names no function of the table leaves the whole table as it ships.
 func TestStdTableUnchangedByOtherRows(t *testing.T) {
-	got, err := stdTable(builtin.All, []userFile{{path: "r.yaml", data: []byte("model: example/m\nlanguage: go\nentries:\n  - function: example.com/c.F\n    moves: none\n")}}, nil)
+	got, err := stdTable(builtin.All, []userFile{{path: "r.yaml", data: []byte("model: example/m\nlanguage: go\nentries:\n  - function: example.com/c.F\n    moves: none\n")}}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

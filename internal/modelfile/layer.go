@@ -22,6 +22,10 @@ type Options struct {
 	// Partial is set where some bundled model files are not given at all. A bundled rule may name a function of one of
 	// them, so a function that only bundled rules name and no row is about makes no sink.
 	Partial bool
+	// Mismatched are the entries whose `signature` the function of the program does not have. They are left out before
+	// the files are put together, so that what an entry replaced is in use again. An `extend` of a row of which nothing
+	// else is left applies by itself (Row.Alone).
+	Mismatched map[Signed]bool
 }
 
 // Layered is the files of one run put together. Its order does not depend on the order in which the files were loaded.
@@ -36,6 +40,8 @@ type Layered struct {
 	Extended   []Change
 	Redundant  []Redundant // what an `extend` adds that is there already
 	Unused     []Unused    // entries of the user's, or parts of them, that did nothing
+	// Signatures are the entries in use that write a `signature`, those of Options.Mismatched included.
+	Signatures []SignatureRow
 
 	bodies    map[bodyKey]BodySetting
 	models    map[FileID]*Model    // the loaded model files
@@ -213,6 +219,11 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 		why := out(m.id())
 		if why == "" {
 			l.layerBodies(m)
+			for _, f := range m.Facts {
+				if c, ok := f.(*ConfigReadFact); ok && c.Alone > 0 {
+					l.signed(Ref{m.id(), c.Alone}, m.Language, c.Function, c.Signature)
+				}
+			}
 		}
 		for _, e := range m.Entries {
 			x := entry[Entry]{e: e, file: m.id(), language: m.Language, out: why}
@@ -261,6 +272,7 @@ type group[E interface{ line() int }] struct {
 	bundled, user, cancels, extends []entry[E]
 	outBundled                      string // why bundled items of the target are not used
 	outUser                         bool
+	mismatched                      bool // a row was left out for its signature (Options.Mismatched)
 }
 
 func (g *group[E]) add(x entry[E], kind string) {
@@ -300,10 +312,10 @@ func (g *group[E]) base() []entry[E] {
 	return g.bundled
 }
 
-// alone is whether the `extend`s stand by themselves: a flag left out what they add to. A bundled file whose library
-// the program does not use leaves them unused instead.
+// alone is whether the `extend`s stand by themselves: a flag left out what they add to, or the signature of a row did. A
+// bundled file whose library the program does not use leaves them unused instead.
 func (g *group[E]) alone() bool {
-	return len(g.base()) == 0 && len(g.cancels) == 0 && g.outBundled == ExcludedByFlag && len(g.extends) > 0
+	return len(g.base()) == 0 && len(g.extends) > 0 && (g.mismatched || len(g.cancels) == 0 && g.outBundled == ExcludedByFlag)
 }
 
 // why says why an entry whose target has nothing in use did nothing.
@@ -388,7 +400,12 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 	for _, x := range entries {
 		switch e := x.e.(type) {
 		case *FunctionRow:
-			at(ChangeTarget{x.language, e.Function}, RowFunction).add(x, "row")
+			g := at(ChangeTarget{x.language, e.Function}, RowFunction)
+			if x.out == "" && l.signed(x.ref(), x.language, e.Function, e.Signature) {
+				g.mismatched = true
+				continue
+			}
+			g.add(x, "row")
 		case *TypeRow:
 			at(ChangeTarget{x.language, e.Type}, RowType).add(x, "row")
 		case *FieldRow:

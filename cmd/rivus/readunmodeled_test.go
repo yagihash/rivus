@@ -58,6 +58,8 @@ func Asm(s string) string
 type Box[T any] struct{ v T }
 
 func (b *Box[T]) Get(s string) string { return "" }
+
+func (b *Box[T]) Put(s string) string { return "" }
 `,
 		// The assembly file lets the package declare a function without a body.
 		"vendor/example.com/tele/asm.s": "",
@@ -88,13 +90,13 @@ func main() {
 }
 
 // analyzeReading is analyzeAt with the functions that no row stands for read, which no flag does.
-func analyzeReading(t *testing.T, dir string, read bool) *report.Report {
+func analyzeReading(t *testing.T, dir string, read bool, flags ...string) *report.Report {
 	t.Helper()
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
 	o := withRun(analyzeOpts{})
 	o.register(fs)
 	o.readUnmodeled = read
-	if err := fs.Parse([]string{"-C", dir}); err != nil {
+	if err := fs.Parse(append([]string{"-C", dir}, flags...)); err != nil {
 		t.Fatal(err)
 	}
 	rep, err := o.analyze([]string{"./..."})
@@ -118,13 +120,15 @@ func TestReadUnmodeled(t *testing.T) {
 	call := func(name string) string { return strings.Replace(run, "%s", name, 1) }
 	const send = "var c tele.Client\n\t\texec.Command(c.Send(q)).Run()"
 	const get = "var b tele.Box[string]\n\t\texec.Command(b.Get(q)).Run()"
+	const put = "var b tele.Box[string]\n\t\texec.Command(b.Put(q)).Run()"
 	for _, c := range []struct {
 		name string
 		call string
-		// The keys of signature, anyway and types have no spelling in a rule file, so the test sets them on the pack.
-		signature map[string]string
-		anyway    []string
-		types     []string
+		// row is a function and the signature that a row of the user's file writes for it. The keys of anyway and types have
+		// no spelling in a rule file, so the test sets them on the pack.
+		row    [2]string
+		anyway []string
+		types  []string
 		// findings and left are what the option gives; offFindings is what there is without it.
 		findings, left, offFindings int
 		// note names the function that the option still assumes, with a note.
@@ -132,18 +136,18 @@ func TestReadUnmodeled(t *testing.T) {
 	}{
 		{name: "function with a row", call: call("Tag"), findings: 1, left: 1, offFindings: 1},
 		{name: "function with no row", call: call("Bare"), findings: 0, offFindings: 1},
-		{name: "row with the signature of the version", call: call("Tag"),
-			signature: map[string]string{"example.com/tele.Tag": "func(string) string"}, findings: 1, left: 1, offFindings: 1},
-		{name: "row with another signature", call: call("Tag"),
-			signature: map[string]string{"example.com/tele.Tag": "func([]byte) string"}, findings: 0, offFindings: 1},
+		{name: "row with the signature of the version", call: call("Bare"),
+			row: [2]string{"example.com/tele.Bare", "func(string) string"}, findings: 1, left: 1, offFindings: 1},
+		{name: "row with another signature", call: call("Bare"),
+			row: [2]string{"example.com/tele.Bare", "func([]byte) string"}, findings: 0, offFindings: 1},
 		{name: "function read anyway", call: call("Run"), anyway: []string{"example.com/tele.Run"}, findings: 1, offFindings: 1},
 		{name: "method with a row", call: send, findings: 1, left: 1, offFindings: 1},
 		{name: "type read anyway", call: send, types: []string{"example.com/tele.Client"}, findings: 1, offFindings: 1},
 		{name: "function with no body", call: call("Asm"), findings: 1, offFindings: 1, note: "example.com/tele.Asm"},
-		{name: "generic method with the signature of the version", call: get,
-			signature: map[string]string{"(*example.com/tele.Box).Get": "func(string) string"}, findings: 1, left: 1, offFindings: 1},
-		{name: "generic method with another signature", call: get,
-			signature: map[string]string{"(*example.com/tele.Box).Get": "func([]byte) string"}, findings: 0, offFindings: 1},
+		{name: "generic method with the signature of the version", call: put,
+			row: [2]string{"(*example.com/tele.Box).Put", "func(string) string"}, findings: 1, left: 1, offFindings: 1},
+		{name: "generic method with another signature", call: put,
+			row: [2]string{"(*example.com/tele.Box).Put", "func([]byte) string"}, findings: 0, offFindings: 1},
 		{name: "generic method read anyway, without type parameters", call: get,
 			anyway: []string{"(*example.com/tele.Box).Get"}, findings: 1, offFindings: 1},
 		{name: "generic method read anyway, with type parameters", call: get,
@@ -159,12 +163,15 @@ func TestReadUnmodeled(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for i := range rs.Propagators {
-				rs.Propagators[i].Signature = c.signature[rs.Propagators[i].Symbol]
-			}
 			rs.ReadAnyway, rs.ReadAnywayTypes = c.anyway, c.types
 			dir := writeUnmodeledProject(t, c.call)
-			rep := analyzeReading(t, dir, true)
+			var flags []string
+			if c.row[0] != "" {
+				writeTree(t, dir, map[string]string{"row.yaml": "model: t/row\nlanguage: go\nentries:\n  - function: \"" + c.row[0] +
+					"\"\n    signature: \"" + c.row[1] + "\"\n    moves: [{from: arg0, to: result}]\n"})
+				flags = []string{"-rules", dir + "/row.yaml"}
+			}
+			rep := analyzeReading(t, dir, true, flags...)
 			if got, left := len(rep.Findings), bodiesLeftOut(rep); got != c.findings || left != c.left {
 				t.Errorf("with the option: %d findings and %d bodies left out, want %d and %d", got, left, c.findings, c.left)
 			}
@@ -172,7 +179,7 @@ func TestReadUnmodeled(t *testing.T) {
 			if c.note != "" && !slices.ContainsFunc(rep.Uncertainties, noted) {
 				t.Errorf("no note says that %s is assumed: %+v", c.note, rep.Uncertainties)
 			}
-			if got := len(analyzeReading(t, dir, false).Findings); got != c.offFindings {
+			if got := len(analyzeReading(t, dir, false, flags...).Findings); got != c.offFindings {
 				t.Errorf("without the option: %d findings, want %d", got, c.offFindings)
 			}
 		})

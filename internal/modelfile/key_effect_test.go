@@ -163,7 +163,8 @@ var keyTable = []keyRow{
 	{"function", "function_pattern", ke + "- {§: a.*, moves: none}\n", "function", "function_pattern", refused, CodePositionUnimplemented},
 
 	// a function row
-	{"function", "signature", kmv + "§", "", "signature: func(int) int", refused, CodeBundledOnly},
+	// the program's function has another type than the one written (run), so the entry is left out
+	{"function", "signature", kmv + "§", "", "signature: func(bool)", takes, ""},
 	{"extend", "signature", ke + "- extend: a.B\n  add: {moves: [{from: arg1, to: result}]}\n  §", "", "signature: func(int) int", refused, CodeUnknownField},
 	{"function", "match", ke + "- function: (a.I).M\n  moves: none\n  §", "", "match: implementations", takes, ""},
 	{"function", "value_from", kf + "moves: none\n  §", "", "value_from: [{label: http.request, at: result}]", takes, ""},
@@ -404,7 +405,7 @@ func run(t *testing.T, user string) keyRun {
 	if err != nil {
 		return fail(err)
 	}
-	l, err := set.Layer(Options{})
+	l, err := set.Layer(Options{Mismatched: map[Signed]bool{{"go", "a.F", "func(bool)"}: true}})
 	if err != nil {
 		return fail(err)
 	}
