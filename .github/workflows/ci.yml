@@ -793,8 +793,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
-    # only a guard against a run that does not end: a slow runner takes far longer than a usual one, and must not be cut
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
     strategy:
