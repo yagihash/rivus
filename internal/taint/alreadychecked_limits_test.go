@@ -133,6 +133,7 @@ func TestAlreadyCheckedSecondValueIsNotCounted(t *testing.T) {
 // The budget cuts the same functions with and without already_checked: a checked value and a value are one element
 // each, and the second value is not counted.
 func TestAlreadyCheckedSecondValueIsNotInTheBudget(t *testing.T) {
+	t.Parallel()
 	cut := false
 	for budget := 1; budget <= 60; budget++ {
 		opts := DefaultOptions()

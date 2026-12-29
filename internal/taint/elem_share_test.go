@@ -162,6 +162,7 @@ func TestElemTableSharedByGoroutines(t *testing.T) {
 // any number of workers. That they are the same summaries and findings for any number of workers is checked with the ropes
 // (TestSummaryRopesAreSharedForAnyWorkers).
 func TestSummaryColumnsAreSharedForAnyWorkers(t *testing.T) {
+	t.Parallel()
 	rules := testutil.Rules(t)
 	for _, w := range []int{1, 2, 16} {
 		l := loadIR(t, testutil.Testdata(), "./cases/...")
