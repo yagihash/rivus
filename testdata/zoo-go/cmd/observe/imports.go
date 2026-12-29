@@ -104,6 +104,7 @@ import (
 	_ "zoo/cells/guard/sanitize_before"
 	_ "zoo/cells/net_http/client_do_error"
 	_ "zoo/cells/net_http/request_literal"
+	_ "zoo/cells/net_http/request_rewritten"
 	_ "zoo/cells/san/other_kind"
 	_ "zoo/cells/state/atomic_box"
 	_ "zoo/cells/state/global_chain"

@@ -59,6 +59,13 @@ entries:
       moves:
         - from: recv
           to: result
+    # A copy of the header holds what the header holds, name by name. Without a row the call counts as a function that is not
+    # read, and the two sinks of one request value are then not taken as one.
+    - function: (net/http.Header).Clone
+      moves:
+        - from: recv
+          to: result
+          keep_shape: true
     # model-diff: extra (net/http.Header).Set #154 the header is a map that `textproto.MIMEHeader(h)` converts; the reading of the body does not follow the write through the converted map. The value is stored in the header
     - function: (net/http.Header).Set
       moves:
@@ -89,7 +96,23 @@ entries:
           to: result1
         - from: arg0.Method
           to: result1
+      used_as:
+        - at: arg0.URL.Host
+          label: url.request_target
       rationale: the response is for the request; the error quotes its URL and its method
+    # go1.27.5 src/net/http/client.go RoundTripper: "RoundTrip should not modify the request"; it returns the response for it.
+    # So the moves of (*net/http.Transport).RoundTrip (go-std-net.yaml): without them the call counts as a function that is
+    # not read, which may have written the host, and a received request that is relayed to it would be reported.
+    - function: (net/http.RoundTripper).RoundTrip
+      moves:
+        - from: arg0
+          to: result0
+        - from: arg0
+          to: result1
+      used_as:
+        - at: arg0.URL.Host
+          label: url.request_target
+      rationale: the request is sent to the host of its URL; the response is for it and holds it
     - function: net/http.MaxBytesReader
       moves:
         - from: arg1
@@ -196,7 +219,7 @@ entries:
           label: url.request_target
       rationale: the URL of the request; the form values are the body
     # go1.27.5 src/net/http/httputil/reverseproxy.go NewSingleHostReverseProxy: every request is sent to target (scheme, host, path prefix).
-    # The sending side (Client.Do, Transport.RoundTrip) stays a flow only, so a request that did not come from NewRequest is not a sink there.
+    # The sending side is a sink too (Client.Do, RoundTrip), for a request whose URL was written after it was made.
     - function: net/http/httputil.NewSingleHostReverseProxy
       used_as:
         - at: arg0
@@ -208,6 +231,20 @@ entries:
         - at: arg0
           label: url.request_target
       rationale: the outgoing request is sent to target
+    # go1.27.5 src/net/http/httputil/reverseproxy.go ServeHTTP: the outgoing request is sent after Director or Rewrite
+    # returns, to the host that they left in its URL.
+    - field: net/http/httputil.ReverseProxy.Director
+      used_as:
+        - at: arg0.URL.Host
+          on: return
+          label: url.request_target
+      rationale: the request is sent to the host of its URL after Director returns
+    - field: net/http/httputil.ReverseProxy.Rewrite
+      used_as:
+        - at: arg0.Out.URL.Host
+          on: return
+          label: url.request_target
+      rationale: the outgoing request is sent to the host of its URL after Rewrite returns
     # Open redirect.
     - function: net/http.Redirect
       used_as:
@@ -226,7 +263,10 @@ entries:
     # css.response_body); a <style> inside HTML is part of the HTML and stays with xss. The css use takes exactly what
     # `not_when` of the xss use takes off and is not safe without text/css (`only_when` of the whole list, `not_when` of the list
     # without text/css): a response that can be text/css or another safe type is css_injection, not nothing.
+    # moves: none: the bytes go out in the response. Without it the call counts as a function that is not read, which may
+    # have written what the value came from.
     - function: (net/http.ResponseWriter).Write
+      moves: none
       used_as:
         - at: arg0
           label: html.response_body

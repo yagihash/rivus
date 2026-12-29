@@ -115,7 +115,7 @@ entries:
 
 ### Values at the return of an assigned function (Go)
 
-A use with `on: return` is about the function that is assigned to the field, not about the assignment: what that function leaves in a parameter when it returns is a sink. It is for a callback whose caller uses the value afterwards, such as `httputil.ReverseProxy.Director`. No bundled row says it.
+A use with `on: return` is about the function that is assigned to the field, not about the assignment: what that function leaves in a parameter when it returns is a sink. It is for a callback whose caller uses the value afterwards. The built-in rows say it for `httputil.ReverseProxy.Director` and `Rewrite` (below, "Where a request is sent"); a row of yours for one of those two fields replaces the built-in one.
 
 ```yaml example
 model: example/proxied
@@ -123,12 +123,12 @@ language: go
 labels:
   used_as: [{name: example/url.host, means: the host a request goes to}]
 entries:
-  - field: net/http/httputil.ReverseProxy.Director
+  - field: example.com/app/proxy.Proxy.Direct
     used_as: [{label: example/url.host, at: arg0.URL.Host, on: return}]
-    rationale: the request is sent to the host of its URL after Director returns
-  - field: net/http/httputil.ReverseProxy.Rewrite
+    rationale: the proxy sends the request to the host of its URL after Direct returns
+  - field: example.com/app/proxy.Proxy.Rewrite
     used_as: [{label: example/url.host, at: arg0.Out.URL.Host, on: return}]
-    rationale: the request is sent to the host of its URL after Rewrite returns
+    rationale: the proxy sends the outgoing request to the host of its URL after Rewrite returns
 ```
 
 - `at` is `argN`, a parameter of the assigned function (from 0; the receiver of a method value is not one), whole or a field below it. `on` takes only `return`. A row whose field is not of a function type, or whose function type has no `argN`, stops the run with the line of the row; a field that the program does not have is in `summary.unmatched_rules`.
@@ -139,6 +139,16 @@ entries:
 - Taint only adds: a write of an input followed by a write of a constant is still reported.
 - The sink belongs to the function, so a call of the function by the project also reaches it with what the call gives and the function writes. Where the project calls a stored `Director` itself and several functions are assigned to it, their flows may be mixed.
 
+### Where a request is sent (Go)
+
+The built-in `ssrf` rule also reads the `URL.Host` of a request where it is sent: at `(*http.Client).Do`, `(*http.Transport).RoundTrip` and `(http.RoundTripper).RoundTrip`, and when a function assigned to `httputil.ReverseProxy.Director` or `Rewrite` returns. So a host written into a request that was made elsewhere or received is reported (`r.URL.Host = v`, `out.URL = u`, `&http.Request{URL: u}`).
+
+- Quiet: a fixed destination (also through `SetURL`, `NewSingleHostReverseProxy`, `target.JoinPath(path)` or `target.ResolveReference(&url.URL{Path: p})`), a write to a header or `RawQuery`, a request that is written and not sent (handed to the next handler), and a received request relayed as it is (a `received_value_sent` note, also through `Clone` or `WithContext`). A request that `NewRequest` made and that is sent unchanged is one finding, where it is made.
+- Reported although harmless:
+  - A fixed host written over a value from outside (`out.URL = r.URL` or `u := *r.URL`, then `.Host = "a.example"`): writes are not ordered.
+  - A request relayed after a function with no body and no model was given it or a part of it: `hook(r)`, where nothing is known to be in the variable `hook`. It is so also where only a part was given (`hook(r.Header)`), and where the function was given a function that writes `r.Host` of the received request, not the host of its URL.
+  - `r.URL = r.URL.JoinPath("x")` on a received request, and a fixed `target.JoinPath(p).String()` that is parsed again.
+
 ### Positions
 
 `recv`, `argN`, `args`, `result`, `resultN`, `results`; `named.x` (Dart, in `used_as` and conditions); `varargs`, `varargN` (Go). **In Rust the receiver is `arg0`**: in a rule file `at: recv.sql` is refused, so write `arg0` everywhere.
@@ -146,7 +156,7 @@ entries:
 - Go: `varargN` is one variadic argument and `varargs` all of them (`argN` of the variadic parameter is the whole slice). Where they cannot be told apart (`f(x...)`), all are taken, with a `model_approximation` note. A check (`adds_check`) at `varargN` on a move to `varargs` is refused, as one at `argN` on a move to `args` is: write `at: varargs`, or move to `varargN`.
 - Go: beside a body that is read, `adds_check` at `varargN` takes only what the body writes to that argument for clean, and at `varargs` to every one. Where the arguments cannot be told apart, or two of them may be the same place, what the body writes there is still reported.
 - `used_as: [{label: sql.statement, at: recv}]` (Go, Dart) is for a receiver that is itself what is used (`query.Run()`): the receiver is read whole, and no argument unless another use names it. At a function with no receiver it takes nothing and is listed in `summary.unmatched_rules` (`at`).
-- **A sink where an object is made and one where it is sent (Go).** Where one sink of a rule reads an argument that a model's `moves` puts in a field of the object the call returns (`net/http.NewRequest` puts the URL in `result0.URL`), and another sink of the same rule reads that field of an object it is given (`at: arg0.URL.Host` at `(*net/http.Client).Do`), a value that goes the whole way as the call put it there is one finding, at the call that made the object; none is made where it is read. Any rows of this shape are a pair, yours too, and the built-in rows alone make none. The finding of the call that made the object has to be reported: a call inside a dependency, or one that a condition of its row takes the use away from, makes no pair. Both are reported where the value may not be in the place it was given: a field was read out as a value and written (`q.URL.Host = q.URL.Path`), another value was written to the field, the object went to a function with no body and no model, or a model made another object of it (a move of rivus's own of the standard library that returns a copy of the same type, such as `Clone` and `WithContext`, leaves the places as they are; a row of yours or of a pack does not). Data that such a function was given anywhere in the same source counts, and a function of your own that returns the object it was given can lose the fields apart: one finding more than there is in both cases.
+- **A sink where an object is made and one where it is sent (Go).** Where one sink of a rule reads an argument that a model's `moves` puts in a field of the object the call returns (`net/http.NewRequest` puts the URL in `result0.URL`), and another sink of the same rule reads that field of an object it is given (`at: arg0.URL.Host` at `(*net/http.Client).Do`), a value that goes the whole way as the call put it there is one finding, at the call that made the object; none is made where it is read. The built-in `NewRequest` and `Do` / `RoundTrip` rows are such a pair, and any rows of this shape are one, yours too. The finding of the call that made the object has to be reported: a call inside a dependency, or one that a condition of its row takes the use away from, makes no pair. Both are reported where the value may not be in the place it was given: a field was read out as a value and written (`q.URL.Host = q.URL.Path`), another value was written to the field, the object went to a function with no body and no model, or a model made another object of it (a move of rivus's own of the standard library that returns a copy of the same type, such as `Clone` and `WithContext`, leaves the places as they are; a row of yours or of a pack does not). Data that such a function was given anywhere in the same source counts, and a function of your own that returns the object it was given can lose the fields apart: one finding more than there is in both cases.
 - `used_as` may name a part: `arg0.Query`, `arg1[].SQL`. A field named `content`, `value`, `wrapped`, `yield` or `return` is quoted: `arg0."value"`. A name that no line of the program uses reads the value whole, with `field_unresolved`. In Go it does not where the declared type of the argument has the whole path (`arg0.URL.Host` at `(*net/http.Client).Do`): only the field is read. Where the declaration does not tell (an interface, a generic type, a type declared in a function, a name promoted from an embedded struct: write `arg0.Base.Host`), such a name still reads the value whole. This is of `used_as` alone, not of `from` and `to` below.
 - `from` of `moves` and `numeric_moves` may be a field of `argN` or `recv` (`arg0.URL`, `recv.cfg.addr`): only what the field holds moves (through a pointer, what the pointed value's field holds), and all of it where the whole argument is a source. A name that the type of the argument does not declare reads the value whole, with `field_unresolved`: write a field of an embedded struct of Go through that struct (`arg0.Base.Host`, not the promoted `arg0.Host`). Where the fields of the type are not listed (an interface, a generic type, a type declared in a function), a name is only held to the fields of the whole program. No other step goes with it (`[]`, `.value`), nor a key such as `alias` or `keep_shape`.
 - `to` of `moves` may be a field of one result, `argN` or `recv` (`result0.URL`, `arg1.cfg.addr`, `recv.addr`): the value moves into that field alone, so a use of the whole value finds it and a read of another field does not. Names are read as in `from`, and a name that the type does not declare writes the value whole, with `field_unresolved`. The value is also written whole, with that note, where its type does not say where a field of it is: an interface (not a pointer that was just converted to one), a named slice or pointer type given as it is (behind a pointer to it, the field is written as below a type that is not listed), a list or a map of Dart, and every value of Rust. No other step goes with a field (`[]`, `.value`, a number as in `result.0.URL`), nor does `results` or `args` take one, nor a key such as `alias`, `keep_shape`, `same_shape`, `same_shape_if_target` or `channel`.
