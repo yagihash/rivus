@@ -419,6 +419,61 @@ func hostlessThroughMerged(c bool) {
 	http.Get(u.String()) // @sink(hostlessThroughMerged)
 }
 
+func hostlessCopiedBefore() {
+	v := lib.Source() // @source(hostlessCopiedBefore)
+	a := url.URL{Scheme: "http", Path: v}
+	b := a
+	a.Host = "x"
+	http.Get(b.String()) // @sink(hostlessCopiedBefore)
+}
+
+func copiedAfter() {
+	v := lib.Source() // @source(copiedAfter)
+	a := url.URL{Scheme: "http", Path: v}
+	a.Host = "x"
+	b := a
+	http.Get(b.String()) // @sink(none)
+}
+
+func hostlessReceived() {
+	v := lib.Source() // @source(hostlessReceived)
+	ch := make(chan *url.URL, 1)
+	ch <- &url.URL{Scheme: "http", Path: v}
+	http.Get((<-ch).String()) // @sink(hostlessReceived)
+}
+
+func hostlessSent(ch chan *url.URL) {
+	v := lib.Source() // @source(hostlessSent)
+	ch <- &url.URL{Scheme: "http", Path: v}
+	http.Get((<-ch).String()) // @sink(hostlessSent)
+}
+
+func receivedFromElsewhere(ch chan *url.URL) {
+	v := lib.Source() // @source(receivedFromElsewhere)
+	u := <-ch
+	u.Path = v
+	http.Get(u.String()) // @sink(none)
+}
+
+func hostlessFilledByClosure() {
+	v := lib.Source() // @source(hostlessFilledByClosure)
+	ch := make(chan *url.URL, 1)
+	func() { ch <- &url.URL{Scheme: "http"} }()
+	u := <-ch
+	u.Path = v
+	http.Get(u.String()) // @sink(hostlessFilledByClosure)
+}
+
+func hostlessRangedOver() {
+	v := lib.Source() // @source(hostlessRangedOver)
+	m := map[string]*url.URL{}
+	func() { m["a"] = &url.URL{Scheme: "http"} }()
+	for _, u := range m {
+		u.Path = v
+		http.Get(u.String()) // @sink(hostlessRangedOver)
+	}
+}
+
 func otherRule() {
 	v := lib.Source() // @source(otherRule)
 	u, _ := url.Parse(os.Getenv("BASE"))

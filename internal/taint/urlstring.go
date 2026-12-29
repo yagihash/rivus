@@ -121,31 +121,38 @@ func (s *state) hostlessURL(cc *callCtx) bool {
 	if in.Callee == nil || in.Callee.Symbol != cc.sym || in.Callee.Kind != ir.CalleeStatic || len(in.Args) == 0 {
 		return true
 	}
-	w := &hostWalk{fn: s.fn, call: in, memo: map[*sg.Value]bool{}}
-	return w.putsHostless() || !w.hasHost(in.Args[0])
+	w := &hostWalk{fn: s.fn, call: in, memo: map[hostAt]bool{}}
+	return w.putsHostless() || !w.hasHost(in.Args[0], in)
 }
 
 type hostWalk struct {
 	fn   *sg.Func
 	call *sg.Instr // the call of String
-	// memo is the answer for a value; true while it is walked, since a cycle adds no other URL
-	memo map[*sg.Value]bool
+	// memo is the answer for a value read at an instruction; true while it is walked, since a cycle adds no other URL
+	memo map[hostAt]bool
 }
 
-// hasHost reports whether v, a URL or what one is read through, is seen to have a Host where the call is: it is made
+type hostAt struct {
+	v  *sg.Value
+	at *sg.Instr
+}
+
+// hasHost reports whether v, a URL or what one is read through, is seen to have a Host where it is read (at: the call of
+// String, or the load that copied the URL before it): it is made
 // elsewhere (the result of a call, a parameter, a captured or package variable, or what is read through one of these), or
-// this function makes it and gives it one on every way to the call (given). Anything else is not seen to have one.
-func (w *hostWalk) hasHost(v *sg.Value) bool {
-	if out, ok := w.memo[v]; ok {
+// this function makes it and gives it one on every way there (given). Anything else is not seen to have one.
+func (w *hostWalk) hasHost(v *sg.Value, at *sg.Instr) bool {
+	k := hostAt{v, at}
+	if out, ok := w.memo[k]; ok {
 		return out
 	}
-	w.memo[v] = true
-	out := w.walk(v)
-	w.memo[v] = out
+	w.memo[k] = true
+	out := w.walk(v, at)
+	w.memo[k] = out
 	return out
 }
 
-func (w *hostWalk) walk(v *sg.Value) bool {
+func (w *hostWalk) walk(v *sg.Value, at *sg.Instr) bool {
 	switch v.Kind {
 	case sg.KParam, sg.KFreeVar, sg.KGlobal:
 		return true
@@ -156,31 +163,52 @@ func (w *hostWalk) walk(v *sg.Value) bool {
 		return false
 	}
 	in := v.Instr
+	all := func(args []*sg.Value) bool {
+		return len(args) > 0 && !slices.ContainsFunc(args, func(a *sg.Value) bool { return !w.hasHost(a, at) })
+	}
 	switch in.Op {
 	case ir.OpCall:
-		return true
+		return !standsForRead(in) || all(in.Args)
 	case sg.OpPhi:
-		return !slices.ContainsFunc(in.Args, func(a *sg.Value) bool { return !w.hasHost(a) })
-	case ir.OpCopy, ir.OpConvert, ir.OpTypeAssert, ir.OpUnop, ir.OpLoad, ir.OpAddrOf, ir.OpFieldLoad, ir.OpIndexLoad:
-		return len(in.Args) > 0 && w.hasHost(in.Args[0])
+		return all(in.Args)
+	case ir.OpLoad:
+		if v.Type == "net/url.URL" {
+			at = in // a copy of the URL: what it has is what the URL had then
+		}
+		return len(in.Args) > 0 && w.hasHost(in.Args[0], at)
+	case ir.OpCopy, ir.OpConvert, ir.OpTypeAssert, ir.OpUnop, ir.OpAddrOf, ir.OpFieldLoad, ir.OpIndexLoad:
+		return len(in.Args) > 0 && w.hasHost(in.Args[0], at)
 	case ir.OpGlobalLoad:
 		return true
 	case ir.OpAlloc:
 		switch v.Type {
 		case "*net/url.URL":
-			return w.given(v)
+			return w.given(v, at)
 		case "**net/url.URL": // a variable that holds a pointer to a URL (a closure captures it)
 			stores := w.stores(v)
-			return len(stores) > 0 && !slices.ContainsFunc(stores, func(st *sg.Instr) bool { return !w.hasHost(st.Args[1]) })
+			return len(stores) > 0 && !slices.ContainsFunc(stores, func(st *sg.Instr) bool { return !w.hasHost(st.Args[1], at) })
 		}
 	}
 	return false
 }
 
-// given reports whether the function gives the URL that alloc made a Host on every way to the call: by a store of Host, or
+// standsForRead reports whether the call is not of a function but stands for reading what its operands hold (a receive
+// from a channel, a range over a map or a channel).
+func standsForRead(in *sg.Instr) bool {
+	if in.Callee == nil || in.Callee.Kind != ir.CalleeStatic {
+		return false
+	}
+	switch in.Callee.Symbol {
+	case symChanRecv, symRangeStart, symRangeNext, symRangeNextS:
+		return true
+	}
+	return false
+}
+
+// given reports whether the function gives the URL that alloc made a Host on every way to at: by a store of Host, or
 // of a whole URL that has one, that every way passes, with no whole URL without one stored except before it. A function that
 // also stores a Host that may be the empty string gives none: the order of the two is not followed.
-func (w *hostWalk) given(alloc *sg.Value) bool {
+func (w *hostWalk) given(alloc *sg.Value, at *sg.Instr) bool {
 	var gives, takes []*sg.Instr
 	for _, b := range w.fn.Blocks {
 		for _, in := range b.Instrs {
@@ -194,16 +222,16 @@ func (w *hostWalk) given(alloc *sg.Value) bool {
 		}
 	}
 	for _, st := range w.stores(alloc) {
-		if w.hasHost(st.Args[1]) {
+		if w.hasHost(st.Args[1], at) {
 			gives = append(gives, st)
 		} else {
 			takes = append(takes, st)
 		}
 	}
 	return slices.ContainsFunc(gives, func(g *sg.Instr) bool {
-		// every way to the call passes g: it is where the URL is made (where a composite literal stores its fields) or in a
-		// block that every way passes, and it is not after the call
-		if g.Block == w.call.Block && g.Index > w.call.Index || g.Block != alloc.Instr.Block && !g.Block.Dominates(w.call.Block) {
+		// every way to at passes g: it is where the URL is made (where a composite literal stores its fields) or in a
+		// block that every way passes, and it is not after at
+		if g.Block == at.Block && g.Index > at.Index || g.Block != alloc.Instr.Block && !g.Block.Dominates(at.Block) {
 			return false
 		}
 		return !slices.ContainsFunc(takes, func(t *sg.Instr) bool { return !before(t, g) })
@@ -232,7 +260,7 @@ func (w *hostWalk) stores(v *sg.Value) []*sg.Instr {
 }
 
 // putsHostless reports whether the function writes a URL that is not seen to have a Host into a place that is not a URL or
-// a variable of its own: a field, an element, a package variable, or what a pointer from elsewhere (or one of several)
+// a variable of its own: a field, an element, a channel, a package variable, or what a pointer from elsewhere (or one of several)
 // points at. What is read back from there looks as if it were made elsewhere, so no URL of the function is taken to have a
 // Host then. The stores into a URL of its own are followed one by one (given).
 func (w *hostWalk) putsHostless() bool {
@@ -244,10 +272,14 @@ func (w *hostWalk) putsHostless() bool {
 					continue
 				}
 			case ir.OpFieldStore, ir.OpIndexStore, ir.OpGlobalStore:
+			case ir.OpCall:
+				if in.Callee == nil || in.Callee.Symbol != symChanSend {
+					continue
+				}
 			default:
 				continue
 			}
-			if v := in.Args[len(in.Args)-1]; (v.Type == "net/url.URL" || v.Type == "*net/url.URL") && !w.hasHost(v) {
+			if v := in.Args[len(in.Args)-1]; (v.Type == "net/url.URL" || v.Type == "*net/url.URL") && !w.hasHost(v, w.call) {
 				return true
 			}
 		}
