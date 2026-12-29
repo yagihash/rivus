@@ -42,7 +42,7 @@ func TestLockMismatchOfAFixtureGetsTheAdvice(t *testing.T) {
 	if after, _ := os.ReadFile(filepath.Join(src, "Cargo.lock")); string(after) != string(before) {
 		t.Errorf("cargo changed the Cargo.lock of the fixture")
 	}
-	h := rustFailureHint("fetch", defaultRustTarget, string(out))
+	h := rustFailureHint("fetch", defaultRustTarget, defaultRustTarget, string(out))
 	if !strings.Contains(h, "cargo update --workspace") {
 		t.Errorf("no advice for the real failure of cargo:\n%s\nhint: %q", out, h)
 	}

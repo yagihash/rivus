@@ -104,21 +104,24 @@ func TestToolchainErrorIsNotAMismatchOfSource(t *testing.T) {
 	}
 }
 
+// otherHost is a machine whose target is not defaultRustTarget: the tests of the hint name the machine, so they do not depend on the one they run on.
+const otherHost = "aarch64-unknown-linux-gnu"
+
 func TestRustFailureHint(t *testing.T) {
 	cc := "error occurred in cc-rs: failed to find tool \"x86_64-linux-gnu-gcc\": No such file or directory (os error 2)\nrivus-rust: cargo check failed (exit status: 101): the code has to compile"
-	h := rustFailureHint("extract", defaultRustTarget, cc)
+	h := rustFailureHint("extract", defaultRustTarget, otherHost, cc)
 	for _, want := range []string{"x86_64-linux-gnu-gcc", "RIVUS_RUST_TARGET=", "-isolation-env", "not an error of the code"} {
 		if !strings.Contains(h, want) {
 			t.Errorf("hint lacks %q: %s", want, h)
 		}
 	}
-	if h := rustFailureHint("extract", defaultRustTarget, "ToolNotFound: cc"); h == "" {
+	if h := rustFailureHint("extract", defaultRustTarget, otherHost, "ToolNotFound: cc"); h == "" {
 		t.Error("ToolNotFound has a hint")
 	}
-	if h := rustFailureHint("extract", defaultRustTarget, "error[E0308]: mismatched types"); h != "" {
+	if h := rustFailureHint("extract", defaultRustTarget, otherHost, "error[E0308]: mismatched types"); h != "" {
 		t.Errorf("an error of the code has no hint: %s", h)
 	}
-	if h := rustFailureHint("extract", defaultRustTarget, "failed to find tool \"x\x1b[31m\""); strings.Contains(h, "\x1b") {
+	if h := rustFailureHint("extract", defaultRustTarget, otherHost, "failed to find tool \"x\x1b[31m\""); strings.Contains(h, "\x1b") {
 		t.Errorf("a control character got into the hint: %q", h)
 	}
 }
@@ -126,22 +129,21 @@ func TestRustFailureHint(t *testing.T) {
 // The words of the hint depend on the stage that failed and the target that was chosen; the words about the toolchain depend on the name of its directory.
 func TestRustFailureHintByStageAndTarget(t *testing.T) {
 	cc := "failed to find tool \"cc\""
-	host := hostRustTarget()
-	if host == "" {
-		t.Skip("no target for this machine")
-	}
+	const same = "already the one of this machine"
 	tests := []struct {
-		name, stage, target string
-		has, lacks          []string
+		name, stage, target, host string
+		has, lacks                []string
 	}{
-		{"fetch has no hint", "fetch", defaultRustTarget, nil, []string{"rivus:"}},
-		{"default target", "extract", defaultRustTarget, []string{"(" + defaultRustTarget + ")", "RIVUS_RUST_TARGET=" + host}, nil},
-		{"another target", "extract", "aarch64-pc-windows-msvc", []string{"(aarch64-pc-windows-msvc)", "set RIVUS_RUST_TARGET=" + host}, nil},
-		{"host target already", "extract", host, []string{"(" + host + ")", "already the one of this machine"}, []string{"set RIVUS_RUST_TARGET="}},
+		{"fetch has no hint", "fetch", defaultRustTarget, otherHost, nil, []string{"rivus:"}},
+		{"default target", "extract", defaultRustTarget, otherHost, []string{"(" + defaultRustTarget + ")", "set RIVUS_RUST_TARGET=" + otherHost}, []string{same}},
+		{"default target on its own machine", "extract", defaultRustTarget, defaultRustTarget, []string{"(" + defaultRustTarget + ")", same}, []string{"set RIVUS_RUST_TARGET="}},
+		{"another target", "extract", "aarch64-pc-windows-msvc", otherHost, []string{"(aarch64-pc-windows-msvc)", "set RIVUS_RUST_TARGET=" + otherHost}, []string{same}},
+		{"host target already", "extract", otherHost, otherHost, []string{"(" + otherHost + ")", same}, []string{"set RIVUS_RUST_TARGET="}},
+		{"machine with no target", "extract", defaultRustTarget, "", []string{"set RIVUS_RUST_TARGET=<the target of this machine>"}, []string{same}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := rustFailureHint(tt.stage, tt.target, cc)
+			h := rustFailureHint(tt.stage, tt.target, tt.host, cc)
 			for _, w := range tt.has {
 				if !strings.Contains(h, w) {
 					t.Errorf("lacks %q: %s", w, h)
@@ -209,7 +211,7 @@ func TestRustFailureHintCauses(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := rustFailureHint(tt.stage, defaultRustTarget, tt.stderr)
+			h := rustFailureHint(tt.stage, defaultRustTarget, otherHost, tt.stderr)
 			if tt.has != "" && !strings.Contains(h, tt.has) {
 				t.Errorf("lacks %q: %q", tt.has, h)
 			}
