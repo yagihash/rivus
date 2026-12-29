@@ -285,6 +285,8 @@ type Engine struct {
 	// receivedEmpty are the types whose sources keep the type for the fields a received value usually does not carry
 	// (emptyreceived.go).
 	receivedEmpty map[string]bool
+	// made are the rules that pair the sink of a call that makes an object with a sink of a field of it (madeplace.go).
+	made *madePairs
 	// fieldSaidNone is model.SaysFieldNone of the same rows (markedBy)
 	fieldSaidNone bool
 	// runSites says where the body of a Dart generator runs, for the paths (runsite_path.go); nil without Dart.

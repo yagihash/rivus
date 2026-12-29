@@ -23,28 +23,30 @@ func newRequestSprintf() {
 	http.DefaultClient.Do(q) // @sink(none)
 }
 
+// The cases below send the host that they read out of the request the call made, in another request: where the request
+// itself is sent as it was made, only the finding of the call that made it is reported.
 func newRequestHost() {
-	v := lib.Source()                                     // @source(newRequestHost)
-	q, _ := http.NewRequest("GET", "http://"+v+"/x", nil) // @sink(newRequestHost)
-	http.DefaultClient.Do(q)                              // @sink(newRequestHost)
+	v := lib.Source()                                                     // @source(newRequestHost)
+	q, _ := http.NewRequest("GET", "http://"+v+"/x", nil)                 // @sink(newRequestHost)
+	http.DefaultClient.Do(&http.Request{URL: &url.URL{Host: q.URL.Host}}) // @sink(newRequestHost)
 }
 
 func newRequestWhole() {
-	v := lib.Source()                      // @source(newRequestWhole)
-	q, _ := http.NewRequest("GET", v, nil) // @sink(newRequestWhole)
-	http.DefaultClient.Do(q)               // @sink(newRequestWhole)
+	v := lib.Source()                                                     // @source(newRequestWhole)
+	q, _ := http.NewRequest("GET", v, nil)                                // @sink(newRequestWhole)
+	http.DefaultClient.Do(&http.Request{URL: &url.URL{Host: q.URL.Host}}) // @sink(newRequestWhole)
 }
 
 func newRequestOpenHost() {
-	v := lib.Source()                                 // @source(newRequestOpenHost)
-	q, _ := http.NewRequest("GET", "http://a"+v, nil) // @sink(newRequestOpenHost)
-	http.DefaultClient.Do(q)                          // @sink(newRequestOpenHost)
+	v := lib.Source()                                                     // @source(newRequestOpenHost)
+	q, _ := http.NewRequest("GET", "http://a"+v, nil)                     // @sink(newRequestOpenHost)
+	http.DefaultClient.Do(&http.Request{URL: &url.URL{Host: q.URL.Host}}) // @sink(newRequestOpenHost)
 }
 
 func newRequestOpenSprintf() {
-	v := lib.Source()                                           // @source(newRequestOpenSprintf)
-	q, _ := http.NewRequest("GET", fmt.Sprintf("%s/x", v), nil) // @sink(newRequestOpenSprintf)
-	http.DefaultClient.Do(q)                                    // @sink(newRequestOpenSprintf)
+	v := lib.Source()                                                     // @source(newRequestOpenSprintf)
+	q, _ := http.NewRequest("GET", fmt.Sprintf("%s/x", v), nil)           // @sink(newRequestOpenSprintf)
+	http.DefaultClient.Do(&http.Request{URL: &url.URL{Host: q.URL.Host}}) // @sink(newRequestOpenSprintf)
 }
 
 func withContext() {

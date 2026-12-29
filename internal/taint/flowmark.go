@@ -1,8 +1,12 @@
 package taint
 
-// Marks of how an element got where it is, carried only by the runs that collect the sinks inside dependencies
-// (Options.DependencySinks): in the other runs every mark is 0. They decide one thing: whether a flow to a sink inside a
-// dependency is a finding or a note (settleDependencyFindings).
+import "strings"
+
+// Marks of how an element got where it is. The first three are carried only by the runs that collect the sinks inside
+// dependencies (Options.DependencySinks), and decide whether a flow to a sink inside a dependency is a finding or a note
+// (settleDependencyFindings). The two of a place (placeMarks) are carried only where the rules pair a sink at the making
+// of an object with a sink at a read of a field of it (madeplace.go), and decide whether the second is left out. In the
+// other runs every mark is 0.
 //
 // A mark is not part of the element (Elem): a cell, an output and a sink hold one entry for each element, as in a run
 // without marks, so what is found, its first reason and the limits that count elements do not move. The entry has the
@@ -23,10 +27,28 @@ const (
 	// markWidenedThenGuessed: it was widened and after that carried by such a call. It stands alone: the other two are
 	// not kept beside it, as nothing that happens later changes it.
 	markWidenedThenGuessed
+	// markMade: a call whose sink reads the value put it in a field of the object it made, and nothing has taken it out of
+	// that place or written it there since. It is on an entry only if it is on every way (meet).
+	markMade
+	// markCut: the value left the place it had: it was read out of an object or written into one, or a model or an unread
+	// call made something of it. It takes markMade away from what comes before it (then), so it is on an entry if it is
+	// on any way (meet): a summary that reads q.URL.Path says so of whatever the caller put there.
+	markCut
+
+	placeMarks = markMade | markCut
 )
 
 // then is the mark of an element that had m and then went through what gave later.
 func (m flowMark) then(later flowMark) flowMark {
+	place := (m | later) & markCut
+	if later&markMade != 0 || m&markMade != 0 && later&markCut == 0 {
+		place |= markMade
+	}
+	return (m &^ placeMarks).thenGuess(later&^placeMarks) | place
+}
+
+// thenGuess is then for the marks that are not of a place.
+func (m flowMark) thenGuess(later flowMark) flowMark {
 	if (m|later)&markWidenedThenGuessed != 0 || m&markWidened != 0 && later&markGuessed != 0 {
 		return markWidenedThenGuessed
 	}
@@ -35,6 +57,11 @@ func (m flowMark) then(later flowMark) flowMark {
 
 // meet is the mark of an element that got to one place by a way with m and by a way with n.
 func (m flowMark) meet(n flowMark) flowMark {
+	return (m &^ placeMarks).meetGuess(n&^placeMarks) | m&n&markMade | (m|n)&markCut
+}
+
+// meetGuess is meet for the marks that are not of a place.
+func (m flowMark) meetGuess(n flowMark) flowMark {
 	switch markWidenedThenGuessed {
 	case m:
 		return n
@@ -45,6 +72,19 @@ func (m flowMark) meet(n flowMark) flowMark {
 }
 
 func (m flowMark) String() string {
+	if p := m & placeMarks; p != 0 {
+		names := []string{}
+		if g := m &^ placeMarks; g != 0 {
+			names = append(names, g.String())
+		}
+		if p&markMade != 0 {
+			names = append(names, "made")
+		}
+		if p&markCut != 0 {
+			names = append(names, "cut")
+		}
+		return strings.Join(names, ",")
+	}
 	switch m {
 	case 0:
 		return ""
@@ -92,18 +132,15 @@ func (s *state) markOf(f found) flowMark {
 	if f.Cut {
 		m = s.markEvent(markWidened).then(m)
 	}
-	if m == markWidenedThenGuessed {
-		return m // whatever it was
-	}
 	return s.marks.get(ref{f.Cell, f.Orig}).then(m)
 }
 
 // targetMark is the mark with which an element that arrives with m is put at t.
 func (s *state) targetMark(t target, m flowMark) flowMark {
 	if t.trunc || t.widened {
-		return m.then(s.markEvent(markWidened))
+		m = m.then(s.markEvent(markWidened))
 	}
-	return m
+	return s.placeMark(m)
 }
 
 // markIn is the mark of the finding as a state holds it: none where some mark of the state may be too high (stale:
@@ -115,27 +152,28 @@ func (rf *rawFinding) markIn(stale bool) flowMark {
 	return rf.mark
 }
 
-// dropMarks takes every mark out of what the summary gives. No mark is the lowest (meet), so this claims nothing about
-// how any value got there: for a function where some mark may be too high (state.staleMarks).
-func (sum *Summary) dropMarks() {
+// dropMarks puts the mark lowest in place of every mark that the summary gives. lowest claims nothing about how any value
+// got there (no mark, and markCut where places are followed): for a function where some mark may be too high
+// (state.staleMarks).
+func (sum *Summary) dropMarks(lowest flowMark) {
 	for _, o := range sum.Outputs {
 		for i := range o.Elems {
-			o.Elems[i].mark = 0
+			o.Elems[i].mark = lowest
 		}
 	}
 	for _, r := range sum.Sinks {
-		r.mark = 0
+		r.mark = lowest
 	}
 }
 
 // lowerMark is the mark of an element that a cell holds and that arrives there again with m. What was copied from the
 // cell has to be told of a lower mark: the function is gone over again (state.lowered).
 func (s *state) lowerMark(r ref, m flowMark) {
-	if m == markWidenedThenGuessed {
+	old := s.marks.get(r)
+	if m == markWidenedThenGuessed && old&markMade == 0 {
 		return // it takes no mark away (meet)
 	}
-	old := s.marks.get(r)
-	if old == 0 {
+	if old == 0 && m&markCut == 0 {
 		return // no mark is the lowest
 	}
 	if n := old.meet(m); n != old {

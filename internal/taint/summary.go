@@ -238,7 +238,7 @@ func (s *state) summarize() *Summary {
 					s.guardOverflow = true
 				}
 				tr := s.traceWithLead(Loc{r, p}, e)
-				oe := OutElem{E: e, Steps: tr.steps, Lead: tr.lead, Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e), mark: s.marks.get(ref{Loc{r, p}, e})}
+				oe := OutElem{E: e, Steps: tr.steps, Lead: tr.lead, Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e), mark: s.arrivedMark(e, s.marks.get(ref{Loc{r, p}, e}), nil)}
 				if kind == OutResult || kind == OutParam {
 					if e.Kind != Param {
 						oe.Flat = flatNotParam
@@ -300,7 +300,7 @@ func (s *state) summarize() *Summary {
 	sum.SinkInside = s.sinkInside
 	sum.Aliases = s.summaryAliases(sum)
 	if s.staleMarks {
-		sum.dropMarks()
+		sum.dropMarks(s.lowestMark())
 	}
 	sum.Sig = sum.signature()
 	return sum

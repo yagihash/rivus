@@ -151,6 +151,7 @@ func isComparison(op string) bool {
 }
 
 func (s *state) transfer(in *sg.Instr) {
+	defer s.followInstr(in)()
 	switch in.Op {
 	case sg.OpPhi:
 		dst := in.Dsts[0]
