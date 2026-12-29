@@ -45,7 +45,7 @@ the `extend` applies.
 | P22 | A row of a bundled pack with sources and sinks, and the version of its library is outside the checked range | row used; said in `summary.packs.loaded[].outside_verified_versions` and `summary.unverified_versions`; nothing on stderr | cli-version-out |
 | P23 | A library is `replaced_by_rows` and a function of it has no row | body not read; the call is assumed to pass; uncertainty `unmodeled_library_call`; the other rows are used | cli-row-missing |
 | P24 | No row, and the function has no body or a flag says not to read it | assumed to pass; uncertainty `unmodeled_library_call` | cli-unreadable |
-| P25 | A rule does not name a reserved check | the check still hides (`url.host_fixed`: URL uses only) | reserved-default |
+| P25 | A rule does not name a reserved check | the check still hides (`url.host_fixed`: request targets and network addresses only) | reserved-default |
 | P26 | A rule names it in `also_report_when_checked` | error E-no-current-form | reserved-opt-out |
 | P27 | One label declared twice for the same role / for two roles | accepted / error E-label-role-conflict | label-dup |
 | P28 | A source, sink, sanitizer or propagator row of yours, or a function that a rule of yours names, matches nothing in the program | listed in `summary.unmatched_rules` and on stderr | cli-unused |

@@ -406,7 +406,6 @@ rules:
               at: arg1
       not_reported_when_checked:
         - converted.number
-        - url.host_fixed
     - rule: command_injection
       pairs:
         - pair: input

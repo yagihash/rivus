@@ -80,6 +80,9 @@ type RuleSet struct {
 	Sinks       []Sink
 	Sanitizers  []Sanitizer
 	Propagators []Propagator
+	// URLPartsCheck is the check that the text of a URL (Go: (*net/url.URL).String) gets on what comes from its path,
+	// query and fragment: a check with no function, which the engine makes (taint/urlstring.go). Nil: none.
+	URLPartsCheck *Sanitizer
 	// Globals say what a package variable holds for the code that reads it.
 	Globals []GlobalRule
 	// Runs say which operand a library function runs (RunsRow).

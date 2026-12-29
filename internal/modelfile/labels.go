@@ -64,10 +64,11 @@ func Reserved() []string {
 }
 
 // ReservedOnlyUses are the uses that a reserved check hides at when a rule does not write it; nil: every use. A URL with
-// a fixed host put into an SQL statement is still a finding.
+// a fixed host put into an SQL statement is still a finding, and so is one that a redirect is given: a path can make a
+// relative URL name another host there.
 func ReservedOnlyUses(check string) []string {
 	if check == "url.host_fixed" {
-		return []string{"url.request_target", "network.address", "http.redirect_location"}
+		return []string{"url.request_target", "network.address"}
 	}
 	return nil
 }

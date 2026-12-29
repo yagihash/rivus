@@ -182,6 +182,8 @@ type Rules struct {
 	// SourceChecks are the checks that sources say a value has from the start (Source.Checked). They are with no
 	// function; whoever asks what checks there are reads them beside Sanitizers.
 	SourceChecks []Sanitizer
+	// URLPartsCheck is RuleSet.URLPartsCheck of the sets; it is in SourceChecks too.
+	URLPartsCheck *Sanitizer
 	// Derived are the labels that a sanitizer with neutralises gives to what it lets through, by name.
 	Derived map[string]*DerivedLabel
 	// Added are the labels that any sanitizer adds, with neutralises or without.
@@ -270,6 +272,11 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 			} else {
 				everything[g.Symbol] = true
 			}
+		}
+		if c := rs.URLPartsCheck; c != nil {
+			r.URLPartsCheck = c
+			r.SourceChecks = append(r.SourceChecks, *c)
+			r.addDerived(*c)
 		}
 		for _, s := range rs.sources() {
 			s.of.set = rs

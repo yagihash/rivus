@@ -459,7 +459,7 @@ func (lw *lowering) neutralise(san *model.Sanitizer, at Ref, key string) {
 		var of []string
 		for _, r := range lw.l.Rules {
 			if slices.ContainsFunc(r.Hiding(), func(h Hiding) bool {
-				name, ok := currentName(RoleCheck, h.Check)
+				name, ok := hidingName(h.Check)
 				return h.Written && ok && name == check
 			}) {
 				of = append(of, r.ID)
