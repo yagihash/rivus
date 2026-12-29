@@ -6,14 +6,13 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
-	"github.com/yagihash/rivus/internal/sigcheck"
 )
 
 // By default a declaration of a package or a type takes out the bodies of all its functions, and a function of it that has no
 // row is assumed to pass what it is given (with a note). With ReadUnmodeled, a declaration that is shipped with rivus takes out
 // only the bodies that a row stands for: a Go or Dart function with no sanitizer and no propagator row is read, and so is one
-// whose rows are all for another signature than the one that the version in use has (Go: DropMismatched; Dart: the extractor
-// holds them against the program, DropReported). What the user declared, by a rule file
+// whose rows are all for another signature than the one that the version in use has (Go: the entry is left out as the files are
+// layered, modelfile.Options.Mismatched; Dart: the extractor holds them against the program, DropReported). What the user declared, by a rule file
 // or by a flag, is left out as before, and so is what cannot be read (cgo, assembly, a Dart external function, a dependency
 // that the flags leave out). Rust is not read this way.
 
@@ -22,18 +21,6 @@ func (r *Rules) ReadUnmodeled() { r.readUnmodeled = true }
 
 // ReadsUnmodeled reports whether ReadUnmodeled was called.
 func (r *Rules) ReadsUnmodeled() bool { return r != nil && r.readUnmodeled }
-
-// DropMismatched takes out of the index the sanitizer and propagator rows whose signature is not the one that the function of
-// their symbol has in ix (the types of the program that was loaded), so that the function has no model and its body is read. A
-// row without a signature, or for a function that the program does not have, stays. Sources and sinks stay. What a propagator
-// row marked its function with (Calls, ReadImpls, SelfFirst) goes with it, unless a row that stays says the same. Call it again when
-// rows were added (Expand, ExpandMajors). The index is an argument and never a field: one that a long-lived value
-// such as Rules holds makes the work of the self-analysis grow.
-func (r *Rules) DropMismatched(ix *sigcheck.Index) {
-	r.dropRows(func(symbol, signature string) bool {
-		return signature != "" && ix.Check(symbol, signature) == sigcheck.Mismatch
-	})
-}
 
 // RowSignature is a symbol and the type that a sanitizer or propagator row writes for it.
 type RowSignature struct {
@@ -67,8 +54,10 @@ func DartRowSignatures(sets []*RuleSet) []RowSignature {
 	return out
 }
 
-// DropReported is DropMismatched for the rows that an extractor found to be for another signature than the program's. Call it
-// before Canonicalize: the rows are named as they were handed to the extractor.
+// DropReported takes out of the index the sanitizer and propagator rows that an extractor found to be for another signature
+// than the program's, so that the function has no model and its body is read. Sources and sinks stay. What a propagator row
+// marked its function with (Calls, ReadImpls, SelfFirst) goes with it, unless a row that stays says the same. Call it before
+// Canonicalize: the rows are named as they were handed to the extractor.
 func (r *Rules) DropReported(rows map[RowSignature]bool) {
 	if len(rows) == 0 {
 		return
@@ -76,7 +65,7 @@ func (r *Rules) DropReported(rows map[RowSignature]bool) {
 	r.dropRows(func(symbol, signature string) bool { return rows[RowSignature{symbol, signature}] })
 }
 
-// dropRows takes out of the index the sanitizer and propagator rows that differs names (DropMismatched).
+// dropRows takes out of the index the sanitizer and propagator rows that differs names (DropReported).
 func (r *Rules) dropRows(differs func(symbol, signature string) bool) {
 	for sym, rows := range r.Sanitizers {
 		bad := func(s Sanitizer) bool { return differs(sym, s.Signature) }

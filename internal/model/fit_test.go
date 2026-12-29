@@ -51,18 +51,12 @@ func TestFitOrder(t *testing.T) {
 	const iface, major = "(x.org/m/v2.Doer).Do", "(*x.org/m/v*.Box).Get"
 	r := Merge(&RuleSet{
 		Sinks: []Sink{{Symbol: iface, Match: MatchImplementations, Category: "out"}, {Symbol: major, Category: "out"}},
-		// both methods take a string: these rows are for another signature
-		Sanitizers: []Sanitizer{
-			{Symbol: iface, Match: MatchImplementations, Signature: "func(int) string"},
-			{Symbol: major, Signature: "func(int) string"},
-		},
 	})
-	r.ReadUnmodeled()
 	expansions, err := r.Fit(code, prog, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(expansions) != 2 {
+	if len(expansions) != 1 {
 		t.Errorf("expansions = %+v", expansions)
 	}
 	for _, sym := range []string{
@@ -70,9 +64,6 @@ func TestFitOrder(t *testing.T) {
 	} {
 		if len(r.Sinks[sym]) != 1 {
 			t.Errorf("%s: sinks = %+v", sym, r.Sinks[sym])
-		}
-		if len(r.Sanitizers[sym]) != 0 {
-			t.Errorf("%s: sanitizers = %+v", sym, r.Sanitizers[sym])
 		}
 	}
 }

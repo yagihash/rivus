@@ -364,6 +364,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	}
 	rep.Summary.CategoriesExcluded = excluded
 	rep.Summary.UnmatchedRules = unmatched
+	rep.Summary.SignatureChecks = o.signatures
 	noteBodiesReplaced(o.packSummary, replaced.packages, replaced.types)
 	rep.Summary.Packs = o.packSummary
 	rep.Summary.Untrusted = o.untrusted
@@ -551,6 +552,7 @@ func (o *analyzeOpts) readCode(patterns []string, rules *model.Rules, phase func
 	if err := o.checkInputPaths(langs, patterns); err != nil {
 		return nil, err
 	}
+	o.readLangs = langs
 	if len(langs) != 1 || langs[0] != langGo {
 		l, err := o.loadLangs(langs, patterns, rules)
 		if err != nil {

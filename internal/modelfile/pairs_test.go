@@ -81,7 +81,6 @@ var pairSamples = []pairSample{
 	callSample("calls.return_to", "{function_at: arg1, with: [arg0], return_to: result0}"),
 	callSample("calls.mode", "{function_at: arg1, mode: go}"),
 	callSample("calls.checked_by", "{function_at: arg1, checked_by: cell}"),
-	{name: "signature", needs: carried, keys: "signature: func(string) string", refused: true},
 	{name: "rationale", needs: carried, keys: "rationale: why"},
 	{name: "decision", needs: carried, keys: "decision: d1", refused: true},
 }
@@ -342,8 +341,9 @@ func TestPairSamplesWriteEveryKey(t *testing.T) {
 	}
 	for _, k := range slices.Sorted(maps.Keys(known)) {
 		// function names the row itself, and match says which functions the row is about, not what it says of them:
-		// TestMatchImplementations has it beside the keys
-		if k != "function" && k != "match" && !written[k] {
+		// TestMatchImplementations has it beside the keys. signature says nothing of the rules either: it leaves the whole row
+		// out where a program's function has another type (TestMismatchedEntryIsLeftOut)
+		if k != "function" && k != "match" && k != "signature" && !written[k] {
 			t.Errorf("no sample of pairSamples writes %q", k)
 		}
 	}

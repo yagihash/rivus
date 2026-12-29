@@ -130,6 +130,10 @@ type runState struct {
 	// lockLangs are the languages whose extractor ran in this run (Dart, Rust): their lock file, in -C, says the versions
 	// (unverifiedFromLocks). Set by loadLangs, so a run from -ir has none.
 	lockLangs []string
+	// readLangs are the languages that the run was to read (nil: an IR file), and signatures the signed entries that were
+	// not found to fit (signatureChecks).
+	readLangs  []string
+	signatures []report.SignatureCheck
 	// rustIsolation is how the Rust project was read (set when it was); it goes to the summary
 	rustIsolation *report.Isolation
 	// extractMetrics is what the extractors cost (stats.ir_bytes, extractor_ms, read_ms)

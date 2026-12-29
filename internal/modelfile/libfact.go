@@ -46,6 +46,11 @@ type RoleFact struct {
 type ConfigReadFact struct {
 	Line     int
 	Function string
+	// Signature is that of the entry that says `reads_config` (FunctionRow.Signature).
+	Signature string
+	// Alone is the line of the entry where it says nothing else, and so makes no row that would carry the signature
+	// (0: a row does).
+	Alone int
 }
 
 // GlobalFact says what a package variable of a library holds for the code that reads it.

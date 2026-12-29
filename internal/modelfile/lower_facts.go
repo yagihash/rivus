@@ -23,6 +23,9 @@ func (lw *lowering) fileFacts() {
 		case *RoleFact:
 			lw.rs.Roles = append(lw.rs.Roles, f.RoleRow)
 		case *ConfigReadFact:
+			if lw.l.options.Mismatched[Signed{lw.m.Language, f.Function, f.Signature}] {
+				continue
+			}
 			lw.rs.ConfigReads = append(lw.rs.ConfigReads, model.ConfigRead{Symbol: f.Function})
 		case *GlobalFact:
 			lw.rs.Globals = append(lw.rs.Globals, model.GlobalRule{Symbol: f.Global, Holds: f.Holds})

@@ -62,7 +62,7 @@ type Options struct {
 	OnModules func(packageModules, moduleVersions map[string]string) error
 	// OnTypes, when set, is called with the loaded packages (their types and, through their imports, those of the
 	// dependencies), after OnModules and before go/ssa is built.
-	OnTypes func(pkgs []*packages.Package)
+	OnTypes func(pkgs []*packages.Package) error
 	// ReplacedPackage reports whether the models stand for the body of a dependency's package (a declaration): its syntax and type information are let go of before go/ssa is built, so the
 	// package has functions without a body, as with no source. The packages that were asked for are always read.
 	// It acts only with Deps. nil: none.
@@ -379,7 +379,9 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		return nil, err
 	}
 	if opts.OnTypes != nil {
-		opts.OnTypes(pkgs)
+		if err := opts.OnTypes(pkgs); err != nil {
+			return nil, err
+		}
 	}
 	shakePackages(pkgs, opts.loadOrder())
 

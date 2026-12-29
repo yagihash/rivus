@@ -67,9 +67,9 @@ func ConcreteMajor(pattern, major string) string {
 	return strings.Replace(pattern, MajorWildcard, "/v"+major, 1)
 }
 
-// majorsIn returns the majors that the import paths have for the pattern: the paths that start with the module path before
+// MajorsIn returns the majors that the import paths have for the pattern: the paths that start with the module path before
 // `/v*` (what follows the last of ( ) * [ ] and a space), then `/v` and the digits, then the end or a `/`.
-func majorsIn(pattern string, paths []string) []string {
+func MajorsIn(pattern string, paths []string) []string {
 	i := strings.Index(pattern, MajorWildcard)
 	if i < 0 {
 		return nil
@@ -109,7 +109,7 @@ func (r *Rules) ExpandMajors(paths []string) {
 		if !HasMajorWildcard(key) {
 			return nil
 		}
-		return majorsIn(key, paths)
+		return MajorsIn(key, paths)
 	}
 	r.copyRows(func(key string) []string {
 		var out []string

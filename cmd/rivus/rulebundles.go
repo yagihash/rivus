@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/modelfile"
 )
 
 // ruleBundles are all the rule sets that one run uses, in the order they were added, which is the order they are indexed in.
@@ -17,7 +18,9 @@ type ruleBundles struct {
 	warned map[string]bool
 	// relayer layers the user's files again, with the packs of these refs in use (nil: there is no
 	// such file, and a pack is just added).
-	relayer func(refs []string) (*layeredRules, error)
+	relayer func(refs []string, mismatched map[modelfile.Signed]bool) (*layeredRules, error)
+	// signatures are the entries of the files that write a `signature`, whatever the program says of them.
+	signatures []modelfile.SignatureRow
 	// numbers are the names that relayer knows those files by, by the place of their sets in all.
 	numbers map[int]string
 }
@@ -28,6 +31,20 @@ func (b *ruleBundles) packRefs() []string {
 	for _, set := range b.all {
 		if set.From == model.FromPack {
 			out = append(out, set.Pack.Ref())
+		}
+	}
+	return out
+}
+
+// signaturesOf are the signed entries of a language (none for a load that no rule files were read for).
+func (b *ruleBundles) signaturesOf(language string) []modelfile.SignatureRow {
+	if b == nil {
+		return nil
+	}
+	var out []modelfile.SignatureRow
+	for _, row := range b.signatures {
+		if row.Language == language {
+			out = append(out, row)
 		}
 	}
 	return out
@@ -98,7 +115,11 @@ func (b *ruleBundles) keepForLater(l layerer, users []userFile, tailLen int) {
 		files = append(files, userFile{path: n, data: u.data, project: u.project})
 		b.numbers[len(b.all)-tailLen-len(users)+i] = n
 	}
-	b.relayer = func(refs []string) (*layeredRules, error) { return l.layerUser(files, refs) }
+	b.relayer = func(refs []string, mismatched map[modelfile.Signed]bool) (*layeredRules, error) {
+		l := l
+		l.mismatched = mismatched
+		return l.layerUser(files, refs)
+	}
 }
 
 // with are the sets of b, each that the layering made anew in its place: the built-in ones, which are first, the packs'

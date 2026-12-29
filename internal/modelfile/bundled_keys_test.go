@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// `signature` and `decision` are for the files that rivus embeds: in a user's file nothing reads them, so each is refused
-// with its line, wherever it is written. A bundled file is read as before.
+// `decision` is for the files that rivus embeds: in a user's file nothing reads it, so it is refused with its line,
+// wherever it is written. A bundled file is read as before. `signature` is read in both, on a `function:` entry only.
 func TestBundledOnlyKeys(t *testing.T) {
 	const (
 		fn     = "entries:\n- function: a.F\n  moves: none\n  "
@@ -22,8 +22,7 @@ func TestBundledOnlyKeys(t *testing.T) {
 	for _, c := range []struct {
 		name, data, user, bundled string
 	}{
-		{"signature of a function", model(fn, signature),
-			`f.yaml:6: E-bundled-only: "signature" is only for bundled files`, ""},
+		{"signature of a function", model(fn, signature), "", ""},
 		{"signature of an extend", model(extend, signature),
 			`f.yaml:6: E-unknown-field: an entry has no key "signature"`, "f.yaml:4: E-user-only"},
 		{"decision of a new row", model(fn, decision), `f.yaml:6: E-bundled-only: "decision" is only for bundled files`, ""},

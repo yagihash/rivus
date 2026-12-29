@@ -128,6 +128,7 @@ func (c *coverageCmd) stubForms(rep *report.Report) (report.StubForms, error) {
 		return nil, err
 	}
 	l := layerer{noBuiltin: c.o.noBuiltin, noBuiltinSS: c.o.noBuiltinSS, excluded: excluded}
+	l.mismatched = c.o.mismatched
 	return l.stubForms(c.o.userFiles, inUse)
 }
 

@@ -238,6 +238,9 @@ func (y Layering) Removals(name string) model.Removals {
 	return y.l.Removals(modelfile.FileID{Name: name})
 }
 
+// Signatures are the entries that write a `signature` (modelfile.Layered.Signatures).
+func (y Layering) Signatures() []modelfile.SignatureRow { return y.l.Signatures }
+
 // Load is the rule sets that every run has: the built-in model files in file name order, then the rule file. They are the
 // caller's to change.
 func Load() ([]*model.RuleSet, error) { return All.Load() }
