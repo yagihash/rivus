@@ -66,14 +66,14 @@ func TestReceivedURLHost(t *testing.T) {
 	}
 	slices.Sort(want)
 	want = slices.Compact(want)
-	asIs := []string{"captured", "copied", "deeper", "header", "helper", "path", "relay", "same", "stored", "transport", "tripper"}
+	asIs := []string{"RoundTrip", "authed", "captured", "clone", "cloner", "copied", "deeper", "header", "helper", "path", "relay", "same", "stored", "transport", "tripper", "valued", "withContext"}
 	got, noted := found()
 	if !slices.Equal(got, want) {
 		t.Errorf("cases with a finding: %v, want %v", got, want)
 	}
 	// one note for each call that is given a received request, however many callers reach it (helper); where something
 	// was written into the request, the note stands beside the finding
-	written := []string{"callerWritesQ", "clonedQ", "errorTextQ", "helperWritesQ", "parsedQ", "sscanSendQ", "pointerQ", "rewriteQ", "urlFieldQ", "wholeURLQ", "withContextQ"}
+	written := []string{"callerWritesQ", "clonedQ", "errorTextQ", "helperWritesQ", "parsedQ", "sscanSendQ", "pointerQ", "rewriteQ", "urlFieldQ", "wholeURLQ", "clonedWriteQ", "contextWriteQ", "otherValueQ"}
 	if notes := slices.Sorted(slices.Values(append(slices.Clone(asIs), written...))); !slices.Equal(noted, notes) {
 		t.Errorf("notes: %v, want one for each of %v", noted, notes)
 	}
