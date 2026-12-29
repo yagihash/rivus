@@ -22,7 +22,12 @@ func TestMethodAliasNote(t *testing.T) {
 		}
 	}
 	slices.Sort(got)
-	want := []string{"NoteDirect", "NoteInMethod", "NoteLoop", "NoteMap", "NotePassedOn", "NoteReceiver"}
+	want := []string{"NoteDirect", "NoteInMethod", "NoteLoop", "NoteMany", "NoteMap", "NotePassedOn", "NoteReceiver"}
+	for _, u := range res.Uncertainties {
+		if strings.HasPrefix(u.Detail, "alias_limit:") {
+			t.Errorf("a limit on aliases that no caller is given: %s", u.Detail)
+		}
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("alias_unfollowed notes in %v, want %v", got, want)
 	}

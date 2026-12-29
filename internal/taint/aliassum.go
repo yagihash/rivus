@@ -190,8 +190,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		// (an entry that was left out would leave the result without what it is)
 		sum.ResultIsParam = sum.ResultIsParam && !sum.AliasesDeep && !sum.AliasesCut
 		if !s.eng.prog.HasEnv && s.fn.Recv {
-			unfollowed, deep, many := boundAliases(s.madeAliases(), aliasDepth(s.eng.opts.K))
-			sum.Unfollowed, sum.AliasesDeep, sum.AliasesCut = unfollowed, sum.AliasesDeep || deep, sum.AliasesCut || many
+			sum.Unfollowed = distinctAliases(s.madeAliases())
 		}
 		return out
 	}
