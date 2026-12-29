@@ -10,30 +10,48 @@ import (
 
 // A write that a model row makes, a write of the body of a called function (its summary), or a write to an element of a
 // map, goes to places that are made by adding steps to where its operand points (the content of a writer, a cell, a
-// field). Where the operand points to a place only by the approximation of an alias (writeAlias), every place made from it
+// field). Where the operand points to a place only by the approximation of an alias (writeReach), every place made from it
 // is reached that way too, and the hop that writes it has the pointer_alias note, as a write to a struct field has.
 
-// aliasedDsts are the places that are reached only through an alias: a destination at or below one of them is too.
-type aliasedDsts map[Loc]bool
+// aliasReach says how a place is reached only through an alias: what the note on a write to it is.
+type aliasReach uint8
 
-func (a aliasedDsts) covers(d Loc) bool {
-	for l := range a {
-		if l.Root == d.Root && pathCovers(l.Path, d.Path) {
-			return true
-		}
+const (
+	aliasNone    aliasReach = iota
+	aliasTold               // made from such a place (the address of a field of it, what is read from it): the note only tells the reader
+	aliasCounted            // the pointer that was written through was read by an alias: flatCauseOf reads the note
+)
+
+// aliasedDsts are the places that are reached only through an alias: a destination at or below one of them is too.
+type aliasedDsts map[Loc]aliasReach
+
+// add keeps the stronger of what is said of l.
+func (a aliasedDsts) add(l Loc, r aliasReach) aliasedDsts {
+	if a == nil {
+		a = aliasedDsts{}
 	}
-	return false
+	a[l] = max(a[l], r)
+	return a
 }
 
+func (a aliasedDsts) reach(d Loc) aliasReach {
+	out := aliasNone
+	for l, r := range a {
+		if r > out && l.Root == d.Root && pathCovers(l.Path, d.Path) {
+			out = r
+		}
+	}
+	return out
+}
+
+func (a aliasedDsts) covers(d Loc) bool { return a.reach(d) != aliasNone }
+
 // among are the places of ls that are reached only through an alias, as storeAlias takes them.
-func (a aliasedDsts) among(ls []Loc) map[Loc]bool {
-	var out map[Loc]bool
+func (a aliasedDsts) among(ls []Loc) aliasedDsts {
+	var out aliasedDsts
 	for _, l := range ls {
-		if a.covers(l) {
-			if out == nil {
-				out = map[Loc]bool{}
-			}
-			out[l] = true
+		if r := a.reach(l); r != aliasNone {
+			out = out.add(l, r)
 		}
 	}
 	return out
@@ -51,10 +69,7 @@ func (s *state) addAliasPlaces(a aliasedDsts, ls []Loc) aliasedDsts {
 		return a
 	}
 	for _, l := range ls {
-		if a == nil {
-			a = aliasedDsts{}
-		}
-		a[l] = true
+		a = a.add(l, aliasCounted)
 	}
 	return a
 }
@@ -66,11 +81,8 @@ func (s *state) addWriteAlias(a aliasedDsts, v *sg.Value) aliasedDsts {
 		return a
 	}
 	for _, p := range append(ifacePointers(v), v) {
-		for l := range s.writeAlias(p) {
-			if a == nil {
-				a = aliasedDsts{}
-			}
-			a[l] = true
+		for l, r := range s.writeReach(p) {
+			a = a.add(l, r)
 		}
 	}
 	return a
@@ -104,13 +116,22 @@ func (s *state) modelWriteAlias(cc *callCtx, to model.Selector) aliasedDsts {
 
 // aliasHop is the hop w of a write to d, with the pointer_alias note when d is reached only by an alias.
 func (s *state) aliasHop(a aliasedDsts, d Loc, w *why, pos ir.Pos) *why {
-	if a.covers(d) {
+	return s.reachHop(a.reach(d), w, pos)
+}
+
+// reachHop is the hop w of a write to a place that is reached as r says.
+func (s *state) reachHop(r aliasReach, w *why, pos ir.Pos) *why {
+	switch r {
+	case aliasCounted:
 		return s.withAliasNote(w, pos)
+	case aliasTold:
+		return s.withToldAliasNote(w, pos)
 	}
 	return w
 }
 
-// withToldAliasNote is withAliasNote for a write of the body of a called function. There the note only tells the reader of
+// withToldAliasNote is withAliasNote for a write of the body of a called function, and for a write to a place that is made
+// from one that an alias reaches. There the note only tells the reader of
 // a path: flatCauseOf does not read it, so the summaries made from the hop, and with them the findings, are those without it.
 func (s *state) withToldAliasNote(w *why, pos ir.Pos) *why {
 	if slices.ContainsFunc(w.notes(), func(n *Uncertainty) bool { return n.Kind == KindPointerAlias }) {
