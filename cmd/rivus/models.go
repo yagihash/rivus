@@ -146,6 +146,7 @@ func runModelsVersions(args []string) error {
 	v := versionsFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
+	sayIgnoredArgs(fs)
 	v.c.noProject = true
 	v.c.allPacks = true
 	rules, err := v.c.loadRules()

@@ -49,7 +49,7 @@ func runSkillCheck(args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return &usageError{fmt.Errorf("skill check takes one argument: the path of a SKILL.md")}
+		return &usageError{"skill check takes one argument: the path of a SKILL.md"}
 	}
 	return skillCheck(fs.Arg(0), versionStamp, os.Stdout)
 }

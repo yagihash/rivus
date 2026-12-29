@@ -118,7 +118,7 @@ func TestGraphPathThroughAReference(t *testing.T) {
 	if q := refsQuery(t, app, "path", "-db", db, "--from", "example.com/refs.routes", "--to", "example.com/refs.Activity", "--refs"); !q.Reachable || q.Listed.Stage != "ref" {
 		t.Errorf("%+v", q)
 	}
-	if out := runFail(t, app, "graph", "path", "-db", db, "--from-entry", "--to", "x", "--refs", "--no-refs"); !strings.Contains(out, "--refs") {
+	if out := runFail(t, app, 1, "graph", "path", "-db", db, "--from-entry", "--to", "x", "--refs", "--no-refs"); !strings.Contains(out, "--refs") {
 		t.Errorf("%s", out)
 	}
 	// callers: the references are left out, and counted; --refs adds them as edges of kind ref
@@ -138,7 +138,7 @@ func TestGraphPathThroughAReference(t *testing.T) {
 	if !found {
 		t.Errorf("%+v", d.Edges)
 	}
-	if out := runFail(t, app, "graph", "impls", "-db", db, "--refs", "x"); !strings.Contains(out, "--refs") {
+	if out := runFail(t, app, 1, "graph", "impls", "-db", db, "--refs", "x"); !strings.Contains(out, "--refs") {
 		t.Errorf("%s", out)
 	}
 	// the table is in the file, and graph info counts it
@@ -171,7 +171,7 @@ func TestGraphRefusesTheFirstSchema(t *testing.T) {
 	b[60], b[61], b[62], b[63] = 0, 0, 0, 1
 	os.WriteFile(old, b, 0o600)
 	for _, cmd := range [][]string{{"info"}, {"callers", "x"}, {"path", "--from-entry", "--to", "x"}} {
-		out := runFail(t, app, append([]string{"graph", cmd[0], "-db", old}, cmd[1:]...)...)
+		out := runFail(t, app, 1, append([]string{"graph", cmd[0], "-db", old}, cmd[1:]...)...)
 		if !strings.Contains(out, "version 1") || !strings.Contains(out, "rivus index") || !strings.Contains(out, "version 12") {
 			t.Errorf("%v: %s", cmd, out)
 		}

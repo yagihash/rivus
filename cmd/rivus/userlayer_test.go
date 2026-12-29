@@ -155,12 +155,7 @@ func TestUserFileErrors(t *testing.T) {
 	fail := func(args ...string) string {
 		cmd := exec.Command(binary, append(append([]string{"analyze"}, args...), "./main")...)
 		cmd.Dir, cmd.Stdin = w.dir, noInput()
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		if err := cmd.Run(); err == nil {
-			t.Errorf("%v: no error", args)
-		}
-		return stderr.String()
+		return wantFailure(t, cmd, 1, "rivus: ")
 	}
 	w.write("typo.yaml", "sinkz: []\n")
 	if got := fail("-rules", "typo.yaml"); !strings.Contains(got, "typo.yaml:1: E-missing-field: the file is not one of a model file and a rule file") {

@@ -169,6 +169,7 @@ func runSetupDart(argv []string) error {
 	if err := parseFlags(fs, argv); err != nil {
 		return err
 	}
+	sayIgnoredArgs(fs)
 	if *c.source == "" {
 		return fmt.Errorf("-source is required: the directory of extractor/dart of the repository of rivus. It is compiled and run here, so it is not taken from the current directory (which may hold a project that you are reading)")
 	}

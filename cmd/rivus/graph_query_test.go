@@ -142,28 +142,25 @@ func TestGraphCallersCalleesPathOfGoCode(t *testing.T) {
 		t.Errorf("%+v", n)
 	}
 	// a symbol that is not there: an error that names what is near
-	cmd := runFail(t, app, "graph", "callers", "-db", db, "os/exec.Comman")
+	cmd := runFail(t, app, 1, "graph", "callers", "-db", db, "os/exec.Comman")
 	if !strings.Contains(cmd, "no function") {
 		t.Errorf("%s", cmd)
 	}
 	// neither -db nor -C
-	if out := runFail(t, app, "graph", "callers", "x"); !strings.Contains(out, "-db") {
+	if out := runFail(t, app, 1, "graph", "callers", "x"); !strings.Contains(out, "-db") {
 		t.Errorf("%s", out)
 	}
 }
 
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
-func runFail(t *testing.T, dir string, args ...string) string {
+// runFail runs rivus in dir, checks that it ends with the exit code, and returns its standard error (the caller checks what it says).
+func runFail(t *testing.T, dir string, code int, args ...string) string {
 	t.Helper()
 	cmd := exec.Command(binary, args...)
 	cmd.Stdin = noInput()
 	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
-	if err == nil {
-		t.Fatalf("rivus %v: no error:\n%s", args, out)
-	}
-	return string(out)
+	return wantFailure(t, cmd, code, "rivus")
 }
 
 // The file is held against the source at every read: an old one is refused, and answered only with -stale, marked.

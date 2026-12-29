@@ -74,6 +74,7 @@ func runVersionCommand(args []string) error {
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
+	sayIgnoredArgs(fs)
 	if *expected != "" {
 		h, err := expectedHashOf(*expected)
 		if err != nil {

@@ -201,11 +201,8 @@ func TestCompletionCommand(t *testing.T) {
 			t.Errorf("rivus %v: %v, %s", args, err, out)
 		}
 	}
-	for _, args := range [][]string{{"completion", "bash"}, {"completion", "zsh", "extra"}} {
-		if out, err := exec.Command(binary, args...).CombinedOutput(); err == nil {
-			t.Errorf("rivus %v ended with 0: %s", args, out)
-		}
-	}
+	wantFailure(t, exec.Command(binary, "completion", "bash"), exitUsage, `unknown completion command "bash"`)
+	wantFailure(t, exec.Command(binary, "completion", "zsh", "extra"), 1, "takes no arguments")
 	out, _ := exec.Command(binary, "help").Output()
 	if !strings.Contains(string(out), "\n  completion ") {
 		t.Errorf("rivus help does not list completion:\n%s", out)

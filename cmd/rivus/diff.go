@@ -25,7 +25,7 @@ func runDiff(args []string) error {
 		return err
 	}
 	if fs.NArg() != 2 {
-		return &usageError{fmt.Errorf("diff takes two arguments: the old and the new result of analyze")}
+		return &usageError{"diff takes two arguments: the old and the new result of analyze"}
 	}
 	old, err := readResult(fs.Arg(0))
 	if err != nil {

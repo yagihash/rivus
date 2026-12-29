@@ -179,9 +179,7 @@ func TestIndexHasNoCategoryFlags(t *testing.T) {
 	t.Parallel()
 	cmd := exec.Command(binary, "index", "-categories", "alpha", "./cases/hello")
 	cmd.Dir = testutil.Testdata()
-	if err := cmd.Run(); err == nil {
-		t.Fatal("index must not take -categories")
-	}
+	wantFailure(t, cmd, exitUsage, "flag provided but not defined: -categories")
 }
 
 // rawFindings are the findings of an output, each as the bytes of its JSON object, in order.

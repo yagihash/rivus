@@ -38,6 +38,7 @@ func runSetupRust(argv []string) error {
 	if err := parseFlags(fs, argv); err != nil {
 		return err
 	}
+	sayIgnoredArgs(fs)
 	source, yes := c.source, c.yes
 	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
 		return fmt.Errorf("rivus setup rust prepares the extraction under the sandbox of macOS or Linux, which this system does not have: a Rust project that you trust is read with -unsafe-host-exec, with rivus-rust that you built yourself (extractor/rust/README.md)")

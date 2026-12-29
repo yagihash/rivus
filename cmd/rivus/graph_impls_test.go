@@ -135,7 +135,7 @@ func TestGraphImplsAndDispatchersOfGoCode(t *testing.T) {
 	if n := graphImpls(t, sample, "impls", "-db", db, disk); len(n.Impls) != 0 || n.CallSites != 0 || n.Reason == "" {
 		t.Errorf("a function is not an interface method: %+v", n)
 	}
-	if msg := runFail(t, sample, "graph", "impls", "-db", db, "No.Such.Method"); !strings.Contains(msg, "no function") {
+	if msg := runFail(t, sample, 1, "graph", "impls", "-db", db, "No.Such.Method"); !strings.Contains(msg, "no function") {
 		t.Errorf("%s", msg)
 	}
 }

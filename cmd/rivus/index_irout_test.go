@@ -71,9 +71,7 @@ func TestIndexIROutFailures(t *testing.T) {
 	}
 	cmd := exec.Command(binary, "index", "-lang", "dart", "-dart-extractor", bad, "-db", filepath.Join(tmp, "a.db"), "-ir-out", out, "./...")
 	cmd.Dir = dir
-	if err := cmd.Run(); err == nil {
-		t.Fatal("a failing extractor was not an error")
-	}
+	wantFailure(t, cmd, 1, "exit status 1")
 	if _, err := os.Stat(out); err == nil {
 		t.Error("the file of a failed extraction is left")
 	}
@@ -98,9 +96,7 @@ func TestIndexIROutRemovesTheFileOfAnEarlierRun(t *testing.T) {
 	for range 2 {
 		cmd := exec.Command(binary, "index", "-lang", "nosuch", "-db", filepath.Join(tmp, "a.db"), "-ir-out", out, "./...")
 		cmd.Dir = dir
-		if err := cmd.Run(); err == nil {
-			t.Fatal("an unknown -lang was not an error")
-		}
+		wantFailure(t, cmd, 1, "nosuch")
 		if _, err := os.Stat(out); !os.IsNotExist(err) {
 			t.Errorf("the file of the earlier run is left (stat: %v)", err)
 		}
