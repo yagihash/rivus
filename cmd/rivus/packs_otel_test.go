@@ -392,11 +392,17 @@ func TestOtelReplacementPacks(t *testing.T) {
 			rows: true,
 		},
 	}
+	write := func(t *testing.T, main string) string { return writeOtelProject(t, "v1.48.0", "v0.73.0", main) }
+	var programs []packCase
 	for _, c := range cases {
+		programs = append(programs, packCase{name: c.name, imports: c.imports, body: c.body})
+	}
+	results := analyzeCases(t, write, programs, nil,
+		[]string{"-rules-exclude", "builtin:otel-replace", "-rules-exclude", "builtin:otel-contrib-replace"})
+	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			dir := writeOtelProject(t, "v1.48.0", "v0.73.0", otelMain(c.imports, c.body))
-			rep := analyzeAt(t, dir)
-			if got := len(rep.Findings) > 0; got != c.rows {
+			rows, read := results[0][i], results[1][i]
+			if got := len(rows.findings) > 0; got != c.rows {
 				t.Errorf("with the packs: finding = %v, want %v", got, c.rows)
 			}
 			want := []string{core}
@@ -404,12 +410,11 @@ func TestOtelReplacementPacks(t *testing.T) {
 				want = append(want, contrib)
 			}
 			for _, ref := range want {
-				if l, not := packOf(rep, ref); l == nil || l.BodiesReplaced == 0 {
+				if l, not := packOf(rows.rep, ref); l == nil || l.BodiesReplaced == 0 {
 					t.Errorf("%s: loaded = %+v, not loaded = %+v", ref, l, not)
 				}
 			}
-			read := analyzeAt(t, dir, "-rules-exclude", "builtin:otel-replace", "-rules-exclude", "builtin:otel-contrib-replace")
-			if got := len(read.Findings) > 0; got != c.bodies {
+			if got := len(read.findings) > 0; got != c.bodies {
 				t.Errorf("with the bodies read: finding = %v, want %v", got, c.bodies)
 			}
 		})
