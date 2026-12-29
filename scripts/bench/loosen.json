@@ -302,5 +302,16 @@
     "to": 3,
     "pr": 2293,
     "reason": "rivus-bench v0.73.0 adds rows and the user decided that their misses and false positives go into the baseline: the elements of BinaryHeap, HashSet and VecDeque are missed. No earlier row changes."
+  },
+  {
+    "file": "axes/go.json",
+    "lang": "go",
+    "program": "shared--method",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 2336,
+    "reason": "Approved by the user on 2026-12-30: the write of a method on a pointer that a function hands back now has the pointer_alias note, as a direct store through it already had, and the same two flows are reported."
   }
 ]
