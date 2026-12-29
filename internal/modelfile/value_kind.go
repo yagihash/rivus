@@ -39,6 +39,7 @@ const (
 	kindMethodName
 	kindMethodGlob // of method names (path.Match)
 	kindSourceAs   // `as` of an item of value_from
+	kindFieldPath  // names of fields from a value, separated by dots (empty_when_received)
 )
 
 // unmatchable says why a value of the kind can never meet anything in a program of the language ("" where no language
@@ -76,6 +77,12 @@ func unmatchable(kind valueKind, language, s string) (why, fix string) {
 		// a method of Go is named by an identifier; the other languages have methods such as `[]=`
 		if language == "go" && !matchesIdentifier(s) {
 			return "%q %q is not a method name", write
+		}
+	case kindFieldPath:
+		for name := range strings.SplitSeq(s, ".") {
+			if name == "" || identLen(name) != len(name) {
+				return "%q %q is not the names of fields separated by dots", "write the names, such as `URL.Host`"
+			}
 		}
 	case kindSourceAs:
 		if s == "subtype_parameter" && !hasSubtypes(language) {

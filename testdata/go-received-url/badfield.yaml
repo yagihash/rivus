@@ -1,0 +1,9 @@
+# a field that the type does not declare
+model: fixture/badfield
+language: go
+entries:
+    - type: '*net/http.Request'
+      value_from:
+        - as: parameter
+          label: http.request
+          empty_when_received: [URL.Hots]

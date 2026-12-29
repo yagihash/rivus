@@ -6,6 +6,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -315,7 +316,7 @@ type sourceValue struct {
 
 // sourceValue reads an item of value_from: its label is "" where it has none.
 func (lw *lowering) sourceValue(s said[SourceUse]) sourceValue {
-	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "As", "Store", "Siblings", "SiblingsFunc", "WithParamType", "ExcludeMethods", "MarkerCall", "AlreadyChecked", "line", "atRecv")
+	lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "As", "Store", "Siblings", "SiblingsFunc", "WithParamType", "ExcludeMethods", "MarkerCall", "EmptyWhenReceived", "AlreadyChecked", "line", "atRecv")
 	if s.v.Store != nil {
 		lw.no(s.part.Ref, "value_from.store", "data stores are not tracked by place")
 		return sourceValue{}
@@ -426,10 +427,14 @@ func (lw *lowering) typeSources(row *Row) {
 		case s.v.At != nil:
 			lw.no(s.part.Ref, "value_from.at", "a type gives values as parameters, not at a position")
 		case s.v.As == "parameter":
-			way := canonical([]any{s.v.As, s.v.Siblings, s.v.SiblingsFunc})
+			way := canonical([]any{s.v.As, s.v.Siblings, s.v.SiblingsFunc, s.v.EmptyWhenReceived})
 			src := byWay[way]
 			if src == nil {
 				src = &model.Source{Provenance: lw.origin(s.part), Kind: model.KindParamType, Type: row.Name, Siblings: s.v.Siblings, BySpecificity: true}
+				if len(s.v.EmptyWhenReceived) > 0 {
+					src.EmptyWhenReceived = sortedSet(slices.Clone(s.v.EmptyWhenReceived))
+					src.EmptyAt = s.part.File.Name + ":" + strconv.Itoa(s.v.line)
+				}
 				if s.v.SiblingsFunc != "" {
 					src.SiblingsFunc = model.NewSymbolPattern(s.v.SiblingsFunc)
 				}

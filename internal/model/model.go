@@ -149,6 +149,13 @@ type Source struct {
 	// string, as sources with the same labels: what a framework hands to a handler besides the request that it hands in
 	// (dart_frog's `onRequest(RequestContext context, String id)`: the segments of the route's path come as strings after the context).
 	Siblings bool
+	// EmptyWhenReceived, with kind: param_type, are the fields (dotted names from the value) that a value of the type
+	// usually does not carry as it is handed to the code: a sink that reads one of them of the value as it was received,
+	// with nothing written there, gives a note and not a finding (the URL.Host of a received request is set only when
+	// the client sent the absolute form of the request line). EmptyAt is where the row says
+	// it ("file:line"), for the error of a field that the type does not declare.
+	EmptyWhenReceived []string
+	EmptyAt           string
 	// SiblingsFunc, with siblings, says which functions the siblings are added in: a pattern for the symbol of the function, where `*`
 	// is any run of characters (dart_frog: "*/routes/*#onRequest", the handler of a route and not a helper that is given the context
 	// and a constant). The context itself is a source in every function that takes it. Empty: every function.

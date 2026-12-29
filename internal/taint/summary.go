@@ -84,6 +84,8 @@ type Summary struct {
 	Sinks     []*SinkReach
 	// Opaque are the parameters whose memory a function that is not read had (opaqueParams)
 	Opaque []int
+	// Had are the parameters whose data a function that is not read had (unreadhad.go)
+	Had []int
 	// LimitedParams are the parameters whose value this function (or a function it passes the parameter to) calls through a
 	// call that has more candidates than rivus keeps (candidate_limit): what a caller passes there is not followed, and
 	// the caller is told. Internal: it is not in the result, nor in the index file.
@@ -268,6 +270,7 @@ func (s *state) summarize() *Summary {
 		sum.Sinks = append(sum.Sinks, s.sinkReaches[k])
 	}
 	sum.Opaque = s.opaqueParams()
+	sum.Had = s.hadParams()
 	for p := range s.limited {
 		sum.LimitedParams = append(sum.LimitedParams, p)
 	}
@@ -491,6 +494,10 @@ func (sum *Summary) signature() string {
 	}
 	for _, i := range sum.Opaque {
 		x.Add("opaque")
+		x.AddInt(i)
+	}
+	for _, i := range sum.Had {
+		x.Add("had")
 		x.AddInt(i)
 	}
 	for _, i := range sum.LimitedParams {

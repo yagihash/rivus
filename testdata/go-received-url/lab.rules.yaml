@@ -1,0 +1,27 @@
+rules:
+  - extend: ssrf
+    rationale: the request that is sent goes to the host of its URL
+    add:
+      pairs:
+        - pair: sent
+          value_from:
+            any_except: [file.content]
+          used_as:
+            - function: (*net/http.Client).Do
+              at: arg0.URL.Host
+            - function: (*net/http.Transport).RoundTrip
+              at: arg0.URL.Host
+            - function: (net/http.RoundTripper).RoundTrip
+              at: arg0.URL.Host
+            - function: rivusfixture/received.byHost
+              at: arg0.Host
+  - extend: ssrf
+    rationale: a repository that runs the query it is given
+    add:
+      pairs:
+        - pair: forwarded
+          value_from:
+            any_except: [file.content]
+          used_as:
+            - function: (rivusfixture/received.repo).Search
+              at: arg0.Query

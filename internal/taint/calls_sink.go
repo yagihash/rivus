@@ -125,6 +125,10 @@ func (s *state) checkSink(cc *callCtx, site *sites.Site) {
 // uncertainty of a way that does not tell the field (field_imprecision, field_unresolved): nil for a sure
 // one. field is the part still to be matched by the caller, for a symbolic element ("" for all of it).
 func (s *state) reach(site *sites.Site, f found, in *sg.Instr, note *Uncertainty, field string) {
+	if s.emptyWhenReceived(f, field, in) {
+		s.noteReceivedSent(site, f, field)
+		return
+	}
 	w := s.writerAtSink(site, in)
 	decision := w.decision
 	if f.E.Kind == Real {

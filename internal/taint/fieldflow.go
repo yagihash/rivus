@@ -17,7 +17,7 @@ func (s *state) flowField(cc *callCtx, from model.Selector, v *sg.Value, notes m
 	var sure, unsure []found
 	for _, h := range s.readField(cc.in, r, v, strings.ReplaceAll(from.Field, "/", "."), strings.Split(from.Field, "/")) {
 		f := h.found
-		if len(h.rest) > 0 {
+		if len(h.rest) > 0 && f.E.Kind == Param {
 			for _, x := range s.appendEnclosing(nil, f.Cell, f.E, "/"+strings.Join(h.rest, "/")) {
 				g := f
 				g.E, g.Cut = x.E, f.Cut || x.Cut

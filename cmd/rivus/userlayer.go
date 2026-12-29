@@ -278,13 +278,13 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 	}
 	// the items of already_checked name their file too, in whichever set the row that has them is
 	for _, rs := range out.standard {
-		restoreGuaranteeFiles(rs, back)
+		restoreSourceFiles(rs, back)
 	}
 	for _, rs := range out.packs {
-		restoreGuaranteeFiles(rs, back)
+		restoreSourceFiles(rs, back)
 	}
 	for _, rs := range out.users {
-		restoreGuaranteeFiles(rs, back)
+		restoreSourceFiles(rs, back)
 	}
 	return out, nil
 }
@@ -301,20 +301,22 @@ func restorePaths(rs *model.RuleSet, back *strings.Replacer) {
 	}
 }
 
-// restoreGuaranteeFiles puts the paths back into the items of already_checked of the sources of rs.
-func restoreGuaranteeFiles(rs *model.RuleSet, back *strings.Replacer) {
+// restoreSourceFiles puts the paths back into what the sources of rs say of the file that says it: the items of
+// already_checked and the place of empty_when_received.
+func restoreSourceFiles(rs *model.RuleSet, back *strings.Replacer) {
 	if rs == nil {
 		return
 	}
-	for _, s := range rs.Sources {
+	for i, s := range rs.Sources {
+		rs.Sources[i].EmptyAt = back.Replace(s.EmptyAt)
 		for _, items := range s.Guarantees {
 			for i := range items {
 				items[i].File = back.Replace(items[i].File)
 			}
 		}
 	}
-	restoreGuaranteeFiles(rs.ByExtends, back)
-	restoreGuaranteeFiles(rs.ByNames, back)
+	restoreSourceFiles(rs.ByExtends, back)
+	restoreSourceFiles(rs.ByNames, back)
 }
 
 // withPaths puts the paths of the user's files back into an error of the layering.

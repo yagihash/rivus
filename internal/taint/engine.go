@@ -72,6 +72,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		e.root = st.ProjectRoot
 		e.namedFields = model.FieldsNamed(st.Fields)
 		e.fieldSaidNone = model.SaysFieldNone(st.Fields)
+		e.receivedEmpty = receivedEmptyTypes(rules)
 	}
 	return e
 }
