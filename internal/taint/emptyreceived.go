@@ -15,8 +15,8 @@ import (
 // which fields (model.Source.EmptyWhenReceived). A sink that reads one of them of that very value, with nothing written
 // there, gives no finding but a note at its call (noteReceivedSent), so that code that only relays is not reported and
 // the flow is not dropped without a word. The element of the source remembers the type as long as the data is the value
-// itself (wholesource.go), so a field that was written, a copy of a field into another value and what a model or an
-// unread call made of the value are all reached as before.
+// itself or a copy of it (wholesource.go, receivedcopy.go), so a field that was written, a copy of a field into another
+// value and what another model or an unread call made of the value are all reached as before.
 
 // receivedEmptyTypes are the types (sites.TypeKey) that have a field of EmptyWhenReceived that a sink reads: only their
 // sources keep the type for it, so that the elements are as before where no sink can use it.

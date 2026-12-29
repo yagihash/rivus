@@ -119,10 +119,70 @@ var (
 // what a function that is not read makes of the request is not the request as it was received
 func builtQ(w http.ResponseWriter, r *http.Request) { _, _ = http.DefaultClient.Do(build(r)) }
 
-// the models of Clone and WithContext do not keep the fields apart, so what they return is not told to be the received
-// request: reported, one more than there is
-func withContextQ(w http.ResponseWriter, r *http.Request) {
+// a copy of the request (Clone, WithContext) is the received request
+
+func withContext(w http.ResponseWriter, r *http.Request) {
 	_, _ = http.DefaultClient.Do(r.WithContext(context.Background()))
+}
+
+func clone(w http.ResponseWriter, r *http.Request) {
+	_, _ = http.DefaultClient.Do(r.Clone(r.Context()))
+}
+
+type auth struct{ base http.RoundTripper }
+
+func (a *auth) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.Header.Set("Authorization", "Bearer token")
+	return a.base.RoundTrip(req)
+}
+
+func authed(w http.ResponseWriter, r *http.Request) {
+	_, _ = (&http.Client{Transport: &auth{http.DefaultTransport}}).Do(r)
+}
+
+func cloner(w http.ResponseWriter, r *http.Request) { _, _ = http.DefaultClient.Do(cloner_copy(r)) }
+func cloner_copy(q *http.Request) *http.Request {
+	return q.WithContext(context.WithValue(q.Context(), key{}, "v"))
+}
+
+type key struct{}
+
+// a value from outside in the context leaves the request as it was
+func valued(w http.ResponseWriter, r *http.Request) {
+	ctx := context.WithValue(r.Context(), key{}, r.Header.Get("X-User"))
+	_, _ = http.DefaultClient.Do(r.WithContext(ctx))
+}
+
+// and one of another source in the context is reported, beside the note of the request
+func otherValueQ(w http.ResponseWriter, r *http.Request) { otherValueQ_send(r, nil) }
+func otherValueQ_send(r *http.Request, s *SearchRequest) {
+	ctx := context.WithValue(r.Context(), key{}, s.Query)
+	_, _ = http.DefaultClient.Do(r.WithContext(ctx))
+}
+
+func clonedWriteQ(w http.ResponseWriter, r *http.Request) {
+	q := r.Clone(r.Context())
+	q.URL.Host = r.Header.Get("X-Backend")
+	_, _ = http.DefaultClient.Do(q)
+}
+
+func contextWriteQ(w http.ResponseWriter, r *http.Request) {
+	q := r.WithContext(r.Context())
+	q.URL.Host = r.Header.Get("X-Backend")
+	_, _ = http.DefaultClient.Do(q)
+}
+
+func clonedUnreadQ(w http.ResponseWriter, r *http.Request) {
+	q := r.Clone(r.Context())
+	hook(q)
+	_, _ = http.DefaultClient.Do(q)
+}
+
+func contextUnreadQ(w http.ResponseWriter, r *http.Request) {
+	q := r.WithContext(context.Background())
+	hook(q)
+	_, _ = http.DefaultClient.Do(q)
 }
 
 type holder struct{ last *http.Request }
@@ -175,7 +235,7 @@ func otherFieldQ(w http.ResponseWriter, r *http.Request) { byHost(r) }
 func main() {
 	for _, h := range []http.HandlerFunc{relay, helper, helper_again, deeper, same, tripper, transport, header, path, copied, rewriteQ, callerWritesQ,
 		helperWritesQ, parsedQ, wholeURLQ, pointerQ, bodyQ, forwardQ, dialQ, clonedQ, unreadQ, helperUnreadQ,
-		builtQ, withContextQ, stored, captured, urlFieldQ, errorTextQ, anyQ, sscanQ, sscanHelperQ, sscanSendQ, varHostQ, varQ, varTypedQ, sliceQ, structQ, mapQ, closureQ, builtSliceQ, helperVarQ, partQ, bothQ, bothScanQ, litQ, twoQ,
+		builtQ, withContext, clone, authed, cloner, valued, otherValueQ, clonedWriteQ, contextWriteQ, clonedUnreadQ, contextUnreadQ, stored, captured, urlFieldQ, errorTextQ, anyQ, sscanQ, sscanHelperQ, sscanSendQ, varHostQ, varQ, varTypedQ, sliceQ, structQ, mapQ, closureQ, builtSliceQ, helperVarQ, partQ, bothQ, bothScanQ, litQ, twoQ,
 		otherFieldQ} {
 		http.Handle("/", h)
 	}

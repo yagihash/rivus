@@ -11,7 +11,7 @@ import (
 // received value usually does not carry (emptyreceived.go). The element that such a rule puts on the
 // value remembers the type (Elem.path, which a Real element does not use otherwise), and a read below the value drops it
 // at a named field. The type is forgotten, and the element is a source everywhere, as soon as the data is no longer the
-// value itself: another field or an element of it, what a model or a call that is not read made of it, a cut path.
+// value itself or a copy of it (receivedcopy.go): another field or an element of it, what a model or a call that is not read made of it, a cut path.
 
 // sourceElem is the element of a source that makes the whole of a value of type typ one. A type that is not known, or has
 // no field of its own rule, gives the plain element.
@@ -20,14 +20,19 @@ func (s *state) sourceElem(label, origin string, typ ir.TypeID) Elem {
 	if len(s.eng.namedFields) == 0 && len(s.eng.receivedEmpty) == 0 || typ == "" {
 		return e
 	}
+	if key := s.typeKey(typ); s.eng.namedFields[key] != nil || s.eng.receivedEmpty[key] {
+		e.path = intern(key)
+	}
+	return e
+}
+
+// typeKey is the name by which the rules know the type typ.
+func (s *state) typeKey(typ ir.TypeID) string {
 	name := string(typ)
 	if s.eng.sites.Canon != nil {
 		name = s.eng.sites.Canon.Canon(name)
 	}
-	if key := sites.TypeKey(name); s.eng.namedFields[key] != nil || s.eng.receivedEmpty[key] {
-		e.path = intern(key)
-	}
-	return e
+	return sites.TypeKey(name)
 }
 
 // typeOf is the type of v, "" for no value.
