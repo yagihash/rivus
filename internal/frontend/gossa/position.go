@@ -2,6 +2,7 @@ package gossa
 
 import (
 	"bytes"
+	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ import (
 type Position = ir.Position
 
 // A position names the file that holds the code and the line it is on there. A //line directive is text of the code that
-// is read and does not move a position. The one exception is what the go command generates: cgo compiles a copy of a
+// is read and does not move a position: what it gives is kept beside it (ir.Pos.Directive). The one exception is what the go command generates: cgo compiles a copy of a
 // file that points back at the original with directives, and there the original is where the code is.
 
 // cgoHeaderLines are the lines that cgo writes before the text of the original file (a comment, a blank line and the
@@ -34,6 +35,9 @@ type cgoFile struct {
 	// from after cgo's header) was made from.
 	gen, orig []string
 	align     []int
+	// written is the original as its own text reads, for the places that its directives give: what the generated file
+	// gives resolves a relative name against its own directory, and counts the lines that cgo wrote.
+	written *token.File
 }
 
 // findCgoFiles fills p.cgo from what the load says: a file that is compiled and is not a Go file of its package was
@@ -70,6 +74,11 @@ func readCgoFile(generated []byte, original string) *cgoFile {
 	gen := strings.Split(string(generated), "\n")
 	c.gen, c.orig = gen[min(cgoHeaderLines, len(gen)):], strings.Split(string(src), "\n")
 	c.align = alignLines(c.gen, c.orig)
+	fset := token.NewFileSet()
+	// for its directives, which the scanner records as it goes: the whole file is read
+	if f, _ := parser.ParseFile(fset, original, src, parser.SkipObjectResolution); f != nil {
+		c.written = fset.File(f.FileStart)
+	}
 	return c
 }
 
@@ -163,6 +172,15 @@ func commonLengths(a, b []int, backwards bool) []int {
 	return row
 }
 
+// directed is what the directives of the original give to the place at a line and column of it; false when it has none.
+func (c *cgoFile) directed(line, column int) (token.Position, bool) {
+	if c.written == nil {
+		return token.Position{}, false
+	}
+	start := c.written.Offset(c.written.LineStart(min(line, c.written.LineCount())))
+	return c.written.PositionFor(c.written.Pos(min(start+max(column-1, 0), c.written.Size())), true), true
+}
+
 // place is the line and column in the original of a position of the generated file: phys as the file has it, given as
 // the directives say.
 func (c *cgoFile) place(phys, given token.Position) (line, column int) {
@@ -193,11 +211,20 @@ func (p *Program) Pos(pos token.Pos) ir.Pos {
 	}
 	phys, given := tf.PositionFor(pos, false), tf.PositionFor(pos, true)
 	out := ir.Pos{File: p.rel(phys.Filename), Line: phys.Line, Col: phys.Column, Offset: phys.Offset}
+	directed, ok := given, true
 	if c := p.cgo[tf]; c != nil {
 		out.File = p.rel(c.original)
 		out.Line, out.Col = c.place(phys, given)
+		directed, ok = c.directed(out.Line, out.Col)
 	}
-	if name := p.rel(given.Filename); name != out.File {
+	if ok {
+		// a directive that gives no column does not by that give another place
+		if name := p.rel(directed.Filename); name != out.File || directed.Line != out.Line || directed.Column != 0 && directed.Column != out.Col {
+			out.Directive = ir.DirectivePos{File: name, Line: directed.Line, Column: directed.Column}
+		}
+	}
+	// the sites are ordered by the name that the compiled file gives
+	if name := p.rel(given.Filename); name != out.OrderFile() {
 		out.OrderName = name
 	}
 	return out

@@ -21,7 +21,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/7"
+const SchemaVersion = "rivus.ir/8"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -46,13 +46,25 @@ type Pos struct {
 	// what identifies the place.
 	Line int `json:"line,omitempty"`
 	Col  int `json:"col,omitempty"`
-	// OrderName is the name that a //line directive gives to the place, set when it is not File. It is used only to
-	// order positions, by which the sites of a function are numbered (OrderFile): it is not where the code is.
+	// Directive is the place that a //line directive gives, set when it is not where the code is.
+	Directive DirectivePos `json:"directive,omitzero"`
+	// OrderName is the name by which the position is ordered where that is neither Directive.File nor File: the name
+	// that the directives of a file that cgo generated give, which is resolved against the directory of that file.
 	OrderName string `json:"order_name,omitempty"`
 }
 
-// OrderFile is the name of the file by which positions are ordered. See OrderName.
-func (p Pos) OrderFile() string { return cmp.Or(p.OrderName, p.File) }
+// DirectivePos is the place that a //line directive gives to code (in the grammar file of a generator, say). It is
+// not where the code is: the file is a name that the analysed code wrote, which is shown and never opened.
+type DirectivePos struct {
+	File string `json:"file"`
+	Line int    `json:"line"`
+	// Column is 0 when the directive gives none.
+	Column int `json:"column,omitempty"`
+}
+
+// OrderFile is the name of the file by which positions are ordered, and so the sites of a function are numbered: the
+// name that a //line directive gives, when there is one.
+func (p Pos) OrderFile() string { return cmp.Or(p.OrderName, p.Directive.File, p.File) }
 
 // IsZero reports whether the position is unknown.
 func (p Pos) IsZero() bool { return p == Pos{} }
@@ -63,13 +75,15 @@ type Position struct {
 	Line   int    `json:"line"`
 	Column int    `json:"column"`
 	Offset int    `json:"offset"`
+	// Directive is set when a //line directive gives the code another place than this one.
+	Directive DirectivePos `json:"directive_position,omitzero"`
 }
 
 func (p Position) String() string { return fmt.Sprintf("%s:%d", p.File, p.Line) }
 
 // Position converts a position of the IR to the one the output shows.
 func (p Pos) Position() Position {
-	return Position{File: p.File, Line: p.Line, Column: p.Col, Offset: p.Offset}
+	return Position{File: p.File, Line: p.Line, Column: p.Col, Offset: p.Offset, Directive: p.Directive}
 }
 
 // SyntaxErrorPrefix starts the message of the load error that an extractor writes for a file that was read on a tree

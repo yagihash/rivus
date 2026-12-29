@@ -3,6 +3,7 @@ package goir
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -10,8 +11,8 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 )
 
-// A position is the file that holds the code and the place in it, whatever //line directives say; the name they give is
-// kept apart, for the order of the sites. cgo compiles a copy of a file that points back at it, and there the place is
+// A position is the file that holds the code and the place in it, whatever //line directives say; the place they give is
+// kept beside it. cgo compiles a copy of a file that points back at it, and there the place is
 // the one in the original, also when the original has directives of its own.
 func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
 	const cgoHead = "package pos\n\n/*\nstatic int one(int a, int b) { return a + b; }\nstatic void take(void *p, int n) {}\n#define ONE 1\n*/\nimport \"C\"\nimport \"unsafe\"\n\nvar _ = unsafe.Pointer(nil)\n\n"
@@ -63,6 +64,21 @@ func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	texts := NewTexts(p)
+	// directive is the file and line that the directive over a marked call gives to the line of it, and whether there is one
+	directive := func(prefix, mark string, line int) (ir.DirectivePos, bool) {
+		lines := strings.Split(files[prefix+".go"], "\n")
+		for i := line - 2; i >= 0; i-- {
+			if rest, ok := strings.CutPrefix(lines[i], "//line "); ok {
+				parts := strings.Split(rest, ":")
+				n, err := strconv.Atoi(parts[1])
+				if err != nil {
+					t.Fatal(err)
+				}
+				return ir.DirectivePos{File: parts[0], Line: n + line - i - 2}, true
+			}
+		}
+		return ir.DirectivePos{}, false
+	}
 	seen := 0
 	for _, f := range prog.Funcs {
 		for _, b := range f.Blocks {
@@ -90,9 +106,9 @@ func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
 				if in.Pos.File != file || in.Pos.Line != line || in.Pos.Col != col && !inCArgument {
 					t.Errorf("%s: at %s:%d:%d, want %s:%d:%d", mark, in.Pos.File, in.Pos.Line, in.Pos.Col, file, line, col)
 				}
-				directed := prefix == "top" || prefix != "cgo" && mark[len(mark)-1] != '1'
-				if got := in.Pos.OrderName != ""; got != directed {
-					t.Errorf("%s: the name of a directive is %q", mark, in.Pos.OrderName)
+				got := in.Pos.Directive
+				if want, ok := directive(prefix, mark, line); (got == ir.DirectivePos{}) == ok || ok && (filepath.Base(got.File) != filepath.Base(want.File) || got.Line != want.Line || !filepath.IsAbs(want.File) && got.File != want.File) {
+					t.Errorf("%s: the directive gives %+v, want %+v", mark, got, want)
 				}
 				if got := texts.Snippet(in.Pos); !strings.Contains(got, mark+"()") {
 					t.Errorf("%s: snippet = %q", mark, got)

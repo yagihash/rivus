@@ -18,18 +18,20 @@ const (
 )
 
 var numberFields = map[string]string{
-	"ir.Pos.Offset":  holdsValue,
-	"ir.Pos.Length":  holdsValue,
-	"ir.Pos.Line":    holdsValue,
-	"ir.Pos.Col":     holdsValue,
-	"ir.Func.Roots":  holdsPlace, // []BlockID
-	"ir.Block.ID":    holdsPlace,
-	"ir.Edge.To":     holdsPlace,
-	"ir.Term.Cond":   holdsPlace,
-	"ir.Term.Values": holdsPlace, // []LocalID
-	"ir.Instr.Dsts":  holdsPlace, // []LocalID
-	"ir.Instr.Args":  holdsPlace, // []LocalID
-	"ir.Instr.Index": holdsPlace,
+	"ir.Pos.Offset":          holdsValue,
+	"ir.Pos.Length":          holdsValue,
+	"ir.Pos.Line":            holdsValue,
+	"ir.Pos.Col":             holdsValue,
+	"ir.DirectivePos.Line":   holdsValue,
+	"ir.DirectivePos.Column": holdsValue,
+	"ir.Func.Roots":          holdsPlace, // []BlockID
+	"ir.Block.ID":            holdsPlace,
+	"ir.Edge.To":             holdsPlace,
+	"ir.Term.Cond":           holdsPlace,
+	"ir.Term.Values":         holdsPlace, // []LocalID
+	"ir.Instr.Dsts":          holdsPlace, // []LocalID
+	"ir.Instr.Args":          holdsPlace, // []LocalID
+	"ir.Instr.Index":         holdsPlace,
 }
 
 // numberKind says whether a type is a number or a slice of numbers.
@@ -129,7 +131,8 @@ func extremeFunc() *ir.Func {
 	val := &cycle{vals: extremeValues}
 	pl := &cycle{vals: placeValues()}
 	pos := func() ir.Pos {
-		return ir.Pos{File: "a.rs", Offset: val.next(), Length: val.next(), Line: val.next(), Col: val.next()}
+		return ir.Pos{File: "a.rs", Offset: val.next(), Length: val.next(), Line: val.next(), Col: val.next(),
+			Directive: ir.DirectivePos{File: "a.y", Line: val.next(), Column: val.next()}}
 	}
 	ids := func(n int) []ir.LocalID {
 		v := make([]ir.LocalID, n)
