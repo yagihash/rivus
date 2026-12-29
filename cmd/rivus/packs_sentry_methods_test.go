@@ -224,24 +224,24 @@ func TestSentryReplacementPackMethods(t *testing.T) {
 		{"a field of a user", `exec.Command(sentry.User{ID: q}.ID).Run()`, true, true},
 		{"User.IsEmpty", `exec.Command(strconv.FormatBool(sentry.User{ID: q}.IsEmpty())).Run()`, false, false},
 	}
+	var programs []packCase
 	for _, c := range cases {
+		programs = append(programs, packCase{name: c.name, imports: imports, body: uses + "		" + c.body})
+	}
+	flagSets := [][]string{nil, {"-numeric-taint"}}
+	results := analyzeCases(t, writeSentryMethodsProject, programs, flagSets...)
+	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			dir := writeSentryMethodsProject(t, otelMain(imports, uses+"		"+c.body))
-			for _, run := range []struct {
-				flags []string
-				want  bool
-			}{{nil, c.plain}, {[]string{"-numeric-taint"}, c.numeric}} {
-				rep := analyzeAt(t, dir, run.flags...)
-				if rep.Summary.Unread != nil {
-					t.Fatalf("the program was not read: %+v", rep.Summary.Unread)
+			for n, want := range []bool{c.plain, c.numeric} {
+				flags, got := flagSets[n], results[n][i]
+				if found := len(got.findings) > 0; found != want {
+					t.Errorf("%v: finding = %v, want %v", flags, found, want)
 				}
-				if got := len(rep.Findings) > 0; got != run.want {
-					t.Errorf("%v: finding = %v, want %v", run.flags, got, run.want)
-				}
-				// a row is used: without one the call is guessed, and said to be
-				for _, u := range rep.Uncertainties {
+				// a row is used: without one the call is guessed, and said to be. All of the program, since a note
+				// of one callee is kept once.
+				for _, u := range got.rep.Uncertainties {
 					if u.Kind == taint.KindUnmodeledLibraryCall && strings.Contains(u.Symbol, "getsentry") {
-						t.Errorf("%v: %s is guessed", run.flags, u.Symbol)
+						t.Errorf("%v: %s is guessed", flags, u.Symbol)
 					}
 				}
 			}
