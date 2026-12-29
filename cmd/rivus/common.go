@@ -175,10 +175,13 @@ func (c *common) register(fs *flag.FlagSet) {
 // readsProjectRules says whether the rules of the analysed directory are loaded.
 func (c *common) readsProjectRules() bool { return !c.noProject && !c.untrusted }
 
-// goEnv is the environment of the go commands of this run.
+// goEnv is the environment of the go commands of this run. For code that is trusted, it also makes the toolchain that the
+// module asks for the `go` of rivus (goenv.Env.UseToolchainOf), so whatever runs `go` for c.dir asks here first.
 func (c *common) goEnv() (goenv.Env, error) {
 	if !c.untrusted {
-		return goenv.Env{}, nil
+		e := goenv.Env{}
+		e.UseToolchainOf(context.Background(), c.dir)
+		return e, nil
 	}
 	e, err := goenv.Untrusted(context.Background(), c.dir)
 	if err != nil {

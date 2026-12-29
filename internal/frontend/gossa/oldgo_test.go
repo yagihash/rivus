@@ -48,3 +48,38 @@ func TestRequiredGo(t *testing.T) {
 		t.Errorf("untrusted: %q %q, want go1.27.0 go.mod", need, file)
 	}
 }
+
+func TestRivusBuiltWithAnOlderGoIsNamed(t *testing.T) {
+	t.Setenv("GOWORK", "off")
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module m\n\ngo 1.99.1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// what go/types says of a package of a newer language than the one it was built with; no `go` here is older than it
+	newer := "package requires newer Go version go1.99 (application built with go1.27)"
+	t.Setenv("PATH", goStandIn(t, "[go1.1 go1.99]"))
+	for _, c := range []struct {
+		built, message string
+		want           OldGo
+	}{
+		{"go1.27.5", newer, OldGo{Have: "go1.27", Need: "go1.99.1", File: "go.mod", Built: true}},
+		{"go1.99.0", newer, OldGo{}},
+		{"devel +abc", newer, OldGo{}},
+		{"go1.27.5", "undefined: x", OldGo{}},
+	} {
+		got, ok := oldGo(dir, goenv.Env{}, []string{c.message}, c.built)
+		if got != c.want || ok != (c.want != OldGo{}) {
+			t.Errorf("built %s, %q: %+v %v, want %+v", c.built, c.message, got, ok, c.want)
+		}
+	}
+}
+
+// goStandIn is a directory with a "go" that answers with the release tags.
+func goStandIn(t *testing.T, tags string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go"), []byte("#!/bin/sh\necho '"+tags+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}

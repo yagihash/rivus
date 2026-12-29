@@ -11,7 +11,8 @@ import (
 )
 
 // oldGoEnv is the environment of a run whose `go` on PATH is older than it is: a script that answers the question for the
-// release tags, asked with GO111MODULE=off, with those of go1.24, and hands every other call to the real go. With
+// release tags, asked with GO111MODULE=off, with those of go1.24, and hands every other call to the real go. It cannot say
+// which toolchain it would switch to, so rivus keeps to it (with OLDGO_SWITCHES it can, and the real go says it). With
 // OLDGO_LIST_FAILS the listing of packages fails as a go of that version with GOTOOLCHAIN=local does.
 func oldGoEnv(t *testing.T, more ...string) []string {
 	t.Helper()
@@ -26,6 +27,9 @@ func oldGoEnv(t *testing.T, more ...string) []string {
 	script := `#!/bin/sh
 case "$GO111MODULE $*" in
 "off "*context.ReleaseTags*) echo '[go1.1 go1.24]'; exit 0 ;;
+esac
+case "$OLDGO_SWITCHES $*" in
+" env -json GOROOT") exit 1 ;;
 esac
 case "$OLDGO_LIST_FAILS $*" in
 "1 list "*-json*) echo 'go: go.mod requires go >= 1.27 (running go 1.24; GOTOOLCHAIN=local)' >&2; exit 1 ;;
@@ -142,6 +146,78 @@ func TestOldGoIsNamedWhenItLeavesPackagesUnread(t *testing.T) {
 		code, stderr := runWithEnv(t, writeFiles(t, files), old, "analyze", "./...")
 		if code != exitIncomplete || !strings.Contains(stderr, unreadLine) || strings.Contains(stderr, "on PATH") {
 			t.Errorf("%s: exit %d\n%s", name, code, stderr)
+		}
+	}
+}
+
+// A `go` on PATH that the toolchain of the module can be had from is not the one that reads the code.
+func TestOldGoOnPathIsReplacedByTheModulesToolchain(t *testing.T) {
+	t.Parallel()
+	dir := writeFiles(t, map[string]string{"go.mod": "module m\n\ngo 1.27\n", "cmd/main.go": usesStd})
+	switches := oldGoEnv(t, "OLDGO_SWITCHES=1")
+	for _, args := range [][]string{{"analyze", "./..."}, {"index", "-db", filepath.Join(t.TempDir(), "g.db"), "./..."}, {"debug", "extract", "./..."}} {
+		code, stderr := runWithEnv(t, dir, switches, args...)
+		if code != 0 || strings.Contains(stderr, unreadLine) || strings.Contains(stderr, "on PATH") {
+			t.Errorf("%v: exit %d\n%s", args, code, stderr)
+		}
+	}
+	// an untrusted read keeps to the `go` on PATH
+	code, stderr := runWithEnv(t, dir, switches, "analyze", "-untrusted", "./...")
+	if code != exitIncomplete || !strings.Contains(stderr, oldGoLine) {
+		t.Errorf("-untrusted: exit %d\n%s", code, stderr)
+	}
+}
+
+func TestOldGoIsNamedByTheReadsBesideTheLoad(t *testing.T) {
+	t.Parallel()
+	dir := writeFiles(t, map[string]string{"go.mod": "module m\n\ngo 1.27\n", "cmd/main.go": usesStd})
+	for _, c := range []struct {
+		args []string
+		env  []string
+		code int
+	}{
+		{[]string{"analyze", "-dep-depth", "1", "./..."}, oldGoEnv(t, "OLDGO_LIST_FAILS=1"), 1},
+		{[]string{"debug", "extract", "./..."}, oldGoEnv(t, "OLDGO_LIST_FAILS=1"), 1},
+	} {
+		code, stderr := runWithEnv(t, dir, c.env, c.args...)
+		if code != c.code || strings.Count(stderr, oldGoLine) != 1 {
+			t.Errorf("%v: exit %d, want %d\n%s", c.args, code, c.code, stderr)
+		}
+	}
+}
+
+// A module that asks for a newer Go than rivus was built with is not type-checked, whatever `go` is on PATH: rivus is named.
+func TestRivusBuiltWithAnOlderGoIsNamedWhenPackagesAreUnread(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in for go is a shell script")
+	}
+	real, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// a `go` of go1.99: its release tags, and go1.99 as the language of the module in what it lists
+	bin := t.TempDir()
+	script := `#!/bin/sh
+case "$GO111MODULE $*" in
+"off "*context.ReleaseTags*) echo '[go1.1 go1.99]'; exit 0 ;;
+esac
+case " $*" in
+" env -json GOROOT") exit 1 ;;
+" list "*-json*) '` + real + `' "$@" | sed 's/"GoVersion": "1\.[0-9.]*"/"GoVersion": "1.99"/'; exit 0 ;;
+esac
+exec '` + real + `' "$@"
+`
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// the toolchain line is what asks for it: the real go, kept to itself, does not look at it
+	dir := writeFiles(t, map[string]string{"go.mod": "module m\n\ngo 1.27\n\ntoolchain go1.99.0\n", "cmd/main.go": usesStd})
+	env := []string{"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"), "GOWORK=off", "GOTOOLCHAIN=local"}
+	for _, args := range [][]string{{"analyze", "./..."}, {"debug", "extract", "./..."}} {
+		_, stderr := runWithEnv(t, dir, env, args...)
+		if !strings.Contains(stderr, "rivus: this rivus was built with go1.") || !strings.Contains(stderr, "older than the go1.99.0 that go.mod asks for") || strings.Contains(stderr, "on PATH") {
+			t.Errorf("%v:\n%s", args, stderr)
 		}
 	}
 }
