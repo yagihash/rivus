@@ -134,7 +134,8 @@ func AppendedStr() {
 	var s string
 	var xs []any
 	xs = append(xs, &s)
-	fmt.Sscan(lib.Source(), xs...) // @unmodeled
+	fmt.Sscan(lib.Source(), xs...) // @found
+	fmt.Scan(xs...)                // @unmodeled
 	lib.Sink(s)
 }
 

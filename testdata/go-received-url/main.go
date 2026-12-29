@@ -262,7 +262,7 @@ func anyQ(w http.ResponseWriter, r *http.Request) {
 }
 
 func sscanQ(w http.ResponseWriter, r *http.Request) {
-	_, _ = fmt.Sscan(r.FormValue("b"), &r.URL.Host)
+	_, _ = fmt.Scan(&r.URL.Host)
 	_, _ = http.DefaultClient.Do(r)
 }
 
@@ -270,10 +270,10 @@ func sscanHelperQ(w http.ResponseWriter, r *http.Request) {
 	sscanHelperQ_scan(r)
 	_, _ = http.DefaultClient.Do(r)
 }
-func sscanHelperQ_scan(q *http.Request) { _, _ = fmt.Sscan(q.FormValue("b"), &q.URL.Host) }
+func sscanHelperQ_scan(q *http.Request) { _, _ = fmt.Scan(&q.URL.Host) }
 
 func sscanSendQ(w http.ResponseWriter, r *http.Request) {
-	_, _ = fmt.Sscan(r.FormValue("b"), &r.URL.Host)
+	_, _ = fmt.Scan(&r.URL.Host)
 	sscanSendQ_send(r)
 }
 func sscanSendQ_send(q *http.Request) { _, _ = http.DefaultClient.Do(q) }
@@ -345,7 +345,7 @@ func bothQ_send(v any) {
 func bothScanQ(w http.ResponseWriter, r *http.Request) { bothScanQ_send(r) }
 func bothScanQ_send(v any) {
 	q := v.(*http.Request)
-	_, _ = fmt.Sscan("h", &q.URL.Host)
+	_, _ = fmt.Scan(&q.URL.Host)
 	_, _ = http.DefaultClient.Do(q)
 }
 
