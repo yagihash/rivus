@@ -50,24 +50,7 @@ func NewMockLogEntry() *MockLogEntry           { return &MockLogEntry{Attributes
 // The package functions of sentry-go that make a value carry what they are given, and leave no note of a call with no row.
 func TestSentryReplacementPackFunctions(t *testing.T) {
 	const sentry = `"github.com/getsentry/sentry-go"`
-	analyze := func(t *testing.T, imports, body string, args ...string) []string {
-		t.Helper()
-		rep := analyzeAt(t, writeSentryFuncsProject(t, otelMain(imports, body)), args...)
-		if rep.Summary.Unread != nil {
-			t.Fatalf("the program was not read: %+v", rep.Summary.Unread)
-		}
-		for _, u := range rep.Uncertainties {
-			if strings.Contains(u.Detail, "getsentry/sentry-go.") {
-				t.Errorf("uncertainty of a call into sentry-go: %s: %s", u.Kind, u.Detail)
-			}
-		}
-		var sinks []string
-		for _, f := range rep.Findings {
-			sinks = append(sinks, f.Sink.Snippet)
-		}
-		return sinks
-	}
-	for _, c := range []struct{ name, imports, body string }{
+	ones := []struct{ name, imports, body string }{
 		{"the sampling context of a baggage header", sentry, `		d, _ := sentry.DynamicSamplingContextFromHeader([]byte(q))
 		exec.Command(d.Entries).Run()`},
 		{"the error of a baggage header", sentry, `		_, err := sentry.DynamicSamplingContextFromHeader([]byte(q))
@@ -95,17 +78,10 @@ func TestSentryReplacementPackFunctions(t *testing.T) {
 		exec.Command(err.Error()).Run()`},
 		{"the file of a runtime frame", `"runtime"
 	` + sentry, `		exec.Command(sentry.NewFrame(runtime.Frame{File: q}).Filename).Run()`},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			if got := analyze(t, c.imports, c.body); len(got) != 1 {
-				t.Errorf("findings = %q, want one", got)
-			}
-		})
 	}
-	// A row that says nothing comes back, beside a flow of the same program that does.
-	for _, c := range []struct {
+	kept := []struct {
 		name, imports, body string
-		args                []string
+		numeric             bool
 	}{
 		{name: "a new mock entry holds nothing of the program", imports: sentry, body: `		sentry.CaptureMessage(q)
 		exec.Command(sentry.NewMockLogEntry().Attributes["k"].(string)).Run()
@@ -115,27 +91,68 @@ func TestSentryReplacementPackFunctions(t *testing.T) {
 		{name: "whether a trace header parses takes nothing of it", imports: `"strconv"
 	` + sentry, body: `		p, ok := sentry.ParseTraceParentContext([]byte(q))
 		exec.Command(strconv.FormatBool(ok)).Run()
-		exec.Command("kept", p.Name).Run()`, args: []string{"-numeric-taint"}},
-	} {
+		exec.Command("kept", p.Name).Run()`, numeric: true},
+	}
+	metrics := []struct{ name, call string }{
+		{"a metric value of a float holds it", `sentry.Float64MetricValue(float64(n)).F`},
+		{"a metric value of an int holds it", `sentry.Int64MetricValue(int64(n)).N`},
+	}
+
+	// one program for all of them, in the order ones, kept, metrics
+	var programs []packCase
+	for _, c := range ones {
+		programs = append(programs, packCase{name: c.name, imports: c.imports, body: c.body})
+	}
+	for _, c := range kept {
+		programs = append(programs, packCase{name: c.name, imports: c.imports, body: c.body})
+	}
+	for _, c := range metrics {
+		programs = append(programs, packCase{name: c.name, imports: `"strconv"
+	` + sentry, body: `		n, _ := strconv.Atoi(q)
+		exec.Command(strconv.Itoa(int(` + c.call + `))).Run()`})
+	}
+	results := analyzeCases(t, writeSentryFuncsProject, programs, nil, []string{"-numeric-taint"})
+	const plain, numeric = 0, 1
+	// sinks checks that no call into sentry-go is left uncertain and gives the sinks of the findings of a case.
+	sinks := func(t *testing.T, run, i int) []string {
+		t.Helper()
+		got := results[run][i]
+		for _, u := range got.rep.Uncertainties {
+			if strings.Contains(u.Detail, "getsentry/sentry-go.") {
+				t.Errorf("uncertainty of a call into sentry-go: %s: %s", u.Kind, u.Detail)
+			}
+		}
+		var sinks []string
+		for _, f := range got.findings {
+			sinks = append(sinks, f.Sink.Snippet)
+		}
+		return sinks
+	}
+	for i, c := range ones {
 		t.Run(c.name, func(t *testing.T) {
-			if got := analyze(t, c.imports, c.body, c.args...); len(got) != 1 || !strings.Contains(got[0], `"kept"`) {
+			if got := sinks(t, plain, i); len(got) != 1 {
+				t.Errorf("findings = %q, want one", got)
+			}
+		})
+	}
+	// A row that says nothing comes back, beside a flow of the same program that does.
+	for i, c := range kept {
+		t.Run(c.name, func(t *testing.T) {
+			run := plain
+			if c.numeric {
+				run = numeric
+			}
+			if got := sinks(t, run, len(ones)+i); len(got) != 1 || !strings.Contains(got[0], `"kept"`) {
 				t.Errorf("findings = %q, want only the one of \"kept\"", got)
 			}
 		})
 	}
-	for _, c := range []struct{ name, call string }{
-		{"a metric value of a float holds it", `sentry.Float64MetricValue(float64(n)).F`},
-		{"a metric value of an int holds it", `sentry.Int64MetricValue(int64(n)).N`},
-	} {
+	for i, c := range metrics {
 		t.Run(c.name, func(t *testing.T) {
-			body := `		n, _ := strconv.Atoi(q)
-		exec.Command(strconv.Itoa(int(` + c.call + `))).Run()`
-			imports := `"strconv"
-	` + sentry
-			if got := analyze(t, imports, body, "-numeric-taint"); len(got) != 1 {
+			if got := sinks(t, numeric, len(ones)+len(kept)+i); len(got) != 1 {
 				t.Errorf("findings with -numeric-taint = %q, want one", got)
 			}
-			if got := analyze(t, imports, body); len(got) != 0 {
+			if got := sinks(t, plain, len(ones)+len(kept)+i); len(got) != 0 {
 				t.Errorf("findings without -numeric-taint = %q", got)
 			}
 		})
