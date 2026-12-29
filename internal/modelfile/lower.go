@@ -20,8 +20,8 @@ import (
 //
 // Where values come from, how they move, what checks them, which bodies are read, what the file was compared with, its
 // facts (lower_facts.go) and the uses that a rule of the layered files is about (lower_sinks.go; UnruledUses has the
-// others) are carried over. Left out: signature, record_only and how the file was compared, which the analysis does not
-// read. Any other key or value that the rule set cannot say is an error with a line of a file.
+// others) are carried over. Left out: record_only and how the file was compared, which the analysis does not
+// read, and signature, which the layering holds against the program (Options.Mismatched). Any other key or value that the rule set cannot say is an error with a line of a file.
 //
 // With `read_impls` the set marks the functions whose row in the file says how values pass (saysMoves), whether
 // that row is the one in use or not: the mark holds where a user's row replaces it, follows a `cancel` or extends it.

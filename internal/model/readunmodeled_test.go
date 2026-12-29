@@ -1,27 +1,10 @@
 package model
 
-import (
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"go/types"
-	"testing"
-
-	"github.com/yagihash/rivus/internal/sigcheck"
-)
+import "testing"
 
 // The marks of a set (read_impls, SelfFirst) are of its rows: a row that is taken out for another signature takes its
 // marks with it, also when the function keeps a row of another set.
-func TestDropMismatchedMarks(t *testing.T) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, "p.go", "package p\nfunc F(string) string { return \"\" }\n", 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pkg, err := (&types.Config{}).Check("x/p", fset, []*ast.File{f}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestDropReportedMarks(t *testing.T) {
 	const sym, right, wrong = "x/p.F", "func(string) string", "func(int) string"
 	row := func(signature string) []Propagator {
 		return []Propagator{{Symbol: sym, Signature: signature, Pure: true}}
@@ -49,10 +32,9 @@ func TestDropMismatchedMarks(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := Merge(tc.sets...)
-			ix := sigcheck.NewIndex([]*types.Package{pkg})
 			// a second call finds nothing more to take out
 			for range 2 {
-				r.DropMismatched(ix)
+				r.DropReported(map[RowSignature]bool{{sym, wrong}: true})
 				if r.ReadImpls[sym] != tc.readImpls || r.SelfFirst[sym] != tc.selfFirst {
 					t.Errorf("read_impls %v, self_first %v; want %v, %v",
 						r.ReadImpls[sym], r.SelfFirst[sym], tc.readImpls, tc.selfFirst)
@@ -63,10 +45,7 @@ func TestDropMismatchedMarks(t *testing.T) {
 }
 
 // The rows that are made for a major of a module keep the marks of their set.
-func TestDropMismatchedMarksOfMajor(t *testing.T) {
-	pkg := types.NewPackage("x/p/v2", "p")
-	str := types.NewTuple(types.NewVar(token.NoPos, pkg, "", types.Typ[types.String]))
-	pkg.Scope().Insert(types.NewFunc(token.NoPos, pkg, "F", types.NewSignatureType(nil, nil, nil, str, str, false)))
+func TestDropReportedMarksOfMajor(t *testing.T) {
 	row := func(signature string) []Propagator {
 		return []Propagator{{Symbol: "x/p/v*.F", Signature: signature, Pure: true}}
 	}
@@ -75,7 +54,7 @@ func TestDropMismatchedMarksOfMajor(t *testing.T) {
 		&RuleSet{SelfFirst: true, Propagators: row("func(int) string")},
 	)
 	r.ExpandMajors([]string{"x/p/v2"})
-	r.DropMismatched(sigcheck.NewIndex([]*types.Package{pkg}))
+	r.DropReported(map[RowSignature]bool{{"x/p/v2.F", "func(int) string"}: true})
 	const sym = "x/p/v2.F"
 	if !r.ReadImpls[sym] || r.SelfFirst[sym] {
 		t.Errorf("read_impls %v, self_first %v; want true, false", r.ReadImpls[sym], r.SelfFirst[sym])
@@ -83,9 +62,7 @@ func TestDropMismatchedMarksOfMajor(t *testing.T) {
 }
 
 // A function is marked as one with calls while a row of calls stays.
-func TestDropMismatchedCalls(t *testing.T) {
-	pkg := types.NewPackage("x/p", "p")
-	pkg.Scope().Insert(types.NewFunc(token.NoPos, pkg, "F", types.NewSignatureType(nil, nil, nil, nil, nil, false)))
+func TestDropReportedCalls(t *testing.T) {
 	const sym = "x/p.F"
 	for _, kept := range []bool{false, true} {
 		calls := Propagator{Symbol: sym, Signature: "func(int)", Calls: []CallRow{{}}}
@@ -93,7 +70,7 @@ func TestDropMismatchedCalls(t *testing.T) {
 			calls.Signature = "func()"
 		}
 		r := Merge(&RuleSet{Propagators: []Propagator{calls, {Symbol: sym, Signature: "func(string)", Pure: true}, {Symbol: sym, Pure: true}}})
-		r.DropMismatched(sigcheck.NewIndex([]*types.Package{pkg}))
+		r.DropReported(map[RowSignature]bool{{sym, "func(int)"}: !kept, {sym, "func(string)"}: true})
 		if r.Calls[sym] != kept {
 			t.Errorf("row of calls kept %v: Calls %v", kept, r.Calls[sym])
 		}

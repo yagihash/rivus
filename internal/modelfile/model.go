@@ -523,7 +523,7 @@ func (r *reader) entry(n *yaml.Node, language string) (Entry, *ConfigReadFact) {
 	switch kinds[0] {
 	case "function":
 		row := &FunctionRow{Line: n.Line, Function: name, Provenance: prov}
-		if v := r.sideKey(o, "signature", true); v != nil {
+		if v := o.get("signature"); v != nil {
 			if s, ok := r.str(v, "signature", kindSignature); ok {
 				row.Signature = s
 				r.signature(v, s, language)
@@ -534,7 +534,9 @@ func (r *reader) entry(n *yaml.Node, language string) (Entry, *ConfigReadFact) {
 		}
 		row.Effects = r.effects(o, sourceOfFunction)
 		if o.get("reads_config") != nil {
-			read = r.readsConfig(o, name, nn)
+			if read = r.readsConfig(o, name, nn); read != nil {
+				read.Signature = row.Signature
+			}
 			if !saysSomething(o) {
 				break // no row
 			}

@@ -41,7 +41,8 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	if err := o.addPackSets(rules, o.notAdded(sets)); err != nil {
 		return err
 	}
-	if packed && o.onRules != nil {
+	// rules that were made anew for a signature lost what onRules did to them too
+	if (packed || o.relaid) && o.onRules != nil {
 		o.onRules(rules)
 	}
 	// after the packs are added (a rebuild brings the dropped rows back), and before the names are read through the aliases
@@ -79,6 +80,8 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		l.typeFacts = typeFactsOf(prog, rules.Sets, userRuleSet)
 		l.gossa.ReleaseSSA()
 	}
+	o.signatures = o.signatureChecks(o.readLangs, l.gossa != nil)
+	noteSignatureChecks(terminalStderr(), o.signatures)
 	noteRemovals(terminalStderr(), rules)
 	noteOutranked(terminalStderr(), rules)
 	noteUnreceivedLabels(terminalStderr(), rules)
@@ -135,12 +138,18 @@ func (c *common) addPackSets(rules *model.Rules, sets []*model.RuleSet) error {
 		return nil
 	}
 	c.bundles.add(model.FromPack, sets...)
+	return c.relayRules(rules)
+}
+
+// relayRules makes rules anew from the sets in use, the user's files layered again with the packs and without the entries
+// whose signature does not fit (c.mismatched).
+func (c *common) relayRules(rules *model.Rules) error {
 	if c.bundles.relayer == nil {
 		return c.rebuildRules(rules)
 	}
 	// What this layering makes goes into the rules and is not kept: in c.bundles it would be in every summary that rivus
 	// makes of itself. c.bundles says which packs are in use.
-	y, err := c.bundles.relayer(c.bundles.packRefs())
+	y, err := c.bundles.relayer(c.bundles.packRefs(), c.mismatched)
 	if err != nil {
 		return c.bundles.named(err)
 	}

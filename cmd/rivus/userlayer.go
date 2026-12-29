@@ -28,6 +28,8 @@ type layeredRules struct {
 	standard []*model.RuleSet
 	packs    map[string]*model.RuleSet // by ref: the packs in use
 	users    map[string]*model.RuleSet // by path
+	// signatures are the entries that write a `signature`, by the paths of their files.
+	signatures []modelfile.SignatureRow
 }
 
 // layerer is what of the flags a layering reads. A type of its own, with no way back to the options: it is held by what
@@ -36,6 +38,8 @@ type layerer struct {
 	scope                  builtin.Scope
 	noBuiltin, noBuiltinSS bool
 	excluded               []string // the packs that -rules-exclude names, as builtin:ref
+	// mismatched are the entries to leave out for their signature (modelfile.Options.Mismatched).
+	mismatched map[modelfile.Signed]bool
 }
 
 // bundle puts the rule sets of a reading together: the built-in ones, the packs, the user's, then tail. With layered
@@ -68,6 +72,9 @@ func (l layerer) bundle(layered *layeredRules, packSets []*model.RuleSet, users 
 		bundles.add(from, rs)
 	}
 	bundles.all = append(bundles.all, tail...)
+	if layered != nil {
+		bundles.signatures = layered.signatures
+	}
 	return bundles, nil
 }
 
@@ -135,7 +142,7 @@ type composed struct {
 
 // compose layers the files, the packs of inUse among what rivus ships.
 func (l layerer) compose(files []userFile, all []*packs.Pack, inUse []string) (composed, error) {
-	o := modelfile.Options{NoBundledSourcesSinks: l.noBuiltinSS}
+	o := modelfile.Options{NoBundledSourcesSinks: l.noBuiltinSS, Mismatched: l.mismatched}
 	var used []string
 	var models []*modelfile.Parsed
 	for _, p := range all {
@@ -187,12 +194,12 @@ func (l layerer) compose(files []userFile, all []*packs.Pack, inUse []string) (c
 // stdTable is what the functions of the standard library call of what they are given, as the user's files make it. The
 // Go extractor reads the shipped rows whatever the flags leave out, so the layering it takes the changes from has all of
 // them in: with -no-builtin-rules too, a `cancel` or a row of the user's changes the edges.
-func stdTable(scope builtin.Scope, files []userFile, inUse []string) (*goir.StdTable, error) {
+func stdTable(scope builtin.Scope, files []userFile, inUse []string, mismatched map[modelfile.Signed]bool) (*goir.StdTable, error) {
 	all, err := loadShippedPacks(scope)
 	if err != nil {
 		return nil, err
 	}
-	c, err := layerer{scope: scope}.compose(files, all, inUse)
+	c, err := layerer{scope: scope, mismatched: mismatched}.compose(files, all, inUse)
 	if err != nil {
 		return nil, err
 	}
@@ -241,6 +248,10 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 		return nil, err
 	}
 	y, used, number, back := c.y, c.used, c.number, c.back
+	for _, row := range y.Signatures() {
+		row.File.Name = back.Replace(row.File.Name)
+		out.signatures = append(out.signatures, row)
+	}
 	if !l.noBuiltin {
 		if out.standard, err = y.Load(); err != nil {
 			return nil, withPaths(err, back)

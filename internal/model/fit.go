@@ -4,7 +4,6 @@ import (
 	"go/types"
 
 	"github.com/yagihash/rivus/internal/ir"
-	"github.com/yagihash/rivus/internal/sigcheck"
 )
 
 // GoProgram is what Fit reads of a Go program that was loaded and converted to the IR, besides the header (goir.Converted).
@@ -15,7 +14,7 @@ type GoProgram interface {
 	CallResolver
 	// PackagePaths are the import paths of the packages of the program, the dependencies included.
 	PackagePaths() []string
-	// TypesPackages are the same packages with their types. It is read only for rules that read the unmodeled functions.
+	// TypesPackages are the same packages with their types.
 	TypesPackages() []*types.Package
 }
 
@@ -31,14 +30,9 @@ type GoProgram interface {
 func (r *Rules) Fit(code *ir.Program, prog GoProgram, maxImpl int) ([]Expansion, error) {
 	var out []Expansion
 	if prog != nil {
-		// before DropMismatched and ExpandInstances, which read the rows by the names that have the major
+		// before ExpandInstances, which reads the rows by the names that have the major
 		r.ExpandMajors(prog.PackagePaths())
 		out = r.Expand(prog, maxImpl)
-		// after Expand: the rows that it added may be for another signature than the program's (ReadUnmodeled)
-		if r.ReadsUnmodeled() {
-			// the index is made here and not kept from the load: see DropMismatched
-			r.DropMismatched(sigcheck.NewIndex(prog.TypesPackages()))
-		}
 		// after Expand: its rows are named by the interface, and a row without type arguments is made for each instance
 		r.ExpandInstances(code.InstancesWithCanonical())
 		// after every copy is made and every row that does not fit is dropped, and before Validate, which would refuse a

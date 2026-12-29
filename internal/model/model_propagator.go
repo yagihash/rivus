@@ -15,7 +15,7 @@ type Sanitizer struct {
 	Provenance
 	Symbol string
 	// Signature is the type that the row is for, as sigcheck reads it ("": the name alone). No key of a rule file sets it
-	// yet; see Rules.DropMismatched.
+	// yet; see Rules.DropReported.
 	Signature string
 	// Drops lists the removed labels. "*" removes every label.
 	Drops []string

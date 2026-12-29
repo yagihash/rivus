@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"go/types"
 	"io"
 	"io/fs"
 	"os"
@@ -31,7 +30,6 @@ import (
 	"github.com/yagihash/rivus/internal/modelfile"
 	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/report"
-	"github.com/yagihash/rivus/internal/sigcheck"
 	"github.com/yagihash/rivus/internal/taint"
 	"github.com/yagihash/rivus/internal/vcs"
 	"golang.org/x/tools/go/packages"
@@ -119,6 +117,11 @@ type commonRun struct {
 	// it found to be for another type (rowsignatures.go).
 	rowSignatures []model.RowSignature
 	rowMismatches map[model.RowSignature]bool
+	// goSignatures is what the types of the Go program say of the signed entries, mismatched those that are left out, and
+	// relaid that the rules were made anew without them (checkGoSignatures).
+	goSignatures map[modelfile.Signed]goSignature
+	mismatched   map[modelfile.Signed]bool
+	relaid       bool
 	// packSummary is what loadRules decided about the packs (nil: nothing to say); summary.packs of the result.
 	packSummary *packs.Summary
 	// bundles are the rule sets of the reading under way (rulebundles.go).
@@ -451,17 +454,7 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 			return c.addPackSets(rules, sets)
 		}
 	}
-	if c.readUnmodeled {
-		opts.OnTypes = func(pkgs []*packages.Package) {
-			roots := make([]*types.Package, 0, len(pkgs))
-			for _, pkg := range pkgs {
-				if pkg.Types != nil {
-					roots = append(roots, pkg.Types)
-				}
-			}
-			rules.DropMismatched(sigcheck.NewIndex(roots))
-		}
-	}
+	opts.OnTypes = func(pkgs []*packages.Package) error { return c.checkGoSignatures(rules, pkgs) }
 	// with a replacement pack to decide, the declarations are not all known yet: the two functions ask the rules as they are then
 	if (rules.HasDeclared() || c.replacing != nil) && !c.dropAfterRead {
 		// the extractor does not read what the models stand for: the IR is the one
@@ -495,7 +488,7 @@ func (c *common) goStdTable() (*goir.StdTable, error) {
 		return nil, nil
 	}
 	c.stdTables++
-	return stdTable(c.scope, c.userFiles, c.namedPacks)
+	return stdTable(c.scope, c.userFiles, c.namedPacks, c.mismatched)
 }
 
 // loadGo reads the Go packages the way every command that lists sites or
@@ -531,6 +524,12 @@ func readGo(c *common, patterns []string, rules *model.Rules, std *goir.StdTable
 		return nil, err
 	}
 	loadTime := time.Since(t0)
+	// the table was made before the types said which entries are left out
+	if c.mismatched != nil {
+		if std, err = c.goStdTable(); err != nil {
+			return nil, err
+		}
+	}
 	// before the extraction, which lets go of the loaded packages
 	c.findModulesNotIncluded(l.gossa, patterns)
 	t0 = time.Now()
