@@ -39,11 +39,23 @@ func (s *state) builtin(cc *callCtx, name string) {
 		if len(args) < 2 {
 			return
 		}
+		dst := s.locs(args[0])
+		reached := s.addWriteAlias(nil, args[0])
 		if pointerLike(args[1]) {
-			s.copyLocs(s.locs(args[1]), s.locs(args[0]), "copy", cc.in)
+			told := map[Loc]bool{}
+			for _, d := range dst {
+				told[d] = reached.covers(d)
+			}
+			s.copyLocsTold(s.locs(args[1]), dst, "copy", cc.in, nil, told)
 		} else {
-			for _, d := range s.locs(args[0]) {
-				s.put(Loc{d.Root, pathJoin(d.Path, "[]")}, s.flatten(s.locs(args[1])), s.whyFn(cc.in, "copy"))
+			hop := s.whyFn(cc.in, "copy")
+			for _, d := range dst {
+				s.put(Loc{d.Root, pathJoin(d.Path, "[]")}, s.flatten(s.locs(args[1])), func(f found) *why {
+					if reached.covers(d) {
+						return s.withToldAliasNote(hop(f), cc.in.Pos)
+					}
+					return hop(f)
+				})
 			}
 		}
 	case "ssa:wrapnilchk":
@@ -593,10 +605,11 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 		alias := s.addAliasPlaces(s.modelWriteAlias(cc, to), onlyAlias)
 		for _, d := range dsts {
 			approx := approx // the notes of this destination: what is written below it is reached as it is
-			if alias.covers(d) {
+			reach := alias.reach(d)
+			if reach == aliasCounted {
 				approx = appendNote(approx, s.aliasNote(cc.in.Pos))
 			}
-			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref, approx, to.Cell != "" && !sameCell)
+			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref, approx, to.Cell != "" && !sameCell, reach)
 			for _, f := range src {
 				d := d
 				exactPair := false
@@ -664,6 +677,9 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 					}
 					if n := fieldNotes[f]; n != nil {
 						wm.setNotes(appendNote(wm.notes(), n))
+					}
+					if reach == aliasTold {
+						wm = s.withToldAliasNote(wm, cc.in.Pos)
 					}
 					s.add(d, e, wm)
 				}

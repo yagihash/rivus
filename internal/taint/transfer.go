@@ -262,7 +262,7 @@ func (s *state) transfer(in *sg.Instr) {
 		s.noteUnresolvedExit(in)
 		s.noteElemPtrStore(in)
 		s.noteUnknownStore(in)
-		s.storeAlias(in, suffix(s.writeLocs(in.Args[0]), field), in.Args[1], s.aliasSuffix(in.Args[0], field))
+		s.storeAlias(in, suffix(s.writeLocs(in.Args[0]), field), in.Args[1], s.reachSuffix(in.Args[0], field))
 
 	case ir.OpAddrOf:
 		if in.IR.Global != "" || len(in.IR.Path) == 0 || in.IR.Path[0].Kind != ir.StepField {
@@ -327,7 +327,7 @@ func (s *state) transfer(in *sg.Instr) {
 
 	case ir.OpStore:
 		s.noteUnknownStore(in)
-		s.storeAlias(in, s.writeLocs(in.Args[0]), in.Args[1], s.writeAlias(in.Args[0]))
+		s.storeAlias(in, s.writeLocs(in.Args[0]), in.Args[1], s.writeReach(in.Args[0]))
 	case ir.OpGlobalStore:
 		s.store(in, s.locs(s.eng.prog.Global(in.IR.Global)), in.Args[0], "", nil)
 
@@ -502,7 +502,7 @@ func (s *state) store(in *sg.Instr, addr []Loc, val *sg.Value, seg string, note 
 }
 
 // storeAlias is store for a store whose address has locations that are there only because of ptrAlias.
-func (s *state) storeAlias(in *sg.Instr, addr []Loc, val *sg.Value, alias map[Loc]bool) {
+func (s *state) storeAlias(in *sg.Instr, addr []Loc, val *sg.Value, alias aliasedDsts) {
 	s.storeNoted(in, addr, val, "", nil, alias)
 }
 
@@ -519,7 +519,16 @@ func (s *state) aliasSuffix(v *sg.Value, field string) map[Loc]bool {
 	return out
 }
 
-func (s *state) storeNoted(in *sg.Instr, addr []Loc, val *sg.Value, seg string, note *Uncertainty, alias map[Loc]bool) {
+// reachSuffix is writeReach(v) below a field.
+func (s *state) reachSuffix(v *sg.Value, field string) aliasedDsts {
+	var out aliasedDsts
+	for l, r := range s.writeReach(v) {
+		out = out.add(Loc{l.Root, pathJoin(l.Path, field)}, r)
+	}
+	return out
+}
+
+func (s *state) storeNoted(in *sg.Instr, addr []Loc, val *sg.Value, seg string, note *Uncertainty, alias aliasedDsts) {
 	if s.order != nil && s.order.coroutine {
 		// in a function that makes a coroutine every store reads the cells at its own place, not only the store of the
 		// address of a variable into what holds the coroutine (that one copies what the variable holds now,
@@ -530,7 +539,7 @@ func (s *state) storeNoted(in *sg.Instr, addr []Loc, val *sg.Value, seg string, 
 		defer func() { s.order.readAt = saved }()
 	}
 	var dst []Loc
-	var dstAlias map[Loc]bool
+	var dstAlias, dstTold map[Loc]bool
 	for _, l := range addr {
 		p := l.Path
 		if seg != "" {
@@ -542,14 +551,20 @@ func (s *state) storeNoted(in *sg.Instr, addr []Loc, val *sg.Value, seg string, 
 		dst = append(dst, Loc{l.Root, p})
 		// a cell that holds the clone of an `Rc` is the same storage as the original: the write is a write to it as well
 		dst = append(dst, s.aliasHeld(Loc{l.Root, p})...)
-		if alias[l] {
+		switch alias[l] {
+		case aliasCounted:
 			if dstAlias == nil {
 				dstAlias = map[Loc]bool{}
 			}
 			dstAlias[Loc{l.Root, p}] = true
+		case aliasTold:
+			if dstTold == nil {
+				dstTold = map[Loc]bool{}
+			}
+			dstTold[Loc{l.Root, p}] = true
 		}
 	}
-	s.copyLocsAlias(s.locs(val), dst, nil, dstAlias, "store", in, note)
+	s.copyLocsReached(s.locs(val), dst, nil, dstAlias, dstTold, "store", in, note)
 }
 
 // fieldSources applies field rules: reading a field that is declared a

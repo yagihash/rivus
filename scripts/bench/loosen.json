@@ -313,5 +313,16 @@
     "to": 0,
     "pr": 2336,
     "reason": "Approved by the user on 2026-12-30: the write of a method on a pointer that a function hands back now has the pointer_alias note, as a direct store through it already had, and the same two flows are reported."
+  },
+  {
+    "file": "axes/go.json",
+    "lang": "go",
+    "program": "depth--ptr-3",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 2343,
+    "reason": "Approved by the user on 2026-12-30: a write through a pointer read from what another pointer points to now has the pointer_alias note, and the same two flows are reported."
   }
 ]
