@@ -39,7 +39,7 @@ func NewSession(dir string, patterns []string, opts Options) (*Session, error) {
 		return nil, err
 	}
 	cfg := loadConfig(absDir, opts)
-	pats := shakeOrder(cfg, patterns)
+	pats := shakeOrder(cfg, patterns, opts.loadOrder())
 	sums := newParsedSums()
 	sums.install(cfg)
 	pkgs, files, err := loadPackages(cfg, pats...)
