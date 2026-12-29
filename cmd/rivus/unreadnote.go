@@ -71,7 +71,7 @@ func (o *analyzeOpts) noteUnread(u *report.Unread, loadErrors []ir.LoadError) {
 	noteOldGo(&o.common, loadErrors)
 }
 
-// noteOldGo says on stderr that the `go` on PATH is older than the module of c asks for, when that is why the load that
+// noteOldGo says on stderr that the `go` on PATH, or the Go that rivus was built with, is older than the module of c asks for, when that is why the load that
 // ended in errs failed. It says nothing otherwise, nor when the environment of -untrusted cannot be had: no go command
 // runs without it.
 func noteOldGo(c *common, errs []ir.LoadError) {
@@ -83,7 +83,12 @@ func noteOldGo(c *common, errs []ir.LoadError) {
 	for i, e := range errs {
 		messages[i] = e.Message
 	}
-	if g, ok := gossa.OldGoOnPath(c.dir, env, messages); ok {
+	g, ok := gossa.OldGoFor(c.dir, env, messages)
+	switch {
+	case ok && g.Built:
+		sayf("rivus: this rivus was built with %s, older than the %s that %s asks for, so packages were not read: use a rivus built with go %s or later\n",
+			g.Have, g.Need, g.File, strings.TrimPrefix(g.Need, "go"))
+	case ok:
 		sayf("rivus: the go command on PATH is %s, older than the %s that %s asks for, so packages were not read: put go %s or later on PATH\n",
 			g.Have, g.Need, g.File, strings.TrimPrefix(g.Need, "go"))
 	}

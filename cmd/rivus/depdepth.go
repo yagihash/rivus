@@ -11,6 +11,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/goenv"
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"golang.org/x/tools/go/packages"
 )
@@ -45,6 +46,7 @@ func (o *analyzeOpts) depDepthSet(patterns []string) (*model.RuleSet, error) {
 	}
 	pkgs, err := goDepsBeyond(env, c.dir, patterns, c.tests, c.depLimit, c.depDirs)
 	if err != nil {
+		noteOldGo(c, []ir.LoadError{{Message: err.Error()}})
 		return nil, fmt.Errorf("-dep-depth: %w", err)
 	}
 	rs := &model.RuleSet{Origin: flagDepDepth, From: model.FromDepDepth, DefaultOrigin: model.OriginHuman}
