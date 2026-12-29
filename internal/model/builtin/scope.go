@@ -17,6 +17,16 @@ const All Scope = 0
 
 var scopeBits = map[string]Scope{"go": 1, "dart": 2, "rust": 4}
 
+// whole is s, as All where it holds every language: one value for one set of files.
+func (s Scope) whole() Scope {
+	for _, b := range scopeBits {
+		if s&b == 0 {
+			return s
+		}
+	}
+	return All
+}
+
 // Only is the scope of these languages. It is All where one of them is not a language that rivus has.
 func Only(langs ...string) Scope {
 	var s Scope
@@ -27,7 +37,7 @@ func Only(langs ...string) Scope {
 		}
 		s |= b
 	}
-	return s
+	return s.whole()
 }
 
 // Has reports whether the model files of the language are in the scope.
@@ -58,6 +68,9 @@ func (s Scope) Cover(user []modelfile.File) Scope {
 		}
 		named = append(named, p.RuleFunctions()...)
 	}
+	if s = s.whole(); s == All {
+		return All // Has says yes to everything from here on
+	}
 	e, err := embedded()
 	if err != nil {
 		return All // the layering says what is wrong
@@ -67,5 +80,5 @@ func (s Scope) Cover(user []modelfile.File) Scope {
 			s |= scopeBits[f.lang]
 		}
 	}
-	return s
+	return s.whole()
 }

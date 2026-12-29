@@ -105,6 +105,9 @@ func TestCover(t *testing.T) {
 			t.Errorf("%s: scope %d, want %d", name, got, c.want)
 		}
 	}
+	if Only("go", "dart", "rust") != All {
+		t.Error("every language must be all")
+	}
 	if Only("go", "cobol") != All {
 		t.Error("an unknown language must give all")
 	}
