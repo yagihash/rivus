@@ -25,6 +25,31 @@ func checkRefused(t *testing.T, builtin bool, cases []refusal) {
 	}
 }
 
+// rowRefusal is what one of the checks of a row, which a reader of rows calls (rowchecks.go), answers, with a part of it.
+type rowRefusal struct {
+	name string
+	err  error
+	want string
+}
+
+func checkRows(t *testing.T, cases []rowRefusal) {
+	t.Helper()
+	for _, c := range cases {
+		if c.err == nil || !strings.Contains(c.err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want %q", c.name, c.err, c.want)
+		}
+	}
+}
+
+func checkNoError(t *testing.T, errs map[string]error) {
+	t.Helper()
+	for name, err := range errs {
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // why is what the error of a refused row of flows or calls says of its kind.
 func why(k RefusalKind) string { return fmt.Sprintf("refused: kind %d,", k) }
 
@@ -41,195 +66,43 @@ var userInput = []string{"user_input"}
 
 func sources(s ...Source) RuleSet           { return RuleSet{Sources: s} }
 func sinks(s ...Sink) RuleSet               { return RuleSet{Sinks: s} }
-func sanitizers(s ...Sanitizer) RuleSet     { return RuleSet{Sanitizers: s} }
 func propagators(p ...Propagator) RuleSet   { return RuleSet{Propagators: p} }
 func flows(f ...Flow) RuleSet               { return propagators(Propagator{Symbol: "a.F", Flows: f}) }
-func calls(c ...CallRow) RuleSet            { return propagators(Propagator{Symbol: "a.F", Calls: c}) }
-func runs(r ...RunsRow) RuleSet             { return RuleSet{Runs: r} }
 func verified(v ...VerifiedVersion) RuleSet { return RuleSet{VerifiedVersions: v} }
 
-func TestSourcesRefused(t *testing.T) {
-	zero, one, two, neg := 0, 1, 2, -1
-	field := Source{Kind: KindField, Field: "a.T.f", Labels: userInput}
-	ptype := Source{Kind: KindParamType, Type: "a.T", Labels: userInput}
-	cb := Source{Kind: KindCallbackParam, Symbol: "a.B", Operand: &zero, Labels: userInput}
-	with := func(s Source, change func(*Source)) RuleSet {
-		change(&s)
-		return sources(s)
-	}
-	param := Source{Kind: KindParam, Symbol: "a.B", Params: []int{0}, Labels: userInput}
-	call := Source{Symbol: "a.B", Labels: userInput}
-	checkRefused(t, false, []refusal{
-		{"no labels", sources(Source{Symbol: "a.B"}), "labels is required"},
-		{"no symbol", sources(Source{Labels: userInput}), "symbol is required"},
-		{"unknown kind", sources(Source{Kind: "magic", Labels: userInput}), "unknown kind"},
-		{"param negative", with(param, func(s *Source) { s.Params = []int{-1} }), "not a parameter position"},
-		{"param with nothing", with(param, func(s *Source) { s.Params = nil }), "params"},
-		{"field with symbol", with(field, func(s *Source) { s.Symbol = "a.B" }), "does not use"},
-		{"field with params", with(field, func(s *Source) { s.Params = []int{0} }), "does not use"},
-		{"field with out", with(field, func(s *Source) { s.Out = []int{0} }), "does not use"},
-		{"field implementations", with(field, func(s *Source) { s.Match = MatchImplementations }), "implementations"},
-		{"param_type with symbol", with(ptype, func(s *Source) { s.Symbol = "a.B" }), "does not use"},
-		{"param_type implementations", with(ptype, func(s *Source) { s.Match = MatchImplementations }), "implementations"},
-		{"call_result with params", with(call, func(s *Source) { s.Params = []int{0} }), "does not use"},
-		{"callback_param no operand", with(cb, func(s *Source) { s.Operand = nil }), "operand is required"},
-		{"callback_param negative operand", with(cb, func(s *Source) { s.Operand = &neg }), "operand is required"},
-		{"callback_param negative from", with(cb, func(s *Source) { s.From = &neg }), "from: -1"},
-		{"callback_param to before from", with(cb, func(s *Source) { s.From, s.To = &two, &one }), "to: 1"},
-		{"callback_param no symbol", with(cb, func(s *Source) { s.Symbol = "" }), "symbol is required"},
-		{"callback_param with params", with(cb, func(s *Source) { s.Params = []int{0} }), "does not use"},
-		{"callback_param implementations", with(cb, func(s *Source) { s.Match = MatchImplementations }), "does not use match"},
-		{"operand on param", with(param, func(s *Source) { s.Operand = &zero }), "does not use"},
-		{"from on call_result", with(call, func(s *Source) { s.From = &one }), "does not use"},
-		{"siblings on call_result", with(call, func(s *Source) { s.Siblings = true }), "does not use"},
-		{"siblings on field", with(field, func(s *Source) { s.Siblings = true }), "does not use"},
-		{"siblings on param", with(param, func(s *Source) { s.Siblings = true }), "does not use"},
-		{"siblings on callback_param", with(cb, func(s *Source) { s.Siblings = true }), "does not use"},
-		{"siblings_func without siblings", with(ptype, func(s *Source) { s.SiblingsFunc = NewSymbolPattern("*#h") }), "siblings_func"},
-		{"label with &", with(call, func(s *Source) { s.Labels = []string{"a&b"} }), "has `&`"},
-	})
-	checkAccepted(t, false, map[string]RuleSet{"field": sources(field), "param_type": sources(ptype), "callback_param": sources(cb), "param": sources(param), "call_result": sources(call)})
-}
-
-func TestSinksRefused(t *testing.T) {
-	zero, neg := 0, -1
-	sink := func(change func(*Sink)) RuleSet {
-		s := Sink{Symbol: "a.B", Category: "c"}
-		change(&s)
-		return sinks(s)
-	}
-	entry := func(c ArgEntryCond) RuleSet { return sink(func(s *Sink) { s.Unless.ArgEntry = &c }) }
-	value := func(c ArgValueCond) RuleSet { return sink(func(s *Sink) { s.Unless.ArgValue = &c }) }
-	header := func(c HeaderSetCond) RuleSet { return sink(func(s *Sink) { s.Unless.HeaderSet = &c }) }
-	argType := func(c ArgTypeCond) RuleSet { return sink(func(s *Sink) { s.WhenArgType = &c }) }
-	v := []string{"v"}
-	set := HeaderSetCond{Recv: true, Via: "(p.W).Header", Set: "(p.H).Set", Key: "content-type", Values: []string{"text/plain"}}
-	header2 := func(change func(*HeaderSetCond)) RuleSet {
-		c := set
-		change(&c)
-		return header(c)
-	}
-	part := func(p SinkPart) RuleSet { return sink(func(s *Sink) { s.Parts = []SinkPart{p} }) }
-	field := func(change func(*Sink)) RuleSet {
-		return sink(func(s *Sink) { s.Field = "X"; change(s) })
-	}
-	checkRefused(t, false, []refusal{
-		{"no symbol", sinks(Sink{Category: "c"}), "symbol is required"},
-		{"space around the symbol", sinks(Sink{Symbol: " a.B"}), "space around"},
-		{"negative arg", sink(func(s *Sink) { s.Args = []int{-1, 7} }), "not an argument position"},
-		{"unknown match", sink(func(s *Sink) { s.Match = "fuzzy" }), "unknown match"},
-		{"when_arg_type no types", argType(ArgTypeCond{}), "needs types"},
-		{"when_arg_type negative", argType(ArgTypeCond{Arg: -1, Types: v}), "not an argument position"},
-		{"when_arg_type recv and arg", argType(ArgTypeCond{Of: CondRecv, Arg: 1, Types: v}), "is not read"},
-		{"entry: no argument", entry(ArgEntryCond{Key: "k", Values: v}), "by arg"},
-		{"entry: both", entry(ArgEntryCond{Arg: &zero, Named: "h", Key: "k", Values: v}), "by arg"},
-		{"entry: no key", entry(ArgEntryCond{Named: "h", Values: v}), "needs key"},
-		{"entry: no values", entry(ArgEntryCond{Named: "h", Key: "k"}), "needs values"},
-		{"entry: bare star", entry(ArgEntryCond{Named: "h", Key: "k", Values: []string{"*"}}), "matches nothing"},
-		{"entry: upper media type", entry(ArgEntryCond{Named: "h", Key: "k", MediaType: true, Values: []string{"Text/Plain"}}), "lower case"},
-		{"value: no values", value(ArgValueCond{Arg: 1}), "needs values"},
-		{"value: bad arg", value(ArgValueCond{Arg: -1, Values: v}), "not an argument position"},
-		{"value: star", value(ArgValueCond{Arg: 1, Values: []string{"*"}}), "matches nothing"},
-		{"set: no object", header2(func(c *HeaderSetCond) { c.Recv = false }), "recv: true or by arg"},
-		{"set: both objects", header2(func(c *HeaderSetCond) { c.Arg = &zero }), "recv: true or by arg"},
-		{"set: no via", header2(func(c *HeaderSetCond) { c.Via = "" }), "needs via"},
-		{"set: no values", header2(func(c *HeaderSetCond) { c.Values = nil }), "needs values"},
-		{"set: upper media type", header2(func(c *HeaderSetCond) { c.MediaType, c.Values = true, []string{"Text/Plain"} }), "lower case"},
-		{"empty named", sink(func(s *Sink) { s.Named = []string{""} }), "name is empty"},
-		{"named with a dot", sink(func(s *Sink) { s.Named = []string{"x.y"} }), "not the name of a parameter"},
-		{"field without a position", field(func(*Sink) {}), "one position"},
-		{"field with two positions", field(func(s *Sink) { s.Args = []int{0, 1} }), "one position"},
-		{"field with two names", field(func(s *Sink) { s.Named = []string{"x", "y"} }), "one position"},
-		{"field with arg and name", field(func(s *Sink) { s.Args, s.Named = []int{0}, []string{"x"} }), "one position"},
-		{"field and parts", field(func(s *Sink) { s.Args, s.Parts = []int{0}, []SinkPart{{Arg: &zero, Field: "Y"}} }), "cannot come with parts"},
-		{"field with varargs", field(func(s *Sink) { s.Args, s.Varargs = []int{0}, VarargSet{All: true} }), "not with varargs"},
-		{"part without a position", part(SinkPart{Field: "X"}), "is required"},
-		{"part arg and recv", part(SinkPart{Arg: &zero, Recv: true, Field: "X"}), "one or the other"},
-		{"part arg and named", part(SinkPart{Arg: &zero, Named: "x", Field: "X"}), "one or the other"},
-		{"part recv and named", part(SinkPart{Recv: true, Named: "x", Field: "X"}), "one or the other"},
-		{"part negative arg", part(SinkPart{Arg: &neg, Field: "X"}), "not an argument position"},
-		{"part without a field", part(SinkPart{Arg: &zero}), "field is required"},
-		{"part named without a field", part(SinkPart{Named: "x"}), "field is required"},
-		{"part with a bad name", part(SinkPart{Named: "1x", Field: "X"}), "not the name of a parameter"},
-		{"part with an empty name", part(SinkPart{Arg: &zero, Field: "A..B"}), "not a path of field names"},
-		{"part with a pointer step", part(SinkPart{Arg: &zero, Field: "A.*.B"}), "not a path of field names"},
-	})
-	checkAccepted(t, false, map[string]RuleSet{
-		"set by receiver": header(set),
-		"set by arg":      header2(func(c *HeaderSetCond) { c.Recv, c.Arg = false, &zero }),
-		"entry":           entry(ArgEntryCond{Named: "h", Key: "k", Values: v}),
-		"value":           value(ArgValueCond{Arg: 1, MediaType: true, Values: []string{"text/plain", "*+json"}}),
-	})
-}
-
-func TestSanitizersAndFactsRefused(t *testing.T) {
-	san := func(change func(*Sanitizer)) RuleSet {
-		s := Sanitizer{Symbol: "a.B", Drops: []string{"x"}}
-		change(&s)
-		return sanitizers(s)
-	}
-	marks := func(change func(*Sanitizer)) RuleSet {
-		return san(func(s *Sanitizer) {
-			s.Adds, s.Neutralises = []string{"a"}, &[]string{"xss"}
-			change(s)
-		})
-	}
-	checkRefused(t, false, []refusal{
-		{"no drops", sanitizers(Sanitizer{Symbol: "a.B"}), "drops is required"},
-		{"neutralises without adds", marks(func(s *Sanitizer) { s.Adds = nil }), "needs adds"},
-		{"neutralises with drop *", marks(func(s *Sanitizer) { s.Drops = []string{"*"} }), `drops: ["*"]`},
-		{"neutralises with an empty category", marks(func(s *Sanitizer) { s.Neutralises = &[]string{""} }), "empty category"},
-		{"adds with &", san(func(s *Sanitizer) { s.Adds = []string{"a&b"} }), "has `&`"},
-		{"drops with &", san(func(s *Sanitizer) { s.Drops = []string{"a&b"} }), "has `&`"},
-		{"global without symbol", RuleSet{Globals: []GlobalRule{{Holds: HoldsNothing}}}, "symbol is required"},
-		{"global without holds", RuleSet{Globals: []GlobalRule{{Symbol: "os.Stderr"}}}, "holds is"},
-		{"global with a bad holds", RuleSet{Globals: []GlobalRule{{Symbol: "os.Stderr", Holds: "metadata"}}}, "holds is"},
-		{"global with a space", RuleSet{Globals: []GlobalRule{{Symbol: " a.B ", Holds: HoldsNothing}}}, "space around"},
-		{"global with /v*x", RuleSet{Globals: []GlobalRule{{Symbol: "x.org/m/v*x/p.V", Holds: HoldsNothing}}}, "whole path element"},
-		{"config read with a space", RuleSet{ConfigReads: []ConfigRead{{Symbol: " os.Getenv"}}}, "space around"},
-		{"config read with /v* twice", RuleSet{ConfigReads: []ConfigRead{{Symbol: "x.org/m/v*/p/v*.F"}}}, "more than once"},
-		{"unknown origin", RuleSet{ConfigReads: []ConfigRead{{Symbol: "os.Getenv", Provenance: Provenance{Origin: "oracle"}}}}, "unknown origin"},
-		{"origin llm", sinks(Sink{Symbol: "a.S", Provenance: Provenance{Origin: "llm"}}), "unknown origin"},
-		{"origin generated", sinks(Sink{Symbol: "a.S", Provenance: Provenance{Origin: "generated"}}), "unknown origin"},
-		{"unknown role", RuleSet{Roles: []RoleRow{{Symbol: "a#B.c", Role: "x"}}}, "want controller_new"},
-		{"new without sync_arg", RuleSet{Roles: []RoleRow{{Symbol: "a#B.c", Role: RoleControllerNew}}}, "needs sync_arg"},
-		{"add with sync_arg", RuleSet{Roles: []RoleRow{{Symbol: "a#B.c", Role: RoleControllerAdd, SyncArg: "s"}}}, "takes no sync_arg"},
-		{"role without symbol", RuleSet{Roles: []RoleRow{{Role: RoleControllerAdd}}}, "symbol is required"},
-	})
-	checkAccepted(t, false, map[string]RuleSet{
-		"an empty list of categories": marks(func(s *Sanitizer) { s.Neutralises = &[]string{} }),
-		"plain labels":                san(func(s *Sanitizer) { s.Drops, s.Adds = []string{"a"}, []string{"c"} }),
-		"a right /v*":                 {ConfigReads: []ConfigRead{{Symbol: "x.org/m/v*/p.F"}}},
+func TestRolesRefused(t *testing.T) {
+	role := func(c RoleRow) error { return ValidateRole(c, "row") }
+	checkRows(t, []rowRefusal{
+		{"unknown role", role(RoleRow{Symbol: "a#B.c", Role: "x"}), "want controller_new"},
+		{"new without sync_arg", role(RoleRow{Symbol: "a#B.c", Role: RoleControllerNew}), "needs sync_arg"},
+		{"add with sync_arg", role(RoleRow{Symbol: "a#B.c", Role: RoleControllerAdd, SyncArg: "s"}), "takes no sync_arg"},
 	})
 }
 
 func TestMajorWildcardRefused(t *testing.T) {
-	const impl = "x.org/m/v*/pkg.I"
-	m := "(" + impl + ").M"
+	const bad = "x.org/v*x/pkg.F"
 	checkRefused(t, false, []refusal{
-		{"sink", sinks(Sink{Symbol: m, Match: MatchImplementations}), "implementations"},
-		{"sanitizer", sanitizers(Sanitizer{Symbol: m, Match: MatchImplementations, Drops: []string{"l"}}), "implementations"},
-		{"propagator", propagators(Propagator{Symbol: m, Match: MatchImplementations, Pure: true}), "implementations"},
-		{"source", sources(Source{Symbol: m, Match: MatchImplementations, Labels: userInput}), "implementations"},
+		{"source", sources(Source{Symbol: bad}), "sources[0]: "},
+		{"source type", sources(Source{Kind: KindParamType, Type: "x.org/v*x/pkg.T"}), "sources[0]: type: "},
+		{"source field", sources(Source{Kind: KindField, Field: "x.org/v*x/pkg.T.B"}), "sources[0]: field: "},
 		{"sink twice", sinks(Sink{Symbol: "x.org/m/v*/pkg/v*.F"}), "more than once"},
-		{"sink partial", sinks(Sink{Symbol: "x.org/v*x/pkg.F"}), "whole path element"},
-		{"source field", sources(Source{Kind: KindField, Field: "x.org/v*x/pkg.T.B", Labels: userInput}), "whole path element"},
+		{"sink partial", sinks(Sink{Symbol: bad}), "whole path element"},
+		{"sanitizer", RuleSet{Sanitizers: []Sanitizer{{Symbol: bad}}}, "sanitizers[0]: "},
+		{"propagator", propagators(Propagator{Symbol: bad}), "propagators[0]: "},
 		{"verified", verified(VerifiedVersion{Package: "x.org/m/v*/pkg/v*", Versions: ">=1.0.0", Checked: "2026-11-23"}), "more than once"},
 	})
 	checkAccepted(t, false, map[string]RuleSet{
-		"one major":   sinks(Sink{Symbol: "(x.org/m/v2/pkg.I).M", Match: MatchImplementations}),
-		"exact":       sinks(Sink{Symbol: m, Match: MatchExact}),
-		"no wildcard": sinks(Sink{Symbol: "(x.org/m/pkg.I).M", Match: MatchImplementations}),
+		"one major": sinks(Sink{Symbol: "(x.org/m/v*/pkg.I).M"}),
 	})
 }
 
 func TestFlowsRefused(t *testing.T) {
-	f := func(from, to string, change func(*Flow)) RuleSet {
+	f := func(from, to string, change func(*Flow)) error {
 		fl := Flow{From: from, To: to}
 		if change != nil {
 			change(&fl)
 		}
-		return flows(fl)
+		return ValidateFlows([]Flow{fl}, "row")
 	}
 	keep := func(f *Flow) { f.KeepShape = true }
 	alias := func(f *Flow) { f.Alias = true }
@@ -239,9 +112,7 @@ func TestFlowsRefused(t *testing.T) {
 	}
 	through := func(f *Flow) { f.KeepShape, f.ThroughPointer = true, true }
 	errs := func(how string) func(*Flow) { return func(f *Flow) { f.ErrorOperands = how } }
-	checkRefused(t, false, []refusal{
-		{"no flow", propagators(Propagator{Symbol: "a.B"}), "flows is required"},
-		{"pure with flows", propagators(Propagator{Symbol: "a.B", Pure: true, Flows: []Flow{{From: "arg0", To: "result"}}}), "contradict"},
+	checkRows(t, []rowRefusal{
 		{"bad selector", f("nope", "result", nil), why(RefusedSource)},
 		{"varargs with a leading zero", f("vararg01", "result", nil), why(RefusedSource)},
 		{"negative vararg", f("vararg-1", "result", nil), why(RefusedSource)},
@@ -273,11 +144,11 @@ func TestFlowsRefused(t *testing.T) {
 		{"keep_shape to a cell", f("arg0", "arg1[]", keep), why(RefusedKeepShapeToCell)},
 		{"alias to a cell of the result", f("arg0", "result[]", alias), why(RefusedAliasDest)},
 		{"alias from a cell", f("recv[k]", "result", alias), why(RefusedAliasFromCell)},
-		{"one shared field", propagators(Propagator{Symbol: "f", Flows: []Flow{{From: "args", To: "result"}}, SharedFields: []int{0}}), "shared_fields"},
-		{"repeated shared field", propagators(Propagator{Symbol: "f", Flows: []Flow{{From: "args", To: "result"}}, SharedFields: []int{0, 0}}), "shared_fields"},
-		{"negative shared field", propagators(Propagator{Symbol: "f", Flows: []Flow{{From: "args", To: "result"}}, SharedFields: []int{0, -1}}), "shared_fields"},
+		{"one shared field", ValidateSharedFields([]int{0}, "row"), "shared_fields"},
+		{"repeated shared field", ValidateSharedFields([]int{0, 0}, "row"), "shared_fields"},
+		{"negative shared field", ValidateSharedFields([]int{0, -1}, "row"), "shared_fields"},
 	})
-	checkAccepted(t, false, map[string]RuleSet{
+	checkNoError(t, map[string]error{
 		"bare":                  f("recv", "result", bare(func(*Flow) {})),
 		"varargs to":            f("arg0", "varargs", nil),
 		"vararg from":           f("vararg1", "result", nil),
@@ -327,12 +198,13 @@ func TestCellSelectors(t *testing.T) {
 
 func TestCallRowsRefused(t *testing.T) {
 	neg := -1
-	body := func(change func(*Propagator)) RuleSet {
+	calls := func(c ...CallRow) error { return ValidateCalls(nil, c, "row") }
+	body := func(change func(*Propagator)) error {
 		p := Propagator{Symbol: "a.B", Flows: []Flow{{From: "recv", To: "result"}}, FlowsUnlessBody: true}
 		change(&p)
-		return propagators(p)
+		return p.CheckFlowsUnlessBody()
 	}
-	checkRefused(t, false, []refusal{
+	checkRows(t, []rowRefusal{
 		{"no fn", calls(CallRow{With: WithList{"recv"}}), why(RefusedFnAndMethod)},
 		{"fn is a result", calls(CallRow{Fn: "result0"}), why(RefusedPosition)},
 		{"fn is all args", calls(CallRow{Fn: "args"}), why(RefusedPosition)},
@@ -350,8 +222,6 @@ func TestCallRowsRefused(t *testing.T) {
 		{"bad mode", calls(CallRow{Fn: "arg0", Mode: "later"}), why(RefusedMode)},
 		{"negative params", calls(CallRow{Fn: "arg0", Params: &neg, With: WithList{"recv"}}), why(RefusedParams)},
 		{"checked_by value", calls(CallRow{Fn: "arg0", CheckedBy: "harness"}), why(RefusedCheckedBy)},
-		{"checked_by on one row only", calls(CallRow{Fn: "arg0", CheckedBy: CallsCheckedByCell}, CallRow{Fn: "arg1"}), why(RefusedCheckedByDiffers)},
-		{"pure with flows and calls", propagators(Propagator{Symbol: "a.B", Pure: true, Flows: []Flow{{From: "recv", To: "result"}}, Calls: []CallRow{{Fn: "arg0"}}}), "contradict"},
 		{"fn and method", calls(CallRow{Fn: "arg0", Method: "write"}), why(RefusedFnAndMethod)},
 		{"method is not a name", calls(CallRow{Method: "a b"}), why(RefusedMethodName)},
 		{"method with ret", calls(CallRow{Method: "write", With: WithList{"arg1"}, Ret: "result0"}), why(RefusedMethodRetOrMode)},
@@ -362,15 +232,23 @@ func TestCallRowsRefused(t *testing.T) {
 		{"flows_unless_body with reorders", body(func(p *Propagator) { p.Reorders = true }), "bodies.read_anyway"},
 		{"flows_unless_body with boundary", body(func(p *Propagator) { p.Boundary = "stored_data" }), "bodies.read_anyway"},
 	})
+	// the rows of one function that come from several items are judged together by Build
+	cell := CallRow{Fn: "arg0", CheckedBy: CallsCheckedByCell}
+	ofCalls := func(c ...CallRow) RuleSet { return propagators(Propagator{Symbol: "a.F", Calls: c}) }
+	checkRefused(t, false, []refusal{
+		{"checked_by on one row only", ofCalls(cell, CallRow{Fn: "arg1"}), why(RefusedCheckedByDiffers)},
+		{"ret without with or flows", ofCalls(CallRow{Fn: "arg0", Ret: "result0"}), why(RefusedRetWithoutFlow)},
+		{"a second alias", flows(Flow{From: "arg0", To: "result", Alias: true}, Flow{From: "arg1", To: "result", Alias: true}), why(RefusedSecondAlias)},
+		{"a second alias of a sanitizer", RuleSet{Sanitizers: []Sanitizer{{Symbol: "a.F", Flows: []Flow{{From: "arg0", To: "result", Alias: true}, {From: "arg1", To: "result", Alias: true}}}}}, why(RefusedSecondAlias)},
+	})
 	accepted := map[string]RuleSet{
 		"ret with flows": propagators(Propagator{Symbol: "a.B", Flows: []Flow{{From: "recv", To: "result0"}}, Calls: []CallRow{{Fn: "arg0", Ret: "result0"}}}),
 	}
 	for _, ret := range []string{"recv[]", "recv[k]", "arg2[]", "arg1[k]"} {
-		accepted["ret "+ret] = calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: ret})
+		accepted["ret "+ret] = ofCalls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: ret})
 	}
 	checkAccepted(t, false, accepted)
 
-	cell := CallRow{Fn: "arg0", CheckedBy: CallsCheckedByCell}
 	rs := built(t, "t", propagators(Propagator{Symbol: "a.Subscribe", Calls: []CallRow{cell}}, Propagator{Symbol: "a.Once", Calls: []CallRow{{Fn: "arg0"}}}))
 	if !rs.Propagators[0].CallsCheckedByCell() || rs.Propagators[1].CallsCheckedByCell() {
 		t.Errorf("checked_by: %+v", rs.Propagators)
@@ -418,13 +296,11 @@ func TestWithListForms(t *testing.T) {
 }
 
 func TestRunsRowsRefused(t *testing.T) {
-	row := func(r RunsRow) RuleSet { return runs(r) }
+	row := func(r RunsRow) error { return ValidateRuns(r, "row") }
 	x := []string{"x"}
-	checkRefused(t, false, []refusal{
+	checkRows(t, []rowRefusal{
 		{"unknown kind", row(RunsRow{Symbol: "a#B.c", Runs: "arg0"}), "want receiver"},
 		{"unknown kind with trait", row(RunsRow{Symbol: "a::f", Runs: "bogus", Trait: "T", Method: "m"}), "want receiver"},
-		{"no symbol", row(RunsRow{Runs: RunsReceiver}), "symbol is required"},
-		{"space", row(RunsRow{Symbol: " a#B.c", Runs: RunsReceiver}), "space around"},
 		{"type_impl without trait", row(RunsRow{Symbol: "a::f", Runs: RunsTypeImpl, Method: "m"}), "needs trait and method"},
 		{"type_impl with methods", row(RunsRow{Symbol: "a::f", Runs: RunsTypeImpl, Trait: "T", Method: "m", Methods: x}), "takes no methods"},
 		{"held_closures without methods", row(RunsRow{Symbol: "a::T", Runs: RunsHeldClosures}), "needs methods"},
@@ -439,14 +315,19 @@ func TestRunsRowsRefused(t *testing.T) {
 		{"methods with format", row(RunsRow{Symbol: "a.B", Runs: RunsMethods, At: "arg0", Format: "arg1", Methods: x}), "takes no format"},
 		{"receiver with at", row(RunsRow{Symbol: "a.B", Runs: RunsReceiver, At: "arg0"}), "takes no at"},
 	})
-	checkAccepted(t, true, map[string]RuleSet{
-		"go": runs(RunsRow{Symbol: "fmt.Printf", Runs: RunsOperands, At: "arg1", Format: "arg0"}, RunsRow{Symbol: "errors.Is", Runs: RunsChain, At: "arg0", Methods: x}, RunsRow{Symbol: "sort.Sort", Runs: RunsMethods, At: "arg0", Methods: x}),
-		"rust": runs(
-			RunsRow{Symbol: "std::mem::drop", Runs: RunsTypeImpl, Trait: "std::ops::Drop", Method: "drop"},
-			RunsRow{Symbol: "std::ops::FromResidual", Runs: RunsConvertsError, Methods: x, Trait: "std::convert::From", Method: "from"},
-			RunsRow{Symbol: "std::iter::Iterator", Runs: RunsHeldClosures, Methods: x},
-			RunsRow{Symbol: "std::iter::Iterator", Runs: RunsGivenClosures, Methods: x}),
-	})
+	accepted := map[string]error{}
+	for _, r := range []RunsRow{
+		{Symbol: "fmt.Printf", Runs: RunsOperands, At: "arg1", Format: "arg0"},
+		{Symbol: "errors.Is", Runs: RunsChain, At: "arg0", Methods: x},
+		{Symbol: "sort.Sort", Runs: RunsMethods, At: "arg0", Methods: x},
+		{Symbol: "std::mem::drop", Runs: RunsTypeImpl, Trait: "std::ops::Drop", Method: "drop"},
+		{Symbol: "std::ops::FromResidual", Runs: RunsConvertsError, Methods: x, Trait: "std::convert::From", Method: "from"},
+		{Symbol: "std::iter::Iterator", Runs: RunsHeldClosures, Methods: x},
+		{Symbol: "std::iter::Iterator", Runs: RunsGivenClosures, Methods: x},
+	} {
+		accepted[r.Runs+" "+r.Symbol] = row(r)
+	}
+	checkNoError(t, accepted)
 }
 
 func TestVerifiedVersionsRefused(t *testing.T) {

@@ -19,8 +19,7 @@ func TestParseKeyedReceiver(t *testing.T) {
 			}
 		}
 	}
-	alias := RuleSet{Propagators: []Propagator{{Symbol: "a.B", Flows: []Flow{{From: "recv[arg0]", To: "result", Alias: true}}}}}
-	if _, err := Build(alias, "alias", false); err == nil || !strings.Contains(err.Error(), why(RefusedAliasFromReceiverPart)) {
+	if err := ValidateFlows([]Flow{{From: "recv[arg0]", To: "result", Alias: true}}, "row"); err == nil || !strings.Contains(err.Error(), why(RefusedAliasFromReceiverPart)) {
 		t.Errorf("alias of recv[arg0]: %v", err)
 	}
 }

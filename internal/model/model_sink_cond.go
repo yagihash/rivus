@@ -1,10 +1,5 @@
 package model
 
-import (
-	"fmt"
-	"strings"
-)
-
 // ArgValueCond is a condition on an argument that is a constant string: it holds when the argument is a constant that
 // is one of Values (Facts.ArgValue). It is for an API that is given the Content-Type of the
 // response as an argument. An argument that is not a constant never satisfies it.
@@ -52,19 +47,4 @@ type HeaderSetCond struct {
 // Entry is the part of the condition that reads the key and the value, as ArgEntryCond does.
 func (c *HeaderSetCond) Entry() *ArgEntryCond {
 	return &ArgEntryCond{Key: c.Key, IgnoreCase: c.IgnoreCase, MediaType: c.MediaType, Values: c.Values}
-}
-
-func checkValueList(values []string, mediaType bool, what string) error {
-	if len(values) == 0 {
-		return fmt.Errorf("%s needs values: without them the condition never holds", what)
-	}
-	for _, v := range values {
-		if v == "" || v == "*" {
-			return fmt.Errorf("%s: values: %q matches nothing useful (a suffix is *text)", what, v)
-		}
-		if mediaType && v != strings.ToLower(v) {
-			return fmt.Errorf("%s: values: %q is compared in lower case (media_type), write it so", what, v)
-		}
-	}
-	return nil
 }

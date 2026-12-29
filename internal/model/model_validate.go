@@ -2,96 +2,14 @@ package model
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 )
 
-func (p Provenance) validate(what string) error {
-	switch p.Origin {
-	case OriginBuiltin, OriginHuman:
-		return nil
-	}
-	return fmt.Errorf("%s: unknown origin %q (want %s or %s)", what, p.Origin, OriginBuiltin, OriginHuman)
-}
-
-// checkFields refuses the fields that the kind of a source does not read.
-func (s *Source) checkFields(what string) error {
-	var bad []string
-	has := func(name string, set bool) {
-		if set {
-			bad = append(bad, name)
-		}
-	}
-	if s.Kind != KindCallbackParam {
-		has("operand", s.Operand != nil)
-		has("from", s.From != nil)
-		has("to", s.To != nil)
-	}
-	if s.Kind != KindField && s.Kind != KindParam && s.Kind != KindParamType && s.Kind != KindCallResult && s.Match != MatchImplementations {
-		has("by_specificity", s.BySpecificity)
-	}
-	if s.Kind != KindParam || !s.BySpecificity {
-		has("args_count_recv", s.ArgsCountRecv)
-	}
-	if s.Kind != KindParamType {
-		has("empty_when_received", len(s.EmptyWhenReceived) > 0)
-		has("siblings", s.Siblings)
-	}
-	if s.Kind != KindParamType || !s.Siblings {
-		has("siblings_func", !s.SiblingsFunc.IsZero())
-	}
-	switch s.Kind {
-	case KindCallbackParam:
-		has("type", s.Type != "")
-		has("field", s.Field != "")
-		has("params", len(s.Params) > 0)
-		has("recv", s.Recv)
-		has("out", len(s.Out) > 0)
-		has("marker", s.Marker != "")
-		has("extends", s.Extends != "")
-		has("with_param_type", s.WithParamType != "")
-		has("exclude_methods", len(s.ExcludeMethods) > 0)
-		has("marker_call", s.MarkerCall != "")
-		has("match", s.Match != "")
-	case KindCallResult:
-		has("type", s.Type != "")
-		has("field", s.Field != "")
-		has("params", len(s.Params) > 0)
-		has("marker", s.Marker != "")
-		has("extends", s.Extends != "")
-		has("with_param_type", s.WithParamType != "")
-		has("exclude_methods", len(s.ExcludeMethods) > 0)
-		has("marker_call", s.MarkerCall != "")
-	case KindParamType, KindField:
-		has("symbol", s.Symbol != "")
-		has("params", len(s.Params) > 0)
-		has("recv", s.Recv)
-		has("out", len(s.Out) > 0)
-		has("marker", s.Marker != "")
-		has("extends", s.Extends != "")
-		has("with_param_type", s.WithParamType != "")
-		has("exclude_methods", len(s.ExcludeMethods) > 0)
-		has("marker_call", s.MarkerCall != "")
-		// only a call_result and a param are expanded to their implementations
-		has("match: implementations", s.Match == MatchImplementations)
-		if s.Kind == KindParamType {
-			has("field", s.Field != "")
-		} else {
-			has("type", s.Type != "")
-		}
-	case KindParam:
-		has("out", len(s.Out) > 0)
-		has("type", s.Type != "")
-		has("field", s.Field != "")
-	}
-	if len(bad) > 0 {
-		return fmt.Errorf("%s: kind %s does not use %s", what, s.Kind, strings.Join(bad, ", "))
-	}
-	return nil
-}
-
+// validate is Build's check. What one item of a model file or a rule file says by itself is judged where it is read
+// (internal/modelfile), which makes no row of another shape and no value it would refuse. Here are the checks that look at
+// more than one item (the rows of one function come from several items and files), and those of the values that the reader
+// does not judge: a /v* of a symbol, a type or a field of a row, and the declarations, the records and the pack of a set.
 func (rs *RuleSet) validate() error {
 	if err := rs.validateReplacesBodies(); err != nil {
 		return err
@@ -108,305 +26,52 @@ func (rs *RuleSet) validate() error {
 	if err := rs.validatePack(); err != nil {
 		return err
 	}
-	checkMatch := func(m, sym, what string) error {
-		switch m {
-		case "", MatchExact:
-			return nil
-		case MatchImplementations:
-			// the implementations are found for the symbol as it is written, and /v* is not a package that is loaded: the rows for the majors of
-			// the module are written one by one
-			if HasMajorWildcard(sym) {
-				return fmt.Errorf("%s: match: implementations does not take /v* in the symbol %q (write the symbol with the major of the module)", what, sym)
-			}
-			return nil
-		}
-		return fmt.Errorf("%s: unknown match %q", what, m)
-	}
 	for i := range rs.Sources {
 		s := &rs.Sources[i]
 		if s.Kind == "" {
 			s.Kind = KindCallResult
 		}
 		what := fmt.Sprintf("sources[%d]", i)
-		if err := s.Provenance.validate(what); err != nil {
+		if err := CheckMajorWildcard(s.Symbol, what); err != nil {
 			return err
 		}
-		if err := checkMatch(s.Match, s.Symbol, what); err != nil {
+		if err := CheckMajorWildcard(s.Type, what+": type"); err != nil {
 			return err
 		}
-		if len(s.Labels) == 0 && !(s.BySpecificity && (s.Kind == KindField || s.Kind == KindParam)) {
-			return fmt.Errorf("%s: labels is required", what)
-		}
-		if err := checkLabelNames(s.Labels, what+": labels"); err != nil {
+		if err := CheckMajorWildcard(s.Field, what+": field"); err != nil {
 			return err
-		}
-		// a field that the kind does not read is a rule that does not do what it says: refused, not ignored
-		if err := s.checkFields(what); err != nil {
-			return err
-		}
-		switch s.Kind {
-		case KindCallResult:
-			if s.Symbol == "" {
-				return fmt.Errorf("%s: symbol is required for kind %s", what, s.Kind)
-			}
-			if err := checkSymbol(s.Symbol, what); err != nil {
-				return err
-			}
-			for _, o := range s.Out {
-				if o < 0 {
-					return fmt.Errorf("%s: out: %d is not an argument position", what, o)
-				}
-			}
-		case KindCallbackParam:
-			if s.Symbol == "" {
-				return fmt.Errorf("%s: symbol is required for kind %s", what, s.Kind)
-			}
-			if err := checkSymbol(s.Symbol, what); err != nil {
-				return err
-			}
-			if s.Operand == nil || *s.Operand < 0 {
-				return fmt.Errorf("%s: operand is required for kind %s, a position of the call (0 is the first, the receiver is not counted)", what, s.Kind)
-			}
-			if s.From != nil && *s.From < 0 {
-				return fmt.Errorf("%s: from: %d is not a parameter position", what, *s.From)
-			}
-			if s.To != nil && (*s.To < 0 || (s.From != nil && *s.To < *s.From)) {
-				return fmt.Errorf("%s: to: %d is not a parameter position at or after from", what, *s.To)
-			}
-		case KindParamType:
-			if s.Type == "" {
-				return fmt.Errorf("%s: type is required for kind %s", what, s.Kind)
-			}
-			if err := CheckMajorWildcard(s.Type, what+": type"); err != nil {
-				return err
-			}
-		case KindField:
-			if s.Field == "" {
-				return fmt.Errorf("%s: field is required for kind %s", what, s.Kind)
-			}
-			if err := CheckMajorWildcard(s.Field, what+": field"); err != nil {
-				return err
-			}
-		case KindParam:
-			if s.Extends != "" {
-				if s.Symbol != "" || s.Marker != "" || s.WithParamType == "" {
-					return fmt.Errorf("%s: extends goes with with_param_type, and no symbol or marker", what)
-				}
-				break
-			}
-			if s.Marker != "" {
-				if s.Symbol != "" || s.Match != MatchImplementations {
-					return fmt.Errorf("%s: marker goes with match: implementations and no symbol", what)
-				}
-				break
-			}
-			if s.Symbol == "" {
-				return fmt.Errorf("%s: symbol is required for kind %s", what, s.Kind)
-			}
-			if err := checkSymbol(s.Symbol, what); err != nil {
-				return err
-			}
-			if len(s.Params) == 0 && !s.Recv && !(s.BySpecificity && len(s.Labels) == 0) {
-				return fmt.Errorf("%s: kind %s needs params or recv", what, s.Kind)
-			}
-			for _, o := range s.Params {
-				if o < 0 {
-					return fmt.Errorf("%s: params: %d is not a parameter position", what, o)
-				}
-			}
-		default:
-			return fmt.Errorf("%s: unknown kind %q", what, s.Kind)
 		}
 	}
 	for i, s := range rs.Sinks {
-		what := fmt.Sprintf("sinks[%d]", i)
-		if err := s.Provenance.validate(what); err != nil {
-			return err
-		}
-		if s.Symbol == "" {
-			return fmt.Errorf("%s: symbol is required", what)
-		}
-		if err := checkSymbol(s.Symbol, what); err != nil {
-			return err
-		}
-		if err := checkMatch(s.Match, s.Symbol, what); err != nil {
-			return err
-		}
-		for _, a := range s.Args {
-			if a < 0 && !(s.Recv && slices.Equal(s.Args, NoArgs())) {
-				return fmt.Errorf("%s: args: %d is not an argument position (the receiver is recv: true)", what, a)
-			}
-		}
-		for _, n := range s.Named {
-			if err := checkParamName(n, what+": named"); err != nil {
-				return err
-			}
-		}
-		if !s.Varargs.Empty() && s.Field != "" {
-			return fmt.Errorf("%s: field is for one position of args or recv, not with varargs (say the part in parts)", what)
-		}
-		if err := validateSinkParts(&s, what); err != nil {
-			return err
-		}
-		if c := s.WhenArgType; c != nil {
-			if c.Arg < 0 {
-				return fmt.Errorf("%s: when_arg_type: arg %d is not an argument position (the receiver is recv: true)", what, c.Arg)
-			}
-			if c.Of > CondVararg {
-				return fmt.Errorf("%s: when_arg_type: there is no value %d", what, c.Of)
-			}
-			if c.Of == CondRecv && c.Arg != 0 {
-				return fmt.Errorf("%s: when_arg_type: recv: true is the condition on the receiver, and arg %d is not read", what, c.Arg)
-			}
-			if len(c.Types) == 0 {
-				return fmt.Errorf("%s: when_arg_type needs types: without them the condition never holds and the sink never applies", what)
-			}
-		}
-		if err := validateFacts(s.Unless, what+": unless_"); err != nil {
-			return err
-		}
-		if err := validateFacts(s.Only, what+": only_"); err != nil {
+		if err := CheckMajorWildcard(s.Symbol, fmt.Sprintf("sinks[%d]", i)); err != nil {
 			return err
 		}
 	}
 	for i, s := range rs.Sanitizers {
 		what := fmt.Sprintf("sanitizers[%d]", i)
-		if err := s.Provenance.validate(what); err != nil {
+		if err := CheckMajorWildcard(s.Symbol, what); err != nil {
 			return err
 		}
-		if s.Symbol == "" {
-			return fmt.Errorf("%s: symbol is required", what)
-		}
-		if err := checkSymbol(s.Symbol, what); err != nil {
-			return err
-		}
-		if len(s.Drops) == 0 {
-			return fmt.Errorf("%s: drops is required", what)
-		}
-		if err := checkLabelNames(s.Drops, what+": drops"); err != nil {
-			return err
-		}
-		if err := checkLabelNames(s.Adds, what+": adds"); err != nil {
-			return err
-		}
-		if s.Neutralises != nil {
-			if len(s.Adds) == 0 {
-				return fmt.Errorf("%s: neutralises needs adds (the label that the value has after the sanitizer, which a sink of another category accepts)", what)
-			}
-			for _, d := range s.Drops {
-				if d == "*" {
-					return fmt.Errorf("%s: neutralises cannot be written with drops: [\"*\"] (name the labels that are dropped)", what)
-				}
-			}
-			for _, c := range *s.Neutralises {
-				if c == "" {
-					return fmt.Errorf("%s: neutralises has an empty category", what)
-				}
-			}
-		}
-		if err := checkMatch(s.Match, s.Symbol, what); err != nil {
-			return err
-		}
-		if err := validateFlows(s.Flows, what); err != nil {
-			return err
-		}
-	}
-	for i, c := range rs.ConfigReads {
-		if err := c.Provenance.validate(fmt.Sprintf("config_reads[%d]", i)); err != nil {
-			return err
-		}
-		if c.Symbol == "" {
-			return fmt.Errorf("config_reads[%d]: symbol is required", i)
-		}
-		if err := checkSymbol(c.Symbol, fmt.Sprintf("config_reads[%d]", i)); err != nil {
-			return err
-		}
-	}
-	for i, c := range rs.Roles {
-		what := fmt.Sprintf("roles[%d]", i)
-		if err := c.Provenance.validate(what); err != nil {
-			return err
-		}
-		if c.Symbol == "" {
-			return fmt.Errorf("%s: symbol is required", what)
-		}
-		if err := checkSymbol(c.Symbol, what); err != nil {
-			return err
-		}
-		if err := validateRole(c, what); err != nil {
-			return err
-		}
-	}
-	for i, c := range rs.Runs {
-		what := fmt.Sprintf("runs[%d]", i)
-		if err := c.Provenance.validate(what); err != nil {
-			return err
-		}
-		if c.Symbol == "" {
-			return fmt.Errorf("%s: symbol is required", what)
-		}
-		if err := checkSymbol(c.Symbol, what); err != nil {
-			return err
-		}
-		if err := validateRuns(c, what); err != nil {
-			return err
+		if j := secondAlias(s.Flows); j >= 0 {
+			return refuseAt(Refusal{Kind: RefusedSecondAlias}, what, "flows", j)
 		}
 	}
 	aliased := map[string]bool{}
-	for i, g := range rs.Globals {
-		what := fmt.Sprintf("globals[%d]", i)
-		if err := g.Provenance.validate(what); err != nil {
-			return err
-		}
-		if g.Symbol == "" {
-			return fmt.Errorf("%s: symbol is required", what)
-		}
-		if err := checkSymbol(g.Symbol, what); err != nil {
-			return err
-		}
-		if g.Holds != HoldsNothing && g.Holds != HoldsEverything {
-			return fmt.Errorf("%s: holds is %q (want %s or %s)", what, g.Holds, HoldsNothing, HoldsEverything)
-		}
-	}
 	for i, p := range rs.Propagators {
 		what := fmt.Sprintf("propagators[%d]", i)
-		if err := p.Provenance.validate(what); err != nil {
+		if err := CheckMajorWildcard(p.Symbol, what); err != nil {
 			return err
 		}
-		if p.Symbol == "" {
-			return fmt.Errorf("%s: symbol is required", what)
-		}
-		if err := checkSymbol(p.Symbol, what); err != nil {
-			return err
-		}
-		if len(p.Flows) == 0 && !p.Pure && len(p.Calls) == 0 {
-			return fmt.Errorf("%s: flows is required (or pure: true when nothing flows, or calls)", what)
-		}
-		if err := p.validateCalls(what); err != nil {
-			return err
-		}
-		if len(p.Flows) > 0 && p.Pure {
-			return fmt.Errorf("%s: pure: true and flows contradict each other", what)
-		}
-		if err := p.CheckFlowsUnlessBody(); err != nil {
-			return fmt.Errorf("%s: %w", what, err)
-		}
-		if len(p.SharedFields) > 0 {
-			if err := ValidateSharedFields(p.SharedFields, what); err != nil {
-				return err
+		for j := range p.Calls {
+			if r, ok := p.checkedByDiffers(j); ok {
+				return refuseAt(r, what, "calls", j)
+			}
+			if r, ok := p.retWithoutFlow(j); ok {
+				return refuseAt(r, what, "calls", j)
 			}
 		}
-		if p.Boundary != "" && p.Boundary != BoundaryStoredData {
-			return fmt.Errorf("%s: unknown boundary %q (stored_data)", what, p.Boundary)
-		}
-		if err := checkMatch(p.Match, p.Symbol, what); err != nil {
-			return err
-		}
-		if err := validateFlows(p.Flows, what); err != nil {
-			return err
-		}
-		if err := validateFlows(p.NumericFlows, what+".numeric_flows"); err != nil {
-			return err
+		if j := secondAlias(p.Flows); j >= 0 {
+			return refuseAt(Refusal{Kind: RefusedSecondAlias}, what, "flows", j)
 		}
 		for _, f := range p.Flows {
 			if f.Alias {
@@ -420,14 +85,46 @@ func (rs *RuleSet) validate() error {
 	return nil
 }
 
+// refuseAt is the refusal of the item at index of list, in the row what.
+func refuseAt(r Refusal, what, list string, index int) error {
+	r.Row, r.List, r.Index = what, list, index
+	return &r
+}
+
+// secondAlias is the index of the second flow with alias of one list, or -1.
+func secondAlias(flows []Flow) int {
+	aliases := 0
+	for i, f := range flows {
+		if f.Alias {
+			if aliases++; aliases > 1 {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// checkedByDiffers refuses the row i of calls where it does not say the checked_by of the first.
+func (p *Propagator) checkedByDiffers(i int) (Refusal, bool) {
+	first := p.Calls[0].CheckedBy
+	return Refusal{Kind: RefusedCheckedByDiffers, Key: KeyCheckedBy, Value: first}, p.Calls[i].CheckedBy != first
+}
+
+// retWithoutFlow refuses the row i of calls where it returns something that nothing carries: a row that returns something
+// is a flow when its function cannot be told, so it has to have one, from the row or written (an approximation that errs
+// towards finding). A callback that runs on its own has none (its return is read only when the function is known:
+// DerivedFlows).
+func (p *Propagator) retWithoutFlow(i int) (Refusal, bool) {
+	c := p.Calls[i]
+	background := c.Mode == CallModeGo || c.Mode == CallModeDefer
+	return Refusal{Kind: RefusedRetWithoutFlow}, c.Ret != "" && !background && len(p.DerivedFlows(i)) == 0 && len(p.Flows) == 0
+}
+
 // validateCalls checks the rows of calls, and that a row that returns something has a way to carry it
 // when the function that is called cannot be told: with and ret, or flows that say it.
 func (p *Propagator) validateCalls(what string) error {
 	for i, c := range p.Calls {
-		refuse := func(r Refusal) error {
-			r.Row, r.List, r.Index = what, "calls", i
-			return &r
-		}
+		refuse := func(r Refusal) error { return refuseAt(r, what, "calls", i) }
 		pos := func(key RowKey, item int, text string, results bool) (Selector, error) {
 			sel, err := ParseSelector(text)
 			if err != nil || sel.All || (sel.Kind == SelResult && !results) {
@@ -487,8 +184,8 @@ func (p *Propagator) validateCalls(what string) error {
 		default:
 			return refuse(Refusal{Kind: RefusedCheckedBy, Key: KeyCheckedBy, Value: c.CheckedBy})
 		}
-		if c.CheckedBy != p.Calls[0].CheckedBy {
-			return refuse(Refusal{Kind: RefusedCheckedByDiffers, Key: KeyCheckedBy, Value: p.Calls[0].CheckedBy})
+		if r, ok := p.checkedByDiffers(i); ok {
+			return refuse(r)
 		}
 		if c.Params != nil && *c.Params < 0 {
 			return refuse(Refusal{Kind: RefusedParams, Key: KeyParams, Value: strconv.Itoa(*c.Params)})
@@ -498,37 +195,19 @@ func (p *Propagator) validateCalls(what string) error {
 		default:
 			return refuse(Refusal{Kind: RefusedMode, Key: KeyMode, Value: c.Mode})
 		}
-		// a row that returns something is a flow when its function cannot be told: it has to have one,
-		// from the row or written (an approximation that errs towards finding). A callback that runs on its own
-		// has none (its return is read only when the function is known: DerivedFlows)
-		background := c.Mode == CallModeGo || c.Mode == CallModeDefer
-		if c.Ret != "" && !background && len(p.DerivedFlows(i)) == 0 && len(p.Flows) == 0 {
-			return refuse(Refusal{Kind: RefusedRetWithoutFlow})
+		if r, ok := p.retWithoutFlow(i); ok {
+			return refuse(r)
 		}
 	}
 	return nil
 }
 
-// checkSymbol rejects a symbol with a space around it: it is a mistake that no call has the symbol of, and the
-// rule would silently not apply.
-func checkSymbol(sym, what string) error {
-	if sym != strings.TrimSpace(sym) {
-		return fmt.Errorf("%s: symbol %q has a space around it", what, sym)
-	}
-	return CheckMajorWildcard(sym, what)
-}
-
 func validateFlows(flows []Flow, what string) error {
-	aliases := 0
+	second := secondAlias(flows)
 	for i, f := range flows {
-		refuse := func(r Refusal) error {
-			r.Row, r.List, r.Index = what, "flows", i
-			return &r
-		}
-		if f.Alias {
-			if aliases++; aliases > 1 {
-				return refuse(Refusal{Kind: RefusedSecondAlias})
-			}
+		refuse := func(r Refusal) error { return refuseAt(r, what, "flows", i) }
+		if i == second {
+			return refuse(Refusal{Kind: RefusedSecondAlias})
 		}
 		src, err := ParseSource(f.From)
 		if err != nil {
@@ -612,79 +291,8 @@ func (r *Rules) Validate() error {
 	return err
 }
 
-// checkLabelNames refuses a label name with `&`: it joins the labels of sanitizers that a value passed one after the other
-// (`a&b`), and a name that has one could not be told from such a label.
-func checkLabelNames(names []string, what string) error {
-	for _, n := range names {
-		if strings.Contains(n, "&") {
-			return fmt.Errorf("%s: the label %q has `&`, which joins the labels of stacked sanitizers", what, n)
-		}
-	}
-	return nil
-}
-
-// validateSinkParts checks the parts of a sink and its short form.
-func validateSinkParts(s *Sink, what string) error {
-	if s.Field != "" {
-		if len(s.Parts) > 0 {
-			return fmt.Errorf("%s: field is the short form of one part: it cannot come with parts", what)
-		}
-		if !(len(s.Args)+len(s.Named) == 1 && !s.Recv) && !(len(s.Args)+len(s.Named) == 0 && s.Recv) {
-			return fmt.Errorf("%s: field names the part of one position: give one position (args: [n], named: [name], or recv: true), or write parts", what)
-		}
-		return checkFieldPath(s.Field, what+": field")
-	}
-	for i, p := range s.Parts {
-		w := fmt.Sprintf("%s: parts[%d]", what, i)
-		switch {
-		case p.Recv && (p.Arg != nil || p.Named != ""):
-			return fmt.Errorf("%s: arg, named and recv: true are one or the other", w)
-		case p.Arg != nil && p.Named != "":
-			return fmt.Errorf("%s: arg and named are one or the other", w)
-		case p.Named != "":
-			if err := checkParamName(p.Named, w+": named"); err != nil {
-				return err
-			}
-		case !p.Recv && p.Arg == nil:
-			return fmt.Errorf("%s: arg (an argument position), named (the name of a named parameter) or recv: true is required", w)
-		case p.Arg != nil && *p.Arg < 0:
-			return fmt.Errorf("%s: arg: %d is not an argument position (the receiver is recv: true)", w, *p.Arg)
-		}
-		if p.Field == "" {
-			return fmt.Errorf("%s: field is required (a position whole is args or recv)", w)
-		}
-		if err := checkFieldPath(p.Field, w+": field"); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// checkParamName checks the name of a named parameter: an identifier of the language.
-func checkParamName(n, what string) error {
-	if n == "" {
-		return fmt.Errorf("%s: the name is empty", what)
-	}
-	for i, r := range n {
-		if r == '_' || r == '$' || unicode.IsLetter(r) || i > 0 && unicode.IsDigit(r) {
-			continue
-		}
-		return fmt.Errorf("%s: %q is not the name of a parameter", what, n)
-	}
-	return nil
-}
-
 // FieldNames splits the field of a part into the names of the fields (and "[]" for an element).
 func FieldNames(field string) []string { return strings.Split(field, ".") }
-
-func checkFieldPath(field, what string) error {
-	for _, n := range FieldNames(field) {
-		if n == "" || n == "*" || strings.ContainsAny(n, "/ \t") {
-			return fmt.Errorf("%s: %q is not a path of field names (names separated by dots; \"[]\" for an element; the steps of a pointer are not written)", what, field)
-		}
-	}
-	return nil
-}
 
 // validateRuns checks the shape of a runs row: which of at, format and methods its kind takes.
 func validateRuns(c RunsRow, what string) error {
@@ -770,60 +378,6 @@ func ValidateSharedFields(fields []int, what string) error {
 			return fmt.Errorf("%s: shared_fields has %d: a field is a number from 0, named once", what, f)
 		}
 		seen[f] = true
-	}
-	return nil
-}
-
-// validateFacts checks the facts of one side of a sink; prefix says the sink and the side.
-func validateFacts(f Facts, prefix string) error {
-	if c := f.ArgEntry; c != nil {
-		if (c.Arg == nil) == (c.Named == "") {
-			return fmt.Errorf("%sarg_entry: say the argument by arg (a position) or by named, one of the two", prefix)
-		}
-		if c.Arg != nil && *c.Arg < 0 {
-			return fmt.Errorf("%sarg_entry: arg %d is not an argument position", prefix, *c.Arg)
-		}
-		if c.Named != "" {
-			if err := checkParamName(c.Named, prefix+"arg_entry: named"); err != nil {
-				return err
-			}
-		}
-		if c.Key == "" {
-			return fmt.Errorf("%sarg_entry needs key", prefix)
-		}
-		if len(c.Values) == 0 {
-			return fmt.Errorf("%sarg_entry needs values: without them the condition never holds", prefix)
-		}
-		for _, v := range c.Values {
-			if v == "" || v == "*" {
-				return fmt.Errorf("%sarg_entry: values: %q matches nothing useful (a suffix is *text)", prefix, v)
-			}
-			if c.MediaType && v != strings.ToLower(v) {
-				return fmt.Errorf("%sarg_entry: values: %q is compared in lower case (media_type), write it so", prefix, v)
-			}
-		}
-	}
-	if c := f.ArgValue; c != nil {
-		if c.Arg < 0 {
-			return fmt.Errorf("%sarg_value: arg %d is not an argument position", prefix, c.Arg)
-		}
-		if err := checkValueList(c.Values, c.MediaType, prefix+"arg_value"); err != nil {
-			return err
-		}
-	}
-	if c := f.HeaderSet; c != nil {
-		if c.Recv == (c.Arg != nil) {
-			return fmt.Errorf("%sheader_set: say the object by recv: true or by arg (a position), one of the two", prefix)
-		}
-		if c.Arg != nil && *c.Arg < 0 {
-			return fmt.Errorf("%sheader_set: arg %d is not an argument position", prefix, *c.Arg)
-		}
-		if c.Via == "" || c.Set == "" || c.Key == "" {
-			return fmt.Errorf("%sheader_set needs via, set and key", prefix)
-		}
-		if err := checkValueList(c.Values, c.MediaType, prefix+"header_set"); err != nil {
-			return err
-		}
 	}
 	return nil
 }
