@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -8,11 +9,10 @@ import (
 )
 
 // paramStoreAliases are the OutParam entries of a Go function: a store in its own body that puts a parameter as it is into a field
-// of another parameter (`b.o = o`, `l.list[0] = o`). Go says no more than that of what slotAliasOuts says: not the aliases that the
-// function has from its callees (a setter that calls a setter), not the cells of a result that is handed back by pointer (a
-// constructor; a struct handed back by value is resultCellAliases') and not a pointer that was
-// loaded out of a parameter. Every one of those in every summary makes the summaries of a program full of pointers several times as
-// large.
+// of another parameter (`b.o = o`, `l.list[0] = o`); and constructorAliases. Go says no more than that of what slotAliasOuts says:
+// not the aliases that the function has from its callees (a setter that calls a setter), not a struct handed back by value
+// (resultCellAliases') and not a pointer that was loaded out of a parameter. Every one of those in every summary makes the
+// summaries of a program full of pointers several times as large.
 func (s *state) paramStoreAliases() []AliasOut {
 	var out []AliasOut
 	for _, in := range s.ptrStores {
@@ -37,7 +37,85 @@ func (s *state) paramStoreAliases() []AliasOut {
 			out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param})
 		}
 	}
+	return append(out, s.constructorAliases()...)
+}
+
+// constructorAliases are the OutResult entries of a Go function that hands back by pointer an object that holds a parameter as it
+// is (`return &Service{repo}`), or that holds an object that does so (`return &Server{NewService(repo)}`: the cells of the inner
+// object are what the function itself stores and what the summary of the call says).
+//
+// A method says none (`e.newState(fn)`, `db.Begin()`): the object it makes often points back to what everything else hangs from,
+// and a write through such a pointer is applied to it in every caller, which makes the work of a recursive program much larger.
+// The write through it is missed.
+func (s *state) constructorAliases() []AliasOut {
+	if s.fn.Recv {
+		return nil
+	}
+	made := s.madeResults()
+	if len(made) == 0 {
+		return nil
+	}
+	var out []AliasOut
+	var cells map[Root][]Loc // the cells of ptrAlias by their root, made when first asked for
+	for _, in := range s.ptrStores {
+		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
+			continue
+		}
+		v := storedValue(in) // not one put into an interface value, as for a setter
+		if !pointerLike(v) {
+			continue
+		}
+		for _, slot := range s.slotsOf(in) {
+			indexes := made[slot.Root]
+			if len(indexes) == 0 || slot.Path == "" || elementOfParam(slot.Path) {
+				continue
+			}
+			add := func(path string, param int, tpath string) {
+				for _, i := range indexes {
+					out = append(out, AliasOut{Kind: OutResult, Index: i, Path: path, Param: param, TPath: tpath})
+				}
+			}
+			if v.Kind == sg.KParam {
+				if param, ok := s.paramRoot[own(v)]; ok {
+					add(slot.Path, param, "")
+				}
+				continue
+			}
+			if cells == nil {
+				cells = map[Root][]Loc{}
+				for c := range s.ptrAlias {
+					cells[c.Root] = append(cells[c.Root], c)
+				}
+			}
+			for _, c := range cells[own(v)] {
+				if elementOfParam(c.Path) {
+					continue
+				}
+				// (the order of the maps does not matter: boundAliases sorts)
+				for t := range s.ptrAlias[c] {
+					if param, ok := s.paramRoot[t.Root]; ok && t.Root.V.Kind == sg.KParam {
+						add(slot.Path+"/*"+c.Path, param, t.Path)
+					}
+				}
+			}
+		}
+	}
 	return out
+}
+
+// madeResults are the objects that the function hands back by pointer and was not given: neither a parameter nor a package
+// variable. Each has the indexes of the results that it is.
+func (s *state) madeResults() map[Root][]int {
+	made := map[Root][]int{}
+	s.resultLocs(func(i int, r *sg.Value, l Loc) {
+		if _, given := s.paramRoot[l.Root]; given || l.Path != "" || !pointerLike(r) || l.Root.V == nil || l.Root.V.Kind == sg.KGlobal {
+			return
+		}
+		if !slices.Contains(made[l.Root], i) {
+			made[l.Root] = append(made[l.Root], i)
+		}
+	})
+	return made
 }
 
 // elementOfParam says whether the path below a parameter is an element of the list or the map that the parameter is, or points

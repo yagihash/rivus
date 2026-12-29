@@ -167,9 +167,10 @@ func (s *state) retGlobalAliases() []AliasOut {
 // pointer to (a part of) a parameter. Every language gets the results that are (a part of) a package variable (retGlobalAliases).
 // Dart, where every object is held by pointer, gets them all (slotAliasOuts), the results that are a parameter too (aliasRet) and the
 // steps of the closure values (capSummaryAliases); Go
-// gets the parameters that the function itself stores into a field of another (paramStoreAliases) or of a struct that it hands back by
-// value (resultCellAliases), the results that are held in a
-// field of a parameter (fieldGetterAliases) or are a parameter itself (paramResultAliases) and the steps of the closure values that stand for the object of a parameter
+// gets the parameters that the function itself stores into a field of another (paramStoreAliases), of an object that it hands back by
+// pointer (constructorAliases) or of a struct that it hands back by value (resultCellAliases), the results that are held in a field
+// of a parameter (fieldGetterAliases) or are a parameter itself (paramResultAliases) and the steps of the closure values that stand
+// for the object of a parameter
 // (capSummaryAliases); Rust gets the references it hands back (retSummaryAliases)
 // and reads the cells of a result also through its copies (rustSlotAliases).
 func (s *state) summaryAliases(sum *Summary) []AliasOut {

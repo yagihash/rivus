@@ -181,7 +181,7 @@ func wildCells(p string) string {
 // resultCellAliases are the OutResult entries of a Go function that hands back a struct or an array by value: a field or an
 // element of the result that a store in its own body put a parameter into as it is (`return page{p}`), so that the caller's
 // copy of the result holds the caller's argument. As paramStoreAliases, it says nothing of the aliases that the function has
-// from its callees, nor of a result that is handed back by pointer.
+// from its callees, nor of a result that is handed back by pointer (constructorAliases).
 func (s *state) resultCellAliases() []AliasOut {
 	type stored struct {
 		slot  Loc
