@@ -120,9 +120,10 @@ type commonRun struct {
 	bundles *ruleBundles
 	// userFiles are the rule files of -rules and of the project, as buildRules read them.
 	userFiles []userFile
-	// stdCalls is what the Go extractor takes the standard library to call, where the user's files change it (nil: the
-	// shipped table; buildRules sets it).
-	stdCalls *goir.StdTable
+	// namedPacks are the packs that the flags name, which userFiles are layered with (buildRules sets it).
+	namedPacks []string
+	// stdTables counts the tables of the standard library that were made (goStdTable).
+	stdTables int
 	// declIgnored is how many declarations readDeclared left out (buildFrom sets it).
 	declIgnored int
 	// memStop is -stop-memory of the run that is going on (nil: none)
@@ -378,15 +379,10 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 			named = append(named, rs.Pack.Ref())
 		}
 	}
+	c.namedPacks = named
 	layered, err := l.layerUser(users, named)
 	if err != nil {
 		return nil, err
-	}
-	c.stdCalls = nil
-	if layered != nil {
-		if c.stdCalls, err = stdTable(users, named); err != nil {
-			return nil, err
-		}
 	}
 	var packSets []*model.RuleSet
 	if withPacks {
@@ -481,16 +477,32 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 	return &loaded{gossa: p}, nil
 }
 
+// goStdTable is what the Go extractor takes the standard library to call, where the user's files change it (nil: there is
+// no such file, and the table is the shipped one).
+func (c *common) goStdTable() (*goir.StdTable, error) {
+	if len(c.userFiles) == 0 {
+		return nil, nil
+	}
+	c.stdTables++
+	return stdTable(c.userFiles, c.namedPacks)
+}
+
 // loadGo reads the Go packages the way every command that lists sites or
 // analyses does: the IR is made, and the go/ssa program is kept until the packs are decided and the rules that name an interface
 // method (match: implementations) are expanded against it (finishRules).
 // "sites" and "analyze -sites" list the same sites because both come here.
 func (c *common) loadGo(patterns []string, rules *model.Rules) (*loaded, error) {
+	// made here, where it is decided that Go code is read: the other languages have no use for it. Before the load, so that
+	// the layering is not held beside the go/ssa program
+	std, err := c.goStdTable()
+	if err != nil {
+		return nil, err
+	}
 	// The Go loader and the call graph do not look at -stop-memory for minutes (memwait.go)
 	var l *loaded
-	err := aside(c, func() (err error) {
+	err = aside(c, func() (err error) {
 		c.memStop.stall(stageExtract)
-		l, err = readGo(c, patterns, rules)
+		l, err = readGo(c, patterns, rules, std)
 		return err
 	})
 	if err != nil {
@@ -501,7 +513,7 @@ func (c *common) loadGo(patterns []string, rules *model.Rules) (*loaded, error) 
 }
 
 // readGo is what loadGo does; it only reads the options.
-func readGo(c *common, patterns []string, rules *model.Rules) (*loaded, error) {
+func readGo(c *common, patterns []string, rules *model.Rules, std *goir.StdTable) (*loaded, error) {
 	t0 := time.Now()
 	l, err := c.load(patterns, true, rules)
 	if err != nil {
@@ -511,7 +523,7 @@ func readGo(c *common, patterns []string, rules *model.Rules) (*loaded, error) {
 	// before the extraction, which lets go of the loaded packages
 	c.findModulesNotIncluded(l.gossa, patterns)
 	t0 = time.Now()
-	if err := c.extractGo(l, patterns, rules); err != nil {
+	if err := c.extractGo(l, patterns, rules, std); err != nil {
 		return nil, err
 	}
 	l.goStats = goExtractStats(l.gossa, map[string]int64{"load": loadTime.Milliseconds(), "lower": time.Since(t0).Milliseconds()})
