@@ -60,6 +60,8 @@ func addTexts(t *Texts, prog *ir.Program, funcs func(func(*ir.Func))) {
 	}
 	funcs(func(f *ir.Func) {
 		snippet(f.Pos)
+		// A sink at the return of a function sits at the function's position, and its fingerprint reads that expression.
+		expr(f.Pos)
 		prog.FuncTexts = append(prog.FuncTexts, ir.FuncText{Func: f.ID, Body: t.Body(f.ID), Source: t.FuncSource(f.ID, ir.SourceLines)})
 		for _, b := range f.Blocks {
 			for _, in := range b.Instrs {
