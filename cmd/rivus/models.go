@@ -6,6 +6,8 @@ import (
 	"os"
 	"slices"
 
+	"github.com/yagihash/rivus/internal/model/builtin"
+
 	"github.com/yagihash/rivus/internal/lastguard"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/report"
@@ -97,7 +99,7 @@ func (c *coverageCmd) stubForms(rep *report.Report) (report.StubForms, error) {
 		if _, err := c.o.loadRules(); err != nil {
 			return nil, err
 		}
-		all, err := loadShippedPacks()
+		all, err := loadShippedPacks(builtin.All)
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +123,7 @@ func (c *coverageCmd) stubForms(rep *report.Report) (report.StubForms, error) {
 			inUse = append(inUse, p.Pack)
 		}
 	}
-	excluded, err := excludedPacks(c.o.rulesExclude)
+	excluded, err := excludedPacks(builtin.All, c.o.rulesExclude)
 	if err != nil {
 		return nil, err
 	}

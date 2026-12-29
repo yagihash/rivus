@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/yagihash/rivus/internal/model/builtin"
+
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/taint"
 )
@@ -337,7 +339,7 @@ func TestReadUnmodeledDartSignaturesAndReadAnyway(t *testing.T) {
 				packs = append(packs, rows)
 			}
 			shipPacks(t, packs...)
-			all, err := loadShippedPacks()
+			all, err := loadShippedPacks(builtin.All)
 			if err != nil {
 				t.Fatal(err)
 			}

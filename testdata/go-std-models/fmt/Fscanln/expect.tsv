@@ -1,0 +1,6 @@
+# target	fmt.Fscanln
+# model	fmt
+# variant	nomodel	model	(expected number of findings)
+flow	0	1
+ctrl	0	0
+ctrl-other	0	0

@@ -54,33 +54,41 @@ func baseIR(t *testing.T, dir string, patterns ...string) *ir.Program {
 }
 
 // acceptOrder reads the code in the order it is by itself, and again in other orders of the load (the packages in the
-// reverse order, the files into the file set in other orders: see gossa.loadOrderEnv). The results must be the same.
+// reverse order, the files into the file set in other orders: see gossa.Options.LoadOrder). The results must be the same.
 func acceptOrder(t *testing.T, dir string, patterns ...string) {
 	t.Helper()
 	base := baseIR(t, dir, patterns...)
 	for _, seed := range []string{"a", "b", "c"} {
-		t.Setenv("RIVUS_INTERNAL_LOAD_ORDER", seed)
-		q, err := accept.Current.Run(dir, patterns, accept.Options{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if r := accept.Compare(base, q); !r.Empty() {
-			t.Fatalf("the order of the load (seed %q) changes the result:\n%s", seed, r.Summary(20))
-		}
+		t.Run(seed, func(t *testing.T) {
+			t.Parallel()
+			q, err := accept.Current.Run(dir, patterns, accept.Options{LoadOrder: seed})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r := accept.Compare(base, q); !r.Empty() {
+				t.Fatalf("the order of the load (seed %q) changes the result:\n%s", seed, r.Summary(20))
+			}
+		})
 	}
 }
 
-func TestAcceptOrderTestdata(t *testing.T) { acceptOrder(t, testutil.Testdata(), "./...") }
+func TestAcceptOrderTestdata(t *testing.T) {
+	t.Parallel()
+	acceptOrder(t, testutil.Testdata(), "./...")
+}
 
 func TestAcceptOrderCurated(t *testing.T) {
+	t.Parallel()
 	acceptOrder(t, filepath.Join(repoRoot(), "testdata", "go-curated"), "./...")
 }
 
 func TestAcceptOrderZoo(t *testing.T) {
+	t.Parallel()
 	acceptOrder(t, filepath.Join(repoRoot(), "testdata", "zoo-go"), "./...")
 }
 
 func TestAcceptOrderStd(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("reads the standard library")
 	}
@@ -105,20 +113,24 @@ func acceptSame(t *testing.T, dir string, patterns ...string) {
 }
 
 func TestAcceptTestdata(t *testing.T) {
+	t.Parallel()
 	acceptSame(t, testutil.Testdata(), "./...")
 }
 
 func TestAcceptCurated(t *testing.T) {
+	t.Parallel()
 	acceptSame(t, filepath.Join(repoRoot(), "testdata", "go-curated"), "./...")
 }
 
 func TestAcceptZoo(t *testing.T) {
+	t.Parallel()
 	acceptSame(t, filepath.Join(repoRoot(), "testdata", "zoo-go"), "./...")
 }
 
 // The standard library is a material that the zoo does not have: many functions, third-party-free, every
 // feature of the language.
 func TestAcceptStd(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("reads the standard library")
 	}
@@ -128,6 +140,7 @@ func TestAcceptStd(t *testing.T) {
 
 // The test must see a difference: a check that finds none when one is put in sees nothing.
 func TestAcceptSeesWhatIsMissing(t *testing.T) {
+	t.Parallel()
 	p := baseIR(t, testutil.Testdata(), "./...")
 	same, err := accept.Current.Run(testutil.Testdata(), []string{"./..."}, accept.Options{})
 	if err != nil {
@@ -136,14 +149,14 @@ func TestAcceptSeesWhatIsMissing(t *testing.T) {
 	if r := accept.Compare(p, same); !r.Empty() {
 		t.Fatalf("the same code, read twice, differs:\n%s", r.Summary(20))
 	}
-	clone := func() *ir.Program {
+	clone := func(t *testing.T) *ir.Program {
 		q, err := accept.Current.Run(testutil.Testdata(), []string{"./..."}, accept.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return q
 	}
-	callIn := func(q *ir.Program, withCandidates bool) (*ir.Func, int, int) {
+	callIn := func(t *testing.T, q *ir.Program, withCandidates bool) (*ir.Func, int, int) {
 		for _, f := range q.Funcs {
 			for bi := range f.Blocks {
 				for ii, in := range f.Blocks[bi].Instrs {
@@ -156,23 +169,23 @@ func TestAcceptSeesWhatIsMissing(t *testing.T) {
 		t.Fatal("no such call in the testdata")
 		return nil, 0, 0
 	}
-	cases := map[string]func(q *ir.Program){
-		"an instruction removed": func(q *ir.Program) {
-			f, bi, ii := callIn(q, false)
+	cases := map[string]func(t *testing.T, q *ir.Program){
+		"an instruction removed": func(t *testing.T, q *ir.Program) {
+			f, bi, ii := callIn(t, q, false)
 			is := f.Blocks[bi].Instrs
 			f.Blocks[bi].Instrs = append(append([]ir.Instr(nil), is[:ii]...), is[ii+1:]...)
 		},
-		"an operator changed": func(q *ir.Program) {
-			f, bi, ii := callIn(q, false)
+		"an operator changed": func(t *testing.T, q *ir.Program) {
+			f, bi, ii := callIn(t, q, false)
 			f.Blocks[bi].Instrs[ii].Callee.Symbol += "x"
 		},
-		"a function removed": func(q *ir.Program) { q.Funcs = q.Funcs[1:] },
-		"a candidate removed": func(q *ir.Program) {
-			f, bi, ii := callIn(q, true)
+		"a function removed": func(_ *testing.T, q *ir.Program) { q.Funcs = q.Funcs[1:] },
+		"a candidate removed": func(t *testing.T, q *ir.Program) {
+			f, bi, ii := callIn(t, q, true)
 			c := f.Blocks[bi].Instrs[ii].Callee
 			c.Candidates = c.Candidates[1:]
 		},
-		"a global removed": func(q *ir.Program) {
+		"a global removed": func(t *testing.T, q *ir.Program) {
 			if len(q.Globals) == 0 {
 				t.Skip("no globals")
 			}
@@ -181,8 +194,9 @@ func TestAcceptSeesWhatIsMissing(t *testing.T) {
 	}
 	for name, mutate := range cases {
 		t.Run(strings.ReplaceAll(name, " ", "_"), func(t *testing.T) {
-			q := clone()
-			mutate(q)
+			t.Parallel()
+			q := clone(t)
+			mutate(t, q)
 			if r := accept.Compare(p, q); r.Empty() {
 				t.Fatalf("%s: no difference was found", name)
 			}

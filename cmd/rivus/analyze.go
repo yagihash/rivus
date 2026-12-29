@@ -63,6 +63,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	if depSet != nil {
 		extra = append(extra[:len(extra):len(extra)], depSet)
 	}
+	o.scope = o.codeScope()
 	rules, err := o.loadRulesBeforeRead(extra...)
 	if err != nil {
 		return nil, err

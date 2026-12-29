@@ -622,6 +622,58 @@ entries:
         - from: arg0
           to: result1
       rationale: what is read from str (arg0) is stored where the variadic pointers point, and the error can quote it; the format is only matched
+    # go1.27.5 src/fmt/scan.go Sscan and Sscanln: Fscan and Fscanln of a reader of str; doScan stores what it reads through each of
+    # the pointers of a (scanOne). The error is as for Sscanf.
+    - function: fmt.Sscan
+      moves:
+        - from: arg0
+          to: varargs
+        - from: arg0
+          to: result1
+      rationale: what is read from str (arg0) is stored where the variadic pointers point, and the error can quote it
+    - function: fmt.Sscanln
+      moves:
+        - from: arg0
+          to: varargs
+        - from: arg0
+          to: result1
+      rationale: what is read from str (arg0) is stored where the variadic pointers point, and the error can quote it
+    # go1.27.5 src/fmt/scan.go Fscan, Fscanln and Fscanf: the same doScan and doScanf on what r reads.
+    - function: fmt.Fscan
+      moves:
+        - from: arg0
+          to: varargs
+        - from: arg0
+          to: result1
+      rationale: what is read from r (arg0) is stored where the variadic pointers point, and the error can quote it
+    - function: fmt.Fscanln
+      moves:
+        - from: arg0
+          to: varargs
+        - from: arg0
+          to: result1
+      rationale: what is read from r (arg0) is stored where the variadic pointers point, and the error can quote it
+    - function: fmt.Fscanf
+      moves:
+        - from: arg0
+          to: varargs
+        - from: arg0
+          to: result1
+      rationale: what is read from r (arg0) is stored where the variadic pointers point, and the error can quote it; the format is only matched
+    # --- bytes and bufio: reading all of a reader, writing all of one ---
+    # go1.27.5 src/bytes/buffer.go Buffer.ReadFrom: r.Read into b.buf until EOF. The error is the reader's, as for io.Copy.
+    - function: (*bytes.Buffer).ReadFrom
+      moves:
+        - from: arg0
+          to: recv.content
+      rationale: what is read from r (arg0) is appended to the buffer
+    # go1.27.5 src/bufio/bufio.go Reader.WriteTo: writeBuf (w.Write of the buffer), then r.WriteTo(w) or w.ReadFrom of the reader
+    # it was made of. As (*bytes.Buffer).WriteTo of go-stdlib.yaml.
+    - function: (*bufio.Reader).WriteTo
+      moves:
+        - from: recv
+          to: arg0.content
+      rationale: what the reader holds and reads is written to w (arg0)
     # --- html-template ---
     # URLQueryEscaper(args ...any) = url.QueryEscape(evalArgs(args)); net/url.QueryEscape is a flow in go-stdlib.yaml, not a sanitizer.
     - function: html/template.URLQueryEscaper

@@ -2,7 +2,6 @@ package modelfile
 
 import (
 	"bytes"
-	"cmp"
 	"io"
 	"regexp"
 	"slices"
@@ -30,35 +29,11 @@ type Set struct {
 // Load reads the files and checks them alone and then together. The error is an Errors with everything that is wrong;
 // the checks between files are made only when every file reads, so that one broken file does not make others look wrong.
 func Load(files []File) (*Set, error) {
-	set := &Set{}
-	var errs Errors
-	var readers []*reader
-	for _, f := range files {
-		r := &reader{file: f.Name, bundled: f.Bundled}
-		m, rf := r.read(f.Data)
-		if m != nil {
-			set.Models = append(set.Models, m)
-		}
-		if rf != nil {
-			set.Rules = append(set.Rules, rf)
-		}
-		errs = append(errs, r.errs...)
-		readers = append(readers, r)
+	parsed := make([]*Parsed, len(files))
+	for i, f := range files {
+		parsed[i] = Parse(f)
 	}
-	if len(errs) == 0 {
-		errs = check(set, readers)
-	}
-	if len(errs) > 0 {
-		order := map[string]int{}
-		for i, f := range files {
-			order[f.Name] = i
-		}
-		slices.SortStableFunc(errs, func(a, b *Error) int {
-			return cmp.Or(cmp.Compare(order[a.File], order[b.File]), cmp.Compare(a.Line, b.Line))
-		})
-		return nil, errs
-	}
-	return set, nil
+	return Assemble(parsed)
 }
 
 // oldKeys are the top-level keys of the format that these files replace.

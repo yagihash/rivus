@@ -307,6 +307,9 @@ func (lw *lowering) namedSinks(file FileID) {
 		if rows[function] {
 			continue
 		}
+		if lw.l.options.Partial && !slices.ContainsFunc(of, func(u namedUse) bool { return !u.part.File.Bundled }) {
+			continue
+		}
 		for _, u := range of {
 			if _, out := lw.l.outRows[function]; u.asks(out) {
 				uses[function] = append(uses[function], u.ruled())

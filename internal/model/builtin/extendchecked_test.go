@@ -13,7 +13,7 @@ import (
 
 // A flow that ChecksPartOf lets through can be added to every row that rivus ships, and it refuses some.
 func TestExtendsOfTheFlowsThatTheShippedRowsTakeAreRead(t *testing.T) {
-	y, err := shipped()
+	y, err := shipped(All)
 	if err != nil {
 		t.Fatal(err)
 	}

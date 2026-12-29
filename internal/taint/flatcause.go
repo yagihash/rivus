@@ -39,7 +39,7 @@ func (c flatCause) String() string { return flatCauseNames[c] }
 
 // flatCauseOfNotes names the note that stopped a hop from being plain, or flatNone when the notes do not (Go: the notes of the
 // container elements, and those of a dynamic call when the cell is small).
-func flatCauseOfNotes(notes []*Uncertainty, goFn, dynamicOK bool) flatCause {
+func flatCauseOfNotes(notes []*Uncertainty, goFn, dynamicOK, aliasTold bool) flatCause {
 	for _, n := range notes {
 		switch {
 		case n.Kind == KindContainerImprecision:
@@ -51,6 +51,9 @@ func flatCauseOfNotes(notes []*Uncertainty, goFn, dynamicOK bool) flatCause {
 				return flatDynamic
 			}
 		case n.Kind == KindPointerAlias:
+			if aliasTold {
+				continue
+			}
 			return flatPointerAlias
 		default:
 			return flatOtherNote

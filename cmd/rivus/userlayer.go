@@ -33,6 +33,7 @@ type layeredRules struct {
 // layerer is what of the flags a layering reads. A type of its own, with no way back to the options: it is held by what
 // the options hold (ruleBundles.relayer), and a pointer back would make rivus's own summaries of them recursive.
 type layerer struct {
+	scope                  builtin.Scope
 	noBuiltin, noBuiltinSS bool
 	excluded               []string // the packs that -rules-exclude names, as builtin:ref
 }
@@ -47,7 +48,7 @@ func (l layerer) bundle(layered *layeredRules, packSets []*model.RuleSet, users 
 		if layered != nil {
 			b = layered.standard
 		} else {
-			if b, err = builtin.Load(); err != nil {
+			if b, err = l.scope.Load(); err != nil {
 				return nil, err
 			}
 			if l.noBuiltinSS {
@@ -92,7 +93,7 @@ func (l layerer) layerUser(files []userFile, inUse []string) (*layeredRules, err
 		return nil, nil
 	}
 	// what is wrong with the flags is not an error of a file, and is said as it is
-	all, err := loadShippedPacks()
+	all, err := loadShippedPacks(l.scope)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +137,7 @@ type composed struct {
 func (l layerer) compose(files []userFile, all []*packs.Pack, inUse []string) (composed, error) {
 	o := modelfile.Options{NoBundledSourcesSinks: l.noBuiltinSS}
 	var used []string
-	var models []modelfile.File
+	var models []*modelfile.Parsed
 	for _, p := range all {
 		models = append(models, p.Model())
 		switch {
@@ -176,7 +177,7 @@ func (l layerer) compose(files []userFile, all []*packs.Pack, inUse []string) (c
 		pairs = append(pairs, number(f.path), f.path)
 	}
 	back := strings.NewReplacer(pairs...)
-	y, err := builtin.LayerPacks(models, input, o)
+	y, err := l.scope.LayerPacks(models, input, o)
 	if err != nil {
 		return composed{}, withPaths(err, back)
 	}
@@ -186,12 +187,12 @@ func (l layerer) compose(files []userFile, all []*packs.Pack, inUse []string) (c
 // stdTable is what the functions of the standard library call of what they are given, as the user's files make it. The
 // Go extractor reads the shipped rows whatever the flags leave out, so the layering it takes the changes from has all of
 // them in: with -no-builtin-rules too, a `cancel` or a row of the user's changes the edges.
-func stdTable(files []userFile, inUse []string) (*goir.StdTable, error) {
-	all, err := loadShippedPacks()
+func stdTable(scope builtin.Scope, files []userFile, inUse []string) (*goir.StdTable, error) {
+	all, err := loadShippedPacks(scope)
 	if err != nil {
 		return nil, err
 	}
-	c, err := layerer{}.compose(files, all, inUse)
+	c, err := layerer{scope: scope}.compose(files, all, inUse)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +209,7 @@ func stdTable(files []userFile, inUse []string) (*goir.StdTable, error) {
 // stubForms says how a stub for a function is written (report.Coverage), from the rows of the files of a run with the
 // packs of inUse.
 func (l layerer) stubForms(files []userFile, inUse []string) (report.StubForms, error) {
-	all, err := loadShippedPacks()
+	all, err := loadShippedPacks(l.scope)
 	if err != nil {
 		return nil, err
 	}
@@ -338,8 +339,8 @@ func withPaths(err error, back *strings.Replacer) error {
 }
 
 // excludedPacks are the refs of the shipped packs that -rules-exclude names.
-func excludedPacks(names []string) ([]string, error) {
-	all, err := loadShippedPacks()
+func excludedPacks(scope builtin.Scope, names []string) ([]string, error) {
+	all, err := loadShippedPacks(scope)
 	if err != nil {
 		return nil, err
 	}

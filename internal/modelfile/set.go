@@ -68,12 +68,8 @@ func (c *checker) duplicatePair(file string, line int, rule, pair string) {
 	c.errorf(CodeDuplicatePair, file, line, "name the pair differently, or add to it with `to_pair`", "rule %q already has a pair %q", rule, pair)
 }
 
-func check(set *Set, readers []*reader) Errors {
+func check(set *Set, refs []labelRef) Errors {
 	c := &checker{}
-	var refs []labelRef
-	for _, r := range readers {
-		refs = append(refs, r.refs...)
-	}
 	c.labels(refs)
 	c.rows(set)
 	c.rules(set)

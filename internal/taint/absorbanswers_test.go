@@ -2,9 +2,13 @@ package taint
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/sg"
@@ -205,8 +209,26 @@ func (c *absorbCheck) lose(l absorbLoss, kept []absorbAnswer) {
 	}
 	k := fmt.Sprintf("%s: %s lost", l.by, what)
 	c.count[k]++
+	c.keepSmallest(k, l)
+}
+
+func (c *absorbCheck) keepSmallest(k string, l absorbLoss) {
 	if old, ok := c.losses[k]; !ok || len(l.String()) < len(old.String()) || len(l.String()) == len(old.String()) && l.String() < old.String() {
 		c.losses[k] = l
+	}
+}
+
+// merge adds what another check of the same cells found.
+func (c *absorbCheck) merge(o *absorbCheck) {
+	c.removed += o.removed
+	for k, n := range o.excused {
+		c.excused[k] += n
+	}
+	for k, n := range o.count {
+		c.count[k] += n
+	}
+	for k, l := range o.losses {
+		c.keepSmallest(k, l)
 	}
 }
 
@@ -251,6 +273,7 @@ func absorbPaths(steps []string, n int) []string {
 }
 
 func TestRemovedElementsAreReadByWhatStaysMade(t *testing.T) {
+	t.Parallel()
 	steps := []string{"/a", "/[]", "/#value", "/*", "/cap:h:0", "/cap:g:0"}
 	paths := absorbPaths(steps, 3)
 	c := newAbsorbCheck(t, paths)
@@ -315,9 +338,33 @@ func TestRemovedElementsAreReadByWhatStaysMade(t *testing.T) {
 // absorbNotLoaded are the fixed cases that are a module of their own or do not load on purpose.
 var absorbNotLoaded = []string{"allunread", "dupmain", "grpcnogen", "illtyped"}
 
+// withWholes checks a list as it is and with a whole of the parameter in each combination of marks beside it.
+func (c *absorbCheck) withWholes(list []OutElem) {
+	c.list(list)
+	wholes := map[Elem]bool{}
+	for _, oe := range list {
+		for _, w := range absorbMarks(capScope(oe.E.Path())) {
+			w.Param, w.mods = oe.E.Param, oe.E.mods
+			wholes[w] = true
+		}
+	}
+	for w := range wholes {
+		for _, keep := range []bool{false, true} {
+			with := []OutElem{{E: w, KeepShape: keep}}
+			for _, oe := range list {
+				if oe.E != w {
+					with = append(with, oe)
+				}
+			}
+			c.list(with)
+		}
+	}
+}
+
 // The same for the elements of the summaries that the fixed cases end with, each output as it is and with a whole of the
 // parameter in each combination of marks beside it: the parts that analysed code makes.
 func TestRemovedElementsAreReadByWhatStaysFromCases(t *testing.T) {
+	t.Parallel()
 	entries, err := os.ReadDir(testutil.Testdata() + "/cases")
 	if err != nil {
 		t.Fatal(err)
@@ -367,33 +414,26 @@ func TestRemovedElementsAreReadByWhatStaysFromCases(t *testing.T) {
 			}
 		}
 	}
-	c := newAbsorbCheck(t, slices.Collect(func(yield func(string) bool) {
-		for p := range cells {
-			if !yield(p) {
-				return
+	paths := slices.Collect(maps.Keys(cells))
+	// The lists are shared out among checks that run at the same time. Each has a caller of its own: what expandParam keeps
+	// in a state is written by one goroutine.
+	checks := make([]*absorbCheck, min(runtime.GOMAXPROCS(0), 4))
+	for i := range checks {
+		checks[i] = newAbsorbCheck(t, paths)
+	}
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for _, c := range checks {
+		wg.Go(func() {
+			for i := next.Add(1) - 1; int(i) < len(lists); i = next.Add(1) - 1 {
+				c.withWholes(lists[i])
 			}
-		}
-	}))
-	for _, list := range lists {
-		c.list(list)
-		wholes := map[Elem]bool{}
-		for _, oe := range list {
-			for _, w := range absorbMarks(capScope(oe.E.Path())) {
-				w.Param, w.mods = oe.E.Param, oe.E.mods
-				wholes[w] = true
-			}
-		}
-		for w := range wholes {
-			for _, keep := range []bool{false, true} {
-				with := []OutElem{{E: w, KeepShape: keep}}
-				for _, oe := range list {
-					if oe.E != w {
-						with = append(with, oe)
-					}
-				}
-				c.list(with)
-			}
-		}
+		})
+	}
+	wg.Wait()
+	c := checks[0]
+	for _, o := range checks[1:] {
+		c.merge(o)
 	}
 	t.Logf("%d outputs", len(lists))
 	if c.removed == 0 {

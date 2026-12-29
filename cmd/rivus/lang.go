@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"github.com/yagihash/rivus/internal/report"
 	"io"
 	"os"
 	"os/exec"
@@ -13,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/yagihash/rivus/internal/report"
 
 	"github.com/yagihash/rivus/internal/extractstats"
 	"github.com/yagihash/rivus/internal/frontend/goir"
@@ -99,8 +100,7 @@ func (o *analyzeOpts) resolveLanguages() ([]string, error) {
 		return chosen, nil
 	}
 	var out []string
-	for _, l := range strings.Split(o.lang, ",") {
-		l = strings.TrimSpace(l)
+	for _, l := range splitLangs(o.lang) {
 		if !slices.Contains(languageNames, l) {
 			return nil, fmt.Errorf("-lang: unknown language %q (%s)", l, orList(langValues, false))
 		}
@@ -126,6 +126,15 @@ func (e *declinedError) Error() string { return e.msg }
 // exitDeclined is the exit code of a run that read nothing because the user declined to read the Rust project (the others
 // in use: 0 ok, 1 error, 2 usage or a bad flag, 4 incomplete (exitIncomplete), 130 interrupted).
 const exitDeclined = 3
+
+// splitLangs are the names of a list of -lang.
+func splitLangs(list string) []string {
+	var out []string
+	for _, l := range strings.Split(list, ",") {
+		out = append(out, strings.TrimSpace(l))
+	}
+	return out
+}
 
 func (o *analyzeOpts) skippedLang(lang string) bool {
 	for _, s := range o.skipped {

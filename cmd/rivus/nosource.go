@@ -5,6 +5,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/sites"
 )
@@ -42,7 +43,7 @@ func sourcesWithoutNone(sets []*model.RuleSet, user func(*model.RuleSet) bool) (
 	if len(noneRows(sets, user)) == 0 {
 		return nil, nil
 	}
-	all, err := loadShippedPacks()
+	all, err := loadShippedPacks(builtin.All)
 	if err != nil {
 		return nil, err
 	}

@@ -1,15 +1,17 @@
 package taint
 
 import (
+	"slices"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// A write that a model row makes, or a write to an element of a map, goes to places that are made by adding steps to
-// where its operand points (the content of a writer, a cell, a field). Where the operand points to a place only by the
-// approximation of an alias (writeAlias), every place made from it is reached that way too, and the hop that writes it
-// has the pointer_alias note, as a write to a struct field has.
+// A write that a model row makes, a write of the body of a called function (its summary), or a write to an element of a
+// map, goes to places that are made by adding steps to where its operand points (the content of a writer, a cell, a
+// field). Where the operand points to a place only by the approximation of an alias (writeAlias), every place made from it
+// is reached that way too, and the hop that writes it has the pointer_alias note, as a write to a struct field has.
 
 // aliasedDsts are the places that are reached only through an alias: a destination at or below one of them is too.
 type aliasedDsts map[Loc]bool
@@ -106,4 +108,15 @@ func (s *state) aliasHop(a aliasedDsts, d Loc, w *why, pos ir.Pos) *why {
 		return s.withAliasNote(w, pos)
 	}
 	return w
+}
+
+// withToldAliasNote is withAliasNote for a write of the body of a called function. There the note only tells the reader of
+// a path: flatCauseOf does not read it, so the summaries made from the hop, and with them the findings, are those without it.
+func (s *state) withToldAliasNote(w *why, pos ir.Pos) *why {
+	if slices.ContainsFunc(w.notes(), func(n *Uncertainty) bool { return n.Kind == KindPointerAlias }) {
+		return w // the hop has one that counts already
+	}
+	c := s.withAliasNote(w, pos)
+	c.mk().aliasTold = true
+	return c
 }

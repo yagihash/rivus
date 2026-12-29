@@ -11,6 +11,7 @@ import (
 // The summaries of a run, also those of the analyses with function values given, hold one node for each equal rope, and
 // are the same for any number of workers, as are the findings.
 func TestSummaryRopesAreSharedForAnyWorkers(t *testing.T) {
+	t.Parallel()
 	rules := testutil.Rules(t)
 	var first string
 	for _, w := range []int{1, 2, 16} {

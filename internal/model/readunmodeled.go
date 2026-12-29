@@ -148,9 +148,7 @@ func (r *Rules) ReadsAnyway(name string) bool {
 		if slices.Contains(rs.ReadAnyway, name) || slices.Contains(rs.ReadAnyway, StripTypeArgs(name)) {
 			return true
 		}
-		if slices.ContainsFunc(rs.ReadAnywayTypes, func(t string) bool {
-			return TypeDeclaration{name: typeName(t)}.Matches(name)
-		}) {
+		if slices.ContainsFunc(rs.ReadAnywayTypes, func(t string) bool { return TypeCovers(t, name) }) {
 			return true
 		}
 	}

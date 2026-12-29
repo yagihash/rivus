@@ -63,6 +63,10 @@ func (t TypeDeclaration) Matches(name string) bool {
 	return strings.HasPrefix(n, "("+typ+").") || strings.HasPrefix(n, "(*"+typ+").")
 }
 
+// TypeCovers reports whether the function of the name is one of the type, as a declaration of the type decides it
+// (TypeDeclaration.Matches).
+func TypeCovers(typ, name string) bool { return TypeDeclaration{name: typeName(typ)}.Matches(name) }
+
 // stripBrackets removes the type arguments of Go, however nested.
 func stripBrackets(s string) string {
 	if !strings.Contains(s, "[") {

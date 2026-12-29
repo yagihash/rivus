@@ -22,7 +22,7 @@ func (o *analyzeOpts) listRowSignatures(rules *model.Rules, langs []string) erro
 	}
 	sets := slices.Clone(rules.Sets)
 	if !o.noBuiltin {
-		shipped, err := loadShippedPacks()
+		shipped, err := loadShippedPacks(o.scope)
 		if err != nil {
 			return err
 		}

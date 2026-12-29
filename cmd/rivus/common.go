@@ -18,6 +18,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/yagihash/rivus/internal/model/builtin"
+
 	"github.com/yagihash/rivus/internal/extractstats"
 	"github.com/yagihash/rivus/internal/frontend/accept"
 	"github.com/yagihash/rivus/internal/frontend/goir"
@@ -104,6 +106,9 @@ type common struct {
 // commonRun is what reading the code and the rules writes. It is apart from the settings so that an analysis that is run again
 // (reanalyze) starts from the settings as they were, and hands over only what it wrote.
 type commonRun struct {
+	// scope is the languages whose shipped files are read: those of the code and of what the user's files and flags are
+	// about (coverScope). The zero value is all, which a command that reads no program takes.
+	scope builtin.Scope
 	// readDepsOf are the names of -read-dep by the language that is told them (checkOwnPackages).
 	readDepsOf map[string][]string
 	// extractorBodyReplaced are the packages the extractors of Dart and Rust are told not to read (loadLangs sets it).
@@ -120,9 +125,10 @@ type commonRun struct {
 	bundles *ruleBundles
 	// userFiles are the rule files of -rules and of the project, as buildRules read them.
 	userFiles []userFile
-	// stdCalls is what the Go extractor takes the standard library to call, where the user's files change it (nil: the
-	// shipped table; buildRules sets it).
-	stdCalls *goir.StdTable
+	// namedPacks are the packs that the flags name, which userFiles are layered with (buildRules sets it).
+	namedPacks []string
+	// stdTables counts the tables of the standard library that were made (goStdTable).
+	stdTables int
 	// declIgnored is how many declarations readDeclared left out (buildFrom sets it).
 	declIgnored int
 	// memStop is -stop-memory of the run that is going on (nil: none)
@@ -214,7 +220,7 @@ func (c *common) packRefs() []string {
 // selectPacks decides which packs this run loads, from the flags and the libraries the program that was read uses (nil: there is no
 // program yet, and only the packs the flags name are loaded).
 func (c *common) selectPacks(libs *packs.Deps, seen *packsSeen) (*packs.Selection, error) {
-	all, err := loadShippedPacks()
+	all, err := loadShippedPacks(c.scope)
 	if err != nil {
 		return nil, err
 	}
@@ -294,6 +300,9 @@ func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
 func (c *common) loadRulesBeforeRead(extra ...*model.RuleSet) (*model.Rules, error) {
 	c.packSummary = nil
 	// a name of a pack that does not exist is refused now, not after the code is read
+	if err := c.coverScope(nil); err != nil {
+		return nil, err
+	}
 	if _, err := c.selectPacks(nil, nil); err != nil {
 		return nil, err
 	}
@@ -362,11 +371,14 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		users = append(users, userFile{path: path, data: data, project: project[path]})
 	}
 	c.userFiles = users
-	excluded, err := excludedPacks(c.rulesExclude)
+	if err := c.coverScope(users); err != nil {
+		return nil, err
+	}
+	excluded, err := excludedPacks(c.scope, c.rulesExclude)
 	if err != nil {
 		return nil, err
 	}
-	l := layerer{noBuiltin: c.noBuiltin, noBuiltinSS: c.noBuiltinSS, excluded: excluded}
+	l := layerer{scope: c.scope, noBuiltin: c.noBuiltin, noBuiltinSS: c.noBuiltinSS, excluded: excluded}
 	// the packs that the flags name, which the user's files are layered with from the start
 	var named []string
 	if len(users) > 0 {
@@ -378,15 +390,10 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 			named = append(named, rs.Pack.Ref())
 		}
 	}
+	c.namedPacks = named
 	layered, err := l.layerUser(users, named)
 	if err != nil {
 		return nil, err
-	}
-	c.stdCalls = nil
-	if layered != nil {
-		if c.stdCalls, err = stdTable(users, named); err != nil {
-			return nil, err
-		}
 	}
 	var packSets []*model.RuleSet
 	if withPacks {
@@ -481,16 +488,32 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 	return &loaded{gossa: p}, nil
 }
 
+// goStdTable is what the Go extractor takes the standard library to call, where the user's files change it (nil: there is
+// no such file, and the table is the shipped one).
+func (c *common) goStdTable() (*goir.StdTable, error) {
+	if len(c.userFiles) == 0 {
+		return nil, nil
+	}
+	c.stdTables++
+	return stdTable(c.scope, c.userFiles, c.namedPacks)
+}
+
 // loadGo reads the Go packages the way every command that lists sites or
 // analyses does: the IR is made, and the go/ssa program is kept until the packs are decided and the rules that name an interface
 // method (match: implementations) are expanded against it (finishRules).
 // "sites" and "analyze -sites" list the same sites because both come here.
 func (c *common) loadGo(patterns []string, rules *model.Rules) (*loaded, error) {
+	// made here, where it is decided that Go code is read: the other languages have no use for it. Before the load, so that
+	// the layering is not held beside the go/ssa program
+	std, err := c.goStdTable()
+	if err != nil {
+		return nil, err
+	}
 	// The Go loader and the call graph do not look at -stop-memory for minutes (memwait.go)
 	var l *loaded
-	err := aside(c, func() (err error) {
+	err = aside(c, func() (err error) {
 		c.memStop.stall(stageExtract)
-		l, err = readGo(c, patterns, rules)
+		l, err = readGo(c, patterns, rules, std)
 		return err
 	})
 	if err != nil {
@@ -501,7 +524,7 @@ func (c *common) loadGo(patterns []string, rules *model.Rules) (*loaded, error) 
 }
 
 // readGo is what loadGo does; it only reads the options.
-func readGo(c *common, patterns []string, rules *model.Rules) (*loaded, error) {
+func readGo(c *common, patterns []string, rules *model.Rules, std *goir.StdTable) (*loaded, error) {
 	t0 := time.Now()
 	l, err := c.load(patterns, true, rules)
 	if err != nil {
@@ -511,7 +534,7 @@ func readGo(c *common, patterns []string, rules *model.Rules) (*loaded, error) {
 	// before the extraction, which lets go of the loaded packages
 	c.findModulesNotIncluded(l.gossa, patterns)
 	t0 = time.Now()
-	if err := c.extractGo(l, patterns, rules); err != nil {
+	if err := c.extractGo(l, patterns, rules, std); err != nil {
 		return nil, err
 	}
 	l.goStats = goExtractStats(l.gossa, map[string]int64{"load": loadTime.Milliseconds(), "lower": time.Since(t0).Milliseconds()})

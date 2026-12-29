@@ -55,6 +55,9 @@ type whyRare struct {
 	// keepsShape: the model of this hop moved what it read to the same places below its destination (a flow with same_shape):
 	// the hop is a plain copy for flatCauseOf, not the collection into one cell that a model is
 	keepsShape bool
+	// aliasTold: the pointer_alias note of this hop only tells the reader of a path, and flatCauseOf does not read it
+	// (withToldAliasNote)
+	aliasTold bool
 	// guards are the parameter dependent conditions under which this hop
 	// happens. They are recorded where flows meet or leave: at a phi, a
 	// return and a sink. unguarded is set when the same element also gets

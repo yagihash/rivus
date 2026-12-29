@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+
+	"github.com/yagihash/rivus/internal/model"
 )
 
 // Options are what the command line and the program say about the files of a run.
@@ -17,6 +19,9 @@ type Options struct {
 	// NoBundledSourcesSinks is set where a flag leaves out the sources and the sinks that are bundled: those that the
 	// user's files add stay (RuleSet).
 	NoBundledSourcesSinks bool
+	// Partial is set where some bundled model files are not given at all. A bundled rule may name a function of one of
+	// them, so a function that only bundled rules name and no row is about makes no sink.
+	Partial bool
 }
 
 // Layered is the files of one run put together. Its order does not depend on the order in which the files were loaded.
@@ -35,14 +40,18 @@ type Layered struct {
 	bodies    map[bodyKey]BodySetting
 	models    map[FileID]*Model    // the loaded model files
 	ruleFiles map[FileID]*RuleFile // the loaded rule files
-	options   Options
-	clashes   checker // between the items that the flags leave
-	leftOut   leftOut
+	// typeBodies are the types that the model files name in `bodies`, by language (indexTypeBodies).
+	typeBodies map[string][]typeBody
+	options    Options
+	clashes    checker // between the items that the flags leave
+	leftOut    leftOut
 	// unmet are the `extend`s of rows whose library the program does not use, as rows of their own (RulesByExtends).
 	unmet []*Row
 	// outRows are the functions and types that rows of files that are out are about, true where a flag took one out.
 	outRows map[string]bool
 	named   map[string][]namedUse // namedUses of the rules in use, made once: lowering asks for them for every row
+	// replaced is what the bodies settings replace, by language, for underReplaced (indexReplaced).
+	replaced map[string]*model.Rules
 }
 
 // Why a file or an entry was not used.
@@ -219,6 +228,8 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 			ruleEntries = append(ruleEntries, x)
 		}
 	}
+	l.indexTypeBodies()
+	l.indexReplaced()
 	slices.SortFunc(l.Files, func(a, b LoadedFile) int { return compareFiles(a.FileID, b.FileID) })
 	l.layerRows(rows)
 	l.layerRules(ruleEntries)

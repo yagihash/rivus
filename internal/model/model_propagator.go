@@ -214,7 +214,8 @@ type Flow struct {
 	ThroughPointer bool
 	// IntoHeld says that the call writes into what is already at its destination, an argument: where the argument is the
 	// address of a variable that holds a pointer, a map, an interface or a slice, what that variable holds is written too
-	// (json.Unmarshal(b, &x) decodes into the object x points to). A call that puts a new object in the variable instead
+	// (json.Unmarshal(b, &x) decodes into the object x points to). Of a variable of an interface type only what a pointer in
+	// it points to is written: a map or a slice that it holds is replaced. A call that puts a new object in the variable instead
 	// (errors.As, a Scan of database/sql) does not say it. It goes with `to: argN` and nothing that narrows it.
 	IntoHeld bool
 	// SameShape says that the call only moves its argument, as it is: what the argument holds at a place is at the same place of

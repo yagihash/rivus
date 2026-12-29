@@ -11,6 +11,7 @@ import (
 // function: a function of the runs rows that is not in the list fails, so a new package needs a decision here and in
 // internal/libfacts.
 func TestStdRulesKnowIfTheyRecover(t *testing.T) {
+	t.Parallel()
 	recovers := map[string]bool{
 		"fmt.Print": true, "fmt.Println": true, "fmt.Printf": true, "fmt.Sprint": true, "fmt.Sprintln": true,
 		"fmt.Sprintf": true, "fmt.Fprint": true, "fmt.Fprintln": true, "fmt.Fprintf": true, "fmt.Append": true,

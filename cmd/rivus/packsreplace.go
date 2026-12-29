@@ -4,12 +4,14 @@ import (
 	"slices"
 
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// loadShippedPacks is packs.Load. A test puts packs of its own here (no shipped pack can be made to need a fixture's library).
-var loadShippedPacks = packs.Load
+// loadShippedPacks is packs.LoadScope. A test puts packs of its own here (no shipped pack can be made to need a fixture's
+// library).
+var loadShippedPacks = packs.LoadScope
 
 // replacing decides the replacement packs of one reading of the code before the bodies are read (Go: once the packages are
 // loaded, before go/ssa is built; Dart, Rust: from the lock file, before the extractor runs), so that what they stand for is not
@@ -20,7 +22,8 @@ var loadShippedPacks = packs.Load
 // summaries of them recursive, and packs kept in them would put every field of a pack, on its way to the rules, in those
 // summaries.
 type replacing struct {
-	req packs.Request
+	scope builtin.Scope
+	req   packs.Request
 	// decided are the decisions made so far, added the packs (by ref) whose rule sets are in the rules already.
 	decided packs.Decisions
 	added   map[string]bool
@@ -29,18 +32,18 @@ type replacing struct {
 // startReplacing sets o.replacing for a reading: nil when rivus ships no replacement pack.
 func (o *analyzeOpts) startReplacing() error {
 	o.replacing = nil
-	all, err := loadShippedPacks()
+	all, err := loadShippedPacks(o.scope)
 	if err != nil || !slices.ContainsFunc(all, (*packs.Pack).Replaces) {
 		return err
 	}
-	o.replacing = &replacing{req: o.packRequest(all), decided: packs.Decisions{}, added: map[string]bool{}}
+	o.replacing = &replacing{scope: o.scope, req: o.packRequest(all), decided: packs.Decisions{}, added: map[string]bool{}}
 	return nil
 }
 
 // decide returns the rule sets of the replacement packs of lang that apply to a program that has these libraries, those that
 // an earlier call returned left out. The caller adds them to the rules.
 func (r *replacing) decide(lang string, present *packs.Deps) ([]*model.RuleSet, error) {
-	all, err := loadShippedPacks()
+	all, err := loadShippedPacks(r.scope)
 	if err != nil {
 		return nil, err
 	}
