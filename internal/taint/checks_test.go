@@ -78,6 +78,7 @@ func atCall(label string, rows []string, cut int, rules *model.Rules) string {
 // to 3 long, up to 4 long for rows that add one label and drop different ones, and up to 6 long for the rows that
 // relabel each other or what others gave.
 func TestChecksAnswerAsInOneFunction(t *testing.T) {
+	t.Parallel()
 	var rules *model.Rules
 	var walk func(rows, names []string, depth int)
 	walk = func(rows, names []string, depth int) {
