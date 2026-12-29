@@ -215,6 +215,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		var dsts []Loc
 		var mirrored map[Loc]int // destinations that are there only because of ptrAlias / copyOf
 		var seeds []Loc          // the places that mirror says the rest of
+		var aliased aliasedDsts  // destinations of a write of the body that are reached only through an alias
 		switch o.Kind {
 		case OutResult:
 			if o.Index == 0 && resultUnread {
@@ -243,6 +244,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				continue // the sanitizer's row writes this place: it says what arrives there is clean
 			}
 			if o.Index < len(argv) {
+				aliased = s.addWriteAlias(nil, argv[o.Index]) // as for a write of a model row (modelWriteAlias)
 				// an interface value made of a pointer: the write is to what the pointer points to as well
 				it := s.ifaceTargets(argv[o.Index], o.Path)
 				dsts = append(dsts, it...)
@@ -424,7 +426,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					c.rare = w.copyRare()
 					w = s.withContainerNote(&c, "/[]", "", "")
 				}
-				var wa *why
+				var wa, wb *why
 				var chain chainAnswer
 				// a write that the callee cut already carries what it dropped: a cut here drops what is above it (noteCut)
 				s.inCutNames = oe.CutNames
@@ -439,6 +441,13 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 							wa = s.withAliasNote(w, cc.in.Pos)
 						}
 						s.addShared(&chain, d, x.E, wa)
+						continue
+					}
+					if aliased.covers(d) {
+						if wb == nil {
+							wb = s.withToldAliasNote(w, cc.in.Pos)
+						}
+						s.addShared(&chain, d, x.E, wb)
 						continue
 					}
 					s.addShared(&chain, d, x.E, w)
@@ -648,7 +657,9 @@ func fieldPrefix(rel string) string {
 // fields of one are mixed. A call through an interface (dynamic_dispatch) counts too when dynamicOK (the cell is small:
 // maxDynamicKeepCell). A write through a pointer that is followed by its alias (pointer_alias) does not: counting these as plain
 // made KeepShape true for the output of almost every function of a large program, and the analysis became slower with the same
-// findings. None of a model, an unmodeled call or the like is plain: they carry the whole of what they read into one cell.
+// findings. The note that applying a summary adds is not read (aliasTold): it says what a path went through and leaves
+// the shape as it was. None of a model, an unmodeled call or the like is plain: they carry the whole of what they read
+// into one cell.
 func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 	cur := ref{l, e}
 	goFn := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo
@@ -668,7 +679,7 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 				}
 				keptByModel = true
 			}
-			if c := flatCauseOfNotes(w.rare.notes, goFn, dynamicOK); c != flatNone {
+			if c := flatCauseOfNotes(w.rare.notes, goFn, dynamicOK, w.rare.aliasTold); c != flatNone {
 				return c
 			}
 		}
