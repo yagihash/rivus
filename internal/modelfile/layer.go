@@ -219,6 +219,11 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 		why := out(m.id())
 		if why == "" {
 			l.layerBodies(m)
+			for _, f := range m.Facts {
+				if c, ok := f.(*ConfigReadFact); ok && c.Alone > 0 {
+					l.signed(Ref{m.id(), c.Alone}, m.Language, c.Function, c.Signature)
+				}
+			}
 		}
 		for _, e := range m.Entries {
 			x := entry[Entry]{e: e, file: m.id(), language: m.Language, out: why}
@@ -396,7 +401,7 @@ func (l *Layered) layerRows(entries []entry[Entry]) {
 		switch e := x.e.(type) {
 		case *FunctionRow:
 			g := at(ChangeTarget{x.language, e.Function}, RowFunction)
-			if x.out == "" && l.signed(x, e.Function, e.Signature) {
+			if x.out == "" && l.signed(x.ref(), x.language, e.Function, e.Signature) {
 				g.mismatched = true
 				continue
 			}

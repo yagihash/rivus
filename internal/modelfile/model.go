@@ -536,6 +536,9 @@ func (r *reader) entry(n *yaml.Node, language string) (Entry, *ConfigReadFact) {
 		if o.get("reads_config") != nil {
 			if read = r.readsConfig(o, name, nn); read != nil {
 				read.Signature = row.Signature
+				if !saysSomething(o) {
+					read.Alone = n.Line
+				}
 			}
 			if !saysSomething(o) {
 				break // no row

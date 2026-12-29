@@ -27,6 +27,9 @@ entries:
   moves: none
 - extend: a.G
   add: {value_from: [{label: http.request, at: result}]}
+- function: a.H
+  signature: func() int
+  reads_config: true
 `
 	set, err := Load([]File{{Name: "b.yaml", Data: []byte(shipped), Bundled: true}, {Name: "u.yaml", Data: []byte(user)}})
 	if err != nil {
@@ -38,8 +41,8 @@ entries:
 		sources               []string // of both files
 		configReads, userRows int
 	}{
-		{"they fit", nil, []string{"a.G"}, 1, 2},
-		{"neither fits", map[Signed]bool{{"go", "a.F", "func() int"}: true, {"go", "a.G", "func() int"}: true}, []string{"a.F", "a.G"}, 0, 0},
+		{"they fit", nil, []string{"a.G"}, 2, 2},
+		{"neither fits", map[Signed]bool{{"go", "a.F", "func() int"}: true, {"go", "a.G", "func() int"}: true, {"go", "a.H", "func() int"}: true}, []string{"a.F", "a.G"}, 0, 0},
 	} {
 		l, err := set.Layer(Options{Mismatched: c.mismatched})
 		if err != nil {
@@ -68,8 +71,8 @@ entries:
 			lines = append(lines, s.Line)
 		}
 		slices.Sort(lines)
-		if !slices.Equal(lines, []int{4, 8}) {
-			t.Errorf("%s: signed entries at %v, want 4 and 8", c.name, lines)
+		if !slices.Equal(lines, []int{4, 8, 13}) {
+			t.Errorf("%s: signed entries at %v, want 4, 8 and 13", c.name, lines)
 		}
 	}
 }

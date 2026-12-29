@@ -11,11 +11,11 @@ type SignatureRow struct {
 
 // signed lists the entry in Layered.Signatures, if it has a signature, and reports whether the options say that the
 // program's function has another type (Options.Mismatched): the entry is then left out.
-func (l *Layered) signed(x entry[Entry], function, signature string) bool {
+func (l *Layered) signed(at Ref, language, function, signature string) bool {
 	if signature == "" {
 		return false
 	}
-	s := Signed{x.language, function, signature}
-	l.Signatures = append(l.Signatures, SignatureRow{x.ref(), s})
+	s := Signed{language, function, signature}
+	l.Signatures = append(l.Signatures, SignatureRow{at, s})
 	return l.options.Mismatched[s]
 }
