@@ -15,19 +15,19 @@ import (
 // in one line takes every package that depends on it with it, so each is told, with the number of its
 // functions and the package whose error it is (the result is not the analysis of the code, but of what
 // built).
-func (p *Program) addUnread(pkgs []*packages.Package, built []*ssa.Package) {
+func (p *Program) addUnread(pkgs []*packages.Package, built []*ssa.Package, files projectFiles) {
 	var out []LoadError
 	for i, pkg := range pkgs {
 		if i < len(built) && built[i] != nil {
 			continue
 		}
 		n := declaredFuncs(pkg)
-		cause := "the package does not type-check: " + firstError(pkg)
+		cause := "the package does not type-check: " + files.trim(firstError(pkg))
 		kind := "type_error"
 		if len(pkg.Errors) == 0 {
 			if root := rootCause(pkg, map[*packages.Package]bool{}); root != nil {
 				kind = "dependency_error"
-				cause = fmt.Sprintf("it depends on %s, which does not type-check: %s", root.PkgPath, firstError(root))
+				cause = fmt.Sprintf("it depends on %s, which does not type-check: %s", root.PkgPath, files.trim(firstError(root)))
 			} else {
 				kind = "not_read"
 				cause = "go/packages marked it as not type-checked"
