@@ -42,7 +42,10 @@ func (e Env) UseToolchainOf(ctx context.Context, dir string) {
 		return
 	}
 	// -json: an empty GOROOT and a failure are told apart from a path
-	out, err := e.Command(ctx, abs, "env", "-json", "GOROOT").Output()
+	cmd := e.Command(ctx, abs, "env", "-json", "GOROOT")
+	// a GOROOT of the person's would be the answer, not the root of the go command that runs
+	cmd.Env = with(cmd.Environ(), "GOROOT=")
+	out, err := cmd.Output()
 	if err != nil {
 		return
 	}

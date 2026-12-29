@@ -32,10 +32,15 @@ func TestUseToolchainOf(t *testing.T) {
 	answer := func(goroot string) string {
 		return `[ "$*" = "env -json GOROOT" ] && echo '{"GOROOT": "` + goroot + `"}'`
 	}
+	// left over from another install
+	stale := t.TempDir()
+	goScript(t, filepath.Join(stale, "bin"), log, "")
 	for _, c := range []struct {
 		name string
 		// onPath is what the `go` on PATH does; "" puts the toolchain's own go on PATH
-		onPath    string
+		onPath string
+		// goroot is GOROOT in the environment ("": one that the stand-ins do not look at)
+		goroot    string
 		untrusted bool
 		switched  bool
 		runs      int
@@ -44,6 +49,8 @@ func TestUseToolchainOf(t *testing.T) {
 		{name: "its own toolchain", runs: 1},
 		{name: "an untrusted read", onPath: answer(root), untrusted: true},
 		// a failure is asked again: it is not an answer
+		// the go command answers with a GOROOT that is set, not with its own root; its own is what counts
+		{name: "a GOROOT of another toolchain", goroot: stale, runs: 1},
 		{name: "a go that fails", onPath: answer(root) + "; exit 1", runs: 2},
 		{name: "no JSON", onPath: "echo " + root, runs: 2},
 		{name: "a relative GOROOT", onPath: answer("x"), runs: 2},
@@ -56,7 +63,8 @@ func TestUseToolchainOf(t *testing.T) {
 				goScript(t, bin, log, c.onPath)
 			} else {
 				// the same file through a link is the same toolchain
-				goScript(t, bin, log, answer(root))
+				// as the go command answers: GOROOT when it is set and not empty, else its own root
+				goScript(t, bin, log, `[ "$*" = "env -json GOROOT" ] && echo "{\"GOROOT\": \"${GOROOT:-`+root+`}\"}"`)
 				link := t.TempDir()
 				if err := os.Symlink(filepath.Join(bin, "go"), filepath.Join(link, "go")); err != nil {
 					t.Fatal(err)
@@ -65,7 +73,11 @@ func TestUseToolchainOf(t *testing.T) {
 			}
 			path := bin + string(os.PathListSeparator) + "/usr/bin" + string(os.PathListSeparator) + "/bin"
 			t.Setenv("PATH", path)
-			t.Setenv("GOROOT", "/the/old/one")
+			set := c.goroot
+			if set == "" {
+				set = "/the/old/one"
+			}
+			t.Setenv("GOROOT", set)
 			if err := os.WriteFile(log, nil, 0o644); err != nil {
 				t.Fatal(err)
 			}
@@ -76,7 +88,7 @@ func TestUseToolchainOf(t *testing.T) {
 			dir := t.TempDir()
 			e.UseToolchainOf(context.Background(), dir)
 			e.UseToolchainOf(context.Background(), dir)
-			want, goroot := path, "/the/old/one"
+			want, goroot := path, set
 			if c.switched {
 				want, goroot = filepath.Join(root, "bin")+string(os.PathListSeparator)+path, ""
 			}
