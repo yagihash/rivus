@@ -20,6 +20,7 @@ func TestPointerAliasNoteOnWrites(t *testing.T) {
 		"Content": true, "Replaced": true, "Builder": true, "MapRow": true, "Fill": true, "MapValue": true, "MapKey": true,
 		"Vararg": true, "KeptShape": true, "As": true,
 		"ConstructorReplaced": true, "ConstructorMapReplaced": true,
+		"ConstructorPutReplaced": true, "ConstructorPutBuffer": true, "ConstructorPutMap": true,
 		"Interface": true, "Any": true, "AnyElement": true, "Spread": true, "Held": true,
 		"PutReplaced": true, "PutReal": true, "PutNested": true, "PutBuffer": true, "PutMap": true, "PutInterface": true,
 		"PlainPut": false, "LocalPut": false, "PlainPutRows": false, "KeptField": true,
