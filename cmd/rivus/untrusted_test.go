@@ -63,6 +63,11 @@ func TestUntrustedGivesEveryGoCommandTheSameEnvironment(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// a load that fails for a newer Go asks the go on PATH which one it is
+	newer := untrustedTree(t, map[string]string{"go.mod": "module example.com/n\n\ngo 1.99\n", "main.go": "package main\n\nfunc main() {}\n"})
+	if err := analyzeArgs([]string{"-untrusted", "-C", newer}, &out, flag.ContinueOnError, nil); err == nil {
+		t.Fatal("a module that asks for go 1.99 was read")
+	}
 	// a question about the database takes -untrusted from it
 	if err := runGraphInfo([]string{"-db", db, "-C", dir}); err != nil {
 		t.Fatal(err)
@@ -73,6 +78,7 @@ func TestUntrustedGivesEveryGoCommandTheSameEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	seen := map[string]bool{}
+	releaseTags := false
 	for _, f := range logs {
 		b, err := os.ReadFile(f)
 		if err != nil {
@@ -82,6 +88,7 @@ func TestUntrustedGivesEveryGoCommandTheSameEnvironment(t *testing.T) {
 		argv, env := lines[0], lines[1:]
 		kind := strings.Join(strings.Fields(argv)[:2], " ")
 		seen[kind] = true
+		releaseTags = releaseTags || strings.HasPrefix(argv, "list -e -f {{context.ReleaseTags}} ")
 		want := []string{"CGO_ENABLED=0", "GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly", "GOWORK=off", "GOVCS=*:off", "GOPACKAGESDRIVER=off"}
 		// the one command that asks what GOPROXY is sees the person's
 		if argv != "env -json GOPROXY GOOS GOARCH GOMOD" {
@@ -103,6 +110,9 @@ func TestUntrustedGivesEveryGoCommandTheSameEnvironment(t *testing.T) {
 				t.Errorf("go %s: %s, want %s", argv, got, w)
 			}
 		}
+	}
+	if !releaseTags {
+		t.Error("the go on PATH was not asked for its release tags")
 	}
 	// go list of the load and of -dep-depth, go env of GOROOT and of the key
 	for _, k := range []string{"list -e", "env GOROOT", "env -json"} {

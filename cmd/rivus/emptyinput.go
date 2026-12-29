@@ -175,7 +175,7 @@ func (o *analyzeOpts) emptyError(langs []string, counts map[string]int, testFile
 				s = fmt.Sprintf("Go: %s holds only test files (_test.go): they are read with -tests", o.dir)
 			}
 			if len(loadErrs) > 0 {
-				noteOldGo(o.dir, []ir.LoadError{{Message: loadErrs[0]}})
+				noteOldGo(&o.common, []ir.LoadError{{Message: loadErrs[0]}})
 				s += " (" + loadErrs[0] + ")"
 			}
 			parts = append(parts, s)

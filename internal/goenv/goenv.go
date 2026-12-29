@@ -55,14 +55,16 @@ func Untrusted(ctx context.Context, dir string) (Env, error) {
 
 // modFlag is the -mod that the go command chooses by itself for the module of the go.mod file gomod (it has to be
 // given, or the GOFLAGS of "go env -w" would apply): vendor/ is read, as the build compiles it, when go.mod says go 1.14
-// or later and vendor/modules.txt is there. Neither value rewrites go.mod; vendor fetches nothing. gomod is "" or
-// os.DevNull when there is no module.
+// or later and vendor/modules.txt is there, unless "go work vendor" made it, which is only for the workspace (that an
+// untrusted read does not follow). Neither value rewrites go.mod; vendor fetches nothing. gomod is "" or os.DevNull when
+// there is no module.
 func modFlag(gomod string) string {
 	const readonly = "-mod=readonly"
 	if gomod == "" || gomod == os.DevNull {
 		return readonly
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(gomod), "vendor", "modules.txt")); err != nil {
+	list, err := os.ReadFile(filepath.Join(filepath.Dir(gomod), "vendor", "modules.txt"))
+	if err != nil || ofWorkspace(list) {
 		return readonly
 	}
 	// a go.mod that cannot be read or parsed is for the load to tell
@@ -75,6 +77,21 @@ func modFlag(gomod string) string {
 		return readonly
 	}
 	return "-mod=vendor"
+}
+
+// ofWorkspace says whether the vendor/modules.txt list is of a workspace, as the go command reads its first line.
+func ofWorkspace(list []byte) bool {
+	line, _, _ := strings.Cut(string(list), "\n")
+	annotations, ok := strings.CutPrefix(line, "## ")
+	if !ok {
+		return false
+	}
+	for _, a := range strings.Split(annotations, ";") {
+		if strings.TrimSpace(a) == "workspace" {
+			return true
+		}
+	}
+	return false
 }
 
 // with is env with the variables of set in place of the ones of the same name.
