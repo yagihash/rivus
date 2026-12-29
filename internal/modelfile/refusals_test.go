@@ -40,6 +40,7 @@ func TestRefusedRowSentences(t *testing.T) {
 		{"alias to an argument", flows(model.Flow{From: "arg0", To: "arg1", Alias: true}), "alias goes with to: result", "row.flows[0]: alias goes with to: result"},
 		{"alias from a result", flows(model.Flow{From: "result", To: "result", Alias: true}), "alias needs an argument to be the same storage as", "row.flows[0]: alias needs an argument to be the same storage as"},
 		{"fn is a result", calls(model.CallRow{Fn: "result0"}), "function_at: \"result0\" is not a position (recv or argN)", "row.calls[0].fn: \"result0\" is not a position (recv or argN)"},
+		{"fn none", calls(model.CallRow{Fn: "none"}), "function_at: \"none\" is not a position (recv or argN)", "row.calls[0].fn: \"none\" is not a position (recv or argN)"},
 		{"with none", calls(model.CallRow{Fn: "arg0", With: model.WithList{"none"}}), "with[0]: \"none\" is not a position (recv or argN); to pass nothing write {param: N, from: none}", "row.calls[0].with[0]: \"none\" is not a position (recv or argN); to pass nothing write {param: N, from: none}"},
 		{"with a cell of args", calls(model.CallRow{Fn: "arg0", With: model.WithList{"args[]"}}), "with[0]: \"args[]\" is not a position (recv or argN)", "row.calls[0].with[0]: \"args[]\" is not a position (recv or argN)"},
 		{"ret none", calls(model.CallRow{Fn: "arg0", With: model.WithList{"recv"}, Ret: "none"}), "return_to: \"none\" is not a position (recv or argN, resultN); leave return_to out when the result is dropped", "row.calls[0].ret: \"none\" is not a position (recv or argN, resultN); leave ret out when the result is dropped"},
@@ -104,4 +105,16 @@ func refusedSentences(err error) (file, rule string) {
 		return "", ""
 	}
 	return fileWords.sentence(refused), ruleWords.placed(refused)
+}
+
+// The facts whose check still answers a sentence are said without the place that package model puts before it.
+func TestRefusedFactText(t *testing.T) {
+	for facts, want := range map[string]string{
+		"{function: a.F, runs: receiver, at: arg0}": "bundled.yaml:3: E-key-conflict: runs: receiver takes no at, format or methods; keep the keys that go together",
+		"{function: a.F, role: controller_new}":     "bundled.yaml:3: E-key-conflict: role: controller_new needs sync_arg; keep the keys that go together",
+	} {
+		if got := loadText(t, bundledModel("facts: ["+facts+"]\nentries: []\n")); got != want {
+			t.Errorf("%s: %q, want %q", facts, got, want)
+		}
+	}
 }
