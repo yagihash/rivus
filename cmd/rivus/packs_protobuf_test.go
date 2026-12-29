@@ -74,30 +74,9 @@ type Properties struct{ OrigName string }
 func (p *Properties) Parse(tag string) {}
 `,
 		"main.go": main,
+		"msg.go":  "package main\n\ntype Msg struct{ Name string }\n\nfunc (m *Msg) Raw() []byte { return []byte(m.Name) }\n",
 	})
 	return root
-}
-
-func protobufMain(imports, body string) string {
-	return `package main
-
-import (
-	"net/http"
-	"os/exec"
-` + imports + `
-)
-
-type Msg struct{ Name string }
-
-func (m *Msg) Raw() []byte { return []byte(m.Name) }
-
-func main() {
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query().Get("q")
-` + body + `
-	})
-}
-`
 }
 
 // The shipped protobuf pack stands for the bodies at the checked versions: a message and its bytes hold one another, two
@@ -120,10 +99,13 @@ func TestProtobufReplacementPacks(t *testing.T) {
 		name, imports, body string
 		// whether there is a finding with the pack, and with the bodies read
 		rows, bodies bool
-		flags        []string
+		numeric      bool // run with -numeric-taint
+		alone        bool
 	}{
-		{name: "a message comes out of its bytes", imports: pb, body: roundtrip, rows: true},
-		{name: "two messages do not mix", imports: pb, body: unrelated, bodies: true},
+		// With the bodies read, Marshal of the stub hands the bytes of each call to the others: a case that calls it has a
+		// program of its own.
+		{name: "a message comes out of its bytes", imports: pb, body: roundtrip, rows: true, alone: true},
+		{name: "two messages do not mix", imports: pb, body: unrelated, bodies: true, alone: true},
 		{
 			name:    "a well known type gives back its value",
 			imports: `"google.golang.org/protobuf/types/known/wrapperspb"`,
@@ -142,16 +124,16 @@ func TestProtobufReplacementPacks(t *testing.T) {
 			imports: pb + "\n\t\"strconv\"",
 			body: `		n, _ := strconv.Atoi(q)
 		exec.Command(strconv.Itoa(int(*proto.Int64(int64(n))))).Run()`,
-			rows:  true,
-			flags: []string{"-numeric-taint"},
+			rows:    true,
+			numeric: true,
 		},
 		{
 			name:    "a value of reflection gives back its number",
 			imports: `"google.golang.org/protobuf/reflect/protoreflect"` + "\n\t\"strconv\"",
 			body: `		n, _ := strconv.Atoi(q)
 		exec.Command(strconv.Itoa(int(protoreflect.ValueOfInt64(int64(n)).Int()))).Run()`,
-			rows:  true,
-			flags: []string{"-numeric-taint"},
+			rows:    true,
+			numeric: true,
 		},
 		{
 			name:    "a pointer to a rune holds it",
@@ -175,25 +157,46 @@ func TestProtobufReplacementPacks(t *testing.T) {
 			rows: true,
 		},
 	}
-	for _, c := range cases {
+	results := make([]struct{ rows, read caseResult }, len(cases))
+	// The pack is loaded for a use of either module: the cases that import only github.com/golang/protobuf have a program
+	// without the other, to show that it alone loads the pack.
+	for _, group := range []struct{ numeric, golangOnly bool }{{}, {numeric: true}, {golangOnly: true}} {
+		var flags []string
+		if group.numeric {
+			flags = []string{"-numeric-taint"}
+		}
+		var programs []packCase
+		var numbers []int
+		for i, c := range cases {
+			if c.numeric == group.numeric && (c.imports == golang) == group.golangOnly {
+				programs = append(programs, packCase{name: c.name, imports: c.imports, body: c.body, alone: c.alone})
+				numbers = append(numbers, i)
+			}
+		}
+		got := analyzeCases(t, func(t *testing.T, main string) string {
+			return writeProtobufProject(t, "v1.36.12", "v1.5.4", main)
+		}, programs, flags, append([]string{"-rules-exclude", "builtin:protobuf-replace"}, flags...))
+		for j, i := range numbers {
+			results[i].rows, results[i].read = got[0][j], got[1][j]
+		}
+	}
+	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			dir := writeProtobufProject(t, "v1.36.12", "v1.5.4", protobufMain(c.imports, c.body))
-			rep := analyzeAt(t, dir, c.flags...)
-			if got := len(rep.Findings) > 0; got != c.rows {
+			rows, read := results[i].rows, results[i].read
+			if got := len(rows.findings) > 0; got != c.rows {
 				t.Errorf("with the pack: finding = %v, want %v", got, c.rows)
 			}
-			if l, not := packOf(rep, core); l == nil {
+			if l, not := packOf(rows.rep, core); l == nil {
 				t.Errorf("%s: not loaded = %+v", core, not)
 			}
-			read := analyzeAt(t, dir, append([]string{"-rules-exclude", "builtin:protobuf-replace"}, c.flags...)...)
-			if got := len(read.Findings) > 0; got != c.bodies {
+			if got := len(read.findings) > 0; got != c.bodies {
 				t.Errorf("with the bodies read: finding = %v, want %v", got, c.bodies)
 			}
 		})
 	}
 	t.Run("a well known type after the last", func(t *testing.T) {
 		body := `		exec.Command(wrapperspb.String(q).GetValue()).Run()`
-		rep := analyzeAt(t, writeProtobufProject(t, "v1.36.13", "v1.5.4", protobufMain(`"google.golang.org/protobuf/types/known/wrapperspb"`, body)))
+		rep := analyzeAt(t, writeProtobufProject(t, "v1.36.13", "v1.5.4", otelMain(`"google.golang.org/protobuf/types/known/wrapperspb"`, body)))
 		if len(rep.Findings) != 0 {
 			t.Errorf("findings = %d, want the body that drops the value", len(rep.Findings))
 		}
@@ -214,7 +217,7 @@ func TestProtobufReplacementPacks(t *testing.T) {
 		{"golang/protobuf after the last", "v1.36.12", "v1.5.5", both, unrelated, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			rep := analyzeAt(t, writeProtobufProject(t, c.version, c.golangVersion, protobufMain(c.imports, c.body)))
+			rep := analyzeAt(t, writeProtobufProject(t, c.version, c.golangVersion, otelMain(c.imports, c.body)))
 			if got := len(rep.Findings) > 0; got != c.finding {
 				t.Errorf("finding = %v, want %v", got, c.finding)
 			}

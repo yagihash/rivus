@@ -7,8 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/yagihash/rivus/internal/ir"
 )
 
 // Reading nothing is an error, not an empty result: an analysis of no code says "no findings", and that reads as "safe". The checks
@@ -175,7 +173,6 @@ func (o *analyzeOpts) emptyError(langs []string, counts map[string]int, testFile
 				s = fmt.Sprintf("Go: %s holds only test files (_test.go): they are read with -tests", o.dir)
 			}
 			if len(loadErrs) > 0 {
-				noteOldGo(&o.common, []ir.LoadError{{Message: loadErrs[0]}})
 				s += " (" + loadErrs[0] + ")"
 			}
 			parts = append(parts, s)

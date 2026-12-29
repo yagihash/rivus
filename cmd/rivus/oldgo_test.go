@@ -64,27 +64,28 @@ const (
 	unreadLine = "were read and not built"
 )
 
-func TestIndexOfNoPackageReadWritesNoFile(t *testing.T) {
+func TestNoPackageReadWritesNoGraphFile(t *testing.T) {
 	t.Parallel()
 	env := oldGoEnv(t)
 	// the root has a test file only: a package of no file is no package that was read
 	dir := writeFiles(t, map[string]string{"go.mod": "module m\n\ngo 1.27\n", "doc_test.go": "package m\n", "cmd/main.go": usesStd})
-	for _, flags := range [][]string{nil, {"-flow"}} {
+	for _, command := range [][]string{{"index"}, {"index", "-flow"}, {"analyze"}} {
 		db := filepath.Join(t.TempDir(), "g.db")
-		code, stderr := runWithEnv(t, dir, env, append(append([]string{"index", "-db", db}, flags...), "./...")...)
+		args := append(command, "-db", db, "./...")
+		code, stderr := runWithEnv(t, dir, env, args...)
 		if code != exitIncomplete || !strings.Contains(stderr, unreadLine) || strings.Count(stderr, oldGoLine) != 1 || !strings.Contains(stderr, db+" was not written") {
-			t.Errorf("index %v: exit %d\n%s", flags, code, stderr)
+			t.Errorf("%v: exit %d\n%s", command, code, stderr)
 		}
 		if _, err := os.Stat(db); !os.IsNotExist(err) {
-			t.Errorf("index %v: a file was written (%v)", flags, err)
+			t.Errorf("%v: a file was written (%v)", command, err)
 		}
 		// a file that is there is left as it was
 		if err := os.WriteFile(db, []byte("before"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		runWithEnv(t, dir, env, append(append([]string{"index", "-db", db}, flags...), "./...")...)
+		runWithEnv(t, dir, env, args...)
 		if b, err := os.ReadFile(db); err != nil || string(b) != "before" {
-			t.Errorf("index %v: the file that was there is now %d bytes (%v)", flags, len(b), err)
+			t.Errorf("%v: the file that was there is now %d bytes (%v)", command, len(b), err)
 		}
 	}
 }
@@ -105,19 +106,24 @@ func TestOldGoIsNamedWhenItLeavesPackagesUnread(t *testing.T) {
 		{"index, a part unread", old, 0, []string{"index"}, true, true},
 		{"index -flow, a part unread", old, exitIncomplete, []string{"index", "-flow"}, true, true},
 		{"analyze, a part unread", old, exitIncomplete, []string{"analyze"}, true, true},
+		{"analyze -db, a part unread", old, exitIncomplete, []string{"analyze", "-db"}, true, true},
 		{"index, a go that is new enough", nil, 0, []string{"index"}, false, false},
 		{"analyze, a go that is new enough", nil, 0, []string{"analyze"}, false, false},
 	} {
 		args := c.args
 		db := filepath.Join(t.TempDir(), "g.db")
-		if args[0] == "index" {
+		writes := args[0] == "index" || args[len(args)-1] == "-db"
+		switch {
+		case args[0] == "index":
 			args = append(args, "-db", db)
+		case writes:
+			args = append(args, db)
 		}
 		code, stderr := runWithEnv(t, partial, c.env, append(args, "./...")...)
 		if code != c.code || strings.Contains(stderr, unreadLine) != c.unread || strings.Contains(stderr, oldGoLine) != c.line || !c.line && strings.Contains(stderr, "on PATH") {
 			t.Errorf("%s: exit %d, want %d\n%s", c.name, code, c.code, stderr)
 		}
-		if _, err := os.Stat(db); args[0] == "index" && err != nil {
+		if _, err := os.Stat(db); writes && err != nil {
 			t.Errorf("%s: no file: %v", c.name, err)
 		}
 	}

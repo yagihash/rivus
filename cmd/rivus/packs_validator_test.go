@@ -3,11 +3,14 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/report"
 )
 
 // The fixed cases of the validator packs (internal/packs/models/go-validator.yaml for v10, go-validator-v9.yaml for v9, over two
@@ -168,23 +171,62 @@ func TestValidatorPackRegisteredFunctionIsASource(t *testing.T) {
 	}
 }
 
+// validatorProgram is one program of the handlers of the cases, over the stub of l: the body of a case uses err, the error of
+// Struct.
+func validatorProgram(l validatorLib) casesProgram {
+	return casesProgram{
+		write: func(t *testing.T, main string) string {
+			t.Helper()
+			root := t.TempDir()
+			files := validatorFiles(l, "")
+			files["app/main.go"] = main
+			// report is what the case that prints by a helper calls
+			files["app/report.go"] = "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n)\n\nfunc report(w http.ResponseWriter, err error) { fmt.Fprintf(w, \"%v\", err) }\n"
+			writeTree(t, root, files)
+			return filepath.Join(root, "app")
+		},
+		file: func(_ *testing.T, n int, c packCase) string {
+			return fmt.Sprintf(`package main
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"os/exec"
+
+	"%[2]s"
+)
+
+var (
+	_ = errors.New
+	_ = fmt.Sprint
+	_ = exec.Command
+)
+
+func h%[1]d(w http.ResponseWriter, r *http.Request) {
+	err := validator.New().Struct(r.FormValue("name"))
+	%[3]s
+}
+
+func init() { http.HandleFunc("/%[1]d", h%[1]d); _ = http.ListenAndServe(":0", nil) }
+`, n, l.module, c.body)
+		},
+		analyze: analyzeWithValidatorStub,
+	}
+}
+
+// analyzeWithValidatorStub analyses dir with the stub of the library read as a dependency, as in analyzeValidator.
+func analyzeWithValidatorStub(t *testing.T, dir string, flags ...string) *report.Report {
+	t.Helper()
+	return analyzeBinary(t, dir, append([]string{"-dep-dir", "../lib"}, flags...)...)
+}
+
 func TestValidatorPackErrorHoldsTheValue(t *testing.T) {
 	t.Parallel()
 	for _, l := range validatorLibs {
 		t.Run(l.module, func(t *testing.T) {
 			t.Parallel()
-			app := func(use string) string {
-				return `func h(w http.ResponseWriter, r *http.Request) {
-	err := validator.New().Struct(r.FormValue("name"))
-	` + use + `
-}
-
-func report(w http.ResponseWriter, err error) { fmt.Fprintf(w, "%v", err) }
-
-func main() { http.HandleFunc("/", h); _ = http.ListenAndServe(":0", nil) }
-`
-			}
-			for _, c := range []struct {
+			cases := []struct {
 				name, use string
 				findings  int
 			}{
@@ -207,9 +249,15 @@ func main() { http.HandleFunc("/", h); _ = http.ListenAndServe(":0", nil) }
 	if es, ok := errors.AsType[validator.ValidationErrors](wrapped); ok {
 		exec.Command(es[0].Value().(string)).Run()
 	}`, 1},
-			} {
-				if got := analyzeValidator(t, l, app(c.use)); got.findings != c.findings {
-					t.Errorf("%s: %d findings, want %d", c.name, got.findings, c.findings)
+			}
+			programs := make([]packCase, len(cases))
+			for i, c := range cases {
+				programs[i] = packCase{name: c.name, body: c.use}
+			}
+			results := analyzeProgramCases(t, validatorProgram(l), programs, nil)[0]
+			for i, c := range cases {
+				if got := len(results[i].findings); got != c.findings {
+					t.Errorf("%s: %d findings, want %d", c.name, got, c.findings)
 				}
 			}
 		})
