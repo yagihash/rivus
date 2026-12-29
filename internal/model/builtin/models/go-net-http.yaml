@@ -263,10 +263,12 @@ entries:
     # css.response_body); a <style> inside HTML is part of the HTML and stays with xss. The css use takes exactly what
     # `not_when` of the xss use takes off and is not safe without text/css (`only_when` of the whole list, `not_when` of the list
     # without text/css): a response that can be text/css or another safe type is css_injection, not nothing.
-    # moves: none: the bytes go out in the response. Without it the call counts as a function that is not read, which may
-    # have written what the value came from.
+    # moves: the bytes go to the writer, and nowhere else: what a writer holds is read back where it is a recorder. Without
+    # it the call counts as a function that is not read, which may have written what the value came from.
     - function: (net/http.ResponseWriter).Write
-      moves: none
+      moves:
+        - from: arg0
+          to: recv
       used_as:
         - at: arg0
           label: html.response_body

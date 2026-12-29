@@ -415,7 +415,6 @@
 (net/http.File).Readdir  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (net/http.Handler).ServeHTTP  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (net/http.Header).Del  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
-(net/http.ResponseWriter).Write  # the result is the count of bytes and an error; a method of an interface, so what the bytes reach depends on the implementation given
 (net/http.ResponseWriter).WriteHeader  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (net/netip.Addr).BitLen  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (net/netip.Addr).Is4  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker

@@ -1,5 +1,6 @@
 // Package main writes the URL of requests and sends them, with the bundled rules only. The case of a function is its
-// name up to "_": one that ends in Q has one ssrf finding, one that ends in X one xss finding, any other has none. The cases whose name has "Fixed" write a
+// name up to "_": one that ends in Q has one ssrf finding, one that ends in X one xss finding, one that ends in C an xss and a
+// command_injection finding, any other has none. The cases whose name has "Fixed" write a
 // fixed host over a value from outside and are reported all the same: the order of writes is not followed.
 package main
 
@@ -10,6 +11,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"os/exec"
 )
 
 // sent where the request is sent
@@ -141,13 +143,14 @@ func errorWrittenX(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// what a recorder holds and what a copy of the headers holds is followed into the response as before
+// what a recorder holds and what a copy of the headers holds is followed
 
-func recorderX(w http.ResponseWriter, r *http.Request) {
+// the write is a sink of its own, and the command line is one only where what was written is read back
+func recorderC(w http.ResponseWriter, r *http.Request) {
 	rec := httptest.NewRecorder()
 	var rw http.ResponseWriter = rec
 	rw.Write([]byte(r.FormValue("v")))
-	w.Write(rec.Body.Bytes())
+	_ = exec.Command("sh", "-c", rec.Body.String()).Run()
 }
 
 func clonedHeaderX(w http.ResponseWriter, r *http.Request) {
@@ -179,7 +182,7 @@ func writtenThenFixedQ(w http.ResponseWriter, r *http.Request) {
 func main() {
 	for _, h := range []http.HandlerFunc{doQ, transportQ, roundTripperQ, parsedQ, forwardQ, rewriteQ, header, relay, relayHelper,
 		takenThenFixedQ, copiedThenFixedQ, writtenThenFixedQ,
-		headerCopiedQ, errorWrittenX, recorderX, clonedHeaderX} {
+		headerCopiedQ, errorWrittenX, recorderC, clonedHeaderX} {
 		http.Handle("/", h)
 	}
 	for _, h := range []http.Handler{directorQ, fixedDirector, joinDirector, resolveDirector, setURL, single, notSent(single)} {

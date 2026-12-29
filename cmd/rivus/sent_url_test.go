@@ -11,7 +11,8 @@ import (
 
 // The bundled rules report a request whose URL.Host was written where it is sent: at Client.Do and RoundTrip, and when
 // a Director or Rewrite returns (testdata/go-sent-url). The case of a finding is the declaration that its sink is in,
-// up to "_"; one that ends in Q has one ssrf finding, one that ends in X one xss finding, and no other has one. The
+// up to "_"; one that ends in Q has one ssrf finding, one that ends in X one xss finding, one that ends in
+// C an xss and a command_injection finding, and no other has one. The
 // ordinary code of a relay around the call (copied headers, a written error) adds no ssrf finding.
 func TestSentRequestURL(t *testing.T) {
 	t.Parallel()
@@ -28,7 +29,7 @@ func TestSentRequestURL(t *testing.T) {
 	for _, line := range strings.Split(string(src), "\n") {
 		if m := decl.FindStringSubmatch(line); m != nil {
 			name, _, _ = strings.Cut(m[1], "_")
-			if c := sentCategory(name); c != "" {
+			for _, c := range sentCategories(name) {
 				want = append(want, name+" "+c)
 			}
 		}
@@ -59,13 +60,15 @@ func TestSentRequestURL(t *testing.T) {
 	}
 }
 
-// sentCategory is the finding that the name of a case of TestSentRequestURL says it has, "" for none.
-func sentCategory(name string) string {
+// sentCategories are the findings that the name of a case of TestSentRequestURL says it has.
+func sentCategories(name string) []string {
 	switch {
 	case strings.HasSuffix(name, "Q"):
-		return "ssrf"
+		return []string{"ssrf"}
 	case strings.HasSuffix(name, "X"):
-		return "xss"
+		return []string{"xss"}
+	case strings.HasSuffix(name, "C"):
+		return []string{"command_injection", "xss"}
 	}
-	return ""
+	return nil
 }
