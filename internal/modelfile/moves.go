@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"errors"
 	"regexp"
 	"strings"
 
@@ -121,10 +122,16 @@ func (r *reader) ends(o *object) (from, to Position) {
 }
 
 // rowPlace is the place that a check of package model puts before what it says.
-var rowPlace = regexp.MustCompile(`^row(\.(flows|calls)\[\d+\])?[.: ]+`)
+var rowPlace = regexp.MustCompile(`^row[.: ]+`)
 
 // conflict reports what a check of package model says about the keys of the item at n. The check names the item by its
 // place in a list of its own; the line says it here.
 func (r *reader) conflict(n *yaml.Node, err error) {
-	r.errorf(CodeKeyConflict, n, "keep the keys that go together", "%s", rowPlace.ReplaceAllString(err.Error(), ""))
+	var text string
+	if refused := (*model.Refusal)(nil); errors.As(err, &refused) {
+		text = fileWords.sentence(refused)
+	} else {
+		text = rowPlace.ReplaceAllString(err.Error(), "")
+	}
+	r.errorf(CodeKeyConflict, n, "keep the keys that go together", "%s", text)
 }

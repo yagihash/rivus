@@ -424,36 +424,30 @@ func (rs *RuleSet) validate() error {
 // when the function that is called cannot be told: with and ret, or flows that say it.
 func (p *Propagator) validateCalls(what string) error {
 	for i, c := range p.Calls {
-		w := fmt.Sprintf("%s.calls[%d]", what, i)
-		pos := func(field, text string, results bool) (Selector, error) {
+		refuse := func(r Refusal) error {
+			r.Row, r.List, r.Index = what, "calls", i
+			return &r
+		}
+		pos := func(key RowKey, item int, text string, results bool) (Selector, error) {
 			sel, err := ParseSelector(text)
 			if err != nil || sel.All || (sel.Kind == SelResult && !results) {
-				hint := ""
-				if text == "none" {
-					switch {
-					case strings.HasPrefix(field, "with["):
-						hint = "; to pass nothing write {param: N, from: none}"
-					case field == "ret":
-						hint = "; leave ret out when the result is dropped"
-					}
-				}
-				return sel, fmt.Errorf("%s.%s: %q is not a position (recv or argN%s)%s", w, field, text, map[bool]string{true: ", resultN", false: ""}[results], hint)
+				return sel, refuse(Refusal{Kind: RefusedPosition, Key: key, Item: item, Value: text, Results: results})
 			}
 			return sel, nil
 		}
 		if (c.Fn == "") == (c.Method == "") {
-			return fmt.Errorf("%s: exactly one of fn (the argument that is called) and method (the method of the receiver's trait that is called) is required", w)
+			return refuse(Refusal{Kind: RefusedFnAndMethod})
 		}
 		if c.Method != "" {
 			for _, r := range c.Method {
 				if !IdentifierRune(r, false) {
-					return fmt.Errorf("%s.method: %q is not a method name", w, c.Method)
+					return refuse(Refusal{Kind: RefusedMethodName, Key: KeyMethod, Value: c.Method})
 				}
 			}
 			if c.Ret != "" || c.Mode != "" {
-				return fmt.Errorf("%s: a row with a method calls it as a call is: ret and mode are not for it", w)
+				return refuse(Refusal{Kind: RefusedMethodRetOrMode})
 			}
-		} else if _, err := pos("fn", c.Fn, false); err != nil {
+		} else if _, err := pos(KeyFn, 0, c.Fn, false); err != nil {
 			return err
 		}
 		for j, x := range c.With {
@@ -463,14 +457,14 @@ func (p *Propagator) validateCalls(what string) error {
 			// a cell of what an operand holds (`recv[]`: the values of a map) fills a parameter of a callback that a row of fn calls
 			if sel, err := ParseSource(x); err == nil && sel.Cell != "" {
 				if c.Method != "" {
-					return fmt.Errorf("%s.with[%d]: %q: a row with a method takes whole operands, not a cell", w, j, x)
+					return refuse(Refusal{Kind: RefusedMethodCell, Key: KeyWith, Item: j, Value: x})
 				}
-				if _, err := pos(fmt.Sprintf("with[%d]", j), strings.TrimSuffix(x, sel.Cell), false); err != nil {
+				if _, err := pos(KeyWith, j, strings.TrimSuffix(x, sel.Cell), false); err != nil {
 					return err
 				}
 				continue
 			}
-			if _, err := pos(fmt.Sprintf("with[%d]", j), x, false); err != nil {
+			if _, err := pos(KeyWith, j, x, false); err != nil {
 				return err
 			}
 		}
@@ -478,38 +472,38 @@ func (p *Propagator) validateCalls(what string) error {
 			// a cell of a collection (`recv[]`: what a map holds as values) is a place that a result is written to
 			if sel, err := ParseDest(c.Ret); err == nil && sel.Cell != "" {
 				if sel.Content || sel.Kind == SelResult {
-					return fmt.Errorf("%s.ret: %q is not a position", w, c.Ret)
+					return refuse(Refusal{Kind: RefusedRetCell, Key: KeyRet, Value: c.Ret})
 				}
 				// the collection is a position like any other: the same check as for a ret that is not a cell (recv or argN)
-				if _, err := pos("ret", strings.TrimSuffix(c.Ret, sel.Cell), false); err != nil {
+				if _, err := pos(KeyRet, 0, strings.TrimSuffix(c.Ret, sel.Cell), false); err != nil {
 					return err
 				}
-			} else if _, err := pos("ret", c.Ret, true); err != nil {
+			} else if _, err := pos(KeyRet, 0, c.Ret, true); err != nil {
 				return err
 			}
 		}
 		switch c.CheckedBy {
 		case "", CallsCheckedByCell:
 		default:
-			return fmt.Errorf("%s.checked_by: %q (want cell, or nothing)", w, c.CheckedBy)
+			return refuse(Refusal{Kind: RefusedCheckedBy, Key: KeyCheckedBy, Value: c.CheckedBy})
 		}
 		if c.CheckedBy != p.Calls[0].CheckedBy {
-			return fmt.Errorf("%s.checked_by: the rows of one function say the same (the first row says %q)", w, p.Calls[0].CheckedBy)
+			return refuse(Refusal{Kind: RefusedCheckedByDiffers, Key: KeyCheckedBy, Value: p.Calls[0].CheckedBy})
 		}
 		if c.Params != nil && *c.Params < 0 {
-			return fmt.Errorf("%s.params: %d (the number of parameters of the callback: 0 or more)", w, *c.Params)
+			return refuse(Refusal{Kind: RefusedParams, Key: KeyParams, Value: strconv.Itoa(*c.Params)})
 		}
 		switch c.Mode {
 		case "", CallModeCall, CallModeGo, CallModeDefer:
 		default:
-			return fmt.Errorf("%s.mode: %q (want call, go or defer)", w, c.Mode)
+			return refuse(Refusal{Kind: RefusedMode, Key: KeyMode, Value: c.Mode})
 		}
 		// a row that returns something is a flow when its function cannot be told: it has to have one,
 		// from the row or written (an approximation that errs towards finding). A callback that runs on its own
 		// has none (its return is read only when the function is known: DerivedFlows)
 		background := c.Mode == CallModeGo || c.Mode == CallModeDefer
 		if c.Ret != "" && !background && len(p.DerivedFlows(i)) == 0 && len(p.Flows) == 0 {
-			return fmt.Errorf("%s: ret needs with (what goes in comes out when the function is not known), or flows that say where the result comes from", w)
+			return refuse(Refusal{Kind: RefusedRetWithoutFlow})
 		}
 	}
 	return nil
@@ -527,81 +521,85 @@ func checkSymbol(sym, what string) error {
 func validateFlows(flows []Flow, what string) error {
 	aliases := 0
 	for i, f := range flows {
+		refuse := func(r Refusal) error {
+			r.Row, r.List, r.Index = what, "flows", i
+			return &r
+		}
 		if f.Alias {
 			if aliases++; aliases > 1 {
-				return fmt.Errorf("%s.flows[%d]: a model has at most one flow with alias (the result is the same storage as one argument)", what, i)
+				return refuse(Refusal{Kind: RefusedSecondAlias})
 			}
 		}
 		src, err := ParseSource(f.From)
 		if err != nil {
-			return fmt.Errorf("%s.flows[%d].from: %w", what, i, err)
+			return refuse(Refusal{Kind: RefusedSource, Key: KeyFrom, Err: err})
 		}
 		// `arg0[]` is the cell of the values of a map: a model whose alias flow starts from it hands out a shared view of the
 		// values, not of the keys; the other cells have no alias of their own
 		if f.Alias && src.Cell != "" && src.Cell != "[]" && src.KeyArg == 0 {
-			return fmt.Errorf("%s.flows[%d]: alias needs the whole argument, not a cell of it", what, i)
+			return refuse(Refusal{Kind: RefusedAliasFromCell})
 		}
 		to, err := ParseDest(f.To)
 		if err != nil {
-			return fmt.Errorf("%s.flows[%d].to: %w", what, i, err)
+			return refuse(Refusal{Kind: RefusedDest, Key: KeyTo, Err: err})
 		}
 		if (src.Kind == SelVararg || to.Kind == SelVararg) && (f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel) {
-			return fmt.Errorf("%s.flows[%d]: varargs and varargN go with a plain flow, not with keep_shape, same_shape, same_shape_if_target, alias or channel", what, i)
+			return refuse(Refusal{Kind: RefusedVarargKeys})
 		}
 		if f.Alias && src.Kind == SelRecv && src.KeyArg != 0 {
-			return fmt.Errorf("%s.flows[%d]: alias needs the whole argument, not a part of the receiver", what, i)
+			return refuse(Refusal{Kind: RefusedAliasFromReceiverPart})
 		}
 		if (f.KeepShape || f.Alias || f.Channel) && to.Field != "" {
-			return fmt.Errorf("%s.flows[%d]: keep_shape, alias and channel go with the whole position, not a field of it", what, i)
+			return refuse(Refusal{Kind: RefusedShapeToField})
 		}
 		if (f.KeepShape || f.Alias || f.SameShape || f.Channel) && (to.Part != "" || src.Part != "") {
-			return fmt.Errorf("%s.flows[%d]: a named part goes with a plain flow, not with keep_shape, same_shape, alias or channel", what, i)
+			return refuse(Refusal{Kind: RefusedShapeOfPart})
 		}
 		if src.Field != "" && (f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel || f.Bare || f.ThroughPointer || f.ErrorOperands != "") {
-			return fmt.Errorf("%s.flows[%d]: a field of the source goes with a plain flow, not with keep_shape, same_shape, same_shape_if_target, alias, channel, bare or through_pointer", what, i)
+			return refuse(Refusal{Kind: RefusedSourceFieldKeys})
 		}
 		if f.Bare && (f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel || src.Part != "") {
-			return fmt.Errorf("%s.flows[%d]: bare goes with a plain flow, not with keep_shape, same_shape, same_shape_if_target, alias, channel or a named part of the source", what, i)
+			return refuse(Refusal{Kind: RefusedBareKeys})
 		}
 		if f.ErrorOperands != "" {
 			if f.ErrorOperands != ErrorOperandsBare && f.ErrorOperands != ErrorOperandsParts {
-				return fmt.Errorf("%s.flows[%d]: error_operands is %q or %q, not %q", what, i, ErrorOperandsBare, ErrorOperandsParts, f.ErrorOperands)
+				return refuse(Refusal{Kind: RefusedErrorOperands, Value: f.ErrorOperands})
 			}
 			if src.Kind != SelArg || !src.All || f.Bare || f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel {
-				return fmt.Errorf("%s.flows[%d]: error_operands goes with a plain flow from args", what, i)
+				return refuse(Refusal{Kind: RefusedErrorOperandsSource})
 			}
 			if f.ErrorOperands == ErrorOperandsParts && to.Part == "" {
-				return fmt.Errorf("%s.flows[%d]: error_operands %q goes with a named part of the destination", what, i, ErrorOperandsParts)
+				return refuse(Refusal{Kind: RefusedErrorOperandsWithoutPart})
 			}
 		}
 		if f.SameShape && (f.KeepShape || f.Alias || f.Channel || to.Field != "" || to.Cell != "" || to.Content || (to.Kind != SelResult && to.Kind != SelArg && to.Kind != SelRecv)) {
-			return fmt.Errorf("%s.flows[%d]: same_shape goes with the whole result or the whole of an argument, and not with keep_shape, alias or channel", what, i)
+			return refuse(Refusal{Kind: RefusedSameShape})
 		}
 		if f.SameShapeIfTarget && (f.SameShape || f.KeepShape || f.Alias || f.Channel || to.Kind != SelArg || to.Field != "" || to.Cell != "" || to.Content) {
-			return fmt.Errorf("%s.flows[%d]: same_shape_if_target goes with the whole of an argument, and not with same_shape, keep_shape, alias or channel", what, i)
+			return refuse(Refusal{Kind: RefusedSameShapeIfTarget})
 		}
 		if f.IntoHeld && (f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel ||
 			to.Kind != SelArg || to.All || to.Cell != "" || to.Content || to.Part != "" || to.Field != "") {
-			return fmt.Errorf("%s.flows[%d]: into_held goes with the whole of one argument (to: argN, not a cell, content, part or field of it), and not with keep_shape, same_shape, same_shape_if_target, alias or channel", what, i)
+			return refuse(Refusal{Kind: RefusedIntoHeld})
 		}
 		if f.ThroughPointer && !f.KeepShape {
-			return fmt.Errorf("%s.flows[%d]: through_pointer goes with keep_shape", what, i)
+			return refuse(Refusal{Kind: RefusedThroughPointerAlone})
 		}
 		// applyFlows reads through the pointer only while it keeps the shape into a result, and then into one: with another
 		// destination the key is not read, and results would get what the pointer refers to in the first result alone
 		if f.ThroughPointer && (to.Kind != SelResult || to.All) {
-			return fmt.Errorf("%s.flows[%d]: through_pointer goes with one result (to: result or resultN), not %q: what the pointer refers to is read into one result only (an argument or the receiver does not get it, and of results only the first would)", what, i, f.To)
+			return refuse(Refusal{Kind: RefusedThroughPointerDest, Value: f.To})
 		}
 		if f.KeepShape && to.Cell != "" {
-			return fmt.Errorf("%s.flows[%d]: keep_shape goes with the whole destination, not a cell of it", what, i)
+			return refuse(Refusal{Kind: RefusedKeepShapeToCell})
 		}
 		if f.Alias {
 			if to.Kind != SelResult || to.All || to.Cell != "" {
-				return fmt.Errorf("%s.flows[%d]: alias goes with to: result", what, i)
+				return refuse(Refusal{Kind: RefusedAliasDest})
 			}
 			from, _ := ParseSource(f.From)
 			if from.Kind == SelResult {
-				return fmt.Errorf("%s.flows[%d]: alias needs an argument to be the same storage as", what, i)
+				return refuse(Refusal{Kind: RefusedAliasFromResult})
 			}
 		}
 	}

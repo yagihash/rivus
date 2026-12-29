@@ -1,7 +1,6 @@
 package modelfile
 
 import (
-	"errors"
 	"strconv"
 	"strings"
 
@@ -47,10 +46,6 @@ func (c Call) row() model.CallRow {
 	return row
 }
 
-// The words of package model for the keys of a row of calls, as they are written here.
-var callKeys = strings.NewReplacer("fn (", "function_at (", ".fn:", ".function_at:", "a row of fn ", "a row of function_at ",
-	"or flows that say", "or moves that say", "ret needs", "return_to needs", "leave ret out", "leave return_to out", ".ret:", ".return_to:", "ret and mode are", "return_to and mode are")
-
 // calls reads the `calls` of a row whose flows are flows.
 func (r *reader) calls(v *yaml.Node, flows []Flow) []Call {
 	var carried []model.Flow
@@ -67,7 +62,7 @@ func (r *reader) calls(v *yaml.Node, flows []Flow) []Call {
 		}
 		if len(r.errs) == before {
 			if err := model.ValidateCalls(carried, append(rows, c.row()), "row"); err != nil {
-				r.conflict(n, errors.New(callKeys.Replace(err.Error())))
+				r.conflict(n, err)
 			} else {
 				rows = append(rows, c.row())
 			}

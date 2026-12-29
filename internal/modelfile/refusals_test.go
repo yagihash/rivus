@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -74,6 +75,10 @@ func TestRefusedRuleSetSentences(t *testing.T) {
 		{"checked_by that an extend does not say",
 			entry + "calls: [{method: m, with: [recv], checked_by: cell}]\n- extend: a.F\n  add: {calls: [{method: n, with: [recv]}]}\n",
 			`m.yaml: propagators[0].calls[1].checked_by: the rows of one function say the same (the first row says "cell")`},
+		// the move that carries the result is a sanitizer's, so the propagator that has the calls has none
+		{"a result that only a checked move carries",
+			entry + "moves: [{from: arg0, to: result1, approximate: because}]\n  adds_check: [{label: checked.for_every_rule, at: result1}]\n  calls: [{function_at: arg1, return_to: result0}]\n",
+			"m.yaml: propagators[0].calls[0]: ret needs with (what goes in comes out when the function is not known), or flows that say where the result comes from"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if _, err := lower(t, userModel(c.rows), "m.yaml", Options{}); err == nil || err.Error() != c.want {
@@ -81,4 +86,22 @@ func TestRefusedRuleSetSentences(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A kind of refusal without a sentence would fail only when a user's file is refused for it.
+func TestEveryRefusalKindHasASentence(t *testing.T) {
+	for k := model.RefusalKind(1); k < model.NumRefusalKinds; k++ {
+		if refusalTexts[k] == nil {
+			t.Errorf("model.RefusalKind %d has no sentence", k)
+		}
+	}
+}
+
+// refusedSentences are the two ways that a refusal is said.
+func refusedSentences(err error) (file, rule string) {
+	var refused *model.Refusal
+	if !errors.As(err, &refused) {
+		return "", ""
+	}
+	return fileWords.sentence(refused), ruleWords.placed(refused)
 }

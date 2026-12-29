@@ -15,7 +15,7 @@ func TestAliasOfTheValuesCell(t *testing.T) {
 		t.Errorf("alias of arg0[]: %v", err)
 	}
 	_, err := Build(set("arg0[k]"), "test.yaml", false)
-	if err == nil || !strings.Contains(err.Error(), "alias needs the whole argument") {
+	if err == nil || !strings.Contains(err.Error(), why(RefusedAliasFromCell)) {
 		t.Errorf("alias of arg0[k]: %v", err)
 	}
 }
