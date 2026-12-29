@@ -17,6 +17,14 @@ func (*F) New(o *O) *S { return &S{o} }
 
 func (*F) Map(m map[string]string) *M { return &M{m} }
 
+type B struct{ b []byte }
+
+func (*F) Bytes(b []byte) *B { return &B{b} }
+
+var held *O
+
+func readHeld() { lib.Sink(held.name) }
+
 func (*F) Copy(o *O) *S {
 	c := *o
 	return &S{&c}
@@ -66,6 +74,26 @@ func NoteLoop(f *F) {
 		lib.Sink(o.name)
 		s.write(lib.Source())
 	}
+}
+
+func NoteConverted(f *F) {
+	b := make([]byte, 10)
+	s := f.Bytes(b)
+	copy(s.b, lib.SourceBytes())
+	lib.Sink(string(b))
+}
+
+func NoteGlobal(f *F) {
+	o := &O{}
+	f.New(o).write(lib.Source())
+	held = o
+	readHeld()
+}
+
+func NotePanic(f *F) {
+	o := &O{}
+	f.New(o).write(lib.Source())
+	panic(o)
 }
 
 func NoWrite(f *F) {

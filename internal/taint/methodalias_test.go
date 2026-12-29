@@ -22,7 +22,8 @@ func TestMethodAliasNote(t *testing.T) {
 		}
 	}
 	slices.Sort(got)
-	want := []string{"NoteDirect", "NoteInMethod", "NoteLoop", "NoteMany", "NoteMap", "NotePassedOn", "NoteReceiver"}
+	want := []string{"NoteConverted", "NoteDirect", "NoteGlobal", "NoteInMethod", "NoteLoop", "NoteMany", "NoteMap", "NotePanic",
+		"NotePassedOn", "NoteReceiver"}
 	for _, u := range res.Uncertainties {
 		if strings.HasPrefix(u.Detail, "alias_limit:") {
 			t.Errorf("a limit on aliases that no caller is given: %s", u.Detail)

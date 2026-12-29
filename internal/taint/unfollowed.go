@@ -78,7 +78,8 @@ func (s *state) unfollowedNotes() {
 }
 
 // heldReads are what the instructions of the function read, and the instructions by their position. A load reads its address;
-// a call, a return, a closure and a store read what the values that they are given hold.
+// a call, a return, a panic, a closure, a conversion (`string(b)`) and a store (also into a package variable) read what the
+// values that they are given hold.
 func (s *state) heldReads() (reads []heldRead, at map[cpos][]*sg.Instr) {
 	at = map[cpos][]*sg.Instr{}
 	for _, b := range s.fn.Blocks {
@@ -93,7 +94,7 @@ func (s *state) heldReads() (reads []heldRead, at map[cpos][]*sg.Instr) {
 				locs = s.elemLocs(in, s.locs(in.Args[0]), false)
 			case ir.OpLoad, ir.OpGlobalLoad:
 				locs = s.loadAddr(in)
-			case ir.OpCall, sg.OpReturn, ir.OpMakeClosure:
+			case ir.OpCall, sg.OpReturn, sg.OpThrow, ir.OpMakeClosure, ir.OpConvert, ir.OpGlobalStore:
 				given = in.Args
 			case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore:
 				given = []*sg.Value{storedValue(in)}
