@@ -205,6 +205,7 @@ jobs:
               - 'internal/sandbox/probe/**'
               - 'cmd/rivus/*darwin*.go'
               - 'cmd/rivus/isolate_devdir*.go'
+              - 'internal/lastguard/*tree*.go'
             isolation_linux:
               - 'internal/sandbox/*linux*'
               - 'internal/sandbox/probelinux/**'
