@@ -24,7 +24,7 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 	cmd := exec.Command(binary, args...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
-	if err = notFailedIf(err, curatedAllowUnconverged); err != nil {
+	if err = notFailedIf(err, false); err != nil {
 		t.Fatal(err)
 	}
 	type pos struct {
