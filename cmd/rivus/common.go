@@ -104,8 +104,6 @@ type common struct {
 // commonRun is what reading the code and the rules writes. It is apart from the settings so that an analysis that is run again
 // (reanalyze) starts from the settings as they were, and hands over only what it wrote.
 type commonRun struct {
-	// goenv is what goEnv answered.
-	goenv *goenv.Env
 	// readDepsOf are the names of -read-dep by the language that is told them (checkOwnPackages).
 	readDepsOf map[string][]string
 	// extractorBodyReplaced are the packages the extractors of Dart and Rust are told not to read (loadLangs sets it).
@@ -182,14 +180,11 @@ func (c *common) goEnv() (goenv.Env, error) {
 	if !c.untrusted {
 		return goenv.Env{}, nil
 	}
-	if c.goenv == nil {
-		e, err := goenv.Untrusted(context.Background(), c.dir)
-		if err != nil {
-			return goenv.Env{}, fmt.Errorf("-untrusted: %w", err)
-		}
-		c.goenv = &e
+	e, err := goenv.Untrusted(context.Background(), c.dir)
+	if err != nil {
+		return goenv.Env{}, fmt.Errorf("-untrusted: %w", err)
 	}
-	return *c.goenv, nil
+	return e, nil
 }
 
 // ruleFiles are the -rules values that are files; packRefs are the ones that name a pack (`builtin:gin`).
