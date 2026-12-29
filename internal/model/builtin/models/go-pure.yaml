@@ -276,9 +276,10 @@ entries:
       moves:
         - from: arg0
           to: result
+    # go1.27.5 src/net/url/url.go Hostname: a part of u.Host.
     - function: (*net/url.URL).Hostname
       moves:
-        - from: recv
+        - from: recv.Host
           to: result
     - function: (embed.FS).ReadFile
       moves:

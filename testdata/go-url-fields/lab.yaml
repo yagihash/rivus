@@ -1,0 +1,26 @@
+model: urlfields/lab
+language: go
+labels:
+  used_as:
+    - {name: urlfields/sink.test, means: a sink of test}
+entries:
+  - function: urlfields.get
+    value_from: [{label: http.request, at: result}]
+  - function: urlfields.whole
+    used_as: [{label: urlfields/sink.test, at: arg0}]
+  - function: urlfields.host
+    used_as: [{label: urlfields/sink.test, at: arg0.Host}]
+  - function: urlfields.path
+    used_as: [{label: urlfields/sink.test, at: arg0.Path}]
+  - function: urlfields.rawPath
+    used_as: [{label: urlfields/sink.test, at: arg0.RawPath}]
+  - function: urlfields.user
+    used_as: [{label: urlfields/sink.test, at: arg0.User}]
+  - function: urlfields.opaque
+    used_as: [{label: urlfields/sink.test, at: arg0.Opaque}]
+  - function: urlfields.rawQuery
+    used_as: [{label: urlfields/sink.test, at: arg0.RawQuery}]
+  - function: urlfields.fragment
+    used_as: [{label: urlfields/sink.test, at: arg0.Fragment}]
+  - function: urlfields.rawFragment
+    used_as: [{label: urlfields/sink.test, at: arg0.RawFragment}]
