@@ -76,7 +76,7 @@ func runIndex(args []string) error {
 	o.afterRead = func(l *loaded, rules *model.Rules, st *sites.Result, g *sg.Program, bodies map[string]string) error {
 		// a run that ends here, and one without -flow, makes no report, which would say it (addRunSummary)
 		if l.noneRead() || o.structureOnly {
-			o.noteUnread(report.UnreadOf(l.loadErrors()), l.loadErrors())
+			o.noteUnread(withModulesNotIncluded(report.UnreadOf(l.loadErrors()), l), l.loadErrors())
 		}
 		if l.noneRead() {
 			return newNothingReadError(path, l)

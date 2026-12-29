@@ -70,6 +70,16 @@ func diffWarnings(old, cur *Report) []string {
 			}
 			return r.Summary.Unread.SkippedLanguages
 		}},
+		{"modules_not_included (go.mod, go.work)", func(r *Report) any {
+			if r.Summary.Unread == nil {
+				return nil
+			}
+			var dirs []string
+			for _, m := range r.Summary.Unread.ModulesNotIncluded {
+				dirs = append(dirs, m.Dir)
+			}
+			return dirs
+		}},
 		{"functions_skipped", func(r *Report) any { return r.Summary.FunctionsSkipped }},
 		{"dep_dirs (-dep-dir)", func(r *Report) any { return r.Summary.DepDirs }},
 		{"packs", func(r *Report) any {

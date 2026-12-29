@@ -12,6 +12,9 @@ import (
 // noteUnread says on stderr which packages were read and not built (u counts them, loadErrors says why), for every command
 // that has to tell it.
 func (o *analyzeOpts) noteUnread(u *report.Unread, loadErrors []ir.LoadError) {
+	if u != nil {
+		noteModulesNotIncluded(u.ModulesNotIncluded, o.untrusted)
+	}
 	if u == nil || u.Packages == 0 {
 		return
 	}
