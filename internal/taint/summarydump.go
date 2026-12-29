@@ -88,7 +88,7 @@ func (e *Engine) summaryText(sum *Summary) (string, int, int) {
 		stops = append(stops, strconv.Itoa(c.Param)+":"+c.Func)
 	}
 	parts := append(outs, sinks...)
-	parts = append(parts, ints("opaque", sum.Opaque), ints("limited", sum.LimitedParams), ints("unresolved", sum.UnresolvedParams),
+	parts = append(parts, ints("opaque", sum.Opaque), ints("had", sum.Had), ints("limited", sum.LimitedParams), ints("unresolved", sum.UnresolvedParams),
 		"charstop["+strings.Join(stops, ",")+"]", "widenedoutputs="+strconv.Itoa(sum.WidenedOutputs))
 	return strings.Join(parts, "\n"), elems, steps
 }

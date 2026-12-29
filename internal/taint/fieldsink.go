@@ -96,7 +96,8 @@ type fieldReader struct {
 }
 
 // fieldHit is a value that a read of a field finds. note is the uncertainty of one that may not be in the field. rest are
-// the names that are still to be read below the element of a parameter, which only the caller can tell.
+// the names that are still to be read below the element: of a parameter, which only the caller can tell, and of a
+// source, which is not told apart there.
 type fieldHit struct {
 	found
 	note *Uncertainty
@@ -143,7 +144,7 @@ func (s *state) readField(in *sg.Instr, r fieldReader, v *sg.Value, field string
 					// the caller says what is in the field
 					out = append(out, fieldHit{found: f, rest: rest})
 				} else {
-					out = append(out, fieldHit{found: f, note: s.fieldNote(in.Pos, r.what, field, s.whyUnsure(f.Cell.Path), f.Cell.Path)})
+					out = append(out, fieldHit{found: f, rest: rest, note: s.fieldNote(in.Pos, r.what, field, s.whyUnsure(f.Cell.Path), f.Cell.Path)})
 				}
 			}
 			if opaque && !(kind == partAbove && f.E.Kind != Param) {
@@ -254,6 +255,7 @@ func (s *state) setMark(r Root, by *sg.Instr) {
 func (s *state) noteOpaque(cc *callCtx) {
 	for _, v := range cc.argv() {
 		s.markOpaque(v, cc.in)
+		s.noteHad(v, cc.in)
 	}
 }
 

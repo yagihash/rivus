@@ -178,7 +178,7 @@ func (s *state) applied(in *sg.Instr, before, after callSignature) {
 }
 
 func (s *state) callSig(cc *callCtx) callSignature {
-	sig := callSignature{elems: 1}
+	sig := callSignature{elems: 1 + s.hadVer}
 	add := func(v *sg.Value) {
 		for _, l := range s.locs(v) {
 			sig.read(s, l.Root)

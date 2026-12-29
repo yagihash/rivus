@@ -1,0 +1,8 @@
+# the bundled row of *net/http.Request without empty_when_received: a user's row replaces the bundled one
+model: fixture/nokey
+language: go
+entries:
+    - type: '*net/http.Request'
+      value_from:
+        - as: parameter
+          label: http.request

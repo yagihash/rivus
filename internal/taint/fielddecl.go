@@ -1,8 +1,6 @@
 package taint
 
 import (
-	"maps"
-
 	"github.com/yagihash/rivus/internal/ir"
 )
 
@@ -54,13 +52,6 @@ func containers(steps []string) (n int) {
 
 // allDeclarations are the types of the program and those of the libraries (ir.Program.LibraryTypes).
 func (e *Engine) allDeclarations() ir.Declarations {
-	e.fieldDeclsOnce.Do(func() {
-		e.loadTypes()
-		e.fieldDecls = ir.Declarations{}
-		for i := range e.prog.IR.LibraryTypes {
-			e.fieldDecls[string(e.prog.IR.LibraryTypes[i].ID)] = &e.prog.IR.LibraryTypes[i]
-		}
-		maps.Copy(e.fieldDecls, e.typeInfo)
-	})
+	e.fieldDeclsOnce.Do(func() { e.fieldDecls = e.prog.IR.Declarations() })
 	return e.fieldDecls
 }

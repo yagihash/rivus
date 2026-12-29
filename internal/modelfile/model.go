@@ -167,9 +167,12 @@ type SourceUse struct {
 	// the methods of its subtypes that take a WithParamType.
 	WithParamType  string
 	ExcludeMethods []string // globs of method names that are left out
-	MarkerCall     string   // of subtype_parameter and a marker row: a function whose call says that there should be such methods
-	line           int      // where the item is written
-	atRecv         bool     // of a function row and an extend: `at` is written as the receiver
+	// EmptyWhenReceived, of parameter only and of a type row: the fields that a value of the type usually does not
+	// carry as it is handed to the code (model.Source.EmptyWhenReceived).
+	EmptyWhenReceived []string
+	MarkerCall        string // of subtype_parameter and a marker row: a function whose call says that there should be such methods
+	line              int    // where the item is written
+	atRecv            bool   // of a function row and an extend: `at` is written as the receiver
 }
 
 // CheckedUse is one item of `already_checked`: a check that the value of a source has from the start, and who sees to
@@ -841,6 +844,7 @@ func (r *reader) sourceUses(v *yaml.Node, form sourceForm) []SourceUse {
 			u.As = r.oneOf(o.need("as"), "as", kindSourceAs, "parameter", "subtype_parameter")
 			r.subtypeKeys(o, &u)
 			r.siblingKeys(o, &u)
+			r.emptyWhenReceived(o, &u)
 		case sourceOfMarker:
 			u.As = r.oneOf(o.need("as"), "as", kindSourceAs, "parameter")
 			u.MarkerCall = r.markerCall(o)
@@ -872,6 +876,27 @@ func (r *reader) siblingKeys(o *object, u *SourceUse) {
 	}
 	if v := o.get("siblings_func"); v != nil && !u.Siblings {
 		r.errorf(CodeKeyConflict, v, "take it out, or write `siblings: true` beside `as: parameter`", "%q goes only with `siblings: true`", "siblings_func")
+	}
+}
+
+// emptyWhenReceived reads `empty_when_received`, which goes with `as: parameter` in Go: names of fields separated by dots.
+func (r *reader) emptyWhenReceived(o *object, u *SourceUse) {
+	const key = "empty_when_received"
+	v := o.get(key)
+	if v == nil {
+		return
+	}
+	switch {
+	case r.language != "go":
+		r.errorf(CodeKeyConflict, v, "take it out", "%q is for Go only", key)
+	case u.As == "subtype_parameter":
+		r.errorf(CodeKeyConflict, v, "take it out, or write `as: parameter`", "%q goes only with `as: parameter`", key)
+	}
+	for _, n := range r.list(v, key, true) {
+		s, ok := r.str(n, key, kindFieldPath)
+		if ok {
+			u.EmptyWhenReceived = append(u.EmptyWhenReceived, s)
+		}
 	}
 }
 

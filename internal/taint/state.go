@@ -258,6 +258,9 @@ type state struct {
 	opaque map[Root]bool
 	// opaqueBy is the instruction that marked a root (multiMark: more than one): a sink does not see its own mark
 	opaqueBy map[Root]*sg.Instr
+	// had is whose data a function that is not read had, and the call (unreadhad.go); hadVer counts its changes
+	had    map[hadKey]*sg.Instr
+	hadVer int
 
 	suppressions map[string]*Suppression
 	findings     map[findingKey]*rawFinding

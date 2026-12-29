@@ -1,0 +1,79 @@
+package taint
+
+import (
+	"slices"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// A function that is not read may write any part of what it can reach from its arguments, also what it reaches through
+// the variadic arguments, a slice, a map or a struct, where the mark of the memory (noteOpaque) does not get. So
+// emptyreceived.go asks by the data instead: whose value such a function was given, in any of those. It errs to the side
+// of the finding: a function given only a part of a received value counts too. Kept only where some type has
+// empty_when_received.
+
+// hadKey is whose value a function that is not read had: a source (Real), or a parameter of this function.
+type hadKey struct {
+	origin strID
+	param  int32
+}
+
+// noteHad remembers whose data the value gives a function that is not read, at the call by.
+func (s *state) noteHad(v *sg.Value, by *sg.Instr) {
+	if len(s.eng.receivedEmpty) == 0 || v == nil {
+		return
+	}
+	switch v.Class {
+	case ir.ClassPointer, ir.ClassContainer, ir.ClassInterface, ir.ClassStruct, ir.ClassFunc:
+	default:
+		return
+	}
+	// collect, not flatten: what a closure that is given captured counts as well
+	for _, l := range append(slices.Clone(s.locs(v)), s.pointeeOfInterface(v)...) {
+		for _, f := range s.collect(l) {
+			s.addHad(f.E, by)
+		}
+	}
+}
+
+// addHad notes one element that such a function was given.
+func (s *state) addHad(e Elem, by *sg.Instr) {
+	k := hadKey{origin: e.origin}
+	if e.Kind == Param {
+		k = hadKey{param: e.Param}
+	}
+	old, ok := s.had[k]
+	if ok && (old == by || old == multiMark) {
+		return
+	}
+	if ok {
+		s.had[k] = multiMark
+	} else {
+		if s.had == nil {
+			s.had = map[hadKey]*sg.Instr{}
+		}
+		s.had[k] = by
+	}
+	s.hadVer++
+	s.changed = true
+}
+
+// hadByOther reports whether a function that is not read, called other than by self, had data of the source of f.
+func (s *state) hadByOther(f Elem, self *sg.Instr) bool {
+	by, ok := s.had[hadKey{origin: f.origin}]
+	return ok && by != self
+}
+
+// hadParams are the parameters whose data a function that is not read had: the summary says it, and a caller notes it
+// for what it passed (applySummary).
+func (s *state) hadParams() []int {
+	var out []int
+	for k := range s.had {
+		if k.origin == 0 {
+			out = append(out, int(k.param))
+		}
+	}
+	slices.Sort(out)
+	return out
+}

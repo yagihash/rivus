@@ -146,6 +146,13 @@ func joinSummaries(old, cur *Summary) *Summary {
 		}
 	}
 	sort.Ints(out.Opaque)
+	had := map[int]bool{}
+	for _, sum := range []*Summary{old, cur} {
+		for _, i := range sum.Had {
+			had[i] = true
+		}
+	}
+	out.Had = sortedKeys(had)
 	limited := map[int]bool{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, i := range sum.LimitedParams {

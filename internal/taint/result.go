@@ -65,6 +65,9 @@ const (
 	// given a function value of the project: the function values are not carried out of the summaries of dependencies, so
 	// what the dependency calls back is not followed (funccells.go). A `calls:` model removes it, like an unmodeled call.
 	KindFuncValueIntoDependency = "func_value_into_dependency"
+	// KindReceivedValueSent marks a call of a sink that is given a received value as it is and reads a field of it that
+	// the row of its type says is usually empty then (empty_when_received): no finding is made (emptyreceived.go).
+	KindReceivedValueSent = "received_value_sent"
 	// KindFieldImprecision marks a sink that names a part of its value (a field below the argument) and was
 	// reached by taint that is not known to be in that part: the value is tainted as a whole, the path was
 	// cut, an element of a container, or the value went through a function that is not read. The detail

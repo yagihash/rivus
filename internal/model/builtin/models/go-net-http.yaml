@@ -10,6 +10,9 @@ entries:
       value_from:
         - as: parameter
           label: http.request
+          # the URL of a received request has a host only when the client sent the absolute form of the request line:
+          # a request handed on as it is gives a note at a sink of the host, not a finding
+          empty_when_received: [URL.Host]
     # model-diff: extra (*net/http.Request).FormValue the model takes the request as one value (what is in it reaches what it returns); the probe puts the source in the argument of NewRequest that makes one field (the method or the URL), which this one does not read
     - function: (*net/http.Request).FormValue
       moves:

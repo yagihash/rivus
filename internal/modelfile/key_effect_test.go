@@ -212,6 +212,7 @@ var keyTable = []keyRow{
 	{"type.value_from", "as", ke + "- type: a.T\n  value_from: [{label: http.request, as: §, with_param_type: a.P}]\n", "subtype_parameter", "parameter", refused, CodeKeyConflict},
 	{"type.value_from", "siblings", ke + "- type: a.T\n  value_from: [{label: http.request, as: parameter§}]\n", "", ", siblings: true", takes, ""},
 	{"type.value_from", "siblings_func", ke + "- type: a.T\n  value_from: [{label: http.request, as: parameter, siblings: true§}]\n", "", ", siblings_func: a.*", takes, ""},
+	{"type.value_from", "empty_when_received", ke + "- type: a.T\n  value_from: [{label: http.request, as: parameter§}]\n", "", ", empty_when_received: [A.B]", takes, ""},
 	{"type.value_from", "with_param_type", ke + "- type: a.T\n  value_from: [{label: http.request, as: subtype_parameter, with_param_type: §}]\n", "a.P", "a.Q", takes, ""},
 	{"type.value_from", "exclude_methods", ke + "- type: a.T\n  value_from: [{label: http.request, as: subtype_parameter, with_param_type: a.P§}]\n", "", ", exclude_methods: [X*]", takes, ""},
 	{"type.value_from", "marker_call", ke + "- type: a.T\n  value_from: [{label: http.request, as: subtype_parameter, with_param_type: a.P§}]\n", "", ", marker_call: a.New", takes, ""},

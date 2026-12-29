@@ -7,7 +7,8 @@ import (
 )
 
 // A rule that makes a whole value a source (a type row, the result of a call, a field) does not speak for the fields of
-// its type that have a `field: T.F` rule of their own (Engine.namedFields). The element that such a rule puts on the
+// its type that have a `field: T.F` rule of their own (Engine.namedFields), nor, at a sink, for the fields that a
+// received value usually does not carry (emptyreceived.go). The element that such a rule puts on the
 // value remembers the type (Elem.path, which a Real element does not use otherwise), and a read below the value drops it
 // at a named field. The type is forgotten, and the element is a source everywhere, as soon as the data is no longer the
 // value itself: another field or an element of it, what a model or a call that is not read made of it, a cut path.
@@ -16,14 +17,14 @@ import (
 // no field of its own rule, gives the plain element.
 func (s *state) sourceElem(label, origin string, typ ir.TypeID) Elem {
 	e := RealElem(label, origin)
-	if len(s.eng.namedFields) == 0 || typ == "" {
+	if len(s.eng.namedFields) == 0 && len(s.eng.receivedEmpty) == 0 || typ == "" {
 		return e
 	}
 	name := string(typ)
 	if s.eng.sites.Canon != nil {
 		name = s.eng.sites.Canon.Canon(name)
 	}
-	if key := sites.TypeKey(name); s.eng.namedFields[key] != nil {
+	if key := sites.TypeKey(name); s.eng.namedFields[key] != nil || s.eng.receivedEmpty[key] {
 		e.path = intern(key)
 	}
 	return e

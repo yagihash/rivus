@@ -36,6 +36,7 @@ func (s *Source) checkFields(what string) error {
 		has("args_count_recv", s.ArgsCountRecv)
 	}
 	if s.Kind != KindParamType {
+		has("empty_when_received", len(s.EmptyWhenReceived) > 0)
 		has("siblings", s.Siblings)
 	}
 	if s.Kind != KindParamType || !s.Siblings {

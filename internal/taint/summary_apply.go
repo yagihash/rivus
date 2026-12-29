@@ -98,6 +98,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			s.markOpaque(argv[i], cc.in)
 		}
 	}
+	for _, i := range sum.Had {
+		if i < len(argv) {
+			s.noteHad(argv[i], cc.in)
+		}
+	}
 	for _, i := range sum.ReorderedParams {
 		if i < len(argv) {
 			s.mixElemsOf(argv[i], "a call of "+s.eng.funcID(fn), cc.in)
@@ -498,6 +503,12 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				case kind == partAbove && x.E.Kind == Param:
 					field = strings.Join(rest, ".")
 				case kind == partAbove:
+					// (what the callee's unread calls were given is marked and noted here already, above, at this call: every mark
+					// counts, this instruction's too)
+					if read := strings.Join(rest, "."); x.From != nil && s.emptyWhenReceived(*x.From, read, nil) {
+						s.noteReceivedSent(s.eng.siteOf(sr.Site), *x.From, read)
+						continue
+					}
 					unsure = true
 					cell := ""
 					if x.From != nil {

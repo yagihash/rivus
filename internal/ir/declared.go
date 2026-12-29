@@ -76,3 +76,16 @@ func (d Declarations) field(id, name string, seen map[string]bool) (TypeID, Decl
 	}
 	return "", out
 }
+
+// Declarations are all the types that the program says anything of: those of the functions that were converted, over
+// those of the packages none of whose functions was.
+func (p *Program) Declarations() Declarations {
+	d := Declarations{}
+	for i := range p.LibraryTypes {
+		d[string(p.LibraryTypes[i].ID)] = &p.LibraryTypes[i]
+	}
+	for i := range p.Types {
+		d[string(p.Types[i].ID)] = &p.Types[i]
+	}
+	return d
+}

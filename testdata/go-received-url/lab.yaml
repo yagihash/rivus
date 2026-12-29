@@ -1,0 +1,8 @@
+model: fixture/received
+language: go
+entries:
+    # a request type of the program's own, with no empty_when_received
+    - type: '*rivusfixture/received.SearchRequest'
+      value_from:
+        - as: parameter
+          label: http.request
