@@ -340,6 +340,9 @@ type UnmatchedRule struct {
 	NoSource bool `json:"no_source,omitempty"`
 	// EmptySet says that the row stands for a set of functions and that the program has none of them.
 	EmptySet EmptySet `json:"-"`
+	// WithoutTypeArgs is the name of a row that writes type arguments, without them, where the program has that one and not
+	// the written one; stderr says to write it so.
+	WithoutTypeArgs string `json:"-"`
 }
 
 // EmptySet is whether what a rule row stands for is a set of functions with nothing in it, and who says it on stderr.

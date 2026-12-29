@@ -275,7 +275,7 @@ rules:
 
 ## Names
 
-- `function` is the symbol in the output or in `rivus sites`: Go `import/path.Func`, `(*import/path.T).Method`. Without type arguments, a generic name means every instance. Write a Go method by the name of the type that declares it, not by an alias of that type.
+- `function` is the symbol in the output or in `rivus sites`: Go `import/path.Func`, `(*import/path.T).Method`. Without type arguments, a generic name means every instance. Write it without type arguments: a row of a generic function or type written with them (`lib.F[string]`) is not applied to it, and is listed in `summary.unmatched_rules` (a method of a generic interface and a parameter type are met as written where the program has that instance). Write a Go method by the name of the type that declares it, not by an alias of that type.
 - A Rust or Dart name may be the public one (`pub use`, `export`) or the one at the definition.
 - `match: implementations` (Go, a method of an interface) says it of every implementation in the project. A row of an implementation itself, bundled or yours, wins one kind of fact at a time, and the other kinds of the `match` row still hold (the kinds: `references/precedence.md`). The `match` row's `numeric_moves`, `reorders`, `shared_fields` and `store.read` go with its moves. For a generic type with an instance that implements the interface, the row is on the method for every instance, as a row written without the type arguments is, so a check it adds can also hide a finding of an instance that does not implement it.
 

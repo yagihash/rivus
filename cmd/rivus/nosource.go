@@ -104,6 +104,10 @@ func noSourceRows(src ir.Source, rows [][2]string, without *model.Rules, names p
 			met = true
 			taken = taken || len(without.CallSources[sym]) > 0 || len(without.CallbackParams[sym]) > 0
 		}
+		// a `none` row is a parameter source, which a wrapper of the project is met by with no call (progNames.wrappers)
+		for sym := range names.wrappers {
+			met = met || named(sym)
+		}
 		if met && !taken && !receivesSource(src, without, named) {
 			out = append(out, report.UnmatchedRule{Role: sites.RoleSource, Symbol: symbol, File: file, NoSource: true})
 		}
