@@ -99,8 +99,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		}
 	}
 	for _, i := range sum.Had {
-		if i < len(argv) {
-			s.noteHad(argv[i], cc.in)
+		for _, e := range s.hadData(i, argv) {
+			s.addHad(e, cc.in)
 		}
 	}
 	for _, i := range sum.ReorderedParams {

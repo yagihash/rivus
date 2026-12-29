@@ -86,8 +86,26 @@ func (s *state) hadByOther(f Elem, self *sg.Instr) bool {
 	return ok && by != self
 }
 
-// hadParams are the parameters whose data a function that is not read had: the summary says it, and a caller notes it
-// for what it passed (applySummary).
+// hadData is the data of this function that stands for the index i of a callee's Summary.Had, where the summary is
+// applied to argv. An index of a parameter is what was passed there. One below zero is an element that is no parameter
+// (what recover() gives, recover.go; an element of an object that the callee returns, resultseed.go), translated as that
+// element is everywhere else.
+func (s *state) hadData(i int, argv []*sg.Value) []Elem {
+	if i >= 0 {
+		if i >= len(argv) {
+			return nil
+		}
+		return slices.Collect(s.givenData(argv[i]))
+	}
+	var out []Elem
+	for _, x := range s.expandParam(ParamElem(i, ""), argv, true) {
+		out = append(out, x.E)
+	}
+	return out
+}
+
+// hadParams are the indexes of the parameters and of the other symbolic elements whose data a function that is not read
+// had: the summary says them, and a caller notes each for its own data (hadData).
 func (s *state) hadParams() []int {
 	var out []int
 	for k := range s.had {

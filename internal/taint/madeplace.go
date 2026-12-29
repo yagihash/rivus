@@ -183,10 +183,10 @@ func (s *state) besideMark(e Elem, m flowMark, own Elem, had []int, argv []*sg.V
 		return m
 	}
 	for _, i := range had {
-		if i == int(own.Param) || i >= len(argv) {
+		if i == int(own.Param) {
 			continue
 		}
-		for given := range s.givenData(argv[i]) {
+		for _, given := range s.hadData(i, argv) {
 			if hadKeyOf(given) == hadKeyOf(e) {
 				return m.then(markCut)
 			}

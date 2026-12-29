@@ -1,0 +1,14 @@
+# The host of the URL of a request that is sent, paired with where the request is made. A received request does not
+# usually have a URL.Host (empty_when_received of the param type), and a made one is reported where it is made alone,
+# unless a function that is not read had it.
+rules:
+  - extend: ssrf
+    rationale: the request that is sent goes to the host of its URL
+    add:
+      pairs:
+        - pair: sent
+          value_from:
+            any_except: [file.content]
+          used_as:
+            - function: (*net/http.Client).Do
+              at: arg0.URL.Host
