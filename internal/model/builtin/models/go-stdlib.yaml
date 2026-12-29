@@ -400,6 +400,33 @@ entries:
       moves:
         - from: arg1
           to: arg0.content
+    # go1.27.5 src/io/io.go CopyN: Copy(dst, LimitReader(src, n)).
+    - function: io.CopyN
+      moves:
+        - from: arg1
+          to: arg0.content
+    # go1.27.5 src/io/io.go CopyBuffer and copyBuffer: src.WriteTo(dst) or dst.ReadFrom(src), else src.Read(buf) and
+    # dst.Write(buf[0:nr]): what is read goes to the writer, and stays in buf.
+    - function: io.CopyBuffer
+      moves:
+        - from: arg1
+          to: arg0.content
+        - from: arg1
+          to: arg2
+    # go1.27.5 src/bytes/buffer.go Buffer.WriteTo and src/bytes/reader.go Reader.WriteTo: w.Write of the unread bytes of the
+    # receiver. src/strings/reader.go Reader.WriteTo: io.WriteString(w, the unread part of r.s).
+    - function: (*bytes.Buffer).WriteTo
+      moves:
+        - from: recv
+          to: arg0.content
+    - function: (*bytes.Reader).WriteTo
+      moves:
+        - from: recv
+          to: arg0.content
+    - function: (*strings.Reader).WriteTo
+      moves:
+        - from: recv
+          to: arg0.content
     # The two ends of a pipe are one pipe: what the writer is given is what the reader reads (shared_fields numbers the results).
     - function: io.Pipe
       moves:

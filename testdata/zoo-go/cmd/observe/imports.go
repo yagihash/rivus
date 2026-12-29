@@ -65,6 +65,7 @@ import (
 	_ "zoo/cells/conv/struct_field_opaque"
 	_ "zoo/cells/conv/struct_field_shallow"
 	_ "zoo/cells/conv/unsafe_string"
+	_ "zoo/cells/conv/writer_to"
 	_ "zoo/cells/dart/callback_param_closure"
 	_ "zoo/cells/dart/callback_param_helper"
 	_ "zoo/cells/dart/callback_param_named"
