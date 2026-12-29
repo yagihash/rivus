@@ -57,9 +57,11 @@ func (s *state) sanitizedPlaces(cc *callCtx) (whole []Loc, elems checkedElems) {
 			}
 			// a writer's content is a name of the model: the body writes it into the fields of the writer, so the whole writer is meant
 			to.Content = false
+			// which object a variable holds at the call is not told (argDests), so none of them is clean for being held
+			fl.IntoHeld = false
 			for _, v := range s.selectVals(cc, to) {
 				// with a field that cannot be placed the flow writes the value whole, which says nothing of what the body writes there
-				if dsts, note := s.argDests(cc.ofMove(fl), fl.Channel, to, v); note == nil {
+				if dsts, note := s.argDests(cc.ofMove(fl), fl, to, v); note == nil {
 					whole = append(whole, dsts...)
 				}
 			}
@@ -171,9 +173,9 @@ func pathCovers(place, p string) bool {
 
 // argDests are the places of the argument v that a flow to the position `to` writes. The note is that of a field that is
 // not placed (fieldDests).
-func (s *state) argDests(cc *callCtx, channel bool, to model.Selector, v *sg.Value) ([]Loc, *Uncertainty) {
+func (s *state) argDests(cc *callCtx, fl model.Flow, to model.Selector, v *sg.Value) ([]Loc, *Uncertainty) {
 	here := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
-	if channel {
+	if fl.Channel {
 		here = s.writeThroughHandle(here)
 	}
 	if to.Content && s.contentOnly(to, v, s.eng.rules.SelfFirst[cc.sym]) {
@@ -200,6 +202,11 @@ func (s *state) argDests(cc *callCtx, channel bool, to model.Selector, v *sg.Val
 	// a pointer that was loaded out of a container, as it is written (no cell and no part of the model)
 	if to.Cell == "" && to.Part == "" {
 		here = append(here, s.loadedPointees(v)...)
+	}
+	if fl.IntoHeld {
+		// the objects that the pointers stored at these places point to. Which one a variable holds at the call is not told:
+		// every one that was ever stored in it is written
+		here = append(here, s.elemPointees(here)...)
 	}
 	// a variadic destination: the pointers that were stored in the slice the call was given
 	// (row.Columns(&a, &b)) are where the data goes, as for a source that fills its arguments

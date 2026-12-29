@@ -91,6 +91,7 @@
 "TestRuleSetOfFlowKeys/error_operands_bare": {"From":0,"Name":"a/b","Propagators":[{"Flows":[{"ErrorOperands":"bare","From":"args","To":"result0"}],"MaxImplementations":0,"Symbol":"a.F"}],"Removals":{}},
 "TestRuleSetOfFlowKeys/error_operands_parts": {"From":0,"Name":"a/b","Propagators":[{"Flows":[{"ErrorOperands":"parts","From":"args","To":"result0.wrapped"}],"MaxImplementations":0,"Symbol":"a.F"}],"Removals":{}},
 "TestRuleSetOfFlowKeys/function_at,_with_and_return_to": {"From":0,"Name":"a/b","Propagators":[{"Calls":[{"Fn":"arg0","Ret":"result0","With":["arg1"]}],"MaxImplementations":0,"Symbol":"a.F"}],"Removals":{}},
+"TestRuleSetOfFlowKeys/into_held": {"From":0,"Name":"a/b","Propagators":[{"Flows":[{"From":"arg0","IntoHeld":true,"To":"arg1"}],"MaxImplementations":0,"Symbol":"a.F"}],"Removals":{}},
 "TestRuleSetOfFlowKeys/keep_shape": {"From":0,"Name":"a/b","Propagators":[{"Flows":[{"From":"arg0","KeepShape":true,"To":"result0"}],"MaxImplementations":0,"Symbol":"a.F"}],"Removals":{}},
 "TestRuleSetOfFlowKeys/method_and_checked_by": {"From":0,"Name":"a/b","Propagators":[{"Calls":[{"CheckedBy":"cell","Method":"write_str","With":["recv","arg0"]}],"MaxImplementations":0,"Symbol":"a.F"}],"Removals":{}},
 "TestRuleSetOfFlowKeys/mode": {"From":0,"Name":"a/b","Propagators":[{"Calls":[{"Fn":"arg0","Mode":"go"},{"Fn":"arg1","Mode":"defer"}],"MaxImplementations":0,"Symbol":"a.F"}],"Removals":{}},

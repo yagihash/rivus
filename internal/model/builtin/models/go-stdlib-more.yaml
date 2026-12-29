@@ -875,6 +875,7 @@ entries:
       moves:
         - from: recv
           to: arg0
+          into_held: true
         - from: recv
           to: result0
     - function: (*go/ast.CommentGroup).Text

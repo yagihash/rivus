@@ -26,6 +26,7 @@ func TestFlowAndCallKeys(t *testing.T) {
 	}{
 		{row: "moves: [{from: arg0, to: result0, alias: true}]", flows: []model.Flow{{From: "arg0", To: "result0", Alias: true}}},
 		{row: "moves: [{from: arg0, to: result0, keep_shape: true, through_pointer: true}]", flows: []model.Flow{{From: "arg0", To: "result0", KeepShape: true, ThroughPointer: true}}},
+		{row: "moves: [{from: arg0, to: arg1, into_held: true}]", flows: []model.Flow{{From: "arg0", To: "arg1", IntoHeld: true}}},
 		{row: "moves: [{from: arg0, to: result0, same_shape: true}]", flows: []model.Flow{{From: "arg0", To: "result0", SameShape: true}}},
 		{row: "moves: [{from: arg0, to: arg1, same_shape_if_target: true}]", flows: []model.Flow{{From: "arg0", To: "arg1", SameShapeIfTarget: true}}},
 		{row: "moves: [{from: arg0, to: result0, bare: true}]", flows: []model.Flow{{From: "arg0", To: "result0", Bare: true}}},
@@ -79,6 +80,18 @@ func TestFlowAndCallKeyErrors(t *testing.T) {
 		{"moves: [{from: arg0, to: result0, same_shape: true, keep_shape: true}]", CodeKeyConflict, "same_shape"},
 		{"moves: [{from: arg0, to: result0, same_shape_if_target: true}]", CodeKeyConflict, "same_shape_if_target"},
 		{"moves: [{from: arg0, to: result0, bare: true, channel: true}]", CodeKeyConflict, "bare"},
+		{`moves: [{from: arg0, to: result0, into_held: true}]`, CodeKeyConflict, "into_held"},
+		{`moves: [{from: arg0, to: args, into_held: true}]`, CodeKeyConflict, "into_held"},
+		{`moves: [{from: arg0, to: recv, into_held: true}]`, CodeKeyConflict, "into_held"},
+		{`moves: [{from: arg0, to: "arg1[]", into_held: true}]`, CodeKeyConflict, "into_held"},
+		{`moves: [{from: arg0, to: arg1.content, into_held: true}]`, CodeKeyConflict, "into_held"},
+		{`moves: [{from: arg0, to: arg1.value, into_held: true}]`, CodeKeyConflict, "into_held"},
+		{`moves: [{from: arg0, to: arg1.Name, into_held: true}]`, CodeKeyConflict, "into_held"},
+		{`moves: [{from: arg0, to: arg1, into_held: true, keep_shape: true}]`, CodeKeyConflict, "into_held"},
+		{`moves: [{from: arg0, to: arg1, into_held: true, same_shape: true}]`, CodeKeyConflict, "into_held"},
+		{`moves: [{from: arg0, to: arg1, into_held: true, same_shape_if_target: true}]`, CodeKeyConflict, "into_held"},
+		{`moves: [{from: arg0, to: arg1, into_held: true, channel: true}]`, CodeKeyConflict, "into_held"},
+		{"numeric_moves: [{from: arg0, to: arg1, into_held: true}]", CodeUnknownField, ""},
 		{"numeric_moves: []", CodeEmptyList, ""},
 		{"numeric_moves: [{from: arg0}]", CodeMissingField, ""},
 		{"numeric_moves: [{from: arg0, to: result0, alias: true}]", CodeUnknownField, ""},
@@ -111,6 +124,18 @@ func TestFlowAndCallKeyErrors(t *testing.T) {
 		got := loadText(t, bundledModel("entries:\n- function: a.F\n  "+c.row+"\n"))
 		if !strings.Contains(got, string(c.want)) || !strings.Contains(got, c.says) || strings.Count(got, "E-") != 1 {
 			t.Errorf("%s: got %q, want one %s that says %q", c.row, got, c.want, c.says)
+		}
+	}
+}
+
+// into_held says where a write goes, which only the analysis of Go follows: in a file of another language it is
+// refused at its line, not read and dropped.
+func TestIntoHeldIsForGo(t *testing.T) {
+	for _, lang := range []string{"dart", "rust"} {
+		file := "model: t/a\nlanguage: " + lang + "\nentries:\n- function: a.F\n  moves: [{from: arg0, to: arg1, into_held: true}]\n"
+		got := loadText(t, codeCase{"bundled.yaml", file})
+		if !strings.Contains(got, string(CodeKeyConflict)) || !strings.Contains(got, `"into_held" is for Go only`) {
+			t.Errorf("%s: got %q", lang, got)
 		}
 	}
 }

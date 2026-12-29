@@ -17,6 +17,7 @@ type Flow struct {
 	ThroughPointer    bool   // of KeepShape: a pointer argument is read through
 	SameShape         bool   // To is of the type of From
 	SameShapeIfTarget bool   // SameShape where the argument is of the type that To points to
+	IntoHeld          bool   // what the variable at To holds is written too
 	Bare              bool   // only what is at From itself, not what is below it
 	Channel           bool   // To is written through a handle
 	ErrorOperands     string // bare, parts or "": which errors among the arguments count
@@ -32,6 +33,7 @@ type NumericFlow struct {
 
 func (f Flow) row() model.Flow {
 	return model.Flow{From: f.From.Text, To: f.To.Text, Alias: f.Alias, KeepShape: f.KeepShape, ThroughPointer: f.ThroughPointer,
+		IntoHeld:  f.IntoHeld,
 		SameShape: f.SameShape, SameShapeIfTarget: f.SameShapeIfTarget, Bare: f.Bare, Channel: f.Channel,
 		ErrorOperands: f.ErrorOperands, Approximate: f.Approximate}
 }
@@ -58,6 +60,10 @@ func (r *reader) moves(v *yaml.Node) Moves {
 		f.Alias = o.flag("alias")
 		f.KeepShape = o.flag("keep_shape")
 		f.ThroughPointer = o.flag("through_pointer")
+		f.IntoHeld = o.flag("into_held")
+		if f.IntoHeld && r.language != "go" {
+			r.errorf(CodeKeyConflict, n, "take it out", "%q is for Go only", "into_held")
+		}
 		f.SameShape = o.flag("same_shape")
 		f.SameShapeIfTarget = o.flag("same_shape_if_target")
 		f.Bare = o.flag("bare")

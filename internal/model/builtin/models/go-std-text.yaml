@@ -569,6 +569,7 @@ entries:
       moves:
         - from: arg0
           to: arg1
+          into_held: true
         - from: arg0
           to: result0
       rationale: data decoded into v; the error can quote names of data
