@@ -60,6 +60,11 @@ func comboRoot(bench, lang, dir string) string {
 	return comboDir(bench, lang)
 }
 
+// comboFixtures is the directory of the fixtures of a direction, relative to the checkout and written with "/".
+func comboFixtures(lang, dir string) string {
+	return filepath.ToSlash(filepath.Join(comboRoot("", lang, dir), "fixtures"))
+}
+
 // comboLang gives the Lang that runs rivus on the combo fixtures of the language l: the same as l but with the fixtures of combos/<lang>/fixtures. ok is
 // false for a language whose combos have no ground truth in this checkout (Rust before rivus-bench v0.8.0): it has no combo rows to measure, and that is
 // said in the summary; it is not a language that cannot be run. tmp is a directory that the Lang may write into (the Dart workspace).
@@ -104,27 +109,14 @@ func comboLangDir(l Lang, bench, tmp, dir string) (lang Lang, ok bool, err error
 // called in both packages, so the rules name the source and the sink of both (rules.combo.go.yaml.tmpl).
 func goComboLang(direction string) Lang {
 	dir := func(bench, fixture string) string {
-		return filepath.Join(comboRoot(bench, "go", direction), "fixtures", fixture)
+		return filepath.Join(bench, comboFixtures("go", direction), fixture)
 	}
 	return Lang{
 		Name:     "go",
 		Title:    "Go",
 		RuleFile: benchRuleFile,
 		Rules: func(_, fixture string) (string, error) {
-			root := "combos/go/fixtures"
-			switch direction {
-			case dirRet:
-				root = "combos/go/return/fixtures"
-			case dirAsync:
-				root = "combos/go/async/fixtures"
-			case dirDyn:
-				root = "combos/go/dyn/fixtures"
-			case dirNest:
-				root = "combos/go/nest/fixtures"
-			case dirTry:
-				root = "combos/go/try/fixtures"
-			}
-			return render("rules", goComboRulesTmpl, struct{ Package string }{path.Join(modulePath, root, fixture)})
+			return render("rules", goComboRulesTmpl, struct{ Package string }{path.Join(modulePath, comboFixtures("go", direction), fixture)})
 		},
 		Args:   func(bench, fixture string) []string { return []string{"-C", dir(bench, fixture)} },
 		Source: func(bench, fixture string) (*Source, error) { return LoadSourceTree(dir(bench, fixture)) },

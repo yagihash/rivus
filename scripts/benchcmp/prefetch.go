@@ -61,12 +61,12 @@ func analyzeUnit(rivus string, args []string, env ...string) ([]byte, error) {
 }
 
 // prefetchLang is prefetch for the language l and the measurement kind: the one decision of whether l is batched (Lang.Batch) and over what. It does nothing
-// for a language that cannot be batched.
-func prefetchLang(l Lang, kind, rivus, bench, tmp string, workers int, plan func()) error {
+// for a language that cannot be batched. holding is Lang.Batch's: the directories of the fixtures that plan goes through, when not all of the measurement.
+func prefetchLang(l Lang, kind, rivus, bench, tmp string, workers int, plan func(), holding ...string) error {
 	if l.Batch == nil {
 		return nil
 	}
-	root, patterns := l.Batch(bench, kind)
+	root, patterns := l.Batch(bench, kind, holding...)
 	return prefetch(rivus, root, patterns, tmp, workers, plan)
 }
 
