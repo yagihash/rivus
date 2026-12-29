@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/modelfile"
@@ -24,8 +25,9 @@ func (o *analyzeOpts) codeScope() builtin.Scope {
 	return builtin.Only(langGo)
 }
 
-// coverScope widens c.scope to what the user's files and the flags are about. A name of a flag that no pack of the scope
-// has makes it all: it is a pack of another language, or an error that lists the packs there are.
+// coverScope widens c.scope to what the user's files and the flags are about. A name of a flag that does not say its
+// language (no "/") makes it all: it names the pack of every language that has one. So does a lang/name that no pack of
+// the scope has: it is a pack of another language, or an error that lists the packs there are.
 func (c *common) coverScope(users []userFile) error {
 	if c.allPacks {
 		c.scope = builtin.All
@@ -43,7 +45,8 @@ func (c *common) coverScope(users []userFile) error {
 		return err
 	}
 	for _, name := range slices.Concat(c.packRefs(), c.rulesExclude) {
-		if !slices.ContainsFunc(all, func(p *packs.Pack) bool { return p.Named(name) }) {
+		anyLanguage := !strings.Contains(strings.TrimPrefix(name, packs.Prefix), "/")
+		if anyLanguage || !slices.ContainsFunc(all, func(p *packs.Pack) bool { return p.Named(name) }) {
 			c.scope = builtin.All
 		}
 	}
