@@ -305,30 +305,9 @@ func (d *DB) CallRowByID(id int64) (*CallRow, error) {
 	return &rs[0], nil
 }
 
-// CallRowsAt reads the call sites at a position: with col 0, those of the line;
-// else those that start at the column.
-func (d *DB) CallRowsAt(file string, line, col int) ([]CallRow, error) {
-	q := `SELECT ` + callCols + ` ` + callJoin + ` WHERE fl.path = ? AND c.line = ?`
-	args := []any{file, line}
-	if col > 0 {
-		q += ` AND c.col = ?`
-		args = append(args, col)
-	}
-	return d.callRows(q+` ORDER BY c.col, c.id`, args...)
-}
-
-// CallRowsBefore reads the call sites that start on the line at the last column
-// that is not after col (the innermost call that has begun at that point). The
-// builtin calls are calls only with includeBuiltin (--include-builtin): without
-// it they are not looked at, and the call before them is the one.
-func (d *DB) CallRowsBefore(file string, line, col int, includeBuiltin bool) ([]CallRow, error) {
-	skip := ` AND c.kind != 'builtin'`
-	skip2 := ` AND c2.kind != 'builtin'`
-	if includeBuiltin {
-		skip, skip2 = "", ""
-	}
-	return d.callRows(`SELECT `+callCols+` `+callJoin+` WHERE fl.path = ? AND c.line = ? AND c.col = (
-		SELECT max(c2.col) FROM callsites c2 JOIN files f2 ON f2.id = c2.file_id WHERE f2.path = ? AND c2.line = ? AND c2.col <= ?`+skip2+`)`+skip+` ORDER BY c.id`, file, line, file, line, col)
+// CallRowsAt reads the call sites of a line, in the order of their columns.
+func (d *DB) CallRowsAt(file string, line int) ([]CallRow, error) {
+	return d.callRows(`SELECT `+callCols+` `+callJoin+` WHERE fl.path = ? AND c.line = ? ORDER BY c.col, c.id`, file, line)
 }
 
 // HubRef is a dynamic call site with many candidates.
@@ -581,9 +560,14 @@ func (d *DB) EnclosingFunc(file string, line int) (*Func, error) {
 // end of a path (when only one file has it). Candidates are the files that
 // have the same base name, when nothing matched.
 func (d *DB) ResolveFile(name string) (path string, candidates []string, err error) {
+	return d.resolveName(name, `(SELECT path FROM files)`)
+}
+
+// resolveName is the rule of ResolveFile over the names that the query names gives in its column path.
+func (d *DB) resolveName(name, names string) (path string, candidates []string, err error) {
 	has := func(p string) bool {
 		var n int
-		d.db.QueryRow(`SELECT count(*) FROM files WHERE path = ?`, p).Scan(&n)
+		d.db.QueryRow(`SELECT count(*) FROM `+names+` WHERE path = ?`, p).Scan(&n)
 		return n > 0
 	}
 	try := []string{name, filepath.ToSlash(filepath.Clean(name))}
@@ -613,7 +597,7 @@ func (d *DB) ResolveFile(name string) (path string, candidates []string, err err
 	// a path that is the end of the file's (src/a.go for pkg/src/a.go): one file only
 	trimmed := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(name)), "./")
 	if trimmed != "" && !filepath.IsAbs(name) {
-		rows, err := d.db.Query(`SELECT path FROM files WHERE substr(path, -length(?)-1) = '/' || ? LIMIT 6`, trimmed, trimmed)
+		rows, err := d.db.Query(`SELECT path FROM `+names+` WHERE substr(path, -length(?)-1) = '/' || ? LIMIT 6`, trimmed, trimmed)
 		if err != nil {
 			return "", nil, err
 		}
@@ -632,7 +616,7 @@ func (d *DB) ResolveFile(name string) (path string, candidates []string, err err
 		}
 	}
 	base := filepath.Base(name)
-	rows, err := d.db.Query(`SELECT path FROM files WHERE path = ? OR substr(path, -length(?)-1) = '/' || ? LIMIT 6`, base, base, base)
+	rows, err := d.db.Query(`SELECT path FROM `+names+` WHERE path = ? OR substr(path, -length(?)-1) = '/' || ? LIMIT 6`, base, base, base)
 	if err != nil {
 		return "", nil, err
 	}

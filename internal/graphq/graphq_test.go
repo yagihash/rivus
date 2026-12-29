@@ -49,6 +49,9 @@ var testKeyConfig map[string]string
 // the analysis flags the next build records (meta "flags"; nil: none)
 var testFlags map[string]string
 
+// the places that //line directives give the calls of the next build, by "file:line:col" of the code (nil: none)
+var testDirected map[string]ir.DirectivePos
+
 // the program the last build made, for the tests that compare it with sg.Program.Reachable
 var lastProgram *sg.Program
 
@@ -85,6 +88,7 @@ func (c call) instrs(fn *ir.Func) []ir.Instr {
 func (c call) instr() ir.Instr {
 	offset++
 	in := ir.Instr{Op: ir.OpCall, Pos: ir.Pos{File: c.file, Line: c.line, Col: c.col, Offset: offset}}
+	in.Pos.Directive = testDirected[fmt.Sprintf("%s:%d:%d", c.file, c.line, c.col)]
 	var cands []ir.FuncID
 	for _, s := range c.cands {
 		cands = append(cands, ir.FuncID(s))
@@ -131,7 +135,9 @@ func build(t *testing.T, fns []fnDef, ss ...*sites.Site) *graphq.Engine {
 		p.Funcs = append(p.Funcs, fn)
 	}
 	entryIDs, exportedIDs = nil, nil
-	defer func() { testUnread, testKeyConfig, testFlags, testBrokenUnread = &graphdb.Unread{}, nil, nil, false }()
+	defer func() {
+		testUnread, testKeyConfig, testFlags, testBrokenUnread, testDirected = &graphdb.Unread{}, nil, nil, false, nil
+	}()
 	g, err := sg.Build(ir.MemSource(p))
 	if err != nil {
 		t.Fatal(err)
