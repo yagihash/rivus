@@ -133,6 +133,7 @@ func Pairs(kv ...string) MD { return MD{kv[0]: {kv[1]}} }
 
 // What the rows of go-otel-contrib-replace.yaml carry through the integration modules, and what they end.
 func TestOtelContribRows(t *testing.T) {
+	t.Parallel()
 	const (
 		otelhttp = `"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"`
 		otelgrpc = `"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"`

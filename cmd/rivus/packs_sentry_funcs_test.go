@@ -49,6 +49,7 @@ func NewMockLogEntry() *MockLogEntry           { return &MockLogEntry{Attributes
 
 // The package functions of sentry-go that make a value carry what they are given, and leave no note of a call with no row.
 func TestSentryReplacementPackFunctions(t *testing.T) {
+	t.Parallel()
 	const sentry = `"github.com/getsentry/sentry-go"`
 	ones := []struct{ name, imports, body string }{
 		{"the sampling context of a baggage header", sentry, `		d, _ := sentry.DynamicSamplingContextFromHeader([]byte(q))

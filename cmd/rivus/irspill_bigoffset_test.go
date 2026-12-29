@@ -67,6 +67,7 @@ func bigOffsets(t *testing.T, stream []byte, shift float64) []byte {
 }
 
 func TestIRSpillBigOffsetsSameResult(t *testing.T) {
+	t.Parallel()
 	stream, err := os.ReadFile(filepath.Join("..", "..", "testdata", "ir", "dart_exceptions.jsonl"))
 	if err != nil {
 		t.Fatal(err)
@@ -95,6 +96,7 @@ func TestIRSpillBigOffsetsSameResult(t *testing.T) {
 
 // A constant of Go that does not fit 32 bits is in the IR as text, and it is not a number the record keeps.
 func TestIRSpillGoBigConstantSameResult(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	files := map[string]string{
 		"go.mod": "module example.com/big\n\ngo 1.21\n",

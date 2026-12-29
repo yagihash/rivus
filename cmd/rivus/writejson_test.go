@@ -11,6 +11,7 @@ import (
 
 // The report of an analysis, with and without findings and at each -detail, is written as json.Encoder writes it.
 func TestReportsAreWrittenAsTheEncoderWritesThem(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		dir      string
 		findings bool

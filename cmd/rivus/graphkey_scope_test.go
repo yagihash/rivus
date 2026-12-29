@@ -133,6 +133,7 @@ func TestPreHashGivesTheSameKey(t *testing.T) {
 // A directory that //go:embed names is embedded whole: a file that is new in a subdirectory that did not exist is a change of
 // the key, and the check of the file made from the stored roots lists the same tree.
 func TestGoKeyListsEmbeddedTreeDeep(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = resolved
@@ -198,6 +199,7 @@ func TestPreHashTakesOnlyFilesUnderItsRoot(t *testing.T) {
 // What "//go:embed dir" does not embed (a name that begins with "." or "_") is not listed, so that it does not change the key; an
 // all: pattern embeds it, in a subdirectory too.
 func TestGoKeyEmbeddedHiddenFiles(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		pattern string
 		changes bool

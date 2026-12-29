@@ -62,6 +62,7 @@ func (r *Record) DroppedAttributes() int { return 0 }
 // A time and a severity that a log record is given can be read back from it. A severity and a count are numbers, followed
 // with -numeric-taint only.
 func TestOtelLogRecordRows(t *testing.T) {
+	t.Parallel()
 	const (
 		api = `"encoding/json"
 	"fmt"

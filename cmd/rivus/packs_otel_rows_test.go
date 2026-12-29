@@ -112,6 +112,7 @@ func (c *Code) MarshalJSON() ([]byte, error) { return nil, nil }
 
 // The rows of the root packages of OpenTelemetry Go carry what the bodies carry, and call what the bodies call.
 func TestOtelCoreRows(t *testing.T) {
+	t.Parallel()
 	const (
 		attr = `"go.opentelemetry.io/otel/attribute"`
 		bag  = `"go.opentelemetry.io/otel/baggage"`
@@ -235,6 +236,7 @@ func TestOtelCoreRows(t *testing.T) {
 // The filter of a new set is given the elements, and nothing of what another set holds: of two filters in one program, only
 // the one over a value from outside has a finding.
 func TestOtelNewSetFilterOfCleanElements(t *testing.T) {
+	t.Parallel()
 	rep := analyzeAt(t, writeOtelCoreProject(t, otelMain(`"go.opentelemetry.io/otel/attribute"`,
 		`		attribute.NewSetWithFiltered([]attribute.KeyValue{attribute.String("k", "v")}, func(kv attribute.KeyValue) bool {
 			return exec.Command(kv.Value.AsString()).Run() == nil
@@ -250,6 +252,7 @@ func TestOtelNewSetFilterOfCleanElements(t *testing.T) {
 // With -numeric-taint, a number comes out only where the body writes it: into the name of an unknown kind, and into the
 // error of a code, not into its bytes.
 func TestOtelCoreNumericRows(t *testing.T) {
+	t.Parallel()
 	const codes = `"strconv"
 	"go.opentelemetry.io/otel/codes"`
 	cases := []struct {
