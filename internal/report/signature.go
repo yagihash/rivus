@@ -10,7 +10,7 @@ const (
 
 // The reasons of SignatureUnverified, besides those of sigcheck (Index.Judge).
 const (
-	// SignatureLanguage: rivus does not check the signatures of the language.
+	// SignatureLanguage: rivus does not check the signatures of the language (Rust).
 	SignatureLanguage = "language_not_checked"
 	// SignatureNoTypes: the program was not read with its types (-ir).
 	SignatureNoTypes = "no_types"

@@ -40,7 +40,7 @@ Future<void> extract(String root, StringSink sink,
     List<String> bodyReplaced = const [],
     List<String> bodyRowed = const [],
     List<(String, String)> rowSignatures = const [],
-    void Function(String symbol, String signature)? onMismatch,
+    void Function(String symbol, String signature, SignatureCheck result, List<String> actual)? onSignature,
     List<String> depDirs = const [],
     bool ownPackagesOnly = false,
     List<String> readDeps = const [],
@@ -344,11 +344,12 @@ Future<void> extract(String root, StringSink sink,
     ...replacedLibs,
   ];
   writeExportAliases(out, libs);
-  // --row-signature: the rows that are for another signature than the one the program has are said to the core
+  // --row-signature: what the program says of each is told to the core
   if (rowSignatures.isNotEmpty) {
     final index = SignatureIndex(libs);
     for (final (symbol, signature) in rowSignatures) {
-      if (index.check(symbol, signature) == SignatureCheck.mismatch) onMismatch?.call(symbol, signature);
+      final result = index.check(symbol, signature);
+      onSignature?.call(symbol, signature, result, result == SignatureCheck.mismatch ? index.types(symbol) : const []);
     }
   }
   prog.funcTypes.write(out);

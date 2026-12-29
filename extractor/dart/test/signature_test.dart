@@ -17,6 +17,8 @@ class Bounded<T extends num> {}
 void bounded(Bounded a, Bounded<int> b, List<Bounded> c, Items d, Items<int> e) {}
 typedef Id<T extends Missing> = T;
 void unresolved(Id<int> a) {}
+Missing lost() => throw 1;
+void lostList(List<Missing> a) {}
 
 class Client {
   Client({this.name = ''});
@@ -94,8 +96,8 @@ void main() {
     differs('run', 'void Function(String, List<int>, void Function(int))');
     differs('run', 'void Function(String?, List<String>, void Function(int))');
     differs('run', 'int Function(String, List<String>, void Function(int))');
-    differs('run', 'String');
-    differs('run', 'void Function(');
+    check('run', 'String', SignatureCheck.unreadable);
+    check('run', 'void Function(', SignatureCheck.unreadable);
   });
 
   test('named and optional parameters', () {
@@ -161,6 +163,20 @@ void main() {
     matches('raw', 'dynamic Function(List, FutureOrFn)');
     matches('raw', 'dynamic Function(List<dynamic>, Never Function())');
     differs('raw', 'dynamic Function(List<int>, FutureOrFn)');
+  });
+
+  test('a signature that is no function type is said so, whatever the name', () {
+    for (final signature in ['func(string)', 'List<int>', 'void Function(int); class A {}']) {
+      check('shout', signature, SignatureCheck.unreadable);
+      check('walk', signature, SignatureCheck.unreadable);
+    }
+  });
+
+  test('a type that does not resolve cannot be told, and the types of a name are listed', () {
+    check('lost', 'void Function()', SignatureCheck.typeErrors);
+    check('lostList', 'void Function(List<int>)', SignatureCheck.typeErrors);
+    final at = 'file://${p.join(dir.resolveSymbolicLinksSync(), 'lib/main.dart')}#';
+    expect(index.types('${at}shout'), ['String Function(String)']);
   });
 
   test('a name that the program does not have', () {

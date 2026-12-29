@@ -33,6 +33,12 @@ enum SignatureCheck {
 
   /// The program has no function of that name.
   notFound,
+
+  /// No function fits, and a type of one does not resolve: it cannot be told.
+  typeErrors,
+
+  /// What the row writes does not read as a function type.
+  unreadable,
 }
 
 /// Finds the functions of a program by their symbols.
@@ -84,15 +90,21 @@ class SignatureIndex {
 
   List<ExecutableElement> _members(InstanceElement t) => [...t.methods, ...t.getters, ...t.setters, if (t is InterfaceElement) ...t.constructors];
 
+  /// The types of the functions of that name, once each and in order.
+  List<String> types(String symbol) => {for (final e in _functions[symbol] ?? const <ExecutableElement>[]) e.type.getDisplayString()}.toList()..sort();
+
   /// Holds the signature that a row writes for [symbol] against the program. A
   /// null or empty signature asks only for the name. One that does not read as
-  /// a function type matches nothing.
+  /// a function type is said so, whether the program has the function or not.
   SignatureCheck check(String symbol, [String? signature]) {
+    GenericFunctionType? written;
+    if (signature != null && signature.isNotEmpty) {
+      written = _parse(signature);
+      if (written == null) return SignatureCheck.unreadable;
+    }
     final found = _functions[symbol];
     if (found == null) return SignatureCheck.notFound;
-    if (signature == null || signature.isEmpty) return SignatureCheck.match;
-    final written = _parse(signature);
-    if (written == null) return SignatureCheck.mismatch;
+    if (written == null) return SignatureCheck.match;
     for (final e in found) {
       // the type parameters of the enclosing class are named by the program
       final enclosing = e.enclosingElement;
@@ -102,8 +114,20 @@ class SignatureIndex {
       };
       if (_matches(written, e.type, names)) return SignatureCheck.match;
     }
-    return SignatureCheck.mismatch;
+    return found.any((e) => _unresolved(e.type)) ? SignatureCheck.typeErrors : SignatureCheck.mismatch;
   }
+}
+
+/// Whether a part of the type did not resolve.
+bool _unresolved(DartType t) {
+  if (t is InvalidType) return true;
+  if (t.alias?.typeArguments.any(_unresolved) ?? false) return true;
+  if (t is InterfaceType) return t.typeArguments.any(_unresolved);
+  if (t is RecordType) return t.positionalFields.any((f) => _unresolved(f.type)) || t.namedFields.any((f) => _unresolved(f.type));
+  if (t is FunctionType) {
+    return _unresolved(t.returnType) || t.formalParameters.any((p) => _unresolved(p.type)) || t.typeParameters.any((p) => p.bound != null && _unresolved(p.bound!));
+  }
+  return false;
 }
 
 GenericFunctionType? _parse(String signature) {

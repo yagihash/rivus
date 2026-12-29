@@ -1,7 +1,7 @@
 // rivus_dart [--no-deps] [--own-packages-only [--read-dep PACKAGE]...] [--include-tests] [--allow-deps-under DIR]... [--dep-dir DIR]... [--body-replaced PACKAGE]... [--body-rowed PACKAGE]... [--row-signature SYMBOL SIGNATURE]... [directory]: writes the neutral IR of the Dart code under the
 // directory (the current one by default) to the standard output, as JSON
 // Lines (--no-deps leaves out the dependencies).
-// A --row-signature that the program's function does not have is said on the standard error, one line each.
+// What the program says of each --row-signature is written on the standard error, one line each.
 import 'dart:convert';
 import 'dart:io';
 
@@ -70,7 +70,7 @@ Future<void> main(List<String> args) async {
   final sink = _Stdout();
   final stats = ExtractStats();
   try {
-    await extract(root, sink, deps: deps, includeTests: includeTests, allowDepsUnder: allow, bodyReplaced: replaced, bodyRowed: rowed, rowSignatures: rowSignatures, onMismatch: (symbol, signature) => stderr.writeln('rivus-row-mismatch: ${jsonEncode({'symbol': symbol, 'signature': signature})}'), ownPackagesOnly: ownOnly, readDeps: readDeps, depDirs: depDirs, drain: sink.drain, stats: stats, written: () => sink.written, failIn: Platform.environment['RIVUS_DART_FAIL_IN'], cacheDir: Platform.environment['RIVUS_DART_CACHE_DIR']); // RIVUS_DART_FAIL_IN: for the tests only (a function that fails)
+    await extract(root, sink, deps: deps, includeTests: includeTests, allowDepsUnder: allow, bodyReplaced: replaced, bodyRowed: rowed, rowSignatures: rowSignatures, onSignature: (symbol, signature, result, actual) => stderr.writeln('rivus-row-signature: ${jsonEncode({'symbol': symbol, 'signature': signature, 'result': result.name, 'actual': actual})}'), ownPackagesOnly: ownOnly, readDeps: readDeps, depDirs: depDirs, drain: sink.drain, stats: stats, written: () => sink.written, failIn: Platform.environment['RIVUS_DART_FAIL_IN'], cacheDir: Platform.environment['RIVUS_DART_CACHE_DIR']); // RIVUS_DART_FAIL_IN: for the tests only (a function that fails)
   } on ReadDepError catch (e) {
     stderr.writeln('rivus_dart: --read-dep ${e.message}');
     exit(2);

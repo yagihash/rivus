@@ -566,7 +566,7 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 	}
 	o.extractMetrics.addStderr(lang, stderr.Bytes())
 	if lang == langDart {
-		if err := o.noteRowMismatches(stderr.Bytes()); err != nil {
+		if err := o.noteRowSignatures(stderr.Bytes()); err != nil {
 			return nil, o.withExtractorPath(lang, err)
 		}
 	}
@@ -670,9 +670,6 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 		}
 	}
 	o.extractorBodyRowed = rules.UnrowedDartPackages()
-	if err := o.listRowSignatures(rules, langs); err != nil {
-		return nil, err
-	}
 	if !o.dropAfterRead {
 		for _, d := range rules.Declared {
 			// a package that has a function with a ReadsBody row, or that the rows are to decide, is read, and filtered after
@@ -770,6 +767,10 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 		// (a program of several languages is not read as a closed world: what the other language calls is not said)
 		merged.CallerMarks = len(langs) == 1 && p.CallerMarks
 		merged.Files = append(merged.Files, p.Files...)
+	}
+	// after the read, which the answers come with, and before anything reads the rows
+	if err := o.judgeDartSignatures(rules); err != nil {
+		return nil, err
 	}
 	if err := o.emptyError(langs, counts, testFilesSkipped, patterns, loadErrs); err != nil {
 		return nil, err

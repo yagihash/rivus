@@ -16,8 +16,8 @@ import (
 	"github.com/yagihash/rivus/internal/sigcheck"
 )
 
-// goSignature is what the types of a Go program say of a signed entry.
-type goSignature struct {
+// judgement is what the types of a program say of a signed entry.
+type judgement struct {
 	result sigcheck.Result
 	reason string   // of sigcheck.Undecided
 	actual []string // of sigcheck.Mismatch
@@ -25,7 +25,7 @@ type goSignature struct {
 
 // judgeSignature holds the signature of an entry against the program. An entry for every major of a module (/v*) is held
 // against each major that the program has: it is left out only where none has the type.
-func judgeSignature(ix *sigcheck.Index, s modelfile.Signed) goSignature {
+func judgeSignature(ix *sigcheck.Index, s modelfile.Signed) judgement {
 	symbols := []string{s.Function}
 	if model.HasMajorWildcard(s.Function) {
 		symbols = nil
@@ -33,7 +33,7 @@ func judgeSignature(ix *sigcheck.Index, s modelfile.Signed) goSignature {
 			symbols = append(symbols, model.ConcreteMajor(s.Function, major))
 		}
 	}
-	out := goSignature{result: sigcheck.NotFound}
+	out := judgement{result: sigcheck.NotFound}
 	for _, symbol := range symbols {
 		result, reason := ix.Judge(symbol, s.Signature)
 		switch {
@@ -42,7 +42,7 @@ func judgeSignature(ix *sigcheck.Index, s modelfile.Signed) goSignature {
 		case out.result == sigcheck.NotFound:
 			out.result, out.reason = result, reason
 		case out.result != result:
-			return goSignature{result: sigcheck.Undecided, reason: report.SignatureMajors}
+			return judgement{result: sigcheck.Undecided, reason: report.SignatureMajors}
 		}
 		if result == sigcheck.Mismatch {
 			out.actual = append(out.actual, ix.Types(symbol)...)
@@ -53,8 +53,8 @@ func judgeSignature(ix *sigcheck.Index, s modelfile.Signed) goSignature {
 	return out
 }
 
-// checkGoSignatures holds the signed entries against the types of the loaded packages, and where one does not fit,
-// layers the files again without it and makes rules anew. A run without such an entry does nothing here.
+// checkGoSignatures holds the signed entries against the types of the loaded packages (useJudgements). A run without
+// such an entry does nothing here.
 func (c *common) checkGoSignatures(rules *model.Rules, pkgs []*packages.Package) error {
 	signed := c.bundles.signaturesOf(model.LangGo)
 	if len(signed) == 0 {
@@ -68,27 +68,49 @@ func (c *common) checkGoSignatures(rules *model.Rules, pkgs []*packages.Package)
 	}
 	// the index is not kept: one that a long-lived value holds makes the work of the self-analysis grow
 	ix := sigcheck.NewIndex(roots)
-	c.goSignatures, c.mismatched = map[modelfile.Signed]goSignature{}, nil
+	judged := map[modelfile.Signed]judgement{}
 	for _, row := range signed {
-		j := judgeSignature(ix, row.Signed)
-		c.goSignatures[row.Signed] = j
-		if j.result == sigcheck.Mismatch {
-			if c.mismatched == nil {
-				c.mismatched = map[modelfile.Signed]bool{}
-			}
-			c.mismatched[row.Signed] = true
-		}
+		judged[row.Signed] = judgeSignature(ix, row.Signed)
 	}
-	if c.mismatched == nil {
+	return c.useJudgements(rules, judged)
+}
+
+// useJudgements keeps what the program of a language says of its signed entries, and where one does not fit, layers the
+// files again without it and makes rules anew.
+func (c *common) useJudgements(rules *model.Rules, judged map[modelfile.Signed]judgement) error {
+	if c.judged == nil {
+		c.judged = map[modelfile.Signed]judgement{}
+	}
+	relay := false
+	for s, j := range judged {
+		c.judged[s] = j
+		relay = relay || j.result == sigcheck.Mismatch
+	}
+	if !relay {
 		return nil
 	}
 	c.relaid = true
 	return c.relayRules(rules)
 }
 
+// mismatched are the entries that are left out for their signature (modelfile.Options.Mismatched).
+func (c *common) mismatched() map[modelfile.Signed]bool {
+	var out map[modelfile.Signed]bool
+	for s, j := range c.judged {
+		if j.result != sigcheck.Mismatch {
+			continue
+		}
+		if out == nil {
+			out = map[modelfile.Signed]bool{}
+		}
+		out[s] = true
+	}
+	return out
+}
+
 // signatureChecks are the signed entries that were not found to fit, in the order of their places. read are the languages
-// that the run read (nil: the program is an IR file), typed says that the Go code was read with its types.
-func (c *common) signatureChecks(read []string, typed bool) []report.SignatureCheck {
+// that the run read (nil: the program is an IR file, which has no types to judge by).
+func (c *common) signatureChecks(read []string) []report.SignatureCheck {
 	if c.bundles == nil {
 		return nil
 	}
@@ -99,20 +121,17 @@ func (c *common) signatureChecks(read []string, typed bool) []report.SignatureCh
 		}
 		check := report.SignatureCheck{Result: report.SignatureUnverified, Language: row.Language, Symbol: row.Function,
 			File: row.File.Name, Line: row.Line, Signature: row.Signature}
-		switch {
-		case row.Language != model.LangGo:
+		switch j, judged := c.judged[row.Signed]; {
+		case !judged && row.Language == model.LangRust:
 			check.Reason = report.SignatureLanguage
-		case !typed:
+		case !judged:
 			check.Reason = report.SignatureNoTypes
+		case j.result == sigcheck.Mismatch:
+			check.Result, check.Actual = report.SignatureMismatch, j.actual
+		case j.result == sigcheck.Undecided:
+			check.Reason = j.reason
 		default:
-			switch j := c.goSignatures[row.Signed]; j.result {
-			case sigcheck.Mismatch:
-				check.Result, check.Actual = report.SignatureMismatch, j.actual
-			case sigcheck.Undecided:
-				check.Reason = j.reason
-			default:
-				continue // it fits, or the program does not have the function
-			}
+			continue // it fits, or the program does not have the function
 		}
 		out = append(out, check)
 	}
