@@ -303,6 +303,7 @@ func TestIRSpillSourceReadFailures(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		funcs = append(funcs, randomFunc(r, fmt.Sprint("p.F", i)))
 	}
+	funcs[7].Dep = false // the one that is damaged below: WalkProject reads only the functions of the project
 	disk := diskOf(t, funcs, SourceOptions{Cache: -1})
 	disk.st.mu.Lock()
 	disk.st.flush()
@@ -340,8 +341,8 @@ func TestIRSpillSourceReadFailures(t *testing.T) {
 		t.Errorf("Walk: %v", got)
 	}
 	got = recoverReadError(func() { ir.WalkProject(disk, func(ir.Ref, *ir.Func) bool { return true }) })
-	if got == nil && !allDep(disk) {
-		t.Error("WalkProject: no panic")
+	if got == nil || got.Ref != bad {
+		t.Errorf("WalkProject: %v", got)
 	}
 	// the file is read after it was closed
 	disk.st.Close()
@@ -353,15 +354,6 @@ func TestIRSpillSourceReadFailures(t *testing.T) {
 	if _, err := disk.Func(ir.Ref{ID: "p.F1", Seq: 1}); err == nil {
 		t.Error("a read after Release")
 	}
-}
-
-func allDep(d *DiskSource) bool {
-	for i := 0; i < d.Len(); i++ {
-		if !d.Head(i).Dep {
-			return false
-		}
-	}
-	return true
 }
 
 func recoverReadError(fn func()) (re *ir.ReadError) {

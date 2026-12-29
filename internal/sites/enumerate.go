@@ -379,7 +379,7 @@ func fieldKeyOf(typ, field string) string {
 }
 
 // posLess is the order in which the sites of a function are numbered, and so part of their IDs. It goes by the name
-// that a //line directive gives (ir.Pos.OrderName), for the order only.
+// that a //line directive gives (ir.Pos.OrderFile).
 func posLess(a, b ir.Pos) bool {
 	if a.OrderFile() != b.OrderFile() {
 		return a.OrderFile() < b.OrderFile()

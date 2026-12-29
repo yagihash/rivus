@@ -111,7 +111,9 @@ func (fn *Func) intern(in interner) {
 	for i := range fn.Results {
 		fn.Results[i] = TypeID(in.of(string(fn.Results[i])))
 	}
-	fn.eachPos(func(p *Pos) { p.File, p.OrderName = in.of(p.File), in.of(p.OrderName) })
+	fn.eachPos(func(p *Pos) {
+		p.File, p.Directive.File, p.OrderName = in.of(p.File), in.of(p.Directive.File), in.of(p.OrderName)
+	})
 	for bi := range fn.Blocks {
 		for ii := range fn.Blocks[bi].Instrs {
 			x := &fn.Blocks[bi].Instrs[ii]

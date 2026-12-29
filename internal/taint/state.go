@@ -26,7 +26,7 @@ type Loc struct {
 func own(v *sg.Value) Root { return Root{V: v, Idx: -1} }
 
 // cpos is a position (ir.Pos) in 24 bytes: the file is the number of its name
-// in the table of strings. The offset is 64 bits wide: the Rust extractor makes
+// in the table of strings (packFile). The offset is 64 bits wide: the Rust extractor makes
 // it as line*100000+col, which does not fit in 32 bits from about the 21,475th
 // line, and a cut offset no longer finds the text of the step in the file.
 type cpos struct {
@@ -36,11 +36,12 @@ type cpos struct {
 }
 
 func packPos(p ir.Pos) cpos {
-	return cpos{int64(p.Offset), intern(p.File), int32(p.Length), int32(p.Line), int32(p.Col)}
+	return cpos{int64(p.Offset), packFile(p), int32(p.Length), int32(p.Line), int32(p.Col)}
 }
 
 func (c cpos) pos() ir.Pos {
-	return ir.Pos{File: c.file.str(), Offset: int(c.offset), Length: int(c.length), Line: int(c.line), Col: int(c.col)}
+	file, directive := unpackFile(c.file)
+	return ir.Pos{File: file, Offset: int(c.offset), Length: int(c.length), Line: int(c.line), Col: int(c.col), Directive: directive}
 }
 
 // found is an element read from some cell.
