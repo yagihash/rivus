@@ -119,6 +119,13 @@ const (
 	PackageConfigOldPrefix     = "package_config.json is old"
 )
 
+// ModuleNotIncluded is a Go module under the analysed directory that the load did not take in.
+type ModuleNotIncluded struct {
+	// Dir is the directory of its go.mod, from the analysed directory; Module is the module path it declares.
+	Dir    string `json:"dir"`
+	Module string `json:"module,omitempty"`
+}
+
 // LoadError records something that could not be read: it maps to the
 // missing_source terminal kind.
 type LoadError struct {

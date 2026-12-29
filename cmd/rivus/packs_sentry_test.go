@@ -279,6 +279,7 @@ func LastEventID() EventID          { return "" }
 // The shipped Sentry pack stands for the bodies: a value is carried, a function that sends it to Sentry ends it, and a
 // callback given to the library is called.
 func TestSentryReplacementPack(t *testing.T) {
+	t.Parallel()
 	const ref = "go/sentry-replace"
 	const sentry = `"github.com/getsentry/sentry-go"`
 	cases := []struct {

@@ -329,6 +329,7 @@ func checkNotGuessed(t *testing.T, uncertainties []*taint.Uncertainty, row strin
 // The error of a new instrument quotes its name, so that a name from a request reaches it; the instrument itself gives
 // nothing back.
 func TestOtelMetricCreatorRows(t *testing.T) {
+	t.Parallel()
 	const imports = `"fmt"
 	"go.opentelemetry.io/otel/metric"`
 	const only = `"go.opentelemetry.io/otel/metric"`
@@ -378,6 +379,7 @@ func TestOtelMetricCreatorRows(t *testing.T) {
 
 // The accessors of a config give back what it holds.
 func TestOtelMetricConfigRows(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ config, method string }{
 		{"AddConfig", "Attributes"},
 		{"ObserveConfig", "Attributes"},
@@ -439,6 +441,7 @@ func TestOtelMetricConfigRows(t *testing.T) {
 // What is given to an instrument goes to the backend, and Enabled says nothing of its context; the noop bodies are empty.
 // The same context does reach a sink when the program reads it.
 func TestOtelMetricPureRows(t *testing.T) {
+	t.Parallel()
 	const imports = `"context"
 	"fmt"
 	"go.opentelemetry.io/otel/metric"`

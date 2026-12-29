@@ -10,6 +10,7 @@ rivus builds, for Go / Dart / Rust code, **the paths along which a value from ou
 - What it does: reports paths (findings). Tells which sources reach a given sink, or which sinks a given source reaches. Looks up the call graph (who calls whom; not the flow of values).
 - It does not judge whether code is safe. No finding is not a proof of safety. What it could not solve is said as an **uncertainty** (`uncertainties` in the output of `rivus analyze`, and `uncertainties` of each finding). Never answer "no problem" without reading the uncertainties.
 - Rust is not read by default, because reading a Rust project runs the project's build scripts and proc macros. It is read only when you answer yes to the question on the terminal, or pass `-yes` or `-lang rust`. A language that was not read is listed in `summary.unread.skipped_languages` with the reason. In a directory that holds only a Rust project, answering no ends with exit code 3.
+- Go: a module under the directory with its own `go.mod` is not part of `./...`. rivus names it on stderr and in `summary.unread.modules_not_included` and does not analyse it: use it in a `go.work`, or run rivus in it, before saying anything about the whole repository.
 - Without `-lang`, the language comes from the directory's `go.mod` / `go.work`, `pubspec.yaml` and `Cargo.toml`.
 
 ## Before the work

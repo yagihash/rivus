@@ -127,8 +127,11 @@ func TestDiffWarnsOfEachInput(t *testing.T) {
 		"tests_skipped":         func(r *Report) { r.Stats.TestsSkipped = &ir.TestsSkipped{Files: 1} },
 		"outside_configuration": func(r *Report) { r.Summary.OutsideConfiguration = &OutsideConfiguration{Files: 1} },
 		"skipped_dirs":          func(r *Report) { r.Summary.SkippedDirs = &SkippedDirs{Total: 1} },
-		"skipped_languages":     func(r *Report) { r.Summary.Unread = &Unread{SkippedLanguages: []SkippedLanguage{{Lang: "rust"}}} },
-		"functions_skipped":     func(r *Report) { r.Summary.FunctionsSkipped = &FunctionsSkipped{Functions: 1} },
+		"modules_not_included": func(r *Report) {
+			r.Summary.Unread = &Unread{ModulesNotIncluded: []ir.ModuleNotIncluded{{Dir: "sub"}}}
+		},
+		"skipped_languages": func(r *Report) { r.Summary.Unread = &Unread{SkippedLanguages: []SkippedLanguage{{Lang: "rust"}}} },
+		"functions_skipped": func(r *Report) { r.Summary.FunctionsSkipped = &FunctionsSkipped{Functions: 1} },
 	} {
 		rep := func() *Report {
 			return &Report{Stats: taint.Stats{Converged: true}, Summary: Summary{IncompleteReasons: []string{}}}

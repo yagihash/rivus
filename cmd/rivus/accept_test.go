@@ -279,6 +279,7 @@ func acceptBoth(t *testing.T, dir string, args []string, patterns ...string) {
 }
 
 func TestAcceptZoo(t *testing.T) {
+	t.Parallel()
 	dir := zooRoot(t)
 	var args []string
 	for _, d := range zooGoDepDirs {
@@ -288,6 +289,7 @@ func TestAcceptZoo(t *testing.T) {
 }
 
 func TestAcceptCurated(t *testing.T) {
+	t.Parallel()
 	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
@@ -297,6 +299,7 @@ func TestAcceptCurated(t *testing.T) {
 
 // The comparison sees a difference: a result with one finding left out is not the same.
 func TestAcceptSeesAMissingFinding(t *testing.T) {
+	t.Parallel()
 	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
@@ -364,11 +367,13 @@ func zooArgs(t *testing.T) (string, []string) {
 }
 
 func TestAcceptSpillZoo(t *testing.T) {
+	t.Parallel()
 	dir, args := zooArgs(t)
 	acceptSpillBoth(t, dir, args, "./cells/...")
 }
 
 func TestAcceptSpillCurated(t *testing.T) {
+	t.Parallel()
 	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
@@ -401,6 +406,7 @@ func TestAcceptSpillLoadOrder(t *testing.T) {
 // that has such calls (the function is passed, and called through the parameter and through a variable) gives the same
 // result in the file as in memory, and the file holds those functions.
 func TestAcceptSpillFunctionValues(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	write := func(name, text string) {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {

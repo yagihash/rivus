@@ -463,6 +463,7 @@ func (o *analyzeOpts) addRunSummary(rep *report.Report, l *loaded, rules *model.
 		}
 		rep.Summary.Unread.SkippedLanguages = append([]report.SkippedLanguage(nil), o.skipped...)
 	}
+	rep.Summary.Unread = withModulesNotIncluded(rep.Summary.Unread, l)
 	if ts := l.testsSkipped(); ts != nil {
 		if ts.SkippedDirs > 0 {
 			rep.Summary.SkippedDirs = &report.SkippedDirs{Total: ts.SkippedDirs, Examples: ts.SkippedDirNames}

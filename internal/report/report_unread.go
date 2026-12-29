@@ -29,6 +29,10 @@ type Unread struct {
 	// "declined" (asked, and no), "no-terminal" (could not ask, no -yes), "not-installed" (the extractor or the
 	// toolchain is not there), "no-sandbox". Absent when every language was read.
 	SkippedLanguages []SkippedLanguage `json:"skipped_languages,omitempty"`
+	// ModulesNotIncluded are the Go modules under the directory that the patterns did not take in (a go.mod of their
+	// own, not used by a go.work): no code of them was asked for. They do not make the result incomplete. Absent when
+	// none.
+	ModulesNotIncluded []ir.ModuleNotIncluded `json:"modules_not_included,omitempty"`
 }
 
 // SkippedLanguage is a language of the project that was not read, and why.

@@ -64,6 +64,7 @@ func PostForm(ctx context.Context, targetURL string, data url.Values) (*http.Res
 // The URL of Get, Head, Post and PostForm of otelhttp is an ssrf sink, whether the replacement pack stands for the bodies or
 // they are read (a version that it does not check).
 func TestOtelHTTPSinks(t *testing.T) {
+	t.Parallel()
 	calls := []struct{ name, format string }{
 		{"Get", "otelhttp.Get(r.Context(), URL)"},
 		{"Head", "otelhttp.Head(r.Context(), URL)"},

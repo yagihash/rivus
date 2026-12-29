@@ -74,6 +74,7 @@ func irspillSameResult(t *testing.T, dir string, args ...string) {
 }
 
 func TestIRSpillDartSameResult(t *testing.T) {
+	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")
 	if dart == "" {
 		skipOrFail(t, "RIVUS_DART")
@@ -138,6 +139,7 @@ func irspillRustSample(t *testing.T) string {
 
 // The Rust extractor runs under the sandbox of macOS (the sample has no dependency to download).
 func TestIRSpillRustSameResult(t *testing.T) {
+	t.Parallel()
 	bin := os.Getenv("RIVUS_RUST")
 	if bin == "" {
 		skipOrFail(t, "RIVUS_RUST")

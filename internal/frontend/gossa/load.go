@@ -159,6 +159,10 @@ type Program struct {
 	// their dependencies.
 	OwnPkgs []*ssa.Package
 
+	// ModulesNotIncluded are the modules under the directory that were left out (ModulesNotIncluded). Load does not fill
+	// it: the caller that has to tell it does.
+	ModulesNotIncluded []ir.ModuleNotIncluded
+
 	// NothingBuilt says that packages were loaded and none of those that have a file was built.
 	NothingBuilt bool
 
