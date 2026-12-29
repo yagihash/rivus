@@ -208,6 +208,7 @@ func main() {
 // The shipped OpenTelemetry packs stand for the bodies: a value is carried, a function that sends it to the backend ends it,
 // and a callback given to the library is called.
 func TestOtelReplacementPacks(t *testing.T) {
+	t.Parallel()
 	const (
 		core    = "go/otel-replace"
 		contrib = "go/otel-contrib-replace"

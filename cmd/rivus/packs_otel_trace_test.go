@@ -108,6 +108,7 @@ func (Tracer) Start(ctx context.Context, name string) (context.Context, trace.Sp
 }
 
 func TestOtelTraceRows(t *testing.T) {
+	t.Parallel()
 	const (
 		imports = `"go.opentelemetry.io/otel/trace"`
 		zone    = `"time"

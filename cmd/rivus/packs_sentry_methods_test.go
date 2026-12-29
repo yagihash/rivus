@@ -125,6 +125,7 @@ func (u User) IsEmpty() bool { return false }
 
 // The methods of the library that have a row carry what their bodies give back, and keep what a call with no row carried.
 func TestSentryReplacementPackMethods(t *testing.T) {
+	t.Parallel()
 	const imports = `"net/url"
 	"strconv"
 	"github.com/getsentry/sentry-go"`

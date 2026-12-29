@@ -72,6 +72,7 @@ func analyzeOtelSDK(t *testing.T, body string, args ...string) *report.Report {
 }
 
 func TestOtelSDKRows(t *testing.T) {
+	t.Parallel()
 	const numeric = "-numeric-taint"
 	cases := []struct {
 		row, body string
@@ -219,6 +220,7 @@ func TestOtelSDKRows(t *testing.T) {
 // What a provider is given comes back from the reader, the reservoir, the recorder or the exporter registered with it, and
 // no row carries it there: the function that reads it back has to keep the note of the guess.
 func TestOtelSDKReadBackIsNoted(t *testing.T) {
+	t.Parallel()
 	const (
 		resourced = "sdkmetric.WithResource(resource.NewWithAttributes(q))"
 		viewed    = "sdkmetric.WithView(sdkmetric.NewView(sdkmetric.Instrument{}, sdkmetric.Stream{Name: q}))"
