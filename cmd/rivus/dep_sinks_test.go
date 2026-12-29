@@ -36,7 +36,7 @@ func TestDependencySinks(t *testing.T) {
 	analyze := func(t *testing.T, env []string, more ...string) (findings, notes []string, marked map[string]bool) {
 		t.Helper()
 		marked = map[string]bool{}
-		args := append([]string{"analyze", "-no-project-rules", "-rules", filepath.Join(fixture, "model.yaml")}, more...)
+		args := append([]string{"analyze", "-no-project-rules", "-rules", filepath.Join(fixture, "model.yaml"), "-rules", filepath.Join(fixture, "rules.yaml")}, more...)
 		var rep report.Report
 		if err := json.Unmarshal(runIn(t, binary, app, env, append(args, "./...")...), &rep); err != nil {
 			t.Fatal(err)
@@ -68,16 +68,23 @@ func TestDependencySinks(t *testing.T) {
 	}
 	// the sink that a model row names at the call: the one inside the call is not told beside it
 	without := []string{
+		"cleaned command_injection",
+		"cleanedRun command_injection",
 		"guessedOwn ssrf",
 		"modeled command_injection",
+		"namedArg command_injection",
 		"notWhenHit command_injection",
 		"notWhenUnread command_injection",
 		"onlyWhenHit command_injection",
+		"otherCategory command_injection",
 	}
 	inside := []string{
 		"again command_injection in Again",
 		"both command_injection in Both",
 		"both sql_injection in Both",
+		"cleaned command_injection",
+		"cleanedBoth command_injection in Both",
+		"cleanedRun command_injection",
 		"deep command_injection in Deep", // the value was widened, and no more: a finding, with the mark of it
 		"direct command_injection in One",
 		"dynamic command_injection in One",
@@ -87,6 +94,7 @@ func TestDependencySinks(t *testing.T) {
 		"guessedOwn ssrf",                  // the value that is only a note inside the dependency, at a sink of the program
 		"mixed command_injection in Mixed", // the way of the field below the paths' depth is not told beside the clear one
 		"modeled command_injection",
+		"namedArg command_injection",
 		"notWhenHit command_injection",
 		"notWhenHit sql_injection in Both",
 		"notWhenSafe sql_injection in Both",
@@ -97,7 +105,13 @@ func TestDependencySinks(t *testing.T) {
 		"onlyWhenSafe sql_injection in Both",
 		"onlyWhenUnread command_injection in Both",
 		"onlyWhenUnread sql_injection in Both",
+		"otherArg command_injection in One",
+		"otherArgSafe command_injection in One",
+		"otherCategory command_injection",
+		"otherCategory sql_injection in Wrap",
+		"otherCategorySafe sql_injection in Guarded",
 		"otherImpl command_injection in One",
+		"otherRecv command_injection in One",
 		"shared command_injection in Either", // one function finds only the marked way, another the unmarked one
 		"sibling command_injection in Other", // only the field beside the one that is run is from the source
 		"split command_injection in One",     // the sink that is reached as it is, not the one of the marked way

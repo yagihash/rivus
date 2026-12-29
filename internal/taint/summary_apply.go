@@ -455,7 +455,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		}
 	}
 	for _, sr := range sum.Sinks {
-		sr, ok := s.atProjectCall(cc, sr)
+		sr, ok := s.atProjectCall(cc, fn, sr)
 		if !ok {
 			continue
 		}

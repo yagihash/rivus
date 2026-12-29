@@ -227,3 +227,27 @@ func Split(g Guesser, a, b string) {
 	_ = exec.Command(g.Guess(spread(a))).Run()
 	One(hop1(b))
 }
+
+// Duo runs a and b; the row of the app names a only.
+func Duo(a, b string) {
+	One(a)
+	One(b)
+}
+
+// Pair runs s; the row of the app speaks of cmd, and says that kind "data" makes it none.
+func Pair(kind, cmd, s string) { One(s) }
+
+// Label runs its receiver; the row of the app names the argument of Run.
+type Label string
+
+// Run runs l.
+func (l Label) Run(s string) { One(string(l)) }
+
+// Raw does nothing: the rules of the app say that it runs s as a command and as a query, at one place.
+func Raw(s string) {}
+
+// Wrap is Raw one function deep; the row of the app says of it that it runs s as a command.
+func Wrap(s string) { Raw(s) }
+
+// Guarded is Wrap, and the row of the app says that kind "data" runs no command.
+func Guarded(kind, s string) { Raw(s) }

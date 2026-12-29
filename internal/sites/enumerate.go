@@ -643,7 +643,7 @@ func sinksAndTaken(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, c
 			}
 		}
 		// where the type of an argument is not decided, it is not known that the row speaks of the call at all
-		take := func(read bool) { taken = append(taken, takenSink{s.Category, read && !rs.UndecidedArg}) }
+		take := func(read bool) { taken = append(taken, takenSink{rs, read && !rs.UndecidedArg}) }
 		if c := s.Unless.ArgEntry; c != nil && entries.holds(fn, in, first, c) {
 			entries.suppress(fn, at, in, s, "arg_entry")
 			take(true)

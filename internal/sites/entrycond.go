@@ -41,9 +41,8 @@ type entryEnv struct {
 	fields map[string]bool
 	// suppressed are the calls whose sink a condition took away, once for each call, category and condition.
 	suppressed map[suppressedAt]struct{}
-	// safe holds, for each call and category that a condition took a sink away from, whether every one of those
-	// conditions was read (SafeByCondition).
-	safe map[safeAt]bool
+	// safe holds, for each call and category, the sinks that a condition took away (SafeByCondition).
+	safe map[safeAt][]takenSink
 }
 
 type suppressedAt struct {
