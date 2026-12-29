@@ -127,93 +127,97 @@ func TestOtelTraceRows(t *testing.T) {
 	cases := []struct {
 		name, imports, body string
 		numeric, want       bool
+		// alone: see packCase
+		alone bool
 	}{
 		{"the bytes of a trace id are what the hex digits spell", imports,
 			`id, _ := trace.TraceIDFromHex(q)
-		exec.Command(string(id[:])).Run()`, false, true},
+		exec.Command(string(id[:])).Run()`, false, true, false},
 		{"the text of a trace id is hex digits", imports,
 			`id, _ := trace.TraceIDFromHex(q)
-		exec.Command(id.String()).Run()`, false, false},
+		exec.Command(id.String()).Run()`, false, false, false},
 		{"the bytes of a span id are what the hex digits spell", imports,
 			`id, _ := trace.SpanIDFromHex(q)
-		exec.Command(string(id[:])).Run()`, false, true},
+		exec.Command(string(id[:])).Run()`, false, true, false},
 		{"the error of an insert quotes the key", imports,
 			`_, err := trace.TraceState{}.Insert(q, "v")
-		exec.Command(err.Error()).Run()`, false, true},
+		exec.Command(err.Error()).Run()`, false, true, false},
 		{"the error of an insert quotes the value", imports,
 			`_, err := trace.TraceState{}.Insert("k", q)
-		exec.Command(err.Error()).Run()`, false, true},
+		exec.Command(err.Error()).Run()`, false, true, false},
 		{"the members are walked", imports,
 			`ts, _ := trace.ParseTraceState(q)
-		ts.Walk(func(k, v string) bool { return exec.Command(v).Run() == nil })`, false, true},
+		ts.Walk(func(k, v string) bool { return exec.Command(v).Run() == nil })`, false, true, false},
 		{"the members are written as JSON", imports,
 			`ts, _ := trace.ParseTraceState(q)
 		b, _ := ts.MarshalJSON()
-		exec.Command(string(b)).Run()`, false, true},
+		exec.Command(string(b)).Run()`, false, true, false},
 		{"a span context is written as JSON", `"context"
 	"go.opentelemetry.io/otel/trace"`,
 			remote + `b, _ := trace.SpanContextFromContext(ctx).MarshalJSON()
-		exec.Command(string(b)).Run()`, false, true},
+		exec.Command(string(b)).Run()`, false, true, false},
+		// the noop tracer of other cases implements Tracer, so beside them its Start would answer the call
 		{"a started span has the trace state of its parent", `"context"
 	"go.opentelemetry.io/otel/trace"`,
 			remote + `var tr trace.Tracer
 		_, span := tr.Start(ctx, "n")
-		exec.Command(span.SpanContext().TraceState().String()).Run()`, false, true},
+		exec.Command(span.SpanContext().TraceState().String()).Run()`, false, true, true},
 		{"a noop span has the trace state of its parent", noop,
 			remote + `_, span := noop.Tracer{}.Start(ctx, "n")
-		exec.Command(span.SpanContext().TraceState().String()).Run()`, false, true},
+		exec.Command(span.SpanContext().TraceState().String()).Run()`, false, true, false},
 		{"a noop span does not have its name", `"context"
 	"go.opentelemetry.io/otel/trace/noop"`,
 			`_, span := noop.Tracer{}.Start(context.Background(), q)
-		exec.Command(span.SpanContext().TraceState().String()).Run()`, false, false},
+		exec.Command(span.SpanContext().TraceState().String()).Run()`, false, false, false},
 		{"a config gives back the time of an option", zone,
 			`c := trace.NewSpanStartConfig(trace.WithTimestamp(time.Now().In(time.FixedZone(q, 0))))
-		exec.Command(c.Timestamp().Location().String()).Run()`, false, true},
+		exec.Command(c.Timestamp().Location().String()).Run()`, false, true, false},
 		{"an event config gives back the time of an option", zone,
 			`c := trace.NewEventConfig(trace.WithTimestamp(time.Now().In(time.FixedZone(q, 0))))
-		exec.Command(c.Timestamp().Location().String()).Run()`, false, true},
+		exec.Command(c.Timestamp().Location().String()).Run()`, false, true, false},
 		{"the name of a kind is a fixed word", number,
 			`n, _ := strconv.Atoi(q)
-		exec.Command(trace.SpanKind(n).String()).Run()`, true, false},
+		exec.Command(trace.SpanKind(n).String()).Run()`, true, false, false},
 		{"the text of the flags holds their number", number,
 			`n, _ := strconv.Atoi(q)
-		exec.Command(trace.TraceFlags(n).String()).Run()`, true, true},
+		exec.Command(trace.TraceFlags(n).String()).Run()`, true, true, false},
 		{"a validated kind is its number", number,
 			`n, _ := strconv.Atoi(q)
-		exec.Command(string(rune(trace.ValidateSpanKind(trace.SpanKind(n))))).Run()`, true, true},
+		exec.Command(string(rune(trace.ValidateSpanKind(trace.SpanKind(n))))).Run()`, true, true, false},
 		{"a config gives back the kind of an option", number,
 			`n, _ := strconv.Atoi(q)
 		c := trace.NewSpanStartConfig(trace.WithSpanKind(trace.SpanKind(n)))
-		exec.Command(string(rune(c.SpanKind()))).Run()`, true, true},
+		exec.Command(string(rune(c.SpanKind()))).Run()`, true, true, false},
 		{"a span context gives back its flags", number,
 			`n, _ := strconv.Atoi(q)
-		exec.Command(trace.NewSpanContext(trace.SpanContextConfig{TraceFlags: trace.TraceFlags(n)}).TraceFlags().String()).Run()`, true, true},
+		exec.Command(trace.NewSpanContext(trace.SpanContextConfig{TraceFlags: trace.TraceFlags(n)}).TraceFlags().String()).Run()`, true, true, false},
 		{"sampled flags keep the other bits", number,
 			`n, _ := strconv.Atoi(q)
-		exec.Command(trace.TraceFlags(n).WithSampled(true).String()).Run()`, true, true},
+		exec.Command(trace.TraceFlags(n).WithSampled(true).String()).Run()`, true, true, false},
 		{"a config gives back the stack trace flag of an option", flag,
 			`b, _ := strconv.ParseBool(q)
 		c := trace.NewSpanStartConfig(trace.WithStackTrace(b))
-		exec.Command(fmt.Sprint(c.StackTrace())).Run()`, true, true},
+		exec.Command(fmt.Sprint(c.StackTrace())).Run()`, true, true, false},
 		{"an event config gives back the stack trace flag of an option", flag,
 			`b, _ := strconv.ParseBool(q)
 		c := trace.NewEventConfig(trace.WithStackTrace(b))
-		exec.Command(fmt.Sprint(c.StackTrace())).Run()`, true, true},
+		exec.Command(fmt.Sprint(c.StackTrace())).Run()`, true, true, false},
 		{"the number of members of a trace state", imports,
 			`ts, _ := trace.ParseTraceState(q)
-		exec.Command(string(rune(ts.Len()))).Run()`, true, true},
+		exec.Command(string(rune(ts.Len()))).Run()`, true, true, false},
 	}
+	var programs []packCase
 	for _, c := range cases {
+		p := packCase{name: c.name, imports: c.imports, body: "		" + c.body, alone: c.alone}
+		if c.numeric {
+			p.flags = []string{"-numeric-taint"}
+		}
+		programs = append(programs, p)
+	}
+	results := analyzeCasesByFlags(t, writeOtelTraceProject, programs)
+	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			var args []string
-			if c.numeric {
-				args = append(args, "-numeric-taint")
-			}
-			rep := analyzeAt(t, writeOtelTraceProject(t, otelMain(c.imports, "		"+c.body)), args...)
-			if rep.Summary.Unread != nil {
-				t.Fatalf("the program is not built: %+v", rep.Summary.Unread)
-			}
-			if got := len(rep.Findings) > 0; got != c.want {
+			if got := len(results[i].findings) > 0; got != c.want {
 				t.Errorf("finding = %v, want %v", got, c.want)
 			}
 		})

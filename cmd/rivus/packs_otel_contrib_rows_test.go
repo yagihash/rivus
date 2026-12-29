@@ -8,7 +8,7 @@ import (
 // writeOtelContribProject is a program that vendors stubs of the integration modules of OpenTelemetry, of versions that
 // still have what later ones removed, and of gin. The bodies of the stubs drop what they are given, so a finding comes
 // from the rows.
-func writeOtelContribProject(t *testing.T, imports, body string) string {
+func writeOtelContribProject(t *testing.T, main string) string {
 	t.Helper()
 	const (
 		otel     = "go.opentelemetry.io/otel"
@@ -126,24 +126,7 @@ type MD map[string][]string
 
 func Pairs(kv ...string) MD { return MD{kv[0]: {kv[1]}} }
 `,
-		"main.go": `package main
-
-import (
-	"context"
-	"net/http"
-	"os/exec"
-` + imports + `
-)
-
-var _ = context.Background
-
-func main() {
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query().Get("q")
-` + body + `
-	})
-}
-`,
+		"main.go": main,
 	})
 	return root
 }
@@ -234,14 +217,23 @@ func TestOtelContribRows(t *testing.T) {
 			body: `		_ = interceptor.All(func(i *otelgrpc.InterceptorInfo) bool { return exec.Command(q).Run() == nil })`,
 			want: true},
 	}
+	var programs []packCase
 	for _, c := range cases {
+		// context is used by some cases only
+		programs = append(programs, packCase{name: c.name, imports: "\t\"context\"\n\t" + c.imports,
+			body: "		_ = context.Background\n" + c.body, flags: c.flags})
+	}
+	results := analyzeCasesByFlags(t, writeOtelContribProject, programs)
+	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			rep := analyzeAt(t, writeOtelContribProject(t, c.imports, c.body), c.flags...)
+			got := results[i]
 			// a stub or a case that does not build would find nothing whatever the rows say
-			for _, u := range rep.Uncertainties {
+			for _, u := range got.rep.Uncertainties {
 				if u.Kind == "missing_source" {
 					t.Fatalf("not all of the program was read: %+v", u)
 				}
+			}
+			for _, u := range got.uncertainties {
 				// a function with no row is guessed, which gives some of the findings too: the note tells the two apart
 				// (a function given to a library has a note of its own, with or without a row)
 				if u.Kind != "func_value_into_dependency" && strings.Contains(u.Symbol, "go.opentelemetry.io/contrib/") {
@@ -249,14 +241,14 @@ func TestOtelContribRows(t *testing.T) {
 				}
 			}
 			// the URL of a request is a sink of its own: only what reaches the command counts
-			got := false
-			for _, f := range rep.Findings {
-				got = got || f.Category == "command_injection"
+			found := false
+			for _, f := range got.findings {
+				found = found || f.Category == "command_injection"
 			}
-			if got != c.want {
-				t.Errorf("finding = %v, want %v", got, c.want)
+			if found != c.want {
+				t.Errorf("finding = %v, want %v", found, c.want)
 			}
-			if l, not := packOf(rep, "go/otel-contrib-replace"); l == nil || l.BodiesReplaced == 0 {
+			if l, not := packOf(got.rep, "go/otel-contrib-replace"); l == nil || l.BodiesReplaced == 0 {
 				t.Errorf("go/otel-contrib-replace: loaded = %+v, not loaded = %+v", l, not)
 			}
 		})
