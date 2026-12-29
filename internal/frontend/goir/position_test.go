@@ -21,17 +21,21 @@ func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
 	body := func(p string) string {
 		return "func " + p + "Run(b []byte) {\n" +
 			"\t" + p + "1()\n" +
+			// a call inside an argument of a C call, on a line that cgo writes much longer: one above the directive, one below
+			"\tC.take(unsafe.Pointer(&b[0]), C.int(" + p + "7()))\n" +
 			"\t_ = C.one(5, 6)\n" +
 			"\t_ = C.one(1, 2) + C.one(3, 4); " + p + "2()\n" +
 			"\tC.take(unsafe.Pointer(&b[0]),\n\t\tC.int(1),\n\t)\n" +
 			"\t" + p + "3()\n" +
 			"\tC.take(unsafe.Pointer(&b[0]), C.ONE+1)\n" +
 			"\tC.take(unsafe.Pointer(&b[0]), C.int(func() int {\n\t\t" + p + "4()\n\t\treturn 1\n\t}()))\n" +
+			"\tC.take(unsafe.Pointer(&b[0]), C.int(" + p + "8()))\n" +
 			"\t" + p + "5()\n" +
 			"}\n"
 	}
 	funcs := func(p string) string {
 		return "\nfunc " + p + "1() {}\nfunc " + p + "2() {}\nfunc " + p + "3() {}\nfunc " + p + "4() {}\nfunc " + p + "5() {}\nfunc " + p + "6() {}\n" +
+			"func " + p + "7() int { return 1 }\nfunc " + p + "8() int { return 1 }\n" +
 			"func " + p + "Later() int {\n\t" + p + "6()\n\treturn 1\n}\n"
 	}
 	// directive is put before the second marked call of the body
@@ -87,7 +91,7 @@ func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
 					continue
 				}
 				mark, ok := strings.CutPrefix(in.Callee.Symbol, "example.com/pos.")
-				if !ok || !strings.ContainsAny(mark, "123456") {
+				if !ok || !strings.ContainsAny(mark, "12345678") {
 					continue
 				}
 				seen++
@@ -102,7 +106,7 @@ func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
 					}
 				}
 				// cgo writes the argument of a C call anew, so the column there is not the one of the file
-				inCArgument := strings.HasSuffix(mark, "4")
+				inCArgument := strings.ContainsAny(mark[len(mark)-1:], "478")
 				if in.Pos.File != file || in.Pos.Line != line || in.Pos.Col != col && !inCArgument {
 					t.Errorf("%s: at %s:%d:%d, want %s:%d:%d", mark, in.Pos.File, in.Pos.Line, in.Pos.Col, file, line, col)
 				}
@@ -116,7 +120,7 @@ func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
 			}
 		}
 	}
-	if seen != 28 {
+	if seen != 36 {
 		t.Errorf("%d marked calls found", seen)
 	}
 }

@@ -172,13 +172,20 @@ func commonLengths(a, b []int, backwards bool) []int {
 	return row
 }
 
-// directed is what the directives of the original give to the place at a line and column of it; false when it has none.
+// directed is what the directives of the original give to the place at a line and column of it; false when they give
+// nothing else than that. The column may be one of the generated line, which can be far longer: it is kept within the line.
 func (c *cgoFile) directed(line, column int) (token.Position, bool) {
 	if c.written == nil {
 		return token.Position{}, false
 	}
-	start := c.written.Offset(c.written.LineStart(min(line, c.written.LineCount())))
-	return c.written.PositionFor(c.written.Pos(min(start+max(column-1, 0), c.written.Size())), true), true
+	line = min(line, c.written.LineCount())
+	start, end := c.written.Offset(c.written.LineStart(line)), c.written.Size()
+	if line < c.written.LineCount() {
+		end = c.written.Offset(c.written.LineStart(line+1)) - 1
+	}
+	pos := c.written.Pos(min(start+max(column-1, 0), end))
+	given := c.written.PositionFor(pos, true)
+	return given, given != c.written.PositionFor(pos, false)
 }
 
 // place is the line and column in the original of a position of the generated file: phys as the file has it, given as
