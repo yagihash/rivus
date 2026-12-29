@@ -62,8 +62,6 @@ func checkAccepted(t *testing.T, builtin bool, sets map[string]RuleSet) {
 	}
 }
 
-var userInput = []string{"user_input"}
-
 func sources(s ...Source) RuleSet           { return RuleSet{Sources: s} }
 func sinks(s ...Sink) RuleSet               { return RuleSet{Sinks: s} }
 func propagators(p ...Propagator) RuleSet   { return RuleSet{Propagators: p} }
@@ -89,6 +87,9 @@ func TestMajorWildcardRefused(t *testing.T) {
 		{"sink partial", sinks(Sink{Symbol: bad}), "whole path element"},
 		{"sanitizer", RuleSet{Sanitizers: []Sanitizer{{Symbol: bad}}}, "sanitizers[0]: "},
 		{"propagator", propagators(Propagator{Symbol: bad}), "propagators[0]: "},
+		// the rows after one that is right are judged too
+		{"after a source", RuleSet{Sources: []Source{{Kind: KindField, Field: "a.T.f"}}, Sinks: []Sink{{Symbol: bad}}}, "sinks[0]: "},
+		{"after a sink", RuleSet{Sinks: []Sink{{Symbol: "a.S"}, {Symbol: bad}}}, "sinks[1]: "},
 		{"verified", verified(VerifiedVersion{Package: "x.org/m/v*/pkg/v*", Versions: ">=1.0.0", Checked: "2026-11-23"}), "more than once"},
 	})
 	checkAccepted(t, false, map[string]RuleSet{
@@ -236,12 +237,17 @@ func TestCallRowsRefused(t *testing.T) {
 	cell := CallRow{Fn: "arg0", CheckedBy: CallsCheckedByCell}
 	ofCalls := func(c ...CallRow) RuleSet { return propagators(Propagator{Symbol: "a.F", Calls: c}) }
 	checkRefused(t, false, []refusal{
-		{"checked_by on one row only", ofCalls(cell, CallRow{Fn: "arg1"}), why(RefusedCheckedByDiffers)},
-		{"ret without with or flows", ofCalls(CallRow{Fn: "arg0", Ret: "result0"}), why(RefusedRetWithoutFlow)},
-		{"a second alias", flows(Flow{From: "arg0", To: "result", Alias: true}, Flow{From: "arg1", To: "result", Alias: true}), why(RefusedSecondAlias)},
-		{"a second alias of a sanitizer", RuleSet{Sanitizers: []Sanitizer{{Symbol: "a.F", Flows: []Flow{{From: "arg0", To: "result", Alias: true}, {From: "arg1", To: "result", Alias: true}}}}}, why(RefusedSecondAlias)},
+		{"checked_by on one row only", ofCalls(cell, CallRow{Fn: "arg1"}), "propagators[0].calls[1]: " + why(RefusedCheckedByDiffers)},
+		{"checked_by on a later row only", ofCalls(CallRow{Fn: "arg1"}, cell), "propagators[0].calls[1]: " + why(RefusedCheckedByDiffers)},
+		{"ret of mode call without with or flows", ofCalls(CallRow{Fn: "arg0", Mode: CallModeCall, Ret: "result0"}), why(RefusedRetWithoutFlow)},
+		{"ret without with or flows", ofCalls(CallRow{Fn: "arg0", Ret: "result0"}), "propagators[0].calls[0]: " + why(RefusedRetWithoutFlow)},
+		{"a second alias", flows(Flow{From: "arg0", To: "result", Alias: true}, Flow{From: "arg1", To: "result", Alias: true}), "propagators[0].flows[1]: " + why(RefusedSecondAlias)},
+		{"a second alias of a sanitizer", RuleSet{Sanitizers: []Sanitizer{{Symbol: "a.F", Flows: []Flow{{From: "arg0", To: "result", Alias: true}, {From: "arg1", To: "result", Alias: true}}}}}, "sanitizers[0].flows[1]: " + why(RefusedSecondAlias)},
 	})
 	accepted := map[string]RuleSet{
+		// a callback that runs on its own returns to nothing that has to carry it
+		"ret of go":      ofCalls(CallRow{Fn: "arg0", Mode: CallModeGo, Ret: "result0"}),
+		"ret of defer":   ofCalls(CallRow{Fn: "arg0", Mode: CallModeDefer, Ret: "result0"}),
 		"ret with flows": propagators(Propagator{Symbol: "a.B", Flows: []Flow{{From: "recv", To: "result0"}}, Calls: []CallRow{{Fn: "arg0", Ret: "result0"}}}),
 	}
 	for _, ret := range []string{"recv[]", "recv[k]", "arg2[]", "arg1[k]"} {
