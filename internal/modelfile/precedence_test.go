@@ -473,14 +473,14 @@ func checkOutcome(t *testing.T, outcome string, c precedenceCase) {
 		if s := l.BodiesOf(c.ask); s.By != ByFlag || s.Value != BodiesReplaced {
 			t.Errorf("bodies = %+v", s)
 		}
-	case outcome == "the check still hides (`url.host_fixed`: URL uses only)":
+	case outcome == "the check still hides (`url.host_fixed`: request targets and network addresses only)":
 		if len(l.Rules) != 1 {
 			t.Fatalf("rules = %+v", l.Rules)
 		}
 		var hiding []string
 		for _, h := range l.Rules[0].Hiding() {
 			hiding = append(hiding, h.Check)
-			urlOnly := len(h.OnlyUses) > 0 && !slices.Contains(h.OnlyUses, "sql.statement") && slices.Contains(h.OnlyUses, "url.request_target")
+			urlOnly := len(h.OnlyUses) > 0 && !slices.Contains(h.OnlyUses, "sql.statement") && slices.Contains(h.OnlyUses, "url.request_target") && !slices.Contains(h.OnlyUses, "http.redirect_location")
 			if h.Written || (h.Check == "url.host_fixed") != urlOnly {
 				t.Errorf("hiding = %+v", h)
 			}

@@ -84,7 +84,8 @@ type Summary struct {
 	Sinks     []*SinkReach
 	// Opaque are the parameters whose memory a function that is not read had (opaqueParams)
 	Opaque []int
-	// Had are the parameters whose data a function that is not read had (unreadhad.go)
+	// Had are the parameters, and the other symbolic elements (an index below zero), whose data a function that is not
+	// read had (unreadhad.go)
 	Had []int
 	// LimitedParams are the parameters whose value this function (or a function it passes the parameter to) calls through a
 	// call that has more candidates than rivus keeps (candidate_limit): what a caller passes there is not followed, and

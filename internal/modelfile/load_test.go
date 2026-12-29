@@ -89,7 +89,7 @@ func TestHidingChecks(t *testing.T) {
 	var got []string
 	for _, h := range set.Rules[0].Rules[0].(*Rule).Hiding() {
 		got = append(got, h.Check)
-		if h.Check == "url.host_fixed" && !slices.Equal(h.OnlyUses, []string{"url.request_target", "network.address", "http.redirect_location"}) {
+		if h.Check == "url.host_fixed" && !slices.Equal(h.OnlyUses, []string{"url.request_target", "network.address"}) {
 			t.Errorf("url.host_fixed hides for %v", h.OnlyUses)
 		}
 	}
