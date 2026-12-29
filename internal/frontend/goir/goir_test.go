@@ -40,6 +40,7 @@ func funcText(t *testing.T, p *ir.Program, name string) string {
 }
 
 func TestTestdataIsValidAndSurvivesTheStream(t *testing.T) {
+	t.Parallel()
 	p := extract(t, "./...")
 	if len(p.Funcs) < 50 {
 		t.Fatalf("only %d functions", len(p.Funcs))
@@ -75,6 +76,7 @@ func TestTestdataIsValidAndSurvivesTheStream(t *testing.T) {
 // What the IR keeps of a query built by hand: the text of the constant, and
 // the way the variable gets into it.
 func TestStringInterpolationKeepsTheConstantAndTheVariable(t *testing.T) {
+	t.Parallel()
 	p := extract(t, "./cases/irshape")
 	const sql = `const string "SELECT * FROM users WHERE id = "`
 	if got := funcText(t, p, "Concat"); !strings.Contains(got, sql) || !strings.Contains(got, `binop "+"`) {
@@ -90,6 +92,7 @@ func TestStringInterpolationKeepsTheConstantAndTheVariable(t *testing.T) {
 }
 
 func TestFieldsAndElements(t *testing.T) {
+	t.Parallel()
 	p := extract(t, "./cases/irshape")
 	got := funcText(t, p, "Fields")
 	if !strings.Contains(got, "field_store .a") || !strings.Contains(got, "field_load .b") || strings.Contains(got, "addr_of") {
@@ -124,6 +127,7 @@ func TestFieldsAndElements(t *testing.T) {
 }
 
 func TestShortCircuitHasNoPhi(t *testing.T) {
+	t.Parallel()
 	p := extract(t, "./cases/irshape")
 	got := funcText(t, p, "ShortCircuit")
 	if strings.Contains(got, "phi") || !strings.Contains(got, "copy") {
@@ -132,6 +136,7 @@ func TestShortCircuitHasNoPhi(t *testing.T) {
 }
 
 func TestRecoverBlockIsARoot(t *testing.T) {
+	t.Parallel()
 	p := extract(t, "./cases/irshape")
 	for _, f := range p.Funcs {
 		if string(f.ID) == "example.com/cases/cases/irshape.Recovers" {
@@ -148,6 +153,7 @@ func TestRecoverBlockIsARoot(t *testing.T) {
 }
 
 func TestClosuresGlobalsAndChannels(t *testing.T) {
+	t.Parallel()
 	p := extract(t, "./cases/irshape")
 	if got := funcText(t, p, "Counter"); !strings.Contains(got, "make_closure example.com/cases/cases/irshape.Counter$1") {
 		t.Errorf("Counter:\n%s", got)
@@ -180,6 +186,7 @@ func TestClosuresGlobalsAndChannels(t *testing.T) {
 }
 
 func TestRangesAssertsAndCalls(t *testing.T) {
+	t.Parallel()
 	p := extract(t, "./cases/irshape")
 	if got := funcText(t, p, "Ranges"); !strings.Contains(got, "iter.next") || !strings.Contains(got, "iter.start") {
 		t.Errorf("Ranges:\n%s", got)
@@ -197,6 +204,7 @@ func TestRangesAssertsAndCalls(t *testing.T) {
 }
 
 func TestImplementationsRecord(t *testing.T) {
+	t.Parallel()
 	p, err := Load(testutil.Testdata(), []string{"./cases/impl"}, gossa.Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -228,6 +236,7 @@ func TestImplementationsRecord(t *testing.T) {
 // The text of a call is found by the position the IR gives, also when the file was not compiled as it
 // is on disk: a `//line` directive, and cgo (the generated file is what is compiled).
 func TestTextsOfRelocatedFiles(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	write := func(name, src string) {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
@@ -283,6 +292,7 @@ func TestTextsOfRelocatedFiles(t *testing.T) {
 // gives no position (MakeClosure has none); the position of the function
 // literal stands for it, so a reference to the closure has a place.
 func TestMakeClosureHasAPosition(t *testing.T) {
+	t.Parallel()
 	p := extract(t, "./...")
 	n := 0
 	for _, f := range p.Funcs {
@@ -332,6 +342,7 @@ func charReadOps(t *testing.T, p *ir.Program, name string) (marked, all []string
 }
 
 func TestCharReadIsMarkedOnTheElementOfAString(t *testing.T) {
+	t.Parallel()
 	p := extract(t, "./cases/irshape")
 	marked, _ := charReadOps(t, p, "CharReads")
 	got := strings.Join(marked, ",")
@@ -345,6 +356,7 @@ func TestCharReadIsMarkedOnTheElementOfAString(t *testing.T) {
 }
 
 func TestStructTypesListTheirFields(t *testing.T) {
+	t.Parallel()
 	p := extract(t, "./cases/irshape")
 	var got []ir.FieldInfo
 	for _, ti := range p.Types {

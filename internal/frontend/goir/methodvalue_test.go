@@ -17,6 +17,7 @@ import (
 // there: the program is loaded twice, the second time with every wrapper of every method set asked for first, and the
 // two extractions are the same.
 func TestExtractionDoesNotDependOnWrappersMadeLate(t *testing.T) {
+	t.Parallel()
 	extractJSON := func(warm bool) string {
 		p, err := Load(testutil.Testdata(), []string{"./cases/..."}, gossa.Options{})
 		if err != nil {
