@@ -45,7 +45,7 @@ func checkOtelSDK(t *testing.T, body string, want int, row string, args ...strin
 	if got := len(rep.Findings); got != want {
 		t.Errorf("findings = %d, want %d", got, want)
 	}
-	checkNotGuessed(t, rep, row)
+	checkNotGuessed(t, rep.Uncertainties, row)
 	// A function given to a function of a declared package is assumed to be called, with a note, when no row says so.
 	for _, u := range rep.Uncertainties {
 		if u.Kind == "assumed_call" && strings.HasSuffix(u.Symbol, row) {
