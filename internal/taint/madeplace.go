@@ -119,8 +119,6 @@ func (s *state) follow(cutting, making bool) (restore func()) {
 }
 
 // movePlace is what a move of a model does to the places of what it moves. A copy (moveShapeOf) leaves them as they are.
-// The context that a copy is given beside the value is no part of what the copy holds in its fields: what it carries keeps
-// the mark, or `q.WithContext(r.Context())` would be a second way for a request made of r.
 func (s *state) movePlace(cc *callCtx, fl model.Flow, from, to model.Selector, sanitized bool) (cutting, making bool) {
 	if s.eng.made == nil || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo {
 		return false, false
@@ -128,13 +126,7 @@ func (s *state) movePlace(cc *callCtx, fl model.Flow, from, to model.Selector, s
 	if s.eng.made.makes(cc.sym, from, to) {
 		return false, s.sinksHere(cc, from)
 	}
-	switch s.moveShapeOf(cc, fl, from, to, sanitized) {
-	case copyMove:
-		return false, false
-	case besideCopyMove:
-		return false, true
-	}
-	return true, false
+	return s.moveShapeOf(cc, fl, from, to, sanitized) == otherMove, false
 }
 
 // moveShape is what a move of a model is to the value that a call returns.
@@ -145,8 +137,6 @@ const (
 	// copyMove: only a move of rivus's own of the standard library from a whole value to a whole result of its type is a
 	// copy of the value (WithContext, Clone).
 	copyMove
-	// besideCopyMove moves the context that such a call is given beside the value it copies.
-	besideCopyMove
 )
 
 func (s *state) moveShapeOf(cc *callCtx, fl model.Flow, from, to model.Selector, sanitized bool) moveShape {
@@ -161,9 +151,6 @@ func (s *state) moveShapeOf(cc *callCtx, fl model.Flow, from, to model.Selector,
 	if typeOf(vals[0]) == typeOf(cc.roots[to.Index].V) {
 		return copyMove
 	}
-	if typeOf(vals[0]) == "context.Context" && s.copiedValue(cc, to) != nil {
-		return besideCopyMove
-	}
 	return otherMove
 }
 
@@ -176,18 +163,6 @@ func (s *state) sinksHere(cc *callCtx, from model.Selector) bool {
 		return site.Role == sites.RoleSink && site.Given == nil && !site.Undecided() &&
 			slices.ContainsFunc(site.Sink, func(sk model.Sink) bool { return sinksWhole(sk, from) })
 	})
-}
-
-// copiedValue is the value of the type of the result that the call also copies into it (`to`), nil for none.
-func (s *state) copiedValue(cc *callCtx, to model.Selector) *sg.Value {
-	result := typeOf(cc.roots[to.Index].V)
-	if cc.recv != nil && cc.recv.Type == result {
-		return cc.recv
-	}
-	if i := slices.IndexFunc(cc.args, func(v *sg.Value) bool { return typeOf(v) == result }); i >= 0 {
-		return cc.args[i]
-	}
-	return nil
 }
 
 // arrivedMark is the mark m of the element e at a sink that the instruction in reaches, or in what a summary gives (in

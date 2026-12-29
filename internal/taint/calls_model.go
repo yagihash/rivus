@@ -447,9 +447,6 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 				capSrc = append(capSrc, s.heldCaps(l)...)
 			}
 		}
-		if shape == besideCopyMove {
-			src = s.beyondCopied(cc, to, src)
-		}
 		if len(keep) > 0 {
 			var rs []Loc
 			if to.Kind == model.SelResult {
