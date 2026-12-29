@@ -42,9 +42,10 @@ type Lang struct {
 	// Xmod, when not nil, is how the output of rivus is read for the fixtures of the context xmod and xwork (combos_xmod.go).
 	Xmod *XmodSpec
 	// Batch, when not nil, says what the fixtures of a measurement (kind: batchFixtures, batchAxes, batchCombos, batchPrograms, batchStdlib, batchCodegen) share in one
-	// load (the root of the checkout's module and the patterns that name all of them), so that rivus analyze -batch analyses many of them in one process
+	// load (the root of the checkout's module and the patterns that name all of them, or, with holding, those in these directories, which are relative to the
+	// root and written with "/"), so that rivus analyze -batch analyses many of them in one process
 	// (batch.go). Nil: a run of rivus for each fixture. This is the one place that says which language is batched and over what.
-	Batch func(bench, kind string) (root string, patterns []string)
+	Batch func(bench, kind string, holding ...string) (root string, patterns []string)
 	// Extractor says that the language is read by an extractor of its own (Dart, Rust), so that the drift check extracts a fixture once and the other
 	// runs of rivus on it read that IR (graphcheck.RunExtractOnce). Go has none.
 	Extractor bool
