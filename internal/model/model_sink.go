@@ -79,8 +79,6 @@ type Sink struct {
 	// Only takes the sink away from a call unless every one of its facts holds at it (`only_when`). A fact holds at
 	// the same calls on either side, so a fact that cannot be decided leaves the sink of Unless and not that of Only.
 	Only Facts `json:",omitzero"`
-	// MaxImplementations bounds the expansion of match: implementations.
-	MaxImplementations int
 	// Parts say, for a position, which part of the value is dangerous: the field (a list of names) below
 	// it. A position that Args or Recv name is dangerous whole, whatever Parts say of it. With Parts
 	// and no Args, only the positions of Parts are read.

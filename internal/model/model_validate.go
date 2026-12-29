@@ -307,10 +307,6 @@ func (rs *RuleSet) validate() error {
 		if err := checkMatch(s.Match, s.Symbol, what); err != nil {
 			return err
 		}
-		if s.Match == MatchImplementations && !s.AllowSanitizerExpansion {
-			return fmt.Errorf("%s: match: implementations on a sanitizer needs allow_sanitizer_expansion: true "+
-				"(a sanitizer that matches too much hides real flows)", what)
-		}
 		if err := validateFlows(s.Flows, what); err != nil {
 			return err
 		}

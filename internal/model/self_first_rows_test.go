@@ -12,7 +12,7 @@ func TestRowsKeepSelfFirstOfTheirSet(t *testing.T) {
 		rs := built(t, "b", RuleSet{Name: "a/b", SelfFirst: self,
 			Sources:    []Source{{Symbol: "a.T.m", Out: []int{0}, Labels: []string{"user_input"}, Match: MatchImplementations}},
 			Sinks:      []Sink{{Symbol: "a.T.m", Category: "c", Match: MatchImplementations}},
-			Sanitizers: []Sanitizer{{Symbol: "a.T.m", Drops: []string{"x"}, Match: MatchImplementations, AllowSanitizerExpansion: true}},
+			Sanitizers: []Sanitizer{{Symbol: "a.T.m", Drops: []string{"x"}, Match: MatchImplementations}},
 		})
 		r := Merge(rs)
 		r.Expand(oneImpl{}, 0)

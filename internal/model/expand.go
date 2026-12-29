@@ -100,23 +100,20 @@ func (s Source) BroadSet() BroadSet {
 
 // Expand replaces every rule with match: implementations by rules for the
 // implementations of the interface method. A rule whose expansion would
-// exceed its limit is not expanded at all: a partial expansion would hide
+// exceed the limit is not expanded at all: a partial expansion would hide
 // which part was left out. The outcome of every such rule is returned.
-func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
-	if defaultMax <= 0 {
-		defaultMax = DefaultMaxImplementations
+func (r *Rules) Expand(res Resolver, limit int) []Expansion {
+	if limit <= 0 {
+		limit = DefaultMaxImplementations
 	}
 	var out []Expansion
-	expand := func(role, symbol string, max int, broad BroadSet, add func(concrete string)) {
-		if max <= 0 {
-			max = defaultMax
-		}
-		e := Expansion{Symbol: symbol, Role: role, Max: max, Broad: broad}
+	expand := func(role, symbol string, broad BroadSet, add func(concrete string)) {
+		e := Expansion{Symbol: symbol, Role: role, Max: limit, Broad: broad}
 		syms, err := res.Implementations(symbol)
 		switch {
 		case err != nil:
 			e.Note = err.Error()
-		case len(syms) > max:
+		case len(syms) > limit:
 			e.Count, e.Limited = len(syms), true
 		default:
 			e.Count = len(syms)
@@ -140,7 +137,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 				}
 				for _, m := range marked {
 					m, s := m, s
-					expand(RoleSource, m.Symbol, s.MaxImplementations, s.BroadSet(), func(c string) {
+					expand(RoleSource, m.Symbol, s.BroadSet(), func(c string) {
 						cp := s
 						cp.Symbol, cp.Match, cp.Marker, cp.Params = c, MatchExact, "", m.Params
 						cp.copied = copiedFromBroad
@@ -151,7 +148,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 			}
 			if s.Match == MatchImplementations && (s.Kind == KindCallResult || s.Kind == KindParam) {
 				s := s
-				expand(RoleSource, s.Symbol, s.MaxImplementations, BroadSet{}, func(c string) {
+				expand(RoleSource, s.Symbol, BroadSet{}, func(c string) {
 					cp := s
 					cp.Symbol, cp.Match, cp.copied = c, MatchExact, copiedByMatch
 					cp.of = rowFrom{rs, s.Symbol}
@@ -166,7 +163,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 		for _, s := range rs.sinks() {
 			if s.Match == MatchImplementations {
 				s := s
-				expand(RoleSink, s.Symbol, s.MaxImplementations, BroadSet{}, func(c string) {
+				expand(RoleSink, s.Symbol, BroadSet{}, func(c string) {
 					cp := s
 					cp.Symbol, cp.Match, cp.of = c, MatchExact, rowFrom{rs, s.Symbol}
 					r.Sinks[c] = append(r.Sinks[c], cp)
@@ -176,7 +173,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 		for _, s := range rs.sanitizers() {
 			if s.Match == MatchImplementations {
 				s := s
-				expand(RoleSanitizer, s.Symbol, s.MaxImplementations, BroadSet{}, func(c string) {
+				expand(RoleSanitizer, s.Symbol, BroadSet{}, func(c string) {
 					cp := s
 					cp.Symbol, cp.Match, cp.of = c, MatchExact, rowFrom{rs, s.Symbol}
 					r.Sanitizers[c] = append(r.Sanitizers[c], cp)
@@ -186,7 +183,7 @@ func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 		for _, p := range rs.Propagators {
 			if p.Match == MatchImplementations {
 				p := p
-				expand(RolePropagator, p.Symbol, p.MaxImplementations, BroadSet{}, func(c string) {
+				expand(RolePropagator, p.Symbol, BroadSet{}, func(c string) {
 					cp := p
 					cp.Symbol, cp.Match, cp.of = c, MatchExact, rowFrom{rs, p.Symbol}
 					r.Propagators[c] = append(r.Propagators[c], cp)

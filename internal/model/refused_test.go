@@ -172,7 +172,6 @@ func TestSanitizersAndFactsRefused(t *testing.T) {
 	}
 	checkRefused(t, false, []refusal{
 		{"no drops", sanitizers(Sanitizer{Symbol: "a.B"}), "drops is required"},
-		{"expansion without permission", san(func(s *Sanitizer) { s.Symbol, s.Match = "(a.I).M", MatchImplementations }), "allow_sanitizer_expansion"},
 		{"neutralises without adds", marks(func(s *Sanitizer) { s.Adds = nil }), "needs adds"},
 		{"neutralises with drop *", marks(func(s *Sanitizer) { s.Drops = []string{"*"} }), `drops: ["*"]`},
 		{"neutralises with an empty category", marks(func(s *Sanitizer) { s.Neutralises = &[]string{""} }), "empty category"},
@@ -205,7 +204,7 @@ func TestMajorWildcardRefused(t *testing.T) {
 	m := "(" + impl + ").M"
 	checkRefused(t, false, []refusal{
 		{"sink", sinks(Sink{Symbol: m, Match: MatchImplementations}), "implementations"},
-		{"sanitizer", sanitizers(Sanitizer{Symbol: m, Match: MatchImplementations, Drops: []string{"l"}, AllowSanitizerExpansion: true}), "implementations"},
+		{"sanitizer", sanitizers(Sanitizer{Symbol: m, Match: MatchImplementations, Drops: []string{"l"}}), "implementations"},
 		{"propagator", propagators(Propagator{Symbol: m, Match: MatchImplementations, Pure: true}), "implementations"},
 		{"source", sources(Source{Symbol: m, Match: MatchImplementations, Labels: userInput}), "implementations"},
 		{"sink twice", sinks(Sink{Symbol: "x.org/m/v*/pkg/v*.F"}), "more than once"},
