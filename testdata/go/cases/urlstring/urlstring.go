@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 
 	"example.com/cases/lib"
 )
@@ -234,6 +235,71 @@ func hostlessHostCleared(c bool) {
 	}
 	u.Path = v
 	http.Get(u.String()) // @sink(hostlessHostCleared)
+}
+
+func suffixThenSink() {
+	v := lib.Source() // @source(suffixThenSink)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path = v
+	s := u.String()
+	http.Get(s + "/x") // @sink(none)
+}
+
+func sliced() {
+	v := lib.Source() // @source(sliced)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path = v
+	s := u.String()
+	http.Get(s[len(os.Getenv("BASE")):]) // @sink(sliced)
+}
+
+func trimmed() {
+	v := lib.Source() // @source(trimmed)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path = v
+	http.Get(strings.TrimPrefix(u.String(), os.Getenv("BASE"))) // @sink(trimmed)
+}
+
+func cutAfter() {
+	v := lib.Source() // @source(cutAfter)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.RawQuery = v
+	_, rest, _ := strings.Cut(u.String(), "?")
+	http.Get(rest) // @sink(cutAfter)
+}
+
+func split() {
+	v := lib.Source() // @source(split)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.RawQuery = v
+	http.Get(strings.Split(u.String(), "?")[1]) // @sink(split)
+}
+
+func tail(s string) { http.Get(s[8:]) } // @sink(givenAway)
+
+func givenAway() {
+	v := lib.Source() // @source(givenAway)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path = v
+	tail(u.String())
+}
+
+func urlText(v string) string {
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path = v
+	return u.String()
+}
+
+func returned() {
+	v := lib.Source()        // @source(returned)
+	http.Get(urlText(v)[8:]) // @sink(returned)
+}
+
+func prefixed() {
+	v := lib.Source() // @source(prefixed)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path = v
+	http.Get("//" + u.String()) // @sink(prefixed)
 }
 
 func otherRule() {

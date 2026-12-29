@@ -6,6 +6,7 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/sites"
 )
 
 // The text of a net/url.URL (String) keeps the host of the URL apart from the rest: what comes from the path, the query
@@ -13,15 +14,19 @@ import (
 // which the rules that are about destinations hide on. It is a check and not a cut: every other rule reports the value
 // as before. What comes from the scheme, the user, the host or the opaque part (urlHostParts) takes no check, and so does
 // a URL that is tainted as a whole, which is read for both. A URL that this function made with no Host is left as the
-// model says, since its path can then be the host (hostlessURL).
+// model says, since its path can then be the host (hostlessURL). The check says that the text begins with that host, and a
+// part cut from the text need not: it is taken only where every use of the result is seen to keep the beginning up to a sink
+// that hides on it (keptToSink).
 
 // urlHostParts are the fields of a net/url.URL that decide where a request goes.
 var urlHostParts = []string{"Scheme", "Opaque", "User", "Host"}
 
-// applyURLString applies the flows of the model of (*net/url.URL).String, and reports whether it did: with no rule that hides on the check, or a URL that may have no host, they are applied as written.
+// applyURLString applies the flows of the model of (*net/url.URL).String, and reports whether it did: with no rule that
+// hides on the check, a URL that may have no host, or a result that may be cut, they are applied as written.
 func (s *state) applyURLString(cc *callCtx, flows []model.Flow, mref *ModelRef) bool {
 	check := s.eng.rules.URLPartsCheck
-	if check == nil || len(*check.Neutralises) == 0 || cc.sym != "(*net/url.URL).String" || s.hostlessURL(cc) {
+	if check == nil || len(*check.Neutralises) == 0 || cc.sym != "(*net/url.URL).String" || s.hostlessURL(cc) ||
+		len(cc.in.Dsts) == 0 || !s.keptToSink(cc.in.Dsts[0], *check.Neutralises, map[*sg.Value]bool{}) {
 		return false
 	}
 	var host, rest, other []model.Flow
@@ -47,6 +52,63 @@ func (s *state) applyURLString(cc *callCtx, flows []model.Flow, mref *ModelRef) 
 	o := opOf(*check)
 	s.applyFlows(cc, append(host, other...), nil, "", mref)
 	s.applyFlows(cc, rest, &o, "propagated by "+cc.sym, mref)
+	return true
+}
+
+// keptToSink reports whether every use of the text v in the function keeps its beginning and ends at an argument that a sink
+// of one of the categories reads: the text itself (a copy, a conversion, a merge) or with more added after it. Any other use
+// (a slice, a call that is not such a sink, a store, a return) may cut the text or give it to code that does.
+func (s *state) keptToSink(v *sg.Value, categories []string, seen map[*sg.Value]bool) bool {
+	if seen[v] {
+		return true
+	}
+	seen[v] = true
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if !slices.Contains(in.Args, v) {
+				continue
+			}
+			switch {
+			case in.Op == ir.OpCall:
+				if !s.readBySink(in, v, categories) {
+					return false
+				}
+				continue
+			case in.Op == sg.OpPhi || in.Op == ir.OpConvert:
+			case in.Op == ir.OpCopy && (in.IR == nil || !in.IR.View): // a View is a slice of the text
+			case in.Op == ir.OpBinop && in.IR != nil && in.IR.Operator == "+" && in.Args[0] == v && in.Args[1] != v:
+			default:
+				return false
+			}
+			for _, d := range in.Dsts {
+				if !s.keptToSink(d, categories, seen) {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
+// readBySink reports whether the call reads v only at arguments of sinks of the categories. A call of a function value or
+// through an interface is not read.
+func (s *state) readBySink(in *sg.Instr, v *sg.Value, categories []string) bool {
+	if in.Callee == nil || in.Callee.Kind != ir.CalleeStatic {
+		return false
+	}
+	var sinks []model.Sink
+	for _, k := range s.eng.rules.Sinks[in.Callee.Symbol] {
+		if slices.Contains(categories, k.Category) {
+			sinks = append(sinks, k)
+		}
+	}
+	shape := sites.CallShape{N: len(in.Args), HasRecv: in.Recv() != nil}
+	read := sites.SinkArgOperands(sinks, shape)
+	for i, a := range in.Args {
+		if a == v && !slices.Contains(read, i) {
+			return false
+		}
+	}
 	return true
 }
 
