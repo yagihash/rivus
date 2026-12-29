@@ -113,7 +113,8 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var models, files []modelfile.File
+			var models []*modelfile.Parsed
+			var files []modelfile.File
 			for _, p := range shipped {
 				models = append(models, p.Model())
 			}

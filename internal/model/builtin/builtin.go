@@ -35,21 +35,25 @@ type Layering struct{ l *modelfile.Layered }
 // Layer layers the files that rivus ships with the user's, as the options of the run say. The error is about the user's
 // files: what rivus ships reads alone.
 func Layer(user []modelfile.File, o modelfile.Options) (Layering, error) {
-	packs, err := filesOf(packmodels.Files, ".")
+	s, err := parsed()
 	if err != nil {
 		return Layering{}, err
 	}
-	return LayerPacks(packs, user, o)
+	return LayerPacks(s.packs, user, o)
 }
 
 // LayerPacks is Layer with these model files of packs in place of the embedded ones. The rule file is the shipped one, and
-// no rule file of a pack is layered.
-func LayerPacks(packs, user []modelfile.File, o modelfile.Options) (Layering, error) {
-	all, err := standardAnd(packs)
+// no rule file of a pack is layered. Only the user's files are read here: the shipped ones are read once in a process.
+func LayerPacks(packs []*modelfile.Parsed, user []modelfile.File, o modelfile.Options) (Layering, error) {
+	s, err := parsed()
 	if err != nil {
 		return Layering{}, err
 	}
-	set, err := modelfile.Load(append(all, user...))
+	all := slices.Concat(s.models, packs, s.rules)
+	for _, f := range user {
+		all = append(all, modelfile.Parse(f))
+	}
+	set, err := modelfile.Assemble(all)
 	if err != nil {
 		return Layering{}, err
 	}
@@ -57,17 +61,44 @@ func LayerPacks(packs, user []modelfile.File, o modelfile.Options) (Layering, er
 	return Layering{l}, err
 }
 
-// standardAnd are the standard files that rivus ships, with the model files of the packs.
-func standardAnd(packs []modelfile.File) ([]modelfile.File, error) {
-	models, err := filesOf(files, modelsDir)
+// shippedFiles are the files that rivus ships, parsed. Every layering of the process holds these.
+type shippedFiles struct{ models, packs, rules []*modelfile.Parsed }
+
+var parsed = sync.OnceValues(func() (shippedFiles, error) {
+	var out shippedFiles
+	for _, d := range []struct {
+		fsys fs.FS
+		dir  string
+		into *[]*modelfile.Parsed
+	}{{files, modelsDir, &out.models}, {packmodels.Files, ".", &out.packs}, {files, rulesDir, &out.rules}} {
+		in, err := filesOf(d.fsys, d.dir)
+		if err != nil {
+			return shippedFiles{}, err
+		}
+		for _, f := range in {
+			*d.into = append(*d.into, modelfile.Parse(f))
+		}
+	}
+	return out, nil
+})
+
+// Shipped are all the files that rivus ships, parsed. They are shared by the whole process: they are not to be changed.
+func Shipped() ([]*modelfile.Parsed, error) {
+	s, err := parsed()
+	return slices.Concat(s.models, s.packs, s.rules), err
+}
+
+// PackFile is the parsed model file of the shipped pack of that name.
+func PackFile(name string) (*modelfile.Parsed, error) {
+	s, err := parsed()
 	if err != nil {
 		return nil, err
 	}
-	rules, err := filesOf(files, rulesDir)
-	if err != nil {
-		return nil, err
+	i := slices.IndexFunc(s.packs, func(p *modelfile.Parsed) bool { return p.File().Name == name })
+	if i < 0 {
+		return nil, fmt.Errorf("no shipped pack file %s", name)
 	}
-	return slices.Concat(models, packs, rules), nil
+	return s.packs[i], nil
 }
 
 // filesOf are the `*.yaml` files that rivus ships in a directory.
