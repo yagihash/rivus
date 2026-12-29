@@ -37,8 +37,8 @@ func setURL() {
 	q, _ := http.NewRequest("GET", "http://x/", nil)
 	u, _ := url.Parse(v)
 	q.URL = u
-	_, err := http.DefaultClient.Do(q)
-	lib.Sink(err.Error()) // @sink(setURL)
+	_, err := http.DefaultClient.Do(q) // @sink(setURL)
+	lib.Sink(err.Error())              // @sink(setURL)
 }
 
 func setPath() {
@@ -52,8 +52,8 @@ func setPath() {
 func literalURL() {
 	v := lib.Source() // @source(literalURL)
 	u := &url.URL{Scheme: "http", Host: v}
-	_, err := http.DefaultClient.Do(&http.Request{URL: u})
-	lib.Sink(err.Error()) // @sink(literalURL)
+	_, err := http.DefaultClient.Do(&http.Request{URL: u}) // @sink(literalURL)
+	lib.Sink(err.Error())                                  // @sink(literalURL)
 }
 
 func method() {

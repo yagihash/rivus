@@ -2,6 +2,7 @@ package taint
 
 import (
 	"runtime"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -72,8 +73,12 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		e.root = st.ProjectRoot
 		e.namedFields = model.FieldsNamed(st.Fields)
 		e.fieldSaidNone = model.SaysFieldNone(st.Fields)
-		e.receivedEmpty = receivedEmptyTypes(rules)
-		e.made = newMadePairs(rules)
+		// what a function that is not read had is asked only at a sink that reads a part of a value: a program with
+		// no such sink keeps none of it
+		if slices.ContainsFunc(st.Sites, func(x *sites.Site) bool { return len(partsRead(x.Sink)) > 0 }) {
+			e.receivedEmpty = receivedEmptyTypes(rules)
+			e.made = newMadePairs(rules)
+		}
 	}
 	return e
 }

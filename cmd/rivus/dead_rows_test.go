@@ -15,6 +15,7 @@ import (
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sites"
 )
 
 // A row of the built-in model that no code ever calls is a silent miss: the spelling of its key is not the one the
@@ -82,8 +83,10 @@ func builtinCallRows(t *testing.T) []deadRow {
 	return rows
 }
 
-// irSymbols adds the names of what the IR calls and defines to the set.
+// irSymbols adds the names of what the IR calls and defines to the set, and of the fields it assigns: a sink at the return
+// of a function (model.Sink.OnReturn) is a row of the field that the function is assigned to.
 func irSymbols(set map[string]bool, p *ir.Program) {
+	canon := p.CanonType()
 	for _, f := range p.Funcs {
 		if f.Symbol != "" {
 			set[f.Symbol] = true
@@ -92,6 +95,9 @@ func irSymbols(set map[string]bool, p *ir.Program) {
 			for _, in := range b.Instrs {
 				if in.Op == ir.OpCall && in.Callee != nil && in.Callee.Symbol != "" {
 					set[in.Callee.Symbol] = true
+				}
+				if in.Op == ir.OpFieldStore {
+					set[sites.InstrFieldKey(canon, f, &in)] = true
 				}
 			}
 		}

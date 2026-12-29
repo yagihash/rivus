@@ -378,14 +378,16 @@ entries:
       rationale: a deep copy of r with the context ctx (arg0)
     # go1.27.5 src/net/http/roundtrip.go / transport.go RoundTrip: sends req (arg0) and returns the response read for it
     # (Response.Request is req). The errors quote parts of req: badStringError("unsupported protocol scheme", scheme),
-    # "invalid method %q". As (*net/http.Client).Do of go-net-http.yaml (arg0 to result0, no sink: the ssrf sink is at
-    # NewRequest), plus the error.
+    # "invalid method %q". As (*net/http.Client).Do of go-net-http.yaml (arg0 to result0), plus the error.
     - function: (*net/http.Transport).RoundTrip
       moves:
         - from: arg0
           to: result0
         - from: arg0
           to: result1
+      used_as:
+        - at: arg0.URL.Host
+          label: url.request_target
       rationale: the response is for req (arg0) and holds it; the error quotes parts of req
     # request.go ReadRequest: readRequest(b) parses the request line, the header and the body reader from b (arg0).
     # The errors quote what was read: badStringError("malformed HTTP request", line) and the like ("%s %q").
