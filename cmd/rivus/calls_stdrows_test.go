@@ -17,6 +17,7 @@ import (
 // both away, a row of the user's for the function replaces the calls (runs cannot be written in a user's file, so it
 // stays), and an `extend` adds. -no-builtin-rules changes none of it.
 func TestStdCallEdgesFollowUserRows(t *testing.T) {
+	t.Parallel()
 	const src = `package c
 
 import (

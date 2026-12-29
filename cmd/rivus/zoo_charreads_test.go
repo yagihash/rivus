@@ -38,6 +38,7 @@ func charReadsOf(t *testing.T, dir string, stream []byte) (int, []report.Numeric
 // shape that is missed because a code unit or a rune is read as a number has a count above 0 (a count of 0 there would
 // say "nothing stopped" where something did), and a shape that is found has none.
 func TestZooCharReadsDart(t *testing.T) {
+	t.Parallel()
 	root := zooDartRoot(t)
 	_, cells := zooDartScan(t, root)
 	found := map[string]bool{"F/conv/char-reverse": true, "F/conv/char-index": true, "F/conv/char-rune-slice": true}
@@ -72,6 +73,7 @@ func TestZooCharReadsDart(t *testing.T) {
 
 // TestZooCharReadsRust is TestZooCharReadsDart for the Rust zoo. Run with RIVUS_RUST (extractor/rust: cargo build).
 func TestZooCharReadsRust(t *testing.T) {
+	t.Parallel()
 	root := zooRustRoot(t)
 	_, cells := zooRustScan(t, root)
 	found := map[string]bool{"F/conv/char-replace": true, "F/conv/char-reverse": true, "F/conv/char-index": true, "F/conv/char-rune-slice": true}

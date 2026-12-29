@@ -183,6 +183,7 @@ func TestParseSkillExamples(t *testing.T) {
 // TestSkillExamples runs every example of the skill. A run that picked up no example fails: a change of the way an example is written
 // must not make the test pass by running nothing.
 func TestSkillExamples(t *testing.T) {
+	t.Parallel()
 	var all []skillExample
 	for _, f := range skillFiles(t) {
 		data, err := os.ReadFile(f)

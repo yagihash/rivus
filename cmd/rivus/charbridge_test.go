@@ -177,6 +177,7 @@ func (r charBridgeReport) notes() []string {
 }
 
 func TestCharReadInCalleeNote(t *testing.T) {
+	t.Parallel()
 	app := writeCharBridgeFixture(t)
 	run := func(args ...string) charBridgeReport {
 		t.Helper()

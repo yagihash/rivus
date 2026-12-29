@@ -155,6 +155,7 @@ func TestIRSpillRustSameResult(t *testing.T) {
 // A function of the IR of Dart or of Rust that cannot be read from the file stops the run with exit code 1, as the
 // one of Go does (TestIRSpillReadFailureStopsTheRun).
 func TestIRSpillReadFailureDart(t *testing.T) {
+	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")
 	if dart == "" {
 		skipOrFail(t, "RIVUS_DART")
@@ -167,6 +168,7 @@ func TestIRSpillReadFailureDart(t *testing.T) {
 }
 
 func TestIRSpillReadFailureRust(t *testing.T) {
+	t.Parallel()
 	bin := os.Getenv("RIVUS_RUST")
 	if bin == "" {
 		skipOrFail(t, "RIVUS_RUST")

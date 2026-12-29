@@ -27,6 +27,7 @@ var zooDeepParts = map[string]string{
 // have, through the field itself (a finding with no uncertainty of the field); none of them may have
 // field_unresolved (a name the program does not have).
 func TestZooFieldSinkRowsAreHit(t *testing.T) {
+	t.Parallel()
 	dir := zooRoot(t)
 	var files []modelfile.File
 	for _, name := range []string{"rules.yaml", "rules.rules.yaml"} {

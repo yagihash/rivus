@@ -120,6 +120,7 @@ func zooGoPkgOverlay(t *testing.T, dir, module string) string {
 // TestZooPkgGo runs each package of the Go zoo as a zoo of its own: the three runs (every case ran, every statement of the cells
 // ran), the annotations held to the runs (the truth), and rivus on the cells held to the annotations.
 func TestZooPkgGo(t *testing.T) {
+	t.Parallel()
 	dirs := zooPkgDirs(t, "go")
 	if len(dirs) == 0 {
 		t.Skip("no package in testdata/zoo-go-pkg")
@@ -306,6 +307,7 @@ zoo-mark = { path = %q, features = ["exec"] }
 
 // TestZooPkgRust is TestZooPkgGo for the packages of the Rust zoo (where the extractor and the isolation are).
 func TestZooPkgRust(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("RIVUS_RUST") == "" {
 		// a skip passes: say what it means (CI sets RIVUS_REQUIRE_RUST=1, which makes it a failure)
 		if len(zooPkgDirs(t, "rust")) > 0 {

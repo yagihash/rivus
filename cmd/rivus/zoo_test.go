@@ -605,6 +605,7 @@ func keysOf(m map[string]bool) []string {
 // TestZooGo runs rivus on the cells and holds the findings to the annotations (the ratchet of the
 // curated projects), then prints the headline numbers.
 func TestZooGo(t *testing.T) {
+	t.Parallel()
 	dir := zooRoot(t)
 	obs := zooObserve(t)
 	lines, cells := zooScan(t, dir)

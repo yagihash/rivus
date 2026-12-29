@@ -105,6 +105,7 @@ func analyzeModule(t *testing.T, dir string, workers string) []byte {
 }
 
 func TestWidenedOutputStepNote(t *testing.T) {
+	t.Parallel()
 	base := []string{"T", "Src", "Pack", "Wrap", "main"}
 
 	// (a) 30 fields: the hop that applies the summary of Pack (in Wrap) and the one that applies Wrap (in main) have the note
@@ -143,6 +144,7 @@ func TestWidenedOutputStepNote(t *testing.T) {
 
 // (c) the order of the declarations, the order of the files, and -workers: the same hops have the note.
 func TestWidenedOutputStepNoteOrder(t *testing.T) {
+	t.Parallel()
 	orders := [][]string{
 		{"T", "Src", "Pack", "Wrap", "main"},
 		{"main", "Wrap", "Pack", "Src", "T"},
@@ -175,6 +177,7 @@ func TestWidenedOutputStepNoteOrder(t *testing.T) {
 // the note, the finding has it in its uncertainties, and confidence is requires_review (the same as access_path_truncated).
 // With fewer fields (nothing widened) it is no_uncertainty_on_path.
 func TestWidenedOutputConfidence(t *testing.T) {
+	t.Parallel()
 	run := func(n int) *taint.Finding {
 		dir := t.TempDir()
 		var fields strings.Builder

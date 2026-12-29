@@ -11,6 +11,7 @@ import (
 // data of a source stops at the character read there. The call of strings.Map is told (numeric_stop, char_read_in_callee), so that
 // the flow that is not followed is not a silent miss. A callback that gives a bool (strings.IndexFunc) carries nothing out: no note.
 func TestCharReadInStringsMapCallbackNote(t *testing.T) {
+	t.Parallel()
 	app := t.TempDir()
 	write(t, filepath.Join(app, "go.mod"), "module example.com/app\n\ngo 1.21\n")
 	write(t, filepath.Join(app, "main.go"), `package main

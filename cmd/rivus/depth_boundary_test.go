@@ -18,6 +18,7 @@ import (
 // The flow itself (C to the sink) is found at every depth: lowering the depth adds flows and never removes one. The truth of each
 // depth is written out below, so that a change of the default or of the cut moves a line of this table and nothing else.
 func TestDepthBoundaryGo(t *testing.T) {
+	t.Parallel()
 	app := writeDepthFixture(t)
 	runBoundary(t, app)
 }
@@ -25,6 +26,7 @@ func TestDepthBoundaryGo(t *testing.T) {
 // The depth that the dependencies get when -dep-k is not given is the default (2), but never deeper than -k; the summary says the
 // values that were used.
 func TestDepthSummaryValues(t *testing.T) {
+	t.Parallel()
 	app := writeDepthFixture(t)
 	for _, c := range []struct {
 		args     []string

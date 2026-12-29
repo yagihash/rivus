@@ -75,6 +75,7 @@ func irspillRoot(t testing.TB, rel ...string) string {
 // TestIRSpillRoundTripPrograms: decode(encode(f)) is f, for every function of the programs of the repository: the
 // test data, the curated project, the zoo (with the dependencies they read), and the synthetic modules.
 func TestIRSpillRoundTripPrograms(t *testing.T) {
+	t.Parallel()
 	t.Run("testdata", func(t *testing.T) {
 		irspillCheck(t, "testdata/go", irspillExtract(t, irspillRoot(t, "testdata", "go"), "./..."))
 	})
