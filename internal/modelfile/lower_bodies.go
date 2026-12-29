@@ -2,34 +2,56 @@ package modelfile
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// underReplaced says whether the name is in a package, or is of a type, whose bodies are replaced. It declares them as a
-// rule set does and asks the analysis, which decides what a declaration covers.
+// underReplaced says whether the name is in a package, or is of a type, whose bodies are replaced, as the analysis
+// decides what a declaration covers (indexReplaced).
 func (l *Layered) underReplaced(language, name string) bool {
-	var declared model.RuleSet
-	for k, s := range l.bodies {
-		if k.language != language || !k.module || s.Value != BodiesReplaced {
+	r := l.replaced[language]
+	return r != nil && r.ReplacedBy(name, name) != ""
+}
+
+// indexReplaced declares, for each language, the packages and types whose bodies are replaced, as a rule set does, so
+// that underReplaced asks the analysis. It is called once layerBodies has taken every file.
+func (l *Layered) indexReplaced() {
+	declared := map[string]*model.RuleSet{}
+	of := func(language string) *model.RuleSet {
+		if declared[language] == nil {
+			declared[language] = &model.RuleSet{}
+		}
+		return declared[language]
+	}
+	// in one order, so that the order of loading does not show in the layering
+	modules := slices.SortedFunc(maps.Keys(l.bodies), func(a, b bodyKey) int {
+		return cmp.Or(strings.Compare(a.language, b.language), strings.Compare(a.name, b.name))
+	})
+	for _, k := range modules {
+		if !k.module || l.bodies[k].Value != BodiesReplaced {
 			continue
 		}
-		scopes, _ := l.replacedScopes(language, k.name)
+		scopes, _ := l.replacedScopes(k.language, k.name)
 		for _, x := range scopes {
-			declared.BodyReplaced = append(declared.BodyReplaced, model.BodyReplaced{Package: x.pkg})
+			of(k.language).BodyReplaced = append(of(k.language).BodyReplaced, model.BodyReplaced{Package: x.pkg})
 		}
 	}
 	// the settings do not tell a type from a function, the files do
-	for _, m := range l.models {
+	for _, id := range slices.SortedFunc(maps.Keys(l.models), compareFiles) {
+		m := l.models[id]
 		for _, t := range m.Bodies.ReplacedByRows {
-			if m.Language == language && t.Type != "" && l.bodies[bodyKey{language, false, t.Type}].Value == BodiesReplaced {
-				declared.BodyReplacedTypes = append(declared.BodyReplacedTypes, model.BodyReplacedType{Type: t.Type})
+			if t.Type != "" && l.bodies[bodyKey{m.Language, false, t.Type}].Value == BodiesReplaced {
+				of(m.Language).BodyReplacedTypes = append(of(m.Language).BodyReplacedTypes, model.BodyReplacedType{Type: t.Type})
 			}
 		}
 	}
-	return model.Merge(&declared).ReplacedBy(name, name) != ""
+	l.replaced = map[string]*model.Rules{}
+	for language, rs := range declared {
+		l.replaced[language] = model.Merge(rs)
+	}
 }
 
 // Outermost drops the declarations that a tree of the same list, with the same reason and OwnCode, covers. They replace
