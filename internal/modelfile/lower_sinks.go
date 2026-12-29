@@ -226,6 +226,8 @@ type ruledAt struct {
 	when conditions
 	// ofRow says that a row of the function says the use (model.Sink.OfRow), not a rule that names the function
 	ofRow bool
+	// onReturn is Use.OnReturn
+	onReturn bool
 }
 
 // ruled is the use of a function that a rule names.
@@ -259,13 +261,13 @@ func (lw *lowering) sinks(row *Row, named bool) {
 		if !lw.l.ruled(row.Name, s.v) {
 			continue // UnruledUses lists it
 		}
-		lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "OnlyWhen", "NotWhen")
+		lw.onlyKnown(s.part.Ref, s.v, "Label", "At", "OnlyWhen", "NotWhen", "OnReturn")
 		when, ok := lw.conditionsOf(s.part.Ref, s.v)
 		if !ok {
 			continue
 		}
 		for _, b := range lw.l.rulesOf(s.v.Label) {
-			uses = append(uses, ruledAt{by: b, at: s.v.At, part: s.part, rule: b.said(s.v.Label), when: when, ofRow: true})
+			uses = append(uses, ruledAt{by: b, at: s.v.At, part: s.part, rule: b.said(s.v.Label), when: when, ofRow: true, onReturn: s.v.OnReturn})
 		}
 	}
 	if named {
@@ -338,14 +340,20 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 		refuse bool
 		ofRow  bool // a use of a row of the function is among them
 	}
-	var ids []string
-	byID := map[string]*ofRule{}
+	// the uses at a return are a sink apart from those of an assignment
+	type ruleID struct {
+		id       string
+		onReturn bool
+	}
+	var ids []ruleID
+	byID := map[ruleID]*ofRule{}
 	if lw.l.options.NoBundledSourcesSinks {
 		// a use stays where the user says it, or the rule's side of it: the place of a bundled one is not added to a sink
 		uses = slices.DeleteFunc(slices.Clone(uses), func(u ruledAt) bool { return u.part.File.Bundled && u.rule.File.Bundled })
 	}
 	for _, u := range uses {
 		at, why := placeOf(u.at)
+		at.onReturn = u.onReturn
 		if why != "" {
 			lw.no(u.part.Ref, "used_as.at", why)
 			continue
@@ -354,7 +362,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 		if !a.ok {
 			continue
 		}
-		id := u.by.rule.ID
+		id := ruleID{u.by.rule.ID, u.onReturn}
 		x := byID[id]
 		if x == nil {
 			x = &ofRule{at: map[sinkPlace]accepted{}, from: u.part, when: u.when}
@@ -366,7 +374,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 		if !reflect.DeepEqual(x.when, u.when) {
 			// the analysis reads the type condition of the sinks of one category at a call from one of them; a difference in
 			// any condition is refused, to keep one sink for each rule
-			lw.no(u.part.Ref, "used_as", fmt.Sprintf("rule %q has different conditions at two uses of one function", id))
+			lw.no(u.part.Ref, "used_as", fmt.Sprintf("rule %q has different conditions at two uses of one function", id.id))
 			continue
 		}
 		if old, ok := x.at[at]; ok {
@@ -378,7 +386,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 	for _, id := range ids {
 		x := byID[id]
 		places := slices.SortedFunc(maps.Keys(x.at), comparePlaces)
-		all, atEvery := x.at[sinkPlace{base: BaseArgs, index: -1}]
+		all, atEvery := x.at[sinkPlace{base: BaseArgs, index: -1, onReturn: id.onReturn}]
 		if !atEvery {
 			all = x.at[places[0]]
 		}
@@ -392,7 +400,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 			x.refuse = x.refuse || !slices.Equal(of.labels, all.labels)
 		}
 		if x.refuse {
-			lw.no(x.from.Ref, "used_as", fmt.Sprintf("rule %q takes different sources at two places of one function", id))
+			lw.no(x.from.Ref, "used_as", fmt.Sprintf("rule %q takes different sources at two places of one function", id.id))
 			continue
 		}
 		s, why := sinkAt(places)
@@ -400,7 +408,10 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 			lw.no(x.from.Ref, "used_as.at", why)
 			continue
 		}
-		s.Provenance, s.Symbol, s.Category, s.Accepts = lw.origin(x.from), function, id, all.labels
+		s.Provenance, s.Symbol, s.Category, s.Accepts = lw.origin(x.from), function, id.id, all.labels
+		if s.OnReturn {
+			s.Where = fmt.Sprintf("%s:%d", x.from.File.Name, x.from.Line)
+		}
 		s.Origin, s.OfRow = lw.origin(x.rule).Origin, x.ofRow
 		// from is a user's where any use is
 		s.UsersUse = s.Origin == model.OriginBuiltin && !x.from.File.Bundled
@@ -418,7 +429,7 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 	slices.SortStableFunc(out, func(a, b madeSink) int { return cmp.Compare(rank(a), rank(b)) })
 	for i, x := range out {
 		for _, o := range out[:i] {
-			if !x.FieldWrite && mayReadTheSame(o.Sink, x.Sink, o.from.File.Bundled && x.from.File.Bundled) && !slices.Equal(o.Accepts, x.Accepts) {
+			if !x.FieldWrite && !x.OnReturn && !o.OnReturn && mayReadTheSame(o.Sink, x.Sink, o.from.File.Bundled && x.from.File.Bundled) && !slices.Equal(o.Accepts, x.Accepts) {
 				lw.no(x.from.Ref, "used_as", fmt.Sprintf("rules %q and %q take different sources at the same places of one function (or at a named argument of a user's row, which may be any place), and the analysis cannot keep them apart yet", o.Category, x.Category))
 				break
 			}

@@ -32,6 +32,20 @@ func (d Declarations) Undeclared(canon TypeCanon, t TypeID, names []string) (typ
 	return "", "", false
 }
 
+// Info is the declaration of the field name of the type id or of what it extends, nil where the listed types have none.
+func (d Declarations) Info(id, name string) *FieldInfo {
+	ti := d[id]
+	if ti == nil {
+		return nil
+	}
+	for i := range ti.Fields {
+		if ti.Fields[i].Name == name {
+			return &ti.Fields[i]
+		}
+	}
+	return nil // a Go type has no supertypes, and only Go says Func
+}
+
 // Field looks for the field in the type id and in what it extends, and gives its declared type.
 func (d Declarations) Field(id, name string) (TypeID, Declared) {
 	return d.field(id, name, map[string]bool{})

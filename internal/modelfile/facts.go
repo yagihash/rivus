@@ -80,7 +80,11 @@ func facts(e Effects) []fact {
 		add("removes_check", c.Label+at(&c.At), c)
 	}
 	for _, u := range e.UsedAs {
-		add("used_as", u.Label+at(&u.At), u)
+		where := at(&u.At)
+		if u.OnReturn {
+			where += " on return"
+		}
+		add("used_as", u.Label+where, u)
 	}
 	if e.Moves.None {
 		add("moves", "none", "none")

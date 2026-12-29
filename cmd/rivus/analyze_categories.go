@@ -57,7 +57,7 @@ func (c *categoryFlags) check(rules *model.Rules) error {
 		return nil
 	}
 	known := map[string]bool{}
-	for _, bySymbol := range []map[string][]model.Sink{rules.Sinks, rules.FieldSinks} {
+	for _, bySymbol := range []map[string][]model.Sink{rules.Sinks, rules.FieldSinks, rules.ExitSinks} {
 		for _, sinks := range bySymbol {
 			for _, s := range sinks {
 				known[s.Category] = true

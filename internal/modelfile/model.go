@@ -201,6 +201,9 @@ type Use struct {
 	OnlyWhen []Condition
 	NotWhen  []Condition
 	Store    *Store
+	// OnReturn is `on: return`, of a field row: At is a place of the parameters of the function that is assigned to the
+	// field, read when it returns (field_use.go).
+	OnReturn bool
 }
 
 // Callback is one item of `callbacks`: the function at FunctionAt is called with the values of ValueFrom.

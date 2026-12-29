@@ -30,7 +30,7 @@ const KindFieldWrite = "field_write"
 type Site struct {
 	ID       string `json:"id"`
 	Role     string `json:"role"`
-	Kind     string `json:"kind"` // call_result, param_type, field, call, field_write
+	Kind     string `json:"kind"` // call_result, param_type, field, call, field_write, func_exit
 	Func     string `json:"func"`
 	Symbol   string `json:"symbol"`
 	Category string `json:"category,omitempty"`
@@ -59,6 +59,10 @@ type Site struct {
 	// call of what fills it (-1: nothing). A row of calls has one way; a function that is not read has one for each
 	// operand that it may be called with.
 	Given [][]int `json:"-"`
+
+	// ExitParams is, for a sink site at a return (KindExit), the parameters of the function that the field's function type
+	// has, by their position there (argN of the rules is Params[ExitParams[N]]).
+	ExitParams []int `json:"-"`
 
 	// RetTo is, for a source site that has Given, the place that the call puts what the function returns in (the selector
 	// of the `ret` of the row: result0, an operand).
@@ -117,6 +121,9 @@ type Result struct {
 	// UnresolvedCallbacks are the calls of a symbol that a callback_param source names, whose function operand was
 	// not found: the text of the note the analysis makes there (unresolved_callee).
 	UnresolvedCallbacks map[IRInstr]string
+	// UnresolvedExits are the assignments to a field with a sink at a return whose function was not found: the text of the
+	// note the analysis makes there (unresolved_callee).
+	UnresolvedExits map[IRInstr]string
 	// FixedURLs are the calls in the functions of the project that make a URL whose host is fixed (fixedurl.go).
 	FixedURLs map[IRInstr]FixedURL
 	// DependencyFunctions is the number of functions of dependencies in the program. Sites are listed only in the

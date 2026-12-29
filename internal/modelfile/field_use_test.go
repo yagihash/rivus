@@ -75,3 +75,55 @@ func TestSinkOfAFieldRowRefuses(t *testing.T) {
 		})
 	}
 }
+
+// `on: return` makes a sink of the parameters of the function that is assigned to the field, apart from the sink of the
+// assignment.
+func TestSinkAtTheReturnOfAnAssignedFunction(t *testing.T) {
+	rs, err := lower(t, fieldUse("go", "a.T.F", "{label: sql.statement, at: arg0.URL.Host, on: return}, {label: sql.statement, at: arg1, on: return}, {label: sql.statement, at: value}"), "m.yaml", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var write, exit int
+	for _, s := range rs.Sinks {
+		switch {
+		case s.FieldWrite && !s.OnReturn && len(s.Parts)+len(s.Args) == 0:
+			write++
+		case s.OnReturn && !s.FieldWrite && len(s.Parts) == 1 && *s.Parts[0].Arg == 0 && s.Parts[0].Field == "URL.Host" && slices.Equal(s.Args, []int{1}) && s.Where == "m.yaml:4":
+			exit++
+		}
+	}
+	if len(rs.Sinks) != 2 || write != 1 || exit != 1 {
+		t.Errorf("sinks %+v", rs.Sinks)
+	}
+}
+
+func TestSinkAtTheReturnRefuses(t *testing.T) {
+	use := func(at, on string) string { return "{label: sql.statement, at: " + at + ", on: " + on + "}" }
+	for _, c := range []struct {
+		name string
+		file codeCase
+		want []string
+	}{
+		{"another value of on", fieldUse("go", "a.T.F", use("arg0", "entry")), []string{"m.yaml:5: E-value", "`on` is \"entry\""}},
+		{"a function row", ruled(oneRule(everySource, "{label: sql.statement}", ""), "used_as: [{label: sql.statement, at: arg0, on: return}]\n"), []string{"E-unknown-field", "has no key \"on\""}},
+		{"Dart", fieldUse("dart", "package:a/a.dart#T.f", use("arg0", "return")), []string{"m.yaml:5: E-value", "only in Go"}},
+		{"Rust", fieldUse("rust", "a::T.f", use("arg0", "return")), []string{"m.yaml:5: E-value", "only in Go"}},
+		{"the assigned value", fieldUse("go", "a.T.F", use("value", "return")), []string{"m.yaml:5: E-position"}},
+		{"every argument", fieldUse("go", "a.T.F", use("args", "return")), []string{"m.yaml:5: E-position", "not a parameter"}},
+		{"a result", fieldUse("go", "a.T.F", use("result", "return")), []string{"m.yaml:5: E-position"}},
+		{"an element", fieldUse("go", "a.T.F", use("'arg0[].x'", "return")), []string{"m.yaml:5: E-position", "not a parameter"}},
+		{"no position", fieldUse("go", "a.T.F", "{label: sql.statement, on: return}"), []string{"m.yaml:5: E-missing-field"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, _, err := layer(t, c.file, Options{})
+			if err == nil {
+				t.Fatal("accepted")
+			}
+			for _, w := range c.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("%v: no %q", err, w)
+				}
+			}
+		})
+	}
+}

@@ -894,7 +894,11 @@ func structTypes(pkgs map[*types.Package]bool) []ir.TypeInfo {
 			}
 			info := ir.TypeInfo{ID: ir.TypeID(typeString(named))}
 			for i := 0; i < st.NumFields(); i++ {
-				info.Fields = append(info.Fields, ir.FieldInfo{Name: fieldName(named, i), Type: ir.TypeID(typeString(st.Field(i).Type()))})
+				field := ir.FieldInfo{Name: fieldName(named, i), Type: ir.TypeID(typeString(st.Field(i).Type()))}
+				if sig, ok := st.Field(i).Type().Underlying().(*types.Signature); ok {
+					field.Func = &ir.FuncShape{Params: sig.Params().Len()}
+				}
+				info.Fields = append(info.Fields, field)
 			}
 			out = append(out, info)
 		}

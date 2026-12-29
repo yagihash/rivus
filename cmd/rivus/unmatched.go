@@ -28,6 +28,8 @@ const (
 type userRow struct {
 	role, kind, symbol, typ, file string
 	places                        []argPlace
+	// wholePath: a use of this field sink is at a return, which meets an assignment only by the whole path, not by a field on its way.
+	wholePath bool
 	// placesOnly: the row is only asked about its places; that the program does not have the name is not said of it.
 	placesOnly bool
 	// implementations: the row is of `match: implementations`, so the declarations of what implements the method say its places too.
@@ -90,8 +92,9 @@ func judgedRows(sets []*model.RuleSet, user func(*model.RuleSet) bool) []*userRo
 			}
 		}
 		for _, s := range rs.Sinks {
-			if s.FieldWrite {
-				row(sites.RoleSink, model.KindField, s.Symbol, "", file, "", nil)
+			if s.FieldWrite || s.OnReturn {
+				r := row(sites.RoleSink, model.KindField, s.Symbol, "", file, "", nil)
+				r.wholePath = r.wholePath || s.OnReturn
 			} else if s.Symbol != "" {
 				row(sites.RoleSink, "", s.Symbol, "", file, s.Match, sinkPlaces(s, rs.CountsSelfFirst(s.Symbol)))
 			}
@@ -197,7 +200,7 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 	var out []report.UnmatchedRule
 	for _, r := range rows {
 		met := func(n progNames) bool {
-			if r.kind == model.KindField && r.role == sites.RoleSink {
+			if r.kind == model.KindField && r.role == sites.RoleSink && !r.wholePath {
 				return !misnamed(r.symbol, decls, canon) && n.hasFieldOfPath(r.symbol, canon)
 			}
 			if r.kind == model.KindField {

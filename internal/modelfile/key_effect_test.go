@@ -147,6 +147,7 @@ var keyTable = []keyRow{
 	{"field", "used_as", ke + "- field: a.T.F\n  value_from: [{label: http.request}]\n  §", "", "used_as: [{label: sql.statement, at: value}]", takes, ""},
 	{"field.used_as", "label", ke + "- field: a.T.F\n  used_as: [{label: §, at: value}]\n", "url.request_target", "sql.statement", takes, ""},
 	{"field.used_as", "at", ke + "- field: a.T.F\n  used_as: [{label: sql.statement, at: §}]\n", "value", "arg0", refused, CodePosition},
+	{"field.used_as", "on", ke + "- field: a.T.F\n  used_as: [{label: sql.statement, at: arg0§}]\n", "", ", on: return", takes, ""},
 	{"field", "rationale", ke + "- field: a.T.F\n  value_from: [{label: http.request}]\n  §", "", "rationale: why", takes, ""},
 	{"field", "decision", ke + "- field: a.T.F\n  value_from: [{label: http.request}]\n  §", "", "decision: d1", refused, CodeBundledOnly},
 	{"marker", "rationale", ke + "- marker: " + kmem + "\n  value_from: [{label: http.request, as: parameter}]\n  §", "", "rationale: why", takes, ""},
