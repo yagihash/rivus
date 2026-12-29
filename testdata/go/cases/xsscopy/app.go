@@ -1,6 +1,7 @@
 package xsscopy
 
 import (
+	"bufio"
 	"bytes"
 	"io"
 	"net/http"
@@ -44,6 +45,10 @@ func stringReaderWriteToF(w http.ResponseWriter, r *http.Request) {
 	strings.NewReader(r.FormValue("x")).WriteTo(w)
 }
 
+func bufioReaderWriteToF(w http.ResponseWriter, r *http.Request) {
+	bufio.NewReader(strings.NewReader(r.FormValue("x"))).WriteTo(w)
+}
+
 func cssCopyC(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/css")
 	io.Copy(w, strings.NewReader(r.FormValue("x")))
@@ -67,6 +72,12 @@ func bytesReaderToBufferR(w http.ResponseWriter, r *http.Request) {
 func stringReaderToBufferR(w http.ResponseWriter, r *http.Request) {
 	var b bytes.Buffer
 	strings.NewReader(r.FormValue("x")).WriteTo(&b)
+	exec.Command("sh", "-c", b.String()).Run()
+}
+
+func bufioReaderToBufferR(w http.ResponseWriter, r *http.Request) {
+	var b bytes.Buffer
+	bufio.NewReader(strings.NewReader(r.FormValue("x"))).WriteTo(&b)
 	exec.Command("sh", "-c", b.String()).Run()
 }
 
@@ -104,11 +115,13 @@ func imageWriteToQ(w http.ResponseWriter, r *http.Request) {
 	b.WriteTo(w)
 	bytes.NewReader([]byte(r.FormValue("x"))).WriteTo(w)
 	strings.NewReader(r.FormValue("x")).WriteTo(w)
+	bufio.NewReader(strings.NewReader(r.FormValue("x"))).WriteTo(w)
 }
 
 func stdoutAndFileQ(w http.ResponseWriter, r *http.Request) {
 	io.Copy(os.Stdout, strings.NewReader(r.FormValue("x")))
 	strings.NewReader(r.FormValue("x")).WriteTo(os.Stdout)
+	bufio.NewReader(strings.NewReader(r.FormValue("x"))).WriteTo(os.Stdout)
 	f, err := os.Create("out")
 	if err != nil {
 		return

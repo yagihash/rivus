@@ -56,6 +56,13 @@ encoding/xml.Marshal | debt | the standard library: no cell of the zoo calls it 
 encoding/xml.MarshalIndent | debt | the standard library: no cell of the zoo calls it yet
 encoding/xml.Unmarshal | debt | the standard library: no cell of the zoo calls it yet
 fmt.Sscanf | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/fmt/Sscanf checks it
+fmt.Sscan | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/fmt/Sscan checks it
+fmt.Sscanln | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/fmt/Sscanln checks it
+fmt.Fscan | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/fmt/Fscan checks it
+fmt.Fscanln | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/fmt/Fscanln checks it
+fmt.Fscanf | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/fmt/Fscanf checks it
+(*bytes.Buffer).ReadFrom | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/bytes/Buffer.ReadFrom checks it
+(*bufio.Reader).WriteTo | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/bufio/Reader.WriteTo checks it
 html/template.JSEscaper | debt | the standard library: no cell of the zoo calls it yet
 html/template.URLQueryEscaper | debt | the standard library: no cell of the zoo calls it yet
 io.MultiReader | debt | the standard library: no cell of the zoo calls it yet

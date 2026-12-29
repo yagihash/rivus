@@ -23,7 +23,7 @@ func TestGoXSSCopy(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(?m)^func (\w+[FCRQ])\(`).FindAllStringSubmatch(string(src), -1) {
 		want[m[1]] = categories[m[1][len(m[1])-1:]]
 	}
-	if len(want) != 18 {
+	if len(want) != 20 {
 		t.Fatalf("read %d functions of the fixture", len(want))
 	}
 	var rep report.Report
