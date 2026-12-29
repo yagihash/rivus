@@ -199,7 +199,7 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 	filled := broadSets(expansions)
 	var out []report.UnmatchedRule
 	for _, r := range rows {
-		met := func(n progNames) bool {
+		met := func(r *userRow, n progNames) bool {
 			if r.kind == model.KindField && r.role == sites.RoleSink && !r.wholePath {
 				return !misnamed(r.symbol, decls, canon) && n.hasFieldOfPath(r.symbol, canon)
 			}
@@ -207,13 +207,22 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 				return n.hasField(r.symbol) || n.hasField(sites.CanonFieldKey(canon, r.symbol))
 			}
 			if r.typ != "" {
+				// a type row takes a parameter of exactly its type, so type arguments that no parameter has take nothing
+				if model.StripTypeArgs(r.typ) != r.typ {
+					return n.hasParamType(r.typ) || n.hasParamType(canon.Canon(r.typ))
+				}
 				return n.hasType(r.typ) || n.hasType(canon.Canon(r.typ))
 			}
 			return n.hasSymbol(r.symbol) || n.hasSymbol(canon.CanonPath(r.symbol))
 		}
 		u := report.UnmatchedRule{Role: r.role, Kind: r.kind, Symbol: r.symbol, Type: r.typ, File: r.file}
-		if !r.placesOnly && !met(names) {
-			u.OnlyInReplacedBodies = met(replaced)
+		if !r.placesOnly && !met(r, names) {
+			u.OnlyInReplacedBodies = met(r, replaced)
+			bare := *r
+			bare.symbol, bare.typ = model.StripTypeArgs(r.symbol), model.StripTypeArgs(r.typ)
+			if (bare.symbol != r.symbol || bare.typ != r.typ) && met(&bare, names) {
+				u.WithoutTypeArgs = bare.symbol + bare.typ
+			}
 			out = append(out, u)
 			continue
 		}
@@ -352,12 +361,14 @@ type progNames struct {
 	fields map[string]bool
 	// bodies are the symbols of the functions of the project (not of a dependency) whose body is in the program.
 	bodies map[string]bool
+	// paramTypes are the whole types of the parameters (and of the calls that have one), as a type row is compared with them.
+	paramTypes map[string]bool
 }
 
 // With keep, only the functions that it takes are read, and not the types and the fields that the program lists apart from them. shapes is
 // filled with what is read of the arguments of its names (nil: none).
 func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) progNames {
-	n := progNames{syms: map[string]bool{}, types: map[string]bool{}, fields: map[string]bool{}, bodies: map[string]bool{}}
+	n := progNames{syms: map[string]bool{}, types: map[string]bool{}, fields: map[string]bool{}, bodies: map[string]bool{}, paramTypes: map[string]bool{}}
 	canon := src.Header().CanonType()
 	addType := func(t ir.TypeID) {
 		for _, tok := range typeTokens(string(t)) {
@@ -372,23 +383,26 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 		ref := ir.Ref{ID: h.ID, Seq: i}
 		f := ir.Must(src, ref)
 		if f.Symbol != "" {
-			n.addSymbol(f.Symbol)
+			if !instanceWrapper(f) {
+				n.addSymbol(f.Symbol)
+			}
 			if !h.Dep && !methodWrapper(h.ID) && len(f.Blocks) > 0 {
 				for _, s := range symbolNames(f.Symbol) {
 					n.bodies[s] = true
 				}
 			}
 		}
-		n.addSymbol(string(f.ID))
+		n.addID(f.ID)
 		shapes.declared(f)
 		// a function that is only passed as a value has no call of its name, and a row of it takes effect where the value is called
 		ir.Targets(f, func(id ir.FuncID) {
 			if id != "" {
-				n.addSymbol(string(id))
+				n.addID(id)
 			}
 		})
 		for _, p := range f.Params {
 			addType(p.Type)
+			n.addParamType(canon, p.Type)
 		}
 		for _, lo := range f.Locals {
 			addType(lo.Type)
@@ -397,9 +411,21 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 			for ii := range f.Blocks[bi].Instrs {
 				in := &f.Blocks[bi].Instrs[ii]
 				n.addField(sites.InstrFieldKey(canon, f, in))
+				if in.Op == ir.OpCall {
+					n.addParamType(canon, in.Type)
+				}
 				if in.Op == ir.OpCall && in.Callee != nil {
 					if in.Callee.Symbol != "" {
 						n.addSymbol(in.Callee.Symbol)
+					}
+					// a call that may reach a function has its rows looked up by the function's symbol
+					for _, id := range in.Callee.Candidates {
+						if c, ok := ir.HeadOf(src, id); ok {
+							n.addSymbol(c.Symbol)
+						}
+					}
+					for _, c := range in.Callee.ValueCands {
+						n.addSymbol(c.Symbol)
 					}
 					shapes.called(f, in)
 				}
@@ -436,6 +462,35 @@ func (n progNames) addSymbol(sym string) {
 		n.syms[s] = true
 	}
 }
+
+// instanceWrapper reports whether f is a function that go/ssa makes around a method of an instance of a generic type of
+// Go (the method with a pointer receiver for one of a value, a method value): unlike the method, its symbol has the type
+// arguments of the instance, and a row is looked up by it only where a call reaches the wrapper.
+func instanceWrapper(f *ir.Func) bool {
+	sym := model.StripTypeArgs(f.Symbol)
+	return ir.LangOf(f.ID) == ir.LangGo && sym != f.Symbol && sym != model.StripTypeArgs(string(f.ID))
+}
+
+// addID adds the name that a row meets the function of an ID by. An instance of a generic function or method of Go has
+// its type arguments in its ID, and the analysis does not look its rows up by them (model.ClosureName, the symbol of the
+// origin), so a row that writes them is not met by the ID.
+func (n progNames) addID(id ir.FuncID) {
+	name := string(id)
+	if ir.LangOf(id) == ir.LangGo {
+		name = model.StripTypeArgs(name)
+	}
+	n.addSymbol(name)
+}
+
+func (n progNames) addParamType(canon ir.TypeCanon, t ir.TypeID) {
+	if t != "" {
+		n.paramTypes[string(t)] = true
+		n.paramTypes[canon.Canon(string(t))] = true
+	}
+}
+
+// hasParamType: the program has a parameter of exactly this type; a `/v*` of it is a major of the module.
+func (n progNames) hasParamType(t string) bool { return hasName(n.paramTypes, t) }
 
 func (n progNames) addField(key string) {
 	if key == "" {
@@ -540,7 +595,7 @@ func typeTokens(t string) []string {
 // had something to meet only in a body that was left out, that say `moves: none` of a body that is read, or whose
 // `value_from: none` takes no source away. The result is not changed.
 func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
-	var nothing, fields, replaced, places, read, unsourced, empty []report.UnmatchedRule
+	var typed, nothing, fields, replaced, places, read, unsourced, empty []report.UnmatchedRule
 	for _, u := range un {
 		if u.NoSource {
 			unsourced = append(unsourced, u)
@@ -552,6 +607,8 @@ func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
 			empty = append(empty, u)
 		} else if u.EmptySet == report.NotExpanded {
 			continue // said where the rules were fitted
+		} else if u.WithoutTypeArgs != "" {
+			typed = append(typed, u)
 		} else if u.OnlyInReplacedBodies {
 			replaced = append(replaced, u)
 		} else if u.Kind == model.KindField {
@@ -562,6 +619,9 @@ func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
 	}
 	if len(nothing) > 0 {
 		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): %s. They are in summary.unmatched_rules\n", len(nothing), listedRules(nothing))
+	}
+	if len(typed) > 0 {
+		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files write type arguments, and the program has nothing by that name, though it has the name without them: write it without type arguments: %s. They are in summary.unmatched_rules\n", len(typed), listedRules(typed))
 	}
 	if len(empty) > 0 {
 		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files stand for a set of functions, and no function of the program's own code fits them (a `match: implementations` row still takes the calls of the interface method itself): %s. They are in summary.unmatched_rules\n", len(empty), listedRules(empty))
