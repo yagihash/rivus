@@ -739,7 +739,13 @@ type FieldInfo struct {
 	Name string `json:"name"`
 	// Type is the declared type of the field, when the extractor knows it.
 	Type TypeID `json:"type,omitempty"`
+	// Func is the signature of the type, when it is a function type (Go, whatever name it has). The Go extractor runs in
+	// the process: it is not part of the stream.
+	Func *FuncShape `json:"-"`
 }
+
+// FuncShape is what a rule asks of a function type.
+type FuncShape struct{ Params int }
 
 // Program is what an extractor produces: functions, and the facts about the
 // whole program that the core cannot get from a function alone.

@@ -175,6 +175,9 @@ type Rules struct {
 	// FieldSinks are the sinks that are assignments to a field (Sink.FieldWrite), by their Symbol. They are of no call,
 	// so they are apart from Sinks.
 	FieldSinks map[string][]Sink
+	// ExitSinks are the sinks of the values that an assigned function holds when it returns (Sink.OnReturn), by their
+	// Symbol. They are of no call either.
+	ExitSinks  map[string][]Sink
 	Sanitizers map[string][]Sanitizer
 	// SourceChecks are the checks that sources say a value has from the start (Source.Checked). They are with no
 	// function; whoever asks what checks there are reads them beside Sanitizers.
@@ -236,6 +239,7 @@ func Merge(sets ...*RuleSet) *Rules {
 		CallbackParams: map[string][]Source{},
 		Sinks:          map[string][]Sink{},
 		FieldSinks:     map[string][]Sink{},
+		ExitSinks:      map[string][]Sink{},
 		Sanitizers:     map[string][]Sanitizer{},
 		Derived:        map[string]*DerivedLabel{},
 		Added:          map[string]bool{},
@@ -290,6 +294,10 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 			s.of.set = rs
 			if s.FieldWrite {
 				r.FieldSinks[s.Symbol] = append(r.FieldSinks[s.Symbol], s)
+				continue
+			}
+			if s.OnReturn {
+				r.ExitSinks[s.Symbol] = append(r.ExitSinks[s.Symbol], s)
 				continue
 			}
 			r.Sinks[s.Symbol] = append(r.Sinks[s.Symbol], s)

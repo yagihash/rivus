@@ -95,7 +95,7 @@ entries:
 
 ### Assignments as sinks (Go)
 
-A `field:` entry with `used_as` makes an assignment to the field a sink; its only position is `at: value`, what is assigned. The field is the type and the names below it, as in `at: arg0.URL.Host`. It may stand alone or beside `value_from`; a rule takes its label as any other, and the finding's sink is the line of the assignment.
+A `field:` entry with `used_as` makes an assignment to the field a sink; its position is `at: value`, what is assigned (or a parameter of an assigned function with `on: return`, below). The field is the type and the names below it, as in `net/http.Request.URL.Host` (with `on: return`, one name: below). It may stand alone or beside `value_from`; a rule takes its label as any other, and the finding's sink is the line of the assignment.
 
 ```yaml example
 model: example/redirected
@@ -112,6 +112,32 @@ entries:
 - A variable taken from the field in another function (a helper that is given `q.URL`, a closure that captures it) is not followed.
 - Names are not looked for in the program, so a name that the program never uses is quiet. A name that a listed type does not declare puts the row in `summary.unmatched_rules`; an assignment above the named place (`q.URL = u`) then also reads the assigned value whole, with `field_unresolved`. An embedded field is named like any other (`Outer.URL.Host`, not `Outer.Host`). The declarations of a package whose functions are not read (the standard library mostly) are not listed, so a misspelled name below such a type is not noticed: check the row with `rivus sites`. A path that meets no field of the program at all is in `summary.unmatched_rules`.
 - No `*`, `[]`, quoted name, condition or `store`; `extend` cannot add `used_as` to a field; Dart and Rust refuse it.
+
+### Values at the return of an assigned function (Go)
+
+A use with `on: return` is about the function that is assigned to the field, not about the assignment: what that function leaves in a parameter when it returns is a sink. It is for a callback whose caller uses the value afterwards, such as `httputil.ReverseProxy.Director`. No bundled row says it.
+
+```yaml example
+model: example/proxied
+language: go
+labels:
+  used_as: [{name: example/url.host, means: the host a request goes to}]
+entries:
+  - field: net/http/httputil.ReverseProxy.Director
+    used_as: [{label: example/url.host, at: arg0.URL.Host, on: return}]
+    rationale: the request is sent to the host of its URL after Director returns
+  - field: net/http/httputil.ReverseProxy.Rewrite
+    used_as: [{label: example/url.host, at: arg0.Out.URL.Host, on: return}]
+    rationale: the request is sent to the host of its URL after Rewrite returns
+```
+
+- `at` is `argN`, a parameter of the assigned function (from 0; the receiver of a method value is not one), whole or a field below it. `on` takes only `return`. A row whose field is not of a function type, or whose function type has no `argN`, stops the run with the line of the row; a field that the program does not have is in `summary.unmatched_rules`.
+- The `field:` of such a row is the type that declares the field, and that one field: a path through another field (`pkg.Outer.Proxy.Director`, or through an embedded one) stops the run with the line of the row. The fields of a generic type and of a type declared in a function are not listed, so these checks are not made below one: a path through a field is in `summary.unmatched_rules` instead, and an `argN` that the function does not have takes nothing. The row of the declaring type (`net/http/httputil.ReverseProxy.Director`) covers an assignment however the value of the type is held.
+- The assignment is `&T{Field: f}` or `x.Field = f`, in the project. `f` is a function literal (also one that captures outer values), a named function, a method value, a local that holds one of them, or a parameter of a helper that is given one (up to three calls up). The finding's sink is that function, and its path shows where the value was written. All of its returns are one sink.
+- A function that is not found (a variable that several functions are stored in, a field, a result of a call, a function of a dependency) is not checked: the assignment has an `unresolved_callee` uncertainty whose detail starts `exit_sink_unresolved:`. An assignment inside a dependency is not looked at.
+- What the parameter held when the function was called and that the function did not write is not counted: a request is a source itself, and a `Director` that writes a fixed host is quiet. `r.URL.Host = r.Host` is counted.
+- Taint only adds: a write of an input followed by a write of a constant is still reported.
+- The sink belongs to the function, so a call of the function by the project also reaches it with what the call gives and the function writes. Where the project calls a stored `Director` itself and several functions are assigned to it, their flows may be mixed.
 
 ### Positions
 
