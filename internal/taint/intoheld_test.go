@@ -18,11 +18,12 @@ func TestIntoHeldOfASanitizerHidesNoWriteOfTheBody(t *testing.T) {
 	if err := os.WriteFile(model, []byte(`model: t/clean
 language: go
 entries:
-- function: example.com/cases/intoheldclean.Store
+- function: example.com/cases/cases/intoheldclean.Store
   moves: [{from: arg0, to: arg1, into_held: true}]
   adds_check: [{label: checked.for_every_rule, at: arg1}]
 `), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	checkCaseRules(t, "intoheldclean", testutil.Layered(t, nil, filepath.Join(testutil.Testdata(), "rules.yaml"), model))
+	checkCaseRules(t, "intoheldclean", testutil.Layered(t, nil, filepath.Join(testutil.Testdata(), "rules.yaml"),
+		filepath.Join(testutil.Testdata(), "rules.rules.yaml"), model))
 }
