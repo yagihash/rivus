@@ -1,6 +1,7 @@
 package modelfile
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -69,6 +70,28 @@ func (l *Layered) layerBodies(m *Model) {
 	}
 	for _, t := range m.Bodies.ReplacedByRows {
 		set(bodyKey{m.Language, false, t.Function + t.Type}, BodiesReplaced, t.Line)
+	}
+}
+
+// typeBody is a type that a model file names in `bodies`, with the setting that holds for it.
+type typeBody struct {
+	typ     string
+	setting BodySetting
+}
+
+// indexTypeBodies lists the types of typeSetting, in the order of the files. It is called once layerBodies has taken
+// every file: the setting of a type is the one that holds after all of them. The settings do not tell a type from a
+// function, the files do.
+func (l *Layered) indexTypeBodies() {
+	l.typeBodies = map[string][]typeBody{}
+	for _, id := range slices.SortedFunc(maps.Keys(l.models), compareFiles) {
+		m := l.models[id]
+		for _, t := range slices.Concat(m.Bodies.ReadAnyway, m.Bodies.ReplacedByRows) {
+			if t.Type != "" {
+				setting := l.bodies[bodyKey{m.Language, false, t.Type}]
+				l.typeBodies[m.Language] = append(l.typeBodies[m.Language], typeBody{t.Type, setting})
+			}
+		}
 	}
 }
 
