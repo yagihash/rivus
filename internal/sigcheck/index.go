@@ -162,10 +162,11 @@ func (ix *Index) functions(symbol string) (sigs []*types.Signature, declared boo
 		if tn, ok := p.Scope().Lookup(typ).(*types.TypeName); ok && tn.IsAlias() {
 			aliased = true
 		}
+		// type arguments written on an alias are put in the alias before the method is read
 		switch full := f.FullName(); {
-		case full == symbol || bareReceiver(full) == symbol || aliased:
+		case full == symbol || bareReceiver(full) == symbol || aliased && !generic:
 			sigs, declared = append(sigs, f.Signature()), true
-		case generic && bareReceiver(full) == bareReceiver(symbol):
+		case generic && (aliased || bareReceiver(full) == bareReceiver(symbol)):
 			declared = true
 			targs, ok := ix.typeArgs(list)
 			if !ok {
