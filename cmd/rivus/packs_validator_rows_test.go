@@ -1,10 +1,7 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
-	"os"
-	"os/exec"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -61,50 +58,26 @@ func (v *Validate) RegisterTranslation(tag string, trans Translator, register fu
 	}
 }
 
-type validatorRowsRun struct {
-	findings int
-	// the kinds of the uncertainties that name the library
-	notes []string
-}
-
-func analyzeValidatorRows(t *testing.T, imports, handler string) validatorRowsRun {
-	t.Helper()
-	app := "package main\n\nimport (\n\t\"context\"\n\t\"errors\"\n\t\"net/http\"\n\t\"os/exec\"\n\n\t\"" + validatorRowsModule + "\"\n" + imports + ")\n\nvar (\n\t_ = context.Background\n\t_ = errors.New\n\t_ = exec.Command\n)\n\nfunc h(w http.ResponseWriter, r *http.Request) {\n" + handler + "\n}\n\nfunc main() { http.HandleFunc(\"/\", h); _ = http.ListenAndServe(\":0\", nil) }\n"
-	root := t.TempDir()
-	writeTree(t, root, validatorRowsFiles(app))
-	cmd := exec.Command(binary, "analyze", "-C", filepath.Join(root, "app"), "-dep-dir", "../lib")
-	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOTOOLCHAIN=local")
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 1 { // 1: findings
-			t.Fatalf("%v\n%s", err, stderr.String())
-		}
-	}
-	var res struct {
-		Findings      []json.RawMessage `json:"findings"`
-		Uncertainties []struct {
-			Kind   string `json:"kind"`
-			Symbol string `json:"symbol"`
-			Detail string `json:"detail"`
-		} `json:"uncertainties"`
-	}
-	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-		t.Fatalf("%v\n%s\n%s", err, stdout.String(), stderr.String())
-	}
-	out := validatorRowsRun{findings: len(res.Findings)}
-	for _, u := range res.Uncertainties {
-		if strings.Contains(u.Symbol+u.Detail, validatorRowsModule) {
-			out.notes = append(out.notes, u.Kind)
-		}
-	}
-	return out
+// validatorRowsProgram is one program of the handlers of the cases: the body of a case is that of its handler.
+var validatorRowsProgram = casesProgram{
+	write: func(t *testing.T, main string) string {
+		t.Helper()
+		root := t.TempDir()
+		writeTree(t, root, validatorRowsFiles(main))
+		return filepath.Join(root, "app")
+	},
+	file: func(_ *testing.T, n int, c packCase) string {
+		return fmt.Sprintf("package main\n\nimport (\n\t\"context\"\n\t\"errors\"\n\t\"net/http\"\n\t\"os/exec\"\n\n\t\""+validatorRowsModule+"\"\n%[2]s)\n\n"+
+			"var (\n\t_ = context.Background\n\t_ = errors.New\n\t_ = exec.Command\n)\n\nfunc h%[1]d(w http.ResponseWriter, r *http.Request) {\n%[3]s\n}\n\n"+
+			"func init() { http.HandleFunc(\"/%[1]d\", h%[1]d); _ = http.ListenAndServe(\":0\", nil) }\n", n, c.imports, c.body)
+	},
+	analyze: analyzeWithValidatorStub,
 }
 
 func TestValidatorPackValidateMapErrorsHoldTheData(t *testing.T) {
 	t.Parallel()
 	const value = `exec.Command(es[0].Value().(string)).Run()`
-	for _, c := range []struct {
+	cases := []struct {
 		name, handler string
 		findings      int
 	}{
@@ -125,24 +98,28 @@ func TestValidatorPackValidateMapErrorsHoldTheData(t *testing.T) {
 	fmt.Fprint(w, m)`, 1},
 		{"known false finding: the text of an error of the map printed", `m := validator.New().ValidateMap(map[string]interface{}{"k": r.FormValue("a")}, map[string]interface{}{"k": "email"})
 	fmt.Fprint(w, m["k"].(error).Error())`, 1},
-	} {
-		imports := ""
+	}
+	programs := make([]packCase, len(cases))
+	for i, c := range cases {
+		programs[i] = packCase{name: c.name, body: c.handler}
 		if strings.Contains(c.handler, "fmt.") {
-			imports = "\t\"fmt\"\n"
+			programs[i].imports = "\t\"fmt\"\n"
 		}
-		got := analyzeValidatorRows(t, imports, c.handler)
-		if got.findings != c.findings {
-			t.Errorf("%s: %d findings, want %d", c.name, got.findings, c.findings)
+	}
+	results := analyzeProgramCases(t, validatorRowsProgram, programs, nil)[0]
+	for i, c := range cases {
+		if got := len(results[i].findings); got != c.findings {
+			t.Errorf("%s: %d findings, want %d", c.name, got, c.findings)
 		}
-		if c.findings > 0 && !slices.Contains(got.notes, "model_approximation") {
-			t.Errorf("%s: notes %v, want model_approximation", c.name, got.notes)
+		if notes := libraryNotes(results[i].uncertainties, validatorRowsModule); c.findings > 0 && !slices.Contains(notes, "model_approximation") {
+			t.Errorf("%s: notes %v, want model_approximation", c.name, notes)
 		}
 	}
 }
 
 func TestValidatorPackRegisterTranslation(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
+	cases := []struct {
 		name, handler string
 		findings      int
 		note          string
@@ -159,16 +136,22 @@ func TestValidatorPackRegisterTranslation(t *testing.T) {
 		exec.Command(c).Run()
 		return ""
 	})`, 1, "func_value_into_dependency"},
-	} {
-		got := analyzeValidatorRows(t, "", c.handler)
-		if got.findings != c.findings {
-			t.Errorf("%s: %d findings, want %d", c.name, got.findings, c.findings)
+	}
+	programs := make([]packCase, len(cases))
+	for i, c := range cases {
+		programs[i] = packCase{name: c.name, body: c.handler}
+	}
+	results := analyzeProgramCases(t, validatorRowsProgram, programs, nil)[0]
+	for i, c := range cases {
+		if got := len(results[i].findings); got != c.findings {
+			t.Errorf("%s: %d findings, want %d", c.name, got, c.findings)
 		}
-		if c.note != "" && !slices.Contains(got.notes, c.note) {
-			t.Errorf("%s: notes %v, want %s", c.name, got.notes, c.note)
+		if notes := libraryNotes(results[i].uncertainties, validatorRowsModule); c.note != "" && !slices.Contains(notes, c.note) {
+			t.Errorf("%s: notes %v, want %s", c.name, notes, c.note)
 		}
-		if slices.Contains(got.notes, "assumed_call") {
-			t.Errorf("%s: notes %v, want no assumed_call: the rows say which function is run", c.name, got.notes)
+		// in the whole program: no case may have one
+		if notes := libraryNotes(results[i].rep.Uncertainties, validatorRowsModule); slices.Contains(notes, "assumed_call") {
+			t.Errorf("%s: notes %v, want no assumed_call: the row says which function is run", c.name, notes)
 		}
 	}
 }
@@ -176,13 +159,13 @@ func TestValidatorPackRegisterTranslation(t *testing.T) {
 func TestValidatorPackFunctionsThatCarryNothing(t *testing.T) {
 	t.Parallel()
 	imports := "\tnv \"" + validatorRowsModule + "/non-standard/validators\"\n\t\"" + validatorRowsModule + "/translations/en\"\n"
-	got := analyzeValidatorRows(t, imports, `v := validator.New(validator.WithRequiredStructEnabled(), validator.WithPrivateFieldValidation(), validator.WithTagNameFuncBlankOmit())
+	got := analyzeProgramCases(t, validatorRowsProgram, []packCase{{name: "each function", imports: imports, body: `v := validator.New(validator.WithRequiredStructEnabled(), validator.WithPrivateFieldValidation(), validator.WithTagNameFuncBlankOmit())
 	_ = en.RegisterDefaultTranslations(v, r.FormValue("a"))
 	if nv.NotBlank(r.FormValue("b")) {
 		return
-	}`)
+	}`}}, nil)[0][0]
 	// The options are functions given to New, which its row does not call: that note stays for the library's own.
-	if got.findings != 0 || slices.Contains(got.notes, "unmodeled_library_call") {
-		t.Errorf("%d findings, notes %v, want no finding and no unmodeled_library_call: each function has a row", got.findings, got.notes)
+	if notes := libraryNotes(got.rep.Uncertainties, validatorRowsModule); len(got.rep.Findings) != 0 || slices.Contains(notes, "unmodeled_library_call") {
+		t.Errorf("%d findings, notes %v, want no finding and no unmodeled_library_call: each function has a row", len(got.rep.Findings), notes)
 	}
 }

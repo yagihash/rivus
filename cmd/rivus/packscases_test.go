@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -29,14 +32,74 @@ type caseResult struct {
 	uncertainties []*taint.Uncertainty
 }
 
-// analyzeCases puts the cases in one program, a file for each, and analyses it once for each set of flags: an analysis
-// costs much more for the program than for a case in it. write makes the project that has the stubs of the library and
-// the given main.go. The result is indexed by the set of flags, then by the case.
+// casesProgram is how the cases of a table are made into one program and analysed.
+type casesProgram struct {
+	// write makes the project that has the stubs of the library and the given main.go, and returns the directory the files
+	// of the cases go into.
+	write func(t *testing.T, main string) string
+	// file is the Go file of a case, which runs it from a func init. n is the number of the case, for the top-level names
+	// that each file declares.
+	file func(t *testing.T, n int, c packCase) string
+	// analyze analyses the program in dir with the flags.
+	analyze func(t *testing.T, dir string, flags ...string) *report.Report
+}
+
+// analyzeCases is analyzeProgramCases for cases that are the body of a handler of an HTTP request, analysed in this
+// process.
+func analyzeCases(t *testing.T, write func(t *testing.T, main string) string, cases []packCase, flagSets ...[]string) [][]caseResult {
+	t.Helper()
+	return analyzeProgramCases(t, casesProgram{write: write, file: handlerFile, analyze: analyzeAt}, cases, flagSets...)
+}
+
+// handlerFile is the program of otelMain with its main as an init, so that many of them are one package.
+func handlerFile(t *testing.T, _ int, c packCase) string {
+	t.Helper()
+	const main = "\nfunc main() {\n"
+	src := otelMain(c.imports, c.body)
+	if strings.Count(src, main) != 1 {
+		t.Fatalf("case %q: want one func main to rename", c.name)
+	}
+	return strings.Replace(src, main, "\nfunc init() {\n", 1)
+}
+
+// analyzeBinary analyses dir with the built rivus, as a user runs it. Nothing is fetched.
+func analyzeBinary(t *testing.T, dir string, args ...string) *report.Report {
+	t.Helper()
+	cmd := exec.Command(binary, append([]string{"analyze", "-C", dir}, args...)...)
+	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOTOOLCHAIN=local")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	var rep report.Report
+	if jsonErr := json.Unmarshal(stdout.Bytes(), &rep); jsonErr != nil {
+		t.Fatalf("%v, %v\n%s\n%s", err, jsonErr, stdout.String(), stderr.String())
+	}
+	// 1: findings. A program that was not read is told by the caller, with the case that did it.
+	if ee, ok := err.(*exec.ExitError); err != nil && (!ok || ee.ExitCode() != 1) && rep.Summary.Unread == nil {
+		t.Fatalf("%v\n%s", err, stderr.String())
+	}
+	return &rep
+}
+
+// libraryNotes are the kinds of the uncertainties that name the module.
+func libraryNotes(uncertainties []*taint.Uncertainty, module string) []string {
+	var out []string
+	for _, u := range uncertainties {
+		if strings.Contains(u.Symbol+u.Detail, module) {
+			out = append(out, string(u.Kind))
+		}
+	}
+	return out
+}
+
+// analyzeProgramCases puts the cases in one program, a file for each, and analyses it once for each set of flags: an
+// analysis costs much more for the program than for a case in it. The result is indexed by the set of flags, then by the
+// case.
 //
 // The cases share the package: two that declare the same name do not compile, and one that writes a package variable
 // which another reads changes its result. A finding that touches the files of two cases fails the test. Such cases are
 // marked alone.
-func analyzeCases(t *testing.T, write func(t *testing.T, main string) string, cases []packCase, flagSets ...[]string) [][]caseResult {
+func analyzeProgramCases(t *testing.T, program casesProgram, cases []packCase, flagSets ...[]string) [][]caseResult {
 	t.Helper()
 	var shared []int
 	var programs [][]int
@@ -54,35 +117,29 @@ func analyzeCases(t *testing.T, write func(t *testing.T, main string) string, ca
 	for i := range results {
 		results[i] = make([]caseResult, len(cases))
 	}
-	for _, program := range programs {
-		analyzeProgram(t, write, cases, program, flagSets, results)
+	for _, numbers := range programs {
+		analyzeProgram(t, program, cases, numbers, flagSets, results)
 	}
 	return results
 }
 
 var caseFile = regexp.MustCompile(`\bcase(\d{3})\.go\b`)
 
-// analyzeProgram analyses the program of the cases numbered in program and fills their places in results.
-func analyzeProgram(t *testing.T, write func(t *testing.T, main string) string, cases []packCase, program []int, flagSets [][]string, results [][]caseResult) {
+// analyzeProgram analyses the program of the cases numbered in numbers and fills their places in results.
+func analyzeProgram(t *testing.T, program casesProgram, cases []packCase, numbers []int, flagSets [][]string, results [][]caseResult) {
 	t.Helper()
-	root := write(t, "package main\n\nfunc main() {}\n")
+	root := program.write(t, "package main\n\nfunc main() {}\n")
 	files := map[string]string{}
 	byFile := map[string]int{}
-	for _, i := range program {
-		c := cases[i]
-		const main = "\nfunc main() {\n"
-		src := otelMain(c.imports, c.body)
-		if strings.Count(src, main) != 1 {
-			t.Fatalf("case %q: want one func main to rename", c.name)
-		}
+	for _, i := range numbers {
 		file := fmt.Sprintf("case%03d.go", i)
-		files[file] = strings.Replace(src, main, "\nfunc init() {\n", 1)
+		files[file] = program.file(t, i, cases[i])
 		byFile[file] = i
 	}
 	writeTree(t, root, files)
 
 	for n, flags := range flagSets {
-		rep := analyzeAt(t, root, flags...)
+		rep := program.analyze(t, root, flags...)
 		if rep.Summary.Unread != nil {
 			// one file that does not compile takes the whole program: say whose it is
 			var why []string
@@ -97,7 +154,7 @@ func analyzeProgram(t *testing.T, write func(t *testing.T, main string) string, 
 			}
 			t.Fatalf("%v: the program was not read: %+v\n%s", flags, rep.Summary.Unread, strings.Join(why, "\n"))
 		}
-		for _, i := range program {
+		for _, i := range numbers {
 			results[n][i].rep = rep
 		}
 		for _, f := range rep.Findings {
