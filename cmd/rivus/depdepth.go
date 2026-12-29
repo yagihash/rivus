@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os/exec"
 	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/frontend/gossa"
+	"github.com/yagihash/rivus/internal/goenv"
 	"github.com/yagihash/rivus/internal/model"
 	"golang.org/x/tools/go/packages"
 )
@@ -39,7 +39,11 @@ func (o *analyzeOpts) depDepthSet(patterns []string) (*model.RuleSet, error) {
 	if len(langs) > 0 && !hasGoLang(langs) {
 		return nil, nil
 	}
-	pkgs, err := goDepsBeyond(c.dir, patterns, c.tests, c.depLimit, c.depDirs)
+	env, err := c.goEnv()
+	if err != nil {
+		return nil, err
+	}
+	pkgs, err := goDepsBeyond(env, c.dir, patterns, c.tests, c.depLimit, c.depDirs)
 	if err != nil {
 		return nil, fmt.Errorf("-dep-depth: %w", err)
 	}
@@ -78,7 +82,7 @@ type listedPkg struct {
 
 // goDepsBeyond lists the import paths of the non-standard packages that are at least depth imports from the
 // project (as depDepthSet says), sorted.
-func goDepsBeyond(dir string, patterns []string, tests bool, depth int, depDirs []string) ([]string, error) {
+func goDepsBeyond(env goenv.Env, dir string, patterns []string, tests bool, depth int, depDirs []string) ([]string, error) {
 	if len(patterns) == 0 {
 		patterns = []string{"./..."}
 	}
@@ -88,8 +92,7 @@ func goDepsBeyond(dir string, patterns []string, tests bool, depth int, depDirs 
 	}
 	args = append(args, "--")
 	args = append(args, patterns...)
-	cmd := exec.CommandContext(context.Background(), "go", args...)
-	cmd.Dir = dir
+	cmd := env.Command(context.Background(), dir, args...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {

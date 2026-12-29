@@ -6,6 +6,7 @@
 
 - `-lang`: a list is separated by commas. `-lang rust` asks nothing. The languages decided make a different index.
 - `-yes`: says yes to the question that `-lang auto` asks about a Rust project; needed where there is no terminal to ask.
+- `-untrusted`: the go commands get `CGO_ENABLED=0`, `GOTOOLCHAIN=local`, `GOFLAGS=-mod=readonly` (`-mod=vendor` when `go.mod` says go 1.14 or later and `vendor/modules.txt` is there; `vendor/` that does not fit `go.mod` is an error of the go command), `GOWORK=off`, `GOVCS=*:off`, `GOPACKAGESDRIVER=off` and your `GOPROXY` without `direct`; the project's rules are not loaded. One command has cgo on, `go list -find` of the patterns, which compiles nothing: it finds the directories whose files all use cgo, so that they are told as unread. How Dart and Rust are read does not change.
 - `-tests`: Go: `_test.go` files. Dart: `test/` and the dependencies declared for development only. Rust: tests, examples, benches and `[dev-dependencies]`.
 - `-no-deps`: takes about a sixth of the memory.
 - `-read-dep`: the name that no dependency has is judged per language (Go: no package which is imported has it; Dart: the `package_config.json` of the project does not; Rust: `cargo metadata` does not).

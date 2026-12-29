@@ -1,14 +1,16 @@
 package gossa
 
 import (
+	"context"
 	"go/version"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 
 	"golang.org/x/mod/modfile"
+
+	"github.com/yagihash/rivus/internal/goenv"
 )
 
 // The type check of go/packages takes the language of the packages that no go.mod speaks for (the standard library) from
@@ -27,8 +29,9 @@ type OldGo struct {
 }
 
 // OldGoOnPath says whether the failures of a load of dir, told by messages, come from a `go` on PATH that is older than the
-// go.work (or go.mod) of dir asks for. It runs `go` only when a message speaks of a newer Go.
-func OldGoOnPath(dir string, messages []string) (OldGo, bool) {
+// go.work (or go.mod) of dir asks for. env is the environment of that load. It runs `go` only when a message speaks of a
+// newer Go.
+func OldGoOnPath(dir string, env goenv.Env, messages []string) (OldGo, bool) {
 	newest := ""
 	for _, m := range messages {
 		for _, s := range needsNewerGo.FindAllStringSubmatch(m, -1) {
@@ -40,8 +43,8 @@ func OldGoOnPath(dir string, messages []string) (OldGo, bool) {
 	if newest == "" {
 		return OldGo{}, false
 	}
-	have := pathGoLanguage(dir)
-	need, file := requiredGo(dir)
+	have := pathGoLanguage(dir, env)
+	need, file := requiredGo(dir, env)
 	if have == "" || version.Compare(newest, have) <= 0 || version.Compare(version.Lang(need), have) <= 0 {
 		return OldGo{}, false
 	}
@@ -51,10 +54,9 @@ func OldGoOnPath(dir string, messages []string) (OldGo, bool) {
 // pathGoLanguage asks the `go` on PATH for its newest release tag, with the question that go/packages asks it
 // (golang.org/x/tools/internal/gocommand.GoVersion), so that the answer is the one the type check used. "" when it cannot
 // tell.
-func pathGoLanguage(dir string) string {
-	cmd := exec.Command("go", "list", "-e", "-f", "{{context.ReleaseTags}}", "--", "unsafe")
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GO111MODULE=off")
+func pathGoLanguage(dir string, env goenv.Env) string {
+	cmd := env.Command(context.Background(), dir, "list", "-e", "-f", "{{context.ReleaseTags}}", "--", "unsafe")
+	cmd.Env = append(cmd.Environ(), "GO111MODULE=off")
 	out, err := cmd.Output()
 	if err != nil {
 		return ""
@@ -67,13 +69,17 @@ func pathGoLanguage(dir string) string {
 }
 
 // requiredGo is the newest of the go and toolchain lines of the file that rules the build of dir, and the name of that file:
-// the go.work (GOWORK, or the nearest one upwards), else the nearest go.mod. ("", "") when there is none that says.
-func requiredGo(dir string) (string, string) {
+// the go.work (GOWORK, or the nearest one upwards; none for an untrusted read), else the nearest go.mod. ("", "") when
+// there is none that says.
+func requiredGo(dir string, env goenv.Env) (string, string) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return "", ""
 	}
 	work := os.Getenv("GOWORK")
+	if env.Untrusted() {
+		work = "off"
+	}
 	switch work {
 	case "off":
 		work = ""

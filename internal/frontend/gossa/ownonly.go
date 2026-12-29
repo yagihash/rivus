@@ -7,6 +7,8 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
+	"github.com/yagihash/rivus/internal/goenv"
+
 	"github.com/yagihash/rivus/internal/model"
 )
 
@@ -23,7 +25,7 @@ type OwnOnly struct {
 // leftOut returns the import paths of the dependencies (the standard library excepted, which is never read as packages)
 // whose bodies are not read. A name of Read that covers no package of what was loaded is an error: to go on would read
 // less than was asked for without saying so.
-func (o *OwnOnly) leftOut(absDir string, pkgs []*packages.Package, depDirs []string) (map[string]bool, error) {
+func (o *OwnOnly) leftOut(absDir string, pkgs []*packages.Package, depDirs []string, env goenv.Env) (map[string]bool, error) {
 	underRoot := DepDirFilter(absDir, []string{absDir})
 	underAllowed := DepDirFilter(absDir, o.Dirs)
 	inDepDir := DepDirFilter(absDir, depDirs)
@@ -33,7 +35,7 @@ func (o *OwnOnly) leftOut(absDir string, pkgs []*packages.Package, depDirs []str
 	for _, pkg := range pkgs {
 		initial[pkg], initialPath[pkg.PkgPath] = true, true
 	}
-	goroot := goRoot(absDir)
+	goroot := goRoot(absDir, env)
 	out := map[string]bool{}
 	named := map[string]bool{}
 	packages.Visit(pkgs, nil, func(pkg *packages.Package) {
