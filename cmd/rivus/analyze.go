@@ -76,11 +76,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		return nil, err
 	}
 	o.memStop = stop
-	defer func() {
-		if r := recover(); r != nil {
-			rep, err = o.endStopped(r), nil
-		}
-	}()
+	defer o.recoverStopped(&rep, &err)
 	// The stages before the analysis (extract and load). Their steps stay in the body of analyzeOnce, and only the ones that
 	// can take long and do not look at -stop-memory are handed to aside, each by itself (the read does it in loadGo): as
 	// one function that returns what they make, or as one closure around all of them, they make the summaries of the
@@ -412,6 +408,32 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	if n := projectCharReadFunctions(res.NumericStops); n > 0 {
 		fmt.Fprintf(os.Stderr, "rivus: %d functions stopped a flow at per-character reads: summary.numeric_stops\n", n)
 	}
+	o.addRunSummary(rep, l, rules, replaced)
+	rep.Target = o.target(o.irFile != "")
+	rep.AddReanalysisReasons(o.earlier)
+	if o.afterRead != nil && o.graphPath != "" {
+		guardStage(stop, "graphdb: write")
+		if err := o.writeFindings(rep); err != nil {
+			return nil, err
+		}
+	}
+	if fs := rep.Summary.FunctionsSkipped; fs != nil && fs.Project > 0 {
+		// the last line of the run: the code of the project is not all in the analysis, and a flow through these functions is not seen
+		fmt.Fprintf(os.Stderr, "rivus: WARNING: %d function(s) of the project were skipped (the extractor could not read them): flows through them are not seen; see summary.functions_skipped\n", fs.Project)
+	}
+	return rep, nil
+}
+
+// recoverStopped is deferred by analyzeOnce: it makes a panic that stopped the run into its report (endStopped).
+func (o *analyzeOpts) recoverStopped(rep **report.Report, err *error) {
+	if r := recover(); r != nil {
+		*rep, *err = o.endStopped(r), nil
+	}
+}
+
+// addRunSummary adds to the summary of rep what the run read and what it left unread, and says on stderr what of it the
+// user has to know.
+func (o *analyzeOpts) addRunSummary(rep *report.Report, l *loaded, rules *model.Rules, replaced replacedByDeclarations) {
 	rep.Summary.BodyReplacedIgnored = o.declIgnored
 	rep.Summary.DepDirs = sortedUnique(o.depDirs)
 	if l.gossa != nil {
@@ -503,19 +525,6 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 			}
 		}
 	}
-	rep.Target = o.target(o.irFile != "")
-	rep.AddReanalysisReasons(o.earlier)
-	if o.afterRead != nil && o.graphPath != "" {
-		guardStage(stop, "graphdb: write")
-		if err := o.writeFindings(rep); err != nil {
-			return nil, err
-		}
-	}
-	if fs := rep.Summary.FunctionsSkipped; fs != nil && fs.Project > 0 {
-		// the last line of the run: the code of the project is not all in the analysis, and a flow through these functions is not seen
-		fmt.Fprintf(os.Stderr, "rivus: WARNING: %d function(s) of the project were skipped (the extractor could not read them): flows through them are not seen; see summary.functions_skipped\n", fs.Project)
-	}
-	return rep, nil
 }
 
 // writeFindings puts the findings of rep and the state of its run into the graph file, in place of what it has of them. A
@@ -706,17 +715,25 @@ func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, sessi
 	}
 
 	if gp := *c.db; gp != "" {
-		path, err := graphFile(gp, o)
-		if err != nil {
+		if err := o.indexAfterRead(gp, pats); err != nil {
 			return err
 		}
-		started := time.Now()
-		o.afterRead = o.graphIndexer(path, pats, started, func(g *graphdb.Counts) {
-			fmt.Fprintf(os.Stderr, "rivus: wrote %s (%d functions, %d call sites, %d edges, %d sites, %d files read, %d ms)\n",
-				path, g.Funcs, g.CallSites, g.Edges, g.Sites, g.Files, time.Since(started).Milliseconds())
-		})
 	}
 	return c.analyzeAndWrite(out, pats)
+}
+
+// indexAfterRead has the run write the database file of -db once the code is read.
+func (o *analyzeOpts) indexAfterRead(gp string, pats []string) error {
+	path, err := graphFile(gp, o)
+	if err != nil {
+		return err
+	}
+	started := time.Now()
+	o.afterRead = o.graphIndexer(path, pats, started, func(g *graphdb.Counts) {
+		fmt.Fprintf(os.Stderr, "rivus: wrote %s (%d functions, %d call sites, %d edges, %d sites, %d files read, %d ms)\n",
+			path, g.Funcs, g.CallSites, g.Edges, g.Sites, g.Files, time.Since(started).Milliseconds())
+	})
+	return nil
 }
 
 // analyzeAndWrite runs the analysis of pats and writes its report to out, once the flags are checked and c.o is set up.
