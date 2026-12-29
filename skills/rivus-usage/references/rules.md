@@ -26,7 +26,7 @@ rivus sites -rules rules.yaml -rules rules.rules.yaml ./cases/hello
 
 A pack holds the models of one library. Add one to rivus only for a library that many projects depend on; what is specific to one project goes in `.rivus/rules/`.
 
-- Go: chi, echo, gcp, gin, go-github, grpc, otel-contrib, sqlx, storage, validator, validator-v9
+- Go: chi, echo, gcp, gin, go-github, grpc, otel-contrib, pgx, sqlx, storage, validator, validator-v9
 - Dart: dart_frog, dio, gcp, github, googleapis_auth, grpc, protobuf, shelf, shelf_router, sqflite, sql
 - Rust: actix-web, axum, google-cloud-storage, grpc, octocrab, web
 

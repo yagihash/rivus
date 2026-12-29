@@ -1,0 +1,48 @@
+# pgx (github.com/jackc/pgx, v4 and v5): the function that quotes the arguments of a query into its text.
+#
+# With the simple protocol (`PreferSimpleProtocol` in v4, `QueryExecModeSimpleProtocol` in v5: `Exec`, `Query`,
+# `SendBatch`) pgx does not send the arguments apart from the statement: it writes each one into the text as a literal,
+# with `internal/sanitize.SanitizeSQL`. Read by its body, an argument becomes part of the statement, and a value that
+# was passed as an argument looks injected. The row says that only the statement comes out.
+#
+# Checked by reading the published source of v4.18.2 and v5.14.1, 2026-12-29. Hand written rows (origin: human).
+# The literals are safe only with standard_conforming_strings=on and client_encoding=UTF8, which the caller
+# (`sanitizeForSimpleQuery`) requires. Releases before the ones checked had faults of the quoting itself (a negative
+# number after a minus, a placeholder in a dollar-quoted or a continued string): they are faults of pgx, which these
+# rows do not report.
+#
+# Not modelled: the other functions of pgx (the query sinks among them).
+
+model: rivus/go/pgx
+language: go
+library:
+    modules: [github.com/jackc/pgx/v4, github.com/jackc/pgx/v5]
+checked:
+    - package: github.com/jackc/pgx/v4
+      versions: '>=4.18.2 <5.0.0'
+      checked_with: v4.18.2
+      how: snippets
+      "on": "2026-12-29"
+    - package: github.com/jackc/pgx/v5
+      versions: '>=5.14.1 <6.0.0'
+      checked_with: v5.14.1
+      how: snippets
+      "on": "2026-12-29"
+entries:
+    # v4.18.2 internal/sanitize/sanitize.go (*Query).Sanitize: an argument is nil ("null"), int64, float64 or bool
+    # (formatted by strconv), []byte (QuoteBytes: hex inside quotes), string (QuoteString: quoted, each ' doubled) or
+    # time.Time (a quoted layout of digits); each is put in parentheses. Any other type is an error, which names the
+    # type and not the value: no argument goes in unquoted.
+    - function: github.com/jackc/pgx/v4/internal/sanitize.SanitizeSQL
+      moves:
+        - from: arg0
+          to: results
+      rationale: the statement (arg0); every argument is written as a quoted or formatted literal, any other type is refused
+    # v5.14.1 internal/sanitize/sanitize.go (*Query).Sanitize: the same types, written the same way (time.Time by
+    # pgdatetime.AppendTimestamp, inside quotes), each between spaces; a quoted literal where it would continue an E''
+    # string is refused. Any other type is an error, which names the type and not the value.
+    - function: github.com/jackc/pgx/v5/internal/sanitize.SanitizeSQL
+      moves:
+        - from: arg0
+          to: results
+      rationale: the statement (arg0); every argument is written as a quoted or formatted literal, any other type is refused
