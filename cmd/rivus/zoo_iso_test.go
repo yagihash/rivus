@@ -151,6 +151,7 @@ func zooParseFindings(t *testing.T, out []byte) []string {
 // the cases in a table that a harness calls by value) the findings, their reachability and their confidence
 // are the same. GOFLAGS=-tags=zooexec makes the loader read mark_exec.go and the harness of the cases too.
 func TestZooMarkIndependent(t *testing.T) {
+	t.Parallel()
 	dir := zooRoot(t)
 	// mark is a package of the zoo's module, so its real implementation is project code when it is read: the
 	// flows that it has of its own are not the cells'. The promise is about the findings of the cells.

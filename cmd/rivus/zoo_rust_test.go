@@ -212,6 +212,7 @@ func zooRustObserveAt(t *testing.T, exe, work, target, bin string) (zooObserved,
 // TestZooExecRust runs the self-check of zoo-mark (the constants and the probes of testdata/zoo/spec.json, in both
 // variants: `cargo test` of the harness) and the three runs of the cases.
 func TestZooExecRust(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("RIVUS_RUST") == "" {
 		skipOrFail(t, "RIVUS_RUST")
 	}
@@ -245,6 +246,7 @@ func zooRustScan(t *testing.T, root string) ([]zooLine, []*zooCell) {
 
 // TestZooTruthRust holds the annotations of the Rust cells to what the cases did when they were run.
 func TestZooTruthRust(t *testing.T) {
+	t.Parallel()
 	root := zooRustRoot(t)
 	obs := zooRustObserve(t)
 	lines, cells := zooRustScan(t, root)
@@ -368,6 +370,7 @@ func zooRustModFiles(t *testing.T, dir string) []string {
 // TestZooRust runs rivus on the Rust cells and holds the findings to the annotations (the ratchet of the curated
 // projects), then prints the headline numbers.
 func TestZooRust(t *testing.T) {
+	t.Parallel()
 	root := zooRustRoot(t)
 	obs := zooRustObserve(t)
 	lines, cells := zooRustScan(t, root)
@@ -396,6 +399,7 @@ func TestZooRust(t *testing.T) {
 // table (the harness's own exec/src/cases.rs, which holds every case as a function value), the findings, their
 // reachability and their confidence are the same.
 func TestZooMarkIndependentRust(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("RIVUS_RUST") == "" {
 		skipOrFail(t, "RIVUS_RUST")
 	}

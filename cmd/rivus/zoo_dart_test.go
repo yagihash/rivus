@@ -58,6 +58,8 @@ func zooDartCmd(t *testing.T, dir string, env []string, args ...string) *exec.Cm
 // zooDartPubGet resolves the packages of dir when that has not been done.
 func zooDartPubGet(t *testing.T, dir string) {
 	t.Helper()
+	dartPubMu.Lock()
+	defer dartPubMu.Unlock()
 	// the config is made, and not older than the pubspec (a skeleton package that was added)
 	if cfg, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err == nil {
 		if ps, err := os.Stat(filepath.Join(dir, "pubspec.yaml")); err != nil || !ps.ModTime().After(cfg.ModTime()) {
@@ -157,7 +159,8 @@ func zooDartObserveOnce(t *testing.T, root string) (zooObserved, error) {
 }
 
 // TestZooExecDart runs the self-check of zoo_mark (the constants and the probes of testdata/zoo/spec.json, in both
-// variants) and the three runs of the cases.
+// variants) and the three runs of the cases. It has no t.Parallel: its `dart test` of the spec would run in exec/ beside the
+// `dart test --coverage` that another test starts there through zooDartObserve, and the two share exec/.dart_tool.
 func TestZooExecDart(t *testing.T) {
 	root := zooDartRoot(t)
 	exe := filepath.Join(root, "exec")
@@ -193,6 +196,7 @@ func zooDartScan(t *testing.T, root string) ([]zooLine, []*zooCell) {
 
 // TestZooTruthDart holds the annotations of the Dart cells to what the cases did when they were run.
 func TestZooTruthDart(t *testing.T) {
+	t.Parallel()
 	root := zooDartRoot(t)
 	obs := zooDartObserve(t)
 	lines, cells := zooDartScan(t, root)
@@ -269,6 +273,7 @@ func zooDartAlone(t *testing.T, root string, lines []zooLine, cells []*zooCell) 
 // TestZooDart runs rivus on the Dart cells and holds the findings to the annotations (the ratchet of the curated
 // projects), then prints the headline numbers.
 func TestZooDart(t *testing.T) {
+	t.Parallel()
 	root := zooDartRoot(t)
 	obs := zooDartObserve(t)
 	lines, cells := zooDartScan(t, root)
@@ -299,6 +304,7 @@ func TestZooDart(t *testing.T) {
 // lib/cases.dart, which holds every case as a function value), the findings, their reachability and their
 // confidence are the same.
 func TestZooMarkIndependentDart(t *testing.T) {
+	t.Parallel()
 	root := zooDartRoot(t)
 	if os.Getenv("RIVUS_DART") == "" {
 		skipOrFail(t, "RIVUS_DART")

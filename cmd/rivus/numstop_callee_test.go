@@ -14,6 +14,7 @@ import (
 // that a caller would look for, and a function that passes the text on to the sink too is a finding: no note for either. A function
 // that only passes the text on (through) has no note of its own: its callers are told.
 func TestNumberStopInCalleeNote(t *testing.T) {
+	t.Parallel()
 	app := t.TempDir()
 	write(t, filepath.Join(app, "go.mod"), "module example.com/app\n\ngo 1.21\n")
 	write(t, filepath.Join(app, "main.go"), `package main

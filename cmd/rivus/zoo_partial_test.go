@@ -19,6 +19,7 @@ import (
 // helper, which is not a function of the lost flow's source or sink, so the @miss of the cell cannot name
 // it as its trace; this test holds it.
 func TestZooPartialCallersSaysItIsPartialDart(t *testing.T) {
+	t.Parallel()
 	root := zooDartRoot(t)
 	if os.Getenv("RIVUS_DART") == "" {
 		skipOrFail(t, "RIVUS_DART")

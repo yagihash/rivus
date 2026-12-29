@@ -49,6 +49,7 @@ func (w *workspace) diff(old, cur string) *report.Diff {
 }
 
 func TestDiffAfterAModelCutsAFlow(t *testing.T) {
+	t.Parallel()
 	w := newWorkspace(t)
 	w.write("lib/lib.go", diffLib)
 	w.write("main/main.go", diffMain)

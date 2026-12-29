@@ -12,6 +12,7 @@ import (
 // (numeric_stop, char_read_in_callee), so that it is not a silent miss. A function that only checks the characters (no call is
 // given one) carries nothing out: no note.
 func TestCharReadHandedToCallInCalleeNote(t *testing.T) {
+	t.Parallel()
 	app := t.TempDir()
 	write(t, filepath.Join(app, "go.mod"), "module example.com/app\n\ngo 1.21\n")
 	write(t, filepath.Join(app, "main.go"), `package main

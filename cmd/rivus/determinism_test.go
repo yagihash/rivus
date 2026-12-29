@@ -237,6 +237,7 @@ func stepFuncs(steps []taint.Step) string {
 // through one function at a time, so the representative paths and the stats differed (R-43). The whole
 // output (findings, uncertainties, stats) is the same for -workers 1, 2, 16 and the default.
 func TestDeterministicLargeSCC(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(testutil.Testdata(), "..", "scc")
 	var first []byte
 	var firstW string
@@ -257,6 +258,7 @@ func TestDeterministicLargeSCC(t *testing.T) {
 // TestDeterministicGlobalWriters: the writers of gwriters are in the same level, and the
 // path of the finding starts in the first of them: always the same one.
 func TestDeterministicGlobalWriters(t *testing.T) {
+	t.Parallel()
 	sameEveryTime(t, testutil.Testdata(), 2, "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/paramshare/gwriters")
 }
 
@@ -289,11 +291,13 @@ func TestDeterministicCuratedGo(t *testing.T) {
 
 // TestDeterministicCuratedDart needs RIVUS_DART, TestDeterministicCuratedRust RIVUS_RUST.
 func TestDeterministicCuratedDart(t *testing.T) {
+	t.Parallel()
 	stream, dir := dartCuratedStream(t)
 	sameEveryTimeIR(t, dir, stream)
 }
 
 func TestDeterministicCuratedRust(t *testing.T) {
+	t.Parallel()
 	stream, dir := rustCuratedStream(t)
 	sameEveryTimeIR(t, dir, stream)
 }
@@ -421,6 +425,7 @@ func showStats(stats map[string]any) string {
 // TestPassStatsChangeNothing: with -pass-stats the report has the new fields, and nothing else
 // differs from the report without it.
 func TestPassStatsChangeNothing(t *testing.T) {
+	t.Parallel()
 	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
@@ -517,6 +522,7 @@ func TestNarrowedRunIsTheSameEveryTime(t *testing.T) {
 // output with -workers 1 and with -workers 16 is also compared with the first one: a different degree of
 // parallelism changes the order of work, and an order that reaches the output shows here.
 func TestDeterministicWideLevel(t *testing.T) {
+	t.Parallel()
 	args := []string{"-pass-stats", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./..."}
 	first := analyzeWith(t, testutil.Testdata(), "", args...)
 	var rep struct {

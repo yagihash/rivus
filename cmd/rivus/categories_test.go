@@ -227,6 +227,7 @@ func expectedByCategory(t *testing.T, all []json.RawMessage, include, skip []str
 // The findings of a run with a flag are the findings of the run without it, minus those that the flag leaves out: the same
 // objects in the same order (a count alone would pass with another finding in the place of one).
 func TestAnalyzeCategoryFilterIsExactSubset(t *testing.T) {
+	t.Parallel()
 	rules := catRulesFile(t)
 	all := rawFindings(t, rivus(t, append(append([]string{"analyze"}, rules...), "./cases/intra")...))
 	for _, c := range []struct {

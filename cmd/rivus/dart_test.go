@@ -18,7 +18,7 @@ import (
 // .dart_tool/package_config.json is not there (a fresh checkout or worktree): without it the
 // extractor cannot resolve the sample's packages ("a name that does not resolve: Server"). CI runs
 // `dart pub get` first; the sample's dependencies are in the pub cache, so no network is needed.
-var dartPubMu sync.Mutex // the tests run in parallel: one `dart pub get` at a time
+var dartPubMu sync.Mutex // the tests run in parallel: one `dart pub get` at a time, whatever the directory
 
 func ensureDartSamplePub(t *testing.T, dart string) {
 	t.Helper()
