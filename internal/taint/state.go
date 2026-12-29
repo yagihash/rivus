@@ -282,6 +282,9 @@ type state struct {
 	// fixed point, so a lower mark may not have been handed on (analyze).
 	lowerVer   map[Root]int
 	staleMarks bool
+	// cutting and making are what the instruction or the move that is being followed does to the place of a value
+	// (madeplace.go).
+	cutting, making bool
 	// capMerged: a widening merged a part that was below a captured value into the whole of a parameter. The whole
 	// does not carry what was captured, so flows can be lost by it, not only added.
 	capMerged bool

@@ -1,0 +1,15 @@
+rules:
+  - extend: ssrf
+    rationale: the request that is sent goes to the host of its URL
+    add:
+      pairs:
+        - pair: sent
+          value_from:
+            any_except: [file.content]
+          used_as:
+            - function: (*net/http.Client).Do
+              at: arg0.URL.Host
+            - function: (*net/http.Transport).RoundTrip
+              at: arg0.URL.Host
+            - function: rivusfixture/made.fetch
+              at: arg0.Host

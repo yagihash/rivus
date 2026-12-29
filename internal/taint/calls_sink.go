@@ -153,10 +153,10 @@ func (s *state) reach(site *sites.Site, f found, in *sg.Instr, note *Uncertainty
 		if !s.eng.table.finds(site.ID, f.E.Label()) {
 			return
 		}
-		s.recordFinding(f.E.Origin(), site, f.E.Label(), steps, gs, note != nil, decision, s.markOf(f))
+		s.recordFinding(f.E.Origin(), site, f.E.Label(), steps, gs, note != nil, decision, s.arrivedMark(f.E, s.markOf(f), in))
 	case Param:
 		k := sinkKeyOf(f.E, site.ID, field, note != nil, w, gs)
-		s.noteSinkReach(k, &SinkReach{mark: s.markOf(f), Elem: f.E, Site: site.ID, Steps: steps, Guards: gs, Field: field, Unsure: note != nil, Writer: w})
+		s.noteSinkReach(k, &SinkReach{mark: s.arrivedMark(f.E, s.markOf(f), in), Elem: f.E, Site: site.ID, Steps: steps, Guards: gs, Field: field, Unsure: note != nil, Writer: w})
 	}
 }
 

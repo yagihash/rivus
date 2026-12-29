@@ -338,6 +338,7 @@ func modelRef(symbol, role string, p model.Provenance) *ModelRef {
 }
 
 func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string, mref *ModelRef) {
+	defer s.follow(false, false)() // each move says what it does to the places (movePlace)
 	for _, fl := range flows {
 		cc := call.ofMove(fl)
 		from, err1 := model.ParseSource(fl.From)
@@ -355,6 +356,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 		if fl.ErrorOperands == model.ErrorOperandsParts && !s.eng.namedParts {
 			continue // no rule writes a named part: there is none to keep
 		}
+		s.cutting, s.making = s.movePlace(cc, fl, from, to, o != nil)
 		var src, capSrc []found
 		wholeMap := false // a map is copied whole into the result: each key keeps its cell (mapkeycells.go)
 		var keep []Loc

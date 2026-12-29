@@ -1,0 +1,16 @@
+model: fixture/made
+language: go
+entries:
+    - function: rivusfixture/made.newURL
+      moves:
+        - from: arg0
+          to: result.Host
+      used_as:
+        - at: arg0
+          label: url.request_target
+          only_when:
+            - {fact: argument_constant_is, of: arg1, values: [sink]}
+    - function: rivusfixture/made.pass
+      moves:
+        - from: arg0
+          to: result
