@@ -218,10 +218,14 @@ func TestOtelCoreRows(t *testing.T) {
 			`var c codes.Code
 		exec.Command(c.UnmarshalJSON([]byte(q)).Error()).Run()`, true},
 	}
-	for _, c := range cases {
+	programs := make([]packCase, len(cases))
+	for i, c := range cases {
+		programs[i] = packCase{name: c.name, imports: c.imports, body: "\t\t" + c.body}
+	}
+	results := analyzeCases(t, writeOtelCoreProject, programs, nil)[0]
+	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			rep := analyzeAt(t, writeOtelCoreProject(t, otelMain(c.imports, "		"+c.body)))
-			if got := len(rep.Findings) > 0; got != c.want {
+			if got := len(results[i].findings) > 0; got != c.want {
 				t.Errorf("finding = %v, want %v", got, c.want)
 			}
 		})
@@ -284,10 +288,14 @@ func TestOtelCoreNumericRows(t *testing.T) {
 		b, _ := c.MarshalJSON()
 		exec.Command(string(b)).Run()`, false},
 	}
-	for _, c := range cases {
+	programs := make([]packCase, len(cases))
+	for i, c := range cases {
+		programs[i] = packCase{name: c.name, imports: c.imports, body: "\t\t" + c.body}
+	}
+	results := analyzeCases(t, writeOtelCoreProject, programs, []string{"-numeric-taint"})[0]
+	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			rep := analyzeAt(t, writeOtelCoreProject(t, otelMain(c.imports, "		"+c.body)), "-numeric-taint")
-			if got := len(rep.Findings) > 0; got != c.want {
+			if got := len(results[i].findings) > 0; got != c.want {
 				t.Errorf("finding = %v, want %v", got, c.want)
 			}
 		})
