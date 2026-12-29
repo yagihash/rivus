@@ -29,7 +29,8 @@ func TestPlacesOfTheBundledSinks(t *testing.T) {
 			// the positions of s as used_as writes them
 			var at []string
 			for _, a := range s.Args {
-				if s.Field == "" {
+				// model.NoArgs, of a sink that takes only the receiver, is not a position
+				if s.Field == "" && a >= 0 {
 					at = append(at, fmt.Sprintf("arg%d", a))
 				}
 			}

@@ -81,7 +81,7 @@ func WriteFindings(path string, f *Findings) error {
 			return err
 		}
 	}
-	fw := &findingWriter{tx: tx, files: map[string]int64{}}
+	fw := &findingWriter{tx: tx, files: map[string]int64{}, directives: newDirectiveRows(tx)}
 	if err := fw.load(); err != nil {
 		return err
 	}
@@ -150,6 +150,8 @@ type findingWriter struct {
 	tx     *sql.Tx
 	files  map[string]int64
 	nextID int64
+
+	directives directiveRows
 }
 
 // load reads the files that are already in the file, so that a position takes the id of its path.
@@ -170,19 +172,32 @@ func (w *findingWriter) load() error {
 			w.nextID = id
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	return w.directives.load()
 }
 
-func (w *findingWriter) file(p string) (any, error) {
+// place is the value of the file_id column of a position, and keeps what a //line directive gives the position.
+func (w *findingWriter) place(p ir.Position) (any, error) {
+	id, err := w.file(p.File)
+	if err != nil || id == 0 {
+		return nil, err
+	}
+	return id, w.directives.add(id, p)
+}
+
+func (w *findingWriter) file(p string) (int64, error) {
 	if p == "" {
-		return nil, nil
+		return 0, nil
 	}
 	if id, ok := w.files[p]; ok {
 		return id, nil
 	}
 	w.nextID++
 	if _, err := w.tx.Exec(`INSERT INTO files(id,path,sha256,size,kind) VALUES(?,?,NULL,NULL,'position')`, w.nextID, p); err != nil {
-		return nil, err
+		return 0, err
 	}
 	w.files[p] = w.nextID
 	return w.nextID, nil
@@ -232,7 +247,7 @@ func (w *findingWriter) finding(seq int, fd *taint.Finding) error {
 			return err
 		}
 		for seq, s := range fd.Paths[pi].StepList() {
-			file, err := w.file(s.Position.File)
+			file, err := w.place(s.Position)
 			if err != nil {
 				return err
 			}
@@ -404,6 +419,10 @@ func (d *DB) readLists(byID map[string]*taint.Finding) error {
 }
 
 func (d *DB) readPaths(byID map[string]*taint.Finding, notes map[stepKey]*stepNotes) error {
+	given, err := d.directives()
+	if err != nil {
+		return err
+	}
 	rows, err := d.db.Query(`SELECT p.finding_id, p.path, p.omitted_steps, s.seq, s.func, coalesce(f.path,''), s.line, s.col, s.descr, s.offset, s.snippet, s.flat
 		FROM finding_paths p
 		LEFT JOIN finding_steps s ON s.finding_id = p.finding_id AND s.path = p.path
@@ -437,6 +456,7 @@ func (d *DB) readPaths(byID map[string]*taint.Finding, notes map[stepKey]*stepNo
 		if seq.Valid {
 			st := taint.Step{Func: fn.String, Desc: desc.String, Snippet: snippet.String, Flat: flat.String,
 				Position: ir.Position{File: file.String, Line: int(line.Int64), Column: int(col.Int64), Offset: int(offset.Int64)}}
+			given.apply(&st.Position)
 			if n := notes[stepKey{k.id, k.path, int(seq.Int64)}]; n != nil {
 				st.Notes, st.ReferenceNotes, st.Model = n.notes, n.reference, n.model
 			}
@@ -493,6 +513,10 @@ type RoleRef struct {
 
 // SiteRefs lists the sites in the order of their IDs, each as a finding names it.
 func (d *DB) SiteRefs() ([]RoleRef, error) {
+	given, err := d.directives()
+	if err != nil {
+		return nil, err
+	}
 	rows, err := d.db.Query(`SELECT s.id, s.role, s.symbol, s.func_name, coalesce(f.path,''), s.line, s.col, s.offset, s.snippet
 		FROM sites s LEFT JOIN files f ON f.id = s.file_id ORDER BY s.id`)
 	if err != nil {
@@ -507,6 +531,7 @@ func (d *DB) SiteRefs() ([]RoleRef, error) {
 			rows.Close()
 			return nil, err
 		}
+		given.apply(p)
 		idx[r.ID] = len(out)
 		out = append(out, r)
 	}

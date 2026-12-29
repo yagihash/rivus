@@ -131,16 +131,22 @@ func runCombos(list, rivus, bench string, workers int, calls bool, dirs ...strin
 		}
 	}
 	// the combos of every direction of a language that can be batched are analysed by batches: the packages of combos/go are loaded once for each batch. Not
-	// xmod and xwork (Lang.Xmod): their fixtures are modules of their own, which the load of a batch does not hold, so a batch would load combos/go for
-	// nothing and then load each fixture one after the other; they run alone, each worker taking the next fixture when it is free
+	// xmod and xwork (Lang.Xmod): their fixtures are modules of their own, which the load of a batch does not hold, so a batch would load
+	// packages for nothing and then load each fixture one after the other; they run alone, each worker taking the next fixture when it is free
 	for _, l := range langs {
-		if err := prefetchLang(l, batchCombos, rivus, bench, tmp, workers, func() {
-			for _, u := range cls {
-				if u.l.Name == l.Name && u.l.Xmod == nil {
-					planComboLang(u.l, rivus, bench, tmp, calls, u.dir)
-				}
+		var planned []unit
+		var holding []string // the load of a batch is of the directions that are measured only
+		for _, u := range cls {
+			if u.l.Name == l.Name && u.l.Xmod == nil {
+				planned = append(planned, u)
+				holding = append(holding, comboFixtures(u.l.Name, u.dir))
 			}
-		}); err != nil {
+		}
+		if err := prefetchLang(l, batchCombos, rivus, bench, tmp, workers, func() {
+			for _, u := range planned {
+				planComboLang(u.l, rivus, bench, tmp, calls, u.dir)
+			}
+		}, holding...); err != nil {
 			return nil, fmt.Errorf("%s: combos: %w", l.Name, err)
 		}
 	}

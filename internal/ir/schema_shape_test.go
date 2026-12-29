@@ -30,6 +30,7 @@ var schemaShapes = map[string]string{
 	"rivus.ir/5": "b27513dc8e5b230011e68e3b11b14162c9148a5e232b5a3656fb70047cb1bb84",
 	"rivus.ir/6": "560e2e468aace786924d2c01f0581982a32815f746f76e45f87d7686af11af56",
 	"rivus.ir/7": "45c69593ae3f8ff8e173b26173967b473e0e1ef37fc038be9215eb39b6c0f074",
+	"rivus.ir/8": "1e80a2c1493b8a623561df333c76bdd0b749bf37959543a451084ad48bee4dfc",
 }
 
 // shapeOf describes, for every type that the stream reaches from a record, the fields that are written to the JSON: the name of the key and the

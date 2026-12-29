@@ -10,5 +10,5 @@ func TestRegisterLangRefusesAnExtractorWithABatch(t *testing.T) {
 			t.Error("a language with both was registered")
 		}
 	}()
-	RegisterLang(Lang{Name: "both", Extractor: true, Batch: func(string, string) (string, []string) { return "", nil }})
+	RegisterLang(Lang{Name: "both", Extractor: true, Batch: func(string, string, ...string) (string, []string) { return "", nil }})
 }

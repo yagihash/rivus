@@ -15,6 +15,8 @@ type DB struct {
 	db   *sql.DB
 	Path string
 	meta map[string]string
+	// given is the table directives, once it was read (directives.go).
+	given directiveMap
 }
 
 // ErrSchema is the error of a file that is not of the schema this code reads.
