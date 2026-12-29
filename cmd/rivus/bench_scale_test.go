@@ -30,6 +30,7 @@ import (
 // what a commit shows). -workers is fixed: R-43 makes summary_elems depend on it, and the ring
 // profile keeps both numbers, so that the day it is fixed the two files become one.
 func TestScaleSynth(t *testing.T) {
+	t.Parallel()
 	// It runs under -short too (tens of seconds, and every row added to the table adds to it): a change to the
 	// engine that blows up a summary has to be seen in the pull request, not on main after the merge.
 	root, err := filepath.Abs(filepath.Join("..", ".."))
@@ -154,13 +155,11 @@ func TestScaleSynth(t *testing.T) {
 					}
 					outLimit18 = cands
 				}
-				curatedAllowUnconverged = pr.noconv
 				// the longlived code has no answer key: its expected file is the check (other_sources_count 39, a false trace).
 				// Give it one and take this skip out.
 				if pr.name != "longlived" {
-					checkCuratedReport(t, dir, out, ".go")
+					checkCuratedReport(t, dir, out, ".go", annotOpts{allowUnconverged: pr.noconv})
 				}
-				curatedAllowUnconverged = false
 				got := scaleResultOf(&rep)
 				path := filepath.Join(root, "testdata", "go-scale", "expected", fmt.Sprintf("%s-w%d.json", pr.name, w))
 				if os.Getenv("RIVUS_SCALE_UPDATE") == "1" {

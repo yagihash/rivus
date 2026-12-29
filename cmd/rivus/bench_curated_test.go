@@ -54,10 +54,6 @@ import (
 var curatedNoisy = regexp.MustCompile(`@noisy\((\d+)\)`)
 var curatedAnnot = regexp.MustCompile(`@(source|sink|nosink)\(([A-Za-z0-9_-]+)\)(\s+@(miss(?:\(([a-z_,]+)\))?|fp))?`)
 
-// curatedAllowUnconverged is set by a test that holds a run that does not converge (TestScaleSynth: a chain longer than
-// the passes the engine makes); its expected file says so.
-var curatedAllowUnconverged bool
-
 type curatedAt struct {
 	file string
 	line int
@@ -154,14 +150,14 @@ func checkAnnotated(t *testing.T, dir string, o annotOpts) curatedCounts {
 	out, err := cmd.Output()
 	// exit code 4 (the analysis is not complete) is accepted only for a run that may stop by the pass limit (allowUnconverged); any
 	// other run must converge, and a code 4 from it is a failure here (the check of Stats.Converged below would say the same)
-	if err = notFailedIf(err, o.allowUnconverged || curatedAllowUnconverged); err != nil {
+	if err = notFailedIf(err, o.allowUnconverged); err != nil {
 		var stderr []byte
 		if ee, ok := err.(*exec.ExitError); ok {
 			stderr = ee.Stderr
 		}
 		t.Fatalf("analyze: %v\n%s", err, stderr)
 	}
-	return checkCuratedReportOpts(t, dir, out, ".go", o)
+	return checkCuratedReport(t, dir, out, ".go", o)
 }
 
 // checkCuratedIR is checkCurated for a project that an extractor reads (Dart,
@@ -191,24 +187,19 @@ func checkCuratedIROpts(t *testing.T, dir string, stream []byte, ext string, o a
 	out, err := cmd.Output()
 	// exit code 4 (the analysis is not complete) is accepted only for a run that may stop by the pass limit (allowUnconverged); any
 	// other run must converge, and a code 4 from it is a failure here (the check of Stats.Converged below would say the same)
-	if err = notFailedIf(err, o.allowUnconverged || curatedAllowUnconverged); err != nil {
+	if err = notFailedIf(err, o.allowUnconverged); err != nil {
 		var stderr []byte
 		if ee, ok := err.(*exec.ExitError); ok {
 			stderr = ee.Stderr
 		}
 		t.Fatalf("analyze: %v\n%s", err, stderr)
 	}
-	return checkCuratedReportOpts(t, dir, out, ext, o)
+	return checkCuratedReport(t, dir, out, ext, o)
 }
 
 // checkCuratedReport compares the report out with the annotations of the files
 // of dir that end in ext.
-func checkCuratedReport(t *testing.T, dir string, out []byte, ext string) curatedCounts {
-	t.Helper()
-	return checkCuratedReportOpts(t, dir, out, ext, annotOpts{})
-}
-
-func checkCuratedReportOpts(t *testing.T, dir string, out []byte, ext string, o annotOpts) curatedCounts {
+func checkCuratedReport(t *testing.T, dir string, out []byte, ext string, o annotOpts) curatedCounts {
 	t.Helper()
 	var rep report.Report
 	if err := json.Unmarshal(out, &rep); err != nil {
@@ -462,7 +453,7 @@ func checkCuratedReportOpts(t *testing.T, dir string, out []byte, ext string, o 
 	}
 	// unexpected flows into a quiet sink are reported twice, by design: the first
 	// names the pair, the second the sink.
-	if !rep.Stats.Converged && !curatedAllowUnconverged && !o.allowUnconverged {
+	if !rep.Stats.Converged && !o.allowUnconverged {
 		t.Errorf("the analysis did not converge: %+v", rep.Stats)
 	}
 	return c
