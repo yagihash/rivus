@@ -4,10 +4,12 @@ import (
 	"cmp"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/yagihash/rivus/internal/frontend/goir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/packs"
+	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/sites"
 )
 
@@ -77,7 +79,8 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		l.typeFacts = typeFactsOf(prog, rules.Sets, userRuleSet)
 		l.gossa.ReleaseSSA()
 	}
-	o.signatures = o.signatureChecks(o.readLangs)
+	// an entry of a language that was skipped was not to be checked
+	o.signatures = o.signatureChecks(slices.DeleteFunc(slices.Clone(o.readLangs), o.skippedLang))
 	noteSignatureChecks(terminalStderr(), o.signatures)
 	noteRemovals(terminalStderr(), rules)
 	noteOutranked(terminalStderr(), rules)
@@ -140,7 +143,16 @@ func (c *common) addPackSets(rules *model.Rules, sets []*model.RuleSet) error {
 
 // relayRules makes rules anew from the sets in use, the user's files layered again with the packs and without the entries
 // whose signature does not fit (mismatched).
-func (c *common) relayRules(rules *model.Rules) error {
+func (c *common) relayRules(rules *model.Rules) (err error) {
+	// without the entries whose signature does not fit, the files may not go together: the run ends before it tells of
+	// them, and the error alone does not say what left them out
+	defer func() {
+		if err != nil {
+			noteSignatureChecks(terminalStderr(), slices.DeleteFunc(c.signatureChecks(nil), func(s report.SignatureCheck) bool {
+				return s.Result != report.SignatureMismatch
+			}))
+		}
+	}()
 	if c.bundles.relayer == nil {
 		return c.rebuildRules(rules)
 	}
