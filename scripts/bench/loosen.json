@@ -269,5 +269,38 @@
     "to": 0,
     "pr": 2264,
     "reason": "Approved by the user on 2026-12-28 (A). The same two flows are reported; the field is now read through the element, so they carry container_element_imprecision, as a read by index does, #2264"
+  },
+  {
+    "file": "std/go.json",
+    "lang": "go",
+    "program": "collections",
+    "side": "none",
+    "metric": "false_positive",
+    "from": 5,
+    "to": 6,
+    "pr": 2293,
+    "reason": "rivus-bench v0.73.0 adds rows and the user decided that their misses and false positives go into the baseline: the control of http.Header.Set is reported. No earlier row changes."
+  },
+  {
+    "file": "std/go.json",
+    "lang": "go",
+    "program": "strings",
+    "side": "whole",
+    "metric": "silent_miss",
+    "from": 0,
+    "to": 1,
+    "pr": 2293,
+    "reason": "rivus-bench v0.73.0 adds rows and the user decided that their misses and false positives go into the baseline: the replacement string of strings.NewReplacer is missed. No earlier row changes."
+  },
+  {
+    "file": "std/rust.json",
+    "lang": "rust",
+    "program": "collections",
+    "side": "whole",
+    "metric": "silent_miss",
+    "from": 0,
+    "to": 3,
+    "pr": 2293,
+    "reason": "rivus-bench v0.73.0 adds rows and the user decided that their misses and false positives go into the baseline: the elements of BinaryHeap, HashSet and VecDeque are missed. No earlier row changes."
   }
 ]
