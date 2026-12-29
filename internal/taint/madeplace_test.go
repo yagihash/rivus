@@ -79,3 +79,13 @@ func TestLeaveOutMadeNeedsTheMakersFinding(t *testing.T) {
 		}
 	}
 }
+
+// The cell's mark is kept on a way that a hop marks as widened and then guessed: the value may have left its field
+// before that hop.
+func TestMarkOfKeepsTheCellsCut(t *testing.T) {
+	var s state
+	s.marks.set(ref{}, markCut)
+	if m := s.markOf(found{then: markWidenedThenGuessed}); m != markWidenedThenGuessed|markCut {
+		t.Errorf("the mark is %s", m)
+	}
+}

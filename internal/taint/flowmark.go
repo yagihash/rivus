@@ -132,9 +132,6 @@ func (s *state) markOf(f found) flowMark {
 	if f.Cut {
 		m = s.markEvent(markWidened).then(m)
 	}
-	if m == markWidenedThenGuessed {
-		return m // whatever it was
-	}
 	return s.marks.get(ref{f.Cell, f.Orig}).then(m)
 }
 
