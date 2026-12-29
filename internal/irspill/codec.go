@@ -152,6 +152,12 @@ func encEnum[T ~string](e *encoder, list []T, v T) {
 	}
 }
 
+// The bits of the byte that ends a position.
+const (
+	hasDirective byte = 1 << iota
+	hasOrderName
+)
+
 func (e *encoder) pos(p ir.Pos) {
 	switch {
 	case p.File == "":
@@ -168,7 +174,23 @@ func (e *encoder) pos(p ir.Pos) {
 	e.i(p.Line - e.lastLn)
 	e.i(p.Length)
 	e.i(p.Col)
-	e.s(p.OrderName)
+	// a byte says which of the two that few positions have follow
+	var has byte
+	if p.Directive != (ir.DirectivePos{}) {
+		has |= hasDirective
+	}
+	if p.OrderName != "" {
+		has |= hasOrderName
+	}
+	e.b(has)
+	if has&hasDirective != 0 {
+		e.s(p.Directive.File)
+		e.i(p.Directive.Line)
+		e.i(p.Directive.Column)
+	}
+	if has&hasOrderName != 0 {
+		e.s(p.OrderName)
+	}
 	e.lastOff, e.lastLn = p.Offset, p.Line
 }
 
@@ -521,7 +543,15 @@ func (d *decoder) pos() ir.Pos {
 	p.Line = d.lastLn + d.i()
 	p.Length = d.i()
 	p.Col = d.i()
-	p.OrderName = d.str()
+	has := d.byte()
+	if has&hasDirective != 0 {
+		p.Directive.File = d.str()
+		p.Directive.Line = d.i()
+		p.Directive.Column = d.i()
+	}
+	if has&hasOrderName != 0 {
+		p.OrderName = d.str()
+	}
 	d.lastOff, d.lastLn = p.Offset, p.Line
 	return p
 }
