@@ -14,8 +14,9 @@ import (
 // kept apart, for the order of the sites. cgo compiles a copy of a file that points back at it, and there the place is
 // the one in the original, also when the original has directives of its own.
 func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
-	const cgoHead = "package pos\n\n/*\nstatic int one(int a, int b) { return a + b; }\nstatic void take(void *p, int n) {}\n*/\nimport \"C\"\nimport \"unsafe\"\n\nvar _ = unsafe.Pointer(nil)\n\n"
-	// calls of C functions that cgo rewrites, one over several lines, and marks of the calls that are looked for
+	const cgoHead = "package pos\n\n/*\nstatic int one(int a, int b) { return a + b; }\nstatic void take(void *p, int n) {}\n#define ONE 1\n*/\nimport \"C\"\nimport \"unsafe\"\n\nvar _ = unsafe.Pointer(nil)\n\n"
+	// calls of C functions that cgo rewrites (one over several lines that it puts on one, one line that it puts on two, and one
+	// with a function literal, whose lines it writes anew so that they read like later ones), and marks of the calls looked for
 	body := func(p string) string {
 		return "func " + p + "Run(b []byte) {\n" +
 			"\t" + p + "1()\n" +
@@ -23,10 +24,14 @@ func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
 			"\t_ = C.one(1, 2) + C.one(3, 4); " + p + "2()\n" +
 			"\tC.take(unsafe.Pointer(&b[0]),\n\t\tC.int(1),\n\t)\n" +
 			"\t" + p + "3()\n" +
+			"\tC.take(unsafe.Pointer(&b[0]), C.ONE+1)\n" +
+			"\tC.take(unsafe.Pointer(&b[0]), C.int(func() int {\n\t\t" + p + "4()\n\t\treturn 1\n\t}()))\n" +
+			"\t" + p + "5()\n" +
 			"}\n"
 	}
 	funcs := func(p string) string {
-		return "\nfunc " + p + "1() {}\nfunc " + p + "2() {}\nfunc " + p + "3() {}\n"
+		return "\nfunc " + p + "1() {}\nfunc " + p + "2() {}\nfunc " + p + "3() {}\nfunc " + p + "4() {}\nfunc " + p + "5() {}\nfunc " + p + "6() {}\n" +
+			"func " + p + "Later() int {\n\t" + p + "6()\n\treturn 1\n}\n"
 	}
 	// directive is put before the second marked call of the body
 	with := func(p, directive string) string {
@@ -66,7 +71,7 @@ func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
 					continue
 				}
 				mark, ok := strings.CutPrefix(in.Callee.Symbol, "example.com/pos.")
-				if !ok || !strings.ContainsAny(mark, "123") {
+				if !ok || !strings.ContainsAny(mark, "123456") {
 					continue
 				}
 				seen++
@@ -80,10 +85,12 @@ func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
 						line, col = i+1, c+len(mark)+1
 					}
 				}
-				if in.Pos.File != file || in.Pos.Line != line || in.Pos.Col != col {
+				// cgo writes the argument of a C call anew, so the column there is not the one of the file
+				inCArgument := strings.HasSuffix(mark, "4")
+				if in.Pos.File != file || in.Pos.Line != line || in.Pos.Col != col && !inCArgument {
 					t.Errorf("%s: at %s:%d:%d, want %s:%d:%d", mark, in.Pos.File, in.Pos.Line, in.Pos.Col, file, line, col)
 				}
-				directed := prefix == "top" || mark == "plain2" || mark == "plain3" || (prefix == "dir" || prefix == "col") && mark[len(mark)-1] != '1'
+				directed := prefix == "top" || prefix != "cgo" && mark[len(mark)-1] != '1'
 				if got := in.Pos.OrderName != ""; got != directed {
 					t.Errorf("%s: the name of a directive is %q", mark, in.Pos.OrderName)
 				}
@@ -93,7 +100,7 @@ func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
 			}
 		}
 	}
-	if seen != 15 {
+	if seen != 28 {
 		t.Errorf("%d marked calls found", seen)
 	}
 }

@@ -73,23 +73,94 @@ func readCgoFile(generated []byte, original string) *cgoFile {
 	return c
 }
 
-// alignLines pairs each line of gen with a line of orig. cgo rewrites only the lines that use C, at times putting a
-// call of several lines on one, so a line that is found further down is that line, and one that is not found is the
-// rewritten form of the next one.
+// alignLines pairs each line of gen with a line of orig. cgo rewrites only the lines that use C: it puts a call of
+// several lines on one, one line on several, and writes the argument of a call anew. The lines that it leaves are the
+// longest common subsequence of the two, and a line outside it is taken for the rewritten form of the one that follows
+// the last pair.
 func alignLines(gen, orig []string) []int {
-	at := map[string][]int{}
-	for i, l := range orig {
-		at[l] = append(at[l], i)
-	}
-	out, next := make([]int, len(gen)), 0
-	for i, l := range gen {
-		if k, _ := slices.BinarySearch(at[l], next); k < len(at[l]) && (len(strings.TrimSpace(l)) > 1 || at[l][k] == next) {
-			next = at[l][k]
+	ids := map[string]int{}
+	number := func(lines []string) []int {
+		out := make([]int, len(lines))
+		for i, l := range lines {
+			l = strings.TrimSpace(l) // what cgo writes anew is indented differently
+			if _, ok := ids[l]; !ok {
+				ids[l] = len(ids)
+			}
+			out[i] = ids[l]
 		}
-		out[i] = min(next, len(orig)-1)
-		next++
+		return out
+	}
+	out := make([]int, len(gen))
+	for i := range out {
+		out[i] = -1
+	}
+	pairCommon(number(gen), number(orig), 0, 0, out)
+	next := 0
+	for i, k := range out {
+		if k < 0 {
+			out[i] = min(next, len(orig)-1)
+		}
+		next = out[i] + 1
 	}
 	return out
+}
+
+// pairCommon sets out[i+x] to j+y for the pairs (x, y) of a longest common subsequence of a and b, in memory that
+// grows with their length only (Hirschberg's algorithm). The time grows with the product of the lengths of what differs
+// between the common start and the common end.
+func pairCommon(a, b []int, i, j int, out []int) {
+	for len(a) > 0 && len(b) > 0 && a[0] == b[0] {
+		out[i] = j
+		a, b, i, j = a[1:], b[1:], i+1, j+1
+	}
+	for len(a) > 0 && len(b) > 0 && a[len(a)-1] == b[len(b)-1] {
+		out[i+len(a)-1] = j + len(b) - 1
+		a, b = a[:len(a)-1], b[:len(b)-1]
+	}
+	if len(a) == 0 || len(b) == 0 {
+		return
+	}
+	if len(a) == 1 {
+		if k := slices.Index(b, a[0]); k >= 0 {
+			out[i] = j + k
+		}
+		return
+	}
+	mid := len(a) / 2
+	head, tail := commonLengths(a[:mid], b, false), commonLengths(a[mid:], b, true)
+	cut := 0
+	for k := range head {
+		if head[k]+tail[len(b)-k] > head[cut]+tail[len(b)-cut] {
+			cut = k
+		}
+	}
+	pairCommon(a[:mid], b[:cut], i, j, out)
+	pairCommon(a[mid:], b[cut:], i+mid, j+cut, out)
+}
+
+// commonLengths is, for each n, the length of the longest common subsequence of a and the first n of b, or, backwards,
+// of a and the last n of b.
+func commonLengths(a, b []int, backwards bool) []int {
+	at := func(s []int, k int) int {
+		if backwards {
+			return s[len(s)-1-k]
+		}
+		return s[k]
+	}
+	row := make([]int, len(b)+1)
+	for x := range a {
+		diagonal := 0
+		for y := 1; y <= len(b); y++ {
+			above := row[y]
+			if at(a, x) == at(b, y-1) {
+				row[y] = diagonal + 1
+			} else {
+				row[y] = max(above, row[y-1])
+			}
+			diagonal = above
+		}
+	}
+	return row
 }
 
 // place is the line and column in the original of a position of the generated file: phys as the file has it, given as
