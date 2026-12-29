@@ -81,14 +81,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	s.watchResult(cc, sum)
 	// A call through an interface whose method has a pointer receiver: the interface holds
 	// the pointer's target below "/*" (make_interface), the summary speaks of the target.
-	s.boxed = cc.boxed
-	if cc.in.Callee != nil && cc.in.Callee.Kind == ir.CalleeDynamic && cc.recv != nil && !pointerLike(cc.recv) &&
-		len(fn.Params) > 0 && pointerLike(fn.Params[0]) {
-		s.boxed |= 1
-	}
+	s.boxedRecv = cc.in.Callee != nil && cc.in.Callee.Kind == ir.CalleeDynamic && cc.recv != nil && !pointerLike(cc.recv) &&
+		len(fn.Params) > 0 && pointerLike(fn.Params[0])
 	s.panicBind = s.panicBindOf(cc) // what recover() in the callee returns (recover.go)
 	defer func() {
-		s.collectMemo, s.expandMemo, s.keepMemo, s.onceMemo, s.boxed, s.panicBind, s.resBind = nil, nil, nil, nil, 0, panicNil, nil
+		s.collectMemo, s.expandMemo, s.keepMemo, s.onceMemo, s.boxedRecv, s.panicBind, s.resBind = nil, nil, nil, nil, false, panicNil, nil
 		clear(s.expBuf)
 		s.expBuf = s.expBuf[:0]
 		s.payloadEmptyNote(cc, fn)
@@ -237,11 +234,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				dsts = []Loc{{cc.roots[o.Index], o.Path}}
 			}
 		case OutThrow:
-			if cc.rd != nil && cc.rd.throwSet {
-				for _, l := range cc.rd.throw {
-					dsts = append(dsts, Loc{l.Root, l.Path + o.Path})
-				}
-			} else if (!cc.made || cc.throwsUp) && (cc.in.IR == nil || !cc.in.IR.Go) {
+			if (cc.rd == nil || !cc.rd.noThrow) && (!cc.made || cc.throwsUp) && (cc.in.IR == nil || !cc.in.IR.Go) {
 				// (a panic of a go statement's call is of another goroutine: not this function's)
 				dsts = []Loc{{excRoot(), o.Path}}
 			}
@@ -268,11 +261,6 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			dsts = append(dsts, s.mapCallbackDsts(cc, o)...)
 			if o.Index < len(argv) {
 				dsts = append(dsts, s.mapValuesArgDsts(argv[o.Index], o)...)
-			}
-			if cc.rd != nil {
-				for _, l := range cc.rd.writes[o.Index] {
-					dsts = append(dsts, Loc{l.Root, l.Path + o.Path})
-				}
 			}
 		case OutGlobal:
 			dsts = []Loc{{own(o.Global), o.Path}}

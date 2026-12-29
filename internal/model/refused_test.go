@@ -330,10 +330,6 @@ func TestCallRowsRefused(t *testing.T) {
 		change(&p)
 		return propagators(p)
 	}
-	on := func(c CallRow) RuleSet {
-		c.On = "arg0"
-		return calls(c)
-	}
 	checkRefused(t, false, []refusal{
 		{"no fn", calls(CallRow{With: WithList{"recv"}}), "fn"},
 		{"fn is a result", calls(CallRow{Fn: "result0"}), "is not a position"},
@@ -344,15 +340,12 @@ func TestCallRowsRefused(t *testing.T) {
 		{"with none", calls(CallRow{Fn: "arg0", With: WithList{"none"}}), "to pass nothing write {param: N, from: none}"},
 		{"bad ret", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "nope"}), "ret"},
 		{"ret none", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "none"}), "leave ret out when the result is dropped"},
-		{"throw none", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Throw: "none"}), "leave throw out"},
-		{"bad throw", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Throw: "nope"}), "throw"},
 		{"ret result[]", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "result[]"}), "is not a position"},
 		{"ret cell of a result", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "result0[]"}), "is not a position"},
 		{"ret cell of args", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "args[]"}), "ret"},
 		{"ret cell, bad index", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "arg01[]"}), "ret"},
 		{"ret without with", calls(CallRow{Fn: "arg0", Ret: "result0"}), "ret"},
 		{"bad mode", calls(CallRow{Fn: "arg0", Mode: "later"}), "want call, go or defer"},
-		{"negative writes", calls(CallRow{Fn: "arg0", Writes: map[int]string{-1: "recv"}}), "not a parameter position"},
 		{"negative params", calls(CallRow{Fn: "arg0", Params: &neg, With: WithList{"recv"}}), "params"},
 		{"checked_by value", calls(CallRow{Fn: "arg0", CheckedBy: "harness"}), "checked_by"},
 		{"checked_by on one row only", calls(CallRow{Fn: "arg0", CheckedBy: CallsCheckedByCell}, CallRow{Fn: "arg1"}), "checked_by"},
@@ -360,15 +353,7 @@ func TestCallRowsRefused(t *testing.T) {
 		{"fn and method", calls(CallRow{Fn: "arg0", Method: "write"}), "method"},
 		{"method is not a name", calls(CallRow{Method: "a b"}), "not a method name"},
 		{"method with ret", calls(CallRow{Method: "write", With: WithList{"arg1"}, Ret: "result0"}), "method"},
-		{"on without method", calls(CallRow{On: "arg0", Fn: "arg1"}), "written with method"},
-		{"on with a major wildcard", propagators(Propagator{Symbol: "a.com/x/v*.B", Calls: []CallRow{{On: "arg0", Method: "m"}}}), "does not take /v*"},
-		{"on is a result", calls(CallRow{On: "result0", Method: "m"}), "is not a position"},
-		{"on is all args", calls(CallRow{On: "args", Method: "m"}), "is not a position"},
-		{"on with ret", on(CallRow{Method: "m", Ret: "result0"}), "ret"},
-		{"on with mode", on(CallRow{Method: "m", Mode: "go"}), "mode"},
-		{"Self without on", calls(CallRow{Method: "visit" + SelfPlaceholder}), "is for a row with on"},
-		{"suffix without Self", on(CallRow{Method: "visit", SelfStripSuffix: "Impl"}), "self_strip_suffix"},
-		{"another placeholder", on(CallRow{Method: "visit{Name}"}), "not a method name"},
+		{"method with mode", calls(CallRow{Method: "m", Mode: "go"}), "mode"},
 		{"flows_unless_body with numeric_flows", body(func(p *Propagator) { p.NumericFlows = []Flow{{From: "arg0", To: "result"}} }), "bodies.read_anyway"},
 		{"flows_unless_body with calls", body(func(p *Propagator) { p.Calls = []CallRow{{Fn: "arg0"}} }), "bodies.read_anyway"},
 		{"flows_unless_body with pure", body(func(p *Propagator) { p.Pure, p.Flows = true, nil }), "bodies.read_anyway"},

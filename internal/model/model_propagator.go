@@ -283,8 +283,6 @@ func (p *Propagator) CallsCheckedByCell() bool {
 //	    mode: call            # Mode: call (default), go or defer
 //	    checked_by: cell      # CheckedBy: a row of a package (not the standard library): a test cell holds it, no harness runs it
 //
-// Throw (where what it throws goes) and Writes (where what it writes through a parameter goes) have no key in a model file.
-//
 // The names are the positions of the call, as moves names them. Whole values only (no projection:
 // `recv` is the receiver with what is inside it), which is what moves does too.
 type CallRow struct {
@@ -294,19 +292,6 @@ type CallRow struct {
 	// called, with the receiver and With. The positions of a row with a method count every operand of the call, the
 	// receiver first (arg0), as the models of Rust do.
 	Method string
-	// On, with Method (Go and Dart), is the operand of the call whose method is called instead of a method of the
-	// receiver's trait: recv or argN, counted as in a row of Fn (the receiver is not an argN). The method is looked up
-	// in the type of the operand (Dart: inherited ones, and the overrides of the subtypes; Go: the concrete type, or
-	// when the operand is of an interface type, the implementations that OnImpls has). With is what the method is
-	// given after its receiver, as in a row of Fn. In Method, {Self} is the name of the class (Go: the type) whose
-	// method is being called, the one that the row is written for.
-	On string
-	// SelfStripSuffix is taken from the end of the name that {Self} stands for (`LitImpl` with `Impl` is `Lit`).
-	SelfStripSuffix string
-	// OnImpls are, for a row with On of Go, the methods of the code under analysis that implement the methods named by
-	// Method of the interface that is the declared type of the operand, by method name. The expansion of the rules
-	// fills it (the Go program says which types implement an interface); it is not read from a file.
-	OnImpls map[string][]string
 	// With is what the callback is called with, parameter by parameter from the first: entry k fills
 	// parameter k, and "" fills none. The `with` of a model file is a list of positions (`[arg1, recv]`), or of
 	// `{param: 1, from: recv}` that say the parameter by number (`from: none` leaves it empty), so that
@@ -317,8 +302,6 @@ type CallRow struct {
 	// means a callback with no parameters (`(*sync.Once).Do`), so any `with` is warned of.
 	Params *int
 	Ret    string
-	Throw  string
-	Writes map[int]string
 	Mode   string
 	// CheckedBy says how the row is held to what the library really does. Empty: a harness calls the function
 	// (cmd/rivus TestZooCallbacks*; the standard library only, since a harness runs the code). "cell": a test cell

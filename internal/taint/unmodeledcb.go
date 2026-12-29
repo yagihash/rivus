@@ -55,6 +55,28 @@ func (e *Engine) noModelCallee(ci *sg.Instr) bool {
 	return e.skippedBody(ids, sym) == nil && e.replacedUnit(ci) == ""
 }
 
+// NoModelCalls tells what the analysis calls of what is given to a function with no body and no model, for a caller outside
+// the analysis: the call graph has an edge to the functions that the analysis calls.
+type NoModelCalls struct{ eng Engine }
+
+// NewNoModelCalls answers for the functions of prog under the rules.
+func NewNoModelCalls(prog *sg.Program, rules *model.Rules) *NoModelCalls {
+	return &NoModelCalls{Engine{prog: prog, rules: rules}}
+}
+
+// Callees are the functions that the analysis takes the call to call: the function values it is given
+// (noModelGiven). all is false when a function is given that is not told which one it is.
+func (o *NoModelCalls) Callees(in *sg.Instr) (ids []ir.FuncID, all bool) {
+	given, untold := o.eng.noModelGiven(in)
+	for _, g := range given {
+		for _, id := range g.ids {
+			ids = append(ids, ir.FuncID(id))
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids), !untold
+}
+
 // noModelFn is a function value given to a function that has no body and no model: the argument it is given at, and
 // the functions it is.
 type noModelFn struct {
@@ -63,7 +85,7 @@ type noModelFn struct {
 }
 
 // noModelGiven are the function values that a call that noModelCallee reports is given. The analysis
-// (noModelRows) and the call graph (OnCalls.NoModel) both go by it. untold is true when the call also gives a function
+// (noModelRows) and the call graph (NoModelCalls) both go by it. untold is true when the call also gives a function
 // that is not told which one it is (a parameter, a field, more than a few, one with no body in the program).
 func (e *Engine) noModelGiven(ci *sg.Instr) (given []noModelFn, untold bool) {
 	if !e.noModelCallee(ci) {

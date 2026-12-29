@@ -12,18 +12,18 @@ import (
 // implicitOf gives what the call of a function without a body calls in its own code, and whether it may call more than that:
 // what namedImplicit says, and for Dart also the function values that the analysis takes a function with no body and no
 // model to call.
-func implicitOf(rules *model.Rules, on *taint.OnCalls, dart bool, in *sg.Instr) (ids []ir.FuncID, unknown bool) {
+func implicitOf(rules *model.Rules, noModel *taint.NoModelCalls, dart bool, in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	if in.Callee == nil || isStreamListen(in) {
 		// listen registers the callback and does not call it: where it is called is the add of a sync controller (the flow layer gives
 		// that call to the add), or the stream's own events, which no call of the project is. The registration is the reference that the
 		// function value has (a ref: how it is given to listen), not an edge of a call.
 		return nil, false
 	}
-	ids, unknown = namedImplicit(rules, on, dart, in)
+	ids, unknown = namedImplicit(rules, dart, in)
 	if !dart {
 		return ids, unknown
 	}
-	given, all := on.NoModel(in)
+	given, all := noModel.Callees(in)
 	ids = slices.Clip(ids)
 	for _, id := range given {
 		if !slices.Contains(ids, id) {
@@ -36,14 +36,14 @@ func implicitOf(rules *model.Rules, on *taint.OnCalls, dart bool, in *sg.Instr) 
 // namedImplicit is what Callee.Implicit, the rows of the models and the tables of the languages name. For a Go function without a body that the extractor has no table entry for (internal/frontend/goir/stdcalls.go),
 // a function value that is given to it may be called by it, and rivus does not know: the call is marked, so that the call graph
 // does not leave it out in silence.
-func namedImplicit(rules *model.Rules, on *taint.OnCalls, dart bool, in *sg.Instr) (ids []ir.FuncID, unknown bool) {
+func namedImplicit(rules *model.Rules, dart bool, in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	c := in.Callee
 	ids, unknown = c.Implicit, c.ImplicitUnknown
 	if len(ids) > 0 || unknown {
 		return ids, unknown
 	}
 	if dart {
-		if ids, unknown, ok := dartImplicit(rules, on, in); ok {
+		if ids, unknown, ok := dartImplicit(rules, in); ok {
 			return ids, unknown
 		}
 	}

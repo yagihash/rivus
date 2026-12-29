@@ -40,11 +40,11 @@ model: migrated/dartcalls-16
 		{"dart:core#A.fn", true},
 		{"dart:core#A.none", false},
 	} {
-		if _, _, ok := dartImplicit(rules, nil, call(tc.sym)); ok != tc.ok {
+		if _, _, ok := dartImplicit(rules, call(tc.sym)); ok != tc.ok {
 			t.Errorf("%s: ok = %v, want %v", tc.sym, ok, tc.ok)
 		}
 	}
-	if _, _, ok := dartImplicit(nil, nil, call("dart:core#A.fn")); ok {
+	if _, _, ok := dartImplicit(nil, call("dart:core#A.fn")); ok {
 		t.Error("without rules: ok")
 	}
 }

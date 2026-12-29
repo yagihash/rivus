@@ -1,7 +1,6 @@
 package taint
 
 import (
-	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -11,8 +10,7 @@ import (
 // A row of calls (`fn: arg1`) names the function that a library function calls. When the function given has no body in the
 // program (a function of a package whose body a rule file replaces, or of a dependency that is not read), what it does is
 // the row of its own model, and where it has none, the call is unmodeled: the same as a call of it that is written out. The
-// function is called with what the row says (`with`), its first result goes where the row's `ret` says, and what it writes
-// to its operands is written to where the row's `writes` says.
+// function is called with what the row says (`with`), and its first result goes where the row's `ret` says.
 
 // bodylessFuncValue is the symbol of the function that the operand is when it is one function without a body, called as a
 // plain function (a method value is not: its receiver is the first operand, and the model of a method names recv), or "".
@@ -48,8 +46,6 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 	rd := s.rowRedirect(cc, row)
 	res := s.funcRowResult(cc, i)
 	x := &callCtx{in: cc.in, args: with, roots: []Root{own(res)}, sym: sym, only: &callee{id: sym}}
-	before := s.heldBefore(with, rd.writes)
-	opaqueBefore := s.opaqueOf(with)
 	if modelled {
 		s.applyModel(x)
 	} else {
@@ -62,37 +58,6 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 		}
 		for _, d := range rd.ret {
 			s.copyLoc(src[0], d, s.whyCall(cc.in, sym))
-		}
-	}
-	// what the function writes to an operand is what the operand holds now and did not hold when it was called (what was
-	// there already is not written by the function: a model that writes nothing copies nothing); the row says where that goes.
-	// A function that writes again an element the operand held (the same cell and origin) is not seen: nothing is new.
-	keys := make([]int, 0, len(rd.writes))
-	for k := range rd.writes {
-		keys = append(keys, k)
-	}
-	sort.Ints(keys)
-	for _, k := range keys {
-		if k >= len(with) {
-			continue
-		}
-		held := before[k]
-		skip := func(f found) bool { return held[heldKey{f.E, f.Cell, f.Orig}] }
-		w := s.whyCall(cc.in, sym)
-		if len(s.opaque) > 0 {
-			// a function that is not read marks the operands it was given (unmodeled): that is all it says of what it wrote
-			var marked []Loc
-			for _, l := range s.locs(with[k]) {
-				if !opaqueBefore[l.Root] {
-					marked = append(marked, l)
-				}
-			}
-			s.carryOpaque(marked, rd.writes[k])
-		}
-		for _, d := range rd.writes[k] {
-			for _, sl := range s.locs(with[k]) {
-				s.copyLocSkipping(sl, d, w, true, skip, false)
-			}
 		}
 	}
 	return true
@@ -111,42 +76,4 @@ func (s *state) funcRowResult(cc *callCtx, i int) *sg.Value {
 		s.cellWiths[k] = v
 	}
 	return v
-}
-
-// heldKey names an element of a cell, as the read of the cell gives it.
-type heldKey struct {
-	e    Elem
-	cell Loc
-	orig Elem
-}
-
-// heldBefore is what each operand that the row writes to holds before the function given is applied.
-func (s *state) heldBefore(with []*sg.Value, writes map[int][]Loc) map[int]map[heldKey]bool {
-	out := map[int]map[heldKey]bool{}
-	for k := range writes {
-		if k >= len(with) {
-			continue
-		}
-		m := map[heldKey]bool{}
-		for _, l := range s.locs(with[k]) {
-			for _, f := range s.collect(l) {
-				m[heldKey{f.E, f.Cell, f.Orig}] = true
-			}
-		}
-		out[k] = m
-	}
-	return out
-}
-
-// opaqueOf is which of the operands' roots are marked opaque now.
-func (s *state) opaqueOf(vs []*sg.Value) map[Root]bool {
-	out := map[Root]bool{}
-	for _, v := range vs {
-		for _, l := range s.locs(v) {
-			if s.opaque[l.Root] {
-				out[l.Root] = true
-			}
-		}
-	}
-	return out
 }
