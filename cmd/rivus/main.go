@@ -76,7 +76,7 @@ func checkSubcommand(command string, args []string, usage string, known ...strin
 
 // exitIncomplete is the exit code of an analysis that did not finish (summary.incomplete): the whole-run time limit
 // (-timeout) was reached, or the summaries did not converge, or a function of the project was stopped by a limit (or a function of a dependency by -func-timeout; one of a dependency that the work limit stopped is left out and the code analysed again, unless the result is incomplete for another of these reasons too), or a package was read and not built (a type error: the code in it
-// is not in the result; "index" writes no file when none of the Go packages was built), or a Dart project has no package_config.json (`dart pub get` was not run). The output is written in full before it: findings,
+// is not in the result; no graph file is written, by "index" or "analyze -db", when none of the Go packages was built), or a Dart project has no package_config.json (`dart pub get` was not run). The output is written in full before it: findings,
 // summary and stats are there, and they are a part of what a complete run would give. The one exception is a run with a limit that did not end on its own and
 // was ended by the last guard (internal/lastguard): it has no output, and the standard error says the stage. The other codes in use: 0 ok, 1 error,
 // 2 usage or a bad flag, 3 declined (exitDeclined), 5 a graph file without the flow layer (exitNoFlowLayer), 6 a graph file made from

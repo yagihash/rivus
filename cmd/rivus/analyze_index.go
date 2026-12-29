@@ -14,7 +14,8 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// nothingReadError is what index returns when none of the Go packages was built: it writes no file.
+// nothingReadError says that none of the Go packages was built, so the graph file was not written: a graph of no code answers
+// that a function is not there. index ends with it; analyze -db prints it and goes on to its report.
 type nothingReadError struct {
 	path    string
 	reasons []string
@@ -22,6 +23,13 @@ type nothingReadError struct {
 
 func (e *nothingReadError) Error() string {
 	return "none of the Go packages could be read (" + strings.Join(e.reasons, ", ") + "): " + e.path + " was not written"
+}
+
+// noneRead says whether none of the Go packages was built: no graph file is written for such a read.
+func (l *loaded) noneRead() bool { return l.gossa != nil && l.gossa.NothingBuilt }
+
+func newNothingReadError(path string, l *loaded) *nothingReadError {
+	return &nothingReadError{path: path, reasons: report.UnreadReasons(l.loadErrors())}
 }
 
 // indexCmd is "rivus index".
@@ -66,14 +74,12 @@ func runIndex(args []string) error {
 	var counts *graphdb.Counts
 	index := o.graphIndexer(path, pats, started, func(c *graphdb.Counts) { counts = c })
 	o.afterRead = func(l *loaded, rules *model.Rules, st *sites.Result, g *sg.Program, bodies map[string]string) error {
-		noneRead := l.gossa != nil && l.gossa.NothingBuilt
 		// a run that ends here, and one without -flow, makes no report, which would say it (addRunSummary)
-		if noneRead || o.structureOnly {
+		if l.noneRead() || o.structureOnly {
 			o.noteUnread(report.UnreadOf(l.loadErrors()), l.loadErrors())
 		}
-		if noneRead {
-			// a graph of no code answers that a function is not there, so no file is written
-			return &nothingReadError{path: path, reasons: report.UnreadReasons(l.loadErrors())}
+		if l.noneRead() {
+			return newNothingReadError(path, l)
 		}
 		return index(l, rules, st, g, bodies)
 	}

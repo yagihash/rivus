@@ -410,7 +410,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	o.addRunSummary(rep, l, rules, replaced)
 	rep.Target = o.target(o.irFile != "")
 	rep.AddReanalysisReasons(o.earlier)
-	if o.afterRead != nil && o.graphPath != "" {
+	if o.afterRead != nil && o.graphPath != "" && !l.noneRead() {
 		guardStage(stop, "graphdb: write")
 		if err := o.writeFindings(rep); err != nil {
 			return nil, err
@@ -677,10 +677,17 @@ func (o *analyzeOpts) indexAfterRead(gp string, pats []string) error {
 		return err
 	}
 	started := time.Now()
-	o.afterRead = o.graphIndexer(path, pats, started, func(g *graphdb.Counts) {
+	index := o.graphIndexer(path, pats, started, func(g *graphdb.Counts) {
 		sayf("rivus: wrote %s (%d functions, %d call sites, %d edges, %d sites, %d files read, %d ms)\n",
 			path, g.Funcs, g.CallSites, g.Edges, g.Sites, g.Files, time.Since(started).Milliseconds())
 	})
+	o.afterRead = func(l *loaded, rules *model.Rules, st *sites.Result, g *sg.Program, bodies map[string]string) error {
+		if l.noneRead() {
+			sayf("rivus: %v\n", newNothingReadError(path, l))
+			return nil
+		}
+		return index(l, rules, st, g, bodies)
+	}
 	return nil
 }
 
