@@ -128,6 +128,70 @@ func AssignedAfter() {
 	_ = x
 }
 
+// An interface holds what a decode writes through only where that is a pointer.
+
+func PointerToMapInInterface() {
+	m := map[string]string{}
+	var x any = &m
+	_ = json.Unmarshal([]byte(lib.Source()), &x) // @source(pointer_to_map_in_interface)
+	lib.Sink(m["a"])                             // @sink(pointer_to_map_in_interface)
+}
+
+func NamedInterface() {
+	o := &E{}
+	var x error = o
+	_ = json.Unmarshal([]byte(lib.Source()), &x) // @source(named_interface)
+	lib.Sink(o.A)                                // @sink(named_interface)
+}
+
+func InterfaceField() {
+	o := &T{}
+	h := struct{ F any }{F: o}
+	_ = json.Unmarshal([]byte(lib.Source()), &h.F) // @source(interface_field)
+	lib.Sink(o.A)                                  // @sink(interface_field)
+}
+
+func InterfaceElement() {
+	o := &T{}
+	x := []any{o}
+	_ = json.Unmarshal([]byte(lib.Source()), &x[0]) // @source(interface_element)
+	lib.Sink(o.A)                                   // @sink(interface_element)
+}
+
+// The interface holds the pointer or the map: only what the pointer points to is written.
+func PointerOrMap(b bool) {
+	o := &T{}
+	m := map[string]string{}
+	var x any = o
+	if b {
+		x = m
+	}
+	_ = json.Unmarshal([]byte(lib.Source()), &x) // @source(pointer_or_map)
+	lib.Sink(o.A)                                // @sink(pointer_or_map)
+	lib.Sink(m["a"])
+}
+
+// The map is put into an interface elsewhere: the variable of the map type is decoded into all the same.
+func MapAlsoInInterface() {
+	m := map[string]string{}
+	var other any = m
+	h := struct{ F any }{F: m}
+	x := m
+	_ = json.Unmarshal([]byte(lib.Source()), &x) // @source(map_also_in_interface)
+	lib.Sink(m["a"])                             // @sink(map_also_in_interface)
+	_, _ = other, h
+}
+
+// The array is in one interface as a slice and in another by its address: the decode into the second writes it.
+func ArrayAlsoSliced() {
+	var a [2]string
+	h := struct{ F any }{F: a[:]}
+	var x any = &a
+	_ = json.Unmarshal([]byte(lib.Source()), &x) // @source(array_also_sliced)
+	lib.Sink(a[0])                               // @sink(array_also_sliced)
+	_ = h
+}
+
 // Controls with no finding.
 
 func FromNil() {
@@ -143,4 +207,66 @@ func Replaces() {
 	x := o
 	errors.As(error(&E{A: lib.Source()}), &x)
 	lib.Sink(o.A)
+}
+
+// A decode puts a new value in the place of a map or a slice that an interface holds.
+func MapInInterface() {
+	m := map[string]string{}
+	var x any = m
+	_ = json.Unmarshal([]byte(lib.Source()), &x)
+	lib.Sink(m["a"])
+}
+
+func SliceInInterface() {
+	s := []string{"a"}
+	var x any = s
+	_ = json.NewDecoder(strings.NewReader(lib.Source())).Decode(&x)
+	lib.Sink(s[0])
+}
+
+func MapInInterfaceXML() {
+	m := map[string]string{}
+	var x any = m
+	_ = xml.Unmarshal([]byte(lib.Source()), &x)
+	lib.Sink(m["a"])
+}
+
+func SliceInInterfaceXML() {
+	s := []string{"a"}
+	var x any = s
+	_ = xml.NewDecoder(strings.NewReader(lib.Source())).Decode(&x)
+	lib.Sink(s[0])
+}
+
+type M map[string]string
+
+func (M) Error() string { return "" }
+
+func MapInNamedInterface() {
+	m := M{}
+	var x error = m
+	_ = json.Unmarshal([]byte(lib.Source()), &x)
+	lib.Sink(m["a"])
+}
+
+func MapInCopiedInterface() {
+	m := map[string]string{}
+	var x any = m
+	y := x
+	_ = json.Unmarshal([]byte(lib.Source()), &y)
+	lib.Sink(m["a"])
+}
+
+func MapInInterfaceField() {
+	m := map[string]string{}
+	h := struct{ F any }{F: m}
+	_ = json.Unmarshal([]byte(lib.Source()), &h.F)
+	lib.Sink(m["a"])
+}
+
+func MapInInterfaceElement() {
+	m := map[string]string{}
+	x := []any{m}
+	_ = json.Unmarshal([]byte(lib.Source()), &x[0])
+	lib.Sink(m["a"])
 }

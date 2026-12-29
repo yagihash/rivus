@@ -91,6 +91,7 @@ func TestFlowAndCallKeyErrors(t *testing.T) {
 		{`moves: [{from: arg0, to: arg1, into_held: true, same_shape: true}]`, CodeKeyConflict, "into_held"},
 		{`moves: [{from: arg0, to: arg1, into_held: true, same_shape_if_target: true}]`, CodeKeyConflict, "into_held"},
 		{`moves: [{from: arg0, to: arg1, into_held: true, channel: true}]`, CodeKeyConflict, "into_held"},
+		{`moves: [{from: arg0, to: arg1, into_held: true, alias: true}]`, CodeKeyConflict, "into_held"},
 		{"numeric_moves: [{from: arg0, to: arg1, into_held: true}]", CodeUnknownField, ""},
 		{"numeric_moves: []", CodeEmptyList, ""},
 		{"numeric_moves: [{from: arg0}]", CodeMissingField, ""},

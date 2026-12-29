@@ -207,9 +207,7 @@ func (s *state) argDests(cc *callCtx, fl model.Flow, to model.Selector, v *sg.Va
 		here, alias = append(append(here, direct...), a...), a
 	}
 	if fl.IntoHeld {
-		// the objects that the pointers stored at these places point to. Which one a variable holds at the call is not told:
-		// every one that was ever stored in it is written
-		held := s.elemPointees(here)
+		held := s.heldDests(v, here)
 		for _, l := range held {
 			if !slices.Contains(here, l) {
 				alias = append(alias, l)
