@@ -36,8 +36,11 @@ func (b *ruleBundles) packRefs() []string {
 	return out
 }
 
-// signaturesOf are the signed entries of a language.
+// signaturesOf are the signed entries of a language (none for a load that no rule files were read for).
 func (b *ruleBundles) signaturesOf(language string) []modelfile.SignatureRow {
+	if b == nil {
+		return nil
+	}
 	var out []modelfile.SignatureRow
 	for _, row := range b.signatures {
 		if row.Language == language {
