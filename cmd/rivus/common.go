@@ -18,6 +18,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/yagihash/rivus/internal/model/builtin"
+
 	"github.com/yagihash/rivus/internal/extractstats"
 	"github.com/yagihash/rivus/internal/frontend/accept"
 	"github.com/yagihash/rivus/internal/frontend/goir"
@@ -104,6 +106,9 @@ type common struct {
 // commonRun is what reading the code and the rules writes. It is apart from the settings so that an analysis that is run again
 // (reanalyze) starts from the settings as they were, and hands over only what it wrote.
 type commonRun struct {
+	// scope is the languages whose shipped files are read: those of the code and of what the user's files and flags are
+	// about (coverScope). The zero value is all, which a command that reads no program takes.
+	scope builtin.Scope
 	// readDepsOf are the names of -read-dep by the language that is told them (checkOwnPackages).
 	readDepsOf map[string][]string
 	// extractorBodyReplaced are the packages the extractors of Dart and Rust are told not to read (loadLangs sets it).
@@ -215,7 +220,7 @@ func (c *common) packRefs() []string {
 // selectPacks decides which packs this run loads, from the flags and the libraries the program that was read uses (nil: there is no
 // program yet, and only the packs the flags name are loaded).
 func (c *common) selectPacks(libs *packs.Deps, seen *packsSeen) (*packs.Selection, error) {
-	all, err := loadShippedPacks()
+	all, err := loadShippedPacks(c.scope)
 	if err != nil {
 		return nil, err
 	}
@@ -295,6 +300,9 @@ func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
 func (c *common) loadRulesBeforeRead(extra ...*model.RuleSet) (*model.Rules, error) {
 	c.packSummary = nil
 	// a name of a pack that does not exist is refused now, not after the code is read
+	if err := c.coverScope(nil); err != nil {
+		return nil, err
+	}
 	if _, err := c.selectPacks(nil, nil); err != nil {
 		return nil, err
 	}
@@ -363,11 +371,14 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		users = append(users, userFile{path: path, data: data, project: project[path]})
 	}
 	c.userFiles = users
-	excluded, err := excludedPacks(c.rulesExclude)
+	if err := c.coverScope(users); err != nil {
+		return nil, err
+	}
+	excluded, err := excludedPacks(c.scope, c.rulesExclude)
 	if err != nil {
 		return nil, err
 	}
-	l := layerer{noBuiltin: c.noBuiltin, noBuiltinSS: c.noBuiltinSS, excluded: excluded}
+	l := layerer{scope: c.scope, noBuiltin: c.noBuiltin, noBuiltinSS: c.noBuiltinSS, excluded: excluded}
 	// the packs that the flags name, which the user's files are layered with from the start
 	var named []string
 	if len(users) > 0 {
@@ -484,7 +495,7 @@ func (c *common) goStdTable() (*goir.StdTable, error) {
 		return nil, nil
 	}
 	c.stdTables++
-	return stdTable(c.userFiles, c.namedPacks)
+	return stdTable(c.scope, c.userFiles, c.namedPacks)
 }
 
 // loadGo reads the Go packages the way every command that lists sites or

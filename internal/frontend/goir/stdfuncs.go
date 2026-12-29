@@ -38,7 +38,7 @@ func stdFuncTable() map[string][]int {
 // loadStdFuncRows reads the rows of calls of the built-in model; it fails when the model does not load or has no
 // rule set of callbacksRuleSet.
 func loadStdFuncRows() (map[string][]int, error) {
-	sets, err := builtin.Load()
+	sets, err := builtin.Only("go").Load()
 	if err != nil {
 		return nil, err
 	}

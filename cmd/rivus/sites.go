@@ -58,6 +58,7 @@ func runSites(args []string) error {
 		return err
 	}
 
+	o.scope = o.codeScope()
 	rules, err := o.loadRulesBeforeRead()
 	if err != nil {
 		return err

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/report"
 )
@@ -37,7 +38,7 @@ func shipPacks(t *testing.T, of ...string) {
 	t.Helper()
 	load := loadShippedPacks
 	t.Cleanup(func() { loadShippedPacks = load })
-	shipped, err := load()
+	shipped, err := load(builtin.All)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func shipPacks(t *testing.T, of ...string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	loadShippedPacks = func() ([]*packs.Pack, error) { return append(extra, shipped...), nil }
+	loadShippedPacks = func(builtin.Scope) ([]*packs.Pack, error) { return append(extra, shipped...), nil }
 }
 
 // writeTeleProject is a program that vendors example.com/tele at the version: a vendor directory gives a version without the

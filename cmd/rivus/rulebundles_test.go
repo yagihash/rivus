@@ -109,7 +109,7 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			shipped, err := loadShippedPacks()
+			shipped, err := loadShippedPacks(builtin.All)
 			if err != nil {
 				t.Fatal(err)
 			}
