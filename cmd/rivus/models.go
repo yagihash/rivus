@@ -34,7 +34,7 @@ func coverageFlags(fs *flag.FlagSet) *coverageCmd {
 }
 
 func runModelsCoverage(args []string) error {
-	fs := flag.NewFlagSet("models coverage", flag.ExitOnError)
+	fs := newFlagSet("models coverage", flag.ExitOnError)
 	c := coverageFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
@@ -142,7 +142,7 @@ func versionsFlags(fs *flag.FlagSet) *versionsCmd {
 }
 
 func runModelsVersions(args []string) error {
-	fs := flag.NewFlagSet("models versions", flag.ExitOnError)
+	fs := newFlagSet("models versions", flag.ExitOnError)
 	v := versionsFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)

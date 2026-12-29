@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"strconv"
 	"sync/atomic"
 	"time"
@@ -126,5 +124,5 @@ func (s *memoryStop) say(stands bool) {
 	default:
 		what = "the analysis did not run, so there are no findings"
 	}
-	fmt.Fprintf(os.Stderr, "rivus: stopped by -stop-memory: the memory in use was %d MiB, at the line of %d MiB (95%% of %d MiB), at the %s stage; %s (exit code %d)\n", s.at.Load()>>20, int64(float64(s.Bytes)*stopMemoryShare)>>20, s.Bytes>>20, stage, what, exitIncomplete)
+	sayf("rivus: stopped by -stop-memory: the memory in use was %d MiB, at the line of %d MiB (95%% of %d MiB), at the %s stage; %s (exit code %d)\n", s.at.Load()>>20, int64(float64(s.Bytes)*stopMemoryShare)>>20, s.Bytes>>20, stage, what, exitIncomplete)
 }

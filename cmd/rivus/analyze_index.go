@@ -3,7 +3,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/yagihash/rivus/internal/graphdb"
@@ -34,7 +33,7 @@ func indexFlags(fs *flag.FlagSet) *indexCmd {
 }
 
 func runIndex(args []string) error {
-	fs := flag.NewFlagSet("index", flag.ExitOnError)
+	fs := newFlagSet("index", flag.ExitOnError)
 	c := indexFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
@@ -64,22 +63,22 @@ func runIndex(args []string) error {
 	if o.irOut != "" && o.irOutUsed == "" {
 		return fmt.Errorf("-ir-out: no extractor ran, so there is no IR to write (only a Dart or Rust run has one)")
 	}
-	fmt.Fprintf(os.Stderr, "rivus: wrote %s (%d functions, %d call sites, %d edges, %d sites, %d files read, %d ms)\n",
+	sayf("rivus: wrote %s (%d functions, %d call sites, %d edges, %d sites, %d files read, %d ms)\n",
 		path, counts.Funcs, counts.CallSites, counts.Edges, counts.Sites, counts.Files, time.Since(started).Milliseconds())
 	if m := o.extractMetrics; m.irBytes > 0 {
 		// the stream of the extractor and what each side cost (the extractor's time and the core's; they overlap when the IR goes to disk)
-		fmt.Fprintf(os.Stderr, "rivus: extractor: %s, rivus total %d ms\n", m.summary(), time.Since(started).Milliseconds())
+		sayf("rivus: extractor: %s, rivus total %d ms\n", m.summary(), time.Since(started).Milliseconds())
 	}
 	for _, l := range o.extractMetrics.langs {
 		// the stages and the totals (-verbose names the packages too)
-		fmt.Fprintf(os.Stderr, "rivus: extract: %s\n", l.Lines()[0])
+		sayf("rivus: extract: %s\n", l.Lines()[0])
 	}
 	if *c.flow {
 		stored := rep.Findings[:len(rep.Findings)-c.o.unstored]
-		fmt.Fprintf(os.Stderr, "rivus: wrote %s and %d uncertainties into %s\n", findingsCount(stored), len(rep.Uncertainties), path)
+		sayf("rivus: wrote %s and %d uncertainties into %s\n", findingsCount(stored), len(rep.Uncertainties), path)
 		return incomplete(rep)
 	}
-	fmt.Fprintln(os.Stderr, "rivus: the file has the structure layer only (functions, call sites, edges, sites): there is no flow layer, so it holds no findings and says nothing of whether the code has any. -flow runs the analysis and writes its result into the file")
+	sayf("rivus: the file has the structure layer only (functions, call sites, edges, sites): there is no flow layer, so it holds no findings and says nothing of whether the code has any. -flow runs the analysis and writes its result into the file\n")
 	return nil
 }
 

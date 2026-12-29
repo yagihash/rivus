@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
@@ -66,7 +65,7 @@ func (c *common) buildFrom(rules *model.Rules, sets []*model.RuleSet) error {
 	warnings := built.CallWarnings()
 	for _, w := range warnings {
 		if !c.bundles.warned[w] {
-			fmt.Fprintf(os.Stderr, "rivus: warning: %s\n", w)
+			sayf("rivus: warning: %s\n", w)
 		}
 	}
 	// marked after all are printed: two rows of one build that say the same are both told

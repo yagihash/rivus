@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"time"
 
 	"github.com/yagihash/rivus/internal/extractstats"
@@ -37,7 +36,7 @@ func (m *extractMetrics) addStderr(lang string, stderr []byte) {
 	switch {
 	case errors.Is(err, extractstats.ErrNoLine):
 	case err != nil:
-		fmt.Fprintf(os.Stderr, "rivus: the %s extractor: %s\n", lang, sanitizeForTerminal([]byte(err.Error())))
+		sayf("rivus: the %s extractor: %s\n", lang, err)
 	default:
 		m.langs = append(m.langs, l)
 	}

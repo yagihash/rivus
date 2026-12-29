@@ -45,7 +45,7 @@ A call with no place in the source (a call that the builder adds) has no "site".
 `
 
 func runGraphCalls(args []string) error {
-	fs := flag.NewFlagSet("graph calls", flag.ExitOnError)
+	fs := newFlagSet("graph calls", flag.ExitOnError)
 	c := graphCallsFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/yagihash/rivus/internal/frontend/goir"
 	"github.com/yagihash/rivus/internal/model"
@@ -35,7 +34,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	if err != nil {
 		return err
 	}
-	noteNotLoaded(os.Stderr, o.packSummary)
+	noteNotLoaded(terminalStderr(), o.packSummary)
 	// counted before notAdded, which works in place: the packs added before the read are news to onRules too, and the rebuild
 	// that added them undid what onRules had changed
 	packed := len(sets) > 0
@@ -56,7 +55,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	expansions, err := rules.Fit(l.source().Header(), prog, o.maxImpl)
 	for _, e := range expansions {
 		if e.Limited || e.Note != "" {
-			fmt.Fprintf(os.Stderr, "rivus: %s\n", e)
+			sayf("rivus: %s\n", e)
 		}
 	}
 	if err != nil {
@@ -80,12 +79,12 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		l.typeFacts = typeFactsOf(prog, rules.Sets, userRuleSet)
 		l.gossa.ReleaseSSA()
 	}
-	noteRemovals(os.Stderr, rules)
-	noteOutranked(os.Stderr, rules)
-	noteUnreceivedLabels(os.Stderr, rules)
-	noteIdleLines(os.Stderr, rules)
+	noteRemovals(terminalStderr(), rules)
+	noteOutranked(terminalStderr(), rules)
+	noteUnreceivedLabels(terminalStderr(), rules)
+	noteIdleLines(terminalStderr(), rules)
 	if !o.listsUnmatched {
-		noteUnloadedExtends(os.Stderr, rules, nil)
+		noteUnloadedExtends(terminalStderr(), rules, nil)
 	}
 	return nil
 }

@@ -67,7 +67,7 @@ func versionFlags(fs *flag.FlagSet, o *analyzeOpts) *string {
 // runVersionCommand is `rivus version`: the first line is versionString (what a script reads); then the version of the schema of the IR, and the
 // source that each extractor was built from, against the one this rivus was built with (summary.extractor says the same for a run).
 func runVersionCommand(args []string) error {
-	fs := flag.NewFlagSet("version", flag.ContinueOnError)
+	fs := newFlagSet("version", flag.ContinueOnError)
 	o := newAnalyzeOpts()
 	expected := versionFlags(fs, &o)
 	prepareFlags(fs, args)

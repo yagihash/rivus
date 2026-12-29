@@ -18,7 +18,7 @@ Compare two results of "rivus analyze": the findings that are gone and new (by s
 `
 
 func runDiff(args []string) error {
-	fs := flag.NewFlagSet("diff", flag.ContinueOnError)
+	fs := newFlagSet("diff", flag.ContinueOnError)
 	sidesOf(fs).header = diffUsage
 	prepareFlags(fs, args)
 	if err := parseFlags(fs, args); err != nil {
