@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -11,7 +12,7 @@ import (
 // of the stub calls the handlers that were registered, and a call of a client the interceptor, the stats handler and the codec,
 // as the real ones do; the bodies of the other packages do the opposite of what the shipped rows say, so a finding tells
 // whether the rows or the bodies were used.
-func writeGRPCProject(t *testing.T, version, imports, methods, rest string) string {
+func writeGRPCProject(t *testing.T, version, main string) string {
 	t.Helper()
 	root := t.TempDir()
 	const (
@@ -230,7 +231,19 @@ func (c EchoClient) Say(ctx context.Context, in *Note) (*Note, error) {
 	return out, nil
 }
 `,
-		"main.go": `package main
+		"main.go": main,
+	})
+	return root
+}
+
+// grpcProgram is one program of the services of the cases, each a type server%d with the methods that the body of its case
+// declares on *server, started from an init that then runs rests[n].
+func grpcProgram(version string, rests []string) casesProgram {
+	return casesProgram{
+		write: func(t *testing.T, main string) string { return writeGRPCProject(t, version, main) },
+		file: func(_ *testing.T, n int, c packCase) string {
+			server := fmt.Sprintf("server%d", n)
+			return `package main
 
 import (
 	"context"
@@ -238,27 +251,28 @@ import (
 
 	"google.golang.org/grpc"
 	"example.com/app/pb"
-` + imports + `
+` + c.imports + `
 )
 
-type server struct{ pb.UnimplementedEchoServer }
+type ` + server + ` struct{ pb.UnimplementedEchoServer }
 
-` + methods + `
+` + strings.ReplaceAll(c.body, "*server)", "*"+server+")") + `
 
-func main() {
+func init() {
 	s := grpc.NewServer()
-	pb.RegisterEchoServer(s, &server{})
+	pb.RegisterEchoServer(s, &` + server + `{})
 	s.Serve()
-` + rest + `
+` + rests[n] + `
 }
 
 var (
 	_ = context.Background
 	_ = exec.Command
 )
-`,
-	})
-	return root
+`
+		},
+		analyze: analyzeAt,
+	}
 }
 
 // The shipped gRPC pack stands for the bodies of packages under google.golang.org/grpc at the checked versions. The package
@@ -290,6 +304,7 @@ func TestGRPCReplacementPack(t *testing.T) {
 		name, imports, methods, rest string
 		// whether there is a finding with the pack, and with the bodies read
 		rows, bodies bool
+		alone        bool
 	}{
 		{name: "the request of a handler", methods: inSay(`	exec.Command(in.GetText()).Run()`), rows: true, bodies: true},
 		{
@@ -334,6 +349,8 @@ func TestGRPCReplacementPack(t *testing.T) {
 	exec.Command(v).Run()`),
 			rows: true,
 		},
+		// The interceptor and the stats handler of a client, the registry of codecs and what Invoke returns are fields and
+		// variables of the whole program: what one case registers would be given what another sends.
 		{
 			name:    "an interceptor of a client is given what is sent",
 			imports: `"net/http"`,
@@ -341,7 +358,7 @@ func TestGRPCReplacementPack(t *testing.T) {
 			rest: send(`grpc.NewClient(grpc.WithUnaryInterceptor(func(_ context.Context, req any) {
 			exec.Command(req.(*pb.Note).GetText()).Run()
 		}))`),
-			rows: true, bodies: true,
+			rows: true, bodies: true, alone: true,
 		},
 		{
 			name:    "a stats handler of a client is given what is sent",
@@ -352,7 +369,7 @@ type handler struct{}
 func (handler) HandleRPC(p any) { exec.Command(p.(*pb.Note).GetText()).Run() }
 `,
 			rest: send(`grpc.NewClient(grpc.WithStatsHandler(handler{}))`),
-			rows: true, bodies: true,
+			rows: true, bodies: true, alone: true,
 		},
 		{
 			name: "a registered codec is given what is sent",
@@ -367,7 +384,7 @@ func (codec) Marshal(v any) ([]byte, error) {
 }
 `,
 			rest: "	encoding.RegisterCodec(codec{})\n" + send(`&grpc.ClientConn{}`),
-			rows: true, bodies: true,
+			rows: true, bodies: true, alone: true,
 		},
 		{
 			name:    "the error of a call holds what the call puts in it",
@@ -379,21 +396,26 @@ func (codec) Marshal(v any) ([]byte, error) {
 			exec.Command(err.Error()).Run()
 		}
 	})`,
-			rows: true, bodies: true,
+			rows: true, bodies: true, alone: true,
 		},
 	}
-	for _, c := range cases {
+	programs := make([]packCase, len(cases))
+	rests := make([]string, len(cases))
+	for i, c := range cases {
+		programs[i] = packCase{name: c.name, imports: c.imports, body: c.methods, alone: c.alone}
+		rests[i] = c.rest
+	}
+	results := analyzeProgramCases(t, grpcProgram("v1.86.0", rests), programs, nil, []string{"-rules-exclude", "builtin:grpc-replace"})
+	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			dir := writeGRPCProject(t, "v1.86.0", c.imports, c.methods, c.rest)
-			rep := analyzeAt(t, dir)
-			if got := len(rep.Findings) > 0; got != c.rows {
+			rows, read := results[0][i], results[1][i]
+			if got := len(rows.findings) > 0; got != c.rows {
 				t.Errorf("with the pack: finding = %v, want %v", got, c.rows)
 			}
-			if l, not := packOf(rep, core); l == nil {
+			if l, not := packOf(rows.rep, core); l == nil {
 				t.Errorf("%s: not loaded = %+v", core, not)
 			}
-			read := analyzeAt(t, dir, "-rules-exclude", "builtin:grpc-replace")
-			if got := len(read.Findings) > 0; got != c.bodies {
+			if got := len(read.findings) > 0; got != c.bodies {
 				t.Errorf("with the bodies read: finding = %v, want %v", got, c.bodies)
 			}
 		})
@@ -401,8 +423,8 @@ func (codec) Marshal(v any) ([]byte, error) {
 	// Outside the checked versions the bodies are read.
 	for _, version := range []string{"v1.33.1", "v1.86.1"} {
 		t.Run(version, func(t *testing.T) {
-			methods := inSay(`	exec.Command(status.Error(3, in.GetText()).Error()).Run()`)
-			rep := analyzeAt(t, writeGRPCProject(t, version, `"google.golang.org/grpc/status"`, methods, ""))
+			program := []packCase{{name: version, imports: `"google.golang.org/grpc/status"`, body: inSay(`	exec.Command(status.Error(3, in.GetText()).Error()).Run()`)}}
+			rep := analyzeProgramCases(t, grpcProgram(version, []string{""}), program, nil)[0][0].rep
 			if len(rep.Findings) != 0 {
 				t.Errorf("findings = %d, want the body that drops the value", len(rep.Findings))
 			}

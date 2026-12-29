@@ -3,12 +3,15 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/report"
 )
 
 // The fixed cases of the pack of chi (internal/packs/models/go-chi.yaml). The library is a stub module that a replace points to, so
@@ -141,9 +144,32 @@ func chiHandler(expr string) string {
 	return "func h(w http.ResponseWriter, r *http.Request) { _ = exec.Command(" + expr + ").Run() }\n"
 }
 
+// chiProgram is one program of the handlers of the cases: the body of a case is the expression that its handler runs as a
+// command.
+var chiProgram = casesProgram{
+	write: func(t *testing.T, main string) string {
+		t.Helper()
+		root := t.TempDir()
+		files := chiFiles(nil, "")
+		files["app/main.go"] = main
+		writeTree(t, root, files)
+		return filepath.Join(root, "app")
+	},
+	file: func(_ *testing.T, n int, c packCase) string {
+		return fmt.Sprintf("package main\n\nimport (\n\t\"net/http\"\n\t\"os/exec\"\n\n%[2]s)\n\n"+
+			"func h%[1]d(w http.ResponseWriter, r *http.Request) { _ = exec.Command(%[3]s).Run() }\n\n"+
+			"func init() { http.HandleFunc(\"/%[1]d\", h%[1]d); _ = http.ListenAndServe(\":0\", nil) }\n", n, c.imports, c.body)
+	},
+	// the stub stands for a library that is a dependency, as in analyzeChi
+	analyze: func(t *testing.T, dir string, flags ...string) *report.Report {
+		t.Helper()
+		return analyzeBinary(t, dir, append([]string{"-dep-dir", "../chi"}, flags...)...)
+	},
+}
+
 func TestChiPackSources(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ name, expr, source string }{
+	cases := []struct{ name, expr, source string }{
 		{"URLParam", `chi.URLParam(r, "id")`, chiImport + ".URLParam"},
 		{"URLParamFromCtx", `chi.URLParamFromCtx(r.Context(), "id")`, chiImport + ".URLParamFromCtx"},
 		{"Context.URLParam", `chi.RouteContext(r.Context()).URLParam("id")`, "(*" + chiImport + ".Context).URLParam"},
@@ -151,20 +177,34 @@ func TestChiPackSources(t *testing.T) {
 		{"Context.RoutePath", `chi.RouteContext(r.Context()).RoutePath`, chiImport + ".Context.RoutePath"},
 		{"Context.RouteMethod", `chi.RouteContext(r.Context()).RouteMethod`, chiImport + ".Context.RouteMethod"},
 		{"Context.URLParams as a whole", `fmt.Sprint(chi.RouteContext(r.Context()).URLParams)`, chiImport + ".Context.URLParams"},
-	} {
+	}
+	programs := make([]packCase, len(cases))
+	for i, c := range cases {
+		imports := "\t\"" + chiImport + "\"\n"
+		if strings.HasPrefix(c.expr, "fmt.") {
+			imports += "\t\"fmt\"\n"
+		}
+		programs[i] = packCase{name: c.name, imports: imports, body: c.expr}
+	}
+	results := analyzeProgramCases(t, chiProgram, programs, nil)[0]
+	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			imports := []string{chiImport}
-			if strings.HasPrefix(c.expr, "fmt.") {
-				imports = append(imports, "fmt")
+			var packs, sources []string
+			if s := results[i].rep.Summary.Packs; s != nil {
+				for _, p := range s.Loaded {
+					packs = append(packs, p.Pack+":"+string(p.How))
+				}
 			}
-			got := analyzeChi(t, imports, chiHandler(c.expr))
-			if strings.Join(got.packs, ",") != "go/chi:auto" {
-				t.Errorf("loaded %q, want go/chi:auto", got.packs)
+			for _, f := range results[i].findings {
+				sources = append(sources, f.Source.Symbol)
+			}
+			if strings.Join(packs, ",") != "go/chi:auto" {
+				t.Errorf("loaded %q, want go/chi:auto", packs)
 			}
 			// A function of chi that calls another row of the pack gives a finding for each, so only that the one of the row is there.
-			if !slices.Contains(got.sources, c.source) {
-				t.Errorf("sources %q, want %s among them", got.sources, c.source)
+			if !slices.Contains(sources, c.source) {
+				t.Errorf("sources %q, want %s among them", sources, c.source)
 			}
 		})
 	}
