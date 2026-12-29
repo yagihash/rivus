@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/yagihash/rivus/internal/model/builtin"
+
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/taint"
 )
@@ -149,7 +151,7 @@ func TestReadUnmodeled(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			shipPacks(t, unmodeledPack)
-			all, err := loadShippedPacks()
+			all, err := loadShippedPacks(builtin.All)
 			if err != nil {
 				t.Fatal(err)
 			}

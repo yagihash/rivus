@@ -46,34 +46,44 @@ type ruleSetFunc = func() (*model.RuleSet, error)
 
 // Load is the packs that rivus ships, in the order of their names. They are read once in a process; the rules of a pack are
 // made when they are first asked for (RuleSet).
-func Load() ([]*Pack, error) {
-	all, err := shipped()
+func Load() ([]*Pack, error) { return LoadScope(builtin.All) }
+
+// LoadScope is the packs of Load whose languages are in the scope, read without the files of the others.
+func LoadScope(s builtin.Scope) ([]*Pack, error) {
+	once, ok := scoped.Load(s)
+	if !ok {
+		once, _ = scoped.LoadOrStore(s, sync.OnceValues(func() ([]*Pack, error) {
+			names, err := yamlNames(packmodels.Files)
+			if err != nil {
+				return nil, err
+			}
+			names = slices.DeleteFunc(names, func(n string) bool { return !s.Has(builtin.LanguageOf(n)) })
+			return packsOf(names, shippedPack(s))
+		}))
+	}
+	all, err := once.(func() ([]*Pack, error))()
 	return slices.Clone(all), err
 }
 
-var shipped = sync.OnceValues(func() ([]*Pack, error) {
-	names, err := yamlNames(packmodels.Files)
-	if err != nil {
-		return nil, err
-	}
-	return packsOf(names, shippedPack)
-})
+var scoped sync.Map // builtin.Scope to func() ([]*Pack, error)
 
 // shippedPack is what packsOf reads of one shipped pack: the header of its file, or its rules where the header cannot say
 // what choosing it needs.
-func shippedPack(name string) (*model.RuleSet, ruleSetFunc, *modelfile.Parsed, error) {
-	rules := func() (*model.RuleSet, error) { return builtin.RuleSet(name) }
-	header, ok, err := builtin.Header(name)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	if !ok {
-		if header, err = rules(); err != nil {
+func shippedPack(s builtin.Scope) func(name string) (*model.RuleSet, ruleSetFunc, *modelfile.Parsed, error) {
+	return func(name string) (*model.RuleSet, ruleSetFunc, *modelfile.Parsed, error) {
+		rules := func() (*model.RuleSet, error) { return s.RuleSet(name) }
+		header, ok, err := s.Header(name)
+		if err != nil {
 			return nil, nil, nil, err
 		}
+		if !ok {
+			if header, err = rules(); err != nil {
+				return nil, nil, nil, err
+			}
+		}
+		file, err := builtin.PackFile(name)
+		return header, rules, file, err
 	}
-	file, err := builtin.PackFile(name)
-	return header, rules, file, err
 }
 
 // LoadFS reads the `*.yaml` files at the top of fsys as packs: model files, and the rule files that say what their rows

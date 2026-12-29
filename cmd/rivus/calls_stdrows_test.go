@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/frontend/goir"
+	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
 // The rows of calls and runs that ship say which of the program's code the standard library calls. What a user's file
@@ -94,7 +95,7 @@ func Run(s []string) string {
 
 // A user's file that names no function of the table leaves the whole table as it ships.
 func TestStdTableUnchangedByOtherRows(t *testing.T) {
-	got, err := stdTable([]userFile{{path: "r.yaml", data: []byte("model: example/m\nlanguage: go\nentries:\n  - function: example.com/c.F\n    moves: none\n")}}, nil)
+	got, err := stdTable(builtin.All, []userFile{{path: "r.yaml", data: []byte("model: example/m\nlanguage: go\nentries:\n  - function: example.com/c.F\n    moves: none\n")}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

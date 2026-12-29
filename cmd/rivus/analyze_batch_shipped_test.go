@@ -126,7 +126,8 @@ func TestBatchWithUserFilesIsAsAlone(t *testing.T) {
 }
 
 // One process reads each shipped file once: a run with user files layers them more than once, and a batch once for each
-// job. The count is of the process, so it is taken in one of its own.
+// job. Runs on Go code read the Go files and the rule file alone. The count is of the process, so it is taken in one of
+// its own.
 func TestShippedFilesAreReadOnce(t *testing.T) {
 	if os.Getenv("RIVUS_TEST_COUNT_PARSES") != "" {
 		resetGC(t)
@@ -136,16 +137,23 @@ func TestShippedFilesAreReadOnce(t *testing.T) {
 		}
 		after := modelfile.BundledParses()
 		runShippedBatch(t, dir, jobs, "cancel", "sink")
+		batch := modelfile.BundledParses()
 		shared, err := builtin.Shipped()
 		if err != nil || len(shared) == 0 {
 			t.Fatalf("shipped: %d files, %v", len(shared), err)
 		}
-		names := make([]string, 0, len(shared))
+		var names []string // of the Go files and the rule file
 		for _, p := range shared {
-			names = append(names, p.File().Name)
+			if lang := builtin.LanguageOf(p.File().Name); lang != "dart" && lang != "rust" {
+				names = append(names, p.File().Name)
+			}
 		}
-		if got := modelfile.BundledParses(); after != len(shared) || got != len(shared) {
-			t.Errorf("parsed bundled files %d times after analyze and %d after the batch, want %d: %v", after, got, len(shared), slices.Sorted(slices.Values(names)))
+		if after != len(names) || batch != after {
+			t.Errorf("parsed bundled files %d times after analyze and %d after the batch, want %d: %v", after, batch, len(names), slices.Sorted(slices.Values(names)))
+		}
+		// what is left is read now, for the first time
+		if got := modelfile.BundledParses(); got != len(shared) {
+			t.Errorf("parsed bundled files %d times in all, want %d", got, len(shared))
 		}
 		return
 	}

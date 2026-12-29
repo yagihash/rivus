@@ -89,7 +89,7 @@ func stdRuleTable() map[string]stdRule {
 // loadStdRules reads the rows of runs of the built-in model; it fails when the model does not load or has no rule set
 // of runsRuleSet.
 func loadStdRules() (map[string]stdRule, error) {
-	sets, err := builtin.Load()
+	sets, err := builtin.Only("go").Load()
 	if err != nil {
 		return nil, err
 	}

@@ -19,6 +19,9 @@ type Options struct {
 	// NoBundledSourcesSinks is set where a flag leaves out the sources and the sinks that are bundled: those that the
 	// user's files add stay (RuleSet).
 	NoBundledSourcesSinks bool
+	// Partial is set where some bundled model files are not given at all. A bundled rule may name a function of one of
+	// them, so a function that only bundled rules name and no row is about makes no sink.
+	Partial bool
 }
 
 // Layered is the files of one run put together. Its order does not depend on the order in which the files were loaded.
