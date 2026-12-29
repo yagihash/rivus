@@ -92,7 +92,7 @@ func packageDir(p *packages.Package) string {
 
 // under returns the packages that `./...` in dir would give, or nil when the session cannot say (see Session).
 func (s *Session) under(dir string, patterns []string, opts Options) []*packages.Package {
-	if s == nil || opts.Tests != s.opts.Tests || opts.Deps != s.opts.Deps {
+	if s == nil || opts.GoEnv.Untrusted() || opts.Tests != s.opts.Tests || opts.Deps != s.opts.Deps {
 		return nil
 	}
 	if len(patterns) != 1 || patterns[0] != "./..." {
@@ -128,7 +128,7 @@ func replacesShared(pkgs []*packages.Package, absDir string, opts Options) bool 
 	for _, p := range pkgs {
 		initial[p] = true
 	}
-	goroot := goRoot(absDir)
+	goroot := goRoot(absDir, opts.GoEnv)
 	hit := false
 	packages.Visit(pkgs, nil, func(p *packages.Package) {
 		if !initial[p] && !(p.Module == nil && isStdlib(p, goroot)) && opts.ReplacedPackage(p.PkgPath) {

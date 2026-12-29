@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/54"
+const SchemaVersion = "rivus.result/55"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -115,7 +115,9 @@ type AccessPathDepth struct {
 // share of uncertainty attributable to rivus says where to invest, and the
 // share of depth_limit is the number that should go down.
 type Summary struct {
-	Findings int `json:"findings"`
+	// Untrusted says that the run was given -untrusted (absent otherwise).
+	Untrusted bool `json:"untrusted,omitempty"`
+	Findings  int  `json:"findings"`
 	// Flows is the number of different flows among the findings (taint.Finding.Flow).
 	Flows int `json:"flows"`
 	// Incomplete is true when the analysis did not finish: the whole-run time limit was reached, the

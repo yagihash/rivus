@@ -182,12 +182,15 @@ func (o *analyzeOpts) flagValues(patterns []string) map[string]string {
 		"numeric-taint":       fmt.Sprint(o.numeric),
 		"max-implementations": fmt.Sprint(o.maxImpl),
 		"no-builtin-rules":    fmt.Sprint(o.noBuiltin),
-		"no-project-rules":    fmt.Sprint(o.noProject),
+		"no-project-rules":    fmt.Sprint(!o.readsProjectRules()),
 	}
 	if o.kSet {
 		// only when given: the default depth of a Dart function of the project is not the value of -k (taint.Options.KGiven), and a
 		// record of the default value would be taken back as a -k that was given
 		m["k"] = fmt.Sprint(o.k)
+	}
+	if o.untrusted {
+		m["untrusted"] = "true"
 	}
 	if o.noBuiltinSS {
 		m["no-builtin-sources-sinks"] = "true"

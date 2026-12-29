@@ -13,10 +13,12 @@ import (
 
 // sitesOutput is the JSON written by "rivus sites".
 type sitesOutput struct {
-	SchemaVersion string         `json:"schema_version"`
-	Target        *vcs.Target    `json:"target,omitempty"`
-	Sites         []*sites.Site  `json:"sites"`
-	LoadErrors    []ir.LoadError `json:"load_errors,omitempty"`
+	SchemaVersion string `json:"schema_version"`
+	// Untrusted says that the list was made with -untrusted (absent otherwise).
+	Untrusted  bool           `json:"untrusted,omitempty"`
+	Target     *vcs.Target    `json:"target,omitempty"`
+	Sites      []*sites.Site  `json:"sites"`
+	LoadErrors []ir.LoadError `json:"load_errors,omitempty"`
 	// SkippedLanguages are the languages of the directory that were not read, and why (the same as
 	// summary.unread.skipped_languages of analyze): a list of sites without them is not the sites of the directory.
 	SkippedLanguages []report.SkippedLanguage `json:"skipped_languages,omitempty"`
@@ -69,7 +71,7 @@ func runSites(args []string) error {
 	expandSubtypes(rules, src)
 	noteLeftOutBodies(src, rules)
 	res := sites.Enumerate(src, l.texts, rules)
-	out := sitesOutput{SchemaVersion: "rivus.sites/1", Target: o.target(*irFile != ""), LoadErrors: l.loadErrors(), Sites: []*sites.Site{}, SkippedLanguages: o.skipped}
+	out := sitesOutput{SchemaVersion: "rivus.sites/1", Target: o.target(*irFile != ""), Untrusted: o.untrusted, LoadErrors: l.loadErrors(), Sites: []*sites.Site{}, SkippedLanguages: o.skipped}
 	for _, s := range res.Sites {
 		if *role == "" || s.Role == *role {
 			out.Sites = append(out.Sites, s)
