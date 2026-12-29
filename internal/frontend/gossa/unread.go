@@ -17,8 +17,11 @@ import (
 // built).
 func (p *Program) addUnread(pkgs []*packages.Package, built []*ssa.Package, files projectFiles) {
 	var out []LoadError
+	read := false
 	for i, pkg := range pkgs {
 		if i < len(built) && built[i] != nil {
+			// a package of no file (test files only, without -tests) is built and holds nothing
+			read = read || len(pkg.GoFiles)+len(pkg.CompiledGoFiles) > 0
 			continue
 		}
 		n := declaredFuncs(pkg)
@@ -42,6 +45,7 @@ func (p *Program) addUnread(pkgs []*packages.Package, built []*ssa.Package, file
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Package < out[j].Package })
+	p.NothingBuilt = len(out) > 0 && !read
 	p.LoadErrors = append(p.LoadErrors, out...)
 }
 

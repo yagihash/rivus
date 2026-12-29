@@ -19,7 +19,7 @@ func TestRemovedFlagsAreRefused(t *testing.T) {
 		{"resolve", "-index", "x.json", "-bookmarks", "b.json"},
 		{"models", "coverage", "-index", "x.json"},
 	} {
-		if out := runFail(t, dir, args...); !strings.Contains(out, "flag provided but not defined") {
+		if out := runFail(t, dir, exitUsage, args...); !strings.Contains(out, "flag provided but not defined") {
 			t.Errorf("%v: want an unknown flag, got %s", args, out)
 		}
 	}

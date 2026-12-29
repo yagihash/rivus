@@ -364,6 +364,10 @@ func runGraphInfo(args []string) error {
 	if *graph == "" && !o.dirSet {
 		return fmt.Errorf("graph info needs -db <file>, or -C <dir> to find the file in the cache")
 	}
+	// with -C the arguments are the package patterns that the key is made again from (verifySnapshot); without it nothing reads them
+	if !o.dirSet {
+		sayIgnoredArgs(fs)
+	}
 	path, err := graphFile(*graph, o)
 	if err != nil {
 		return err

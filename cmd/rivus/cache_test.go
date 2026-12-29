@@ -240,11 +240,8 @@ func TestCacheCleanNegativeDays(t *testing.T) {
 }
 
 func TestCacheCleanCommandNeedsOlderThan(t *testing.T) {
-	for _, args := range [][]string{{"cache", "clean"}, {"cache", "clean", "-older-than", "-3"}} {
-		if out, err := exec.Command(binary, args...).CombinedOutput(); err == nil {
-			t.Errorf("rivus %v: no error: %s", args, out)
-		}
-	}
+	wantFailure(t, exec.Command(binary, "cache", "clean"), 1, "-older-than <days> is required")
+	wantFailure(t, exec.Command(binary, "cache", "clean", "-older-than", "-3"), 1, "-older-than")
 }
 
 // the command reads the data directory of the environment (the tests set RIVUS_RUST_DATA_DIR to a temporary one).

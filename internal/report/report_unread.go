@@ -44,7 +44,8 @@ type UnreadPackage struct {
 	Why       string `json:"why"`
 }
 
-func unreadOf(errs []ir.LoadError) *Unread {
+// UnreadOf counts the packages of errs that were read and not built (nil when there is none).
+func UnreadOf(errs []ir.LoadError) *Unread {
 	var u *Unread
 	for _, e := range errs {
 		if !e.Unread {

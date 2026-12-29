@@ -285,9 +285,7 @@ func TestGraphDefaultsToTheUserCache(t *testing.T) {
 		t.Errorf("%+v", info.Snapshot)
 	}
 	// a file in the analysed directory is not found by itself
-	if out, err := exec.Command(binary, "graph", "info").CombinedOutput(); err == nil {
-		t.Errorf("graph info with neither -db nor -C must fail: %s", out)
-	}
+	wantFailure(t, exec.Command(binary, "graph", "info"), 1, "graph info needs -db")
 }
 
 func TestGraphRefusesAnotherSchemaAndForeignFiles(t *testing.T) {
@@ -309,9 +307,7 @@ func TestGraphRefusesAnotherSchemaAndForeignFiles(t *testing.T) {
 	// a file that is not a database
 	junk := filepath.Join(t.TempDir(), "junk.db")
 	os.WriteFile(junk, []byte("this is not sqlite, it is a file somebody put there"), 0o600)
-	if out, err := exec.Command(binary, "graph", "info", "-db", junk).CombinedOutput(); err == nil {
-		t.Errorf("a file that is not a graph file is refused: %s", out)
-	}
+	wantFailure(t, exec.Command(binary, "graph", "info", "-db", junk), 1, "junk.db")
 	// the file is opened read only: info does not change it
 	before, _ := os.Stat(db)
 	graphInfoOf(t, binary, app, nil, "-db", db)

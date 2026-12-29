@@ -13,7 +13,6 @@ import (
 	"runtime/pprof"
 	"slices"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/yagihash/rivus/internal/frontend/goir"
@@ -474,58 +473,7 @@ func (o *analyzeOpts) addRunSummary(rep *report.Report, l *loaded, rules *model.
 	}
 	rep.Summary.ClosedWorld = report.ClosedWorldOf(l.ir.ClosedWorldCalls, l.ir.ClosedWorldDoubted, l.loadErrors(), l.testsSkipped(), o.noDeps, len(replaced.packages), len(replaced.types), len(l.depsNotRead()))
 	rep.Summary.DependenciesNotRead = l.depsNotRead()
-	if u := rep.Summary.Unread; u != nil && u.Packages > 0 {
-		// the exit code stays 0 (a flag for it is a decision of its own): a result without the packages that
-		// did not build must not look like the analysis of all of them
-		names := make([]string, 0, 3)
-		for i, p := range u.Top {
-			if i == 3 {
-				break
-			}
-			names = append(names, fmt.Sprintf("%s (%d)", p.Package, p.Functions))
-		}
-		// the kinds that have a sentence of their own below: the sentence about a type error is not about them
-		specific := func(why string) bool {
-			for _, pre := range []string{ir.DependencyNotAllowedPrefix, ir.DependencyNotLinkedPrefix, ir.DependencyNotReadPrefix, ir.PackageConfigMissingPrefix, ir.PackageConfigOldPrefix} {
-				if strings.HasPrefix(why, pre) {
-					return true
-				}
-			}
-			return false
-		}
-		allSpecific := len(u.Top) == u.Packages
-		for _, p := range u.Top {
-			allSpecific = allSpecific && specific(p.Why)
-		}
-		if !allSpecific {
-			sayf("rivus: %d package(s) or file(s) were read and not built (a type error in them or in a package they import), or read on a syntax tree that the analyzer recovered (a syntax error: a declaration may be missing); %d function(s) of them are not analysed: %s; see summary.unread\n",
-				u.Packages, u.Functions, strings.Join(names, ", "))
-		}
-		for _, p := range u.Top {
-			if strings.HasPrefix(p.Why, ir.PackageConfigMissingPrefix) || strings.HasPrefix(p.Why, ir.PackageConfigOldPrefix) {
-				sayf("rivus: the Dart package %s is not prepared (package_config.json is not there, or old): the imports of other packages do not resolve, so its dependencies are not read; run `dart pub get` in it (rivus does not run it); see summary.unread\n", p.Package)
-				break
-			}
-		}
-		for _, p := range u.Top {
-			if strings.HasPrefix(p.Why, ir.DependencyNotAllowedPrefix) {
-				sayf("rivus: a dependency (%s) is outside the places that are trusted (the project, the pub cache, the SDKs), so it is not read and its functions are not analysed; -allow-deps-under <its parent directory> reads it\n", p.Package)
-				break
-			}
-		}
-		// one line for each import (a file may have several), from load_errors: summary.unread keeps only the top ten
-		for _, e := range rep.LoadErrors {
-			if e.Unread && strings.HasPrefix(e.Message, ir.DependencyNotReadPrefix) {
-				sayf("rivus: %s imports a file by a relative path or a file: URI (%s), which is not read, so the calls to it are not followed; import it by a package: URI; see summary.unread\n", e.Package, notReadImport(e.Message))
-			}
-		}
-		for _, p := range u.Top {
-			if strings.HasPrefix(p.Why, ir.DependencyNotLinkedPrefix) {
-				sayf("rivus: a dependency (%s) is not read as the calls to it name it (not resolved to a package: URI, or another version of it is read in the same tree), so its functions are not analysed; point -C at one package, or run `dart pub get` in each package\n", p.Package)
-				break
-			}
-		}
-	}
+	o.noteUnread(rep.Summary.Unread, rep.LoadErrors)
 }
 
 // writeFindings puts the findings of rep and the state of its run into the graph file, in place of what it has of them. A

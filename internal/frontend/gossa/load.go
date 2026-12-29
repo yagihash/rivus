@@ -159,6 +159,9 @@ type Program struct {
 	// their dependencies.
 	OwnPkgs []*ssa.Package
 
+	// NothingBuilt says that packages were loaded and none of those that have a file was built.
+	NothingBuilt bool
+
 	// LiftedResult is what Options.OnLifted answered.
 	LiftedResult any
 

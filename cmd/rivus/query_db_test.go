@@ -17,10 +17,10 @@ func TestQueryDBRefuses(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "g.db")
 	runIn(t, binary, app, nil, "index", "-db", db, "./...")
 
-	if out := runFail(t, app, "query", "-db", db, "-sink", "x.Y", "-k", "3"); !strings.Contains(out, "query -db answers from the saved db and analyses nothing: -k") {
+	if out := runFail(t, app, 1, "query", "-db", db, "-sink", "x.Y", "-k", "3"); !strings.Contains(out, "query -db answers from the saved db and analyses nothing: -k") {
 		t.Errorf("a flag that steers an analysis: %s", out)
 	}
-	if out := runFail(t, app, "query", "-db", filepath.Join(t.TempDir(), "none.db"), "-sink", "x.Y"); out == "" {
+	if out := runFail(t, app, 1, "query", "-db", filepath.Join(t.TempDir(), "none.db"), "-sink", "x.Y"); out == "" {
 		t.Error("a file that is not there is refused without a word")
 	}
 }

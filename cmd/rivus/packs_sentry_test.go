@@ -285,6 +285,7 @@ func TestSentryReplacementPack(t *testing.T) {
 		name, imports, body string
 		// whether there is a finding with the pack, and with the bodies read
 		rows, bodies bool
+		alone        bool
 	}{
 		{
 			name: "a span keeps the context",
@@ -662,6 +663,8 @@ func TestSentryReplacementPack(t *testing.T) {
 			bodies:  true,
 		},
 		{
+			// with the bodies read it writes the package variable of the stub that Last reads, as the next does
+			alone:   true,
 			name:    "a message ends the value",
 			imports: sentry,
 			body: `		sentry.CaptureMessage(q)
@@ -669,6 +672,8 @@ func TestSentryReplacementPack(t *testing.T) {
 			bodies: true,
 		},
 		{
+			// writes the same variable as the one before
+			alone:   true,
 			name:    "a tag ends the value",
 			imports: sentry,
 			body: `		(&sentry.Scope{}).SetTag("k", q)
@@ -1012,27 +1017,28 @@ func TestSentryReplacementPack(t *testing.T) {
 		exec.Command(string(b)).Run()`,
 		},
 	}
+	write := func(t *testing.T, main string) string { return writeSentryProject(t, "v0.50.1", main) }
+	var programs []packCase
 	for _, c := range cases {
+		programs = append(programs, packCase{name: c.name, imports: c.imports, body: c.body, alone: c.alone})
+	}
+	results := analyzeCases(t, write, programs, nil, []string{"-rules-exclude", "builtin:sentry-replace"})
+	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			dir := writeSentryProject(t, "v0.50.1", otelMain(c.imports, c.body))
-			rep := analyzeAt(t, dir)
-			if rep.Summary.Unread != nil {
-				t.Fatalf("the program was not read: %+v", rep.Summary.Unread)
-			}
-			if got := len(rep.Findings) > 0; got != c.rows {
+			rows, read := results[0][i], results[1][i]
+			if got := len(rows.findings) > 0; got != c.rows {
 				t.Errorf("with the pack: finding = %v, want %v", got, c.rows)
 			}
-			if l, not := packOf(rep, ref); l == nil || l.BodiesReplaced == 0 {
+			if l, not := packOf(rows.rep, ref); l == nil || l.BodiesReplaced == 0 {
 				t.Errorf("loaded = %+v, not loaded = %+v", l, not)
 			}
-			read := analyzeAt(t, dir, "-rules-exclude", "builtin:sentry-replace")
-			if got := len(read.Findings) > 0; got != c.bodies {
+			if got := len(read.findings) > 0; got != c.bodies {
 				t.Errorf("with the bodies read: finding = %v, want %v", got, c.bodies)
 			}
 		})
 	}
 	// The paths that no row can say are missed. A function handed to the library leaves a note.
-	for _, c := range []struct {
+	missed := []struct {
 		name, imports, body string
 		noted               bool
 	}{
@@ -1078,14 +1084,22 @@ func TestSentryReplacementPack(t *testing.T) {
 		sentry.CaptureMessage(q)`,
 			noted: true,
 		},
-	} {
+	}
+	programs = nil
+	for _, c := range missed {
+		// a note is one for each callee over the whole program, so a case that expects one is alone
+		programs = append(programs, packCase{name: c.name, imports: c.imports, body: c.body, alone: c.noted})
+	}
+	results = analyzeCases(t, write, programs, nil)
+	for i, c := range missed {
 		t.Run(c.name, func(t *testing.T) {
-			rep := analyzeAt(t, writeSentryProject(t, "v0.50.1", otelMain(c.imports, c.body)))
-			if len(rep.Findings) != 0 || rep.Summary.Unread != nil {
-				t.Errorf("findings = %d, unread = %+v, want no finding of a program that was read", len(rep.Findings), rep.Summary.Unread)
+			got := results[0][i]
+			if len(got.findings) != 0 {
+				t.Errorf("findings = %d, want none", len(got.findings))
 			}
 			noted := false
-			for _, u := range rep.Uncertainties {
+			// all of the program: none of the cases that share it may have the note
+			for _, u := range got.rep.Uncertainties {
 				noted = noted || strings.HasPrefix(u.Detail, "func_value_into_dependency")
 			}
 			if noted != c.noted {
@@ -1093,34 +1107,29 @@ func TestSentryReplacementPack(t *testing.T) {
 			}
 		})
 	}
-	t.Run("a number that a mock entry keeps", func(t *testing.T) {
-		dir := writeSentryProject(t, "v0.50.1", otelMain(sentry+`
-	"strconv"`, `		n, _ := strconv.Atoi(q)
+	numbers := []packCase{{name: "a number that a mock entry keeps", imports: sentry + `
+	"strconv"`, body: `		n, _ := strconv.Atoi(q)
 		m := &sentry.MockLogEntry{}
 		m.Int("k", n)
-		exec.Command(strconv.Itoa(m.Attributes["k"].(int))).Run()`))
-		if rep := analyzeAt(t, dir, "-numeric-taint"); len(rep.Findings) == 0 {
-			t.Error("no finding with -numeric-taint")
-		}
-		if rep := analyzeAt(t, dir); len(rep.Findings) != 0 {
-			t.Errorf("findings = %d without -numeric-taint", len(rep.Findings))
-		}
-	})
+		exec.Command(strconv.Itoa(m.Attributes["k"].(int))).Run()`}}
 	for _, c := range []struct{ name, count string }{
 		{"the spans of an event counted", `(&sentry.Event{Spans: strings.Split(q, ",")}).GetSpanCount()`},
 		{"the bytes of the logs of an event", `(&sentry.Event{Logs: []sentry.Log{{Body: q}}}).GetLogByteSize()`},
 		{"the size of a log", `(&sentry.Log{Body: q}).ApproximateSize()`},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			dir := writeSentryProject(t, "v0.50.1", otelMain(sentry+`
+		numbers = append(numbers, packCase{name: c.name, imports: sentry + `
 	"strconv"
-	"strings"`, `		_ = strings.Split
-		exec.Command(strconv.Itoa(`+c.count+`)).Run()`))
-			if rep := analyzeAt(t, dir, "-numeric-taint"); len(rep.Findings) == 0 {
+	"strings"`, body: `		_ = strings.Split
+		exec.Command(strconv.Itoa(` + c.count + `)).Run()`})
+	}
+	results = analyzeCases(t, write, numbers, []string{"-numeric-taint"}, nil)
+	for i, c := range numbers {
+		t.Run(c.name, func(t *testing.T) {
+			if len(results[0][i].findings) == 0 {
 				t.Error("no finding with -numeric-taint")
 			}
-			if rep := analyzeAt(t, dir); len(rep.Findings) != 0 {
-				t.Errorf("findings = %d without -numeric-taint", len(rep.Findings))
+			if n := len(results[1][i].findings); n != 0 {
+				t.Errorf("findings = %d without -numeric-taint", n)
 			}
 		})
 	}

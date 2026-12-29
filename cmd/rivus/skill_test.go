@@ -81,7 +81,7 @@ func checkSkillErr(t *testing.T, err error, want int, out string) {
 
 func TestSkillCheckUsage(t *testing.T) {
 	err := runSkillCheck(nil)
-	if exitCode(err) != exitUsage {
+	if exitCode(err) != exitUsage || !strings.Contains(err.Error(), "takes one argument") {
 		t.Fatalf("no argument: %v", err)
 	}
 }

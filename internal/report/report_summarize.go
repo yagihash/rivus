@@ -166,7 +166,7 @@ func summarize(r *Report) Summary {
 		s.LoadDependent = true
 		s.LoadDependentNote = loadDependentNote(&st)
 	}
-	s.Unread = unreadOf(r.LoadErrors)
+	s.Unread = UnreadOf(r.LoadErrors)
 	s.setShares()
 	return s
 }

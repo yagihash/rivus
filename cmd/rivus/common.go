@@ -491,6 +491,7 @@ func (c *common) loadGo(patterns []string, rules *model.Rules) (*loaded, error) 
 		return err
 	})
 	if err != nil {
+		noteOldGo(c.dir, []ir.LoadError{{Message: err.Error()}})
 		return nil, err
 	}
 	return l, nil

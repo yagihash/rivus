@@ -95,7 +95,7 @@ func TestGraphFiltersEntryAndShortNamesOfGoCode(t *testing.T) {
 	if last := e.Paths[0].Steps[len(e.Paths[0].Steps)-1]; last.DefinedAt == "" && !last.NoBody {
 		t.Errorf("the end says where it is: %+v", last)
 	}
-	if out := runFail(t, app, "graph", "path", "-db", db, "--to", "x"); !strings.Contains(out, "--from-entry") {
+	if out := runFail(t, app, 1, "graph", "path", "-db", db, "--to", "x"); !strings.Contains(out, "--from-entry") {
 		t.Errorf("%s", out)
 	}
 	// a short name: the one function that ends so; several are a choice, not an error

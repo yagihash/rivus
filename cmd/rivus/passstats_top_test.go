@@ -121,9 +121,7 @@ func TestPassStatsTopAndSort(t *testing.T) {
 	}
 	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "-pass-stats", "-pass-stats-sort", "bogus", "./...")
 	cmd.Dir = dir
-	if err := cmd.Run(); err == nil {
-		t.Error("an unknown -pass-stats-sort should be an error")
-	}
+	wantFailure(t, cmd, 1, `-pass-stats-sort: unknown order "bogus"`)
 }
 
 // -pass-stats says how the elements of the summaries are spread over the functions (summary_sizes) and what they are

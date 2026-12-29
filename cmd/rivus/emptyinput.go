@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
 )
 
 // Reading nothing is an error, not an empty result: an analysis of no code says "no findings", and that reads as "safe". The checks
@@ -80,10 +82,10 @@ func (o *analyzeOpts) checkInputPaths(langs []string, patterns []string) error {
 	for i, p := range patterns {
 		isName := o.namesFrom > 0 && i+1 >= o.namesFrom
 		if strings.HasPrefix(p, "-") && p != "-" && isName && containsGo(langs) {
-			return &argsError{fmt.Sprintf("%s: Go reads it as a package pattern, and an import path does not start with - (write ./%s for the directory)", p, p)}
+			return &usageError{fmt.Sprintf("%s: Go reads it as a package pattern, and an import path does not start with - (write ./%s for the directory)", p, p)}
 		}
 		if strings.HasPrefix(p, "-") && p != "-" && !isName {
-			return &argsError{fmt.Sprintf("%s: a flag after the package patterns is read as a package, not as a flag (the flags are written before the patterns, as in `rivus <command> -rules x.yaml ./...`; a directory whose name starts with - is written after --, or as ./-dir)", p)}
+			return &usageError{fmt.Sprintf("%s: a flag after the package patterns is read as a package, not as a flag (the flags are written before the patterns, as in `rivus <command> -rules x.yaml ./...`; a directory whose name starts with - is written after --, or as ./-dir)", p)}
 		}
 		pathLike := p == "." || p == ".." || strings.HasPrefix(p, "./") || strings.HasPrefix(p, "../") || filepath.IsAbs(p)
 		if !pathLike && containsGo(langs) {
@@ -173,6 +175,7 @@ func (o *analyzeOpts) emptyError(langs []string, counts map[string]int, testFile
 				s = fmt.Sprintf("Go: %s holds only test files (_test.go): they are read with -tests", o.dir)
 			}
 			if len(loadErrs) > 0 {
+				noteOldGo(o.dir, []ir.LoadError{{Message: loadErrs[0]}})
 				s += " (" + loadErrs[0] + ")"
 			}
 			parts = append(parts, s)
