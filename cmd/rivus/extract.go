@@ -78,13 +78,22 @@ func runExtract(args []string) error {
 	if len(patterns) == 0 {
 		patterns = []string{"./..."}
 	}
-	prog, err := gossa.Load(*dir, patterns, extractLoadOptions(*tests))
+	ro.dir = *dir
+	env, err := ro.goEnv()
 	if err != nil {
+		return err
+	}
+	opts := extractLoadOptions(*tests)
+	opts.GoEnv = env
+	prog, err := gossa.Load(*dir, patterns, opts)
+	if err != nil {
+		noteOldGo(&ro.common, []ir.LoadError{{Message: err.Error()}})
 		return err
 	}
 	for _, e := range prog.LoadErrors {
 		sayf("rivus: %s: %s\n", e.Package, e.Message)
 	}
+	noteOldGo(&ro.common, prog.LoadErrors)
 	out, err := goir.Extract(prog, goir.Options{All: *all, Implementations: impls})
 	if err != nil {
 		return err

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"golang.org/x/mod/modfile"
@@ -15,23 +16,33 @@ import (
 
 // The type check of go/packages takes the language of the packages that no go.mod speaks for (the standard library) from
 // the `go` on PATH, which it asks with GO111MODULE=off: the toolchain that go.mod asks for is not switched to. A `go` that
-// is older than the module's therefore leaves packages unread although `go build` passes.
+// is older than the module's therefore leaves packages unread although `go build` passes: rivus puts the toolchain that
+// the go command switches to first on its PATH (goenv.Env.UseToolchainOf), and names the Go that is too old where it
+// cannot (GOTOOLCHAIN=local, -untrusted, a rivus that was built with an older Go).
 
 // needsNewerGo matches what the type checker and the go command say of code that needs a newer Go.
-var needsNewerGo = regexp.MustCompile(`requires go(?: >= |)(1\.\d+)`)
+var needsNewerGo = regexp.MustCompile(`requires (?:go(?: >= |)|newer Go version go)(1\.\d+)`)
 
-// OldGo is a `go` on PATH that is older than what the module of a directory asks for.
+// OldGo is a Go that is older than what the module of a directory asks for: that of the `go` on PATH, or the one that
+// rivus was built with, whose type checker reads the code.
 type OldGo struct {
-	// Have and Need are versions as "go1.24". Have is the language of the `go` on PATH.
+	// Have and Need are versions as "go1.24". Have is the language of the `go` on PATH, or that of rivus (Built).
 	Have, Need string
+	// Built says that rivus is what is too old, not the `go` on PATH.
+	Built bool
 	// File is what asks for Need: go.mod or go.work.
 	File string
 }
 
-// OldGoOnPath says whether the failures of a load of dir, told by messages, come from a `go` on PATH that is older than the
-// go.work (or go.mod) of dir asks for. env is the environment of that load. It runs `go` only when a message speaks of a
-// newer Go.
-func OldGoOnPath(dir string, env goenv.Env, messages []string) (OldGo, bool) {
+// OldGoFor says whether the failures of a load of dir, told by messages, come from a Go that is older than the go.work (or
+// go.mod) of dir asks for: the `go` on PATH, else the one that built rivus. env is the environment of that load. It runs
+// `go` only when a message speaks of a newer Go.
+func OldGoFor(dir string, env goenv.Env, messages []string) (OldGo, bool) {
+	return oldGo(dir, env, messages, runtime.Version())
+}
+
+// oldGo is OldGoFor for a rivus that was built with the Go of the version built.
+func oldGo(dir string, env goenv.Env, messages []string, built string) (OldGo, bool) {
 	newest := ""
 	for _, m := range messages {
 		for _, s := range needsNewerGo.FindAllStringSubmatch(m, -1) {
@@ -45,10 +56,17 @@ func OldGoOnPath(dir string, env goenv.Env, messages []string) (OldGo, bool) {
 	}
 	have := pathGoLanguage(dir, env)
 	need, file := requiredGo(dir, env)
-	if have == "" || version.Compare(newest, have) <= 0 || version.Compare(version.Lang(need), have) <= 0 {
-		return OldGo{}, false
+	older := func(than string) bool {
+		return than != "" && version.Compare(newest, than) > 0 && version.Compare(version.Lang(need), than) > 0
 	}
-	return OldGo{Have: have, Need: need, File: file}, true
+	if older(have) {
+		return OldGo{Have: have, Need: need, File: file}, true
+	}
+	// "" for a Go that is not a release
+	if built = version.Lang(built); older(built) {
+		return OldGo{Have: built, Need: need, File: file, Built: true}, true
+	}
+	return OldGo{}, false
 }
 
 // pathGoLanguage asks the `go` on PATH for its newest release tag, with the question that go/packages asks it
