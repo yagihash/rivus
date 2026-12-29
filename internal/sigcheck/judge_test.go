@@ -17,6 +17,10 @@ func TestJudge(t *testing.T) {
 type T struct{}
 func (T) M(int) {}
 type A = T
+type Box[V any] struct{}
+func (*Box[V]) Load(string, V) {}
+type Alias[V any] = Box[V]
+type Swapped[V any] = Box[[]V]
 func G[V any](V) {}
 func Broken(Missing) {}
 `, 0)
@@ -33,6 +37,11 @@ func Broken(Missing) {}
 	}{
 		{"(x/p.A).M", "func(int)", Match, ""},
 		{"(x/p.A).M", "func(string)", Mismatch, ""},
+		{"(*x/p.Alias[string]).Load", "func(string, string)", Match, ""},
+		{"(*x/p.Alias[string]).Load", "func(string, int)", Mismatch, ""},
+		{"(*x/p.Swapped[int]).Load", "func(string, []int)", Match, ""},
+		{"(*x/p.Alias[x/q.Unknown]).Load", "func(string, string)", Undecided, TypeArguments},
+		{"(*x/p.Alias[string, int]).Load", "func(string, string)", Undecided, TypeArguments},
 		{"x/p.G[int]", "func(int)", Match, ""},
 		{"x/p.G[x/q.Unknown]", "func(int)", Undecided, TypeArguments},
 		{"x/p.Broken", "func(string)", Undecided, TypeErrors},
