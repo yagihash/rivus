@@ -28,7 +28,10 @@ func TestUseToolchainOf(t *testing.T) {
 	root := t.TempDir()
 	log := filepath.Join(t.TempDir(), "log")
 	goScript(t, filepath.Join(root, "bin"), log, "")
-	answer := func(goroot string) string { return `echo '{"GOROOT": "` + goroot + `"}'` }
+	// an answer to that question only
+	answer := func(goroot string) string {
+		return `[ "$*" = "env -json GOROOT" ] && echo '{"GOROOT": "` + goroot + `"}'`
+	}
 	for _, c := range []struct {
 		name string
 		// onPath is what the `go` on PATH does; "" puts the toolchain's own go on PATH
@@ -91,5 +94,26 @@ func TestUseToolchainOf(t *testing.T) {
 				t.Errorf("%d runs of go, want %d:\n%s", got, c.runs, b)
 			}
 		})
+	}
+}
+
+func TestUseToolchainOfRunsGoOnceForEachDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in for go is a shell script")
+	}
+	bin, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
+	goScript(t, bin, log, `echo '{"GOROOT": "/nonexistent"}'`)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin"+string(os.PathListSeparator)+"/bin")
+	t.Setenv("GOROOT", "")
+	a, b := t.TempDir(), t.TempDir()
+	for _, dir := range []string{a, b, a, b} {
+		Env{}.UseToolchainOf(context.Background(), dir)
+	}
+	got, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(got), "\n"); n != 2 {
+		t.Errorf("%d runs of go for 2 directories:\n%s", n, got)
 	}
 }
