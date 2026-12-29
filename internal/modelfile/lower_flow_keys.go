@@ -8,8 +8,8 @@ import "github.com/yagihash/rivus/internal/model"
 
 // flow is one flow of a row with its keys.
 func (lw *lowering) flow(f said[Flow]) model.Flow {
-	lw.onlyKnown(f.part.Ref, f.v, "From", "To", "Alias", "KeepShape", "ThroughPointer", "SameShape", "SameShapeIfTarget",
-		"Bare", "Channel", "ErrorOperands", "Approximate")
+	lw.onlyKnown(f.part.Ref, f.v, "From", "To", "Alias", "KeepShape", "ThroughPointer", "IntoHeld", "SameShape",
+		"SameShapeIfTarget", "Bare", "Channel", "ErrorOperands", "Approximate")
 	return f.v.row()
 }
 

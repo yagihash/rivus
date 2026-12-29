@@ -14,6 +14,7 @@ func TestRuleSetOfFlowKeys(t *testing.T) {
 		{"alias", moves("{from: arg0, to: result, alias: true}")},
 		{"keep_shape", moves("{from: arg0, to: result0, keep_shape: true}")},
 		{"through_pointer", moves("{from: arg0, to: result0, keep_shape: true, through_pointer: true}")},
+		{"into_held", moves("{from: arg0, to: arg1, into_held: true}")},
 		{"same_shape", moves("{from: arg0, to: result0, same_shape: true}")},
 		{"same_shape_if_target", moves("{from: arg0, to: arg1, same_shape_if_target: true}")},
 		{"bare", moves("{from: arg0, to: result0, bare: true}")},

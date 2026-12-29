@@ -61,6 +61,7 @@ var pairSamples = []pairSample{
 	flowSample("moves.alias", "{from: arg0, to: result0, alias: true}"),
 	flowSample("moves.keep_shape", "{from: arg0, to: result0, keep_shape: true}"),
 	flowSample("moves.through_pointer", "{from: arg0, to: result0, keep_shape: true, through_pointer: true}"),
+	flowSample("moves.into_held", "{from: arg0, to: arg1, into_held: true}"),
 	flowSample("moves.same_shape", "{from: arg0, to: result0, same_shape: true}"),
 	flowSample("moves.same_shape_if_target", "{from: arg0, to: arg1, same_shape_if_target: true}"),
 	flowSample("moves.bare", "{from: arg0, to: result0, bare: true}"),
