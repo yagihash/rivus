@@ -17,7 +17,7 @@ func (w *findingWriter) conditionals(fd *taint.Finding) error {
 }
 
 func (w *findingWriter) conditional(id string, seq int, c *taint.ConditionalNode) error {
-	loc, err := w.file(c.Location.File)
+	loc, err := w.place(c.Location)
 	if err != nil {
 		return err
 	}
@@ -25,7 +25,7 @@ func (w *findingWriter) conditional(id string, seq int, c *taint.ConditionalNode
 	if c.CallSite != nil {
 		cs = *c.CallSite
 	}
-	csFile, err := w.file(cs.File)
+	csFile, err := w.place(cs)
 	if err != nil {
 		return err
 	}
@@ -50,7 +50,7 @@ func (w *findingWriter) conditional(id string, seq int, c *taint.ConditionalNode
 		return nil
 	}
 	for n, r := range prov.Resolved {
-		file, err := w.file(r.CallSite.File)
+		file, err := w.place(r.CallSite)
 		if err != nil {
 			return err
 		}
@@ -60,7 +60,7 @@ func (w *findingWriter) conditional(id string, seq int, c *taint.ConditionalNode
 		}
 	}
 	for n, u := range prov.Unresolved {
-		file, err := w.file(u.Position.File)
+		file, err := w.place(u.Position)
 		if err != nil {
 			return err
 		}
@@ -81,6 +81,10 @@ func (w *findingWriter) conditional(id string, seq int, c *taint.ConditionalNode
 
 // readConditionals puts the conditional nodes, with the tracing of their values, on the findings.
 func (d *DB) readConditionals(byID map[string]*taint.Finding) error {
+	given, err := d.directives()
+	if err != nil {
+		return err
+	}
 	rows, err := d.db.Query(`SELECT c.finding_id, c.seq, c.function, coalesce(f.path,''), c.line, c.col, c.offset, c.kind, c.branch_condition, c.derived_from,
 		c.has_call_site, coalesce(g.path,''), c.call_site_line, c.call_site_col, c.call_site_offset, c.call_site_argument, c.argument, c.resolved,
 		c.function_source, c.has_provenance, c.provenance_argument
@@ -105,6 +109,8 @@ func (d *DB) readConditionals(byID map[string]*taint.Finding) error {
 			rows.Close()
 			return err
 		}
+		given.apply(&c.Location)
+		given.apply(&cs)
 		c.Outcomes = map[string]string{}
 		if hasCS {
 			c.CallSite = &cs
@@ -133,6 +139,10 @@ func (d *DB) readConditionals(byID map[string]*taint.Finding) error {
 
 // readConditionalParts fills the outcomes and the provenance of the nodes that at finds.
 func (d *DB) readConditionalParts(at func(id string, seq int) *taint.ConditionalNode) error {
+	given, err := d.directives()
+	if err != nil {
+		return err
+	}
 	out, err := d.db.Query(`SELECT finding_id, seq, key, value FROM finding_conditional_outcomes`)
 	if err != nil {
 		return err
@@ -168,6 +178,7 @@ func (d *DB) readConditionalParts(at func(id string, seq int) *taint.Conditional
 			res.Close()
 			return err
 		}
+		given.apply(&r.CallSite)
 		n := at(id, seq)
 		if n == nil || n.Provenance == nil {
 			res.Close()
@@ -192,6 +203,7 @@ func (d *DB) readConditionalParts(at func(id string, seq int) *taint.Conditional
 			un.Close()
 			return err
 		}
+		given.apply(&u.Position)
 		node := at(id, seq)
 		if node == nil || node.Provenance == nil {
 			un.Close()

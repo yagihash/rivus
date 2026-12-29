@@ -10,7 +10,8 @@ import (
 )
 
 // Under a //line directive every place of the output says, beside the file that holds the code, the place that the
-// directive gives; a place with no directive over it does not. The program is one as goyacc writes it, plain and with cgo.
+// directive gives, read from a graph file too; a place with no directive over it does not. The program is one as
+// goyacc writes it, plain and with cgo. The graph file is indexed with the tests, which loads the package twice.
 func TestDirectivePositionsInTheOutput(t *testing.T) {
 	t.Parallel()
 	// the directive is on line 12: line 13 is line 100 of parse.y, which is not there
@@ -44,13 +45,15 @@ func main() {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
-			writeTree(t, dir, map[string]string{"go.mod": "module ex/dp\n\ngo 1.22\n", "y.go": head + code})
+			writeTree(t, dir, map[string]string{"go.mod": "module ex/dp\n\ngo 1.22\n", "y.go": head + code,
+				"y_test.go": "package main\n\nimport \"testing\"\n\nfunc TestMain_(t *testing.T) { main() }\n"})
 			run := func(args ...string) []byte {
 				cmd := exec.Command(binary, append([]string{args[0], "-C", dir}, args[1:]...)...)
 				cmd.Env = append(os.Environ(), "GOPROXY=off", "GOTOOLCHAIN=local")
 				out, err := cmd.Output()
 				if ee, ok := err.(*exec.ExitError); err != nil && (!ok || ee.ExitCode() != 1) {
-					if name == "cgo" {
+					// only the first run tells whether cgo works: a later failure is one of rivus
+					if name == "cgo" && args[0] == "analyze" {
 						t.Skipf("cgo does not work here: %v", err)
 					}
 					t.Fatalf("%v: %v", args, err)
@@ -65,11 +68,15 @@ func main() {
 			if err := os.WriteFile(bookmarks, analyzed, 0o644); err != nil {
 				t.Fatal(err)
 			}
+			db := filepath.Join(t.TempDir(), "g.db")
+			run("index", "-flow", "-tests", "-db", db, "./...")
 			for command, out := range map[string][]byte{
-				"analyze": analyzed,
-				"sites":   run("sites", "./..."),
-				"query":   run("query", "-sink", "os/exec.Command", "./..."),
-				"resolve": run("resolve", "-bookmarks", bookmarks, "./..."),
+				"query -db":   run("query", "-db", db, "-sink", "os/exec.Command"),
+				"resolve -db": run("resolve", "-db", db, "-bookmarks", bookmarks),
+				"analyze":     analyzed,
+				"sites":       run("sites", "./..."),
+				"query":       run("query", "-sink", "os/exec.Command", "./..."),
+				"resolve":     run("resolve", "-bookmarks", bookmarks, "./..."),
 			} {
 				var doc any
 				if err := json.Unmarshal(out, &doc); err != nil {
