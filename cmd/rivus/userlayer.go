@@ -136,7 +136,7 @@ type composed struct {
 func (l layerer) compose(files []userFile, all []*packs.Pack, inUse []string) (composed, error) {
 	o := modelfile.Options{NoBundledSourcesSinks: l.noBuiltinSS}
 	var used []string
-	var models []modelfile.File
+	var models []*modelfile.Parsed
 	for _, p := range all {
 		models = append(models, p.Model())
 		switch {

@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+
+	"github.com/yagihash/rivus/internal/model"
 )
 
 // Options are what the command line and the program say about the files of a run.
@@ -45,6 +47,8 @@ type Layered struct {
 	// outRows are the functions and types that rows of files that are out are about, true where a flag took one out.
 	outRows map[string]bool
 	named   map[string][]namedUse // namedUses of the rules in use, made once: lowering asks for them for every row
+	// replaced is what the bodies settings replace, by language, for underReplaced (indexReplaced).
+	replaced map[string]*model.Rules
 }
 
 // Why a file or an entry was not used.
@@ -222,6 +226,7 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 		}
 	}
 	l.indexTypeBodies()
+	l.indexReplaced()
 	slices.SortFunc(l.Files, func(a, b LoadedFile) int { return compareFiles(a.FileID, b.FileID) })
 	l.layerRows(rows)
 	l.layerRules(ruleEntries)
