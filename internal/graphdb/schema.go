@@ -24,7 +24,8 @@ package graphdb
 // Version 10 added uncertainties.dependency (a note about code of a dependency).
 // Version 11 added funcs.end_line and funcs.end_col.
 // Version 12 took out findings.llm_influenced, finding_models.decided_at and finding_models.model_version.
-const SchemaVersion = 12
+// Version 13 added directives (the places that //line directives give).
+const SchemaVersion = 13
 
 // SchemaName is the name of the JSON that the graph commands print.
 const SchemaName = "rivus.graph/1"
@@ -126,6 +127,18 @@ CREATE TABLE files (
 	size   INTEGER,
 	kind   TEXT NOT NULL
 );
+
+-- the place that a //line directive gives (dir_col is 0 when it gives none) to the code at a line and column of a file: of a
+-- position of any table. Only the positions that a directive moves have a row
+CREATE TABLE directives (
+	file_id  INTEGER NOT NULL REFERENCES files(id),
+	line     INTEGER NOT NULL,
+	col      INTEGER NOT NULL,
+	dir_file TEXT NOT NULL,
+	dir_line INTEGER NOT NULL,
+	dir_col  INTEGER NOT NULL,
+	PRIMARY KEY (file_id, line, col)
+) WITHOUT ROWID;
 
 -- every function of the program, and the callees that have no body (has_body = 0)
 CREATE TABLE funcs (
@@ -522,4 +535,5 @@ CREATE INDEX sites_pos       ON sites(file_id, line);
 CREATE INDEX sites_func      ON sites(func_id);
 CREATE INDEX sites_symbol    ON sites(symbol);
 CREATE INDEX sites_callsite  ON sites(callsite_id);
+CREATE INDEX directives_given ON directives(dir_file, dir_line);
 `

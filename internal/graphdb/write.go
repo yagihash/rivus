@@ -228,6 +228,8 @@ type writer struct {
 	// flow is whether the graph is written after the taint analysis (LayerFlow).
 	flow bool
 
+	directives directiveRows
+
 	insFile, insFunc, insCall, insEdge, insSite, insRef *sql.Stmt
 }
 
@@ -261,7 +263,7 @@ func write(path string, in *Input) (*Counts, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: runsite.NewSyncStar(in.Graph, in.Rules), rules: in.Rules, noModel: taint.NewNoModelCalls(in.Graph, in.Rules), flow: in.Meta.Flow}
+	w := &writer{tx: tx, directives: newDirectiveRows(tx), fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: runsite.NewSyncStar(in.Graph, in.Rules), rules: in.Rules, noModel: taint.NewNoModelCalls(in.Graph, in.Rules), flow: in.Meta.Flow}
 	for _, p := range []struct {
 		dst **sql.Stmt
 		q   string
@@ -452,7 +454,7 @@ func (w *writer) refs(fn *sg.Func, owner int64) (int, error) {
 	}
 	rows = kept
 	for _, r := range rows {
-		file, err := w.file(r.pos.File, "", 0, "position")
+		file, err := w.place(r.pos.Position())
 		if err != nil {
 			return 0, err
 		}
@@ -514,6 +516,15 @@ func (w *writer) file(path, sum string, size int64, kind string) (int64, error) 
 	return id, nil
 }
 
+// place is the row of the file of a position (0: it names none), and keeps what a //line directive gives the position.
+func (w *writer) place(p ir.Position) (int64, error) {
+	id, err := w.file(p.File, "", 0, "position")
+	if err != nil {
+		return 0, err
+	}
+	return id, w.directives.add(id, p)
+}
+
 func nullInt(id int64) any {
 	if id == 0 {
 		return nil
@@ -527,7 +538,7 @@ func (w *writer) funcRow(fid, symbol string, pos ir.Pos, body bool, fn *sg.Func,
 	if id, ok := w.funcIDs[fid]; ok {
 		return id, nil
 	}
-	file, err := w.file(pos.File, "", 0, "position")
+	file, err := w.place(pos.Position())
 	if err != nil {
 		return 0, err
 	}
@@ -557,7 +568,7 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 	if pos.File == "" {
 		pos.File = fn.Pos.File
 	}
-	file, err := w.file(pos.File, "", 0, "position")
+	file, err := w.place(pos.Position())
 	if err != nil {
 		return 0, 0, err
 	}
@@ -709,7 +720,7 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 }
 
 func (w *writer) site(s *sites.Site, callAt map[callKey]int64) error {
-	file, err := w.file(s.Position.File, "", 0, "position")
+	file, err := w.place(s.Position)
 	if err != nil {
 		return err
 	}

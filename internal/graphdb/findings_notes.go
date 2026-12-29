@@ -42,7 +42,7 @@ func (w *findingWriter) notes(us []*taint.Uncertainty, at noteAt) error {
 }
 
 func (w *findingWriter) note(u *taint.Uncertainty, at noteAt) error {
-	file, err := w.file(u.Position.File)
+	file, err := w.place(u.Position)
 	if err != nil {
 		return err
 	}
@@ -100,6 +100,10 @@ type stepNotes struct {
 
 // readNotes puts the notes on their findings, and gives the ones the report listed on its own and the ones of the steps.
 func (d *DB) readNotes(byID map[string]*taint.Finding) (own []*taint.Uncertainty, steps map[stepKey]*stepNotes, err error) {
+	given, err := d.directives()
+	if err != nil {
+		return nil, nil, err
+	}
 	rows, err := d.db.Query(`SELECT u.id, u.place, coalesce(u.finding_id,''), u.path, u.seq, u.kind, u.attributable, coalesce(u.func,''), coalesce(f.path,''),
 		u.line, u.col, u.offset, u.descr, u.symbol, u.snippet, u.narrowed_from, u.basis, u.recv_type, u.recv_class, u.scc_id, u.scc_packages_count,
 		u.scc_functions_group, u.scc_functions_dependencies, u.dependency
@@ -125,6 +129,7 @@ func (d *DB) readNotes(byID map[string]*taint.Finding) (own []*taint.Uncertainty
 			rows.Close()
 			return nil, nil, err
 		}
+		given.apply(p)
 		if recvType.Valid {
 			u.Recv = &taint.Operand{Type: ir.TypeID(recvType.String), Class: ir.TypeClass(recvClass.String)}
 		}

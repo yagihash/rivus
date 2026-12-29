@@ -11,7 +11,7 @@ import (
 
 func (w *findingWriter) guards(fd *taint.Finding) error {
 	for i, g := range fd.GuardedBy {
-		file, err := w.file(g.Position.File)
+		file, err := w.place(g.Position)
 		if err != nil {
 			return err
 		}
@@ -24,6 +24,10 @@ func (w *findingWriter) guards(fd *taint.Finding) error {
 }
 
 func (d *DB) readGuards(byID map[string]*taint.Finding) error {
+	given, err := d.directives()
+	if err != nil {
+		return err
+	}
 	rows, err := d.db.Query(`SELECT g.finding_id, coalesce(f.path,''), g.line, g.col, g.offset, g.snippet, g.check_name
 		FROM finding_guards g LEFT JOIN files f ON f.id = g.file_id ORDER BY g.finding_id, g.seq`)
 	if err != nil {
@@ -36,6 +40,7 @@ func (d *DB) readGuards(byID map[string]*taint.Finding) error {
 		if err := rows.Scan(&id, &pos.File, &pos.Line, &pos.Column, &pos.Offset, &snippet, &check); err != nil {
 			return err
 		}
+		given.apply(&pos)
 		f := byID[id]
 		if f == nil {
 			return fmt.Errorf("%s: a check is kept for the finding %s, which the file does not hold", d.Path, id)
