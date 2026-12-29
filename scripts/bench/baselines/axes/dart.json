@@ -171,6 +171,15 @@
         "control_ok": 2
       }
     },
+    "alias--ret-ensure": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
     "alias--ret-get": {
       "flow": {
         "silent_miss": 0,
@@ -189,12 +198,57 @@
         "control_ok": 2
       }
     },
+    "alias--ret-last": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
     "alias--ret-other": {
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "alias--ret-second": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "alias--ret-self-assign": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
+    "alias--ret-self-drop": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
+    "alias--ret-self-once": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
         "control_ok": 2
       }
     },
@@ -369,6 +423,141 @@
         "control_ok": 0
       }
     },
+    "bystander--dyn-recv": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "bystander--dyn-recv-alone": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "bystander--iter": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "bystander--iter-alone": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "bystander--list": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "bystander--list-alone": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "bystander--stream": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "bystander--stream-alone": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "bystander--text": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "bystander--text-alone": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "callback--fold": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "callback--mapkey": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "callback--mapval": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "callback--slice-pred": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "callback--sort": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
     "closure--call": {
       "flow": {
         "silent_miss": 0,
@@ -428,6 +617,24 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "closure--pair-ret": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "closure--pair-struct": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
         "match_caveat": 0,
         "control_ok": 2
       }
@@ -1053,6 +1260,24 @@
         "control_ok": 2
       }
     },
+    "field--box-embed": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "field--box-iface": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
     "field--box-new-field": {
       "flow": {
         "silent_miss": 0,
@@ -1530,6 +1755,15 @@
         "control_ok": 0
       }
     },
+    "index--param-generic-fld": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
     "index--param-get-elem": {
       "flow": {
         "silent_miss": 0,
@@ -1548,6 +1782,24 @@
         "control_ok": 0
       }
     },
+    "index--param-mapval-fld": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "index--param-max-fld": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
     "index--param-next-elem": {
       "flow": {
         "silent_miss": 0,
@@ -1558,6 +1810,78 @@
       }
     },
     "index--param-next-fld": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "index--param-pattern-fld": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
+    "index--param-pop-fld": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
+    "index--put-entry": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
+    "index--put-local": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "index--put-out": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "index--put-param": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "index--put-remove": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
+    "index--put-values": {
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
@@ -1645,6 +1969,51 @@
         "match": 0,
         "match_caveat": 2,
         "control_ok": 0
+      }
+    },
+    "late--cleanup": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "late--finally": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "late--local-fn": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "late--method-task": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "late--task": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
       }
     },
     "lookup--constkey": {

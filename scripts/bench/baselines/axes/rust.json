@@ -180,6 +180,15 @@
         "control_ok": 2
       }
     },
+    "alias--ret-ensure": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
     "alias--ret-get": {
       "flow": {
         "silent_miss": 0,
@@ -189,12 +198,57 @@
         "control_ok": 2
       }
     },
+    "alias--ret-last": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
     "alias--ret-other": {
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "alias--ret-second": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "alias--ret-self-assign": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
+    "alias--ret-self-drop": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
+    "alias--ret-self-once": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
         "control_ok": 2
       }
     },
@@ -360,6 +414,78 @@
         "control_ok": 2
       }
     },
+    "bystander--iter": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "bystander--iter-alone": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "bystander--text": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "bystander--text-alone": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "chan--field": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "chan--of-chan": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "chan--param": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "chan--reply": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
     "closure--call": {
       "flow": {
         "silent_miss": 0,
@@ -419,6 +545,24 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "closure--pair-ret": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "closure--pair-struct": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
         "match_caveat": 0,
         "control_ok": 2
       }
@@ -1116,6 +1260,15 @@
         "control_ok": 2
       }
     },
+    "field--box-iface": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
     "field--box-new-field": {
       "flow": {
         "silent_miss": 0,
@@ -1530,6 +1683,15 @@
         "control_ok": 2
       }
     },
+    "index--param-generic-fld": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
     "index--param-get-elem": {
       "flow": {
         "silent_miss": 2,
@@ -1540,6 +1702,24 @@
       }
     },
     "index--param-get-fld": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--param-mapval-fld": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
+    "index--param-max-fld": {
       "flow": {
         "silent_miss": 2,
         "false_positive": 0,
@@ -1563,6 +1743,78 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--param-pattern-fld": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--param-pop-fld": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
+    "index--put-entry": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
+    "index--put-local": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--put-out": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--put-param": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--put-remove": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--put-values": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 1,
         "control_ok": 2
       }
     },
@@ -1645,6 +1897,60 @@
         "match": 0,
         "match_caveat": 2,
         "control_ok": 0
+      }
+    },
+    "late--cleanup": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "late--drop": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "late--local-fn": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "late--method-task": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "late--once": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "late--task": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
       }
     },
     "lookup--constkey": {

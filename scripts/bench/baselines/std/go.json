@@ -9,7 +9,7 @@
       },
       "none": {
         "silent_miss": 0,
-        "false_positive": 5,
+        "false_positive": 6,
         "match": 0,
         "match_caveat": 0
       },
@@ -28,7 +28,7 @@
       "whole": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 10,
+        "match": 11,
         "match_caveat": 21
       }
     },
@@ -92,8 +92,8 @@
       "whole": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 5,
-        "match_caveat": 1
+        "match": 6,
+        "match_caveat": 2
       }
     },
     "format": {
@@ -148,9 +148,9 @@
         "match_caveat": 0
       },
       "whole": {
-        "silent_miss": 0,
+        "silent_miss": 1,
         "false_positive": 0,
-        "match": 9,
+        "match": 10,
         "match_caveat": 2
       }
     },
