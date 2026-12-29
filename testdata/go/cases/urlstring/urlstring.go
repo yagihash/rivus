@@ -1,0 +1,244 @@
+// Package urlstring: the text of a URL (String) keeps apart what comes from its path and query, which cannot name the
+// destination of a request, from what comes from its scheme, user and host (taint/urlstring.go).
+package urlstring
+
+import (
+	"database/sql"
+	"net/http"
+	"net/url"
+	"os"
+
+	"example.com/cases/lib"
+)
+
+var db *sql.DB
+
+// forward is a redirect of the project's own, a sink of the redirect.yaml beside this file.
+func forward(string) {}
+
+func fixedPath() {
+	v := lib.Source() // @source(fixedPath)
+	u, _ := url.Parse("https://api.example.com")
+	u.Path += v
+	http.Get(u.String()) // @sink(none)
+}
+
+func configPath() {
+	v := lib.Source() // @source(configPath)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path += v
+	q, _ := http.NewRequest("GET", u.String(), nil) // @sink(none)
+	http.DefaultClient.Do(q)
+}
+
+func configQuery() {
+	v := lib.Source() // @source(configQuery)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.RawQuery = v
+	http.Get(u.String()) // @sink(none)
+}
+
+func configFragment() {
+	v := lib.Source() // @source(configFragment)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Fragment = v
+	http.Get(u.String()) // @sink(none)
+}
+
+func closure() {
+	v := lib.Source() // @source(closure)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path += v
+	func() { http.Get(u.String()) }() // @sink(none)
+}
+
+func get(u *url.URL) { http.Get(u.String()) } // @sink(wholeCallee)
+
+func callee() {
+	v := lib.Source() // @source(callee)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path += v
+	get(u)
+}
+
+func litHost() {
+	v := lib.Source() // @source(litHost)
+	u := &url.URL{Scheme: "https", Host: "a", Path: v}
+	http.Get(u.String()) // @sink(none)
+}
+
+func valHostLater() {
+	v := lib.Source() // @source(valHostLater)
+	u := url.URL{Scheme: "https"}
+	u.Host = "a"
+	u.Path = v
+	http.Get(u.String()) // @sink(none)
+}
+
+func hostPart() {
+	v := lib.Source() // @source(hostPart)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Host = v
+	http.Get(u.String()) // @sink(hostPart)
+}
+
+func userPart() {
+	v := lib.Source() // @source(userPart)
+	u := &url.URL{Scheme: "http", User: url.User(v), Host: "a"}
+	http.Get(u.String()) // @sink(userPart)
+}
+
+func opaquePart() {
+	v := lib.Source() // @source(opaquePart)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Opaque = v
+	http.Get(u.String()) // @sink(opaquePart)
+}
+
+func schemePart() {
+	v := lib.Source() // @source(schemePart)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Scheme = v
+	http.Get(u.String()) // @sink(schemePart)
+}
+
+func whole() {
+	v := lib.Source() // @source(whole)
+	u, _ := url.Parse(v)
+	http.Get(u.String()) // @sink(whole)
+}
+
+func wholeThenPath() {
+	v := lib.Source() // @source(wholeThenPath)
+	u, _ := url.Parse(v)
+	u.Path = "/x"
+	http.Get(u.String()) // @sink(wholeThenPath)
+}
+
+func wholeCallee() {
+	v := lib.Source() // @source(wholeCallee)
+	u, _ := url.Parse(v)
+	get(u)
+}
+
+func doubleSlashRedirect() {
+	v := lib.Source() // @source(doubleSlashRedirect)
+	u := &url.URL{Path: "//" + v}
+	http.Redirect(nil, nil, u.String(), 302) // @sink(doubleSlashRedirect)
+}
+
+func relativeRedirect() {
+	v := lib.Source() // @source(relativeRedirect)
+	u, _ := url.Parse("/login")
+	u.Path = v
+	http.Redirect(nil, nil, u.String(), 302) // @sink(relativeRedirect)
+}
+
+func userRedirectRule() {
+	v := lib.Source() // @source(userRedirectRule)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path = v
+	forward(u.String()) // @sink(userRedirectRule)
+}
+
+func hostlessLiteral() {
+	v := lib.Source() // @source(hostlessLiteral)
+	u := &url.URL{Scheme: "https", Path: v}
+	http.Get(u.String()) // @sink(hostlessLiteral)
+}
+
+func hostlessValue() {
+	v := lib.Source() // @source(hostlessValue)
+	u := url.URL{Scheme: "https"}
+	u.Path = v
+	http.Get(u.String()) // @sink(hostlessValue)
+}
+
+func hostlessZero() {
+	v := lib.Source() // @source(hostlessZero)
+	var u url.URL
+	u.Scheme = "https"
+	u.Path = v
+	http.Get(u.String()) // @sink(hostlessZero)
+}
+
+func hostlessNew() {
+	v := lib.Source() // @source(hostlessNew)
+	u := new(url.URL)
+	u.Scheme = "https"
+	u.Path = v
+	http.Get(u.String()) // @sink(hostlessNew)
+}
+
+func hostlessOnOnePath(c bool) {
+	v := lib.Source() // @source(hostlessOnOnePath)
+	u := &url.URL{Scheme: "https", Path: v}
+	if c {
+		u, _ = url.Parse("https://a/")
+	}
+	http.Get(u.String()) // @sink(hostlessOnOnePath)
+}
+
+func hostlessEmptyHost() {
+	v := lib.Source() // @source(hostlessEmptyHost)
+	u := &url.URL{Scheme: "https", Host: "", Path: v}
+	http.Get(u.String()) // @sink(hostlessEmptyHost)
+}
+
+func hostlessHostOnOnePath(c bool) {
+	v := lib.Source() // @source(hostlessHostOnOnePath)
+	u := &url.URL{Scheme: "https", Path: v}
+	if c {
+		u.Host = "a"
+	}
+	http.Get(u.String()) // @sink(hostlessHostOnOnePath)
+}
+
+func hostlessHostAfter() {
+	v := lib.Source() // @source(hostlessHostAfter)
+	u := &url.URL{Scheme: "https", Path: v}
+	http.Get(u.String()) // @sink(hostlessHostAfter)
+	u.Host = "a"
+}
+
+func hostBeforeBranch(c bool) {
+	v := lib.Source() // @source(hostBeforeBranch)
+	u := url.URL{Scheme: "https"}
+	if c {
+		u.Scheme = "http"
+	}
+	u.Host = "a"
+	u.Path = v
+	if c {
+		http.Get(u.String()) // @sink(none)
+	}
+}
+
+func hostOnOneWayThere(c bool) {
+	v := lib.Source() // @source(hostOnOneWayThere)
+	var u *url.URL
+	if c {
+		u = &url.URL{Scheme: "https", Host: "a"}
+	} else {
+		u, _ = url.Parse(os.Getenv("BASE"))
+	}
+	u.Path = v
+	http.Get(u.String()) // @sink(none)
+}
+
+func hostlessHostCleared(c bool) {
+	v := lib.Source() // @source(hostlessHostCleared)
+	u := &url.URL{Scheme: "https", Host: "a"}
+	if c {
+		u.Host = ""
+	}
+	u.Path = v
+	http.Get(u.String()) // @sink(hostlessHostCleared)
+}
+
+func otherRule() {
+	v := lib.Source() // @source(otherRule)
+	u, _ := url.Parse(os.Getenv("BASE"))
+	u.Path += v
+	db.Query(u.String()) // @sink(otherRule)
+}
