@@ -51,10 +51,8 @@ func TestExpandSinkOverImplementations(t *testing.T) {
 }
 
 func TestExpandStopsAtTheLimit(t *testing.T) {
-	sink := implSink("(p.I).M")
-	sink.MaxImplementations = 2
-	r := rules(t, RuleSet{Sinks: []Sink{sink}})
-	got := r.Expand(fakeResolver{"(p.I).M": {"(p.A).M", "(p.B).M", "(p.C).M"}}, 100)
+	r := rules(t, RuleSet{Sinks: []Sink{implSink("(p.I).M")}})
+	got := r.Expand(fakeResolver{"(p.I).M": {"(p.A).M", "(p.B).M", "(p.C).M"}}, 2)
 	if len(got) != 1 || !got[0].Limited || got[0].Count != 3 || got[0].Max != 2 {
 		t.Fatalf("expansions = %+v", got)
 	}
@@ -66,14 +64,6 @@ func TestExpandStopsAtTheLimit(t *testing.T) {
 	}
 }
 
-func TestExpandUsesTheDefaultLimit(t *testing.T) {
-	r := rules(t, RuleSet{Sinks: []Sink{implSink("(p.I).M")}})
-	got := r.Expand(fakeResolver{"(p.I).M": {"(p.A).M", "(p.B).M"}}, 1)
-	if !got[0].Limited || got[0].Max != 1 {
-		t.Fatalf("the default limit was not applied: %+v", got)
-	}
-}
-
 func TestExpandReportsRulesThatCannotBeExpanded(t *testing.T) {
 	r := rules(t, RuleSet{Sinks: []Sink{implSink("p.NotAnInterface")}})
 	got := r.Expand(fakeResolver{}, 0)
@@ -82,17 +72,11 @@ func TestExpandReportsRulesThatCannotBeExpanded(t *testing.T) {
 	}
 }
 
-func TestSanitizerExpansionNeedsExplicitPermission(t *testing.T) {
-	set := func(allow bool) RuleSet {
-		return RuleSet{Sanitizers: []Sanitizer{{Symbol: "(p.I).Clean", Drops: []string{"x"}, Match: MatchImplementations, AllowSanitizerExpansion: allow}}}
-	}
-	if _, err := Build(set(false), "t", false); err == nil {
-		t.Fatal("a sanitizer must not be expanded without allow_sanitizer_expansion")
-	}
-	r := rules(t, set(true))
+func TestExpandCoversSanitizers(t *testing.T) {
+	r := rules(t, RuleSet{Sanitizers: []Sanitizer{{Symbol: "(p.I).Clean", Drops: []string{"x"}, Match: MatchImplementations}}})
 	r.Expand(fakeResolver{"(p.I).Clean": {"(p.A).Clean"}}, 0)
 	if len(r.Sanitizers["(p.A).Clean"]) != 1 {
-		t.Error("an allowed sanitizer expansion did not happen")
+		t.Error("the sanitizer was not expanded")
 	}
 }
 

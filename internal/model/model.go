@@ -210,8 +210,6 @@ type Source struct {
 	// reported for them can be traced to who said it. They say nothing of what the rule does.
 	Guarantees map[string][]Guarantee
 	Match      string
-	// MaxImplementations bounds the expansion of match: implementations.
-	MaxImplementations int
 	// BySpecificity, with kind: field, param, param_type or call_result, lets the more specific of two rules win: the rule of one
 	// field over that of every field of its type (FieldSources), and a rule that names a function over the broad ones
 	// for the parameters it names (Overridden). A field or param rule may then have no labels: the place is not a

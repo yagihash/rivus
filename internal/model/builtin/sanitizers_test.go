@@ -18,9 +18,8 @@ import (
 // code of the project (an implementation of the interface) is read, with its result dropped.
 // A row that is added without being read fails here, and so does one that was taken out and is still
 // listed. The content of the rows is read too: the third column is a hash of what the rows say (Drops, Adds, Neutralises,
-// Flows, Match, MaxImplementations, AllowSanitizerExpansion; not the provenance), so a change of `match:` or of
-// AllowSanitizerExpansion fails here until the new content is read and the hash is written (the failure prints
-// it). A row on a method of an interface or a trait is the case that the rule is for: it is counted.
+// Flows, Match; not the provenance), so a change of `match:` fails here until the new content is read and the hash is
+// written (the failure prints it). A row on a method of an interface or a trait is the case that the rule is for: it is counted.
 func TestSanitizersAreReviewed(t *testing.T) {
 	sets, err := builtin.Load()
 	if err != nil {
@@ -88,7 +87,7 @@ func TestSanitizersAreReviewed(t *testing.T) {
 		}
 		if want, ok := hashes[sym]; ok {
 			if got := rowsHash(rules.Sanitizers[sym]); got != want {
-				t.Errorf("the rows of the sanitizer %s changed (their hash is sha256:%s, the file has sha256:%s): read what they say now (match, allow_sanitizer_expansion, flows) and write the new hash", sym, got, want)
+				t.Errorf("the rows of the sanitizer %s changed (their hash is sha256:%s, the file has sha256:%s): read what they say now (match, flows) and write the new hash", sym, got, want)
 			}
 		}
 		delete(listed, sym)
@@ -109,7 +108,7 @@ func rowsHash(rows []model.Sanitizer) string {
 		// Standard is who wrote the move, not what the row says: it is left out of what is hashed. So is into_held where the move
 		// does not say it, so that the hash of a row without it does not move.
 		flows := strings.NewReplacer(" Standard:true", "", " Standard:false", "", " IntoHeld:false", "").Replace(fmt.Sprintf("%+v", r.Flows))
-		fmt.Fprintf(h, "%q|%q|%q|%s|%q|%d|%v|%v|%v\n", r.Symbol, r.Drops, r.Adds, flows, r.Match, r.MaxImplementations, r.AllowSanitizerExpansion, r.Neutralises != nil, n)
+		fmt.Fprintf(h, "%q|%q|%q|%s|%q|%v|%v\n", r.Symbol, r.Drops, r.Adds, flows, r.Match, r.Neutralises != nil, n)
 	}
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }

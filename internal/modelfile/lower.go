@@ -259,8 +259,7 @@ func (lw *lowering) matchImplementations(row *Row) func() {
 			rs.Sinks[i].Match = model.MatchImplementations
 		}
 		for i := sanitizers; i < len(rs.Sanitizers); i++ {
-			// the row asks for it, which is what the analysis wants to be told of a check that may hide more
-			rs.Sanitizers[i].Match, rs.Sanitizers[i].AllowSanitizerExpansion = model.MatchImplementations, true
+			rs.Sanitizers[i].Match = model.MatchImplementations
 		}
 		for i := propagators; i < len(rs.Propagators); i++ {
 			rs.Propagators[i].Match = model.MatchImplementations

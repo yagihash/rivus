@@ -34,12 +34,6 @@ type Sanitizer struct {
 	Match       string
 	// SelfFirst is as Sink.SelfFirst.
 	SelfFirst bool
-	// MaxImplementations bounds the expansion of match: implementations.
-	MaxImplementations int
-	// AllowSanitizerExpansion must be set to expand a sanitizer over the
-	// implementations of an interface. Over-matching a sanitizer makes taint
-	// disappear (a missed flow), so it is off unless asked for.
-	AllowSanitizerExpansion bool
 	// of is where the row of the index comes from. Not a field of the rules.
 	of rowFrom
 }
@@ -102,8 +96,6 @@ type Propagator struct {
 	// rule (field, out) says what comes back from it.
 	Boundary string
 	Match    string
-	// MaxImplementations bounds the expansion of match: implementations.
-	MaxImplementations int
 	// ReadsBody keeps the body of the function read in a set with ReplacesBodies.
 	ReadsBody bool
 	// replacing is set on a row that stands for bodies (RuleSet.markReplacing).
