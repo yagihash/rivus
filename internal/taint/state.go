@@ -275,8 +275,8 @@ type state struct {
 	// this pass, which asks for another pass as changed does.
 	marks   cellMarks
 	lowered bool
-	// lowerVer: how many times a mark got lower in the cells of each root. staleMarks: a call was left with what it gave
-	// before one did (skips).
+	// lowerVer: how many times a mark got lower in the cells of each root. staleMarks: the function was left before its
+	// fixed point, so a lower mark may not have been handed on (analyze).
 	lowerVer   map[Root]int
 	staleMarks bool
 	// capMerged: a widening merged a part that was below a captured value into the whole of a parameter. The whole

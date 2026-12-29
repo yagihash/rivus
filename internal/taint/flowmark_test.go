@@ -2,6 +2,7 @@ package taint
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -379,8 +380,8 @@ func next(x G, v string) {
 }
 
 // No mark stays higher than what all ways have in common. A mark that gets lower adds no element: copies are gone over
-// again. A call is not applied again for it, so a function where one was left with what it gave (its result, the ways to
-// a sink in it or at it, a model, a closure that is applied where it is made) gives no mark.
+// again, and a call that reads it is applied again (its result, the ways to a sink in it or at it, a model, a closure
+// that is applied where it is made). The marks of what no lower one reaches stay.
 func TestFlowMarkIsLoweredByAPassOfItsOwn(t *testing.T) {
 	for _, c := range []struct {
 		name, body, ret string
@@ -402,7 +403,8 @@ var keep func()
 func input() string { return "" }
 
 // the value without a mark reaches a by way of b, one pass after b got it from c
-func around(x G, s string, n int) string {
+func around(x G, s string, n int, other string) string {
+	sink(x.G(other))
 	marked := x.G(read(deep(s)))
 	a, b, c := marked, marked, marked
 	r := ""
@@ -426,6 +428,9 @@ func around(x G, s string, n int) string {
 			if len(got) == 0 || slices.ContainsFunc(got, func(m string) bool { return m != "none" }) {
 				t.Errorf("around: %v, want no mark", got)
 			}
+			if _, apart := summaryMarks(t, on, "around", 3); len(apart) == 0 || slices.ContainsFunc(apart, func(m string) bool { return m != "guessed" }) {
+				t.Errorf("around, the parameter that nothing lowers: %v, want guessed", apart)
+			}
 			chars := func(res *Result) (n int) {
 				for _, c := range res.NumericStops {
 					n += c.Char
@@ -439,5 +444,85 @@ func around(x G, s string, n int) string {
 				t.Errorf("char reads: %d without marks, %d with", a, b)
 			}
 		})
+	}
+}
+
+// A function that is left before its fixed point may not have handed a lower mark on, so it gives none: after the pass
+// limit (more copies in a row than there are passes), and after any budget.
+func TestFlowMarkOfAFunctionLeftBeforeItsFixedPoint(t *testing.T) {
+	const n = 60
+	var body strings.Builder
+	for i := range n {
+		fmt.Fprintf(&body, "\tv%d := marked\n", i)
+	}
+	body.WriteString("\tfor i := 0; i < len(s); i++ {\n")
+	for i := range n - 1 {
+		fmt.Fprintf(&body, "\t\tv%d = v%d\n", i, i+1)
+	}
+	fmt.Fprintf(&body, "\t\tv%d = s\n\t}\n\treturn v0\n}\n", n-1)
+	l := loadModule(t, markModule+"\nfunc chain(x G, s string) string {\n\tmarked := x.G(read(deep(s)))\n"+body.String())
+	rules := markRules()
+	st := l.sites(rules)
+	full := DefaultOptions().Budget
+	// the small budgets cut the function at one place after another; the full one runs out of passes
+	for _, budget := range []int{100, 150, 200, 300, 500, 1000, 2000, full} {
+		opts := DefaultOptions()
+		opts.Budget = budget
+		opts.DependencySinks = &DependencySinks{Sites: &sites.Result{}, Limit: DefaultDependencySinkLimit}
+		e := l.engine(st, rules, opts)
+		e.Run()
+		got, _ := summaryMarks(t, e, "chain", 1)
+		if budget == full && len(got) == 0 {
+			t.Fatal("chain gives nothing: nothing to look at")
+		}
+		if slices.ContainsFunc(got, func(m string) bool { return m != "none" }) {
+			t.Errorf("budget %d: %v, want no mark", budget, got)
+		}
+	}
+}
+
+// Every note that says a value was widened counts as one.
+func TestSaysWidened(t *testing.T) {
+	for _, c := range []struct {
+		kind, detail string
+		want         bool
+	}{
+		{KindAccessPathTruncated, "", true},
+		{KindDepthLimit, outWidenedDetail, true},
+		{KindDepthLimit, cellWidenedDetail, true},
+		{KindDepthLimit, "guard_limit: …", false},
+		{KindUnmodeledLibraryCall, "", false},
+	} {
+		if got := saysWidened(&Uncertainty{Kind: c.kind, Detail: c.detail}); got != c.want {
+			t.Errorf("%s %q: %t, want %t", c.kind, c.detail, got, c.want)
+		}
+	}
+}
+
+// A finding has the mark that every visit that found it gives, and none where a visit may have marked too high.
+func TestFindingMarkAcrossVisits(t *testing.T) {
+	const d = markWidenedThenGuessed
+	k := findingKey{"source", "sink"}
+	visit := func(m flowMark, stale bool) *state {
+		return &state{staleMarks: stale, findings: map[findingKey]*rawFinding{k: {mark: m, labels: map[string]bool{}}}}
+	}
+	none := func(stale bool) *state { return &state{staleMarks: stale} }
+	for _, c := range []struct {
+		name      string
+		now, prev *state
+		want      flowMark
+	}{
+		{"both marked", visit(d, false), visit(d, false), d},
+		{"the earlier one is not", visit(d, false), visit(0, false), 0},
+		{"the later one is not", visit(0, false), visit(d, false), 0},
+		{"only the earlier one found it", none(false), visit(d, false), d},
+		{"only the earlier one, too high", none(false), visit(d, true), 0},
+		{"the earlier one is too high", visit(d, false), visit(d, true), 0},
+		{"the later one is too high", visit(d, true), visit(d, false), 0},
+	} {
+		keepEarlier(c.now, c.prev)
+		if got := c.now.findings[k].markIn(c.now.staleMarks); got != c.want {
+			t.Errorf("%s: mark %q, want %q", c.name, got, c.want)
+		}
 	}
 }

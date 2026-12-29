@@ -38,6 +38,7 @@ func (e *Engine) collect(st Stats) *Result {
 		})
 		for _, k := range keys {
 			rf := s.findings[k]
+			mark := rf.markIn(s.staleMarks)
 			cur := merged[k]
 			if cur == nil {
 				cp := *rf
@@ -45,12 +46,14 @@ func (e *Engine) collect(st Stats) *Result {
 				for l := range rf.labels {
 					cp.labels[l] = true
 				}
+				cp.mark = mark
 				merged[k] = &cp
 				continue
 			}
 			for l := range rf.labels {
 				cur.labels[l] = true
 			}
+			cur.mark = cur.mark.meet(mark)
 			if rf.decision > cur.decision || rf.decision == cur.decision && rf.steps.len() < cur.steps.len() {
 				cur.steps, cur.guards, cur.decision = rf.steps, rf.guards, rf.decision
 			}

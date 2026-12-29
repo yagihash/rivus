@@ -32,6 +32,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 		Category:   rf.site.Category,
 		Categories: rf.site.Categories,
 		Confidence: ConfidenceReview,
+		mark:       rf.mark,
 	}
 	if in := rf.site.Inside; in != nil {
 		f.DependencySink = &DependencySink{Symbol: in.Symbol, Func: in.Func, Position: in.Position}

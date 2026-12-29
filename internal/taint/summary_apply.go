@@ -530,6 +530,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			if x.E.Kind == Real {
 				decision = writer.onReal()
 			}
+			mark := x.mark.then(sr.mark)
 			switch x.E.Kind {
 			case Real:
 				if !s.eng.table.finds(sr.Site, x.E.Label()) {
@@ -539,10 +540,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				// the one kept could differ from it: then they are compared.
 				if rf := s.findings[findingKey{x.E.Origin(), sr.Site}]; rf != nil && rf.steps != nil && stepsLen >= rf.steps.len() && len(rf.guards) == 0 && !(rf.unsure && !unsure) && decision <= rf.decision {
 					rf.labels[x.E.Label()] = true
+					rf.mark = rf.mark.meet(mark)
 					continue
 				}
 			case Param:
-				if old, ok := s.sinkReaches[sinkKeyOf(x.E, sr.Site, field, unsure, writer, nil)]; ok && stepsLen >= old.Steps.len() && len(old.Guards) == 0 && old.Writer.covers(writer) {
+				if old, ok := s.sinkReaches[sinkKeyOf(x.E, sr.Site, field, unsure, writer, nil)]; ok && stepsLen >= old.Steps.len() && len(old.Guards) == 0 && old.Writer.covers(writer) && old.mark.meet(mark) == old.mark {
 					continue
 				}
 			}
@@ -579,10 +581,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			switch x.E.Kind {
 			case Real:
 				if s.eng.table.finds(sr.Site, x.E.Label()) {
-					s.recordFinding(x.E.Origin(), s.eng.siteOf(sr.Site), x.E.Label(), steps, gs, unsure, decision)
+					s.recordFinding(x.E.Origin(), s.eng.siteOf(sr.Site), x.E.Label(), steps, gs, unsure, decision, mark)
 				}
 			case Param:
-				s.noteSinkReach(sinkKeyOf(x.E, sr.Site, field, unsure, writer, gs), &SinkReach{mark: x.mark.then(sr.mark), Elem: x.E, Site: sr.Site, Steps: steps, Guards: gs, Field: field, Unsure: unsure, Writer: writer})
+				s.noteSinkReach(sinkKeyOf(x.E, sr.Site, field, unsure, writer, gs), &SinkReach{mark: mark, Elem: x.E, Site: sr.Site, Steps: steps, Guards: gs, Field: field, Unsure: unsure, Writer: writer})
 			}
 		}
 	}

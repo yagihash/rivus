@@ -154,18 +154,15 @@ func (g *callSignature) read(s *state, r Root) {
 	g.lowers += s.lowerVer[r]
 }
 
-// skips says whether the call at in is not applied: nothing it reads got an element since it was. A mark that got lower
-// there since is not handed on (applying the call also joins reasons, so a run with marks would differ from one without):
-// what it gave has a mark that may be too high, and the function gives no marks (staleMarks).
+// skips says whether the call at in is not applied: nothing it reads got an element since it was, and no mark got lower
+// there. Applying it again for a lower mark joins reasons once more, so the reasons of a run with marks may differ a
+// little from those of one without.
 func (s *state) skips(in *sg.Instr, now callSignature) bool {
 	prev, ok := s.callSigs[in]
 	if !ok || prev.elems != now.elems {
 		return false
 	}
-	if prev.lowers != now.lowers {
-		s.staleMarks = true
-	}
-	return true
+	return prev.lowers == now.lowers
 }
 
 // applied remembers what the call at in was applied to, unless applying it added to what it reads.
