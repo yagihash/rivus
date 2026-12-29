@@ -1,7 +1,8 @@
 package model
 
 // The checks of one kind of row, for a reader of rows outside this package (internal/modelfile): what goes together is
-// decided here, for every form that a row is written in. An error begins with what, then the place in the row.
+// decided here, for every form that a row is written in. ValidateFlows and ValidateCalls answer a *Refusal, whose sentence
+// is the reader's; an error of the others begins with what, then the place in the row.
 
 // ValidateFlows checks the flows of one function.
 func ValidateFlows(flows []Flow, what string) error { return validateFlows(flows, what) }

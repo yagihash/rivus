@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -23,6 +24,9 @@ func checkRefused(t *testing.T, builtin bool, cases []refusal) {
 		}
 	}
 }
+
+// why is what the error of a refused row of flows or calls says of its kind.
+func why(k RefusalKind) string { return fmt.Sprintf("refused: kind %d,", k) }
 
 func checkAccepted(t *testing.T, builtin bool, sets map[string]RuleSet) {
 	t.Helper()
@@ -235,41 +239,40 @@ func TestFlowsRefused(t *testing.T) {
 	}
 	through := func(f *Flow) { f.KeepShape, f.ThroughPointer = true, true }
 	errs := func(how string) func(*Flow) { return func(f *Flow) { f.ErrorOperands = how } }
-	const oneResult, plainArgs = "through_pointer goes with one result", "error_operands goes with a plain flow from args"
 	checkRefused(t, false, []refusal{
 		{"no flow", propagators(Propagator{Symbol: "a.B"}), "flows is required"},
 		{"pure with flows", propagators(Propagator{Symbol: "a.B", Pure: true, Flows: []Flow{{From: "arg0", To: "result"}}}), "contradict"},
-		{"bad selector", f("nope", "result", nil), "from"},
-		{"varargs with a leading zero", f("vararg01", "result", nil), "from"},
-		{"negative vararg", f("vararg-1", "result", nil), "from"},
-		{"varargs cell", f("varargs[]", "result", nil), "from"},
-		{"varargs part", f("arg0", "varargs.value", nil), "to"},
-		{"varargs alias", f("varargs", "result", alias), "plain flow"},
-		{"varargs keep_shape", f("varargs", "result", keep), "plain flow"},
-		{"varargs same_shape", f("arg0", "varargs", same), "plain flow"},
-		{"bare keep_shape", f("arg0", "result", bare(keep)), "bare"},
-		{"bare alias", f("arg0", "result", bare(alias)), "bare"},
-		{"bare same_shape", f("arg0", "result", bare(same)), "bare"},
-		{"bare from a part", f("recv.value", "result", bare(func(*Flow) {})), "bare"},
-		{"part keep_shape", f("arg0", "result.value", keep), "named part"},
-		{"part alias", f("recv.value", "result", alias), "named part"},
-		{"part same_shape", f("arg0.value", "result", same), "named part"},
-		{"field of the result, alias", f("arg0", "result.0", alias), "not a field of it"},
-		{"field of the result, keep_shape", f("arg0", "result.0", keep), "not a field of it"},
-		{"named field of the result, alias", f("arg0", "result.URL", alias), "not a field of it"},
-		{"field of an argument, channel", f("arg0", "arg1.URL", func(f *Flow) { f.Channel = true }), "not a field of it"},
-		{"field of an argument, same_shape", f("arg0", "arg1.URL", same), "same_shape"},
-		{"through_pointer without keep_shape", f("arg0", "result", func(f *Flow) { f.ThroughPointer = true }), "through_pointer"},
-		{"through_pointer to an argument", f("arg0", "arg1", through), oneResult},
-		{"through_pointer to the receiver", f("arg0", "recv", through), oneResult},
-		{"through_pointer to all results", f("arg0", "results", through), oneResult},
-		{"error_operands value", f("args", "result", errs("text")), `error_operands is "bare" or "parts", not "text"`},
-		{"error_operands from an argument", f("arg0", "result", errs("bare")), plainArgs},
-		{"error_operands from the receiver", f("recv", "result", errs("bare")), plainArgs},
-		{"error_operands parts without a part", f("args", "result", errs("parts")), "goes with a named part"},
-		{"keep_shape to a cell", f("arg0", "arg1[]", keep), "keep_shape goes with the whole destination"},
-		{"alias to a cell of the result", f("arg0", "result[]", alias), "alias goes with to: result"},
-		{"alias from a cell", f("recv[k]", "result", alias), "alias"},
+		{"bad selector", f("nope", "result", nil), why(RefusedSource)},
+		{"varargs with a leading zero", f("vararg01", "result", nil), why(RefusedSource)},
+		{"negative vararg", f("vararg-1", "result", nil), why(RefusedSource)},
+		{"varargs cell", f("varargs[]", "result", nil), why(RefusedSource)},
+		{"varargs part", f("arg0", "varargs.value", nil), why(RefusedDest)},
+		{"varargs alias", f("varargs", "result", alias), why(RefusedVarargKeys)},
+		{"varargs keep_shape", f("varargs", "result", keep), why(RefusedVarargKeys)},
+		{"varargs same_shape", f("arg0", "varargs", same), why(RefusedVarargKeys)},
+		{"bare keep_shape", f("arg0", "result", bare(keep)), why(RefusedBareKeys)},
+		{"bare alias", f("arg0", "result", bare(alias)), why(RefusedBareKeys)},
+		{"bare same_shape", f("arg0", "result", bare(same)), why(RefusedBareKeys)},
+		{"bare from a part", f("recv.value", "result", bare(func(*Flow) {})), why(RefusedBareKeys)},
+		{"part keep_shape", f("arg0", "result.value", keep), why(RefusedShapeOfPart)},
+		{"part alias", f("recv.value", "result", alias), why(RefusedShapeOfPart)},
+		{"part same_shape", f("arg0.value", "result", same), why(RefusedShapeOfPart)},
+		{"field of the result, alias", f("arg0", "result.0", alias), why(RefusedShapeToField)},
+		{"field of the result, keep_shape", f("arg0", "result.0", keep), why(RefusedShapeToField)},
+		{"named field of the result, alias", f("arg0", "result.URL", alias), why(RefusedShapeToField)},
+		{"field of an argument, channel", f("arg0", "arg1.URL", func(f *Flow) { f.Channel = true }), why(RefusedShapeToField)},
+		{"field of an argument, same_shape", f("arg0", "arg1.URL", same), why(RefusedSameShape)},
+		{"through_pointer without keep_shape", f("arg0", "result", func(f *Flow) { f.ThroughPointer = true }), why(RefusedThroughPointerAlone)},
+		{"through_pointer to an argument", f("arg0", "arg1", through), why(RefusedThroughPointerDest)},
+		{"through_pointer to the receiver", f("arg0", "recv", through), why(RefusedThroughPointerDest)},
+		{"through_pointer to all results", f("arg0", "results", through), why(RefusedThroughPointerDest)},
+		{"error_operands value", f("args", "result", errs("text")), why(RefusedErrorOperands) + ` key "", value "text"`},
+		{"error_operands from an argument", f("arg0", "result", errs("bare")), why(RefusedErrorOperandsSource)},
+		{"error_operands from the receiver", f("recv", "result", errs("bare")), why(RefusedErrorOperandsSource)},
+		{"error_operands parts without a part", f("args", "result", errs("parts")), why(RefusedErrorOperandsWithoutPart)},
+		{"keep_shape to a cell", f("arg0", "arg1[]", keep), why(RefusedKeepShapeToCell)},
+		{"alias to a cell of the result", f("arg0", "result[]", alias), why(RefusedAliasDest)},
+		{"alias from a cell", f("recv[k]", "result", alias), why(RefusedAliasFromCell)},
 		{"one shared field", propagators(Propagator{Symbol: "f", Flows: []Flow{{From: "args", To: "result"}}, SharedFields: []int{0}}), "shared_fields"},
 		{"repeated shared field", propagators(Propagator{Symbol: "f", Flows: []Flow{{From: "args", To: "result"}}, SharedFields: []int{0, 0}}), "shared_fields"},
 		{"negative shared field", propagators(Propagator{Symbol: "f", Flows: []Flow{{From: "args", To: "result"}}, SharedFields: []int{0, -1}}), "shared_fields"},
@@ -330,29 +333,29 @@ func TestCallRowsRefused(t *testing.T) {
 		return propagators(p)
 	}
 	checkRefused(t, false, []refusal{
-		{"no fn", calls(CallRow{With: WithList{"recv"}}), "fn"},
-		{"fn is a result", calls(CallRow{Fn: "result0"}), "is not a position"},
-		{"fn is all args", calls(CallRow{Fn: "args"}), "is not a position"},
-		{"fn is a cell", calls(CallRow{Fn: "arg0[]"}), "is not a position"},
-		{"bad with", calls(CallRow{Fn: "arg0", With: WithList{"nope"}}), "is not a position"},
-		{"with is a result", calls(CallRow{Fn: "arg0", With: WithList{"result0"}}), "is not a position"},
-		{"with none", calls(CallRow{Fn: "arg0", With: WithList{"none"}}), "to pass nothing write {param: N, from: none}"},
-		{"bad ret", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "nope"}), "ret"},
-		{"ret none", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "none"}), "leave ret out when the result is dropped"},
-		{"ret result[]", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "result[]"}), "is not a position"},
-		{"ret cell of a result", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "result0[]"}), "is not a position"},
-		{"ret cell of args", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "args[]"}), "ret"},
-		{"ret cell, bad index", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "arg01[]"}), "ret"},
-		{"ret without with", calls(CallRow{Fn: "arg0", Ret: "result0"}), "ret"},
-		{"bad mode", calls(CallRow{Fn: "arg0", Mode: "later"}), "want call, go or defer"},
-		{"negative params", calls(CallRow{Fn: "arg0", Params: &neg, With: WithList{"recv"}}), "params"},
-		{"checked_by value", calls(CallRow{Fn: "arg0", CheckedBy: "harness"}), "checked_by"},
-		{"checked_by on one row only", calls(CallRow{Fn: "arg0", CheckedBy: CallsCheckedByCell}, CallRow{Fn: "arg1"}), "checked_by"},
+		{"no fn", calls(CallRow{With: WithList{"recv"}}), why(RefusedFnAndMethod)},
+		{"fn is a result", calls(CallRow{Fn: "result0"}), why(RefusedPosition)},
+		{"fn is all args", calls(CallRow{Fn: "args"}), why(RefusedPosition)},
+		{"fn is a cell", calls(CallRow{Fn: "arg0[]"}), why(RefusedPosition)},
+		{"bad with", calls(CallRow{Fn: "arg0", With: WithList{"nope"}}), why(RefusedPosition)},
+		{"with is a result", calls(CallRow{Fn: "arg0", With: WithList{"result0"}}), why(RefusedPosition)},
+		{"with none", calls(CallRow{Fn: "arg0", With: WithList{"none"}}), why(RefusedPosition) + ` key "with", value "none"`},
+		{"bad ret", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "nope"}), why(RefusedPosition)},
+		{"ret none", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "none"}), why(RefusedPosition) + ` key "ret", value "none"`},
+		{"ret result[]", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "result[]"}), why(RefusedRetCell)},
+		{"ret cell of a result", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "result0[]"}), why(RefusedRetCell)},
+		{"ret cell of args", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "args[]"}), why(RefusedPosition)},
+		{"ret cell, bad index", calls(CallRow{Fn: "arg0", With: WithList{"recv"}, Ret: "arg01[]"}), why(RefusedPosition)},
+		{"ret without with", calls(CallRow{Fn: "arg0", Ret: "result0"}), why(RefusedRetWithoutFlow)},
+		{"bad mode", calls(CallRow{Fn: "arg0", Mode: "later"}), why(RefusedMode)},
+		{"negative params", calls(CallRow{Fn: "arg0", Params: &neg, With: WithList{"recv"}}), why(RefusedParams)},
+		{"checked_by value", calls(CallRow{Fn: "arg0", CheckedBy: "harness"}), why(RefusedCheckedBy)},
+		{"checked_by on one row only", calls(CallRow{Fn: "arg0", CheckedBy: CallsCheckedByCell}, CallRow{Fn: "arg1"}), why(RefusedCheckedByDiffers)},
 		{"pure with flows and calls", propagators(Propagator{Symbol: "a.B", Pure: true, Flows: []Flow{{From: "recv", To: "result"}}, Calls: []CallRow{{Fn: "arg0"}}}), "contradict"},
-		{"fn and method", calls(CallRow{Fn: "arg0", Method: "write"}), "method"},
-		{"method is not a name", calls(CallRow{Method: "a b"}), "not a method name"},
-		{"method with ret", calls(CallRow{Method: "write", With: WithList{"arg1"}, Ret: "result0"}), "method"},
-		{"method with mode", calls(CallRow{Method: "m", Mode: "go"}), "mode"},
+		{"fn and method", calls(CallRow{Fn: "arg0", Method: "write"}), why(RefusedFnAndMethod)},
+		{"method is not a name", calls(CallRow{Method: "a b"}), why(RefusedMethodName)},
+		{"method with ret", calls(CallRow{Method: "write", With: WithList{"arg1"}, Ret: "result0"}), why(RefusedMethodRetOrMode)},
+		{"method with mode", calls(CallRow{Method: "m", Mode: "go"}), why(RefusedMethodRetOrMode)},
 		{"flows_unless_body with numeric_flows", body(func(p *Propagator) { p.NumericFlows = []Flow{{From: "arg0", To: "result"}} }), "bodies.read_anyway"},
 		{"flows_unless_body with calls", body(func(p *Propagator) { p.Calls = []CallRow{{Fn: "arg0"}} }), "bodies.read_anyway"},
 		{"flows_unless_body with pure", body(func(p *Propagator) { p.Pure, p.Flows = true, nil }), "bodies.read_anyway"},

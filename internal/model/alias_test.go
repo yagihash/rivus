@@ -13,7 +13,7 @@ func TestAliasIsOnePerFunction(t *testing.T) {
 	set := func(name string, props ...Propagator) RuleSet { return RuleSet{Name: name, Propagators: props} }
 
 	_, err := Build(set("t@1", prop("f", flow("arg0"), flow("arg1"))), "test.yaml", false)
-	if err == nil || !strings.Contains(err.Error(), "at most one flow with alias") {
+	if err == nil || !strings.Contains(err.Error(), why(RefusedSecondAlias)) {
 		t.Errorf("two alias flows in one model: %v", err)
 	}
 

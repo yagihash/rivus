@@ -2,6 +2,7 @@ package modelfile
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -71,6 +72,9 @@ func (l *Layered) RuleSet(file FileID) (*model.RuleSet, error) {
 	}
 	rs, err := model.Build(lw.rs, origin, bundled)
 	if err != nil {
+		if refused := (*model.Refusal)(nil); errors.As(err, &refused) {
+			err = errors.New(ruleWords.placed(refused))
+		}
 		return nil, fmt.Errorf("%s: %w", printable(file.Name), err)
 	}
 	return rs, nil
