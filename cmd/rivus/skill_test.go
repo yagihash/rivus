@@ -104,3 +104,16 @@ func TestSkillHelp(t *testing.T) {
 		t.Errorf("group usage: %s", u)
 	}
 }
+
+// The path of the file is said on the standard output; no control character of it gets there.
+func TestSkillCheckLineHasNoControlCharacter(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "S"+hostile+".md")
+	if err := os.WriteFile(p, []byte("---\nname: rivus\n---\nbody\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	checkSkillErr(t, skillCheck(p, "0.1.0", &out), exitSkillUnknown, out.String())
+	if got := out.String(); strings.ContainsAny(got, "\x1b\x07\u202e") || !strings.Contains(got, `S\x1b]0;owned\x07\x1b[2J name\u202e.md`) {
+		t.Errorf("%q", got)
+	}
+}
