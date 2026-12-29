@@ -1,0 +1,99 @@
+package goir
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/yagihash/rivus/internal/frontend/gossa"
+	"github.com/yagihash/rivus/internal/ir"
+)
+
+// A position is the file that holds the code and the place in it, whatever //line directives say; the name they give is
+// kept apart, for the order of the sites. cgo compiles a copy of a file that points back at it, and there the place is
+// the one in the original, also when the original has directives of its own.
+func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
+	const cgoHead = "package pos\n\n/*\nstatic int one(int a, int b) { return a + b; }\nstatic void take(void *p, int n) {}\n*/\nimport \"C\"\nimport \"unsafe\"\n\nvar _ = unsafe.Pointer(nil)\n\n"
+	// calls of C functions that cgo rewrites, one over several lines, and marks of the calls that are looked for
+	body := func(p string) string {
+		return "func " + p + "Run(b []byte) {\n" +
+			"\t" + p + "1()\n" +
+			"\t_ = C.one(5, 6)\n" +
+			"\t_ = C.one(1, 2) + C.one(3, 4); " + p + "2()\n" +
+			"\tC.take(unsafe.Pointer(&b[0]),\n\t\tC.int(1),\n\t)\n" +
+			"\t" + p + "3()\n" +
+			"}\n"
+	}
+	funcs := func(p string) string {
+		return "\nfunc " + p + "1() {}\nfunc " + p + "2() {}\nfunc " + p + "3() {}\n"
+	}
+	// directive is put before the second marked call of the body
+	with := func(p, directive string) string {
+		return strings.Replace(body(p), "\t_ = C.one", directive+"\n\t_ = C.one", 1)
+	}
+	files := map[string]string{
+		"go.mod":   "module example.com/pos\n\ngo 1.22\n",
+		"plain.go": "package pos\n\nfunc plainRun() {\n\tplain1()\n//line gram.y:100\n\tplain2()\n//line /etc/other/place.go:777\n\tplain3()\n}\n" + funcs("plain"),
+		"cgo.go":   cgoHead + body("cgo") + funcs("cgo"),
+		"dir.go":   cgoHead + with("dir", "//line /etc/other/place.go:777") + funcs("dir"),
+		"col.go":   cgoHead + with("col", "//line gram.y:5:1") + funcs("col"),
+		"top.go":   "//line gram.y:40\n" + cgoHead + body("top") + funcs("top"),
+	}
+	dir := t.TempDir()
+	for name, src := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := Load(dir, []string{"."}, gossa.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.LoadErrors) != 0 {
+		t.Skipf("the package does not load here (cgo?): %v", p.LoadErrors)
+	}
+	prog, err := Extract(p, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	texts := NewTexts(p)
+	seen := 0
+	for _, f := range prog.Funcs {
+		for _, b := range f.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op != ir.OpCall || in.Callee == nil {
+					continue
+				}
+				mark, ok := strings.CutPrefix(in.Callee.Symbol, "example.com/pos.")
+				if !ok || !strings.ContainsAny(mark, "123") {
+					continue
+				}
+				seen++
+				prefix := mark[:len(mark)-1]
+				file := prefix + ".go"
+				// the call is the one place in the file where the mark stands before "()" without "func"
+				var line, col int
+				for i, l := range strings.Split(files[file], "\n") {
+					if c := strings.Index(l, mark+"()"); c >= 0 && !strings.HasPrefix(l, "func ") {
+						// go/ssa places a call at its opening parenthesis
+						line, col = i+1, c+len(mark)+1
+					}
+				}
+				if in.Pos.File != file || in.Pos.Line != line || in.Pos.Col != col {
+					t.Errorf("%s: at %s:%d:%d, want %s:%d:%d", mark, in.Pos.File, in.Pos.Line, in.Pos.Col, file, line, col)
+				}
+				directed := prefix == "top" || mark == "plain2" || mark == "plain3" || (prefix == "dir" || prefix == "col") && mark[len(mark)-1] != '1'
+				if got := in.Pos.OrderName != ""; got != directed {
+					t.Errorf("%s: the name of a directive is %q", mark, in.Pos.OrderName)
+				}
+				if got := texts.Snippet(in.Pos); !strings.Contains(got, mark+"()") {
+					t.Errorf("%s: snippet = %q", mark, got)
+				}
+			}
+		}
+	}
+	if seen != 15 {
+		t.Errorf("%d marked calls found", seen)
+	}
+}

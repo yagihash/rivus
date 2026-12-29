@@ -584,8 +584,7 @@ func (c *conv) rangePos(pos ir.Pos, x, index ssa.Value) ir.Pos {
 }
 
 // funcEnd is just past the source of the function that begins at start. It is not set for a function that
-// has no syntax (a wrapper, a bound method, the initializer of a package), nor when a //line directive puts
-// the end in another file than the start or on a line before it.
+// has no syntax (a wrapper, a bound method, the initializer of a package).
 func (c *conv) funcEnd(start ir.Pos) ir.Pos {
 	syn := c.fn.Syntax()
 	if syn == nil || start.IsZero() {
@@ -598,11 +597,7 @@ func (c *conv) funcEnd(start ir.Pos) ir.Pos {
 }
 
 func (c *conv) pos(p token.Pos) ir.Pos {
-	if !p.IsValid() {
-		return ir.Pos{}
-	}
-	gp := c.p.Position(p)
-	return ir.Pos{File: gp.File, Offset: gp.Offset, Line: gp.Line, Col: gp.Column}
+	return c.p.Pos(p)
 }
 
 func (c *conv) dst(v ssa.Value) []ir.LocalID { return []ir.LocalID{c.local(v)} }

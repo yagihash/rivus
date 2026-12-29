@@ -168,6 +168,7 @@ func (e *encoder) pos(p ir.Pos) {
 	e.i(p.Line - e.lastLn)
 	e.i(p.Length)
 	e.i(p.Col)
+	e.s(p.OrderName)
 	e.lastOff, e.lastLn = p.Offset, p.Line
 }
 
@@ -520,6 +521,7 @@ func (d *decoder) pos() ir.Pos {
 	p.Line = d.lastLn + d.i()
 	p.Length = d.i()
 	p.Col = d.i()
+	p.OrderName = d.str()
 	d.lastOff, d.lastLn = p.Offset, p.Line
 	return p
 }

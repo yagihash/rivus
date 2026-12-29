@@ -22,6 +22,8 @@ A place (of `rivus sites`, and of `sites` of `analyze -sites`) has `id`, `role`,
 
 The main fields:
 
+A `position` of Go code (of a finding, a step, an uncertainty, a place, a call) is the file that holds the code and the line in it: a `//line` directive does not move it (for goyacc and the like, it names the generated `.go` file, not the `.y`). With cgo it is the file you wrote, not the one cgo generated; in a cgo file that has `//line` directives of its own, the line and column on a line that calls into C may be approximate.
+
 - `source`, `sink`: `symbol`, `func` (the function it sits in), `position` (`file`, `line`, `column`), `snippet`. `id` is the ID of the place, the same as the `id` of `rivus sites` and `query -site`.
 - `paths[].steps[]`: one step of the path at a time. `func`, `position`, `snippet`, `desc` ("source: ...", "propagated by ...", "sink: ..."), then `notes` for what could not be solved at that step, and `reference_notes`, which do not count in the judgment (see "Reference notes" below).
 - `path_steps`: the number of steps of the path shown (not the shortest; the one that is good to look at first). The longer it is, the likelier that one of its steps is a guess. It is a fact, not a judgment.

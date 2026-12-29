@@ -24,7 +24,7 @@ func goExtractStats(p *gossa.Program, stageMilli map[string]int64) *extractstats
 			pkgs[k], files[k] = c, map[string]bool{}
 		}
 		c.Functions++
-		if f := p.Fset.Position(fn.Pos()).Filename; f != "" && !files[k][f] {
+		if f := p.Position(fn.Pos()).File; f != "" && !files[k][f] {
 			files[k][f] = true
 			c.Files++
 		}

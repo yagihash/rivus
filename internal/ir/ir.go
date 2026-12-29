@@ -11,6 +11,7 @@
 package ir
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"sort"
@@ -20,7 +21,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/6"
+const SchemaVersion = "rivus.ir/7"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -45,7 +46,13 @@ type Pos struct {
 	// what identifies the place.
 	Line int `json:"line,omitempty"`
 	Col  int `json:"col,omitempty"`
+	// OrderName is the name that a //line directive gives to the place, set when it is not File. It is used only to
+	// order positions, by which the sites of a function are numbered (OrderFile): it is not where the code is.
+	OrderName string `json:"order_name,omitempty"`
 }
+
+// OrderFile is the name of the file by which positions are ordered. See OrderName.
+func (p Pos) OrderFile() string { return cmp.Or(p.OrderName, p.File) }
 
 // IsZero reports whether the position is unknown.
 func (p Pos) IsZero() bool { return p == Pos{} }
