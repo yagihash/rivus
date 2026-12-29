@@ -1,9 +1,7 @@
 package lastguard
 
 import (
-	"io/fs"
 	"os"
-	"path/filepath"
 	"sync"
 )
 
@@ -52,19 +50,9 @@ func remove(path string) {
 	}
 }
 
-// RemoveTree removes the directory p. A build can leave files and directories without the write right (cargo does), so
-// the right is given to what is under p first (links are not followed).
+// RemoveTree removes the directory p. A build can leave directories without the write right (cargo does), so the owner is
+// given the rights on every directory under p first. A file needs none to be removed, and is not touched: its mode is
+// also that of every other name it has (a hard link), inside p or not.
 func RemoveTree(p string) error {
-	_ = filepath.WalkDir(p, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if d.IsDir() || d.Type().IsRegular() {
-			if fi, err := d.Info(); err == nil {
-				_ = os.Chmod(path, fi.Mode().Perm()|0o700)
-			}
-		}
-		return nil
-	})
-	return os.RemoveAll(p)
+	return removeTree(p, nil)
 }
