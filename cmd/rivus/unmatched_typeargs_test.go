@@ -196,6 +196,11 @@ func TestUnmatchedTypeArgs(t *testing.T) {
 		if got := unmatchedNames(rep); len(rep.Findings) != 1 || len(got) != 0 {
 			t.Errorf("%s: %d findings, unmatched %q; want 1 and none: %s", name, len(rep.Findings), got, stderr)
 		}
+		// a `value_from: none` of that name takes no source away, and is listed as that
+		rep, stderr = analyzeRows(t, w, "  - function: \"(example.com/tmp/lib.G[string]).Get\"\n    value_from: none\n")
+		if un := rep.Summary.UnmatchedRules; len(un) != 1 || !un[0].NoSource {
+			t.Errorf("%s: value_from none: unmatched %+v; want the row with no_source: %s", name, un, stderr)
+		}
 	}
 
 	// cancel of a name that no row has stops the run, so it is not silent either
