@@ -57,6 +57,8 @@ func (s *state) sanitizedPlaces(cc *callCtx) (whole []Loc, elems checkedElems) {
 			}
 			// a writer's content is a name of the model: the body writes it into the fields of the writer, so the whole writer is meant
 			to.Content = false
+			// which object a variable holds at the call is not told (heldDests), so none of them is clean for being held
+			fl.IntoHeld = false
 			for _, v := range s.selectVals(cc, to) {
 				// with a field that cannot be placed the flow writes the value whole, which says nothing of what the body writes there
 				if dsts, note := s.argDests(cc.ofMove(fl), fl, to, v); note == nil {
