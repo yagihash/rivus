@@ -582,7 +582,7 @@ func rowPart(x entry[Entry]) RowPart {
 	p := RowPart{Ref: x.ref()}
 	switch e := x.e.(type) {
 	case *FunctionRow:
-		p.Signature, p.Implementations, p.Effects, p.Provenance = e.Signature, e.Implementations, e.Effects, e.Provenance
+		p.Implementations, p.Effects, p.Provenance = e.Implementations, e.Effects, e.Provenance
 	case *TypeRow:
 		p.ValueFrom, p.Provenance = e.ValueFrom, e.Provenance
 	case *FieldRow:

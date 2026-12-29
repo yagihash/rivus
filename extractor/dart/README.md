@@ -155,6 +155,7 @@ one people import (`dart:_http` is `dart:io`).
   constructor, which has no body to read, is not written, so a call of it stays a call into a library. `rivus analyze`
   passes it only with an internal option that no flag sets.
 - `--row-signature <symbol> <signature>` (repeatable): the function type that a row writes for a symbol
-  (`lib/signature.dart`). A function that the program has with another type is said on the standard error, one line
-  `rivus-row-mismatch: {"symbol":…,"signature":…}` each, and rivus does not use that row. The same internal option
-  passes it.
+  (`lib/signature.dart`). What the program says of each is written on the standard error, one line
+  `rivus-row-signature: {"symbol":…,"signature":…,"result":…,"actual":[…]}` each; `result` is `match`, `mismatch`
+  (`actual` has the types of the function), `notFound`, `typeErrors` (a type of the function does not resolve) or
+  `unreadable` (not a function type). rivus passes it for the signed entries of the model files.

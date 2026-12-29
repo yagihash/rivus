@@ -295,50 +295,24 @@ func TestReadUnmodeledDartLeftOut(t *testing.T) {
 	}
 }
 
-// A row whose signature is not the function's is not used, so the body is read; one that names a function or a type to
-// read anyway has its body read although the row stands for it. Without the option neither changes anything.
-func TestReadUnmodeledDartSignaturesAndReadAnyway(t *testing.T) {
+// A set that names a function or a type to read anyway has its body read although a row stands for it. Without the option
+// that changes nothing.
+func TestReadUnmodeledDartReadAnyway(t *testing.T) {
 	const tagged, moved = "package:tele/tele.dart#tagged", "package:tele/tele.dart#moved"
-	const shown, put, made = "package:tele/tele.dart#Box.shown", "package:tele/tele.dart#Box.put", "package:tele/tele.dart#Made.new"
 	const boxBody = "final b = Box()..put = q; sink(b.shown);"
 	for _, c := range []struct {
 		name          string
 		body          string
-		signature     map[string]string
 		anyway, types []string
-		// later puts the rows with a signature in a pack that is added after the code is read
-		later bool
 		// left is how many bodies the rows stand for
 		findings, left int
 	}{
-		{name: "signature of the version", body: "sink(tagged(q));", signature: map[string]string{tagged: "String Function(String)"}, findings: 1, left: 1},
-		{name: "another signature", body: "sink(tagged(q));", signature: map[string]string{tagged: "String Function(int)"}, findings: 0, left: 0},
-		{name: "signature that is no type", body: "sink(tagged(q));", signature: map[string]string{tagged: "not a type"}, findings: 0, left: 0},
-		{name: "another signature, by the exported name", body: "sink(moved(q));", signature: map[string]string{moved: "String Function(int)"}, findings: 0, left: 0},
-		{name: "signature of the version, by the exported name", body: "sink(moved(q));", signature: map[string]string{moved: "String Function(String)"}, findings: 1, left: 1},
-		{name: "getter with another signature", body: boxBody, signature: map[string]string{shown: "int Function()"}, findings: 0, left: 1},
-		{name: "getter and setter with their signatures", body: boxBody,
-			signature: map[string]string{shown: "String Function()", put: "void Function(String)"}, findings: 1, left: 2},
-		{name: "constructor with another signature", body: "sink(Made(q).v);", signature: map[string]string{made: "Made Function(int)"}, findings: 0, left: 0},
-		{name: "another signature in a pack added after the read", body: "sink(bare(q));",
-			signature: map[string]string{"package:tele/tele.dart#bare": "String Function(int)"}, later: true, findings: 0, left: 0},
-		{name: "signature of the version in a pack added after the read", body: "sink(bare(q));",
-			signature: map[string]string{"package:tele/tele.dart#bare": "String Function(String)"}, later: true, findings: 1, left: 1},
 		{name: "function read anyway", body: "sink(tagged(q));", anyway: []string{tagged}, findings: 1, left: 0},
 		{name: "type read anyway", body: boxBody, types: []string{"package:tele/tele.dart#Box"}, findings: 1, left: 0},
 		{name: "external constructor of a type read anyway", body: "sink(Far(q));", types: []string{"package:tele/tele.dart#Far"}, findings: 1, left: 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			packs := []string{dartUnmodeledPack}
-			if c.later {
-				rows := "model: rivus/dart/tele-rows\nlanguage: dart\nlibrary: {module: tele}\n" +
-					"checked: [{package: tele, versions: \">=1.0.0 <2.0.0\", checked_with: 1.2.0, how: snippets, \"on\": \"2026-01-01\"}]\nentries:\n"
-				for sym := range c.signature {
-					rows += "  - function: \"" + sym + "\"\n    moves: [{from: arg0, to: result}]\n"
-				}
-				packs = append(packs, rows)
-			}
-			shipPacks(t, packs...)
+			shipPacks(t, dartUnmodeledPack)
 			all, err := loadShippedPacks(builtin.All)
 			if err != nil {
 				t.Fatal(err)
@@ -347,9 +321,6 @@ func TestReadUnmodeledDartSignaturesAndReadAnyway(t *testing.T) {
 				rs, err := p.RuleSet()
 				if err != nil {
 					t.Fatal(err)
-				}
-				for i := range rs.Propagators {
-					rs.Propagators[i].Signature = c.signature[rs.Propagators[i].Symbol]
 				}
 				if rs.BodyReplaced != nil {
 					rs.ReadAnyway, rs.ReadAnywayTypes = c.anyway, c.types

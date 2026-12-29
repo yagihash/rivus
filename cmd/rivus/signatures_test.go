@@ -111,7 +111,7 @@ func main() {
 	}
 }
 
-// What no Go types tell is said not to be checked: the entry of another language, and any entry of a run of an IR file.
+// What no types tell is said not to be checked: the entry of a Rust file, and any entry of a run of an IR file.
 func TestSignatureNotChecked(t *testing.T) {
 	signed := func(language string) string {
 		return "model: example/" + language + "\nlanguage: " + language + "\nentries:\n- function: a.F\n  signature: func(int)\n  moves: none\n"
@@ -125,16 +125,14 @@ func TestSignatureNotChecked(t *testing.T) {
 	}
 	c.bundles.signatures = layered.signatures
 	for _, tc := range []struct {
-		read  []string
-		typed bool
-		want  []string
+		read []string
+		want []string
 	}{
-		{[]string{"go"}, true, nil},
-		{[]string{"go", "rust", "dart"}, true, []string{"dart.yaml language_not_checked", "rust.yaml language_not_checked"}},
-		{nil, false, []string{"dart.yaml language_not_checked", "go.yaml no_types", "rust.yaml language_not_checked"}},
+		{[]string{"rust"}, []string{"rust.yaml language_not_checked"}},
+		{nil, []string{"dart.yaml no_types", "go.yaml no_types", "rust.yaml language_not_checked"}},
 	} {
 		var got []string
-		for _, s := range c.signatureChecks(tc.read, tc.typed) {
+		for _, s := range c.signatureChecks(tc.read) {
 			got = append(got, s.File+" "+s.Reason)
 		}
 		if !slices.Equal(got, tc.want) {
@@ -164,10 +162,10 @@ func TestJudgeSignatureOfMajors(t *testing.T) {
 	ix := sigcheck.NewIndex([]*types.Package{major("x/p/v2", types.String), major("x/p/v3", types.Int)})
 	for _, c := range []struct {
 		signature string
-		want      goSignature
+		want      judgement
 	}{
-		{"func(bool)", goSignature{result: sigcheck.Mismatch, actual: []string{"func(int)", "func(string)"}}},
-		{"func(int)", goSignature{result: sigcheck.Undecided, reason: report.SignatureMajors}},
+		{"func(bool)", judgement{result: sigcheck.Mismatch, actual: []string{"func(int)", "func(string)"}}},
+		{"func(int)", judgement{result: sigcheck.Undecided, reason: report.SignatureMajors}},
 	} {
 		if got := judgeSignature(ix, modelfile.Signed{Language: "go", Function: "x/p/v*.F", Signature: c.signature}); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %+v, want %+v", c.signature, got, c.want)

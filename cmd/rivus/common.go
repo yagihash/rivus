@@ -113,15 +113,12 @@ type commonRun struct {
 	extractorBodyReplaced []string
 	// extractorBodyRowed are the Dart packages whose extractor reads the bodies for the rows to decide (readUnmodeled).
 	extractorBodyRowed []string
-	// rowSignatures are the signatures of rows that the Dart extractor holds against the program, and rowMismatches the ones
-	// it found to be for another type (rowsignatures.go).
-	rowSignatures []model.RowSignature
-	rowMismatches map[model.RowSignature]bool
-	// goSignatures is what the types of the Go program say of the signed entries, mismatched those that are left out, and
-	// relaid that the rules were made anew without them (checkGoSignatures).
-	goSignatures map[modelfile.Signed]goSignature
-	mismatched   map[modelfile.Signed]bool
-	relaid       bool
+	// dartAnswers is what the Dart extractor said of the signed entries (rowsignatures.go).
+	dartAnswers map[modelfile.Signed]dartAnswer
+	// judged is what the types of the program say of the signed entries, and relaid that the rules were made anew without
+	// those that do not fit (useJudgements).
+	judged map[modelfile.Signed]judgement
+	relaid bool
 	// packSummary is what loadRules decided about the packs (nil: nothing to say); summary.packs of the result.
 	packSummary *packs.Summary
 	// bundles are the rule sets of the reading under way (rulebundles.go).
@@ -488,7 +485,7 @@ func (c *common) goStdTable() (*goir.StdTable, error) {
 		return nil, nil
 	}
 	c.stdTables++
-	return stdTable(c.scope, c.userFiles, c.namedPacks, c.mismatched)
+	return stdTable(c.scope, c.userFiles, c.namedPacks, c.mismatched())
 }
 
 // loadGo reads the Go packages the way every command that lists sites or
@@ -525,7 +522,7 @@ func readGo(c *common, patterns []string, rules *model.Rules, std *goir.StdTable
 	}
 	loadTime := time.Since(t0)
 	// the table was made before the types said which entries are left out
-	if c.mismatched != nil {
+	if c.mismatched() != nil {
 		if std, err = c.goStdTable(); err != nil {
 			return nil, err
 		}
