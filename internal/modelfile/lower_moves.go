@@ -213,6 +213,9 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 		}
 		out := lw.flow(f)
 		out.Standard = lw.standard(f.part)
+		if out.Standard && row.Name == urlString && lw.rs.URLPartsCheck == nil {
+			lw.urlPartsCheck(f.part)
+		}
 		c := on[i]
 		if c == nil {
 			plainParts = append(plainParts, f.part)

@@ -136,7 +136,9 @@ func (s *state) applyModel(cc *callCtx) {
 			// dependency of the workspace is one, with the same impl): nothing is added here. The std types have no body: the
 			// model is theirs. Only Flows are skipped here: validation refuses a row with the flag that has NumericFlows, Calls, Pure, Reorders
 			// or Boundary, so nothing else of the row is applied to a callee with a body
-			s.applyFlows(cc, p.Flows, nil, "", modelRef(cc.sym, model.RolePropagator, p.Provenance))
+			if mref := modelRef(cc.sym, model.RolePropagator, p.Provenance); !s.applyURLString(cc, p.Flows, mref) {
+				s.applyFlows(cc, p.Flows, nil, "", mref)
+			}
 			if len(p.NumericFlows) == 0 || !s.eng.opts.NumericTaint {
 				s.noteNumericStopOfUncovered(cc, p.Flows)
 			}

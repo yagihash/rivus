@@ -1,0 +1,9 @@
+# A redirect rule of the project's own that does not name url.host_fixed: it reports what the text of a URL carries.
+rules:
+  - rule: ex/redirect
+    pairs:
+      - pair: input
+        value_from:
+          - {label: "*"}
+        used_as:
+          - {function: example.com/cases/cases/urlstring.forward, at: arg0}
