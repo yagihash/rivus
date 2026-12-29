@@ -306,6 +306,9 @@ func restoreGuaranteeFiles(rs *model.RuleSet, back *strings.Replacer) {
 	if rs == nil {
 		return
 	}
+	for i := range rs.Sinks {
+		rs.Sinks[i].Where = back.Replace(rs.Sinks[i].Where)
+	}
 	for _, s := range rs.Sources {
 		for _, items := range s.Guarantees {
 			for i := range items {

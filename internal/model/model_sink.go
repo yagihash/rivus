@@ -39,6 +39,13 @@ type Sink struct {
 	// ("pkg.Type.F.G"), and the dangerous value is what is assigned there (internal/sites, fieldwrite.go). It names no
 	// position.
 	FieldWrite bool `json:",omitempty"`
+	// OnReturn says that the sink is what a function holds when it returns, not a call: Symbol is a type and one field
+	// of it that a function is assigned to ("pkg.Type.F"; sites.CheckExitFields), and the dangerous values are
+	// what that function leaves at the places of the sink, which count its parameters (Args and Parts.Arg), when it
+	// returns (internal/sites, exit.go).
+	OnReturn bool `json:",omitempty"`
+	// Where is where an OnReturn sink is written ("file:line"), to refuse it once the types of the program are read.
+	Where string `json:"-" yaml:"-"`
 	// Recv marks the receiver as dangerous too.
 	Recv bool
 	// SelfFirst says that the positions count the receiver as arg0 (RuleSet.selfFirst). Not a field of the rules: Merge

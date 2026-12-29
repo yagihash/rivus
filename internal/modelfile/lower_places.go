@@ -15,6 +15,8 @@ type sinkPlace struct {
 	index int    // of argN and varargN; -1 for the others
 	name  string // of named.x
 	field string // the part below the position, as model.SinkPart writes it; empty for the whole
+	// onReturn: a parameter of the function assigned to a field, at its return (Use.OnReturn)
+	onReturn bool
 }
 
 // placeOf is the place that the position of a use is, or why a sink cannot say it.
@@ -24,7 +26,7 @@ func placeOf(p Position) (sinkPlace, string) {
 		// parsePosition lets a use take fields and "[]" only; the quotes of a field are not part of its name
 		field = append(field, strings.Trim(strings.TrimPrefix(step, "."), `"`))
 	}
-	at := sinkPlace{p.Base, p.Index, p.Name, strings.Join(field, ".")}
+	at := sinkPlace{base: p.Base, index: p.Index, name: p.Name, field: strings.Join(field, ".")}
 	switch p.Base {
 	case BaseArg, BaseNamed, BaseRecv, BaseValue:
 	case BaseArgs, BaseVarargs:
@@ -49,6 +51,7 @@ func sinkAt(places []sinkPlace) (model.Sink, string) {
 	every := slices.ContainsFunc(places, func(p sinkPlace) bool { return p.base == BaseArgs })
 	var s model.Sink
 	for _, p := range places {
+		s.OnReturn = s.OnReturn || p.onReturn
 		switch {
 		case p.base == BaseValue:
 			s.FieldWrite = true

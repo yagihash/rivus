@@ -9,6 +9,7 @@ import (
 	"github.com/yagihash/rivus/internal/frontend/goir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/packs"
+	"github.com/yagihash/rivus/internal/sites"
 )
 
 // finishRules is what the rules need of the program that was read. The packs are decided here: a pack is loaded when the program
@@ -59,6 +60,9 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 		}
 	}
 	if err != nil {
+		return err
+	}
+	if err := sites.CheckExitFields(rules, l.source().Header()); err != nil {
 		return err
 	}
 	if o.listsUnmatched {
