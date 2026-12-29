@@ -216,7 +216,7 @@ func cacheCleanFlags(fs *flag.FlagSet) *cacheCleanCmd {
 }
 
 func runCacheList(argv []string) error {
-	fs := flag.NewFlagSet("cache list", flag.ContinueOnError)
+	fs := newFlagSet("cache list", flag.ContinueOnError)
 	prepareFlags(fs, argv)
 	if err := parseFlags(fs, argv); err != nil {
 		return err
@@ -229,7 +229,7 @@ func runCacheList(argv []string) error {
 }
 
 func runCacheClean(argv []string) error {
-	fs := flag.NewFlagSet("cache clean", flag.ContinueOnError)
+	fs := newFlagSet("cache clean", flag.ContinueOnError)
 	c := cacheCleanFlags(fs)
 	prepareFlags(fs, argv)
 	if err := parseFlags(fs, argv); err != nil {

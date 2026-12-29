@@ -45,7 +45,7 @@ func sitesFlags(fs *flag.FlagSet) *sitesCmd {
 }
 
 func runSites(args []string) error {
-	fs := flag.NewFlagSet("sites", flag.ExitOnError)
+	fs := newFlagSet("sites", flag.ExitOnError)
 	c := sitesFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)

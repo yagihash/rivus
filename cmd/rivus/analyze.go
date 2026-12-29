@@ -71,7 +71,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	if o.onRules != nil {
 		o.onRules(rules)
 	}
-	noteUnscopedSanitizers(os.Stderr, rules)
+	noteUnscopedSanitizers(terminalStderr(), rules)
 	if err := o.categories.check(rules); err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	// the places at which -stop-memory ends the run before the analysis (memstage.go). It is also why a read can fail, but
 	// not why every read fails: the error is said, or the stop would hide it (context.Canceled is the stop's own)
 	if err != nil && stop.fired() && !errors.Is(err, context.Canceled) {
-		fmt.Fprint(os.Stderr, errorLine(fmt.Errorf("the reading of the code had failed when the run was stopped (the stop itself can be why): %w", err)))
+		sayf("rivus: %v\n", fmt.Errorf("the reading of the code had failed when the run was stopped (the stop itself can be why): %w", err))
 	}
 	stop.checkpoint()
 	if err != nil {
@@ -95,7 +95,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	}
 	if o.verbose {
 		if d := goir.CallgraphTime(); d > 0 {
-			fmt.Fprintf(os.Stderr, "rivus: ir: callgraph %v (included in the ir phase above)\n", d.Round(time.Millisecond))
+			sayf("rivus: ir: callgraph %v (included in the ir phase above)\n", d.Round(time.Millisecond))
 		}
 	}
 	// what the rule files declare is not read: the functions go before the sites and the graph see them, and the
@@ -109,7 +109,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	}
 	subtypes := expandSubtypes(rules, src)
 	left := countLeftOut(src, l.texts, rules) // before any body is dropped
-	replaced := dropReplacedBodies(src, rules, os.Stderr)
+	replaced := dropReplacedBodies(src, rules, terminalStderr())
 	dropped := dropFunctions(src, o.dropFuncs)
 	if replaced.count() > 0 || dropped > 0 {
 		// what only the code that was left out reached is left out too: it is what the extractor that is told not to
@@ -120,9 +120,9 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	// the functions are final here: the readers get them from the source
 	// The graph drops the IR as it is built: what was analysed is listed first.
 	packages := l.packages(src)
-	noteNotBuiltin(os.Stderr, src, rules)
+	noteNotBuiltin(terminalStderr(), src, rules)
 	// The sites read the IR, and the graph drops it as it is built.
-	rowReplaced := dropRowReplacedBodies(src, rules, left.counts, os.Stderr)
+	rowReplaced := dropRowReplacedBodies(src, rules, left.counts, terminalStderr())
 	phase("prep")
 	stop.checkpoint()
 	// Enumerate resolves the calls of function values first; done here, it is its own phase (the second call does nothing)
@@ -143,8 +143,8 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		expandSubtypes(l.withoutNone, src)
 	}
 	unmatched := unmatchedRules(src, rules.Sets, userRuleSet, left.names, l.typeFacts, l.withoutNone, slices.Concat(rules.Expansions, subtypes))
-	noteUnmatchedRules(os.Stderr, unmatched)
-	noteUnloadedExtends(os.Stderr, rules, unmatched)
+	noteUnmatchedRules(terminalStderr(), unmatched)
+	noteUnloadedExtends(terminalStderr(), rules, unmatched)
 	var bodies map[string]string
 	if o.afterRead != nil {
 		bodies = bodyHashes(l, src)
@@ -158,9 +158,9 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	phase("graph")
 	stop.checkpoint()
 	if o.verbose {
-		noteSpill(os.Stderr, l.disk)
+		noteSpill(terminalStderr(), l.disk)
 		for _, d := range l.moreDisks {
-			noteSpill(os.Stderr, d)
+			noteSpill(terminalStderr(), d)
 		}
 	}
 	opts := taint.DefaultOptions()
@@ -184,7 +184,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	opts.NumericTaint = o.numeric
 	opts.CharTaint = o.charTaintOn(o.knownLangs())
 	if o.charTaint && o.charTaintSet && o.numeric {
-		fmt.Fprintln(os.Stderr, "rivus: -char-taint does nothing with -numeric-taint (which follows every number)")
+		sayf("rivus: -char-taint does nothing with -numeric-taint (which follows every number)\n")
 	}
 	opts.Workers = o.workers
 	opts.PassStats = o.passStats
@@ -198,7 +198,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		opts.SlowThreshold = 300 * time.Millisecond
 		opts.SlowFunc = func(fn string, d, cpu time.Duration, outputs, roots int) {
 			// cpu: the thread's own CPU time over the same span (0: no clock on this system); wall time swells with the collector
-			fmt.Fprintf(os.Stderr, "rivus: slow function %s: %v (cpu %v, %d outputs, %d roots)\n", fn, d.Round(time.Millisecond), cpu.Round(time.Millisecond), outputs, roots)
+			sayf("rivus: slow function %s: %v (cpu %v, %d outputs, %d roots)\n", fn, d.Round(time.Millisecond), cpu.Round(time.Millisecond), outputs, roots)
 		}
 	}
 	if o.afterRead != nil && o.structureOnly {
@@ -209,7 +209,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		phase("graphdb")
 		if o.verbose {
 			mr := mon.stop()
-			fmt.Fprintf(os.Stderr, "rivus: peak %d MB, live heap max %d MB, gc cpu %.3f\n", mr.PeakBytes>>20, mr.LiveHeapMaxBytes>>20, mr.GCCPUFraction)
+			sayf("rivus: peak %d MB, live heap max %d MB, gc cpu %.3f\n", mr.PeakBytes>>20, mr.LiveHeapMaxBytes>>20, mr.GCCPUFraction)
 		}
 		return nil, nil
 	}
@@ -252,7 +252,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	guardStage(stop, "analyze: taint")
 	res = eng.Run()
 	if o.verbose && opts.DependencySinks != nil {
-		fmt.Fprintf(os.Stderr, "rivus: %d ways to sinks inside dependencies (limit %d)\n", res.DependencySinkReaches, opts.DependencySinks.Limit)
+		sayf("rivus: %d ways to sinks inside dependencies (limit %d)\n", res.DependencySinkReaches, opts.DependencySinks.Limit)
 	}
 	if res.DependencySinksOverLimit {
 		limit := opts.DependencySinks.Limit
@@ -278,7 +278,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		stop.say(false)
 	}
 	if res.FindingsNotBuilt > 0 {
-		fmt.Fprint(os.Stderr, findingsNotBuiltNote(res.FindingsNotBuilt))
+		sayf("%s", findingsNotBuiltNote(res.FindingsNotBuilt))
 	}
 	o.extractMetrics.fill(&res.Stats)
 	if o.afterRead != nil {
@@ -295,16 +295,16 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	// Internal, for the check that the graph has what the analysis followed (no flag, not in -h)
 	if p, from := tracedCallsFile(); p != "" {
 		if err := writeTracedCalls(p, graph, eng); err != nil {
-			fmt.Fprintf(os.Stderr, "rivus: %s: %v\n", from, err)
+			sayf("rivus: %s: %v\n", from, err)
 		}
 	}
 	// Internal, for the check that the graph does not change: the summaries of every function, one line each (no flag, not in -h)
 	if p := os.Getenv("RIVUS_INTERNAL_SUMMARY_DUMP"); p != "" {
 		if f, err := os.Create(p); err != nil {
-			fmt.Fprintf(os.Stderr, "rivus: RIVUS_INTERNAL_SUMMARY_DUMP: %v\n", err)
+			sayf("rivus: RIVUS_INTERNAL_SUMMARY_DUMP: %v\n", err)
 		} else {
 			if err := eng.WriteSummaryDump(f); err != nil {
-				fmt.Fprintf(os.Stderr, "rivus: RIVUS_INTERNAL_SUMMARY_DUMP: %v\n", err)
+				sayf("rivus: RIVUS_INTERNAL_SUMMARY_DUMP: %v\n", err)
 			}
 			f.Close()
 		}
@@ -318,21 +318,21 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 			res.Stats.TestsSkipped = &stats
 		}
 		if !ts.Empty() {
-			fmt.Fprintf(os.Stderr, "rivus: %s\n", ts.Describe())
+			sayf("rivus: %s\n", ts.Describe())
 		}
 		for _, n := range ts.Notes {
-			fmt.Fprintf(os.Stderr, "rivus: %s\n", n)
+			sayf("rivus: %s\n", n)
 		}
 	}
 	phase("taint")
 	if o.verbose {
-		fmt.Fprintf(os.Stderr, "rivus: %d distinct strings in the elements\n", taint.InternedStrings())
+		sayf("rivus: %d distinct strings in the elements\n", taint.InternedStrings())
 		if m := o.extractMetrics; m.irBytes > 0 {
-			fmt.Fprintf(os.Stderr, "rivus: extractor: %s\n", m.summary())
+			sayf("rivus: extractor: %s\n", m.summary())
 		}
 		for _, l := range o.extractMetrics.langs {
 			for _, line := range l.Lines() {
-				fmt.Fprintf(os.Stderr, "rivus: extract: %s\n", line)
+				sayf("rivus: extract: %s\n", line)
 			}
 		}
 	}
@@ -354,7 +354,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)
 	res.CheckedFlows = o.categories.filter().ApplyChecked(res.CheckedFlows)
 	unused := unusedChecks(rules.Sets, res.AppliedChecks, unmatched)
-	noteUnusedChecks(os.Stderr, unused)
+	noteUnusedChecks(terminalStderr(), unused)
 	unmatched = append(unmatched, unused...)
 	sortUnmatched(unmatched)
 	rep = report.Build(packages, l.loadErrors(), st, res, rules)
@@ -387,7 +387,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	rep.Summary.AccessPathDepth = &report.AccessPathDepth{Project: o.k, Dependency: o.depDepth()}
 	if fs := report.FunctionsSkippedOf(l.ir.FnSkipped); fs != nil {
 		rep.Summary.FunctionsSkipped = fs
-		fmt.Fprintf(os.Stderr, "rivus: %d functions could not be read by the extractor and were skipped (%d of the project, %d of dependencies): summary.functions_skipped\n", fs.Functions, fs.Project, fs.Dependencies)
+		sayf("rivus: %d functions could not be read by the extractor and were skipped (%d of the project, %d of dependencies): summary.functions_skipped\n", fs.Functions, fs.Project, fs.Dependencies)
 	}
 	o.cuts = report.CutFunctionsOf(res.Uncertainties)
 	for i := range o.cuts {
@@ -398,15 +398,15 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	}
 	if fc := report.FunctionsCutFrom(o.cuts); fc != nil {
 		rep.Summary.FunctionsCut = fc
-		fmt.Fprint(os.Stderr, functionsCutNote(fc))
+		sayf("%s", functionsCutNote(fc))
 	}
 	if fu := report.FunctionsUnfinishedOf(res.Unfinished); fu != nil {
 		rep.Summary.FunctionsUnfinished = fu
-		fmt.Fprint(os.Stderr, functionsUnfinishedNote(fu))
+		sayf("%s", functionsUnfinishedNote(fu))
 	}
 	// text handled char by char in the code of the project: a flow may have stopped there (the line is stable: scripts read it)
 	if n := projectCharReadFunctions(res.NumericStops); n > 0 {
-		fmt.Fprintf(os.Stderr, "rivus: %d functions stopped a flow at per-character reads: summary.numeric_stops\n", n)
+		sayf("rivus: %d functions stopped a flow at per-character reads: summary.numeric_stops\n", n)
 	}
 	o.addRunSummary(rep, l, rules, replaced)
 	rep.Target = o.target(o.irFile != "")
@@ -419,7 +419,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	}
 	if fs := rep.Summary.FunctionsSkipped; fs != nil && fs.Project > 0 {
 		// the last line of the run: the code of the project is not all in the analysis, and a flow through these functions is not seen
-		fmt.Fprintf(os.Stderr, "rivus: WARNING: %d function(s) of the project were skipped (the extractor could not read them): flows through them are not seen; see summary.functions_skipped\n", fs.Project)
+		sayf("rivus: WARNING: %d function(s) of the project were skipped (the extractor could not read them): flows through them are not seen; see summary.functions_skipped\n", fs.Project)
 	}
 	return rep, nil
 }
@@ -440,17 +440,17 @@ func (o *analyzeOpts) addRunSummary(rep *report.Report, l *loaded, rules *model.
 		rep.Summary.UnverifiedVersions = rules.UnverifiedVersions(l.gossa.ModuleVersions, "go.mod")
 		rep.Summary.GoVersion = report.CheckGoVersion(gossa.VerifiedGo, l.gossa.MainModule, l.gossa.GoVersions)
 		if w := goVersionWarning(rep.Summary.GoVersion, l.gossa.MainModule); w != "" {
-			fmt.Fprintln(os.Stderr, w)
+			sayf("%s\n", w)
 		}
 	}
 	if o.readDart() {
 		d, err := dartVersionOf(o.dir)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "rivus: the sdk constraint of the Dart package is not compared with the Dart this rivus was verified with: %v\n", err)
+			sayf("rivus: the sdk constraint of the Dart package is not compared with the Dart this rivus was verified with: %v\n", err)
 		}
 		rep.Summary.DartVersion = d
 		if w := dartVersionWarning(d); w != "" {
-			fmt.Fprintln(os.Stderr, w)
+			sayf("%s\n", w)
 		}
 	}
 	rep.Summary.UnverifiedVersions = append(rep.Summary.UnverifiedVersions, o.unverifiedFromLocks(rules)...)
@@ -497,30 +497,30 @@ func (o *analyzeOpts) addRunSummary(rep *report.Report, l *loaded, rules *model.
 			allSpecific = allSpecific && specific(p.Why)
 		}
 		if !allSpecific {
-			fmt.Fprintf(os.Stderr, "rivus: %d package(s) or file(s) were read and not built (a type error in them or in a package they import), or read on a syntax tree that the analyzer recovered (a syntax error: a declaration may be missing); %d function(s) of them are not analysed: %s; see summary.unread\n",
+			sayf("rivus: %d package(s) or file(s) were read and not built (a type error in them or in a package they import), or read on a syntax tree that the analyzer recovered (a syntax error: a declaration may be missing); %d function(s) of them are not analysed: %s; see summary.unread\n",
 				u.Packages, u.Functions, strings.Join(names, ", "))
 		}
 		for _, p := range u.Top {
 			if strings.HasPrefix(p.Why, ir.PackageConfigMissingPrefix) || strings.HasPrefix(p.Why, ir.PackageConfigOldPrefix) {
-				fmt.Fprintf(os.Stderr, "rivus: the Dart package %s is not prepared (package_config.json is not there, or old): the imports of other packages do not resolve, so its dependencies are not read; run `dart pub get` in it (rivus does not run it); see summary.unread\n", p.Package)
+				sayf("rivus: the Dart package %s is not prepared (package_config.json is not there, or old): the imports of other packages do not resolve, so its dependencies are not read; run `dart pub get` in it (rivus does not run it); see summary.unread\n", p.Package)
 				break
 			}
 		}
 		for _, p := range u.Top {
 			if strings.HasPrefix(p.Why, ir.DependencyNotAllowedPrefix) {
-				fmt.Fprintf(os.Stderr, "rivus: a dependency (%s) is outside the places that are trusted (the project, the pub cache, the SDKs), so it is not read and its functions are not analysed; -allow-deps-under <its parent directory> reads it\n", p.Package)
+				sayf("rivus: a dependency (%s) is outside the places that are trusted (the project, the pub cache, the SDKs), so it is not read and its functions are not analysed; -allow-deps-under <its parent directory> reads it\n", p.Package)
 				break
 			}
 		}
 		// one line for each import (a file may have several), from load_errors: summary.unread keeps only the top ten
 		for _, e := range rep.LoadErrors {
 			if e.Unread && strings.HasPrefix(e.Message, ir.DependencyNotReadPrefix) {
-				fmt.Fprintf(os.Stderr, "rivus: %s imports a file by a relative path or a file: URI (%s), which is not read, so the calls to it are not followed; import it by a package: URI; see summary.unread\n", e.Package, notReadImport(e.Message))
+				sayf("rivus: %s imports a file by a relative path or a file: URI (%s), which is not read, so the calls to it are not followed; import it by a package: URI; see summary.unread\n", e.Package, notReadImport(e.Message))
 			}
 		}
 		for _, p := range u.Top {
 			if strings.HasPrefix(p.Why, ir.DependencyNotLinkedPrefix) {
-				fmt.Fprintf(os.Stderr, "rivus: a dependency (%s) is not read as the calls to it name it (not resolved to a package: URI, or another version of it is read in the same tree), so its functions are not analysed; point -C at one package, or run `dart pub get` in each package\n", p.Package)
+				sayf("rivus: a dependency (%s) is not read as the calls to it name it (not resolved to a package: URI, or another version of it is read in the same tree), so its functions are not analysed; point -C at one package, or run `dart pub get` in each package\n", p.Package)
 				break
 			}
 		}
@@ -546,7 +546,7 @@ func (o *analyzeOpts) writeFindings(rep *report.Report) error {
 			}
 			c := report.Cut{Dest: "the graph file", Written: written, Total: len(rep.Findings), ByMemory: byMemory, Stage: stageWrite}
 			rep.MarkCut(c)
-			fmt.Fprintf(os.Stderr, "rivus: %s (exit code %d)\n", c.Note(), exitIncomplete)
+			sayf("rivus: %s (exit code %d)\n", c.Note(), exitIncomplete)
 			o.unstored = c.Total - c.Written
 			record()
 			return false
@@ -643,7 +643,7 @@ func (o *analyzeOpts) phaseTimer(mon *memMonitor) func(string) {
 			var m runtime.MemStats
 			runtime.GC()
 			runtime.ReadMemStats(&m)
-			fmt.Fprintf(os.Stderr, "rivus: %-10s %v  (heap %d MB%s)\n", name, d.Round(time.Millisecond), m.HeapAlloc>>20, extra)
+			sayf("rivus: %-10s %v  (heap %d MB%s)\n", name, d.Round(time.Millisecond), m.HeapAlloc>>20, extra)
 		}
 		last = time.Now()
 	}
@@ -684,7 +684,7 @@ func runAnalyze(args []string) error {
 // analyzeArgs is "rivus analyze args": the report goes to out. A batch (analyze_batch.go) runs it once for each directory,
 // with the Go load that they share.
 func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, session *gossa.Session) error {
-	fs := flag.NewFlagSet("analyze", onError)
+	fs := newFlagSet("analyze", onError)
 	c := analyzeFlags(fs)
 	prepareFlags(fs, args)
 	if err := fs.Parse(args); err != nil {
@@ -730,7 +730,7 @@ func (o *analyzeOpts) indexAfterRead(gp string, pats []string) error {
 	}
 	started := time.Now()
 	o.afterRead = o.graphIndexer(path, pats, started, func(g *graphdb.Counts) {
-		fmt.Fprintf(os.Stderr, "rivus: wrote %s (%d functions, %d call sites, %d edges, %d sites, %d files read, %d ms)\n",
+		sayf("rivus: wrote %s (%d functions, %d call sites, %d edges, %d sites, %d files read, %d ms)\n",
 			path, g.Funcs, g.CallSites, g.Edges, g.Sites, g.Files, time.Since(started).Milliseconds())
 	})
 	return nil
@@ -745,7 +745,7 @@ func (c *analyzeCmd) analyzeAndWrite(out io.Writer, pats []string) error {
 	if err != nil {
 		return err
 	}
-	hintShallowerDepth(os.Stderr, rep.Stats, o.k)
+	hintShallowerDepth(terminalStderr(), rep.Stats, o.k)
 	if !*withSites {
 		rep.Sites = nil
 	}

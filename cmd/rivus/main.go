@@ -15,11 +15,11 @@ import (
 func main() {
 	tuneGC()
 	if len(os.Args) < 2 {
-		fmt.Fprint(os.Stderr, usageText())
+		sayf("%s", usageText())
 		os.Exit(2)
 	}
 	if err := oldIsolationFlag(os.Args[2:]); err != nil {
-		fmt.Fprint(os.Stderr, errorLine(err))
+		sayf("rivus: %v\n", err)
 		os.Exit(2)
 	}
 	name := os.Args[1]
@@ -30,7 +30,7 @@ func main() {
 	case "-version", "--version":
 		name = "version"
 	case "extract":
-		fmt.Fprint(os.Stderr, "rivus: extract is not a command any more: it is \"rivus debug extract\" (the same flags, the same output)\n")
+		sayf("rivus: extract is not a command any more: it is \"rivus debug extract\" (the same flags, the same output)\n")
 		os.Exit(2)
 	}
 	known, err := runCommand(name, os.Args[2:])
@@ -45,7 +45,7 @@ func main() {
 		var ue *usageError
 		var sr *skillResult
 		if !errors.As(err, &ue) && !errors.As(err, &sr) { // (a skill check wrote its line to the standard output)
-			fmt.Fprint(os.Stderr, errorLine(err)) // (a bad flag was said by the flag package, with the usage). SBX-4: the text of the project goes through sanitizeForTerminal
+			sayf("rivus: %v\n", err) // (a bad flag was said by the flag package, with the usage).
 		}
 		os.Exit(exitCode(err))
 	}
@@ -56,7 +56,7 @@ func main() {
 // with 2. With a known name it returns false: the caller goes on.
 func checkSubcommand(command string, args []string, usage string, known ...string) (handled bool) {
 	if len(args) == 0 {
-		fmt.Fprint(os.Stderr, usage)
+		sayf("%s", usage)
 		os.Exit(2)
 	}
 	switch args[0] {
@@ -69,7 +69,7 @@ func checkSubcommand(command string, args []string, usage string, known ...strin
 			return false
 		}
 	}
-	fmt.Fprintf(os.Stderr, "rivus: unknown %s command %q\n\n%s", command, args[0], usage)
+	sayf("rivus: unknown %s command %q\n\n%s", command, args[0], usage)
 	os.Exit(2)
 	return true
 }

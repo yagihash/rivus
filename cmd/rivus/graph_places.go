@@ -36,7 +36,7 @@ func graphPlacesFlags(fs *flag.FlagSet) *graphPlacesCmd {
 }
 
 func runGraphPlaces(args []string) error {
-	fs := flag.NewFlagSet("graph places", flag.ExitOnError)
+	fs := newFlagSet("graph places", flag.ExitOnError)
 	c := graphPlacesFlags(fs)
 	prepareFlags(fs, args)
 	positional, err := parseInterspersed(fs, args)

@@ -32,7 +32,7 @@ func setupRustFlags(fs *flag.FlagSet) *setupRustCmd {
 }
 
 func runSetupRust(argv []string) error {
-	fs := flag.NewFlagSet("setup rust", flag.ContinueOnError)
+	fs := newFlagSet("setup rust", flag.ContinueOnError)
 	c := setupRustFlags(fs)
 	prepareFlags(fs, argv)
 	if err := parseFlags(fs, argv); err != nil {
@@ -52,7 +52,7 @@ func runSetupRust(argv []string) error {
 		if lerr != nil {
 			return fmt.Errorf("the pinned toolchain is not there, and rustup is not (%v): install rustup first (brew install rustup, or https://rustup.rs), then run this again", lerr)
 		}
-		fmt.Fprintf(os.Stderr, "rivus: the pinned toolchain %s is not there. It will be downloaded from the Rust project by rustup (about 1 GB, into ~/.rustup): %s toolchain install %s --profile minimal -c rustc-dev -c llvm-tools -c rust-src -t x86_64-unknown-linux-gnu\n", pinnedToolchain, rustup, pinnedToolchain)
+		sayf("rivus: the pinned toolchain %s is not there. It will be downloaded from the Rust project by rustup (about 1 GB, into ~/.rustup): %s toolchain install %s --profile minimal -c rustc-dev -c llvm-tools -c rust-src -t x86_64-unknown-linux-gnu\n", pinnedToolchain, rustup, pinnedToolchain)
 		if !*yes && !confirm("download it now? [y/N] ") {
 			return fmt.Errorf("not downloaded: run rivus setup rust again with -y when you want it")
 		}
@@ -66,14 +66,14 @@ func runSetupRust(argv []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "rivus: the toolchain is there: %s\n", tc)
+	sayf("rivus: the toolchain is there: %s\n", tc)
 	// a toolchain that is already there (one that a package made, say) may lack the rust-std of the target that is read
 	if checkToolchainTarget(tc, defaultRustTarget) != nil {
 		rustup, lerr := exec.LookPath("rustup")
 		if lerr != nil {
 			return fmt.Errorf("the toolchain %s has no rust-std of %s, which the extraction needs, and rustup is not there to add it (%v): %s", tc, defaultRustTarget, lerr, rustupTargetAdd(tc, defaultRustTarget))
 		}
-		fmt.Fprintf(os.Stderr, "rivus: the toolchain %s has no rust-std of %s, which the extraction needs: %s\n", tc, defaultRustTarget, rustupTargetAdd(tc, defaultRustTarget))
+		sayf("rivus: the toolchain %s has no rust-std of %s, which the extraction needs: %s\n", tc, defaultRustTarget, rustupTargetAdd(tc, defaultRustTarget))
 		if !isPinnedToolchainDir(tc) {
 			return fmt.Errorf("not added: rustup cannot add it to this toolchain")
 		}
@@ -100,7 +100,7 @@ func runSetupRust(argv []string) error {
 	if err != nil {
 		return fmt.Errorf("the hash of the source of the extractor: %v", err)
 	}
-	fmt.Fprintf(os.Stderr, "rivus: building the extractor from %s into %s (cargo install --locked)\n", src, root)
+	sayf("rivus: building the extractor from %s into %s (cargo install --locked)\n", src, root)
 	cmd := exec.Command(filepath.Join(tc, "bin", "cargo"), "install", "--path", src, "--locked", "--root", root, "--force")
 	// cargo reads .cargo/config.toml of the directory it runs in and of its parents (a rustc-wrapper or a linker in it runs here,
 	// outside the sandbox): run it in the source of rivus, not in the directory that the user is in (it may be a project that is read)
@@ -115,12 +115,12 @@ func runSetupRust(argv []string) error {
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("cargo install: %v", err)
 	}
-	fmt.Fprintf(os.Stderr, "rivus: done: %s\n", filepath.Join(root, "bin", "rivus-rust"))
+	sayf("rivus: done: %s\n", filepath.Join(root, "bin", "rivus-rust"))
 	return nil
 }
 
 func confirm(prompt string) bool {
-	fmt.Fprint(os.Stderr, prompt)
+	sayf("%s", prompt)
 	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(line)), "y")
 }

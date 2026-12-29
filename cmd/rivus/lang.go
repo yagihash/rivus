@@ -153,7 +153,7 @@ func (o *analyzeOpts) autoRust(others []string) (bool, error) {
 	alone := len(others) == 0
 	leave := func(why, say string) {
 		o.skip(langRust, why)
-		fmt.Fprintf(os.Stderr, "rivus: %s also holds a Rust project (Cargo.toml): it is not read, %s\n", o.dir, say)
+		sayf("rivus: %s also holds a Rust project (Cargo.toml): it is not read, %s\n", o.dir, say)
 	}
 	sbx := o.sandboxCheck
 	if sbx == nil {
@@ -209,7 +209,7 @@ func (o *analyzeOpts) autoRust(others []string) (bool, error) {
 	if alone {
 		return false, &declinedError{fmt.Sprintf("the Rust project in %s was not read (you said no), and it is all there is: nothing was read", o.dir)}
 	}
-	fmt.Fprintf(os.Stderr, "rivus: the Rust project in %s is not read (you said no); it is in summary.unread.skipped_languages, and the result is about the other languages (%s)\n", o.dir, strings.Join(others, ", "))
+	sayf("rivus: the Rust project in %s is not read (you said no); it is in summary.unread.skipped_languages, and the result is about the other languages (%s)\n", o.dir, strings.Join(others, ", "))
 	return false, nil
 }
 
@@ -226,7 +226,7 @@ func (o *analyzeOpts) rustInstalled() error {
 
 // askRust asks on the standard error and reads the answer; Enter is yes. What is neither yes nor no is no.
 func (o *analyzeOpts) askRust(others []string) bool {
-	fmt.Fprintf(os.Stderr, `rivus: %s holds a Rust project (Cargo.toml).
+	sayf(`rivus: %s holds a Rust project (Cargo.toml).
   Reading it builds it: the build scripts and the proc macros of the project (and of its dependencies) run.
   They run under %s: no network while it is built, nothing written outside the project, its dependencies and the work directory.
   The dependencies are fetched from crates.io.
@@ -241,7 +241,7 @@ Read the Rust project? [Y/n] `, o.dir, sandboxDesc, orGo(others))
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "", "y", "yes":
 		if line == "" {
-			fmt.Fprintln(os.Stderr) // the end of the input, not Enter: no
+			sayf("\n") // the end of the input, not Enter: no
 			return false
 		}
 		return true
@@ -303,11 +303,11 @@ func (o *analyzeOpts) findExtractorCommand(lang string) ([]string, error) {
 		// the extractor that `rivus setup dart` compiled, when it is current (a stale one is said and not used)
 		if exe, why := installedDartExe(); exe != "" {
 			if o.verbose {
-				fmt.Fprintf(os.Stderr, "rivus: the Dart extractor: the compiled executable %s\n", exe)
+				sayf("rivus: the Dart extractor: the compiled executable %s\n", exe)
 			}
 			return []string{exe}, nil
 		} else if why != "" {
-			fmt.Fprintf(os.Stderr, "rivus: %s\n", why)
+			sayf("rivus: %s\n", why)
 		}
 	}
 	words, err := splitCommand(cmd)
@@ -544,7 +544,7 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 	cmd := o.memStop.command(words[0], args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	fmt.Fprintf(os.Stderr, "rivus: extracting %s: %s\n", lang, strings.Join(append([]string{words[0]}, args...), " "))
+	sayf("rivus: extracting %s: %s\n", lang, strings.Join(append([]string{words[0]}, args...), " "))
 	var out []byte
 	if w != nil {
 		cmd.Stdout = w
@@ -720,7 +720,7 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 				// found by its marker file, not asked for, and not installed: a
 				// project of one language can hold a file of another (a tool, a
 				// site). It is said in the result too: the language was not read.
-				fmt.Fprintf(os.Stderr, "rivus: skipping %s: %v\n", lang, err)
+				sayf("rivus: skipping %s: %v\n", lang, err)
 				merged.LoadErrors = append(merged.LoadErrors, ir.LoadError{Package: lang, Message: fmt.Sprintf("%s was not analysed: %v", lang, err)})
 				o.skip(lang, whyNotInstalled)
 				continue
