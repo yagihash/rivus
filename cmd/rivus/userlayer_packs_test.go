@@ -296,12 +296,7 @@ func TestSecondLayeringErrors(t *testing.T) {
 			w.write(path, clash)
 			cmd := exec.Command(binary, args...)
 			cmd.Dir, cmd.Stdin = w.dir, noInput()
-			var stderr strings.Builder
-			cmd.Stderr = &stderr
-			if err := cmd.Run(); err == nil {
-				t.Fatal("no error")
-			}
-			got := stderr.String()
+			got := wantFailure(t, cmd, 1, "rivus: ")
 			want := "mine.yaml:4: E-no-current-form"
 			if project {
 				want = "p.yaml: the project rule file is not valid (line 4;"

@@ -125,7 +125,5 @@ func TestSitesReadsTheLanguagesOfTheDirectory(t *testing.T) {
 	}
 	// the language that is not read is said: a Dart directory whose extractor is not there is an error, not an empty list
 	bad := exec.Command(binary, "sites", "-C", filepath.Join(extractor, "test", "sample"), "-lang", "dart", "-dart-extractor", "rivus-dart-does-not-exist-xyz")
-	if err := bad.Run(); err == nil {
-		t.Error("sites -lang dart without the extractor did not fail")
-	}
+	wantFailure(t, bad, 1, "rivus-dart-does-not-exist-xyz")
 }

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -183,9 +182,7 @@ func TestQueryNeedsExactlyOneQuestion(t *testing.T) {
 	t.Parallel()
 	cmd := exec.Command(binary, "query", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "./cases/hello")
 	cmd.Dir = testutil.Testdata()
-	if err := cmd.Run(); err == nil {
-		t.Fatal("query without a question must fail")
-	}
+	wantFailure(t, cmd, 1, "exactly one of sink, source and site is required")
 }
 
 func rivusJSON(t *testing.T, v any, args ...string) {
@@ -416,21 +413,6 @@ func TestIRInputHasNoTargetUnlessDirIsGiven(t *testing.T) {
 	}
 }
 
-// rivusFails runs the command and returns its stderr; it must exit non-zero.
-func rivusFails(t *testing.T, env []string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command(binary, args...)
-	cmd.Stdin = noInput()
-	cmd.Dir = testutil.Testdata()
-	cmd.Env = append(os.Environ(), env...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err == nil {
-		t.Fatalf("rivus %v must fail", args)
-	}
-	return stderr.String()
-}
-
 // Flags that are wrong or do not go together are an error, before the analysis
 // starts.
 func TestFlagValidation(t *testing.T) {
@@ -456,9 +438,10 @@ func TestFlagValidation(t *testing.T) {
 		{"blank extractor env", []string{"RIVUS_DART_EXTRACTOR= "}, []string{"analyze", "-lang", "dart", "./cases/hello"}, "extractor"},
 	}
 	for _, c := range cases {
-		got := rivusFails(t, c.env, c.args...)
-		if strings.Contains(got, "panic") || !strings.Contains(got, c.want) {
-			t.Errorf("%s: stderr = %q, want an error naming %q", c.name, got, c.want)
+		cmd := exec.Command(binary, c.args...)
+		cmd.Stdin, cmd.Dir, cmd.Env = noInput(), testutil.Testdata(), append(os.Environ(), c.env...)
+		if got := wantFailure(t, cmd, 1, c.want); strings.Contains(got, "panic") {
+			t.Errorf("%s: stderr = %q", c.name, got)
 		}
 	}
 }

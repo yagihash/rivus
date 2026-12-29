@@ -321,9 +321,7 @@ func TestResolveRejectsBookmarksWithoutFingerprints(t *testing.T) {
 	w.write("bm.json", `[{"id": "s1:abc"}]`)
 	cmd := exec.Command(binary, "resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", "bm.json", "./main")
 	cmd.Dir = w.dir
-	if err := cmd.Run(); err == nil {
-		t.Fatal("a bookmark that is only an ID cannot be resolved and must be refused")
-	}
+	wantFailure(t, cmd, 1, "bookmark s1:abc has no fingerprint")
 }
 
 // The example of the brief (section 7.3): an HTML page that is escaped only

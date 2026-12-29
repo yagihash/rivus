@@ -114,7 +114,7 @@ func TestReceivedValueMovedByField(t *testing.T) {
 // A field that the type does not declare would do nothing without a word: it is refused, with the line that says it.
 func TestReceivedURLHostUnknownField(t *testing.T) {
 	t.Parallel()
-	out := runFail(t, "../../testdata/go-received-url", "analyze", "-no-project-rules", "-rules", "badfield.yaml", "./...")
+	out := runFail(t, "../../testdata/go-received-url", 1, "analyze", "-no-project-rules", "-rules", "badfield.yaml", "./...")
 	if want := `badfield.yaml:7: E-value: empty_when_received "URL.Hots": net/url.URL declares no field Hots`; !strings.Contains(out, want) {
 		t.Errorf("got %s, want %s", out, want)
 	}

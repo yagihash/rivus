@@ -41,7 +41,5 @@ func TestResolveEmptyOutputsAsBookmarks(t *testing.T) {
 	w.write("resolved.json", string(w.run("resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", "analyze.json", "./empty")))
 	cmd := exec.Command(binary, "resolve", "-rules", "rules.yaml", "-rules", "rules.rules.yaml", "-bookmarks", "resolved.json", "./empty")
 	cmd.Dir = w.dir
-	if err := cmd.Run(); err == nil {
-		t.Error("a rivus.resolve output is not a list of bookmarks and must be refused")
-	}
+	wantFailure(t, cmd, 1, "has no id")
 }

@@ -131,9 +131,6 @@ func TestDiffRefusesWhatIsNotAResult(t *testing.T) {
 		t.Errorf("older: %v %s", err, out)
 	}
 	for _, args := range [][]string{{"diff"}, {"diff", good}, {"diff", good, good, good}} {
-		err := exec.Command(binary, args...).Run()
-		if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != exitUsage {
-			t.Errorf("%v: %v", args, err)
-		}
+		wantFailure(t, exec.Command(binary, args...), exitUsage, "diff takes two arguments")
 	}
 }
