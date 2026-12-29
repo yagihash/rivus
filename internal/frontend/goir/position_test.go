@@ -15,6 +15,7 @@ import (
 // kept beside it. cgo compiles a copy of a file that points back at it, and there the place is
 // the one in the original, also when the original has directives of its own.
 func TestPositionsAreOfTheFileThatHoldsTheCode(t *testing.T) {
+	t.Parallel()
 	const cgoHead = "package pos\n\n/*\nstatic int one(int a, int b) { return a + b; }\nstatic void take(void *p, int n) {}\n#define ONE 1\n*/\nimport \"C\"\nimport \"unsafe\"\n\nvar _ = unsafe.Pointer(nil)\n\n"
 	// calls of C functions that cgo rewrites (one over several lines that it puts on one, one line that it puts on two, and one
 	// with a function literal, whose lines it writes anew so that they read like later ones), and marks of the calls looked for
