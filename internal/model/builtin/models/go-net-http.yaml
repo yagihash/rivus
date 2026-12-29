@@ -1941,6 +1941,146 @@ entries:
                 - application/pdf
               via: (net/http.ResponseWriter).Header
     # The Write of an io.Writer that is made of a response in the function.
+    - function: (*bufio.Reader).WriteTo
+      used_as:
+        - at: recv
+          label: html.response_body
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+        - at: recv
+          label: css.response_body
+          only_when:
+            - fact: argument_type_is
+              of: arg0
+              types:
+                - net/http.ResponseWriter
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/css
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
+          not_when:
+            - fact: earlier_header_is
+              ignore_case: true
+              key: content-type
+              media_type: true
+              "on": arg0
+              seal: (net/http.ResponseWriter).WriteHeader
+              set: (net/http.Header).Set
+              values:
+                - application/json
+                - '*+json'
+                - text/plain
+                - text/csv
+                - application/octet-stream
+                - image/png
+                - image/jpeg
+                - image/gif
+                - image/webp
+                - image/avif
+                - image/bmp
+                - image/x-icon
+                - image/vnd.microsoft.icon
+                - audio/mpeg
+                - audio/mp4
+                - audio/aac
+                - audio/ogg
+                - audio/wav
+                - audio/webm
+                - audio/flac
+                - video/mp4
+                - video/webm
+                - video/ogg
+                - video/mpeg
+                - video/mp2t
+                - video/quicktime
+                - audio/mpegurl
+                - audio/x-mpegurl
+                - application/vnd.apple.mpegurl
+                - application/x-mpegurl
+                - application/pdf
+              via: (net/http.ResponseWriter).Header
     - function: (io.Writer).Write
       used_as:
         - at: arg0
