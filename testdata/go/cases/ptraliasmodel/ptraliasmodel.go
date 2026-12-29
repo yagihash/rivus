@@ -216,3 +216,25 @@ func PlainInterface() {
 	fmt.Fprint(w, lib.Source())
 	lib.Sink(b.String())
 }
+
+func newHolder(b *bytes.Buffer) *holder { return &holder{b: b} }
+
+// ConstructorReplaced is Replaced with the holder made by a function.
+func ConstructorReplaced() {
+	var b bytes.Buffer
+	h := newHolder(&b)
+	h.b = &bytes.Buffer{}
+	h.b.WriteString(lib.Source())
+	lib.Sink(b.String())
+}
+
+func newMapHolder(m map[string]string) *holder { return &holder{m: m} }
+
+// ConstructorMapReplaced is the same with a map.
+func ConstructorMapReplaced() {
+	m := map[string]string{}
+	h := newMapHolder(m)
+	h.m = map[string]string{}
+	h.m["k"] = lib.Source()
+	lib.Sink(m["k"])
+}

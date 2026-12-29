@@ -19,6 +19,7 @@ func TestPointerAliasNoteOnModelAndMapWrites(t *testing.T) {
 	for fn, want := range map[string]bool{
 		"Content": true, "Replaced": true, "Builder": true, "MapRow": true, "Fill": true, "MapValue": true, "MapKey": true,
 		"Vararg": true, "KeptShape": true, "As": true,
+		"ConstructorReplaced": true, "ConstructorMapReplaced": true,
 		"Interface": true, "Any": true, "AnyElement": true, "Spread": true, "Held": true,
 		"PlainContent": false, "PlainPointer": false, "PlainMap": false, "PlainRows": false, "PlainAs": false, "PlainInterface": false,
 	} {
