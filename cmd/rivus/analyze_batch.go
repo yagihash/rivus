@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 )
@@ -74,6 +76,15 @@ func runBatch(path string, out io.Writer) error {
 	for i, j := range b.Jobs {
 		if j.Output == "" {
 			return fmt.Errorf("-batch %s: job %d has no output", path, i)
+		}
+	}
+	// the shared load is made with the environment of this process, before any job: it is not one for untrusted code
+	for i, j := range b.Jobs {
+		if slices.ContainsFunc(j.Args, func(a string) bool {
+			name, _, _ := strings.Cut(strings.TrimLeft(a, "-"), "=")
+			return strings.HasPrefix(a, "-") && name == "untrusted"
+		}) {
+			return fmt.Errorf("-batch %s: job %d: -untrusted cannot be used in a batch", path, i)
 		}
 	}
 	// the options of the load that every job asks for by default (analyze reads Go with its dependencies, not the tests)

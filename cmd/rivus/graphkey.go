@@ -136,7 +136,10 @@ func (k *keyCtx) compute() (*keyResult, error) {
 	cfg["flags.numeric-taint"] = strconv.FormatBool(o.numeric)
 	cfg["flags.max-implementations"] = strconv.Itoa(o.maxImpl)
 	cfg["flags.no-builtin-rules"] = strconv.FormatBool(o.noBuiltin)
-	cfg["flags.no-project-rules"] = strconv.FormatBool(o.noProject)
+	cfg["flags.no-project-rules"] = strconv.FormatBool(!o.readsProjectRules())
+	if o.untrusted {
+		cfg["flags.untrusted"] = "true"
+	}
 	// the depth the dependencies were read at (the effective one: the default is 2, but not deeper than -k): an index made
 	// at another depth, or by a version that had no such depth, is not this one
 	cfg["flags.dep-k"] = strconv.Itoa(o.depDepth())
@@ -194,7 +197,7 @@ func (k *keyCtx) compute() (*keyResult, error) {
 		cfg["rules.builtin"] = h
 	}
 	var ruleFiles []string
-	if !o.noProject {
+	if o.readsProjectRules() {
 		found, err := o.projectRuleFiles()
 		if err != nil {
 			return nil, err
@@ -436,9 +439,11 @@ func (k *keyCtx) lockEntries(roots []string, langs []string) []graphdb.Entry {
 func (k *keyCtx) goConfig(cfg map[string]string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "go", "env", "-json")
-	cmd.Dir = k.dir
-	out, err := cmd.Output()
+	goEnv, err := k.o.goEnv()
+	if err != nil {
+		return err
+	}
+	out, err := goEnv.Command(ctx, k.dir, "env", "-json").Output()
 	if err != nil {
 		return fmt.Errorf("go env: %w", err)
 	}

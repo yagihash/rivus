@@ -223,8 +223,8 @@ func oldProcMacro2Hint(stderr string) string {
 
 // rustFailureHint is what is added to the end of a failed stage when its standard error says a known cause that is not the project's code: "" when
 // it does not. Only the extract stage compiles the build scripts for the target (target is the one it read for, rustTargetOf), so a failure of
-// another stage (the fetch) has no such hint.
-func rustFailureHint(stage, target, stderr string) string {
+// another stage (the fetch) has no such hint. host is the target of this machine (hostRustTarget), "" when it has none.
+func rustFailureHint(stage, target, host, stderr string) string {
 	switch stage {
 	case "fetch":
 		return lockfileHint(stderr)
@@ -252,7 +252,6 @@ func rustFailureHint(stage, target, stderr string) string {
 			break
 		}
 	}
-	host := hostRustTarget()
 	if host == "" {
 		host = "<the target of this machine>"
 	}

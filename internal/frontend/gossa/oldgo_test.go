@@ -1,9 +1,12 @@
 package gossa
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/goenv"
 )
 
 func TestRequiredGo(t *testing.T) {
@@ -31,8 +34,17 @@ func TestRequiredGo(t *testing.T) {
 		{"off", ".", "", ""},
 	} {
 		t.Setenv("GOWORK", c.gowork)
-		if need, file := requiredGo(filepath.Join(root, c.dir)); need != c.need || file != c.file {
+		if need, file := requiredGo(filepath.Join(root, c.dir), goenv.Env{}); need != c.need || file != c.file {
 			t.Errorf("GOWORK=%q, %s: %q %q, want %q %q", c.gowork, c.dir, need, file, c.need, c.file)
 		}
+	}
+	// an untrusted read follows no go.work, so none rules its build
+	t.Setenv("GOWORK", filepath.Join(root, "go.work"))
+	env, err := goenv.Untrusted(context.Background(), filepath.Join(root, "b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if need, file := requiredGo(filepath.Join(root, "a/sub"), env); need != "go1.27.0" || file != "go.mod" {
+		t.Errorf("untrusted: %q %q, want go1.27.0 go.mod", need, file)
 	}
 }

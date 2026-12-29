@@ -58,7 +58,7 @@ func (r *Report) IncompleteState() (bool, []string) {
 // UnreadReasons are the incomplete_reasons of the units that were not read where that means the project's code is missing
 // from the result: "unread_package:<package>:<kind>" for the first ten (the most functions first), "unread_package:<N>-more"
 // for the rest. kind is "type_error" (the package does not type-check), "dependency_error" (it imports one that does not),
-// "not_read" (all Go: ir.LoadError.UnreadKind) or "package_config_missing" (a Dart project that `dart pub get` was not run
+// "not_read", "cgo" (files that -untrusted did not read; all Go: ir.LoadError.UnreadKind) or "package_config_missing" (a Dart project that `dart pub get` was not run
 // in: its imports do not resolve and its rules do not match). The other Dart and Rust unread units are left unread on purpose
 // and are not told here.
 func UnreadReasons(errs []ir.LoadError) []string {

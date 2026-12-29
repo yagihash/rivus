@@ -45,6 +45,8 @@ Check the flags with `rivus <command> -h` (the flags for diagnosis and tuning: `
 | `setup` | prepare what reading a language needs (`setup rust`, `setup dart`) |
 | `cache` | list and remove the places of the Rust dependencies that rivus fetched |
 
+For code you do not trust, pass `-untrusted`: Go is then read without cgo, toolchain downloads, your `GOFLAGS` or the project's rules (`vendor/`, if there is one, is read) (Dart and Rust are read as without it).
+
 Write the flags before the patterns (packages). A flag such as `-rules` after the pattern is read as a package, which is a usage error (exit 2).
 
 Examples (against rivus's own test code; in your own project, drop `-rules` and use `./...` or `-C <dir>`):
@@ -84,7 +86,7 @@ rivus graph callers -C . lib.Sink
 | 1 | error |
 | 2 | usage error (a flag or an argument) |
 | 3 | in a directory that holds only a Rust project, the question whether to read it was answered no (nothing was read) |
-| 4 | the analysis did not finish (`-timeout` or a limit stopped a function of the project or a `-func-timeout` stopped a function of a dependency; a function of a dependency that the work limit stopped is left out and analysed again, and is not a reason), or a package could not be read (a type error and the like; `unread_package:<package>:<kind>` in `incomplete_reasons`). The result is written, and `summary.incomplete` and `summary.incomplete_reasons` say why. Read it as a partial result. One case writes no result: a run with `-timeout` or `-stop-memory` that did not stop at its limit is ended by force, and standard error says `stopped by the last guard` and the stage |
+| 4 | the analysis did not finish (`-timeout` or a limit stopped a function of the project or a `-func-timeout` stopped a function of a dependency; a function of a dependency that the work limit stopped is left out and analysed again, and is not a reason), or a package could not be read (a type error and the like, or a cgo file under `-untrusted`; `unread_package:<package>:<kind>` in `incomplete_reasons`). The result is written, and `summary.incomplete` and `summary.incomplete_reasons` say why. Read it as a partial result. One case writes no result: a run with `-timeout` or `-stop-memory` that did not stop at its limit is ended by force, and standard error says `stopped by the last guard` and the stage |
 | 5 | `query -db` or `resolve -db` was put to a database that has no flow layer (one made with `rivus index -db` alone). It cannot answer, which is not "no finding". Write it again with `rivus index -flow -db`, as standard error says |
 | 6 | `graph`, `query -db`, `resolve -db` or `models coverage -db` was put to a database made from an input other than the current one (an old database). It does not answer. See the list of differences on standard error and write it again with `rivus index -db` (the same with `-flow`). If an old answer will do, add `-stale`: it answers with `stale: true` and `stale_reasons` |
 | 10 | the skill and rivus versions do not go together (`skill check`) |

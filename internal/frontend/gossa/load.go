@@ -17,7 +17,6 @@ import (
 	"go/types"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -28,6 +27,7 @@ import (
 	"golang.org/x/tools/go/ssa"
 	"golang.org/x/tools/go/ssa/ssautil"
 
+	"github.com/yagihash/rivus/internal/goenv"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 )
@@ -87,6 +87,9 @@ type Options struct {
 	// graph file. It costs a hash of every file on each load, so only a caller that makes a key asks for it. A Session
 	// records what it parses whatever this says.
 	HashParsed bool
+	// GoEnv is the environment of the go commands of the load. An untrusted one turns cgo off: the files that use it are
+	// then recorded as unread.
+	GoEnv goenv.Env
 }
 
 // LoadError records something rivus could not see. It maps to the
@@ -301,6 +304,7 @@ func loadConfig(absDir string, opts Options) *packages.Config {
 		Tests: opts.Tests,
 
 		Context: opts.Context,
+		Env:     opts.GoEnv.Environ(),
 	}
 	if opts.Deps {
 		cfg.Mode |= packages.NeedDeps
@@ -401,18 +405,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	}
 	// the files that the build constraints leave out of the packages that were asked for (not the dependencies: their
 	// constraints are the library's own), by the path under the directory when there is one
-	for _, pkg := range pkgs {
-		for _, f := range pkg.IgnoredFiles {
-			p.IgnoredFiles++
-			if len(p.IgnoredFileNames) < 5 {
-				name := f
-				if rel, err := filepath.Rel(absDir, f); err == nil && !strings.HasPrefix(rel, "..") {
-					name = filepath.ToSlash(rel)
-				}
-				p.IgnoredFileNames = append(p.IgnoredFileNames, name)
-			}
-		}
-	}
+	p.countIgnored(nil)
 	seenErr := map[string]bool{}
 	packages.Visit(pkgs, nil, func(pkg *packages.Package) {
 		for _, e := range pkg.Errors {
@@ -436,7 +429,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		for _, pkg := range pkgs {
 			initial[pkg] = true
 		}
-		goroot := goRoot(absDir)
+		goroot := goRoot(absDir, opts.GoEnv)
 		packages.Visit(pkgs, nil, func(pkg *packages.Package) {
 			if pkg.Module == nil && !initial[pkg] && isStdlib(pkg, goroot) {
 				skip[pkg.PkgPath] = true
@@ -454,7 +447,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	if opts.Deps {
 		mk = ssautil.AllPackages
 		if opts.OwnOnly != nil {
-			if leftOut, err = opts.OwnOnly.leftOut(absDir, pkgs, opts.DepDirs); err != nil {
+			if leftOut, err = opts.OwnOnly.leftOut(absDir, pkgs, opts.DepDirs, opts.GoEnv); err != nil {
 				return nil, err
 			}
 			for path := range leftOut {
@@ -485,6 +478,33 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	prog, ssaPkgs := mk(pkgs, mode)
 	p.SSA = prog
 	p.addUnread(pkgs, ssaPkgs, files)
+	if opts.GoEnv.Untrusted() {
+		initial := map[*packages.Package]bool{}
+		for _, pkg := range pkgs {
+			initial[pkg] = true
+		}
+		goroot := goRoot(absDir, opts.GoEnv)
+		ctx := opts.Context
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		dropped, err := droppedByCgoOff(ctx, opts.GoEnv, absDir, patterns, pkgs)
+		if err != nil {
+			return nil, err
+		}
+		for _, pkg := range dropped {
+			initial[pkg] = true
+		}
+		cgo := p.addCgoUnread(append(dropped, pkgs...), opts.GoEnv, opts.Tests, func(pkg *packages.Package) bool {
+			if initial[pkg] {
+				return false
+			}
+			// the standard library, and the dependencies that are not read for another reason
+			return !opts.Deps || pkg.Module == nil && isStdlib(pkg, goroot) || leftOut[pkg.PkgPath] ||
+				opts.ReplacedPackage != nil && opts.ReplacedPackage(pkg.PkgPath)
+		})
+		p.countIgnored(cgo)
+	}
 	if len(pkgs) > 0 {
 		p.Fset = pkgs[0].Fset
 	} else {
@@ -823,10 +843,30 @@ func ownerPkg(fn *ssa.Function) *ssa.Package {
 	return nil
 }
 
+// countIgnored counts the files that the build constraints leave out of the packages that were asked for, but not those
+// of told, which are reported another way.
+func (p *Program) countIgnored(told map[string]bool) {
+	p.IgnoredFiles, p.IgnoredFileNames = 0, nil
+	for _, pkg := range p.Initial {
+		for _, f := range pkg.IgnoredFiles {
+			if told[f] {
+				continue
+			}
+			p.IgnoredFiles++
+			if len(p.IgnoredFileNames) < 5 {
+				name := f
+				if rel, err := filepath.Rel(p.Dir, f); err == nil && !strings.HasPrefix(rel, "..") {
+					name = filepath.ToSlash(rel)
+				}
+				p.IgnoredFileNames = append(p.IgnoredFileNames, name)
+			}
+		}
+	}
+}
+
 // goRoot is the GOROOT of the go command that loads the packages.
-func goRoot(dir string) string {
-	cmd := exec.Command("go", "env", "GOROOT")
-	cmd.Dir = dir
+func goRoot(dir string, env goenv.Env) string {
+	cmd := env.Command(context.Background(), dir, "env", "GOROOT")
 	if out, err := cmd.Output(); err == nil {
 		if r := strings.TrimSpace(string(out)); r != "" {
 			return filepath.Join(r, "src") + string(filepath.Separator)

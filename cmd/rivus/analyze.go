@@ -365,6 +365,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	rep.Summary.UnmatchedRules = unmatched
 	noteBodiesReplaced(o.packSummary, replaced.packages, replaced.types)
 	rep.Summary.Packs = o.packSummary
+	rep.Summary.Untrusted = o.untrusted
 	rep.Summary.Isolation = o.rustIsolation
 	rep.Summary.Extractor = o.extractorSummary()
 	rep.Summary.MemoryLimitBytes = o.memLimit.Bytes

@@ -126,7 +126,7 @@ type LoadError struct {
 	Func string `json:"func,omitempty"`
 	// UnreadKind is why a package that was read was not built, for the languages whose unread package means that the
 	// result lacks code of the project (Go): "type_error" (it does not type-check), "dependency_error" (it imports one that
-	// does not) or "not_read". It makes the run incomplete (summary.incomplete_reasons). It is not written out (the summary carries the reasons). Empty for the other load errors:
+	// does not), "not_read" or "cgo" (files that use cgo, which was turned off for untrusted code). It makes the run incomplete (summary.incomplete_reasons). It is not written out (the summary carries the reasons). Empty for the other load errors:
 	// Dart and Rust leave code unread on purpose (a dependency outside the trusted places), which is not an incomplete run.
 	UnreadKind string `json:"-"`
 }
