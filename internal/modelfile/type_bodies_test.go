@@ -84,3 +84,45 @@ func TestTypeSettingAsForEachRow(t *testing.T) {
 		t.Errorf("rows of a named type, by language: %v; each needs some", found)
 	}
 }
+
+// Two spellings of one Rust type are two settings that cover one method: the user's wins over a bundled one, and within
+// one side the read one does, whichever file comes first.
+func TestTypeSettingOfTwoSpellings(t *testing.T) {
+	file := func(name, spelling, key string) File {
+		bundled, checked := name[0] == 'b', ""
+		if bundled && key == "replaced_by_rows" { // a bundled file says that it was compared with the bodies
+			checked = "\nlibrary: {module: t}\nchecked: [{package: t, versions: \">=1.0.0 <2.0.0\", checked_with: 1.2.0, how: compared_with_bodies, \"on\": \"2026-01-01\"}]"
+		}
+		return File{Name: name + ".yaml", Bundled: bundled, Data: []byte("model: t/" + name + checked +
+			"\nlanguage: rust\nbodies:\n  " + key + ":\n    - type: " + spelling + "::T\nentries:\n  - function: t::" + name + "\n    moves: none\n")}
+	}
+	const read, replaced = "read_anyway", "replaced_by_rows"
+	for _, c := range []struct {
+		files    []File
+		by, want string
+	}{
+		{[]File{file("a", "a-b", read), file("c", "a_b", replaced)}, ByUser, BodiesRead},
+		{[]File{file("a", "a-b", replaced), file("c", "a_b", read)}, ByUser, BodiesRead},
+		{[]File{file("a", "a-b", replaced), file("b", "a_b", read)}, ByUser, BodiesReplaced},
+		{[]File{file("b", "a-b", read), file("c", "a_b", replaced)}, ByUser, BodiesReplaced},
+		{[]File{file("a", "a-b", read), file("b", "a_b", replaced)}, ByUser, BodiesRead},
+		{[]File{file("b1", "a-b", replaced), file("b2", "a_b", read)}, ByBundled, BodiesRead},
+		{[]File{file("b1", "a-b", read), file("b2", "a_b", replaced)}, ByBundled, BodiesRead},
+	} {
+		set, err := Load(c.files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		l, err := set.Layer(Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, ok := l.typeSetting("rust", "a_b::T::m")
+		if !ok || got.By != c.by || got.Value != c.want {
+			t.Errorf("%s, %s: got %s by %s (%v), want %s by %s", c.files[0].Data, c.files[1].Data, got.Value, got.By, ok, c.want, c.by)
+		}
+		if _, ok := l.typeSetting("rust", "a_b::U::m"); ok {
+			t.Error("a method of another type has a setting")
+		}
+	}
+}
