@@ -2,7 +2,6 @@ package modelfile
 
 import (
 	"cmp"
-	"maps"
 	"slices"
 	"strings"
 
@@ -167,25 +166,16 @@ func (l *Layered) readSetting(language, symbol string, bundledRow bool) (Ref, bo
 	return s.Ref, ok && s.Value == BodiesRead && (bundledRow || s.By == ByUser)
 }
 
-// typeCovers says whether the symbol is a method of the type, as the analysis decides it.
-func typeCovers(typ, symbol string) bool {
-	return model.Merge(&model.RuleSet{ReadAnywayTypes: []string{typ}}).ReadsAnyway(symbol)
-}
-
-// typeSetting is the setting of the type that the symbol is a method of. The settings do not tell a type from a
-// function, the files do, and the analysis decides which symbols a type covers. Where two names of one type are said,
-// they add up as the settings of one name do (layerBodies).
+// typeSetting is the setting of the type that the symbol is a method of, as model.TypeCovers decides it. Where two
+// names of one type are said, they add up as the settings of one name do (layerBodies).
 func (l *Layered) typeSetting(language, symbol string) (out BodySetting, found bool) {
-	for _, id := range slices.SortedFunc(maps.Keys(l.models), compareFiles) {
-		m := l.models[id]
-		for _, t := range slices.Concat(m.Bodies.ReadAnyway, m.Bodies.ReplacedByRows) {
-			if m.Language != language || t.Type == "" || !typeCovers(t.Type, symbol) {
-				continue
-			}
-			s := l.bodies[bodyKey{language, false, t.Type}]
-			if !found || s.By == ByUser && out.By != ByUser || s.By == out.By && s.Value == BodiesRead {
-				out, found = s, true
-			}
+	for _, t := range l.typeBodies[language] {
+		if !model.TypeCovers(t.typ, symbol) {
+			continue
+		}
+		s := t.setting
+		if !found || s.By == ByUser && out.By != ByUser || s.By == out.By && s.Value == BodiesRead {
+			out, found = s, true
 		}
 	}
 	return out, found

@@ -35,9 +35,11 @@ type Layered struct {
 	bodies    map[bodyKey]BodySetting
 	models    map[FileID]*Model    // the loaded model files
 	ruleFiles map[FileID]*RuleFile // the loaded rule files
-	options   Options
-	clashes   checker // between the items that the flags leave
-	leftOut   leftOut
+	// typeBodies are the types that the model files name in `bodies`, by language (indexTypeBodies).
+	typeBodies map[string][]typeBody
+	options    Options
+	clashes    checker // between the items that the flags leave
+	leftOut    leftOut
 	// unmet are the `extend`s of rows whose library the program does not use, as rows of their own (RulesByExtends).
 	unmet []*Row
 	// outRows are the functions and types that rows of files that are out are about, true where a flag took one out.
@@ -219,6 +221,7 @@ func (s *Set) Layer(o Options) (*Layered, error) {
 			ruleEntries = append(ruleEntries, x)
 		}
 	}
+	l.indexTypeBodies()
 	slices.SortFunc(l.Files, func(a, b LoadedFile) int { return compareFiles(a.FileID, b.FileID) })
 	l.layerRows(rows)
 	l.layerRules(ruleEntries)

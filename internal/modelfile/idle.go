@@ -108,7 +108,7 @@ func (l *Layered) keepsSomething(m *Model, t Target) bool {
 	}
 	return slices.ContainsFunc(l.Rows, func(row *Row) bool {
 		if row.Language != m.Language || row.Kind != RowFunction ||
-			row.Name != t.Function && (t.Type == "" || !typeCovers(t.Type, row.Name)) {
+			row.Name != t.Function && (t.Type == "" || !model.TypeCovers(t.Type, row.Name)) {
 			return false
 		}
 		if _, read := l.readSetting(m.Language, row.Name, false); !read {

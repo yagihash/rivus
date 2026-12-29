@@ -63,6 +63,9 @@ func jitterRun(t *testing.T, dir, pattern string, workers int, seed int64) strin
 // The order in which the workers start and finish does not reach the summaries, the findings or the counters of the work
 // (adds, reanalyses, summary_elems, ...), for any number of workers and any shaking of the order.
 func TestWorkerOrderDoesNotReachTheResult(t *testing.T) {
+	// The hook of jitterRun is of the whole package, so it shakes the engines of the other parallel tests too, whose results
+	// must not depend on the order either. No other parallel test may set it.
+	t.Parallel()
 	seeds := 6
 	if testing.Short() {
 		seeds = 2

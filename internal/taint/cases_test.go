@@ -787,6 +787,7 @@ func TestProvenanceThroughARecursiveObjectIsBounded(t *testing.T) {
 // operation on the way gives the folded value or nothing, and a field that is
 // assigned as a whole is not the zero value.
 func TestProvenanceTellsNoValueThatIsNotKnown(t *testing.T) {
+	t.Parallel()
 	type val struct{ value, certainty string }
 	for _, tc := range []struct {
 		marker string

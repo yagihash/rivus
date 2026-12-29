@@ -53,7 +53,8 @@ func (c *categoryFlags) parse() error {
 // check says an unknown name, with the valid ones: the categories of the sinks of the rules that were loaded and of every pack that rivus ships. It is called after the
 // rules are loaded, before the code is read.
 func (c *categoryFlags) check(rules *model.Rules) error {
-	if c == nil {
+	// with no name to check, the packs need not be built
+	if c == nil || (len(c.inc) == 0 && len(c.exc) == 0) {
 		return nil
 	}
 	known := map[string]bool{}
