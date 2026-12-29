@@ -279,6 +279,7 @@ var (
 // grpc, its registry of codecs and its internal packages are read, so what a handler is given, what it reads from a stream and
 // what a client hands to the functions a program registers are still found.
 func TestGRPCReplacementPack(t *testing.T) {
+	t.Parallel()
 	const (
 		core = "go/grpc-replace"
 		say  = `func (s *server) Say(ctx context.Context, in *pb.Note) (*pb.Note, error) {

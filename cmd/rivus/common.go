@@ -508,6 +508,8 @@ func readGo(c *common, patterns []string, rules *model.Rules) (*loaded, error) {
 		return nil, err
 	}
 	loadTime := time.Since(t0)
+	// before the extraction, which lets go of the loaded packages
+	c.findModulesNotIncluded(l.gossa, patterns)
 	t0 = time.Now()
 	if err := c.extractGo(l, patterns, rules); err != nil {
 		return nil, err

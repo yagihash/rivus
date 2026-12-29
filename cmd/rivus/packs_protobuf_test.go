@@ -82,6 +82,7 @@ func (p *Properties) Parse(tag string) {}
 // The shipped protobuf pack stands for the bodies at the checked versions: a message and its bytes hold one another, two
 // messages do not mix, and outside those versions the bodies are read.
 func TestProtobufReplacementPacks(t *testing.T) {
+	t.Parallel()
 	const (
 		core   = "go/protobuf-replace"
 		pb     = `"google.golang.org/protobuf/proto"`
