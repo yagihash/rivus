@@ -158,15 +158,17 @@ func TestProtobufReplacementPacks(t *testing.T) {
 		},
 	}
 	results := make([]struct{ rows, read caseResult }, len(cases))
-	for _, numeric := range []bool{false, true} {
+	// The pack is loaded for a use of either module: the cases that import only github.com/golang/protobuf have a program
+	// without the other, to show that it alone loads the pack.
+	for _, group := range []struct{ numeric, golangOnly bool }{{}, {numeric: true}, {golangOnly: true}} {
 		var flags []string
-		if numeric {
+		if group.numeric {
 			flags = []string{"-numeric-taint"}
 		}
 		var programs []packCase
 		var numbers []int
 		for i, c := range cases {
-			if c.numeric == numeric {
+			if c.numeric == group.numeric && (c.imports == golang) == group.golangOnly {
 				programs = append(programs, packCase{name: c.name, imports: c.imports, body: c.body, alone: c.alone})
 				numbers = append(numbers, i)
 			}
