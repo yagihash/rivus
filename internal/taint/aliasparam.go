@@ -40,17 +40,22 @@ func (s *state) paramStoreAliases() []AliasOut {
 	return append(out, s.constructorAliases()...)
 }
 
-// constructorAliases are the OutResult entries of a Go function that hands back by pointer an object that holds a parameter as it
-// is (`return &Service{repo}`), or that holds an object that does so (`return &Server{NewService(repo)}`: the cells of the inner
-// object are what the function itself stores and what the summary of the call says).
+// constructorAliases are the madeAliases of a function that is not a method.
 //
 // A method says none (`e.newState(fn)`, `db.Begin()`): the object it makes often points back to what everything else hangs from,
 // and a write through such a pointer is applied to it in every caller, which makes the work of a recursive program much larger.
-// The write through it is missed.
+// The write through it is missed, and noted (unfollowed.go).
 func (s *state) constructorAliases() []AliasOut {
 	if s.fn.Recv {
 		return nil
 	}
+	return s.madeAliases()
+}
+
+// madeAliases are the OutResult entries of a Go function that hands back by pointer an object that holds a parameter as it
+// is (`return &Service{repo}`), or that holds an object that does so (`return &Server{NewService(repo)}`: the cells of the inner
+// object are what the function itself stores and what the summary of the call says).
+func (s *state) madeAliases() []AliasOut {
 	made := s.madeResults()
 	if len(made) == 0 {
 		return nil

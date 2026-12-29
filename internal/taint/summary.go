@@ -136,6 +136,9 @@ type Summary struct {
 	// Aliases are the cells of the result and of the parameters that hold a pointer to a parameter (aliassum.go). Internal, like
 	// LimitedParams: in signature(), not in the result or the index.
 	Aliases []AliasOut
+	// Unfollowed are the aliases of the result of a Go method that are not applied to its callers: they only say where a
+	// note is due (unfollowed.go). Internal, like Aliases.
+	Unfollowed []AliasOut
 	// ResultIsParam says that the first result is never anything but the parameters that the aliasRet entries of Aliases name
 	// (retparam.go). Internal, like Aliases.
 	ResultIsParam bool
@@ -554,6 +557,13 @@ func (sum *Summary) signature() string {
 		if a.Held {
 			x.Add("held")
 		}
+	}
+	for _, a := range sum.Unfollowed {
+		x.Add("unfollowed")
+		x.AddInt(a.Index)
+		x.Add(a.Path)
+		x.AddInt(a.Param)
+		x.Add(a.TPath)
 	}
 	return x.Sum()
 }
