@@ -37,6 +37,22 @@ func (s *state) writeAlias(v *sg.Value) map[Loc]bool {
 	return out
 }
 
+// writeReach is how the places that writing through the pointer v writes are reached: writeAlias, and, for Go, the places
+// that are made from a place reached only by an alias (onlyAlias). Only a write reads the latter: a read and a strong
+// update take writeAlias.
+func (s *state) writeReach(v *sg.Value) aliasedDsts {
+	var out aliasedDsts
+	for l := range s.writeAlias(v) {
+		out = out.add(l, aliasCounted)
+	}
+	if v != nil && s.notesAliasWrites() {
+		for l := range s.onlyAlias(v, map[*sg.Value]bool{}, true) {
+			out = out.add(l, aliasTold)
+		}
+	}
+	return out
+}
+
 // assertedPointees is where v points to when it is a pointer asserted out of an interface that was loaded from a
 // container or a struct, through copies, conversions and φ: the cells of the slot, and what ptrAlias says of the slot.
 func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {

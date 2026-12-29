@@ -524,7 +524,7 @@ func (s *state) heldCaps(locs []Loc) []found {
 // (approx: approximate, assumed, channel) and, for a destination that is a cell of a map (toCell), the container note, as the
 // step of the elements themselves does: the two are one step of the model. A destination that is a cell of a map ends in an
 // element step (`[k]`, `[]`), and dl only adds to d.Path, so judging by d.Path or by dl.Path gives the same note.
-func (s *state) putHeldCaps(d Loc, fs []found, kind string, in *sg.Instr, mref *ModelRef, approx []*Uncertainty, toCell bool) {
+func (s *state) putHeldCaps(d Loc, fs []found, kind string, in *sg.Instr, mref *ModelRef, approx []*Uncertainty, toCell bool, reach aliasReach) {
 	for _, f := range fs {
 		dl := Loc{d.Root, d.Path + f.Rel}
 		e := s.carried(f)
@@ -540,6 +540,9 @@ func (s *state) putHeldCaps(d Loc, fs []found, kind string, in *sg.Instr, mref *
 		}
 		if approx != nil {
 			wm.setNotes(append(append([]*Uncertainty(nil), wm.notes()...), approx...))
+		}
+		if reach == aliasTold {
+			wm = s.withToldAliasNote(wm, in.Pos)
 		}
 		s.add(dl, e, wm)
 	}

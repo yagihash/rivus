@@ -262,23 +262,7 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 		if cells := s.keyedAddrLocs(in); cells != nil {
 			return cells // a field of the element of the key that a branch decided (keyedelem_rust.go)
 		}
-		out := s.locs(in.Args[0])
-		for _, st := range in.IR.Path {
-			if k, ok := st.ElemNumber(); ok {
-				out = elemSegLocs(out, k)
-				continue
-			}
-			if st.Kind == ir.StepIndex && len(in.Args) == 2 {
-				if seg := s.indexKeySeg(in); seg != "" {
-					out = suffix(out, seg) // the element of a key that a search finds (keyindex.go)
-					continue
-				}
-			}
-			for _, seg := range pathSegs([]ir.Step{st}) {
-				out = suffix(out, seg)
-			}
-		}
-		return out
+		return s.addrLocs(in, s.locs(in.Args[0]))
 	case ir.OpAlloc:
 		if len(s.eng.sharedFields) > 0 {
 			return append(ownRoot, s.sharedCellsStoredIn(v)...)
@@ -445,4 +429,25 @@ func (s *state) loadAddr(in *sg.Instr) []Loc {
 		return s.locs(s.eng.prog.Global(in.IR.Global))
 	}
 	return s.locs(in.Args[0])
+}
+
+// addrLocs are the places of the address that in takes (address_of) from the places of its operand.
+func (s *state) addrLocs(in *sg.Instr, base []Loc) []Loc {
+	out := base
+	for _, st := range in.IR.Path {
+		if k, ok := st.ElemNumber(); ok {
+			out = elemSegLocs(out, k)
+			continue
+		}
+		if st.Kind == ir.StepIndex && len(in.Args) == 2 {
+			if seg := s.indexKeySeg(in); seg != "" {
+				out = suffix(out, seg) // the element of a key that a search finds (keyindex.go)
+				continue
+			}
+		}
+		for _, seg := range pathSegs([]ir.Step{st}) {
+			out = suffix(out, seg)
+		}
+	}
+	return out
 }

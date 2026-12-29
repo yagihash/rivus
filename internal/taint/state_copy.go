@@ -71,12 +71,22 @@ func (s *state) copyLocs(src []Loc, dst []Loc, kind string, in *sg.Instr) {
 
 // copyLocsNoted is copyLocs with an uncertainty attached to the hop.
 func (s *state) copyLocsNoted(src []Loc, dst []Loc, kind string, in *sg.Instr, note *Uncertainty) {
+	s.copyLocsTold(src, dst, kind, in, note, nil)
+}
+
+// copyLocsTold is copyLocsNoted where the hops to the destinations of told have the pointer_alias note that only tells.
+func (s *state) copyLocsTold(src []Loc, dst []Loc, kind string, in *sg.Instr, note *Uncertainty, told map[Loc]bool) {
 	if len(s.opaque) > 0 {
 		s.carryOpaque(src, dst)
 	}
 	for _, d := range dst {
 		for _, sl := range src {
-			s.copyLoc(sl, d, s.whyNote(in, kind, note))
+			hop := s.whyNote(in, kind, note)
+			if told[d] {
+				plain := hop
+				hop = func(f found) *why { return s.withToldAliasNote(plain(f), in.Pos) }
+			}
+			s.copyLoc(sl, d, hop)
 		}
 	}
 }

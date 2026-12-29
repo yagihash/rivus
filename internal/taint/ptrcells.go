@@ -482,8 +482,15 @@ func (s *state) ptrAliasLocs(v *sg.Value) map[Loc]bool {
 	if (len(s.ptrAlias) == 0 && len(s.aliasCalls) == 0) || v == nil { // aliasCalls: a call may hand back an argument (retAliasLocs)
 		return nil
 	}
+	return s.onlyAlias(v, map[*sg.Value]bool{}, false)
+}
+
+// onlyAlias are the places of v that are there only because of ptrAlias. With deep, the mark stays on what is made from
+// such a place (the address of a field or of an element of it, and what a read of it gives): splitBase is the one place
+// that hands it from an operand to what is made from it.
+func (s *state) onlyAlias(v *sg.Value, seen map[*sg.Value]bool, deep bool) map[Loc]bool {
 	alias, direct := map[Loc]bool{}, map[Loc]bool{}
-	s.splitAlias(v, alias, direct, map[*sg.Value]bool{})
+	s.splitAlias(v, alias, direct, seen, deep)
 	for l := range direct {
 		delete(alias, l)
 	}
@@ -493,21 +500,57 @@ func (s *state) ptrAliasLocs(v *sg.Value) map[Loc]bool {
 	return alias
 }
 
-func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg.Value]bool) {
-	add := func(m map[Loc]bool, ls []Loc) {
-		for _, l := range ls {
-			l.Path, _ = s.trunc(l.Path, s.eng.opts.K)
-			m[l] = true
+// splitBase splits the places of the operand v of a read or of an address. Without deep, or where nothing of v is there
+// only because of ptrAlias, all of them are direct.
+func (s *state) splitBase(v *sg.Value, seen map[*sg.Value]bool, deep bool) (via, direct []Loc) {
+	all := s.locs(v)
+	if !deep {
+		return nil, all
+	}
+	only := s.onlyAlias(v, seen, deep)
+	if len(only) == 0 {
+		return nil, all
+	}
+	for _, l := range all {
+		if !only[l] {
+			direct = append(direct, l)
 		}
 	}
+	for l := range only {
+		via = append(via, l)
+	}
+	sort.Slice(via, func(i, j int) bool { return s.lessLoc(via[i], via[j]) })
+	return via, direct
+}
+
+func (s *state) addSplit(m map[Loc]bool, ls []Loc) {
+	for _, l := range ls {
+		l.Path, _ = s.trunc(l.Path, s.eng.opts.K)
+		m[l] = true
+	}
+}
+
+// splitRead splits what is read from the slot seg of an operand (base are its direct places, via the others): held says
+// where the pointer in a slot points to by ptrAlias, and the "/*" of a slot is direct where the slot itself is.
+func (s *state) splitRead(base, via []Loc, seg string, held func([]Loc) []Loc, alias, direct map[Loc]bool) {
+	if seg != "" {
+		base, via = suffix(base, seg), suffix(via, seg)
+	}
+	s.addSplit(direct, suffix(base, "*"))
+	s.addSplit(alias, held(base))
+	s.addSplit(alias, suffix(via, "*"))
+	s.addSplit(alias, held(via))
+}
+
+func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg.Value]bool, deep bool) {
+	add := s.addSplit
 	in := v.Instr
 	if in != nil && !seen[v] && pointerLike(v) && len(in.Dsts) == 3 && in.Dsts[2] == v && in.Op == ir.OpCall && in.Callee != nil &&
 		(in.Callee.Symbol == symRangeNext || in.Callee.Symbol == symRangeNextS) && len(in.Args) >= 1 {
 		// the value of a range step: the pointee that the element cell holds is there only because of ptrAlias (elemPointees)
 		seen[v] = true
-		slots := suffix(s.locs(in.Args[0]), "[]")
-		add(direct, suffix(slots, "*"))
-		add(alias, s.elemPointees(slots))
+		via, base := s.splitBase(in.Args[0], seen, deep)
+		s.splitRead(base, via, "[]", s.elemPointees, alias, direct)
 		return
 	}
 	if in == nil || seen[v] || len(in.Dsts) == 0 || in.Dsts[0] != v {
@@ -517,9 +560,8 @@ func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg
 	seen[v] = true
 	switch {
 	case in.Op == ir.OpIndexLoad && pointerLike(v):
-		slots := suffix(s.locs(in.Args[0]), "[]")
-		add(direct, suffix(slots, "*"))
-		add(alias, s.elemPointees(slots))
+		via, base := s.splitBase(in.Args[0], seen, deep)
+		s.splitRead(base, via, "[]", s.elemPointees, alias, direct)
 	case in.Op == ir.OpCall && pointerLike(v) && len(s.elementResultSlots(in)) > 0:
 		// an element that a call hands out: the objects that were put into the container are there only because of ptrAlias
 		slots := s.elementResultSlots(in)
@@ -531,8 +573,8 @@ func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg
 		// a function that hands back an object that it was given: the places of the argument are there only because of ptrAlias
 		ra := s.retAliasLocs(in, v)
 		if ra.args != nil {
-			for _, a := range ra.args {
-				s.splitAlias(a, alias, direct, seen) // the result is the argument: what is known of it is known of the result
+			for _, arg := range ra.args {
+				s.splitAlias(arg, alias, direct, seen, deep) // the result is the argument: what is known of it is known of the result
 			}
 			return
 		}
@@ -540,21 +582,29 @@ func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg
 		add(alias, ra.locs)
 	case in.Op == sg.OpPhi && pointerLike(v):
 		for _, e := range in.Args {
-			s.splitAlias(e, alias, direct, seen)
+			s.splitAlias(e, alias, direct, seen, deep)
 		}
 	case in.Op == ir.OpFieldLoad && pointerLike(v):
-		slots := suffix(s.locs(in.Args[0]), in.IR.Field)
-		add(direct, suffix(slots, "*"))
-		add(alias, s.pointees(slots))
-	case (in.Op == ir.OpLoad || in.Op == ir.OpGlobalLoad) && pointerLike(v):
-		slots := s.loadAddr(in)
-		add(direct, suffix(slots, "*"))
-		add(alias, s.pointees(slots))
+		via, base := s.splitBase(in.Args[0], seen, deep)
+		s.splitRead(base, via, in.IR.Field, s.pointees, alias, direct)
+	case in.Op == ir.OpGlobalLoad && pointerLike(v):
+		s.splitRead(s.loadAddr(in), nil, "", s.pointees, alias, direct)
+	case in.Op == ir.OpLoad && pointerLike(v):
+		via, base := s.splitBase(in.Args[0], seen, deep) // loadAddr
+		s.splitRead(base, via, "", s.pointees, alias, direct)
+	case in.Op == ir.OpAddrOf && deep && in.IR.Global == "" && len(in.Args) > 0:
+		via, base := s.splitBase(in.Args[0], seen, deep)
+		if len(via) == 0 {
+			add(direct, s.locs(v))
+			return
+		}
+		add(direct, s.addrLocs(in, base))
+		add(alias, s.addrLocs(in, via))
 	case in.Op == ir.OpCopy && pointerLike(v) && pointerLike(in.Args[0]):
-		s.splitAlias(in.Args[0], alias, direct, seen)
+		s.splitAlias(in.Args[0], alias, direct, seen, deep)
 	case in.Op == ir.OpConvert && pointerLike(v) && pointerLike(in.Args[0]) &&
 		in.IR.Operator != "change_interface" && in.IR.Operator != "make_interface":
-		s.splitAlias(in.Args[0], alias, direct, seen)
+		s.splitAlias(in.Args[0], alias, direct, seen, deep)
 	default:
 		add(direct, s.locs(v))
 	}
@@ -581,13 +631,19 @@ func markAliased(ls []Loc, set map[Loc]bool) (via, plain []Loc) {
 // there only because of ptrAlias (srcAlias, dstAlias): the hops that read or write them carry the
 // pointer_alias note.
 func (s *state) copyLocsAlias(src, dst []Loc, srcAlias, dstAlias map[Loc]bool, kind string, in *sg.Instr, note *Uncertainty) {
+	s.copyLocsReached(src, dst, srcAlias, dstAlias, nil, kind, in, note)
+}
+
+// copyLocsReached is copyLocsAlias where the hops to the destinations of told (none of them in dstAlias) have the
+// pointer_alias note that only tells.
+func (s *state) copyLocsReached(src, dst []Loc, srcAlias, dstAlias, told map[Loc]bool, kind string, in *sg.Instr, note *Uncertainty) {
 	if len(srcAlias) == 0 && len(dstAlias) == 0 {
-		s.copyLocsNoted(src, dst, kind, in, note)
+		s.copyLocsTold(src, dst, kind, in, note, told)
 		return
 	}
 	srcVia, srcPlain := markAliased(src, srcAlias)
 	dstVia, dstPlain := markAliased(dst, dstAlias)
-	s.copyLocsNoted(srcPlain, dstPlain, kind, in, note)
+	s.copyLocsTold(srcPlain, dstPlain, kind, in, note, told)
 	an := s.aliasNote(in.Pos)
 	if note == nil {
 		s.copyLocsNoted(srcVia, dstPlain, kind, in, an)
