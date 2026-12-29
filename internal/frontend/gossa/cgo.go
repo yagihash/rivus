@@ -1,6 +1,9 @@
 package gossa
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/build"
@@ -46,6 +49,41 @@ func cgoLeftOut(pkg *packages.Package, env goenv.Env, tests bool) []string {
 func importsC(file string) bool {
 	f, _ := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
 	return f == nil || slices.ContainsFunc(f.Imports, func(i *ast.ImportSpec) bool { return i.Path.Value == `"C"` })
+}
+
+// droppedByCgoOff are the packages that the patterns name with cgo on and that the load, with cgo off, does not have at
+// all: go list leaves a directory with nothing to build out of a pattern such as ./... without a word. Each is given
+// with its files as the ones left out.
+func droppedByCgoOff(ctx context.Context, env goenv.Env, dir string, patterns []string, loaded []*packages.Package) ([]*packages.Package, error) {
+	args := append([]string{"-json=ImportPath,Dir,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles", "--"}, patterns...)
+	out, err := env.ListWithCgo(ctx, dir, args...).Output()
+	if err != nil {
+		return nil, fmt.Errorf("go list: %w", err)
+	}
+	have := map[string]bool{}
+	for _, pkg := range loaded {
+		have[pkg.PkgPath] = true
+	}
+	var dropped []*packages.Package
+	for dec := json.NewDecoder(bytes.NewReader(out)); dec.More(); {
+		var p struct {
+			ImportPath, Dir           string
+			GoFiles, CgoFiles         []string
+			TestGoFiles, XTestGoFiles []string
+		}
+		if err := dec.Decode(&p); err != nil {
+			return nil, fmt.Errorf("go list: %w", err)
+		}
+		if have[p.ImportPath] {
+			continue
+		}
+		pkg := &packages.Package{PkgPath: p.ImportPath}
+		for _, f := range slices.Concat(p.GoFiles, p.CgoFiles, p.TestGoFiles, p.XTestGoFiles) {
+			pkg.IgnoredFiles = append(pkg.IgnoredFiles, filepath.Join(p.Dir, f))
+		}
+		dropped = append(dropped, pkg)
+	}
+	return dropped, nil
 }
 
 // addCgoUnread records as unread the files that cgo being off left out of the packages whose source is read (skip says

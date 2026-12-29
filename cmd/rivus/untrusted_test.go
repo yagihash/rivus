@@ -87,6 +87,11 @@ func TestUntrustedGivesEveryGoCommandTheSameEnvironment(t *testing.T) {
 		if argv != "env -json GOPROXY GOOS GOARCH GOMOD" {
 			want = append(want, "GOPROXY=https://proxy.example.invalid")
 		}
+		// the one command with cgo on, to see the directories that cgo off drops: it compiles nothing
+		if strings.HasPrefix(argv, "list -e -find ") {
+			want[0] = "CGO_ENABLED=1"
+			want = append(want, "CC=false", "CXX=false")
+		}
 		for _, w := range want {
 			if !slices.Contains(env, w) {
 				name, _, _ := strings.Cut(w, "=")
@@ -155,14 +160,13 @@ func TestUntrustedTellsTheCgoFilesAsUnread(t *testing.T) {
 		"go.mod":  "module example.com/u\n\ngo 1.24\n",
 		"main.go": "package main\n\nfunc main() {}\n",
 		// a package with a file of Go alone beside the one that uses cgo, and one with cgo alone
-		"mixed/a.go":       "package mixed\n\nfunc A() {}\n",
-		"mixed/c.go":       "package mixed\n\nimport \"C\"\n\nfunc C1() {}\n\nfunc C2() {}\n",
-		"mixed/tag.go":     "//go:build cgo\n\npackage mixed\n\nfunc Tagged() {}\n",
-		"mixed/plain.go":   "//go:build !cgo\n\npackage mixed\n\nfunc Plain() {}\n",
-		"mixed/other.go":   "//go:build ignore\n\npackage mixed\n\nimport \"C\"\n",
-		"only/only.go":     "package only\n\nimport \"C\"\n\nfunc O() {}\n",
-		"mixed/x_test.go":  "//go:build cgo\n\npackage mixed\n",
-		"only/doc_test.go": "package only\n",
+		"mixed/a.go":      "package mixed\n\nfunc A() {}\n",
+		"mixed/c.go":      "package mixed\n\nimport \"C\"\n\nfunc C1() {}\n\nfunc C2() {}\n",
+		"mixed/tag.go":    "//go:build cgo\n\npackage mixed\n\nfunc Tagged() {}\n",
+		"mixed/plain.go":  "//go:build !cgo\n\npackage mixed\n\nfunc Plain() {}\n",
+		"mixed/other.go":  "//go:build ignore\n\npackage mixed\n\nimport \"C\"\n",
+		"only/only.go":    "package only\n\nimport \"C\"\n\nfunc O() {}\n",
+		"mixed/x_test.go": "//go:build cgo\n\npackage mixed\n",
 	})
 	rep, _, err := analyzeReport(t, "-C", dir, "-untrusted")
 	if exitCode(err) != 4 {

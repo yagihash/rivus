@@ -124,6 +124,14 @@ func (e Env) Platform() (goos, goarch string) { return e.goos, e.goarch }
 // Environ is the Env field of a child process (nil: that of rivus).
 func (e Env) Environ() []string { return e.vars }
 
+// ListWithCgo is "go list -e -find args" with cgo on, the one command of an untrusted read that has it: with cgo off a
+// pattern such as ./... does not match a directory whose files all use cgo. -find compiles nothing, and the C compilers
+// are set to a program that does nothing all the same.
+func (e Env) ListWithCgo(ctx context.Context, dir string, args ...string) *exec.Cmd {
+	e.vars = with(e.vars, "CGO_ENABLED=1", "CC=false", "CXX=false")
+	return e.Command(ctx, dir, append([]string{"list", "-e", "-find"}, args...)...)
+}
+
 // Command is "go args" run in dir.
 func (e Env) Command(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "go", args...)

@@ -481,7 +481,18 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 			initial[pkg] = true
 		}
 		goroot := goRoot(absDir, opts.GoEnv)
-		cgo := p.addCgoUnread(pkgs, opts.GoEnv, opts.Tests, func(pkg *packages.Package) bool {
+		ctx := opts.Context
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		dropped, err := droppedByCgoOff(ctx, opts.GoEnv, absDir, patterns, pkgs)
+		if err != nil {
+			return nil, err
+		}
+		for _, pkg := range dropped {
+			initial[pkg] = true
+		}
+		cgo := p.addCgoUnread(append(dropped, pkgs...), opts.GoEnv, opts.Tests, func(pkg *packages.Package) bool {
 			if initial[pkg] {
 				return false
 			}
