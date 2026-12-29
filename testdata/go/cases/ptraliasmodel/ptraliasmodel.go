@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"strings"
 	"sync/atomic"
@@ -155,4 +156,63 @@ func PlainAs() {
 	var err error = &scanErr{lib.Source()}
 	errors.As(err, &target)
 	lib.Sink(target.s)
+}
+
+type iface struct {
+	w  io.Writer
+	d  any
+	ps []any
+}
+
+// Interface writes, by a row, to a writer that is held as an interface and was replaced: the flow to b is not real.
+func Interface() {
+	var b, c bytes.Buffer
+	h := &iface{w: &b}
+	h.w = &c
+	fmt.Fprint(h.w, lib.Source())
+	lib.Sink(b.String())
+}
+
+// Any writes what a pointer held as `any` points to.
+func Any() {
+	var v, u string
+	h := &iface{d: &v}
+	h.d = &u
+	_, _ = fmt.Sscanf(lib.Source(), "%s", h.d)
+	lib.Sink(v)
+}
+
+// AnyElement writes through an element of a []any.
+func AnyElement() {
+	var v string
+	ps := []any{&v}
+	_ = json.Unmarshal([]byte(lib.Source()), ps[0])
+	lib.Sink(v)
+}
+
+// Spread gives a []any that is held in a field as the variadic arguments.
+func Spread() {
+	var v string
+	h := &iface{ps: []any{&v}}
+	_, _ = fmt.Sscanf(lib.Source(), "%s", h.ps...)
+	lib.Sink(v)
+}
+
+type input struct{ x string }
+
+// Held is a row that writes the objects that the pointers stored at its argument point to (`into_held`).
+func Held() {
+	in, other := &input{}, &input{}
+	p := in
+	p = other
+	_ = json.Unmarshal([]byte(lib.Source()), &p)
+	lib.Sink(in.x)
+}
+
+// PlainInterface is Interface with a writer that is not held anywhere.
+func PlainInterface() {
+	var b bytes.Buffer
+	var w io.Writer = &b
+	fmt.Fprint(w, lib.Source())
+	lib.Sink(b.String())
 }

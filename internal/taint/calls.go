@@ -333,10 +333,12 @@ func (s *state) callBody(cc *callCtx) {
 					}
 					v := args[i]
 					dsts := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
-					dsts = append(dsts, s.loadedPointees(v)...)
+					direct, alias := s.loadedPointees(v)
+					dsts = append(append(dsts, direct...), alias...)
 					// variadic destinations: the pointers are the elements of
 					// the slice the call was given (rows.Scan(&a, &b))
-					dsts = append(dsts, s.sliceElemDests(v)...)
+					elems, _ := s.sliceElemDests(v)
+					dsts = append(dsts, elems...)
 					s.noteUnknownDest(ci, v)
 					for _, e := range s.variadicElems(v) {
 						s.noteUnknownDest(ci, e)

@@ -37,10 +37,30 @@ func (a aliasedDsts) among(ls []Loc) map[Loc]bool {
 	return out
 }
 
+// notesAliasWrites says whether a write can be reached only by an alias here. Go only: the other languages keep their
+// notes as they are.
+func (s *state) notesAliasWrites() bool {
+	return (len(s.ptrAlias) > 0 || len(s.copyOf) > 0 || len(s.aliasCalls) > 0) && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo
+}
+
+// addAliasPlaces adds the places that the functions that make the destinations say are reached only by an alias.
+func (s *state) addAliasPlaces(a aliasedDsts, ls []Loc) aliasedDsts {
+	if !s.notesAliasWrites() {
+		return a
+	}
+	for _, l := range ls {
+		if a == nil {
+			a = aliasedDsts{}
+		}
+		a[l] = true
+	}
+	return a
+}
+
 // addWriteAlias adds what writing through the pointer v, and through the pointers inside it when it is an interface value,
-// reaches only by an alias. Go only: the other languages keep their notes as they are.
+// reaches only by an alias.
 func (s *state) addWriteAlias(a aliasedDsts, v *sg.Value) aliasedDsts {
-	if (len(s.ptrAlias) == 0 && len(s.aliasCalls) == 0) || v == nil || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo {
+	if !s.notesAliasWrites() || v == nil {
 		return a
 	}
 	for _, p := range append(ifacePointers(v), v) {

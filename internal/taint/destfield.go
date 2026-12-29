@@ -163,9 +163,7 @@ func (s *state) fieldDests(cc *callCtx, to model.Selector, v *sg.Value, locs []L
 // argFieldDests is fieldDests for the argument v, whose places are here, and for the values that were put into it where it
 // is a slice. A slice of interfaces made here, as a variadic call makes one, is told by each of its elements: the slice
 // says nothing of them and is not written.
-func (s *state) argFieldDests(cc *callCtx, to model.Selector, v *sg.Value, here []Loc) ([]Loc, *Uncertainty) {
-	var out []Loc
-	var note *Uncertainty
+func (s *state) argFieldDests(cc *callCtx, to model.Selector, v *sg.Value, here []Loc) (out, alias []Loc, note *Uncertainty) {
 	add := func(e *sg.Value, locs []Loc) {
 		l, n := s.fieldDests(cc, to, e, locs)
 		out = append(out, l...)
@@ -178,12 +176,15 @@ func (s *state) argFieldDests(cc *callCtx, to model.Selector, v *sg.Value, here 
 		add(sg.Unboxed(v), here)
 	}
 	for _, e := range elems {
-		add(sg.Unboxed(e), s.elemDests(e))
+		o, a := s.elemDests(e)
+		alias = append(alias, a...)
+		add(sg.Unboxed(e), o)
 	}
 	if len(elems) == 0 {
-		if rest := s.sliceElemDests(v); len(rest) > 0 {
+		if rest, a := s.sliceElemDests(v); len(rest) > 0 {
+			alias = append(alias, a...)
 			add(&sg.Value{Type: "any"}, rest) // a slice of interfaces that is not made here: what its elements hold is not known
 		}
 	}
-	return out, note
+	return out, alias, note
 }
