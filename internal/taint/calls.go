@@ -98,7 +98,10 @@ func (s *state) call(ci *sg.Instr) {
 	if s.skips(ci, before) {
 		return
 	}
+	prev, ok := s.callSigs[ci]
+	s.hadOnly = ok && before.onlyHadSince(prev)
 	s.callBody(cc)
+	s.hadOnly = false
 	s.applied(ci, before, s.callSig(cc))
 }
 
@@ -147,6 +150,12 @@ func (s *state) valueCtx(cc *callCtx, c ir.ValueCand) *callCtx {
 type callSignature struct {
 	elems  int // changes whenever something is added to a cell the call reads; the versions only grow, so their sum is enough
 	lowers int // changes whenever a mark gets lower in one (flowmark.go), which adds nothing
+	had    int // state.hadVer: whose data a function that is not read had
+}
+
+// onlyHadSince says whether prev and g differ in what a function that is not read had, and in nothing else.
+func (g callSignature) onlyHadSince(prev callSignature) bool {
+	return g.had != prev.had && g.elems == prev.elems && g.lowers == prev.lowers
 }
 
 func (g *callSignature) read(s *state, r Root) {
@@ -159,13 +168,11 @@ func (g *callSignature) read(s *state, r Root) {
 // little from those of one without.
 func (s *state) skips(in *sg.Instr, now callSignature) bool {
 	prev, ok := s.callSigs[in]
-	if !ok || prev.elems != now.elems {
-		return false
-	}
-	return prev.lowers == now.lowers
+	return ok && prev == now
 }
 
-// applied remembers what the call at in was applied to, unless applying it added to what it reads.
+// applied remembers what the call at in was applied to, unless applying it added to what it reads. What a function that
+// is not read had may have grown meanwhile: the signature from before is kept, which does not skip the next application.
 func (s *state) applied(in *sg.Instr, before, after callSignature) {
 	if before.elems != after.elems {
 		delete(s.callSigs, in)
@@ -178,7 +185,7 @@ func (s *state) applied(in *sg.Instr, before, after callSignature) {
 }
 
 func (s *state) callSig(cc *callCtx) callSignature {
-	sig := callSignature{elems: 1 + s.hadVer}
+	sig := callSignature{elems: 1, had: s.hadVer}
 	add := func(v *sg.Value) {
 		for _, l := range s.locs(v) {
 			sig.read(s, l.Root)

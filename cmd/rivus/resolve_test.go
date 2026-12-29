@@ -356,6 +356,26 @@ func handler(w http.ResponseWriter, r *http.Request) {
 
 func TestConditionalNodeInTheBriefsExample(t *testing.T) {
 	t.Parallel()
+	// A row for the place where a request is sent makes the analysis keep whose data a function that is not read had
+	// (unreadhad.go), which applies the calls before such a call again. The condition of the finding stays.
+	sendRow := `model: test/send
+language: go
+entries:
+- function: (*net/http.Client).Do
+  moves: [{from: arg0, to: result0}]
+  used_as: [{at: arg0.URL.Host, label: url.request_target}]
+`
+	for name, row := range map[string]string{"bundled rows": "", "with a row where a request is sent": sendRow} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			checkBriefsExample(t, row)
+		})
+	}
+}
+
+// checkBriefsExample analyzes wsRender with the rows of extraModel added ("": none).
+func checkBriefsExample(t *testing.T, extraModel string) {
+	t.Helper()
 	w := newWorkspace(t)
 	w.write("main/main.go", wsRender)
 	// the built-in html.EscapeString claims no category (it is safe in some places of the HTML only): the sanitizer here is the
@@ -373,6 +393,11 @@ entries:
 - extend: xss
   add: {not_reported_when_checked: [test/check.html]}
 `)
+
+	if extraModel != "" {
+		w.write("send.yaml", extraModel)
+		rules = append(rules, "-rules", filepath.Join(w.dir, "send.yaml"))
+	}
 
 	var rep report.Report
 	if err := json.Unmarshal(w.run(append(append([]string{"analyze"}, rules...), "./main")...), &rep); err != nil {

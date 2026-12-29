@@ -606,6 +606,42 @@ type callInfo struct {
 	consts   *fieldConsts
 }
 
+// callKey is one callee of one call instruction.
+type callKey struct {
+	in     *sg.Instr
+	callee *sg.Func
+}
+
+// callInfoOf is the callInfo of the call of callee at cc. A call that is applied again only because what a function that is
+// not read had grew (state.hadOnly) gets the one made before, for the same callee and arguments: the hops of two
+// applications are compared by the pointer (state.go), and a new one would make the same flow look as if it came through
+// another call, which loses its conditions.
+func (s *state) callInfoOf(cc *callCtx, callee *sg.Func, argv []*sg.Value) *callInfo {
+	k := callKey{cc.in, callee}
+	i := slices.IndexFunc(s.callInfos[k], func(ci *callInfo) bool {
+		return ci.hasRecv == (cc.recv != nil) && ci.assumed == cc.made && slices.EqualFunc(ci.argv, argv, sameArg)
+	})
+	if i >= 0 && s.hadOnly {
+		return s.callInfos[k][i]
+	}
+	ci := s.newCallInfo(cc, argv)
+	switch {
+	case i >= 0:
+		s.callInfos[k][i] = ci
+	case s.callInfos == nil:
+		s.callInfos = map[callKey][]*callInfo{k: {ci}}
+	default:
+		s.callInfos[k] = append(s.callInfos[k], ci)
+	}
+	return ci
+}
+
+// sameArg says whether two applications of a call give a parameter the same value. What a call leaves out is filled in
+// with a new undefined value each time.
+func sameArg(a, b *sg.Value) bool {
+	return a == b || a.Kind == sg.KUndef && b.Kind == sg.KUndef
+}
+
 func (s *state) newCallInfo(cc *callCtx, argv []*sg.Value) *callInfo {
 	ci := &callInfo{fn: s.fn, instr: cc.in, pos: cc.in.Pos, argv: argv, hasRecv: cc.recv != nil, consts: s.eng.fieldConsts(), assumed: cc.made}
 	for _, a := range argv {
