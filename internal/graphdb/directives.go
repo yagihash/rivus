@@ -105,3 +105,36 @@ func (d *DB) directives() (directiveMap, error) {
 	d.given = m
 	return m, nil
 }
+
+// ResolveDirectiveFile is ResolveFile over the files that //line directives name. Such a name is only text of the source
+// that was analysed: it is compared, and the file it names is not read.
+func (d *DB) ResolveDirectiveFile(name string) (FileMatch, error) {
+	return d.resolveName(name, `(SELECT DISTINCT dir_file AS path FROM directives)`)
+}
+
+// DirectedPlace is a position of the code to which a directive gives a line of the file that was asked about.
+type DirectedPlace struct {
+	File      string
+	Line, Col int
+	// DirectiveCol is the column that the directive gives the position, 0 when it gives none.
+	DirectiveCol int
+}
+
+// DirectedPlaces is the positions of the code that the directives give a line of a file, in the order of the code.
+func (d *DB) DirectedPlaces(file string, line int) ([]DirectedPlace, error) {
+	rows, err := d.db.Query(`SELECT f.path, x.line, x.col, x.dir_col FROM directives x JOIN files f ON f.id = x.file_id
+		WHERE x.dir_file = ? AND x.dir_line = ? ORDER BY f.path, x.line, x.col`, file, line)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []DirectedPlace
+	for rows.Next() {
+		var p DirectedPlace
+		if err := rows.Scan(&p.File, &p.Line, &p.Col, &p.DirectiveCol); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}

@@ -1,6 +1,7 @@
 package graphq
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -123,29 +124,56 @@ func (e *Engine) Places(places []Place) (*PlacesResult, error) {
 		lost := func(file, reason string) {
 			res.NotFound = append(res.NotFound, PlaceNotFound{InputLine: p.InputLine, Place: p.Spec, Reason: reason, File: file})
 		}
-		file, near, err := e.db.ResolveFile(p.File)
-		if err != nil {
-			return nil, err
-		}
-		if file == "" {
+		noFile := func(near []string) {
 			reason := fmt.Sprintf("no file %q in the graph (or several files end so)", p.File)
 			if len(near) > 0 {
 				reason += "; near it: " + strings.Join(near, ", ")
 			}
 			lost("", reason)
+		}
+		code, err := e.db.ResolveFile(p.File)
+		if err != nil {
+			return nil, err
+		}
+		if len(code.Several) > 0 {
+			noFile(code.Several)
 			continue
 		}
-		calls, err := e.db.CallRowsAt(file, p.Line, 0)
-		if err != nil {
-			return nil, err
-		}
-		funcs, err := e.funcsAt(file, p, calls)
-		if err != nil {
-			return nil, err
+		file := code.Path
+		var at lineCalls
+		var funcs []*graphdb.Func
+		if file != "" {
+			if at, err = e.codeLine(file, p.Line); err != nil {
+				return nil, err
+			}
+			if funcs, err = e.funcsAt(at, p.Col); err != nil {
+				return nil, err
+			}
 		}
 		if len(funcs) == 0 {
-			lost(file, "the line is in no function of the graph")
-			continue
+			directed, err := e.db.ResolveDirectiveFile(p.File)
+			if err != nil {
+				return nil, err
+			}
+			if directed.Path != "" {
+				if at, err = e.directedLine(directed.Path, p.Line); err != nil {
+					return nil, err
+				}
+				if funcs, err = e.funcsAt(at, p.Col); err != nil {
+					return nil, err
+				}
+			}
+			if len(funcs) == 0 {
+				switch {
+				case file != "":
+					lost(file, "the line is in no function of the graph")
+				case directed.Path != "":
+					lost("", "the graph has no code that a //line directive gives the line")
+				default:
+					noFile(slices.Concat(code.Near, directed.Several, directed.Near))
+				}
+				continue
+			}
 		}
 		seen := map[int]bool{} // the bundles that have this place
 		for _, f := range funcs {
@@ -173,7 +201,7 @@ func (e *Engine) Places(places []Place) (*PlacesResult, error) {
 				b.Places = append(b.Places, PlaceLine{InputLine: p.InputLine, Place: p.Spec, Calls: []PlaceCall{}})
 			}
 			pl := &b.Places[len(b.Places)-1]
-			for _, c := range calls {
+			for _, c := range at.calls {
 				if c.Func != f.ID {
 					continue
 				}
@@ -215,7 +243,7 @@ func (e *Engine) staticCallee(callsite int64) (string, error) {
 }
 
 // funcsAt is the functions of a place: those of the calls at its column; else those on the line and those of its calls.
-func (e *Engine) funcsAt(file string, p Place, calls []graphdb.CallRow) ([]*graphdb.Func, error) {
+func (e *Engine) funcsAt(at lineCalls, col int) ([]*graphdb.Func, error) {
 	var out []*graphdb.Func
 	add := func(id int64) error {
 		if slices.ContainsFunc(out, func(f *graphdb.Func) bool { return f.ID == id }) {
@@ -227,8 +255,8 @@ func (e *Engine) funcsAt(file string, p Place, calls []graphdb.CallRow) ([]*grap
 		}
 		return err
 	}
-	for _, c := range calls {
-		if p.Col > 0 && c.Col == p.Col {
+	for _, c := range at.calls {
+		if col > 0 && c.column == col {
 			if err := add(c.Func); err != nil {
 				return nil, err
 			}
@@ -237,28 +265,27 @@ func (e *Engine) funcsAt(file string, p Place, calls []graphdb.CallRow) ([]*grap
 	if len(out) > 0 {
 		return out, nil
 	}
-	on, err := e.db.FuncsOnLine(file, p.Line)
-	if err != nil {
-		return nil, err
-	}
-	// a function that is not known to have code on the line is a guess when the line has calls: their functions say it
-	for _, f := range on {
-		if len(calls) == 0 || f.EndLine > 0 {
-			if err := add(f.ID); err != nil {
-				return nil, err
+	for _, l := range at.lines {
+		on, err := e.db.FuncsOnLine(l.file, l.line)
+		if err != nil {
+			return nil, err
+		}
+		// a function that is not known to have code on the line is a guess when the line has calls: their functions say it
+		for _, f := range on {
+			if len(at.calls) == 0 || f.EndLine > 0 {
+				if err := add(f.ID); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}
-	for _, c := range calls {
+	for _, c := range at.calls {
 		if err := add(c.Func); err != nil {
 			return nil, err
 		}
 	}
 	slices.SortStableFunc(out, func(a, b *graphdb.Func) int {
-		if a.Line != b.Line {
-			return a.Line - b.Line
-		}
-		return a.Col - b.Col
+		return cmp.Or(strings.Compare(a.File, b.File), a.Line-b.Line, a.Col-b.Col)
 	})
 	return out, nil
 }

@@ -1,8 +1,10 @@
 package graphq
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -78,18 +80,15 @@ func (e *Engine) Resolve(spec string, includeBuiltin bool) (*Target, error) {
 		if m[3] != "" {
 			col, _ = strconv.Atoi(m[3])
 		}
-		file, near, err := e.db.ResolveFile(m[1])
-		if err != nil {
-			return nil, err
-		}
-		if file != "" {
-			return e.resolvePos(spec, file, line, col, includeBuiltin)
+		t, found, near, err := e.resolvePos(spec, m[1], line, col, includeBuiltin)
+		if found {
+			return t, err
 		}
 		// not a file of the graph: perhaps a symbol that looks like one
 		if t, err := e.resolveSymbol(spec); err == nil {
 			return t, nil
 		}
-		return nil, &SpecError{Spec: spec, Msg: fmt.Sprintf("no file %q in the graph (the files are named as in the output of \"rivus sites\": relative to the analysed directory)", m[1]), Candidates: near}
+		return nil, &SpecError{Spec: spec, Msg: fmt.Sprintf("no file %q in the graph (the files are named as in the output of \"rivus sites\": relative to the analysed directory, or as a //line directive names them)", m[1]), Candidates: near}
 	}
 	return e.resolveSymbol(spec)
 }
@@ -133,20 +132,65 @@ func (e *Engine) callTarget(c *graphdb.CallRow, what string, includeBuiltin bool
 	return t, nil
 }
 
-func (e *Engine) resolvePos(spec, file string, line, col int, includeBuiltin bool) (*Target, error) {
-	rows, err := e.db.CallRowsAt(file, line, col)
+// resolvePos is the calls at a position that was written for a file of the code, or else for a file that //line directives
+// name. A name that several files of the code end with is one of the code: the directives are not looked in for it.
+// found is false when the name does not say a file of the graph (near is then what it may mean).
+func (e *Engine) resolvePos(spec, name string, line, col int, includeBuiltin bool) (_ *Target, found bool, near []string, _ error) {
+	code, err := e.db.ResolveFile(name)
 	if err != nil {
-		return nil, err
+		return nil, true, nil, err
 	}
+	if len(code.Several) > 0 {
+		return nil, false, code.Several, nil
+	}
+	file := code.Path
+	var at lineCalls
+	var rows []graphdb.CallRow
 	note := ""
-	if col > 0 && len(rows) == 0 {
-		if rows, err = e.db.CallRowsBefore(file, line, col, includeBuiltin); err != nil {
-			return nil, err
+	if file != "" {
+		if at, err = e.codeLine(file, line); err != nil {
+			return nil, true, nil, err
 		}
-		if len(rows) > 0 {
-			note = fmt.Sprintf("; no call begins at column %d, the call that begins at column %d is taken", col, rows[0].Col)
+		rows, note = at.atColumn(col, includeBuiltin)
+	}
+	shown := file
+	if len(rows) == 0 {
+		directed, err := e.db.ResolveDirectiveFile(name)
+		if err != nil {
+			return nil, true, nil, err
+		}
+		if directed.Path != "" {
+			if at, err = e.directedLine(directed.Path, line); err != nil {
+				return nil, true, nil, err
+			}
+			rows, note = at.atColumn(col, includeBuiltin)
+			if len(rows) > 0 || file == "" {
+				// the name as it was written: the one of the directive is text of the analysed code
+				shown = name
+			}
+		}
+		if file == "" && directed.Path == "" {
+			return nil, false, slices.Concat(code.Near, directed.Several, directed.Near), nil
 		}
 	}
+	t, err := e.callsTarget(spec, shown, line, rows, note, includeBuiltin)
+	if file != "" && len(rows) == 0 {
+		var se *SpecError
+		if errors.As(err, &se) {
+			if f, err := e.db.EnclosingFunc(file, line); err == nil && f != nil {
+				what := "the function the line is in"
+				if f.EndLine == 0 {
+					what = "the function that begins last before the line (its end is not known)"
+				}
+				se.Candidates = []string{fmt.Sprintf("%s: %s (%s:%d)", what, f.FID, file, f.Line)}
+			}
+		}
+	}
+	return t, true, nil, err
+}
+
+// callsTarget is the target that the calls found at a position make; file and line name the position.
+func (e *Engine) callsTarget(spec, file string, line int, rows []graphdb.CallRow, note string, includeBuiltin bool) (*Target, error) {
 	var keep []graphdb.CallRow
 	builtin := 0
 	for _, r := range rows {
@@ -170,15 +214,7 @@ func (e *Engine) resolvePos(spec, file string, line, col int, includeBuiltin boo
 		if builtin > 0 {
 			return nil, &SpecError{Spec: spec, Msg: fmt.Sprintf("the only calls there are builtins (%d): they are left out; --include-builtin keeps them", builtin)}
 		}
-		se := &SpecError{Spec: spec, Msg: fmt.Sprintf("no call at %s:%d (the graph has the calls the program makes; a line with none, a declaration for one, is not one)", file, line)}
-		if f, err := e.db.EnclosingFunc(file, line); err == nil && f != nil {
-			what := "the function the line is in"
-			if f.EndLine == 0 {
-				what = "the function that begins last before the line (its end is not known)"
-			}
-			se.Candidates = []string{fmt.Sprintf("%s: %s (%s:%d)", what, f.FID, file, f.Line)}
-		}
-		return nil, se
+		return nil, &SpecError{Spec: spec, Msg: fmt.Sprintf("no call at %s:%d (the graph has the calls the program makes; a line with none, a declaration for one, is not one)", file, line)}
 	case 1:
 		g := groups[0]
 		t, err := e.callTarget(&g[0], fmt.Sprintf("call site %s%s", pos(g[0].File, g[0].Line, g[0].Col), note), includeBuiltin)
