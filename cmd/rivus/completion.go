@@ -25,7 +25,7 @@ func runCompletionZsh(args []string) error {
 
 // runCompletion parses the arguments of "rivus completion <shell>" (it has no flags besides -h) and writes the script with write.
 func runCompletion(name string, args []string, write func(w io.Writer, cmds []*command) error) error {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs := newFlagSet(name, flag.ContinueOnError)
 	prepareFlags(fs, args)
 	if err := parseFlags(fs, args); err != nil {
 		return err
@@ -52,7 +52,7 @@ func completionFlags(c *command) []completionFlag {
 	if c.flags == nil {
 		return nil
 	}
-	fs := flag.NewFlagSet(c.name, flag.ContinueOnError)
+	fs := newFlagSet(c.name, flag.ContinueOnError)
 	c.flags(fs)
 	s := sidesOf(fs)
 	var out []completionFlag

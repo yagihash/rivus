@@ -246,7 +246,7 @@ func (o *analyzeOpts) noteExtractor(lang string) {
 	}
 	o.extractorChecks = append(o.extractorChecks, c)
 	if w := extractorWarning(c); w != "" {
-		fmt.Fprintln(os.Stderr, w)
+		sayf("%s\n", w)
 	}
 }
 

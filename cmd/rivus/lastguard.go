@@ -19,7 +19,7 @@ func (o *analyzeOpts) guardRun() func() {
 	// the tests shorten the allowances: one duration for both
 	short, _ := time.ParseDuration(os.Getenv(guardGraceEnv))
 	return lastguard.Arm(lastguard.Config{
-		Timeout: o.timeout, Memory: bytes > 0, Code: exitIncomplete, Stderr: os.Stderr,
+		Timeout: o.timeout, Memory: bytes > 0, Code: exitIncomplete, Stderr: terminalStderr(),
 		Outside: short, Grace: short,
 	})
 }

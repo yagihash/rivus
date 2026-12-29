@@ -99,7 +99,7 @@ func timeLeft(timeout, used time.Duration) (time.Duration, bool) {
 // last one that still stops new ones is incomplete (the reason is the limit). The whole run's -timeout is shared by the rounds.
 func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*report.Report, error) {
 	start := time.Now()
-	limits := readInternalLimits(os.Getenv, os.Stderr)
+	limits := readInternalLimits(os.Getenv, terminalStderr())
 	left := o.timeout
 	var earlier [][]report.CutFunction
 	dropped := map[string]bool{}
@@ -148,7 +148,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		for _, c := range next {
 			dropped[c.Func] = true
 		}
-		fmt.Fprintf(os.Stderr, "rivus: %d function(s) of dependencies were stopped by a limit; analysing again without their bodies (analysis %d of at most %d)\n", len(next), round+1, report.MaxReanalysisRounds)
+		sayf("rivus: %d function(s) of dependencies were stopped by a limit; analysing again without their bodies (analysis %d of at most %d)\n", len(next), round+1, report.MaxReanalysisRounds)
 	}
 }
 
@@ -194,6 +194,6 @@ func finishReanalysis(rep *report.Report, last []report.CutFunction, earlier [][
 	rep.Summary.FunctionsCut = report.FunctionsCutFrom(all)
 	rep.AddReanalysisReasons(earlier)
 	if rep.Summary.Reanalysis != nil {
-		fmt.Fprintf(os.Stderr, "rivus: analysed %d times; left out the functions of dependencies that a limit stopped: summary.reanalysis\n", rep.Summary.Reanalysis.Rounds)
+		sayf("rivus: analysed %d times; left out the functions of dependencies that a limit stopped: summary.reanalysis\n", rep.Summary.Reanalysis.Rounds)
 	}
 }

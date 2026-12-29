@@ -1,17 +1,38 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"unicode/utf8"
 )
 
-// errorLine is the line that rivus says for an error that ends a command. The text of the error can hold what the project decides (a file name that
-// a build script touched, a package name and a source in Cargo.lock, a path, the message of a package that does not load), so it goes through
-// sanitizeForTerminal (SBX-4) as the output of a child does.
-func errorLine(err error) string {
-	return "rivus: " + sanitizeForTerminal([]byte(err.Error())) + "\n"
+// sayf writes on the standard error of rivus. What it says can hold what the project decides (a file name, a package name, a path, the message of
+// a package that does not load), so the whole of what the format and the arguments make goes through sanitizeForTerminal (SBX-4).
+func sayf(format string, args ...any) {
+	fmt.Fprintf(terminalStderr(), format, args...)
+}
+
+// terminalStderr is the standard error for what takes a writer: each write goes through sanitizeForTerminal, so a write is a whole text (as
+// fmt.Fprintf makes it), never a part of a character. It is the one way to the standard error of rivus.
+func terminalStderr() io.Writer { return terminalWriter{os.Stderr} }
+
+type terminalWriter struct{ w io.Writer }
+
+func (t terminalWriter) Write(p []byte) (int, error) {
+	if _, err := io.WriteString(t.w, sanitizeForTerminal(p)); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+
+// newFlagSet is a flag set whose messages and usage go to terminalStderr.
+func newFlagSet(name string, onError flag.ErrorHandling) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, onError)
+	fs.SetOutput(terminalStderr())
+	return fs
 }
 
 // sayAttributeChanges says the changes of the mode, the owner, the times or the attributes of files that the build tried and the sandbox refused. The

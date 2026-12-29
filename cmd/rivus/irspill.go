@@ -15,13 +15,13 @@ func spillOptions() irspill.SourceOptions {
 }
 
 func newSpillBuilder() *irspill.Builder {
-	return irspill.NewBuilder(irspill.New(0, os.Stderr), spillOptions())
+	return irspill.NewBuilder(irspill.New(0, terminalStderr()), spillOptions())
 }
 
 // spillProgram puts the functions of a program, made in memory, into a file: the program is then the header of the
 // Source.
 func spillProgram(p *ir.Program) *irspill.DiskSource {
-	return irspill.FromProgram(irspill.New(0, os.Stderr), p, spillOptions())
+	return irspill.FromProgram(irspill.New(0, terminalStderr()), p, spillOptions())
 }
 
 // readSpill reads a stream of the IR (an extractor's, or a file's) a line at a time into a file: the functions are put

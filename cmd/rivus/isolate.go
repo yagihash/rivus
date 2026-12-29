@@ -68,7 +68,7 @@ func (o *isolationOpts) err() io.Writer {
 	if o.stderr != nil {
 		return o.stderr
 	}
-	return os.Stderr
+	return terminalStderr()
 }
 
 // mountable says whether the directory can be read by the build: it is not the home directory of the user or a directory

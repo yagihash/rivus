@@ -36,7 +36,7 @@ func queryFlags(fs *flag.FlagSet) *queryCmd {
 }
 
 func runQuery(args []string) error {
-	fs := flag.NewFlagSet("query", flag.ExitOnError)
+	fs := newFlagSet("query", flag.ExitOnError)
 	c := queryFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
@@ -174,7 +174,7 @@ func resolveFlags(fs *flag.FlagSet) *resolveCmd {
 }
 
 func runResolve(args []string) error {
-	fs := flag.NewFlagSet("resolve", flag.ExitOnError)
+	fs := newFlagSet("resolve", flag.ExitOnError)
 	c := resolveFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)

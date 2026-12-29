@@ -283,9 +283,9 @@ func (c *common) projectRuleFiles() ([]string, error) {
 func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
 	rules, err := c.buildRules(true, extra)
 	if err == nil {
-		noteRemovals(os.Stderr, rules)
-		noteUnreceivedLabels(os.Stderr, rules)
-		noteIdleLines(os.Stderr, rules)
+		noteRemovals(terminalStderr(), rules)
+		noteUnreceivedLabels(terminalStderr(), rules)
+		noteIdleLines(terminalStderr(), rules)
 	}
 	return rules, err
 }
@@ -303,7 +303,7 @@ func (c *common) loadRulesBeforeRead(extra ...*model.RuleSet) (*model.Rules, err
 
 func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rules, error) {
 	if !c.noBuiltin && c.noBuiltinSS {
-		fmt.Fprintln(os.Stderr, "rivus: the sources and the sinks of the built-in rules are not loaded (-no-builtin-sources-sinks); the other sections are")
+		sayf("rivus: the sources and the sinks of the built-in rules are not loaded (-no-builtin-sources-sinks); the other sections are\n")
 	}
 	// The rules of the project: the sources, sinks and sanitizers of its own
 	// code, and the models of the libraries it uses that the built-in ones do
@@ -316,7 +316,7 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 			return nil, err
 		}
 		for _, p := range found {
-			fmt.Fprintf(os.Stderr, "rivus: project rules: %s\n", p)
+			sayf("rivus: project rules: %s\n", p)
 			project[p] = true
 		}
 		paths = append(found, paths...)

@@ -89,7 +89,7 @@ func (o *analyzeOpts) graphIndexer(path string, patterns []string, since time.Ti
 			return err
 		}
 		if o.verbose {
-			fmt.Fprintf(os.Stderr, "rivus: source hash %v (%d files hashed)\n", time.Since(t).Round(time.Millisecond), len(key.Files))
+			sayf("rivus: source hash %v (%d files hashed)\n", time.Since(t).Round(time.Millisecond), len(key.Files))
 			t = time.Now()
 		}
 		meta := graphdb.Meta{
@@ -145,7 +145,7 @@ func (o *analyzeOpts) graphIndexer(path string, patterns []string, since time.Ti
 			return err
 		}
 		if o.verbose {
-			fmt.Fprintf(os.Stderr, "rivus: write %v\n", time.Since(t).Round(time.Millisecond))
+			sayf("rivus: write %v\n", time.Since(t).Round(time.Millisecond))
 		}
 		report(c)
 		return nil
@@ -356,7 +356,7 @@ func graphInfoFlags(fs *flag.FlagSet) *graphInfoCmd {
 }
 
 func runGraphInfo(args []string) error {
-	fs := flag.NewFlagSet("graph info", flag.ExitOnError)
+	fs := newFlagSet("graph info", flag.ExitOnError)
 	c := graphInfoFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)

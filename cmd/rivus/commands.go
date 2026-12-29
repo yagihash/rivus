@@ -214,6 +214,6 @@ func runCommand(name string, args []string) (known bool, err error) {
 
 // unknownCommand ends the run of a name that is not in the table.
 func unknownCommand(name string) {
-	fmt.Fprintf(os.Stderr, "rivus: unknown command %q\n\n%s", name, usageText())
+	sayf("rivus: unknown command %q\n\n%s", name, usageText())
 	os.Exit(2)
 }

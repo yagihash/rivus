@@ -136,7 +136,7 @@ func graphQueryFlags(fs *flag.FlagSet, op string) *graphQueryCmd {
 }
 
 func runGraphQuery(op string, args []string) error {
-	fs := flag.NewFlagSet("graph "+op, flag.ExitOnError)
+	fs := newFlagSet("graph "+op, flag.ExitOnError)
 	c := graphQueryFlags(fs, op)
 	prepareFlags(fs, args)
 	positional, err := parseInterspersed(fs, args)

@@ -53,7 +53,7 @@ func extractFlags(fs *flag.FlagSet) *extractCmd {
 }
 
 func runExtract(args []string) error {
-	fs := flag.NewFlagSet("debug extract", flag.ExitOnError)
+	fs := newFlagSet("debug extract", flag.ExitOnError)
 	c := extractFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
@@ -83,7 +83,7 @@ func runExtract(args []string) error {
 		return err
 	}
 	for _, e := range prog.LoadErrors {
-		fmt.Fprintf(os.Stderr, "rivus: %s: %s\n", e.Package, sanitizeForTerminal([]byte(e.Message))) // SBX-4: the text of the project
+		sayf("rivus: %s: %s\n", e.Package, e.Message)
 	}
 	out, err := goir.Extract(prog, goir.Options{All: *all, Implementations: impls})
 	if err != nil {
@@ -108,11 +108,11 @@ func runExtract(args []string) error {
 	}
 	if *text {
 		for _, f := range out.Funcs {
-			fmt.Println(f.Format())
+			fmt.Fprintln(terminalWriter{os.Stdout}, f.Format())
 		}
 		for _, t := range out.Types {
 			if s := t.Format(); s != "" {
-				fmt.Println(s)
+				fmt.Fprintln(terminalWriter{os.Stdout}, s)
 			}
 		}
 		return nil

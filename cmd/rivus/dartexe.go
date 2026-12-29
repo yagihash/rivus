@@ -163,7 +163,7 @@ func setupDartFlags(fs *flag.FlagSet) *setupDartCmd {
 }
 
 func runSetupDart(argv []string) error {
-	fs := flag.NewFlagSet("setup dart", flag.ContinueOnError)
+	fs := newFlagSet("setup dart", flag.ContinueOnError)
 	c := setupDartFlags(fs)
 	prepareFlags(fs, argv)
 	if err := parseFlags(fs, argv); err != nil {
@@ -193,7 +193,7 @@ func runSetupDart(argv []string) error {
 	if err := get.Run(); err != nil {
 		return fmt.Errorf("dart pub get --enforce-lockfile: %v", err)
 	}
-	fmt.Fprintf(os.Stderr, "rivus: compiling the Dart extractor from %s (dart compile exe; about 10 s)\n", src)
+	sayf("rivus: compiling the Dart extractor from %s (dart compile exe; about 10 s)\n", src)
 	exe, key, err := dartExeFor(src, "dart", data)
 	if err != nil {
 		return err
@@ -202,6 +202,6 @@ func runSetupDart(argv []string) error {
 	if err := os.WriteFile(filepath.Join(data, "installed.json"), b, 0o644); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "rivus: done: %s\n", exe)
+	sayf("rivus: done: %s\n", exe)
 	return nil
 }

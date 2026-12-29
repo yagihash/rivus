@@ -42,7 +42,7 @@ Exit codes:
 `
 
 func runSkillCheck(args []string) error {
-	fs := flag.NewFlagSet("skill check", flag.ContinueOnError)
+	fs := newFlagSet("skill check", flag.ContinueOnError)
 	sidesOf(fs).header = skillCheckUsage
 	prepareFlags(fs, args)
 	if err := parseFlags(fs, args); err != nil {
@@ -66,7 +66,7 @@ func skillCheck(path, stamp string, w interface{ Write([]byte) (int, error) }) e
 	}
 	answer := func(code int, format string, a ...any) error {
 		line := fmt.Sprintf(format, a...)
-		fmt.Fprintln(w, line)
+		fmt.Fprintln(terminalWriter{w}, line)
 		if code == 0 {
 			return nil
 		}

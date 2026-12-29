@@ -26,7 +26,7 @@ func heavyFlags(fs *flag.FlagSet) *heavyCmd {
 
 // runModelsHeavy analyses with the coarse settings and writes the report of analyze with the list of what cost the most.
 func runModelsHeavy(args []string) error {
-	fs := flag.NewFlagSet("models heavy", flag.ExitOnError)
+	fs := newFlagSet("models heavy", flag.ExitOnError)
 	c := heavyFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
