@@ -256,6 +256,7 @@ func (s *state) transfer(in *sg.Instr) {
 		field := in.IR.Field
 		s.fieldSources(in, base, field)
 		s.fieldWriteSinks(in)
+		s.noteUnresolvedExit(in)
 		s.noteElemPtrStore(in)
 		s.noteUnknownStore(in)
 		s.storeAlias(in, suffix(s.writeLocs(in.Args[0]), field), in.Args[1], s.aliasSuffix(in.Args[0], field))
@@ -329,6 +330,7 @@ func (s *state) transfer(in *sg.Instr) {
 		if len(in.Args) == 1 && isGeneratedResult(in.Args[0]) {
 			defer s.seqFor(in, false)() // a Dart generator gives back what it yielded (seqmark.go)
 		}
+		s.exitSinks(in)
 		gs := s.blockGuards(in.Block)
 		for i, r := range in.Args {
 			s.copyReturn(s.locs(r), []Loc{{Root{nil, i}, ""}}, in, gs)

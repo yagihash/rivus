@@ -79,8 +79,10 @@ func enumerateIn(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map[i
 	res.Fields = fields
 	fieldSinkPaths := slices.Sorted(maps.Keys(rules.FieldSinks))
 	var callbacks map[ir.FuncID][]callbackTarget
+	var exits map[ir.FuncID][]model.Sink
 	if only == nil && !deps {
 		callbacks = callbackTargets(irsrc, rules, res)
+		exits = exitTargets(irsrc, rules, res)
 	}
 	for seq, n := 0, irsrc.Len(); seq < n; seq++ {
 		head := irsrc.Head(seq)
@@ -135,6 +137,9 @@ func enumerateIn(irsrc ir.Source, texts ir.Texts, rules *model.Rules, only map[i
 			}
 		}
 		typeParams(fn, rules, canon, param)
+		for _, st := range exitSites(exits[fn.ID], fnRef, fn) {
+			add(st)
+		}
 		for bi, b := range fn.Blocks {
 			for ii, in := range b.Instrs {
 				at := &IRRef{Func: fnRef, Block: bi, Instr: ii, Param: -1}
@@ -446,7 +451,7 @@ func (res *Result) finishIR(fn *ir.Func, texts ir.Texts, raw []*Site) {
 		}
 		s.ID = fingerprint.IDPrefix + content
 
-		if s.Role == RoleSink && s.IR != nil && s.IR.Param < 0 {
+		if s.Role == RoleSink && s.IR != nil && s.IR.Param < 0 && s.IR.Instr != ExitInstr {
 			if form == nil {
 				form, _ = irssa.Build(fn)
 			}
