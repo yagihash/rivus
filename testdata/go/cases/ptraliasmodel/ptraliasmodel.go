@@ -216,3 +216,58 @@ func PlainInterface() {
 	fmt.Fprint(w, lib.Source())
 	lib.Sink(b.String())
 }
+
+func newHolder(b *bytes.Buffer) *holder { return &holder{b: b} }
+
+// ConstructorReplaced is Replaced with the holder made by a function.
+func ConstructorReplaced() {
+	var b bytes.Buffer
+	h := newHolder(&b)
+	h.b = &bytes.Buffer{}
+	h.b.WriteString(lib.Source())
+	lib.Sink(b.String())
+}
+
+func newMapHolder(m map[string]string) *holder { return &holder{m: m} }
+
+// ConstructorMapReplaced is the same with a map.
+func ConstructorMapReplaced() {
+	m := map[string]string{}
+	h := newMapHolder(m)
+	h.m = map[string]string{}
+	h.m["k"] = lib.Source()
+	lib.Sink(m["k"])
+}
+
+func newBoxLeaf(s *leaf) *box { return &box{s: s} }
+
+// ConstructorPutReplaced hands the replaced field to a function whose body writes it.
+func ConstructorPutReplaced() {
+	o := &leaf{}
+	h := newBoxLeaf(o)
+	h.s = &leaf{}
+	putLeaf(h.s, lib.Source())
+	lib.Sink(o.l)
+}
+
+func newBoxBuffer(b *bytes.Buffer) *box { return &box{b: b} }
+
+// ConstructorPutBuffer is the same with a buffer.
+func ConstructorPutBuffer() {
+	var b bytes.Buffer
+	h := newBoxBuffer(&b)
+	h.b = &bytes.Buffer{}
+	putBuffer(h.b, lib.Source())
+	lib.Sink(b.String())
+}
+
+func newBoxMap(m map[string]string) *box { return &box{m: m} }
+
+// ConstructorPutMap is the same with a map.
+func ConstructorPutMap() {
+	m := map[string]string{}
+	h := newBoxMap(m)
+	h.m = map[string]string{}
+	putKey(h.m, lib.Source())
+	lib.Sink(m["k"])
+}
