@@ -84,7 +84,7 @@ func TestUntrustedGivesEveryGoCommandTheSameEnvironment(t *testing.T) {
 		seen[kind] = true
 		want := []string{"CGO_ENABLED=0", "GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly", "GOWORK=off", "GOVCS=*:off", "GOPACKAGESDRIVER=off"}
 		// the one command that asks what GOPROXY is sees the person's
-		if argv != "env -json GOPROXY GOOS GOARCH" {
+		if argv != "env -json GOPROXY GOOS GOARCH GOMOD" {
 			want = append(want, "GOPROXY=https://proxy.example.invalid")
 		}
 		for _, w := range want {
@@ -205,5 +205,57 @@ func TestUntrustedIsRefusedInABatch(t *testing.T) {
 	}
 	if ran, _ := os.ReadDir(logDir); len(ran) != 0 {
 		t.Errorf("%d go commands ran before the batch was refused", len(ran))
+	}
+}
+
+// vendored is a module whose dependency is in vendor/ alone: it is in no module cache, and no proxy has it.
+func vendored(t *testing.T, pass string) string {
+	t.Helper()
+	return untrustedTree(t, map[string]string{
+		"go.mod":                            "module example.com/v\n\ngo 1.24\n\nrequire example.invalid/dep v1.0.0\n",
+		"main.go":                           "package main\n\nimport (\n\t\"net/http\"\n\t\"os/exec\"\n\n\t\"example.invalid/dep\"\n)\n\nfunc h(w http.ResponseWriter, r *http.Request) { exec.Command(dep.Pass(r.FormValue(\"x\"))).Run() }\n\nfunc main() { http.HandleFunc(\"/\", h) }\n",
+		"vendor/modules.txt":                "# example.invalid/dep v1.0.0\n## explicit; go 1.24\nexample.invalid/dep\n",
+		"vendor/example.invalid/dep/dep.go": "package dep\n\n" + pass + "\n",
+	})
+}
+
+func TestUntrustedReadsVendorAsTheBuildDoes(t *testing.T) {
+	t.Setenv("GOPROXY", "off")
+	t.Setenv("GOFLAGS", "")
+	findings := func(dir string, args ...string) []string {
+		rep, _, err := analyzeReport(t, append([]string{"-C", dir}, args...)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rep.LoadErrors) != 0 {
+			t.Fatalf("load errors: %v", rep.LoadErrors)
+		}
+		var ids []string
+		for _, f := range rep.Findings {
+			ids = append(ids, f.ID)
+		}
+		return ids
+	}
+	// only what is in vendor/ differs
+	passes := vendored(t, "func Pass(s string) string { return s }")
+	drops := vendored(t, `func Pass(s string) string { return "ls" }`)
+	for _, c := range []struct {
+		dir  string
+		want int
+	}{{passes, 1}, {drops, 0}} {
+		plain, untrusted := findings(c.dir), findings(c.dir, "-untrusted")
+		if len(plain) != c.want || !slices.Equal(plain, untrusted) {
+			t.Errorf("findings %v without the flag, %v with it, want %d", plain, untrusted, c.want)
+		}
+	}
+}
+
+func TestUntrustedTellsAVendorThatDoesNotFitGoMod(t *testing.T) {
+	t.Setenv("GOPROXY", "off")
+	dir := vendored(t, "func Pass(s string) string { return s }")
+	writeTree(t, dir, map[string]string{"vendor/modules.txt": ""})
+	_, _, err := analyzeReport(t, "-C", dir, "-untrusted")
+	if err == nil || !strings.Contains(err.Error(), "inconsistent vendoring") {
+		t.Errorf("err = %v, want the go command's inconsistent vendoring", err)
 	}
 }

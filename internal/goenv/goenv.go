@@ -7,9 +7,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"go/version"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+
+	"golang.org/x/mod/modfile"
 )
 
 // Env is what a go command is run with. The zero value is the environment of rivus.
@@ -25,28 +29,52 @@ type Env struct {
 var fixed = []string{
 	"CGO_ENABLED=0",
 	"GOTOOLCHAIN=local",
+	// replaced by the -mod of the module once it is known (modFlag)
 	"GOFLAGS=-mod=readonly",
 	"GOWORK=off",
 	"GOVCS=*:off",
 	"GOPACKAGESDRIVER=off",
 }
 
-// Untrusted is the environment to read code that is not trusted with. GOPROXY is the person's without "direct", so it is
-// asked from the go command once.
-func Untrusted(ctx context.Context) (Env, error) {
+// Untrusted is the environment to read the code of dir, which is not trusted, with. GOPROXY is the person's without
+// "direct", and -mod depends on the module of dir, so both are asked from the go command once.
+func Untrusted(ctx context.Context, dir string) (Env, error) {
 	e := Env{vars: with(os.Environ(), fixed...)}
-	// not the directory of the code: what is asked is the person's setting
-	out, err := e.Command(ctx, os.TempDir(), "env", "-json", "GOPROXY", "GOOS", "GOARCH").Output()
+	out, err := e.Command(ctx, dir, "env", "-json", "GOPROXY", "GOOS", "GOARCH", "GOMOD").Output()
 	if err != nil {
 		return Env{}, fmt.Errorf("go env: %w", err)
 	}
-	var v struct{ GOPROXY, GOOS, GOARCH string }
+	var v struct{ GOPROXY, GOOS, GOARCH, GOMOD string }
 	if err := json.Unmarshal(out, &v); err != nil {
 		return Env{}, fmt.Errorf("go env: %w", err)
 	}
-	e.vars = with(e.vars, "GOPROXY="+proxiesOnly(v.GOPROXY))
+	e.vars = with(e.vars, "GOPROXY="+proxiesOnly(v.GOPROXY), "GOFLAGS="+modFlag(v.GOMOD))
 	e.goos, e.goarch = v.GOOS, v.GOARCH
 	return e, nil
+}
+
+// modFlag is the -mod that the go command chooses by itself for the module of the go.mod file gomod (it has to be
+// given, or the GOFLAGS of "go env -w" would apply): vendor/ is read, as the build compiles it, when go.mod says go 1.14
+// or later and vendor/modules.txt is there. Neither value rewrites go.mod; vendor fetches nothing. gomod is "" or
+// os.DevNull when there is no module.
+func modFlag(gomod string) string {
+	const readonly = "-mod=readonly"
+	if gomod == "" || gomod == os.DevNull {
+		return readonly
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(gomod), "vendor", "modules.txt")); err != nil {
+		return readonly
+	}
+	// a go.mod that cannot be read or parsed is for the load to tell
+	data, err := os.ReadFile(gomod)
+	if err != nil {
+		return readonly
+	}
+	f, err := modfile.ParseLax(gomod, data, nil)
+	if err != nil || f.Go == nil || version.Compare("go"+f.Go.Version, "go1.14") < 0 {
+		return readonly
+	}
+	return "-mod=vendor"
 }
 
 // with is env with the variables of set in place of the ones of the same name.

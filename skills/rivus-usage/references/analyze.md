@@ -43,5 +43,5 @@ rivus analyze -rules rules.yaml -rules rules.rules.yaml -detail summary ./cases/
 
 - Besides the built-in rules, `<dir>/.rivus/rules/*.yaml` is read with no flag (the names read are printed on standard error). `-rules file.yaml` adds one (it can be repeated).
 - `-no-builtin-rules`, `-no-project-rules`, `-no-builtin-sources-sinks`: leave them out.
-- `-untrusted` (code you do not trust): leaves out the project's rules as `-no-project-rules` does, and runs the go commands without cgo, toolchain downloads, `go.work`, your `GOFLAGS`, `direct` in `GOPROXY` or version control. A file that uses cgo is then unread (`unread_package:<package>:cgo`, exit code 4). `summary.untrusted` says that it was given. It does not change how Dart or Rust is read, and it cannot go with `-batch`.
+- `-untrusted` (code you do not trust): leaves out the project's rules as `-no-project-rules` does, and runs the go commands without cgo, toolchain downloads, `go.work`, your `GOFLAGS`, `direct` in `GOPROXY` or version control; `vendor/`, if there is one, is read, as the build does. A file that uses cgo is then unread (`unread_package:<package>:cgo`, exit code 4). `summary.untrusted` says that it was given. It does not change how Dart or Rust is read, and it cannot go with `-batch`.
 - How to write them: `references/rules.md`.

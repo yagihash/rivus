@@ -145,7 +145,7 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.BoolVar(&c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules or the automatic packs (a pack named with -rules builtin:NAME is still loaded)")
 	fs.BoolVar(&c.noBuiltinSS, "no-builtin-sources-sinks", false, "do not load the built-in sources and sinks, only yours are checked; the rest of the built-in models is still read")
 	fs.BoolVar(&c.noProject, "no-project-rules", false, "do not load the rules found in <dir>/.rivus/rules/*.yaml")
-	fs.BoolVar(&c.untrusted, "untrusted", false, "read code that is not trusted: the go commands run without cgo, toolchain downloads, go.work, your GOFLAGS or fetches from version control, and the project's rules are not loaded (Go; reading Dart and Rust is not changed)")
+	fs.BoolVar(&c.untrusted, "untrusted", false, "for Go code that is not trusted: no cgo, other toolchain, go.work or your GOFLAGS, and no project rules")
 	fs.BoolVar(&c.tests, "tests", false, "also read what the build does not ship: tests (Go: _test.go; Dart: test/ and dev dependencies; Rust: tests, examples, benches, dev-dependencies)")
 	fs.BoolVar(&c.noDeps, "no-deps", false, "do not read the source of the dependencies (read by default): lighter, but every call into one is a guess")
 	fs.BoolVar(&c.ownPackagesOnly, "own-packages-only", false, "read the source of the project's own packages only; calls into dependencies are guesses, and flows through their bodies can disappear")
@@ -166,6 +166,7 @@ func (c *common) register(fs *flag.FlagSet) {
 		describe(fs, n, flagInfo{Not: "the range of the analysis: which dependencies are read"})
 	}
 	describe(fs, "tests", flagInfo{Not: "the range of the analysis"})
+	describe(fs, "untrusted", flagInfo{Not: "how far the code is trusted: what reading it may run and load"})
 	describe(fs, "body-replaced", flagInfo{Not: "a way to try: the declaration is decided by package in the model files"})
 	describe(fs, "dep-depth", flagInfo{Not: "the range of the analysis: how deep into the dependencies the bodies are read"})
 	describe(fs, "read-declared-bodies", flagInfo{Not: "a way to try: reads what the declaration leaves out, to compare"})
@@ -182,7 +183,7 @@ func (c *common) goEnv() (goenv.Env, error) {
 		return goenv.Env{}, nil
 	}
 	if c.goenv == nil {
-		e, err := goenv.Untrusted(context.Background())
+		e, err := goenv.Untrusted(context.Background(), c.dir)
 		if err != nil {
 			return goenv.Env{}, fmt.Errorf("-untrusted: %w", err)
 		}

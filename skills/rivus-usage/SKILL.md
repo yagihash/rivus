@@ -45,7 +45,7 @@ Check the flags with `rivus <command> -h` (the flags for diagnosis and tuning: `
 | `setup` | prepare what reading a language needs (`setup rust`, `setup dart`) |
 | `cache` | list and remove the places of the Rust dependencies that rivus fetched |
 
-For code you do not trust, pass `-untrusted`: Go is then read without cgo, toolchain downloads, your `GOFLAGS` or the project's rules (Dart and Rust are read as without it).
+For code you do not trust, pass `-untrusted`: Go is then read without cgo, toolchain downloads, your `GOFLAGS` or the project's rules (`vendor/`, if there is one, is read) (Dart and Rust are read as without it).
 
 Write the flags before the patterns (packages). A flag such as `-rules` after the pattern is read as a package, which is a usage error (exit 2).
 
