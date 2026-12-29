@@ -58,6 +58,8 @@ func zooDartCmd(t *testing.T, dir string, env []string, args ...string) *exec.Cm
 // zooDartPubGet resolves the packages of dir when that has not been done.
 func zooDartPubGet(t *testing.T, dir string) {
 	t.Helper()
+	dartPubMu.Lock()
+	defer dartPubMu.Unlock()
 	// the config is made, and not older than the pubspec (a skeleton package that was added)
 	if cfg, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err == nil {
 		if ps, err := os.Stat(filepath.Join(dir, "pubspec.yaml")); err != nil || !ps.ModTime().After(cfg.ModTime()) {

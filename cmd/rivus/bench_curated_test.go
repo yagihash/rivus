@@ -533,6 +533,21 @@ func TestCuratedGo(t *testing.T) {
 	}
 }
 
+func ensureDartCuratedPub(t *testing.T, words []string, dir string) {
+	t.Helper()
+	dartPubMu.Lock()
+	defer dartPubMu.Unlock()
+	// the package has no dependency outside the repository: pub resolves it without the network
+	if _, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err == nil {
+		return
+	}
+	get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get", "--offline")...)
+	get.Dir = dir
+	if out, err := get.CombinedOutput(); err != nil {
+		t.Fatalf("pub get: %v\n%s", err, out)
+	}
+}
+
 // dartCuratedStream runs the Dart extractor on testdata/dart-curated: the IR and the directory.
 func dartCuratedStream(t *testing.T) ([]byte, string) {
 	t.Helper()
@@ -549,14 +564,7 @@ func dartCuratedStream(t *testing.T) ([]byte, string) {
 		t.Fatal(err)
 	}
 	words := strings.Fields(dart)
-	// the package has no dependency outside the repository: pub resolves it without the network
-	if _, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err != nil {
-		get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get", "--offline")...)
-		get.Dir = dir
-		if out, err := get.CombinedOutput(); err != nil {
-			t.Fatalf("pub get: %v\n%s", err, out)
-		}
-	}
+	ensureDartCuratedPub(t, words, dir)
 	cmd := exec.Command(words[0], append(append([]string{}, words[1:]...), "run", "bin/rivus_dart.dart", dir)...)
 	cmd.Dir = extractor
 	var stderr strings.Builder
