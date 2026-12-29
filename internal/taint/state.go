@@ -56,8 +56,8 @@ type found struct {
 	then flowMark
 }
 
-// isBoxed says whether the parameter is one of state.boxed.
-func (s *state) isBoxed(param int) bool { return param >= 0 && param < 64 && s.boxed&(1<<param) != 0 }
+// isBoxed says whether the parameter is the receiver of state.boxedRecv.
+func (s *state) isBoxed(param int) bool { return param == 0 && s.boxedRecv }
 
 // state is the analysis state of one function.
 type state struct {
@@ -252,9 +252,9 @@ type state struct {
 	inBox bool
 	// copyAnyType: what is copied forgets the type it was a source of (wholesource.go).
 	copyAnyType bool
-	// boxed: the parameters (by bit) of the call being applied whose argument is an interface value that holds
-	// a pointer (what it points to lives under "/*"), where the callee takes the pointer itself
-	boxed uint64
+	// boxedRecv: the receiver of the call being applied is an interface value that holds a pointer (what it
+	// points to lives under "/*"), where the callee takes the pointer itself
+	boxedRecv bool
 	// panicBind: what the element of recover() (panicParam) is at the call being applied (recover.go)
 	panicBind panicBind
 

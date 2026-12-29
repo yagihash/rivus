@@ -223,8 +223,8 @@ type writer struct {
 	// syncStar moves the edges of the calls of Dart sync* functions to the loops that run their bodies (syncstar.go).
 	syncStar *runsite.SyncStar
 	rules    *model.Rules
-	// on tells what the analysis calls on what a call gives (the rows of calls with on, a function with no model).
-	on *taint.OnCalls
+	// noModel tells what the analysis calls of what is given to a function with no body and no model.
+	noModel *taint.NoModelCalls
 	// flow is whether the graph is written after the taint analysis (LayerFlow).
 	flow bool
 
@@ -261,7 +261,7 @@ func write(path string, in *Input) (*Counts, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: runsite.NewSyncStar(in.Graph, in.Rules), rules: in.Rules, on: taint.NewOnCalls(in.Graph, in.Rules), flow: in.Meta.Flow}
+	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: runsite.NewSyncStar(in.Graph, in.Rules), rules: in.Rules, noModel: taint.NewNoModelCalls(in.Graph, in.Rules), flow: in.Meta.Flow}
 	for _, p := range []struct {
 		dst **sql.Stmt
 		q   string
@@ -609,11 +609,11 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 	if (kind != KindStatic || len(targets) == 0) && in.Callee.Symbol != "" {
 		callee = in.Callee.Symbol
 	}
-	implicit, unknown := implicitOf(w.rules, w.on, LangOf(string(fn.ID)) == ir.LangDart, in)
+	implicit, unknown := implicitOf(w.rules, w.noModel, LangOf(string(fn.ID)) == ir.LangDart, in)
 	// Dart has its own (dartImplicit, from the same rows, read by implicitOf, with the sync controllers moving the edge to the add)
-	rows, all, missing := rowCallbacks(w.rules, w.on, in)
+	rows, all := rowCallbacks(w.rules, in)
 	if LangOf(string(fn.ID)) == ir.LangDart {
-		rows, all, missing = nil, false, false
+		rows, all = nil, false
 	}
 	if len(rows) > 0 {
 		implicit = append(append([]ir.FuncID(nil), implicit...), rows...)
@@ -623,8 +623,6 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 			unknown = false
 		}
 	}
-	// a method that a row names and that was not found is not an edge: the call may run more
-	unknown = unknown || missing
 	if len(implicit) == 0 && !unknown {
 		implicit, unknown = w.syncStar.Iterated(in)
 	}
