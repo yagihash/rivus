@@ -108,7 +108,7 @@ func (d *DB) directives() (directiveMap, error) {
 
 // ResolveDirectiveFile is ResolveFile over the files that //line directives name. Such a name is only text of the source
 // that was analysed: it is compared, and the file it names is not read.
-func (d *DB) ResolveDirectiveFile(name string) (path string, candidates []string, err error) {
+func (d *DB) ResolveDirectiveFile(name string) (FileMatch, error) {
 	return d.resolveName(name, `(SELECT DISTINCT dir_file AS path FROM directives)`)
 }
 

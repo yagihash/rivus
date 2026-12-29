@@ -555,16 +555,23 @@ func (d *DB) EnclosingFunc(file string, line int) (*Func, error) {
 	return &fs[0], nil
 }
 
+// FileMatch is what a file name that a person gives stands for: the file (Path), or else the files whose paths end so
+// (Several: the name is one of the graph, and does not say which), or else the files that only have the same base name
+// (Near: the name is none of the graph).
+type FileMatch struct {
+	Path          string
+	Several, Near []string
+}
+
 // ResolveFile finds the name the file has in the graph from a name a person
 // gives: the same name, an absolute path inside the analysed directory, or the
-// end of a path (when only one file has it). Candidates are the files that
-// have the same base name, when nothing matched.
-func (d *DB) ResolveFile(name string) (path string, candidates []string, err error) {
+// end of a path (when only one file has it).
+func (d *DB) ResolveFile(name string) (FileMatch, error) {
 	return d.resolveName(name, `(SELECT path FROM files)`)
 }
 
 // resolveName is the rule of ResolveFile over the names that the query names gives in its column path.
-func (d *DB) resolveName(name, names string) (path string, candidates []string, err error) {
+func (d *DB) resolveName(name, names string) (FileMatch, error) {
 	has := func(p string) bool {
 		var n int
 		d.db.QueryRow(`SELECT count(*) FROM `+names+` WHERE path = ?`, p).Scan(&n)
@@ -591,7 +598,7 @@ func (d *DB) resolveName(name, names string) (path string, candidates []string, 
 	}
 	for _, p := range try {
 		if has(p) {
-			return p, nil, nil
+			return FileMatch{Path: p}, nil
 		}
 	}
 	// a path that is the end of the file's (src/a.go for pkg/src/a.go): one file only
@@ -599,7 +606,7 @@ func (d *DB) resolveName(name, names string) (path string, candidates []string, 
 	if trimmed != "" && !filepath.IsAbs(name) {
 		rows, err := d.db.Query(`SELECT path FROM `+names+` WHERE substr(path, -length(?)-1) = '/' || ? LIMIT 6`, trimmed, trimmed)
 		if err != nil {
-			return "", nil, err
+			return FileMatch{}, err
 		}
 		var got []string
 		for rows.Next() {
@@ -609,24 +616,25 @@ func (d *DB) resolveName(name, names string) (path string, candidates []string, 
 		}
 		rows.Close()
 		if len(got) == 1 {
-			return got[0], nil, nil
+			return FileMatch{Path: got[0]}, nil
 		}
 		if len(got) > 1 {
-			return "", got, nil
+			return FileMatch{Several: got}, nil
 		}
 	}
 	base := filepath.Base(name)
 	rows, err := d.db.Query(`SELECT path FROM `+names+` WHERE path = ? OR substr(path, -length(?)-1) = '/' || ? LIMIT 6`, base, base, base)
 	if err != nil {
-		return "", nil, err
+		return FileMatch{}, err
 	}
 	defer rows.Close()
+	var near []string
 	for rows.Next() {
 		var p string
 		rows.Scan(&p)
-		candidates = append(candidates, p)
+		near = append(near, p)
 	}
-	return "", candidates, rows.Err()
+	return FileMatch{Near: near}, rows.Err()
 }
 
 func evalLink(p string) string {

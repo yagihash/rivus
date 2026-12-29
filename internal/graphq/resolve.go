@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -132,12 +133,17 @@ func (e *Engine) callTarget(c *graphdb.CallRow, what string, includeBuiltin bool
 }
 
 // resolvePos is the calls at a position that was written for a file of the code, or else for a file that //line directives
-// name. found is false when the graph has no such file (near is then what has a similar name).
+// name. A name that several files of the code end with is one of the code: the directives are not looked in for it.
+// found is false when the name does not say a file of the graph (near is then what it may mean).
 func (e *Engine) resolvePos(spec, name string, line, col int, includeBuiltin bool) (_ *Target, found bool, near []string, _ error) {
-	file, near, err := e.db.ResolveFile(name)
+	code, err := e.db.ResolveFile(name)
 	if err != nil {
 		return nil, true, nil, err
 	}
+	if len(code.Several) > 0 {
+		return nil, false, code.Several, nil
+	}
+	file := code.Path
 	var at lineCalls
 	var rows []graphdb.CallRow
 	note := ""
@@ -149,12 +155,12 @@ func (e *Engine) resolvePos(spec, name string, line, col int, includeBuiltin boo
 	}
 	shown := file
 	if len(rows) == 0 {
-		directed, ambiguous, err := e.db.ResolveDirectiveFile(name)
+		directed, err := e.db.ResolveDirectiveFile(name)
 		if err != nil {
 			return nil, true, nil, err
 		}
-		if directed != "" {
-			if at, err = e.directedLine(directed, line); err != nil {
+		if directed.Path != "" {
+			if at, err = e.directedLine(directed.Path, line); err != nil {
 				return nil, true, nil, err
 			}
 			rows, note = at.atColumn(col, includeBuiltin)
@@ -163,8 +169,8 @@ func (e *Engine) resolvePos(spec, name string, line, col int, includeBuiltin boo
 				shown = name
 			}
 		}
-		if file == "" && directed == "" {
-			return nil, false, append(near, ambiguous...), nil
+		if file == "" && directed.Path == "" {
+			return nil, false, slices.Concat(code.Near, directed.Several, directed.Near), nil
 		}
 	}
 	t, err := e.callsTarget(spec, shown, line, rows, note, includeBuiltin)

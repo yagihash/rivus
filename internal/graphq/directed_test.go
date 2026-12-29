@@ -123,3 +123,30 @@ func TestPlacesAtThePlaceOfADirective(t *testing.T) {
 }
 
 func at(file string, line, col int) string { return fmt.Sprintf("%s:%d:%d", file, line, col) }
+
+// A name that several files of the code end with stays one of the code: the files are listed to choose from, and a
+// directive of the same name is not taken for them, whether it has a call of its own at the line or not.
+func TestAnAmbiguousNameOfTheCodeIsNotLookedUpInTheDirectives(t *testing.T) {
+	testDirected = map[string]ir.DirectivePos{"x/gen.go:11:2": {File: "gen.go", Line: 9}}
+	e := build(t, []fnDef{
+		{"S", []call{{"x/gen.go", 9, 2, "", "T", nil}, {"x/gen.go", 11, 2, "", "T", nil}, {"x/gen.go", 30, 2, "", "T", nil}}},
+		{"U", []call{{"y/gen.go", 9, 2, "", "T", nil}}},
+		{"T", nil},
+	})
+	for _, spec := range []string{"gen.go:9", "gen.go:30"} {
+		if _, err := e.Resolve(spec, false); err == nil || !strings.Contains(err.Error(), `no file "gen.go"`) || !strings.Contains(err.Error(), "x/gen.go") || !strings.Contains(err.Error(), "y/gen.go") {
+			t.Errorf("%s: %v", spec, err)
+		}
+		p, err := graphq.ParsePlace(spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := e.Places([]graphq.Place{p})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Bundles) != 0 || len(r.NotFound) != 1 || !strings.Contains(r.NotFound[0].Reason, "several files end so); near it: x/gen.go, y/gen.go") {
+			t.Errorf("places %s: %+v %+v", spec, r.Bundles, r.NotFound)
+		}
+	}
+}

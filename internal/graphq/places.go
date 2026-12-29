@@ -124,10 +124,22 @@ func (e *Engine) Places(places []Place) (*PlacesResult, error) {
 		lost := func(file, reason string) {
 			res.NotFound = append(res.NotFound, PlaceNotFound{InputLine: p.InputLine, Place: p.Spec, Reason: reason, File: file})
 		}
-		file, near, err := e.db.ResolveFile(p.File)
+		noFile := func(near []string) {
+			reason := fmt.Sprintf("no file %q in the graph (or several files end so)", p.File)
+			if len(near) > 0 {
+				reason += "; near it: " + strings.Join(near, ", ")
+			}
+			lost("", reason)
+		}
+		code, err := e.db.ResolveFile(p.File)
 		if err != nil {
 			return nil, err
 		}
+		if len(code.Several) > 0 {
+			noFile(code.Several)
+			continue
+		}
+		file := code.Path
 		var at lineCalls
 		var funcs []*graphdb.Func
 		if file != "" {
@@ -139,12 +151,12 @@ func (e *Engine) Places(places []Place) (*PlacesResult, error) {
 			}
 		}
 		if len(funcs) == 0 {
-			directed, ambiguous, err := e.db.ResolveDirectiveFile(p.File)
+			directed, err := e.db.ResolveDirectiveFile(p.File)
 			if err != nil {
 				return nil, err
 			}
-			if directed != "" {
-				if at, err = e.directedLine(directed, p.Line); err != nil {
+			if directed.Path != "" {
+				if at, err = e.directedLine(directed.Path, p.Line); err != nil {
 					return nil, err
 				}
 				if funcs, err = e.funcsAt(at, p.Col); err != nil {
@@ -155,14 +167,10 @@ func (e *Engine) Places(places []Place) (*PlacesResult, error) {
 				switch {
 				case file != "":
 					lost(file, "the line is in no function of the graph")
-				case directed != "":
+				case directed.Path != "":
 					lost("", "the graph has no code that a //line directive gives the line")
 				default:
-					reason := fmt.Sprintf("no file %q in the graph (or several files end so)", p.File)
-					if near = append(near, ambiguous...); len(near) > 0 {
-						reason += "; near it: " + strings.Join(near, ", ")
-					}
-					lost("", reason)
+					noFile(slices.Concat(code.Near, directed.Several, directed.Near))
 				}
 				continue
 			}
