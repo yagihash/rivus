@@ -584,6 +584,10 @@ func validateFlows(flows []Flow, what string) error {
 		if f.SameShapeIfTarget && (f.SameShape || f.KeepShape || f.Alias || f.Channel || to.Kind != SelArg || to.Field != "" || to.Cell != "" || to.Content) {
 			return fmt.Errorf("%s.flows[%d]: same_shape_if_target goes with the whole of an argument, and not with same_shape, keep_shape, alias or channel", what, i)
 		}
+		if f.IntoHeld && (f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel ||
+			to.Kind != SelArg || to.All || to.Cell != "" || to.Content || to.Part != "" || to.Field != "") {
+			return fmt.Errorf("%s.flows[%d]: into_held goes with the whole of one argument (to: argN, not a cell, content, part or field of it), and not with keep_shape, same_shape, same_shape_if_target, alias or channel", what, i)
+		}
 		if f.ThroughPointer && !f.KeepShape {
 			return fmt.Errorf("%s.flows[%d]: through_pointer goes with keep_shape", what, i)
 		}

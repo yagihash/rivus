@@ -566,7 +566,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 			}
 		} else {
 			for _, v := range s.selectVals(cc, to) {
-				at, note := s.argDests(cc, fl.Channel, to, v)
+				at, note := s.argDests(cc, fl, to, v)
 				dsts = append(dsts, at...)
 				if note != nil {
 					fieldNote = note

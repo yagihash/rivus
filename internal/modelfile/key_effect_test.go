@@ -293,6 +293,7 @@ var keyTable = []keyRow{
 	{"function.moves", "alias", kf + "moves: [{from: arg0, to: result0§}]\n", "", ", alias: true", takes, ""},
 	{"function.moves", "keep_shape", kf + "moves: [{from: arg0, to: result0§}]\n", "", ", keep_shape: true", takes, ""},
 	{"function.moves", "through_pointer", kf + "moves: [{from: arg0, to: result0, keep_shape: true§}]\n", "", ", through_pointer: true", takes, ""},
+	{"function.moves", "into_held", kf + "moves: [{from: arg0, to: arg1§}]\n", "", ", into_held: true", takes, ""},
 	{"function.moves", "same_shape", kf + "moves: [{from: arg0, to: result0§}]\n", "", ", same_shape: true", takes, ""},
 	{"function.moves", "same_shape_if_target", kf + "moves: [{from: arg0, to: arg1§}]\n", "", ", same_shape_if_target: true", takes, ""},
 	{"function.moves", "bare", kf + "moves: [{from: arg0, to: result0§}]\n", "", ", bare: true", takes, ""},
