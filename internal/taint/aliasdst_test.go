@@ -1,0 +1,39 @@
+package taint
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/yagihash/rivus/internal/testutil"
+)
+
+// A write by a model row, or to an element of a map, through a pointer or a map that is held in a field has the
+// pointer_alias note, as a write to a struct field has; the same write without the field has none.
+func TestPointerAliasNoteOnModelAndMapWrites(t *testing.T) {
+	prog := loadIR(t, testutil.Testdata(), "./cases/ptraliasmodel/...")
+	rules := testutil.Rules(t)
+	rules.Expand(prog.gossa, 0)
+	res := prog.engine(prog.sites(rules), rules, DefaultOptions()).Run()
+
+	const pkg = "example.com/cases/cases/ptraliasmodel."
+	for fn, want := range map[string]bool{
+		"Content": true, "Replaced": true, "Builder": true, "MapRow": true, "Fill": true, "MapValue": true, "MapKey": true,
+		"Vararg": true, "KeptShape": true, "As": true,
+		"PlainContent": false, "PlainPointer": false, "PlainMap": false, "PlainRows": false, "PlainAs": false,
+	} {
+		n := 0
+		for _, f := range res.Findings {
+			if f.Sink.Func != pkg+fn {
+				continue
+			}
+			n++
+			noted := slices.ContainsFunc(f.Uncertainties, func(u *Uncertainty) bool { return u.Kind == KindPointerAlias })
+			if noted != want {
+				t.Errorf("%s: pointer_alias %v, want %v", fn, noted, want)
+			}
+		}
+		if n == 0 {
+			t.Errorf("%s: no finding", fn)
+		}
+	}
+}

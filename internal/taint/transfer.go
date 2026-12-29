@@ -311,9 +311,11 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 		s.noteUnknownStore(in)
 		base := s.writeLocs(in.Args[0])
+		alias := s.addWriteAlias(nil, in.Args[0]) // a slice's element as well as a map's: both are written through what holds them
 		if in.IR.Keyed {
 			for _, l := range base {
-				s.put(Loc{l.Root, pathJoin(l.Path, "[k]")}, s.flatten(s.locs(in.Args[1])), s.whyFn(in, "map key"))
+				d, hop := Loc{l.Root, pathJoin(l.Path, "[k]")}, s.whyFn(in, "map key")
+				s.put(d, s.flatten(s.locs(in.Args[1])), func(f found) *why { return s.aliasHop(alias, d, hop(f), in.Pos) })
 			}
 			// the value: a constant key that has a cell of its own (goir/mapelem.go) is written there, any other key to "[]"
 		}
@@ -321,7 +323,7 @@ func (s *state) transfer(in *sg.Instr) {
 		if dst == nil {
 			dst = s.elemLocs(in, base, pointerLike(in.Args[2]))
 		}
-		s.store(in, dst, in.Args[2], "", nil)
+		s.storeAlias(in, dst, in.Args[2], alias.among(dst))
 
 	case ir.OpStore:
 		s.noteUnknownStore(in)
