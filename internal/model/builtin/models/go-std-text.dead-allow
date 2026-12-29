@@ -62,7 +62,6 @@ fmt.Fscan | debt | the standard library: no cell of the zoo calls it yet; testda
 fmt.Fscanln | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/fmt/Fscanln checks it
 fmt.Fscanf | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/fmt/Fscanf checks it
 (*bytes.Buffer).ReadFrom | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/bytes/Buffer.ReadFrom checks it
-(*bufio.Reader).WriteTo | debt | the standard library: no cell of the zoo calls it yet; testdata/go-std-models/bufio/Reader.WriteTo checks it
 html/template.JSEscaper | debt | the standard library: no cell of the zoo calls it yet
 html/template.URLQueryEscaper | debt | the standard library: no cell of the zoo calls it yet
 io.MultiReader | debt | the standard library: no cell of the zoo calls it yet
