@@ -11,6 +11,19 @@ var goRulesTmpl string
 
 func init() { RegisterLang(goLang()) }
 
+// goBatch is Lang.Batch of Go. Without holding it loads every package of the measurement. With it, only what is in those directories: a session holds the
+// packages of the patterns <dir>/... and gives them to the runs below <dir> (gossa.Session), so each directory is one such pattern.
+func goBatch(bench, kind string, holding ...string) (string, []string) {
+	if len(holding) == 0 {
+		return bench, []string{"./" + kind + "/go/..."}
+	}
+	patterns := make([]string, len(holding))
+	for i, d := range holding {
+		patterns[i] = "./" + d + "/..."
+	}
+	return bench, patterns
+}
+
 func goLang() Lang {
 	return Lang{
 		Name:     "go",
@@ -32,7 +45,7 @@ func goLang() Lang {
 			}
 			return src.normalizeDecl, nil
 		},
-		Batch: func(bench, kind string) (string, []string) { return bench, []string{"./" + kind + "/go/..."} },
+		Batch: goBatch,
 		Check: func(string) error { return nil },
 	}
 }

@@ -49,7 +49,8 @@ func (s *state) sanitizedPlaces(cc *callCtx) (whole []Loc, elems checkedElems) {
 				}
 				// every element, so the slice that the body writes through as well
 				allElems = true
-				whole = append(whole, s.varargDests(cc, model.Selector{Kind: model.SelVararg, All: true})...)
+				all, _ := s.varargDests(cc, model.Selector{Kind: model.SelVararg, All: true})
+				whole = append(whole, all...)
 				if len(cc.args) > 0 {
 					whole = append(whole, s.writeLocs(cc.args[len(cc.args)-1])...)
 				}
@@ -61,7 +62,7 @@ func (s *state) sanitizedPlaces(cc *callCtx) (whole []Loc, elems checkedElems) {
 			fl.IntoHeld = false
 			for _, v := range s.selectVals(cc, to) {
 				// with a field that cannot be placed the flow writes the value whole, which says nothing of what the body writes there
-				if dsts, note := s.argDests(cc.ofMove(fl), fl, to, v); note == nil {
+				if dsts, _, note := s.argDests(cc.ofMove(fl), fl, to, v); note == nil {
 					whole = append(whole, dsts...)
 				}
 			}
@@ -88,7 +89,7 @@ func (s *state) checkedElemsOf(cc *callCtx, named map[int]bool) (c checkedElems)
 		return c
 	}
 	for _, k := range slices.Sorted(maps.Keys(slots)) {
-		dsts := s.varargDests(cc, model.Selector{Kind: model.SelVararg, Index: k})
+		dsts, _ := s.varargDests(cc, model.Selector{Kind: model.SelVararg, Index: k})
 		if named[k] {
 			c.named = append(c.named, dsts...)
 		} else {
@@ -172,8 +173,9 @@ func pathCovers(place, p string) bool {
 }
 
 // argDests are the places of the argument v that a flow to the position `to` writes. The note is that of a field that is
-// not placed (fieldDests).
-func (s *state) argDests(cc *callCtx, fl model.Flow, to model.Selector, v *sg.Value) ([]Loc, *Uncertainty) {
+// not placed (fieldDests). alias are places at or below which the destinations are there only because of ptrAlias,
+// besides what writeAlias says of v (modelWriteAlias).
+func (s *state) argDests(cc *callCtx, fl model.Flow, to model.Selector, v *sg.Value) (dsts, alias []Loc, note *Uncertainty) {
 	here := append(append([]Loc(nil), s.writeLocs(v)...), s.pointeeOfInterface(v)...)
 	if fl.Channel {
 		here = s.writeThroughHandle(here)
@@ -201,17 +203,26 @@ func (s *state) argDests(cc *callCtx, fl model.Flow, to model.Selector, v *sg.Va
 	}
 	// a pointer that was loaded out of a container, as it is written (no cell and no part of the model)
 	if to.Cell == "" && to.Part == "" {
-		here = append(here, s.loadedPointees(v)...)
+		direct, a := s.loadedPointees(v)
+		here, alias = append(append(here, direct...), a...), a
 	}
 	if fl.IntoHeld {
 		// the objects that the pointers stored at these places point to. Which one a variable holds at the call is not told:
 		// every one that was ever stored in it is written
-		here = append(here, s.elemPointees(here)...)
+		held := s.elemPointees(here)
+		for _, l := range held {
+			if !slices.Contains(here, l) {
+				alias = append(alias, l)
+			}
+		}
+		here = append(here, held...)
 	}
 	// a variadic destination: the pointers that were stored in the slice the call was given
 	// (row.Columns(&a, &b)) are where the data goes, as for a source that fills its arguments
 	if to.Field != "" {
-		return s.argFieldDests(cc, to, v, here)
+		dsts, a, note := s.argFieldDests(cc, to, v, here)
+		return dsts, append(alias, a...), note
 	}
-	return append(here, s.sliceElemDests(v)...), nil
+	rest, a := s.sliceElemDests(v)
+	return append(here, rest...), append(alias, a...), nil
 }

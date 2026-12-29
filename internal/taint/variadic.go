@@ -123,20 +123,18 @@ func (s *state) varargVals(cc *callCtx, sel model.Selector) ([]*sg.Value, bool) 
 
 // varargDests are the places that a flow to sel writes: what the elements point to. Where the elements are not told
 // apart, the slice is written, and what its elements point to (ifacewrite.go).
-func (s *state) varargDests(cc *callCtx, sel model.Selector) []Loc {
+func (s *state) varargDests(cc *callCtx, sel model.Selector) (out, alias []Loc) {
 	elems, ok := s.varargElements(cc, sel)
-	var out []Loc
 	if !ok {
 		last := cc.args[len(cc.args)-1]
 		elems = []*sg.Value{last}
-		out = s.sliceElemDests(last)
+		out, alias = s.sliceElemDests(last)
 	}
 	for _, e := range elems {
-		out = append(out, s.locs(e)...)
-		out = append(out, s.pointeeOfInterface(e)...)
-		out = append(out, s.loadedPointees(e)...)
+		o, a := s.elemDests(e)
+		out, alias = append(out, o...), append(alias, a...)
 	}
-	return out
+	return out, alias
 }
 
 // varargsUnknown reports whether sel names elements that cannot be told apart at this call.
