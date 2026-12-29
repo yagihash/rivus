@@ -405,6 +405,7 @@ var bounds = []limit{
 
 // notLimits are the constants that the test finds which bound nothing that a flow goes through, with the reason.
 var notLimits = map[string]string{
+	"internal/frontend/gossa/position.go:cgoHeaderLines":  "the lines that cgo writes before the original file",
 	"internal/model/outranked.go:outrankedShown":          "how many functions a row of the report names: the others are counted",
 	"internal/taint/capdropped.go:maxDepCandidates":       "how far the note on a dropped capture is passed up inside a dependency: no flow is cut by it",
 	"internal/taint/capcut.go:uncutFew":                   "the size at which a set turns from a list into a map",

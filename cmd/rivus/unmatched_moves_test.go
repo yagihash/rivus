@@ -108,7 +108,7 @@ func TestUnmatchedMoves(t *testing.T) {
 			}
 			dir := t.TempDir()
 			writeTree(t, dir, map[string]string{
-				"p.jsonl":  `{"schema_version":"rivus.ir/6"}` + "\n" + fmt.Sprintf(`{"kind":"func","func":{"id":"%smain","locals":[%s],"blocks":[{"id":0,"instrs":[%s],"term":{"kind":"return"}}],"roots":[0]}}`, prefix, strings.Join(locals, ","), strings.Join(instrs, ",")) + "\n",
+				"p.jsonl":  `{"schema_version":"rivus.ir/7"}` + "\n" + fmt.Sprintf(`{"kind":"func","func":{"id":"%smain","locals":[%s],"blocks":[{"id":0,"instrs":[%s],"term":{"kind":"return"}}],"roots":[0]}}`, prefix, strings.Join(locals, ","), strings.Join(instrs, ",")) + "\n",
 				"own.yaml": own, "base.yaml": base, "ext.yaml": ext,
 			})
 			got, stderr := atRules(t, dir, "-ir", "p.jsonl", "-rules", "own.yaml", "-rules", "base.yaml", "-rules", "ext.yaml")

@@ -111,9 +111,9 @@ func back() {
 		t.Fatal(err)
 	}
 	defer d.Close()
-	// the //line directive puts the end of back before its start: its end is not known
+	// the //line directive in back names an earlier line: the lines of the function are those of the file that holds it
 	fs, err := d.FuncsNamed("enc.back")
-	if err != nil || len(fs) != 1 || fs[0].EndLine != 0 {
+	if err != nil || len(fs) != 1 || fs[0].EndLine != fs[0].Line+3 {
 		t.Errorf("back: %+v %v", fs, err)
 	}
 }

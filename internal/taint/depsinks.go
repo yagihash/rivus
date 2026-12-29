@@ -184,7 +184,7 @@ func (s *state) liftedSite(in *sg.Instr, dep *sites.Site, categories []string) *
 	before := map[int]bool{}
 	for _, b := range s.fn.Blocks {
 		for _, other := range b.Instrs {
-			if other.Callee != nil && calledName(other) == symbol && other.Pos.File == in.Pos.File && other.Pos.Offset < in.Pos.Offset {
+			if other.Callee != nil && calledName(other) == symbol && other.Pos.OrderFile() == in.Pos.OrderFile() && other.Pos.Offset < in.Pos.Offset {
 				before[other.Pos.Offset] = true
 			}
 		}

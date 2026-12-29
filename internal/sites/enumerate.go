@@ -378,9 +378,11 @@ func fieldKeyOf(typ, field string) string {
 	return typ + "." + field
 }
 
+// posLess is the order in which the sites of a function are numbered, and so part of their IDs. It goes by the name
+// that a //line directive gives (ir.Pos.OrderName), for the order only.
 func posLess(a, b ir.Pos) bool {
-	if a.File != b.File {
-		return a.File < b.File
+	if a.OrderFile() != b.OrderFile() {
+		return a.OrderFile() < b.OrderFile()
 	}
 	return a.Offset < b.Offset
 }
@@ -435,7 +437,7 @@ func (res *Result) finishIR(fn *ir.Func, texts ir.Texts, raw []*Site) {
 		iord := identical[ikey]
 		// sites of one kind at one place (the parameters that a source reads from one position, say) are told apart by
 		// their order there
-		tkey := ikey + "@" + itoa(s.irpos.Offset) + s.irpos.File
+		tkey := ikey + "@" + itoa(s.irpos.Offset) + s.irpos.OrderFile()
 		tie := tied[tkey]
 		tied[tkey]++
 
