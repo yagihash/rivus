@@ -181,6 +181,23 @@ func TestUnmatchedTypeArgs(t *testing.T) {
 		}
 	}
 
+	// a parameter source needs no call: the wrapper takes it also where nothing reaches it
+	for name, use := range map[string]string{
+		"held by value":         "var value lib.Getter[string] = lib.G[string]{}\n\tvalue.Get(\"k\", \"x\")",
+		"a pointer only stored": "hold = &lib.G[string]{}",
+		"a value only stored":   "hold = lib.G[string]{}.Get",
+	} {
+		w := newWorkspace(t)
+		w.write("lib/lib.go", strings.Replace(typeArgsLib, "func (G[T]) Get(s string, t T) {}", "func (G[T]) Get(s string, t T) { Take(s) }", 1))
+		main := strings.Replace(typeArgsMain, "var value lib.Getter[string] = lib.G[string]{}\n\tvalue.Get(v, \"x\")", use, 1)
+		w.write("main.go", main+"\nvar hold any\n")
+		rep, stderr := analyzeRows(t, w, sinkRow("example.com/tmp/lib.Take")+
+			"  - function: \"(example.com/tmp/lib.G[string]).Get\"\n    value_from: [{label: http.request, at: arg0, as: parameter}]\n")
+		if got := unmatchedNames(rep); len(rep.Findings) != 1 || len(got) != 0 {
+			t.Errorf("%s: %d findings, unmatched %q; want 1 and none: %s", name, len(rep.Findings), got, stderr)
+		}
+	}
+
 	// cancel of a name that no row has stops the run, so it is not silent either
 	for _, entry := range []string{"cancel", "extend"} {
 		add := ""

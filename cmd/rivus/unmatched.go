@@ -213,7 +213,10 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 				}
 				return n.hasType(r.typ) || n.hasType(canon.Canon(r.typ))
 			}
-			return n.hasSymbol(r.symbol) || n.hasSymbol(canon.CanonPath(r.symbol))
+			has := func(sym string) bool {
+				return n.hasSymbol(sym) || r.kind == model.KindParam && n.hasWrapper(sym)
+			}
+			return has(r.symbol) || has(canon.CanonPath(r.symbol))
 		}
 		u := report.UnmatchedRule{Role: r.role, Kind: r.kind, Symbol: r.symbol, Type: r.typ, File: r.file}
 		if !r.placesOnly && !met(r, names) {
@@ -363,12 +366,15 @@ type progNames struct {
 	bodies map[string]bool
 	// paramTypes are the whole types of the parameters (and of the calls that have one), as a type row is compared with them.
 	paramTypes map[string]bool
+	// wrappers are the symbols of the wrappers of the project (instanceWrapper), which a parameter source is looked up by
+	// with no call (sites.ParamSources reads the symbol of each function).
+	wrappers map[string]bool
 }
 
 // With keep, only the functions that it takes are read, and not the types and the fields that the program lists apart from them. shapes is
 // filled with what is read of the arguments of its names (nil: none).
 func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) progNames {
-	n := progNames{syms: map[string]bool{}, types: map[string]bool{}, fields: map[string]bool{}, bodies: map[string]bool{}, paramTypes: map[string]bool{}}
+	n := progNames{syms: map[string]bool{}, types: map[string]bool{}, fields: map[string]bool{}, bodies: map[string]bool{}, paramTypes: map[string]bool{}, wrappers: map[string]bool{}}
 	canon := src.Header().CanonType()
 	addType := func(t ir.TypeID) {
 		for _, tok := range typeTokens(string(t)) {
@@ -385,6 +391,8 @@ func programNames(src ir.Source, keep func(ir.Head) bool, shapes argShapes) prog
 		if f.Symbol != "" {
 			if !instanceWrapper(f) {
 				n.addSymbol(f.Symbol)
+			} else if !h.Dep {
+				n.wrappers[f.Symbol] = true
 			}
 			if !h.Dep && !methodWrapper(h.ID) && len(f.Blocks) > 0 {
 				for _, s := range symbolNames(f.Symbol) {
@@ -465,7 +473,8 @@ func (n progNames) addSymbol(sym string) {
 
 // instanceWrapper reports whether f is a function that go/ssa makes around a method of an instance of a generic type of
 // Go (the method with a pointer receiver for one of a value, a method value): unlike the method, its symbol has the type
-// arguments of the instance, and a row is looked up by it only where a call reaches the wrapper.
+// arguments of the instance. A row is looked up by it where a call reaches the wrapper, and a parameter source also
+// without one.
 func instanceWrapper(f *ir.Func) bool {
 	sym := model.StripTypeArgs(f.Symbol)
 	return ir.LangOf(f.ID) == ir.LangGo && sym != f.Symbol && sym != model.StripTypeArgs(string(f.ID))
@@ -491,6 +500,9 @@ func (n progNames) addParamType(canon ir.TypeCanon, t ir.TypeID) {
 
 // hasParamType: the program has a parameter of exactly this type; a `/v*` of it is a major of the module.
 func (n progNames) hasParamType(t string) bool { return hasName(n.paramTypes, t) }
+
+// hasWrapper: a wrapper of the project has this symbol; a `/v*` of it is a major of the module.
+func (n progNames) hasWrapper(sym string) bool { return hasName(n.wrappers, sym) }
 
 func (n progNames) addField(key string) {
 	if key == "" {
