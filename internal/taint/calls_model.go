@@ -498,9 +498,11 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 			if len(s.opaque) > 0 {
 				s.carryOpaque(keep, rs)
 			}
+			alias := s.modelWriteAlias(cc, to)
 			for _, d := range rs {
 				for _, sl := range keep {
-					s.copyLocSkipping(sl, d, hop, sameShape, viewSkip(sl, copied, keepSkip), keepSkip != nil)
+					s.copyLocSkipping(sl, d, func(f found) *why { return s.aliasHop(alias, d, hop(f), cc.in.Pos) },
+						sameShape, viewSkip(sl, copied, keepSkip), keepSkip != nil)
 				}
 			}
 		}
@@ -534,6 +536,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 		}
 		var dsts []Loc
 		var fieldNote *Uncertainty // of a destination that names a field that is not there
+		var onlyAlias []Loc        // what the destinations of an argument say is reached only by an alias
 		if to.Kind == model.SelResult {
 			if to.All {
 				for _, r := range cc.roots {
@@ -560,14 +563,14 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 				dsts = append(suffix(dsts, "[]"), suffix(dsts, "[k]")...)
 			}
 		} else if to.Kind == model.SelVararg {
-			dsts = s.varargDests(cc, to)
+			dsts, onlyAlias = s.varargDests(cc, to)
 			if len(src) > 0 {
 				s.noteUnknownVarargs(cc, to)
 			}
 		} else {
 			for _, v := range s.selectVals(cc, to) {
-				at, note := s.argDests(cc, fl, to, v)
-				dsts = append(dsts, at...)
+				at, a, note := s.argDests(cc, fl, to, v)
+				dsts, onlyAlias = append(dsts, at...), append(onlyAlias, a...)
 				if note != nil {
 					fieldNote = note
 				}
@@ -587,7 +590,12 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 		if fieldNote != nil {
 			approx = append(approx, fieldNote)
 		}
+		alias := s.addAliasPlaces(s.modelWriteAlias(cc, to), onlyAlias)
 		for _, d := range dsts {
+			approx := approx // the notes of this destination: what is written below it is reached as it is
+			if alias.covers(d) {
+				approx = appendNote(approx, s.aliasNote(cc.in.Pos))
+			}
 			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref, approx, to.Cell != "" && !sameCell)
 			for _, f := range src {
 				d := d

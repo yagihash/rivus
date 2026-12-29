@@ -71,7 +71,9 @@ func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 // fmt.Fprint(p.out, x)). A field of another interface type is left out. A field of a writer type is followed only to what
 // is known in this function: saying the write below the parameter (the "/*" of the slot) goes up through every caller
 // and costs much work in a large program (noteWriterFieldWrite says where that loses a write).
-func (s *state) loadedPointees(v *sg.Value) []Loc {
+//
+// direct are the cells of the slot, alias what ptrAlias says the slot points to (assertedPointees).
+func (s *state) loadedPointees(v *sg.Value) (direct, alias []Loc) {
 	var slots, local []Loc
 	v = loadedValue(v)
 	for _, l := range s.ifaceSlots(v) {
@@ -82,8 +84,7 @@ func (s *state) loadedPointees(v *sg.Value) []Loc {
 			local = append(local, l)
 		}
 	}
-	out := append(suffix(slots, "*"), s.elemPointees(slots)...)
-	return append(out, s.elemPointees(local)...)
+	return suffix(slots, "*"), append(s.elemPointees(slots), s.elemPointees(local)...)
 }
 
 // noteWriterFieldWrite says that what is written at in, into a writer held in a field of a parameter, does not reach the
@@ -122,24 +123,27 @@ func isWriterType(typ string) bool {
 
 // sliceElemDests are the places that writing through the elements of the slice v writes: the pointers that were stored in
 // it here, or, for a slice of interfaces that is not made here (a parameter, the result of append), what its slots point to.
-func (s *state) sliceElemDests(v *sg.Value) []Loc {
-	var out []Loc
+// alias are the ones of out that are there only because of ptrAlias.
+func (s *state) sliceElemDests(v *sg.Value) (out, alias []Loc) {
 	elems := s.variadicElems(v)
 	for _, e := range elems {
-		out = append(out, s.elemDests(e)...)
+		o, a := s.elemDests(e)
+		out, alias = append(out, o...), append(alias, a...)
 	}
 	if len(elems) == 0 && v != nil && interfaceSlice(string(v.Type)) {
 		slots := suffix(s.locs(v), "[]")
-		out = append(out, suffix(slots, "*")...)
-		out = append(out, s.elemPointees(slots)...)
+		alias = s.elemPointees(slots)
+		out = append(suffix(slots, "*"), alias...)
 	}
-	return out
+	return out, alias
 }
 
-// elemDests are the places that writing through e, an element of a variadic slice, writes.
-func (s *state) elemDests(e *sg.Value) []Loc {
-	out := append(append([]Loc(nil), s.locs(e)...), s.pointeeOfInterface(e)...)
-	return append(out, s.loadedPointees(e)...)
+// elemDests are the places that writing through e, an element of a variadic slice, writes. alias are the ones of out that
+// are there only because of ptrAlias (besides what writeAlias says of e).
+func (s *state) elemDests(e *sg.Value) (out, alias []Loc) {
+	out = append(append([]Loc(nil), s.locs(e)...), s.pointeeOfInterface(e)...)
+	direct, alias := s.loadedPointees(e)
+	return append(append(out, direct...), alias...), alias
 }
 
 func interfaceSlice(typ string) bool {
