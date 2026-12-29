@@ -480,6 +480,7 @@ entries:
       moves:
         - from: arg0
           to: arg1
+          into_held: true
         - from: arg0
           to: result0
     - function: encoding/json.NewDecoder
@@ -491,6 +492,7 @@ entries:
       moves:
         - from: recv
           to: arg0
+          into_held: true
         - from: recv
           to: result0
     # encoding/base64, encoding/hex

@@ -212,6 +212,11 @@ type Flow struct {
 	// too, as a type assertion reads it (errors.AsType). It matters where the argument is a parameter, whose pointee is not
 	// at its root. It goes with keep_shape.
 	ThroughPointer bool
+	// IntoHeld says that the call writes into what is already at its destination, an argument: where the argument is the
+	// address of a variable that holds a pointer, a map, an interface or a slice, what that variable holds is written too
+	// (json.Unmarshal(b, &x) decodes into the object x points to). A call that puts a new object in the variable instead
+	// (errors.As, a Scan of database/sql) does not say it. It goes with `to: argN` and nothing that narrows it.
+	IntoHeld bool
 	// SameShape says that the call only moves its argument, as it is: what the argument holds at a place is at the same place of
 	// the destination (Rc::new, Mutex::new, Mutex::into_inner, Pin::new: a wrapper holds its value at its own root). The caller's cells are
 	// copied, field by field, and so are the parts of a parameter that the function reads, so that a summary says which part of
