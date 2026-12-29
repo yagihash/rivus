@@ -213,8 +213,12 @@ type state struct {
 	// addLog is, for each root, the path of each element added to it, in
 	// order: rootVer[r] is the length of addLog[r], so a number of it is a place
 	// in the log, and what was added since is what follows.
-	addLog       map[Root][]string
-	callSigs     map[*sg.Instr]callSignature
+	addLog   map[Root][]string
+	callSigs map[*sg.Instr]callSignature
+	// callInfos are the last callInfo of each call, and hadOnly says that the call being applied is applied again only
+	// because what a function that is not read had grew (callInfoOf)
+	callInfos    map[callKey][]*callInfo
+	hadOnly      bool
 	sortedElems  map[Loc]cachedElems
 	sortedPaths  map[Root]cachedPaths
 	collectMemo  map[Loc][]found // active during one summary application

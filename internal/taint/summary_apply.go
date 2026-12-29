@@ -65,7 +65,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	}
 	sum = s.specSummary(fn, sum, argv)
 	desc := "call " + s.eng.funcID(fn)
-	info := s.newCallInfo(cc, argv)
+	info := s.callInfoOf(cc, fn, argv)
 	// Within one application the same symbolic element is expanded many
 	// times; the actual arguments do not change meanwhile.
 	if s.order != nil {
