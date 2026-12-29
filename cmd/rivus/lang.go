@@ -282,13 +282,14 @@ func (o *analyzeOpts) extractorCommand(lang string) ([]string, error) {
 }
 
 func (o *analyzeOpts) findExtractorCommand(lang string) ([]string, error) {
-	var flagVal, env, name, how string
+	var flagVal, name, how string
+	flagName, env := extractorOverride(lang)
 	switch lang {
 	case langDart:
-		flagVal, env, name = o.dartExtractor, "RIVUS_DART_EXTRACTOR", "rivus-dart"
+		flagVal, name = o.dartExtractor, "rivus-dart"
 		how = "dart pub global activate --source path extractor/dart"
 	case langRust:
-		flagVal, env, name = o.rustExtractor, "RIVUS_RUST_EXTRACTOR", "rivus-rust"
+		flagVal, name = o.rustExtractor, "rivus-rust"
 		how = "cargo +" + pinnedToolchain + " install rivus (see extractor/rust/README.md)"
 	}
 	cmd := flagVal
@@ -321,13 +322,13 @@ func (o *analyzeOpts) findExtractorCommand(lang string) ([]string, error) {
 	}
 	words, err := splitCommand(cmd)
 	if err != nil {
-		return nil, fmt.Errorf("the %s extractor command (-%s-extractor or %s) is not read: %w", lang, lang, env, err)
+		return nil, fmt.Errorf("the %s extractor command (-%s or %s) is not read: %w", lang, flagName, env, err)
 	}
 	if len(words) == 0 {
-		return nil, fmt.Errorf("the %s extractor is named by a blank command (-%s-extractor or %s): name the command, or leave it unset", lang, lang, env)
+		return nil, fmt.Errorf("the %s extractor is named by a blank command (-%s or %s): name the command, or leave it unset", lang, flagName, env)
 	}
 	if _, err := exec.LookPath(words[0]); err != nil {
-		return nil, &extractorMissingError{fmt.Errorf("the %s extractor %q is not found: install it (%s), or name it with -%s-extractor or %s", lang, words[0], how, lang, env)}
+		return nil, &extractorMissingError{fmt.Errorf("the %s extractor %q is not found: install it (%s), or name it with -%s or %s", lang, words[0], how, flagName, env)}
 	}
 	return words, nil
 }
@@ -809,11 +810,31 @@ func rebuildHint(lang string, err error) string {
 	if !errors.As(err, &se) {
 		return ""
 	}
-	switch lang {
-	case "rust":
-		return " (`rivus setup rust` builds the extractor of this rivus again; with RIVUS_RUST set, build extractor/rust of the same commit)"
-	case "dart":
-		return " (`rivus setup dart` builds the extractor of this rivus again; with RIVUS_DART set, use extractor/dart of the same commit)"
+	if hint := setupHint(lang); hint != "" {
+		return hint
 	}
 	return " (write the stream again with the extractor of this rivus)"
+}
+
+// setupHint says how to get the extractor of this rivus for a language that has one of its own ("" for another).
+func setupHint(lang string) string {
+	flagName, env := extractorOverride(lang)
+	switch lang {
+	case langRust:
+		return fmt.Sprintf(" (`rivus setup rust` builds the extractor of this rivus again; with -%s or %s set, build extractor/rust of the same commit)", flagName, env)
+	case langDart:
+		return fmt.Sprintf(" (`rivus setup dart` builds the extractor of this rivus again; with -%s or %s set, use extractor/dart of the same commit)", flagName, env)
+	}
+	return ""
+}
+
+// extractorOverride are the flag and the environment variable that name the extractor of a language.
+func extractorOverride(lang string) (flagName, env string) {
+	switch lang {
+	case langDart:
+		return "dart-extractor", "RIVUS_DART_EXTRACTOR"
+	case langRust:
+		return "rust-extractor", "RIVUS_RUST_EXTRACTOR"
+	}
+	return "", ""
 }

@@ -78,7 +78,7 @@ func (o *analyzeOpts) noteRowSignatures(stderr []byte) error {
 		answers[s] = a
 	}
 	if len(answers) < len(asked) {
-		return fmt.Errorf("%d of %d signatures got no answer (`rivus setup dart` builds the extractor of this rivus again)", len(asked)-len(answers), len(asked))
+		return fmt.Errorf("%d of %d signatures got no answer%s", len(asked)-len(answers), len(asked), setupHint(model.LangDart))
 	}
 	o.dartAnswers = answers
 	return nil
@@ -94,8 +94,8 @@ func (o *analyzeOpts) judgeDartSignatures(rules *model.Rules) error {
 	for _, row := range o.bundles.signaturesOf(model.LangDart) {
 		a := o.dartAnswers[row.Signed]
 		if a.Result == dartUnreadable {
-			msg := fmt.Sprintf("%s:%d: %s: signature %q does not read as a type of Dart: write it as a function type, such as `String Function(int)`",
-				row.File.Name, row.Line, modelfile.CodeSignatureSyntax, row.Signature)
+			msg := fmt.Sprintf("%s:%d: %s: signature %q does not read as a type of Dart: %s",
+				row.File.Name, row.Line, modelfile.CodeSignatureSyntax, row.Signature, modelfile.SignatureFix(model.LangDart))
 			return fmt.Errorf("%s", sanitizeForTerminal([]byte(msg)))
 		}
 		j := dartJudgements[a.Result]

@@ -1161,8 +1161,20 @@ func (r *reader) signature(n *yaml.Node, s, language string) {
 		ok = balanced(s)
 	}
 	if !ok {
-		r.errorf(CodeSignatureSyntax, n, "write it as a function type, such as `func(string) (int, error)`", "signature %q does not read as a type", s)
+		r.errorf(CodeSignatureSyntax, n, SignatureFix(language), "signature %q does not read as a type", s)
 	}
+}
+
+// SignatureFix says how to write the signature of an entry of the language.
+func SignatureFix(language string) string {
+	example := "func(string) (int, error)"
+	switch language {
+	case "dart":
+		example = "String Function(int)"
+	case "rust":
+		example = "fn(&str) -> usize"
+	}
+	return "write it as a function type, such as `" + example + "`"
 }
 
 func balanced(s string) bool {
