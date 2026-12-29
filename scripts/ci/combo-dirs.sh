@@ -33,7 +33,7 @@ combo_dirs() {
 # and every measurement of a language, flow, small and std with them, is in exactly one line (bench-job_test.sh checks it).
 bench_groups() {
   case "$1" in
-    go) echo "flow std"; echo "small arg ret nest xmod try"; echo "dyn async" ;;
+    go) echo "flow std"; echo "small arg ret nest try"; echo "dyn async xmod" ;;
     dart) echo "flow small std"; echo "arg ret nest dyn xmod async try" ;;
     rust) echo "flow std"; echo "small xmod"; echo "dyn arg nest"; echo "async ret try" ;;
     *) echo "flow small std $(combo_dirs "$1" | tr '\n' ' ')" ;;
