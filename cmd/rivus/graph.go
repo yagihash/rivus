@@ -357,6 +357,7 @@ func runGraphInfo(args []string) error {
 	c := graphInfoFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
+	sayIgnoredArgs(fs)
 	o, graph := &c.o, c.graph
 	if *graph == "" && !o.dirSet {
 		return fmt.Errorf("graph info needs -db <file>, or -C <dir> to find the file in the cache")

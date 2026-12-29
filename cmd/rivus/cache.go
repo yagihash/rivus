@@ -221,6 +221,7 @@ func runCacheList(argv []string) error {
 	if err := parseFlags(fs, argv); err != nil {
 		return err
 	}
+	sayIgnoredArgs(fs)
 	root, err := rustDataDir()
 	if err != nil {
 		return err
@@ -235,6 +236,7 @@ func runCacheClean(argv []string) error {
 	if err := parseFlags(fs, argv); err != nil {
 		return err
 	}
+	sayIgnoredArgs(fs)
 	given := false
 	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "older-than" })
 	if !given {

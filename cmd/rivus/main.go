@@ -42,9 +42,9 @@ func main() {
 		return
 	}
 	if err != nil {
-		var ue *usageError
+		var fe *flagError
 		var sr *skillResult
-		if !errors.As(err, &ue) && !errors.As(err, &sr) { // (a skill check wrote its line to the standard output)
+		if !errors.As(err, &fe) && !errors.As(err, &sr) { // (a skill check wrote its line to the standard output)
 			sayf("rivus: %v\n", err) // (a bad flag was said by the flag package, with the usage).
 		}
 		os.Exit(exitCode(err))
@@ -87,27 +87,36 @@ const exitIncomplete = 4
 // exitUsage is the exit code of a usage error or a bad flag.
 const exitUsage = 2
 
-// usageError is a flag that the command did not take (not defined, or a bad value). The flag package has said what is wrong and
-// printed the usage already, so main does not say it again; the exit code is exitUsage, as for the commands that exit by themselves.
-type usageError struct{ err error }
+// flagError is a flag that the command did not take (not defined, or a bad value). The flag package has said what is wrong and
+// printed the usage already, so main does not say it again. Only parseFlags makes one: an error that rivus finds by itself is a
+// usageError, which is said.
+type flagError struct{ err error }
 
-func (e *usageError) Error() string { return e.err.Error() }
-func (e *usageError) Unwrap() error { return e.err }
+func (e *flagError) Error() string { return e.err.Error() }
+func (e *flagError) Unwrap() error { return e.err }
 
-// argsError is an argument that the command cannot take, found by rivus itself (not by the flag package): unlike a usageError
-// it is not said yet, so main prints it; the exit code is exitUsage.
-type argsError struct{ msg string }
+// usageError is an argument that the command cannot take (a wrong number of them, a name that is read as something else), found by
+// rivus itself: main prints it; the exit code is exitUsage, as for a flagError.
+type usageError struct{ msg string }
 
-func (e *argsError) Error() string { return e.msg }
+func (e *usageError) Error() string { return e.msg }
 
-// parseFlags is fs.Parse for a command that parses its own flags (ContinueOnError): a flag that is not taken is a usageError. -h
+// parseFlags is fs.Parse for a command that parses its own flags (ContinueOnError): a flag that is not taken is a flagError. -h
 // (flag.ErrHelp) is not one: it is not an error.
 func parseFlags(fs *flag.FlagSet, args []string) error {
 	err := fs.Parse(args)
 	if err == nil || errors.Is(err, flag.ErrHelp) {
 		return err
 	}
-	return &usageError{err}
+	return &flagError{err}
+}
+
+// sayIgnoredArgs says the arguments that a command which takes none was given. They are not an error (the command runs, and its
+// exit code is what it is without them), but dropped without a word they would look taken: "cache clean x -yes" removes nothing.
+func sayIgnoredArgs(fs *flag.FlagSet) {
+	if fs.NArg() > 0 {
+		sayf("rivus: %s takes no arguments; ignored: %q\n", fs.Name(), fs.Args())
+	}
 }
 
 // incompleteError is what a command returns after it has written its output of an analysis that is not complete.
@@ -129,12 +138,12 @@ func incomplete(rep *report.Report) error {
 // project that was declined and was all there was, exitNoFlowLayer for a graph file without the flow layer, exitStale for an old graph
 // file, exitUsage for a usage error, and 1 otherwise. A "skill check" answer (10, 11) comes with its own code.
 func exitCode(err error) int {
-	var ue *usageError
-	if errors.As(err, &ue) {
+	var fe *flagError
+	if errors.As(err, &fe) {
 		return exitUsage
 	}
-	var ae *argsError
-	if errors.As(err, &ae) {
+	var ue *usageError
+	if errors.As(err, &ue) {
 		return exitUsage
 	}
 	var sr *skillResult
