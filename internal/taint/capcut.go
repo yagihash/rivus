@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/yagihash/rivus/internal/ir"
 )
@@ -160,7 +161,7 @@ func isFieldSeg(seg string) bool {
 		return false
 	}
 	c := seg[0]
-	return c == '_' || c == '$' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+	return c >= utf8.RuneSelf || c == '_' || c == '$' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }
 
 // noteCut records the name that the cut of the write at full to kept dropped (Dart only: the captured objects of the closures that
