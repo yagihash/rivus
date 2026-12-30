@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -180,14 +181,53 @@ func (s *state) noteCut(full, kept string, root Root, e Elem) {
 		m = map[string]bool{}
 		s.cutNames[k] = m
 	}
-	if len(s.inCutNames) > 0 {
+	if _, names := splitCut(s.inCutNames); len(names) > 0 {
 		// the element was cut before it came here: what that cut dropped is below what this one drops, and is the last field
-		for _, n := range s.inCutNames {
+		for _, n := range names {
 			m[n] = true
 		}
 		return
 	}
 	m[qualifyName(cutName(full, kept), closureOfCut(full, kept))] = true
+}
+
+// passedOn stands among the names of a write (OutElem.CutNames) for "a callee cut this write". It names no field and narrows
+// nothing (splitCut): it is there because a function that passes such a write on does not keep the names at every depth, and
+// capCutMirror must not take the write for one that nothing cut.
+const passedOn = "!"
+
+// splitCut says whether the names of a write say that it was cut, and gives the names that narrow where it goes (nil: none).
+func splitCut(names []string) (cut bool, fields []string) {
+	if !slices.Contains(names, passedOn) {
+		return len(names) > 0, names
+	}
+	for _, n := range names {
+		if n != passedOn {
+			fields = append(fields, n)
+		}
+	}
+	return true, fields
+}
+
+// noteWritten records how the write of t, asked for at l, was cut: here, by the callee whose summary is applied, or not at all.
+func (s *state) noteWritten(l Loc, t target) {
+	_, names := splitCut(s.inCutNames)
+	switch {
+	case t.trunc:
+		s.noteCut(l.Path, t.loc.Path, l.Root, t.e)
+	case len(names) > 0 && s.dartDeep():
+		// the callee cut the write and this function keeps it (its depth is deeper: dartTrunc): the cell carries the names
+		// that the callee's cut dropped, as when this function cuts it too (capCutMirror narrows by them)
+		s.noteCut(t.loc.Path, t.loc.Path, l.Root, t.e)
+	default:
+		s.noteUncut(t.loc, t.e)
+	}
+	if len(s.inCutNames) > 0 {
+		if s.passedCut == nil {
+			s.passedCut = map[cutKey]bool{}
+		}
+		s.passedCut[cutKey{t.loc, t.e}] = true
+	}
 }
 
 // noteUncut records that e was written to l whole (not cut), when l is as deep as a cut path: a cut write of the same element to the
@@ -262,6 +302,15 @@ type cutKey struct {
 // field. Nothing says the write was not cut. An element that is not found although its cell was cut (it is made of another one: see
 // elemsOf) is given "": it may be anywhere.
 func (s *state) cutNamesOf(l Loc, e Elem) []string {
+	names := s.namesCutAt(l, e)
+	if s.passedCut[cutKey{l, e}] {
+		return unionNames(names, []string{passedOn})
+	}
+	return names
+}
+
+// namesCutAt are the names that the cuts of the write of e to l in this function give it (cutNamesOf).
+func (s *state) namesCutAt(l Loc, e Elem) []string {
 	m := s.cutNames[cutKey{l, e}]
 	if len(m) > 0 && s.uncutKeys[l].has(e) {
 		m = map[string]bool{"": true}

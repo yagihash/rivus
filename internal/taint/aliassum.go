@@ -192,7 +192,8 @@ func (s *state) retGlobalAliases() []AliasOut {
 // parameter itself (paramResultAliases) and the steps of the closure values that stand
 // for the object of a parameter
 // (capSummaryAliases), and what the result of a constructor that it calls holds, where its own result holds it too
-// (handedOnAliases); Rust gets the references it hands back (retSummaryAliases)
+// (handedOnAliases), and an object of the function that it puts into a field of a parameter and also hands back or puts into a
+// field of another parameter (sharedObjectAliases); Rust gets the references it hands back (retSummaryAliases)
 // and reads the cells of a result also through its copies (rustSlotAliases).
 //
 // Go says these relations by narrow emitters, one shape at a time, to keep the summaries small: one emitter that says all of
@@ -207,6 +208,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.fieldGetterAliases()...)
 			out = append(out, s.resultCellAliases(&held)...)
 			out = append(out, s.handedOnAliases(&held)...)
+			out = append(out, s.sharedObjectAliases()...)
 			self, only := s.paramResultAliases()
 			out = append(out, self...)
 			sum.ResultIsParam = only
@@ -394,10 +396,15 @@ func (s *state) collectAliasCalls() {
 // every object that such a closure captured, and of what those objects hold by pointer (ptrAlias). Without it a write that a
 // callee makes through a closure, deep in a field of a field, is cut before the step of the captured object that tells where it goes
 // (capMirror finds none), and the object never sees it.
+//
+// A closure that a container holds (a "[]" step in its place) is left out when no cut shortened the write: the write adds to the
+// container, and what it adds (a function value among others) is not a value of the object that the closure captured. Taken as one,
+// a bound method that a list holds put into its receiver every function value that the list was given.
 func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	if len(s.capAlias) == 0 || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return
 	}
+	cut, cutNames := splitCut(cutNames)
 	cm := s.touchedCells(c.Root)
 	if len(cm) == 0 {
 		return
@@ -412,6 +419,9 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	for _, p := range s.pathsOf(c.Root, cm) {
 		if !pathHasPrefix(p, c.Path) {
 			continue
+		}
+		if !cut && slices.Contains(strings.Split(p, "/"), "[]") {
+			continue // the write adds to the container that holds the closure: it is not one into what the closure captured
 		}
 		// the closures held at or below c: each is the function that a function value of the cell names
 		// sorted (and kept sorted by elemsOf until the cell grows): which closure is met first decides which objects the

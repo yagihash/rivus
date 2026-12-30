@@ -27,7 +27,7 @@ const dartLimitRules = `rules:
 `
 
 // dartLimitAnalyze runs analyze on a package of one lib/lib.dart, which declares source() and sink().
-func dartLimitAnalyze(t *testing.T, src string) limitReport {
+func dartLimitAnalyze(t *testing.T, src string, flags ...string) limitReport {
 	t.Helper()
 	dart := os.Getenv("RIVUS_DART")
 	if dart == "" {
@@ -47,7 +47,7 @@ func dartLimitAnalyze(t *testing.T, src string) limitReport {
 	if out, err := get.CombinedOutput(); err != nil {
 		t.Fatalf("dart pub get: %v\n%s", err, out)
 	}
-	cmd := exec.Command(binary, append(append([]string{"analyze", "-lang", "dart"}, rules...), ".")...)
+	cmd := exec.Command(binary, append(append(append([]string{"analyze", "-lang", "dart"}, rules...), flags...), ".")...)
 	cmd.Dir = dir
 	cmd.Stdin = noInput()
 	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
