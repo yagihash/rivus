@@ -295,6 +295,12 @@ func (b *builder) defineValues() {
 					if in.Index < declared {
 						v.Kind = KParam
 						b.fn.Params[in.Index] = v
+						if in.Const != nil {
+							if b.fn.ParamDefaults == nil {
+								b.fn.ParamDefaults = map[int]*ir.Const{}
+							}
+							b.fn.ParamDefaults[in.Index] = in.Const
+						}
 					} else {
 						v.Kind = KFreeVar
 						b.fn.FreeVars[in.Index-declared] = v

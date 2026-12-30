@@ -191,7 +191,8 @@ func qualify(p *types.Package) string { return p.Path() }
 
 // typeString is the name of a type as the IR writes it. A type defined inside a function whose name is
 // also the name of a type alias of the package is told apart by its place in the scopes (`pkg.Name·N.M`), so the
-// table of aliases (type_aliases) is not applied to it: the two are not the same type.
+// table of aliases (type_aliases) is not applied to it: the two are not the same type. An alias that the table does not
+// list (listedAlias) is written as the type it stands for: nothing else could tell what its name is.
 func typeString(t types.Type) string {
 	if !hasShadow(t, 0) {
 		return types.TypeString(t, qualify)
@@ -210,6 +211,14 @@ func shadowedBy(n *types.Named) bool {
 	return ok && o.IsAlias()
 }
 
+// listedAlias says whether type_aliases lists the alias: one declared at the top level of its package (or predeclared)
+// that is not generic.
+func listedAlias(a *types.Alias) bool {
+	obj := a.Obj()
+	top := obj.Pkg() == nil || obj.Parent() == obj.Pkg().Scope()
+	return top && a.TypeArgs().Len() == 0 && a.TypeParams().Len() == 0
+}
+
 // hasShadow reports whether a type that shadowString writes differently is in t: under the pointer, slice,
 // array, map and channel types and the type arguments.
 func hasShadow(t types.Type, depth int) bool {
@@ -217,6 +226,8 @@ func hasShadow(t types.Type, depth int) bool {
 		return false
 	}
 	switch t := t.(type) {
+	case *types.Alias:
+		return !listedAlias(t)
 	case *types.Named:
 		if shadowedBy(t) {
 			return true
@@ -264,6 +275,10 @@ func scopePath(obj types.Object) string {
 
 func shadowString(t types.Type) string {
 	switch t := t.(type) {
+	case *types.Alias:
+		if !listedAlias(t) {
+			return typeString(types.Unalias(t))
+		}
 	case *types.Named:
 		base := types.TypeString(t.Origin(), qualify)
 		if i := strings.IndexByte(base, '['); i >= 0 {

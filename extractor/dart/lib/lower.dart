@@ -239,9 +239,24 @@ class FnLower {
       final (key, name, t) = params[i];
       final l = local(name, t);
       out.params.add(Param(name, typeId(t), typeClass(t), displayType(t)));
-      emit('param', dsts: [l], at: at, more: {'index': i});
+      final byDefault = _defaultOf(key);
+      emit('param', dsts: [l], at: at, more: {'index': i, if (byDefault != null) 'const': byDefault});
       bind(key, l);
     }
+  }
+
+  /// The default of an optional parameter, when it is a bool, an int or a string; null for none and for another value.
+  static Map<String, String>? _defaultOf(Object key) {
+    if (key is! FormalParameterElement || !key.hasDefaultValue) return null;
+    final v = key.computeConstantValue();
+    if (v == null) return null;
+    final b = v.toBoolValue();
+    if (b != null) return {'kind': 'bool', 'value': '$b'};
+    final i = v.toIntValue();
+    if (i != null) return {'kind': 'int', 'value': '$i'};
+    final s = v.toStringValue();
+    if (s != null) return {'kind': 'string', 'value': s};
+    return null;
   }
 
   /// Lowers a function that has no body to read: the code is made by [body]
