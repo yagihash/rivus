@@ -7,10 +7,12 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// heldNode is a place that a write goes through, and what is left of the write's access path from there.
+// heldNode is a place that a write goes through, what is left of the write's access path from there, and how the values
+// met from there are asked for their origin: an answer that is kept is one to that question only.
 type heldNode struct {
-	at   Loc
-	path string
+	at    Loc
+	path  string
+	asked originQuestion
 }
 
 // storedUnfollowed says whether a write at path below one of the places at goes through an interface value that this
@@ -21,7 +23,7 @@ type heldNode struct {
 // applied, so a search that met no such value is kept (heldClear): no place is searched twice for the same path, however
 // many calls write through it. A search that met one keeps nothing, as it may have left a loop of copies before the end.
 func (s *state) storedUnfollowed(at []Loc, path string) bool {
-	visited, followed := map[heldNode]bool{}, map[*sg.Value]bool{}
+	visited, followed := map[heldNode]bool{}, askedOrigins{}
 	found := false
 	for _, l := range at {
 		if found = s.reachesUnfollowed(l, path, visited, followed); found {
@@ -42,13 +44,13 @@ func (s *state) storedUnfollowed(at []Loc, path string) bool {
 }
 
 // reachesUnfollowed is storedUnfollowed for one place. visited ends the walk round a loop.
-func (s *state) reachesUnfollowed(l Loc, path string, visited map[heldNode]bool, followed map[*sg.Value]bool) bool {
+func (s *state) reachesUnfollowed(l Loc, path string, visited map[heldNode]bool, followed askedOrigins) bool {
 	if path == "" {
 		return false
 	}
 	// cut as every access path is, so that `t = t.kids[0]` ends
 	l.Path, _ = s.trunc(l.Path, s.k())
-	n := heldNode{l, path}
+	n := heldNode{l, path, askedThrough} // valueFollowed asks of what was read out of a value
 	if _, clear := s.heldClear[n]; clear || visited[n] {
 		return false
 	}

@@ -43,6 +43,7 @@ type Params struct {
 	Depth     int             // levels of the nested struct (shape deepstruct)
 	Calls     int             // functions in the chain of calls (shape callchain)
 	Sentinels int             // functions that call the setter with the object of a variable (shape sentinel)
+	Captures  int             // closures that capture values, stored into an object (shape capture)
 	Quad      int             // callers and leaves, N*N call edges (shape quadratic)
 	Shapes    map[string]bool // types stderr widen scc chain dyn glob giant selfcopy middleware stagefield
 }

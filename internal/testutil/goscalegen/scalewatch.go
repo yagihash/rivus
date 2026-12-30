@@ -22,6 +22,7 @@ import (
 //	closures that call one another      visitor    -walkers
 //	the same, reading through an interface that writes a global  visitorsrc  -srcwalkers
 //	a variable stored into many holders sentinel   -sentinels
+//	closures that capture, stored       capture    -captures
 //	input made to grow by the square    quadratic  -quad      (to check that the gate fires)
 type scaleShape struct {
 	name string
@@ -40,6 +41,7 @@ var scaleShapes = []scaleShape{
 	{"quadratic", "quad", (*gen).shapeQuadratic, func(p *Params) *int { return &p.Quad }, "quad", "callers, each calling all N leaves: N*N call edges (quadratic)"},
 	{"visitor", "vis", (*gen).shapeVisitor, func(p *Params) *int { return &p.Walkers }, "walkers", "members of each kind in the group that passes closures to one helper (visitor)"},
 	{"visitorsrc", "vsrc", (*gen).shapeVisitorSrc, func(p *Params) *int { return &p.VisSrcs }, "srcwalkers", "members of each kind in the visitor group that reads through an interface whose implementation writes a global (visitorsrc)"},
+	{"capture", "capt", (*gen).shapeCapture, func(p *Params) *int { return &p.Captures }, "captures", "closures that capture values, stored into the fields of an object under a chain of wrappers (capture)"},
 }
 
 func init() {
@@ -59,7 +61,7 @@ func scaleShapeByName(name string) (scaleShape, bool) {
 
 // defaultScaleSizes sets the sizes of the shapes of the watch (a size for a quick run).
 func defaultScaleSizes(p *Params) {
-	p.Closures, p.Depth, p.Calls, p.Quad, p.Walkers, p.VisSrcs, p.Sentinels = 50, 20, 100, 20, 16, 8, 16
+	p.Closures, p.Depth, p.Calls, p.Quad, p.Walkers, p.VisSrcs, p.Sentinels, p.Captures = 50, 20, 100, 20, 16, 8, 16, 40
 }
 
 func registerScaleFlags(p *Params) {
