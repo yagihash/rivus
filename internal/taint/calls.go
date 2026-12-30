@@ -765,7 +765,9 @@ func (s *state) pointeeOfInterface(v *sg.Value) []Loc {
 // call like rows.Scan(&a, &b) is given. Memory does not alias in the
 // analysis (a pointer stored in a slice is its content), so the places they
 // point to are found here, where they were stored.
-func (s *state) variadicElems(v *sg.Value) []*sg.Value {
+func (s *state) variadicElems(v *sg.Value) []*sg.Value { return variadicElems(s.fn, v) }
+
+func variadicElems(fn *sg.Func, v *sg.Value) []*sg.Value {
 	for i := 0; i < 4 && v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpCopy && len(v.Instr.Args) == 1; i++ {
 		v = v.Instr.Args[0]
 	}
@@ -773,7 +775,7 @@ func (s *state) variadicElems(v *sg.Value) []*sg.Value {
 		return nil
 	}
 	var out []*sg.Value
-	for _, b := range s.fn.Blocks {
+	for _, b := range fn.Blocks {
 		for _, in := range b.Instrs {
 			if in.Op == ir.OpIndexStore && len(in.Args) >= 3 && in.Args[0] == v {
 				out = append(out, in.Args[2])

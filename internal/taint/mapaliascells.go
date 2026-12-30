@@ -67,7 +67,7 @@ func (s *state) aliasedMapCells() *wholeCellAliases {
 			if in.Op != ir.OpCall || in.Callee == nil || len(in.Args) == 0 {
 				continue
 			}
-			i, ok := s.aliasOperand(in)
+			i, ok := s.eng.aliasOperand(in)
 			if !ok || indexOfMapByConst(in) || !isMapType(in.Args[i].Type) {
 				continue
 			}

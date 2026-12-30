@@ -355,7 +355,7 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 				ownRoot = append(ownRoot, ls...)
 			}
 		}
-		if i, ok := s.aliasOperand(in); ok && !indexOfMapByConst(in) {
+		if i, ok := s.eng.aliasOperand(in); ok && !indexOfMapByConst(in) {
 			if s.eng.prog.HasEnv && pointerLike(v) {
 				// a Deref of the project's own: its body says which part of the argument it hands back (`&self.0`), where the model
 				// would say the whole argument
@@ -367,7 +367,8 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 			if cell := s.mapAliasCell(in); cell != "" && (i == 0 || s.eng.aliasValueCells[in.Callee.Symbol]) {
 				return s.aliasCellLocs(in.Args[i], ownRoot, cell)
 			}
-			return s.aliasLocs(v, in.Args[i], ownRoot)
+			out := s.aliasLocs(v, in.Args[i], ownRoot)
+			return append(out, s.aliasRowReferents(in)...)
 		}
 		if pointerLike(v) {
 			ra := s.retAliasLocs(in, v)

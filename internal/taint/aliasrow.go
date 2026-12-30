@@ -1,0 +1,207 @@
+package taint
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// A row with alias whose argument is an interface (Go).
+//
+// The result of `bufio.NewWriter(&b)` is by its row the same storage as the argument, but the argument is the interface
+// value, which has cells of its own: what the caller reads is `b`, what the value refers to. Here are what the result is
+// the same storage as (aliasRowSources), the places of it (aliasRowReferents), and what is said of a write through it
+// when they cannot be told (aliasRowOrigin).
+
+// aliasRowArgs are the values that the result of the call is by its row the same storage as: the argument that the row
+// names, or the elements of a variadic slice made here (io.MultiWriter(&a, &b)). ok is false for another call, and for a
+// language other than Go.
+func (e *Engine) aliasRowArgs(fn *sg.Func, in *sg.Instr) (args []*sg.Value, ok bool) {
+	if in == nil || in.Op != ir.OpCall || in.Callee == nil || ir.LangOf(ir.FuncID(fn.ID)) != ir.LangGo || indexOfMapByConst(in) {
+		return nil, false
+	}
+	i, ok := e.aliasOperand(in)
+	if !ok {
+		return nil, false
+	}
+	if elems := variadicElems(fn, in.Args[i]); len(elems) > 0 {
+		return elems, true
+	}
+	return []*sg.Value{in.Args[i]}, true
+}
+
+// aliasRowSources is v, or, when v is the result of a row with alias, what it is the same storage as, through every such
+// row. A summary reads what a function returns or stores through it: `&S{bufio.NewWriter(w)}` holds w.
+func (s *state) aliasRowSources(v *sg.Value) []*sg.Value {
+	var out []*sg.Value
+	seen := map[*sg.Value]bool{}
+	var walk func(v *sg.Value)
+	walk = func(v *sg.Value) {
+		if v == nil || seen[v] {
+			return
+		}
+		seen[v] = true
+		if v.Kind == sg.KResult && v.Instr != nil && len(v.Instr.Dsts) > 0 && v.Instr.Dsts[0] == v {
+			if args, ok := s.eng.aliasRowArgs(s.fn, v.Instr); ok {
+				for _, a := range args {
+					walk(a)
+				}
+				return
+			}
+		}
+		out = append(out, v)
+	}
+	walk(v)
+	return out
+}
+
+// aliasRowReferents are the places that the result of a row with alias shares with what its argument refers to: what the
+// pointers in an interface value point to, what an interface parameter refers to, and what a cell that the value was
+// loaded from is known to point to.
+func (s *state) aliasRowReferents(in *sg.Instr) []Loc {
+	args, ok := s.eng.aliasRowArgs(s.fn, in)
+	if !ok {
+		return nil
+	}
+	var out []Loc
+	for _, v := range args {
+		if v.Class == ir.ClassInterface {
+			out = append(out, s.locs(v)...)
+			refs := append(s.ifaceReferents(v), s.pointees(s.ifaceSlots(v))...)
+			if len(refs) == 0 {
+				// as for a function's own store (argReferents): what a value that a call returned refers to is below its "/*"
+				refs = suffix(s.locs(v), "*")
+			}
+			out = append(out, refs...)
+		}
+	}
+	return out
+}
+
+// aliasRowOrigin says where v, which the result of a row with alias is the same storage as, comes from when the analysis
+// cannot tell every object it refers to, and "" when it can: what is made into an interface here, and what the caller
+// gives (the summary takes the write to the caller's value).
+func (s *state) aliasRowOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
+	if v == nil || v.Kind == sg.KConst {
+		return ""
+	}
+	if v.Class != ir.ClassInterface {
+		if elem, ok := strings.CutPrefix(string(v.Type), "[]"); ok && s.isInterfaceType(ir.TypeID(elem)) {
+			return "a slice of interface values that is not made here"
+		}
+		return s.unknownOrigin(v, false, seen)
+	}
+	leaves := collectIfacePointers(v, map[*sg.Value]bool{}, nil)
+	for _, p := range leaves {
+		var o string
+		switch {
+		case p.Kind == sg.KParam && p.Class == ir.ClassInterface:
+		case pointerLike(p):
+			o = s.unknownOrigin(p, false, seen)
+		default:
+			o = s.ifaceLeafOrigin(p, seen)
+		}
+		if o != "" {
+			return o
+		}
+	}
+	if len(leaves) == 0 {
+		return "a value that is not a pointer"
+	}
+	return ""
+}
+
+// ifaceLeafOrigin is aliasRowOrigin of an interface value that was not made of a pointer here.
+func (s *state) ifaceLeafOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
+	if v.Kind == sg.KFreeVar {
+		return "a captured variable"
+	}
+	if v.Kind != sg.KResult || v.Instr == nil || v.Instr.IR == nil {
+		return "an interface value"
+	}
+	in := v.Instr
+	switch in.Op {
+	case ir.OpGlobalLoad:
+		// a variable of another program (io.Discard) has no declaration here, and what is written to it goes out
+		name := in.IR.Global
+		if _, ok := s.eng.prog.GlobalPos[name]; !ok || s.eng.rules.HoldsNothing(name) {
+			return ""
+		}
+		return "the package variable " + name
+	case ir.OpFieldLoad:
+		return "a field"
+	case ir.OpIndexLoad:
+		return "an element of a list or a map"
+	case ir.OpLoad:
+		return "a variable read through its address"
+	case ir.OpTypeAssert:
+		return "a type assertion"
+	case ir.OpCall:
+		if seen[v] {
+			return ""
+		}
+		seen[v] = true
+		if args, ok := s.eng.aliasRowArgs(s.fn, in); ok {
+			for _, a := range args {
+				if o := s.aliasRowOrigin(a, seen); o != "" {
+					return o
+				}
+			}
+			return ""
+		}
+		if in.StaticID != "" {
+			return "what " + string(in.StaticID) + " returns"
+		}
+		return "what a call returns"
+	}
+	return "an interface value"
+}
+
+func (s *state) isInterfaceType(t ir.TypeID) bool {
+	canon := s.eng.prog.IR.CanonType().Canon(string(t))
+	return isAny(ir.TypeID(canon)) || strings.HasPrefix(canon, "interface{") || strings.HasPrefix(canon, "interface {") ||
+		s.eng.interfaceTypes()[ir.TypeID(canon)]
+}
+
+const keptRowDetail = "alias_unfollowed: what a row with alias returns here is kept (stored or returned), and it is the same storage as %s: a write through it may not reach what was passed (rivus' limit, not the code's)"
+
+// keptRowNotes says keptRowDetail where the result of a row with alias is stored or returned and what it is the same
+// storage as is not made here. Who writes through it, and where, is not known at the write: a constructor that keeps a
+// writer of its parameter may be given anything.
+func (s *state) keptRowNotes() {
+	if s.inDep() || !s.isGo || len(s.eng.aliasArgs) == 0 {
+		return
+	}
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			var kept []*sg.Value
+			switch in.Op {
+			case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore:
+				kept = []*sg.Value{storedValue(in)}
+			case ir.OpGlobalStore, sg.OpReturn:
+				kept = in.Args
+			}
+			for _, v := range kept {
+				if v == nil || v.Kind != sg.KResult || v.Instr == nil {
+					continue
+				}
+				args, ok := s.eng.aliasRowArgs(s.fn, v.Instr)
+				if !ok {
+					continue
+				}
+				for _, a := range args {
+					o := s.aliasRowOrigin(a, map[*sg.Value]bool{})
+					if len(s.ifaceParams(a)) > 0 {
+						o = "what the caller passes"
+					}
+					if o != "" {
+						s.newNote(v.Instr, KindDepthLimit, fmt.Sprintf(keptRowDetail, o), v.Instr.Callee.Symbol)
+						break
+					}
+				}
+			}
+		}
+	}
+}

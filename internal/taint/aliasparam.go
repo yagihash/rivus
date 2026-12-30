@@ -21,20 +21,30 @@ func (s *state) paramStoreAliases() []AliasOut {
 		}
 		// a pointer that is put into an interface value is left out: a write through it is applied with no pointer_alias note
 		// (ifaceTargets), also after the field was given another object
-		v := storedValue(in)
-		if !pointerLike(v) || v.Kind != sg.KParam {
-			continue
-		}
-		param, ok := s.paramRoot[own(v)]
-		if !ok {
-			continue
-		}
-		for _, slot := range s.slotsOf(in) {
-			into, ok := s.paramRoot[slot.Root]
-			if !ok || into == param || slot.Root.V.Kind != sg.KParam || slot.Path == "" || elementOfParam(slot.Path) {
+		stored := storedValue(in)
+		for _, v := range s.aliasRowSources(stored) {
+			direct := pointerLike(v) && v.Kind == sg.KParam
+			if !direct && v == stored {
 				continue
 			}
-			out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param})
+			// what the result of a row with alias refers to is said below the "/*" of an interface parameter too
+			held, tpath := []*sg.Value{v}, ""
+			if !direct {
+				held, tpath = s.ifaceParams(v), "/*"
+			}
+			for _, p := range held {
+				param, ok := s.paramRoot[own(p)]
+				if !ok {
+					continue
+				}
+				for _, slot := range s.slotsOf(in) {
+					into, ok := s.paramRoot[slot.Root]
+					if !ok || into == param || slot.Root.V.Kind != sg.KParam || slot.Path == "" || elementOfParam(slot.Path) {
+						continue
+					}
+					out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param, TPath: tpath})
+				}
+			}
 		}
 	}
 	return append(out, s.constructorAliases()...)
@@ -68,49 +78,50 @@ func (s *state) madeAliases() []AliasOut {
 		}
 		// not a pointer put into an interface value here, as for a setter. An interface parameter is what the caller put in,
 		// and the field refers to what it refers to: below its "/*" (ifaceTargets)
-		v := storedValue(in)
-		held := s.ifaceParams(v)
-		if !pointerLike(v) && len(held) == 0 {
-			continue
-		}
-		for _, slot := range s.slotsOf(in) {
-			indexes := made[slot.Root]
-			if len(indexes) == 0 || slot.Path == "" || elementOfParam(slot.Path) {
+		for _, v := range s.aliasRowSources(storedValue(in)) {
+			held := s.ifaceParams(v)
+			if !pointerLike(v) && len(held) == 0 {
 				continue
 			}
-			add := func(path string, param int, tpath string) {
-				for _, i := range indexes {
-					out = append(out, AliasOut{Kind: OutResult, Index: i, Path: path, Param: param, TPath: tpath})
-				}
-			}
-			for _, p := range held {
-				if param, ok := s.paramRoot[own(p)]; ok {
-					add(slot.Path, param, "/*")
-				}
-			}
-			if !pointerLike(v) {
-				continue
-			}
-			if v.Kind == sg.KParam {
-				if param, ok := s.paramRoot[own(v)]; ok {
-					add(slot.Path, param, "")
-				}
-				continue
-			}
-			if cells == nil {
-				cells = map[Root][]Loc{}
-				for c := range s.ptrAlias {
-					cells[c.Root] = append(cells[c.Root], c)
-				}
-			}
-			for _, c := range cells[own(v)] {
-				if elementOfParam(c.Path) {
+			for _, slot := range s.slotsOf(in) {
+				indexes := made[slot.Root]
+				if len(indexes) == 0 || slot.Path == "" || elementOfParam(slot.Path) {
 					continue
 				}
-				// (the order of the maps does not matter: boundAliases sorts)
-				for t := range s.ptrAlias[c] {
-					if param, ok := s.paramRoot[t.Root]; ok && t.Root.V.Kind == sg.KParam {
-						add(slot.Path+"/*"+c.Path, param, t.Path)
+				add := func(path string, param int, tpath string) {
+					for _, i := range indexes {
+						out = append(out, AliasOut{Kind: OutResult, Index: i, Path: path, Param: param, TPath: tpath})
+					}
+				}
+				for _, p := range held {
+					if param, ok := s.paramRoot[own(p)]; ok {
+						add(slot.Path, param, "/*")
+					}
+				}
+				if !pointerLike(v) {
+					continue
+				}
+				if v.Kind == sg.KParam {
+					if param, ok := s.paramRoot[own(v)]; ok {
+						add(slot.Path, param, "")
+					}
+					continue
+				}
+				if cells == nil {
+					cells = map[Root][]Loc{}
+					for c := range s.ptrAlias {
+						cells[c.Root] = append(cells[c.Root], c)
+					}
+				}
+				for _, c := range cells[own(v)] {
+					if elementOfParam(c.Path) {
+						continue
+					}
+					// (the order of the maps does not matter: boundAliases sorts)
+					for t := range s.ptrAlias[c] {
+						if param, ok := s.paramRoot[t.Root]; ok && t.Root.V.Kind == sg.KParam {
+							add(slot.Path+"/*"+c.Path, param, t.Path)
+						}
 					}
 				}
 			}
