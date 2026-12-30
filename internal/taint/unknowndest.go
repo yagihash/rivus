@@ -96,6 +96,14 @@ func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool
 		if builtinName(in) != "" {
 			return ""
 		}
+		if args, ok := s.eng.aliasRowArgs(s.fn, in); ok {
+			for _, a := range args {
+				if o := s.aliasRowOrigin(a, seen); o != "" {
+					return o
+				}
+			}
+			return ""
+		}
 		idx := 0
 		for i, d := range in.Dsts {
 			if d == v {

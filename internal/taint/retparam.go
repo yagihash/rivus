@@ -35,6 +35,18 @@ func (s *state) paramResultAliases() (out []AliasOut, only bool) {
 		if r.Kind == sg.KConst {
 			return
 		}
+		// the result of a row with alias is what it is the same storage as: a write through it is one to that parameter
+		if src := s.aliasRowSources(r); len(src) != 1 || src[0] != r {
+			only = false
+			for _, v := range src {
+				for _, p := range append(s.ifaceParams(v), v) {
+					if i, ok := s.paramRoot[own(p)]; ok && p.Kind == sg.KParam {
+						out = append(out, AliasOut{Kind: aliasRet, Param: i})
+					}
+				}
+			}
+			return
+		}
 		var mine []AliasOut
 		exact := true
 		for _, l := range s.locs(r) {
