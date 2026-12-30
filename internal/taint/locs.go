@@ -222,6 +222,9 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 		if cell, ok := s.sharedResultCell(in, v); ok {
 			return append(out, cell)
 		}
+		if in.Op == ir.OpCall && in.Callee != nil {
+			out = append(out, s.sameResultLocs(in, v)...)
+		}
 	}
 	return out
 }

@@ -554,6 +554,9 @@ func (sum *Summary) signature() string {
 		x.Add(a.Path)
 		x.Add(aliasName(a))
 		x.Add(a.TPath)
+		if a.Kind == aliasResult {
+			x.AddInt(a.Result)
+		}
 		if a.Held {
 			x.Add("held")
 		}

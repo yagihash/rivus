@@ -23,32 +23,18 @@ func (s *state) sharedObjectAliases() []AliasOut {
 	}
 	held := map[Root][]field{} // in the order of the stores
 	var objects []Root
-	for _, in := range s.ptrStores {
-		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
-			continue
+	s.objectStores(func(o Root, slot Loc) {
+		p, ok := s.paramRoot[slot.Root]
+		if !ok || slot.Root.V.Kind != sg.KParam || slot.Path == "" || strings.Contains(slot.Path, "[") {
+			return
 		}
-		v := storedValue(in)
-		if !pointerLike(v) {
-			continue
-		}
-		for _, o := range s.locs(v) {
-			if _, given := s.paramRoot[o.Root]; given || o.Path != "" || o.Root.V == nil || o.Root.V.Kind == sg.KGlobal {
-				continue
+		if f := (field{p, slot.Path}); !slices.Contains(held[o], f) {
+			if held[o] == nil {
+				objects = append(objects, o)
 			}
-			for _, slot := range s.slotsOf(in) {
-				p, ok := s.paramRoot[slot.Root]
-				if !ok || slot.Root.V.Kind != sg.KParam || slot.Path == "" || strings.Contains(slot.Path, "[") {
-					continue
-				}
-				if f := (field{p, slot.Path}); !slices.Contains(held[o.Root], f) {
-					if held[o.Root] == nil {
-						objects = append(objects, o.Root)
-					}
-					held[o.Root] = append(held[o.Root], f)
-				}
-			}
+			held[o] = append(held[o], f)
 		}
-	}
+	})
 	if len(objects) == 0 {
 		return nil
 	}
@@ -72,4 +58,26 @@ func (s *state) sharedObjectAliases() []AliasOut {
 		}
 	})
 	return out
+}
+
+// objectStores calls f, in the order of the stores, with each object that is not a parameter's or a package variable's and each
+// cell that a store of the function itself puts a pointer to it into.
+func (s *state) objectStores(f func(o Root, slot Loc)) {
+	for _, in := range s.ptrStores {
+		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
+			continue
+		}
+		v := storedValue(in)
+		if !pointerLike(v) {
+			continue
+		}
+		for _, o := range s.locs(v) {
+			if _, given := s.paramRoot[o.Root]; given || o.Path != "" || o.Root.V == nil || o.Root.V.Kind == sg.KGlobal {
+				continue
+			}
+			for _, slot := range s.slotsOf(in) {
+				f(o.Root, slot)
+			}
+		}
+	}
 }
