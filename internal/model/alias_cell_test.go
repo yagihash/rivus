@@ -14,7 +14,7 @@ func TestAliasOfTheValuesCell(t *testing.T) {
 	if _, err := Build(set("arg0[]"), "test.yaml", false); err != nil {
 		t.Errorf("alias of arg0[]: %v", err)
 	}
-	_, err := Build(set("arg0[k]"), "test.yaml", false)
+	err := ValidateFlows(set("arg0[k]").Propagators[0].Flows, "row")
 	if err == nil || !strings.Contains(err.Error(), why(RefusedAliasFromCell)) {
 		t.Errorf("alias of arg0[k]: %v", err)
 	}
