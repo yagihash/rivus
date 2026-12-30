@@ -100,13 +100,13 @@ func response(rw http.ResponseWriter, r *http.Request) {
 	NewW(rw).WriteString(r.FormValue("a"))
 }
 
-// A setter says nothing of an interface that it stores, so the write is lost, with the note.
+// A setter says that the field refers to what it was given: the write reaches it.
 func (x *W) set(w io.Writer) { x.w = w }
 
 func setter() {
 	var b bytes.Buffer
 	x := &W{}
 	x.set(&b)
-	x.WriteString(lib.Source())
-	lib.Sink(b.String()) // not reached
+	x.WriteString(lib.Source()) // @source(setter)
+	lib.Sink(b.String())        // @sink(setter)
 }

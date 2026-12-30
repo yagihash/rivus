@@ -258,6 +258,9 @@ type Engine struct {
 	// written are the parameters of the functions of the Go dependencies through which an escaping closure writes (capwritten.go)
 	writtenOnce sync.Once
 	written     map[string]uint64
+	// filledOnce and filled are the interface fields that the program fills with a made object (filledFields)
+	filledOnce sync.Once
+	filled     map[fieldKey]bool
 
 	// makers says where each closure is made (the function and the place): made once, when first asked.
 	makersOnce sync.Once

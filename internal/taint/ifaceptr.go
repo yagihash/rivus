@@ -178,7 +178,7 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 		if throughPointer(path) && s.holdsBox(l) {
 			out = append(out, Loc{l.Root, l.Path + path}) // the cell holds a copy of the struct (copyOf)
 		}
-		if !strings.HasSuffix(l.Path, "/[]") && !loaded {
+		if !strings.HasSuffix(l.Path, "/[]") && !loaded && !s.fromFilledField(v) {
 			continue // a field: the cells below it are the object it holds, and every candidate of the call writes to its own (a field of a parameter: noteParamFieldWrite)
 		}
 		out = append(out, Loc{l.Root, l.Path + "/*" + path})
