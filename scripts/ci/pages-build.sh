@@ -50,7 +50,7 @@
 #   "std" (coverage.json, a field added with schema still 1): the std functions of rivus-bench (stdlib/<lang>/<kind>: one call of one std function), from std/std.json of the artifact
 #                  (benchcmp std; scripts/ci/bench-std-measure.sh): {"rivus_flags", "languages", "no_truth", "flow":{"<lang>":{"kinds":{"<kind>":{"total":{"rows","classes"},
 #                  "carries":{"<carry>":{...}}}},"total":{...}}}} (`go doc ./scripts/benchcmp`). null for an artifact without it. Not in history.jsonl. The page has a section of it (scripts/ci/pages/std.jq).
-#   "axes" (coverage.json, a field added with schema still 1): the axes of rivus-bench (axes/<lang>/<axis>--<variant>: a flow and its control that differ in one thing), from axes/axes.json
+#   "axes" (coverage.json, a field added with schema still 1): the axes of rivus-bench (axes/<lang>/<axis>--<variant>: a flow and its control that differ in one thing, in some variants two controls), from axes/axes.json
 #                  of the artifact (benchcmp axes; scripts/ci/bench-axes-measure.sh): {"rivus_flags", "languages", "no_truth", "axes":{"<lang>":{"<axis>":{"pairs","distinguished","classes"}}},
 #                  "fixtures":{"<lang>":{"<axis>--<variant>":{...}}}} (`go doc ./scripts/benchcmp`). null for an artifact without it. Not in history.jsonl. The page has a section of it (scripts/ci/pages/axes.jq).
 #   "codegen" (coverage.json, a field added with schema still 1): the codegen set of rivus-bench (codegen/<lang>/<shape>--<mechanism>: a value through generated code or a macro, a flow and its
