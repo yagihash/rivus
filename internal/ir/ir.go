@@ -22,7 +22,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/9"
+const SchemaVersion = "rivus.ir/10"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -737,6 +737,10 @@ type Instr struct {
 	// parameters of the callee, so an argument that the call leaves out still has its name (and holds
 	// nil). Empty for a language without named arguments, and for a callee the extractor could not resolve.
 	ArgNames []string `json:"arg_names,omitempty"`
+	// HeldArg is k+1 for a call whose argument k (as a model names it, `argk`: the receiver is not counted) the instructions
+	// before it have put in the receiver as an element (Dart: `l.add(x)` of an object). A model that moves that argument to
+	// the receiver as a whole says nothing more than that, so the move is not made. 0: none.
+	HeldArg int `json:"held_arg,omitempty"`
 }
 
 // Implementations lists the known implementations of an interface method:

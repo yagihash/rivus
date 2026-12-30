@@ -32,6 +32,7 @@ var numberFields = map[string]string{
 	"ir.Instr.Dsts":          holdsPlace, // []LocalID
 	"ir.Instr.Args":          holdsPlace, // []LocalID
 	"ir.Instr.Index":         holdsPlace,
+	"ir.Instr.HeldArg":       holdsPlace,
 }
 
 // numberKind says whether a type is a number or a slice of numbers.
@@ -149,7 +150,7 @@ func extremeFunc() *ir.Func {
 		b := ir.Block{ID: ir.BlockID(pl.next())}
 		for k := 0; k < 3; k++ {
 			b.Instrs = append(b.Instrs, ir.Instr{
-				Op: ir.OpCall, Dsts: ids(2), Args: ids(3), Pos: pos(), AddrPos: pos(), Index: pl.next(),
+				Op: ir.OpCall, Dsts: ids(2), Args: ids(3), Pos: pos(), AddrPos: pos(), Index: pl.next(), HeldArg: pl.next(),
 				ArgPos: []ir.Pos{pos(), pos()}, Const: &ir.Const{Kind: ir.ConstInt, Value: "18446744073709551615"},
 			})
 		}

@@ -1,0 +1,7 @@
+# A user's own move of what is added to the list as a whole: made as written, so a read of any field of an element finds it.
+model: migrated/testdata/dart/cases/listadd/usermoves
+language: dart
+entries:
+  - function: dart:core#List.add
+    moves:
+      - {from: arg0, to: recv}

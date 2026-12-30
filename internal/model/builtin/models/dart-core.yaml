@@ -322,6 +322,9 @@ entries:
         - from: args
           to: result
     # collections: what is put in is in the collection
+    # For an object or a function given to add, insert, Set.add and Queue.add*, the extractor has already put it in an element of the
+    # collection (held_arg of the call): the move to the collection as a whole is then left out, so that the fields of the elements stay
+    # apart. It is made for every other value, and where a body of the program may run instead.
     - function: dart:core#List.add
       moves:
         - from: arg0

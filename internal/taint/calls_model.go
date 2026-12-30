@@ -1,7 +1,9 @@
 package taint
 
 import (
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -149,7 +151,7 @@ func (s *state) applyModel(cc *callCtx) {
 			// model is theirs. Only Flows are skipped here: validation refuses a row with the flag that has NumericFlows, Calls, Pure, Reorders
 			// or Boundary, so nothing else of the row is applied to a callee with a body
 			if mref := modelRef(cc.sym, model.RolePropagator, p.Provenance); !s.applyURLString(cc, p.Flows, mref) {
-				s.applyFlows(cc, p.Flows, nil, "", mref)
+				s.applyFlows(cc, unheldFlows(cc.in, p.Flows), nil, "", mref)
 			}
 			if len(p.NumericFlows) == 0 || !s.eng.opts.NumericTaint {
 				s.noteNumericStopOfUncovered(cc, p.Flows)
@@ -163,6 +165,17 @@ func (s *state) applyModel(cc *callCtx) {
 			s.applyCallRow(cc, &p, i, modelRef(cc.sym, model.RolePropagator, p.Provenance))
 		}
 	}
+}
+
+// unheldFlows are the flows of a propagator that add something at the call in: not the move of the argument that the instructions
+// before it have put in the receiver as an element (ir.Instr.HeldArg) to the receiver as a whole. Only a move of a model of rivus's
+// own with nothing else said is left out: a move that a user or a pack wrote is made as written.
+func unheldFlows(in *sg.Instr, flows []model.Flow) []model.Flow {
+	if in.HeldArg == 0 {
+		return flows
+	}
+	whole := model.Flow{From: "arg" + strconv.Itoa(in.HeldArg-1), To: "recv", Standard: true}
+	return slices.DeleteFunc(slices.Clone(flows), func(fl model.Flow) bool { return fl == whole })
 }
 
 // noteNumericStopOfUncovered is noteNumericStopOfPure for a model that has flows, none of them to a result that is
