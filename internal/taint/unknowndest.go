@@ -380,15 +380,15 @@ func (s *state) noteUnfollowedHeld(in *sg.Instr, v *sg.Value, path string) {
 			return
 		}
 	}
-	segs := strings.Split(path[1:], "/")
-	if segs[0] == "*" && s.holdsInterface(v) {
+	segs := path[1:]
+	if first, _, _ := strings.Cut(segs, "/"); first == "*" && s.holdsInterface(v) {
 		// the variable itself: nothing else may store in it either
 		if !s.heldFollowed(v, in, askedOrigins{}) {
 			s.keepUnknownDest(in, "a type assertion")
 		}
 		return
 	}
-	if s.storedUnfollowed(s.placesOf(v, map[*sg.Value]bool{}), segs, askedOrigins{}) {
+	if s.storedUnfollowed(s.placesOf(v, map[*sg.Value]bool{}), segs) {
 		s.keepUnknownDest(in, "a type assertion")
 	}
 }
@@ -405,71 +405,10 @@ func (s *state) noteHeldInModelDest(in *sg.Instr, v *sg.Value) {
 		ptrs = []*sg.Value{v}
 	}
 	for _, p := range ptrs {
-		if s.holdsInterface(p) && s.storedUnfollowed(s.locs(p), []string{"*"}, askedOrigins{}) {
+		if s.holdsInterface(p) && s.storedUnfollowed(s.locs(p), "*") {
 			s.keepUnknownDest(in, "an interface variable")
 		}
 	}
-}
-
-// storedUnfollowed says whether a write at path below the places at goes through an interface value that this function
-// stored there and whose objects are not all told. path is the segments of an access path: a "*" is what a value stored
-// in the places so far refers to.
-func (s *state) storedUnfollowed(at []Loc, path []string, asked askedOrigins) bool {
-	for len(path) > 0 && path[0] == "*" && len(at) > 0 {
-		at = s.withCopies(at)
-		for _, w := range s.storedAt(at) {
-			if w.Class == ir.ClassInterface {
-				if !s.valueFollowed(w, asked) {
-					return true
-				}
-			} else if s.storedUnfollowed(s.locs(w), path[1:], asked) {
-				return true
-			}
-		}
-		path = path[1:]
-	}
-	return len(path) > 0 && len(at) > 0 && s.storedUnfollowed(s.placesBelow(at, path[0]), path[1:], asked)
-}
-
-// placesBelow are the places of the segment seg below the places at and what they were copied from (withCopies).
-func (s *state) placesBelow(at []Loc, seg string) []Loc { return suffix(s.withCopies(at), seg) }
-
-// withCopies are the places at and those they were copied from: a struct value stored whole, at a place or above it
-// (`In{In: h}`, `b := a`), has the fields of the value it was loaded out of, and the result of append has the elements of
-// its operands. A copied path is cut as every access path is, and no place is taken twice, so that `t = t.kids[0]` ends.
-func (s *state) withCopies(at []Loc) []Loc {
-	var all []Loc
-	seen := map[Loc]bool{}
-	add := func(r Root, path string) {
-		path, _ = s.trunc(path, s.k())
-		if l := (Loc{r, path}); !seen[l] {
-			seen[l] = true
-			all = append(all, l)
-		}
-	}
-	for _, l := range at {
-		add(l.Root, l.Path)
-	}
-	for i := 0; i < len(all); i++ {
-		at := all[i]
-		for _, slot := range s.storedSlotsOf(at.Root) {
-			r, off, _ := pathMatch(at.Path, slot.path)
-			if r != relSame && r != relAbove || slot.v.Class == ir.ClassInterface || pointerLike(slot.v) {
-				continue
-			}
-			for _, l := range s.loadedFrom(slot.v, map[*sg.Value]bool{}) {
-				add(l.Root, l.Path+at.Path[off:])
-			}
-		}
-		if r := at.Root.V; r != nil && r.Kind == sg.KResult && r.Instr != nil && r.Instr.Op == ir.OpCall && builtinName(r.Instr) == "append" {
-			for _, a := range r.Instr.Args {
-				for _, l := range s.locs(a) {
-					add(l.Root, l.Path+at.Path)
-				}
-			}
-		}
-	}
-	return all
 }
 
 // placesOf are the places that hold the fields and the elements of v: what it refers to and, for a struct that is a value
@@ -507,20 +446,6 @@ func (s *state) loadedFrom(v *sg.Value, seen map[*sg.Value]bool) []Loc {
 		}
 	}
 	return nil
-}
-
-// storedAt are the values that the stores of the function put in a place that may be one of at (pathMatch: "[]", a
-// constant index and a constant key are compatible).
-func (s *state) storedAt(at []Loc) []*sg.Value {
-	var out []*sg.Value
-	for _, l := range at {
-		for _, slot := range s.storedSlotsOf(l.Root) {
-			if r, _, _ := pathMatch(l.Path, slot.path); r == relSame {
-				out = append(out, slot.v)
-			}
-		}
-	}
-	return out
 }
 
 // storedSlotsOf are the stores of the function (of a variable, a field or an element) below the root r. The index is made
