@@ -65,6 +65,8 @@ type state struct {
 	// coarse: the function is a dependency function of a component that was moved to the coarse summary (coarse.go): its
 	// access paths are cut at depth 0.
 	coarse bool
+	// spare: the memory of a reason that no cell kept, for the next one (state_spare.go)
+	spare spareHops
 	// isGo: the function is Go (decided once, when the state is made: trunc asks for it at every cut)
 	isGo bool
 	eng  *Engine
@@ -480,11 +482,16 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 
 // add puts an element into a cell. It records w as the reason the first time.
 func (s *state) add(l Loc, e Elem, w *why) {
-	s.addShared(nil, l, e, w)
+	s.addShared(nil, l, e, w, nil)
 }
 
-// addShared is add that keeps the walk of the chain of w in c (see guardsOfChainShared); c may be nil.
-func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
+// addShared is add that keeps the walk of the chain of w in c (see guardsOfChainShared); c may be nil. With alias, the
+// reason has its note: it is made only when a cell keeps it, and until then w, which differs only in the note, stands
+// for it.
+func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why, alias *aliasHop) {
+	if alias != nil && alias.made != nil {
+		w = alias.made
+	}
 	if s.outOfTime() {
 		return // the clock stopped this analysis: what is added now is not kept, and a loop that adds many cells ends fast
 	}
@@ -546,7 +553,7 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 				}
 				s.guardEpoch++
 			}
-			s.writeOverFuncSeed(set, ref{l, e}, old, w)
+			s.writeOverFuncSeed(set, ref{l, e}, old, w, alias)
 		}
 		return
 	}
@@ -564,6 +571,9 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 	// The notes of the hop are made only when it is kept: an element that is there already (most of the
 	// additions, in a long run) needs none, and they do not change what is compared above (guards, where it
 	// came from).
+	if w != nil {
+		w = s.keepHop(w, alias)
+	}
 	if t.charNote {
 		w = s.withCharNote(w)
 	}

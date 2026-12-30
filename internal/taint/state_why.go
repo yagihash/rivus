@@ -38,6 +38,7 @@ type why struct {
 	// what the element is at is not where the caller's cells had it (flatCauseOf)
 	flat  flatCause
 	kind  stepKind // what the step of this hop is (stepsOf)
+	kept  bool     // a cell has this reason, or a copy of it (keepHop)
 	mark  flowMark // the mark with which the element arrives (flowmark.go)
 	from  *ref
 	steps *rope // steps taken inside a callee, spliced in from its summary

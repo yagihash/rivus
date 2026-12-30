@@ -41,11 +41,12 @@ func (s *state) seededFunc(e Elem, old *why) bool {
 }
 
 // writeOverFuncSeed gives the element at r (with the reason old, in set) the reason w when old comes from a seed and w
-// does not: the function writes the value there itself.
-func (s *state) writeOverFuncSeed(set map[Elem]*why, r ref, old, w *why) {
+// does not: the function writes the value there itself. alias is as in addShared.
+func (s *state) writeOverFuncSeed(set map[Elem]*why, r ref, old, w *why, alias *aliasHop) {
 	if !s.seededFunc(r.E, old) || s.fromFuncSeed(w, &r) {
 		return
 	}
+	w = s.keepHop(w, alias)
 	if old.unguarded() {
 		w.markUnguarded()
 	}
