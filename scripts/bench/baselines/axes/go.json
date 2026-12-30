@@ -119,28 +119,28 @@
     },
     "alias--new-store-ret": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 2
       }
     },
     "alias--new-store-ret-check": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 2,
         "match_caveat": 0,
         "control_ok": 2
       }
     },
     "alias--new-two-args": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 2
       }
     },
