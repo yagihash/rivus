@@ -179,6 +179,9 @@ func (g Guard) computeKey() string {
 	k := g.condKey() + "|" + strconv.FormatBool(g.Polarity)
 	if g.disp != nil {
 		k += "|dispatch|" + g.disp.recv + g.disp.fnID + g.disp.env + strings.Join(g.disp.ids, ",")
+		for _, p := range g.Params { // the guards that liftDispatch makes differ only in the parameter
+			k += "|" + strconv.Itoa(p)
+		}
 	}
 	if g.Call != nil {
 		k += "|" + posKey(g.Call.pos)
@@ -606,6 +609,7 @@ type callInfo struct {
 	anyConst bool // some argument is a constant: the guards may be decided
 	anyTyped bool // some argument is an interface made right there: so may the dispatch guards
 	assumed  bool // the call is the assumed_call of a closure made here (callCtx.made): its parameters are not given anything
+	written  bool // argv are the operands of the call as written (callCtx.written)
 	consts   *fieldConsts
 }
 
@@ -622,7 +626,7 @@ type callKey struct {
 func (s *state) callInfoOf(cc *callCtx, callee *sg.Func, argv []*sg.Value) *callInfo {
 	k := callKey{cc.in, callee}
 	i := slices.IndexFunc(s.callInfos[k], func(ci *callInfo) bool {
-		return ci.hasRecv == (cc.recv != nil) && ci.assumed == cc.made && slices.EqualFunc(ci.argv, argv, sameArg)
+		return ci.hasRecv == (cc.recv != nil) && ci.assumed == cc.made && ci.written == cc.written && slices.EqualFunc(ci.argv, argv, sameArg)
 	})
 	if i >= 0 && s.hadOnly {
 		return s.callInfos[k][i]
@@ -646,7 +650,7 @@ func sameArg(a, b *sg.Value) bool {
 }
 
 func (s *state) newCallInfo(cc *callCtx, argv []*sg.Value) *callInfo {
-	ci := &callInfo{fn: s.fn, instr: cc.in, pos: cc.in.Pos, argv: argv, hasRecv: cc.recv != nil, consts: s.eng.fieldConsts(), assumed: cc.made}
+	ci := &callInfo{fn: s.fn, instr: cc.in, pos: cc.in.Pos, argv: argv, hasRecv: cc.recv != nil, consts: s.eng.fieldConsts(), assumed: cc.made, written: cc.written}
 	for _, a := range argv {
 		if a.Kind == sg.KConst && a.Const != nil {
 			ci.anyConst = true
@@ -706,7 +710,8 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 						return false
 					}
 				}
-			} else if g.disp.excludes(concreteType(ci.argv[g.Params[0]])) {
+			} else if ci.written && g.disp.excludes(concreteType(ci.argv[g.Params[0]])) {
+				// (the type of a stand-in, callCtx.written, says nothing of the value that a callback gets)
 				return false
 			}
 			continue
@@ -742,6 +747,10 @@ func (s *state) instantiate(ci *callInfo, gs []Guard) []Guard {
 	var call *GuardCall
 	var callKey string // "|" and the position of the call: the end of the key of every guard given the call
 	for i, g := range gs {
+		if lifted, ok := s.liftDispatch(ci, g); ok {
+			out[i] = lifted
+			continue
+		}
 		if g.Call == nil {
 			if call == nil {
 				call = &GuardCall{Caller: s.eng.funcID(ci.fn), fn: ci.fn, instr: ci.instr, pos: ci.pos}
