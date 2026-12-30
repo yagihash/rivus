@@ -30,6 +30,32 @@ step "$t/a" && die "a better count passed"
 [ "$(tail -n 1 "$t/log")" = "next: the counts only got better or changed: write the new baseline (scripts/bench/from-ci.sh <run-id>) and commit it." ] ||
   die "the last line for a better count: $(tail -n 3 "$t/log")"
 
+# a better count beside a row of the baseline that was not measured, or that is gone from the baseline of the change: never the advice to write the baseline
+# lost <line of benchcmp>: a check that noted a better count and that line
+lost() {
+  rm -f "$t/lost"
+  BENCH_REASONS=$t/lost bench_note_failure check "  go/strings whole: match 2 -> 3 (better)
+  $1"
+  BENCH_REASONS=$t/lost bench_reasons >"$t/log"
+  grep -qF "$1" "$t/log" || die "the reasons lack '$1': $(cat "$t/log")"
+  case "$(tail -n 1 "$t/log")" in "next: a count got worse or is gone"*) ;; *) die "'$1' beside a better count does not say to stop: $(tail -n 1 "$t/log")" ;; esac
+}
+# the real ratchet: strings got better and bytes, which the baseline holds, was not measured
+kind='{"total":{"rows":3,"classes":{}},"carries":{"whole":{"rows":3,"classes":{"match":2,"silent_miss":1}}}}'
+mkdir -p "$t/c"
+stdjson 2 | sed "s|\"strings\":|\"bytes\":$kind,\"strings\":|" >"$t/c/std.json"
+"$t/benchcmp" std-ratchet -counts "$t/c/std.json" -baseline "$t/two.json" -update >/dev/null
+stdjson 3 >"$t/c/std.json"
+BENCH_REASONS=$t/real BENCH_STD_BASELINE="$t/two.json" scripts/ci/bench-step.sh scripts/ci/bench-std.sh "$t/c" "$t/benchcmp" >"$t/log" 2>&1 && die "a kind that was not measured passed"
+for want in 'go/bytes whole: it is in the baseline, but it was not measured' 'go/strings whole: match 2 -> 3 (better)'; do
+  grep -qF "  $want" <(sed -n '/^== why the bench failed$/,$p' "$t/log") || die "the reasons lack '$want': $(cat "$t/log")"
+done
+case "$(tail -n 1 "$t/log")" in "next: a count got worse or is gone"*) ;; *) die "a row that was not measured beside a better count does not say to stop: $(tail -n 1 "$t/log")" ;; esac
+lost 'go/bytes whole: it is in the baseline, but it was not measured'
+lost 'go/x: it is in the baseline of the base, but it is gone from the baseline of this change'
+lost 'go/x calls: extra_context is in the baseline of the base, but gone from the baseline of this change'
+lost 'go: it is in -langs, but it is neither in the baseline nor measured'
+
 # a second check fails after it: the end of its log holds both, and a worse count says to stop
 stdjson 1 >"$t/b/std.json"
 step "$t/b" && die "a worse count passed"

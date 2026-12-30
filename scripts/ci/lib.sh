@@ -203,13 +203,16 @@ bench_reasons_file() { printf '%s\n' "${BENCH_REASONS:-$TMP_DIR/bench-reasons}";
 # bench_note <check> <lines>: one failed check and its lines.
 bench_note() { printf '%s:\n%s\n' "$1" "$(printf '%s\n' "$2" | sed 's/^ */  /')" >>"$(bench_reasons_file)"; }
 
+# The words of benchcmp for a language, program, kind or count that the baseline (or -langs) names and that was not measured or is gone: as bad as a worse count.
+BENCH_LOST_LINE='it is in the baseline|gone from the baseline|neither in the baseline nor measured'
+
 # bench_note_failure <check> <output of benchcmp>: the lines of the output that name a count or a language that differs from a baseline. It only says why a check
 # that already failed did so: what fails is decided by benchcmp and the caller.
 bench_note_failure() {
   local lines
   # the measured counts that a ratchet prints after its lines are not a reason
   lines=$(printf '%s\n' "$2" | sed '/^the measured counts/,$d' |
-    grep -E '\((worse|better|changed)\)$|: (measured, but it is not in the baseline|it is in the baseline)|FAIL \(' || true)
+    grep -E "\((worse|better|changed)\)$|$BENCH_LOST_LINE|measured, but it is not in the baseline|FAIL \(" || true)
   bench_note "$1" "${lines:-no line names a count: read the output of this check above}"
 }
 
@@ -232,8 +235,8 @@ bench_reasons() {
   local file next
   file=$(bench_reasons_file)
   [ -s "$file" ] || return 0
-  if grep -qE '\(worse\)$' "$file"; then
-    next="a count got worse: fix the change, or stop and ask the user (only the user loosens a baseline)."
+  if grep -qE "\(worse\)$|$BENCH_LOST_LINE" "$file"; then
+    next="a count got worse or is gone: fix the change, or stop and ask the user (only the user loosens a baseline)."
   elif grep -qE '\((better|changed)\)$' "$file"; then
     next="the counts only got better or changed: write the new baseline (scripts/bench/from-ci.sh ${GITHUB_RUN_ID:-<run-id>}) and commit it."
   else
@@ -241,7 +244,8 @@ bench_reasons() {
   fi
   printf '== why the bench failed\n'
   cat "$file"
-  if grep -qE '\((worse|better|changed)\)$' "$file" && grep -qF 'without a count line' "$file"; then next="$next Also read the log of the checks that have no count line."; fi
+  # the advice about counts does not cover a failure that named none
+  if [ "$next" != "read the log of the checks named above." ] && grep -qF 'without a count line' "$file"; then next="$next Also read the log of the checks that have no count line."; fi
   printf 'next: %s\n' "$next"
 }
 
