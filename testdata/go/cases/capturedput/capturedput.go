@@ -22,6 +22,8 @@ type holder struct {
 	n     int
 	names []string
 	x     any
+	body  []byte
+	ids   []int64
 }
 
 type box struct{ o *obj }
@@ -102,6 +104,11 @@ func withNames(names []string, s string) option {
 		h.x = s
 	}
 }
+
+// the bytes and the numbers are copied, though the program has no value of their types
+func withBody(b []byte) option { return func(h *holder) { h.body = append([]byte(nil), b...) } }
+
+func withIDs(ids []int64) option { return func(h *holder) { h.ids = append(h.ids, ids...) } }
 
 // nothing that may be written through is put there
 func withSize(n int, name string) option {

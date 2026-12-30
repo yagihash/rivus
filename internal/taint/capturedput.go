@@ -51,12 +51,28 @@ func (s *state) classCarriesPointer(c ir.TypeClass, t ir.TypeID) bool {
 	return sg.PointerLike(c) || c == ir.ClassInterface || c == ir.ClassStruct && (t == "" || s.typeMayHoldPointer(t))
 }
 
-// elemsCarryPointer is carriesPointer for the elements of a slice of the type t. An element type that no value of the
-// program has is taken to carry one.
+// elemsCarryPointer is carriesPointer for the elements of a slice of the type t. A predeclared type that is copied
+// carries none, whether or not the program has a value of it (a program may only pass a []byte around); any other element
+// type that no value of the program has is taken to carry one.
 func (s *state) elemsCarryPointer(t ir.TypeID) bool {
 	elem := containerElem(t)
+	if isPredeclaredCopy(elem) {
+		return false
+	}
 	c, known := s.eng.classOfType(elem)
 	return !known || s.classCarriesPointer(c, elem)
+}
+
+// isPredeclaredCopy says whether t is a predeclared type of Go whose values hold no pointer: a number, a bool or a string.
+func isPredeclaredCopy(t ir.TypeID) bool {
+	if _, isInt := intWidth(t); isInt {
+		return true
+	}
+	switch t {
+	case "float32", "float64", "complex64", "complex128", "bool", "string":
+		return true
+	}
+	return false
 }
 
 // isCaptured says whether v was taken from a variable that the closure captured: what it points to is reached from one, or
