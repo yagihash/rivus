@@ -52,8 +52,8 @@ func (s *state) constructorAliases() []AliasOut {
 	return s.madeAliases()
 }
 
-// madeAliases are the OutResult entries of a Go function that hands back by pointer an object that holds a parameter as it
-// is (`return &Service{repo}`), or that holds an object that does so (`return &Server{NewService(repo)}`: the cells of the inner
+// madeAliases are the OutResult entries of a Go function that hands back by pointer, or in an interface, an object that holds
+// a parameter as it is (`return &Service{repo}`), or that holds an object that does so (`return &Server{NewService(repo)}`: the cells of the inner
 // object are what the function itself stores and what the summary of the call says).
 func (s *state) madeAliases() []AliasOut {
 	made := s.madeResults()
