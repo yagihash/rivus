@@ -61,7 +61,8 @@
     "dynamic_dispatch": 103,
     "global_holds_nothing": 1,
     "reflection": 3,
-    "unmodeled_library_call": 30
+    "unmodeled_library_call": 30,
+    "unsupported_construct": 1
   },
   "converged": true,
   "passes": 11,
