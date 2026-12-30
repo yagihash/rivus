@@ -28,18 +28,52 @@ import (
 // keeps it (a row with alias, a function that returns what it makes); noteUnknownDest is called where a write is applied (a
 // store of the function, the write of a callee's summary, the write of a model).
 
+// originQuestion is what a search for an origin asks of a value. The answers differ, so a value met again is walked once
+// for each question that was not asked of it yet.
+type originQuestion uint8
+
+const (
+	askedDirect  originQuestion = iota // unknownOrigin of the reference written through itself
+	askedThrough                       // unknownOrigin of one that the reference was read out of
+	askedIface                         // ifaceLeafOrigin, of the object of an interface value
+)
+
+// askedOrigins are the questions that one search has asked, which ends its walk round a loop.
+type askedOrigins map[askedOrigin]bool
+
+type askedOrigin struct {
+	v *sg.Value
+	q originQuestion
+}
+
+// first says whether q is asked of v for the first time, and keeps that it was.
+func (a askedOrigins) first(v *sg.Value, q originQuestion) bool {
+	k := askedOrigin{v, q}
+	if a[k] {
+		return false
+	}
+	a[k] = true
+	return true
+}
+
 // unknownOrigin says where the reference v comes from when the analysis cannot tell which objects it holds, and ""
 // when it can. through says that v is not the reference written through itself, but one that it was read out of.
-func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool) string {
+func (s *state) unknownOrigin(v *sg.Value, through bool, asked askedOrigins) string {
 	// (a φ has no instruction of the IR)
-	if v == nil || v.Instr == nil || seen[v] || !(v.Kind == sg.KResult && v.Instr.IR != nil || v.Kind == sg.KPhi && s.isGo) {
+	if v == nil || v.Instr == nil || !(v.Kind == sg.KResult && v.Instr.IR != nil || v.Kind == sg.KPhi && s.isGo) {
 		return ""
 	}
-	seen[v] = true
+	q := askedDirect
+	if through {
+		q = askedThrough
+	}
+	if !asked.first(v, q) {
+		return ""
+	}
 	in := v.Instr
 	first := func(vals []*sg.Value) string {
 		for _, a := range vals {
-			if o := s.unknownOrigin(a, through, seen); o != "" {
+			if o := s.unknownOrigin(a, through, asked); o != "" {
 				return o
 			}
 		}
@@ -76,10 +110,10 @@ func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool
 		if in.Op == ir.OpIndexLoad && asyncHolder(v) {
 			return "an element of a list or a map"
 		}
-		if o := s.unknownOrigin(in.Args[0], true, seen); o != "" {
+		if o := s.unknownOrigin(in.Args[0], true, asked); o != "" {
 			return o
 		}
-		return s.unknownHeld(in.Args[0], seen)
+		return s.unknownHeld(in.Args[0], asked)
 	case ir.OpTypeAssert:
 		if len(in.Args) == 0 || onlyParams(in.Args[0], map[*sg.Value]bool{}) {
 			return ""
@@ -88,7 +122,7 @@ func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool
 		if direct, alias := s.assertedPointees(v); len(direct)+len(alias) > 0 {
 			// out of a variable read through its address: one pointer that is followed does not say that all are
 			if load := loadedValue(in.Args[0]).Instr; load == nil || load.Op != ir.OpLoad ||
-				s.heldFollowed(load.Args[0], nil, seen) {
+				s.heldFollowed(load.Args[0], nil, asked) {
 				return ""
 			}
 		}
@@ -105,7 +139,7 @@ func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool
 		}
 		if args, ok := s.eng.aliasRowArgs(s.fn, in); ok {
 			for _, a := range args {
-				if o := s.aliasRowOrigin(a, seen); o != "" {
+				if o := s.aliasRowOrigin(a, asked); o != "" {
 					return o
 				}
 			}
@@ -131,7 +165,7 @@ func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool
 		}
 		// what is read out of the object that a function made may be what the function was given
 		if through && body && s.isGo {
-			return s.passedOrigin(in, seen)
+			return s.passedOrigin(in, asked)
 		}
 	}
 	return ""
@@ -139,7 +173,7 @@ func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool
 
 // passedOrigin is aliasRowOrigin of the first of what the call is given that has one: what a function that makes an object
 // is given, the object may hold.
-func (s *state) passedOrigin(in *sg.Instr, seen map[*sg.Value]bool) string {
+func (s *state) passedOrigin(in *sg.Instr, asked askedOrigins) string {
 	for _, a := range in.Args {
 		vals := []*sg.Value{a}
 		if elems := s.variadicElems(a); len(elems) > 0 {
@@ -150,7 +184,7 @@ func (s *state) passedOrigin(in *sg.Instr, seen map[*sg.Value]bool) string {
 			if v.Class != ir.ClassInterface && !pointerLike(v) {
 				continue
 			}
-			if o := s.aliasRowOrigin(v, seen); o != "" {
+			if o := s.aliasRowOrigin(v, asked); o != "" {
 				return o
 			}
 		}
@@ -178,7 +212,7 @@ func (s *state) joinsRow(v *sg.Value, seen map[*sg.Value]bool) bool {
 
 // unknownHeld is unknownOrigin of what was stored in the local variable that base is (a part of): a copy of a package
 // variable holds the references of the variable.
-func (s *state) unknownHeld(base *sg.Value, seen map[*sg.Value]bool) string {
+func (s *state) unknownHeld(base *sg.Value, asked askedOrigins) string {
 	cell := allocOf(base)
 	if cell == nil {
 		return ""
@@ -187,7 +221,7 @@ func (s *state) unknownHeld(base *sg.Value, seen map[*sg.Value]bool) string {
 		if len(st.Args) < 2 || allocOf(st.Args[0]) != cell {
 			continue
 		}
-		if o := s.unknownOrigin(st.Args[len(st.Args)-1], true, seen); o != "" {
+		if o := s.unknownOrigin(st.Args[len(st.Args)-1], true, asked); o != "" {
 			return o
 		}
 	}
@@ -327,7 +361,7 @@ func (s *state) noteUnknownDest(in *sg.Instr, dest *sg.Value) {
 	if !s.isGo && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return
 	}
-	if o := s.unknownOrigin(dest, false, map[*sg.Value]bool{}); o != "" {
+	if o := s.unknownOrigin(dest, false, askedOrigins{}); o != "" {
 		s.keepUnknownDest(in, o)
 	}
 }
@@ -341,7 +375,7 @@ func (s *state) noteUnfollowedHeld(in *sg.Instr, v *sg.Value, path string) {
 	}
 	// what a function made holds what it was given
 	if callOrBranch(v) {
-		if o := s.unknownOrigin(v, true, map[*sg.Value]bool{}); o != "" {
+		if o := s.unknownOrigin(v, true, askedOrigins{}); o != "" {
 			s.keepUnknownDest(in, o)
 			return
 		}
@@ -349,12 +383,12 @@ func (s *state) noteUnfollowedHeld(in *sg.Instr, v *sg.Value, path string) {
 	segs := strings.Split(path[1:], "/")
 	if segs[0] == "*" && s.holdsInterface(v) {
 		// the variable itself: nothing else may store in it either
-		if !s.heldFollowed(v, in, map[*sg.Value]bool{}) {
+		if !s.heldFollowed(v, in, askedOrigins{}) {
 			s.keepUnknownDest(in, "a type assertion")
 		}
 		return
 	}
-	if s.storedUnfollowed(s.placesOf(v, map[*sg.Value]bool{}), segs, map[*sg.Value]bool{}) {
+	if s.storedUnfollowed(s.placesOf(v, map[*sg.Value]bool{}), segs, askedOrigins{}) {
 		s.keepUnknownDest(in, "a type assertion")
 	}
 }
@@ -371,7 +405,7 @@ func (s *state) noteHeldInModelDest(in *sg.Instr, v *sg.Value) {
 		ptrs = []*sg.Value{v}
 	}
 	for _, p := range ptrs {
-		if s.holdsInterface(p) && s.storedUnfollowed(s.locs(p), []string{"*"}, map[*sg.Value]bool{}) {
+		if s.holdsInterface(p) && s.storedUnfollowed(s.locs(p), []string{"*"}, askedOrigins{}) {
 			s.keepUnknownDest(in, "an interface variable")
 		}
 	}
@@ -380,21 +414,21 @@ func (s *state) noteHeldInModelDest(in *sg.Instr, v *sg.Value) {
 // storedUnfollowed says whether a write at path below the places at goes through an interface value that this function
 // stored there and whose objects are not all told. path is the segments of an access path: a "*" is what a value stored
 // in the places so far refers to.
-func (s *state) storedUnfollowed(at []Loc, path []string, seen map[*sg.Value]bool) bool {
+func (s *state) storedUnfollowed(at []Loc, path []string, asked askedOrigins) bool {
 	for len(path) > 0 && path[0] == "*" && len(at) > 0 {
 		at = s.withCopies(at)
 		for _, w := range s.storedAt(at) {
 			if w.Class == ir.ClassInterface {
-				if !s.valueFollowed(w, seen) {
+				if !s.valueFollowed(w, asked) {
 					return true
 				}
-			} else if s.storedUnfollowed(s.locs(w), path[1:], seen) {
+			} else if s.storedUnfollowed(s.locs(w), path[1:], asked) {
 				return true
 			}
 		}
 		path = path[1:]
 	}
-	return len(path) > 0 && len(at) > 0 && s.storedUnfollowed(s.placesBelow(at, path[0]), path[1:], seen)
+	return len(path) > 0 && len(at) > 0 && s.storedUnfollowed(s.placesBelow(at, path[0]), path[1:], asked)
 }
 
 // placesBelow are the places of the segment seg below the places at and what they were copied from (withCopies).
@@ -516,10 +550,10 @@ type storedSlot struct {
 
 // valueFollowed says whether a write through what the stored value v refers to reaches every object that it may be: v is
 // made only of interface parameters, which the caller says of its own, and of pointers whose objects are all told.
-func (s *state) valueFollowed(v *sg.Value, seen map[*sg.Value]bool) bool {
+func (s *state) valueFollowed(v *sg.Value, asked askedOrigins) bool {
 	for _, p := range collectIfacePointers(v, map[*sg.Value]bool{}, nil) {
 		// a struct put into an interface holds no reference of its own to tell (its pointers are followed through the copy)
-		if p.Kind != sg.KParam && !madeOfStruct(p) && !(pointerLike(p) && s.unknownOrigin(p, true, seen) == "") {
+		if p.Kind != sg.KParam && !madeOfStruct(p) && !(pointerLike(p) && s.unknownOrigin(p, true, asked) == "") {
 			return false
 		}
 	}
@@ -541,7 +575,7 @@ func (s *state) keepUnknownDest(in *sg.Instr, origin string) {
 // another instruction stores there is not seen; and every value that is stored in it here is an interface parameter, or a
 // pointer made into an interface whose objects are all told (unknownOrigin). A parameter or a captured variable holds the
 // caller's value besides, which the caller says of its own (noteUnfollowedHeld); a local variable holds only what is stored.
-func (s *state) heldFollowed(addr *sg.Value, at *sg.Instr, seen map[*sg.Value]bool) bool {
+func (s *state) heldFollowed(addr *sg.Value, at *sg.Instr, asked askedOrigins) bool {
 	callers := addr.Kind == sg.KParam || addr.Kind == sg.KFreeVar
 	if !callers && !isAlloc(addr) || addrEscapes(s.fn, addr, at) {
 		return false
@@ -551,7 +585,7 @@ func (s *state) heldFollowed(addr *sg.Value, at *sg.Instr, seen map[*sg.Value]bo
 		if len(st.Args) < 2 || st.Args[0] != addr {
 			continue
 		}
-		if !s.valueFollowed(st.Args[len(st.Args)-1], seen) {
+		if !s.valueFollowed(st.Args[len(st.Args)-1], asked) {
 			return false
 		}
 		stored = true
