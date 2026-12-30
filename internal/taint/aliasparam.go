@@ -163,6 +163,13 @@ func isCallResult(v *sg.Value) bool {
 	return v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpCall
 }
 
+// madeInside says whether the object of the root is not one that the function was given: not a parameter's or a captured
+// variable's (paramRoot has both) and not a package variable's.
+func (s *state) madeInside(r Root) bool {
+	_, given := s.paramRoot[r]
+	return !given && r.V != nil && r.V.Kind != sg.KGlobal
+}
+
 // madeResults are the objects that the function hands back by pointer and was not given: neither a parameter nor a package
 // variable. A result of an interface type hands back the objects that the pointers it was made of point to (`return &M{o}` of
 // a function that returns an interface). Each has the indexes of the results that it is.
@@ -179,7 +186,7 @@ func (s *state) madeResults() map[Root][]int {
 					held = s.locs(r)
 				}
 				for _, l := range held {
-					if _, given := s.paramRoot[l.Root]; given || l.Path != "" || l.Root.V == nil || l.Root.V.Kind == sg.KGlobal {
+					if l.Path != "" || !s.madeInside(l.Root) {
 						continue
 					}
 					if !slices.Contains(made[l.Root], i) {

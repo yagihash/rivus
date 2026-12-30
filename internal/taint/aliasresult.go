@@ -30,12 +30,16 @@ func (s *state) resultObjectAliases() []AliasOut {
 		at Loc
 		holder
 	}
-	var cells []cell           // the cells that are a result, or a part of one
-	itself := map[Root][]int{} // the results that each object is
+	var cells []cell // the cells that are a result, or a part of one, and those that were copied into them
+	// the results that each object is. Unlike madeResults, not the objects in an interface: the interface value that the
+	// caller gets is not the object, and an alias to it would be of the wrong place.
+	itself := map[Root][]int{}
+	walk := s.copyWalk()
 	s.resultLocs(func(i int, r *sg.Value, l Loc) {
 		if pointerLike(r) && l.Path == "" && s.madeInside(l.Root) && !slices.Contains(itself[l.Root], i) {
 			itself[l.Root] = append(itself[l.Root], i)
-			cells = append(cells, cell{l, holder{i, ""}})
+			// a struct that the object holds by value is a copy where a literal wrote it (`&S{Base{o}}`)
+			walk([]Loc{l}, func(at Loc, path string) { cells = append(cells, cell{at, holder{i, path}}) })
 		}
 	})
 	s.resultParts(func(i int, at Loc, path string) { cells = append(cells, cell{at, holder{i, path}}) })
@@ -113,15 +117,6 @@ func (s *state) handsBackTwo() bool {
 		}
 	}
 	return false
-}
-
-// madeInside says whether the object of the root is one that the function made or got from a call: not a parameter's, not a
-// package variable's or a captured variable's, and not a constant (nil).
-func (s *state) madeInside(r Root) bool {
-	if _, given := s.paramRoot[r]; given || r.V == nil {
-		return false
-	}
-	return r.V.Kind != sg.KGlobal && r.V.Kind != sg.KConst && r.V.Kind != sg.KFreeVar
 }
 
 // sameResultLocs are the places that a later result of a call points to beside its own: the object of an earlier result, where

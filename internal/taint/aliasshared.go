@@ -72,7 +72,7 @@ func (s *state) objectStores(f func(o Root, slot Loc)) {
 			continue
 		}
 		for _, o := range s.locs(v) {
-			if _, given := s.paramRoot[o.Root]; given || o.Path != "" || o.Root.V == nil || o.Root.V.Kind == sg.KGlobal {
+			if o.Path != "" || !s.madeInside(o.Root) {
 				continue
 			}
 			for _, slot := range s.slotsOf(in) {

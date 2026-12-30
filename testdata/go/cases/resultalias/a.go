@@ -130,3 +130,45 @@ func Replaced() {
 	c.o.val = lib.Source() // @source(replaced)
 	lib.Sink(o.val)        // @sink(replaced)
 }
+
+// The object is in a struct that a result handed back by pointer holds by value: a literal copies it in.
+type Base struct {
+	o    *O
+	kept *O
+}
+
+type S struct{ Base }
+
+func embed() (*S, *O) {
+	o := &O{}
+	return &S{Base{o: o, kept: &O{}}}, o
+}
+
+func bothEmbed() (*S, *S) {
+	o := &O{}
+	return &S{Base{o: o}}, &S{Base{o: o}}
+}
+
+func EmbeddedField() {
+	s, o := embed()
+	s.o.val = lib.Source() // @source(embedfield)
+	lib.Sink(o.val)        // @sink(embedfield)
+}
+
+func EmbeddedObject() {
+	s, o := embed()
+	o.val = lib.Source() // @source(embedobject)
+	lib.Sink(s.o.val)    // @sink(embedobject)
+}
+
+func EmbeddedOtherField() {
+	s, o := embed()
+	o.val = lib.Source()
+	lib.Sink(s.kept.val) // @sink(none)
+}
+
+func TwoEmbedded() {
+	a, b := bothEmbed()
+	a.o.val = lib.Source() // @source(embedboth)
+	lib.Sink(b.o.val)      // @sink(embedboth)
+}
