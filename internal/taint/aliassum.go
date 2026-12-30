@@ -283,7 +283,7 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 					}
 				}
 			}
-			for _, t := range s.locs(argv[a.Param]) {
+			for _, t := range s.argReferents(argv[a.Param], a.TPath) {
 				if s.sentinelTarget(a, t) {
 					continue
 				}
@@ -291,10 +291,10 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 					if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
 						return changed, false
 					}
-					if s.addAlias(sl, Loc{t.Root, t.Path + a.TPath}) {
+					if s.addAlias(sl, t) {
 						changed = true
 					}
-					if a.Held && s.addSiblings(sl, Loc{t.Root, t.Path + a.TPath}) {
+					if a.Held && s.addSiblings(sl, t) {
 						changed = true
 					}
 				}
@@ -302,6 +302,22 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 		}
 	}
 	return changed, true
+}
+
+// argReferents are the places below tpath of the argument v of an alias. What an interface parameter refers to is below its
+// "/*"; where the argument is an interface value that was made of a pointer, that is what the pointer points to.
+func (s *state) argReferents(v *sg.Value, tpath string) []Loc {
+	at := s.locs(v)
+	if rest, ok := strings.CutPrefix(tpath, "/*"); ok && (rest == "" || rest[0] == '/') && s.isGo && !pointerLike(v) {
+		if refs := s.ifaceReferents(v); len(refs) > 0 {
+			at, tpath = refs, rest
+		}
+	}
+	out := make([]Loc, len(at))
+	for i, l := range at {
+		out[i] = Loc{l.Root, l.Path + tpath}
+	}
+	return out
 }
 
 // collectAliasCalls lists the calls whose summary may say an alias, and the loads of a function value out of a field or an

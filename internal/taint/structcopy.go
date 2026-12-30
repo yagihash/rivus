@@ -186,19 +186,23 @@ func (s *state) resultCellAliases() []AliasOut {
 	type stored struct {
 		slot  Loc
 		param int
+		tpath string
 	}
 	var stores []stored
 	for _, in := range s.ptrStores {
 		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
 			continue
 		}
-		v := sg.Unboxed(storedValue(in)) // a parameter put into a field of an interface type is that parameter
-		if !pointerLike(v) || v.Kind != sg.KParam {
-			continue
+		v := sg.Unboxed(storedValue(in))        // a parameter put into a field of an interface type is that parameter
+		params, tpath := s.ifaceParams(v), "/*" // as madeAliases: what the interface refers to
+		if pointerLike(v) && v.Kind == sg.KParam {
+			params, tpath = []*sg.Value{v}, ""
 		}
-		if param, ok := s.paramRoot[own(v)]; ok {
-			for _, slot := range s.slotsOf(in) {
-				stores = append(stores, stored{slot, param})
+		for _, p := range params {
+			if param, ok := s.paramRoot[own(p)]; ok {
+				for _, slot := range s.slotsOf(in) {
+					stores = append(stores, stored{slot, param, tpath})
+				}
 			}
 		}
 	}
@@ -231,7 +235,7 @@ func (s *state) resultCellAliases() []AliasOut {
 			for _, st := range stores {
 				if st.slot.Root == c.cell.Root && pathHasPrefix(st.slot.Path, c.cell.Path) {
 					if path := c.path + st.slot.Path[len(c.cell.Path):]; path != "" {
-						out = append(out, AliasOut{Kind: OutResult, Index: i, Path: path, Param: st.param})
+						out = append(out, AliasOut{Kind: OutResult, Index: i, Path: path, Param: st.param, TPath: st.tpath})
 					}
 				}
 			}

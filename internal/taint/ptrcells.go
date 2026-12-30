@@ -147,6 +147,12 @@ func (s *state) storedTargets(in *sg.Instr) []Loc {
 	if pointerLike(v) || erasedParamStore(in) {
 		return s.locs(v)
 	}
+	return s.ifaceReferents(v)
+}
+
+// ifaceReferents are the places that the interface value v refers to: what the pointers it was made of point to, and
+// what an interface parameter refers to.
+func (s *state) ifaceReferents(v *sg.Value) []Loc {
 	var out []Loc
 	for _, p := range ifacePointers(v) {
 		out = append(out, s.locs(p)...)
