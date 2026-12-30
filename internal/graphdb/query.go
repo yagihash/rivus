@@ -702,17 +702,23 @@ type MethodRow struct {
 	Sites, Zero, Go int
 }
 
+const (
+	interfaceMethodQuery  = `SELECT count(*), coalesce(sum(c.ncand = 0), 0), coalesce(sum(f.lang = 'go'), 0) FROM callsites c JOIN funcs f ON f.id = c.func_id WHERE c.kind = 'interface' AND c.callee = ?`
+	interfaceMethodsQuery = `SELECT c.callee, count(*), sum(c.ncand = 0), sum(f.lang = 'go') FROM callsites c JOIN funcs f ON f.id = c.func_id WHERE c.kind = 'interface' AND c.callee IS NOT NULL GROUP BY c.callee`
+	interfaceEdgesQuery   = `SELECT e.callsite_id, e.from_func, e.to_func, e.kind, e.ncand FROM callsites c JOIN edges e ON e.callsite_id = c.id WHERE c.kind = 'interface' AND c.callee = ?`
+)
+
 // InterfaceMethod reads the call sites through an interface that name callee.
 // Sites is 0 when none does.
 func (d *DB) InterfaceMethod(callee string) (MethodRow, error) {
 	m := MethodRow{Callee: callee}
-	err := d.db.QueryRow(`SELECT count(*), coalesce(sum(c.ncand = 0), 0), coalesce(sum(f.lang = 'go'), 0) FROM callsites c JOIN funcs f ON f.id = c.func_id WHERE c.kind = 'interface' AND c.callee = ?`, callee).Scan(&m.Sites, &m.Zero, &m.Go)
+	err := d.db.QueryRow(interfaceMethodQuery, callee).Scan(&m.Sites, &m.Zero, &m.Go)
 	return m, err
 }
 
 // InterfaceMethods reads every interface method that a call site names.
 func (d *DB) InterfaceMethods() ([]MethodRow, error) {
-	rows, err := d.db.Query(`SELECT c.callee, count(*), sum(c.ncand = 0), sum(f.lang = 'go') FROM callsites c JOIN funcs f ON f.id = c.func_id WHERE c.kind = 'interface' AND c.callee IS NOT NULL GROUP BY c.callee`)
+	rows, err := d.db.Query(interfaceMethodsQuery)
 	if err != nil {
 		return nil, err
 	}
@@ -731,7 +737,7 @@ func (d *DB) InterfaceMethods() ([]MethodRow, error) {
 // InterfaceEdges are the edges of the call sites through an interface that name
 // callee (File, Line and Col are not read).
 func (d *DB) InterfaceEdges(callee string) ([]Edge, error) {
-	rows, err := d.db.Query(`SELECT e.callsite_id, e.from_func, e.to_func, e.kind, e.ncand FROM callsites c JOIN edges e ON e.callsite_id = c.id WHERE c.kind = 'interface' AND c.callee = ?`, callee)
+	rows, err := d.db.Query(interfaceEdgesQuery, callee)
 	if err != nil {
 		return nil, err
 	}
@@ -854,7 +860,8 @@ func (d *DB) UnresolvedCallsIn(ids []int64, max int) (int, []CallRow, error) {
 	var out []CallRow
 	for i := 0; i < len(ids); i += inChunk {
 		chunk := ids[i:min(i+inChunk, len(ids))]
-		rows, err := d.callRows(`SELECT `+callCols+` `+callJoin+` WHERE c.func_id IN (`+placeholders(len(chunk))+`) AND ((c.kind IN ('interface','value') AND c.ncand = 0) OR (c.kind = 'builtin' AND c.callee LIKE '%#dynamic.invoke')) ORDER BY c.func_id, c.line, c.col, c.id`, idArgs(chunk)...)
+		args := idArgs(chunk)
+		rows, err := d.callRows(unresolvedCallsQuery(len(chunk)), append(args, args...)...)
 		if err != nil {
 			return 0, nil, err
 		}
@@ -866,6 +873,14 @@ func (d *DB) UnresolvedCallsIn(ids []int64, max int) (int, []CallRow, error) {
 		}
 	}
 	return total, out, nil
+}
+
+// unresolvedCallsQuery takes the n ids of the functions twice. It is one SELECT for each of the two conditions, and no OR of
+// them, so that the first reads callsites_nocand; no call meets both (the kinds differ), so UNION ALL gives each call once.
+func unresolvedCallsQuery(n int) string {
+	in := `SELECT ` + callCols + ` ` + callJoin + ` WHERE c.func_id IN (` + placeholders(n) + `) AND `
+	return in + `c.kind IN ('interface','value') AND c.ncand = 0 UNION ALL ` +
+		in + `c.kind = 'builtin' AND c.callee LIKE '%#dynamic.invoke' ORDER BY 2, 7, 8, 1`
 }
 
 // FuncsIn reads the functions of the ids (the order is not the order given).
@@ -909,11 +924,13 @@ func (d *DB) NamedAsValue(ids []int64) (map[int64]bool, error) {
 	return out, nil
 }
 
+const notFollowedCallsQuery = `SELECT count(*) FROM callsites c JOIN funcs f ON f.id = c.func_id WHERE f.dep = 0 AND c.kind IN ('interface','value') AND c.ncand = 0 AND c.implicit_unknown = 1`
+
 // NotFollowedCalls counts the calls that rivus did not follow: through an interface or a function value, with no candidate, that may
 // reach a function (a caller through one of them is not an edge of the file). Only the calls written in the project (dep = 0) count:
 // a call inside a dependency is not one that the question is about.
 func (d *DB) NotFollowedCalls() (int, error) {
 	var n int
-	err := d.db.QueryRow(`SELECT count(*) FROM callsites c JOIN funcs f ON f.id = c.func_id WHERE f.dep = 0 AND c.kind IN ('interface','value') AND c.ncand = 0 AND c.implicit_unknown = 1`).Scan(&n)
+	err := d.db.QueryRow(notFollowedCallsQuery).Scan(&n)
 	return n, err
 }
