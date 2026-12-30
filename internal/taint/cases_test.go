@@ -525,6 +525,12 @@ func TestTooManyGuardsAreDroppedAndSaidWhereTheyWouldMatter(t *testing.T) {
 func provenanceOf(t *testing.T, marker string) *Provenance {
 	t.Helper()
 	res, _ := runCase(t, "guard")
+	return provenanceIn(t, res, marker)
+}
+
+// provenanceIn is provenanceOf for a test that asks about many sinks of one result.
+func provenanceIn(t *testing.T, res *Result, marker string) *Provenance {
+	t.Helper()
 	f := findingWithSink(t, res, marker)
 	if len(f.ConditionalNodes) != 1 || f.ConditionalNodes[0].Provenance == nil {
 		t.Fatalf("%s: nodes = %+v", marker, f.ConditionalNodes)
@@ -789,6 +795,7 @@ func TestProvenanceThroughARecursiveObjectIsBounded(t *testing.T) {
 func TestProvenanceTellsNoValueThatIsNotKnown(t *testing.T) {
 	t.Parallel()
 	type val struct{ value, certainty string }
+	res, _ := runCase(t, "guard")
 	for _, tc := range []struct {
 		marker string
 		want   []val // nil: nothing resolved, and something said unresolved
@@ -809,7 +816,7 @@ func TestProvenanceTellsNoValueThatIsNotKnown(t *testing.T) {
 		{"@sink(bothbranch)", []val{{"9", CertaintyLiteral}, {"0", CertaintyZeroValue}}}, // no single write dominates: the zero value stays a candidate
 		{"@sink(loopstep)", []val{{"1", CertaintyLiteral}}},                              // the first value only, and the rest said unresolved
 	} {
-		p := provenanceOf(t, tc.marker)
+		p := provenanceIn(t, res, tc.marker)
 		var got []val
 		for _, r := range p.Resolved {
 			got = append(got, val{r.Value, r.Certainty})
