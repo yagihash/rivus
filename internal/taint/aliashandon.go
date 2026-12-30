@@ -57,7 +57,7 @@ func (s *state) handedOnAliases(g *heldGraph) []AliasOut {
 	var out []AliasOut
 	add := func(i int, cell Loc, path string) {
 		// (a cell of a parameter or of a package variable is not one that the function made)
-		if _, given := s.paramRoot[cell.Root]; given || cell.Root.V == nil || cell.Root.V.Kind == sg.KGlobal {
+		if !s.madeInside(cell.Root) {
 			return
 		}
 		for _, a := range s.heldParams(g, cell, path, cell.Root) {

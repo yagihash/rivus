@@ -555,6 +555,9 @@ func (sum *Summary) signature() string {
 		x.Add(a.Path)
 		x.Add(aliasName(a))
 		x.Add(a.TPath)
+		if a.Kind == aliasResult {
+			x.AddInt(a.Result)
+		}
 		if a.Held {
 			x.Add("held")
 		}
@@ -564,6 +567,7 @@ func (sum *Summary) signature() string {
 	}
 	for _, a := range sum.Unfollowed {
 		x.Add("unfollowed")
+		x.Add(a.Kind)
 		x.AddInt(a.Index)
 		x.Add(a.Path)
 		x.AddInt(a.Param)
