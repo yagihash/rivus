@@ -1,7 +1,9 @@
 package taint
 
 import (
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -149,7 +151,7 @@ func (s *state) applyModel(cc *callCtx) {
 			// model is theirs. Only Flows are skipped here: validation refuses a row with the flag that has NumericFlows, Calls, Pure, Reorders
 			// or Boundary, so nothing else of the row is applied to a callee with a body
 			if mref := modelRef(cc.sym, model.RolePropagator, p.Provenance); !s.applyURLString(cc, p.Flows, mref) {
-				s.applyFlows(cc, p.Flows, nil, "", mref)
+				s.applyFlows(cc, s.holdInElems(cc, p.Flows), nil, "", mref)
 			}
 			if len(p.NumericFlows) == 0 || !s.eng.opts.NumericTaint {
 				s.noteNumericStopOfUncovered(cc, p.Flows)
@@ -163,6 +165,25 @@ func (s *state) applyModel(cc *callCtx) {
 			s.applyCallRow(cc, &p, i, modelRef(cc.sym, model.RolePropagator, p.Provenance))
 		}
 	}
+}
+
+// holdInElems returns the flows of a propagator that are still to be applied at a call that says the receiver holds one of
+// its arguments as an element (ir.Instr.HeldArg): the model's move of it to the receiver as a whole is replaced by a copy
+// into the elements, field by field. The pointer that the element holds is enough for a read of the element as an object,
+// but a read of it as a value that names no class (Dart's Object or dynamic, a type parameter) reads the element cell, which
+// has to hold the fields itself. Only a move of a model of rivus's own with nothing else said is replaced:
+// a move that a user or a pack wrote is made as written.
+func (s *state) holdInElems(cc *callCtx, flows []model.Flow) []model.Flow {
+	in := cc.in
+	if in.HeldArg == 0 {
+		return flows
+	}
+	whole := model.Flow{From: "arg" + strconv.Itoa(in.HeldArg-1), To: "recv", Standard: true}
+	if !slices.Contains(flows, whole) {
+		return flows
+	}
+	s.copyLocs(s.locs(in.Args[in.HeldArg]), suffix(s.writeLocs(in.Args[0]), "[]"), "put element", in)
+	return slices.DeleteFunc(slices.Clone(flows), func(fl model.Flow) bool { return fl == whole })
 }
 
 // noteNumericStopOfUncovered is noteNumericStopOfPure for a model that has flows, none of them to a result that is

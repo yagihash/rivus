@@ -1221,7 +1221,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "field--add-ret": {
@@ -1383,7 +1383,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "field--copy-spread": {
@@ -1752,7 +1752,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "index--param-generic-fld": {
@@ -1779,7 +1779,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "index--param-mapval-fld": {

@@ -700,7 +700,7 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 		}
 		switch d := w.desc; {
 		case keptByModel:
-		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field", d == "append":
+		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field", d == "append", d == "put element":
 		case goFn && (d == "read element" || d == "range value"):
 			// an element read is a copy of the element: its fields keep their places (`return m["a"]`)
 		case d == "closure capture" || d == "convert":

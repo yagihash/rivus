@@ -473,6 +473,15 @@ InterfaceElement? _enclosingMixin(AstNode n) {
   return null;
 }
 
+/// Reports whether a read of the elements of a value of the static class [cls] may run a body of the program: a class of
+/// its own that is a List and inherits `add` keeps the elements where its `[]` and `iterator` read them, and an extension
+/// type that is a List reads them from the list that it wraps, which is another object than the type's own.
+bool _readsOwnElements(FnLower f, InterfaceElement cls) {
+  if (cls is ExtensionTypeElement || f.prog.hasExtensionSubtype(cls)) return true;
+  final index = lookUpMethod(cls.thisType, '[]');
+  return index != null && f.prog.candidates(index, cls).isNotEmpty || _spreadGetter(f, cls.thisType, 'iterator') != null;
+}
+
 /// Emits a call. [base] is the receiver of an instance method. [inTearOff] says that the call is the one inside the function of
 /// a tear-off ([_boundMethod]): the receiver that [n] writes is not the receiver of this call.
 int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartType? resultType, AstNode n, Pos at,
@@ -545,18 +554,23 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   // which member a call on `super` runs is decided by where it is written, not by the class of `this`
   if (callee_['kind'] == 'dynamic' && (isSuper || _otherSuperForm(n))) callee_['super'] = true;
   final names = _argNames(el, args.length, recv: recv != null);
-  // `l.add(x)` of a function or of an object puts it in the list as an element, as `[x]` does. The model of List.add writes what is added
-  // to the list as a whole, where the loop, the callbacks and the `[i]` that read the elements (`[]`) find neither a function value nor
-  // the object that a write through the element must reach (`xs.add(a); xs[0].f = v` is a write to a.f). A value of another kind
-  // (a string, a number) stays as the model has it: a write of every added value to the element cell would make the elements of the
-  // lists of such values imprecise (`names.add(m)` of a list that an element of a list holds).
-  if (sym == 'dart:core#List.add' && recv != null && args.length == 1 && const {'func', 'pointer'}.contains(f.out.locals[args[0]].cls)) {
-    f.emit('index_store', args: [recv, f.constant('int', '0', null, pos), args[0]], at: pos);
+  // `l.add(x)` of a function or of an object puts it in the collection as an element, as `[x]` does: the loop, the callbacks and the
+  // `[i]` that read the elements (`[]`) must find a function value, and a write through an element must reach the object that was added
+  // (`xs.add(a); xs[0].f = v` is a write to a.f). The call says which argument is put (`held_arg`), so that the engine copies it into the
+  // elements field by field, and does not move it to the collection as a whole, as the model of the method does: that would read
+  // every field of it from every field of an element. A call that may run a body of the program, or whose receiver may be a class of the program that reads its elements
+  // with bodies of its own, does not say it: what such a class keeps is not known to be the value that was given. A value of another kind (a string, a number) is only the model's: a write of every added value
+  // to the element cell would make the elements of the lists of such values imprecise (`names.add(m)` of a list that an element of a list holds).
+  var held = 0;
+  final put = _elementPuts[sym];
+  if (put != null && recv != null && put < args.length && const {'func', 'pointer'}.contains(f.out.locals[args[put]].cls)) {
+    f.emit('index_store', args: [recv, f.constant('int', '0', null, pos), args[put]], at: pos);
+    if (((callee_['candidates'] as List?)?.isEmpty ?? true) && !_readsOwnElements(f, cls!)) held = put + 1;
   }
   // a request taken out of a server (`await web.first`) is one that the handler of `listen` is given
   // (not inside a tear-off: that function is shared by the receivers of every type, so the type of one must not be written on it)
   final received = inTearOff ? null : FnLower.receivedByMember(el, _receiverTypeOf(n));
-  final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names, if (received != null) 'type': typeId(received)});
+  final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names, if (received != null) 'type': typeId(received), if (held > 0) 'held_arg': held});
   f._lastCall = instr;
   // the call ends its block inside a try: what follows it (the copies below) is in the next block
   f.mayThrow();
@@ -571,6 +585,17 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   }
   return d;
 }
+
+/// The methods that put one of their arguments in the collection as an element, with the place of that argument. `addAll` is not one:
+/// it puts the elements of its argument, not the argument.
+const _elementPuts = {
+  'dart:core#List.add': 0,
+  'dart:core#List.insert': 1,
+  'dart:core#Set.add': 0,
+  'dart:collection#Queue.add': 0,
+  'dart:collection#Queue.addFirst': 0,
+  'dart:collection#Queue.addLast': 0,
+};
 
 int _methodInvocation(FnLower f, MethodInvocation e) {
   final el = e.methodName.element;
