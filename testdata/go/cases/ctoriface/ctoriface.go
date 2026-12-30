@@ -56,6 +56,35 @@ func (x *outer) Put(s string) { x.in.Put(s) }
 func inner(o *obj) *setter   { return &setter{o} }
 func newOuter(o *obj) Putter { return &outer{inner(o)} }
 
+// one return of a result that is either of two made objects (a φ)
+func merged(one bool, a, b *obj) Putter {
+	var p Putter
+	if one {
+		p = &setter{a}
+	} else {
+		p = &setter{b}
+	}
+	return p
+}
+
+type generic[T any] struct {
+	o *obj
+	t T
+}
+
+func (x *generic[T]) Put(s string) { x.o.a = s }
+
+func newGeneric[T any](o *obj, t T) Putter { return &generic[T]{o, t} }
+
+func givenOrMade(s *setter, o *obj) Putter {
+	if s != nil {
+		return s
+	}
+	return &setter{o}
+}
+
+func newIdle(o *obj) Putter { return &idle{o} }
+
 func ofWriter() {
 	var b bytes.Buffer
 	newWriter(&b).Put(lib.Source()) // @source(writer)
@@ -98,6 +127,25 @@ func nested() {
 	lib.Sink(o.a)                 // @sink(nested)
 }
 
+func ofMerged(one bool) {
+	a, b := &obj{}, &obj{}
+	merged(one, a, b).Put(lib.Source()) // @source(merged)
+	lib.Sink(a.a)                       // @sink(merged)
+	lib.Sink(b.a)                       // @sink(merged)
+}
+
+func ofGeneric() {
+	o := &obj{}
+	newGeneric(o, 0).Put(lib.Source()) // @source(generic)
+	lib.Sink(o.a)                      // @sink(generic)
+}
+
+func made() {
+	o := &obj{}
+	givenOrMade(nil, o).Put(lib.Source()) // @source(made)
+	lib.Sink(o.a)                         // @sink(made)
+}
+
 // controls
 
 func otherObject() {
@@ -121,8 +169,7 @@ func constant() {
 
 func noWrite() {
 	o := &obj{}
-	var p Putter = &idle{o}
-	p.Put(lib.Source())
+	newIdle(o).Put(lib.Source())
 	lib.Sink(o.a)
 }
 
