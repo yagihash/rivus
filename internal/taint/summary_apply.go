@@ -255,7 +255,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					// variable by `&mut`): the write is to the variable it points to as well (ENV-PTR)
 					seeds = append(seeds, Loc{l.Root, l.Path + o.Path})
 					if s.isBoxed(o.Index) {
-						dsts = append(dsts, Loc{l.Root, l.Path + "/*" + o.Path})
+						boxed := Loc{l.Root, l.Path + "/*" + o.Path}
+						dsts = append(dsts, boxed)
+						seeds = append(seeds, boxed) // the value may hold a pointer by ptrAlias (boxedParamAliases)
 					}
 					dsts = append(dsts, s.aliasHeld(Loc{l.Root, l.Path + o.Path})...)
 				}
