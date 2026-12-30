@@ -110,38 +110,6 @@ func stdLeafType(t string) bool {
 	return false
 }
 
-// concreteType is the type of the value an interface value was made of, when
-// it was made right there: a value made by make_interface has the dynamic type
-// of its operand, and nothing else. It is empty when that is not known.
-func concreteType(v *sg.Value) string {
-	if v == nil || v.Kind != sg.KResult || v.Instr == nil {
-		return ""
-	}
-	switch v.Instr.Op {
-	case ir.OpAlloc:
-		// an object made right there (a closure of Rust, passed on to a generic
-		// function) has the type it was made with
-		return string(v.Type)
-	case ir.OpCopy:
-		if len(v.Instr.Args) == 1 {
-			return concreteType(v.Instr.Args[0])
-		}
-		return ""
-	}
-	if v.Instr.Op == ir.OpConvert && strings.Contains(string(v.Type), "dyn ") && len(v.Instr.Args) == 1 {
-		// a conversion to a trait object of Rust (`&mut b` as `&mut dyn Write`): what it was made of, which
-		// the receivers of a method row are read by too
-		return receiverType(v.Instr.Args[0])
-	}
-	if v.Instr.Op != ir.OpConvert || v.Instr.IR == nil || v.Instr.IR.Operator != "make_interface" {
-		return ""
-	}
-	if len(v.Instr.Args) != 1 || v.Instr.Args[0] == nil {
-		return ""
-	}
-	return string(v.Instr.Args[0].Type)
-}
-
 // GuardCall is the call site that instantiates the parameters of a guard.
 type GuardCall struct {
 	Caller  string
@@ -607,10 +575,11 @@ type callInfo struct {
 	argv     []*sg.Value
 	hasRecv  bool
 	anyConst bool // some argument is a constant: the guards may be decided
-	anyTyped bool // some argument is an interface made right there: so may the dispatch guards
+	anyTyped bool // the type that some argument was made with is known: so may the dispatch guards
 	assumed  bool // the call is the assumed_call of a closure made here (callCtx.made): its parameters are not given anything
 	written  bool // argv are the operands of the call as written (callCtx.written)
 	consts   *fieldConsts
+	built    *builtTypes
 }
 
 // callKey is one callee of one call instruction.
@@ -650,12 +619,12 @@ func sameArg(a, b *sg.Value) bool {
 }
 
 func (s *state) newCallInfo(cc *callCtx, argv []*sg.Value) *callInfo {
-	ci := &callInfo{fn: s.fn, instr: cc.in, pos: cc.in.Pos, argv: argv, hasRecv: cc.recv != nil, consts: s.eng.fieldConsts(), assumed: cc.made, written: cc.written}
+	ci := &callInfo{fn: s.fn, instr: cc.in, pos: cc.in.Pos, argv: argv, hasRecv: cc.recv != nil, consts: s.eng.fieldConsts(), built: s.eng.builtTypes(), assumed: cc.made, written: cc.written}
 	for _, a := range argv {
 		if a.Kind == sg.KConst && a.Const != nil {
 			ci.anyConst = true
 		}
-		if concreteType(a) != "" {
+		if ci.built.of(a) != "" {
 			ci.anyTyped = true
 		}
 	}
@@ -710,7 +679,7 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 						return false
 					}
 				}
-			} else if ci.written && g.disp.excludes(concreteType(ci.argv[g.Params[0]])) {
+			} else if ci.written && g.disp.excludes(ci.built.of(ci.argv[g.Params[0]])) {
 				// (the type of a stand-in, callCtx.written, says nothing of the value that a callback gets)
 				return false
 			}

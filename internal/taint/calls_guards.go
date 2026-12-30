@@ -53,7 +53,8 @@ func (s *state) dispatchGuards(cc *callCtx, fns []*sg.Func) map[*sg.Func][]Guard
 		return s.paramGuards(cc, fns)
 	}
 	recv := cc.recv
-	if cc.in.Callee.Kind != ir.CalleeDynamic || recv == nil || recv.Kind != sg.KParam || len(fns) < 2 {
+	// (a call on `super` runs what is written there, whatever the class of `this`)
+	if cc.in.Callee.Kind != ir.CalleeDynamic || cc.in.Callee.Super || recv == nil || recv.Kind != sg.KParam || len(fns) < 2 {
 		return nil
 	}
 	if m, ok := s.eng.dispatch.Load(cc.in); ok {
@@ -67,12 +68,9 @@ func (s *state) dispatchGuards(cc *callCtx, fns []*sg.Func) map[*sg.Func][]Guard
 // makeDispatchGuards makes the guards of the candidates fns of a call whose receiver recv is a parameter. A method of a
 // trait of Rust is not marked as one that has a receiver (needRecv is false for it: its first parameter is the receiver).
 func (s *state) makeDispatchGuards(cc *callCtx, recv *sg.Value, fns []*sg.Func, needRecv bool) map[*sg.Func][]Guard {
-	var all []string
-	for _, fn := range fns {
-		if (needRecv && !fn.Recv) || len(fn.Params) == 0 {
-			return nil // a candidate that does not say what it is a method of: no guard
-		}
-		all = append(all, string(fn.Params[0].Type))
+	all := receiverTypes(fns, needRecv)
+	if all == nil {
+		return nil // a candidate that does not say what it is a method of: no guard
 	}
 	out := make(map[*sg.Func][]Guard, len(fns))
 	for i, fn := range fns {
@@ -88,6 +86,18 @@ func (s *state) makeDispatchGuards(cc *callCtx, recv *sg.Value, fns []*sg.Func, 
 		out[fn][0].k = out[fn][0].computeKey()
 	}
 	return out
+}
+
+// receiverTypes are the types of the receivers of the candidates, or nil when one of them has none.
+func receiverTypes(fns []*sg.Func, needRecv bool) []string {
+	var all []string
+	for _, fn := range fns {
+		if (needRecv && !fn.Recv) || len(fn.Params) == 0 {
+			return nil
+		}
+		all = append(all, string(fn.Params[0].Type))
+	}
+	return all
 }
 
 // paramGuards is dispatchGuards for a call of a closure (Rust, Fn::call) whose candidates were narrowed to the
