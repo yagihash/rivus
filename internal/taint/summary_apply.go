@@ -369,8 +369,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						list = list.under(x.Rel) // what a closure captured stays below its step (capcells.go)
 					} else if rel := s.fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
 						list = list.under(rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
-					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && keepsElemKind(x.Rel) && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo {
-						list = list.under(x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
+					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo {
+						if below, ok := elemKindBelow(x.Rel); ok {
+							list = list.under(below) // the parts of a map or a slice that a callee gave on whole stay apart (mapcells.go)
+						}
 					}
 				}
 				mark := x.mark.then(oe.mark)
