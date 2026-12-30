@@ -264,6 +264,8 @@ type Program struct {
 	Globals map[string]*Value
 	// GlobalPos is where each package variable is declared.
 	GlobalPos map[string]ir.Pos
+	// GlobalType is the type of each package variable that the program declares, by name.
+	GlobalType map[string]ir.TypeID
 	// HasExceptions is true when the IR has an exception edge: the language
 	// has exceptions in its control flow (Dart), and the values that are
 	// thrown are followed. (Go panics and Rust panics are not.)
