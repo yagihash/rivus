@@ -114,20 +114,51 @@ func (s *state) followedSlots(slots []Loc) []Loc {
 // direct are the cells of the slot, alias what ptrAlias says the slot points to (assertedPointees).
 func (s *state) loadedPointees(v *sg.Value) (direct, alias []Loc) {
 	var slots, local []Loc
-	v = loadedValue(v)
-	for _, l := range s.ifaceSlots(v) {
-		switch typ := string(v.Type); {
-		case isElemSlot(l) || isAny(v.Type):
-			slots = append(slots, l)
-		case isWriterType(typ):
-			if s.isParamField(v, l) {
+	for _, v := range s.writersPut(loadedValue(v), nil) {
+		for _, l := range s.ifaceSlots(v) {
+			switch typ := string(v.Type); {
+			case isElemSlot(l) || isAny(v.Type):
 				slots = append(slots, l)
-			} else {
-				local = append(local, l)
+			case isWriterType(typ):
+				if s.isParamField(v, l) {
+					slots = append(slots, l)
+				} else {
+					local = append(local, l)
+				}
 			}
 		}
 	}
 	return suffix(slots, "*"), append(s.elemPointees(slots), s.elemPointees(local)...)
+}
+
+// writersPut adds to out v and, where v is a writer read out of a field of a struct that the function made, the writers
+// that it put there (`x := &box{p.out}; x.w`): what is written into x.w is written into p.out. seen ends the walk round a
+// loop (nil: nothing seen yet).
+func (s *state) writersPut(v *sg.Value, seen map[*sg.Value]bool) []*sg.Value {
+	out := []*sg.Value{v}
+	if v == nil || v.Instr == nil || v.Instr.Op != ir.OpFieldLoad || !isWriterType(string(v.Type)) || seen[v] {
+		return out
+	}
+	if seen == nil {
+		seen = map[*sg.Value]bool{}
+	}
+	seen[v] = true
+	cells, met := s.ifaceSlots(v), map[Loc]bool{}
+	for len(cells) > 0 {
+		l := cells[len(cells)-1]
+		cells = cells[:len(cells)-1]
+		if _, given := s.paramRoot[l.Root]; given || met[l] {
+			continue
+		}
+		met[l] = true
+		for _, slot := range s.storedSlotsOf(l.Root) {
+			if slot.path == l.Path {
+				out = append(out, s.writersPut(loadedValue(slot.v), seen)...)
+			}
+		}
+		cells = append(cells, s.copiedFrom(l)...) // a struct that was stored whole (`x := box{w}`)
+	}
+	return out
 }
 
 // isParamField says whether v, loaded out of the cell l, is a field of a parameter or of a receiver: what a caller put there
@@ -148,7 +179,13 @@ func (s *state) knowsHeld(l Loc) bool {
 // of them know what the field holds (a setter says nothing of an interface that it stored). A variable that is read through
 // a pointer or was captured by a closure: the callers are not told. There is no note where the function knows what is there.
 func (s *state) noteUnfollowedWriter(in *sg.Instr, symbol string, v *sg.Value) {
-	v = loadedValue(v)
+	for _, w := range s.writersPut(loadedValue(v), nil) {
+		s.noteWriterSlots(in, symbol, w)
+	}
+}
+
+// noteWriterSlots is noteUnfollowedWriter of one writer value.
+func (s *state) noteWriterSlots(in *sg.Instr, symbol string, v *sg.Value) {
 	// a pointer type (*bufio.Writer) is the object itself, which is followed: nothing is lost
 	if typ := string(v.Type); !isWriterType(typ) || strings.HasPrefix(typ, "*") {
 		return
