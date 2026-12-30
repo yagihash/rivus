@@ -1,5 +1,5 @@
 // Records whose field `a` is tainted and whose field `b` is not, which a function copies or puts into a list or a map. The fields
-// stay apart, except where `add` (a model) copies them: the summary of such a function does not keep the shape of what it copied
+// stay apart, except where `addAll` (a model) copies them: the summary of such a function does not keep the shape of what it copied
 // (OutElem.KeepShape). A function whose name
 // ends in F has a flow that is found, C has none, FpC has no flow but is reported now (a known false positive: when it is fixed the
 // test fails, and the name is to be changed to C). (cmd/rivus/dart_flatshape_test.go)
@@ -15,6 +15,10 @@ List<Entry> copyList(List<Entry> es) => [...es];
 
 void add(List<Entry> l, Entry e) {
   l.add(e);
+}
+
+void addEach(List<Entry> l, List<Entry> es) {
+  l.addAll(es);
 }
 
 // no function between the list and the read
@@ -42,9 +46,17 @@ void copyListForC() {
   }
 }
 
-void addForFpC() {
+void addForC() {
   final l = <Entry>[];
   add(l, Entry(source(), 'x'));
+  for (final e in l) {
+    sink(e.b);
+  }
+}
+
+void addAllForFpC() {
+  final l = <Entry>[];
+  addEach(l, [Entry(source(), 'x')]);
   for (final e in l) {
     sink(e.b);
   }
