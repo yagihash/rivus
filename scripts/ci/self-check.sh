@@ -4,7 +4,8 @@
 # A stats file is what the test writes (RIVUS_SELF_STATS_OUT): {"summary_elems": N, "summary_sink_reaches": N, "functions": N, "passes": N, "func_timeouts": N, "seconds": S,
 # "budget": N, "budget_exhausted": N, "budget_funcs": [name, ...], "adds_max_single_run": N,
 # "adds_total": N, "reanalyses": N, "cell_paths_total": N,
-# "uncertainties": N, "uncertainty_kinds": {kind: N, ...}}. budget is the work limit of one analysis.
+# "uncertainties": N, "uncertainty_kinds": {kind: N, ...},
+# "largest_summary": name, "largest_summary_elems": N, "largest_sink_summary": name, "largest_summary_sink_reaches": N}. budget is the work limit of one analysis.
 # The base's file is the artifact `self-analysis` of the main run of the base commit; without it ("no base") only the limit is judged and nothing fails for the ratio.
 # What it says and when it fails (the clock of the test judges nothing: it only stops a run that does not end):
 #   - adds_total (the work of the whole run: the same tree gives the same number on any machine, which the time does not) over SELF_MAX_ADDS (14000000): fails;
@@ -25,6 +26,9 @@
 #     as for scripts/bench/loosen.json). An approval covers summary_elems up to its max_elems, summary_sink_reaches up to its max_sink_reaches and adds_total up to its max_adds; a value the file does not name is not approved.
 #     Only the file of this pull request is read; a file that is not one JSON object, whose "pr" differs from its name, or whose max_elems, max_sink_reaches or max_adds is not a number is invalid and fails.
 #   - the time is written and never judged.
+#   - largest_summary_elems and largest_summary_sink_reaches (the largest function of each, shown with its name): SELF_LARGEST_WARN_PERCENT (50) % more than the base's,
+#     or above that, is a warning and never fails: the body of the pull request says which function grew and why. The limits per function are averages, which one
+#     function hardly moves. The two numbers are compared whichever function holds them. Without the value in the base (or in this run) it is not judged.
 #   - adds_total, reanalyses and cell_paths_total are shown with the base's and the ratio, "-" where the base has none; reanalyses and cell_paths_total are never judged.
 #   - uncertainties (the entries of the report's list) is one row, with the base's and the ratio as above, and the five kinds with the most entries of this run; never judged.
 #   - budget_exhausted, func_timeouts and adds_max_single_run (with its share of budget) are shown beside the base's and never judged.
@@ -40,6 +44,7 @@ approved="$approved_dir/${PR_NUMBER:-0}.json"
 maxpf=${SELF_MAX_PER_FUNC:-50} warn=${SELF_WARN_PERCENT:-5} fail=${SELF_FAIL_PERCENT:-15}
 # The sink reaches have far more per function than the elements: 96.02 when this limit was set, so it is 150, about 1.56 times that.
 maxsinkpf=${SELF_MAX_SINKS_PER_FUNC:-150}
+largewarn=${SELF_LARGEST_WARN_PERCENT:-50}
 maxadds=${SELF_MAX_ADDS:-14000000} near=${SELF_ADDS_NEAR_PERCENT:-95} adds_warn=${SELF_ADDS_WARN_PERCENT:-5} adds_fail=${SELF_ADDS_FAIL_PERCENT:-10}
 
 num() { # num <file> <key>: a number of a stats file, or empty
@@ -71,6 +76,14 @@ adds() {
 
 # above <value> <of> <percent>: whether value is more than percent % of of, by the raw values
 above() { awk -v a="$1" -v b="$2" -v p="$3" 'BEGIN { exit !(a * 100 > b * p) }'; }
+
+# func_name <file> <key>: a function name of a stats file, in backquotes, or empty. It is text of the analysed code: no control character and
+# no backquote goes into the report or the log, and a | is escaped so that it does not end a cell of the table.
+func_name() {
+  jq -r --arg k "$2" '.[$k] | select(type == "string" and . != "") | "`" + gsub("[[:cntrl:]`]"; "") + "`" | gsub("\\|"; "\\|")' "$1" 2>/dev/null || true
+}
+# at_least <value> <of> <percent>: whether value is percent % of of or more, by the raw values
+at_least() { awk -v a="$1" -v b="$2" -v p="$3" 'BEGIN { exit !(a * 100 >= b * p) }'; }
 
 # approval <key> <value>: what the approval file of this pull request says about value: "yes" (its <key> is at least value), "no" (no file, no <key>, or a smaller one) or "invalid".
 # jq orders every string above every number, so the types are checked: a quoted number must not approve everything.
@@ -157,6 +170,23 @@ if [ -n "$u" ] && [ -n "$bu" ] && [ "$bu" != 0 ]; then r="$(pct "$u" "$bu")%"; f
 top=$(jq -r '.uncertainty_kinds // {} | to_entries | map(select((.value | type) == "number" and (.key | test("\\A[a-z0-9_]+\\z"))))
   | sort_by(-.value, .key) | .[:5] | map("\(.key) \(.value)") | join(", ")' "$cur" 2>/dev/null || true)
 rep+=("| uncertainties | ${u:-?}${top:+ ($top)} | ${bu:--} | ${r:--} |")
+# the largest function of each size, with its name: one row each, and only a warning for its growth
+for k in largest_summary_elems:largest_summary largest_summary_sink_reaches:largest_sink_summary; do
+  key=${k%:*} namekey=${k#*:}
+  v=$(num "$cur" "$key") vn=$(func_name "$cur" "$namekey") bv= bvn= r=
+  if [ -n "$base" ] && [ -f "$base" ]; then bv=$(num "$base" "$key") bvn=$(func_name "$base" "$namekey"); fi
+  if [ -z "$v" ]; then
+    notes+=("This run has no $key: its growth (+${largewarn}%) was not judged.")
+  elif [ -z "$bv" ] || [ "$bv" = 0 ]; then
+    notes+=("The base has no $key: its growth (+${largewarn}%) was not judged.")
+  else
+    r="$(pct "$v" "$bv")%"
+    if at_least "$v" "$bv" $((100 + largewarn)); then
+      notes+=("WARN: $key grew by ${r} (${largewarn}% or more): base $bv ${bvn:-(no name)}, now $v ${vn:-(no name)}. Say in the PR body which function grew, and why.$since")
+    fi
+  fi
+  rep+=("| $key | ${v:-?}${vn:+ $vn} | ${bv:--}${bvn:+ $bvn} | ${r:--} |")
+done
 cut=
 if [ -n "$x" ] && gt "$x" 0; then
   # the names are text of the analysed code: no control character and no backquote goes into the report or the log
