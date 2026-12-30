@@ -137,10 +137,10 @@
     },
     "alias--new-two-res": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 2
       }
     },
@@ -2099,10 +2099,10 @@
     },
     "origin--hold-both": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 4
       }
     },
