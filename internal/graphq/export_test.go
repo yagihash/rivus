@@ -14,3 +14,6 @@ func OnlyImplAfterClose(e *Engine, types []string) (passed bool, warnings []stri
 	passed = f.pass(&graphdb.Edge{Kind: graphdb.KindInterface, CallSite: 1, To: 1})
 	return passed, c.Warnings, len(f.site) + len(f.method)
 }
+
+// DBOf is the file an Engine reads.
+func DBOf(e *Engine) *graphdb.DB { return e.db }

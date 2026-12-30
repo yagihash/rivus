@@ -781,20 +781,6 @@ func (d *DB) DynamicInEdges(to int64) ([]DynEdge, error) {
 // MaxReach is the most functions ReachSet reads.
 const MaxReach = 200000
 
-const inChunk = 400
-
-func placeholders(n int) string {
-	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
-}
-
-func idArgs(ids []int64) []any {
-	a := make([]any, len(ids))
-	for i, id := range ids {
-		a[i] = id
-	}
-	return a
-}
-
 // ReachSet is the set of functions that the seeds reach over the edges of the file (forward: the callees; not
 // forward: the callers), and over the references (a function named as a value: owner to target; backwards,
 // target to owner) when refs is true. The seeds are in it. At most max functions are read: cut says it stopped.
@@ -820,8 +806,9 @@ func (d *DB) ReachSet(seeds []int64, forward, refs bool, max int) (ids []int64, 
 		var next []int64
 		for i := 0; i < len(frontier); i += inChunk {
 			chunk := frontier[i:min(i+inChunk, len(frontier))]
+			in, args := inArgs(chunk)
 			for _, q := range queries {
-				rows, err := d.db.Query(fmt.Sprintf(q, placeholders(len(chunk))), idArgs(chunk)...)
+				rows, err := d.db.Query(fmt.Sprintf(q, in), args...)
 				if err != nil {
 					return nil, false, err
 				}
@@ -860,8 +847,8 @@ func (d *DB) UnresolvedCallsIn(ids []int64, max int) (int, []CallRow, error) {
 	var out []CallRow
 	for i := 0; i < len(ids); i += inChunk {
 		chunk := ids[i:min(i+inChunk, len(ids))]
-		args := idArgs(chunk)
-		rows, err := d.callRows(unresolvedCallsQuery(len(chunk)), append(args, args...)...)
+		in, args := inArgs(chunk)
+		rows, err := d.callRows(unresolvedCallsQuery(in), append(args, args...)...)
 		if err != nil {
 			return 0, nil, err
 		}
@@ -875,12 +862,12 @@ func (d *DB) UnresolvedCallsIn(ids []int64, max int) (int, []CallRow, error) {
 	return total, out, nil
 }
 
-// unresolvedCallsQuery takes the n ids of the functions twice. It is one SELECT for each of the two conditions, and no OR of
+// unresolvedCallsQuery takes the ids of the functions twice (in is the placeholders of one of the two). It is one SELECT for each of the two conditions, and no OR of
 // them, so that the first reads callsites_nocand; no call meets both (the kinds differ), so UNION ALL gives each call once.
-func unresolvedCallsQuery(n int) string {
-	in := `SELECT ` + callCols + ` ` + callJoin + ` WHERE c.func_id IN (` + placeholders(n) + `) AND `
-	return in + `c.kind IN ('interface','value') AND c.ncand = 0 UNION ALL ` +
-		in + `c.kind = 'builtin' AND c.callee LIKE '%#dynamic.invoke' ORDER BY 2, 7, 8, 1`
+func unresolvedCallsQuery(in string) string {
+	sel := `SELECT ` + callCols + ` ` + callJoin + ` WHERE c.func_id IN (` + in + `) AND `
+	return sel + `c.kind IN ('interface','value') AND c.ncand = 0 UNION ALL ` +
+		sel + `c.kind = 'builtin' AND c.callee LIKE '%#dynamic.invoke' ORDER BY 2, 7, 8, 1`
 }
 
 // FuncsIn reads the functions of the ids (the order is not the order given).
@@ -888,7 +875,8 @@ func (d *DB) FuncsIn(ids []int64) ([]Func, error) {
 	var out []Func
 	for i := 0; i < len(ids); i += inChunk {
 		chunk := ids[i:min(i+inChunk, len(ids))]
-		fs, err := d.funcs(`WHERE f.id IN (`+placeholders(len(chunk))+`)`, idArgs(chunk)...)
+		in, args := inArgs(chunk)
+		fs, err := d.funcs(`WHERE f.id IN (`+in+`)`, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -903,7 +891,8 @@ func (d *DB) NamedAsValue(ids []int64) (map[int64]bool, error) {
 	out := map[int64]bool{}
 	for i := 0; i < len(ids); i += inChunk {
 		chunk := ids[i:min(i+inChunk, len(ids))]
-		rows, err := d.db.Query(`SELECT DISTINCT target_func FROM refs WHERE target_func IN (`+placeholders(len(chunk))+`)`, idArgs(chunk)...)
+		in, args := inArgs(chunk)
+		rows, err := d.db.Query(`SELECT DISTINCT target_func FROM refs WHERE target_func IN (`+in+`)`, args...)
 		if err != nil {
 			return nil, err
 		}

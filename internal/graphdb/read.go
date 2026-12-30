@@ -12,7 +12,7 @@ import (
 
 // DB is a file opened for reading.
 type DB struct {
-	db   *sql.DB
+	db   *conn
 	Path string
 	meta map[string]string
 	// given is the table directives, once it was read (directives.go).
@@ -56,9 +56,9 @@ func Open(path string) (*DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	d := &DB{db: db, Path: abs}
+	d := &DB{db: newConn(db), Path: abs}
 	if err := d.init(); err != nil {
-		db.Close()
+		d.Close()
 		return nil, err
 	}
 	return d, nil
@@ -101,7 +101,7 @@ func (d *DB) init() error {
 	return nil
 }
 
-// Close closes the file.
+// Close closes the file and the statements that were kept.
 func (d *DB) Close() error { return d.db.Close() }
 
 // Info is what the file says of itself.
