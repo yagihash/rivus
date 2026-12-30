@@ -30,7 +30,7 @@ func (s *state) capturedPutNotes() {
 				continue
 			}
 			v := storedValue(in)
-			if !s.carriesPointer(v) || !s.isCaptured(v) {
+			if !s.carriesPointer(v) || !s.isCaptured(v, map[*sg.Value]bool{}) {
 				continue
 			}
 			if slices.ContainsFunc(s.slotsOf(in), func(l Loc) bool { return s.rootKind(l.Root) == sg.KParam }) {
@@ -43,17 +43,51 @@ func (s *state) capturedPutNotes() {
 // carriesPointer says whether something may be written through v: a pointer, a slice or a map, an interface value, or a
 // struct that may hold one of them.
 func (s *state) carriesPointer(v *sg.Value) bool {
-	if v == nil || v.Kind == sg.KConst {
-		return false
-	}
-	return pointerLike(v) || v.Class == ir.ClassInterface || v.Class == ir.ClassStruct && s.mayHoldPointer(v)
+	return v != nil && v.Kind != sg.KConst && s.classCarriesPointer(v.Class, v.Type)
+}
+
+// classCarriesPointer is carriesPointer for a value of the class c and the type t.
+func (s *state) classCarriesPointer(c ir.TypeClass, t ir.TypeID) bool {
+	return sg.PointerLike(c) || c == ir.ClassInterface || c == ir.ClassStruct && (t == "" || s.typeMayHoldPointer(t))
+}
+
+// elemsCarryPointer is carriesPointer for the elements of a slice of the type t. An element type that no value of the
+// program has is taken to carry one.
+func (s *state) elemsCarryPointer(t ir.TypeID) bool {
+	elem := containerElem(t)
+	c, known := s.eng.classOfType(elem)
+	return !known || s.classCarriesPointer(c, elem)
 }
 
 // isCaptured says whether v was taken from a variable that the closure captured: what it points to is reached from one, or
-// (a struct or an interface value, which points nowhere itself) it was read out of one.
-func (s *state) isCaptured(v *sg.Value) bool {
-	if in := v.Instr; v.Kind == sg.KResult && in != nil && in.Op == ir.OpTypeAssert {
-		return s.isCaptured(in.Args[0])
+// (a struct or an interface value, which points nowhere itself) it was read out of one. A value made of others is followed
+// back to them; seen stops the walk where a φ goes round a loop.
+func (s *state) isCaptured(v *sg.Value, seen map[*sg.Value]bool) bool {
+	if v == nil || v.Kind == sg.KConst || seen[v] {
+		return false
+	}
+	seen[v] = true
+	if in := v.Instr; in != nil && (v.Kind == sg.KResult || v.Kind == sg.KPhi) {
+		var from []*sg.Value
+		switch in.Op {
+		case ir.OpTypeAssert, sg.OpPhi, ir.OpCopy:
+			from = in.Args
+		case ir.OpConvert:
+			// ([]byte(s) and a string put into an interface are copies, which nothing writes through to the original)
+			if len(in.Args) == 1 && s.carriesPointer(in.Args[0]) {
+				from = in.Args
+			}
+		case ir.OpCall:
+			// append puts what the elements of the second slice hold into the result
+			if builtinName(in) == "append" && len(in.CallArgs()) > 1 {
+				if more := in.CallArgs()[1]; pointerLike(more) && s.elemsCarryPointer(more.Type) {
+					from = []*sg.Value{more}
+				}
+			}
+		}
+		if slices.ContainsFunc(from, func(a *sg.Value) bool { return s.isCaptured(a, seen) }) {
+			return true
+		}
 	}
 	at := append(s.locs(v), s.heldByIface(v)...)
 	if in := v.Instr; v.Kind == sg.KResult && in != nil && (in.Op == ir.OpLoad || in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) {

@@ -18,8 +18,9 @@ func TestACapturedPointerPutIntoAParameterIsNoted(t *testing.T) {
 		}
 	}
 	slices.Sort(noted)
-	want := []string{"with$1", "withAppended$1", "withAsserted$1", "withBuilder$1", "withElem$1", "withField$1",
-		"withInterface$1", "withStruct$1", "withTarget$1"}
+	want := []string{"with$1", "withAppended$1", "withAsserted$1", "withBoxed$1", "withBuilder$1", "withDefault$1",
+		"withEither$1", "withElem$1", "withField$1", "withInterface$1", "withSpread$1", "withStruct$1", "withTarget$1",
+		"withWider$1"}
 	if !slices.Equal(noted, want) {
 		t.Errorf("notes in %v, want %v", noted, want)
 	}

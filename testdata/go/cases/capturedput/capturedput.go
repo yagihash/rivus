@@ -1,6 +1,8 @@
 package capturedput
 
 import (
+	"io"
+	"os"
 	"strings"
 
 	"example.com/cases/lib"
@@ -19,6 +21,7 @@ type holder struct {
 	w     writer
 	n     int
 	names []string
+	x     any
 }
 
 type box struct{ o *obj }
@@ -60,6 +63,45 @@ func withBuilder(b *strings.Builder) option { return func(h *holder) { h.w = b }
 func withAsserted(x any) option { return func(h *holder) { h.o = x.(*obj) } } // noted
 
 func withTarget(o *obj) func(**obj) { return func(p **obj) { *p = o } } // noted
+
+type readWriter interface {
+	writer
+	Read([]byte) (int, error)
+}
+
+func withWider(w readWriter) option { return func(h *holder) { h.w = w } } // noted
+
+func withDefault(other io.StringWriter) option { // noted
+	return func(h *holder) {
+		x := other
+		if x == nil {
+			x = os.Stdout
+		}
+		h.w = x
+	}
+}
+
+func withSpread(os []*obj) option { return func(h *holder) { h.list = append(h.list, os...) } } // noted
+
+func withBoxed(b box) option { return func(h *holder) { h.x = b } } // noted
+
+func withEither(b box, c bool) option { // noted
+	return func(h *holder) {
+		x := b
+		if c {
+			x = box{}
+		}
+		h.box = x
+	}
+}
+
+// copies of strings are put there
+func withNames(names []string, s string) option {
+	return func(h *holder) {
+		h.names = append(h.names, names...)
+		h.x = s
+	}
+}
 
 // nothing that may be written through is put there
 func withSize(n int, name string) option {
