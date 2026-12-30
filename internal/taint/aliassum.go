@@ -441,23 +441,26 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 // (a parameter, an object in a list) never says it.
 func (s *state) loadCopies() (changed bool) {
 	for _, in := range s.funcLoads {
-		var srcs []Loc
-		if in.Op == ir.OpConvert {
-			srcs = s.locs(in.Args[0])
-		} else if in.Op == ir.OpLoad {
-			srcs = s.loadAddr(in)
-		} else if in.Op == ir.OpFieldLoad {
-			srcs = suffix(s.locs(in.Args[0]), in.IR.Field)
-		} else {
-			srcs = s.elemLocs(in, s.locs(in.Args[0]), false)
-		}
-		for _, src := range srcs {
+		for _, src := range s.loadSources(in) {
 			if s.addCopy(Loc{own(in.Dsts[0]), ""}, src) {
 				changed = true
 			}
 		}
 	}
 	return changed
+}
+
+// loadSources are the places that a load, a field load or an index load reads, and that a conversion is a copy of.
+func (s *state) loadSources(in *sg.Instr) []Loc {
+	switch in.Op {
+	case ir.OpConvert:
+		return s.locs(in.Args[0])
+	case ir.OpLoad:
+		return s.loadAddr(in)
+	case ir.OpFieldLoad:
+		return suffix(s.locs(in.Args[0]), in.IR.Field)
+	}
+	return s.elemLocs(in, s.locs(in.Args[0]), false)
 }
 
 // retAliased is what the summary of the function a call calls says that the pointer it hands back is.
