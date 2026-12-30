@@ -148,6 +148,9 @@ type Engine struct {
 	// shared is the result of sharedGlobals
 	sharedOnce sync.Once
 	shared     map[string]bool
+	// ifaceTypes is the result of interfaceTypes
+	ifaceTypesOnce sync.Once
+	ifaceTypes     map[ir.TypeID]bool
 	// strongPlaces caches strongPlacesOf by function.
 	strongPlaces sync.Map // *sg.Func -> []strongPlace
 	// ctorKept caches ctorKeepsThis by function.

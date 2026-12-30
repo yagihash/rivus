@@ -78,8 +78,9 @@ func (s *state) collectPtrStores() {
 				s.ptrStores = append(s.ptrStores, in)
 			} else if holdsPointers(val) {
 				s.valStores = append(s.valStores, in)
-				if len(ifacePointers(val)) > 0 {
-					// an interface value made of a pointer (Go): the cell holds the pointer too
+				if len(ifacePointers(val)) > 0 || len(s.ifaceParams(val)) > 0 {
+					// an interface value made of a pointer, or a parameter that the caller may have made of one (Go): the cell
+					// holds the pointer too
 					s.ptrStores = append(s.ptrStores, in)
 				}
 			}
@@ -98,7 +99,7 @@ func (s *state) keepsPointer(v *sg.Value) bool {
 	if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 		return pointerLike(v)
 	}
-	return pointerLike(v) || v != nil && (v.Class == ir.ClassStruct && s.mayHoldPointer(v) || len(ifacePointers(v)) > 0)
+	return pointerLike(v) || v != nil && (v.Class == ir.ClassStruct && s.mayHoldPointer(v) || len(ifacePointers(v)) > 0 || len(s.ifaceParams(v)) > 0)
 }
 
 // isLocalCell reports whether the address is a variable of the function that the closures capture (an Alloc). Go has no
@@ -149,6 +150,10 @@ func (s *state) storedTargets(in *sg.Instr) []Loc {
 	var out []Loc
 	for _, p := range ifacePointers(v) {
 		out = append(out, s.locs(p)...)
+	}
+	// what an interface parameter refers to is below its "/*", as the caller knows it (ifaceTargets)
+	for _, p := range s.ifaceParams(v) {
+		out = append(out, suffix(s.locs(p), "*")...)
 	}
 	return out
 }

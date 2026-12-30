@@ -3,6 +3,7 @@ package taint
 import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
+	"slices"
 	"strings"
 )
 
@@ -26,12 +27,30 @@ func ifacePointers(v *sg.Value) []*sg.Value {
 	if v == nil || pointerLike(v) {
 		return nil
 	}
-	return collectIfacePointers(v, map[*sg.Value]bool{}, nil)
+	return slices.DeleteFunc(collectIfacePointers(v, map[*sg.Value]bool{}, nil), func(p *sg.Value) bool { return !pointerLike(p) })
 }
 
+// ifaceParams are the parameters of an interface type that the value v may be (Go). The pointer that a caller put in one
+// is not known here: a write to what it refers to is said below the parameter's "/*".
+func (s *state) ifaceParams(v *sg.Value) []*sg.Value {
+	if !s.isGo || v == nil || v.Class != ir.ClassInterface {
+		return nil
+	}
+	return slices.DeleteFunc(collectIfacePointers(v, map[*sg.Value]bool{}, nil), func(p *sg.Value) bool { return p.Kind != sg.KParam })
+}
+
+// collectIfacePointers walks the interface value v for ifacePointers and ifaceParams: it adds the pointers that v was made
+// of, the interface parameters that it may be, and what else it may be, which is not followed (heldFollowed).
 func collectIfacePointers(v *sg.Value, seen map[*sg.Value]bool, out []*sg.Value) []*sg.Value {
-	if v == nil || (v.Kind != sg.KResult && v.Kind != sg.KPhi) || v.Instr == nil || seen[v] {
+	if v != nil && v.Kind == sg.KParam && v.Class == ir.ClassInterface && !seen[v] {
+		seen[v] = true
+		return append(out, v)
+	}
+	if v == nil || v.Kind == sg.KConst || seen[v] {
 		return out
+	}
+	if (v.Kind != sg.KResult && v.Kind != sg.KPhi) || v.Instr == nil {
+		return append(out, v)
 	}
 	seen[v] = true
 	in := v.Instr
@@ -49,9 +68,11 @@ func collectIfacePointers(v *sg.Value, seen map[*sg.Value]bool, out []*sg.Value)
 			if pointerLike(in.Args[0]) {
 				out = append(out, in.Args[0])
 			}
-		case "change_interface":
+		case "change_interface", "convert": // convert: between interfaces of the same methods
 			out = collectIfacePointers(in.Args[0], seen, out)
 		}
+	default:
+		out = append(out, v)
 	}
 	return out
 }
@@ -62,6 +83,12 @@ func collectIfacePointers(v *sg.Value, seen map[*sg.Value]bool, out []*sg.Value)
 func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 	ptrs := ifacePointers(v)
 	slots := s.ifaceSlots(v)
+	// a value loaded through an address: only an any, as for the writes of a model (loadedPointees). A callee's write to a
+	// named interface (an error read through a pointer) would be said by every caller, and costs much work.
+	loaded := len(slots) > 0 && loadedValue(v).Instr.Op == ir.OpLoad
+	if loaded && !isAny(v.Type) {
+		slots = nil
+	}
 	if len(ptrs) == 0 && len(slots) == 0 {
 		return nil
 	}
@@ -81,7 +108,7 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 	// the pointer is held in the cell: a function that is given the cell (a parameter) says the write below its "/*", and its caller
 	// knows where the pointer in it points to (ptrAlias, mirror)
 	for _, l := range slots {
-		if !strings.HasSuffix(l.Path, "/[]") {
+		if !strings.HasSuffix(l.Path, "/[]") && !loaded {
 			continue // a field: the cells below it are the object it holds, and every candidate of the call writes to its own
 		}
 		out = append(out, Loc{l.Root, l.Path + "/*" + path})
@@ -89,13 +116,16 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 	return out
 }
 
-// ifaceSlots are the cells that the interface value v was loaded out of: a field, an element, or the step of a range.
+// ifaceSlots are the cells that the interface value v was loaded out of: a variable through its address, a field, an element,
+// or the step of a range.
 func (s *state) ifaceSlots(v *sg.Value) []Loc {
 	if v == nil || v.Class != ir.ClassInterface || v.Kind != sg.KResult || v.Instr == nil || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || s.eng.prog.HasEnv {
 		return nil
 	}
 	in := v.Instr
 	switch in.Op {
+	case ir.OpLoad:
+		return s.locs(in.Args[0])
 	case ir.OpFieldLoad:
 		return suffix(s.locs(in.Args[0]), in.IR.Field)
 	case ir.OpIndexLoad:
