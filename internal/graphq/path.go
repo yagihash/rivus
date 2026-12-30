@@ -96,14 +96,20 @@ func (a *adjacency) best(edges []graphdb.Edge, key func(*graphdb.Edge) int64) []
 	return out
 }
 
+// has reports whether the neighbours of a function were read (visited or not).
+func (d *direction) has(id int64) bool {
+	if _, ok := d.got[id]; ok {
+		return true
+	}
+	_, ok := d.ahead[id]
+	return ok
+}
+
 // read reads the neighbours of those of the functions that were neither visited nor read yet, in one go.
 func (a *adjacency) read(d *direction, ids []int64) error {
 	var want []int64
 	for _, id := range ids {
-		if _, ok := d.got[id]; ok {
-			continue
-		}
-		if _, ok := d.ahead[id]; !ok {
+		if !d.has(id) {
 			want = append(want, id)
 		}
 	}
@@ -399,14 +405,15 @@ func (h *pq) pop() pqItem {
 	return top
 }
 
-// level is the function just popped and those still in the heap at its cost, up to graphdb.ReadAhead of them.
-func (h pq) level(top pqItem, dist map[int64]int) []int64 {
+// level is the function just popped and those still in the heap at its cost that d has neither visited nor read, up to
+// graphdb.ReadAhead of them.
+func (h pq) level(top pqItem, dist map[int64]int, d *direction) []int64 {
 	ids := []int64{top.id}
 	for _, it := range h {
 		if len(ids) == graphdb.ReadAhead {
 			break
 		}
-		if it.cost == top.cost && dist[it.id] == it.cost {
+		if it.cost == top.cost && dist[it.id] == it.cost && !d.has(it.id) {
 			ids = append(ids, it.id)
 		}
 	}
@@ -456,12 +463,10 @@ func (a *adjacency) enumerateHub(starts, goals []int64, want int) (paths [][]gra
 			cut = true
 			break
 		}
-		if _, ok := a.in.got[it.id]; !ok {
-			if _, ok := a.in.ahead[it.id]; !ok {
-				// the functions of one cost are all settled before a dearer one: they are read together
-				if e := a.read(&a.in, h.level(it, dist)); e != nil {
-					return nil, nil, 0, false, e
-				}
+		if !a.in.has(it.id) {
+			// the functions of one cost are all settled before a dearer one: they are read together
+			if e := a.read(&a.in, h.level(it, dist, &a.in)); e != nil {
+				return nil, nil, 0, false, e
 			}
 		}
 		edges, e := a.prev(it.id)
