@@ -3,7 +3,6 @@ package taint
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -177,7 +176,7 @@ func (s *state) aliasRowOrigin(v *sg.Value, asked askedOrigins) string {
 		return ""
 	}
 	if v.Class != ir.ClassInterface {
-		if elem, ok := strings.CutPrefix(string(v.Type), "[]"); ok && s.isInterfaceType(ir.TypeID(s.eng.prog.IR.CanonType().Canon(elem))) {
+		if s.isInterfaceSlice(v.Type) {
 			return "a slice of interface values that is not made here"
 		}
 		return s.unknownOrigin(v, callOrBranch(v), asked)

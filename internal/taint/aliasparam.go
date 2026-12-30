@@ -9,7 +9,7 @@ import (
 )
 
 // paramStoreAliases are the OutParam entries of a Go function: a store in its own body that puts a parameter as it is into a field
-// of another parameter (`b.o = o`, `l.list[0] = o`); fieldPointerAliases; and constructorAliases. Go says of the parameters no
+// of another parameter (`b.o = o`, `l.list[0] = o`), or appends it to a slice of one (appendedParamAliases); fieldPointerAliases; and constructorAliases. Go says of the parameters no
 // more than that of what slotAliasOuts says: not the other aliases that the function has from its callees (a setter that calls a
 // setter) and not a struct handed back by value (resultCellAliases'). Every one of those in every summary makes the summaries of
 // a program full of pointers several times as large.
@@ -22,6 +22,9 @@ func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 		// a pointer that is put into an interface value is left out: a write through it is applied with no pointer_alias note
 		// (ifaceTargets), also after the field was given another object
 		stored := storedValue(in)
+		if in.Op == ir.OpFieldStore {
+			out = append(out, s.appendedParamAliases(in, stored)...)
+		}
 		for _, v := range s.aliasRowSources(stored) {
 			direct := pointerLike(v) && v.Kind == sg.KParam
 			if !direct && v == stored {
@@ -49,6 +52,38 @@ func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 	}
 	out = append(out, s.fieldPointerAliases()...)
 	return append(out, s.constructorAliases(g)...)
+}
+
+// appendedParamAliases are the OutParam entries for a parameter that a setter appends to a slice of a field of another
+// parameter (`b.os = append(b.os, o)`): the elements of the field hold it, as the field holds what is put into it directly.
+// The elements are not told apart. What an element of the slice points to is read from ptrAlias, as buildPtrAlias gave it to
+// the result of append.
+func (s *state) appendedParamAliases(in *sg.Instr, v *sg.Value) []AliasOut {
+	if v.Kind != sg.KResult || v.Instr == nil || v.Instr.Op != ir.OpCall || v.Instr.Callee == nil || builtinName(v.Instr) != "append" {
+		return nil
+	}
+	// a pointer put into a slice of interface values is left out, as one put into an interface value is (paramStoreAliases).
+	// The second argument is what is appended: a slice of the element's own type, also when the field's slice type has a name.
+	if args := v.Instr.CallArgs(); len(args) < 2 || s.isInterfaceSlice(args[1].Type) {
+		return nil
+	}
+	var out []AliasOut
+	for _, elem := range suffix(s.locs(v), "[]") {
+		for t := range s.ptrAlias[elem] {
+			param, ok := s.paramRoot[t.Root]
+			if !ok || t.Root.V.Kind != sg.KParam {
+				continue
+			}
+			for _, slot := range s.slotsOf(in) {
+				into, ok := s.paramRoot[slot.Root]
+				if !ok || into == param || slot.Root.V.Kind != sg.KParam || slot.Path == "" || elementOfParam(slot.Path) {
+					continue
+				}
+				out = append(out, AliasOut{Kind: OutParam, Index: into, Path: pathJoin(slot.Path, "*/[]"), Param: param, TPath: t.Path, Spare: true})
+			}
+		}
+	}
+	return out // (boundAliases sorts them: the order of the map does not show)
 }
 
 // fieldPointerAliases are the OutParam entries of a Go function for a field of a parameter that holds the pointer that a field
