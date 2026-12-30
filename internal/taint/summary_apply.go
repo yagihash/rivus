@@ -378,10 +378,15 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					continue
 				}
 				var w *why
+				var made *whyRef // the memory of w, given back if no cell keeps it
 				if x.From != nil {
-					w = newWhyFrom(s.fn, desc, x.From.Cell, x.From.Orig)
+					made = s.newHop(desc, x.From.Cell, x.From.Orig)
+					w = &made.w
 				} else {
 					w = &why{fn: s.fn, desc: desc}
+				}
+				if x.Unguarded || len(extra) > 0 || len(oe.Guards) > 0 {
+					s.ownRare(w)
 				}
 				w.kind = stepCall
 				w.mark = mark
@@ -424,13 +429,12 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				}
 				if x.From != nil && hasElementSegment(oe.E.Path()) && foundIsElement(*x.From) {
 					// the callee reads any element ("[]") of what it was given, and the caller has the cell of one element ("[k]"): the
-					// element is any of them, a union (withContainerNote); the hop is a copy, because the call shares its own.
+					// element is any of them, a union (withContainerNote).
 					// fixed case: testdata/rust-flow/src/container_note.rs, any_element_of_one
-					c := *w
-					c.rare = w.copyRare()
-					w = s.withContainerNote(&c, "/[]", "", "")
+					w = s.withContainerNote(w, "/[]", "", "")
 				}
-				var wa, wb *why
+				wa := aliasHop{plain: w, pos: cc.in.Pos}
+				wb := aliasHop{plain: w, told: true, pos: cc.in.Pos}
 				var chain chainAnswer
 				// a write that the callee cut already carries what it dropped: a cut here drops what is above it (noteCut)
 				s.inCutNames = oe.CutNames
@@ -441,22 +445,25 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						continue
 					}
 					if mirrored[d] > 0 && !plainDst(counts, mirrored, d) {
-						if wa == nil {
-							wa = s.withAliasNote(w, cc.in.Pos)
+						if s.spec != nil {
+							s.makeAlias(&wa) // writeOverFuncSeed may mark w later, and the copy is of w as it is here
 						}
-						s.addShared(&chain, d, x.E, wa)
+						s.addShared(&chain, d, x.E, w, &wa)
 						continue
 					}
 					if aliased.covers(d) {
-						if wb == nil {
-							wb = s.withToldAliasNote(w, cc.in.Pos)
+						if s.spec != nil {
+							s.makeAlias(&wb)
 						}
-						s.addShared(&chain, d, x.E, wb)
+						s.addShared(&chain, d, x.E, w, &wb)
 						continue
 					}
-					s.addShared(&chain, d, x.E, w)
+					s.addShared(&chain, d, x.E, w, nil)
 				}
 				s.inCutNames = nil
+				if made != nil {
+					s.release(made)
+				}
 			}
 		}
 	}
