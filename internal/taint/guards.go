@@ -285,13 +285,17 @@ func (s *state) branchGuard(d *sg.Block, side bool) (Guard, bool) {
 	base, cached := s.condCache[d]
 	if !cached {
 		params := s.condParams(ifi.Args[0])
+		var deadOnly verdict
+		if len(params) == 0 {
+			params, deadOnly = s.decidedParams(ifi.Args[0])
+		}
 		if len(params) == 0 {
 			s.condCache[d] = nil
 		} else {
 			g := &Guard{Func: s.eng.funcID(s.fn), Params: params, fn: s.fn, block: d.Index, cond: ifi.Args[0]}
 			g.pos, g.Cond = s.condSource(d)
 			// the key of each side is built once, with the condition (it was built at every use)
-			cb := &condBase{g: g}
+			cb := &condBase{g: g, decided: deadOnly}
 			for i, pol := range [2]bool{false, true} {
 				x := *g
 				x.Polarity = pol
@@ -301,7 +305,7 @@ func (s *state) branchGuard(d *sg.Block, side bool) (Guard, bool) {
 		}
 		base = s.condCache[d]
 	}
-	if base == nil {
+	if base == nil || (base.decided == verdictTrue && side) || (base.decided == verdictFalse && !side) {
 		return Guard{}, false
 	}
 	g := *base.g
@@ -318,6 +322,36 @@ func (s *state) branchGuard(d *sg.Block, side bool) (Guard, bool) {
 type condBase struct {
 	g *Guard
 	k [2]string // the key of the false side, of the true side
+	// decided is set for a condition that depends on a parameter only through the variable the parameter is kept in, and
+	// that the constants of the fields decide: the guard is made for the side that is never taken only.
+	decided verdict
+}
+
+// decidedParams are the parameters that a condition reads through the variable a parameter is kept in (Go keeps a struct
+// that it reads by field so), when the constants of the fields decide the condition: the caller drops the flows of the side
+// that is not taken. Other conditions read so have no guard.
+func (s *state) decidedParams(v *sg.Value) ([]int, verdict) {
+	d := s.eng.fieldConsts().condVerdict(v, nil)
+	if d == verdictUnknown {
+		return nil, d
+	}
+	for n := 0; v.Instr != nil && len(v.Instr.Args) > 0 && n < 8; n++ {
+		v = v.Instr.Args[0]
+	}
+	if v.Instr == nil || v.Instr.Op != ir.OpAlloc {
+		return nil, d
+	}
+	var out []int
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op == ir.OpStore && len(in.Args) == 2 && in.Args[0] == v && in.Args[1].Kind == sg.KParam {
+				if i, ok := s.paramRoot[own(in.Args[1])]; ok {
+					out = append(out, i)
+				}
+			}
+		}
+	}
+	return out, d
 }
 
 // condSource finds the source text of the condition of the branch ending d,

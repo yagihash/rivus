@@ -657,6 +657,8 @@ type Instr struct {
 	Dsts []LocalID `json:"dsts,omitempty"`
 	Args []LocalID `json:"args,omitempty"`
 
+	// Const is the literal of a const. On a param (Dart) it is the constant the parameter holds when a call leaves it out
+	// (the argument of an omitted parameter is nil in the call); unset: it has none, or the extractor could not tell it.
 	Const *Const `json:"const,omitempty"`
 	// Operator is the operator of a unop or a binop, as the language writes
 	// it. For a convert it names the kind of conversion: "convert" (a value
@@ -768,6 +770,11 @@ type TypeInfo struct {
 	// supertypes), in the order of the source, under the names a field_load and a
 	// field_store of this type use (Instr.Field).
 	Fields []FieldInfo `json:"fields,omitempty"`
+	// Sealed says that every write of a field of the type is an instruction of the program: no value that can reach it is
+	// converted to an interface, to another type or to unsafe.Pointer (reflection writes through those), or given to a
+	// function whose body is not read. Only the Go extractor tells it; unset, the fields may be written anywhere. It runs in
+	// the process: it is not part of the stream.
+	Sealed bool `json:"-"`
 }
 
 // FieldInfo is one field of a TypeInfo.

@@ -8,7 +8,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// A branch on `a.f == b.g` where each side is a field that only ever holds constants of the program (the topic of an event, the
+// A branch on `a.f` or `a.f == b.g` where each side is a field that only ever holds constants of the program (the topic of an event, the
 // topic of a subscription) is decided without knowing which object it reads: when the two sets of constants have nothing
 // in common, the condition is never true. A flow that goes through the branch with a guard that says "true" does not happen
 // (Guard, callInfo.feasible).
@@ -17,8 +17,9 @@ import (
 // a literal, a φ of such values, a copy, a read of another such field, or a parameter whose every call site is seen and passes
 // such a value (parameterSet). Anything else (a call's result, an element of a list, a parameter that a caller we do not
 // see may fill) is not known, and then so is the field: "not known" always keeps the flow.
-// It is on for Dart only: its constructors store the fields they declare, so the stores seen are the stores there are.
-// The field must be written by every constructor of its class (fieldSet): a field a constructor leaves out holds the default null.
+// It is on for Go and Dart. In Dart the constructors store the fields they declare, and the field must be written by every
+// constructor of its class (dartFieldSet): a field a constructor leaves out holds the default null. In Go any object may hold the
+// zero value of the field (goFieldSet). What may write a field where no store is seen is told in fieldconsts_writers.go.
 
 // maxConstDepth bounds the chain of parameters and fields followed to a literal.
 const maxConstDepth = 6
@@ -84,6 +85,31 @@ func (a constSet) single() (string, bool) {
 
 type fieldKey struct{ typ, field string }
 
+// truth is what a condition of the set is: false, true or both. A nil is a condition that is never taken as true.
+func (a constSet) truth() verdict {
+	if a.top || len(a.m) == 0 {
+		return verdictUnknown
+	}
+	var t, f bool
+	for k := range a.m {
+		switch k {
+		case "bool:true":
+			t = true
+		case "bool:false", "nil":
+			f = true
+		default:
+			return verdictUnknown
+		}
+	}
+	switch {
+	case f && !t:
+		return verdictFalse
+	case t && !f:
+		return verdictTrue
+	}
+	return verdictUnknown
+}
+
 // fieldConsts is what the program says of the constants its fields and parameters hold. It is built once, when the first
 // guard is asked about.
 type fieldConsts struct {
@@ -94,6 +120,17 @@ type fieldConsts struct {
 	allocs map[string][]*sg.Func
 	// storers are the functions that store a field
 	storers map[fieldKey][]*sg.Func
+	// goStores are the stores of Go, by the struct type without the pointer to it, and goTypes its declared struct types.
+	goStores map[fieldKey][]*sg.Value
+	// goAddressed are the fields of a Go struct whose address is taken.
+	goAddressed map[fieldKey]bool
+	goTypes     map[string]*ir.TypeInfo
+	// globalTypes are the types of the package variables of Go: the value that stands for one has none.
+	globalTypes map[string]string
+	// starts says that the program has a place where it starts, and opened the Dart classes that code we do not read is given.
+	starts    bool
+	opened    map[string]bool
+	openedAll bool
 	// poisoned are the names of the fields that something writes through an address: the stores are not all seen.
 	poisoned map[string]bool
 	// callers are the calls whose arguments are the parameters of a function, and external the functions that code we do not see
@@ -151,9 +188,10 @@ func newFieldConsts(p *sg.Program) *fieldConsts {
 		prog: p, stores: map[fieldKey][]*sg.Value{}, storers: map[fieldKey][]*sg.Func{}, allocs: map[string][]*sg.Func{}, poisoned: map[string]bool{},
 		callers: map[*sg.Func][]*sg.Instr{}, external: map[*sg.Func]bool{},
 		fields: map[fieldKey]memo{}, params: map[constParamKey]memo{},
+		goStores: map[fieldKey][]*sg.Value{}, goAddressed: map[fieldKey]bool{}, goTypes: map[string]*ir.TypeInfo{}, opened: map[string]bool{}, globalTypes: map[string]string{},
 	}
 	for _, f := range p.Funcs {
-		if ir.LangOf(ir.FuncID(f.ID)) == ir.LangDart {
+		if decidesByFields(f) {
 			c.on = true
 			break
 		}
@@ -161,20 +199,29 @@ func newFieldConsts(p *sg.Program) *fieldConsts {
 	if !c.on {
 		return c
 	}
-	starts := false
 	for _, f := range p.Funcs {
 		if f.Entry {
 			c.external[f] = true
-			starts = starts || !f.Init
+			c.starts = c.starts || startsProgram(f)
 		}
 	}
 	for _, f := range p.Funcs {
-		if (!starts && f.Exported && !f.Dep) || f.Entry {
+		if (!c.starts && f.Exported && !f.Dep) || f.Entry {
+			c.external[f] = true
+		}
+		// a Go method may be called through an interface by code that no call we see shows (the standard library)
+		if f.Recv && ir.LangOf(ir.FuncID(f.ID)) == ir.LangGo {
 			c.external[f] = true
 		}
 	}
 	for _, f := range p.FrameworkCallbacks() {
 		c.external[f] = true
+	}
+	for _, g := range p.IR.Globals {
+		c.globalTypes[g.Name] = string(g.Type)
+	}
+	for i := range p.IR.Types {
+		c.goTypes[string(p.IR.Types[i].ID)] = &p.IR.Types[i]
 	}
 	for _, f := range p.Funcs {
 		for _, b := range f.Blocks {
@@ -184,6 +231,7 @@ func newFieldConsts(p *sg.Program) *fieldConsts {
 		}
 	}
 	c.related = relatedTypes(p.IR)
+	c.closeOpened()
 	// a method of a class that implements or extends a type of the SDK may be called by the SDK (Sink.add, Comparable.compareTo,
 	// Iterator.moveNext) with what no call we see passes
 	sdk := sdkSubtypes(p.IR)
@@ -219,7 +267,14 @@ func (c *fieldConsts) scan(f *sg.Func, in *sg.Instr) {
 	}
 	switch in.Op {
 	case ir.OpFieldStore:
-		if in.IR != nil && len(in.Args) == 2 {
+		if in.IR != nil && len(in.Args) == 2 && ir.LangOf(ir.FuncID(f.ID)) == ir.LangGo {
+			if t := c.goStructOf(in.Args[0]); t != "" {
+				k := fieldKey{t, in.IR.Field}
+				c.goStores[k] = append(c.goStores[k], in.Args[1])
+			} else {
+				c.poisoned[in.IR.Field] = true // the struct written is not told: any may be
+			}
+		} else if in.IR != nil && len(in.Args) == 2 {
 			k := fieldKey{string(in.Args[0].Type), in.IR.Field}
 			c.stores[k] = append(c.stores[k], in.Args[1])
 			c.storers[k] = append(c.storers[k], f)
@@ -232,7 +287,10 @@ func (c *fieldConsts) scan(f *sg.Func, in *sg.Instr) {
 			}
 		}
 	case ir.OpAddrOf:
-		if in.IR != nil {
+		// the address of a field of a Go struct the instruction names (&x.f): a write through it is one of that struct only
+		if ir.LangOf(ir.FuncID(f.ID)) == ir.LangGo && in.IR != nil && len(in.Args) == 1 && len(in.IR.Path) == 1 && in.IR.Path[0].Kind == ir.StepField && c.goStructOf(in.Args[0]) != "" {
+			c.goAddressed[fieldKey{c.goStructOf(in.Args[0]), in.IR.Path[0].Field}] = true
+		} else if in.IR != nil {
 			for _, st := range in.IR.Path {
 				if st.Kind == ir.StepField {
 					c.poisoned[st.Field] = true
@@ -246,6 +304,9 @@ func (c *fieldConsts) scan(f *sg.Func, in *sg.Instr) {
 			}
 		}
 	case ir.OpCall:
+		if ir.LangOf(ir.FuncID(f.ID)) == ir.LangDart {
+			c.openToUnread(in)
+		}
 		if in.Static != nil {
 			c.callers[in.Static] = append(c.callers[in.Static], in)
 		}
@@ -366,6 +427,12 @@ func (c *fieldConsts) valueSet(v *sg.Value, depth int, env *callEnv) constSet {
 				return c.valueSet(in.Args[0], depth+1, env)
 			}
 		case ir.OpFieldLoad:
+			if in.IR != nil && len(in.Args) == 1 && v.Func != nil && ir.LangOf(ir.FuncID(v.Func.ID)) == ir.LangGo {
+				if t := c.goStructOf(in.Args[0]); t != "" {
+					return c.fieldSet(ir.LangGo, t, in.IR.Field, depth+1)
+				}
+				return constTop
+			}
 			if in.IR != nil && len(in.Args) == 1 && c.known(string(in.Args[0].Type)) {
 				// a parameter of the function the guard is in, and the call gives it an object made right there
 				if b := in.Args[0]; env != nil && b.Kind == sg.KParam && b.Func == env.fn && b.Param < len(env.argv) {
@@ -373,7 +440,7 @@ func (c *fieldConsts) valueSet(v *sg.Value, depth int, env *callEnv) constSet {
 						return set
 					}
 				}
-				return c.fieldSet(string(in.Args[0].Type), in.IR.Field, depth+1)
+				return c.fieldSet(ir.LangDart, string(in.Args[0].Type), in.IR.Field, depth+1)
 			}
 		}
 	}
@@ -410,10 +477,7 @@ func (c *fieldConsts) parameterSetUncached(fn *sg.Func, idx, depth int) constSet
 		if len(in.Args) != len(fn.Params) {
 			return constTop
 		}
-		v := c.valueSet(in.Args[idx], depth, nil)
-		if _, isNil := v.m["nil"]; isNil {
-			return constTop // an argument that a call leaves out reads as nil here, and the parameter takes its default
-		}
+		v := c.passedSet(fn, idx, c.valueSet(in.Args[idx], depth, nil))
 		out = out.union(v)
 		if out.top {
 			return out
@@ -422,8 +486,21 @@ func (c *fieldConsts) parameterSetUncached(fn *sg.Func, idx, depth int) constSet
 	return out
 }
 
+// passedSet is what the parameter holds when a call passes v: a nil of Dart is also an argument that the call left out, and then
+// the parameter holds its default. Without a default known that is not told apart, and the set is not known.
+func (c *fieldConsts) passedSet(fn *sg.Func, idx int, v constSet) constSet {
+	if _, isNil := v.m["nil"]; !isNil || ir.LangOf(ir.FuncID(fn.ID)) != ir.LangDart {
+		return v
+	}
+	d := fn.ParamDefaults[idx]
+	if d == nil {
+		return constTop
+	}
+	return v.union(constOf(d))
+}
+
 // fieldSet is the set of constants the field of an object of the type may hold.
-func (c *fieldConsts) fieldSet(typ, field string, depth int) constSet {
+func (c *fieldConsts) fieldSet(lang ir.Lang, typ, field string, depth int) constSet {
 	k := fieldKey{typ, field}
 	if s, ok := c.fields[k]; ok {
 		if s.open {
@@ -433,7 +510,12 @@ func (c *fieldConsts) fieldSet(typ, field string, depth int) constSet {
 	}
 	c.fields[k] = memo{set: constTop, open: true}
 	before := c.cuts
-	s := c.fieldSetUncached(typ, field, depth)
+	var s constSet
+	if lang == ir.LangGo {
+		s = c.goFieldSet(typ, field, depth)
+	} else {
+		s = c.dartFieldSet(typ, field, depth)
+	}
 	if c.cuts == before {
 		c.fields[k] = memo{set: s}
 	} else {
@@ -442,12 +524,12 @@ func (c *fieldConsts) fieldSet(typ, field string, depth int) constSet {
 	return s
 }
 
-func (c *fieldConsts) fieldSetUncached(typ, field string, depth int) constSet {
+func (c *fieldConsts) dartFieldSet(typ, field string, depth int) constSet {
 	rel := c.related[typ]
 	if len(rel) == 0 {
 		rel = []string{typ}
 	}
-	if c.poisoned[field] {
+	if c.poisoned[field] || c.writtenOutside(ir.LangDart, field) || c.isOpened(rel) {
 		return constTop
 	}
 	out := constSet{m: map[string]struct{}{}}
@@ -492,7 +574,7 @@ func (c *fieldConsts) writes(f *sg.Func, k fieldKey) bool {
 	return false
 }
 
-// condVerdict decides a condition that compares two values with == or != (and !) when the constants they may be say so.
+// condVerdict decides a condition (a field read as a bool, a comparison with == or !=, and ! of one) when the constants say so.
 func (c *fieldConsts) condVerdict(cond *sg.Value, env *callEnv) verdict {
 	if c == nil || !c.on || cond == nil {
 		return verdictUnknown
@@ -537,6 +619,8 @@ func (c *fieldConsts) condVerdictUncached(cond *sg.Value, depth int, env *callEn
 	}
 	in := cond.Instr
 	switch in.Op {
+	case ir.OpFieldLoad, ir.OpCopy:
+		return c.valueSet(cond, 0, env).truth()
 	case ir.OpUnop:
 		if in.IR.Operator == "!" && len(in.Args) == 1 {
 			switch c.condVerdictUncached(in.Args[0], depth+1, env) {
@@ -574,11 +658,12 @@ func (c *fieldConsts) condVerdictUncached(cond *sg.Value, depth int, env *callEn
 
 // never reports whether the guard is on a side of its condition that the constants of the fields say is not taken.
 func (c *fieldConsts) never(g Guard, argv []*sg.Value) bool {
-	if g.cond == nil || g.fn == nil || ir.LangOf(ir.FuncID(g.fn.ID)) != ir.LangDart {
+	if g.cond == nil || g.fn == nil || !decidesByFields(g.fn) {
 		return false
 	}
 	var env *callEnv
-	if g.Call == nil && len(argv) > 0 { // the arguments of the call that this guard is first met at
+	// the arguments of the call that this guard is first met at (Dart: an object a constructor made right there)
+	if g.Call == nil && len(argv) > 0 && ir.LangOf(ir.FuncID(g.fn.ID)) == ir.LangDart {
 		env = &callEnv{fn: g.fn, argv: argv}
 	}
 	switch c.condVerdict(g.cond, env) {
@@ -638,11 +723,7 @@ func (c *fieldConsts) madeFieldSet(v *sg.Value, typ, field string, depth int) co
 		return constOf(stored.Const)
 	case sg.KParam:
 		if stored.Func == ctor && stored.Param < len(call.Args) {
-			if s := c.valueSet(call.Args[stored.Param], depth, nil); !s.top {
-				if _, isNil := s.m["nil"]; !isNil {
-					return s
-				}
-			}
+			return c.passedSet(ctor, stored.Param, c.valueSet(call.Args[stored.Param], depth, nil))
 		}
 	}
 	return constTop
@@ -666,5 +747,31 @@ func (c *fieldConsts) writtenOnlyByMakers(typ, field string) bool {
 			}
 		}
 	}
-	return !c.poisoned[field]
+	// (code that uses a library cannot write an object that was made right there)
+	return !c.poisoned[field] && !c.isOpened(rel)
+}
+
+// startsProgram says whether the entry is where a program starts: the initializer of a variable, and of a Go package, run
+// in a library too.
+func startsProgram(f *sg.Func) bool {
+	if f.Init {
+		return false
+	}
+	return ir.LangOf(ir.FuncID(f.ID)) != ir.LangGo || strings.HasSuffix(f.ID, ".main")
+}
+
+// goStructOf is the Go struct whose field a load or a store through the value reads or writes, "" when it is not told. The IR
+// keeps the name of an alias, which may be of the struct or of the pointer to it, so it is resolved before the pointer is taken off.
+func (c *fieldConsts) goStructOf(v *sg.Value) string {
+	t := string(v.Type)
+	if v.Kind == sg.KGlobal {
+		t = c.globalTypes[v.Name]
+	}
+	return baseType(c.prog.IR.CanonType().Canon(t))
+}
+
+// decidesByFields says whether the constants of the fields decide the branches of the function.
+func decidesByFields(f *sg.Func) bool {
+	l := ir.LangOf(ir.FuncID(f.ID))
+	return l == ir.LangGo || l == ir.LangDart
 }
