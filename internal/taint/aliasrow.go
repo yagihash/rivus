@@ -43,18 +43,46 @@ func (s *state) aliasRowSources(v *sg.Value) []*sg.Value {
 			return
 		}
 		seen[v] = true
-		if v.Kind == sg.KResult && v.Instr != nil && len(v.Instr.Dsts) > 0 && v.Instr.Dsts[0] == v {
-			if args, ok := s.eng.aliasRowArgs(s.fn, v.Instr); ok {
-				for _, a := range args {
-					walk(a)
-				}
-				return
+		if _, args, ok := s.madeByRow(v); ok {
+			for _, a := range args {
+				walk(a)
 			}
+			return
 		}
 		out = append(out, v)
 	}
 	walk(v)
 	return out
+}
+
+// madeByRow is the call of a row with alias that made v, through the conversions to an interface type (`return
+// bufio.NewWriter(w)` of a function that returns an io.Writer), and what its result is the same storage as.
+func (s *state) madeByRow(v *sg.Value) (in *sg.Instr, args []*sg.Value, ok bool) {
+	for v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpConvert && v.Instr.IR != nil &&
+		(v.Instr.IR.Operator == "make_interface" || v.Instr.IR.Operator == "change_interface") && len(v.Instr.Args) == 1 {
+		v = v.Instr.Args[0]
+	}
+	if v == nil || v.Kind != sg.KResult || v.Instr == nil || len(v.Instr.Dsts) == 0 || v.Instr.Dsts[0] != v {
+		return nil, nil, false
+	}
+	args, ok = s.eng.aliasRowArgs(s.fn, v.Instr)
+	return v.Instr, args, ok
+}
+
+// packsArguments says whether v is the array that the variadic arguments of a call are packed in: what is stored in it is
+// passed to the call, not kept.
+func (s *state) packsArguments(v *sg.Value) bool {
+	if !isAlloc(v) {
+		return false
+	}
+	for _, u := range s.usesOf(v) {
+		if u.Op != ir.OpCopy || len(u.Dsts) != 1 {
+			continue
+		}
+		uses := s.usesOf(u.Dsts[0])
+		return len(uses) == 1 && uses[0].Op == ir.OpCall && uses[0].Args[len(uses[0].Args)-1] == u.Dsts[0]
+	}
+	return false
 }
 
 // aliasRowReferents are the places that the result of a row with alias shares with what its argument refers to: what the
@@ -178,16 +206,17 @@ func (s *state) keptRowNotes() {
 		for _, in := range b.Instrs {
 			var kept []*sg.Value
 			switch in.Op {
-			case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore:
+			case ir.OpIndexStore:
+				if !s.packsArguments(in.Args[0]) {
+					kept = []*sg.Value{storedValue(in)}
+				}
+			case ir.OpStore, ir.OpFieldStore:
 				kept = []*sg.Value{storedValue(in)}
 			case ir.OpGlobalStore, sg.OpReturn:
 				kept = in.Args
 			}
 			for _, v := range kept {
-				if v == nil || v.Kind != sg.KResult || v.Instr == nil {
-					continue
-				}
-				args, ok := s.eng.aliasRowArgs(s.fn, v.Instr)
+				call, args, ok := s.madeByRow(v)
 				if !ok {
 					continue
 				}
@@ -197,7 +226,7 @@ func (s *state) keptRowNotes() {
 						o = "what the caller passes"
 					}
 					if o != "" {
-						s.newNote(v.Instr, KindDepthLimit, fmt.Sprintf(keptRowDetail, o), v.Instr.Callee.Symbol)
+						s.newNote(call, KindDepthLimit, fmt.Sprintf(keptRowDetail, o), call.Callee.Symbol)
 						break
 					}
 				}

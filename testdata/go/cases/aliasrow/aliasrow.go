@@ -143,6 +143,26 @@ func madeByACall() {
 
 func fresh() io.Writer { return &bytes.Buffer{} }
 
+// what a row makes, converted to an interface, is what the row makes
+func converted(o io.Writer) io.Writer { return bufio.NewWriter(o) } // kept
+
+type T struct{ w io.Writer }
+
+func newT(o io.Writer) *T { return &T{w: bufio.NewWriter(o)} } // kept
+
+func constructedInterface() {
+	var b bytes.Buffer
+	t := newT(&b)
+	io.WriteString(t.w, lib.Source()) // @source(constructedInterface)
+	lib.Sink(b.String())              // @sink(constructedInterface)
+}
+
+// a packed variadic argument is passed to the call, not kept
+func packed(o io.Writer) {
+	x := io.MultiWriter(bufio.NewWriter(o), io.Discard)
+	io.WriteString(x, "v")
+}
+
 func fromSlice(ws []io.Writer) {
 	x := io.MultiWriter(ws...)
 	io.WriteString(x, lib.Source()) // noted
