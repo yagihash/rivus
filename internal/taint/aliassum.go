@@ -396,10 +396,15 @@ func (s *state) collectAliasCalls() {
 // every object that such a closure captured, and of what those objects hold by pointer (ptrAlias). Without it a write that a
 // callee makes through a closure, deep in a field of a field, is cut before the step of the captured object that tells where it goes
 // (capMirror finds none), and the object never sees it.
+//
+// A closure that a container holds (a "[]" step in its place) is left out when no cut shortened the write: the write adds to the
+// container, and what it adds (a function value among others) is not a value of the object that the closure captured. Taken as one,
+// a bound method that a list holds put into its receiver every function value that the list was given.
 func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	if len(s.capAlias) == 0 || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return
 	}
+	cut, cutNames := splitCut(cutNames)
 	cm := s.touchedCells(c.Root)
 	if len(cm) == 0 {
 		return
@@ -414,6 +419,9 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	for _, p := range s.pathsOf(c.Root, cm) {
 		if !pathHasPrefix(p, c.Path) {
 			continue
+		}
+		if !cut && slices.Contains(strings.Split(p, "/"), "[]") {
+			continue // the write adds to the container that holds the closure: it is not one into what the closure captured
 		}
 		// the closures held at or below c: each is the function that a function value of the cell names
 		// sorted (and kept sorted by elemsOf until the cell grows): which closure is met first decides which objects the
