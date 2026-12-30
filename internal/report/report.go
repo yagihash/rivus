@@ -17,7 +17,12 @@ import (
 	"github.com/yagihash/rivus/internal/vcs"
 )
 
-// SchemaVersion identifies the format of Report.
+// SchemaVersion identifies the format of Report. It goes up when a reader of the format before can go wrong: a field is removed or renamed,
+// its type or its meaning changes, or something that was written is not written any more. A field, or a value of a kind, that is only added
+// does not raise it: a reader ignores the fields it does not know and takes a value it does not know as it is.
+// TestResultSchemaVersionMatchesShape holds the shape; a change of meaning that leaves the shape alone is for its author to see.
+// Other versions do not follow this: the graph file and the IR are refused unless theirs is the reader's own, and resolve reads rivus.sites
+// and rivus.resolve without looking at it.
 const SchemaVersion = "rivus.result/60"
 
 // Report is the result of an analysis.
