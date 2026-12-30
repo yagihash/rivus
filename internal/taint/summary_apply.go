@@ -369,8 +369,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						list = list.under(x.Rel) // what a closure captured stays below its step (capcells.go)
 					} else if rel := s.fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
 						list = list.under(rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
-					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo {
-						if below, ok := elemKindBelow(x.Rel); ok {
+					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && tellsContainerCells(ir.LangOf(ir.FuncID(s.fn.ID))) {
+						if below, ok := elemKindBelow(x.Rel, ir.LangOf(ir.FuncID(s.fn.ID))); ok {
 							list = list.under(below) // the parts of a map or a slice that a callee gave on whole stay apart (mapcells.go)
 						}
 					}
@@ -664,9 +664,10 @@ func fieldPrefix(rel string) string {
 
 // flatCauseOf says whether the element got into the cell by copies only (flatNone), and if not, why. Copies only: every reason on
 // the way back to the parameter is a plain step (a return, a param, a copy, a phi, a load, a read field, a store, an `append`, a
-// call that was read from a summary), and, in Go only, a read of an element of a container (by index or key, or by a range), a closure capture and any conversion (`convert`: the conversions are not
-// told apart by their step, so a conversion to an interface or between a string and a byte slice counts too). In Go only, a hop
-// whose notes are all container_element_imprecision is still plain: the note says the elements are not told apart, not that the
+// call that was read from a summary), and, in Go only, a read of an element of a container (by index or key, or by a range), a
+// closure capture and any conversion (`convert`: the conversions are not told apart by their step, so a conversion to an interface or
+// between a string and a byte slice counts too). In the languages of tellsContainerCells, a hop whose notes are all
+// container_element_imprecision is still plain: the note says the elements are not told apart, not that the
 // fields of one are mixed. A call through an interface (dynamic_dispatch) counts too when dynamicOK (the cell is small:
 // maxDynamicKeepCell). A write through a pointer that is followed by its alias (pointer_alias) does not: counting these as plain
 // made KeepShape true for the output of almost every function of a large program, and the analysis became slower with the same
@@ -675,7 +676,8 @@ func fieldPrefix(rel string) string {
 // into one cell.
 func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 	cur := ref{l, e}
-	goFn := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo
+	lang := ir.LangOf(ir.FuncID(s.fn.ID))
+	goFn := lang == ir.LangGo
 	for n := 0; n < maxPathSteps; n++ {
 		w := s.whyOf(cur)
 		if w == nil {
@@ -692,7 +694,7 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 				}
 				keptByModel = true
 			}
-			if c := flatCauseOfNotes(w.rare.notes, goFn, dynamicOK, w.rare.aliasTold); c != flatNone {
+			if c := flatCauseOfNotes(w.rare.notes, lang, dynamicOK, w.rare.aliasTold); c != flatNone {
 				return c
 			}
 		}

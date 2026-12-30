@@ -1,6 +1,10 @@
 package taint
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+)
 
 // elemKindBelow is where a cell that a summary read whole (the parameter itself, not a part of it) goes below the destination
 // when it was found at or below an element of a container, and false when it goes to the destination itself. The callee gave
@@ -8,13 +12,13 @@ import "strings"
 // destination itself, the parts are mixed (a read of the keys of a map then finds a value, a read of one field of an element
 // of a slice another one). The key cell, the value cell and the cell of a constant key stay as they are. The element of a
 // constant index ("[0]", what a literal makes) goes to "[]": the callee may have put other elements before it
-// (`append(head, d.rows...)`), so its number is not kept. Where no field is below it, there are no parts to keep apart, and it
+// (`append(head, d.rows...)`), so its number is not kept. That is done in Go only. Where no field is below it, there are no parts to keep apart, and it
 // goes to the destination itself: in "[]" it would only have the note that the elements are not told apart.
-func elemKindBelow(rel string) (string, bool) {
+func elemKindBelow(rel string, lang ir.Lang) (string, bool) {
 	if strings.HasPrefix(rel, "/[k]") || strings.HasPrefix(rel, "/[]") || strings.HasPrefix(rel, "/"+keySegPrefix) {
 		return rel, true
 	}
-	if rel != "" {
+	if lang == ir.LangGo && rel != "" {
 		if seg, end := segAt(rel, 0); isIdxSeg(seg) && hasFieldSeg(rel[end:]) {
 			return "/[]" + rel[end:], true
 		}
