@@ -13,8 +13,8 @@ import (
 //
 // A copy of such a value takes the pointers inside it with it: what is written through a pointer in the copy (`g := h;
 // g.first.v = x`, `h := twoP{a, b}` as a variable, a struct passed to a function) is written to the object that the original
-// points to. The load of the value registers its own cell as a copy of the cell it was loaded from (loadCopies, copyOf), and so
-// does a store of it into a cell, whether the cell is a variable or is written through a pointer (`*a = *q`); what follows
+// points to. The load of the value, and the step of a map range that gives it, registers its own cell as a copy of the cell it
+// was loaded from (loadCopies, copyOf), and so does a store of it into a cell, whether the cell is a variable or is written through a pointer (`*a = *q`); what follows
 // gives a load of a pointer out of the copy what the original holds. A function that hands back such a copy by pointer says so
 // in its summary (copiedAliases).
 

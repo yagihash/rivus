@@ -397,8 +397,12 @@ func (s *state) collectAliasCalls() {
 				// (Go: a struct value put into an interface is a copy of it)
 				s.funcLoads = append(s.funcLoads, in)
 			}
-			if !dart && (in.Op == ir.OpLoad || in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassStruct && s.mayHoldPointer(in.Dsts[0]) {
+			if !dart && (in.Op == ir.OpLoad || in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && s.isStructCopy(in.Dsts[0]) {
 				// (Go: a struct value that may hold a pointer, loaded out of a cell: a copy of it)
+				s.funcLoads = append(s.funcLoads, in)
+			}
+			if !dart && s.stepsToStruct(in) {
+				// (Go: the value of a map range is loaded out of a cell in the same way)
 				s.funcLoads = append(s.funcLoads, in)
 			}
 			if dart && in.Op == ir.OpCall && in.Callee != nil && elemKeepers[in.Callee.Symbol] && len(in.Dsts) > 0 && pointerLike(in.Dsts[0]) && (mapValuesOwner(in.Dsts[0]) != nil || isElemView(in.Dsts[0])) {
@@ -500,14 +504,33 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 // as well (copyOf). Without it the write lands in the temporary that the load made, and the function that holds the closure
 // (a parameter, an object in a list) never says it.
 func (s *state) loadCopies() (changed bool) {
-	for _, in := range s.funcLoads {
-		for _, src := range s.loadSources(in) {
-			if s.addCopy(Loc{own(in.Dsts[0]), ""}, src) {
+	add := func(dst *sg.Value, srcs []Loc) {
+		for _, src := range srcs {
+			if s.addCopy(Loc{own(dst), ""}, src) {
 				changed = true
 			}
 		}
 	}
+	for _, in := range s.funcLoads {
+		if in.Op == ir.OpCall && in.Callee != nil && in.Callee.Symbol == symRangeNext {
+			// the step gives ok, the key and the value; the iterator's places are those of the map
+			add(in.Dsts[2], suffix(s.locs(in.Args[0]), "[]"))
+			continue
+		}
+		add(in.Dsts[0], s.loadSources(in))
+	}
 	return changed
+}
+
+// isStructCopy says whether v is a struct (or an array) value that may hold a pointer: one read out of a cell is a copy of it.
+func (s *state) isStructCopy(v *sg.Value) bool {
+	return v.Class == ir.ClassStruct && s.mayHoldPointer(v)
+}
+
+// stepsToStruct says whether in is the step of a map range whose value is such a copy.
+func (s *state) stepsToStruct(in *sg.Instr) bool {
+	return in.Op == ir.OpCall && in.Callee != nil && in.Callee.Symbol == symRangeNext && len(in.Args) == 1 && len(in.Dsts) == 3 &&
+		s.isStructCopy(in.Dsts[2])
 }
 
 // loadSources are the places that a load, a field load or an index load reads, and that a conversion is a copy of.
