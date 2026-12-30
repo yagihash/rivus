@@ -1632,10 +1632,10 @@
     "field--copy-builtin": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
-        "match": 2,
-        "match_caveat": 0,
-        "control_ok": 0
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
       }
     },
     "field--copy-loop": {
@@ -1650,10 +1650,10 @@
     "field--copy-spread": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
-        "match": 2,
-        "match_caveat": 0,
-        "control_ok": 0
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
       }
     },
     "field--local": {
