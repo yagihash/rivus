@@ -31,7 +31,7 @@ func hasFieldSeg(path string) bool {
 	for i := 0; i < len(path); {
 		seg, end := segAt(path, i)
 		i = end
-		if seg != "*" && !strings.HasPrefix(seg, "[") {
+		if isFieldSeg(seg) {
 			return true
 		}
 	}

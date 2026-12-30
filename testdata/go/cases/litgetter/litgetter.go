@@ -73,3 +73,20 @@ func ArrayF() {
 	t := &table{rows: [2]row{{Name: lib.Source()}}} // @source(array)
 	lib.Sink(t.scan()[0].Name)                      // @sink(array)
 }
+
+// A field whose name is not ASCII is a field like any other.
+type named struct{ Name, 名前 string }
+
+type book struct{ rows []named }
+
+func (b *book) scan() []named { return b.rows }
+
+func NonASCIIC() {
+	b := &book{rows: []named{{名前: lib.Source(), Name: "seed"}}} // @source(nonasciic)
+	lib.Sink(b.scan()[0].Name)                                  // @sink(nonasciic_bad)
+}
+
+func NonASCIIF() {
+	b := &book{rows: []named{{名前: lib.Source(), Name: "seed"}}} // @source(nonascii)
+	lib.Sink(b.scan()[0].名前)                                    // @sink(nonascii)
+}
