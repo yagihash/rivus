@@ -349,17 +349,18 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		told = true
 		return opts.OnModules(packageModules(pkgs), moduleVersions(pkgs))
 	}
-	var sub []*packages.Package
-	if opts.OwnOnly == nil {
-		sub = opts.Session.under(absDir, patterns, opts)
-	}
+	sub, why := opts.Session.under(absDir, patterns, opts)
 	if len(sub) > 0 {
 		// the packages of the session are the same modules as a load of its own would have
 		if err := tell(sub); err != nil {
 			return nil, err
 		}
+		if replacesShared(sub, absDir, opts) {
+			why = unsharedReplaced
+		}
 	}
-	if len(sub) > 0 && !replacesShared(sub, absDir, opts) {
+	opts.Session.keep(why)
+	if len(sub) > 0 && why == "" {
 		pkgs, files, shared = sub, opts.Session.files, true
 	} else {
 		cfg := loadConfig(absDir, opts)

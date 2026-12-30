@@ -14,7 +14,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -436,83 +435,6 @@ func (s *state) originSeeds(fn *sg.Func, argv []*sg.Value, called []*originSet) 
 		out[i] = o
 	}
 	return out
-}
-
-type originSlot struct {
-	fn *sg.Func
-	i  int
-}
-
-// originMemo keeps what decidesCalls found.
-type originMemo struct{ m sync.Map }
-
-// decidesCalls says whether what the parameter or captured variable i of fn holds can reach a call that fn makes: it is
-// called, or passed to a function where it can.
-func (e *Engine) decidesCalls(fn *sg.Func, i int) bool {
-	k := originSlot{fn, i}
-	if v, ok := e.originUse.m.Load(k); ok {
-		return v.(bool)
-	}
-	got := e.slotCalled(fn, i, map[originSlot]bool{})
-	e.originUse.m.Store(k, got)
-	return got
-}
-
-func (e *Engine) slotCalled(fn *sg.Func, i int, on map[originSlot]bool) bool {
-	k := originSlot{fn, i}
-	if on[k] {
-		return false
-	}
-	on[k] = true
-	var start *sg.Value
-	if i < len(fn.Params) {
-		start = fn.Params[i]
-	} else if j := i - len(fn.Params); j < len(fn.FreeVars) {
-		start = fn.FreeVars[j]
-	}
-	if start == nil {
-		return false
-	}
-	seen := map[*sg.Value]bool{}
-	work := []*sg.Value{start}
-	for len(work) > 0 {
-		x := work[len(work)-1]
-		work = work[:len(work)-1]
-		if seen[x] {
-			continue
-		}
-		seen[x] = true
-		for _, b := range fn.Blocks {
-			for _, in := range b.Instrs {
-				for pos, a := range in.Args {
-					if a != x {
-						continue
-					}
-					switch {
-					case in.Op == ir.OpCall && in.Callee != nil:
-						switch {
-						case in.Callee.Kind == ir.CalleeStatic && in.Static != nil:
-							if !in.Static.Dep && e.slotCalled(in.Static, pos, on) {
-								return true
-							}
-						default:
-							return true
-						}
-					case in.Op == ir.OpStore && pos == 1:
-						work = append(work, in.Args[0])
-					case in.Op == ir.OpMakeClosure && in.IR != nil:
-						f := e.prog.ByID[string(in.IR.Func)]
-						if f != nil && usedByCall(fn, in.Dsts) && e.slotCalled(f, len(f.Params)+pos, on) {
-							return true
-						}
-					case in.Op == ir.OpLoad || in.Op == ir.OpCopy || in.Op == ir.OpConvert || in.Op == sg.OpPhi:
-						work = append(work, in.Dsts...)
-					}
-				}
-			}
-		}
-	}
-	return false
 }
 
 // usedByCall says whether one of the values is an operand of a call of fn, also through copies.
