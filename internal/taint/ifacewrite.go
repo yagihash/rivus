@@ -100,9 +100,9 @@ func (s *state) followedSlots(slots []Loc) []Loc {
 
 // loadedPointees is where the pointers point to that an interface value was loaded with, out of an element of a container,
 // or out of a struct field whose type is `any` or a writer (the two that a model writes through: json.Unmarshal(b, h.d),
-// fmt.Fprint(p.out, x)). A field of another interface type is left out. A field of a writer type is followed only to what
-// is known in this function: saying the write below the parameter (the "/*" of the slot) goes up through every caller
-// and costs much work in a large program (noteWriterFieldWrite says where that loses a write).
+// fmt.Fprint(p.out, x)). A field of another interface type is left out. A field of a writer type is followed to what is
+// known in this function and, when it is a field of a parameter, said to the callers below it (the "/*" of the slot); a
+// variable of a writer type that is read through an address is followed only to what is known here.
 //
 // direct are the cells of the slot, alias what ptrAlias says the slot points to (assertedPointees).
 func (s *state) loadedPointees(v *sg.Value) (direct, alias []Loc) {
@@ -113,14 +113,26 @@ func (s *state) loadedPointees(v *sg.Value) (direct, alias []Loc) {
 		case isElemSlot(l) || isAny(v.Type):
 			slots = append(slots, l)
 		case isWriterType(typ):
-			local = append(local, l)
+			if s.isParamField(v, l) {
+				slots = append(slots, l)
+			} else {
+				local = append(local, l)
+			}
 		}
 	}
 	return suffix(slots, "*"), append(s.elemPointees(slots), s.elemPointees(local)...)
 }
 
-// noteWriterFieldWrite says that what is written at in, into a writer held in a field of a parameter, does not reach the
-// variable that a caller put there: the pointer is not known here, and loadedPointees does not say the write to the callers.
+// isParamField says whether v, loaded out of the cell l, is a field of a parameter or of a receiver: what a caller put there
+// is known to the callers only.
+func (s *state) isParamField(v *sg.Value, l Loc) bool {
+	_, param := s.paramRoot[l.Root]
+	return param && v.Instr.Op == ir.OpFieldLoad
+}
+
+// noteWriterFieldWrite says that what is written at in, into a writer held in a field of a parameter, may not reach the
+// variable that a caller put there: the callers are told of the write (loadedPointees), but not all of them know what the
+// field holds (a setter says nothing of an interface that it stored).
 func (s *state) noteWriterFieldWrite(in *sg.Instr, symbol string, v *sg.Value) {
 	v = loadedValue(v)
 	// a pointer type (*bufio.Writer) is the object itself, which the field holds: nothing is lost
@@ -128,7 +140,7 @@ func (s *state) noteWriterFieldWrite(in *sg.Instr, symbol string, v *sg.Value) {
 		return
 	}
 	for _, l := range s.ifaceSlots(v) {
-		if _, param := s.paramRoot[l.Root]; param && v.Instr.Op != ir.OpLoad && !isElemSlot(l) && len(s.elemPointees([]Loc{l})) == 0 {
+		if s.isParamField(v, l) && len(s.elemPointees([]Loc{l})) == 0 {
 			s.newNote(in, KindUnsupported, writerFieldDetail, symbol)
 			return
 		}
@@ -145,7 +157,7 @@ func loadedValue(v *sg.Value) *sg.Value {
 	return v
 }
 
-const writerFieldDetail = "a write to a writer held in a field of a parameter or a receiver: the write is not followed to the variable that a caller put in the field, so a later read of that variable may not have what was written"
+const writerFieldDetail = "a write to a writer held in a field of a parameter or a receiver: the write is followed to the variable that a caller put in the field only where rivus sees what was put there (not after a setter, for one), so a later read of that variable may not have what was written"
 
 func isAny(t ir.TypeID) bool { return t == "any" || t == "interface{}" || t == "interface {}" }
 

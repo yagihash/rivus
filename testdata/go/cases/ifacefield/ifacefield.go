@@ -36,8 +36,8 @@ func (p *page) put(s string) { fmt.Fprint(p.out, s) }
 func D() {
 	b := &bytes.Buffer{}
 	p := &page{b}
-	p.put(lib.Source())
-	lib.Sink(b.String()) // not reached: noted at the write in put
+	p.put(lib.Source())  // @source(n4)
+	lib.Sink(b.String()) // @sink(n4)
 }
 func (p *page) head() { fmt.Fprint(p.out, "const") } // no note: nothing tainted is written
 
@@ -101,8 +101,8 @@ func O() {
 func P() {
 	b := &bytes.Buffer{}
 	p := &rw{b}
-	p.put(lib.Source())
-	lib.Sink(b.String()) // not reached: noted at the write in put
+	p.put(lib.Source())  // @source(n15)
+	lib.Sink(b.String()) // @sink(n15)
 }
 
 // controls: another field, another variable

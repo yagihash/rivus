@@ -6,8 +6,8 @@ import (
 )
 
 // A model that writes to a writer held in a struct field, or through a pointer in a field of the type any, writes what it
-// points to. The write inside a method into a writer field of its receiver does not reach the caller's variable: it is
-// noted at that write, and only there.
+// points to. A write inside a method into a writer field of its receiver reaches the caller's variable too, and is noted at
+// that write, and only there: not every caller knows what the field holds.
 func TestWriteThroughAnInterfaceHeldInAField(t *testing.T) {
 	checkCase(t, "ifacefield")
 	res, _ := runCase(t, "ifacefield")
