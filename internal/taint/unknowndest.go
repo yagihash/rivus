@@ -292,12 +292,7 @@ func (s *state) noteUnfollowedHeld(in *sg.Instr, v *sg.Value, path string) {
 		}
 		return
 	}
-	at := s.locs(v)
-	// a struct passed by value (an argument, a value receiver) has the fields of what it was loaded out of
-	if !pointerLike(v) && v.Class != ir.ClassInterface {
-		at = append(slices.Clone(at), s.loadedFrom(v)...)
-	}
-	if s.storedUnfollowed(at, segs, map[*sg.Value]bool{}) {
+	if s.storedUnfollowed(s.placesOf(v, map[*sg.Value]bool{}), segs, map[*sg.Value]bool{}) {
 		s.keepUnknownDest(in, "a type assertion")
 	}
 }
@@ -325,6 +320,7 @@ func (s *state) noteHeldInModelDest(in *sg.Instr, v *sg.Value) {
 // in the places so far refers to.
 func (s *state) storedUnfollowed(at []Loc, path []string, seen map[*sg.Value]bool) bool {
 	for len(path) > 0 && path[0] == "*" && len(at) > 0 {
+		at = s.withCopies(at)
 		for _, w := range s.storedAt(at) {
 			if w.Class == ir.ClassInterface {
 				if !s.valueFollowed(w, seen) {
@@ -339,55 +335,101 @@ func (s *state) storedUnfollowed(at []Loc, path []string, seen map[*sg.Value]boo
 	return len(path) > 0 && len(at) > 0 && s.storedUnfollowed(s.placesBelow(at, path[0]), path[1:], seen)
 }
 
-// placesBelow are the places of the segment seg below the places at, and below what a place was copied from: a struct value
-// stored whole (`In{In: h}`, `b := a`) has the fields of the value it was loaded out of, and the result of append has the
-// elements of its operands.
-func (s *state) placesBelow(at []Loc, seg string) []Loc {
-	all := slices.Clone(at)
+// placesBelow are the places of the segment seg below the places at and what they were copied from (withCopies).
+func (s *state) placesBelow(at []Loc, seg string) []Loc { return suffix(s.withCopies(at), seg) }
+
+// withCopies are the places at and those they were copied from: a struct value stored whole, at a place or above it
+// (`In{In: h}`, `b := a`), has the fields of the value it was loaded out of, and the result of append has the elements of
+// its operands. A copied path is cut as every access path is, and no place is taken twice, so that `t = t.kids[0]` ends.
+func (s *state) withCopies(at []Loc) []Loc {
+	var all []Loc
 	seen := map[Loc]bool{}
-	for i := 0; i < len(all); i++ {
-		if seen[all[i]] {
-			continue
+	add := func(r Root, path string) {
+		path, _ = s.trunc(path, s.k())
+		if l := (Loc{r, path}); !seen[l] {
+			seen[l] = true
+			all = append(all, l)
 		}
-		seen[all[i]] = true
-		for _, w := range s.storedAt(all[i : i+1]) {
-			if w.Class != ir.ClassInterface && !pointerLike(w) {
-				all = append(all, s.loadedFrom(w)...)
+	}
+	for _, l := range at {
+		add(l.Root, l.Path)
+	}
+	for i := 0; i < len(all); i++ {
+		at := all[i]
+		for _, slot := range s.storedSlotsOf(at.Root) {
+			r, off, _ := pathMatch(at.Path, slot.path)
+			if r != relSame && r != relAbove || slot.v.Class == ir.ClassInterface || pointerLike(slot.v) {
+				continue
+			}
+			for _, l := range s.loadedFrom(slot.v, map[*sg.Value]bool{}) {
+				add(l.Root, l.Path+at.Path[off:])
 			}
 		}
-		if r := all[i].Root.V; r != nil && r.Kind == sg.KResult && r.Instr != nil && r.Instr.Op == ir.OpCall && builtinName(r.Instr) == "append" {
+		if r := at.Root.V; r != nil && r.Kind == sg.KResult && r.Instr != nil && r.Instr.Op == ir.OpCall && builtinName(r.Instr) == "append" {
 			for _, a := range r.Instr.Args {
 				for _, l := range s.locs(a) {
-					// cut as every access path is, so that a slice appended to itself ends
-					path, _ := s.trunc(l.Path+all[i].Path, s.k())
-					all = append(all, Loc{l.Root, path})
+					add(l.Root, l.Path+at.Path)
 				}
 			}
 		}
 	}
-	return suffix(all, seg)
+	return all
 }
 
-// loadedFrom are the places that the value v was read out of (none: it was not loaded).
-func (s *state) loadedFrom(v *sg.Value) []Loc {
-	if v.Kind != sg.KResult || v.Instr == nil {
+// placesOf are the places that hold the fields and the elements of v: what it refers to and, for a struct that is a value
+// (an argument, a value receiver), what it was loaded out of. seen ends the walk round a loop.
+func (s *state) placesOf(v *sg.Value, seen map[*sg.Value]bool) []Loc {
+	if pointerLike(v) || v.Class == ir.ClassInterface {
+		return s.locs(v)
+	}
+	return append(slices.Clone(s.locs(v)), s.loadedFrom(v, seen)...)
+}
+
+// loadedFrom are the places that the value v was read out of (none: it was not loaded): through a copy and every branch of
+// a φ, out of an address, a field, an element or the step of a range.
+func (s *state) loadedFrom(v *sg.Value, seen map[*sg.Value]bool) []Loc {
+	if v == nil || (v.Kind != sg.KResult && v.Kind != sg.KPhi) || v.Instr == nil || seen[v] {
 		return nil
 	}
+	seen[v] = true
 	switch in := v.Instr; in.Op {
+	case ir.OpCopy, sg.OpPhi:
+		var out []Loc
+		for _, a := range in.Args {
+			out = append(out, s.loadedFrom(a, seen)...)
+		}
+		return out
 	case ir.OpLoad:
 		return s.locs(in.Args[0])
 	case ir.OpFieldLoad:
-		return suffix(s.locs(in.Args[0]), in.IR.Field)
+		return suffix(s.placesOf(in.Args[0], seen), in.IR.Field)
 	case ir.OpIndexLoad:
-		return suffix(s.locs(in.Args[0]), "[]")
+		return suffix(s.placesOf(in.Args[0], seen), "[]")
+	case ir.OpCall:
+		if isRangeValue(v) {
+			return suffix(s.locs(in.Args[0]), "[]")
+		}
 	}
 	return nil
 }
 
-// storedAt are the values that the stores of the function (of a variable, a field or an element) put in a place that may
-// be one of at (pathMatch: "[]", a constant index and a constant key are compatible). The index is made once: the
-// locations are final where a write is applied.
+// storedAt are the values that the stores of the function put in a place that may be one of at (pathMatch: "[]", a
+// constant index and a constant key are compatible).
 func (s *state) storedAt(at []Loc) []*sg.Value {
+	var out []*sg.Value
+	for _, l := range at {
+		for _, slot := range s.storedSlotsOf(l.Root) {
+			if r, _, _ := pathMatch(l.Path, slot.path); r == relSame {
+				out = append(out, slot.v)
+			}
+		}
+	}
+	return out
+}
+
+// storedSlotsOf are the stores of the function (of a variable, a field or an element) below the root r. The index is made
+// once: the locations are final where a write is applied.
+func (s *state) storedSlotsOf(r Root) []storedSlot {
 	if s.storedSlots == nil {
 		s.storedSlots = map[Root][]storedSlot{}
 		for _, b := range s.fn.Blocks {
@@ -401,15 +443,7 @@ func (s *state) storedAt(at []Loc) []*sg.Value {
 			}
 		}
 	}
-	var out []*sg.Value
-	for _, l := range at {
-		for _, slot := range s.storedSlots[l.Root] {
-			if r, _, _ := pathMatch(l.Path, slot.path); r == relSame {
-				out = append(out, slot.v)
-			}
-		}
-	}
-	return out
+	return s.storedSlots[r]
 }
 
 // storedSlot is a value that a store of the function put at a path below a root.

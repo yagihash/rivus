@@ -364,6 +364,75 @@ func HeldUnknownValue() {
 	lib.Sink(kept.v)
 }
 
+type anyEmbed struct{ anyField }
+
+type anyTree struct {
+	x    any
+	kids []anyTree
+}
+
+func inTree(t anyTree, s string) { t.x.(*obj).v = s }
+
+// a struct stored whole above the place that is written, and a struct value that reaches the call by a copy.
+func HeldUnknownCopy() {
+	s := lib.Source()
+	n := anyNest{anyField{sharedAny()}}
+	inVal(n.in, s)    // @note
+	n.in.setv(s)      // @note
+	inField(&n.in, s) // @note
+	h := anyField{sharedAny()}
+	json.Unmarshal([]byte(s), &h.x) // @note
+	lib.Sink(kept.v)
+}
+
+func HeldUnknownRange() {
+	s := lib.Source()
+	for _, h := range map[string]anyField{"a": {sharedAny()}} {
+		inVal(h, s) // @note
+	}
+	e := anyEmbed{anyField{sharedAny()}}
+	e.setv(s) // @note
+	lib.Sink(kept.v)
+}
+
+func HeldUnknownBranch() {
+	s := lib.Source()
+	h := anyField{sharedAny()}
+	g := anyField{}
+	if len(s) > 0 {
+		g = h
+	}
+	inVal(g, s) // @note
+	t := anyTree{x: sharedAny()}
+	t.kids = []anyTree{t}
+	for range 3 {
+		t = t.kids[0] // a struct copied out of itself ends
+	}
+	inTree(t, s) // @note
+	lib.Sink(kept.v)
+}
+
+func HeldKnownCopy() {
+	o := &obj{}
+	n := anyNest{anyField{o}}
+	inVal(n.in, lib.Source()) // @found
+	n.in.setv(lib.Source())   // @found
+	inField(&n.in, lib.Source())
+	h := anyField{o}
+	json.Unmarshal([]byte(lib.Source()), &h.x)
+	for _, r := range map[string]anyField{"a": {o}} {
+		inVal(r, lib.Source())
+	}
+	e := anyEmbed{anyField{o}}
+	e.setv(lib.Source())
+	g := anyField{}
+	if len(o.w) > 0 {
+		g = h
+	}
+	inVal(g, lib.Source())
+	lib.Sink(o.v)
+}
+
 func HeldUnknownModel() {
 	b := []byte(lib.Source())
 	x := sharedAny()
