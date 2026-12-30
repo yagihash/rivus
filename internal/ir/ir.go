@@ -741,7 +741,8 @@ type Instr struct {
 	ArgNames []string `json:"arg_names,omitempty"`
 	// HeldArg is k+1 for a call whose argument k (as a model names it, `argk`: the receiver is not counted) the instructions
 	// before it have put in the receiver as an element (Dart: `l.add(x)` of an object). A model that moves that argument to
-	// the receiver as a whole says nothing more than that, so the move is not made. 0: none.
+	// the receiver as a whole says nothing more than that, so the argument is copied into the elements instead, field by field
+	// (internal/taint). 0: none.
 	HeldArg int `json:"held_arg,omitempty"`
 }
 

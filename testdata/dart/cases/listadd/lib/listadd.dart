@@ -338,6 +338,342 @@ void removeLastF() {
   sink(l.removeLast().a);
 }
 
+// an element read as a type that names no class (Object, dynamic, a type parameter) still is the object that was added
+void objectIndexF() {
+  final l = <Object>[];
+  l.add(made());
+  sink((l[0] as D).a);
+}
+
+void objectIndexOtherC() {
+  final l = <Object>[];
+  l.add(made());
+  sink((l[0] as D).b);
+}
+
+void nullableObjectF() {
+  final l = <Object?>[];
+  l.add(made());
+  sink((l[0] as D).a);
+}
+
+void rawListF() {
+  final List l = [];
+  l.add(made());
+  sink((l[0] as D).a);
+}
+
+void objectLoopF() {
+  final l = <Object>[];
+  l.add(made());
+  for (final o in l) {
+    if (o is D) sink(o.a);
+  }
+}
+
+void objectLoopOtherC() {
+  final l = <Object>[];
+  l.add(made());
+  for (final o in l) {
+    if (o is D) sink(o.b);
+  }
+}
+
+void objectSwitchF() {
+  final l = <Object>[];
+  l.add(made());
+  final o = l[0];
+  switch (o) {
+    case D(:final a):
+      sink(a);
+  }
+}
+
+void dynamicIndexF() {
+  final l = <dynamic>[];
+  l.add(made());
+  sink(l[0].a);
+}
+
+void dynamicLoopF() {
+  final l = <dynamic>[];
+  l.add(made());
+  for (final o in l) {
+    sink(o.a);
+  }
+}
+
+void objectSetF() {
+  final l = <Object>{};
+  l.add(made());
+  for (final o in l) {
+    sink((o as D).a);
+  }
+}
+
+void objectQueueF() {
+  final l = Queue<Object>();
+  l.add(made());
+  for (final o in l) {
+    sink((o as D).a);
+  }
+}
+
+void objectInsertF() {
+  final l = <Object>[];
+  l.insert(0, made());
+  sink((l[0] as D).a);
+}
+
+void objectFirstF() {
+  final l = <Object>[];
+  l.add(made());
+  sink((l.first as D).a);
+}
+
+void asDynamicF() {
+  final l = <D>[];
+  l.add(made());
+  final List<dynamic> m = l;
+  sink((m[0] as D).a);
+}
+
+class Gen<T> {
+  final items = <T>[];
+  String each(String Function(T) f) {
+    var out = '';
+    for (final x in items) {
+      out += f(x);
+    }
+    return out;
+  }
+}
+
+void genericF() {
+  final g = Gen<D>();
+  g.items.add(made());
+  sink(g.each((d) => d.a));
+}
+
+T? _lastOf<T>(List<T> items) {
+  T? last;
+  for (final x in items) {
+    last = x;
+  }
+  return last;
+}
+
+void genericFunctionF() {
+  final l = <D>[];
+  l.add(made());
+  sink(_lastOf(l)!.a);
+}
+
+void objectParamF() {
+  final l = <D>[];
+  l.add(made());
+  sink(_aOf(l));
+}
+
+String _aOf(List<Object> items) {
+  var out = '';
+  for (final o in items) {
+    if (o is D) out += o.a;
+  }
+  return out;
+}
+
+void objectSpreadF() {
+  final l = <Object>[];
+  l.add(made());
+  for (final o in [...l]) {
+    sink((o as D).a);
+  }
+}
+
+void objectMapF() {
+  final l = <Object>[];
+  l.add(made());
+  sink(l.map((o) => (o as D).a).join());
+}
+
+void objectToListF() {
+  final l = <Object>[];
+  l.add(made());
+  sink((l.toList()[0] as D).a);
+}
+
+void objectRemoveLastF() {
+  final l = <Object>[];
+  l.add(made());
+  sink((l.removeLast() as D).a);
+}
+
+void objectElementAtF() {
+  final l = <Object>[];
+  l.add(made());
+  sink((l.elementAt(0) as D).a);
+}
+
+void insertSameF() {
+  final l = <D>[];
+  l.insert(0, made());
+  for (final d in l) {
+    sink(d.a);
+  }
+}
+
+void setSameF() {
+  final l = <D>{};
+  l.add(made());
+  for (final d in l) {
+    sink(d.a);
+  }
+}
+
+// an object that is made here and held, or one that holds another
+class W {
+  final Object inner;
+  W(this.inner);
+}
+
+void wrappedF() {
+  final l = <W>[];
+  l.add(W(made()));
+  sink((l[0].inner as D).a);
+}
+
+void wrappedObjectF() {
+  final l = <Object>[];
+  l.add(W(made()));
+  sink(((l[0] as W).inner as D).a);
+}
+
+void _wrapInto(List<Object> l, D d) {
+  l.add(W(d));
+}
+
+void wrappedParamF() {
+  final l = <Object>[];
+  _wrapInto(l, made());
+  sink(((l[0] as W).inner as D).a);
+}
+
+void nestedObjectF() {
+  final inner = <Object>[];
+  inner.add(made());
+  final l = <Object>[];
+  l.add(inner);
+  sink(((l[0] as List)[0] as D).a);
+}
+
+void laterWriteF() {
+  final h = Holder();
+  final l = <Object>[];
+  l.add(h);
+  h.d = made();
+  sink((l[0] as Holder).d!.a);
+}
+
+class Holder {
+  D? d;
+}
+
+void heldFieldF() {
+  final h = Holder()..d = made();
+  final l = <Object>[];
+  l.add(h.d!);
+  sink((l[0] as D).a);
+}
+
+void _fillObjects(List<Object> l) {
+  l.add(made());
+}
+
+void filledObjectF() {
+  final l = <Object>[];
+  _fillObjects(l);
+  sink((l[0] as D).a);
+}
+
+// helpers that add their parameter, read as a value of no class
+void _put(List<Object> l, Object o) {
+  l.add(o);
+}
+
+void _putTwice(List<Object> l, Object o) {
+  _put(l, o);
+}
+
+void putObjectF() {
+  final l = <Object>[];
+  _putTwice(l, made());
+  sink((l[0] as D).a);
+}
+
+void putThenFilledF() {
+  final h = Holder();
+  final l = <Object>[];
+  _put(l, h);
+  h.d = made();
+  sink((l[0] as Holder).d!.a);
+}
+
+void filledThenPutF() {
+  final h = Holder()..d = made();
+  final l = <Object>[];
+  _put(l, h);
+  sink((l[0] as Holder).d!.a);
+}
+
+void _putField(List<Object> l, Holder h) {
+  l.add(h.d!);
+}
+
+void putFieldF() {
+  final l = <Object>[];
+  _putField(l, Holder()..d = made());
+  sink((l[0] as D).a);
+}
+
+void _putString(List<Object> l, String v) {
+  l.add(D(v, 'x'));
+}
+
+void putMadeF() {
+  final l = <Object>[];
+  _putString(l, source());
+  sink((l[0] as D).a);
+}
+
+void putWholeF() {
+  final l = <Object>[];
+  _put(l, D('y', source()));
+  sink(l.join());
+}
+
+void repoObjectF() {
+  final r = Repo();
+  r.put(made());
+  final List<Object> m = r.rows;
+  sink((m[0] as D).a);
+}
+
+class Box {
+  Object? o;
+}
+
+void _putBox(List<Object> l, Box b) {
+  l.add(b.o!);
+}
+
+void putBoxF() {
+  final b = Box()..o = made();
+  final l = <Object>[];
+  _putBox(l, b);
+  sink((l[0] as D).a);
+}
+
 // a value that is not an object is put in the list as the model says
 void stringF() {
   final l = <String>[];

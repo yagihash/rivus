@@ -8,7 +8,7 @@ import (
 )
 
 // The fields of an object that List.add puts in a list stay apart, and the uses of the list that name no field (join, toString,
-// jsonEncode, contains, the element or the list as a whole) keep their findings: testdata/dart/cases/listadd. A function that
+// jsonEncode, the element or the list as a whole) keep their findings: testdata/dart/cases/listadd. A function that
 // ends in F has a finding, one that ends in C has none; a helper's name starts with `_`.
 func TestDartListAddKeepsFields(t *testing.T) {
 	t.Parallel()
@@ -33,11 +33,13 @@ func TestDartListAddKeepsFields(t *testing.T) {
 	}
 }
 
-// Where a class of the program that is a List may be the receiver of `add`, the model's move of the whole stays.
+// Where a class of the program that is a List may be the receiver of `add`, the model's move of the whole stays: one that
+// declares `add`, and one that inherits it and declares only the members that read and write the elements.
 func TestDartListAddOfOwnList(t *testing.T) {
 	t.Parallel()
-	fx := dartFixture(t, "listaddown")
-	if seen := sinkFuncs(fx.analyze(t, nil)); !seen["swappedF"] {
-		t.Errorf("swappedF: no finding")
+	for dir, fn := range map[string]string{"listaddown": "swappedF", "listaddinherit": "ownHelperF"} {
+		if seen := sinkFuncs(dartFixture(t, dir).analyze(t, nil)); !seen[fn] {
+			t.Errorf("%s: %s: no finding", dir, fn)
+		}
 	}
 }
