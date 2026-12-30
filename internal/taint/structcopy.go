@@ -220,7 +220,15 @@ func (s *state) resultCellAliases(g *heldGraph) []AliasOut {
 	}
 	var out []AliasOut
 	s.resultLocs(func(i int, r *sg.Value, l Loc) {
-		if r.Class != ir.ClassStruct || !s.mayHoldPointer(r) {
+		// a struct handed back by value, or in an interface (a copy of it, ifaceBoxes)
+		var whole []Loc
+		if r.Class == ir.ClassStruct && s.mayHoldPointer(r) {
+			whole = []Loc{l}
+		}
+		for _, b := range s.ifaceBoxes(r) {
+			whole = append(whole, Loc{own(b), ""})
+		}
+		if len(whole) == 0 {
 			return
 		}
 		// the cells that the result is a copy of, each with the path of the result that it is
@@ -228,8 +236,12 @@ func (s *state) resultCellAliases(g *heldGraph) []AliasOut {
 			cell Loc
 			path string
 		}
-		seen := map[part]bool{{l, ""}: true}
-		work := []part{{l, ""}}
+		seen := map[part]bool{}
+		var work []part
+		for _, c := range whole {
+			seen[part{c, ""}] = true
+			work = append(work, part{c, ""})
+		}
 		for len(work) > 0 {
 			c := work[len(work)-1]
 			work = work[:len(work)-1]

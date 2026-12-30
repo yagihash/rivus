@@ -15,6 +15,9 @@ import (
 // copy. What the caller reads is the original (`b.String()`, `b.v`), which the write did not reach.
 // ifacePointers finds the pointers an interface value was made of, right there, so that the caller
 // applies the write to what they point to as well.
+//
+// A struct or an array put into an interface by value is a copy of it, followed as the other copies of a struct are
+// (loadCopies, copyOf): only what is written through a pointer in it is written to what the original points to.
 
 // ifacePointers lists the pointers that the interface value v was made of: through make_interface of a
 // pointer, a copy, change_interface and a φ (every branch of it). It is empty when v is not an interface
@@ -65,8 +68,11 @@ func collectIfacePointers(v *sg.Value, seen map[*sg.Value]bool, out []*sg.Value)
 		}
 		switch in.IR.Operator {
 		case "make_interface":
-			if pointerLike(in.Args[0]) {
+			switch {
+			case pointerLike(in.Args[0]):
 				out = append(out, in.Args[0])
+			case madeOfStruct(v):
+				out = append(out, v) // the box itself: its cells are a copy of the struct (ifaceBoxes)
 			}
 		case "change_interface", "convert": // convert: between interfaces of the same methods
 			out = collectIfacePointers(in.Args[0], seen, out)
@@ -75,6 +81,54 @@ func collectIfacePointers(v *sg.Value, seen map[*sg.Value]bool, out []*sg.Value)
 		out = append(out, v)
 	}
 	return out
+}
+
+// madeOfStruct says whether v is an interface value that was made of a struct or an array, right there.
+func madeOfStruct(v *sg.Value) bool {
+	return v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpConvert && v.Instr.IR != nil && v.Instr.IR.Operator == "make_interface" &&
+		len(v.Instr.Args) == 1 && v.Instr.Args[0].Class == ir.ClassStruct
+}
+
+// boxedStruct says whether the instruction puts a struct or an array that may hold a pointer into an interface value
+// (Go). The interface value holds a copy of it (loadCopies): what is written through a pointer in the copy is written through
+// the pointer in the original, and what is written to a field of the copy itself is not.
+func (s *state) boxedStruct(in *sg.Instr) bool {
+	return len(in.Dsts) > 0 && madeOfStruct(in.Dsts[0]) && s.mayHoldPointer(in.Args[0])
+}
+
+// ifaceBoxes are the interface values that v may be that were made of a struct (boxedStruct).
+func (s *state) ifaceBoxes(v *sg.Value) []*sg.Value {
+	if !s.isGo || v == nil || v.Class != ir.ClassInterface {
+		return nil
+	}
+	return slices.DeleteFunc(collectIfacePointers(v, map[*sg.Value]bool{}, nil), func(p *sg.Value) bool {
+		return !madeOfStruct(p) || !s.mayHoldPointer(p.Instr.Args[0])
+	})
+}
+
+// holdsBox says whether the cell holds an interface value made of a struct (boxedStruct): it was stored there, or the
+// cell is a copy of one that it was stored into.
+func (s *state) holdsBox(l Loc) bool {
+	seen := map[Loc]bool{l: true}
+	for work := []Loc{l}; len(work) > 0; {
+		c := work[len(work)-1]
+		work = work[:len(work)-1]
+		if v := c.Root.V; c.Path == "" && madeOfStruct(v) && s.mayHoldPointer(v.Instr.Args[0]) {
+			return true
+		}
+		for i := 0; i <= len(c.Path); i++ {
+			if i < len(c.Path) && c.Path[i] != '/' {
+				continue
+			}
+			for _, src := range s.copyOf[Loc{c.Root, c.Path[:i]}] {
+				if next := (Loc{src.Root, src.Path + c.Path[i:]}); !seen[next] && len(seen) < 64 {
+					seen[next] = true
+					work = append(work, next)
+				}
+			}
+		}
+	}
+	return false
 }
 
 // ifaceTargets are the cells that a write at path (of the callee's parameter that holds the interface
@@ -89,7 +143,8 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 	if loaded && !isAny(v.Type) {
 		slots = nil
 	}
-	if len(ptrs) == 0 && len(slots) == 0 {
+	boxes := s.ifaceBoxes(v)
+	if len(ptrs) == 0 && len(slots) == 0 && len(boxes) == 0 {
 		return nil
 	}
 	held := s.pointees(slots)
@@ -102,12 +157,25 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 			out = append(out, Loc{l.Root, l.Path + path})
 		}
 	}
+	if throughPointer(path) {
+		for _, b := range boxes {
+			// v itself is written by the caller of this (writeLocs); a box behind a φ or a conversion is not
+			for _, l := range s.writeLocs(b) {
+				if b != v {
+					out = append(out, Loc{l.Root, l.Path + path})
+				}
+			}
+		}
+	}
 	for _, l := range held {
 		out = append(out, Loc{l.Root, l.Path + path})
 	}
 	// the pointer is held in the cell: a function that is given the cell (a parameter) says the write below its "/*", and its caller
 	// knows where the pointer in it points to (ptrAlias, mirror)
 	for _, l := range slots {
+		if throughPointer(path) && s.holdsBox(l) {
+			out = append(out, Loc{l.Root, l.Path + path}) // the cell holds a copy of the struct (copyOf)
+		}
 		if !strings.HasSuffix(l.Path, "/[]") && !loaded {
 			continue // a field: the cells below it are the object it holds, and every candidate of the call writes to its own (a field of a parameter: noteParamFieldWrite)
 		}
