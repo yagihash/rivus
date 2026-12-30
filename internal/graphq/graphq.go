@@ -573,10 +573,11 @@ func (e *Engine) anyOut(id int64, o *Options) (bool, error) {
 	}
 	f := graphdb.AllEdges
 	f.Refs = o.Refs
-	edges, err := e.db.OutEdges(id, f)
+	got, err := e.db.OutEdges([]int64{id}, f)
 	if err != nil {
 		return false, err
 	}
+	edges := got[id]
 	for i := range edges {
 		if o.pass(&edges[i]) {
 			return true, nil
@@ -592,10 +593,11 @@ func (e *Engine) anyIn(id int64, o *Options) (bool, error) {
 	}
 	f := graphdb.AllEdges
 	f.Refs = o.Refs
-	edges, err := e.db.InEdges(id, f)
+	got, err := e.db.InEdges([]int64{id}, f)
 	if err != nil {
 		return false, err
 	}
+	edges := got[id]
 	for i := range edges {
 		if o.pass(&edges[i]) {
 			return true, nil

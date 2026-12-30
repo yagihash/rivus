@@ -9,9 +9,9 @@ import (
 )
 
 // The reading of the graph for the searches of "rivus graph" (callers, callees,
-// path). A search asks for the neighbours of one function at a time, by the
-// indexes (edges_from, edges_to, callsites_func), so that it never holds the
-// graph in memory. The connection is one, so a query is read to its end before
+// path). A search asks for the neighbours of the functions it expands, a slice of
+// a level at a time (neighbours.go), by the indexes (edges_from, edges_to,
+// callsites_func), so that it never holds the graph in memory. The connection is one, so a query is read to its end before
 // the next one is made.
 
 // Func is a function row.
@@ -83,7 +83,7 @@ func (f EdgeFilter) args() (staticOnly, maxDyn int) {
 
 const edgeCols = `e.callsite_id, e.from_func, e.to_func, e.kind, e.ncand, coalesce(fl.path,''), c.line, c.col`
 const edgeJoin = `FROM edges e JOIN callsites c ON c.id = e.callsite_id LEFT JOIN files fl ON fl.id = c.file_id`
-const edgeFilterSQL = `AND (e.kind = 'static' OR (? = 0 AND e.ncand <= ?)) ORDER BY fl.path, c.line, c.col, e.to_func, e.from_func`
+const edgeFilterSQL = `AND (e.kind = 'static' OR (? = 0 AND e.ncand <= ?)) ORDER BY fl.path, c.line, c.col, e.to_func, e.from_func, e.rowid`
 
 func (d *DB) edges(q string, args ...any) ([]Edge, error) {
 	rows, err := d.db.Query(q, args...)
@@ -102,33 +102,11 @@ func (d *DB) edges(q string, args ...any) ([]Edge, error) {
 	return out, rows.Err()
 }
 
-// OutEdges are the calls a function makes (forward).
-func (d *DB) OutEdges(from int64, f EdgeFilter) ([]Edge, error) {
-	s, m := f.args()
-	out, err := d.edges(`SELECT `+edgeCols+` `+edgeJoin+` WHERE e.from_func = ? `+edgeFilterSQL, from, s, m)
-	if err != nil || !f.Refs {
-		return out, err
-	}
-	refs, err := d.refEdges(`r.owner_func = ?`, from)
-	return append(out, refs...), err
-}
-
-// InEdges are the calls that reach a function (backward).
-func (d *DB) InEdges(to int64, f EdgeFilter) ([]Edge, error) {
-	s, m := f.args()
-	out, err := d.edges(`SELECT `+edgeCols+` `+edgeJoin+` WHERE e.to_func = ? `+edgeFilterSQL, to, s, m)
-	if err != nil || !f.Refs {
-		return out, err
-	}
-	refs, err := d.refEdges(`r.target_func = ?`, to)
-	return append(out, refs...), err
-}
-
 // refEdges reads the references that a condition picks, as edges of the kind
 // KindRef, in the order of their positions.
-func (d *DB) refEdges(cond string, arg int64) ([]Edge, error) {
+func (d *DB) refEdges(cond string, args ...any) ([]Edge, error) {
 	rows, err := d.db.Query(`SELECT r.id, r.owner_func, r.target_func, r.kind, coalesce(r.via_callee,''), coalesce(fl.path,''), r.line, r.col
-		FROM refs r LEFT JOIN files fl ON fl.id = r.file_id WHERE `+cond+` ORDER BY fl.path, r.line, r.col, r.target_func, r.owner_func, r.id`, arg)
+		FROM refs r LEFT JOIN files fl ON fl.id = r.file_id WHERE `+cond+` ORDER BY fl.path, r.line, r.col, r.target_func, r.owner_func, r.id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -308,41 +286,6 @@ func (d *DB) CallRowByID(id int64) (*CallRow, error) {
 // CallRowsAt reads the call sites of a line, in the order of their columns.
 func (d *DB) CallRowsAt(file string, line int) ([]CallRow, error) {
 	return d.callRows(`SELECT `+callCols+` `+callJoin+` WHERE fl.path = ? AND c.line = ? ORDER BY c.col, c.id`, file, line)
-}
-
-// HubRef is a dynamic call site with many candidates.
-type HubRef struct {
-	ID    int64
-	NCand int
-}
-
-// HubOut are the dynamic calls of a function with more than max candidates (all
-// of them: the callers count them without a limit, and name the largest).
-func (d *DB) HubOut(fn int64, max int) ([]HubRef, error) {
-	return d.hubRefs(`SELECT id, ncand FROM callsites WHERE func_id = ? AND kind IN ('interface','value') AND ncand > ?`, fn, max)
-}
-
-// HubIn are the dynamic calls with more than max candidates that may reach a
-// function (a call site once, however many of its candidates are the function).
-func (d *DB) HubIn(fn int64, max int) ([]HubRef, error) {
-	return d.hubRefs(`SELECT DISTINCT callsite_id, ncand FROM edges WHERE to_func = ? AND kind != 'static' AND ncand > ?`, fn, max)
-}
-
-func (d *DB) hubRefs(q string, args ...any) ([]HubRef, error) {
-	rows, err := d.db.Query(q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []HubRef
-	for rows.Next() {
-		var h HubRef
-		if err := rows.Scan(&h.ID, &h.NCand); err != nil {
-			return nil, err
-		}
-		out = append(out, h)
-	}
-	return out, rows.Err()
 }
 
 // CandidateHistogram counts the dynamic call sites by the number of their

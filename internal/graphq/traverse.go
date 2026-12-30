@@ -14,6 +14,16 @@ type state struct {
 	mask uint
 }
 
+// idsFrom are the functions of a level from the i-th, as many as are read ahead at once.
+func idsFrom(level []state, i int) []int64 {
+	part := level[i:min(i+graphdb.ReadAhead, len(level))]
+	ids := make([]int64, len(part))
+	for j, s := range part {
+		ids[j] = s.id
+	}
+	return ids
+}
+
 // traversal is the state of a breadth-first search over callers or callees.
 type traversal struct {
 	e      *Engine
@@ -188,6 +198,7 @@ func (e *Engine) Callers(target string, o Options) (*CallersResult, error) {
 	refsSeen := false
 	for d := 1; d <= o.Depth && len(level) > 0; d++ {
 		var next []state
+		var read map[int64][]graphdb.Edge
 		for i, s := range level {
 			if t.cut || t.workCut {
 				g.Truncated.Unexpanded += len(level) - i
@@ -196,10 +207,12 @@ func (e *Engine) Callers(target string, o Options) (*CallersResult, error) {
 			if t.spend(s) {
 				break
 			}
-			edges, err := e.db.InEdges(s.id, inFilter)
-			if err != nil {
-				return nil, err
+			if i%graphdb.ReadAhead == 0 {
+				if read, err = e.db.InEdges(idsFrom(level, i), inFilter); err != nil {
+					return nil, err
+				}
 			}
+			edges := read[s.id]
 			if err := e.noteOmittedRefs(g, &o, s, t, s.id, true); err != nil {
 				return nil, err
 			}
@@ -371,6 +384,7 @@ func (e *Engine) Callees(target string, o Options) (*CalleesResult, error) {
 	refsSeen := false
 	for d := first; d <= o.Depth && len(level) > 0; d++ {
 		var next []state
+		var read map[int64][]graphdb.Edge
 		for i, s := range level {
 			if t.cut || t.workCut {
 				g.Truncated.Unexpanded += len(level) - i
@@ -379,11 +393,13 @@ func (e *Engine) Callees(target string, o Options) (*CalleesResult, error) {
 			if t.spend(s) {
 				break
 			}
-			id := s.id
-			edges, err := e.db.OutEdges(id, filter)
-			if err != nil {
-				return nil, err
+			if i%graphdb.ReadAhead == 0 {
+				if read, err = e.db.OutEdges(idsFrom(level, i), filter); err != nil {
+					return nil, err
+				}
 			}
+			id := s.id
+			edges := read[id]
 			if err := e.noteOmittedRefs(g, &o, s, t, id, false); err != nil {
 				return nil, err
 			}
