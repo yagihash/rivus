@@ -192,7 +192,8 @@ func (s *state) retGlobalAliases() []AliasOut {
 // parameter itself (paramResultAliases) and the steps of the closure values that stand
 // for the object of a parameter
 // (capSummaryAliases), and what the result of a constructor that it calls holds, where its own result holds it too
-// (handedOnAliases); Rust gets the references it hands back (retSummaryAliases)
+// (handedOnAliases), and an object of the function that it puts into a field of a parameter and also hands back or puts into a
+// field of another parameter (sharedObjectAliases); Rust gets the references it hands back (retSummaryAliases)
 // and reads the cells of a result also through its copies (rustSlotAliases).
 //
 // Go says these relations by narrow emitters, one shape at a time, to keep the summaries small: one emitter that says all of
@@ -207,6 +208,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.fieldGetterAliases()...)
 			out = append(out, s.resultCellAliases(&held)...)
 			out = append(out, s.handedOnAliases(&held)...)
+			out = append(out, s.sharedObjectAliases()...)
 			self, only := s.paramResultAliases()
 			out = append(out, self...)
 			sum.ResultIsParam = only
