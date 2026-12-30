@@ -119,3 +119,110 @@ func ReplacedBefore() {
 	a.o.v = lib.Source() // @source(f2)
 	lib.Sink(o.v)        // @sink(f2)
 }
+
+type bag struct {
+	l []string
+	m map[string]string
+}
+
+func setList(a, q *bag) { a.l = q.l }
+
+func setMap(a, q *bag) { a.m = q.m }
+
+func List() {
+	q, a := &bag{l: make([]string, 1)}, &bag{}
+	setList(a, q)
+	a.l[0] = lib.Source() // @source(n8)
+	lib.Sink(q.l[0])      // @sink(n8)
+}
+
+func Map() {
+	q, a := &bag{m: map[string]string{}}, &bag{}
+	setMap(a, q)
+	a.m["x"] = lib.Source() // @source(n9)
+	lib.Sink(q.m["x"])      // @sink(n9)
+}
+
+// A summary holds a bounded number of aliases. The shared fields take only the places that the other aliases leave: fill
+// copies as many fields as there are places, and what it stores of its own parameter, by a longer path, is still followed.
+
+type mid struct{ p *obj }
+type big struct {
+	f0  *obj
+	f1  *obj
+	f2  *obj
+	f3  *obj
+	f4  *obj
+	f5  *obj
+	f6  *obj
+	f7  *obj
+	f8  *obj
+	f9  *obj
+	f10 *obj
+	f11 *obj
+	f12 *obj
+	f13 *obj
+	f14 *obj
+	f15 *obj
+	f16 *obj
+	f17 *obj
+	f18 *obj
+	f19 *obj
+	f20 *obj
+	f21 *obj
+	f22 *obj
+	f23 *obj
+	f24 *obj
+	f25 *obj
+	f26 *obj
+	f27 *obj
+	f28 *obj
+	f29 *obj
+	f30 *obj
+	f31 *obj
+	mm  *mid
+}
+
+func fill(a, q *big, o *obj) {
+	a.f0 = q.f0
+	a.f1 = q.f1
+	a.f2 = q.f2
+	a.f3 = q.f3
+	a.f4 = q.f4
+	a.f5 = q.f5
+	a.f6 = q.f6
+	a.f7 = q.f7
+	a.f8 = q.f8
+	a.f9 = q.f9
+	a.f10 = q.f10
+	a.f11 = q.f11
+	a.f12 = q.f12
+	a.f13 = q.f13
+	a.f14 = q.f14
+	a.f15 = q.f15
+	a.f16 = q.f16
+	a.f17 = q.f17
+	a.f18 = q.f18
+	a.f19 = q.f19
+	a.f20 = q.f20
+	a.f21 = q.f21
+	a.f22 = q.f22
+	a.f23 = q.f23
+	a.f24 = q.f24
+	a.f25 = q.f25
+	a.f26 = q.f26
+	a.f27 = q.f27
+	a.f28 = q.f28
+	a.f29 = q.f29
+	a.f30 = q.f30
+	a.f31 = q.f31
+	a.mm.p = o
+}
+
+func Full() {
+	a, q := &big{mm: &mid{}}, &big{}
+	o := &obj{}
+	fill(a, q, o)
+	a.mm.p.v = lib.Source() // @source(n10)
+	lib.Sink(o.v)           // @sink(n10)
+}

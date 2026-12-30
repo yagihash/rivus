@@ -557,6 +557,9 @@ func (sum *Summary) signature() string {
 		if a.Held {
 			x.Add("held")
 		}
+		if a.Spare {
+			x.Add("spare")
+		}
 	}
 	for _, a := range sum.Unfollowed {
 		x.Add("unfollowed")

@@ -68,7 +68,7 @@ func (s *state) fieldPointerAliases() []AliasOut {
 			if !ok || into == param || l.Root.V.Kind != sg.KParam || l.Path == "/*" || !strings.HasSuffix(l.Path, "/*") || strings.Contains(l.Path, "[") {
 				continue
 			}
-			out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param, TPath: l.Path})
+			out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param, TPath: l.Path, Spare: true})
 		}
 	}
 	return out // (boundAliases sorts them: the order of the map does not show)
