@@ -337,8 +337,8 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 			return append(suffix(s.locs(in.Args[0]), "*"), s.assertedSame(v, in.Args[0])...)
 		}
 	case ir.OpCall:
-		if in.Callee.Symbol == symChanRecv && len(in.Args) >= 1 && pointerLike(v) {
-			return suffix(suffix(s.locs(in.Args[0]), "[]"), "*")
+		if isChanRecv(in) && pointerLike(v) {
+			return s.elemRefLocs(suffix(s.locs(in.Args[0]), "[]"))
 		}
 		if in.Callee.Symbol == symRangeStart && len(in.Args) == 1 {
 			// The iterator of a range reads the elements of the ranged value

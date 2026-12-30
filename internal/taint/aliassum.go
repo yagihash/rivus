@@ -401,6 +401,10 @@ func (s *state) collectAliasCalls() {
 				// (Go: a struct value that may hold a pointer, loaded out of a cell: a copy of it)
 				s.funcLoads = append(s.funcLoads, in)
 			}
+			if !dart && isChanRecv(in) && s.isStructCopy(in.Dsts[0]) {
+				// (Go: a received struct value is a copy of an element of the channel)
+				s.funcLoads = append(s.funcLoads, in)
+			}
 			if !dart && s.stepsToStruct(in) {
 				// (Go: the value of a map range is loaded out of a cell in the same way)
 				s.funcLoads = append(s.funcLoads, in)
@@ -542,6 +546,8 @@ func (s *state) loadSources(in *sg.Instr) []Loc {
 		return s.loadAddr(in)
 	case ir.OpFieldLoad:
 		return suffix(s.locs(in.Args[0]), in.IR.Field)
+	case ir.OpCall:
+		return suffix(s.locs(in.Args[0]), "[]") // a receive (chanelem.go)
 	}
 	return s.elemLocs(in, s.locs(in.Args[0]), false)
 }

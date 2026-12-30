@@ -63,7 +63,7 @@ func (s *state) heldStep(c Loc) (direct, next []Loc) {
 		for _, src := range s.copyOf[Loc{c.Root, c.Path[:i]}] {
 			nl := Loc{src.Root, src.Path + c.Path[i:]}
 			add(nl)
-			if v := nl.Root.V; v != nil && (v.Kind == sg.KParam || v.Kind == sg.KGlobal || isCallResult(v) && v.Class != ir.ClassStruct) {
+			if v := nl.Root.V; v != nil && (v.Kind == sg.KParam || v.Kind == sg.KFreeVar || v.Kind == sg.KGlobal || isCallResult(v) && v.Class != ir.ClassStruct) {
 				direct = append(direct, Loc{nl.Root, pathJoin(nl.Path, "*")})
 			}
 		}

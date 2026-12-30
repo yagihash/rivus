@@ -137,7 +137,7 @@ type state struct {
 	aliasCalls   []*sg.Instr       // the calls whose summary may say an alias (aliassum.go)
 	mapLists     []*sg.Instr       // the calls that make a list of the objects of `m.values` (mapvalues.go)
 	funcLoads    []*sg.Instr       // the loads of a function value out of a field or an element (loadCopies)
-	// ptrStores are the stores (store, field_store) of a pointer into a cell, and valStores the stores of
+	// ptrStores are the stores (store, field_store, index_store, a send on a channel) of a pointer into a cell, and valStores the stores of
 	// a value that is not a pointer (a closure's environment copied into the variable that holds it):
 	// the two make ptrAlias (ptrcells.go). Only in a program of a language that has closure environments.
 	ptrStores []*sg.Instr
