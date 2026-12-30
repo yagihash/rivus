@@ -36,6 +36,7 @@ import (
 func (s *state) collectPtrStores() {
 	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf, s.capAlias, s.sibCells = s.ptrStores[:0], s.valStores[:0], nil, nil, nil, nil
 	s.capMade, s.capOfCall = nil, nil
+	s.spareAlias = nil
 	s.heldReached = nil
 	hasEnv := s.eng.prog.HasEnv
 	s.appendCalls = s.appendCalls[:0]
@@ -176,7 +177,9 @@ func (s *state) slotsOf(in *sg.Instr) []Loc {
 	return s.locs(in.Args[0])
 }
 
+// addAlias records that the cell slot holds a pointer to target, and reports whether that is new.
 func (s *state) addAlias(slot, target Loc) bool {
+	delete(s.spareAlias, [2]Loc{slot, target}) // said by more than Spare entries
 	if slot == target {
 		return false
 	}
@@ -193,6 +196,21 @@ func (s *state) addAlias(slot, target Loc) bool {
 	}
 	m[target] = struct{}{}
 	s.heldReached = nil
+	return true
+}
+
+// addSpareAlias is addAlias for a Spare entry of a callee. A pair that nothing else says stays Spare in the summary of this
+// function (slotAliasOuts): else the callers of its callers would take it for an alias that pushes their own out (boundAliases).
+// The order in which the pair is said does not matter: addAlias takes the mark off.
+func (s *state) addSpareAlias(slot, target Loc) bool {
+	_, known := s.ptrAlias[slot][target]
+	if known || !s.addAlias(slot, target) {
+		return false
+	}
+	if s.spareAlias == nil {
+		s.spareAlias = map[[2]Loc]bool{}
+	}
+	s.spareAlias[[2]Loc{slot, target}] = true
 	return true
 }
 

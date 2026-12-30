@@ -188,8 +188,9 @@ func (s *state) retGlobalAliases() []AliasOut {
 
 // summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
 // pointer to (a part of) a parameter. Every language gets the results that are (a part of) a package variable (retGlobalAliases).
-// Dart, where every object is held by pointer, gets them all (slotAliasOuts), the results that are a parameter too (aliasRet), the
-// steps of the closure values (capSummaryAliases) and an object that two cells of a result hold (sharedFieldAliases); Go
+// Dart, where every object is held by pointer, gets them all (slotAliasOuts), also through the objects that the function made
+// (wrappedSlotAliases), the results that are a parameter too (aliasRet), the steps of the closure values (capSummaryAliases) and an
+// object that two cells of a result hold (sharedFieldAliases); Go
 // gets the parameters that the function itself stores, or appends, into a field of another (paramStoreAliases), the fields of a
 // parameter that hold the pointer of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
 // interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
@@ -239,11 +240,14 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		}
 	})
 	s.slotAliasOuts(rets, idx, add)
-	out = append(out, s.sharedFieldAliases(&heldGraph{})...)
+	var held heldGraph
+	out = append(out, s.wrappedSlotAliases(&held, rets, idx)...)
+	out = append(out, s.sharedFieldAliases(&held)...)
 	// a singleton that a getter, a factory or a function hands out is the object of the static or top-level variable that holds it
 	out = append(out, s.retGlobalAliases()...)
 	out = append(out, s.capSummaryAliases(sum)...)
 	out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
+	sum.AliasesDeep, sum.AliasesCut = sum.AliasesDeep || held.deep, sum.AliasesCut || held.many
 	return out
 }
 
@@ -345,7 +349,11 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 					if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
 						return changed, false
 					}
-					if s.addAlias(sl, t) {
+					add := s.addAlias
+					if a.Spare {
+						add = s.addSpareAlias
+					}
+					if add(sl, t) {
 						changed = true
 					}
 					if a.Held && s.addSiblings(sl, t) {
