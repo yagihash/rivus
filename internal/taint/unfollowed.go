@@ -16,7 +16,8 @@ import (
 const unfollowedDetail = "alias_unfollowed: this method returns an object that holds what it was passed (or its receiver), and a write made through that object is not followed to it: the later read here of what was passed may not have what was written (rivus' limit, not the code's)"
 
 // distinctAliases sorts the entries of Summary.Unfollowed and drops the repeats. They are not bounded as Aliases are
-// (boundAliases): no caller makes aliases of them, so they are those of the method's own stores and do not grow along calls.
+// (boundAliases): no caller makes aliases of them, so they do not grow along calls. They are those of the method's own stores
+// and of what the objects that it hands back hold, which each walk bounds (heldParams).
 func distinctAliases(out []AliasOut) []AliasOut {
 	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
 	return dedupAliases(out)

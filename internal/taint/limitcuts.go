@@ -51,7 +51,7 @@ func (e *Engine) cutRecords() []*Uncertainty {
 		out = append(out, u)
 	}
 	add(e.aliasCut, "alias_limit: in ", " functions the summary had more than "+itoa(maxAliasOuts)+
-		" places that hold a pointer to a parameter or a package variable, and the rest were left out: a write through one of those after a call of the function does not reach what it points to (flows can be missing)")
+		" places that hold a pointer to a parameter or a package variable (or, in Go, more ways than that to one object that may hold one), and the rest were left out: a write through one of those after a call of the function does not reach what it points to (flows can be missing)")
 	add(e.aliasDeep, "alias_limit: in ", " functions the summary had places more than "+itoa(aliasDepth(e.opts.K))+
 		" steps deep that hold a pointer to a parameter or a package variable, and they were left out: a write through one of those after a call of the function does not reach what it points to (flows can be missing)")
 	add(e.mirrorCut, "mirror_limit: in ", " functions a write through pointers was followed to 64 places and no further: what else it writes to is not all known (flows can be missing)")
