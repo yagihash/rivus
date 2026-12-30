@@ -172,7 +172,7 @@ func (s *state) aliasRowReferents(in *sg.Instr) []Loc {
 // aliasRowOrigin says where v, which the result of a row with alias is the same storage as, comes from when the analysis
 // cannot tell every object it refers to, and "" when it can: what is made into an interface here, and what the caller
 // gives (the summary takes the write to the caller's value).
-func (s *state) aliasRowOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
+func (s *state) aliasRowOrigin(v *sg.Value, asked askedOrigins) string {
 	if v == nil || v.Kind == sg.KConst {
 		return ""
 	}
@@ -180,7 +180,7 @@ func (s *state) aliasRowOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
 		if elem, ok := strings.CutPrefix(string(v.Type), "[]"); ok && s.isInterfaceType(ir.TypeID(s.eng.prog.IR.CanonType().Canon(elem))) {
 			return "a slice of interface values that is not made here"
 		}
-		return s.unknownOrigin(v, callOrBranch(v), seen)
+		return s.unknownOrigin(v, callOrBranch(v), asked)
 	}
 	if s.joinsRow(v, map[*sg.Value]bool{}) {
 		return joinedRowOrigin
@@ -191,9 +191,9 @@ func (s *state) aliasRowOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
 		switch {
 		case p.Kind == sg.KParam && p.Class == ir.ClassInterface:
 		case pointerLike(p):
-			o = s.unknownOrigin(p, callOrBranch(p), seen)
+			o = s.unknownOrigin(p, callOrBranch(p), asked)
 		default:
-			o = s.ifaceLeafOrigin(p, seen)
+			o = s.ifaceLeafOrigin(p, asked)
 		}
 		if o != "" {
 			return o
@@ -212,7 +212,7 @@ func callOrBranch(v *sg.Value) bool {
 }
 
 // ifaceLeafOrigin is aliasRowOrigin of an interface value that was not made of a pointer here.
-func (s *state) ifaceLeafOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
+func (s *state) ifaceLeafOrigin(v *sg.Value, asked askedOrigins) string {
 	if v.Kind == sg.KFreeVar {
 		return "a captured variable"
 	}
@@ -236,13 +236,12 @@ func (s *state) ifaceLeafOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
 	case ir.OpTypeAssert:
 		return "a type assertion"
 	case ir.OpCall:
-		if seen[v] {
+		if !asked.first(v, askedIface) {
 			return ""
 		}
-		seen[v] = true
 		if args, ok := s.eng.aliasRowArgs(s.fn, in); ok {
 			for _, a := range args {
-				if o := s.aliasRowOrigin(a, seen); o != "" {
+				if o := s.aliasRowOrigin(a, asked); o != "" {
 					return o
 				}
 			}
@@ -316,7 +315,7 @@ func (s *state) noteKeptRow(v *sg.Value, follows func() bool, seen map[*sg.Value
 	}
 	// through every row: NewWriter(io.MultiWriter(o)) writes to what the caller passed as o
 	for _, a := range s.aliasRowSources(v) {
-		o := s.aliasRowOrigin(a, map[*sg.Value]bool{})
+		o := s.aliasRowOrigin(a, askedOrigins{})
 		if len(s.ifaceParams(a)) > 0 {
 			o = "what the caller passes"
 		}
