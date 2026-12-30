@@ -433,6 +433,32 @@ func HeldKnownCopy() {
 	lib.Sink(o.v)
 }
 
+// A store that comes after a write, which a later turn of the loop goes through, is judged at that write too.
+func HeldStoredLater(n int) {
+	s := lib.Source()
+	h := anyField{&obj{}}
+	for range n {
+		inVal(h, s) // @note
+		h = anyField{sharedAny()}
+	}
+	lib.Sink(kept.v)
+}
+
+// Two struct values copied from each other: the search from the first goes through the second and back before it meets the
+// value, and the second must still be judged when it is written through.
+func HeldCopiedRound(n int) {
+	s := lib.Source()
+	var a, b anyField
+	for range n {
+		b = a
+		a = b
+	}
+	a.x = sharedAny()
+	inVal(a, s) // @note
+	inVal(b, s) // @note
+	lib.Sink(kept.v)
+}
+
 func HeldUnknownModel() {
 	b := []byte(lib.Source())
 	x := sharedAny()
@@ -588,4 +614,62 @@ func JoinedMade(c bool) {
 	}
 	x.v = lib.Source() // @found
 	lib.Sink(x.v)
+}
+
+// 11: one value met twice in a search, asked in two ways: the second question has its own answer.
+var ownObj = &obj{}
+
+type holder struct{ p *obj }
+
+func wrapObj(p *obj) *holder      { return &holder{p} }
+func setAny(h anyField, s string) { h.x.(*obj).v = s }
+func AskedTwice(c bool) {
+	g := ownObj
+	a := anyField{wrapObj(g)}
+	b := anyField{g}
+	h := a
+	if c {
+		h = b
+	}
+	setAny(h, lib.Source()) // @note
+	setAny(b, lib.Source()) // @note
+	lib.Sink(ownObj.v)
+}
+
+type node struct {
+	next *node
+	v    string
+}
+
+var headNode = &node{}
+
+func getNode() *node        { return headNode }
+func newNode(n *node) *node { return &node{next: n} }
+func AskedRoundALoop(c int) {
+	x := newNode(getNode())
+	for i := 0; i < c; i++ {
+		x = x.next
+	}
+	x.v = lib.Source() // @note
+	lib.Sink(headNode.v)
+}
+
+type keeper struct {
+	in any
+	o  *obj
+}
+
+func makeAny() any       { return &obj{} }
+func keep(x any) *keeper { return &keeper{in: x} }
+
+func look(*any) {}
+
+// the value is asked about as what is stored, then as the object of an interface that a constructor is given.
+func AskedAsInterface() {
+	x := makeAny()
+	var v any
+	v = x
+	v = keep(x)
+	fill(v, lib.Source()) // @note
+	look(&v)
 }
