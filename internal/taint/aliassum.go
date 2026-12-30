@@ -338,6 +338,17 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 					}
 				}
 			}
+			if a.Kind == OutParam && a.TPath == "/*" {
+				// a setter stored the interface value it was given: a struct that was put into it by value is copied into the cell,
+				// as by a store here (madeAliases says the copy for a result)
+				for _, box := range s.ifaceBoxes(argv[a.Param]) {
+					for _, sl := range slots {
+						if s.addCopy(sl, Loc{own(box), ""}) {
+							changed = true
+						}
+					}
+				}
+			}
 			for _, t := range s.argReferents(argv[a.Param], a.TPath) {
 				if s.sentinelTarget(a, t) {
 					continue
