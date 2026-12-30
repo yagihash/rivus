@@ -222,3 +222,115 @@ func CopiedRound(n int) {
 	lib.Sink(b.w) // @sink(n23)
 	lib.Sink(c.v)
 }
+
+// The same when the struct is copied out of one that is held by pointer: the pointers inside the copy are those of the
+// original, and a field of the copy of its own is not.
+
+type record struct {
+	first, second *obj
+	name          string
+}
+
+func newRecord() *record { return &record{first: &obj{}, second: &obj{}} }
+
+func StarCopied() {
+	q := newRecord()
+	a := new(record)
+	*a = *q
+	a.first.v = lib.Source() // @source(n24)
+	lib.Sink(q.first.v)      // @sink(n24)
+	lib.Sink(q.second.v)
+}
+
+func StarCopiedOwnField() {
+	q := newRecord()
+	a := new(record)
+	*a = *q
+	a.name = lib.Source()
+	lib.Sink(q.name)
+}
+
+func StarCopiedToVariable() {
+	q := newRecord()
+	b := *q
+	b.first.v = lib.Source() // @source(n25)
+	lib.Sink(q.first.v)      // @sink(n25)
+	b.name = lib.Source()
+	lib.Sink(q.name)
+}
+
+func storeInto(r record, s string) {
+	a := new(record)
+	*a = r
+	a.first.v = s
+}
+
+func StarCopiedParameterByValue() {
+	q := newRecord()
+	storeInto(*q, lib.Source()) // @source(n26)
+	lib.Sink(q.first.v)         // @sink(n26)
+}
+
+func shallow(q *record) *record {
+	a := new(record)
+	*a = *q
+	return a
+}
+
+func StarCopiedByFunction() {
+	q := newRecord()
+	a := shallow(q)
+	a.first.v = lib.Source() // @source(n27)
+	lib.Sink(q.first.v)      // @sink(n27)
+	lib.Sink(q.second.v)
+}
+
+func StarCopiedByFunctionOwnField() {
+	q := newRecord()
+	a := shallow(q)
+	a.name = lib.Source()
+	lib.Sink(q.name)
+}
+
+func shallowAgain(q *record) *record { return shallow(q) }
+
+func StarCopiedByTwoFunctions() {
+	q := newRecord()
+	a := shallowAgain(q)
+	a.first.v = lib.Source() // @source(n28)
+	lib.Sink(q.first.v)      // @sink(n28)
+}
+
+func copyOfValue(r record) *record {
+	a := r
+	return &a
+}
+
+func StarCopiedByFunctionOfValue() {
+	q := newRecord()
+	a := copyOfValue(*q)
+	a.first.v = lib.Source() // @source(n29)
+	lib.Sink(q.first.v)      // @sink(n29)
+}
+
+type holder struct{ in record }
+
+func embedCopy(q *record) *holder { return &holder{in: *q} }
+
+func StarCopiedIntoField() {
+	q := newRecord()
+	h := embedCopy(q)
+	h.in.first.v = lib.Source() // @source(n30)
+	lib.Sink(q.first.v)         // @sink(n30)
+	h.in.name = lib.Source()
+	lib.Sink(q.name)
+}
+
+// Into an object that a call made: the store is through a pointer that is not the variable the function made.
+func StarCopiedIntoAResult() {
+	q := newRecord()
+	a := newRecord()
+	*a = *q
+	a.first.v = lib.Source() // @source(n31)
+	lib.Sink(q.first.v)      // @sink(n31)
+}

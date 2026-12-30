@@ -13,16 +13,19 @@ import (
 //
 // A copy of such a value takes the pointers inside it with it: what is written through a pointer in the copy (`g := h;
 // g.first.v = x`, `h := twoP{a, b}` as a variable, a struct passed to a function) is written to the object that the original
-// points to. The load of the value registers its own cell as a copy of the cell it was loaded from (loadCopies, copyOf); what
-// follows gives a store of the value and a load of a pointer out of the copy what the original holds.
+// points to. The load of the value registers its own cell as a copy of the cell it was loaded from (loadCopies, copyOf), and so
+// does a store of it into a cell, whether the cell is a variable or is written through a pointer (`*a = *q`); what follows
+// gives a load of a pointer out of the copy what the original holds. A function that hands back such a copy by pointer says so
+// in its summary (copiedAliases).
 
 // heldCopyPointees are the places that the pointer in slot points to beyond what ptrAlias says of the slot itself:
 //   - what is said of any element, when the slot is in an element of a constant index or key (`[]S{{p}}` is stored as "[]"
 //     and read as "[0]"),
 //   - what the cells that the slot's cell is a copy of hold (a map's value, the result of a load that no variable keeps),
-//   - for a copy of a cell that the function did not make (a parameter), which object the pointer points to is not known here,
-//     and it is named by the original's own path ("<original>/<field>/*"), so that the summary says that the caller's object
-//     is written.
+//   - for a copy of a cell that the function did not fill (a parameter, a package variable, an object that a call handed
+//     back), which object the pointer points to is not known here, and it is named by the original's own path
+//     ("<original>/<field>/*"), as a load of the original's field names it: a write there is a write to what the original's
+//     field points to, and for a parameter the summary says that the caller's object is written.
 func (s *state) heldCopyPointees(slot Loc) []Loc {
 	if s.eng.prog.HasEnv || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo {
 		return nil
@@ -60,7 +63,7 @@ func (s *state) heldStep(c Loc) (direct, next []Loc) {
 		for _, src := range s.copyOf[Loc{c.Root, c.Path[:i]}] {
 			nl := Loc{src.Root, src.Path + c.Path[i:]}
 			add(nl)
-			if v := nl.Root.V; v != nil && (v.Kind == sg.KParam || v.Kind == sg.KGlobal) {
+			if v := nl.Root.V; v != nil && (v.Kind == sg.KParam || v.Kind == sg.KGlobal || isCallResult(v) && v.Class != ir.ClassStruct) {
 				direct = append(direct, Loc{nl.Root, pathJoin(nl.Path, "*")})
 			}
 		}
@@ -235,14 +238,7 @@ func (s *state) resultCellAliases(g *heldGraph) []AliasOut {
 // (the cell that is returned, and what was copied into it or into a part of it), with the index of the result and the path of
 // the result that the cell is.
 func (s *state) resultParts(f func(i int, cell Loc, path string)) {
-	// the copies, by the root of what they are copied into
-	copies := map[Root][]Loc{}
-	for dst := range s.copyOf {
-		copies[dst.Root] = append(copies[dst.Root], dst)
-	}
-	for _, dsts := range copies {
-		sort.Slice(dsts, func(i, j int) bool { return s.lessLoc(dsts[i], dsts[j]) })
-	}
+	walk := s.copyWalk()
 	s.resultLocs(func(i int, r *sg.Value, l Loc) {
 		// a struct handed back by value, or in an interface (a copy of it, ifaceBoxes)
 		var whole []Loc
@@ -252,9 +248,22 @@ func (s *state) resultParts(f func(i int, cell Loc, path string)) {
 		for _, b := range s.ifaceBoxes(r) {
 			whole = append(whole, Loc{own(b), ""})
 		}
-		if len(whole) == 0 {
-			return
-		}
+		walk(whole, func(cell Loc, path string) { f(i, cell, path) })
+	})
+}
+
+// copyWalk is the walk back along the copies: it calls f with each of the cells in whole (at the path "") and with each cell
+// that was copied into one of them, or into a part of one, with the path below whole that the cell is.
+func (s *state) copyWalk() func(whole []Loc, f func(cell Loc, path string)) {
+	// the copies, by the root of what they are copied into
+	copies := map[Root][]Loc{}
+	for dst := range s.copyOf {
+		copies[dst.Root] = append(copies[dst.Root], dst)
+	}
+	for _, dsts := range copies {
+		sort.Slice(dsts, func(i, j int) bool { return s.lessLoc(dsts[i], dsts[j]) })
+	}
+	return func(whole []Loc, f func(cell Loc, path string)) {
 		type part struct {
 			cell Loc
 			path string
@@ -268,7 +277,7 @@ func (s *state) resultParts(f func(i int, cell Loc, path string)) {
 		for len(work) > 0 {
 			c := work[len(work)-1]
 			work = work[:len(work)-1]
-			f(i, c.cell, c.path)
+			f(c.cell, c.path)
 			for _, dst := range copies[c.cell.Root] {
 				if !pathHasPrefix(dst.Path, c.cell.Path) {
 					continue
@@ -282,5 +291,28 @@ func (s *state) resultParts(f func(i int, cell Loc, path string)) {
 				}
 			}
 		}
-	})
+	}
+}
+
+// copiedAliases are the aliasCopy entries of the objects that a Go function hands back by pointer (madeResults): the object, or
+// the part Path of it, is a copy of the struct that is at TPath of a parameter (`a := new(T); *a = *p; return a`), so the
+// pointers inside it are those of the original.
+func (s *state) copiedAliases(made map[Root][]int) []AliasOut {
+	if len(s.copyOf) == 0 {
+		return nil
+	}
+	walk := s.copyWalk()
+	var out []AliasOut
+	for root, indexes := range made {
+		walk([]Loc{{root, ""}}, func(cell Loc, path string) {
+			param, ok := s.paramRoot[cell.Root]
+			if !ok || cell.Root.V.Kind != sg.KParam || elementOfParam(path) {
+				return
+			}
+			for _, i := range indexes {
+				out = append(out, AliasOut{Kind: aliasCopy, Index: i, Path: path, Param: param, TPath: cell.Path})
+			}
+		})
+	}
+	return out
 }
