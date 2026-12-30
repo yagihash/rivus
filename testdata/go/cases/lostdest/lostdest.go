@@ -7,6 +7,7 @@ package lostdest
 import (
 	"bytes"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -293,5 +294,79 @@ func LocalAssertCall() {
 	var x any = o
 	p := x.(*obj)
 	p.set(lib.Source()) // @note
+	lib.Sink(o.v)
+}
+
+// 8: a value that is not told, held in a field, an element or a variable that the write is made through.
+var kept = &obj{}
+
+func sharedAny() any { return kept }
+
+type anyField struct{ x any }
+type anyNest struct{ in anyField }
+type anyPtr struct{ p *anyField }
+
+func inField(h *anyField, s string)      { h.x.(*obj).v = s }
+func inElem(xs []any, s string)          { xs[0].(*obj).v = s }
+func inValue(m map[string]any, s string) { m["k"].(*obj).v = s }
+func inNest(h *anyNest, s string)        { h.in.x.(*obj).v = s }
+func inPtr(h *anyPtr, s string)          { h.p.x.(*obj).v = s }
+func inArray(xs *[1]any, s string)       { xs[0].(*obj).v = s }
+
+func HeldUnknown() {
+	s := lib.Source()
+	inField(&anyField{sharedAny()}, s)             // @note
+	inElem([]any{sharedAny()}, s)                  // @note
+	inValue(map[string]any{"k": sharedAny()}, s)   // @note
+	inNest(&anyNest{in: anyField{sharedAny()}}, s) // @note
+	inPtr(&anyPtr{&anyField{sharedAny()}}, s)      // @note
+	lib.Sink(kept.v)
+}
+
+func HeldUnknownLater(v anyField) {
+	s := lib.Source()
+	m := map[string]any{}
+	m["k"] = sharedAny()
+	inValue(m, s) // @note
+	var n anyNest
+	n.in.x = sharedAny()
+	inNest(&n, s) // @note
+	var a [1]any
+	a[0] = sharedAny()
+	inArray(&a, s) // @note
+	xs := []any{}
+	xs = append(xs, sharedAny())
+	inElem(xs, s) // @note
+	v.x = sharedAny()
+	w := v
+	inField(&w, s) // @note
+	p := &anyField{sharedAny()}
+	inDouble(&p, s) // @note
+	lib.Sink(kept.v)
+}
+
+func HeldUnknownModel() {
+	b := []byte(lib.Source())
+	x := sharedAny()
+	json.Unmarshal(b, &x) // @note
+	h := &anyField{sharedAny()}
+	json.Unmarshal(b, &h.x) // @note
+	y := sharedAny()
+	fmt.Sscan(string(b), &y) // @note
+	lib.Sink(kept.v)
+}
+
+func HeldKnown() {
+	o := &obj{}
+	inField(&anyField{o}, lib.Source()) // @found
+	inElem([]any{o}, lib.Source())      // @found
+	inValue(map[string]any{"k": o}, lib.Source())
+	inNest(&anyNest{in: anyField{o}}, lib.Source())
+	inPtr(&anyPtr{&anyField{o}}, lib.Source())
+	var x any = o
+	json.Unmarshal([]byte(lib.Source()), &x)
+	// a variable that holds nothing gets a new object
+	var z any
+	json.Unmarshal([]byte(lib.Source()), &z)
 	lib.Sink(o.v)
 }

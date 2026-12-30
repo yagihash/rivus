@@ -590,8 +590,10 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 				if to.Cell == "" && to.Part == "" && len(src) > 0 {
 					s.noteWriterFieldWrite(cc.in, cc.sym, v)
 					s.noteUnknownDest(cc.in, v)
+					s.noteHeldInModelDest(cc.in, v)
 					for _, e := range s.variadicElems(v) {
 						s.noteUnknownDest(cc.in, e)
+						s.noteHeldInModelDest(cc.in, e)
 					}
 				}
 			}

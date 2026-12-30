@@ -2,6 +2,8 @@ package taint
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
@@ -15,6 +17,9 @@ import (
 // that did not make it (in Dart also from a field typed by a type parameter, from a list or a map of objects of
 // dart:async and from a sink of a StreamController kept in a variable): another name of the object may not see the write. A write of data that rivus follows through
 // such a reference leaves a note, so that the miss is not silent. Nothing is added or taken from the findings.
+//
+// In Go the reference may also be held: what a called function or a model writes through an interface that this function
+// stored in a variable, a field or an element (noteUnfollowedHeld, noteHeldInModelDest).
 //
 // unknownOrigin is the one place that decides it; noteUnknownDest is called where a write is applied (a store of the
 // function, the write of a callee's summary, the write of a model).
@@ -264,12 +269,138 @@ func (s *state) noteUnknownDest(in *sg.Instr, dest *sg.Value) {
 	}
 }
 
-// noteUnfollowedHeld is noteUnknownDest for what a called function writes through the reference that the variable at
-// addr holds: the callee leaves it to its caller to say (heldFollowed).
-func (s *state) noteUnfollowedHeld(in *sg.Instr, addr *sg.Value) {
-	if s.isGo && s.holdsInterface(addr) && !s.heldFollowed(addr, in, map[*sg.Value]bool{}) {
+// noteUnfollowedHeld is noteUnknownDest for what a called function writes at path below the argument v, through a
+// reference that is held there: in the variable at v, or in a field or an element of what v refers to. The callee leaves it
+// to its caller to say what the reference is.
+func (s *state) noteUnfollowedHeld(in *sg.Instr, v *sg.Value, path string) {
+	if !s.isGo || s.unknownDests[in] || !strings.Contains(path, "/*") {
+		return
+	}
+	segs := strings.Split(path[1:], "/")
+	if segs[0] == "*" && s.holdsInterface(v) {
+		// the variable itself: nothing else may store in it either
+		if !s.heldFollowed(v, in, map[*sg.Value]bool{}) {
+			s.keepUnknownDest(in, "a type assertion")
+		}
+		return
+	}
+	if s.storedUnfollowed(s.locs(v), segs, map[*sg.Value]bool{}) {
 		s.keepUnknownDest(in, "a type assertion")
 	}
+}
+
+// noteHeldInModelDest is noteUnfollowedHeld for what a model writes to the argument v, a pointer to an interface variable
+// (`json.Unmarshal(b, &x)` with `x any`): the write goes through what the variable holds. Only what this function stores
+// in the variable is judged, since one that holds nothing gets a new object, which no other name has.
+func (s *state) noteHeldInModelDest(in *sg.Instr, v *sg.Value) {
+	if !s.isGo || s.unknownDests[in] {
+		return
+	}
+	ptrs := ifacePointers(v)
+	if pointerLike(v) {
+		ptrs = []*sg.Value{v}
+	}
+	for _, p := range ptrs {
+		if s.holdsInterface(p) && s.storedUnfollowed(s.locs(p), []string{"*"}, map[*sg.Value]bool{}) {
+			s.keepUnknownDest(in, "an interface variable")
+		}
+	}
+}
+
+// storedUnfollowed says whether a write at path below the places at goes through an interface value that this function
+// stored there and whose objects are not all told. path is the segments of an access path: a "*" is what a value stored
+// in the places so far refers to.
+func (s *state) storedUnfollowed(at []Loc, path []string, seen map[*sg.Value]bool) bool {
+	for len(path) > 0 && path[0] == "*" && len(at) > 0 {
+		for _, w := range s.storedAt(at) {
+			if w.Class == ir.ClassInterface {
+				if !s.valueFollowed(w, seen) {
+					return true
+				}
+			} else if s.storedUnfollowed(s.locs(w), path[1:], seen) {
+				return true
+			}
+		}
+		path = path[1:]
+	}
+	return len(path) > 0 && len(at) > 0 && s.storedUnfollowed(s.placesBelow(at, path[0]), path[1:], seen)
+}
+
+// placesBelow are the places of the segment seg below the places at, and below what a place was copied from: a struct value
+// stored whole (`In{In: h}`, `b := a`) has the fields of the value it was loaded out of, and the result of append has the
+// elements of its operands.
+func (s *state) placesBelow(at []Loc, seg string) []Loc {
+	all := slices.Clone(at)
+	seen := map[Loc]bool{}
+	for i := 0; i < len(all); i++ {
+		if seen[all[i]] {
+			continue
+		}
+		seen[all[i]] = true
+		for _, w := range s.storedAt(all[i : i+1]) {
+			if w.Class != ir.ClassInterface && !pointerLike(w) {
+				all = append(all, s.loadedFrom(w)...)
+			}
+		}
+		if r := all[i].Root.V; r != nil && r.Kind == sg.KResult && r.Instr != nil && r.Instr.Op == ir.OpCall && builtinName(r.Instr) == "append" {
+			for _, a := range r.Instr.Args {
+				for _, l := range s.locs(a) {
+					all = append(all, Loc{l.Root, l.Path + all[i].Path})
+				}
+			}
+		}
+	}
+	return suffix(all, seg)
+}
+
+// loadedFrom are the places that the value v was read out of (none: it was not loaded).
+func (s *state) loadedFrom(v *sg.Value) []Loc {
+	if v.Kind != sg.KResult || v.Instr == nil {
+		return nil
+	}
+	switch in := v.Instr; in.Op {
+	case ir.OpLoad:
+		return s.locs(in.Args[0])
+	case ir.OpFieldLoad:
+		return suffix(s.locs(in.Args[0]), in.IR.Field)
+	case ir.OpIndexLoad:
+		return suffix(s.locs(in.Args[0]), "[]")
+	}
+	return nil
+}
+
+// storedAt are the values that the stores of the function (of a variable, a field or an element) put in one of the places.
+// The index is made once: the locations are final where a write is applied.
+func (s *state) storedAt(at []Loc) []*sg.Value {
+	if s.storedSlots == nil {
+		s.storedSlots = map[Loc][]*sg.Value{}
+		for _, b := range s.fn.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op != ir.OpStore && in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore || len(in.Args) < 2 {
+					continue
+				}
+				for _, l := range s.slotsOf(in) {
+					s.storedSlots[l] = append(s.storedSlots[l], storedValue(in))
+				}
+			}
+		}
+	}
+	var out []*sg.Value
+	for _, l := range at {
+		out = append(out, s.storedSlots[l]...)
+	}
+	return out
+}
+
+// valueFollowed says whether a write through what the stored value v refers to reaches every object that it may be: v is
+// made only of interface parameters, which the caller says of its own, and of pointers whose objects are all told.
+func (s *state) valueFollowed(v *sg.Value, seen map[*sg.Value]bool) bool {
+	for _, p := range collectIfacePointers(v, map[*sg.Value]bool{}, nil) {
+		if p.Kind != sg.KParam && !(pointerLike(p) && s.allTold(p, seen)) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *state) keepUnknownDest(in *sg.Instr, origin string) {
@@ -297,10 +428,8 @@ func (s *state) heldFollowed(addr *sg.Value, at *sg.Instr, seen map[*sg.Value]bo
 		if len(st.Args) < 2 || st.Args[0] != addr {
 			continue
 		}
-		for _, p := range collectIfacePointers(st.Args[len(st.Args)-1], map[*sg.Value]bool{}, nil) {
-			if p.Kind != sg.KParam && !(pointerLike(p) && s.allTold(p, seen)) {
-				return false
-			}
+		if !s.valueFollowed(st.Args[len(st.Args)-1], seen) {
+			return false
 		}
 		stored = true
 	}
@@ -355,6 +484,7 @@ func (s *state) noteUnknownVarargs(cc *callCtx, sel model.Selector) {
 	}
 	for _, e := range elems {
 		s.noteUnknownDest(cc.in, e)
+		s.noteHeldInModelDest(cc.in, e)
 	}
 }
 

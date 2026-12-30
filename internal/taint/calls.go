@@ -340,8 +340,10 @@ func (s *state) callBody(cc *callCtx) {
 					elems, _ := s.sliceElemDests(v)
 					dsts = append(dsts, elems...)
 					s.noteUnknownDest(ci, v)
+					s.noteHeldInModelDest(ci, v)
 					for _, e := range s.variadicElems(v) {
 						s.noteUnknownDest(ci, e)
+						s.noteHeldInModelDest(ci, e)
 					}
 					for _, d := range dsts {
 						s.addSource(d, site, filling(site.Src, sc, v), typeOf(v), s.origin(ci.Pos, "source: "+site.Symbol+" (fills an argument)"))

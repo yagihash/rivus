@@ -181,6 +181,7 @@ type state struct {
 	// unknownWrites are the writes whose destination is not told (unknowndest.go), one for each instruction of unknownDests
 	unknownWrites []unknownWrite
 	unknownDests  map[*sg.Instr]bool
+	storedSlots   map[Loc][]*sg.Value // what the stores of the function put in each place (unknowndest.go)
 	// capTargets keeps the sorted objects of a closure until capAlias grows (capcells.go)
 	capAliasGen  int
 	capTargetsOf map[string]capTargetList
