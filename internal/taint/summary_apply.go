@@ -699,12 +699,10 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field", d == "append":
 		case goFn && (d == "read element" || d == "range value"):
 			// an element read is a copy of the element: its fields keep their places (`return m["a"]`)
-		case d == "closure capture" || d == "convert":
+		case d == "closure capture":
+		case d == "convert":
 			if !goFn {
-				if d == "convert" {
-					return flatGoOnly
-				}
-				return flatClosure
+				return flatGoOnly
 			}
 		case w.kind == stepCall && !strings.Contains(d, "unmodeled"):
 		case strings.Contains(d, "unmodeled"):

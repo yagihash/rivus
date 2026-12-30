@@ -19,7 +19,6 @@ const (
 	flatUnmodeled
 	flatDynamic
 	flatPointerAlias
-	flatClosure
 	// flatGoOnly: a condition that holds in Go only (a conversion, the notes of the container elements) did not hold in this language.
 	flatGoOnly
 	flatOtherNote
@@ -33,7 +32,7 @@ const (
 	flatCauseCount
 )
 
-var flatCauseNames = [flatCauseCount]string{"", "not_param", "no_why", "model", "unmodeled_call", "dynamic_call", "pointer_alias", "closure", "go_only_condition", "other_note", "operation", "other_step", "path_long", "widened"}
+var flatCauseNames = [flatCauseCount]string{"", "not_param", "no_why", "model", "unmodeled_call", "dynamic_call", "pointer_alias", "go_only_condition", "other_note", "operation", "other_step", "path_long", "widened"}
 
 func (c flatCause) String() string { return flatCauseNames[c] }
 
