@@ -1,8 +1,6 @@
-// Package flatshape: a slice of records whose field A is tainted and whose field B is not. Read through a copy that a
-// function made with the append of a spread (copyList), B is tainted too: the builtin append model puts the elements it
-// copies into the whole of the slice (calls_model.go), not a summary that lost the shape. copy(c, es) is quiet today
-// (builtinCopyC). A sink line marked @fp(tag) is a report that is wrong today: when it is fixed the line stops being
-// reported, and the mark is to be removed (internal/taint/flatshape_test.go).
+// Package flatshape: a slice of records whose field A is tainted and whose field B is not. A copy of it, made in the same
+// function, by a function with the append of a spread (copyList) or by copy(c, es), keeps the two apart: a line marked
+// @sink(none) is never reported.
 package flatshape
 
 import "example.com/cases/lib"
@@ -33,12 +31,12 @@ func copyListF() {
 // copyListC reads another field of the copy that a function made.
 func copyListC() {
 	es := []Entry{{A: lib.Source(), B: "x"}} // @source(listB)
-	lib.Sink(copyList(es)[0].B)              // @fp(listB)
+	lib.Sink(copyList(es)[0].B)              // @sink(none)
 }
 
 func entries() []Entry { return []Entry{{A: lib.Source(), B: "x"}} } // @source(builtin)
 
-// builtinCopyC reads another field of the slice that copy(c, es) filled: quiet on main (an earlier note said it was reported).
+// builtinCopyC reads another field of the slice that copy(c, es) filled.
 func builtinCopyC() {
 	es := entries()
 	c := make([]Entry, len(es))

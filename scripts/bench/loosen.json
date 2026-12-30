@@ -1,24 +1,4 @@
 [
-  {
-    "file": "std/rust.json",
-    "lang": "rust",
-    "program": "collections",
-    "side": "none",
-    "metric": "false_positive",
-    "from": 0,
-    "to": 6,
-    "pr": 2408,
-    "reason": "The user approved it on 2026-12-31: rivus-bench v0.75.0 adds controls that read another field of an object taken out of a Rust collection, and rivus reports 6 of them with no note."
-  },
-  {
-    "file": "std/rust.json",
-    "lang": "rust",
-    "program": "collections",
-    "side": "whole",
-    "metric": "silent_miss",
-    "from": 3,
-    "to": 5,
-    "pr": 2408,
-    "reason": "The user approved it on 2026-12-31: rivus-bench v0.75.0 adds the rows of VecDeque::front and VecDeque::pop_front that read a field of the object taken out, which rivus misses with no note."
-  }
+  {"file":"axes/go.json","lang":"go","program":"field--copy-builtin","side":"flow","metric":"match","from":2,"to":0,"pr":2404,"reason":"the flows are still reported, with container_element_imprecision: the copy drops the element's number; 2 false positives of the same fixture go"},
+  {"file":"axes/go.json","lang":"go","program":"field--copy-spread","side":"flow","metric":"match","from":2,"to":0,"pr":2404,"reason":"the flows are still reported, with container_element_imprecision: the copy drops the element's number; 2 false positives of the same fixture go"}
 ]
