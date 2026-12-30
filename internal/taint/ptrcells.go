@@ -99,7 +99,7 @@ func (s *state) keepsPointer(v *sg.Value) bool {
 	if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 		return pointerLike(v)
 	}
-	return pointerLike(v) || v != nil && (v.Class == ir.ClassStruct && s.mayHoldPointer(v) || len(ifacePointers(v)) > 0 || len(s.ifaceParams(v)) > 0)
+	return pointerLike(v) || v != nil && (v.Class == ir.ClassStruct && s.mayHoldPointer(v) || len(ifacePointers(v)) > 0 || len(s.ifaceParams(v)) > 0 || len(s.ifaceBoxes(v)) > 0)
 }
 
 // isLocalCell reports whether the address is a variable of the function that the closures capture (an Alloc). Go has no

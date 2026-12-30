@@ -2,6 +2,7 @@ package taint
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -184,7 +185,7 @@ func (s *state) aliasRowOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
 	if s.joinsRow(v, map[*sg.Value]bool{}) {
 		return joinedRowOrigin
 	}
-	leaves := collectIfacePointers(v, map[*sg.Value]bool{}, nil)
+	leaves := slices.DeleteFunc(collectIfacePointers(v, map[*sg.Value]bool{}, nil), madeOfStruct)
 	for _, p := range leaves {
 		var o string
 		switch {

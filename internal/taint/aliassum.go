@@ -336,6 +336,10 @@ func (s *state) collectAliasCalls() {
 			if (in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassFunc {
 				s.funcLoads = append(s.funcLoads, in)
 			}
+			if !dart && s.boxedStruct(in) {
+				// (Go: a struct value put into an interface is a copy of it)
+				s.funcLoads = append(s.funcLoads, in)
+			}
 			if !dart && (in.Op == ir.OpLoad || in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassStruct && s.mayHoldPointer(in.Dsts[0]) {
 				// (Go: a struct value that may hold a pointer, loaded out of a cell: a copy of it)
 				s.funcLoads = append(s.funcLoads, in)
@@ -441,9 +445,11 @@ func (s *state) loadCopies() (changed bool) {
 	return changed
 }
 
-// loadSources are the places that a load, a field load or an index load reads.
+// loadSources are the places that a load, a field load or an index load reads, and that a conversion is a copy of.
 func (s *state) loadSources(in *sg.Instr) []Loc {
 	switch in.Op {
+	case ir.OpConvert:
+		return s.locs(in.Args[0])
 	case ir.OpLoad:
 		return s.loadAddr(in)
 	case ir.OpFieldLoad:
