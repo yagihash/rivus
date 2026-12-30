@@ -238,10 +238,13 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		}
 	})
 	s.slotAliasOuts(rets, idx, add)
+	var held heldGraph
+	out = append(out, s.wrappedSlotAliases(&held, rets, idx)...)
 	// a singleton that a getter, a factory or a function hands out is the object of the static or top-level variable that holds it
 	out = append(out, s.retGlobalAliases()...)
 	out = append(out, s.capSummaryAliases(sum)...)
 	out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
+	sum.AliasesDeep, sum.AliasesCut = sum.AliasesDeep || held.deep, sum.AliasesCut || held.many
 	return out
 }
 
