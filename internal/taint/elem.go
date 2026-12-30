@@ -2,7 +2,8 @@
 // results double as function summaries, and the bottom-up propagation of
 // those summaries through the call graph (the functional approach).
 //
-// Phase 1 works directly on go/ssa. Phase 2 moves it onto the neutral IR.
+// The engine reads no language's own syntax tree or SSA: it runs on the SSA graph (internal/sg) built from the
+// neutral IR (internal/ir) that the extractor of each language produces.
 package taint
 
 import (
