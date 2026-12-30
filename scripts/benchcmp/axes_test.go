@@ -71,6 +71,36 @@ func TestAxesPairWithoutControlIsAnError(t *testing.T) {
 	}
 }
 
+// A control is one of the ids its set of pairs has, named after the flow row of the pair: a row with a wrong pair tag or another id is not a control.
+func TestPairsRefuseOtherControlIDs(t *testing.T) {
+	flow := axisRow("origin", "copy", "int", true, Match)
+	ctrl := func(id string) AxisRow {
+		r := axisRow("origin", "copy", "int", false, ControlOK)
+		r.ID = id
+		return r
+	}
+	for _, id := range []string{"string--ctrl", "string--ctrl2", "int--ctrl3", "int--flow2", "ctrl"} {
+		if _, err := countAxes([]axesResult{{Lang: "go", Rows: []AxisRow{flow, ctrl("int--ctrl"), ctrl(id)}}}); err == nil {
+			t.Errorf("axes: %s: no error", id)
+		}
+	}
+	for id, ok := range map[string]bool{"int--ctrl": true, "int--ctrl2": false, "string--ctrl": false} {
+		rows := []CodegenRow{codegenRow("accessor--generate-func", "int", true, Match), codegenRow("accessor--generate-func", "int", false, ControlOK)}
+		rows[1].ID = id
+		if _, err := countCodegen([]codegenResult{{Lang: "go", Rows: rows}}); (err == nil) != ok {
+			t.Errorf("codegen: %s: %v", id, err)
+		}
+	}
+	// a pair of codegen for one key of a fixture has the key in its ids
+	for id, ok := range map[string]bool{"int--alpha--ctrl": true, "int--beta--ctrl": false, "int--ctrl": false, "int--alpha--ctrl2": false} {
+		rows := []CodegenRow{codegenRow("decode--derive", "int", true, Match), codegenRow("decode--derive", "int", false, ControlOK)}
+		rows[0].ID, rows[1].ID = "int--alpha--flow", id
+		if _, err := countCodegen([]codegenResult{{Lang: "go", Rows: rows}}); (err == nil) != ok {
+			t.Errorf("codegen, keyed: %s: %v", id, err)
+		}
+	}
+}
+
 // A second control is part of its pair: the pair is one pair, told apart only when neither control is reported.
 func TestAxesPairWithSecondControl(t *testing.T) {
 	second := func(typ string, class Class) AxisRow {

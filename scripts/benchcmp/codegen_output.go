@@ -53,7 +53,7 @@ func countCodegen(results []codegenResult) (codegenJSON, error) {
 				m.cells[m.key].Classes[row.Class.String()]++
 			}
 		}
-		pairs, err := pairsOf(axisRows)
+		pairs, err := pairsOf(axisRows, "ctrl")
 		if err != nil {
 			return j, fmt.Errorf("%s: %w", r.Lang, err)
 		}
