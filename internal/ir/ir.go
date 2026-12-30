@@ -622,6 +622,9 @@ type Callee struct {
 	// exactly this class, not of a subclass. A factory, a `super(...)` and `this.named(...)` of a constructor
 	// do not have it.
 	Makes TypeID `json:"makes,omitempty"`
+	// Super marks a dynamic call written on `super` (Dart, in a mixin): which of the candidates runs is not decided by
+	// the class of the receiver.
+	Super bool `json:"super,omitempty"`
 	// FFI marks a call of a foreign function (an extern "C" function of Rust): the
 	// call leaves the language, and what happens in it is not code that can be read.
 	FFI bool `json:"ffi,omitempty"`

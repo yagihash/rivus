@@ -542,6 +542,8 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
       ..['symbol'] = sym;
     if (isMethod || isExt) callee_['recv'] = true;
   }
+  // which member a call on `super` runs is decided by where it is written, not by the class of `this`
+  if (callee_['kind'] == 'dynamic' && (isSuper || _otherSuperForm(n))) callee_['super'] = true;
   final names = _argNames(el, args.length, recv: recv != null);
   // `l.add(x)` of a function or of an object puts it in the list as an element, as `[x]` does. The model of List.add writes what is added
   // to the list as a whole, where the loop, the callbacks and the `[i]` that read the elements (`[]`) find neither a function value nor
@@ -687,6 +689,20 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
   final (args, nodes) = _arguments(f, el, e.argumentList);
   final result = _call(f, el, base, args, e.staticType, e, at, argList: e.argumentList, slots: nodes);
   return result;
+}
+
+/// The forms of a call on `super` that [_call] does not route as one: `-super`, `super()`, `super.x = v`, `super.x += v`
+/// (and `??=`, `++`, `--`) and `super[i] += v`. The operator of a compound assignment is taken with them, which only
+/// leaves it undecided.
+bool _otherSuperForm(AstNode n) {
+  bool member(Expression e) => e is PropertyAccess && e.target is SuperExpression || e is IndexExpression && e.target is SuperExpression;
+  return switch (n) {
+    FunctionExpressionInvocation() => n.function is SuperExpression,
+    AssignmentExpression() => member(n.leftHandSide),
+    PrefixExpression() => n.operand is SuperExpression || member(n.operand),
+    PostfixExpression() => member(n.operand),
+    _ => false,
+  };
 }
 
 /// The receiver that the call [n] of an instance member is made on, as the source writes it: the target of a method, a

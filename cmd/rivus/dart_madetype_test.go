@@ -84,6 +84,11 @@ entries:
 		"Called.new -> LoudCalled.w",
 		"Mid.new -> LoudMid.w",
 		"awaitedDisk -> Disk.w",
+		"superOfMixin -> Disk.w",
+		"superOfMixinResult -> Disk.w",
+		"superSetter -> Held.x=",
+		"superOperator -> Num.unary-",
+		"superCall -> Caller.call",
 	} {
 		if !slices.Contains(got, w) {
 			t.Errorf("no finding %s:\n%s", w, strings.Join(got, "\n"))

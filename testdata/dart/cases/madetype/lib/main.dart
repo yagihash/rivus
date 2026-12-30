@@ -206,6 +206,89 @@ Future<void> awaitedDisk() async {
   put(await laterDisk(), source());
 }
 
+// A call on `super` runs what is written there, not the member of the receiver's class.
+mixin Logged on Out {
+  void log(String s) {
+    super.w(s);
+  }
+}
+
+class Logging extends Disk with Logged {
+  void w(String s) {}
+}
+
+class Logging2 extends Logging with Logged {}
+
+void superOfMixin() {
+  Logging().log(source());
+}
+
+Logging newLogging() => Logging();
+
+void superOfMixinResult() {
+  newLogging().log(source());
+}
+
+class Held {
+  set x(String v) {
+    sink(v);
+  }
+}
+
+mixin Setting on Held {
+  void set2(String s) {
+    super.x = s;
+  }
+}
+
+class Kept extends Held with Setting {
+  set x(String v) {}
+}
+
+class Kept2 extends Kept with Setting {}
+
+void superSetter() {
+  Kept().set2(source());
+}
+
+class Num {
+  var v = '';
+  Num operator -() {
+    sink(v);
+    return this;
+  }
+}
+
+class Neg extends Num {
+  Num operator -() => this;
+  Num go() => -super;
+}
+
+class Neg2 extends Neg {}
+
+void superOperator() {
+  (Neg()..v = source()).go();
+}
+
+class Caller {
+  void call(String s) {
+    sink(s);
+  }
+}
+
+class Caller2 extends Caller {
+  void call(String s) {}
+  void run(String s) {
+    super(s);
+  }
+}
+
+class Caller3 extends Caller2 {}
+
+void superCall() {
+  Caller2().run(source());
+}
+
 void main() {
   LoudMid();
   overridden(DiskMaker());

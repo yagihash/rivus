@@ -53,7 +53,8 @@ func (s *state) dispatchGuards(cc *callCtx, fns []*sg.Func) map[*sg.Func][]Guard
 		return s.paramGuards(cc, fns)
 	}
 	recv := cc.recv
-	if cc.in.Callee.Kind != ir.CalleeDynamic || recv == nil || recv.Kind != sg.KParam || len(fns) < 2 {
+	// (a call on `super` runs what is written there, whatever the class of `this`)
+	if cc.in.Callee.Kind != ir.CalleeDynamic || cc.in.Callee.Super || recv == nil || recv.Kind != sg.KParam || len(fns) < 2 {
 		return nil
 	}
 	if m, ok := s.eng.dispatch.Load(cc.in); ok {
