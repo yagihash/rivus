@@ -30,8 +30,13 @@ func (e *Engine) undecidedSinkNotes(flows map[findingKey]*rawFinding) []*Uncerta
 		case model.CondVararg:
 			which = fmt.Sprintf("variadic argument %d", c.Arg)
 		}
-		u := newUncertainty(KindDynamicDispatch, fmt.Sprintf("tainted data is given to %s, and whether %s is a %s "+
-			"is decided at run time: it is made elsewhere, so this call was not taken as a sink", rf.site.Symbol, which, strings.Join(c.Types, " or ")), rf.site.Symbol)
+		detail := fmt.Sprintf("tainted data is given to %s, and whether %s is a %s "+
+			"is decided at run time: it is made elsewhere, so this call was not taken as a sink", rf.site.Symbol, which, strings.Join(c.Types, " or "))
+		if rf.site.RowWrite {
+			detail = fmt.Sprintf("tainted data is given to %s, which by its row writes to a value that is or may be a %s: "+
+				"no rule says that this write is a sink, so this call was not taken as a sink", rf.site.Symbol, strings.Join(c.Types, " or "))
+		}
+		u := newUncertainty(KindDynamicDispatch, detail, rf.site.Symbol)
 		u.Func = rf.site.Func
 		u.pos = rf.site.Pos()
 		e.fill(u)

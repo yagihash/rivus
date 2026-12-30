@@ -82,8 +82,14 @@ func listedSite(id string) string {
 
 // siteOf is the site of id, listed or made at a call.
 func (e *Engine) siteOf(id string) *sites.Site {
-	if s := e.sites.ByID[id]; s != nil || e.deps == nil {
+	if s := e.sites.ByID[id]; s != nil {
 		return s
+	}
+	if s, ok := e.rowWrites.Load(id); ok {
+		return s.(*sites.Site)
+	}
+	if e.deps == nil {
+		return nil
 	}
 	if s, ok := e.deps.lifted.Load(id); ok {
 		return s.(*sites.Site)

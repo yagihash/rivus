@@ -313,6 +313,10 @@ type Engine struct {
 	table *ruleTable
 	// deps is the state of Options.DependencySinks, nil without it (depsinks.go).
 	deps *dependencySinks
+	// responses is what the writes of rows are asked about, and rowWrites the sites made for them, by ID
+	// (rowwrite.go). The functions are analysed at the same time.
+	responses *responseSinks
+	rowWrites sync.Map
 
 	// mu guards what the analyses of the functions of one level write together:
 	// the summaries, the states, the marks of the functions to analyse again,

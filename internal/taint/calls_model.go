@@ -582,6 +582,9 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 		} else {
 			for _, v := range s.selectVals(cc, to) {
 				at, a, note := s.argDests(cc, fl, to, v)
+				if to.Content && len(src) > 0 {
+					s.rowWrite(cc, v, src)
+				}
 				dsts, onlyAlias = append(dsts, at...), append(onlyAlias, a...)
 				if note != nil {
 					fieldNote = note

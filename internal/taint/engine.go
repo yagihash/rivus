@@ -68,6 +68,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		namedParts:   writesNamedParts(rules),
 		table:        newRuleTable(rules, st),
 		deps:         deps,
+		responses:    newResponseSinks(rules),
 	}
 	if st != nil {
 		e.root = st.ProjectRoot

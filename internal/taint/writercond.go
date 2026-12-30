@@ -272,6 +272,10 @@ func (s *state) writerAtCall(site *sites.Site, cond writerCond, cc *callCtx, arg
 				var slices uint64
 				x, slices, _ = s.conditionFrom(argv[i], cc.in, c)
 				out.slices |= slices
+			} else if site.RowWrite {
+				// never a finding: a response that is given leaves the way to its note
+				x = s.rowWriterOrigin(argv[i])
+				x.open, x.holds = x.open || x.holds, false
 			} else {
 				x = writerOrigin(argv[i], c, s.eng.sites.Canon)
 			}

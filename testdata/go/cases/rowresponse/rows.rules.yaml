@@ -1,0 +1,7 @@
+rules:
+  - extend: xss
+    add:
+      not_reported_when_checked: [acme/check.trimmed]
+  - extend: css_injection
+    add:
+      not_reported_when_checked: [acme/check.trimmed]

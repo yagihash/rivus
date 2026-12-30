@@ -1,0 +1,55 @@
+# Rows of a user for writers of the standard library that wrap what they are given.
+model: t/rowresponse
+language: go
+labels:
+  checks: [{name: acme/check.trimmed, means: "safe in a response"}]
+entries:
+  - function: bufio.NewWriter
+    moves:
+      - from: arg0
+        to: result
+        alias: true
+  - function: compress/gzip.NewWriter
+    moves:
+      - from: arg0
+        to: result
+        alias: true
+  - function: encoding/csv.NewWriter
+    moves:
+      - from: arg0
+        to: result
+        alias: true
+  - function: encoding/json.NewEncoder
+    moves:
+      - from: arg0
+        to: result
+        alias: true
+  - function: io.MultiWriter
+    moves:
+      - from: args
+        to: result
+        alias: true
+  - function: (*bufio.Writer).WriteString
+    moves:
+      - from: arg0
+        to: recv.content
+  - function: (*compress/gzip.Writer).Write
+    moves:
+      - from: arg0
+        to: recv.content
+  - function: (*encoding/csv.Writer).Write
+    moves:
+      - from: arg0
+        to: recv.content
+  - function: (*encoding/json.Encoder).Encode
+    moves:
+      - from: arg0
+        to: recv.content
+  - function: (*bytes.Buffer).WriteTo
+    moves:
+      - from: recv
+        to: arg0.content
+  # a check that the rules of a response name: what passes it has no note
+  - function: strings.TrimSpace
+    moves: [{from: arg0, to: result}]
+    adds_check: [{label: acme/check.trimmed, at: result}]
