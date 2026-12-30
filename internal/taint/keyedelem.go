@@ -24,6 +24,10 @@ import (
 //     other store at a constant index goes to "[]" (any key), which every read of a key sees;
 //   - a read of a field of that variable where the branch holds reads the cell of the key (keyedRead).
 //
+// A read may be moved to the cell of a key only where every write of the element lands in the cells: a write that stays
+// elsewhere would be lost without a note. Where that is not known, the read is left as it is (findKeyedCands), the type is given
+// up (findKeyedElems, dropKeyWrites, dropRustKeyWrites) or the read is widened (rustMutRefTypes).
+//
 // What it relies on, as keyindex.go does: the key field is not written after the element is made (dropKeyWrites), and a key that is
 // not known is "[]". And that nothing reads a constant index of such an element, whose "[k]" cell the cells of the keys do not
 // show: a type whose elements are read or addressed by a constant index is given up. A search of the type by another field, or a
@@ -40,6 +44,8 @@ type keyedRead struct {
 	key *sg.Value
 	// ptr: the elements are objects (Dart's records), so the fields are below the "*" of the cell of the key
 	ptr bool
+	// widen: a write of the element may not land in the cells (Rust: rustMutRefTypes), so the read sees more than the cell of its key
+	widen bool
 }
 
 type keyedStore struct {
@@ -161,7 +167,9 @@ func findKeyedCands(fn *sg.Func) []keyedCand {
 				}
 				x, typ, ptr = dx, dartRecordType, pointerLike(e)
 			} else {
-				if e.Instr == nil || (e.Instr.Op != ir.OpAlloc && e.Instr.Op != ir.OpIndexLoad) {
+				// Dart has the cells for what a loop reads only. No store is in a cell of a key under the type of an element that
+				// an index reads (`t[i]`): elemTypeOf keys an instance of a class not at all, and a record under dartRecordType.
+				if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangDart || e.Instr == nil || (e.Instr.Op != ir.OpAlloc && e.Instr.Op != ir.OpIndexLoad) {
 					continue
 				}
 				if uses == nil {
@@ -170,7 +178,7 @@ func findKeyedCands(fn *sg.Func) []keyedCand {
 				var ok bool
 				x, _, typ, ok = elemAt(e, uses)
 				// the element is a value: an element that is a pointer is read through "[]/*"
-				if !ok || typ == "" || strings.HasPrefix(string(typ), "*") || (e.Instr.Op == ir.OpIndexLoad && strings.HasPrefix(string(e.Type), "*")) {
+				if !ok || typ == "" || strings.HasPrefix(string(typ), "*") || (e.Instr.Op == ir.OpIndexLoad && pointerLike(e)) {
 					continue
 				}
 			}
@@ -224,7 +232,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 				for _, in := range b.Instrs {
 					if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangRust {
 						if rustFieldRead(in, c.elem, c.field) {
-							reads[in] = keyedRead{c.typ, c.slice, c.seg, c.key, c.ptr}
+							reads[in] = keyedRead{typ: c.typ, slice: c.slice, seg: c.seg, key: c.key, ptr: c.ptr}
 							n++
 						}
 						continue
@@ -232,7 +240,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 					if in.Op != ir.OpFieldLoad || in.IR == nil || in.IR.Field == c.field || len(in.Args) != 1 || in.Args[0] == nil || throughCopies(in.Args[0]) != c.elem {
 						continue
 					}
-					reads[in] = keyedRead{c.typ, c.slice, c.seg, c.key, c.ptr}
+					reads[in] = keyedRead{typ: c.typ, slice: c.slice, seg: c.seg, key: c.key, ptr: c.ptr}
 					n++
 				}
 			}
@@ -300,18 +308,24 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 						delete(out.fields, elemTypeOf(fn, in.Dsts[0]))
 					}
 				case ir.OpAddrOf:
-					if len(in.Args) > 0 && in.Args[0] != nil && len(in.IR.Path) > 0 {
+					if len(in.Dsts) == 1 && len(in.IR.Path) > 0 {
 						if _, ok := in.IR.Path[0].ElemNumber(); ok {
-							delete(out.fields, containerElem(in.Args[0].Type))
+							// the type of the element from the address (`*E`): the name of a named slice or array does not say it
+							delete(out.fields, elemType(in.Dsts[0].Type))
 						}
 					}
 				}
 			}
 		}
 	}
+	mutable := rustMutRefTypes(fns)
 	for in, r := range out.reads {
-		if len(out.fields[r.typ]) == 0 {
+		switch {
+		case len(out.fields[r.typ]) == 0:
 			delete(out.reads, in)
+		case mutable[r.typ]:
+			r.widen = true
+			out.reads[in] = r
 		}
 	}
 	for in, s := range out.stores {

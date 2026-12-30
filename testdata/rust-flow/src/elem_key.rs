@@ -119,3 +119,68 @@ pub fn find_key_rewritten() {
     }
     sink(find_u16(&es, "b")); // @sink(elem-key-rewritten)
 }
+
+// an element that is written through a `&mut` after it is made may not be written in the cell of its key: a read of the type
+// sees every cell and the element as it is (each case has a type of its own). `e.0` is the field that the loop compares, `e.1`
+// is what is written.
+macro_rules! find_by_key {
+    ($name:ident, $last:ty) => {
+        fn $name(es: &[(&str, i64, $last)], want: &str) -> i64 {
+            for e in es {
+                if e.0 == want {
+                    return e.1.clone();
+                }
+            }
+            30
+        }
+    };
+}
+find_by_key!(find_u32, u32);
+find_by_key!(find_u64, u64);
+find_by_key!(find_i8, i8);
+find_by_key!(find_i16, i16);
+
+pub fn find_iter_mut_written() {
+    let mut es = vec![("a", 10, 1u32)];
+    for e in es.iter_mut() {
+        e.1 = source(); // @source(elem-key-iter-mut)
+    }
+    sink(find_u32(&es, "a")); // @sink(elem-key-iter-mut)
+}
+
+pub fn find_first_mut_written() {
+    let mut es = vec![("a", 10, 1u64)];
+    if let Some(e) = es.first_mut() {
+        e.1 = source(); // @source(elem-key-first-mut)
+    }
+    sink(find_u64(&es, "a")); // @sink(elem-key-first-mut)
+}
+
+fn set_to<T>(at: &mut T, v: T) {
+    *at = v;
+}
+
+pub fn find_helper_written() {
+    let mut es = vec![("a", 10, 1i8)];
+    for e in es.iter_mut() {
+        set_to(e, ("a", source(), 1i8)); // @source(elem-key-helper)
+    }
+    sink(find_i8(&es, "a")); // @sink(elem-key-helper)
+}
+
+// a write through `&mut [T]` at an index that is not constant lands in the cells of the keys only: a `&mut` of the type that is
+// made elsewhere (here to read) does not take them away from the read
+fn set_all(s: &mut [(&str, i64, i16)]) {
+    for i in 0..s.len() {
+        s[i].1 = source(); // @source(elem-key-index-write)
+    }
+}
+
+pub fn find_index_written() {
+    let mut es = vec![("a", 10, 1i16)];
+    set_all(&mut es);
+    for e in es.iter_mut() {
+        let _ = e.2;
+    }
+    sink(find_i16(&es, "a")); // @sink(elem-key-index-write)
+}

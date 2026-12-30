@@ -200,6 +200,10 @@ fn main() {
     elem_key::find_collected();
     elem_key::find_cloned();
     elem_key::find_key_rewritten();
+    elem_key::find_iter_mut_written();
+    elem_key::find_first_mut_written();
+    elem_key::find_helper_written();
+    elem_key::find_index_written();
     predicate::find_element();
     predicate::find_compares_clean();
     predicate::filter_element();
