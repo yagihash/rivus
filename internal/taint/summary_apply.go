@@ -340,11 +340,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 			if o.Kind == OutParam && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
 				s.pendLostWrite(cc.in, list.locs)
-			}
-			if o.Kind == OutParam && o.Index < len(argv) && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
-				s.noteUnknownDest(cc.in, argv[o.Index])
-				s.noteUnfollowedHeld(cc.in, argv[o.Index], o.Path)
-				s.noteParamFieldWrite(cc, argv[o.Index])
+				if o.Index < len(argv) {
+					s.noteUnknownDest(cc.in, argv[o.Index])
+					s.noteUnfollowedHeld(cc.in, argv[o.Index], o.Path)
+					s.noteParamFieldWrite(cc, argv[o.Index])
+				}
 			}
 			for _, x := range xs {
 				if s.outOfTime() {
