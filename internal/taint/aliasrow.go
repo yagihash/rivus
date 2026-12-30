@@ -76,7 +76,7 @@ func unconverted(v *sg.Value) *sg.Value {
 }
 
 // packsArguments says whether v is the array that the variadic arguments of a call are packed in: what is stored in it is
-// passed to the call, not kept.
+// passed to the call, not kept. What append is given is kept, in the slice.
 func (s *state) packsArguments(v *sg.Value) bool {
 	if !isAlloc(v) {
 		return false
@@ -86,9 +86,57 @@ func (s *state) packsArguments(v *sg.Value) bool {
 			continue
 		}
 		uses := s.usesOf(u.Dsts[0])
-		return len(uses) == 1 && uses[0].Op == ir.OpCall && uses[0].Args[len(uses[0].Args)-1] == u.Dsts[0]
+		return len(uses) == 1 && uses[0].Op == ir.OpCall && !isCall(uses[0], "builtin.append") &&
+			uses[0].Args[len(uses[0].Args)-1] == u.Dsts[0]
 	}
 	return false
+}
+
+// readByAnotherName says whether what the source v of a row refers to can be read other than through the result of the
+// row: a package variable of this program, and an object that something else uses too (`b := &bytes.Buffer{}` that is
+// returned beside its writer). Not what is made only to be wrapped, and not a parameter, of which aliasRowOrigin and the
+// summaries speak.
+func (s *state) readByAnotherName(v *sg.Value) bool {
+	variable := func(name string) bool {
+		_, ok := s.eng.prog.GlobalPos[name]
+		return ok && !s.eng.rules.HoldsNothing(name)
+	}
+	for v != nil {
+		switch v.Kind {
+		case sg.KConst, sg.KUndef, sg.KParam:
+			return false
+		case sg.KGlobal:
+			return variable(v.Name)
+		}
+		in := v.Instr
+		if v.Kind == sg.KResult && in != nil && in.Op == ir.OpGlobalLoad {
+			return variable(in.IR.Global)
+		}
+		if s.usedBesides(v) > 1 || v.Kind != sg.KResult || in == nil {
+			return true
+		}
+		switch in.Op {
+		case ir.OpAlloc, ir.OpCall:
+			return false
+		case ir.OpConvert:
+			v = in.Args[0]
+		default:
+			return true
+		}
+	}
+	return false
+}
+
+// usedBesides counts the uses of v but those that fill it in (`&T{f: x}`): a store into v reads nothing of it.
+func (s *state) usedBesides(v *sg.Value) int {
+	n := 0
+	for _, u := range s.uses()[v] {
+		fills := (u.Op == ir.OpFieldStore || u.Op == ir.OpIndexStore) && u.Args[0] == v && !hasValue(u.Args[1:], v)
+		if !fills {
+			n++
+		}
+	}
+	return n
 }
 
 // aliasRowReferents are the places that the result of a row with alias shares with what its argument refers to: what the
@@ -193,11 +241,12 @@ func (s *state) ifaceLeafOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
 	return "an interface value"
 }
 
-const keptRowDetail = "alias_unfollowed: what a row with alias returns here is kept (stored or returned), and it is the same storage as %s: a write through it may not reach what was passed (rivus' limit, not the code's)"
+const keptRowDetail = "alias_unfollowed: what a row with alias returns here is kept (stored, returned or sent), and it is the same storage as %s: a write through it may not reach what was passed (rivus' limit, not the code's)"
 
-// keptRowNotes says keptRowDetail where the result of a row with alias is stored or returned and what it is the same
-// storage as is not made here. Who writes through it, and where, is not known at the write: a constructor that keeps a
-// writer of its parameter may be given anything.
+// keptRowNotes says keptRowDetail where the result of a row with alias is kept and a write through it cannot be followed
+// to what it is the same storage as. Where that is not made here (a constructor that keeps a writer of its parameter may
+// be given anything) it is said wherever the result is kept: who writes through it is not known at the write. Where it is
+// made here, a write through what stays in this function is followed, so it is said only of what leaves.
 func (s *state) keptRowNotes() {
 	if s.inDep() || !s.isGo || len(s.eng.aliasArgs) == 0 {
 		return
@@ -205,25 +254,36 @@ func (s *state) keptRowNotes() {
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			var kept []*sg.Value
+			var holder *sg.Value // the container that the value is put in: nil, it leaves the function
 			switch in.Op {
 			case ir.OpIndexStore:
 				if !s.packsArguments(in.Args[0]) {
-					kept = []*sg.Value{storedValue(in)}
+					kept, holder = []*sg.Value{storedValue(in)}, in.Args[0]
 				}
 			case ir.OpStore, ir.OpFieldStore:
-				kept = []*sg.Value{storedValue(in)}
-			case ir.OpGlobalStore, sg.OpReturn:
+				kept, holder = []*sg.Value{storedValue(in)}, in.Args[0]
+			case ir.OpGlobalStore, ir.OpMakeClosure, sg.OpReturn, sg.OpThrow:
+				// (a closure that is given the value itself is a method value, `x.Write`: it is not called as the method is)
 				kept = in.Args
+			case ir.OpCall:
+				if isCall(in, symChanSend) {
+					kept = in.Args[1:]
+				}
+			}
+			if len(kept) == 0 {
+				continue
 			}
 			for _, v := range kept {
-				s.noteKeptRow(v, map[*sg.Value]bool{})
+				follows := func() bool { return holder != nil && s.containersStay([]*sg.Value{holder}, v.Type) }
+				s.noteKeptRow(v, follows, map[*sg.Value]bool{})
 			}
 		}
 	}
 }
 
 // noteKeptRow is keptRowNotes for one kept value: of every value that a φ takes, each call that made one has its note.
-func (s *state) noteKeptRow(v *sg.Value, seen map[*sg.Value]bool) {
+// follows says whether a write through the value is followed where it is kept.
+func (s *state) noteKeptRow(v *sg.Value, follows func() bool, seen map[*sg.Value]bool) {
 	v = unconverted(v)
 	if v == nil || seen[v] {
 		return
@@ -231,7 +291,7 @@ func (s *state) noteKeptRow(v *sg.Value, seen map[*sg.Value]bool) {
 	seen[v] = true
 	if v.Instr != nil && v.Instr.Op == sg.OpPhi {
 		for _, e := range v.Instr.Args {
-			s.noteKeptRow(e, seen)
+			s.noteKeptRow(e, follows, seen)
 		}
 		return
 	}
@@ -244,6 +304,9 @@ func (s *state) noteKeptRow(v *sg.Value, seen map[*sg.Value]bool) {
 		o := s.aliasRowOrigin(a, map[*sg.Value]bool{})
 		if len(s.ifaceParams(a)) > 0 {
 			o = "what the caller passes"
+		}
+		if o == "" && s.readByAnotherName(a) && !follows() {
+			o = "what is read by another name too"
 		}
 		if o != "" {
 			s.newNote(call, KindDepthLimit, fmt.Sprintf(keptRowDetail, o), call.Callee.Symbol)

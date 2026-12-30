@@ -118,7 +118,7 @@ func (s *state) coveredByCalls(mk *sg.Instr, fn *sg.Func) bool {
 			}
 		}
 	}
-	return s.containersStay(holders)
+	return s.containersStay(holders, "")
 }
 
 func isCall(u *sg.Instr, sym string) bool {
@@ -130,7 +130,9 @@ func isCall(u *sg.Instr, sym string) bool {
 // they hold, a length, an append, a send to or a receive from the channel. A container that is given to a call, returned,
 // written to a global or to another container, captured by a closure, or that is not made here (a parameter, a global, a
 // result of a call, a captured variable) leaves: whatever is not known counts as leaving.
-func (s *state) containersStay(holders []*sg.Value) bool {
+// A value of the type given, read out of a container, may be given to a call (`m["a"].Write(p)`), also converted to an
+// interface; "" lets none be given.
+func (s *state) containersStay(holders []*sg.Value, given ir.TypeID) bool {
 	useIndex := s.uses()
 	seen := map[*sg.Value]bool{}
 	local := map[*sg.Value]bool{}
@@ -204,6 +206,7 @@ func (s *state) containersStay(holders []*sg.Value) bool {
 			case u.Op == sg.OpPhi, u.Op == ir.OpCopy, u.Op == ir.OpAddrOf, u.Op == ir.OpConvert, u.Op == ir.OpTypeAssert,
 				u.Op == ir.OpLoad, u.Op == ir.OpFieldLoad, u.Op == ir.OpIndexLoad:
 				work = append(work, u.Dsts...)
+			case given != "" && unconverted(x).Type == given && u.Op == ir.OpCall && !isCall(u, symChanSend) && !isCall(u, "builtin.append"):
 			case u.Op == ir.OpStore || u.Op == ir.OpFieldStore || u.Op == ir.OpIndexStore:
 				// into it (the base, the first); as what is written it leaves, into another container
 				if n < 1 || u.Args[0] != x || hasValue(u.Args[1:], x) {
