@@ -481,6 +481,9 @@ func (s *state) computeEdgeGuards(pred, b *sg.Block) []Guard {
 // the element in the cell. More than maxGuards of them is too many to be
 // told apart: the flow then has none, and the caller is told.
 func (s *state) guardsOfChain(l Loc, e Elem) ([]Guard, bool) {
+	if !s.guarded {
+		return nil, false // no chain has a guard (guardsOfChainFrom): the memo need not be looked in
+	}
 	key := ref{l, e}
 	if m, ok := s.guardMemo[key]; ok && m.epoch == s.guardEpoch {
 		return m.gs, m.overflow
