@@ -319,3 +319,28 @@ func Chain() {
 	serveChain(bChain{}, aChain{}, lib.Source())   // @source(none)
 	serveSwapped(aChain{}, bChain{}, lib.Source()) // @source(none)
 }
+
+// --- the value handed to the function that is not read is made at that call: its type says nothing of what the callback gets ---
+
+type outMade interface{ E(s string) }
+
+type aMade struct{}
+
+func (aMade) E(s string) {
+	lib.Sink(s) // @sink(unread_made)
+}
+
+type bMade struct{}
+
+func (bMade) E(s string) {
+	lib.Sink(s) // @sink(unread_made)
+}
+
+func useMade(o outMade, s string) { o.E(s) }
+
+func UnreadMade() {
+	s := lib.Source() // @source(unread_made)
+	lib.With(outMade(bMade{}), func(x outMade) { useMade(x, s) })
+	useMade(aMade{}, "-")
+	useMade(bMade{}, "-")
+}

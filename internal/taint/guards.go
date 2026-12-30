@@ -710,7 +710,8 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 						return false
 					}
 				}
-			} else if g.disp.excludes(concreteType(ci.argv[g.Params[0]])) {
+			} else if ci.written && g.disp.excludes(concreteType(ci.argv[g.Params[0]])) {
+				// (the type of a stand-in, callCtx.written, says nothing of the value that a callback gets)
 				return false
 			}
 			continue
