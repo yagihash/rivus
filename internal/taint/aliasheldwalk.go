@@ -75,7 +75,8 @@ type heldObject struct {
 //
 // Objects that point at each other give a number of ways that is exponential in their number, so the walk goes nearest
 // first, only into objects from which a parameter can be reached, at most maxAliasOuts times into one, and stops at
-// maxAliasOuts entries, which is all that a summary keeps (boundAliases). An entry over the depth of aliasDepth is said
+// maxAliasOuts entries, which is all that a summary keeps (boundAliases); the entries of the cells of from itself are all
+// said whatever their number (Summary.Unfollowed keeps them all). An entry over the depth of aliasDepth is said
 // too: boundAliases leaves it out and notes it. What the walk does not say is told in g.deep and g.many.
 func (s *state) heldParams(g *heldGraph, from Loc, above string, holder Root) []AliasOut {
 	s.readHeld(g)
@@ -106,7 +107,9 @@ func (s *state) heldParams(g *heldGraph, from Loc, above string, holder Root) []
 					if t.Root.V.Kind != sg.KParam || said[a] {
 						continue
 					}
-					if len(out) == maxAliasOuts {
+					// the cells of the object itself are as many as the function has, and boundAliases cuts what is said;
+					// the objects that they hold are where the entries multiply
+					if i > 0 && len(out) >= maxAliasOuts {
 						g.many = true
 						return out
 					}

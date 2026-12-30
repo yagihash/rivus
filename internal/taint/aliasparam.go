@@ -9,11 +9,11 @@ import (
 )
 
 // paramStoreAliases are the OutParam entries of a Go function: a store in its own body that puts a parameter as it is into a field
-// of another parameter (`b.o = o`, `l.list[0] = o`); and constructorAliases. Go says no more than that of what slotAliasOuts says:
-// not the aliases that the function has from its callees (a setter that calls a setter), not a struct handed back by value
-// (resultCellAliases') and not a pointer that was loaded out of a parameter. Every one of those in every summary makes the
-// summaries of a program full of pointers several times as large.
-func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
+// of another parameter (`b.o = o`, `l.list[0] = o`). Go says no more than that of what a parameter holds: not the aliases that the
+// function has from its callees (a setter that calls a setter) and not a pointer that was loaded out of a parameter. Every one of
+// those in every summary makes the summaries of a program full of pointers several times as large. What the results hold is
+// resultAliases'.
+func (s *state) paramStoreAliases() []AliasOut {
 	var out []AliasOut
 	for _, in := range s.ptrStores {
 		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
@@ -45,88 +45,6 @@ func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 					out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param, TPath: tpath})
 				}
 			}
-		}
-	}
-	return append(out, s.constructorAliases(g)...)
-}
-
-// constructorAliases are the madeAliases of a function that is not a method.
-//
-// A method says none (`e.newState(fn)`, `db.Begin()`): the object it makes often points back to what everything else hangs from,
-// and a write through such a pointer is applied to it in every caller, which makes the work of a recursive program much larger.
-// The write through it is missed, and noted (unfollowed.go).
-func (s *state) constructorAliases(g *heldGraph) []AliasOut {
-	if s.fn.Recv {
-		return nil
-	}
-	return s.madeAliases(g)
-}
-
-// madeAliases are the OutResult entries of a Go function that hands back by pointer, or in an interface, an object that holds
-// a parameter as it is (`return &Service{repo}`), or that holds an object that does so (`return &Server{NewService(repo)}`: the cells of the inner
-// object are what the function itself stores and what the summary of the call says), or that a call handed back and that is
-// returned as it is (`return NewService(repo)`: what the summary of the call says, as callAliases applied it).
-func (s *state) madeAliases(g *heldGraph) []AliasOut {
-	made := s.madeResults()
-	if len(made) == 0 {
-		return nil
-	}
-	var out []AliasOut
-	for _, in := range s.ptrStores {
-		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
-			continue
-		}
-		// not a pointer put into an interface value here, as for a setter. An interface parameter is what the caller put in,
-		// and the field refers to what it refers to: below its "/*" (ifaceTargets)
-		for _, v := range s.aliasRowSources(storedValue(in)) {
-			params := s.ifaceParams(v)
-			if !pointerLike(v) && len(params) == 0 {
-				continue
-			}
-			for _, slot := range s.slotsOf(in) {
-				indexes := made[slot.Root]
-				if len(indexes) == 0 || slot.Path == "" || elementOfParam(slot.Path) {
-					continue
-				}
-				add := func(path string, param int, tpath string) {
-					for _, i := range indexes {
-						out = append(out, AliasOut{Kind: OutResult, Index: i, Path: path, Param: param, TPath: tpath})
-					}
-				}
-				for _, p := range params {
-					if param, ok := s.paramRoot[own(p)]; ok {
-						add(slot.Path, param, "/*")
-					}
-				}
-				if !pointerLike(v) {
-					continue
-				}
-				if v.Kind == sg.KParam {
-					if param, ok := s.paramRoot[own(v)]; ok {
-						add(slot.Path, param, "")
-					}
-					continue
-				}
-				out = append(out, asResults(s.heldParams(g, Loc{own(v), ""}, slot.Path+"/*", slot.Root), indexes)...)
-			}
-		}
-	}
-	// what a call handed back and is handed on as it is (`return NewM(o)`): what its callee's summary says it holds
-	for root, indexes := range made {
-		if isCallResult(root.V) {
-			out = append(out, asResults(s.heldParams(g, Loc{root, ""}, "", root), indexes)...)
-		}
-	}
-	return out
-}
-
-// asResults are the entries of heldParams as those of the results of these indexes.
-func asResults(held []AliasOut, indexes []int) []AliasOut {
-	out := make([]AliasOut, 0, len(held)*len(indexes))
-	for _, a := range held {
-		for _, i := range indexes {
-			a.Kind, a.Index = OutResult, i
-			out = append(out, a)
 		}
 	}
 	return out

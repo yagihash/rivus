@@ -2,7 +2,6 @@ package taint
 
 import (
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -176,91 +175,4 @@ func wildCells(p string) string {
 		i = end
 	}
 	return b.String()
-}
-
-// resultCellAliases are the OutResult entries of a Go function that hands back a struct or an array by value: a field or an
-// element of the result that a store in its own body put a parameter into as it is (`return page{p}`), so that the caller's
-// copy of the result holds the caller's argument. Of the aliases that the function has from its callees it says only those of
-// a struct that a call handed back and that the result is a copy of (`return newPage(p)`), and nothing of a result that is handed
-// back by pointer or as an interface of one (constructorAliases).
-func (s *state) resultCellAliases(g *heldGraph) []AliasOut {
-	type stored struct {
-		slot  Loc
-		param int
-		tpath string
-	}
-	var stores []stored
-	for _, in := range s.ptrStores {
-		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
-			continue
-		}
-		v := sg.Unboxed(storedValue(in))        // a parameter put into a field of an interface type is that parameter
-		params, tpath := s.ifaceParams(v), "/*" // as madeAliases: what the interface refers to
-		if pointerLike(v) && v.Kind == sg.KParam {
-			params, tpath = []*sg.Value{v}, ""
-		}
-		for _, p := range params {
-			if param, ok := s.paramRoot[own(p)]; ok {
-				for _, slot := range s.slotsOf(in) {
-					stores = append(stores, stored{slot, param, tpath})
-				}
-			}
-		}
-	}
-	if len(stores) == 0 && len(s.aliasCalls) == 0 {
-		return nil
-	}
-	// the copies, by the root of what they are copied into
-	copies := map[Root][]Loc{}
-	for dst := range s.copyOf {
-		copies[dst.Root] = append(copies[dst.Root], dst)
-	}
-	for _, dsts := range copies {
-		sort.Slice(dsts, func(i, j int) bool { return s.lessLoc(dsts[i], dsts[j]) })
-	}
-	var out []AliasOut
-	s.resultLocs(func(i int, r *sg.Value, l Loc) {
-		if r.Class != ir.ClassStruct || !s.mayHoldPointer(r) {
-			return
-		}
-		// the cells that the result is a copy of, each with the path of the result that it is
-		type part struct {
-			cell Loc
-			path string
-		}
-		seen := map[part]bool{{l, ""}: true}
-		work := []part{{l, ""}}
-		for len(work) > 0 {
-			c := work[len(work)-1]
-			work = work[:len(work)-1]
-			// what a call handed back and the result is a copy of: what its callee's summary says it holds
-			if isCallResult(c.cell.Root.V) {
-				for _, a := range s.heldParams(g, c.cell, c.path, c.cell.Root) {
-					a.Kind, a.Index = OutResult, i
-					out = append(out, a)
-				}
-			}
-			for _, st := range stores {
-				if st.slot.Root == c.cell.Root && pathHasPrefix(st.slot.Path, c.cell.Path) {
-					if path := c.path + st.slot.Path[len(c.cell.Path):]; path != "" {
-						out = append(out, AliasOut{Kind: OutResult, Index: i, Path: path, Param: st.param, TPath: st.tpath})
-					}
-				}
-			}
-			for _, dst := range copies[c.cell.Root] {
-				if !pathHasPrefix(dst.Path, c.cell.Path) {
-					continue
-				}
-				path, _ := s.trunc(c.path+dst.Path[len(c.cell.Path):], s.k())
-				for _, src := range s.copyOf[dst] {
-					if next := (part{src, path}); !seen[next] {
-						seen[next] = true
-						work = append(work, next)
-					}
-				}
-			}
-		}
-	})
-	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
-	return dedupAliases(out)
 }

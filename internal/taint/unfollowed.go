@@ -8,7 +8,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// A Go method that makes an object holding a parameter or the receiver says no alias of it (constructorAliases), so a write that
+// A Go method that makes an object holding a parameter or the receiver says no alias of it (resultAliases), so a write that
 // its caller makes through the result does not reach the argument. The summary still says what the object holds
 // (Summary.Unfollowed), and nothing applies it: it only tells whether the caller does what the alias would matter for, which
 // is to write tainted data through the result and then read what the argument holds. Then the call has a note.
@@ -16,8 +16,8 @@ import (
 const unfollowedDetail = "alias_unfollowed: this method returns an object that holds what it was passed (or its receiver), and a write made through that object is not followed to it: the later read here of what was passed may not have what was written (rivus' limit, not the code's)"
 
 // distinctAliases sorts the entries of Summary.Unfollowed and drops the repeats. They are not bounded as Aliases are
-// (boundAliases): no caller makes aliases of them, so they do not grow along calls. They are those of the method's own stores
-// and of what the objects that it hands back hold, which each walk bounds (heldParams).
+// (boundAliases): no caller makes aliases of them, so they do not grow along calls. They are what the objects that the method
+// hands back hold by ptrAlias, which each walk bounds (heldParams).
 func distinctAliases(out []AliasOut) []AliasOut {
 	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
 	return dedupAliases(out)

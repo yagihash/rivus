@@ -167,10 +167,9 @@ func (s *state) retGlobalAliases() []AliasOut {
 // pointer to (a part of) a parameter. Every language gets the results that are (a part of) a package variable (retGlobalAliases).
 // Dart, where every object is held by pointer, gets them all (slotAliasOuts), the results that are a parameter too (aliasRet) and the
 // steps of the closure values (capSummaryAliases); Go
-// gets the parameters that the function itself stores into a field of another (paramStoreAliases), of an object that it hands back by
-// pointer or in an interface (constructorAliases) or of a struct that it hands back by value (resultCellAliases), the results that are held in a field
-// of a parameter (fieldGetterAliases) or are a parameter itself (paramResultAliases) and the steps of the closure values that stand
-// for the object of a parameter
+// gets the parameters that the function itself stores into a field of another (paramStoreAliases), what its results hold
+// (resultAliases), the results that are held in a field of a parameter (fieldGetterAliases) or are a parameter itself
+// (paramResultAliases) and the steps of the closure values that stand for the object of a parameter
 // (capSummaryAliases); Rust gets the references it hands back (retSummaryAliases)
 // and reads the cells of a result also through its copies (rustSlotAliases).
 func (s *state) summaryAliases(sum *Summary) []AliasOut {
@@ -180,17 +179,16 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		if s.eng.prog.HasEnv {
 			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
 		} else {
-			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.fieldGetterAliases()...)
-			out = append(out, s.resultCellAliases(&held)...)
+			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases()...), s.fieldGetterAliases()...)
+			results, unsaid := s.resultAliases(&held)
+			out = append(out, results...)
+			sum.Unfollowed = distinctAliases(unsaid)
 			self, only := s.paramResultAliases()
 			out = append(out, self...)
 			sum.ResultIsParam = only
 		}
 		out = append(out, s.retGlobalAliases()...)
 		out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
-		if !s.eng.prog.HasEnv && s.fn.Recv {
-			sum.Unfollowed = distinctAliases(s.madeAliases(&held))
-		}
 		sum.AliasesDeep, sum.AliasesCut = sum.AliasesDeep || held.deep, sum.AliasesCut || held.many
 		// (an entry that was left out would leave the result without what it is)
 		sum.ResultIsParam = sum.ResultIsParam && !sum.AliasesDeep && !sum.AliasesCut
