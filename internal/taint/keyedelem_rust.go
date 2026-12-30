@@ -19,8 +19,9 @@ import (
 // The elements that a literal puts in a `vec![..]` have their key from the store of their key field, which may be in another block
 // than the one that stores the element (literalKeySeg).
 //
-// What it relies on, as keyedelem.go does: the key field of an element is not written after it is made (rustKeyWritten gives the
-// type up) and a key that is not known is "[]". The loop is the shape that rivus-bench's lookup--find and lookup--miss have; an
+// What it relies on, as keyedelem.go does: the key field of an element is not written after it is made (dropRustKeyWrites gives the
+// type up) and a key that is not known is "[]". A write through a `&mut` of an element may not land in the cells, so where the
+// program makes one, a read sees every cell of the keys and the element as it is read without them (rustMutRefTypes). The loop is the shape that rivus-bench's lookup--find and lookup--miss have; an
 // `iter().find(..)`, an index or a `HashMap` is not one.
 
 // symPartialEqEq is the comparison of two values that MIR makes of `a == b` where the type is not a number.
@@ -145,7 +146,8 @@ func rustFieldRead(in *sg.Instr, elem *sg.Value, keyField string) bool {
 }
 
 // keyedAddrLocs are the cells that the address of a field of an element names, where a branch decided the key of the element (nil
-// for the other addresses): the field of the cell of the key.
+// for the other addresses): the field of the cell of the key, or, for a widened read, of every cell of the keys and the location
+// that the address names without them.
 func (s *state) keyedAddrLocs(in *sg.Instr) []Loc {
 	if !s.hasKeyedElems() || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangRust {
 		return nil
@@ -159,7 +161,10 @@ func (s *state) keyedAddrLocs(in *sg.Instr) []Loc {
 		return nil
 	}
 	seg := r.seg
-	if r.key != nil {
+	switch {
+	case r.widen:
+		seg = "[]" // the key too may have been written through the `&mut`
+	case r.key != nil:
 		if seg = s.keySegOf(r.key); seg == "" {
 			// no constant is given: any key, which is every cell of the keys. The generic read of the element (below the iterator's
 			// Some.0) does not see them: the cells of a Vec of keyed elements are not under it
@@ -172,6 +177,9 @@ func (s *state) keyedAddrLocs(in *sg.Instr) []Loc {
 		for _, g := range pathSegs([]ir.Step{st}) {
 			out = suffix(out, g)
 		}
+	}
+	if r.widen {
+		out = append(out, s.addrLocs(in, s.locs(in.Args[0]))...)
 	}
 	return out
 }
@@ -272,6 +280,32 @@ func mutRefTo(v *sg.Value) ir.TypeID {
 		return ""
 	}
 	return ir.TypeID(strings.TrimPrefix(string(v.Type), "&mut "))
+}
+
+// rustMutRefTypes are the types that the program makes a `&mut` of. A write through one (`first_mut`, `iter_mut`, a function that
+// is given it) may not land in the cells of the keys, and a write through a `&mut [T]` lands in them only. So the type is not given
+// up: its reads see both (keyedAddrLocs).
+func rustMutRefTypes(fns []*sg.Func) map[ir.TypeID]bool {
+	out := map[ir.TypeID]bool{}
+	add := func(vs []*sg.Value) {
+		for _, v := range vs {
+			if t := mutRefTo(v); t != "" {
+				out[t] = true
+			}
+		}
+	}
+	for _, fn := range fns {
+		if ir.LangOf(ir.FuncID(fn.ID)) != ir.LangRust {
+			continue
+		}
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				add(in.Args)
+				add(in.Dsts)
+			}
+		}
+	}
+	return out
 }
 
 // onlyCompared says whether the address v is only given to a comparison (`eq`, `ne`), which does not write what it is given.
