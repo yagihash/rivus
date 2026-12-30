@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
@@ -837,6 +838,8 @@ type Program struct {
 	// ValuesResolved is set when the calls of function values have their
 	// ValueCands (internal/valuecalls).
 	ValuesResolved bool `json:"-"`
+	// canonType is the table that CanonType made last.
+	canonType atomic.Pointer[aliasTable]
 	// Narrowing counts what the narrowing of the candidates of Fn::call did (internal/valuecalls).
 	Narrowing *NarrowStats `json:"-"`
 }
@@ -1014,20 +1017,6 @@ const BasisClosedWorldEntry = "closed_world_entry"
 type TypeAlias struct {
 	Name   TypeID `json:"name"`
 	Target TypeID `json:"target"`
-}
-
-// CanonType returns the aliases of the program as a TypeCanon: Canon gives the type behind the
-// aliases of a type name, so two names of one type give one result. The aliases are resolved wherever
-// they stand in the type, not only at its head: under the pointer and slice prefixes, and inside
-// `map[string]Alias`, `Foo[Alias]`, `[]*Alias`, a function type. Without aliases it is the
-// identity. It is a value with a method, not a func value: a closure handed to a helper that calls it
-// is a capture rivus does not follow (capture_unbound).
-func (p *Program) CanonType() TypeCanon {
-	m := make(TypeCanon, len(p.TypeAliases))
-	for _, a := range p.TypeAliases {
-		m[string(a.Name)] = string(a.Target)
-	}
-	return m
 }
 
 // TypeCanon maps an alias name to its target.

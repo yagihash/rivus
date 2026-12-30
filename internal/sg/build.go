@@ -28,9 +28,12 @@ func BuildConsumingContext(ctx context.Context, src ir.Source) (*Program, error)
 func build(ctx context.Context, src ir.Source, consume bool) (*Program, error) {
 	valuecalls.Resolve(src)
 	p := src.Header()
-	out := &Program{IR: p, ByID: map[string]*Func{}, Globals: map[string]*Value{}, GlobalPos: map[string]ir.Pos{}}
+	out := &Program{IR: p, ByID: map[string]*Func{}, Globals: map[string]*Value{}, GlobalPos: map[string]ir.Pos{}, GlobalType: map[string]ir.TypeID{}}
 	for _, g := range p.Globals {
 		out.GlobalPos[g.Name] = g.Pos
+		if _, ok := out.GlobalType[g.Name]; !ok {
+			out.GlobalType[g.Name] = g.Type
+		}
 	}
 	for i, n := 0, src.Len(); i < n; i++ {
 		if err := ctx.Err(); err != nil {

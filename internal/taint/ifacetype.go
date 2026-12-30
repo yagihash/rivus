@@ -1,7 +1,6 @@
 package taint
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -13,9 +12,8 @@ import (
 func (s *state) holdsInterface(addr *sg.Value) bool {
 	t := addr.Type
 	if addr.Kind == sg.KGlobal {
-		globals := s.eng.prog.IR.Globals
-		if i := slices.IndexFunc(globals, func(g ir.Global) bool { return g.Name == addr.Name }); i >= 0 {
-			t = globals[i].Type
+		if declared, ok := s.eng.prog.GlobalType[addr.Name]; ok {
+			t = declared
 		}
 	}
 	canon := s.eng.prog.IR.CanonType() // a load gives the type behind an alias
