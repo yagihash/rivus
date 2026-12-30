@@ -27,10 +27,7 @@ func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 		}
 		for _, v := range s.aliasRowSources(stored) {
 			direct := pointerLike(v) && v.Kind == sg.KParam
-			if !direct && v == stored {
-				continue
-			}
-			// what the result of a row with alias refers to is said below the "/*" of an interface parameter too
+			// an interface parameter, or what the result of a row with alias refers to, is said below the parameter's "/*"
 			held, tpath := []*sg.Value{v}, ""
 			if !direct {
 				held, tpath = s.ifaceParams(v), "/*"
