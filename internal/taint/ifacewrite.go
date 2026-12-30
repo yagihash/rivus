@@ -56,33 +56,40 @@ func (s *state) writeReach(v *sg.Value) aliasedDsts {
 // assertedPointees is where v points to when it is a pointer asserted out of an interface that was loaded from a
 // container or a struct, through copies, conversions and φ: the cells of the slot, and what ptrAlias says of the slot.
 func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
-	var seen map[*sg.Value]bool
-	var walk func(v *sg.Value)
-	walk = func(v *sg.Value) {
-		if v == nil || (v.Kind != sg.KResult && v.Kind != sg.KPhi) || v.Instr == nil || !pointerLike(v) || seen[v] {
-			return
+	var w assertedWalk
+	s.walkAsserted(v, &w)
+	return w.direct, w.alias
+}
+
+// assertedWalk is what walkAsserted has found and where it has been.
+type assertedWalk struct {
+	seen          map[*sg.Value]bool
+	direct, alias []Loc
+}
+
+// walkAsserted adds to w what assertedPointees says of v.
+func (s *state) walkAsserted(v *sg.Value, w *assertedWalk) {
+	if v == nil || (v.Kind != sg.KResult && v.Kind != sg.KPhi) || v.Instr == nil || !pointerLike(v) || w.seen[v] {
+		return
+	}
+	in := v.Instr
+	switch in.Op {
+	case ir.OpTypeAssert:
+		slots := s.ifaceSlots(in.Args[0])
+		if loaded := loadedValue(in.Args[0]).Instr; loaded != nil && loaded.Op == ir.OpLoad {
+			slots = s.followedSlots(slots)
 		}
-		in := v.Instr
-		switch in.Op {
-		case ir.OpTypeAssert:
-			slots := s.ifaceSlots(in.Args[0])
-			if loaded := loadedValue(in.Args[0]).Instr; loaded != nil && loaded.Op == ir.OpLoad {
-				slots = s.followedSlots(slots)
-			}
-			direct = append(direct, suffix(slots, "*")...)
-			alias = append(alias, s.elemPointees(slots)...)
-		case ir.OpCopy, ir.OpConvert, sg.OpPhi:
-			if seen == nil {
-				seen = map[*sg.Value]bool{}
-			}
-			seen[v] = true
-			for _, a := range in.Args {
-				walk(a)
-			}
+		w.direct = append(w.direct, suffix(slots, "*")...)
+		w.alias = append(w.alias, s.elemPointees(slots)...)
+	case ir.OpCopy, ir.OpConvert, sg.OpPhi:
+		if w.seen == nil {
+			w.seen = map[*sg.Value]bool{}
+		}
+		w.seen[v] = true
+		for _, a := range in.Args {
+			s.walkAsserted(a, w)
 		}
 	}
-	walk(v)
-	return direct, alias
 }
 
 // followedSlots are the variables, of slots that a value was loaded from through an address, where a write below "/*" is
