@@ -122,8 +122,18 @@ type Info struct {
 	IRVersion string `json:"-"`
 }
 
-// Info reads the meta table and counts the rows.
+// Info is Head with the rows counted, which reads every one of the tables: for "graph info", which prints the counts.
 func (d *DB) Info() (*Info, error) {
+	in, err := d.Head()
+	if err != nil {
+		return nil, err
+	}
+	in.Counts, err = d.Counts()
+	return in, err
+}
+
+// Head is what the meta table says of the file: an Info without Counts. A question needs no more.
+func (d *DB) Head() (*Info, error) {
 	fi, err := os.Stat(d.Path)
 	if err != nil {
 		return nil, err
@@ -135,12 +145,22 @@ func (d *DB) Info() (*Info, error) {
 			return nil, fmt.Errorf("%s: the meta %q is not valid: %w", d.Path, k, err)
 		}
 	}
-	in.Counts, err = d.Counts()
-	return in, err
+	return in, nil
+}
+
+// OnRead, when a test sets it, is told of each read that a question must not repeat or do for nothing: "counts" (the rows of
+// the tables) and "keyparts".
+var OnRead func(what string)
+
+func onRead(what string) {
+	if OnRead != nil {
+		OnRead(what)
+	}
 }
 
 // Counts counts the rows of the tables. Files counts the files that were read.
 func (d *DB) Counts() (Counts, error) {
+	onRead("counts")
 	var c Counts
 	for _, q := range []struct {
 		dst *int
@@ -175,6 +195,7 @@ type KeyParts struct {
 
 // KeyParts reads the parts of the source hash.
 func (d *DB) KeyParts() (*KeyParts, error) {
+	onRead("keyparts")
 	k := &KeyParts{Manifest: d.meta["manifest"], Hash: d.meta["input_hash"], Dir: d.meta["dir"]}
 	if err := json.Unmarshal([]byte(d.meta["key_config"]), &k.Config); err != nil {
 		return nil, err

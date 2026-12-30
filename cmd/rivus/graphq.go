@@ -182,7 +182,7 @@ func runGraphQuery(op string, args []string) error {
 		return err
 	}
 	defer db.Close()
-	info, err := db.Info()
+	info, err := db.Head()
 	if err != nil {
 		return err
 	}

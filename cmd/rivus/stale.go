@@ -45,11 +45,10 @@ func checkGraphFresh(fs *flag.FlagSet, db *graphdb.DB, path string, o *analyzeOp
 	// A file made from an IR stream (-ir) has the stream as its input, not a directory: the path is in the key it recorded, and
 	// it is only hashed.
 	fromIR := o.irFile != ""
-	if o.irFile == "" {
-		if kp, err := db.KeyParts(); err == nil {
-			if p := kp.Config["flags.ir"]; p != "" {
-				o.irFile, fromIR = p, true
-			}
+	stored, keyErr := db.KeyParts()
+	if o.irFile == "" && keyErr == nil {
+		if p := stored.Config["flags.ir"]; p != "" {
+			o.irFile, fromIR = p, true
 		}
 	}
 	if !o.dirSet {
@@ -61,7 +60,11 @@ func checkGraphFresh(fs *flag.FlagSet, db *graphdb.DB, path string, o *analyzeOp
 		reasons = append(reasons, fmt.Sprintf("the directory %s cannot be read: pass -C <dir>", o.dir))
 	} else {
 		adoptStoredFlags(fs, info.Flags)
-		if err := verifySnapshot(db, path, o, storedPatterns(info.Flags), snap); err != nil {
+		err := keyErr
+		if err == nil {
+			err = verifySnapshot(stored, path, o, storedPatterns(info.Flags), snap)
+		}
+		if err != nil {
 			reasons = append(reasons, "the key could not be made again: "+err.Error())
 		}
 	}
@@ -85,7 +88,7 @@ func checkDBFresh(fs *flag.FlagSet, o *analyzeOpts, path string, allow bool) ([]
 		return nil, err
 	}
 	defer db.Close()
-	info, err := db.Info()
+	info, err := db.Head()
 	if err != nil {
 		return nil, err
 	}
