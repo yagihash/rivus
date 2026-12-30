@@ -43,3 +43,18 @@ func TestDartKeyedElementsObjectIndex(t *testing.T) {
 		}
 	}
 }
+
+// A record that an index reads keeps the value: no store is in a cell of a key that such a read could be moved to
+// (testdata/dart/cases/keyedelem_record_index).
+func TestDartKeyedElementsRecordIndex(t *testing.T) {
+	t.Parallel()
+	fx := dartFixture(t, "keyedelem_record_index")
+	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
+		seen := sinkFuncs(fx.analyze(t, flags))
+		for _, name := range []string{"fieldF", "indexParamF"} {
+			if !seen[name] {
+				t.Errorf("%v: %s: no finding", flags, name)
+			}
+		}
+	}
+}
