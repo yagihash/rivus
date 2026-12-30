@@ -3,6 +3,7 @@ package graphq
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -12,11 +13,10 @@ import (
 
 // adjacency reads the neighbours of the functions once each, by one filter.
 type adjacency struct {
-	e    *Engine
-	f    graphdb.EdgeFilter
-	pred EdgePred
-	out  map[int64][]graphdb.Edge
-	in   map[int64][]graphdb.Edge
+	e       *Engine
+	f       graphdb.EdgeFilter
+	pred    EdgePred
+	out, in direction
 	// hubs are the dynamic calls with more than HubCandidates candidates that the
 	// search met (by their call site, once each), when it does not go through them.
 	hubs map[int64]int
@@ -25,9 +25,30 @@ type adjacency struct {
 	visited  int
 }
 
+// direction is one way of the edges: forward (callees) or backward (callers).
+type direction struct {
+	edges func([]int64, graphdb.EdgeFilter) (map[int64][]graphdb.Edge, error)
+	hubs  func([]int64, int) (map[int64][]graphdb.HubRef, error)
+	// far is the function at the other end of an edge.
+	far func(*graphdb.Edge) int64
+	// got are the neighbours of the functions that the search has visited.
+	got map[int64][]graphdb.Edge
+	// ahead is what was read and not yet visited: it counts for nothing until it is.
+	ahead map[int64]neighbourRows
+}
+
+type neighbourRows struct {
+	edges []graphdb.Edge
+	hubs  []graphdb.HubRef
+}
+
 func (e *Engine) newAdj(f graphdb.EdgeFilter, pred EdgePred, hubs bool) *adjacency {
-	return &adjacency{e: e, f: f, pred: pred, out: map[int64][]graphdb.Edge{}, in: map[int64][]graphdb.Edge{},
-		hubs: map[int64]int{}, hubQuery: hubs}
+	way := func(edges func([]int64, graphdb.EdgeFilter) (map[int64][]graphdb.Edge, error), hubRefs func([]int64, int) (map[int64][]graphdb.HubRef, error), far func(*graphdb.Edge) int64) direction {
+		return direction{edges: edges, hubs: hubRefs, far: far, got: map[int64][]graphdb.Edge{}, ahead: map[int64]neighbourRows{}}
+	}
+	return &adjacency{e: e, f: f, pred: pred, hubs: map[int64]int{}, hubQuery: hubs,
+		out: way(e.db.OutEdges, e.db.HubOut, func(ed *graphdb.Edge) int64 { return ed.To }),
+		in:  way(e.db.InEdges, e.db.HubIn, func(ed *graphdb.Edge) int64 { return ed.From })}
 }
 
 // rank orders the edges between two functions: a static one, then a dynamic
@@ -75,47 +96,56 @@ func (a *adjacency) best(edges []graphdb.Edge, key func(*graphdb.Edge) int64) []
 	return out
 }
 
-func (a *adjacency) next(id int64) ([]graphdb.Edge, error) {
-	if v, ok := a.out[id]; ok {
+// read reads the neighbours of those of the functions that were neither visited nor read yet, in one go.
+func (a *adjacency) read(d *direction, ids []int64) error {
+	var want []int64
+	for _, id := range ids {
+		if _, ok := d.got[id]; ok {
+			continue
+		}
+		if _, ok := d.ahead[id]; !ok {
+			want = append(want, id)
+		}
+	}
+	if len(want) == 0 {
+		return nil
+	}
+	edges, err := d.edges(want, a.f)
+	if err != nil {
+		return err
+	}
+	var hubs map[int64][]graphdb.HubRef
+	if a.hubQuery {
+		if hubs, err = d.hubs(want, HubCandidates); err != nil {
+			return err
+		}
+	}
+	for _, id := range want {
+		d.ahead[id] = neighbourRows{edges[id], hubs[id]}
+	}
+	return nil
+}
+
+// visit gives the neighbours of a function; the first time, it counts the function as visited and notes its hubs.
+func (a *adjacency) visit(d *direction, id int64) ([]graphdb.Edge, error) {
+	if v, ok := d.got[id]; ok {
 		return v, nil
 	}
 	a.visited++
-	edges, err := a.e.db.OutEdges(id, a.f)
-	if err != nil {
+	if err := a.read(d, []int64{id}); err != nil {
 		return nil, err
 	}
-	v := a.best(edges, func(e *graphdb.Edge) int64 { return e.To })
-	a.out[id] = v
-	if a.hubQuery {
-		if refs, err := a.e.db.HubOut(id, HubCandidates); err != nil {
-			return nil, err
-		} else {
-			a.noteHubs(refs)
-		}
-	}
+	rows := d.ahead[id]
+	delete(d.ahead, id)
+	v := a.best(rows.edges, d.far)
+	d.got[id] = v
+	a.noteHubs(rows.hubs)
 	return v, nil
 }
 
-func (a *adjacency) prev(id int64) ([]graphdb.Edge, error) {
-	if v, ok := a.in[id]; ok {
-		return v, nil
-	}
-	a.visited++
-	edges, err := a.e.db.InEdges(id, a.f)
-	if err != nil {
-		return nil, err
-	}
-	v := a.best(edges, func(e *graphdb.Edge) int64 { return e.From })
-	a.in[id] = v
-	if a.hubQuery {
-		if refs, err := a.e.db.HubIn(id, HubCandidates); err != nil {
-			return nil, err
-		} else {
-			a.noteHubs(refs)
-		}
-	}
-	return v, nil
-}
+func (a *adjacency) next(id int64) ([]graphdb.Edge, error) { return a.visit(&a.out, id) }
+
+func (a *adjacency) prev(id int64) ([]graphdb.Edge, error) { return a.visit(&a.in, id) }
 
 func (a *adjacency) noteHubs(refs []graphdb.HubRef) {
 	for _, r := range refs {
@@ -157,38 +187,48 @@ func (a *adjacency) shortest(starts, goals []int64) (bound, error) {
 		best := -1
 		if forward {
 			rf++
-			for _, id := range ff {
-				edges, err := a.next(id)
-				if err != nil {
+			for chunk := range slices.Chunk(ff, graphdb.ReadAhead) {
+				if err := a.read(&a.out, chunk); err != nil {
 					return bound{}, err
 				}
-				for _, ed := range edges {
-					if _, ok := df[ed.To]; ok {
-						continue
+				for _, id := range chunk {
+					edges, err := a.next(id)
+					if err != nil {
+						return bound{}, err
 					}
-					df[ed.To] = rf
-					layer = append(layer, ed.To)
-					if d, ok := db[ed.To]; ok && (best < 0 || rf+d < best) {
-						best = rf + d
+					for _, ed := range edges {
+						if _, ok := df[ed.To]; ok {
+							continue
+						}
+						df[ed.To] = rf
+						layer = append(layer, ed.To)
+						if d, ok := db[ed.To]; ok && (best < 0 || rf+d < best) {
+							best = rf + d
+						}
 					}
 				}
 			}
 			ff = layer
 		} else {
 			rb++
-			for _, id := range fb {
-				edges, err := a.prev(id)
-				if err != nil {
+			for chunk := range slices.Chunk(fb, graphdb.ReadAhead) {
+				if err := a.read(&a.in, chunk); err != nil {
 					return bound{}, err
 				}
-				for _, ed := range edges {
-					if _, ok := db[ed.From]; ok {
-						continue
+				for _, id := range chunk {
+					edges, err := a.prev(id)
+					if err != nil {
+						return bound{}, err
 					}
-					db[ed.From] = rb
-					layer = append(layer, ed.From)
-					if d, ok := df[ed.From]; ok && (best < 0 || rb+d < best) {
-						best = rb + d
+					for _, ed := range edges {
+						if _, ok := db[ed.From]; ok {
+							continue
+						}
+						db[ed.From] = rb
+						layer = append(layer, ed.From)
+						if d, ok := df[ed.From]; ok && (best < 0 || rb+d < best) {
+							best = rb + d
+						}
 					}
 				}
 			}
@@ -219,20 +259,26 @@ func (a *adjacency) enumerate(starts, goals []int64, short, want int) (paths [][
 	}
 	for r := 1; r <= maxLen && len(layer) > 0; r++ {
 		var nl []int64
-		for _, id := range layer {
-			edges, e := a.prev(id)
-			if e != nil {
+	level:
+		for chunk := range slices.Chunk(layer, graphdb.ReadAhead) {
+			if e := a.read(&a.in, chunk); e != nil {
 				return nil, nil, false, e
 			}
-			for _, ed := range edges {
-				if _, ok := dist[ed.From]; !ok {
-					dist[ed.From] = r
-					nl = append(nl, ed.From)
+			for _, id := range chunk {
+				edges, e := a.prev(id)
+				if e != nil {
+					return nil, nil, false, e
 				}
-			}
-			if a.visited > MaxVisited {
-				cut = true
-				break
+				for _, ed := range edges {
+					if _, ok := dist[ed.From]; !ok {
+						dist[ed.From] = r
+						nl = append(nl, ed.From)
+					}
+				}
+				if a.visited > MaxVisited {
+					cut = true
+					break level
+				}
 			}
 		}
 		layer = nl
@@ -353,6 +399,20 @@ func (h *pq) pop() pqItem {
 	return top
 }
 
+// level is the function just popped and those still in the heap at its cost, up to graphdb.ReadAhead of them.
+func (h pq) level(top pqItem, dist map[int64]int) []int64 {
+	ids := []int64{top.id}
+	for _, it := range h {
+		if len(ids) == graphdb.ReadAhead {
+			break
+		}
+		if it.cost == top.cost && dist[it.id] == it.cost {
+			ids = append(ids, it.id)
+		}
+	}
+	return ids
+}
+
 // enumerateHub lists up to want paths, when the hubs (and, in the fourth stage,
 // the references) are among the edges: the ones through the fewest references,
 // then the fewest hubs first, and among them the shortest (to
@@ -395,6 +455,14 @@ func (a *adjacency) enumerateHub(starts, goals []int64, want int) (paths [][]gra
 		if a.visited > MaxVisited {
 			cut = true
 			break
+		}
+		if _, ok := a.in.got[it.id]; !ok {
+			if _, ok := a.in.ahead[it.id]; !ok {
+				// the functions of one cost are all settled before a dearer one: they are read together
+				if e := a.read(&a.in, h.level(it, dist)); e != nil {
+					return nil, nil, 0, false, e
+				}
+			}
 		}
 		edges, e := a.prev(it.id)
 		if e != nil {
