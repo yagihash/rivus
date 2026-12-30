@@ -2,6 +2,7 @@ package gossa
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
@@ -14,10 +15,8 @@ import (
 // on its own, from the packages that were taken, as it is when they are loaded alone: what a directory reads does not
 // depend on the other directories of the session.
 //
-// A Load that the session cannot stand for loads by itself, so that the answer is the same, only slower: other
-// patterns than ./..., other options (Tests), a directory with no package in the session, or a rule that
-// leaves out the body of a package that is not part of the directory (the session's packages are shared, and what is let go of
-// in them is let go of for every directory).
+// A Load that the session cannot stand for loads by itself, so that the answer is the same, only slower, and the session
+// keeps why (TakeUnshared; the reasons are the Unshared constants).
 //
 // Not safe for concurrent Loads: the packages are shared, and Loads that use a Session run one after the other.
 type Session struct {
@@ -30,6 +29,37 @@ type Session struct {
 	sums    *parsedSums
 	// files trims the messages of pkgs: their names start from where the session's `go list` ran.
 	files projectFiles
+	// unshared is why the first Load since the last TakeUnshared that loaded by itself did ("": none did).
+	unshared Unshared
+}
+
+// Unshared is why a Load that had a Session loaded by itself, in words for the user.
+type Unshared string
+
+const (
+	unsharedUntrusted Unshared = "the code is not trusted"
+	unsharedOwnOnly   Unshared = "-own-packages-only was given"
+	unsharedTests     Unshared = "-tests was given"
+	unsharedNoDeps    Unshared = "-no-deps was given"
+	unsharedPatterns  Unshared = "the patterns to analyse are neither . nor ./..."
+	unsharedCovered   Unshared = "the patterns of the shared load are not all DIRECTORY/..."
+	unsharedOutside   Unshared = "the shared load has no package there (another module, or not under its patterns)"
+	unsharedReplaced  Unshared = "the rules leave out the body of a dependency"
+	unsharedErrors    Unshared = "the pattern is . and a package has load errors, which the shared load would word differently"
+)
+
+// TakeUnshared says why a Load since the last call loaded by itself ("": every one was shared, or there was none).
+func (s *Session) TakeUnshared() Unshared {
+	u := s.unshared
+	s.unshared = ""
+	return u
+}
+
+// keep remembers why a Load loaded by itself, the first of them until TakeUnshared.
+func (s *Session) keep(why Unshared) {
+	if s != nil && s.unshared == "" {
+		s.unshared = why
+	}
 }
 
 // NewSession loads patterns in dir once. Only the options that decide what is loaded (Tests, Deps) are kept.
@@ -90,32 +120,50 @@ func packageDir(p *packages.Package) string {
 	return ""
 }
 
-// under returns the packages that `./...` in dir would give, or nil when the session cannot say (see Session).
-func (s *Session) under(dir string, patterns []string, opts Options) []*packages.Package {
-	if s == nil || opts.GoEnv.Untrusted() || opts.Tests != s.opts.Tests || opts.Deps != s.opts.Deps {
-		return nil
-	}
-	if len(patterns) != 1 || patterns[0] != "./..." {
-		return nil
+// under returns the packages that the pattern ./... or . in dir would give, or why the session cannot say (see Session).
+func (s *Session) under(dir string, patterns []string, opts Options) ([]*packages.Package, Unshared) {
+	switch {
+	case s == nil:
+		return nil, ""
+	case opts.GoEnv.Untrusted():
+		return nil, unsharedUntrusted
+	case opts.OwnOnly != nil:
+		return nil, unsharedOwnOnly
+	case opts.Tests != s.opts.Tests:
+		return nil, unsharedTests
+	case opts.Deps != s.opts.Deps:
+		return nil, unsharedNoDeps
+	case len(patterns) != 1 || (patterns[0] != "./..." && patterns[0] != "."):
+		return nil, unsharedPatterns
+	case len(s.covered) == 0:
+		return nil, unsharedCovered
 	}
 	dir = resolved(dir)
-	inside := false
-	for _, c := range s.covered {
-		if dir == c || strings.HasPrefix(dir, c+string(filepath.Separator)) {
-			inside = true
-		}
-	}
-	if !inside {
-		return nil
+	below := func(d, top string) bool { return d == top || strings.HasPrefix(d, top+string(filepath.Separator)) }
+	if !slices.ContainsFunc(s.covered, func(c string) bool { return below(dir, c) }) {
+		return nil, unsharedOutside
 	}
 	var out []*packages.Package
 	for i, p := range s.pkgs {
-		d := s.dirs[i]
-		if d != "" && (d == dir || strings.HasPrefix(d, dir+string(filepath.Separator))) {
+		if d := s.dirs[i]; d != "" && (d == dir || patterns[0] == "./..." && below(d, dir)) {
 			out = append(out, p)
 		}
 	}
-	return out
+	if len(out) == 0 {
+		return nil, unsharedOutside
+	}
+	// The messages of a load name files from where its `go list` ran, and an import cycle is told in other words than by the load of the one package.
+	if patterns[0] == "." && hasErrors(out) {
+		return nil, unsharedErrors
+	}
+	return out, ""
+}
+
+// hasErrors reports whether one of pkgs or of what they import has a load error.
+func hasErrors(pkgs []*packages.Package) bool {
+	found := false
+	packages.Visit(pkgs, nil, func(p *packages.Package) { found = found || len(p.Errors) > 0 })
+	return found
 }
 
 // replacesShared reports whether a rule that leaves out the body of a dependency (Options.ReplacedPackage) names a
