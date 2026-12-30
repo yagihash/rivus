@@ -62,6 +62,11 @@ func (s *state) appendedParamAliases(in *sg.Instr, v *sg.Value) []AliasOut {
 	if v.Kind != sg.KResult || v.Instr == nil || v.Instr.Op != ir.OpCall || v.Instr.Callee == nil || builtinName(v.Instr) != "append" {
 		return nil
 	}
+	// a pointer put into a slice of interface values is left out, as one put into an interface value is (paramStoreAliases).
+	// The second argument is what is appended: a slice of the element's own type, also when the field's slice type has a name.
+	if args := v.Instr.CallArgs(); len(args) < 2 || s.isInterfaceSlice(args[1].Type) {
+		return nil
+	}
 	var out []AliasOut
 	for _, elem := range suffix(s.locs(v), "[]") {
 		for t := range s.ptrAlias[elem] {

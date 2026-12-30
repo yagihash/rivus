@@ -72,3 +72,32 @@ func EitherElement() {
 	b.os[0].val = lib.Source() // @source(either)
 	lib.Sink(o.val)            // @sink(either)
 }
+
+func (o *O) Set(s string) { o.val = s }
+
+type I interface{ Set(string) }
+
+type Ifaces struct{ is []I }
+
+func (b *Ifaces) addPointer(o *O) { b.is = append(b.is, o) }
+
+func (b *Ifaces) add(o I) { b.is = append(b.is, o) }
+
+// A slice of interface values is left out, as an interface field is: the write through it would carry no note of an alias.
+// The element was replaced before the write: no flow.
+func InterfaceReplaced() {
+	o, p, b := &O{}, &O{}, &Ifaces{}
+	b.addPointer(o)
+	b.is[0] = p
+	b.is[0].Set(lib.Source())
+	lib.Sink(o.val) // @sink(none)
+}
+
+// The element written holds p when it runs: no flow.
+func InterfaceEither() {
+	o, p, b := &O{}, &O{}, &Ifaces{}
+	b.add(p)
+	b.add(o)
+	b.is[0].Set(lib.Source())
+	lib.Sink(o.val) // @sink(none)
+}
