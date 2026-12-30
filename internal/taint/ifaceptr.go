@@ -131,9 +131,16 @@ func (s *state) ifaceSlots(v *sg.Value) []Loc {
 	case ir.OpIndexLoad:
 		return suffix(s.locs(in.Args[0]), "[]")
 	case ir.OpCall:
-		if len(in.Dsts) == 3 && in.Dsts[2] == v && in.Callee != nil && (in.Callee.Symbol == symRangeNext || in.Callee.Symbol == symRangeNextS) && len(in.Args) >= 1 {
+		if isRangeValue(v) {
 			return suffix(s.locs(in.Args[0]), "[]")
 		}
 	}
 	return nil
+}
+
+// isRangeValue says whether v is the value that the step of a range gives: an element of what is ranged over, its first
+// argument.
+func isRangeValue(v *sg.Value) bool {
+	in := v.Instr
+	return len(in.Dsts) == 3 && in.Dsts[2] == v && in.Callee != nil && (in.Callee.Symbol == symRangeNext || in.Callee.Symbol == symRangeNextS) && len(in.Args) >= 1
 }

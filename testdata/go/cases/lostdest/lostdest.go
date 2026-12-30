@@ -7,6 +7,7 @@ package lostdest
 import (
 	"bytes"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -293,5 +294,172 @@ func LocalAssertCall() {
 	var x any = o
 	p := x.(*obj)
 	p.set(lib.Source()) // @note
+	lib.Sink(o.v)
+}
+
+// 8: a value that is not told, held in a field, an element or a variable that the write is made through.
+var kept = &obj{}
+
+func sharedAny() any { return kept }
+
+type anyField struct{ x any }
+type anyNest struct{ in anyField }
+type anyPtr struct{ p *anyField }
+
+func inField(h *anyField, s string)          { h.x.(*obj).v = s }
+func inElem(xs []any, s string)              { xs[0].(*obj).v = s }
+func inValue(m map[string]any, s string)     { m["k"].(*obj).v = s }
+func inNest(h *anyNest, s string)            { h.in.x.(*obj).v = s }
+func inPtr(h *anyPtr, s string)              { h.p.x.(*obj).v = s }
+func inVal(h anyField, s string)             { h.x.(*obj).v = s }
+func (h anyField) setv(s string)             { h.x.(*obj).v = s }
+func inFirst(hs []anyField, s string)        { hs[0].x.(*obj).v = s }
+func inKey(hs map[string]anyField, s string) { hs["a"].x.(*obj).v = s }
+func inArray(xs *[1]any, s string)           { xs[0].(*obj).v = s }
+func inDouble(h **anyField, s string)        { (*h).x.(*obj).v = s }
+
+func HeldUnknown() {
+	s := lib.Source()
+	inField(&anyField{sharedAny()}, s)             // @note
+	inElem([]any{sharedAny()}, s)                  // @note
+	inValue(map[string]any{"k": sharedAny()}, s)   // @note
+	inNest(&anyNest{in: anyField{sharedAny()}}, s) // @note
+	inPtr(&anyPtr{&anyField{sharedAny()}}, s)      // @note
+	lib.Sink(kept.v)
+}
+
+func HeldUnknownLater(v anyField) {
+	s := lib.Source()
+	m := map[string]any{}
+	m["k"] = sharedAny()
+	inValue(m, s) // @note
+	var n anyNest
+	n.in.x = sharedAny()
+	inNest(&n, s) // @note
+	var a [1]any
+	a[0] = sharedAny()
+	inArray(&a, s) // @note
+	xs := []any{}
+	for range 3 {
+		xs = append(xs, sharedAny())
+		xs = append(xs, xs...) // a slice appended to itself ends
+	}
+	inElem(xs, s) // @note
+	v.x = sharedAny()
+	w := v
+	inField(&w, s) // @note
+	p := &anyField{sharedAny()}
+	inDouble(&p, s) // @note
+	lib.Sink(kept.v)
+}
+
+func HeldUnknownValue() {
+	s := lib.Source()
+	inVal(anyField{sharedAny()}, s) // @note
+	h := anyField{sharedAny()}
+	h.setv(s)                                               // @note
+	inFirst([]anyField{{sharedAny()}}, s)                   // @note
+	inFirst(append([]anyField{}, anyField{sharedAny()}), s) // @note
+	inKey(map[string]anyField{"a": {sharedAny()}}, s)       // @note
+	lib.Sink(kept.v)
+}
+
+type anyEmbed struct{ anyField }
+
+type anyTree struct {
+	x    any
+	kids []anyTree
+}
+
+func inTree(t anyTree, s string) { t.x.(*obj).v = s }
+
+// a struct stored whole above the place that is written, and a struct value that reaches the call by a copy.
+func HeldUnknownCopy() {
+	s := lib.Source()
+	n := anyNest{anyField{sharedAny()}}
+	inVal(n.in, s)    // @note
+	n.in.setv(s)      // @note
+	inField(&n.in, s) // @note
+	h := anyField{sharedAny()}
+	json.Unmarshal([]byte(s), &h.x) // @note
+	lib.Sink(kept.v)
+}
+
+func HeldUnknownRange() {
+	s := lib.Source()
+	for _, h := range map[string]anyField{"a": {sharedAny()}} {
+		inVal(h, s) // @note
+	}
+	e := anyEmbed{anyField{sharedAny()}}
+	e.setv(s) // @note
+	lib.Sink(kept.v)
+}
+
+func HeldUnknownBranch() {
+	s := lib.Source()
+	h := anyField{sharedAny()}
+	g := anyField{}
+	if len(s) > 0 {
+		g = h
+	}
+	inVal(g, s) // @note
+	t := anyTree{x: sharedAny()}
+	t.kids = []anyTree{t}
+	for range 3 {
+		t = t.kids[0] // a struct copied out of itself ends
+	}
+	inTree(t, s) // @note
+	lib.Sink(kept.v)
+}
+
+func HeldKnownCopy() {
+	o := &obj{}
+	n := anyNest{anyField{o}}
+	inVal(n.in, lib.Source()) // @found
+	n.in.setv(lib.Source())   // @found
+	inField(&n.in, lib.Source())
+	h := anyField{o}
+	json.Unmarshal([]byte(lib.Source()), &h.x)
+	for _, r := range map[string]anyField{"a": {o}} {
+		inVal(r, lib.Source())
+	}
+	e := anyEmbed{anyField{o}}
+	e.setv(lib.Source())
+	g := anyField{}
+	if len(o.w) > 0 {
+		g = h
+	}
+	inVal(g, lib.Source())
+	lib.Sink(o.v)
+}
+
+func HeldUnknownModel() {
+	b := []byte(lib.Source())
+	x := sharedAny()
+	json.Unmarshal(b, &x) // @note
+	h := &anyField{sharedAny()}
+	json.Unmarshal(b, &h.x) // @note
+	y := sharedAny()
+	fmt.Sscan(string(b), &y) // @note
+	lib.Sink(kept.v)
+}
+
+func HeldKnown() {
+	o := &obj{}
+	inField(&anyField{o}, lib.Source()) // @found
+	inElem([]any{o}, lib.Source())      // @found
+	inValue(map[string]any{"k": o}, lib.Source())
+	inNest(&anyNest{in: anyField{o}}, lib.Source())
+	inPtr(&anyPtr{&anyField{o}}, lib.Source())
+	inVal(anyField{o}, lib.Source()) // @found
+	k := anyField{o}
+	k.setv(lib.Source()) // @found
+	inFirst([]anyField{{o}}, lib.Source())
+	inKey(map[string]anyField{"a": {o}}, lib.Source())
+	var x any = o
+	json.Unmarshal([]byte(lib.Source()), &x)
+	// a variable that holds nothing gets a new object
+	var z any
+	json.Unmarshal([]byte(lib.Source()), &z)
 	lib.Sink(o.v)
 }

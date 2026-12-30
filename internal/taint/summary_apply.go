@@ -341,9 +341,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 			if o.Kind == OutParam && o.Index < len(argv) && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
 				s.noteUnknownDest(cc.in, argv[o.Index])
-				if strings.HasPrefix(o.Path, "/*") {
-					s.noteUnfollowedHeld(cc.in, argv[o.Index])
-				}
+				s.noteUnfollowedHeld(cc.in, argv[o.Index], o.Path)
 			}
 			for _, x := range xs {
 				if s.outOfTime() {
