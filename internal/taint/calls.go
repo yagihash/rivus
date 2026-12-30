@@ -18,6 +18,9 @@ type callCtx struct {
 	args  []*sg.Value // receiver excluded
 	roots []Root      // one per result
 	sym   string
+	// written: recv and args are the operands of in as the code writes them (callOf), not values that stand for what a
+	// function that is not read, or a row of calls, hands to a function (which may be another value than the one named).
+	written bool
 	// made: the closure's summary is applied where the closure is made (C-7), not at a call: what
 	// it throws goes to no handler here, and it has no result to give.
 	made bool
@@ -105,7 +108,7 @@ func (s *state) call(ci *sg.Instr) {
 
 // callOf is the call as what is applied at it sees it: the name the rules know the callee by, and its operands.
 func (s *state) callOf(ci *sg.Instr) *callCtx {
-	cc := &callCtx{in: ci, sym: ci.Callee.Symbol}
+	cc := &callCtx{in: ci, sym: ci.Callee.Symbol, written: true}
 	if builtinName(ci) != "" {
 		cc.sym = "" // a builtin has no symbol the rules could name
 	}

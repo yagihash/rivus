@@ -42,6 +42,7 @@ type OutElem struct {
 	Guards []Guard
 	// CutNames: the names of the last field that the cut of a write of this element dropped (capcut.go); "" says a cut that named
 	// none. Empty: the write was not cut. Internal, like Output.Widened; it is in signature().
+	// passedOn among them says only that a callee cut the write (splitCut).
 	CutNames []string
 	// KeepShape: an element of a result, or of what is written back to a parameter (`d.rows = append(d.rows, r)`), that the
 	// function got from a parameter by plain steps only (a return, a param, a copy, a phi, a load, a store, an append, a read
@@ -556,6 +557,9 @@ func (sum *Summary) signature() string {
 		x.Add(a.TPath)
 		if a.Held {
 			x.Add("held")
+		}
+		if a.Spare {
+			x.Add("spare")
 		}
 	}
 	for _, a := range sum.Unfollowed {

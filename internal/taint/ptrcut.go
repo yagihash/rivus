@@ -27,6 +27,7 @@ func (s *state) ptrCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	if len(s.ptrAlias) == 0 || s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart { // (not Rust)
 		return
 	}
+	_, cutNames = splitCut(cutNames)
 	cutNames = fieldNames(cutNames)
 	for _, n := range cutNames {
 		if n == "" {

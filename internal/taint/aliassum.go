@@ -31,6 +31,9 @@ type AliasOut struct {
 	// Held says that the cell holds a clone of the storage that the target is (`Rc::clone`): a write through either is a write through the
 	// other, which a caller records as siblings (sibCells) and not only as a pointer.
 	Held bool
+	// Spare says that the entry takes only a place that the others leave (boundAliases): it is one of an emitter that was added
+	// to what a summary says (fieldPointerAliases), and a function that makes many of them must not lose its other aliases.
+	Spare bool
 	// Global is the package variable that an aliasRetGlobal entry points to (Param is not used then).
 	Global *sg.Value
 }
@@ -69,8 +72,9 @@ func aliasDepth(k int) int { return max(4*k, minAliasSteps) }
 // aliasSteps is the length of an alias: that of its longer path.
 func aliasSteps(a AliasOut) int { return max(pathDepth(a.Path), pathDepth(a.TPath)) }
 
-// boundAliases drops the repeats and the aliases of more than depth steps, and cuts the rest to the maxAliasOuts shortest, in the
-// order of lessAliasOut; deep and many say which of the two bounds left something out.
+// boundAliases drops the repeats and the aliases of more than depth steps, and cuts the rest to maxAliasOuts: the entries that
+// are Spare are cut first, then the longest, those of the same length in the order of lessAliasOut; deep and many say which of the
+// two bounds left something out.
 func boundAliases(out []AliasOut, depth int) (kept []AliasOut, deep, many bool) {
 	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
 	out = dedupAliases(out)
@@ -78,7 +82,15 @@ func boundAliases(out []AliasOut, depth int) (kept []AliasOut, deep, many bool) 
 	out = slices.DeleteFunc(out, func(a AliasOut) bool { return aliasSteps(a) > depth })
 	deep = len(out) < n
 	if len(out) > maxAliasOuts {
-		slices.SortStableFunc(out, func(a, b AliasOut) int { return aliasSteps(a) - aliasSteps(b) })
+		slices.SortStableFunc(out, func(a, b AliasOut) int {
+			if a.Spare != b.Spare {
+				if a.Spare {
+					return 1
+				}
+				return -1
+			}
+			return aliasSteps(a) - aliasSteps(b)
+		})
 		out = out[:maxAliasOuts]
 		sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
 		many = true
@@ -127,12 +139,13 @@ func lessAliasOut(a, b AliasOut) bool {
 	if a.Held != b.Held {
 		return !a.Held
 	}
-	switch {
-	case a.Global == nil || b.Global == nil:
-		return a.Global == nil && b.Global != nil
-	default:
+	if a.Global != b.Global {
+		if a.Global == nil || b.Global == nil {
+			return a.Global == nil
+		}
 		return a.Global.Less(b.Global)
 	}
+	return !a.Spare && b.Spare // last: dedupAliases keeps the first of two that differ in this only
 }
 
 // aliasName is what the signature of a summary says of the target of an alias: the parameter, or the package variable.
@@ -172,12 +185,15 @@ func (s *state) retGlobalAliases() []AliasOut {
 // pointer to (a part of) a parameter. Every language gets the results that are (a part of) a package variable (retGlobalAliases).
 // Dart, where every object is held by pointer, gets them all (slotAliasOuts), the results that are a parameter too (aliasRet) and the
 // steps of the closure values (capSummaryAliases); Go
-// gets the parameters that the function itself stores into a field of another (paramStoreAliases), of an object that it hands back by
-// pointer or in an interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it hands back by value (resultCellAliases), the results that are held in a field
-// of a parameter (fieldGetterAliases) or are a parameter itself (paramResultAliases) and the steps of the closure values that stand
+// gets the parameters that the function itself stores into a field of another (paramStoreAliases), the fields of a parameter
+// that hold the pointer of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
+// interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
+// hands back by value (resultCellAliases), the results that are held in a field of a parameter (fieldGetterAliases) or are a
+// parameter itself (paramResultAliases) and the steps of the closure values that stand
 // for the object of a parameter
 // (capSummaryAliases), and what the result of a constructor that it calls holds, where its own result holds it too
-// (handedOnAliases); Rust gets the references it hands back (retSummaryAliases)
+// (handedOnAliases), and an object of the function that it puts into a field of a parameter and also hands back or puts into a
+// field of another parameter (sharedObjectAliases); Rust gets the references it hands back (retSummaryAliases)
 // and reads the cells of a result also through its copies (rustSlotAliases).
 //
 // Go says these relations by narrow emitters, one shape at a time, to keep the summaries small: one emitter that says all of
@@ -192,6 +208,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.fieldGetterAliases()...)
 			out = append(out, s.resultCellAliases(&held)...)
 			out = append(out, s.handedOnAliases(&held)...)
+			out = append(out, s.sharedObjectAliases()...)
 			self, only := s.paramResultAliases()
 			out = append(out, self...)
 			sum.ResultIsParam = only
@@ -379,10 +396,15 @@ func (s *state) collectAliasCalls() {
 // every object that such a closure captured, and of what those objects hold by pointer (ptrAlias). Without it a write that a
 // callee makes through a closure, deep in a field of a field, is cut before the step of the captured object that tells where it goes
 // (capMirror finds none), and the object never sees it.
+//
+// A closure that a container holds (a "[]" step in its place) is left out when no cut shortened the write: the write adds to the
+// container, and what it adds (a function value among others) is not a value of the object that the closure captured. Taken as one,
+// a bound method that a list holds put into its receiver every function value that the list was given.
 func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	if len(s.capAlias) == 0 || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return
 	}
+	cut, cutNames := splitCut(cutNames)
 	cm := s.touchedCells(c.Root)
 	if len(cm) == 0 {
 		return
@@ -397,6 +419,9 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	for _, p := range s.pathsOf(c.Root, cm) {
 		if !pathHasPrefix(p, c.Path) {
 			continue
+		}
+		if !cut && slices.Contains(strings.Split(p, "/"), "[]") {
+			continue // the write adds to the container that holds the closure: it is not one into what the closure captured
 		}
 		// the closures held at or below c: each is the function that a function value of the cell names
 		// sorted (and kept sorted by elemsOf until the cell grows): which closure is met first decides which objects the
@@ -616,11 +641,15 @@ func (s *state) elemPointees(slots []Loc) []Loc {
 	return s.pointees(slots)
 }
 
-// dedupAliases drops the repeats of a sorted list.
+// dedupAliases drops the repeats of a sorted list; of an entry that is there both Spare and not, the one that is not stays.
 func dedupAliases(l []AliasOut) []AliasOut {
 	out := l[:0]
 	for i, a := range l {
-		if i == 0 || a != l[i-1] {
+		same := a
+		if i > 0 {
+			same.Spare = l[i-1].Spare
+		}
+		if i == 0 || same != l[i-1] {
 			out = append(out, a)
 		}
 	}

@@ -71,6 +71,9 @@ func Apply(s string, f func(string) string) string { return f(s) }
 // read, as the body of a function of the standard library is not.
 func Thunk(f func() string) string { return f() }
 
+// With calls f with a value it makes of v: the model has no row for it, and the body is not read.
+func With[T any](v T, f func(T)) {}
+
 // Visit hands what it is given to f and returns nothing (no row for it, and its body is not read).
 func Visit(prefix string, items []string, f func(string)) {}
 
