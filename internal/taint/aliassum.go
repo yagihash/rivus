@@ -171,8 +171,12 @@ func (s *state) retGlobalAliases() []AliasOut {
 // pointer or in an interface (constructorAliases) or of a struct that it hands back by value (resultCellAliases), the results that are held in a field
 // of a parameter (fieldGetterAliases) or are a parameter itself (paramResultAliases) and the steps of the closure values that stand
 // for the object of a parameter
-// (capSummaryAliases); Rust gets the references it hands back (retSummaryAliases)
+// (capSummaryAliases), and what the result of a constructor that it calls holds, where its own result holds it too
+// (handedOnAliases); Rust gets the references it hands back (retSummaryAliases)
 // and reads the cells of a result also through its copies (rustSlotAliases).
+//
+// Go says these relations by narrow emitters, one shape at a time, to keep the summaries small: one emitter that says all of
+// ptrAlias more than doubled the work of the analysis of rivus itself.
 func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	if ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		var out []AliasOut
@@ -182,6 +186,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		} else {
 			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.fieldGetterAliases()...)
 			out = append(out, s.resultCellAliases(&held)...)
+			out = append(out, s.handedOnAliases(&held)...)
 			self, only := s.paramResultAliases()
 			out = append(out, self...)
 			sum.ResultIsParam = only
@@ -189,7 +194,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		out = append(out, s.retGlobalAliases()...)
 		out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
 		if !s.eng.prog.HasEnv && s.fn.Recv {
-			sum.Unfollowed = distinctAliases(s.madeAliases(&held))
+			sum.Unfollowed = slices.DeleteFunc(distinctAliases(s.madeAliases(&held)), func(a AliasOut) bool { return slices.Contains(out, a) })
 		}
 		sum.AliasesDeep, sum.AliasesCut = sum.AliasesDeep || held.deep, sum.AliasesCut || held.many
 		// (an entry that was left out would leave the result without what it is)
