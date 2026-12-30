@@ -12,9 +12,9 @@ import (
 	"github.com/yagihash/rivus/internal/sites"
 )
 
-// A sink whose condition is the type of an argument (when_arg_type: a write to an http.ResponseWriter) may be in a
-// function that is given the value as an interface (io.Writer): whether it is one is decided by each caller. writerCond
-// is what a summary keeps of that for one way to such a sink. It is not a Guard: a guard that is not known or does not
+// A sink whose condition is the type of an argument or of the receiver (when_arg_type: a write to an
+// http.ResponseWriter) may be in a function that is given the value as an interface (io.Writer): whether it is one is
+// decided by each caller. writerCond is what a summary keeps of that for one way to such a sink. It is not a Guard: a guard that is not known or does not
 // fit is dropped, which widens the flow, and a flow whose caller writes to a file must not be a finding.
 
 type writerCond struct {
@@ -228,7 +228,10 @@ func (s *state) writerAtSink(site *sites.Site, in *sg.Instr) writerCond {
 	}
 	c := site.Sink[0].WhenArgType
 	args, at := in.CallArgs(), c.Arg
-	if c.Of == model.CondVararg {
+	switch c.Of {
+	case model.CondRecv:
+		args, at = in.Args, 0 // a site with this condition is a call with a receiver, its first operand
+	case model.CondVararg:
 		at = len(args) - 1
 	}
 	if at < 0 || at >= len(args) {

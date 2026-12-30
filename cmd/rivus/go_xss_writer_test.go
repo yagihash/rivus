@@ -27,10 +27,11 @@ func TestGoXSSWriter(t *testing.T) {
 	// the helpers whose name does not say what is expected of them
 	for fn, w := range map[string]string{"write": "F", "inner": "F", "toFile": "Q", "toJSON": "Q", "fromField": "N",
 		"viaRecorder": "N", "viaBuffered": "N",
+		"rawWrite": "F", "rawInner": "F", "rawOuter": "Q", "rawToFile": "Q", "rawJSON": "Q", "rawCSS": "Q", "rawField": "N",
 		"mergedFirst": "F", "mergedSecond": "F", "mergedNone": "Q", "bothFirst": "F", "bothSecond": "F", "bothNone": "Q"} {
 		want[fn] = w
 	}
-	if len(want) != 56 {
+	if len(want) != 69 {
 		t.Fatalf("read %d functions of the fixture", len(want))
 	}
 	var rep report.Report
@@ -42,7 +43,11 @@ func TestGoXSSWriter(t *testing.T) {
 		return fn
 	}
 	unread := map[string]bool{}
+	css := map[string]bool{}
 	for _, f := range rep.Findings {
+		if f.Category == "css_injection" {
+			css[name(f.Sink.Func)] = true
+		}
 		if f.Category == "xss" {
 			found[name(f.Sink.Func)] = true
 			for _, u := range f.Uncertainties {
@@ -67,7 +72,14 @@ func TestGoXSSWriter(t *testing.T) {
 	for _, u := range rep.Uncertainties {
 		if u.Kind == "dynamic_dispatch" && strings.Contains(u.Detail, "was not taken as a sink") {
 			noted[name(u.Func)] = true
+			// the note says which value of the call is not decided
+			if name(u.Func) == "rawField" && !strings.Contains(u.Detail, "whether the receiver is a net/http.ResponseWriter") {
+				t.Errorf("rawField: note %q does not name the receiver", u.Detail)
+			}
 		}
+	}
+	if !css["rawCSS"] || css["rawWrite"] {
+		t.Errorf("css_injection findings %v; want one in rawCSS and none in rawWrite", css)
 	}
 	for fn, w := range want {
 		if found[fn] != (w == "F" || w == "M") || noted[fn] != (w == "N") || unread[fn] != (w == "M") {
@@ -87,7 +99,7 @@ func TestGoXSSWriterSites(t *testing.T) {
 			noteOnly[s.Func[strings.LastIndex(s.Func, ".")+1:]] = s.NoteOnly
 		}
 	}
-	for fn, want := range map[string]bool{"write": true, "variableF": false, "mergeF": false} {
+	for fn, want := range map[string]bool{"write": true, "rawWrite": true, "variableF": false, "mergeF": false} {
 		if got, ok := noteOnly[fn]; !ok || got != want {
 			t.Errorf("%s: listed %v, note_only %v; want %v", fn, ok, got, want)
 		}
