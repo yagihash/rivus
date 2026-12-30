@@ -396,19 +396,19 @@ func runGraphInfo(args []string) error {
 		return writeJSON(os.Stdout, out)
 	}
 	adoptStoredFlags(fs, info.Flags)
-	if err := verifySnapshot(db, path, o, fs.Args(), &out.Snapshot); err != nil {
+	stored, err := db.KeyParts()
+	if err != nil {
+		return err
+	}
+	if err := verifySnapshot(stored, path, o, fs.Args(), &out.Snapshot); err != nil {
 		return err
 	}
 	return writeJSON(os.Stdout, out)
 }
 
-// verifySnapshot makes the key again from the current source of -C and holds it against the file's, and
+// verifySnapshot makes the key again from the current source of -C and holds it against the file's (stored), and
 // fills what the snapshot says: whether the file is fresh, and the differences when it is not.
-func verifySnapshot(db *graphdb.DB, path string, o *analyzeOpts, patterns []string, snap *snapshot) error {
-	stored, err := db.KeyParts()
-	if err != nil {
-		return err
-	}
+func verifySnapshot(stored *graphdb.KeyParts, path string, o *analyzeOpts, patterns []string, snap *snapshot) error {
 	dir, err := filepath.Abs(o.dir)
 	if err != nil {
 		return err
