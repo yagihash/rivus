@@ -179,7 +179,10 @@ func (s *state) aliasRowOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
 		if elem, ok := strings.CutPrefix(string(v.Type), "[]"); ok && s.isInterfaceType(ir.TypeID(s.eng.prog.IR.CanonType().Canon(elem))) {
 			return "a slice of interface values that is not made here"
 		}
-		return s.unknownOrigin(v, false, seen)
+		return s.unknownOrigin(v, callOrBranch(v), seen)
+	}
+	if s.joinsRow(v, map[*sg.Value]bool{}) {
+		return joinedRowOrigin
 	}
 	leaves := collectIfacePointers(v, map[*sg.Value]bool{}, nil)
 	for _, p := range leaves {
@@ -187,7 +190,7 @@ func (s *state) aliasRowOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
 		switch {
 		case p.Kind == sg.KParam && p.Class == ir.ClassInterface:
 		case pointerLike(p):
-			o = s.unknownOrigin(p, false, seen)
+			o = s.unknownOrigin(p, callOrBranch(p), seen)
 		default:
 			o = s.ifaceLeafOrigin(p, seen)
 		}
@@ -199,6 +202,12 @@ func (s *state) aliasRowOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
 		return "a value that is not a pointer"
 	}
 	return ""
+}
+
+// callOrBranch says whether v is the result of a call, or of a branch that may take one: what is passed on of such a value
+// is what it holds too, so unknownOrigin is asked about what is read out of it.
+func callOrBranch(v *sg.Value) bool {
+	return v.Kind == sg.KPhi || v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpCall
 }
 
 // ifaceLeafOrigin is aliasRowOrigin of an interface value that was not made of a pointer here.
