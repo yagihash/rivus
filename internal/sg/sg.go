@@ -251,8 +251,11 @@ type Func struct {
 	Init     bool // the initializer of a variable: an entry, but not where a program starts
 	Pos      ir.Pos
 	Params   []*Value
-	FreeVars []*Value
-	Blocks   []*Block
+	// ParamDefaults are the constants of the parameters that have one a call leaves out (ir.Instr.Const of the param); nil
+	// when none has.
+	ParamDefaults map[int]*ir.Const
+	FreeVars      []*Value
+	Blocks        []*Block
 	// ParamBranches are the branches that constants and parameters decide (Rust): the arms that cannot run when a caller gives
 	// constants for those parameters are left out of the analysis made with them (LiveBlocks).
 	ParamBranches []ir.ParamBranch

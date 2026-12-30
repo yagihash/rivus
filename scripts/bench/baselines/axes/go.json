@@ -1044,6 +1044,123 @@
         "control_ok": 2
       }
     },
+    "depfield--chain-30": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "depfield--conn": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depfield--emit-3": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depfield--emit-5": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depfield--list": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depfield--list-30": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depfield--new-3": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depfield--new-4": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depfield--new-5": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depfield--set-3": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depfield--set-4": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depfield--set-5": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depfield--two-paths": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
     "depth--cap-1": {
       "flow": {
         "silent_miss": 0,
@@ -1515,10 +1632,10 @@
     "field--copy-builtin": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
-        "match": 2,
-        "match_caveat": 0,
-        "control_ok": 0
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
       }
     },
     "field--copy-loop": {
@@ -1533,10 +1650,10 @@
     "field--copy-spread": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
-        "match": 2,
-        "match_caveat": 0,
-        "control_ok": 0
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
       }
     },
     "field--local": {
@@ -2520,6 +2637,168 @@
         "control_ok": 4
       }
     },
+    "origin--pick-branch": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--pick-index": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "origin--pick-loop": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "origin--pick-range": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-2nd-iface": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-2nd-ptr": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-addr-nested": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-any": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-array": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-array-struct": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--self-assign": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--self-chain-2": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--self-chain-3": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--self-put": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--type-array": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--type-conv": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--type-nest-2": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--type-nest-6": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
     "origin--val-arg": {
       "flow": {
         "silent_miss": 0,
@@ -2736,6 +3015,15 @@
         "control_ok": 1
       }
     },
+    "request--proxy-rewrite": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
     "request--rewrite": {
       "flow": {
         "silent_miss": 1,
@@ -2844,6 +3132,15 @@
         "control_ok": 1
       }
     },
+    "writer--box-field": {
+      "flow": {
+        "silent_miss": 1,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
     "writer--branch-buf": {
       "flow": {
         "silent_miss": 0,
@@ -2869,6 +3166,15 @@
         "match": 0,
         "match_caveat": 0,
         "control_ok": 1
+      }
+    },
+    "writer--bufio-copy": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
       }
     },
     "writer--closure": {
@@ -2905,6 +3211,15 @@
         "match": 0,
         "match_caveat": 0,
         "control_ok": 1
+      }
+    },
+    "writer--gzip-reader": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
       }
     },
     "writer--json-enc": {
@@ -2959,6 +3274,15 @@
         "match": 1,
         "match_caveat": 0,
         "control_ok": 1
+      }
+    },
+    "writer--variadic": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 1,
+        "control_ok": 2
       }
     },
     "writer--write-to": {

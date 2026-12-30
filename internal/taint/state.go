@@ -146,6 +146,8 @@ type state struct {
 	heldCalls   []*sg.Instr // the calls of Rust's std that carry the pointers a container holds (heldelem.go)
 	valStores   []*sg.Instr
 	ptrAlias    map[Loc]map[Loc]struct{}
+	// spareAlias: the pairs (cell, target) of ptrAlias that only Spare entries of callees say (addSpareAlias)
+	spareAlias map[[2]Loc]bool
 	// sibCells: the cells of a returned struct that hold clones of one Rc (aliasSibling), each with the cells that hold the same storage
 	sibCells map[Loc]map[Loc]struct{}
 	copyOf   map[Loc][]Loc // a cell that holds a copy of a struct -> the cells it was copied from
