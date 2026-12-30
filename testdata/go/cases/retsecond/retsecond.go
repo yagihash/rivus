@@ -119,6 +119,21 @@ func GetSecond(r *rec, other *obj) {
 	lib.Sink(other.a)  // @sink(none)
 }
 
+// The stores are not ordered, so the write is followed to the field that was given another object before the return too: the
+// finding says that it is by an alias.
+func swapSecond(r *rec, q *obj) (bool, *obj) {
+	o := &obj{}
+	r.o = o
+	r.o = q
+	return true, o
+}
+
+func Swapped(x *rec, q *obj) {
+	_, p := swapSecond(x, q)
+	p.a = lib.Source() // @source(swapped)
+	lib.Sink(x.o.a)    // @sink(swapped)
+}
+
 func Fresh() {
 	x := &obj{}
 	_, p := freshSecond(&rec{x})

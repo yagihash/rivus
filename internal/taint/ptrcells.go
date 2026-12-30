@@ -583,6 +583,16 @@ func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg
 		s.splitRead(base, via, "[]", s.elemPointees, alias, direct)
 		return
 	}
+	if in != nil && !seen[v] && pointerLike(v) && in.Op == ir.OpCall && len(in.Dsts) > 0 && in.Dsts[0] != v {
+		// a later result that the function hands back as an argument (computeLocsOwn): the places of the argument are there only
+		// because of ptrAlias, as for the first result
+		if ls := s.retAliasLocs(in, v).locs; len(ls) > 0 {
+			seen[v] = true
+			add(direct, []Loc{{own(v), ""}})
+			add(alias, ls)
+			return
+		}
+	}
 	if in == nil || seen[v] || len(in.Dsts) == 0 || in.Dsts[0] != v {
 		add(direct, s.locs(v))
 		return
