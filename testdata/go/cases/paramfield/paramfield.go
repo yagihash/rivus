@@ -178,3 +178,60 @@ func byParam() {
 	doJ(&setJ{o}, lib.Source()) // @source(param)
 	lib.Sink(o.a)               // @sink(param)
 }
+
+// only a constant is written: there is no data to lose
+
+type putK interface{ Put(string) }
+type setK struct{ o *obj }
+
+func (x *setK) Put(s string) { x.o.a = s }
+
+type holdK struct{ i putK }
+
+func (h *holdK) do() { h.i.Put("k") }
+
+func constant() {
+	(&holdK{&setK{&obj{}}}).do()
+}
+
+// the function stores into the field itself: the write is followed
+
+type putL interface{ Put(string) }
+type setL struct{ o *obj }
+
+func (x *setL) Put(s string) { x.o.a = s }
+
+type holdL struct{ i putL }
+
+func (h *holdL) setHere(v string) {
+	o := &obj{}
+	h.i = &setL{o}
+	h.i.Put(v)
+	lib.Sink(o.a) // @sink(here)
+}
+
+func storedHere() {
+	(&holdL{}).setHere(lib.Source()) // @source(here)
+}
+
+// it stores on one branch only
+
+type putM interface{ Put(string) }
+type setM struct{ o *obj }
+
+func (x *setM) Put(s string) { x.o.a = s }
+
+type holdM struct{ i putM }
+
+func (h *holdM) do(c bool, v string) {
+	if c {
+		h.i = &setM{&obj{}}
+	}
+	h.i.Put(v)
+}
+
+func storedOnABranch() {
+	o := &obj{}
+	(&holdM{&setM{o}}).do(len(o.a) > 0, lib.Source()) // @source(branch)
+	lib.Sink(o.a)                                     // @sink(branch)
+}

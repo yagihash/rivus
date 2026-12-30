@@ -91,7 +91,7 @@ func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 func (s *state) followedSlots(slots []Loc) []Loc {
 	var out []Loc
 	for _, l := range slots {
-		if _, param := s.paramRoot[l.Root]; param || len(s.elemPointees([]Loc{l})) > 0 {
+		if _, param := s.paramRoot[l.Root]; param || s.knowsHeld(l) {
 			out = append(out, l)
 		}
 	}
@@ -130,6 +130,12 @@ func (s *state) isParamField(v *sg.Value, l Loc) bool {
 	return param && v.Instr.Op == ir.OpFieldLoad
 }
 
+// knowsHeld says whether the function knows what the cell l holds: a write through what was loaded from it is followed to
+// that, and has no note.
+func (s *state) knowsHeld(l Loc) bool {
+	return len(s.elemPointees([]Loc{l})) > 0
+}
+
 // noteUnfollowedWriter says that what is written at in, into a writer that was read out of what the caller gave, may not
 // reach what the caller put there. A field of a parameter: the callers are told of the write (loadedPointees), but not all
 // of them know what the field holds (a setter says nothing of an interface that it stored). A variable that is read through
@@ -141,7 +147,7 @@ func (s *state) noteUnfollowedWriter(in *sg.Instr, symbol string, v *sg.Value) {
 		return
 	}
 	for _, l := range s.ifaceSlots(v) {
-		if _, given := s.paramRoot[l.Root]; !given || len(s.elemPointees([]Loc{l})) > 0 {
+		if _, given := s.paramRoot[l.Root]; !given || s.knowsHeld(l) {
 			continue
 		}
 		switch {

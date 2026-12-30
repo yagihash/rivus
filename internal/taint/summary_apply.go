@@ -247,7 +247,6 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				aliased = s.addWriteAlias(nil, argv[o.Index]) // as for a write of a model row (modelWriteAlias)
 				// an interface value made of a pointer: the write is to what the pointer points to as well
 				it := s.ifaceTargets(argv[o.Index], o.Path)
-				s.noteParamFieldWrite(cc, argv[o.Index])
 				dsts = append(dsts, it...)
 				seeds = append(seeds, it...) // what these hold by pointer is written to as well
 				for _, l := range s.writeLocs(argv[o.Index]) {
@@ -343,6 +342,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			if o.Kind == OutParam && o.Index < len(argv) && anyData(xs) && !capturedOnly(sum, o, oe.E, s.cutPathAt) {
 				s.noteUnknownDest(cc.in, argv[o.Index])
 				s.noteUnfollowedHeld(cc.in, argv[o.Index], o.Path)
+				s.noteParamFieldWrite(cc, argv[o.Index])
 			}
 			for _, x := range xs {
 				if s.outOfTime() {
