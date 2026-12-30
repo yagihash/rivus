@@ -536,6 +536,23 @@ func MadeOfMadeInterface() {
 	lib.Sink(b.String())
 }
 
+// two made objects joined by a branch, passed on by pointer.
+func JoinedMadePassed(c bool) {
+	var b, d bytes.Buffer
+	p, q := &page{&b}, &page{&d}
+	w := newBox(p.out)
+	if c {
+		w = newBox(q.out)
+	}
+	x := newOuter(w)
+	fmt.Fprint(x.in.w, lib.Source()) // @note
+	lib.Sink(b.String())
+}
+
+type outer struct{ in *box2 }
+
+func newOuter(b *box2) *outer { return &outer{b} }
+
 // all told: no note.
 func MadeOfTold(c bool, given io.Writer) {
 	var a, b bytes.Buffer

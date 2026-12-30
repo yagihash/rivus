@@ -340,7 +340,7 @@ func (s *state) noteUnfollowedHeld(in *sg.Instr, v *sg.Value, path string) {
 		return
 	}
 	// what a function made holds what it was given
-	if v.Kind == sg.KPhi || v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpCall {
+	if callOrBranch(v) {
 		if o := s.unknownOrigin(v, true, map[*sg.Value]bool{}); o != "" {
 			s.keepUnknownDest(in, o)
 			return
