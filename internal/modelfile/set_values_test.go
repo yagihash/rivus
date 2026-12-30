@@ -71,7 +71,9 @@ func TestValuesThatOnlyTheRuleSetRefuses(t *testing.T) {
 func TestValuesThatTheRuleSetTakes(t *testing.T) {
 	const moves = "entries:\n- function: x.org/m/v*/p.F\n  moves: none\n"
 	for name, in := range map[string]codeCase{
-		"one major, and a library of a pack":                   bundledModel("library: {module: a.com/m/v*}\n" + moves),
+		"one major, and a library of a pack": bundledModel("library: {module: a.com/m/v*}\n" + moves),
+		// the tree of the root covers the one of its majors, which is no name of a package and replaces nothing
+		"a module that another one covers":                     userModel("library: {modules: [a.com/m, a.com/m/v*]}\nbodies: {default: replaced_by_rows, reason: r}\n" + moves),
 		"a library that only a pack refuses, of a user's file": userModel("library: {module: a b}\n" + moves),
 	} {
 		if _, err := lower(t, in, in[0], Options{}); err != nil {

@@ -92,16 +92,18 @@ func (lw *lowering) bodies() {
 			lw.no(Ref{m.id(), m.Bodies.Line}, "bodies.default", "the standard library is not one package path")
 		} else {
 			for _, pkg := range m.replacedIn(module) {
-				at := Ref{m.id(), m.LibraryLine}
-				if err := model.CheckPackage(pkg); err != nil {
-					lw.bad(at, "write the name of the package", "library: %s", err)
-				}
 				lw.rs.BodyReplaced = append(lw.rs.BodyReplaced, model.BodyReplaced{Package: pkg, OwnCode: !m.Bundled, Reason: reason})
 			}
 		}
 	}
 	// a module of the library under another one has declared its own tree a second time
 	lw.rs.BodyReplaced = Outermost(lw.rs.BodyReplaced)
+	// only what stays replaces anything: a name that a tree covers is not judged
+	for _, b := range lw.rs.BodyReplaced {
+		if err := model.CheckPackage(b.Package); err != nil {
+			lw.bad(Ref{m.id(), m.LibraryLine}, "write the name of the package", "library: %s", err)
+		}
+	}
 
 	rowOf := func(symbol string) []int {
 		var out []int
