@@ -392,7 +392,7 @@ func (e *encoder) instr(in *ir.Instr) {
 
 func (e *encoder) callee(c *ir.Callee) {
 	var m uint64
-	for i, set := range []bool{c.Func != "", c.Symbol != "", c.Recv, len(c.Candidates) > 0, c.FFI, c.ClosedWorld, c.ClosedWorldDoubt, len(c.Implicit) > 0, c.ImplicitUnknown, c.ImplicitOperand != 0, c.FuncType != "", c.Exact} {
+	for i, set := range []bool{c.Func != "", c.Symbol != "", c.Recv, len(c.Candidates) > 0, c.FFI, c.ClosedWorld, c.ClosedWorldDoubt, len(c.Implicit) > 0, c.ImplicitUnknown, c.ImplicitOperand != 0, c.FuncType != "", c.Exact, c.Makes != "", c.Super} {
 		if set {
 			m |= 1 << i
 		}
@@ -422,6 +422,9 @@ func (e *encoder) callee(c *ir.Callee) {
 	}
 	if m&1024 != 0 {
 		e.s(c.FuncType)
+	}
+	if m&4096 != 0 {
+		e.s(string(c.Makes))
 	}
 }
 
@@ -816,5 +819,9 @@ func (d *decoder) callee() *ir.Callee {
 		c.FuncType = d.str()
 	}
 	c.Exact = m&2048 != 0
+	c.Super = m&8192 != 0
+	if m&4096 != 0 {
+		c.Makes = ir.TypeID(d.str())
+	}
 	return c
 }

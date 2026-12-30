@@ -33,7 +33,7 @@ class RunnerFixed implements Execer {
 
   @override
   void exec() {
-    sinkCmd(cmd); // @sink(none) @fp @ref(XTALK)
+    sinkCmd(cmd); // @sink(none)
   }
 }
 

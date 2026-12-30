@@ -11,7 +11,7 @@ void register() {
 class ShellSink implements Sink<String> {
   @override
   void add(String data) {
-    sinkCmd(data); // @sink(dyn-stdlib-writer-own-vuln) @noisy(2) @ref(DYN-IMPLS)
+    sinkCmd(data); // @sink(dyn-stdlib-writer-own-vuln)
   }
 
   @override
@@ -43,7 +43,7 @@ void fixed() { // @fixed
 class QuietSink implements Sink<String> {
   @override
   void add(String data) {
-    sinkCmd(data); // @sink(none) @fp @nosink(dyn-stdlib-writer-own-decoy) @fp @ref(XTALK)
+    sinkCmd(data); // @sink(none) @nosink(dyn-stdlib-writer-own-decoy)
   }
 
   @override
@@ -53,7 +53,7 @@ class QuietSink implements Sink<String> {
 class LoudSink implements Sink<String> {
   @override
   void add(String data) {
-    sinkSql(data); // @sink(dyn-stdlib-writer-own-decoy) @noisy(2) @ref(DYN-IMPLS)
+    sinkSql(data); // @sink(dyn-stdlib-writer-own-decoy)
   }
 
   @override

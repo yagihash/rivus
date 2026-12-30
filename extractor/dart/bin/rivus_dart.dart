@@ -10,7 +10,7 @@ import 'package:rivus_dart/stats.dart';
 
 Future<void> main(List<String> args) async {
   if (args.contains('--version')) {
-    stdout.writeln('rivus_dart rivus.ir/8 source=${const String.fromEnvironment('RIVUS_SRC_HASH', defaultValue: 'unknown')}');
+    stdout.writeln('rivus_dart rivus.ir/9 source=${const String.fromEnvironment('RIVUS_SRC_HASH', defaultValue: 'unknown')}');
     return;
   }
   final deps = !args.contains('--no-deps');
