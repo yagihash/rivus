@@ -50,3 +50,17 @@ func FillElement() {
 		Box{}.Fill(o.(Out), x)
 	})
 }
+
+// --- the receiver is a parameter: each caller says what it is
+
+func put(o Out, s string) { o.Put(s) } // @sink(param-web)
+
+func ParamWeb() {
+	x := lib.Source() // @source(param-web)
+	put(Web{}, x)
+}
+
+func ParamLog() {
+	x := lib.Source()
+	put(Log{}, x)
+}
