@@ -138,6 +138,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 		}
 	}
 	instances := instanceNames{}
+	writers := newUnseenWriters()
 	for len(work) > 0 {
 		if err := p.Ended(); err != nil {
 			return nil, err
@@ -151,6 +152,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 			pkgs[fn.Pkg.Pkg] = true
 		}
 		f := convertFunc(p, fn, lifted[gossa.FuncID(fn)], globals, std)
+		writers.scan(fn)
 		releaseBody(fn)
 		instances.addFunc(f)
 		if opts.Emit != nil {
@@ -188,6 +190,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	out.Instances = instances.sorted()
 	out.TypeAliases = typeAliases(p)
 	out.Types = structTypes(pkgs)
+	writers.seal(out.Types)
 	if opts.All && p.SSA != nil {
 		rest := map[*types.Package]bool{}
 		for _, pkg := range p.SSA.AllPackages() {
