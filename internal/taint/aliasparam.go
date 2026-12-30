@@ -66,8 +66,11 @@ func (s *state) madeAliases() []AliasOut {
 		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
 			continue
 		}
-		v := storedValue(in) // not one put into an interface value, as for a setter
-		if !pointerLike(v) {
+		// not a pointer put into an interface value here, as for a setter. An interface parameter is what the caller put in,
+		// and the field refers to what it refers to: below its "/*" (ifaceTargets)
+		v := storedValue(in)
+		held := s.ifaceParams(v)
+		if !pointerLike(v) && len(held) == 0 {
 			continue
 		}
 		for _, slot := range s.slotsOf(in) {
@@ -79,6 +82,14 @@ func (s *state) madeAliases() []AliasOut {
 				for _, i := range indexes {
 					out = append(out, AliasOut{Kind: OutResult, Index: i, Path: path, Param: param, TPath: tpath})
 				}
+			}
+			for _, p := range held {
+				if param, ok := s.paramRoot[own(p)]; ok {
+					add(slot.Path, param, "/*")
+				}
+			}
+			if !pointerLike(v) {
+				continue
 			}
 			if v.Kind == sg.KParam {
 				if param, ok := s.paramRoot[own(v)]; ok {
