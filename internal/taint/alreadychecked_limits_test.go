@@ -69,8 +69,25 @@ const limitsRules = `rules:
   not_reported_when_checked: [a/check.x]
 `
 
-// limitsRun analyses limitsSrc, with what zz.Sha says of its value or with nothing said of it.
+// limitsRun loads limitsSrc and analyses it, with what zz.Sha says of its value or with nothing said of it.
 func limitsRun(t *testing.T, claim bool, opts Options) *Result {
+	t.Helper()
+	return limitsAnalyze(t, limitsLoad(t), claim, opts)
+}
+
+// limitsLoad is limitsSrc loaded: what zz.Sha says of its value is of the rules, not of the program.
+func limitsLoad(t *testing.T) *loaded {
+	t.Helper()
+	dir := t.TempDir()
+	for name, data := range map[string]string{"go.mod": "module zz\n\ngo 1.27\n", "zz.go": limitsSrc, "zz.s": ""} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return loadIR(t, dir, "./...")
+}
+
+func limitsAnalyze(t *testing.T, l *loaded, claim bool, opts Options) *Result {
 	t.Helper()
 	m := limitsModel
 	if !claim {
@@ -80,13 +97,6 @@ func limitsRun(t *testing.T, claim bool, opts Options) *Result {
 	if err := rules.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	for name, data := range map[string]string{"go.mod": "module zz\n\ngo 1.27\n", "zz.go": limitsSrc, "zz.s": ""} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	l := loadIR(t, dir, "./...")
 	return l.engine(l.sites(rules), rules, opts).Run()
 }
 
@@ -134,11 +144,12 @@ func TestAlreadyCheckedSecondValueIsNotCounted(t *testing.T) {
 // each, and the second value is not counted.
 func TestAlreadyCheckedSecondValueIsNotInTheBudget(t *testing.T) {
 	t.Parallel()
+	l := limitsLoad(t)
 	cut := false
 	for budget := 1; budget <= 60; budget++ {
 		opts := DefaultOptions()
 		opts.Budget = budget
-		claimed, plain := notes(limitsRun(t, true, opts), "budget:"), notes(limitsRun(t, false, opts), "budget:")
+		claimed, plain := notes(limitsAnalyze(t, l, true, opts), "budget:"), notes(limitsAnalyze(t, l, false, opts), "budget:")
 		cut = cut || len(plain) > 0
 		if !slices.Equal(claimed, plain) {
 			t.Fatalf("budget %d: cut with already_checked %q, without %q", budget, claimed, plain)
