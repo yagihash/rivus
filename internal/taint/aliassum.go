@@ -176,22 +176,24 @@ func (s *state) retGlobalAliases() []AliasOut {
 func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	if ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		var out []AliasOut
+		var held heldGraph // what the walks of this summary know of ptrAlias, and whether one of them left something out
 		if s.eng.prog.HasEnv {
 			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
 		} else {
-			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases()...), s.fieldGetterAliases()...)
-			out = append(out, s.resultCellAliases()...)
+			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.fieldGetterAliases()...)
+			out = append(out, s.resultCellAliases(&held)...)
 			self, only := s.paramResultAliases()
 			out = append(out, self...)
 			sum.ResultIsParam = only
 		}
 		out = append(out, s.retGlobalAliases()...)
 		out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
+		if !s.eng.prog.HasEnv && s.fn.Recv {
+			sum.Unfollowed = distinctAliases(s.madeAliases(&held))
+		}
+		sum.AliasesDeep, sum.AliasesCut = sum.AliasesDeep || held.deep, sum.AliasesCut || held.many
 		// (an entry that was left out would leave the result without what it is)
 		sum.ResultIsParam = sum.ResultIsParam && !sum.AliasesDeep && !sum.AliasesCut
-		if !s.eng.prog.HasEnv && s.fn.Recv {
-			sum.Unfollowed = distinctAliases(s.madeAliases())
-		}
 		return out
 	}
 	var out []AliasOut

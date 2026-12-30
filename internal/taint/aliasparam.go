@@ -13,7 +13,7 @@ import (
 // not the aliases that the function has from its callees (a setter that calls a setter), not a struct handed back by value
 // (resultCellAliases') and not a pointer that was loaded out of a parameter. Every one of those in every summary makes the
 // summaries of a program full of pointers several times as large.
-func (s *state) paramStoreAliases() []AliasOut {
+func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 	var out []AliasOut
 	for _, in := range s.ptrStores {
 		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
@@ -47,7 +47,7 @@ func (s *state) paramStoreAliases() []AliasOut {
 			}
 		}
 	}
-	return append(out, s.constructorAliases()...)
+	return append(out, s.constructorAliases(g)...)
 }
 
 // constructorAliases are the madeAliases of a function that is not a method.
@@ -55,23 +55,23 @@ func (s *state) paramStoreAliases() []AliasOut {
 // A method says none (`e.newState(fn)`, `db.Begin()`): the object it makes often points back to what everything else hangs from,
 // and a write through such a pointer is applied to it in every caller, which makes the work of a recursive program much larger.
 // The write through it is missed, and noted (unfollowed.go).
-func (s *state) constructorAliases() []AliasOut {
+func (s *state) constructorAliases(g *heldGraph) []AliasOut {
 	if s.fn.Recv {
 		return nil
 	}
-	return s.madeAliases()
+	return s.madeAliases(g)
 }
 
 // madeAliases are the OutResult entries of a Go function that hands back by pointer, or in an interface, an object that holds
 // a parameter as it is (`return &Service{repo}`), or that holds an object that does so (`return &Server{NewService(repo)}`: the cells of the inner
-// object are what the function itself stores and what the summary of the call says).
-func (s *state) madeAliases() []AliasOut {
+// object are what the function itself stores and what the summary of the call says), or that a call handed back and that is
+// returned as it is (`return NewService(repo)`: what the summary of the call says, as callAliases applied it).
+func (s *state) madeAliases(g *heldGraph) []AliasOut {
 	made := s.madeResults()
 	if len(made) == 0 {
 		return nil
 	}
 	var out []AliasOut
-	var cells map[Root][]Loc // the cells of ptrAlias by their root, made when first asked for
 	for _, in := range s.ptrStores {
 		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
 			continue
@@ -79,8 +79,8 @@ func (s *state) madeAliases() []AliasOut {
 		// not a pointer put into an interface value here, as for a setter. An interface parameter is what the caller put in,
 		// and the field refers to what it refers to: below its "/*" (ifaceTargets)
 		for _, v := range s.aliasRowSources(storedValue(in)) {
-			held := s.ifaceParams(v)
-			if !pointerLike(v) && len(held) == 0 {
+			params := s.ifaceParams(v)
+			if !pointerLike(v) && len(params) == 0 {
 				continue
 			}
 			for _, slot := range s.slotsOf(in) {
@@ -93,7 +93,7 @@ func (s *state) madeAliases() []AliasOut {
 						out = append(out, AliasOut{Kind: OutResult, Index: i, Path: path, Param: param, TPath: tpath})
 					}
 				}
-				for _, p := range held {
+				for _, p := range params {
 					if param, ok := s.paramRoot[own(p)]; ok {
 						add(slot.Path, param, "/*")
 					}
@@ -107,27 +107,42 @@ func (s *state) madeAliases() []AliasOut {
 					}
 					continue
 				}
-				if cells == nil {
-					cells = map[Root][]Loc{}
-					for c := range s.ptrAlias {
-						cells[c.Root] = append(cells[c.Root], c)
-					}
-				}
-				for _, c := range cells[own(v)] {
-					if elementOfParam(c.Path) {
-						continue
-					}
-					// (the order of the maps does not matter: boundAliases sorts)
-					for t := range s.ptrAlias[c] {
-						if param, ok := s.paramRoot[t.Root]; ok && t.Root.V.Kind == sg.KParam {
-							add(slot.Path+"/*"+c.Path, param, t.Path)
-						}
-					}
-				}
+				out = append(out, asResults(s.heldParams(g, Loc{own(v), ""}, slot.Path+"/*", slot.Root), indexes)...)
 			}
 		}
 	}
+	// what a call handed back and is handed on as it is (`return NewM(o)`): what its callee's summary says it holds
+	for root, indexes := range made {
+		if isCallResult(root.V) {
+			out = append(out, asResults(s.heldParams(g, Loc{root, ""}, "", root), indexes)...)
+		}
+	}
 	return out
+}
+
+// asResults are the entries of heldParams as those of the results of these indexes.
+func asResults(held []AliasOut, indexes []int) []AliasOut {
+	out := make([]AliasOut, 0, len(held)*len(indexes))
+	for _, a := range held {
+		for _, i := range indexes {
+			a.Kind, a.Index = OutResult, i
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// isCallResult says whether v is what a call handed back.
+func isCallResult(v *sg.Value) bool {
+	return v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpCall
+}
+
+// callResults are the results of calls that the interface value v may be, as they are (Go).
+func callResults(v *sg.Value) []*sg.Value {
+	if v == nil || v.Class != ir.ClassInterface {
+		return nil
+	}
+	return slices.DeleteFunc(collectIfacePointers(v, map[*sg.Value]bool{}, nil), func(p *sg.Value) bool { return pointerLike(p) || !isCallResult(p) })
 }
 
 // madeResults are the objects that the function hands back by pointer and was not given: neither a parameter nor a package
@@ -141,7 +156,7 @@ func (s *state) madeResults() map[Root][]int {
 				continue
 			}
 			for i, r := range in.Args {
-				ptrs := ifacePointers(r)
+				ptrs := append(ifacePointers(r), callResults(r)...)
 				if pointerLike(r) {
 					ptrs = []*sg.Value{r}
 				}

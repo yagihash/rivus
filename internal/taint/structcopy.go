@@ -180,9 +180,10 @@ func wildCells(p string) string {
 
 // resultCellAliases are the OutResult entries of a Go function that hands back a struct or an array by value: a field or an
 // element of the result that a store in its own body put a parameter into as it is (`return page{p}`), so that the caller's
-// copy of the result holds the caller's argument. As paramStoreAliases, it says nothing of the aliases that the function has
-// from its callees, nor of a result that is handed back by pointer or as an interface of one (constructorAliases).
-func (s *state) resultCellAliases() []AliasOut {
+// copy of the result holds the caller's argument. Of the aliases that the function has from its callees it says only those of
+// a struct that a call handed back and that the result is a copy of (`return newPage(p)`), and nothing of a result that is handed
+// back by pointer or as an interface of one (constructorAliases).
+func (s *state) resultCellAliases(g *heldGraph) []AliasOut {
 	type stored struct {
 		slot  Loc
 		param int
@@ -206,7 +207,7 @@ func (s *state) resultCellAliases() []AliasOut {
 			}
 		}
 	}
-	if len(stores) == 0 {
+	if len(stores) == 0 && len(s.aliasCalls) == 0 {
 		return nil
 	}
 	// the copies, by the root of what they are copied into
@@ -232,6 +233,13 @@ func (s *state) resultCellAliases() []AliasOut {
 		for len(work) > 0 {
 			c := work[len(work)-1]
 			work = work[:len(work)-1]
+			// what a call handed back and the result is a copy of: what its callee's summary says it holds
+			if isCallResult(c.cell.Root.V) {
+				for _, a := range s.heldParams(g, c.cell, c.path, c.cell.Root) {
+					a.Kind, a.Index = OutResult, i
+					out = append(out, a)
+				}
+			}
 			for _, st := range stores {
 				if st.slot.Root == c.cell.Root && pathHasPrefix(st.slot.Path, c.cell.Path) {
 					if path := c.path + st.slot.Path[len(c.cell.Path):]; path != "" {
