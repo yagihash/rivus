@@ -83,7 +83,7 @@ func TestZshCompletionValues(t *testing.T) {
 	analyze := zshBody(t, script, "_rivus_analyze")
 	for _, want := range []string{
 		"'-lang=[", "(go dart rust auto)'", "(summary snippet)'", "(reanalyses time functions elems)'", "'-C=[directory to analyse from (default \".\")]:dir:_files -/'",
-		"'-rules=[additional rule file (repeatable)]:file:_files'", "[(diagnostic) ",
+		"'-rules=[additional model or rule file (repeatable)]:file:_files'", "[(diagnostic) ",
 	} {
 		if !strings.Contains(analyze, want) {
 			t.Errorf("_rivus_analyze lacks %q", want)

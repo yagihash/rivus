@@ -117,7 +117,7 @@ func TestUnmatchedMoves(t *testing.T) {
 				b, _ := json.MarshalIndent(got, "", " ")
 				t.Errorf("unmatched_rules = %s, want %q\n%s", b, want, stderr)
 			}
-			if !strings.Contains(stderr, fmt.Sprintf("%d rule(s) of your rule files met nothing", len(want))) || !strings.Contains(stderr, "propagator "+prefix) {
+			if !strings.Contains(stderr, fmt.Sprintf("%d row(s) of your model or rule files met nothing", len(want))) || !strings.Contains(stderr, "moves "+prefix) {
 				t.Errorf("stderr does not say them:\n%s", stderr)
 			}
 		})

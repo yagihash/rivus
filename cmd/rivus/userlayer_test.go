@@ -168,7 +168,7 @@ func TestUserFileErrors(t *testing.T) {
 	} {
 		w.write(".rivus/rules/p.yaml", content)
 		got := fail()
-		if !strings.Contains(got, "p.yaml: the project rule file is not valid (line ") || strings.Contains(got, "secretkey") {
+		if !strings.Contains(got, "p.yaml: the project model or rule file is not valid (line ") || strings.Contains(got, "secretkey") {
 			t.Errorf("%s: %s", name, got)
 		}
 		// the error of a file of -rules, which is wrong without the project's, is said whole
@@ -181,7 +181,7 @@ func TestUserFileErrors(t *testing.T) {
 	row := userModelHead + "entries:\n- function: secretkey.F\n  moves: none\n"
 	w.write(".rivus/rules/p.yaml", row)
 	w.write("mine.yaml", row)
-	if got := fail("-rules", "mine.yaml"); !strings.Contains(got, "p.yaml: the project rule file is not valid (run it") || strings.Contains(got, "secretkey") {
+	if got := fail("-rules", "mine.yaml"); !strings.Contains(got, "p.yaml: the project model or rule file is not valid (run it") || strings.Contains(got, "secretkey") {
 		t.Errorf("clash with the project's: %s", got)
 	}
 	// what is wrong with a flag is not said to be wrong with the project's file

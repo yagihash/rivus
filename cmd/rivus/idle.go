@@ -14,7 +14,7 @@ import (
 // not taken to have worked. It is for the rules that a run ends with, as noteUnreceivedLabels is. The `extend`s of a
 // pack that is not loaded are noteUnloadedExtends'.
 func noteIdleLines(w io.Writer, rules *model.Rules) {
-	noteLines(w, rules, "rivus: warning: %d line(s) of your rule files change nothing, wholly or in the part named",
+	noteLines(w, rules, "rivus: warning: %d line(s) of your model or rule files change nothing, wholly or in the part named",
 		func(_ string, x model.IdleLine) bool { return x.PackNotLoadedFor == "" })
 }
 
@@ -22,7 +22,7 @@ func noteIdleLines(w io.Writer, rules *model.Rules) {
 // from those that listed (summary.unmatched_rules, which is said by itself) names already. It is for a command that has
 // read the program: without one, no pack is loaded for its use.
 func noteUnloadedExtends(w io.Writer, rules *model.Rules, listed []report.UnmatchedRule) {
-	noteLines(w, rules, "rivus: warning: %d extend(s) of your rule files are not applied", func(file string, x model.IdleLine) bool {
+	noteLines(w, rules, "rivus: warning: %d extend(s) of your model or rule files are not applied", func(file string, x model.IdleLine) bool {
 		return x.PackNotLoadedFor != "" && !slices.ContainsFunc(listed, func(u report.UnmatchedRule) bool {
 			return u.File == file && u.Symbol+u.Type == x.PackNotLoadedFor
 		})

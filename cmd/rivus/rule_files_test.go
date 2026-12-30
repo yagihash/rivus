@@ -53,8 +53,8 @@ func TestRemovalsByPlaceOfTheRuleFile(t *testing.T) {
 	const (
 		given   = "own.yaml"
 		project = "p.yaml"
-		lineOf  = ": this rule file of -rules takes from what rivus ships ("
-		lineOfP = ": this project rule file takes from what rivus ships ("
+		lineOf  = ": this model or rule file of -rules takes from what rivus ships ("
+		lineOfP = ": this project model or rule file takes from what rivus ships ("
 	)
 	for _, c := range cases {
 		for _, place := range []string{"-rules", "project", "both"} {
@@ -74,7 +74,7 @@ func TestRemovalsByPlaceOfTheRuleFile(t *testing.T) {
 				rep, told, stderr, err := runRemovals(t, w, args...)
 				if c.twice && place == "both" {
 					// the message of an error does not quote a file of the project
-					if err == nil || !strings.Contains(stderr, "the project rule file is not valid") {
+					if err == nil || !strings.Contains(stderr, "the project model or rule file is not valid") {
 						t.Errorf("err %v, want the file of the project refused:\n%s", err, stderr)
 					}
 					return
@@ -137,7 +137,7 @@ func TestRemovalsOfTwoGivenFiles(t *testing.T) {
 		if got := removalsOf(rep.RuleFiles); !reflect.DeepEqual(got, want) {
 			t.Errorf("%v: rule_files %+v, want %+v", order, got, want)
 		}
-		if len(told) != 1 || !strings.Contains(told[0], "cancel.yaml: this rule file of -rules") {
+		if len(told) != 1 || !strings.Contains(told[0], "cancel.yaml: this model or rule file of -rules") {
 			t.Errorf("%v: told %q, want the line of cancel.yaml alone", order, told)
 		}
 	}

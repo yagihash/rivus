@@ -70,5 +70,5 @@ func noteUnusedChecks(w io.Writer, un []report.UnmatchedRule) {
 		}
 		parts = append(parts, fmt.Sprintf("%s of %s (%s:%d)", u.AlreadyChecked, cmp.Or(u.Symbol, "type "+u.Type), u.File, u.Line))
 	}
-	fmt.Fprintf(w, "rivus: %d already_checked item(s) of your rule files were put on no value (no value of the source was met, or another row makes the same place a source and does not say the same check): %s. They are in summary.unmatched_rules (already_checked)\n", len(un), sanitizeForTerminal([]byte(strings.Join(parts, "; "))))
+	fmt.Fprintf(w, "rivus: %d already_checked item(s) of your model or rule files were put on no value (no value of the source was met, or another row makes the same place a source and does not say the same check): %s. They are in summary.unmatched_rules (already_checked)\n", len(un), sanitizeForTerminal([]byte(strings.Join(parts, "; "))))
 }

@@ -144,7 +144,7 @@ func (c *common) register(fs *flag.FlagSet) {
 		c.dir, c.dirSet = v, true
 		return nil
 	})
-	fs.Var(&c.rules, "rules", "additional rule file (repeatable)")
+	fs.Var(&c.rules, "rules", "additional model or rule file (repeatable)")
 	fs.Var(&c.rulesExclude, "rules-exclude", "`builtin:NAME`: do not load this pack, which otherwise comes in when the program read uses its library (repeatable)")
 	fs.BoolVar(&c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules or the automatic packs (a pack named with -rules builtin:NAME is still loaded)")
 	fs.BoolVar(&c.noBuiltinSS, "no-builtin-sources-sinks", false, "do not load the built-in sources and sinks, only yours are checked; the rest of the built-in models is still read")
@@ -335,7 +335,7 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		// of another place (its content shows in the message of an error, and is read as rules).
 		if project[path] {
 			if fi, err := os.Lstat(path); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-				return nil, fmt.Errorf("%s: a project rule file is a symbolic link, and is not read (-no-project-rules leaves the project's rules out)", path)
+				return nil, fmt.Errorf("%s: a project model or rule file is a symbolic link, and is not read (-no-project-rules leaves the project's rules out)", path)
 			}
 		}
 		var f *os.File
@@ -350,7 +350,7 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 			}
 			if fi, serr := f.Stat(); serr != nil || !fi.Mode().IsRegular() {
 				f.Close()
-				return nil, fmt.Errorf("%s: a project rule file is not a regular file (a pipe, a device or a socket), and is not read (-no-project-rules leaves the project's rules out)", path)
+				return nil, fmt.Errorf("%s: a project model or rule file is not a regular file (a pipe, a device or a socket), and is not read (-no-project-rules leaves the project's rules out)", path)
 			}
 		} else if f, err = os.Open(path); err != nil {
 			return nil, err
@@ -769,7 +769,7 @@ var ruleErrLine = regexp.MustCompile(`line (\d+)`)
 // not what the parser says of the content.
 func projectRuleError(path string, err error) error {
 	if m := ruleErrLine.FindStringSubmatch(err.Error()); m != nil {
-		return fmt.Errorf("%s: the project rule file is not valid (line %s; run it with -rules to see why)", path, m[1])
+		return fmt.Errorf("%s: the project model or rule file is not valid (line %s; run it with -rules to see why)", path, m[1])
 	}
-	return fmt.Errorf("%s: the project rule file is not valid (run it with -rules to see why)", path)
+	return fmt.Errorf("%s: the project model or rule file is not valid (run it with -rules to see why)", path)
 }

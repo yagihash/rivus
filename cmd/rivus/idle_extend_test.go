@@ -102,7 +102,7 @@ func TestUnloadedExtendsListedAsUnmatched(t *testing.T) {
 	rules := &model.Rules{Sets: []*model.RuleSet{{Origin: "a.yaml", Idle: []model.IdleLine{line(1, "a.F"), line(2, "a.G"), line(3, "a.T.f")}}}}
 	var out bytes.Buffer
 	noteUnloadedExtends(&out, rules, []report.UnmatchedRule{{Symbol: "a.F", File: "a.yaml"}, {Symbol: "a.G", File: "b.yaml"}, {Type: "a.T.f", File: "a.yaml"}})
-	if want := "rivus: warning: 1 extend(s) of your rule files are not applied: extend a.G (a.yaml:2: why)\n"; out.String() != want {
+	if want := "rivus: warning: 1 extend(s) of your model or rule files are not applied: extend a.G (a.yaml:2: why)\n"; out.String() != want {
 		t.Errorf("got %q, want %q", out.String(), want)
 	}
 }
