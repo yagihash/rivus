@@ -45,6 +45,11 @@ const aliasRetGlobal = "retglobal"
 // empty; Param and TPath are where the pointer points.
 const aliasRet = "ret"
 
+// aliasCopy is the Kind of an AliasOut that says that the cell Path of the result Index is a copy of the struct that is at TPath
+// of the parameter Param (`*a = *p`; Go): the pointers inside it are those of the original, and a field of it of its own is not.
+// A caller records it as a copy (copyOf), not as a pointer.
+const aliasCopy = "copy"
+
 // maxAliasOuts bounds the aliases a summary says, for every language (boundAliases is the one place that cuts): a function that makes
 // more is not told apart from one that says the shortest of them (aliasSteps), those of the same length in the order of
 // lessAliasOut. A function over the bound loses the writes through the others in its callers (a missed flow, not an extra one).
@@ -168,7 +173,7 @@ func (s *state) retGlobalAliases() []AliasOut {
 // Dart, where every object is held by pointer, gets them all (slotAliasOuts), the results that are a parameter too (aliasRet) and the
 // steps of the closure values (capSummaryAliases); Go
 // gets the parameters that the function itself stores into a field of another (paramStoreAliases), of an object that it hands back by
-// pointer or in an interface (constructorAliases) or of a struct that it hands back by value (resultCellAliases), the results that are held in a field
+// pointer or in an interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it hands back by value (resultCellAliases), the results that are held in a field
 // of a parameter (fieldGetterAliases) or are a parameter itself (paramResultAliases) and the steps of the closure values that stand
 // for the object of a parameter
 // (capSummaryAliases), and what the result of a constructor that it calls holds, where its own result holds it too
@@ -271,6 +276,16 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 					}
 					for _, t := range s.locs(argv[a.Param]) {
 						if s.addAlias(c, Loc{t.Root, t.Path + a.TPath}) {
+							changed = true
+						}
+					}
+				}
+				continue
+			}
+			if a.Kind == aliasCopy {
+				if a.Index < len(in.Dsts) {
+					for _, t := range s.throughPointers(s.argReferents(argv[a.Param], a.TPath)) {
+						if s.addCopy(Loc{own(in.Dsts[a.Index]), a.Path}, t) {
 							changed = true
 						}
 					}
@@ -461,6 +476,33 @@ func (s *state) loadSources(in *sg.Instr) []Loc {
 		return suffix(s.locs(in.Args[0]), in.IR.Field)
 	}
 	return s.elemLocs(in, s.locs(in.Args[0]), false)
+}
+
+// throughPointers are the places of ls and, for each pointer step ("/*") of one of them, the places that it is in the object that
+// the function knows the pointer to point to (pointees, as a load of the pointer reads it): the struct that was copied out of
+// `*h.in` is the one that the caller put into h.in, where the caller did so itself.
+func (s *state) throughPointers(ls []Loc) []Loc {
+	seen := map[Loc]bool{}
+	for _, l := range ls {
+		seen[l] = true
+	}
+	out := slices.Clone(ls)
+	for n := 0; n < len(out); n++ {
+		p := out[n].Path
+		for i := 0; i+2 <= len(p); i++ {
+			if p[i] != '/' || p[i+1] != '*' || i+2 < len(p) && p[i+2] != '/' {
+				continue
+			}
+			for _, t := range s.pointees([]Loc{{out[n].Root, p[:i]}}) {
+				path, _ := s.trunc(t.Path+p[i+2:], s.k())
+				if next := (Loc{t.Root, path}); !seen[next] {
+					seen[next] = true
+					out = append(out, next)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // retAliased is what the summary of the function a call calls says that the pointer it hands back is.

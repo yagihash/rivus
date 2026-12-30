@@ -53,9 +53,13 @@ func (s *state) unfollowedNotes() {
 				return false
 			}
 			cm := s.cells[own(in.Dsts[a.Index])]
+			// a write through the pointer in the cell (of a copy: through a pointer inside it, not to a field of its own)
 			below := a.Path + "/*"
+			if a.Kind == aliasCopy {
+				below = a.Path
+			}
 			for p, set := range cm {
-				if !pathHasPrefix(p, below) {
+				if !pathHasPrefix(p, below) || a.Kind == aliasCopy && !throughPointer(p[len(below):]) {
 					continue
 				}
 				for e, w := range set {

@@ -56,7 +56,8 @@ func (s *state) collectPtrStores() {
 			switch in.Op {
 			case ir.OpStore:
 				val = in.Args[1]
-				if !hasEnv && !(s.keepsPointer(val) && isLocalCell(in.Args[0])) {
+				// (Go: a struct takes its pointers into any cell, `*a = *q`; a pointer only into a variable of the function)
+				if !hasEnv && !(s.keepsPointer(val) && (isLocalCell(in.Args[0]) || val.Class == ir.ClassStruct)) {
 					continue
 				}
 			case ir.OpFieldStore:
