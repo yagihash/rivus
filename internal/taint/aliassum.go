@@ -188,8 +188,8 @@ func (s *state) retGlobalAliases() []AliasOut {
 
 // summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
 // pointer to (a part of) a parameter. Every language gets the results that are (a part of) a package variable (retGlobalAliases).
-// Dart, where every object is held by pointer, gets them all (slotAliasOuts), the results that are a parameter too (aliasRet) and the
-// steps of the closure values (capSummaryAliases); Go
+// Dart, where every object is held by pointer, gets them all (slotAliasOuts), also through the objects that the function made
+// (wrappedSlotAliases), the results that are a parameter too (aliasRet) and the steps of the closure values (capSummaryAliases); Go
 // gets the parameters that the function itself stores, or appends, into a field of another (paramStoreAliases), the fields of a parameter
 // that hold the pointer of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
 // interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
