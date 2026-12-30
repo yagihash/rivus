@@ -277,6 +277,14 @@ type PackageStat struct {
 	LargestSummaryEl int    `json:"largest_summary_elems,omitempty"`
 }
 
+// takeLargest keeps in (name, size) the largest of the functions it is given. A tie goes to the smaller name: the
+// summaries are read from a map, and the same code must give the same answer. A size of 0 names no function.
+func takeLargest(name *string, size *int, fn string, n int) {
+	if n > *size || (n == *size && n > 0 && fn < *name) {
+		*name, *size = fn, n
+	}
+}
+
 type pkgAcc struct {
 	reanalyses int
 	spent      time.Duration
@@ -327,9 +335,7 @@ func (e *Engine) packagesTop() []PackageStat {
 			n += len(o.Elems)
 		}
 		p.SummaryElems += n
-		if n > p.LargestSummaryEl || (n == p.LargestSummaryEl && n > 0 && fn.ID < p.LargestSummary) {
-			p.LargestSummary, p.LargestSummaryEl = fn.ID, n
-		}
+		takeLargest(&p.LargestSummary, &p.LargestSummaryEl, fn.ID, n)
 	}
 	for u, a := range e.pkgs {
 		p := get(u)

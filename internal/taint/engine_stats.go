@@ -102,6 +102,9 @@ type Stats struct {
 	SummarySteps       int    `json:"summary_steps"`
 	LargestSummary     string `json:"largest_summary,omitempty"`
 	LargestElems       int    `json:"largest_summary_elems,omitempty"`
+	// LargestSinkSummary is the function whose summary holds the most sink reaches, and LargestSinkReaches their number.
+	LargestSinkSummary string `json:"largest_sink_summary,omitempty"`
+	LargestSinkReaches int    `json:"largest_summary_sink_reaches,omitempty"`
 	// SummaryElemBytesEst is a guide to the memory of the summaries: SummaryElems times the size of one element record (OutElem
 	// itself; the steps it points to are shared and the guards and names are small, so they are left out: a lower guide, not a measure).
 	// CellPathsTotal is the number of (root, path) cells that the function analyses built, summed over all analyses (the re-analyses

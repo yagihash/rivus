@@ -355,11 +355,8 @@ func (e *Engine) Run() *Result {
 		st.SummarySinkReaches += len(sum.Sinks)
 		st.SummaryElemBytesEst += int64(n) * int64(unsafe.Sizeof(OutElem{}))
 		st.SummarySteps += steps
-		// The summaries are in a map: ties go to the smaller name, so that
-		// the same code always gives the same answer.
-		if n > st.LargestElems || (n == st.LargestElems && n > 0 && sum.Func < st.LargestSummary) {
-			st.LargestElems, st.LargestSummary = n, sum.Func
-		}
+		takeLargest(&st.LargestSummary, &st.LargestElems, sum.Func, n)
+		takeLargest(&st.LargestSinkSummary, &st.LargestSinkReaches, sum.Func, len(sum.Sinks))
 	}
 	if u, funcs, outputs := e.outLimitRecord(); u != nil {
 		st.OutWidenedFuncs, st.OutWidenedOutputs = funcs, outputs

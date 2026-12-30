@@ -370,6 +370,9 @@ func TestSelfAnalysisConverges(t *testing.T) {
 		}
 		b, err := json.Marshal(map[string]any{
 			"summary_elems": rep.Stats["summary_elems"], "summary_sink_reaches": rep.Stats["summary_sink_reaches"], "functions": rep.Stats["functions"],
+			// the largest function of each of the two sizes: a limit per function is an average, which one function hardly moves
+			"largest_summary": rep.Stats["largest_summary"], "largest_summary_elems": rep.Stats["largest_summary_elems"],
+			"largest_sink_summary": rep.Stats["largest_sink_summary"], "largest_summary_sink_reaches": rep.Stats["largest_summary_sink_reaches"],
 			"passes": rep.Stats["passes"], "seconds": time.Since(start).Seconds(),
 			// not 0: the clock cut a function, and the numbers depend on the load of the machine
 			"func_timeouts": rep.Stats["func_timeouts"],
@@ -396,8 +399,8 @@ func TestSelfAnalysisConverges(t *testing.T) {
 
 // statsShown lists the stats fields shown when the self-analysis does not converge, with what an
 // absent one means. Two kinds: the omitempty fields (largest_summary, largest_summary_elems,
-// out_widened_outputs) are absent when zero (a number) or empty (a string; largest_summary is the
-// name of a function, so absent is "" and not 0); the others (passes, summary_elems,
+// largest_sink_summary, largest_summary_sink_reaches, out_widened_outputs) are absent when zero (a number) or empty (a string; largest_summary and
+// largest_sink_summary are the names of functions, so absent is "" and not 0); the others (passes, summary_elems,
 // summary_sink_reaches, summary_steps, budget_exhausted) are not omitempty, so absent is not expected and says so.
 var statsShown = []struct{ key, absent string }{
 	{"passes", "(absent: not omitempty, the output lacks it)"},
@@ -405,6 +408,8 @@ var statsShown = []struct{ key, absent string }{
 	{"summary_sink_reaches", "(absent: not omitempty, the output lacks it)"},
 	{"largest_summary", `"" (no output: omitted when empty)`},
 	{"largest_summary_elems", "0 (no output: omitted when zero)"},
+	{"largest_sink_summary", `"" (no output: omitted when empty)`},
+	{"largest_summary_sink_reaches", "0 (no output: omitted when zero)"},
 	{"summary_steps", "(absent: not omitempty, the output lacks it)"},
 	{"out_widened_outputs", "0 (no output: omitted when zero)"},
 	{"budget_exhausted", "(absent: not omitempty, the output lacks it)"},
