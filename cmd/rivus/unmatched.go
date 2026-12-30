@@ -630,29 +630,41 @@ func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
 		}
 	}
 	if len(nothing) > 0 {
-		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): %s. They are in summary.unmatched_rules\n", len(nothing), listedRules(nothing))
+		fmt.Fprintf(w, "rivus: %d row(s) of your model or rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): %s. They are in summary.unmatched_rules\n", len(nothing), listedRules(nothing))
 	}
 	if len(typed) > 0 {
-		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files write type arguments, and the program has nothing by that name, though it has the name without them: write it without type arguments: %s. They are in summary.unmatched_rules\n", len(typed), listedRules(typed))
+		fmt.Fprintf(w, "rivus: %d row(s) of your model or rule files write type arguments, and the program has nothing by that name, though it has the name without them: write it without type arguments: %s. They are in summary.unmatched_rules\n", len(typed), listedRules(typed))
 	}
 	if len(empty) > 0 {
-		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files stand for a set of functions, and no function of the program's own code fits them (a `match: implementations` row still takes the calls of the interface method itself): %s. They are in summary.unmatched_rules\n", len(empty), listedRules(empty))
+		fmt.Fprintf(w, "rivus: %d row(s) of your model or rule files stand for a set of functions, and no function of the program's own code fits them (a `match: implementations` row still takes the calls of the interface method itself): %s. They are in summary.unmatched_rules\n", len(empty), listedRules(empty))
 	}
 	if len(fields) > 0 {
-		fmt.Fprintf(w, "rivus: %d field rule(s) of your rule files met no field of the program (the type or its field is not in it: no declaration, read or write of that field of that type that the extractor lists): %s. They are in summary.unmatched_rules\n", len(fields), listedRules(fields))
+		fmt.Fprintf(w, "rivus: %d field row(s) of your model or rule files met no field of the program (the type or its field is not in it: no declaration, read or write of that field of that type that the extractor lists): %s. They are in summary.unmatched_rules\n", len(fields), listedRules(fields))
 	}
 	if len(places) > 0 {
-		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files name an argument that no declaration or call of the function in the program has, so it is not the one that was meant: %s. They are in summary.unmatched_rules (at)\n", len(places), listedRules(places))
+		fmt.Fprintf(w, "rivus: %d row(s) of your model or rule files name an argument that no declaration or call of the function in the program has, so it is not the one that was meant: %s. They are in summary.unmatched_rules (at)\n", len(places), listedRules(places))
 	}
 	if len(replaced) > 0 {
-		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files had something to meet only in the bodies that were left out, so they are not applied there: %s. They are in summary.unmatched_rules (only_in_replaced_bodies)\n", len(replaced), listedRules(replaced))
+		fmt.Fprintf(w, "rivus: %d row(s) of your model or rule files had something to meet only in the bodies that were left out, so they are not applied there: %s. They are in summary.unmatched_rules (only_in_replaced_bodies)\n", len(replaced), listedRules(replaced))
 	}
 	if len(read) > 0 {
-		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files say `moves: none` of a function of the project whose body is read, so in a direct call the flows of the body remain (the rest of such a row, as used_as, is in effect). To have the rows be all there is, list the function in replaced_by_rows of bodies: %s. They are in summary.unmatched_rules (body_read)\n", len(read), listedRules(read))
+		fmt.Fprintf(w, "rivus: %d row(s) of your model or rule files say `moves: none` of a function of the project whose body is read, so in a direct call the flows of the body remain (the rest of such a row, as used_as, is in effect). To have the rows be all there is, list the function in replaced_by_rows of bodies: %s. They are in summary.unmatched_rules (body_read)\n", len(read), listedRules(read))
 	}
 	if len(unsourced) > 0 {
-		fmt.Fprintf(w, "rivus: %d rule(s) of your rule files say `value_from: none` of a function and took no source away: no row makes a source of what a call of it gives or of its arguments. A result that comes from the value of the receiver or of an argument is still followed, and this row does not remove it: %s. They are in summary.unmatched_rules (no_source)\n", len(unsourced), listedRules(unsourced))
+		fmt.Fprintf(w, "rivus: %d row(s) of your model or rule files say `value_from: none` of a function and took no source away: no row makes a source of what a call of it gives or of its arguments. A result that comes from the value of the receiver or of an argument is still followed, and this row does not remove it: %s. They are in summary.unmatched_rules (no_source)\n", len(unsourced), listedRules(unsourced))
 	}
+}
+
+// roleWord is what stderr calls a role. The value of `role` in the JSON is the role itself; a row of a check or of how
+// values move is called on stderr by what a model file says it with.
+func roleWord(role string) string {
+	switch role {
+	case roleSanitizer:
+		return "check"
+	case rolePropagator:
+		return "moves"
+	}
+	return role
 }
 
 // listedRules spells out the first unmatchedShown rules of un.
@@ -674,7 +686,7 @@ func listedRules(un []report.UnmatchedRule) string {
 				name += ", and no function of the program's own code fits it"
 			}
 		}
-		parts = append(parts, fmt.Sprintf("%s %s (%s)", u.Role, name, u.File))
+		parts = append(parts, fmt.Sprintf("%s %s (%s)", roleWord(u.Role), name, u.File))
 	}
 	// the name of a rule file is not checked when it is loaded, and a project chooses those of its own
 	return sanitizeForTerminal([]byte(strings.Join(parts, "; ")))

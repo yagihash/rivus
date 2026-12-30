@@ -62,7 +62,7 @@ func TestUnmatchedRulesAreSaid(t *testing.T) {
 			t.Errorf("unmatched_rules[%d] = %+v, want %+v", i, got[i], want[i])
 		}
 	}
-	if !strings.Contains(stderr, "6 rule(s) of your rule files met nothing") || !strings.Contains(stderr, "lib::missing_sink") {
+	if !strings.Contains(stderr, "6 row(s) of your model or rule files met nothing") || !strings.Contains(stderr, "lib::missing_sink") {
 		t.Errorf("stderr does not say it:\n%s", stderr)
 	}
 	// the same findings and exit code as with the rows that meet the program only

@@ -103,7 +103,7 @@ func TestUnmatchedBodyRead(t *testing.T) {
 			if !slices.Equal(got, want) {
 				t.Errorf("body_read rows =\n%s\nwant\n%s\nstderr:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"), stderr)
 			}
-			line := fmt.Sprintf("%d rule(s) of your rule files say `moves: none` of a function of the project whose body is read", len(want))
+			line := fmt.Sprintf("%d row(s) of your model or rule files say `moves: none` of a function of the project whose body is read", len(want))
 			if !strings.Contains(stderr, line) {
 				t.Errorf("stderr does not say %q:\n%s", line, stderr)
 			}

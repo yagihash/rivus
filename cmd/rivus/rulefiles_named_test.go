@@ -47,7 +47,7 @@ entries:
 					t.Errorf("%v: stderr does not warn of the declaration:\n%s", cmdline, log)
 				}
 				// one rule: the queried name is not a rule of the user's
-				if !strings.Contains(log, "1 rule(s) of your rule files met nothing") || !strings.Contains(log, "sink lib::missing_sink ("+name+")") {
+				if !strings.Contains(log, "1 row(s) of your model or rule files met nothing") || !strings.Contains(log, "sink lib::missing_sink ("+name+")") {
 					t.Errorf("%v: stderr does not name the one unmatched rule:\n%s", cmdline, log)
 				}
 				if cmdline[0] != "analyze" {

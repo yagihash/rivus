@@ -299,7 +299,7 @@ func TestSecondLayeringErrors(t *testing.T) {
 			got := wantFailure(t, cmd, 1, "rivus: ")
 			want := "mine.yaml:4: E-no-current-form"
 			if project {
-				want = "p.yaml: the project rule file is not valid (line 4;"
+				want = "p.yaml: the project model or rule file is not valid (line 4;"
 				if strings.Contains(got, "sql_injection") {
 					t.Errorf("the project's file is quoted: %s", got)
 				}

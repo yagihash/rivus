@@ -45,7 +45,7 @@ func TestNoteIdleLines(t *testing.T) {
 	var out bytes.Buffer
 	noteIdleLines(&out, &model.Rules{Sets: []*model.RuleSet{{Origin: "a\x1b[2J.yaml", Idle: lines}}})
 	s := out.String()
-	for _, want := range []string{"warning: 12 line(s)", `library (a\x1b[2J.yaml:1: why00)`, "why09", "; ... 2 more"} {
+	for _, want := range []string{"warning: 12 line(s) of your model or rule files", `library (a\x1b[2J.yaml:1: why00)`, "why09", "; ... 2 more"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("no %q in %q", want, s)
 		}

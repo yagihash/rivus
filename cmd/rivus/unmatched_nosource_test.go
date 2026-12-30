@@ -140,7 +140,7 @@ entries:
 
 func checkNoSourceLine(t *testing.T, stderr string, n int) {
 	t.Helper()
-	line := fmt.Sprintf("%d rule(s) of your rule files say `value_from: none` of a function and took no source away", n)
+	line := fmt.Sprintf("%d row(s) of your model or rule files say `value_from: none` of a function and took no source away", n)
 	if !strings.Contains(stderr, line) || !strings.Contains(stderr, "value of the receiver or of an argument") {
 		t.Errorf("stderr does not say %q:\n%s", line, stderr)
 	}

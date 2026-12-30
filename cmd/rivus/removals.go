@@ -14,8 +14,8 @@ var removalNotes = []struct {
 	from        model.SetFrom
 	file, field string
 }{
-	{model.FromProject, "this project rule file", "project_rules[]"},
-	{model.FromUser, "this rule file of -rules", "rule_files[]"},
+	{model.FromProject, "this project model or rule file", "project_rules[]"},
+	{model.FromUser, "this model or rule file of -rules", "rule_files[]"},
 }
 
 // noteRemovals tells on w, a line for each, the user's rule files that take out of what rivus ships, or may: the rows and
@@ -63,6 +63,6 @@ func noteOutranked(w io.Writer, rules *model.Rules) {
 	if n > unmatchedShown {
 		rows = append(rows[:unmatchedShown], fmt.Sprintf("... %d more", n-unmatchedShown))
 	}
-	fmt.Fprintf(w, "rivus: warning: %d rule(s) of your rule files with `match: implementations` lost a fact at every implementation that the program has to the rows of those functions themselves: %s. They are in outranked_rows of rule_files[] and project_rules[]\n",
+	fmt.Fprintf(w, "rivus: warning: %d row(s) of your model or rule files with `match: implementations` lost a fact at every implementation that the program has to the rows of those functions themselves: %s. They are in outranked_rows of rule_files[] and project_rules[]\n",
 		n, sanitizeForTerminal([]byte(strings.Join(rows, "; "))))
 }

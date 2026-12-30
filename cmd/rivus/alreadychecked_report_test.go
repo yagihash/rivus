@@ -195,7 +195,7 @@ func TestAlreadyCheckedIsReported(t *testing.T) {
 	if !slices.Equal(unused, want) {
 		t.Errorf("unmatched sources %q, want %q", unused, want)
 	}
-	if !strings.Contains(stderr, "1 already_checked item(s)") {
+	if !strings.Contains(stderr, "1 already_checked item(s) of your model or rule files") {
 		t.Errorf("stderr does not say the item that checked nothing: %s", stderr)
 	}
 	// nothing of the value that stands for the unchecked one is in the output

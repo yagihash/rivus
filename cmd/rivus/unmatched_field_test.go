@@ -103,7 +103,7 @@ func main() { println(use(&T{}, E{})) }
 		t.Fatal(err)
 	}
 	checkUnmatchedFields(t, rep, want)
-	if line := fmt.Sprintf("%d field rule(s) of your rule files met no field", len(want)); !strings.Contains(stderr.String(), line) {
+	if line := fmt.Sprintf("%d field row(s) of your model or rule files met no field", len(want)); !strings.Contains(stderr.String(), line) {
 		t.Errorf("stderr lacks %q:\n%s", line, stderr.String())
 	}
 }

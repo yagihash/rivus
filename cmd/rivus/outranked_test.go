@@ -43,7 +43,7 @@ func TestOutrankedRowsAreReported(t *testing.T) {
 				t.Errorf("outranked_rows %+v", row)
 			}
 			told := slices.DeleteFunc(strings.Split(stderr, "\n"), func(l string) bool { return !strings.Contains(l, "outranked_rows") })
-			if (len(told) == 1) != c.told || len(told) > 1 || c.told && !strings.Contains(told[0], "(example.com/tmp/lib.WW).Write") {
+			if (len(told) == 1) != c.told || len(told) > 1 || c.told && (!strings.Contains(told[0], "(example.com/tmp/lib.WW).Write") || !strings.Contains(told[0], "1 row(s) of your model or rule files with")) {
 				t.Errorf("told %q, want a line: %v", told, c.told)
 			}
 		})

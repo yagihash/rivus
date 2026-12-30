@@ -272,7 +272,7 @@ bodies:
 	if want := []string{"os.Remove true", "os.Truncate false"}; !slices.Equal(got, want) {
 		t.Errorf("unmatched_rules %q, want %q", got, want)
 	}
-	for _, line := range []string{"1 rule(s) of your rule files met nothing in the program", "1 rule(s) of your rule files had something to meet only in the bodies that were left out"} {
+	for _, line := range []string{"1 row(s) of your model or rule files met nothing in the program", "1 row(s) of your model or rule files had something to meet only in the bodies that were left out"} {
 		if !strings.Contains(errs.String(), line) {
 			t.Errorf("stderr has no %q:\n%s", line, errs.String())
 		}
