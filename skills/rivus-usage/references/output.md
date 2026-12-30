@@ -16,7 +16,7 @@ The output of `rivus analyze` is one JSON (`schema_version` is `rivus.result/N`)
 
 ## sites
 
-A place (of `rivus sites`, and of `sites` of `analyze -sites`) has `id`, `role`, `kind`, `func`, `symbol`, `category`, `labels`, `position`, `snippet` and `fingerprint`. A sink with `note_only: true` is not a sink for certain: whether an argument has the type that its rule asks for is decided elsewhere (Go: a write to an `io.Writer` that may be an `http.ResponseWriter`). Data that reaches it gives a `dynamic_dispatch` uncertainty, not a finding, unless the writer is a parameter and a caller gives it such a value: that caller has a finding. The field is left out when false.
+A place (of `rivus sites`, and of `sites` of `analyze -sites`) has `id`, `role`, `kind`, `func`, `symbol`, `category`, `labels`, `position`, `snippet` and `fingerprint`. A sink with `note_only: true` is not a sink for certain: whether an argument or the receiver has the type that its rule asks for is decided elsewhere (Go: a write to an `io.Writer` that may be an `http.ResponseWriter`, as in `fmt.Fprint(w, s)` and `w.Write(b)`). Data that reaches it gives a `dynamic_dispatch` uncertainty, not a finding, unless the writer is a parameter and a caller gives it such a value: that caller has a finding. The field is left out when false.
 
 ## finding
 

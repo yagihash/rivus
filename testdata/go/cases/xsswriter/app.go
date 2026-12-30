@@ -468,3 +468,48 @@ func assertedChainQ(w http.ResponseWriter, r *http.Request) {
 	}
 	fmt.Fprint(c, r.FormValue("x"))
 }
+
+// --- the write is a method of the writer itself: the condition is on the receiver, and each caller decides it too
+
+func rawWrite(o io.Writer, s string) { o.Write([]byte(s)) } // F
+
+func rawParameterQ(w http.ResponseWriter, r *http.Request) {
+	rawWrite(w, r.FormValue("x"))
+	rawWrite(os.Stderr, r.FormValue("y"))
+}
+
+func rawOuter(o io.Writer, s string) { rawInner(o, s) }
+
+func rawInner(o io.Writer, s string) { o.Write([]byte(s)) } // F
+
+func rawTwiceQ(w http.ResponseWriter, r *http.Request) { rawOuter(w, r.FormValue("x")) }
+
+func rawToFile(o io.Writer, s string) { o.Write([]byte(s)) } // Q: every caller gives a file or a constant
+
+func rawToFileQ(w http.ResponseWriter, r *http.Request) {
+	var buf bytes.Buffer
+	rawToFile(&buf, r.FormValue("x"))
+	rawToFile(os.Stderr, r.FormValue("x"))
+	rawToFile(w, "constant")
+}
+
+func rawJSON(o io.Writer, s string) { o.Write([]byte(s)) } // Q: the response is text/plain
+
+func rawJSONQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain")
+	rawJSON(w, r.FormValue("x"))
+}
+
+func rawField(o io.Writer, s string) { o.Write([]byte(s)) } // N
+
+func rawFieldQ(w http.ResponseWriter, r *http.Request, h *holder) {
+	rawField(h.w, r.FormValue("x"))
+}
+
+// the response is text/css: no xss, and the css_injection that the caller's header turns on
+func rawCSS(o io.Writer, s string) { o.Write([]byte(s)) }
+
+func rawCSSQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css")
+	rawCSS(w, r.FormValue("x"))
+}
