@@ -46,9 +46,9 @@ func inParameter(p *pair) {
 func sent() {
 	b := &bytes.Buffer{}
 	c := make(chan *bufio.Writer, 1)
-	c <- bufio.NewWriter(b) // kept
-	(<-c).WriteString(lib.Source())
-	lib.Sink(b.String())
+	c <- bufio.NewWriter(b)         // kept
+	(<-c).WriteString(lib.Source()) // @source(sent)
+	lib.Sink(b.String())            // @sink(sent)
 }
 
 func selected(c chan *bufio.Writer) {
