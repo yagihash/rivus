@@ -289,8 +289,8 @@ func dartXmodWorkspace(bench, tmp string) (string, error) {
 
 // rustXmodLang: a Rust xmod fixture is a workspace of two crates (app, lib) at combos/rust/xmod/fixtures/<fixture>, run from a copy in the workspace ws
 // (rustComboWorkspace: the manifest names the runtime from the place that rivus-bench builds the fixture in). rivus is run from the workspace root, and what
-// it prints is already named below it. The rules are the ones of the context pkg: the app has the runtime as `mod rt`, and the lib reaches it through the
-// crate rivus-bench-rt.
+// it prints is already named below it. The rules are rules.combo.rust.yaml.tmpl: app and lib both reach the runtime through the crate
+// rivus-bench-rt.
 func rustXmodLang(ws string) Lang {
 	dir := func(_, unit string) string { return filepath.Join(ws, "fixtures", "rust", unit) }
 	l := rustComboLang(ws)
