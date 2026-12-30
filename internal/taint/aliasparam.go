@@ -137,14 +137,6 @@ func isCallResult(v *sg.Value) bool {
 	return v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpCall
 }
 
-// callResults are the results of calls that the interface value v may be, as they are (Go).
-func callResults(v *sg.Value) []*sg.Value {
-	if v == nil || v.Class != ir.ClassInterface {
-		return nil
-	}
-	return slices.DeleteFunc(collectIfacePointers(v, map[*sg.Value]bool{}, nil), func(p *sg.Value) bool { return pointerLike(p) || !isCallResult(p) })
-}
-
 // madeResults are the objects that the function hands back by pointer and was not given: neither a parameter nor a package
 // variable. A result of an interface type hands back the objects that the pointers it was made of point to (`return &M{o}` of
 // a function that returns an interface). Each has the indexes of the results that it is.
@@ -156,18 +148,16 @@ func (s *state) madeResults() map[Root][]int {
 				continue
 			}
 			for i, r := range in.Args {
-				ptrs := append(ifacePointers(r), callResults(r)...)
+				held := s.heldByIface(r)
 				if pointerLike(r) {
-					ptrs = []*sg.Value{r}
+					held = s.locs(r)
 				}
-				for _, p := range ptrs {
-					for _, l := range s.locs(p) {
-						if _, given := s.paramRoot[l.Root]; given || l.Path != "" || l.Root.V == nil || l.Root.V.Kind == sg.KGlobal {
-							continue
-						}
-						if !slices.Contains(made[l.Root], i) {
-							made[l.Root] = append(made[l.Root], i)
-						}
+				for _, l := range held {
+					if _, given := s.paramRoot[l.Root]; given || l.Path != "" || l.Root.V == nil || l.Root.V.Kind == sg.KGlobal {
+						continue
+					}
+					if !slices.Contains(made[l.Root], i) {
+						made[l.Root] = append(made[l.Root], i)
 					}
 				}
 			}

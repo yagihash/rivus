@@ -13,6 +13,9 @@ import (
 // never anything else (nil holds nothing to write to), so the caller does not give it an object of its own as well: a chain of
 // such calls would otherwise hold one more object at each step, each compared with all the others.
 //
+// A result of an interface type is not the pointer itself but a value that holds it (`func given(r *R) P { return r }`): the entry
+// is then an OutResult one of the result's own cell (the empty Path), which callAliases adds to ptrAlias, and only is false.
+//
 // The values returned are read through the phis, so that "the argument or a new object" says the argument. A leaf that is a
 // call of a function that hands back its argument or something else says its arguments as well; what else holds the places of a
 // parameter (the result of append, of a model's row that hands back storage) is not "the parameter itself".
@@ -73,6 +76,11 @@ func (s *state) paramResultAliases() (out []AliasOut, only bool) {
 			if in.Op != sg.OpReturn || len(in.Args) == 0 {
 				continue
 			}
+			if r := in.Args[0]; r.Class == ir.ClassInterface {
+				only = false
+				out = append(out, s.boxedParamAliases(r)...)
+				continue
+			}
 			if r := in.Args[0]; !pointerLike(r) || r.Class == ir.ClassFunc {
 				return nil, false // (a function value: what it is is followed by its cells, funccells.go)
 			}
@@ -80,6 +88,38 @@ func (s *state) paramResultAliases() (out []AliasOut, only bool) {
 		}
 	}
 	return out, only && len(out) > 0
+}
+
+// boxedParamAliases are the entries of a returned interface value that holds a pointer parameter itself (paramResultAliases).
+func (s *state) boxedParamAliases(r *sg.Value) (out []AliasOut) {
+	for _, l := range s.heldByIface(r) {
+		if i, ok := s.paramRoot[l.Root]; ok && l.Path == "" && l.Root.V.Kind == sg.KParam && pointerLike(l.Root.V) {
+			out = append(out, AliasOut{Kind: OutResult, Param: i})
+		}
+	}
+	return out
+}
+
+// heldByIface are the places that the interface value v may hold a pointer to, as the function that returns it knows them: where
+// the pointers it was made of point, what a call that handed it back said it holds, and what was stored in the local variable
+// that it is read from (a named result that a deferred closure captures).
+func (s *state) heldByIface(v *sg.Value) []Loc {
+	if v == nil || v.Class != ir.ClassInterface {
+		return nil
+	}
+	var out []Loc
+	for _, p := range collectIfacePointers(v, map[*sg.Value]bool{}, nil) {
+		switch {
+		case pointerLike(p):
+			out = append(out, s.locs(p)...)
+		case isCallResult(p):
+			own := []Loc{{own(p), ""}}
+			out = append(append(out, own...), s.pointees(own)...)
+		case p.Kind == sg.KResult && p.Instr != nil && p.Instr.Op == ir.OpLoad && isAlloc(p.Instr.Args[0]):
+			out = append(out, s.pointees(s.locs(p.Instr.Args[0]))...)
+		}
+	}
+	return out
 }
 
 // inSameCycle says whether fn calls the function being analysed back.
