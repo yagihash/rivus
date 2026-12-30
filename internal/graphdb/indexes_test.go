@@ -123,7 +123,7 @@ func TestCallQueriesUseTheirIndexes(t *testing.T) {
 		{"InterfaceMethods", interfaceMethodsQuery, "callsites_iface", nil},
 		{"InterfaceEdges", interfaceEdgesQuery, "callsites_iface", []any{"(I).M"}},
 		{"NotFollowedCalls", notFollowedCallsQuery, "callsites_nocand", nil},
-		{"UnresolvedCallsIn", unresolvedCallsQuery(2), "callsites_nocand", []any{1, 2, 1, 2}},
+		{"UnresolvedCallsIn", unresolvedCallsQuery("?,?"), "callsites_nocand", []any{1, 2, 1, 2}},
 	} {
 		rows, err := raw.Query(`EXPLAIN QUERY PLAN `+c.query, c.args...)
 		if err != nil {
