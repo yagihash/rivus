@@ -12,8 +12,8 @@ import (
 
 // axisCell is the counts of one fixture of the axes (<axis>--<variant>), of one axis, or of a language: every row is in one class of Classes (the flow
 // rows in match, match_caveat, silent_miss or uncertain_miss; the controls in false_positive, uncertain_false_positive or control_ok), and a pair is
-// Distinguished when its flow is reported (match or match_caveat) and its control is not (control_ok): the tool tells the two apart, which is what it
-// does when it models the axis. A pair with one of the two wrong (a flow that is lost, or a control that is reported) is not.
+// Distinguished when its flow is reported (match or match_caveat) and no control of it is (control_ok): the tool tells them apart, which is what it
+// does when it models the axis. A pair with one row wrong (a flow that is lost, or a control that is reported) is not.
 type axisCell struct {
 	Pairs         int            `json:"pairs"`
 	Distinguished int            `json:"distinguished"`
@@ -44,33 +44,44 @@ type axesJSON struct {
 	Fixtures   map[string]map[string]*axisCell `json:"fixtures"`
 }
 
-// pairsOf groups the rows of a language by pair and says, for each, whether it is distinguished. A pair that does not have one flow row and one control
-// row is an error of the ground truth.
+// pairsOf groups the rows of a language by pair and says, for each, whether it is distinguished: its flow is reported and none of its controls is (a pair has
+// one control, or a second one that differs from the first). A pair that does not have one flow row and a control row, or has two rows of one id, is an
+// error of the ground truth.
 func pairsOf(rows []AxisRow) (map[string]bool, error) {
-	type pair struct{ flow, ctrl *AxisRow }
+	type pair struct {
+		flow  *AxisRow
+		ctrls map[string]*AxisRow // by the id of the row
+	}
 	byPair := map[string]*pair{}
 	for i := range rows {
 		r := &rows[i]
 		p := byPair[r.Pair]
 		if p == nil {
-			p = &pair{}
+			p = &pair{ctrls: map[string]*AxisRow{}}
 			byPair[r.Pair] = p
 		}
-		slot := &p.ctrl
 		if r.Flow {
-			slot = &p.flow
+			if p.flow != nil {
+				return nil, fmt.Errorf("pair %s has two flow rows", r.Pair)
+			}
+			p.flow = r
+			continue
 		}
-		if *slot != nil {
-			return nil, fmt.Errorf("pair %s has two rows of flow=%v", r.Pair, r.Flow)
+		if p.ctrls[r.ID] != nil {
+			return nil, fmt.Errorf("pair %s has two rows %s", r.Pair, r.ID)
 		}
-		*slot = r
+		p.ctrls[r.ID] = r
 	}
 	out := map[string]bool{}
 	for k, p := range byPair {
-		if p.flow == nil || p.ctrl == nil {
+		if p.flow == nil || len(p.ctrls) == 0 {
 			return nil, fmt.Errorf("pair %s has no flow row or no control row", k)
 		}
-		out[k] = (p.flow.Class == Match || p.flow.Class == MatchCaveat) && p.ctrl.Class == ControlOK
+		ok := p.flow.Class == Match || p.flow.Class == MatchCaveat
+		for _, c := range p.ctrls {
+			ok = ok && c.Class == ControlOK
+		}
+		out[k] = ok
 	}
 	return out, nil
 }
@@ -197,7 +208,7 @@ func WriteAxesSummary(w io.Writer, j axesJSON) error {
 		}
 	}
 	for _, l := range j.Languages {
-		p("\n### %s\n\nA pair is a flow row (`<type>--flow`) and its control (`<type>--ctrl`), which differ in one place only. A pair counts as \"distinguished\" only when the flow is reported (match, match_caveat) and the control is not (control_ok). The columns are ordered by how bad the failure is.\n", l)
+		p("\n### %s\n\nA pair is a flow row (`<type>--flow`) and its control (`<type>--ctrl`; some variants have a second one, `<type>--ctrl2`), each of which differs from the flow in one place only. A pair counts as \"distinguished\" only when the flow is reported (match, match_caveat) and no control of it is (control_ok). The columns are ordered by how bad the failure is.\n", l)
 		axes := j.Axes[l]
 		total := newAxisCell()
 		for _, a := range sortedAxes(axes) {

@@ -71,6 +71,36 @@ func TestAxesPairWithoutControlIsAnError(t *testing.T) {
 	}
 }
 
+// A second control is part of its pair: the pair is one pair, told apart only when neither control is reported.
+func TestAxesPairWithSecondControl(t *testing.T) {
+	second := func(typ string, class Class) AxisRow {
+		r := axisRow("origin", "copy", typ, false, class)
+		r.ID = typ + "--ctrl2"
+		return r
+	}
+	rows := []AxisRow{
+		axisRow("origin", "copy", "int", true, Match), axisRow("origin", "copy", "int", false, ControlOK), second("int", ControlOK),
+		axisRow("origin", "copy", "string", true, Match), axisRow("origin", "copy", "string", false, ControlOK), second("string", FalsePositive),
+	}
+	for _, order := range [][]AxisRow{rows, {rows[2], rows[1], rows[0], rows[5], rows[4], rows[3]}} {
+		j, err := countAxes([]axesResult{{Lang: "go", Rows: order}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := j.Axes["go"]["origin"]; c.Pairs != 2 || c.Distinguished != 1 || c.Classes["control_ok"] != 3 || c.Classes["false_positive"] != 1 {
+			t.Errorf("origin: %+v", c)
+		}
+	}
+	for name, bad := range map[string][]AxisRow{
+		"two rows of one control": {rows[0], rows[2], rows[2]},
+		"two flow rows":           {rows[0], rows[0], rows[1]},
+	} {
+		if _, err := countAxes([]axesResult{{Lang: "go", Rows: bad}}); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}
+
 func TestReadAxisTags(t *testing.T) {
 	good := `{"axis":"ctx","fixture":"ctx--local","pair":"ctx--local--int","variant":"local"}` + "\n"
 	if tags, err := readAxisTags([]byte(good)); err != nil || len(tags) != 1 || tags[0].Pair != "ctx--local--int" {

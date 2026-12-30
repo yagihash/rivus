@@ -1,7 +1,8 @@
-# The rules of benchcmp for a combo fixture of rivus-bench (Rust, combos/rust/fixtures/<fixture>). As rules.rust.yaml.tmpl: the driver (main.rs) includes
-# the runtime of the harness as `mod rt`, so the source and the sink of the crate of the fixture are {{.Crate}}::rt::source and {{.Crate}}::rt::sink. The
-# crate of the context pkg (ext/, a path dependency) reaches the runtime through the crate rivus-bench-rt instead (`use rivus_bench_rt::rt::sink`), and
-# the body of a row in that context calls that sink: it is a source and a sink too.
+# The rules of benchcmp for a combo fixture of rivus-bench (Rust, combos/rust[/<direction>]/fixtures/<fixture>). The source and the sink are those of the runtime
+# of the harness, named both ways. Where the fixture compiles the runtime into its own crate (`mod rt`: async, dyn, nest, try), they are
+# {{.Crate}}::rt::source and {{.Crate}}::rt::sink, and the crate of the context pkg (ext/, a path dependency) reaches the runtime through the crate
+# rivus-bench-rt instead (rivus_bench_rt::rt::sink). Where the fixture takes the runtime from that crate (`pub use rivus_bench_rt::rt`: arg, ret, xmod), a
+# call of its crate is one of rivus_bench_rt::rt, and a rule of either name matches it.
 # The rows of type string (rivus-bench v0.12.0) use `source_string() -> String` and `sink_string(impl AsRef<str>)` of the same runtime: they are a source and a
 # sink of both crates too (without them every string row is a silent_miss that is only the rules' gap).
 # No model of any use is added: the rest is what rivus reads of the code.
