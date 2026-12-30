@@ -334,7 +334,7 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 		}
 	case ir.OpTypeAssert:
 		if pointerLike(v) {
-			return suffix(s.locs(in.Args[0]), "*")
+			return append(suffix(s.locs(in.Args[0]), "*"), s.assertedSame(v, in.Args[0])...)
 		}
 	case ir.OpCall:
 		if in.Callee.Symbol == symChanRecv && len(in.Args) >= 1 && pointerLike(v) {
