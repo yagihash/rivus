@@ -117,7 +117,7 @@ func TestLoadTrimsCompilerOutput(t *testing.T) {
 				if opts.Session, err = NewSession(dir, []string{"./..."}, opts); err != nil {
 					t.Fatal(err)
 				}
-				if opts.Session.under(dir, []string{"./..."}, opts) == nil {
+				if sub, _ := opts.Session.under(dir, []string{"./..."}, opts); sub == nil {
 					t.Fatal("the session does not hold the directory")
 				}
 			}
