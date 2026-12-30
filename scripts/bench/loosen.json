@@ -1,1 +1,4 @@
-[]
+[
+  {"file":"axes/go.json","lang":"go","program":"field--copy-builtin","side":"flow","metric":"match","from":2,"to":0,"pr":2404,"reason":"the flows are still reported, with container_element_imprecision: the copy drops the element's number; 2 false positives of the same fixture go"},
+  {"file":"axes/go.json","lang":"go","program":"field--copy-spread","side":"flow","metric":"match","from":2,"to":0,"pr":2404,"reason":"the flows are still reported, with container_element_imprecision: the copy drops the element's number; 2 false positives of the same fixture go"}
+]
