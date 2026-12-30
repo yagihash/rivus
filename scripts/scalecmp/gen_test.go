@@ -201,7 +201,7 @@ func TestShippedRustConfig(t *testing.T) {
 }
 
 // The heavy shapes (shapes-heavy*.json) are the wide, wrap, stacked (wrap with -wrap-arg wide), bigdep, recvswap, ctxscc, treewalk, hooks and twice shapes of gen-scale (and, for Go,
-// adapters, unwind, tables and funnel with their library in a dependency).
+// adapters, unwind, tables and funnel with their library in a dependency, and the sentinel shape of goscalegen).
 func TestHeavyShapesConfigs(t *testing.T) {
 	for file, lang := range map[string]string{"shapes-heavy.json": "go", "shapes-heavy-dart.json": "dart"} {
 		c, err := loadConfig(file)
@@ -213,9 +213,14 @@ func TestHeavyShapesConfigs(t *testing.T) {
 			for _, shape := range []string{"adapters", "unwind", "tables", "funnel"} {
 				want[shape+" dep"] = true
 			}
+			want["sentinel"] = true
 		}
 		for _, s := range c.Shapes {
-			if s.Gen != genBench || s.Lang != lang {
+			gen := genBench
+			if s.GenShapes == "sentinel" { // rivus-bench has no such shape
+				gen = genGoscalegen
+			}
+			if s.Gen != gen || s.Lang != lang {
 				t.Errorf("%s: gen=%s lang=%s", s.Name, s.Gen, s.Lang)
 			}
 			delete(want, strings.TrimSpace(s.GenShapes+" "+string(s.Fixed["wrap-arg"])+string(s.Fixed[placeFlag])))
