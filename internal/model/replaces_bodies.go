@@ -1,7 +1,7 @@
 package model
 
 import (
-	"fmt"
+	"errors"
 	"sort"
 	"strings"
 )
@@ -25,15 +25,14 @@ func (p Propagator) saysWhatItDoes() bool {
 // user's declaration leaves out), and FlowsUnlessBody (the body when there is one) with a body that is taken away.
 func (rs *RuleSet) validateReplacesBodies() error {
 	if rs.ReplacesBodies && (rs.builtin || rs.Pack != nil) {
-		return fmt.Errorf("replaces_bodies is for the rule files of the user only, not for the built-in rules and the packs")
+		return errors.New("replaces_bodies is for the rule files of the user only, not for the built-in rules and the packs")
 	}
-	for i, p := range rs.Propagators {
-		what := fmt.Sprintf("propagators[%d]", i)
+	for _, p := range rs.Propagators {
 		if p.ReadsBody && !rs.userWritten() {
-			return fmt.Errorf("%s: reads_body is for the rule files of the user only, not for the built-in rules and the packs", what)
+			return &ItemError{ItemFunction, p.Symbol, errors.New("reads_body is for the rule files of the user only, not for the built-in rules and the packs")}
 		}
 		if rs.ReplacesBodies && !p.ReadsBody && p.FlowsUnlessBody {
-			return fmt.Errorf("%s: flows_unless_body means the body where there is one: in a file with replaces_bodies write reads_body: true, or write flows", what)
+			return &ItemError{ItemFunction, p.Symbol, errors.New("bodies.read_anyway keeps the row for where there is a body, and bodies.replaced_by_rows of this file takes this one away: name the function in read_anyway, or write moves")}
 		}
 	}
 	return nil

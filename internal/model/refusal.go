@@ -84,7 +84,7 @@ const (
 // Refusal is the error of the checks of a row (rowchecks.go), and of Build where it checks the same.
 type Refusal struct {
 	Kind RefusalKind
-	// Row is, for a row of flows or calls, the place of the row as the caller of the check named it, List ("flows" or "calls") and Index the place
+	// Row is, for a row of flows or calls, the name of the row as the caller of the check gave it (Build gives the function), List ("flows" or "calls") and Index the place
 	// in it; for RefusedCheckedByDiffers, Value is what the first row says.
 	Row   string
 	List  string

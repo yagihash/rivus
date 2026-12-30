@@ -92,6 +92,10 @@ func (lw *lowering) bodies() {
 			lw.no(Ref{m.id(), m.Bodies.Line}, "bodies.default", "the standard library is not one package path")
 		} else {
 			for _, pkg := range m.replacedIn(module) {
+				at := Ref{m.id(), m.LibraryLine}
+				if err := model.CheckPackage(pkg); err != nil {
+					lw.bad(at, "write the name of the package", "library: %s", err)
+				}
 				lw.rs.BodyReplaced = append(lw.rs.BodyReplaced, model.BodyReplaced{Package: pkg, OwnCode: !m.Bundled, Reason: reason})
 			}
 		}
@@ -114,6 +118,10 @@ func (lw *lowering) bodies() {
 		switch {
 		case !wins(t.Function+t.Type, BodiesReplaced, t.Line):
 		case t.Type != "":
+			lw.has(model.ItemType, t.Type, at)
+			if err := model.CheckType(t.Type); err != nil {
+				lw.bad(at, "write the name of one type", "bodies.replaced_by_rows: %s", err)
+			}
 			lw.rs.BodyReplacedTypes = append(lw.rs.BodyReplacedTypes, model.BodyReplacedType{Type: t.Type, OwnCode: !m.Bundled, Reason: reason})
 		case m.Bundled:
 			lw.no(at, "bodies.replaced_by_rows", "only a user's file can replace the body of one function")
@@ -207,11 +215,14 @@ func (l *Layered) typeSetting(language, symbol string) (out BodySetting, found b
 func (lw *lowering) record() {
 	m := lw.m
 	for _, c := range m.Checked {
-		lw.rs.VerifiedVersions = append(lw.rs.VerifiedVersions, model.VerifiedVersion{Package: c.Package, Versions: c.Versions, CheckedWith: c.CheckedWith, Checked: c.On})
+		v := model.VerifiedVersion{Package: c.Package, Versions: c.Versions, CheckedWith: c.CheckedWith, Checked: c.On}
+		lw.judgeRecord(c, v)
+		lw.rs.VerifiedVersions = append(lw.rs.VerifiedVersions, v)
 	}
 	// a bundled file of a library is loaded where one of its modules is used, as a pack is; the standard library is always
 	if m.Bundled && ofLibraries(m) {
 		lw.rs.Pack = &model.Pack{Name: m.Name[strings.LastIndexByte(m.Name, '/')+1:], Lang: m.Language, Dependencies: slices.Clone(m.Modules)}
+		lw.judgePack(lw.rs.Pack)
 	}
 }
 

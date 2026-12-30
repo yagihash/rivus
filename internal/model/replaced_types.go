@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -185,22 +186,20 @@ func typeName(typ string) string {
 	return typ
 }
 
+// validateBodyReplacedTypes checks the declarations of types against each other, as validateBodyReplaced does.
 func (rs *RuleSet) validateBodyReplacedTypes() error {
 	seen := map[string]bool{}
-	for i, t := range rs.BodyReplacedTypes {
-		what := fmt.Sprintf("body_replaced_types[%d]", i)
-		if err := CheckType(t.Type); err != nil {
-			return fmt.Errorf("%s: %w", what, err)
-		}
+	for _, t := range rs.BodyReplacedTypes {
+		refuse := func(text string) error { return &ItemError{ItemType, t.Type, errors.New(text)} }
 		if strings.TrimSpace(t.Reason) == "" {
-			return fmt.Errorf("%s: reason is required (what was checked for %s)", what, t.Type)
+			return refuse("reason is required (what was checked for the type)")
 		}
 		if seen[typeName(t.Type)] {
-			return fmt.Errorf("%s: %s is declared twice", what, t.Type)
+			return refuse("is declared twice")
 		}
 		seen[typeName(t.Type)] = true
 		if t.OwnCode && !rs.userWritten() {
-			return fmt.Errorf("%s: own_code is for the rule files of the user only, not for the built-in rules and the packs", what)
+			return refuse("own_code is for the rule files of the user only, not for the built-in rules and the packs")
 		}
 	}
 	return nil

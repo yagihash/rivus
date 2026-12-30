@@ -129,7 +129,7 @@ func (r *reader) conflict(n *yaml.Node, err error) {
 // sentence is what a check of a row refuses, in the words of the keys of a model file.
 func sentence(err error) string {
 	if refused := (*model.Refusal)(nil); errors.As(err, &refused) {
-		return fileWords.sentence(refused)
+		return refusalSentence(refused)
 	}
 	return err.Error()
 }

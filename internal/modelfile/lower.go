@@ -2,7 +2,6 @@ package modelfile
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -48,7 +47,10 @@ func (l *Layered) RuleSet(file FileID) (*model.RuleSet, error) {
 				if s.shared {
 					lw.judge(row)
 				}
+				from := lw.count()
 				lw.row(s)
+				// a share starts with the parts of its file: the line of the first one is where the file has the row
+				lw.judgeNames(from, row.Kind, row.Name, s.Row.Parts[0].Ref)
 			}
 		}
 		if m.ReadImpls {
@@ -72,10 +74,7 @@ func (l *Layered) RuleSet(file FileID) (*model.RuleSet, error) {
 	}
 	rs, err := model.Build(lw.rs, origin, bundled)
 	if err != nil {
-		if refused := (*model.Refusal)(nil); errors.As(err, &refused) {
-			err = errors.New(ruleWords.placed(refused))
-		}
-		return nil, fmt.Errorf("%s: %w", printable(file.Name), err)
+		return nil, lw.placed(file, err)
 	}
 	return rs, nil
 }
@@ -87,6 +86,7 @@ type lowering struct {
 	errs Errors
 
 	pairs map[ruledBy]accepted // the sources of the pairs that a use has asked for
+	refs  map[named]Ref        // where the file has the names that model.Build may refuse
 }
 
 // no records a key that the rule set cannot say, once.

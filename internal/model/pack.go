@@ -1,11 +1,5 @@
 package model
 
-import (
-	"fmt"
-	"regexp"
-	"strings"
-)
-
 // Pack marks a rule file as a pack: the model of one library (a web framework, a database driver) that is loaded when the program
 // uses the library, and not for every project. The file is an ordinary rule file in every other respect; the marker says
 // which library it is for, so that rivus can tell when to load it and whether the version in use is one that its rows were
@@ -29,8 +23,6 @@ const (
 	LangRust = "rust"
 )
 
-var packNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
-
 // Ref is how a pack is named in a flag after `builtin:`: lang/name.
 func (p *Pack) Ref() string { return p.Lang + "/" + p.Name }
 
@@ -43,38 +35,4 @@ func DependencyMatcher(lang string) func(pattern, name string) bool {
 		return SameCrate
 	}
 	return MatchMajor
-}
-
-func (rs *RuleSet) validatePack() error {
-	p := rs.Pack
-	if p == nil {
-		return nil
-	}
-	if !packNameRe.MatchString(p.Name) {
-		return fmt.Errorf("pack.name: %q is not a name (lower case letters, digits, - and _)", p.Name)
-	}
-	switch p.Lang {
-	case LangGo, LangDart, LangRust:
-	default:
-		return fmt.Errorf("pack.lang: %q is not go, dart or rust", p.Lang)
-	}
-	if len(p.Dependencies) == 0 {
-		return fmt.Errorf("pack.dependencies is required: the library whose presence loads the pack")
-	}
-	seen := map[string]bool{}
-	for i, d := range p.Dependencies {
-		what := fmt.Sprintf("pack.dependencies[%d]", i)
-		// a Go module whose path has the major in it is written with /v* (MajorWildcard), as in `checked`
-		if err := CheckMajorWildcard(d, what); err != nil {
-			return err
-		}
-		if strings.TrimSpace(d) == "" || strings.ContainsAny(strings.ReplaceAll(d, MajorWildcard, ""), " \t\r\n*") || strings.Contains(d, "...") {
-			return fmt.Errorf("%s: %q is not the name of one library", what, d)
-		}
-		if seen[d] {
-			return fmt.Errorf("%s: %s is written twice", what, d)
-		}
-		seen[d] = true
-	}
-	return nil
 }

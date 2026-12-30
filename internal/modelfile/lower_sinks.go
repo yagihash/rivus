@@ -319,12 +319,14 @@ func (lw *lowering) namedSinks(file FileID) {
 	for _, function := range slices.Sorted(maps.Keys(uses)) {
 		of := uses[function]
 		home := of[max(0, slices.IndexFunc(of, func(u ruledAt) bool { return !u.part.File.Bundled }))].part
+		from := lw.count()
 		for _, s := range lw.sinksOf(function, of) {
 			if home.Ref.File != file {
 				continue
 			}
 			lw.rs.Sinks = append(lw.rs.Sinks, s.Sink)
 		}
+		lw.judgeNames(from, RowFunction, function, home.Ref)
 	}
 }
 

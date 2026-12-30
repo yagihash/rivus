@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -163,15 +164,12 @@ func (e VerifiedVersion) Validate(today time.Time) error {
 	return nil
 }
 
+// validateVerified refuses a package that is recorded twice; each record by itself is the reader's to check (Validate).
 func (rs *RuleSet) validateVerified() error {
 	seen := map[string]bool{}
-	for i, e := range rs.VerifiedVersions {
-		what := fmt.Sprintf("verified_versions[%d]", i)
-		if err := e.Validate(time.Now()); err != nil {
-			return fmt.Errorf("%s: %w", what, err)
-		}
+	for _, e := range rs.VerifiedVersions {
 		if seen[e.Package] {
-			return fmt.Errorf("%s: %s is recorded twice", what, e.Package)
+			return &ItemError{ItemRecord, e.Package, errors.New("is recorded twice")}
 		}
 		seen[e.Package] = true
 	}
