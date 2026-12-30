@@ -202,7 +202,7 @@ type Engine struct {
 	specKeyMu sync.Map
 	// specKeys writes the keys of specs and specKeyMu (funcspec.go)
 	specKeys specKeys
-	// originUse: whether what a parameter or captured variable holds can reach a call (decidesCalls, funcorigin.go)
+	// originUse: whether what a parameter or captured variable holds can reach a call (decidesCalls, originuse.go)
 	originUse originMemo
 
 	// boundOnce, boundCalls: for each closure, how its calls are bound (callscovered.go)
