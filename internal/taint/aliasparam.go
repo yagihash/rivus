@@ -120,17 +120,33 @@ func (s *state) madeAliases() []AliasOut {
 }
 
 // madeResults are the objects that the function hands back by pointer and was not given: neither a parameter nor a package
-// variable. Each has the indexes of the results that it is.
+// variable. A result of an interface type hands back the objects that the pointers it was made of point to (`return &M{o}` of
+// a function that returns an interface). Each has the indexes of the results that it is.
 func (s *state) madeResults() map[Root][]int {
 	made := map[Root][]int{}
-	s.resultLocs(func(i int, r *sg.Value, l Loc) {
-		if _, given := s.paramRoot[l.Root]; given || l.Path != "" || !pointerLike(r) || l.Root.V == nil || l.Root.V.Kind == sg.KGlobal {
-			return
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != sg.OpReturn {
+				continue
+			}
+			for i, r := range in.Args {
+				ptrs := ifacePointers(r)
+				if pointerLike(r) {
+					ptrs = []*sg.Value{r}
+				}
+				for _, p := range ptrs {
+					for _, l := range s.locs(p) {
+						if _, given := s.paramRoot[l.Root]; given || l.Path != "" || l.Root.V == nil || l.Root.V.Kind == sg.KGlobal {
+							continue
+						}
+						if !slices.Contains(made[l.Root], i) {
+							made[l.Root] = append(made[l.Root], i)
+						}
+					}
+				}
+			}
 		}
-		if !slices.Contains(made[l.Root], i) {
-			made[l.Root] = append(made[l.Root], i)
-		}
-	})
+	}
 	return made
 }
 
