@@ -9,10 +9,10 @@ import (
 )
 
 // paramStoreAliases are the OutParam entries of a Go function: a store in its own body that puts a parameter as it is into a field
-// of another parameter (`b.o = o`, `l.list[0] = o`); and constructorAliases. Go says no more than that of what slotAliasOuts says:
-// not the aliases that the function has from its callees (a setter that calls a setter), not a struct handed back by value
-// (resultCellAliases') and not a pointer that was loaded out of a parameter. Every one of those in every summary makes the
-// summaries of a program full of pointers several times as large.
+// of another parameter (`b.o = o`, `l.list[0] = o`); and constructorAliases. Go says of the parameters no more than that of what
+// slotAliasOuts says: not the aliases that the function has from its callees (a setter that calls a setter), not a struct
+// handed back by value (resultCellAliases') and not a pointer that was loaded out of a parameter. Every one of those in every
+// summary makes the summaries of a program full of pointers several times as large.
 func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 	var out []AliasOut
 	for _, in := range s.ptrStores {
@@ -52,9 +52,10 @@ func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 
 // constructorAliases are the madeAliases of a function that is not a method.
 //
-// A method says none (`e.newState(fn)`, `db.Begin()`): the object it makes often points back to what everything else hangs from,
+// A method says none of them (`e.newState(fn)`, `db.Begin()`), but for what a constructor that it calls handed back
+// (handedOnAliases): the object it makes often points back to what everything else hangs from,
 // and a write through such a pointer is applied to it in every caller, which makes the work of a recursive program much larger.
-// The write through it is missed, and noted (unfollowed.go).
+// The write through the rest is missed, and noted (unfollowed.go).
 func (s *state) constructorAliases(g *heldGraph) []AliasOut {
 	if s.fn.Recv {
 		return nil

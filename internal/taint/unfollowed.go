@@ -8,8 +8,9 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// A Go method that makes an object holding a parameter or the receiver says no alias of it (constructorAliases), so a write that
-// its caller makes through the result does not reach the argument. The summary still says what the object holds
+// A Go method that makes an object holding a parameter or the receiver says no alias of it (constructorAliases), unless a
+// constructor that it calls handed it back (handedOnAliases). A write that its caller makes through the result of the others
+// does not reach the argument. The summary still says what the object holds
 // (Summary.Unfollowed), and nothing applies it: it only tells whether the caller does what the alias would matter for, which
 // is to write tainted data through the result and then read what the argument holds. Then the call has a note.
 
