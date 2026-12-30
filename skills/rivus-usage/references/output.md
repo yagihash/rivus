@@ -60,7 +60,7 @@ The values of the cause (in the order of the table `internal/taint/flatcause.go`
 | `dynamic_call` | it went through a dynamic call |
 | `pointer_alias` | it went through the approximation of a pointer alias |
 | `closure` | it went through a closure |
-| `go_only_condition` | a condition that holds in Go alone (a type conversion, a note on a container element) did not hold in this language |
+| `go_only_condition` | a condition that does not hold in every language (a type conversion: Go alone; a note on a container element: Go and Dart) did not hold in this language |
 | `other_note` | a note other than the above made the step not a plain copy |
 | `operation` | an operation on a value (concatenation, arithmetic, comparison) made the element. There is no field to keep |
 | `other_step` | a step other than the above made it not a plain copy |

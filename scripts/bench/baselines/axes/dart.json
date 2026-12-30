@@ -1122,7 +1122,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "depth--rd-4": {
@@ -1131,7 +1131,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "depth--rd-5": {
@@ -1230,7 +1230,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "field--async-await": {
@@ -1392,7 +1392,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "field--local": {
@@ -1518,7 +1518,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "field--wrap-option-unwrap": {
