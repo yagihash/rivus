@@ -5,7 +5,8 @@
   ],
   "uncertainty_kinds": {
     "depth_limit": 1,
-    "dynamic_dispatch": 163
+    "dynamic_dispatch": 163,
+    "unsupported_construct": 1
   },
   "converged": true,
   "passes": 1,

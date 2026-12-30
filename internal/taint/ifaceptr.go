@@ -109,7 +109,7 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 	// knows where the pointer in it points to (ptrAlias, mirror)
 	for _, l := range slots {
 		if !strings.HasSuffix(l.Path, "/[]") && !loaded {
-			continue // a field: the cells below it are the object it holds, and every candidate of the call writes to its own
+			continue // a field: the cells below it are the object it holds, and every candidate of the call writes to its own (a field of a parameter: noteParamFieldWrite)
 		}
 		out = append(out, Loc{l.Root, l.Path + "/*" + path})
 	}
