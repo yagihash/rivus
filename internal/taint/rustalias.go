@@ -30,7 +30,7 @@ func (s *state) slotAliasOuts(rets []Loc, idx []int, add func(AliasOut)) {
 				if f.Kind == OutParam && f.Index == p && f.Path == t.Path {
 					continue
 				}
-				f.Param, f.TPath = p, t.Path
+				f.Param, f.TPath, f.Spare = p, t.Path, s.spareAlias[[2]Loc{slot, t}]
 				add(f)
 				if rustHeld {
 					f.Held = true

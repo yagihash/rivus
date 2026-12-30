@@ -346,7 +346,11 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 					if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
 						return changed, false
 					}
-					if s.addAlias(sl, t) {
+					add := s.addAlias
+					if a.Spare {
+						add = s.addSpareAlias
+					}
+					if add(sl, t) {
 						changed = true
 					}
 					if a.Held && s.addSiblings(sl, t) {
