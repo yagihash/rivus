@@ -117,5 +117,7 @@ if [ "${BENCH_CALLS_REPEAT:-}" = 1 ]; then
   done
   log "bench-calls: two runs gave the same calls.tsv and calls.json"
 fi
+[ "$ratchet_status" -eq 0 ] || bench_note_failure "ratchet of baselines/calls" "$ratchet_out"
+[ "$base_status" -eq 0 ] || bench_note_failure "baselines/calls against the base" "$base_out"
 [ "$ratchet_status" -eq 0 ] || die "the calls ratchet failed (see $out/calls-summary.md)"
 [ "$base_status" -eq 0 ] || die "the check of baselines/calls against the base failed (see $out/calls-summary.md)"

@@ -9,7 +9,7 @@ cat >"$t/benchcmp" <<'EOS'
 #!/usr/bin/env bash
 echo "benchcmp $*"
 b=$3
-grep -rq unused "$b" && echo "  WARNING: an entry of scripts/bench/loosen.json was not used (it does not match the base and this change, or it is for another pull request; remove it): x"
+grep -rq unused "$b" && echo "  WARNING: 1 unused entries of scripts/bench/loosen.json (remove them)"
 grep -rq bad "$b" && exit 3
 exit 0
 EOS
@@ -44,7 +44,7 @@ bench_ratchet_base "label" scripts/bench/baseline.json "" "$t/benchcmp" "$t/tmp"
 echo unused >"$t/origin/scripts/bench/baseline.json"
 git -C "$t/origin" -c user.name=t -c user.email=t@t commit -q -am unused
 export BASE_SHA=$(git -C "$t/origin" rev-parse HEAD)
-run scripts/bench/baseline.json fail; want 0 "WARNING: label: an entry of scripts/bench/loosen.json was not used"
+run scripts/bench/baseline.json fail; want 0 "WARNING: label: 1 unused entries of scripts/bench/loosen.json"
 case "$base_out" in "**WARNING"*) ;; *) die "bench-ratchet-base: the warning is not at the top ($base_out)" ;; esac
 echo bad >"$t/origin/scripts/bench/baseline.json"
 git -C "$t/origin" -c user.name=t -c user.email=t@t commit -q -am bad

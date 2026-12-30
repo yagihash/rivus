@@ -47,5 +47,6 @@ done
 # precision and detection per language (the part of summary.md for the `## CI measurements` of the pull request), to the job summary too; a summary without it fails
 metrics=$(awk '/^### Metrics/ { on = 1 } /^#### / { on = 0 } on' "$out/summary.md")
 [ -n "$metrics" ] || die "$out/summary.md has no table of precision and detection"
-if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '\n## programs\n%s\n' "$metrics" >>"$GITHUB_STEP_SUMMARY"; fi
+printf '\n## programs\n%s\n' "$metrics" >"$work/metrics.md"
+bench_summary_add "$work/metrics.md"
 scripts/ci/bench-programs.sh "$out" "$benchcmp"

@@ -60,5 +60,7 @@ fi
 bench_ratchet_base "benchcmp combos-ratchet -base" "$baseline" "" "$benchcmp" "$work" skip combos-ratchet
 printf '\n## %s\n\n```\n%s\n%s\n```\n' "$title" "$ratchet_out" "$base_out" >>"$out/summary.md"
 printf '%s\n%s\n' "$ratchet_out" "$base_out" >&2
+[ "$ratchet_status" -eq 0 ] || bench_note_failure "ratchet of baselines/combos ($dir${def_arg[0]:+, default flags})" "$ratchet_out"
+[ "$base_status" -eq 0 ] || bench_note_failure "baselines/combos against the base" "$base_out"
 [ "$ratchet_status" -eq 0 ] || die "the ratchet of the combos failed (see $out/summary.md)"
 [ "$base_status" -eq 0 ] || die "the check of baselines/combos against the base failed (see $out/summary.md)"

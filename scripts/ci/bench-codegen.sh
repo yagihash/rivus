@@ -40,5 +40,7 @@ printf '%s\n' "$res" >&2
 bench_ratchet_base "benchcmp codegen-ratchet -base" "$baseline" "" "$benchcmp" "$work" skip codegen-ratchet
 printf '\n## Ratchet (baselines/codegen, compared with base)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
 printf '%s\n' "$base_out" >&2
+[ "$status" -eq 0 ] || bench_note_failure "ratchet of baselines/codegen" "$res"
+[ "$base_status" -eq 0 ] || bench_note_failure "baselines/codegen against the base" "$base_out"
 [ "$status" -eq 0 ] || die "the ratchet of the codegen set failed (see $out/summary.md)"
 [ "$base_status" -eq 0 ] || die "the check of baselines/codegen against the base failed (see $out/summary.md)"

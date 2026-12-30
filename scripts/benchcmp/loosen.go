@@ -158,14 +158,18 @@ func loosened(key, metric string, from, to int) bool {
 	return false
 }
 
-// reportLoosen prints the entries that the check used, and warns of those it did not (an entry left behind after the baseline moved on).
+// reportLoosen prints the entries that the check used, and warns of how many it did not (entries left behind after the baseline moved on).
 func reportLoosen(w io.Writer) {
+	unused := 0
 	for i, it := range loosenState.items {
 		if loosenState.used[i] {
 			fmt.Fprintln(w, "  loosened (approved in scripts/bench/loosen.json):", it)
 		} else {
-			fmt.Fprintln(w, "  WARNING: an entry of scripts/bench/loosen.json was not used (it does not match the base and this change, or it is for another pull request; remove it):", it)
+			unused++
 		}
+	}
+	if unused > 0 {
+		fmt.Fprintf(w, "  WARNING: %d unused entries of scripts/bench/loosen.json (not matching the base and this change, or for another pull request; remove them)\n", unused)
 	}
 }
 

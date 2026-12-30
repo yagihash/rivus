@@ -804,6 +804,8 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.bench_groups) }}
     env:
       BENCH_LANGS: ${{ matrix.lang }}
+      # the steps keep what they write to the job summary for the last step, which puts why the job failed above it (scripts/ci/bench-reasons.sh)
+      BENCH_SUMMARY_LATER: '1'
       # the rows, ret and nest of the default flags: not in a pull request that does not change that measurement (see bench-flow-default)
       BENCH_SMALL_FLOW_DEFAULT: ${{ needs.changes.outputs.bench_flow_default }}
       DART_SDK: 3.14.4 # the same as the job `test` (the Dart fixtures of rivus-bench require Dart SDK ^3.14)
@@ -923,14 +925,14 @@ jobs:
       - name: Measure the flow of values
         id: flow
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.flow }}
-        run: scripts/ci/bench-flow.sh bench-out/flow
+        run: scripts/ci/bench-step.sh scripts/ci/bench-flow.sh bench-out/flow
         env:
           # the combos of every language are measured by the steps of their own
           BENCH_COMBOS: without
       - name: Measure the combos
         id: combos
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.dirs != '' }}
-        run: scripts/ci/bench-combos-measure.sh bench-out/combos # one run per direction of matrix.dirs, into bench-out/combos-<dir>
+        run: scripts/ci/bench-step.sh scripts/ci/bench-combos-measure.sh bench-out/combos # one run per direction of matrix.dirs, into bench-out/combos-<dir>
         env:
           BENCH_COMBOS_DIRS: ${{ matrix.dirs }}
       # The drift of `rivus index` and `rivus analyze -db` over the whole of rivus-bench against scripts/bench/drift/bench.json (one job of each language: the one with `flow`). In a pull request
@@ -938,15 +940,15 @@ jobs:
       - name: Check the drift of index and analyze
         id: drift
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.flow && needs.changes.outputs.bench_drift == 'true' }}
-        run: scripts/ci/bench-drift.sh
+        run: scripts/ci/bench-step.sh scripts/ci/bench-drift.sh
       - name: Measure the small cells
         id: small
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.small }}
-        run: scripts/ci/bench-small.sh small-out # the default-flag rows, ret and nest, the programs, the axes and the codegen set, one after the other
+        run: scripts/ci/bench-step.sh scripts/ci/bench-small.sh small-out # the default-flag rows, ret and nest, the programs, the axes and the codegen set, one after the other
       - name: Measure the std functions
         id: std
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.std }}
-        run: scripts/ci/bench-std-measure.sh bench-out/std
+        run: scripts/ci/bench-step.sh scripts/ci/bench-std-measure.sh bench-out/std
       - name: Save the build cache
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' && matrix.lang == 'go' && matrix.std }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1130,7 +1132,7 @@ jobs:
       # has none. On main, a gate that fails does not fail the step (the report is kept, and pages.yml fails after it publishes); anything that could not be measured does. In the job that has `flow`.
       - name: Scale watch
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.flow && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
-        run: scripts/ci/bench-scale.sh "$LANG_SCALE" scale-out
+        run: scripts/ci/bench-step.sh scripts/ci/bench-scale.sh "$LANG_SCALE" scale-out
         env:
           LANG_SCALE: ${{ matrix.lang }}
       - name: Keep the scale watch for Pages
@@ -1147,6 +1149,10 @@ jobs:
         with:
           path: ${{ runner.temp }}/rivus-dart-analyzer-cache
           key: ${{ steps.dartcache.outputs.cache-primary-key }}
+      # why the job failed, again: at the end of its log and at the top of its summary (it judges nothing)
+      - name: Say why the bench failed
+        if: ${{ !cancelled() }}
+        run: scripts/ci/bench-reasons.sh
 
   # The measurement of the flow of values with the default flags (without -numeric-taint; scripts/ci/bench-flow-default.sh): a job of its own, so that `bench`
   # keeps its time (it was 9 min with this measurement in it). Same condition and same setup as `bench`.
@@ -1259,7 +1265,7 @@ jobs:
           path: ${{ runner.temp }}/rivus-bench-cache/dart
           key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
-        run: scripts/ci/bench-flow-default.sh bench-out/default # one run per direction of matrix.parts, into bench-out/default-<part>
+        run: scripts/ci/bench-step.sh scripts/ci/bench-flow-default.sh bench-out/default # one run per direction of matrix.parts, into bench-out/default-<part>
         env:
           # the base commit of a pull request (empty on a push): the script checks that baselines/flow-default is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -1321,6 +1327,10 @@ jobs:
           msg="the upload of the measurement failed in $ARTIFACT_JOB: scripts/bench/from-ci.sh cannot read this run's numbers; run the failed jobs again (gh run rerun --failed) if you need them"
           echo "::warning title=Keep the measurement for Pages::$msg"
           echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+      # why the job failed, again: at the end of its log and at the top of its summary (it judges nothing)
+      - name: Say why the bench failed
+        if: ${{ !cancelled() }}
+        run: scripts/ci/bench-reasons.sh
 
   # The release pull request of tagpr (its branch starts with `tagpr-from-`): the files that changed are CHANGELOG.md only, and the CI of the base
   # commit (a push to main) passed (waits up to 40 minutes for it). The code is the one of that commit, so what ran there is not run again. If another

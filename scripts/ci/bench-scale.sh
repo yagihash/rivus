@@ -28,7 +28,7 @@ if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
   if [ -s "$out/scale-heavy.json" ]; then
     jq -r '.failures[] | "::error title=Heavy shapes::" + .' "$out/scale-heavy.json"
   fi
-  if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -s "$out/scale-heavy.md" ]; then cat "$out/scale-heavy.md" >>"$GITHUB_STEP_SUMMARY"; fi
+  if [ -s "$out/scale-heavy.md" ]; then bench_summary_add "$out/scale-heavy.md"; fi
   [ "$status" -eq 0 ] || die "the heavy shapes of $lang: see the failures above and the command to rewrite the baseline"
   exit 0
 fi
