@@ -44,7 +44,7 @@ done
 [ -s "$out/summary.md" ] || die "$out/summary.md is empty"
 # the calls (the Dart extractor is the one chosen above)
 calls_status=0
-scripts/ci/bench-calls.sh "$out" || calls_status=$?
+bench_run calls scripts/ci/bench-calls.sh "$out" || calls_status=$?
 # the ratchet: the counts of the rows against the baseline (a language that is not in the baseline, or not measured, fails)
 # its output (the reason of a FAIL too) goes into summary.md, which is built into the site (Pages) and printed to the log; the exit status is the ratchet's
 # benchcmp is built first and then run, not `go run`: the messages of the go command (a toolchain that is downloaded, for one) go to stderr and would mix
@@ -62,10 +62,12 @@ printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
 # the ratchet of the combos (scripts/ci/bench-combos.sh: combos.json, measured by make bench-flow above, against scripts/bench/baselines/combos)
 combos_status=0
 if [ "$BENCH_COMBOS" = with ]; then
-  scripts/ci/bench-combos.sh "$out" "$benchcmp" || combos_status=$?
+  bench_run combos scripts/ci/bench-combos.sh "$out" "$benchcmp" || combos_status=$?
 else
   log "the combos are not measured here (BENCH_COMBOS=without): the steps of the job bench measure them"
 fi
+[ "$ratchet_status" -eq 0 ] || bench_note_failure "ratchet of baselines/flow" "$ratchet_out"
+[ "$base_status" -eq 0 ] || bench_note_failure "baselines/flow against the base" "$base_out"
 [ "$ratchet_status" -eq 0 ] && [ "$base_status" -ne 0 ] && exit "$base_status"
 [ "$ratchet_status" -ne 0 ] && exit "$ratchet_status"
 [ "$calls_status" -ne 0 ] && exit "$calls_status"

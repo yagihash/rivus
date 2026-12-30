@@ -37,5 +37,7 @@ printf '%s\n' "$res" >&2
 bench_ratchet_base "benchcmp std-ratchet -base" "$baseline" "" "$benchcmp" "$work" skip std-ratchet
 printf '\n## Ratchet (baselines/std, compared with base)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
 printf '%s\n' "$base_out" >&2
+[ "$status" -eq 0 ] || bench_note_failure "ratchet of baselines/std" "$res"
+[ "$base_status" -eq 0 ] || bench_note_failure "baselines/std against the base" "$base_out"
 [ "$status" -eq 0 ] || die "the ratchet of the std functions failed (see $out/summary.md)"
 [ "$base_status" -eq 0 ] || die "the check of baselines/std against the base failed (see $out/summary.md)"

@@ -56,6 +56,8 @@ if [ "$part" = both ] || [ "$part" = rows ]; then
   printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
   bench_ratchet_base "benchcmp ratchet -base (default flags)" scripts/bench/baselines/flow-default "$out/rows.tsv" "$benchcmp" "$work" skip
   printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
+  [ "$ratchet_status" -eq 0 ] || bench_note_failure "ratchet of baselines/flow-default" "$ratchet_out"
+  [ "$base_status" -eq 0 ] || bench_note_failure "baselines/flow-default against the base" "$base_out"
   status=$ratchet_status
   [ "$status" -ne 0 ] || status=$base_status
 fi

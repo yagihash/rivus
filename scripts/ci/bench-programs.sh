@@ -44,12 +44,13 @@ $(cat "$work/measured.json")"
   fi
   printf '\n## %s\n\n```\n%s\n```\n' "$title" "$res" >>"$out/summary.md"
   printf '%s\n' "$res" >&2
-  [ "$st" -eq 0 ] || status=1
+  [ "$st" -eq 0 ] || { status=1; bench_note_failure "$title" "$res"; }
 }
 check "Ratchet (baselines/programs)" "$out/programs.json"
 check "Ratchet (baselines/programs, default flags)" "$out/default/programs.json" -default-flags
 bench_ratchet_base "benchcmp programs-ratchet -base" "$baseline" "" "$benchcmp" "$work" skip programs-ratchet
 printf '\n## Ratchet (baselines/programs, compared with base)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
 printf '%s\n' "$base_out" >&2
+[ "$base_status" -eq 0 ] || bench_note_failure "baselines/programs against the base" "$base_out"
 [ "$status" -eq 0 ] || die "the ratchet of the programs failed (see $out/summary.md)"
 [ "$base_status" -eq 0 ] || die "the check of baselines/programs against the base failed (see $out/summary.md)"

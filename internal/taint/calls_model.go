@@ -591,7 +591,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 				}
 				// (a destination that names a cell or a part is not written by the pointer it was loaded from)
 				if to.Cell == "" && to.Part == "" && len(src) > 0 {
-					s.noteWriterFieldWrite(cc.in, cc.sym, v)
+					s.noteUnfollowedWriter(cc.in, cc.sym, v)
 					s.noteUnknownDest(cc.in, v)
 					s.noteHeldInModelDest(cc.in, v)
 					for _, e := range s.variadicElems(v) {

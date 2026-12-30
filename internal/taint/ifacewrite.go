@@ -137,18 +137,27 @@ func (s *state) isParamField(v *sg.Value, l Loc) bool {
 	return param && v.Instr.Op == ir.OpFieldLoad
 }
 
-// noteWriterFieldWrite says that what is written at in, into a writer held in a field of a parameter, may not reach the
-// variable that a caller put there: the callers are told of the write (loadedPointees), but not all of them know what the
-// field holds (a setter says nothing of an interface that it stored).
-func (s *state) noteWriterFieldWrite(in *sg.Instr, symbol string, v *sg.Value) {
+// noteUnfollowedWriter says that what is written at in, into a writer that was read out of what the caller gave, may not
+// reach what the caller put there. A field of a parameter: the callers are told of the write (loadedPointees), but not all
+// of them know what the field holds (a setter says nothing of an interface that it stored). A variable that is read through
+// a pointer or was captured by a closure: the callers are not told. There is no note where the function knows what is there.
+func (s *state) noteUnfollowedWriter(in *sg.Instr, symbol string, v *sg.Value) {
 	v = loadedValue(v)
-	// a pointer type (*bufio.Writer) is the object itself, which the field holds: nothing is lost
+	// a pointer type (*bufio.Writer) is the object itself, which is followed: nothing is lost
 	if typ := string(v.Type); !isWriterType(typ) || strings.HasPrefix(typ, "*") {
 		return
 	}
 	for _, l := range s.ifaceSlots(v) {
-		if s.isParamField(v, l) && len(s.elemPointees([]Loc{l})) == 0 {
+		if _, given := s.paramRoot[l.Root]; !given || len(s.elemPointees([]Loc{l})) > 0 {
+			continue
+		}
+		switch {
+		case s.isParamField(v, l):
 			s.newNote(in, KindUnsupported, writerFieldDetail, symbol)
+			return
+		// a response is where the data leaves, which the sink at the write reports
+		case v.Instr.Op == ir.OpLoad && v.Type != "net/http.ResponseWriter":
+			s.newNote(in, KindUnsupported, writerVarDetail, symbol)
 			return
 		}
 	}
@@ -163,6 +172,8 @@ func loadedValue(v *sg.Value) *sg.Value {
 	}
 	return v
 }
+
+const writerVarDetail = "a write to a writer read through a pointer or from a captured variable: the write is not followed to what the caller put in the variable, so a later read of that object by another name may not have what was written"
 
 const writerFieldDetail = "a write to a writer held in a field of a parameter or a receiver: the write is followed to the variable that a caller put in the field only where rivus sees what was put there (not after a setter, for one), so a later read of that variable may not have what was written"
 

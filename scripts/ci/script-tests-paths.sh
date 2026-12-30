@@ -25,7 +25,7 @@ script_test_paths() {
     # (dart-extractor_test.sh only needs the directory extractor/dart to exist; the benchcmp that most of them build is built before any test runs, so a build that fails fails the step.)
     scripts/ci/bench-axes_test.sh | scripts/ci/bench-base-mode_test.sh | scripts/ci/bench-calls_test.sh | scripts/ci/bench-ci-ok_test.sh | scripts/ci/bench-codegen_test.sh | \
       scripts/ci/bench-combos_test.sh | scripts/ci/bench-flow_test.sh | scripts/ci/bench-from-ci_test.sh | scripts/ci/bench-job_test.sh | scripts/ci/bench-langs_test.sh | \
-      scripts/ci/bench-programs_test.sh | scripts/ci/bench-ratchet-base_test.sh | scripts/ci/bench-small_test.sh | scripts/ci/bench-std_test.sh | scripts/ci/comment-leak_test.sh | \
+      scripts/ci/bench-programs_test.sh | scripts/ci/bench-ratchet-base_test.sh | scripts/ci/bench-reasons_test.sh | scripts/ci/bench-small_test.sh | scripts/ci/bench-std_test.sh | scripts/ci/comment-leak_test.sh | \
       scripts/ci/dev-setup-pins_test.sh | scripts/ci/history-check_test.sh | scripts/ci/lib-root_test.sh | scripts/ci/pages-artifacts_test.sh | scripts/ci/pages-build_test.sh | \
       scripts/ci/pages-merge_test.sh | scripts/ci/pages-order_test.sh | scripts/ci/pages-paths_test.sh | scripts/ci/pipefail-head_test.sh | scripts/ci/release-pr_test.sh | \
       scripts/ci/script-tests-paths_test.sh | scripts/ci/self-check_test.sh | scripts/ci/test_test.sh | scripts/scalecmp/functime_test.sh | scripts/bench/dart-extractor_test.sh | \
