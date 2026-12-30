@@ -13,6 +13,10 @@ func (o *obj) String() string { return o.rest }
 
 type named interface{ String() string }
 
+type same = obj
+
+type ptr = *obj
+
 func markAssert[E any](x E, v string) {
 	if b, ok := any(x).(*obj); ok {
 		b.val = v
@@ -98,6 +102,32 @@ func Named() {
 	markNamed(a, lib.Source()) // @source(named)
 	lib.Sink(a.val)            // @sink(named)
 	lib.Sink(a.rest)           // @sink(none)
+}
+
+// An alias is the same type: on the converted side, on the asserted side, and on both sides of a plain assertion.
+// markAliased is called with the alias only, so the body read for it spells the type argument with the alias.
+func markAliased[E any](x E, v string) {
+	if b, ok := any(x).(*obj); ok {
+		b.val = v
+	}
+}
+
+func AliasConverted() {
+	a := &same{}
+	markAliased(a, lib.Source()) // @source(converted)
+	lib.Sink(a.val)              // @sink(converted)
+}
+
+func AliasAsserted() {
+	a := &obj{}
+	any(a).(ptr).val = lib.Source() // @source(asserted)
+	lib.Sink(a.val)                 // @sink(asserted)
+}
+
+func AliasValue() {
+	a := &same{}
+	any(a).(*obj).val = lib.Source() // @source(value)
+	lib.Sink(a.val)                  // @sink(value)
 }
 
 func Either(first bool) {
