@@ -110,7 +110,7 @@ case "${1:?usage: test.sh <step>}" in
     echo "shard $SHARD_INDEX/$SHARD_TOTAL passed" ;;
   self-check)
     # The pull request's self-analysis against its base's: the base is the artifact `self-analysis` of the main run of the base commit of the pull request (BASE_SHA).
-    # Nothing readable (no run, an expired artifact) is "no base": the ratio is not judged, the limit is.
+    # Nothing readable (no run, an expired artifact) is "no base": the ratio is not judged, the limits per function are.
     stats=${RIVUS_SELF_STATS_OUT:?RIVUS_SELF_STATS_OUT}
     [ -f "$stats" ] || { echo "no self-analysis numbers in this shard: it ran in another one"; exit 0; }
     bdir=$TMP_DIR/self-analysis-base

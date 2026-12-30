@@ -80,3 +80,7 @@ func TestReturnedParamSettersStayLinear(t *testing.T) {
 		t.Errorf("adds_total of 40 setters is %d, of 10 setters %d: more than 6 times, so it grows faster than the setters", long, short)
 	}
 }
+
+// A pointer parameter that a callee returns as an interface value, or keeps in one it makes, is the same object in the caller
+// (testdata/go/cases/retiface).
+func TestReturnedParamInInterface(t *testing.T) { checkCase(t, "retiface") }
