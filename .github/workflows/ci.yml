@@ -332,6 +332,13 @@ jobs:
       # the same script as `gmake check` (make/10-check.mk)
       - name: gofmt
         run: sh scripts/ci/gofmt-check.sh
+      # a pull request that changes scripts/bench/loosen.json must not keep the entries of other pull requests
+      - name: Check that loosen.json keeps no entry of another pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: scripts/ci/loosen-check.sh
       - name: Vet
         run: scripts/ci/go-packages.sh vet
       - name: Staticcheck
