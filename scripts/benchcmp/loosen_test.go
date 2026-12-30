@@ -84,9 +84,11 @@ func TestLoosenBase(t *testing.T) {
 	}
 	same := write("same/programs-baseline.json", prog(3))
 	var out, errb bytes.Buffer
-	args := []string{"-base", base, "-baseline", same, "-loosen", write("u.json", entry("programs-baseline.json", "3", "2"))}
-	if code := programsRatchetMain(args, &out, &errb); code != 0 || !strings.Contains(out.String(), "WARNING") {
-		t.Errorf("an unused entry must be warned of, got %d %s", code, out.String())
+	one := entry("programs-baseline.json", "3", "2")
+	two := strings.TrimSuffix(one, "]") + "," + strings.TrimPrefix(one, "[")
+	args := []string{"-base", base, "-baseline", same, "-loosen", write("u.json", two)}
+	if code := programsRatchetMain(args, &out, &errb); code != 0 || strings.Count(out.String(), "WARNING") != 1 || !strings.Contains(out.String(), "WARNING: 2 unused entries") {
+		t.Errorf("unused entries must be warned of in one line with their number, got %d %s", code, out.String())
 	}
 }
 

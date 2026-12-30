@@ -187,10 +187,71 @@ bench_ratchet_base() {
   if [ "$mode" = warn ] && [ "$cmd" = ratchet ]; then warn_args=(-warn -rows "$rows"); elif [ "$mode" = warn ]; then warn_args=(-warn); fi
   base_out=$("$benchcmp" "$cmd" -base "$base_file" -baseline "$baseline" ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
   # an entry of loosen.json that nothing used is only a line among the others: say it at the top of summary.md too (and as an annotation), so that it is removed
-  if grep -q 'an entry of scripts/bench/loosen.json was not used' <<<"$base_out"; then
-    echo "::warning::$label: an entry of scripts/bench/loosen.json was not used (remove it)" >&2
-    base_out="**WARNING: $label: an entry of scripts/bench/loosen.json was not used (remove it)**
-$base_out"
+  local unused
+  unused=$(sed -n 's/^ *WARNING: \(.*scripts\/bench\/loosen\.json.*\)$/\1/p' <<<"$base_out")
+  if [ -n "$unused" ]; then
+    echo "::warning::$label: $unused" >&2
+    base_out="**WARNING: $label: $unused**
+$(grep -vF "$unused" <<<"$base_out")"
+  fi
+}
+
+# Why the bench failed, kept until the end. A check that fails notes its lines here; scripts/ci/bench-step.sh prints all that was noted at the end of a step that
+# failed, and scripts/ci/bench-reasons.sh at the end of the job and at the top of its summary. The steps of a job share the file through $RUNNER_TEMP.
+bench_reasons_file() { printf '%s\n' "${BENCH_REASONS:-$TMP_DIR/bench-reasons}"; }
+
+# bench_note <check> <lines>: one failed check and its lines.
+bench_note() { printf '%s:\n%s\n' "$1" "$(printf '%s\n' "$2" | sed 's/^ */  /')" >>"$(bench_reasons_file)"; }
+
+# bench_note_failure <check> <output of benchcmp>: the lines of the output that name a count or a language that differs from a baseline. It only says why a check
+# that already failed did so: what fails is decided by benchcmp and the caller.
+bench_note_failure() {
+  local lines
+  # the measured counts that a ratchet prints after its lines are not a reason
+  lines=$(printf '%s\n' "$2" | sed '/^the measured counts/,$d' |
+    grep -E '\((worse|better|changed)\)$|: (measured, but it is not in the baseline|it is in the baseline)|FAIL \(' || true)
+  bench_note "$1" "${lines:-no line names a count: read the output of this check above}"
+}
+
+# bench_run <name> <command>...: run the command and return its status. A failure that nothing noted (not a ratchet: a crash, a measurement that did not end) is
+# noted by name, so that the list at the end holds every step that failed.
+bench_run() {
+  local name=$1 file before st=0
+  shift
+  file=$(bench_reasons_file)
+  before=$(cat "$file" 2>/dev/null | wc -c)
+  "$@" || st=$?
+  if [ "$st" -ne 0 ] && [ "$(cat "$file" 2>/dev/null | wc -c)" -eq "$before" ]; then
+    bench_note "$name" "failed (exit $st) without a count line: read its log above"
+  fi
+  return "$st"
+}
+
+# bench_reasons: everything noted so far and what to do about it; nothing when nothing was noted.
+bench_reasons() {
+  local file next
+  file=$(bench_reasons_file)
+  [ -s "$file" ] || return 0
+  if grep -qE '\(worse\)$' "$file"; then
+    next="a count got worse: fix the change, or stop and ask the user (only the user loosens a baseline)."
+  elif grep -qE '\((better|changed)\)$' "$file"; then
+    next="the counts only got better or changed: write the new baseline (scripts/bench/from-ci.sh ${GITHUB_RUN_ID:-<run-id>}) and commit it."
+  else
+    next="read the log of the checks named above."
+  fi
+  printf '== why the bench failed\n'
+  cat "$file"
+  if grep -qE '\((worse|better|changed)\)$' "$file" && grep -qF 'without a count line' "$file"; then next="$next Also read the log of the checks that have no count line."; fi
+  printf 'next: %s\n' "$next"
+}
+
+# bench_summary_add <file>: append to the summary of the job. In the job bench (BENCH_SUMMARY_LATER=1) the text waits for scripts/ci/bench-reasons.sh, which writes
+# why the job failed above it: the summaries of the steps are shown in the order of the steps, so only one step can be at the top.
+bench_summary_add() {
+  if [ "${BENCH_SUMMARY_LATER:-}" = 1 ]; then
+    cat "$1" >>"$TMP_DIR/bench-summary-later"
+  elif [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    cat "$1" >>"$GITHUB_STEP_SUMMARY"
   fi
 }
 
