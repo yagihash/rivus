@@ -9,10 +9,10 @@ import (
 )
 
 // paramStoreAliases are the OutParam entries of a Go function: a store in its own body that puts a parameter as it is into a field
-// of another parameter (`b.o = o`, `l.list[0] = o`); and constructorAliases. Go says of the parameters no more than that of what
-// slotAliasOuts says: not the aliases that the function has from its callees (a setter that calls a setter), not a struct
-// handed back by value (resultCellAliases') and not a pointer that was loaded out of a parameter. Every one of those in every
-// summary makes the summaries of a program full of pointers several times as large.
+// of another parameter (`b.o = o`, `l.list[0] = o`); fieldPointerAliases; and constructorAliases. Go says of the parameters no
+// more than that of what slotAliasOuts says: not the other aliases that the function has from its callees (a setter that calls a
+// setter) and not a struct handed back by value (resultCellAliases'). Every one of those in every summary makes the summaries of
+// a program full of pointers several times as large.
 func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 	var out []AliasOut
 	for _, in := range s.ptrStores {
@@ -47,7 +47,31 @@ func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 			}
 		}
 	}
+	out = append(out, s.fieldPointerAliases()...)
 	return append(out, s.constructorAliases(g)...)
+}
+
+// fieldPointerAliases are the OutParam entries of a Go function for a field of a parameter that holds the pointer that a field
+// of another parameter holds (`a.u = q.u`): after the call the two fields point to one object. TPath is the place of what that
+// pointer points to ("/u/*"; a "/*" alone is what an interface parameter refers to, which paramStoreAliases says). They are read
+// from ptrAlias, so one that a callee of the function made is said as well. A pointer taken from an element of a list or a map is
+// left out, as an element of one is.
+func (s *state) fieldPointerAliases() []AliasOut {
+	var out []AliasOut
+	for slot, targets := range s.ptrAlias {
+		into, ok := s.paramRoot[slot.Root]
+		if !ok || slot.Root.V.Kind != sg.KParam || slot.Path == "" || elementOfParam(slot.Path) {
+			continue
+		}
+		for l := range targets {
+			param, ok := s.paramRoot[l.Root]
+			if !ok || into == param || l.Root.V.Kind != sg.KParam || l.Path == "/*" || !strings.HasSuffix(l.Path, "/*") || strings.Contains(l.Path, "[") {
+				continue
+			}
+			out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param, TPath: l.Path, Spare: true})
+		}
+	}
+	return out // (boundAliases sorts them: the order of the map does not show)
 }
 
 // constructorAliases are the madeAliases of a function that is not a method.
