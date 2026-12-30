@@ -396,6 +396,55 @@ func AliasAddr() {
 	aliasedAddrRun(o, lib.Source()) // @source(aliasAddr)
 }
 
+// an alias declared in a function, which the IR does not list: found.
+type localAliased struct{ on bool }
+
+func localAliasedRun(o *localAliased, s string) {
+	if o.on {
+		lib.Sink(s) // @sink(localAlias)
+	}
+}
+
+func LocalAlias() {
+	type same = localAliased
+	localAliasedRun(&same{on: true}, lib.Source()) // @source(localAlias)
+}
+
+// a generic alias, which the IR does not list: found.
+type genericAliased struct{ on bool }
+type ptrTo[T any] = *T
+
+func turnOnGeneric(o ptrTo[genericAliased]) { o.on = true }
+
+func genericAliasedRun(o *genericAliased, s string) {
+	if o.on {
+		lib.Sink(s) // @sink(genericAlias)
+	}
+}
+
+func GenericAlias() {
+	o := &genericAliased{}
+	turnOnGeneric(o)
+	genericAliasedRun(o, lib.Source()) // @source(genericAlias)
+}
+
+// an alias in a function under the name of another struct of the package: found.
+type namesake struct{ on bool }
+type meant struct{ on bool }
+
+func meantRun(o *meant, s string) {
+	if o.on {
+		lib.Sink(s) // @sink(namesake)
+	}
+}
+
+func Namesake() {
+	type namesake = meant
+	o := &namesake{}
+	o.on = true
+	meantRun(o, lib.Source()) // @source(namesake)
+}
+
 func set(p *bool) { *p = true }
 
 // fill has no body here (fill.s).

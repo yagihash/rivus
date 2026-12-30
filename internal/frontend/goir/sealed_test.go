@@ -28,6 +28,14 @@ type Hidden struct{ On bool }
 
 type Handler interface{ Handle(*Declared) }
 
+type Argument struct{ On bool }
+
+// methods with a type parameter of their own, whose types grow without end
+type Option[T any] struct{ v T }
+
+func (o Option[T]) Map[U any](f func(T) U) Option[U] { return Option[U]{v: f(o.v)} }
+func (o Option[T]) As[U any]() *Option[U]             { return nil }
+
 type Svc struct{}
 
 func (Svc) Do(*Exposed) {}
@@ -42,6 +50,7 @@ func Run() {
 	var h Handler
 	dep.Each(h)
 	dep.Each(Svc{})
+	dep.Each(Option[Argument]{})
 }
 `,
 		"dep/dep.go": `package dep
@@ -80,7 +89,8 @@ func Make[T any]() *T {
 		sealed[string(ti.ID)] = ti.Sealed
 	}
 	for name, want := range map[string]bool{"zz/app.Given": false, "zz/app.Made": false, "zz/app.Kept": true, "zz/app.Called": false,
-		"zz/app.Declared": false, "zz/app.Exposed": false, "zz/app.Hidden": true} {
+		"zz/app.Declared": false, "zz/app.Exposed": false, "zz/app.Hidden": true,
+		"zz/app.Argument": false} {
 		got, ok := sealed[name]
 		if !ok || got != want {
 			t.Errorf("%s: sealed = %v (listed: %v), want %v", name, got, ok, want)

@@ -114,9 +114,10 @@ func (w *unseenWriters) reach(t types.Type) {
 	}
 }
 
-// method reaches what a method takes and gives back, when reflection can call it.
+// method reaches what a method takes and gives back, when reflection can call it: an exported one without a type parameter
+// of its own (reflection does not offer those, and each of their results is a new type, so the walk would not end).
 func (w *unseenWriters) method(m *types.Func) {
-	if m.Exported() {
+	if m.Exported() && m.Signature().TypeParams().Len() == 0 {
 		w.reach(m.Type())
 	}
 }

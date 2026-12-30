@@ -857,7 +857,7 @@ func typeAliases(p *gossa.Program) []ir.TypeAlias {
 				continue
 			}
 			a, ok := tn.Type().(*types.Alias)
-			if !ok || a.TypeArgs().Len() > 0 || a.TypeParams().Len() > 0 {
+			if !ok || !listedAlias(a) {
 				continue
 			}
 			name, target := typeString(a), typeString(types.Unalias(a))
