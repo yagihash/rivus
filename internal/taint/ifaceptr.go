@@ -121,7 +121,9 @@ func (s *state) holdsBox(l Loc) bool {
 				continue
 			}
 			for _, src := range s.copyOf[Loc{c.Root, c.Path[:i]}] {
-				if next := (Loc{src.Root, src.Path + c.Path[i:]}); !seen[next] && len(seen) < 64 {
+				next := Loc{src.Root, src.Path + c.Path[i:]}
+				next.Path, _ = s.trunc(next.Path, s.k()) // a path that grows round a loop of copies is cut: the walk ends
+				if !seen[next] {
 					seen[next] = true
 					work = append(work, next)
 				}
