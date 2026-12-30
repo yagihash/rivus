@@ -518,7 +518,8 @@ type storedSlot struct {
 // made only of interface parameters, which the caller says of its own, and of pointers whose objects are all told.
 func (s *state) valueFollowed(v *sg.Value, seen map[*sg.Value]bool) bool {
 	for _, p := range collectIfacePointers(v, map[*sg.Value]bool{}, nil) {
-		if p.Kind != sg.KParam && !(pointerLike(p) && s.unknownOrigin(p, true, seen) == "") {
+		// a struct put into an interface holds no reference of its own to tell (its pointers are followed through the copy)
+		if p.Kind != sg.KParam && !madeOfStruct(p) && !(pointerLike(p) && s.unknownOrigin(p, true, seen) == "") {
 			return false
 		}
 	}
