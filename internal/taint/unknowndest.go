@@ -74,7 +74,11 @@ func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool
 		}
 		// out of a slot of a container or a struct, which assertedPointees follows
 		if direct, alias := s.assertedPointees(v); len(direct)+len(alias) > 0 {
-			return ""
+			// out of a variable read through its address: one pointer that is followed does not say that all are
+			if load := loadedValue(in.Args[0]).Instr; load == nil || load.Op != ir.OpLoad ||
+				s.heldFollowed(load.Args[0], nil, seen) {
+				return ""
+			}
 		}
 		return "a type assertion"
 	case ir.OpCall:
@@ -256,14 +260,69 @@ func (s *state) noteUnknownDest(in *sg.Instr, dest *sg.Value) {
 		return
 	}
 	if o := s.unknownOrigin(dest, false, map[*sg.Value]bool{}); o != "" {
-		if s.unknownDests == nil {
-			s.unknownDests = map[*sg.Instr]bool{}
+		s.keepUnknownDest(in, o)
+	}
+}
+
+// noteUnfollowedHeld is noteUnknownDest for what a called function writes through the reference that the variable at
+// addr holds: the callee leaves it to its caller to say (heldFollowed).
+func (s *state) noteUnfollowedHeld(in *sg.Instr, addr *sg.Value) {
+	if s.isGo && s.holdsInterface(addr) && !s.heldFollowed(addr, in, map[*sg.Value]bool{}) {
+		s.keepUnknownDest(in, "a type assertion")
+	}
+}
+
+func (s *state) keepUnknownDest(in *sg.Instr, origin string) {
+	if s.unknownDests == nil {
+		s.unknownDests = map[*sg.Instr]bool{}
+	}
+	if !s.unknownDests[in] {
+		s.unknownDests[in] = true
+		s.unknownWrites = append(s.unknownWrites, unknownWrite{in, origin})
+	}
+}
+
+// heldFollowed says whether a write through what the interface variable at addr holds reaches every object that it may be.
+// Nothing but a load, a store and the call at (the one that is applied; nil: none) may use the address, since what
+// another instruction stores there is not seen; and every value that is stored in it here is an interface parameter, or a
+// pointer made into an interface whose objects are all told (unknownOrigin). A parameter or a captured variable holds the
+// caller's value besides, which the caller says of its own (noteUnfollowedHeld); a local variable holds only what is stored.
+func (s *state) heldFollowed(addr *sg.Value, at *sg.Instr, seen map[*sg.Value]bool) bool {
+	callers := addr.Kind == sg.KParam || addr.Kind == sg.KFreeVar
+	if !callers && !isAlloc(addr) || addrEscapes(s.fn, addr, at) {
+		return false
+	}
+	stored := callers
+	for _, st := range s.stores {
+		if len(st.Args) < 2 || st.Args[0] != addr {
+			continue
 		}
-		if !s.unknownDests[in] {
-			s.unknownDests[in] = true
-			s.unknownWrites = append(s.unknownWrites, unknownWrite{in, o})
+		for _, p := range collectIfacePointers(st.Args[len(st.Args)-1], map[*sg.Value]bool{}, nil) {
+			if p.Kind != sg.KParam && !(pointerLike(p) && s.allTold(p, seen)) {
+				return false
+			}
+		}
+		stored = true
+	}
+	return stored
+}
+
+// allTold is that unknownOrigin knows every object of the reference v, which was stored: of every value that a φ takes,
+// which unknownOrigin does not look into.
+func (s *state) allTold(v *sg.Value, seen map[*sg.Value]bool) bool {
+	if v.Kind != sg.KPhi || v.Instr == nil {
+		return s.unknownOrigin(v, true, seen) == ""
+	}
+	if seen[v] {
+		return true
+	}
+	seen[v] = true
+	for _, a := range v.Instr.Args {
+		if !s.allTold(a, seen) {
+			return false
 		}
 	}
+	return true
 }
 
 type unknownWrite struct {

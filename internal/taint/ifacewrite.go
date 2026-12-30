@@ -66,6 +66,9 @@ func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 		switch in.Op {
 		case ir.OpTypeAssert:
 			slots := s.ifaceSlots(in.Args[0])
+			if loaded := loadedValue(in.Args[0]).Instr; loaded != nil && loaded.Op == ir.OpLoad {
+				slots = s.followedSlots(slots)
+			}
 			direct = append(direct, suffix(slots, "*")...)
 			alias = append(alias, s.elemPointees(slots)...)
 		case ir.OpCopy, ir.OpConvert, sg.OpPhi:
@@ -82,6 +85,19 @@ func (s *state) assertedPointees(v *sg.Value) (direct, alias []Loc) {
 	return direct, alias
 }
 
+// followedSlots are the variables, of slots that a value was loaded from through an address, where a write below "/*" is
+// followed to what the value refers to: a parameter's (the caller knows what it put there), and one that the function
+// knows a pointer of. A write through a value of another one keeps its note (unknowndest.go).
+func (s *state) followedSlots(slots []Loc) []Loc {
+	var out []Loc
+	for _, l := range slots {
+		if _, param := s.paramRoot[l.Root]; param || len(s.elemPointees([]Loc{l})) > 0 {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 // loadedPointees is where the pointers point to that an interface value was loaded with, out of an element of a container,
 // or out of a struct field whose type is `any` or a writer (the two that a model writes through: json.Unmarshal(b, h.d),
 // fmt.Fprint(p.out, x)). A field of another interface type is left out. A field of a writer type is followed only to what
@@ -94,7 +110,7 @@ func (s *state) loadedPointees(v *sg.Value) (direct, alias []Loc) {
 	v = loadedValue(v)
 	for _, l := range s.ifaceSlots(v) {
 		switch typ := string(v.Type); {
-		case isElemSlot(l) || typ == "any" || typ == "interface{}" || typ == "interface {}":
+		case isElemSlot(l) || isAny(v.Type):
 			slots = append(slots, l)
 		case isWriterType(typ):
 			local = append(local, l)
@@ -112,7 +128,7 @@ func (s *state) noteWriterFieldWrite(in *sg.Instr, symbol string, v *sg.Value) {
 		return
 	}
 	for _, l := range s.ifaceSlots(v) {
-		if _, param := s.paramRoot[l.Root]; param && !isElemSlot(l) && len(s.elemPointees([]Loc{l})) == 0 {
+		if _, param := s.paramRoot[l.Root]; param && v.Instr.Op != ir.OpLoad && !isElemSlot(l) && len(s.elemPointees([]Loc{l})) == 0 {
 			s.newNote(in, KindUnsupported, writerFieldDetail, symbol)
 			return
 		}
@@ -130,6 +146,8 @@ func loadedValue(v *sg.Value) *sg.Value {
 }
 
 const writerFieldDetail = "a write to a writer held in a field of a parameter or a receiver: the write is not followed to the variable that a caller put in the field, so a later read of that variable may not have what was written"
+
+func isAny(t ir.TypeID) bool { return t == "any" || t == "interface{}" || t == "interface {}" }
 
 func isElemSlot(l Loc) bool { return len(l.Path) > 0 && l.Path[len(l.Path)-1] == ']' }
 

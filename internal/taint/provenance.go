@@ -749,7 +749,7 @@ func allocEscapes(fn *sg.Func, a *sg.Value) bool {
 				case in.Op == ir.OpLoad && k == 0, in.Op == ir.OpStore && k == 0:
 				case in.Op == ir.OpAddrOf && len(in.IR.Path) == 1 && in.IR.Path[0].Kind == ir.StepField && k == 0:
 					// A field address: it must only be read or written.
-					if addrEscapes(fn, in.Dsts[0]) {
+					if addrEscapes(fn, in.Dsts[0], nil) {
 						return true
 					}
 				default:
@@ -762,12 +762,12 @@ func allocEscapes(fn *sg.Func, a *sg.Value) bool {
 }
 
 // addrEscapes reports whether an address is used for anything but a load or
-// a store through it.
-func addrEscapes(fn *sg.Func, v *sg.Value) bool {
+// a store through it, by an instruction other than except (nil: by any).
+func addrEscapes(fn *sg.Func, v *sg.Value, except *sg.Instr) bool {
 	for _, b := range fn.Blocks {
 		for _, in := range b.Instrs {
 			for k, arg := range in.Args {
-				if arg != v {
+				if arg != v || in == except {
 					continue
 				}
 				if !((in.Op == ir.OpLoad || in.Op == ir.OpStore) && k == 0) {
