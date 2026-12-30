@@ -173,19 +173,19 @@ func (s *state) isAliasCall(in *sg.Instr) bool {
 	if in == nil || in.Op != ir.OpCall || in.Callee == nil {
 		return false
 	}
-	_, ok := s.aliasOperand(in)
+	_, ok := s.eng.aliasOperand(in)
 	return ok && !indexOfMapByConst(in)
 }
 
 // aliasOperand is the place among the operands of the call of what the result of the call is the same storage as, by the
 // flow with alias of its model. ok is false where the call has no such model, or has no such operand.
-func (s *state) aliasOperand(in *sg.Instr) (int, bool) {
-	sel, ok := s.eng.aliasArgs[in.Callee.Symbol]
+func (e *Engine) aliasOperand(in *sg.Instr) (int, bool) {
+	sel, ok := e.aliasArgs[in.Callee.Symbol]
 	if !ok {
 		return 0, false
 	}
 	// in a set with SelfFirst the receiver is counted as arg0 already
-	i := sel.Operand(in.Recv() != nil && !s.eng.rules.SelfFirst[in.Callee.Symbol])
+	i := sel.Operand(in.Recv() != nil && !e.rules.SelfFirst[in.Callee.Symbol])
 	return i, i >= 0 && i < len(in.Args)
 }
 

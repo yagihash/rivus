@@ -24,8 +24,13 @@ func (s *state) holdsInterface(addr *sg.Value) bool {
 		// a pointer of a defined type (type P *any): its name does not tell what it points to
 		return addr.Class == ir.ClassPointer
 	}
-	return isAny(ir.TypeID(elem)) || strings.HasPrefix(elem, "interface{") || strings.HasPrefix(elem, "interface {") ||
-		s.eng.interfaceTypes()[ir.TypeID(elem)]
+	return s.isInterfaceType(ir.TypeID(elem))
+}
+
+// isInterfaceType says whether t, a canonical type (CanonType), is an interface type.
+func (s *state) isInterfaceType(t ir.TypeID) bool {
+	return isAny(t) || strings.HasPrefix(string(t), "interface{") || strings.HasPrefix(string(t), "interface {") ||
+		s.eng.interfaceTypes()[t]
 }
 
 // interfaceTypes are the types that a value of the program has as an interface: a read of a variable of a named interface
