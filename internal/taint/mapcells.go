@@ -1,13 +1,41 @@
 package taint
 
-import "strings"
+import (
+	"strings"
 
-// keepsElemKind says whether a cell that a summary read whole (the parameter itself, not a part of it) was found at the key
-// cell ("[k]") or the value cell ("[]") of a map: the callee gave the value on without telling the two apart (`return m`), so
-// each goes to the same kind of cell below the destination. Written to the destination itself, the two are mixed: a read of
-// the keys then finds a value (and the other way round).
-func keepsElemKind(rel string) bool {
-	return strings.HasPrefix(rel, "/[k]") || strings.HasPrefix(rel, "/[]") || strings.HasPrefix(rel, "/"+keySegPrefix)
+	"github.com/yagihash/rivus/internal/ir"
+)
+
+// elemKindBelow is where a cell that a summary read whole (the parameter itself, not a part of it) goes below the destination
+// when it was found at or below an element of a container, and false when it goes to the destination itself. The callee gave
+// the value on without telling its parts apart (`return m`), so each goes to the same kind of cell: written to the
+// destination itself, the parts are mixed (a read of the keys of a map then finds a value, a read of one field of an element
+// of a slice another one). The key cell, the value cell and the cell of a constant key stay as they are. The element of a
+// constant index ("[0]", what a literal makes) goes to "[]": the callee may have put other elements before it
+// (`append(head, d.rows...)`), so its number is not kept. That is done in Go only. Where no field is below it, there are no parts to keep apart, and it
+// goes to the destination itself: in "[]" it would only have the note that the elements are not told apart.
+func elemKindBelow(rel string, lang ir.Lang) (string, bool) {
+	if strings.HasPrefix(rel, "/[k]") || strings.HasPrefix(rel, "/[]") || strings.HasPrefix(rel, "/"+keySegPrefix) {
+		return rel, true
+	}
+	if lang == ir.LangGo && rel != "" {
+		if seg, end := segAt(rel, 0); isIdxSeg(seg) && hasFieldSeg(rel[end:]) {
+			return "/[]" + rel[end:], true
+		}
+	}
+	return "", false
+}
+
+// hasFieldSeg says that a segment of the path is a field: not a pointer step, and not an element or a key.
+func hasFieldSeg(path string) bool {
+	for i := 0; i < len(path); {
+		seg, end := segAt(path, i)
+		i = end
+		if isFieldSeg(seg) {
+			return true
+		}
+	}
+	return false
 }
 
 // fieldsAndDerefsOnly says that the path is made of fields and pointer steps ("*") only, or is empty: the cell that a summary read is
