@@ -42,6 +42,7 @@ type Params struct {
 	VisSrcs   int             // the same with a source that writes a global (shape visitorsrc)
 	Depth     int             // levels of the nested struct (shape deepstruct)
 	Calls     int             // functions in the chain of calls (shape callchain)
+	Sentinels int             // functions that call the setter with the object of a variable (shape sentinel)
 	Quad      int             // callers and leaves, N*N call edges (shape quadratic)
 	Shapes    map[string]bool // types stderr widen scc chain dyn glob giant selfcopy middleware stagefield
 }
