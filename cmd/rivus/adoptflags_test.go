@@ -34,6 +34,7 @@ func TestStoredFlagNamesCoverFlagValues(t *testing.T) {
 		lang: "go", tests: true, noDeps: true, numeric: false, charTaint: true, noBuiltinSS: true, readDeclared: true,
 		rules: multiFlag{"r.yaml"}, bodyReplaced: multiFlag{"p"}, depDirs: multiFlag{"d"}, allowDepsUnder: multiFlag{"a"},
 		readDep: multiFlag{"package:a"}, ownPackagesOnly: true,
+		k: 5, kSet: true, depLimit: 3, rulesExclude: multiFlag{"builtin:gin"},
 	})
 	own := map[string]bool{"patterns": true, "allow-deps-under": true, "dep-dir": true}
 	for name := range o.flagValues([]string{"./..."}) {
