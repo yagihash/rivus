@@ -700,6 +700,11 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 		case goFn && (d == "read element" || d == "range value"):
 			// an element read is a copy of the element: its fields keep their places (`return m["a"]`)
 		case d == "closure capture":
+			// Outside Go, a captured function (a callback that a wrapper calls) does not keep its shape: apart, what nested
+			// wrappers hold makes a summary much larger and offers its calls many more callees.
+			if !goFn && s.isFuncParam(e) {
+				return flatClosure
+			}
 		case d == "convert":
 			if !goFn {
 				return flatGoOnly
@@ -718,6 +723,22 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 		cur = *w.from
 	}
 	return flatPathLong
+}
+
+// isFuncParam reports whether the element is a part of a parameter, or of a captured value, whose type is a function.
+func (s *state) isFuncParam(e Elem) bool {
+	i := int(e.Param)
+	if e.Kind != Param || i < 0 {
+		return false
+	}
+	var v *sg.Value
+	switch n := len(s.fn.Params); {
+	case i < n:
+		v = s.fn.Params[i]
+	case i-n < len(s.fn.FreeVars):
+		v = s.fn.FreeVars[i-n]
+	}
+	return v != nil && v.Class == ir.ClassFunc
 }
 
 // maxDynamicKeepCell is how many elements a cell of a summary may hold for a hop with a dynamic_dispatch note to still count as
