@@ -642,10 +642,6 @@ func sinksAndTaken(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, c
 			case argOther:
 				continue
 			case argUndecided:
-				// a call on a receiver that is not decided has its note already (dynamic_dispatch)
-				if c.Of == model.CondRecv {
-					continue
-				}
 				rs.UndecidedArg = true
 			}
 		}
