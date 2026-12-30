@@ -21,8 +21,8 @@ func (r *reader) sharedFields(v *yaml.Node) []int {
 		out = append(out, f)
 	}
 	if len(r.errs) == before {
-		if err := model.ValidateSharedFields(out, "row"); err != nil {
-			r.errorf(CodeValue, v, "name two or more different results", "%s", rowPlace.ReplaceAllString(err.Error(), ""))
+		if err := model.ValidateSharedFields(out); err != nil {
+			r.errorf(CodeValue, v, "name two or more different results", "%s", sentence(err))
 		}
 	}
 	return out

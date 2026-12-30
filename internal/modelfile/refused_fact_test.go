@@ -9,9 +9,9 @@ import (
 // The sentences that refuse a runs row, a role row and a shared_fields. The reader refuses an unknown kind or role before
 // these checks see it, so those two are pinned here only.
 func TestRefusedFactSentences(t *testing.T) {
-	runs := func(r model.RunsRow) error { return model.ValidateRuns(r, "row") }
-	role := func(r model.RoleRow) error { return model.ValidateRole(r, "row") }
-	shared := func(f ...int) error { return model.ValidateSharedFields(f, "row") }
+	runs := func(r model.RunsRow) error { return model.ValidateRuns(r) }
+	role := func(r model.RoleRow) error { return model.ValidateRole(r) }
+	shared := func(f ...int) error { return model.ValidateSharedFields(f) }
 	x := []string{"x"}
 	for _, c := range []struct {
 		name string
@@ -38,15 +38,10 @@ func TestRefusedFactSentences(t *testing.T) {
 		{"repeated shared field", shared(1, 1), "shared_fields has 1: a field is a number from 0, named once"},
 		{"negative shared field", shared(0, -2), "shared_fields has -2: a field is a number from 0, named once"},
 	} {
-		if got := factSentence(c.err); got != c.want {
+		if c.err == nil {
+			t.Errorf("%s: accepted", c.name)
+		} else if got := sentence(c.err); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
-}
-
-func factSentence(err error) string {
-	if err == nil {
-		return ""
-	}
-	return rowPlace.ReplaceAllString(err.Error(), "")
 }
