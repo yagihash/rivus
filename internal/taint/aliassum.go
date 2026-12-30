@@ -404,6 +404,7 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	if len(s.capAlias) == 0 || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return
 	}
+	cut, cutNames := splitCut(cutNames)
 	cm := s.touchedCells(c.Root)
 	if len(cm) == 0 {
 		return
@@ -419,7 +420,7 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 		if !pathHasPrefix(p, c.Path) {
 			continue
 		}
-		if len(cutNames) == 0 && slices.Contains(strings.Split(p, "/"), "[]") {
+		if !cut && slices.Contains(strings.Split(p, "/"), "[]") {
 			continue // the write adds to the container that holds the closure: it is not one into what the closure captured
 		}
 		// the closures held at or below c: each is the function that a function value of the cell names

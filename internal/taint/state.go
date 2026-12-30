@@ -165,6 +165,7 @@ type state struct {
 	// cutNames: for each cell that a write was cut to, the names of the last field that the cut dropped (capcut.go)
 	cutNames   map[cutKey]map[string]bool
 	inCutNames []string // the names that the callee's cut of the element being applied dropped (noteCut)
+	passedCut  map[cutKey]bool
 	cutCells   map[Loc]bool
 	uncutKeys  map[Loc]*uncutElems         // elements written whole to a cell as deep as a cut path (capcut.go)
 	capAlias   map[string]map[Loc]struct{} // the step of the closure values -> the variable it captured by reference
@@ -439,15 +440,8 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 		e = t.e
 	}
 	t.loc.Path, t.trunc = cut.path, cut.trunc
-	if t.trunc && create {
-		s.noteCut(l.Path, t.loc.Path, l.Root, t.e)
-	} else if create && len(s.inCutNames) > 0 {
-		// the callee cut the write and this function keeps it (its path is within its depth): the cell carries the names
-		// that the callee's cut dropped, as when this function cuts it too. capCutMirror narrows by them, and takes a
-		// write with none for one that nothing cut, so they are kept at every depth, an explicit -k among them
-		s.noteCut(t.loc.Path, t.loc.Path, l.Root, t.e)
-	} else if create {
-		s.noteUncut(t.loc, t.e)
+	if create {
+		s.noteWritten(l, t)
 	}
 	if create {
 		cm := s.writeCells(l.Root)
