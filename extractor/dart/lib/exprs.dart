@@ -474,8 +474,10 @@ InterfaceElement? _enclosingMixin(AstNode n) {
 }
 
 /// Reports whether a read of the elements of a value of the static class [cls] may run a body of the program: a class of
-/// its own that is a List and inherits `add` keeps the elements where its `[]` and `iterator` read them.
+/// its own that is a List and inherits `add` keeps the elements where its `[]` and `iterator` read them, and an extension
+/// type that is a List reads them from the list that it wraps, which is another object than the type's own.
 bool _readsOwnElements(FnLower f, InterfaceElement cls) {
+  if (cls is ExtensionTypeElement || f.prog.hasExtensionSubtype(cls)) return true;
   final index = lookUpMethod(cls.thisType, '[]');
   return index != null && f.prog.candidates(index, cls).isNotEmpty || _spreadGetter(f, cls.thisType, 'iterator') != null;
 }

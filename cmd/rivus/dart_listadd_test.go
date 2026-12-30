@@ -33,13 +33,21 @@ func TestDartListAddKeepsFields(t *testing.T) {
 	}
 }
 
-// Where a class of the program that is a List may be the receiver of `add`, the model's move of the whole stays: one that
-// declares `add`, and one that inherits it and declares only the members that read and write the elements.
+// Where a class or an extension type of the program that is a List may be the receiver of `add`, the model's move of the whole
+// stays: a class that declares `add`, one that inherits it and declares only the members that read and write the elements, and
+// an extension type, which reads them from the list that it wraps.
 func TestDartListAddOfOwnList(t *testing.T) {
 	t.Parallel()
-	for dir, fn := range map[string]string{"listaddown": "swappedF", "listaddinherit": "ownHelperF"} {
-		if seen := sinkFuncs(dartFixture(t, dir).analyze(t, nil)); !seen[fn] {
-			t.Errorf("%s: %s: no finding", dir, fn)
+	for dir, fns := range map[string][]string{
+		"listaddown":     {"swappedF"},
+		"listaddinherit": {"ownHelperF"},
+		"listaddexttype": {"extFieldF", "extMemberF", "extThisF", "extHelperF"},
+	} {
+		seen := sinkFuncs(dartFixture(t, dir).analyze(t, nil))
+		for _, fn := range fns {
+			if !seen[fn] {
+				t.Errorf("%s: %s: no finding", dir, fn)
+			}
 		}
 	}
 }
