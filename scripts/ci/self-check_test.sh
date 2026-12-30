@@ -167,6 +167,29 @@ want 1 "has no summary_sink_reaches" "stats without summary_sink_reaches fail" $
 want 0 "The base has no summary_sink_reaches" "a base without it: the growth is said to be not judged" $S "$d/r120.json" "$d/noreach.json"
 grep -qxF '| summary_sink_reaches | 2400 | - |  |' "$d/self-check.md" || die "sink reaches, old base: $(cat "$d/self-check.md")"; n=$((n + 1))
 
+# the largest function of each size: named beside the base's, a warning from +50% (never a failure), whichever function holds it
+large() { printf '{"summary_elems": 100000, "summary_sink_reaches": 2000, "functions": 4000, "adds_total": 1000000, "largest_summary": "%s", "largest_summary_elems": %s, "largest_sink_summary": "%s", "largest_summary_sink_reaches": %s}\n' "$2" "$3" "$4" "$5" >"$d/$1.json"; }
+large l0 p.a 1000 p.s 2000
+large l499 p.a 1499 p.s 2999
+large l500 p.a 1500 p.s 2000
+large ls500 p.a 1000 p.s 3000
+large moved p.b 1600 p.t 2000
+out=$($S "$d/l499.json" "$d/l0.json") || die "largest +49.9%: $out"
+case "$out" in *WARN*) die "largest: 49.9% warned: $out" ;; esac
+grep -qxF '| largest_summary_elems | 1499 `p.a` | 1000 `p.a` | 49.9% |' <<<"$out" && grep -qxF '| largest_summary_sink_reaches | 2999 `p.s` | 2000 `p.s` | 50.0% |' <<<"$out" || die "largest: no rows: $out"
+want 0 'WARN: largest_summary_elems grew by 50.0% (50% or more): base 1000 `p.a`, now 1500 `p.a`' "exactly +50% elements warns" $S "$d/l500.json" "$d/l0.json"
+want 0 'WARN: largest_summary_sink_reaches grew by 50.0% (50% or more): base 2000 `p.s`, now 3000 `p.s`' "exactly +50% sink reaches warns" $S "$d/ls500.json" "$d/l0.json"
+want 0 'base 1000 `p.a`, now 1600 `p.b`' "the largest is another function" $S "$d/moved.json" "$d/l0.json"
+want 0 "The base has no largest_summary_elems: its growth (+50%) was not judged" "a base without the value" $S "$d/l500.json" "$d/base.json"
+grep -qxF '| largest_summary_sink_reaches | 2000 `p.s` | - | - |' "$d/self-check.md" || die "largest, old base: $(cat "$d/self-check.md")"
+want 0 "The base has no largest_summary_sink_reaches" "no base at all" $S "$d/l500.json"
+want 0 "This run has no largest_summary_elems" "a run without the value" $S "$d/base.json" "$d/l0.json"
+large odd 'p.a|b`c\n::error::x\u001b[31m%' 1500 p.s 2000
+out=$($S "$d/odd.json" "$d/l0.json") || die "odd name: $out"
+grep -qxF '| largest_summary_elems | 1500 `p.a\|bc::error::x[31m%` | 1000 `p.a` | 50.0% |' <<<"$out" || die "odd name: no row: $out"
+grep -q '^::error' <<<"$out" && die "odd name: a line of its own: $out"
+n=$((n + 3))
+
 # test.sh self-check with a fake gh and git: the base run of the commit is not there, the previous successful main run is used; the mismatch of the bases is logged
 mkdir -p "$d/bin"
 cat >"$d/bin/gh" <<'GH'
