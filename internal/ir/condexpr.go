@@ -56,8 +56,7 @@ func ConstValue(c *Const) (constant.Value, bool) {
 	return nil, false
 }
 
-// buildCond reads the condition l as a tree; false when something that is not a constant (or a parameter, when the language
-// lets one be given) is in it.
+// buildCond reads the condition l as a tree; false when something that is not a constant or a parameter is in it.
 func buildCond(l LocalID, d *condDefs, depth int) (*CondExpr, bool) {
 	lang, in := d.lang, d.defs[l]
 	if depth > 8 || in == nil || d.counts[l] != 1 || len(in.Dsts) != 1 {
@@ -70,9 +69,7 @@ func buildCond(l LocalID, d *condDefs, depth int) (*CondExpr, bool) {
 			return &CondExpr{kind: condConst, konst: v}, true
 		}
 	case OpParam:
-		if lang == LangRust {
-			return &CondExpr{kind: condParam, param: in.Index}, true
-		}
+		return &CondExpr{kind: condParam, param: in.Index}, true
 	case OpCopy:
 		// Rust's MIR moves a constant through a temporary (`_5 = const "beta"`), and a Dart local is a copy of what it was
 		// last given (`var k = 1;`); Go reads a constant where it is used
@@ -181,10 +178,30 @@ func (e *CondExpr) Params() []int {
 
 func (e *CondExpr) hasParam() bool { return len(e.Params()) > 0 }
 
-// ParamBranches are the branches of a Rust function that constants and parameters decide: the ones PruneConstBranches
-// leaves because a parameter is in the condition. Run it on the function that PruneConstBranches returned.
+// selectsByName says whether the condition compares a parameter with a string literal by `==` or `!=`, negated or not: what a
+// function does that picks its work by a name a caller gives it (a `switch` on a string is such comparisons).
+func (e *CondExpr) selectsByName() bool {
+	switch e.kind {
+	case condNot:
+		return e.args[0].selectsByName()
+	case condBinop:
+		if e.op != token.EQL && e.op != token.NEQ {
+			return false
+		}
+		name := func(p, c *CondExpr) bool {
+			return p.kind == condParam && c.kind == condConst && c.konst.Kind() == constant.String
+		}
+		return name(e.args[0], e.args[1]) || name(e.args[1], e.args[0])
+	}
+	return false
+}
+
+// ParamBranches are the branches that constants and parameters decide: the ones PruneConstBranches leaves because a
+// parameter is in the condition. Run it on the function that PruneConstBranches returned. In Go and Dart only the branches
+// that select by name (selectsByName): each function listed is analysed once more for each set of constants that its callers
+// give, and a flag or a number is given to far more functions than a name that picks what is done.
 func ParamBranches(f *Func) []ParamBranch {
-	if f == nil || LangOf(f.ID) != LangRust {
+	if f == nil || !pruneLangs[LangOf(f.ID)] {
 		return nil
 	}
 	var d *condDefs
@@ -196,7 +213,7 @@ func ParamBranches(f *Func) []ParamBranch {
 		if d == nil {
 			d = newCondDefs(f)
 		}
-		if e, ok := buildCond(f.Blocks[bi].Term.Cond, d, 0); ok && e.hasParam() {
+		if e, ok := buildCond(f.Blocks[bi].Term.Cond, d, 0); ok && e.hasParam() && (d.lang == LangRust || e.selectsByName()) {
 			out = append(out, ParamBranch{Block: bi, Cond: e})
 		}
 	}
