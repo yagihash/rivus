@@ -294,88 +294,89 @@ func (r *Rules) Validate() error {
 // FieldNames splits the field of a part into the names of the fields (and "[]" for an element).
 func FieldNames(field string) []string { return strings.Split(field, ".") }
 
-// validateRuns checks the shape of a runs row: which of at, format and methods its kind takes.
-func validateRuns(c RunsRow, what string) error {
-	argIndex := func(field, v string) error {
+// ValidateRuns checks the shape of a runs row: which of at, format and methods its kind takes.
+func ValidateRuns(c RunsRow) error {
+	refused := func(k RefusalKind, value string) error { return &Refusal{Kind: k, Value: value} }
+	argIndex := func(k RefusalKind, v string) error {
 		n, ok := strings.CutPrefix(v, "arg")
 		if !ok {
-			return fmt.Errorf("%s: %s is %q (want argN)", what, field, v)
+			return refused(k, v)
 		}
 		if i, err := strconv.Atoi(n); err != nil || i < 0 {
-			return fmt.Errorf("%s: %s is %q (want argN)", what, field, v)
+			return refused(k, v)
 		}
 		return nil
 	}
 	switch c.Runs {
 	case RunsReceiver, RunsOperands, RunsChain, RunsMethods, RunsTypeImpl, RunsConvertsError, RunsHeldClosures, RunsGivenClosures:
 	default:
-		return fmt.Errorf("%s: runs is %q (want %s, %s, %s, %s, %s, %s, %s or %s)", what, c.Runs, RunsReceiver, RunsOperands, RunsChain, RunsMethods,
-			RunsTypeImpl, RunsConvertsError, RunsHeldClosures, RunsGivenClosures)
+		return refused(RefusedRunsKind, c.Runs)
 	}
 	if c.Runs != RunsTypeImpl && c.Runs != RunsConvertsError && (c.Trait != "" || c.Method != "") {
-		return fmt.Errorf("%s: runs: %s takes no trait or method", what, c.Runs)
+		return refused(RefusedRunsTraitMethod, c.Runs)
 	}
 	switch c.Runs {
 	case RunsTypeImpl, RunsConvertsError, RunsHeldClosures, RunsGivenClosures:
-		return validateRustRuns(c, what)
+		return validateRustRuns(c)
 	case RunsReceiver:
 		if c.At != "" || c.Format != "" || len(c.Methods) > 0 {
-			return fmt.Errorf("%s: runs: %s takes no at, format or methods", what, RunsReceiver)
+			return refused(RefusedRunsReceiverKeys, c.Runs)
 		}
 		return nil
 	}
-	if err := argIndex("at", c.At); err != nil {
+	if err := argIndex(RefusedRunsAt, c.At); err != nil {
 		return err
 	}
 	if c.Runs == RunsOperands {
 		if len(c.Methods) > 0 {
-			return fmt.Errorf("%s: runs: %s takes no methods (the verbs say which)", what, RunsOperands)
+			return refused(RefusedRunsOperandsMethods, c.Runs)
 		}
 		if c.Format != "" {
-			return argIndex("format", c.Format)
+			return argIndex(RefusedRunsFormatPosition, c.Format)
 		}
 		return nil
 	}
 	if c.Format != "" {
-		return fmt.Errorf("%s: runs: %s takes no format", what, c.Runs)
+		return refused(RefusedRunsFormat, c.Runs)
 	}
 	if len(c.Methods) == 0 {
-		return fmt.Errorf("%s: runs: %s needs methods", what, c.Runs)
+		return refused(RefusedRunsNeedsMethods, c.Runs)
 	}
 	return nil
 }
 
 // validateRustRuns checks the Rust kinds of a runs row: none takes at or format; type_impl and converts_error name the impl they ask for,
 // and every kind but type_impl names the methods of the trait that run it.
-func validateRustRuns(c RunsRow, what string) error {
+func validateRustRuns(c RunsRow) error {
+	refused := func(k RefusalKind) error { return &Refusal{Kind: k, Value: c.Runs} }
 	if c.At != "" || c.Format != "" {
-		return fmt.Errorf("%s: runs: %s takes no at or format", what, c.Runs)
+		return refused(RefusedRunsRustPositions)
 	}
 	asksImpl := c.Runs == RunsTypeImpl || c.Runs == RunsConvertsError
 	if asksImpl && (c.Trait == "" || c.Method == "") {
-		return fmt.Errorf("%s: runs: %s needs trait and method", what, c.Runs)
+		return refused(RefusedRunsNeedsImpl)
 	}
 	if c.Runs == RunsTypeImpl {
 		if len(c.Methods) > 0 {
-			return fmt.Errorf("%s: runs: %s takes no methods", what, c.Runs)
+			return refused(RefusedRunsImplMethods)
 		}
 		return nil
 	}
 	if len(c.Methods) == 0 {
-		return fmt.Errorf("%s: runs: %s needs methods", what, c.Runs)
+		return refused(RefusedRunsNeedsMethods)
 	}
 	return nil
 }
 
 // ValidateSharedFields checks the fields of a shared_fields (Propagator.SharedFields): two or more different numbers from 0.
-func ValidateSharedFields(fields []int, what string) error {
+func ValidateSharedFields(fields []int) error {
 	if len(fields) < 2 {
-		return fmt.Errorf("%s: shared_fields names the fields that are one memory: it needs two or more", what)
+		return &Refusal{Kind: RefusedSharedFieldsFew}
 	}
 	seen := map[int]bool{}
 	for _, f := range fields {
 		if f < 0 || seen[f] {
-			return fmt.Errorf("%s: shared_fields has %d: a field is a number from 0, named once", what, f)
+			return &Refusal{Kind: RefusedSharedField, Value: strconv.Itoa(f)}
 		}
 		seen[f] = true
 	}

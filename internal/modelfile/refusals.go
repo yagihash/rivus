@@ -49,6 +49,15 @@ func fixed(text string) func(*model.Refusal, keyWords) string {
 	return func(*model.Refusal, keyWords) string { return text }
 }
 
+// runsKeys says which keys the kind of a runs row does not take, or needs.
+func runsKeys(what string) func(*model.Refusal, keyWords) string {
+	return func(r *model.Refusal, _ keyWords) string { return "runs: " + r.Value + " " + what }
+}
+
+func notArg(key string) func(*model.Refusal, keyWords) string {
+	return func(r *model.Refusal, _ keyWords) string { return fmt.Sprintf("%s is %q (want argN)", key, r.Value) }
+}
+
 // refusalTexts has the sentence of every model.RefusalKind.
 var refusalTexts = [model.NumRefusalKinds]func(r *model.Refusal, w keyWords) string{
 	model.RefusedSecondAlias:           fixed("a model has at most one flow with alias (the result is the same storage as one argument)"),
@@ -110,6 +119,35 @@ var refusalTexts = [model.NumRefusalKinds]func(r *model.Refusal, w keyWords) str
 		return r.Value + " (the number of parameters of the callback: 0 or more)"
 	},
 	model.RefusedMode: func(r *model.Refusal, _ keyWords) string { return fmt.Sprintf("%q (want call, go or defer)", r.Value) },
+	model.RefusedRunsKind: func(r *model.Refusal, _ keyWords) string {
+		return fmt.Sprintf("runs is %q (want %s, %s, %s, %s, %s, %s, %s or %s)", r.Value, model.RunsReceiver, model.RunsOperands, model.RunsChain,
+			model.RunsMethods, model.RunsTypeImpl, model.RunsConvertsError, model.RunsHeldClosures, model.RunsGivenClosures)
+	},
+	model.RefusedRunsTraitMethod:     runsKeys("takes no trait or method"),
+	model.RefusedRunsReceiverKeys:    runsKeys("takes no at, format or methods"),
+	model.RefusedRunsRustPositions:   runsKeys("takes no at or format"),
+	model.RefusedRunsNeedsImpl:       runsKeys("needs trait and method"),
+	model.RefusedRunsImplMethods:     runsKeys("takes no methods"),
+	model.RefusedRunsOperandsMethods: runsKeys("takes no methods (the verbs say which)"),
+	model.RefusedRunsFormat:          runsKeys("takes no format"),
+	model.RefusedRunsNeedsMethods:    runsKeys("needs methods"),
+	model.RefusedRunsAt:              notArg("at"),
+	model.RefusedRunsFormatPosition:  notArg("format"),
+
+	model.RefusedRole: func(r *model.Refusal, _ keyWords) string {
+		return fmt.Sprintf("role is %q (want %s, %s, %s, %s or %s)", r.Value, model.RoleControllerNew, model.RoleControllerAdd,
+			model.RoleStreamListen, model.RoleSubscriptionPause, model.RoleSubscriptionReplace)
+	},
+	model.RefusedRoleNeedsArg: func(r *model.Refusal, _ keyWords) string { return "role: " + r.Value + " needs sync_arg" },
+	model.RefusedRoleTakesNoArg: func(r *model.Refusal, _ keyWords) string {
+		return "role: " + r.Value + " takes no sync_arg or order_args"
+	},
+
+	model.RefusedSharedFieldsFew: fixed("shared_fields names the fields that are one memory: it needs two or more"),
+	model.RefusedSharedField: func(r *model.Refusal, _ keyWords) string {
+		return "shared_fields has " + r.Value + ": a field is a number from 0, named once"
+	},
+
 	model.RefusedRetWithoutFlow: func(_ *model.Refusal, w keyWords) string {
 		return w.ret + " needs with (what goes in comes out when the function is not known), or " + w.flows + " that say where the result comes from"
 	},

@@ -69,11 +69,11 @@ func flows(f ...Flow) RuleSet               { return propagators(Propagator{Symb
 func verified(v ...VerifiedVersion) RuleSet { return RuleSet{VerifiedVersions: v} }
 
 func TestRolesRefused(t *testing.T) {
-	role := func(c RoleRow) error { return ValidateRole(c, "row") }
+	role := func(c RoleRow) error { return ValidateRole(c) }
 	checkRows(t, []rowRefusal{
-		{"unknown role", role(RoleRow{Symbol: "a#B.c", Role: "x"}), "want controller_new"},
-		{"new without sync_arg", role(RoleRow{Symbol: "a#B.c", Role: RoleControllerNew}), "needs sync_arg"},
-		{"add with sync_arg", role(RoleRow{Symbol: "a#B.c", Role: RoleControllerAdd, SyncArg: "s"}), "takes no sync_arg"},
+		{"unknown role", role(RoleRow{Symbol: "a#B.c", Role: "x"}), why(RefusedRole)},
+		{"new without sync_arg", role(RoleRow{Symbol: "a#B.c", Role: RoleControllerNew}), why(RefusedRoleNeedsArg)},
+		{"add with sync_arg", role(RoleRow{Symbol: "a#B.c", Role: RoleControllerAdd, SyncArg: "s"}), why(RefusedRoleTakesNoArg)},
 	})
 }
 
@@ -145,9 +145,9 @@ func TestFlowsRefused(t *testing.T) {
 		{"keep_shape to a cell", f("arg0", "arg1[]", keep), why(RefusedKeepShapeToCell)},
 		{"alias to a cell of the result", f("arg0", "result[]", alias), why(RefusedAliasDest)},
 		{"alias from a cell", f("recv[k]", "result", alias), why(RefusedAliasFromCell)},
-		{"one shared field", ValidateSharedFields([]int{0}, "row"), "shared_fields"},
-		{"repeated shared field", ValidateSharedFields([]int{0, 0}, "row"), "shared_fields"},
-		{"negative shared field", ValidateSharedFields([]int{0, -1}, "row"), "shared_fields"},
+		{"one shared field", ValidateSharedFields([]int{0}), why(RefusedSharedFieldsFew)},
+		{"repeated shared field", ValidateSharedFields([]int{0, 0}), why(RefusedSharedField)},
+		{"negative shared field", ValidateSharedFields([]int{0, -1}), why(RefusedSharedField)},
 	})
 	checkNoError(t, map[string]error{
 		"bare":                  f("recv", "result", bare(func(*Flow) {})),
@@ -302,24 +302,24 @@ func TestWithListForms(t *testing.T) {
 }
 
 func TestRunsRowsRefused(t *testing.T) {
-	row := func(r RunsRow) error { return ValidateRuns(r, "row") }
+	row := func(r RunsRow) error { return ValidateRuns(r) }
 	x := []string{"x"}
 	checkRows(t, []rowRefusal{
-		{"unknown kind", row(RunsRow{Symbol: "a#B.c", Runs: "arg0"}), "want receiver"},
-		{"unknown kind with trait", row(RunsRow{Symbol: "a::f", Runs: "bogus", Trait: "T", Method: "m"}), "want receiver"},
-		{"type_impl without trait", row(RunsRow{Symbol: "a::f", Runs: RunsTypeImpl, Method: "m"}), "needs trait and method"},
-		{"type_impl with methods", row(RunsRow{Symbol: "a::f", Runs: RunsTypeImpl, Trait: "T", Method: "m", Methods: x}), "takes no methods"},
-		{"held_closures without methods", row(RunsRow{Symbol: "a::T", Runs: RunsHeldClosures}), "needs methods"},
-		{"held_closures with trait", row(RunsRow{Symbol: "a::T", Runs: RunsHeldClosures, Methods: x, Trait: "T"}), "takes no trait or method"},
-		{"given_closures with at", row(RunsRow{Symbol: "a::T", Runs: RunsGivenClosures, Methods: x, At: "arg0"}), "takes no at or format"},
-		{"receiver with method", row(RunsRow{Symbol: "a#B.c", Runs: RunsReceiver, Method: "m"}), "takes no trait or method"},
-		{"operands without at", row(RunsRow{Symbol: "a.B", Runs: RunsOperands}), "want argN"},
-		{"at is not an argument", row(RunsRow{Symbol: "a.B", Runs: RunsOperands, At: "recv"}), "want argN"},
-		{"format is not an argument", row(RunsRow{Symbol: "a.B", Runs: RunsOperands, At: "arg0", Format: "x"}), "want argN"},
-		{"operands with methods", row(RunsRow{Symbol: "a.B", Runs: RunsOperands, At: "arg0", Methods: x}), "takes no methods"},
-		{"chain without methods", row(RunsRow{Symbol: "a.B", Runs: RunsChain, At: "arg0"}), "needs methods"},
-		{"methods with format", row(RunsRow{Symbol: "a.B", Runs: RunsMethods, At: "arg0", Format: "arg1", Methods: x}), "takes no format"},
-		{"receiver with at", row(RunsRow{Symbol: "a.B", Runs: RunsReceiver, At: "arg0"}), "takes no at"},
+		{"unknown kind", row(RunsRow{Symbol: "a#B.c", Runs: "arg0"}), why(RefusedRunsKind)},
+		{"unknown kind with trait", row(RunsRow{Symbol: "a::f", Runs: "bogus", Trait: "T", Method: "m"}), why(RefusedRunsKind)},
+		{"type_impl without trait", row(RunsRow{Symbol: "a::f", Runs: RunsTypeImpl, Method: "m"}), why(RefusedRunsNeedsImpl)},
+		{"type_impl with methods", row(RunsRow{Symbol: "a::f", Runs: RunsTypeImpl, Trait: "T", Method: "m", Methods: x}), why(RefusedRunsImplMethods)},
+		{"held_closures without methods", row(RunsRow{Symbol: "a::T", Runs: RunsHeldClosures}), why(RefusedRunsNeedsMethods)},
+		{"held_closures with trait", row(RunsRow{Symbol: "a::T", Runs: RunsHeldClosures, Methods: x, Trait: "T"}), why(RefusedRunsTraitMethod)},
+		{"given_closures with at", row(RunsRow{Symbol: "a::T", Runs: RunsGivenClosures, Methods: x, At: "arg0"}), why(RefusedRunsRustPositions)},
+		{"receiver with method", row(RunsRow{Symbol: "a#B.c", Runs: RunsReceiver, Method: "m"}), why(RefusedRunsTraitMethod)},
+		{"operands without at", row(RunsRow{Symbol: "a.B", Runs: RunsOperands}), why(RefusedRunsAt)},
+		{"at is not an argument", row(RunsRow{Symbol: "a.B", Runs: RunsOperands, At: "recv"}), why(RefusedRunsAt)},
+		{"format is not an argument", row(RunsRow{Symbol: "a.B", Runs: RunsOperands, At: "arg0", Format: "x"}), why(RefusedRunsFormatPosition)},
+		{"operands with methods", row(RunsRow{Symbol: "a.B", Runs: RunsOperands, At: "arg0", Methods: x}), why(RefusedRunsOperandsMethods)},
+		{"chain without methods", row(RunsRow{Symbol: "a.B", Runs: RunsChain, At: "arg0"}), why(RefusedRunsNeedsMethods)},
+		{"methods with format", row(RunsRow{Symbol: "a.B", Runs: RunsMethods, At: "arg0", Format: "arg1", Methods: x}), why(RefusedRunsFormat)},
+		{"receiver with at", row(RunsRow{Symbol: "a.B", Runs: RunsReceiver, At: "arg0"}), why(RefusedRunsReceiverKeys)},
 	})
 	accepted := map[string]error{}
 	for _, r := range []RunsRow{

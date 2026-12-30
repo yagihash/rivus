@@ -1,9 +1,6 @@
 package model
 
-import (
-	"fmt"
-	"slices"
-)
+import "slices"
 
 // The values of RoleRow.Role: what a library function is for the analyses that follow a Dart StreamController (internal/taint
 // synclisten.go). The analysis (which controller, which listen reaches which add, which field holds it) is code; which
@@ -33,21 +30,21 @@ type RoleRow struct {
 	OrderArgs []string
 }
 
-func validateRole(c RoleRow, what string) error {
+// ValidateRole checks a role row: a known role, and sync_arg and order_args only where the role reads them.
+func ValidateRole(c RoleRow) error {
 	switch c.Role {
 	case RoleControllerNew:
 		if c.SyncArg == "" {
-			return fmt.Errorf("%s: role: %s needs sync_arg", what, c.Role)
+			return &Refusal{Kind: RefusedRoleNeedsArg, Value: c.Role}
 		}
 		return nil
 	case RoleControllerAdd, RoleStreamListen, RoleSubscriptionPause, RoleSubscriptionReplace:
 		if c.SyncArg != "" || len(c.OrderArgs) > 0 {
-			return fmt.Errorf("%s: role: %s takes no sync_arg or order_args", what, c.Role)
+			return &Refusal{Kind: RefusedRoleTakesNoArg, Value: c.Role}
 		}
 		return nil
 	}
-	return fmt.Errorf("%s: role is %q (want %s, %s, %s, %s or %s)", what, c.Role, RoleControllerNew, RoleControllerAdd,
-		RoleStreamListen, RoleSubscriptionPause, RoleSubscriptionReplace)
+	return &Refusal{Kind: RefusedRole, Value: c.Role}
 }
 
 // RoleOf is the row of the role that the library function plays, if it plays one (nil rules: none).

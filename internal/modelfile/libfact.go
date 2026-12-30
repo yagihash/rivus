@@ -142,7 +142,7 @@ func (r *reader) facts(v *yaml.Node) []Fact {
 				x.OrderArgs = r.strings(v, "order_args", kindFree)
 			}
 			if len(r.errs) == before {
-				if err := model.ValidateRole(x.RoleRow, "row"); err != nil {
+				if err := model.ValidateRole(x.RoleRow); err != nil {
 					r.conflict(n, err)
 				}
 			}
@@ -199,7 +199,7 @@ func (r *reader) runs(o *object, function string) model.RunsRow {
 	row.Trait = o.text("trait", kindType)
 	row.Method = o.text("method", kindMethodName)
 	if len(r.errs) == before {
-		if err := model.ValidateRuns(row, "row"); err != nil {
+		if err := model.ValidateRuns(row); err != nil {
 			r.conflict(o.node, err)
 		}
 	}

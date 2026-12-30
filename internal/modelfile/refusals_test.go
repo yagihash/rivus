@@ -107,7 +107,7 @@ func refusedSentences(err error) (file, rule string) {
 	return fileWords.sentence(refused), ruleWords.placed(refused)
 }
 
-// The facts whose check still answers a sentence are said without the place that package model puts before it.
+// A refused fact is said at its line.
 func TestRefusedFactText(t *testing.T) {
 	for facts, want := range map[string]string{
 		"{function: a.F, runs: receiver, at: arg0}": "bundled.yaml:3: E-key-conflict: runs: receiver takes no at, format or methods; keep the keys that go together",
