@@ -662,7 +662,7 @@ func fieldPrefix(rel string) string {
 
 // flatCauseOf says whether the element got into the cell by copies only (flatNone), and if not, why. Copies only: every reason on
 // the way back to the parameter is a plain step (a return, a param, a copy, a phi, a load, a read field, a store, an `append`, a
-// call that was read from a summary), and, in Go only, a closure capture and any conversion (`convert`: the conversions are not
+// call that was read from a summary), and, in Go only, a read of an element of a container (by index or key, or by a range), a closure capture and any conversion (`convert`: the conversions are not
 // told apart by their step, so a conversion to an interface or between a string and a byte slice counts too). In Go only, a hop
 // whose notes are all container_element_imprecision is still plain: the note says the elements are not told apart, not that the
 // fields of one are mixed. A call through an interface (dynamic_dispatch) counts too when dynamicOK (the cell is small:
@@ -697,6 +697,8 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 		switch d := w.desc; {
 		case keptByModel:
 		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field", d == "append":
+		case goFn && (d == "read element" || d == "range value"):
+			// an element read is a copy of the element: its fields keep their places (`return m["a"]`)
 		case d == "closure capture" || d == "convert":
 			if !goFn {
 				if d == "convert" {
