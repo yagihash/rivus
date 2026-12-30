@@ -211,6 +211,6 @@ func inVariable() {
 }
 
 func constructedUnknown() {
-	s := newS(get()) // noted
-	s.b.WriteString(lib.Source())
+	s := newS(get())              // noted
+	s.b.WriteString(lib.Source()) // noted
 }

@@ -1,0 +1,18 @@
+# Rows of a user for writers of the standard library that wrap what they are given.
+model: t/joinedrow
+language: go
+entries:
+  - function: bufio.NewWriter
+    moves:
+      - from: arg0
+        to: result
+        alias: true
+  - function: io.MultiWriter
+    moves:
+      - from: args
+        to: result
+        alias: true
+  - function: (*bufio.Writer).WriteString
+    moves:
+      - from: arg0
+        to: recv.content
