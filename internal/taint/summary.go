@@ -566,6 +566,7 @@ func (sum *Summary) signature() string {
 	}
 	for _, a := range sum.Unfollowed {
 		x.Add("unfollowed")
+		x.Add(a.Kind)
 		x.AddInt(a.Index)
 		x.Add(a.Path)
 		x.AddInt(a.Param)
