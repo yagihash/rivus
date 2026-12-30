@@ -45,9 +45,10 @@ type axesJSON struct {
 }
 
 // pairsOf groups the rows of a language by pair and says, for each, whether it is distinguished: its flow is reported and none of its controls is (a pair has
-// one control, or a second one that differs from the first). A pair that does not have one flow row and a control row, or has two rows of one id, is an
-// error of the ground truth.
-func pairsOf(rows []AxisRow) (map[string]bool, error) {
+// one control, or a second one that differs from the first). ctrls names the controls a pair may have: the id of one is the id of the
+// flow row of the pair with "flow" replaced by the name ("int--flow" has "int--ctrl"; "int--alpha--flow" of codegen has "int--alpha--ctrl"). A pair that does not have one flow row and a control row, has two rows of one id or a control of another id, is an error of the ground
+// truth.
+func pairsOf(rows []AxisRow, ctrls ...string) (map[string]bool, error) {
 	type pair struct {
 		flow  *AxisRow
 		ctrls map[string]*AxisRow // by the id of the row
@@ -78,7 +79,14 @@ func pairsOf(rows []AxisRow) (map[string]bool, error) {
 			return nil, fmt.Errorf("pair %s has no flow row or no control row", k)
 		}
 		ok := p.flow.Class == Match || p.flow.Class == MatchCaveat
-		for _, c := range p.ctrls {
+		prefix, isFlow := strings.CutSuffix(p.flow.ID, "--flow")
+		if !isFlow {
+			return nil, fmt.Errorf("pair %s: the id of its flow row, %q, does not end in --flow", k, p.flow.ID)
+		}
+		for id, c := range p.ctrls {
+			if !slices.ContainsFunc(ctrls, func(name string) bool { return id == prefix+"--"+name }) {
+				return nil, fmt.Errorf("pair %s: %q is not a control of its flow %q (controls %v)", k, id, p.flow.ID, ctrls)
+			}
 			ok = ok && c.Class == ControlOK
 		}
 		out[k] = ok
@@ -95,7 +103,7 @@ func countAxes(results []axesResult) (axesJSON, error) {
 			continue
 		}
 		j.Languages = append(j.Languages, r.Lang)
-		pairs, err := pairsOf(r.Rows)
+		pairs, err := pairsOf(r.Rows, "ctrl", "ctrl2")
 		if err != nil {
 			return j, fmt.Errorf("%s: %w", r.Lang, err)
 		}
