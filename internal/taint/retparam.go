@@ -8,10 +8,32 @@ import (
 	"github.com/yagihash/rivus/internal/sites"
 )
 
-// paramResultAliases are the aliasRet entries of a Go function whose first result is a parameter or the receiver itself
-// (`return b`, as a builder does): a write through what the caller got is a write to what it passed. only says that the result is
-// never anything else (nil holds nothing to write to), so the caller does not give it an object of its own as well: a chain of
-// such calls would otherwise hold one more object at each step, each compared with all the others.
+// paramResultAliases are the aliasRet entries of the results of a Go function that are a parameter or the receiver itself
+// (`return b`, as a builder does, or `return true, r`): a write through what the caller got is a write to what it passed. only says
+// that the first result is never anything else (nil holds nothing to write to), so the caller does not give it an object of its
+// own as well: a chain of such calls would otherwise hold one more object at each step, each compared with all the others.
+func (s *state) paramResultAliases() (out []AliasOut, only bool) {
+	var returns []*sg.Instr
+	results := 0
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op == sg.OpReturn {
+				returns = append(returns, in)
+				results = max(results, len(in.Args))
+			}
+		}
+	}
+	for i := range results {
+		mine, never := s.paramResult(returns, i)
+		out = append(out, mine...)
+		if i == 0 {
+			only = never && len(mine) > 0
+		}
+	}
+	return out, only
+}
+
+// paramResult are the entries of paramResultAliases of the result i, and whether that result is never anything else.
 //
 // A result of an interface type is not the pointer itself but a value that holds it (`func given(r *R) P { return r }`): the entry
 // is then an OutResult one of the result's own cell (the empty Path), which callAliases adds to ptrAlias, and only is false.
@@ -19,7 +41,7 @@ import (
 // The values returned are read through the phis, so that "the argument or a new object" says the argument. A leaf that is a
 // call of a function that hands back its argument or something else says its arguments as well; what else holds the places of a
 // parameter (the result of append, of a model's row that hands back storage) is not "the parameter itself".
-func (s *state) paramResultAliases() (out []AliasOut, only bool) {
+func (s *state) paramResult(returns []*sg.Instr, i int) (out []AliasOut, only bool) {
 	only = true
 	seen := map[*sg.Value]bool{}
 	var leaf func(r *sg.Value)
@@ -43,8 +65,8 @@ func (s *state) paramResultAliases() (out []AliasOut, only bool) {
 			only = false
 			for _, v := range src {
 				for _, p := range append(s.ifaceParams(v), v) {
-					if i, ok := s.paramRoot[own(p)]; ok && p.Kind == sg.KParam {
-						out = append(out, AliasOut{Kind: aliasRet, Param: i})
+					if j, ok := s.paramRoot[own(p)]; ok && p.Kind == sg.KParam {
+						out = append(out, AliasOut{Kind: aliasRet, Index: i, Param: j})
 					}
 				}
 			}
@@ -58,7 +80,7 @@ func (s *state) paramResultAliases() (out []AliasOut, only bool) {
 				exact = false
 				continue
 			}
-			mine = append(mine, AliasOut{Kind: aliasRet, Param: p})
+			mine = append(mine, AliasOut{Kind: aliasRet, Index: i, Param: p})
 			// what a `kind: param` source says of the parameter is not written back to the caller's argument (summarize): the
 			// result holds it itself
 			if len(s.eng.sites.ByIRParam[sites.IRParam{Func: s.fn.IR.ID, Index: p}]) > 0 {
@@ -71,23 +93,25 @@ func (s *state) paramResultAliases() (out []AliasOut, only bool) {
 			out = append(out, mine...)
 		}
 	}
-	for _, b := range s.fn.Blocks {
-		for _, in := range b.Instrs {
-			if in.Op != sg.OpReturn || len(in.Args) == 0 {
-				continue
-			}
-			if r := in.Args[0]; r.Class == ir.ClassInterface {
-				only = false
-				out = append(out, s.boxedParamAliases(r)...)
-				continue
-			}
-			if r := in.Args[0]; !pointerLike(r) || r.Class == ir.ClassFunc {
-				return nil, false // (a function value: what it is is followed by its cells, funccells.go)
-			}
-			leaf(in.Args[0])
+	for _, in := range returns {
+		if i >= len(in.Args) {
+			continue
 		}
+		r := in.Args[i]
+		if r.Class == ir.ClassInterface {
+			only = false
+			for _, a := range s.boxedParamAliases(r) {
+				a.Index = i
+				out = append(out, a)
+			}
+			continue
+		}
+		if !pointerLike(r) || r.Class == ir.ClassFunc {
+			return nil, false // (a function value: what it is is followed by its cells, funccells.go)
+		}
+		leaf(r)
 	}
-	return out, only && len(out) > 0
+	return out, only
 }
 
 // boxedParamAliases are the entries of a returned interface value that holds a pointer parameter itself (paramResultAliases).

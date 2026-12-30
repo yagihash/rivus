@@ -250,10 +250,14 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 	}
 	if in.Dsts[0] != v {
 		// A result after the first is its own root, except the value of a range
-		// step: a pointer taken from it is the pointer stored in the element.
+		// step (a pointer taken from it is the pointer stored in the element) and a
+		// pointer that the called function hands back as one of its arguments.
 		if in.Op == ir.OpCall && len(in.Dsts) == 3 && in.Dsts[2] == v && pointerLike(v) &&
 			(in.Callee.Symbol == symRangeNext || in.Callee.Symbol == symRangeNextS) && len(in.Args) >= 1 {
 			return s.elemRefLocs(suffix(s.locs(in.Args[0]), "[]"))
+		}
+		if in.Op == ir.OpCall && pointerLike(v) {
+			return append(ownRoot, s.retAliasLocs(in, v).locs...)
 		}
 		return ownRoot
 	}

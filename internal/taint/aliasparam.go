@@ -122,7 +122,8 @@ func (s *state) constructorAliases(g *heldGraph) []AliasOut {
 // madeAliases are the OutResult entries of a Go function that hands back by pointer, or in an interface, an object that holds
 // a parameter as it is (`return &Service{repo}`), or that holds an object that does so (`return &Server{NewService(repo)}`: the cells of the inner
 // object are what the function itself stores and what the summary of the call says), or that a call handed back and that is
-// returned as it is (`return NewService(repo)`: what the summary of the call says, as callAliases applied it). And the aliasCopy entries of the objects that hold a copy of a
+// returned as it is (`return NewService(repo)`: what the summary of the call says, as callAliases applied it), or that holds it by a
+// copy of a struct that the function built (copiedPartAliases). And the aliasCopy entries of the objects that hold a copy of a
 // struct of a parameter (copiedAliases).
 func (s *state) madeAliases(g *heldGraph) []AliasOut {
 	made := s.madeResults()
@@ -130,6 +131,7 @@ func (s *state) madeAliases(g *heldGraph) []AliasOut {
 		return nil
 	}
 	out := s.copiedAliases(made)
+	out = append(out, s.copiedPartAliases(g, made)...)
 	for _, in := range s.ptrStores {
 		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
 			continue

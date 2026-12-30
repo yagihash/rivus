@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -312,6 +313,27 @@ func (s *state) copiedAliases(made map[Root][]int) []AliasOut {
 			for _, i := range indexes {
 				out = append(out, AliasOut{Kind: aliasCopy, Index: i, Path: path, Param: param, TPath: cell.Path})
 			}
+		})
+	}
+	return out
+}
+
+// copiedPartAliases are the OutResult entries of the objects that a Go function hands back by pointer (madeResults) for what was
+// put into them by a copy of a struct that the function made: `v := V{m: M{o}}; return &v` builds the literal in cells of its
+// own and copies them, so the parameter is stored in a cell that the returned object is a copy of, not in the object.
+func (s *state) copiedPartAliases(g *heldGraph, made map[Root][]int) []AliasOut {
+	if len(s.copyOf) == 0 {
+		return nil
+	}
+	walk := s.copyWalk()
+	var out []AliasOut
+	for _, root := range slices.SortedFunc(maps.Keys(made), func(a, b Root) int { return cmpLoc(Loc{a, ""}, Loc{b, ""}) }) {
+		walk([]Loc{{root, ""}}, func(cell Loc, path string) {
+			// (a copy of a parameter's struct is copiedAliases')
+			if cell.Root == root || !s.madeInside(cell.Root) {
+				return
+			}
+			out = append(out, asResults(s.heldParams(g, cell, path, cell.Root), made[root])...)
 		})
 	}
 	return out
