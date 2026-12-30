@@ -463,3 +463,129 @@ func HeldKnown() {
 	json.Unmarshal([]byte(lib.Source()), &z)
 	lib.Sink(o.v)
 }
+
+// 9: what a function that makes an object is given, written through the object.
+type box2 struct{ w io.Writer }
+
+func newBox(w io.Writer) *box2 { return &box2{w} }
+
+func (b *box2) put(s string) { io.WriteString(b.w, s) }
+
+type page struct{ out io.Writer }
+
+var buffers = map[string]*bytes.Buffer{"a": {}}
+
+func buffer() *bytes.Buffer { return buffers["a"] }
+
+func MadeOfField() {
+	var b bytes.Buffer
+	p := &page{&b}
+	x := newBox(p.out)
+	fmt.Fprint(x.w, lib.Source()) // @note
+	lib.Sink(b.String())
+}
+
+func MadeOfFieldMethod() {
+	var b bytes.Buffer
+	p := &page{&b}
+	newBox(p.out).put(lib.Source()) // @note
+	lib.Sink(b.String())
+}
+
+func MadeOfReturned() {
+	x := newBox(buffer())
+	fmt.Fprint(x.w, lib.Source()) // @note
+	lib.Sink(buffers["a"].String())
+}
+
+// only one branch is told.
+func MadeOfBranch(c bool) {
+	var a, b bytes.Buffer
+	p := &page{&b}
+	var w io.Writer = &a
+	if c {
+		w = p.out
+	}
+	x := newBox(w)
+	fmt.Fprint(x.w, lib.Source()) // @note
+	lib.Sink(b.String())
+}
+
+func wrapBox(b *box2) *page { return &page{b.w} }
+
+func MadeOfMade() {
+	var b bytes.Buffer
+	p := &page{&b}
+	x := wrapBox(newBox(p.out))
+	fmt.Fprint(x.out, lib.Source()) // @note
+	lib.Sink(b.String())
+}
+
+type relayed struct{ w io.Writer }
+
+func newRelayed(w io.Writer) *relayed { return &relayed{w} }
+
+func (r *relayed) Write(p []byte) (int, error) { return r.w.Write(p) }
+
+// what is made is passed on as an interface.
+func MadeOfMadeInterface() {
+	var b bytes.Buffer
+	p := &page{&b}
+	x := newBox(newRelayed(p.out))
+	fmt.Fprint(x.w, lib.Source()) // @note
+	lib.Sink(b.String())
+}
+
+// two made objects joined by a branch, passed on by pointer.
+func JoinedMadePassed(c bool) {
+	var b, d bytes.Buffer
+	p, q := &page{&b}, &page{&d}
+	w := newBox(p.out)
+	if c {
+		w = newBox(q.out)
+	}
+	x := newOuter(w)
+	fmt.Fprint(x.in.w, lib.Source()) // @note
+	lib.Sink(b.String())
+}
+
+type outer struct{ in *box2 }
+
+func newOuter(b *box2) *outer { return &outer{b} }
+
+// all told: no note.
+func MadeOfTold(c bool, given io.Writer) {
+	var a, b bytes.Buffer
+	x := newBox(&b)
+	fmt.Fprint(x.w, lib.Source())
+	var w io.Writer = &a
+	if c {
+		w = &b
+	}
+	newBox(w).put(lib.Source())
+	newBox(given).put(lib.Source())
+	lib.Sink(b.String())
+}
+
+// 10: a branch that joins what is not told with what is.
+var objs = map[string]*obj{"a": {}}
+
+func getObj(k string) *obj { return objs[k] }
+
+func JoinedReturned(c bool) {
+	x := getObj("a")
+	if c {
+		x = getObj("b")
+	}
+	x.v = lib.Source() // @note
+	lib.Sink(objs["a"].v)
+}
+
+func JoinedMade(c bool) {
+	x := newObj()
+	if c {
+		x = newObj()
+	}
+	x.v = lib.Source() // @found
+	lib.Sink(x.v)
+}

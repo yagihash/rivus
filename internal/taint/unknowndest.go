@@ -18,16 +18,21 @@ import (
 // dart:async and from a sink of a StreamController kept in a variable): another name of the object may not see the write. A write of data that rivus follows through
 // such a reference leaves a note, so that the miss is not silent. Nothing is added or taken from the findings.
 //
+// In Go the same holds for a reference read out of an object that a function made, when one of what the function was given
+// is not told, and for a write through a branch that joins what a row with alias returned (joinsRow).
+//
 // In Go the reference may also be held: what a called function or a model writes through an interface that this function
 // stored in a variable, a field or an element (noteUnfollowedHeld, noteHeldInModelDest).
 //
-// unknownOrigin is the one place that decides it; noteUnknownDest is called where a write is applied (a store of the
-// function, the write of a callee's summary, the write of a model).
+// unknownOrigin is the one place that decides it for a reference, and aliasRowOrigin for what is passed to a call that
+// keeps it (a row with alias, a function that returns what it makes); noteUnknownDest is called where a write is applied (a
+// store of the function, the write of a callee's summary, the write of a model).
 
 // unknownOrigin says where the reference v comes from when the analysis cannot tell which objects it holds, and ""
 // when it can. through says that v is not the reference written through itself, but one that it was read out of.
 func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool) string {
-	if v == nil || v.Kind != sg.KResult || v.Instr == nil || v.Instr.IR == nil || seen[v] {
+	// (a φ has no instruction of the IR)
+	if v == nil || v.Instr == nil || seen[v] || !(v.Kind == sg.KResult && v.Instr.IR != nil || v.Kind == sg.KPhi && s.isGo) {
 		return ""
 	}
 	seen[v] = true
@@ -44,6 +49,9 @@ func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool
 	case ir.OpCopy, ir.OpConvert, ir.OpAddrOf, sg.OpPhi:
 		if in.Op == ir.OpCopy && len(in.Args) == 1 && isSinkView(in.Args[0]) {
 			return "the sink of a StreamController that is kept in a variable"
+		}
+		if s.joinsRow(v, map[*sg.Value]bool{}) {
+			return joinedRowOrigin
 		}
 		return first(in.Args)
 	case ir.OpGlobalLoad:
@@ -110,14 +118,62 @@ func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool
 			}
 		}
 		fns, _ := s.callees(in)
+		body := false
 		for _, f := range fns {
 			// a function with no body is a model (it says what it returns) or has a note of its own
-			if f.fn != nil && !s.eng.returnsMade(f.fn, idx) {
+			if f.fn == nil {
+				continue
+			}
+			if !s.eng.returnsMade(f.fn, idx) {
 				return "what " + f.id + " returns"
+			}
+			body = true
+		}
+		// what is read out of the object that a function made may be what the function was given
+		if through && body && s.isGo {
+			return s.passedOrigin(in, seen)
+		}
+	}
+	return ""
+}
+
+// passedOrigin is aliasRowOrigin of the first of what the call is given that has one: what a function that makes an object
+// is given, the object may hold.
+func (s *state) passedOrigin(in *sg.Instr, seen map[*sg.Value]bool) string {
+	for _, a := range in.Args {
+		vals := []*sg.Value{a}
+		if elems := s.variadicElems(a); len(elems) > 0 {
+			vals = elems
+		}
+		for _, v := range vals {
+			// only a reference can be written through
+			if v.Class != ir.ClassInterface && !pointerLike(v) {
+				continue
+			}
+			if o := s.aliasRowOrigin(v, seen); o != "" {
+				return o
 			}
 		}
 	}
 	return ""
+}
+
+const joinedRowOrigin = "a branch that joins what a row with alias returns"
+
+// joinsRow says whether v is a φ that takes, on some branch, an interface value that a row with alias returned: a write
+// through such a φ is not taken to what the row's argument refers to, whether or not that can be told.
+func (s *state) joinsRow(v *sg.Value, seen map[*sg.Value]bool) bool {
+	v = unconverted(v)
+	if v == nil || v.Kind != sg.KPhi || v.Instr == nil || seen[v] {
+		return false
+	}
+	seen[v] = true
+	for _, a := range v.Instr.Args {
+		if call, _, ok := s.madeByRow(a); ok && call.Dsts[0].Class == ir.ClassInterface || s.joinsRow(a, seen) {
+			return true
+		}
+	}
+	return false
 }
 
 // unknownHeld is unknownOrigin of what was stored in the local variable that base is (a part of): a copy of a package
@@ -282,6 +338,13 @@ func (s *state) noteUnknownDest(in *sg.Instr, dest *sg.Value) {
 func (s *state) noteUnfollowedHeld(in *sg.Instr, v *sg.Value, path string) {
 	if !s.isGo || s.unknownDests[in] || !strings.Contains(path, "/*") {
 		return
+	}
+	// what a function made holds what it was given
+	if callOrBranch(v) {
+		if o := s.unknownOrigin(v, true, map[*sg.Value]bool{}); o != "" {
+			s.keepUnknownDest(in, o)
+			return
+		}
 	}
 	segs := strings.Split(path[1:], "/")
 	if segs[0] == "*" && s.holdsInterface(v) {
@@ -456,7 +519,7 @@ type storedSlot struct {
 func (s *state) valueFollowed(v *sg.Value, seen map[*sg.Value]bool) bool {
 	for _, p := range collectIfacePointers(v, map[*sg.Value]bool{}, nil) {
 		// a struct put into an interface holds no reference of its own to tell (its pointers are followed through the copy)
-		if p.Kind != sg.KParam && !madeOfStruct(p) && !(pointerLike(p) && s.allTold(p, seen)) {
+		if p.Kind != sg.KParam && !madeOfStruct(p) && !(pointerLike(p) && s.unknownOrigin(p, true, seen) == "") {
 			return false
 		}
 	}
@@ -494,24 +557,6 @@ func (s *state) heldFollowed(addr *sg.Value, at *sg.Instr, seen map[*sg.Value]bo
 		stored = true
 	}
 	return stored
-}
-
-// allTold is that unknownOrigin knows every object of the reference v, which was stored: of every value that a φ takes,
-// which unknownOrigin does not look into.
-func (s *state) allTold(v *sg.Value, seen map[*sg.Value]bool) bool {
-	if v.Kind != sg.KPhi || v.Instr == nil {
-		return s.unknownOrigin(v, true, seen) == ""
-	}
-	if seen[v] {
-		return true
-	}
-	seen[v] = true
-	for _, a := range v.Instr.Args {
-		if !s.allTold(a, seen) {
-			return false
-		}
-	}
-	return true
 }
 
 type unknownWrite struct {

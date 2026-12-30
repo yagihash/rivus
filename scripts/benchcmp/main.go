@@ -41,6 +41,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "codegen" {
 		os.Exit(codegenMain(os.Args[2:], os.Stdout, os.Stderr))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "loosen-check" {
+		os.Exit(loosenCheckMain(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "std-ratchet" {
 		os.Exit(stdRatchetMain(os.Args[2:], os.Stdout, os.Stderr))
 	}
