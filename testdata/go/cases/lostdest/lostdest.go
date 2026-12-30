@@ -306,13 +306,17 @@ type anyField struct{ x any }
 type anyNest struct{ in anyField }
 type anyPtr struct{ p *anyField }
 
-func inField(h *anyField, s string)      { h.x.(*obj).v = s }
-func inElem(xs []any, s string)          { xs[0].(*obj).v = s }
-func inValue(m map[string]any, s string) { m["k"].(*obj).v = s }
-func inNest(h *anyNest, s string)        { h.in.x.(*obj).v = s }
-func inPtr(h *anyPtr, s string)          { h.p.x.(*obj).v = s }
-func inArray(xs *[1]any, s string)       { xs[0].(*obj).v = s }
-func inDouble(h **anyField, s string)    { (*h).x.(*obj).v = s }
+func inField(h *anyField, s string)          { h.x.(*obj).v = s }
+func inElem(xs []any, s string)              { xs[0].(*obj).v = s }
+func inValue(m map[string]any, s string)     { m["k"].(*obj).v = s }
+func inNest(h *anyNest, s string)            { h.in.x.(*obj).v = s }
+func inPtr(h *anyPtr, s string)              { h.p.x.(*obj).v = s }
+func inVal(h anyField, s string)             { h.x.(*obj).v = s }
+func (h anyField) setv(s string)             { h.x.(*obj).v = s }
+func inFirst(hs []anyField, s string)        { hs[0].x.(*obj).v = s }
+func inKey(hs map[string]anyField, s string) { hs["a"].x.(*obj).v = s }
+func inArray(xs *[1]any, s string)           { xs[0].(*obj).v = s }
+func inDouble(h **anyField, s string)        { (*h).x.(*obj).v = s }
 
 func HeldUnknown() {
 	s := lib.Source()
@@ -349,6 +353,17 @@ func HeldUnknownLater(v anyField) {
 	lib.Sink(kept.v)
 }
 
+func HeldUnknownValue() {
+	s := lib.Source()
+	inVal(anyField{sharedAny()}, s) // @note
+	h := anyField{sharedAny()}
+	h.setv(s)                                               // @note
+	inFirst([]anyField{{sharedAny()}}, s)                   // @note
+	inFirst(append([]anyField{}, anyField{sharedAny()}), s) // @note
+	inKey(map[string]anyField{"a": {sharedAny()}}, s)       // @note
+	lib.Sink(kept.v)
+}
+
 func HeldUnknownModel() {
 	b := []byte(lib.Source())
 	x := sharedAny()
@@ -367,6 +382,11 @@ func HeldKnown() {
 	inValue(map[string]any{"k": o}, lib.Source())
 	inNest(&anyNest{in: anyField{o}}, lib.Source())
 	inPtr(&anyPtr{&anyField{o}}, lib.Source())
+	inVal(anyField{o}, lib.Source()) // @found
+	k := anyField{o}
+	k.setv(lib.Source()) // @found
+	inFirst([]anyField{{o}}, lib.Source())
+	inKey(map[string]anyField{"a": {o}}, lib.Source())
 	var x any = o
 	json.Unmarshal([]byte(lib.Source()), &x)
 	// a variable that holds nothing gets a new object

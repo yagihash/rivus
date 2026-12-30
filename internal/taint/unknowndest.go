@@ -284,7 +284,12 @@ func (s *state) noteUnfollowedHeld(in *sg.Instr, v *sg.Value, path string) {
 		}
 		return
 	}
-	if s.storedUnfollowed(s.locs(v), segs, map[*sg.Value]bool{}) {
+	at := s.locs(v)
+	// a struct passed by value (an argument, a value receiver) has the fields of what it was loaded out of
+	if !pointerLike(v) && v.Class != ir.ClassInterface {
+		at = append(slices.Clone(at), s.loadedFrom(v)...)
+	}
+	if s.storedUnfollowed(at, segs, map[*sg.Value]bool{}) {
 		s.keepUnknownDest(in, "a type assertion")
 	}
 }
@@ -371,27 +376,38 @@ func (s *state) loadedFrom(v *sg.Value) []Loc {
 	return nil
 }
 
-// storedAt are the values that the stores of the function (of a variable, a field or an element) put in one of the places.
-// The index is made once: the locations are final where a write is applied.
+// storedAt are the values that the stores of the function (of a variable, a field or an element) put in a place that may
+// be one of at (pathMatch: "[]", a constant index and a constant key are compatible). The index is made once: the
+// locations are final where a write is applied.
 func (s *state) storedAt(at []Loc) []*sg.Value {
 	if s.storedSlots == nil {
-		s.storedSlots = map[Loc][]*sg.Value{}
+		s.storedSlots = map[Root][]storedSlot{}
 		for _, b := range s.fn.Blocks {
 			for _, in := range b.Instrs {
 				if in.Op != ir.OpStore && in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore || len(in.Args) < 2 {
 					continue
 				}
 				for _, l := range s.slotsOf(in) {
-					s.storedSlots[l] = append(s.storedSlots[l], storedValue(in))
+					s.storedSlots[l.Root] = append(s.storedSlots[l.Root], storedSlot{l.Path, storedValue(in)})
 				}
 			}
 		}
 	}
 	var out []*sg.Value
 	for _, l := range at {
-		out = append(out, s.storedSlots[l]...)
+		for _, slot := range s.storedSlots[l.Root] {
+			if r, _, _ := pathMatch(l.Path, slot.path); r == relSame {
+				out = append(out, slot.v)
+			}
+		}
 	}
 	return out
+}
+
+// storedSlot is a value that a store of the function put at a path below a root.
+type storedSlot struct {
+	path string
+	v    *sg.Value
 }
 
 // valueFollowed says whether a write through what the stored value v refers to reaches every object that it may be: v is
