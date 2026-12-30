@@ -1,6 +1,10 @@
 package taint
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/yagihash/rivus/internal/ir"
+)
 
 // flatCause says why an output element of a summary did not keep the shape of what it read (OutElem.KeepShape false): the
 // application of such an element puts what it finds into the whole of the caller's cell (a flat hop), where one that kept it puts
@@ -20,7 +24,8 @@ const (
 	flatDynamic
 	flatPointerAlias
 	flatClosure
-	// flatGoOnly: a condition that holds in Go only (a conversion, the notes of the container elements) did not hold in this language.
+	// flatGoOnly: a condition that does not hold in every language (a conversion: Go only; the notes of the container elements: the
+	// languages of tellsContainerCells) did not hold in this one.
 	flatGoOnly
 	flatOtherNote
 	// flatOperation: an operation on values (a concatenation, an arithmetic or a comparison) made the element: it has no field to keep.
@@ -37,17 +42,25 @@ var flatCauseNames = [flatCauseCount]string{"", "not_param", "no_why", "model", 
 
 func (c flatCause) String() string { return flatCauseNames[c] }
 
-// flatCauseOfNotes names the note that stopped a hop from being plain, or flatNone when the notes do not (Go: the notes of the
-// container elements, and those of a dynamic call when the cell is small).
-func flatCauseOfNotes(notes []*Uncertainty, goFn, dynamicOK, aliasTold bool) flatCause {
+// tellsContainerCells says whether, in this language, the shape of what a summary read is kept through the cells of a container:
+// a note that the elements of a container are not told apart does not say that the fields of one element are mixed, and the key and
+// the value cells that a callee gave on whole stay apart (mapcells.go).
+func tellsContainerCells(lang ir.Lang) bool {
+	return lang == ir.LangGo || lang == ir.LangDart
+}
+
+// flatCauseOfNotes names the note that stopped a hop from being plain, or flatNone when the notes do not: the notes of the
+// container elements (in the languages of tellsContainerCells), those of a dynamic call when the cell is small (Go), and a
+// pointer alias that was told.
+func flatCauseOfNotes(notes []*Uncertainty, lang ir.Lang, dynamicOK, aliasTold bool) flatCause {
 	for _, n := range notes {
 		switch {
 		case n.Kind == KindContainerImprecision:
-			if !goFn {
+			if !tellsContainerCells(lang) {
 				return flatGoOnly
 			}
 		case n.Kind == KindDynamicDispatch:
-			if !goFn || !dynamicOK {
+			if lang != ir.LangGo || !dynamicOK {
 				return flatDynamic
 			}
 		case n.Kind == KindPointerAlias:
