@@ -20,6 +20,18 @@
  },
  "shapes": [
   {
+   "name": "sentinel-n",
+   "gen": "goscalegen",
+   "gen_shapes": "sentinel",
+   "param": "sentinels",
+   "base": 16,
+   "findings": 1,
+   "fixed": {
+    "funcs": 1,
+    "pkgs": 1
+   }
+  },
+  {
    "name": "wide-n",
    "gen_shapes": "wide",
    "param": "n",

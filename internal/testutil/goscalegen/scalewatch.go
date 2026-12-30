@@ -21,6 +21,7 @@ import (
 //	deeply nested struct                deepstruct -depth
 //	closures that call one another      visitor    -walkers
 //	the same, reading through an interface that writes a global  visitorsrc  -srcwalkers
+//	a variable stored into many holders sentinel   -sentinels
 //	input made to grow by the square    quadratic  -quad      (to check that the gate fires)
 type scaleShape struct {
 	name string
@@ -32,6 +33,7 @@ type scaleShape struct {
 }
 
 var scaleShapes = []scaleShape{
+	{"sentinel", "sent", (*gen).shapeSentinel, func(p *Params) *int { return &p.Sentinels }, "sentinels", "functions that store the object of a pointer variable of the package into a holder through a setter (sentinel)"},
 	{"closures", "clos", (*gen).shapeClosures, func(p *Params) *int { return &p.Closures }, "closures", "closures passed to one helper (closures)"},
 	{"deepstruct", "deep", (*gen).shapeDeepStruct, func(p *Params) *int { return &p.Depth }, "depth", "levels of the nested struct (deepstruct)"},
 	{"callchain", "cchain", (*gen).shapeCallChain, func(p *Params) *int { return &p.Calls }, "calls", "functions in the chain of calls (callchain)"},
@@ -57,7 +59,7 @@ func scaleShapeByName(name string) (scaleShape, bool) {
 
 // defaultScaleSizes sets the sizes of the shapes of the watch (a size for a quick run).
 func defaultScaleSizes(p *Params) {
-	p.Closures, p.Depth, p.Calls, p.Quad, p.Walkers, p.VisSrcs = 50, 20, 100, 20, 16, 8
+	p.Closures, p.Depth, p.Calls, p.Quad, p.Walkers, p.VisSrcs, p.Sentinels = 50, 20, 100, 20, 16, 8, 16
 }
 
 func registerScaleFlags(p *Params) {
@@ -75,6 +77,25 @@ func checkScaleSizes(p *Params) {
 			os.Exit(2)
 		}
 	}
+}
+
+// shapeSentinel: the object that a pointer variable of the package points to (Shared) is stored into holders through a
+// setter (b.set(Shared)), by N functions that call one another. An alias between a holder and that object would join every
+// holder to every other through the variable, and the summaries would be many times as large.
+func (g *gen) shapeSentinel() {
+	f := g.file("sent/sent.go")
+	f.imports["lib"] = true
+	f.body.WriteString("type O struct {\n\tVal, A, B string\n\tNext      *O\n}\n\ntype Holder struct {\n\to    *O\n\tm    map[int]*O\n\tname string\n}\n\nvar Shared = &O{}\n\n")
+	f.body.WriteString("func (h *Holder) set(o *O)          { h.o = o }\nfunc (h *Holder) mark(i int, o *O) { h.m[i] = o }\n\n")
+	n := g.p.Sentinels
+	for i := 0; i < n; i++ {
+		next := "lib.Sink(x) // @sink(sn_real)"
+		if i > 0 {
+			next = fmt.Sprintf("F%d(h, x+h.name, o.Next)", i-1)
+		}
+		fmt.Fprintf(&f.body, "func F%d(h *Holder, x string, o *O) {\n\tif x == \"\" {\n\t\th.set(Shared)\n\t} else {\n\t\th.set(o)\n\t}\n\th.o.Val = x\n\th.name = h.o.A\n\th.mark(%d, Shared)\n\th.o.Next = o\n\t%s\n}\n\n", i, i, next)
+	}
+	fmt.Fprintf(&f.body, "// Run gives the source to the head of the chain.\nfunc Run() {\n\tF%d(&Holder{m: map[int]*O{}}, lib.Source(), &O{}) // @source(sn_real)\n}\n", n-1)
 }
 
 // shapeClosures: N closures go to one helper (Each), which calls what it is given. Every call site
