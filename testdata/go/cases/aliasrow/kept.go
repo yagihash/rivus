@@ -3,6 +3,7 @@ package aliasrow
 import (
 	"bufio"
 	"bytes"
+	"fmt"
 	"io"
 	"os"
 
@@ -218,3 +219,29 @@ func (c *counter) Write(p []byte) (int, error) { c.n += len(p); return len(p), n
 
 // filling in an object is not reading it
 func initialisedToBeWrapped(n int) *bufio.Writer { return bufio.NewWriter(&counter{n: n}) }
+
+// a variable of another program that is used twice is still not of this program
+func externalUsedTwice() *bufio.Writer {
+	var o io.Writer = os.Stdout
+	fmt.Fprintln(o, "x")
+	return bufio.NewWriter(o)
+}
+
+func convertedUsedTwice() (*bufio.Writer, io.Writer) {
+	var o io.Writer = &bytes.Buffer{}
+	return bufio.NewWriter(o), o // kept
+}
+
+// copy keeps what it is given, as append does
+func copied(dst []*bufio.Writer) {
+	b := &bytes.Buffer{}
+	copy(dst, []*bufio.Writer{bufio.NewWriter(b)}) // kept
+	lib.Sink(b.String())
+}
+
+func copiedFromVariable(dst []*bufio.Writer) {
+	b := &bytes.Buffer{}
+	ws := []*bufio.Writer{bufio.NewWriter(b)} // kept
+	copy(dst, ws)
+	lib.Sink(b.String())
+}

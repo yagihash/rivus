@@ -47,9 +47,8 @@ func (s *state) unknownOrigin(v *sg.Value, through bool, seen map[*sg.Value]bool
 		}
 		return first(in.Args)
 	case ir.OpGlobalLoad:
-		// a variable of another program (os.Stderr) has no declaration here, and what is written to it goes out
 		name := in.IR.Global
-		if _, ok := s.eng.prog.GlobalPos[name]; !ok || s.eng.rules.HoldsNothing(name) {
+		if !s.heldGlobal(name) {
 			return ""
 		}
 		// written by the name of the variable, what it alone holds is read by that name

@@ -76,7 +76,7 @@ func unconverted(v *sg.Value) *sg.Value {
 }
 
 // packsArguments says whether v is the array that the variadic arguments of a call are packed in: what is stored in it is
-// passed to the call, not kept. What append is given is kept, in the slice.
+// passed to the call, not kept. What append and copy are given is kept, in a slice.
 func (s *state) packsArguments(v *sg.Value) bool {
 	if !isAlloc(v) {
 		return false
@@ -87,6 +87,7 @@ func (s *state) packsArguments(v *sg.Value) bool {
 		}
 		uses := s.usesOf(u.Dsts[0])
 		return len(uses) == 1 && uses[0].Op == ir.OpCall && !isCall(uses[0], "builtin.append") &&
+			!isCall(uses[0], "builtin.copy") &&
 			uses[0].Args[len(uses[0].Args)-1] == u.Dsts[0]
 	}
 	return false
@@ -97,27 +98,25 @@ func (s *state) packsArguments(v *sg.Value) bool {
 // returned beside its writer). Not what is made only to be wrapped, and not a parameter, of which aliasRowOrigin and the
 // summaries speak.
 func (s *state) readByAnotherName(v *sg.Value) bool {
-	variable := func(name string) bool {
-		_, ok := s.eng.prog.GlobalPos[name]
-		return ok && !s.eng.rules.HoldsNothing(name)
-	}
+	other := false // the value, or one that it was converted from, is used by something else too
 	for v != nil {
 		switch v.Kind {
 		case sg.KConst, sg.KUndef, sg.KParam:
 			return false
 		case sg.KGlobal:
-			return variable(v.Name)
+			return s.heldGlobal(v.Name)
 		}
 		in := v.Instr
 		if v.Kind == sg.KResult && in != nil && in.Op == ir.OpGlobalLoad {
-			return variable(in.IR.Global)
+			return s.heldGlobal(in.IR.Global)
 		}
-		if s.usedBesides(v) > 1 || v.Kind != sg.KResult || in == nil {
+		if v.Kind != sg.KResult || in == nil {
 			return true
 		}
+		other = other || s.usedBesides(v) > 1
 		switch in.Op {
 		case ir.OpAlloc, ir.OpCall:
-			return false
+			return other
 		case ir.OpConvert:
 			v = in.Args[0]
 		default:
@@ -125,6 +124,13 @@ func (s *state) readByAnotherName(v *sg.Value) bool {
 		}
 	}
 	return false
+}
+
+// heldGlobal says whether the package variable is one of this program that holds something. A variable of another program
+// (os.Stderr, io.Discard) has no declaration here, and what is written to it goes out.
+func (s *state) heldGlobal(name string) bool {
+	_, ok := s.eng.prog.GlobalPos[name]
+	return ok && !s.eng.rules.HoldsNothing(name)
 }
 
 // usedBesides counts the uses of v but those that fill it in (`&T{f: x}`): a store into v reads nothing of it.
@@ -206,9 +212,8 @@ func (s *state) ifaceLeafOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
 	in := v.Instr
 	switch in.Op {
 	case ir.OpGlobalLoad:
-		// a variable of another program (io.Discard) has no declaration here, and what is written to it goes out
 		name := in.IR.Global
-		if _, ok := s.eng.prog.GlobalPos[name]; !ok || s.eng.rules.HoldsNothing(name) {
+		if !s.heldGlobal(name) {
 			return ""
 		}
 		return "the package variable " + name
