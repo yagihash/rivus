@@ -62,8 +62,8 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 12,
-        "control_ok": 0,
-        "uncertain_false_positive": 5,
+        "control_ok": 1,
+        "uncertain_false_positive": 4,
         "uncertain_miss": 0
       },
       "calls": {
@@ -314,8 +314,8 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 47,
-        "control_ok": 12,
-        "uncertain_false_positive": 43,
+        "control_ok": 13,
+        "uncertain_false_positive": 42,
         "uncertain_miss": 7
       },
       "calls": {
