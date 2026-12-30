@@ -312,6 +312,7 @@ func inValue(m map[string]any, s string) { m["k"].(*obj).v = s }
 func inNest(h *anyNest, s string)        { h.in.x.(*obj).v = s }
 func inPtr(h *anyPtr, s string)          { h.p.x.(*obj).v = s }
 func inArray(xs *[1]any, s string)       { xs[0].(*obj).v = s }
+func inDouble(h **anyField, s string)    { (*h).x.(*obj).v = s }
 
 func HeldUnknown() {
 	s := lib.Source()
@@ -335,7 +336,10 @@ func HeldUnknownLater(v anyField) {
 	a[0] = sharedAny()
 	inArray(&a, s) // @note
 	xs := []any{}
-	xs = append(xs, sharedAny())
+	for range 3 {
+		xs = append(xs, sharedAny())
+		xs = append(xs, xs...) // a slice appended to itself ends
+	}
 	inElem(xs, s) // @note
 	v.x = sharedAny()
 	w := v

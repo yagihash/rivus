@@ -345,7 +345,9 @@ func (s *state) placesBelow(at []Loc, seg string) []Loc {
 		if r := all[i].Root.V; r != nil && r.Kind == sg.KResult && r.Instr != nil && r.Instr.Op == ir.OpCall && builtinName(r.Instr) == "append" {
 			for _, a := range r.Instr.Args {
 				for _, l := range s.locs(a) {
-					all = append(all, Loc{l.Root, l.Path + all[i].Path})
+					// cut as every access path is, so that a slice appended to itself ends
+					path, _ := s.trunc(l.Path+all[i].Path, s.k())
+					all = append(all, Loc{l.Root, path})
 				}
 			}
 		}
