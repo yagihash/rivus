@@ -15,7 +15,7 @@ import (
 // (numbers, strings) has no pointer to write through, and a copy of it needs no such step: following it only makes summaries bigger.
 // The fields that the instructions of the program load and store tell which structs may hold a pointer: one whose field is a pointer,
 // a container, an interface, a function, another struct, or a type that has no class.
-// An array has no fields: its element type tells.
+// An array has no fields: its element type tells, or, for a named type, the elements that the instructions store.
 
 type ptrHolderIndex struct {
 	once   sync.Once
@@ -46,14 +46,19 @@ func (s *state) typeMayHoldPointer(t ir.TypeID) bool {
 		for _, fn := range e.prog.Funcs {
 			for _, b := range fn.Blocks {
 				for _, in := range b.Instrs {
-					if (in.Op != ir.OpFieldLoad && in.Op != ir.OpFieldStore) || len(in.Args) == 0 || in.Args[0] == nil {
+					if len(in.Args) == 0 || in.Args[0] == nil {
 						continue
 					}
 					var fv *sg.Value
-					if in.Op == ir.OpFieldStore && len(in.Args) > 1 {
-						fv = in.Args[1]
-					} else if in.Op == ir.OpFieldLoad && len(in.Dsts) > 0 {
-						fv = in.Dsts[0]
+					switch in.Op {
+					case ir.OpFieldStore, ir.OpIndexStore: // the value stored is the last operand
+						if len(in.Args) > 1 {
+							fv = in.Args[len(in.Args)-1]
+						}
+					case ir.OpFieldLoad:
+						if len(in.Dsts) > 0 {
+							fv = in.Dsts[0]
+						}
 					}
 					if fv == nil {
 						continue
