@@ -128,7 +128,10 @@ type Engine struct {
 	expansions, mappedElems atomic.Int64
 	// heldSteps counts the cells that the walk of the copies of a struct visits and the places that it merges
 	// (heldReach): the growth of that walk shows in no other counter
-	heldSteps  atomic.Int64
+	heldSteps atomic.Int64
+	// heldPlaces counts the places that the searches behind a held value visit (heldsearch.go): their growth shows in no
+	// other counter either
+	heldPlaces atomic.Int64
 	seenEver   map[*sg.Func]map[uint64]struct{}
 	unmodeled  unmodeledCount
 	traced     map[*sg.Func]bool

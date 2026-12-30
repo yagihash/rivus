@@ -433,6 +433,32 @@ func HeldKnownCopy() {
 	lib.Sink(o.v)
 }
 
+// A store that comes after a write, which a later turn of the loop goes through, is judged at that write too.
+func HeldStoredLater(n int) {
+	s := lib.Source()
+	h := anyField{&obj{}}
+	for range n {
+		inVal(h, s) // @note
+		h = anyField{sharedAny()}
+	}
+	lib.Sink(kept.v)
+}
+
+// Two struct values copied from each other: the search from the first goes through the second and back before it meets the
+// value, and the second must still be judged when it is written through.
+func HeldCopiedRound(n int) {
+	s := lib.Source()
+	var a, b anyField
+	for range n {
+		b = a
+		a = b
+	}
+	a.x = sharedAny()
+	inVal(a, s) // @note
+	inVal(b, s) // @note
+	lib.Sink(kept.v)
+}
+
 func HeldUnknownModel() {
 	b := []byte(lib.Source())
 	x := sharedAny()
