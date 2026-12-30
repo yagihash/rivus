@@ -214,3 +214,54 @@ func mixedStored() {
 	maker{}.mixed(a, b).b.a = lib.Source()
 	lib.Sink(b.a) // @sink(none)
 }
+
+// repackaged into a struct that is copied into a field of the value handed back
+type outer struct{ b box }
+
+func nestedCopy(o *obj) outer {
+	x := newInner(o)
+	b := box{x.o}
+	return outer{b}
+}
+
+func nestedLiteral(o *obj) outer {
+	x := newInner(o)
+	return outer{box{x.o}}
+}
+
+func ofNestedCopy() {
+	o := &obj{}
+	v := nestedCopy(o)
+	v.b.o.a = lib.Source() // @source(nestedcopy)
+	lib.Sink(o.a)          // @sink(nestedcopy)
+}
+
+func ofNestedLiteral() {
+	o := &obj{}
+	v := nestedLiteral(o)
+	v.b.o.a = lib.Source() // @source(nestedliteral)
+	lib.Sink(o.a)          // @sink(nestedliteral)
+}
+
+func nestedConstants() {
+	o := &obj{}
+	v, w := nestedCopy(o), nestedLiteral(o)
+	v.b.o.a = "c"
+	lib.Sink(o.a) // @sink(none)
+	w.b.o.a = "c"
+	lib.Sink(o.a) // @sink(none)
+}
+
+func otherNestedCopy() {
+	o, p := &obj{}, &obj{}
+	v := nestedCopy(o)
+	v.b.o.a = lib.Source()
+	lib.Sink(p.a) // @sink(none)
+}
+
+func otherNestedLiteral() {
+	o, p := &obj{}, &obj{}
+	v := nestedLiteral(o)
+	v.b.o.a = lib.Source()
+	lib.Sink(p.a) // @sink(none)
+}

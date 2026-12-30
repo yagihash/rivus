@@ -210,6 +210,31 @@ func (s *state) resultCellAliases(g *heldGraph) []AliasOut {
 	if len(stores) == 0 && len(s.aliasCalls) == 0 {
 		return nil
 	}
+	var out []AliasOut
+	s.resultParts(func(i int, cell Loc, path string) {
+		// what a call handed back and the result is a copy of: what its callee's summary says it holds
+		if isCallResult(cell.Root.V) {
+			for _, a := range s.heldParams(g, cell, path, cell.Root) {
+				a.Kind, a.Index = OutResult, i
+				out = append(out, a)
+			}
+		}
+		for _, st := range stores {
+			if st.slot.Root == cell.Root && pathHasPrefix(st.slot.Path, cell.Path) {
+				if at := path + st.slot.Path[len(cell.Path):]; at != "" {
+					out = append(out, AliasOut{Kind: OutResult, Index: i, Path: at, Param: st.param, TPath: st.tpath})
+				}
+			}
+		}
+	})
+	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
+	return dedupAliases(out)
+}
+
+// resultParts calls f with each cell that a struct or an array handed back by value, one that may hold a pointer, is a copy of
+// (the cell that is returned, and what was copied into it or into a part of it), with the index of the result and the path of
+// the result that the cell is.
+func (s *state) resultParts(f func(i int, cell Loc, path string)) {
 	// the copies, by the root of what they are copied into
 	copies := map[Root][]Loc{}
 	for dst := range s.copyOf {
@@ -218,12 +243,10 @@ func (s *state) resultCellAliases(g *heldGraph) []AliasOut {
 	for _, dsts := range copies {
 		sort.Slice(dsts, func(i, j int) bool { return s.lessLoc(dsts[i], dsts[j]) })
 	}
-	var out []AliasOut
 	s.resultLocs(func(i int, r *sg.Value, l Loc) {
 		if r.Class != ir.ClassStruct || !s.mayHoldPointer(r) {
 			return
 		}
-		// the cells that the result is a copy of, each with the path of the result that it is
 		type part struct {
 			cell Loc
 			path string
@@ -233,20 +256,7 @@ func (s *state) resultCellAliases(g *heldGraph) []AliasOut {
 		for len(work) > 0 {
 			c := work[len(work)-1]
 			work = work[:len(work)-1]
-			// what a call handed back and the result is a copy of: what its callee's summary says it holds
-			if isCallResult(c.cell.Root.V) {
-				for _, a := range s.heldParams(g, c.cell, c.path, c.cell.Root) {
-					a.Kind, a.Index = OutResult, i
-					out = append(out, a)
-				}
-			}
-			for _, st := range stores {
-				if st.slot.Root == c.cell.Root && pathHasPrefix(st.slot.Path, c.cell.Path) {
-					if path := c.path + st.slot.Path[len(c.cell.Path):]; path != "" {
-						out = append(out, AliasOut{Kind: OutResult, Index: i, Path: path, Param: st.param, TPath: st.tpath})
-					}
-				}
-			}
+			f(i, c.cell, c.path)
 			for _, dst := range copies[c.cell.Root] {
 				if !pathHasPrefix(dst.Path, c.cell.Path) {
 					continue
@@ -261,6 +271,4 @@ func (s *state) resultCellAliases(g *heldGraph) []AliasOut {
 			}
 		}
 	})
-	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
-	return dedupAliases(out)
 }
