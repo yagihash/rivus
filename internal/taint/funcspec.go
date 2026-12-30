@@ -14,7 +14,8 @@ package taint
 // capcells.go) stays symbolic, and the caller's cells fill it in, as for any summary: only the function values are given.
 //
 // A constant that a caller gives for a parameter used as a map key (funcspec_const.go) goes the same way: the key of the analysis holds it.
-// A constant that decides a branch of a Rust function (funcspec_branch.go) leaves the arms that cannot run out of the analysis.
+// A constant that decides a branch of a function (funcspec_branch.go) leaves the arms that cannot run out of the analysis: the
+// key of the analysis holds those arms.
 //
 // The analysis is made once for a function, the function values given and the depth it is made at (specKeys: the depth is in the
 // key, as an analysis made deeper stops passing the function values on sooner) and is kept while the summaries it
@@ -36,7 +37,6 @@ package taint
 
 import (
 	"encoding/binary"
-	"go/constant"
 	"sort"
 	"strings"
 	"sync"
@@ -72,10 +72,9 @@ type specCtx struct {
 	// consts are the constant keys given to the parameters (constSeeds): the key of a map that is read from such a parameter
 	// has the cell of that key (keySegOf), as a literal there would
 	consts map[int]string
-	// branch are the constants given to the parameters that decide a branch of the function (branchSeedsOf): the arms that cannot
-	// run are not analysed (live)
-	branch map[int]constant.Value
-	live   []bool
+	// live is which blocks can run with the constants given to the parameters that decide a branch of the function (liveArms);
+	// the others are not analysed. nil: all of them
+	live []bool
 	// origins are the functions that the parameters and captured variables may be (funcorigin.go)
 	origins map[int]*originSet
 	depth   int
@@ -188,7 +187,7 @@ type specKeys struct {
 	nums map[string]uint64
 }
 
-func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, branches []branchSeed, origins map[int]*originSet, depth int) string {
+func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, live []bool, origins map[int]*originSet, depth int) string {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	var buf [128]byte
@@ -221,11 +220,18 @@ func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, branch
 		num(c.param)
 		str(c.seg)
 	}
-	num(len(branches))
-	for _, c := range branches {
-		num(c.param)
-		str(string(c.kind))
-		str(c.value)
+	// the blocks that cannot run, by number
+	dead := 0
+	for _, ok := range live {
+		if !ok {
+			dead++
+		}
+	}
+	num(dead)
+	for i, ok := range live {
+		if !ok {
+			num(i)
+		}
 	}
 	slots := make([]int, 0, len(origins))
 	for i := range origins {
@@ -258,12 +264,12 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 		}
 	}
 	consts := s.constSeedsOf(fn, sum, argv)
-	branches := s.branchSeedsOf(fn, argv)
+	live := s.liveArms(fn, argv)
 	origins := s.originSeeds(fn, argv, s.calledEnv)
-	if len(seeds) == 0 && len(consts) == 0 && len(branches) == 0 && len(origins) == 0 {
+	if len(seeds) == 0 && len(consts) == 0 && live == nil && len(origins) == 0 {
 		return sum
 	}
-	got := s.eng.specOf(s.fn, fn, seeds, consts, branches, origins, depth)
+	got := s.eng.specOf(s.fn, fn, seeds, consts, live, origins, depth)
 	if got == nil {
 		return sum
 	}
@@ -283,8 +289,8 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 // were one to have read an older summary, its entry names that signature in deps, specFresh fails for it, and the next user makes
 // the analysis again and joins it with the entry (joinSummaries). A chain of analyses has the depth in its keys, which grows
 // along it, so no two of them wait for each other.
-func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed, branches []branchSeed, origins map[int]*originSet, depth int) *specEntry {
-	key := e.specKeys.key(fn, seeds, consts, branches, origins, depth)
+func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed, live []bool, origins map[int]*originSet, depth int) *specEntry {
+	key := e.specKeys.key(fn, seeds, consts, live, origins, depth)
 	km, _ := e.specKeyMu.LoadOrStore(key, &sync.Mutex{})
 	km.(*sync.Mutex).Lock()
 	defer km.(*sync.Mutex).Unlock()
@@ -296,21 +302,12 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 		return ent
 	}
 	e.specRuns.Add(1)
-	sp := &specCtx{seeds: seeds, origins: origins, depth: depth + 1, deps: map[*sg.Func]string{}}
+	sp := &specCtx{seeds: seeds, live: live, origins: origins, depth: depth + 1, deps: map[*sg.Func]string{}}
 	if len(consts) > 0 {
 		sp.consts = make(map[int]string, len(consts))
 		for _, c := range consts {
 			sp.consts[c.param] = c.seg
 		}
-	}
-	if len(branches) > 0 {
-		sp.branch = make(map[int]constant.Value, len(branches))
-		for _, c := range branches {
-			if v, ok := c.constant(); ok {
-				sp.branch[c.param] = v
-			}
-		}
-		sp.live = fn.LiveBlocks(sp.branch)
 	}
 	s := e.newState(fn)
 	s.spec = sp

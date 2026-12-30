@@ -3,9 +3,6 @@ package taint
 import (
 	"testing"
 
-	"go/constant"
-
-	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -30,12 +27,11 @@ func TestSpecKeyTellsTheDepthApart(t *testing.T) {
 func TestSpecKeyTellsWhatIsGivenApart(t *testing.T) {
 	var keys specKeys
 	f, g := &sg.Func{ID: "f"}, &sg.Func{ID: "g"}
-	truth := ir.ConstKind(constant.Bool.String())
 	given := []struct {
-		fn       *sg.Func
-		seeds    []funcSeed
-		consts   []constSeed
-		branches []branchSeed
+		fn     *sg.Func
+		seeds  []funcSeed
+		consts []constSeed
+		live   []bool
 	}{
 		{fn: f},
 		{fn: g},
@@ -46,13 +42,13 @@ func TestSpecKeyTellsWhatIsGivenApart(t *testing.T) {
 		{fn: f, seeds: []funcSeed{{0, "", "a"}, {0, "", "a"}}},
 		{fn: f, consts: []constSeed{{0, ""}}},
 		{fn: f, consts: []constSeed{{0, "a"}}},
-		{fn: f, branches: []branchSeed{{0, truth, "a"}}},
-		{fn: f, branches: []branchSeed{{0, truth, "b"}}},
+		{fn: f, live: []bool{true, false, true}},
+		{fn: f, live: []bool{true, true, false}},
 		{fn: f, seeds: []funcSeed{{0, "", "a"}}, consts: []constSeed{{0, "a"}}},
 	}
 	seen := map[string]int{}
 	for i, v := range given {
-		k := keys.key(v.fn, v.seeds, v.consts, v.branches, nil, 0)
+		k := keys.key(v.fn, v.seeds, v.consts, v.live, nil, 0)
 		if j, ok := seen[k]; ok {
 			t.Errorf("the same key for %d and %d", j, i)
 		}

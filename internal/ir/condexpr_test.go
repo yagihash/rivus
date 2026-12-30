@@ -34,10 +34,28 @@ func TestParamBranchesDecideWithTheConstantGiven(t *testing.T) {
 	}
 }
 
-// Go and Dart functions keep no tree: their branches on a parameter are not given constants.
-func TestParamBranchesAreRustOnly(t *testing.T) {
-	f := constBranchFunc("p.F", Instr{Op: OpParam, Index: 0, Dsts: []LocalID{0}}, intC(1, "1"), Instr{Op: OpBinop, Operator: "==", Dsts: []LocalID{2}, Args: []LocalID{0, 1}})
-	if got := ParamBranches(f); got != nil {
-		t.Fatalf("ParamBranches = %+v", got)
+// A Go or Dart function keeps the branches that select by name only: a parameter against a string by `==` or `!=`, negated or
+// not. A flag, a number or an order between strings is not one (Rust, which picks an arm by any of them, keeps them all).
+func TestParamBranchesSelectByName(t *testing.T) {
+	param := Instr{Op: OpParam, Index: 0, Dsts: []LocalID{0}}
+	cmp := func(op string, a, b LocalID) Instr {
+		return Instr{Op: OpBinop, Operator: op, Dsts: []LocalID{2}, Args: []LocalID{a, b}}
+	}
+	for _, lang := range []string{"p.F", "package:p/a.dart#F"} {
+		for _, c := range []struct {
+			name string
+			in   []Instr
+			want int
+		}{
+			{"name ==", []Instr{param, strC(1, "o"), cmp("==", 0, 1)}, 1},
+			{"== name, reversed", []Instr{param, strC(1, "o"), cmp("==", 1, 0)}, 1},
+			{"name !=", []Instr{param, strC(1, "o"), cmp("!=", 0, 1)}, 1},
+			{"order of strings", []Instr{param, strC(1, "o"), cmp("<", 0, 1)}, 0},
+			{"number", []Instr{param, intC(1, "1"), cmp("==", 0, 1)}, 0},
+		} {
+			if got := ParamBranches(constBranchFunc(FuncID(lang), c.in...)); len(got) != c.want {
+				t.Errorf("%s, %s: ParamBranches = %+v, want %d", lang, c.name, got, c.want)
+			}
+		}
 	}
 }
