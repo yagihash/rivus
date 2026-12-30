@@ -64,3 +64,52 @@ func ByValue() {
 	lib.Sink(b.String())          // @sink(n4)
 	lib.Sink(c.String())
 }
+
+// an element that may be the one that is read, by a variable index or key
+func varStore(p in, i int, v string) {
+	xs := make([]box, 2)
+	xs[i].w = p.out
+	fmt.Fprint(xs[1].w, v)
+}
+
+func constStore(p in, i int, v string) {
+	var xs [2]box
+	xs[1].w = p.out
+	fmt.Fprint(xs[i].w, v)
+}
+
+func VarStore() {
+	var b, c bytes.Buffer
+	varStore(in{&b}, len(lib.Source()), lib.Source()) // @source(n5)
+	lib.Sink(b.String())                              // @sink(n5)
+	lib.Sink(c.String())
+}
+
+func ConstStore() {
+	var b, c bytes.Buffer
+	constStore(in{&b}, len(lib.Source()), lib.Source()) // @source(n6)
+	lib.Sink(b.String())                                // @sink(n6)
+	lib.Sink(c.String())
+}
+
+// a loop of struct copies: the walk back along them ends
+type node struct {
+	w    io.Writer
+	kids []node
+}
+
+func walk(out io.Writer, v string) {
+	x := node{w: out}
+	x.kids = []node{{w: out}}
+	for len(x.kids) > 0 {
+		x = x.kids[0]
+	}
+	fmt.Fprint(x.w, v)
+}
+
+func Loop() {
+	var b, c bytes.Buffer
+	walk(&b, lib.Source()) // @source(n7)
+	lib.Sink(b.String())   // @sink(n7)
+	lib.Sink(c.String())
+}

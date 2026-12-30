@@ -147,12 +147,15 @@ func (s *state) writersPut(v *sg.Value, seen map[*sg.Value]bool) []*sg.Value {
 	for len(cells) > 0 {
 		l := cells[len(cells)-1]
 		cells = cells[:len(cells)-1]
+		// cut as every access path is, so that `x = x.kids[0]` ends
+		l.Path, _ = s.trunc(l.Path, s.k())
 		if _, given := s.paramRoot[l.Root]; given || met[l] {
 			continue
 		}
 		met[l] = true
 		for _, slot := range s.storedSlotsOf(l.Root) {
-			if slot.path == l.Path {
+			// "[]", a constant index and a constant key may be the same element
+			if r, _, _ := pathMatch(l.Path, slot.path); r == relSame {
 				out = append(out, s.writersPut(loadedValue(slot.v), seen)...)
 			}
 		}
