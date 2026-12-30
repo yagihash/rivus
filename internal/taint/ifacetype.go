@@ -31,6 +31,13 @@ func (s *state) isInterfaceType(t ir.TypeID) bool {
 		s.eng.interfaceTypes()[t]
 }
 
+// isInterfaceSlice says whether t is the type of a slice whose elements are interface values. A named slice type is not told:
+// its name does not say what its elements are.
+func (s *state) isInterfaceSlice(t ir.TypeID) bool {
+	elem, ok := strings.CutPrefix(string(t), "[]")
+	return ok && s.isInterfaceType(ir.TypeID(s.eng.prog.IR.CanonType().Canon(elem)))
+}
+
 // interfaceTypes are the types that a value of the program has as an interface: a read of a variable of a named interface
 // type has one.
 func (e *Engine) interfaceTypes() map[ir.TypeID]bool {

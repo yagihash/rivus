@@ -1,6 +1,6 @@
 // Package sharedalias: a function makes an object, puts it into a field of a parameter and also hands it back or puts it into a
-// field of another parameter. The caller has two ways to the one object. An object that is handed back twice, a struct handed back
-// by value and one that is put in by a called setter are not followed here.
+// field of another parameter. The caller has two ways to the one object. A struct handed back by value and an object that is put in by a called setter are not followed
+// here; an object that two results lead to is testdata/go/cases/resultalias.
 package sharedalias
 
 import "example.com/cases/lib"

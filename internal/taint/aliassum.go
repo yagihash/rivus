@@ -34,6 +34,8 @@ type AliasOut struct {
 	// Spare says that the entry takes only a place that the others leave (boundAliases): it is one of an emitter that was added
 	// to what a summary says (fieldPointerAliases), and a function that makes many of them must not lose its other aliases.
 	Spare bool
+	// Result is the other result of an aliasResult entry (Param is not used then).
+	Result int
 	// Global is the package variable that an aliasRetGlobal entry points to (Param is not used then).
 	Global *sg.Value
 }
@@ -133,6 +135,9 @@ func lessAliasOut(a, b AliasOut) bool {
 	if a.Param != b.Param {
 		return a.Param < b.Param
 	}
+	if a.Result != b.Result {
+		return a.Result < b.Result
+	}
 	if a.TPath != b.TPath {
 		return a.TPath < b.TPath
 	}
@@ -185,7 +190,7 @@ func (s *state) retGlobalAliases() []AliasOut {
 // pointer to (a part of) a parameter. Every language gets the results that are (a part of) a package variable (retGlobalAliases).
 // Dart, where every object is held by pointer, gets them all (slotAliasOuts), the results that are a parameter too (aliasRet) and the
 // steps of the closure values (capSummaryAliases); Go
-// gets the parameters that the function itself stores into a field of another (paramStoreAliases), the fields of a parameter
+// gets the parameters that the function itself stores, or appends, into a field of another (paramStoreAliases), the fields of a parameter
 // that hold the pointer of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
 // interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
 // hands back by value (resultCellAliases), the results that are held in a field of a parameter (fieldGetterAliases) or are a
@@ -193,7 +198,7 @@ func (s *state) retGlobalAliases() []AliasOut {
 // for the object of a parameter
 // (capSummaryAliases), and what the result of a constructor that it calls holds, where its own result holds it too
 // (handedOnAliases), and an object of the function that it puts into a field of a parameter and also hands back or puts into a
-// field of another parameter (sharedObjectAliases); Rust gets the references it hands back (retSummaryAliases)
+// field of another parameter (sharedObjectAliases), and an object that two results are two ways to (resultObjectAliases); Rust gets the references it hands back (retSummaryAliases)
 // and reads the cells of a result also through its copies (rustSlotAliases).
 //
 // Go says these relations by narrow emitters, one shape at a time, to keep the summaries small: one emitter that says all of
@@ -209,6 +214,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 			out = append(out, s.resultCellAliases(&held)...)
 			out = append(out, s.handedOnAliases(&held)...)
 			out = append(out, s.sharedObjectAliases()...)
+			out = append(out, s.resultObjectAliases()...)
 			self, only := s.paramResultAliases()
 			out = append(out, self...)
 			sum.ResultIsParam = only
@@ -271,6 +277,13 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 		for _, a := range sum.Aliases {
 			if a.Kind == aliasSibling {
 				if a.Index < len(in.Dsts) && s.addSiblings(Loc{own(in.Dsts[a.Index]), a.Path}, Loc{own(in.Dsts[a.Index]), a.TPath}) {
+					changed = true
+				}
+				continue
+			}
+			if a.Kind == aliasResult {
+				// (the one with an empty Path is of the result itself: sameResultLocs)
+				if a.Path != "" && a.Index < len(in.Dsts) && a.Result < len(in.Dsts) && s.addAlias(Loc{own(in.Dsts[a.Index]), a.Path}, Loc{own(in.Dsts[a.Result]), a.TPath}) {
 					changed = true
 				}
 				continue

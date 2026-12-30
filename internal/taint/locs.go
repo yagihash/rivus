@@ -222,6 +222,9 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 		if cell, ok := s.sharedResultCell(in, v); ok {
 			return append(out, cell)
 		}
+		if in.Op == ir.OpCall && in.Callee != nil {
+			out = append(out, s.sameResultLocs(in, v)...)
+		}
 	}
 	return out
 }
@@ -331,7 +334,7 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 		}
 	case ir.OpTypeAssert:
 		if pointerLike(v) {
-			return suffix(s.locs(in.Args[0]), "*")
+			return append(suffix(s.locs(in.Args[0]), "*"), s.assertedSame(v, in.Args[0])...)
 		}
 	case ir.OpCall:
 		if in.Callee.Symbol == symChanRecv && len(in.Args) >= 1 && pointerLike(v) {

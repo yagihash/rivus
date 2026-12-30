@@ -16,7 +16,7 @@ abstract class Cleaner {
 class ShellCleaner implements Cleaner {
   @override
   String clean(String s) {
-    sinkCmd(s); // @sink(dyn-sanitizer-own-impl-vuln) @noisy(2) @ref(DYN-IMPLS)
+    sinkCmd(s); // @sink(dyn-sanitizer-own-impl-vuln)
     return cleanCmd(s);
   }
 }
@@ -43,7 +43,7 @@ void fixed() { // @fixed
 class QuietCleaner implements Cleaner {
   @override
   String clean(String s) {
-    sinkCmd(s); // @sink(none) @fp @nosink(dyn-sanitizer-own-impl-decoy) @fp @ref(XTALK)
+    sinkCmd(s); // @sink(none) @nosink(dyn-sanitizer-own-impl-decoy)
     return cleanCmd(s);
   }
 }
@@ -51,7 +51,7 @@ class QuietCleaner implements Cleaner {
 class LoudCleaner implements Cleaner {
   @override
   String clean(String s) {
-    sinkSql(s); // @sink(dyn-sanitizer-own-impl-decoy) @noisy(2) @ref(DYN-IMPLS)
+    sinkSql(s); // @sink(dyn-sanitizer-own-impl-decoy)
     return cleanSql(s);
   }
 }

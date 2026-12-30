@@ -415,6 +415,11 @@ func (s *state) callBody(cc *callCtx) {
 			withBody = append(withBody, c.fn)
 		}
 	}
+	if ci.Callee.Kind == ir.CalleeDynamic && cc.written && cc.recv != nil && ir.LangOf(s.fn.IR.ID) == ir.LangDart {
+		// the receiver was made as one of the implementations: the others are not run here
+		built := s.eng.builtTypes()
+		withBody = built.reachable(built.of(cc.recv), withBody)
+	}
 	// the implementations whose body a rule left out take their rows; the others without a body are guessed
 	rowed, bare := s.applyImplRows(cc, fns)
 	external := len(bare) > 0
