@@ -188,18 +188,18 @@ func (s *state) retGlobalAliases() []AliasOut {
 
 // summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
 // pointer to (a part of) a parameter. Every language gets the results that are (a part of) a package variable (retGlobalAliases).
-// Dart, where every object is held by pointer, gets them all (slotAliasOuts), the results that are a parameter too (aliasRet) and the
-// steps of the closure values (capSummaryAliases); Go
-// gets the parameters that the function itself stores, or appends, into a field of another (paramStoreAliases), the fields of a parameter
-// that hold the pointer of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
+// Dart, where every object is held by pointer, gets them all (slotAliasOuts), the results that are a parameter too (aliasRet), the
+// steps of the closure values (capSummaryAliases) and an object that two cells of a result hold (sharedFieldAliases); Go
+// gets the parameters that the function itself stores, or appends, into a field of another (paramStoreAliases), the fields of a
+// parameter that hold the pointer of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
 // interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
 // hands back by value (resultCellAliases), the results that are held in a field of a parameter (fieldGetterAliases) or are a
-// parameter itself (paramResultAliases) and the steps of the closure values that stand
-// for the object of a parameter
-// (capSummaryAliases), and what the result of a constructor that it calls holds, where its own result holds it too
-// (handedOnAliases), and an object of the function that it puts into a field of a parameter and also hands back or puts into a
-// field of another parameter (sharedObjectAliases), and an object that two results are two ways to (resultObjectAliases); Rust gets the references it hands back (retSummaryAliases)
-// and reads the cells of a result also through its copies (rustSlotAliases).
+// parameter itself (paramResultAliases), the steps of the closure values that stand for the object of a parameter
+// (capSummaryAliases), what the result of a constructor that it calls holds, where its own result holds it too (handedOnAliases),
+// an object of the function that it puts into a field of a parameter and also hands back or puts into a field of another
+// parameter (sharedObjectAliases), an object that two results are two ways to (resultObjectAliases) and one that two cells of a
+// result hold (sharedFieldAliases); Rust gets the references it hands back (retSummaryAliases) and reads the cells of a result
+// also through its copies (rustSlotAliases).
 //
 // Go says these relations by narrow emitters, one shape at a time, to keep the summaries small: one emitter that says all of
 // ptrAlias more than doubled the work of the analysis of rivus itself.
@@ -215,6 +215,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 			out = append(out, s.handedOnAliases(&held)...)
 			out = append(out, s.sharedObjectAliases()...)
 			out = append(out, s.resultObjectAliases()...)
+			out = append(out, s.sharedFieldAliases(&held)...)
 			self, only := s.paramResultAliases()
 			out = append(out, self...)
 			sum.ResultIsParam = only
@@ -238,6 +239,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		}
 	})
 	s.slotAliasOuts(rets, idx, add)
+	out = append(out, s.sharedFieldAliases(&heldGraph{})...)
 	// a singleton that a getter, a factory or a function hands out is the object of the static or top-level variable that holds it
 	out = append(out, s.retGlobalAliases()...)
 	out = append(out, s.capSummaryAliases(sum)...)
