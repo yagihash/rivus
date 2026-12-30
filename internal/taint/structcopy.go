@@ -244,15 +244,27 @@ func (s *state) resultParts(f func(i int, cell Loc, path string)) {
 		sort.Slice(dsts, func(i, j int) bool { return s.lessLoc(dsts[i], dsts[j]) })
 	}
 	s.resultLocs(func(i int, r *sg.Value, l Loc) {
-		if r.Class != ir.ClassStruct || !s.mayHoldPointer(r) {
+		// a struct handed back by value, or in an interface (a copy of it, ifaceBoxes)
+		var whole []Loc
+		if r.Class == ir.ClassStruct && s.mayHoldPointer(r) {
+			whole = []Loc{l}
+		}
+		for _, b := range s.ifaceBoxes(r) {
+			whole = append(whole, Loc{own(b), ""})
+		}
+		if len(whole) == 0 {
 			return
 		}
 		type part struct {
 			cell Loc
 			path string
 		}
-		seen := map[part]bool{{l, ""}: true}
-		work := []part{{l, ""}}
+		seen := map[part]bool{}
+		var work []part
+		for _, c := range whole {
+			seen[part{c, ""}] = true
+			work = append(work, part{c, ""})
+		}
 		for len(work) > 0 {
 			c := work[len(work)-1]
 			work = work[:len(work)-1]

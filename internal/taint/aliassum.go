@@ -341,6 +341,10 @@ func (s *state) collectAliasCalls() {
 			if (in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassFunc {
 				s.funcLoads = append(s.funcLoads, in)
 			}
+			if !dart && s.boxedStruct(in) {
+				// (Go: a struct value put into an interface is a copy of it)
+				s.funcLoads = append(s.funcLoads, in)
+			}
 			if !dart && (in.Op == ir.OpLoad || in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassStruct && s.mayHoldPointer(in.Dsts[0]) {
 				// (Go: a struct value that may hold a pointer, loaded out of a cell: a copy of it)
 				s.funcLoads = append(s.funcLoads, in)
@@ -438,7 +442,9 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 func (s *state) loadCopies() (changed bool) {
 	for _, in := range s.funcLoads {
 		var srcs []Loc
-		if in.Op == ir.OpLoad {
+		if in.Op == ir.OpConvert {
+			srcs = s.locs(in.Args[0])
+		} else if in.Op == ir.OpLoad {
 			srcs = s.loadAddr(in)
 		} else if in.Op == ir.OpFieldLoad {
 			srcs = suffix(s.locs(in.Args[0]), in.IR.Field)
