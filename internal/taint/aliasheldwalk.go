@@ -6,7 +6,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// What the objects that a function makes hold, for its summary (Go): a walk over ptrAlias from an object to the cells that
+// What the objects that a function makes hold, for its summary (Go, Dart): a walk over ptrAlias from an object to the cells that
 // point to a parameter.
 
 // heldGraph is ptrAlias as the walks of one summary read it, made when first asked for, and what the walks left out. The zero
@@ -92,7 +92,8 @@ func (s *state) heldParams(g *heldGraph, from Loc, above string, holder Root) []
 				continue
 			}
 			path := o.above + c.Path[len(o.from.Path):]
-			if path == "" || elementOfParam(path) {
+			// Go says no element of a parameter (elementOfParam); Dart does, as slotAliasOuts does of one that is put there as it is
+			if path == "" || s.isGo && elementOfParam(path) {
 				continue
 			}
 			targets := make([]Loc, 0, len(s.ptrAlias[c]))

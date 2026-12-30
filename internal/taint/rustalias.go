@@ -17,15 +17,7 @@ import (
 func (s *state) slotAliasOuts(rets []Loc, idx []int, add func(AliasOut)) {
 	for slot, targets := range s.ptrAlias {
 		rustHeld := s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart && holdsAliasCall(s, targets)
-		var from []AliasOut
-		if p, ok := s.paramRoot[slot.Root]; ok {
-			from = append(from, AliasOut{Kind: OutParam, Index: p, Path: slot.Path})
-		}
-		for i, l := range rets {
-			if l.Root == slot.Root && pathHasPrefix(slot.Path, l.Path) {
-				from = append(from, AliasOut{Kind: OutResult, Index: idx[i], Path: slot.Path[len(l.Path):]})
-			}
-		}
+		from := s.slotOwners(slot, rets, idx)
 		if len(from) == 0 {
 			continue
 		}
@@ -38,7 +30,7 @@ func (s *state) slotAliasOuts(rets []Loc, idx []int, add func(AliasOut)) {
 				if f.Kind == OutParam && f.Index == p && f.Path == t.Path {
 					continue
 				}
-				f.Param, f.TPath = p, t.Path
+				f.Param, f.TPath, f.Spare = p, t.Path, s.spareAlias[[2]Loc{slot, t}]
 				add(f)
 				if rustHeld {
 					f.Held = true
@@ -47,6 +39,20 @@ func (s *state) slotAliasOuts(rets []Loc, idx []int, add func(AliasOut)) {
 			}
 		}
 	}
+}
+
+// slotOwners are the parameters and the results (rets, idx) that the cell slot is a cell of, as entries with Kind, Index and Path set.
+func (s *state) slotOwners(slot Loc, rets []Loc, idx []int) []AliasOut {
+	var out []AliasOut
+	if p, ok := s.paramRoot[slot.Root]; ok {
+		out = append(out, AliasOut{Kind: OutParam, Index: p, Path: slot.Path})
+	}
+	for i, l := range rets {
+		if l.Root == slot.Root && pathHasPrefix(slot.Path, l.Path) {
+			out = append(out, AliasOut{Kind: OutResult, Index: idx[i], Path: slot.Path[len(l.Path):]})
+		}
+	}
+	return out
 }
 
 // rustSlotAliases are the OutResult and OutParam entries of a Rust function (the aliasRet entries are retSummaryAliases').
