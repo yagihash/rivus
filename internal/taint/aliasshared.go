@@ -44,7 +44,7 @@ func (s *state) sharedObjectAliases() []AliasOut {
 		for i, a := range held[o] {
 			for _, b := range held[o][i+1:] {
 				if a.param != b.param {
-					out = append(out, AliasOut{Kind: OutParam, Index: a.param, Path: a.path, Param: b.param, TPath: b.path + "/*", Spare: true})
+					out = append(out, AliasOut{Kind: OutParam, Index: a.param, Path: a.path, Param: b.param, TPath: b.path + "/*", Spare: spareSome})
 				}
 			}
 		}
@@ -54,7 +54,7 @@ func (s *state) sharedObjectAliases() []AliasOut {
 			return
 		}
 		for _, f := range held[l.Root] {
-			out = append(out, AliasOut{Kind: aliasRet, Index: i, Param: f.param, TPath: f.path + "/*", Spare: true})
+			out = append(out, AliasOut{Kind: aliasRet, Index: i, Param: f.param, TPath: f.path + "/*", Spare: spareSome})
 		}
 	})
 	return out

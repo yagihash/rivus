@@ -76,7 +76,7 @@ func (s *state) appendedParamAliases(in *sg.Instr, v *sg.Value) []AliasOut {
 				if !ok || into == param || slot.Root.V.Kind != sg.KParam || slot.Path == "" || elementOfParam(slot.Path) {
 					continue
 				}
-				out = append(out, AliasOut{Kind: OutParam, Index: into, Path: pathJoin(slot.Path, "*/[]"), Param: param, TPath: t.Path, Spare: true})
+				out = append(out, AliasOut{Kind: OutParam, Index: into, Path: pathJoin(slot.Path, "*/[]"), Param: param, TPath: t.Path, Spare: spareSome})
 			}
 		}
 	}
@@ -100,7 +100,7 @@ func (s *state) fieldPointerAliases() []AliasOut {
 			if !ok || into == param || l.Root.V.Kind != sg.KParam || l.Path == "/*" || !strings.HasSuffix(l.Path, "/*") || strings.Contains(l.Path, "[") {
 				continue
 			}
-			out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param, TPath: l.Path, Spare: true})
+			out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param, TPath: l.Path, Spare: spareSome})
 		}
 	}
 	return out // (boundAliases sorts them: the order of the map does not show)

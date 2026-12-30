@@ -561,8 +561,9 @@ func (sum *Summary) signature() string {
 		if a.Held {
 			x.Add("held")
 		}
-		if a.Spare {
+		if a.Spare != spareNot {
 			x.Add("spare")
+			x.AddInt(int(a.Spare))
 		}
 	}
 	for _, a := range sum.Unfollowed {

@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"cmp"
 	"slices"
 	"sort"
 	"strconv"
@@ -31,14 +32,23 @@ type AliasOut struct {
 	// Held says that the cell holds a clone of the storage that the target is (`Rc::clone`): a write through either is a write through the
 	// other, which a caller records as siblings (sibCells) and not only as a pointer.
 	Held bool
-	// Spare says that the entry takes only a place that the others leave (boundAliases): it is one of an emitter that was added
-	// to what a summary says (fieldPointerAliases), and a function that makes many of them must not lose its other aliases.
-	Spare bool
+	// Spare says which entries this one leaves its place to when a summary is full (boundAliases).
+	Spare spareRank
 	// Result is the other result of an aliasResult entry (Param is not used then).
 	Result int
 	// Global is the package variable that an aliasRetGlobal entry points to (Param is not used then).
 	Global *sg.Value
 }
+
+// spareRank is which aliases of a summary are cut first when it is full: the higher, the sooner. An emitter that is added to
+// what a summary says takes only the places that the older ones leave, so that no function loses an alias that was said before.
+type spareRank uint8
+
+const (
+	spareNot  spareRank = iota // not spare: cut only after all the spare ones
+	spareSome                  // an emitter that was added to what a summary says (fieldPointerAliases)
+	spareLast                  // one added later still, which must not push out the spareSome ones either (sharedFieldAliases)
+)
 
 // aliasRetGlobal is the Kind of an AliasOut that says that the result itself is the address of a package variable (`return &G`, or a
 // field of it: TPath): a write through what the caller got is a write to the variable, so it reaches the functions that read the
@@ -74,8 +84,8 @@ func aliasDepth(k int) int { return max(4*k, minAliasSteps) }
 // aliasSteps is the length of an alias: that of its longer path.
 func aliasSteps(a AliasOut) int { return max(pathDepth(a.Path), pathDepth(a.TPath)) }
 
-// boundAliases drops the repeats and the aliases of more than depth steps, and cuts the rest to maxAliasOuts: the entries that
-// are Spare are cut first, then the longest, those of the same length in the order of lessAliasOut; deep and many say which of the
+// boundAliases drops the repeats and the aliases of more than depth steps, and cuts the rest to maxAliasOuts: the entries of
+// the highest Spare rank are cut first, then the longest, those of the same length in the order of lessAliasOut; deep and many say which of the
 // two bounds left something out.
 func boundAliases(out []AliasOut, depth int) (kept []AliasOut, deep, many bool) {
 	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
@@ -85,13 +95,7 @@ func boundAliases(out []AliasOut, depth int) (kept []AliasOut, deep, many bool) 
 	deep = len(out) < n
 	if len(out) > maxAliasOuts {
 		slices.SortStableFunc(out, func(a, b AliasOut) int {
-			if a.Spare != b.Spare {
-				if a.Spare {
-					return 1
-				}
-				return -1
-			}
-			return aliasSteps(a) - aliasSteps(b)
+			return cmp.Or(cmp.Compare(a.Spare, b.Spare), cmp.Compare(aliasSteps(a), aliasSteps(b)))
 		})
 		out = out[:maxAliasOuts]
 		sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
@@ -150,7 +154,7 @@ func lessAliasOut(a, b AliasOut) bool {
 		}
 		return a.Global.Less(b.Global)
 	}
-	return !a.Spare && b.Spare // last: dedupAliases keeps the first of two that differ in this only
+	return a.Spare < b.Spare // last: dedupAliases keeps the first of two that differ in this only
 }
 
 // aliasName is what the signature of a summary says of the target of an alias: the parameter, or the package variable.
@@ -361,8 +365,8 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 						return changed, false
 					}
 					add := s.addAlias
-					if a.Spare {
-						add = s.addSpareAlias
+					if a.Spare != spareNot {
+						add = func(slot, target Loc) bool { return s.addSpareAlias(slot, target, a.Spare) }
 					}
 					if add(sl, t) {
 						changed = true
@@ -698,7 +702,7 @@ func (s *state) elemPointees(slots []Loc) []Loc {
 	return s.pointees(slots)
 }
 
-// dedupAliases drops the repeats of a sorted list; of an entry that is there both Spare and not, the one that is not stays.
+// dedupAliases drops the repeats of a sorted list; of an entry that is there with two Spare ranks, the lower one stays.
 func dedupAliases(l []AliasOut) []AliasOut {
 	out := l[:0]
 	for i, a := range l {

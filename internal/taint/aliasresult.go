@@ -66,7 +66,7 @@ func (s *state) resultObjectAliases() []AliasOut {
 	// Spare: these must not push the other aliases of the function out of its summary (boundAliases)
 	var out []AliasOut
 	add := func(index int, path string, result int, tpath string) {
-		out = append(out, AliasOut{Kind: aliasResult, Index: index, Path: path, Result: result, TPath: tpath, Spare: true})
+		out = append(out, AliasOut{Kind: aliasResult, Index: index, Path: path, Result: result, TPath: tpath, Spare: spareSome})
 	}
 	for _, o := range objects {
 		for i, a := range fields[o] {

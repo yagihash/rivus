@@ -84,3 +84,20 @@ func TwoCalls() {
 	w.users.tx.log = lib.Source()
 	lib.Sink(v.tx.log)
 }
+
+type Set struct {
+	one *Tx
+	all []*Tx
+}
+
+func newSet() *Set {
+	t := &Tx{}
+	return &Set{one: t, all: []*Tx{&Tx{}, t}}
+}
+
+// Which element holds the object is not told, so another element is not taken for it.
+func OtherElement() {
+	s := newSet()
+	s.all[0].log = lib.Source()
+	lib.Sink(s.one.log)
+}
