@@ -10,7 +10,8 @@ import (
 // parameters, unchanged: it is the same value, so its caller decides the type, as it does for a call of the method
 // written in this function. A value that may be another one (a φ of a branch, a load, the result of a call) is not a
 // parameter in SSA form, and the guard stays on the call. So does it where the arguments are stand-ins for what code that is
-// not read hands over (callCtx.written).
+// not read hands to a callback (callCtx.written): the callback may get another value than the one named, and lifting the guard
+// onto the parameter would leave out flows that happen.
 //
 // The lifted guard has no position: two calls that pass the parameter on state one condition, which counts once
 // against maxGuards.
