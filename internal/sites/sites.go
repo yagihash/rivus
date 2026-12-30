@@ -73,6 +73,10 @@ type Site struct {
 	Inside *Site  `json:"-"`
 	Public string `json:"-"`
 
+	// RowWrite is set for the site that stands for a write of a row of a model to a value that may be one that sinks
+	// ask for (rowwrite.go): it gives a note, never a finding.
+	RowWrite bool `json:"-"`
+
 	Sink  []model.Sink   `json:"-"`
 	Src   []model.Source `json:"-"`
 	irpos ir.Pos

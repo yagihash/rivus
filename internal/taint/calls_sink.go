@@ -129,7 +129,11 @@ func (s *state) reach(site *sites.Site, f found, in *sg.Instr, note *Uncertainty
 		s.noteReceivedSent(site, f, field)
 		return
 	}
-	w := s.writerAtSink(site, in)
+	s.reachWith(site, f, in, note, field, s.writerAtSink(site, in))
+}
+
+// reachWith is reach for a way whose writer condition is w.
+func (s *state) reachWith(site *sites.Site, f found, in *sg.Instr, note *Uncertainty, field string, w writerCond) {
 	decision := w.decision
 	if f.E.Kind == Real {
 		decision = w.onReal()
