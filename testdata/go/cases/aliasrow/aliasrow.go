@@ -163,6 +163,31 @@ func packed(o io.Writer) {
 	io.WriteString(x, "v")
 }
 
+// a kept writer that a branch chose: each call that made one has the note
+func branchConstructed(o io.Writer, c bool) *S {
+	x := bufio.NewWriter(o) // kept
+	if c {
+		x = bufio.NewWriter(io.MultiWriter(o)) // kept
+	}
+	return &S{b: x}
+}
+
+func (s *S) branchSet(o io.Writer, c bool) {
+	x := bufio.NewWriter(o) // kept
+	if c {
+		x = bufio.NewWriter(io.MultiWriter(o)) // kept
+	}
+	s.b = x
+}
+
+func branchReturned(o io.Writer, c bool) io.Writer {
+	x := bufio.NewWriter(o) // kept
+	if c {
+		x = bufio.NewWriter(io.MultiWriter(o)) // kept
+	}
+	return x
+}
+
 func fromSlice(ws []io.Writer) {
 	x := io.MultiWriter(ws...)
 	io.WriteString(x, lib.Source()) // noted

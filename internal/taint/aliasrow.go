@@ -58,15 +58,21 @@ func (s *state) aliasRowSources(v *sg.Value) []*sg.Value {
 // madeByRow is the call of a row with alias that made v, through the conversions to an interface type (`return
 // bufio.NewWriter(w)` of a function that returns an io.Writer), and what its result is the same storage as.
 func (s *state) madeByRow(v *sg.Value) (in *sg.Instr, args []*sg.Value, ok bool) {
-	for v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpConvert && v.Instr.IR != nil &&
-		(v.Instr.IR.Operator == "make_interface" || v.Instr.IR.Operator == "change_interface") && len(v.Instr.Args) == 1 {
-		v = v.Instr.Args[0]
-	}
+	v = unconverted(v)
 	if v == nil || v.Kind != sg.KResult || v.Instr == nil || len(v.Instr.Dsts) == 0 || v.Instr.Dsts[0] != v {
 		return nil, nil, false
 	}
 	args, ok = s.eng.aliasRowArgs(s.fn, v.Instr)
 	return v.Instr, args, ok
+}
+
+// unconverted is v without the conversions to an interface type that made it.
+func unconverted(v *sg.Value) *sg.Value {
+	for v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpConvert && v.Instr.IR != nil &&
+		(v.Instr.IR.Operator == "make_interface" || v.Instr.IR.Operator == "change_interface") && len(v.Instr.Args) == 1 {
+		v = v.Instr.Args[0]
+	}
+	return v
 }
 
 // packsArguments says whether v is the array that the variadic arguments of a call are packed in: what is stored in it is
@@ -116,7 +122,7 @@ func (s *state) aliasRowOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
 		return ""
 	}
 	if v.Class != ir.ClassInterface {
-		if elem, ok := strings.CutPrefix(string(v.Type), "[]"); ok && s.isInterfaceType(ir.TypeID(elem)) {
+		if elem, ok := strings.CutPrefix(string(v.Type), "[]"); ok && s.isInterfaceType(ir.TypeID(s.eng.prog.IR.CanonType().Canon(elem))) {
 			return "a slice of interface values that is not made here"
 		}
 		return s.unknownOrigin(v, false, seen)
@@ -187,12 +193,6 @@ func (s *state) ifaceLeafOrigin(v *sg.Value, seen map[*sg.Value]bool) string {
 	return "an interface value"
 }
 
-func (s *state) isInterfaceType(t ir.TypeID) bool {
-	canon := s.eng.prog.IR.CanonType().Canon(string(t))
-	return isAny(ir.TypeID(canon)) || strings.HasPrefix(canon, "interface{") || strings.HasPrefix(canon, "interface {") ||
-		s.eng.interfaceTypes()[ir.TypeID(canon)]
-}
-
 const keptRowDetail = "alias_unfollowed: what a row with alias returns here is kept (stored or returned), and it is the same storage as %s: a write through it may not reach what was passed (rivus' limit, not the code's)"
 
 // keptRowNotes says keptRowDetail where the result of a row with alias is stored or returned and what it is the same
@@ -216,21 +216,38 @@ func (s *state) keptRowNotes() {
 				kept = in.Args
 			}
 			for _, v := range kept {
-				call, args, ok := s.madeByRow(v)
-				if !ok {
-					continue
-				}
-				for _, a := range args {
-					o := s.aliasRowOrigin(a, map[*sg.Value]bool{})
-					if len(s.ifaceParams(a)) > 0 {
-						o = "what the caller passes"
-					}
-					if o != "" {
-						s.newNote(call, KindDepthLimit, fmt.Sprintf(keptRowDetail, o), call.Callee.Symbol)
-						break
-					}
-				}
+				s.noteKeptRow(v, map[*sg.Value]bool{})
 			}
+		}
+	}
+}
+
+// noteKeptRow is keptRowNotes for one kept value: of every value that a φ takes, each call that made one has its note.
+func (s *state) noteKeptRow(v *sg.Value, seen map[*sg.Value]bool) {
+	v = unconverted(v)
+	if v == nil || seen[v] {
+		return
+	}
+	seen[v] = true
+	if v.Instr != nil && v.Instr.Op == sg.OpPhi {
+		for _, e := range v.Instr.Args {
+			s.noteKeptRow(e, seen)
+		}
+		return
+	}
+	call, _, ok := s.madeByRow(v)
+	if !ok {
+		return
+	}
+	// through every row: NewWriter(io.MultiWriter(o)) writes to what the caller passed as o
+	for _, a := range s.aliasRowSources(v) {
+		o := s.aliasRowOrigin(a, map[*sg.Value]bool{})
+		if len(s.ifaceParams(a)) > 0 {
+			o = "what the caller passes"
+		}
+		if o != "" {
+			s.newNote(call, KindDepthLimit, fmt.Sprintf(keptRowDetail, o), call.Callee.Symbol)
+			return
 		}
 	}
 }
