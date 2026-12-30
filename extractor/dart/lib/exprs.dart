@@ -743,7 +743,7 @@ InterfaceElement? _staticReceiverClass(ExecutableElement el, DartType? type) {
 int _dotShorthandInvocation(FnLower f, DotShorthandInvocation e) {
   final el = e.memberName.element;
   final at = f.pos(e, e.argumentList.leftParenthesis.offset);
-  if (el is ConstructorElement) return _constructorCall(f, el, e.argumentList, e, e.staticType, at);
+  if (el is ConstructorElement) return _constructorCall(f, el, e.argumentList, e, e.staticType, at, creates: true);
   if (el is! ExecutableElement) {
     for (final a in e.argumentList.arguments) {
       lowerExpr(f, a.argumentExpression);
@@ -764,7 +764,7 @@ int _dotShorthandConstructor(FnLower f, DotShorthandConstructorInvocation e) {
     }
     return f.nilConst(at);
   }
-  return _constructorCall(f, ctor, e.argumentList, e, e.staticType, at);
+  return _constructorCall(f, ctor, e.argumentList, e, e.staticType, at, creates: true);
 }
 
 int _functionInvocation(FnLower f, FunctionExpressionInvocation e) {
@@ -815,7 +815,7 @@ int _creation(FnLower f, InstanceCreationExpression e) {
     f.emit('unsupported', dsts: [d], args: args, at: at, more: {'reason': 'a constructor that does not resolve: ${e.constructorName.toSource()}'});
     return d;
   }
-  return _constructorCall(f, ctor, e.argumentList, e, e.staticType, at);
+  return _constructorCall(f, ctor, e.argumentList, e, e.staticType, at, creates: true);
 }
 
 /// The call of a constructor (the same for `new C(...)`, a shorthand, and the
@@ -824,10 +824,12 @@ int constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstNo
         {Map<FormalParameterElement, FormalParameterElement>? passed, Pos? passedAt}) =>
     _constructorCall(f, ctor, list, n, t, at, passed: passed, passedAt: passedAt);
 
+/// [creates]: the call is an expression that makes an object (not `super(...)` or `this.named(...)`, whose object is
+/// of the class that is being constructed).
 /// [passed]: the parameters of [ctor] that the constructor being lowered gets as super parameters;
 /// they fill the places that the arguments of the call leave out.
 int _constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstNode n, DartType? t, Pos at,
-    {Map<FormalParameterElement, FormalParameterElement>? passed, Pos? passedAt}) {
+    {Map<FormalParameterElement, FormalParameterElement>? passed, Pos? passedAt, bool creates = false}) {
   var (args, nodes) = _arguments(f, ctor, list);
   // `factory A(x) = B;` makes what B makes (the factory has no body but the call): the call goes to B, at the call of the factory
   // (only when the code of the target is here, and the factory is the project's: a factory of the SDK or of a dependency that redirects into a
@@ -848,13 +850,21 @@ int _constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstN
   final pos = f.unit.callPos(n, list, nodes);
   final sym = symbolOf(ctor);
   final names = _argNames(ctor, args.length);
+  final makes = creates ? madeClass(ctor) : null;
   final instr = f.emit('call', dsts: [d], args: args, at: pos, more: {
-    'callee': {'kind': 'static', 'func': funcId(ctor), 'symbol': sym},
+    'callee': {'kind': 'static', 'func': funcId(ctor), 'symbol': sym, if (makes != null) 'makes': makes},
     if (names != null) 'arg_names': names,
   });
   f._lastCall = instr;
   f.mayThrow();
   return d;
+}
+
+/// The class that a call of [ctor] makes an object of, exactly (ir.Callee.Makes): the class of a generative constructor.
+/// Null for a factory, which may return any subtype, and for what makes no object of its own (an extension type).
+String? madeClass(ConstructorElement ctor) {
+  final cls = ctor.enclosingElement;
+  return !ctor.isFactory && (cls is ClassElement || cls is EnumElement) ? typeId(cls.thisType) : null;
 }
 
 /// The constructor that the factory [ctor] redirects to (`factory A(x) = B;`), through the ones that redirect again; null for one that does not.

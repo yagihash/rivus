@@ -22,7 +22,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/8"
+const SchemaVersion = "rivus.ir/9"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -618,6 +618,10 @@ type Callee struct {
 	// that made the environment gave; absent when that is not known (internal/valuecalls, envfield.go). Not in the stream.
 	CandEnv  map[FuncID]string   `json:"-"`
 	EnvGiven map[string][]FuncID `json:"-"`
+	// Makes is set on a static call of a generative constructor (Dart): what the call returns is an object of
+	// exactly this class, not of a subclass. A factory, a `super(...)` and `this.named(...)` of a constructor
+	// do not have it.
+	Makes TypeID `json:"makes,omitempty"`
 	// FFI marks a call of a foreign function (an extern "C" function of Rust): the
 	// call leaves the language, and what happens in it is not code that can be read.
 	FFI bool `json:"ffi,omitempty"`
