@@ -839,7 +839,7 @@ type Program struct {
 	// ValueCands (internal/valuecalls).
 	ValuesResolved bool `json:"-"`
 	// canonType is the table that CanonType made last.
-	canonType atomic.Pointer[aliasTable]
+	canonType atomic.Pointer[aliasTable] `json:"-"`
 	// Narrowing counts what the narrowing of the candidates of Fn::call did (internal/valuecalls).
 	Narrowing *NarrowStats `json:"-"`
 }
