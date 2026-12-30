@@ -21,9 +21,11 @@ type Model struct {
 	Modules  []string // library.module, or library.modules: using any one of them loads a bundled file
 	// LibraryLine is the line of the key `library`, or 0.
 	LibraryLine int
-	Checked     []Checked
-	Labels      map[Role][]Label // the user's own
-	Bodies      Bodies
+	// NameLine is the line of the key `model`.
+	NameLine int
+	Checked  []Checked
+	Labels   map[Role][]Label // the user's own
+	Bodies   Bodies
 	// ReadImpls says that a check on a function of the file does not drop what the project's own implementation of it
 	// returns: they are methods of traits (model.RuleSet.ReadImplsOf). Only bundled files of Rust say it.
 	ReadImpls bool
@@ -35,6 +37,7 @@ type Model struct {
 
 // Checked is what a model file was compared with.
 type Checked struct {
+	Line        int
 	Package     string
 	Versions    string
 	CheckedWith string
@@ -248,6 +251,7 @@ var languages = []string{"go", "dart", "rust"}
 func (r *reader) model(o *object) *Model {
 	m := &Model{File: r.file, Bundled: r.bundled, Labels: map[Role][]Label{}}
 	m.Name, _ = o.needText("model", kindFree)
+	m.NameLine = o.keyLine("model")
 	m.Language = r.oneOf(o.need("language"), "language", kindWord, languages...)
 	r.language = m.Language
 	if v := o.get("library"); v != nil {
@@ -357,7 +361,7 @@ func (r *reader) checked(n *yaml.Node) Checked {
 	if !ok {
 		return Checked{}
 	}
-	var c Checked
+	c := Checked{Line: n.Line}
 	c.Package, _ = o.needText("package", kindFree)
 	versions, vn := o.needText("versions", kindFree)
 	with, wn := o.needText("checked_with", kindFree)

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -69,22 +70,20 @@ func CheckPackage(pkg string) error {
 	return nil
 }
 
+// validateBodyReplaced checks the declarations of a set against each other; the name of each is the reader's to check.
 func (rs *RuleSet) validateBodyReplaced() error {
 	seen := map[string]bool{}
-	for i, b := range rs.BodyReplaced {
-		what := fmt.Sprintf("body_replaced_packages[%d]", i)
-		if err := CheckPackage(b.Package); err != nil {
-			return fmt.Errorf("%s: %w", what, err)
-		}
+	for _, b := range rs.BodyReplaced {
+		refuse := func(text string) error { return &ItemError{ItemPackage, b.Package, errors.New(text)} }
 		if strings.TrimSpace(b.Reason) == "" {
-			return fmt.Errorf("%s: reason is required (what was checked for %s: the rows of the model, and the callbacks the package makes into the code)", what, b.Package)
+			return refuse("reason is required (what was checked for the package: the rows of the model, and the callbacks it makes into the code)")
 		}
 		if seen[b.Package] {
-			return fmt.Errorf("%s: %s is declared twice", what, b.Package)
+			return refuse("is declared twice")
 		}
 		seen[b.Package] = true
 		if b.OwnCode && !rs.userWritten() {
-			return fmt.Errorf("%s: own_code is for the rule files of the user only, not for the built-in rules and the packs", what)
+			return refuse("own_code is for the rule files of the user only, not for the built-in rules and the packs")
 		}
 	}
 	return nil

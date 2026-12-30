@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -62,8 +63,6 @@ func checkAccepted(t *testing.T, builtin bool, sets map[string]RuleSet) {
 	}
 }
 
-func sources(s ...Source) RuleSet           { return RuleSet{Sources: s} }
-func sinks(s ...Sink) RuleSet               { return RuleSet{Sinks: s} }
 func propagators(p ...Propagator) RuleSet   { return RuleSet{Propagators: p} }
 func flows(f ...Flow) RuleSet               { return propagators(Propagator{Symbol: "a.F", Flows: f}) }
 func verified(v ...VerifiedVersion) RuleSet { return RuleSet{VerifiedVersions: v} }
@@ -74,26 +73,6 @@ func TestRolesRefused(t *testing.T) {
 		{"unknown role", role(RoleRow{Symbol: "a#B.c", Role: "x"}), why(RefusedRole)},
 		{"new without sync_arg", role(RoleRow{Symbol: "a#B.c", Role: RoleControllerNew}), why(RefusedRoleNeedsArg)},
 		{"add with sync_arg", role(RoleRow{Symbol: "a#B.c", Role: RoleControllerAdd, SyncArg: "s"}), why(RefusedRoleTakesNoArg)},
-	})
-}
-
-func TestMajorWildcardRefused(t *testing.T) {
-	const bad = "x.org/v*x/pkg.F"
-	checkRefused(t, false, []refusal{
-		{"source", sources(Source{Symbol: bad}), "sources[0]: "},
-		{"source type", sources(Source{Kind: KindParamType, Type: "x.org/v*x/pkg.T"}), "sources[0]: type: "},
-		{"source field", sources(Source{Kind: KindField, Field: "x.org/v*x/pkg.T.B"}), "sources[0]: field: "},
-		{"sink twice", sinks(Sink{Symbol: "x.org/m/v*/pkg/v*.F"}), "more than once"},
-		{"sink partial", sinks(Sink{Symbol: bad}), "whole path element"},
-		{"sanitizer", RuleSet{Sanitizers: []Sanitizer{{Symbol: bad}}}, "sanitizers[0]: "},
-		{"propagator", propagators(Propagator{Symbol: bad}), "propagators[0]: "},
-		// the rows after one that is right are judged too
-		{"after a source", RuleSet{Sources: []Source{{Kind: KindField, Field: "a.T.f"}}, Sinks: []Sink{{Symbol: bad}}}, "sinks[0]: "},
-		{"after a sink", RuleSet{Sinks: []Sink{{Symbol: "a.S"}, {Symbol: bad}}}, "sinks[1]: "},
-		{"verified", verified(VerifiedVersion{Package: "x.org/m/v*/pkg/v*", Versions: ">=1.0.0", Checked: "2026-11-23"}), "more than once"},
-	})
-	checkAccepted(t, false, map[string]RuleSet{
-		"one major": sinks(Sink{Symbol: "(x.org/m/v*/pkg.I).M"}),
 	})
 }
 
@@ -237,12 +216,12 @@ func TestCallRowsRefused(t *testing.T) {
 	cell := CallRow{Fn: "arg0", CheckedBy: CallsCheckedByCell}
 	ofCalls := func(c ...CallRow) RuleSet { return propagators(Propagator{Symbol: "a.F", Calls: c}) }
 	checkRefused(t, false, []refusal{
-		{"checked_by on one row only", ofCalls(cell, CallRow{Fn: "arg1"}), "propagators[0].calls[1]: " + why(RefusedCheckedByDiffers)},
-		{"checked_by on a later row only", ofCalls(CallRow{Fn: "arg1"}, cell), "propagators[0].calls[1]: " + why(RefusedCheckedByDiffers)},
+		{"checked_by on one row only", ofCalls(cell, CallRow{Fn: "arg1"}), "a.F.calls[1]: " + why(RefusedCheckedByDiffers)},
+		{"checked_by on a later row only", ofCalls(CallRow{Fn: "arg1"}, cell), "a.F.calls[1]: " + why(RefusedCheckedByDiffers)},
 		{"ret of mode call without with or flows", ofCalls(CallRow{Fn: "arg0", Mode: CallModeCall, Ret: "result0"}), why(RefusedRetWithoutFlow)},
-		{"ret without with or flows", ofCalls(CallRow{Fn: "arg0", Ret: "result0"}), "propagators[0].calls[0]: " + why(RefusedRetWithoutFlow)},
-		{"a second alias", flows(Flow{From: "arg0", To: "result", Alias: true}, Flow{From: "arg1", To: "result", Alias: true}), "propagators[0].flows[1]: " + why(RefusedSecondAlias)},
-		{"a second alias of a sanitizer", RuleSet{Sanitizers: []Sanitizer{{Symbol: "a.F", Flows: []Flow{{From: "arg0", To: "result", Alias: true}, {From: "arg1", To: "result", Alias: true}}}}}, "sanitizers[0].flows[1]: " + why(RefusedSecondAlias)},
+		{"ret without with or flows", ofCalls(CallRow{Fn: "arg0", Ret: "result0"}), "a.F.calls[0]: " + why(RefusedRetWithoutFlow)},
+		{"a second alias", flows(Flow{From: "arg0", To: "result", Alias: true}, Flow{From: "arg1", To: "result", Alias: true}), "a.F.flows[1]: " + why(RefusedSecondAlias)},
+		{"a second alias of a sanitizer", RuleSet{Sanitizers: []Sanitizer{{Symbol: "a.F", Flows: []Flow{{From: "arg0", To: "result", Alias: true}, {From: "arg1", To: "result", Alias: true}}}}}, "a.F.flows[1]: " + why(RefusedSecondAlias)},
 	})
 	accepted := map[string]RuleSet{
 		// a callback that runs on its own returns to nothing that has to carry it
@@ -337,27 +316,31 @@ func TestRunsRowsRefused(t *testing.T) {
 }
 
 func TestVerifiedVersionsRefused(t *testing.T) {
-	rec := func(versions, with, checked string) RuleSet {
-		return verified(VerifiedVersion{Package: "a", Versions: versions, CheckedWith: with, Checked: checked})
-	}
 	const day = "2026-11-01"
+	one := func(e VerifiedVersion) error { return e.Validate(time.Now()) }
+	rec := func(versions, with, checked string) VerifiedVersion {
+		return VerifiedVersion{Package: "a", Versions: versions, CheckedWith: with, Checked: checked}
+	}
+	checkRows(t, []rowRefusal{
+		{"no package", one(VerifiedVersion{Versions: "^1.0.0", Checked: day}), "package is required"},
+		{"a pattern", one(VerifiedVersion{Package: "a/...", Versions: "^1.0.0", Checked: day}), "not a pattern"},
+		{"a /v* twice", one(VerifiedVersion{Package: "x.org/m/v*/pkg/v*", Versions: ">=1.0.0", Checked: day}), "more than once"},
+		{"empty versions", one(rec("", "", day)), "range is empty"},
+		{"bad versions", one(rec("latest", "", day)), "not a version"},
+		{"no day", one(rec("^1.0.0", "", "")), "checked is required"},
+		{"bad day", one(rec("^1.0.0", "", "yesterday")), "not a day"},
+		{"future", one(rec("^1.0.0", "", "2999-01-01")), "future"},
+		{"with a range", one(rec("^1.0.0", "^1.0.0", day)), "not one version"},
+		{"outside", one(rec(">=1.0.0 <2.0.0", "2.0.0", day)), "outside"},
+		{"outside caret", one(rec("^0.2.3", "0.3.0", day)), "outside"},
+	})
 	checkRefused(t, false, []refusal{
-		{"no package", verified(VerifiedVersion{Versions: "^1.0.0", Checked: day}), "package is required"},
-		{"a pattern", verified(VerifiedVersion{Package: "a/...", Versions: "^1.0.0", Checked: day}), "not a pattern"},
-		{"empty versions", rec("", "", day), "range is empty"},
-		{"bad versions", rec("latest", "", day), "not a version"},
-		{"no day", rec("^1.0.0", "", ""), "checked is required"},
-		{"bad day", rec("^1.0.0", "", "yesterday"), "not a day"},
-		{"future", rec("^1.0.0", "", "2999-01-01"), "future"},
-		{"with a range", rec("^1.0.0", "^1.0.0", day), "not one version"},
-		{"outside", rec(">=1.0.0 <2.0.0", "2.0.0", day), "outside"},
-		{"outside caret", rec("^0.2.3", "0.3.0", day), "outside"},
-		{"twice", verified(VerifiedVersion{Package: "a", Versions: "^1.0.0", Checked: day}, VerifiedVersion{Package: "a", Versions: "^2.0.0", Checked: day}), "recorded twice"},
+		{"twice", verified(rec("^1.0.0", "", day), rec("^2.0.0", "", day)), `checked package "a": is recorded twice`},
 	})
 	checkAccepted(t, false, map[string]RuleSet{
-		"a v version": rec("v2.1.0", "v2.1.0", day),
-		"a tilde":     rec("~1.2", "1.2.9", day),
-		"a caret":     rec("^0.2.3", "0.2.9", day),
+		"a v version": verified(rec("v2.1.0", "v2.1.0", day)),
+		"a tilde":     verified(rec("~1.2", "1.2.9", day)),
+		"a caret":     verified(rec("^0.2.3", "0.2.9", day)),
 	})
 }
 
@@ -370,13 +353,17 @@ func TestDeclarationsRefused(t *testing.T) {
 		{"own_code of a package in a pack", RuleSet{Pack: pack, BodyReplaced: []BodyReplaced{{Package: "example.com/m", OwnCode: true, Reason: "r"}}}, userOnly},
 		{"own_code of a type in a pack", RuleSet{Pack: pack, BodyReplacedTypes: []BodyReplacedType{ownType}}, userOnly},
 		{"no reason", types(BodyReplacedType{Type: "example.com/m.T"}), "reason is required"},
-		{"twice", types(BodyReplacedType{Type: "a-b::T", Reason: "r"}, BodyReplacedType{Type: "a_b::T", Reason: "r"}), "declared twice"},
-		{"a pointer", types(BodyReplacedType{Type: "*example.com/m.T", Reason: "r"}), "not the name of a type"},
-		{"a package", types(BodyReplacedType{Type: "example.com/m", Reason: "r"}), "not the name of a type"},
-		{"type arguments", types(BodyReplacedType{Type: "example.com/m.T[int]", Reason: "r"}), "not the name of a type"},
+		{"twice", types(BodyReplacedType{Type: "a-b::T", Reason: "r"}, BodyReplacedType{Type: "a_b::T", Reason: "r"}), `type "a_b::T": is declared twice`},
+		{"a package twice", RuleSet{BodyReplaced: []BodyReplaced{{Package: "a", Reason: "r"}, {Package: "a", Reason: "r"}}}, `package "a": is declared twice`},
+		{"a package without a reason", RuleSet{BodyReplaced: []BodyReplaced{{Package: "a"}}}, "reason is required"},
 		{"replaces_bodies in a pack", RuleSet{Pack: pack, ReplacesBodies: true}, "the rule files of the user only"},
-		{"flows_unless_body", RuleSet{ReplacesBodies: true, Propagators: []Propagator{{Symbol: "a.F", FlowsUnlessBody: true, Flows: []Flow{{From: "arg0", To: "result"}}}}}, "flows_unless_body"},
+		{"flows_unless_body", RuleSet{ReplacesBodies: true, Propagators: []Propagator{{Symbol: "a.F", FlowsUnlessBody: true, Flows: []Flow{{From: "arg0", To: "result"}}}}}, `function "a.F": bodies.read_anyway`},
 	})
+	for _, typ := range []string{"*example.com/m.T", "example.com/m", "example.com/m.T[int]"} {
+		if err := CheckType(typ); err == nil || !strings.Contains(err.Error(), "not the name of a type") {
+			t.Errorf("%s: %v", typ, err)
+		}
+	}
 	checkRefused(t, true, []refusal{
 		{"own_code in the built-in rules", types(ownType), userOnly},
 		{"replaces_bodies in the built-in rules", RuleSet{ReplacesBodies: true}, "the rule files of the user only"},

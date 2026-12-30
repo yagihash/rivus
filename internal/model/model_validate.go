@@ -1,15 +1,15 @@
 package model
 
 import (
-	"fmt"
+	"errors"
 	"strconv"
 	"strings"
 )
 
 // validate is Build's check. What one item of a model file or a rule file says by itself is judged where it is read
-// (internal/modelfile), which makes no row of another shape and no value it would refuse. Here are the checks that look at
-// more than one item (the rows of one function come from several items and files), and those of the values that the reader
-// does not judge: a /v* of a symbol, a type or a field of a row, and the declarations, the records and the pack of a set.
+// (internal/modelfile), which makes no row of another shape and no value it would refuse. Here are only the checks that look
+// at more than one item (the rows of one function come from several items and files). What they refuse is named by the
+// function, the package or the type (Refusal, ItemError), for the reader to say where the file has it.
 func (rs *RuleSet) validate() error {
 	if err := rs.validateReplacesBodies(); err != nil {
 		return err
@@ -23,60 +23,33 @@ func (rs *RuleSet) validate() error {
 	if err := rs.validateVerified(); err != nil {
 		return err
 	}
-	if err := rs.validatePack(); err != nil {
-		return err
-	}
 	for i := range rs.Sources {
-		s := &rs.Sources[i]
-		if s.Kind == "" {
+		if s := &rs.Sources[i]; s.Kind == "" {
 			s.Kind = KindCallResult
 		}
-		what := fmt.Sprintf("sources[%d]", i)
-		if err := CheckMajorWildcard(s.Symbol, what); err != nil {
-			return err
-		}
-		if err := CheckMajorWildcard(s.Type, what+": type"); err != nil {
-			return err
-		}
-		if err := CheckMajorWildcard(s.Field, what+": field"); err != nil {
-			return err
-		}
 	}
-	for i, s := range rs.Sinks {
-		if err := CheckMajorWildcard(s.Symbol, fmt.Sprintf("sinks[%d]", i)); err != nil {
-			return err
-		}
-	}
-	for i, s := range rs.Sanitizers {
-		what := fmt.Sprintf("sanitizers[%d]", i)
-		if err := CheckMajorWildcard(s.Symbol, what); err != nil {
-			return err
-		}
+	for _, s := range rs.Sanitizers {
 		if j := secondAlias(s.Flows); j >= 0 {
-			return refuseAt(Refusal{Kind: RefusedSecondAlias}, what, "flows", j)
+			return refuseAt(Refusal{Kind: RefusedSecondAlias}, s.Symbol, "flows", j)
 		}
 	}
 	aliased := map[string]bool{}
-	for i, p := range rs.Propagators {
-		what := fmt.Sprintf("propagators[%d]", i)
-		if err := CheckMajorWildcard(p.Symbol, what); err != nil {
-			return err
-		}
+	for _, p := range rs.Propagators {
 		for j := range p.Calls {
 			if r, ok := p.checkedByDiffers(j); ok {
-				return refuseAt(r, what, "calls", j)
+				return refuseAt(r, p.Symbol, "calls", j)
 			}
 			if r, ok := p.retWithoutFlow(j); ok {
-				return refuseAt(r, what, "calls", j)
+				return refuseAt(r, p.Symbol, "calls", j)
 			}
 		}
 		if j := secondAlias(p.Flows); j >= 0 {
-			return refuseAt(Refusal{Kind: RefusedSecondAlias}, what, "flows", j)
+			return refuseAt(Refusal{Kind: RefusedSecondAlias}, p.Symbol, "flows", j)
 		}
 		for _, f := range p.Flows {
 			if f.Alias {
 				if aliased[p.Symbol] {
-					return fmt.Errorf("%s: %s has another model with an alias flow: a function has one", what, p.Symbol)
+					return &ItemError{ItemFunction, p.Symbol, errors.New("has another model with an alias flow: a function has one")}
 				}
 				aliased[p.Symbol] = true
 			}
@@ -85,7 +58,7 @@ func (rs *RuleSet) validate() error {
 	return nil
 }
 
-// refuseAt is the refusal of the item at index of list, in the row what.
+// refuseAt is the refusal of the item at index of list, in the row of the name what.
 func refuseAt(r Refusal, what, list string, index int) error {
 	r.Row, r.List, r.Index = what, list, index
 	return &r
