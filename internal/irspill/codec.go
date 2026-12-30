@@ -65,6 +65,7 @@ const (
 	mAddrPos
 	mArgPos
 	mArgNames
+	mHeldArg
 	mMax // the mask is below this
 )
 
@@ -319,6 +320,7 @@ func (e *encoder) instr(in *ir.Instr) {
 	set(mAddrPos, !in.AddrPos.IsZero())
 	set(mArgPos, len(in.ArgPos) > 0)
 	set(mArgNames, len(in.ArgNames) > 0)
+	set(mHeldArg, in.HeldArg != 0)
 	encEnum(e, ops, in.Op)
 	e.u(uint64(m))
 	if m&mDsts != 0 {
@@ -387,6 +389,9 @@ func (e *encoder) instr(in *ir.Instr) {
 		for _, n := range in.ArgNames {
 			e.s(n)
 		}
+	}
+	if m&mHeldArg != 0 {
+		e.i(in.HeldArg)
 	}
 }
 
@@ -782,6 +787,9 @@ func (d *decoder) instr(in *ir.Instr) {
 		for i := range in.ArgNames {
 			in.ArgNames[i] = d.str()
 		}
+	}
+	if m&mHeldArg != 0 {
+		in.HeldArg = d.idx()
 	}
 }
 

@@ -79,7 +79,7 @@ func TestReadRejectsWhatIsNotAStream(t *testing.T) {
 	for name, in := range map[string]string{
 		"empty":        ``,
 		"no header":    `{"kind":"func","func":{"id":"f","blocks":[]}}`,
-		"wrong schema": `{"schema_version":"rivus.ir/999"}`,
+		"wrong schema": `{"schema_version":"rivus.ir/1099"}`,
 		"unknown rec":  `{"schema_version":"` + SchemaVersion + `"}` + "\n" + `{"kind":"what"}`,
 		"unknown key":  `{"schema_version":"` + SchemaVersion + `"}` + "\n" + `{"kind":"func","func":{"id":"f","blocks":[{"id":0,"term":{"kind":"return"}}],"bogus":1}}`,
 	} {
@@ -107,6 +107,8 @@ func TestValidateRejects(t *testing.T) {
 		{"exception edge without a call", func(f *Func) { f.Blocks[2].Succs = []Edge{{3, EdgeException}} }, "neither in a call"},
 		{"block id", func(f *Func) { f.Blocks[1].ID = 5 }, "has the id"},
 		{"unknown op", func(f *Func) { f.Blocks[0].Instrs[1].Op = "frobnicate" }, "unknown op"},
+		{"held argument of a call that has none", func(f *Func) { f.Blocks[1].Instrs[0].HeldArg = 9 }, "held_arg 9"},
+		{"held argument of another instruction", func(f *Func) { f.Blocks[0].Instrs[1].HeldArg = 1 }, "held_arg 1"},
 		{"call without callee", func(f *Func) { f.Blocks[1].Instrs[0].Callee = nil }, "no callee"},
 		{"argument names", func(f *Func) { f.Blocks[1].Instrs[0].ArgNames = []string{"", ""} }, "argument names"},
 		{"argument positions", func(f *Func) { f.Blocks[1].Instrs[0].ArgPos = []Pos{{}, {}} }, "argument positions"},

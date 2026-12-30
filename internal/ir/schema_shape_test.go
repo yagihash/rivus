@@ -23,15 +23,16 @@ import (
 // fixtures that hold a stream, and add the new hash to this table (the failure message prints it). Do not replace the hash of a version
 // that was released.
 var schemaShapes = map[string]string{
-	"rivus.ir/1": "161646c54971d05b4ec68eb1fc35cd605d4aca0f7a7d8ce8a3cb6c026d7f7fa7",
-	"rivus.ir/2": "1b60efdbcef52d7d7610c9cd493ab5c9228d3efec9c7effd9f41611015944301",
-	"rivus.ir/3": "fc0b4cbb6d6a6834c59224b22644767dd9efb8acc07ee292d9362749b77e2ad6",
-	"rivus.ir/4": "082689d187da98bf71e33de7e4ade8dc5a2cc6b2087b2e7eeb87982546894222",
-	"rivus.ir/5": "b27513dc8e5b230011e68e3b11b14162c9148a5e232b5a3656fb70047cb1bb84",
-	"rivus.ir/6": "560e2e468aace786924d2c01f0581982a32815f746f76e45f87d7686af11af56",
-	"rivus.ir/7": "45c69593ae3f8ff8e173b26173967b473e0e1ef37fc038be9215eb39b6c0f074",
-	"rivus.ir/8": "1e80a2c1493b8a623561df333c76bdd0b749bf37959543a451084ad48bee4dfc",
-	"rivus.ir/9": "54d68ac2835859acd6db45705b88bbcab8afe50d7eed4a4452ddb22a57b9a786",
+	"rivus.ir/1":  "161646c54971d05b4ec68eb1fc35cd605d4aca0f7a7d8ce8a3cb6c026d7f7fa7",
+	"rivus.ir/2":  "1b60efdbcef52d7d7610c9cd493ab5c9228d3efec9c7effd9f41611015944301",
+	"rivus.ir/3":  "fc0b4cbb6d6a6834c59224b22644767dd9efb8acc07ee292d9362749b77e2ad6",
+	"rivus.ir/4":  "082689d187da98bf71e33de7e4ade8dc5a2cc6b2087b2e7eeb87982546894222",
+	"rivus.ir/5":  "b27513dc8e5b230011e68e3b11b14162c9148a5e232b5a3656fb70047cb1bb84",
+	"rivus.ir/6":  "560e2e468aace786924d2c01f0581982a32815f746f76e45f87d7686af11af56",
+	"rivus.ir/7":  "45c69593ae3f8ff8e173b26173967b473e0e1ef37fc038be9215eb39b6c0f074",
+	"rivus.ir/8":  "1e80a2c1493b8a623561df333c76bdd0b749bf37959543a451084ad48bee4dfc",
+	"rivus.ir/9":  "54d68ac2835859acd6db45705b88bbcab8afe50d7eed4a4452ddb22a57b9a786",
+	"rivus.ir/10": "77113bf5af74590bd31cf73e2e4a56f22edb1bdbd2c8d836f15bd3e42159f765",
 }
 
 // shapeOf describes, for every type that the stream reaches from a record, the fields that are written to the JSON: the name of the key and the

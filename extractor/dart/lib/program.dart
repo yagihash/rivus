@@ -199,6 +199,10 @@ class Program {
         return r;
       }();
 
+  /// Reports whether an extension type that is read is a subtype of [cls].
+  bool hasExtensionSubtype(InterfaceElement cls) =>
+      (_subtypes()[classKey(cls)] ?? const <InterfaceElement>[]).any((c) => c is ExtensionTypeElement);
+
   Set<String> _keysOf(InterfaceElement c) =>
       _selfAndSupers[c] ??= {classKey(c), for (final s in c.allSupertypes) classKey(s.element)};
 

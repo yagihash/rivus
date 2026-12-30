@@ -22,14 +22,14 @@ func TestDartFlatShape(t *testing.T) {
 			t.Errorf("%s: finding = %v, want %v", m[1], seen[m[1]], want)
 		}
 	}
-	if cases != 13 {
-		t.Errorf("%d cases read from the fixture, want 13", cases)
+	if cases != 14 {
+		t.Errorf("%d cases read from the fixture, want 14", cases)
 	}
 }
 
 // With -pass-stats a step of a path says when it is the application of a summary that did not keep the shape of what it read (Step.Flat),
-// and stats.flat_outputs counts such elements of the summaries by why. The false positive of the fixture goes through such a step: `add`
-// (a model).
+// and stats.flat_outputs counts such elements of the summaries by why. The false positive of the fixture goes through such a step:
+// `addAll` (a model).
 func TestDartFlatShapeCauses(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "flatshape")
@@ -37,7 +37,7 @@ func TestDartFlatShapeCauses(t *testing.T) {
 	if len(rep.Stats.FlatOutputs) == 0 {
 		t.Errorf("stats.flat_outputs is empty")
 	}
-	want := map[string]string{"addForFpC": "model"}
+	want := map[string]string{"addAllForFpC": "model"}
 	got := map[string]string{}
 	for _, f := range rep.Findings {
 		name := f.Sink.Func[strings.LastIndex(f.Sink.Func, "#")+1:]
