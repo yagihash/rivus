@@ -334,3 +334,38 @@ func StarCopiedIntoAResult() {
 	a.first.v = lib.Source() // @source(n31)
 	lib.Sink(q.first.v)      // @sink(n31)
 }
+
+// The original is held by pointer in the parameter: the copy is of what the caller put there.
+type wrapping struct{ in *record }
+
+func fieldOf(h *wrapping) *record {
+	a := *h.in
+	return &a
+}
+
+func StarCopiedThroughAParameter() {
+	q := newRecord()
+	h := &wrapping{in: q}
+	a := fieldOf(h)
+	a.first.v = lib.Source() // @source(n32)
+	lib.Sink(q.first.v)      // @sink(n32)
+	lib.Sink(h.in.first.v)   // @sink(n32)
+	lib.Sink(q.second.v)
+	a.name = lib.Source()
+	lib.Sink(q.name)
+}
+
+type nesting struct{ wrap *wrapping }
+
+func fieldOfField(n *nesting) *record {
+	a := new(record)
+	*a = *n.wrap.in
+	return a
+}
+
+func StarCopiedThroughTwoPointers() {
+	q := newRecord()
+	a := fieldOfField(&nesting{wrap: &wrapping{in: q}})
+	a.first.v = lib.Source() // @source(n33)
+	lib.Sink(q.first.v)      // @sink(n33)
+}

@@ -284,7 +284,7 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 			}
 			if a.Kind == aliasCopy {
 				if a.Index < len(in.Dsts) {
-					for _, t := range s.argReferents(argv[a.Param], a.TPath) {
+					for _, t := range s.throughPointers(s.argReferents(argv[a.Param], a.TPath)) {
 						if s.addCopy(Loc{own(in.Dsts[a.Index]), a.Path}, t) {
 							changed = true
 						}
@@ -476,6 +476,33 @@ func (s *state) loadSources(in *sg.Instr) []Loc {
 		return suffix(s.locs(in.Args[0]), in.IR.Field)
 	}
 	return s.elemLocs(in, s.locs(in.Args[0]), false)
+}
+
+// throughPointers are the places of ls and, for each pointer step ("/*") of one of them, the places that it is in the object that
+// the function knows the pointer to point to (pointees, as a load of the pointer reads it): the struct that was copied out of
+// `*h.in` is the one that the caller put into h.in, where the caller did so itself.
+func (s *state) throughPointers(ls []Loc) []Loc {
+	seen := map[Loc]bool{}
+	for _, l := range ls {
+		seen[l] = true
+	}
+	out := slices.Clone(ls)
+	for n := 0; n < len(out); n++ {
+		p := out[n].Path
+		for i := 0; i+2 <= len(p); i++ {
+			if p[i] != '/' || p[i+1] != '*' || i+2 < len(p) && p[i+2] != '/' {
+				continue
+			}
+			for _, t := range s.pointees([]Loc{{out[n].Root, p[:i]}}) {
+				path, _ := s.trunc(t.Path+p[i+2:], s.k())
+				if next := (Loc{t.Root, path}); !seen[next] {
+					seen[next] = true
+					out = append(out, next)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // retAliased is what the summary of the function a call calls says that the pointer it hands back is.
