@@ -14,7 +14,8 @@ type KindInfo struct {
 
 // Kinds is the one table of the kinds of uncertainty: the value of attributable_to of each kind (attributable reads it) and
 // what the kind says. KindsTable makes a table from it, and TestKindsTableCoversConstants holds that every Kind constant has a row.
-// To add a kind: the constant (result.go), a row here, `rivus.result/N`, and the table of the document.
+// To add a kind: the constant (result.go), a row here, the record of the shape of the result
+// (internal/report/testdata/result_shape.txt), and the table of the document.
 var Kinds = []KindInfo{
 	{KindConfigRead, AttributableTarget, "The value is read from configuration, and its origin is outside the code that was read."},
 	{KindExportedAPIParam, AttributableTarget, "An argument of an exported function of a library: the origin of the value is the caller (outside the code that was read)."},

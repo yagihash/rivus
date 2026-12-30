@@ -191,4 +191,4 @@ From this, the way to read is:
 
 `summary.dependencies_not_read` (only with `-own-packages-only`) is the names of the dependencies whose bodies were not read (Go: import paths; Dart: `package:<name>`; Rust: crate names); `-read-dep` takes these names.
 
-Fields not here (`closed_world`, `extractor`, `body_replaced_ignored` and so on) are printed only when there is something to say. Fields increase with versions (`schema_version` changes), so for all of them look at the output itself. `unread`, `categories_excluded` and `dart_version` are also not printed when there is nothing to say.
+Fields not here (`closed_world`, `extractor`, `body_replaced_ignored` and so on) are printed only when there is something to say. Fields and values of a kind are added without a change of `schema_version` (it changes when a field is removed or renamed, its type or meaning changes, or something that was written is not written any more): ignore the fields you do not know, and do not fail on a value you do not know. For all of the fields, look at the output itself. `unread`, `categories_excluded` and `dart_version` are also not printed when there is nothing to say.
