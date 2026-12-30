@@ -46,6 +46,7 @@ const (
 	unsharedOutside   Unshared = "the shared load has no package there (another module, or not under its patterns)"
 	unsharedReplaced  Unshared = "the rules leave out the body of a dependency"
 	unsharedErrors    Unshared = "the pattern is . and a package has load errors, which the shared load would word differently"
+	unsharedLinked    Unshared = "the shared load reached the directory by another path (a symbolic link), which would name packages or files differently"
 )
 
 // TakeUnshared says why a Load since the last call loaded by itself ("": every one was shared, or there was none).
@@ -83,7 +84,8 @@ func NewSession(dir string, patterns []string, opts Options) (*Session, error) {
 	return s, nil
 }
 
-// coveredDirs are the directories that patterns of the form <dir>/... (or ./...) load whole; any other pattern covers nothing that can be told.
+// coveredDirs are the directories that patterns of the form <dir>/... (or ./...) load whole, <dir> relative to root or absolute; any other pattern covers
+// nothing that can be told.
 func coveredDirs(root string, patterns []string) []string {
 	var out []string
 	for _, p := range patterns {
@@ -91,10 +93,13 @@ func coveredDirs(root string, patterns []string) []string {
 		if p == "..." {
 			d, ok = ".", true
 		}
-		if !ok || strings.Contains(d, "...") || filepath.IsAbs(d) {
+		if !ok || strings.Contains(d, "...") {
 			return nil
 		}
-		out = append(out, resolved(filepath.Join(root, d)))
+		if !filepath.IsAbs(d) {
+			d = filepath.Join(root, d)
+		}
+		out = append(out, resolved(d))
 	}
 	return out
 }
@@ -138,6 +143,7 @@ func (s *Session) under(dir string, patterns []string, opts Options) ([]*package
 	case len(s.covered) == 0:
 		return nil, unsharedCovered
 	}
+	named := dir
 	dir = resolved(dir)
 	below := func(d, top string) bool { return d == top || strings.HasPrefix(d, top+string(filepath.Separator)) }
 	if !slices.ContainsFunc(s.covered, func(c string) bool { return below(dir, c) }) {
@@ -152,11 +158,29 @@ func (s *Session) under(dir string, patterns []string, opts Options) ([]*package
 	if len(out) == 0 {
 		return nil, unsharedOutside
 	}
+	if !reachedAsAlone(named, out) {
+		return nil, unsharedLinked
+	}
 	// The messages of a load name files from where its `go list` ran, and an import cycle is told in other words than by the load of the one package.
 	if patterns[0] == "." && hasErrors(out) {
 		return nil, unsharedErrors
 	}
 	return out, ""
+}
+
+// reachedAsAlone reports whether the session reached pkgs by the paths that a load from dir reaches them by. The go command names a package, and the
+// load its files, by the way to it, symbolic links not followed: by another way the rules, which match by the name, can stop matching, and the report
+// names the files otherwise.
+func reachedAsAlone(dir string, pkgs []*packages.Package) bool {
+	top := resolved(dir)
+	for _, p := range pkgs {
+		at := packageDir(p)
+		sub, err := filepath.Rel(top, resolved(at))
+		if err != nil || at != filepath.Join(dir, sub) {
+			return false
+		}
+	}
+	return true
 }
 
 // hasErrors reports whether one of pkgs or of what they import has a load error.

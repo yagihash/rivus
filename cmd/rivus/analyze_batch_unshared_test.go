@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -99,13 +100,21 @@ func unsharedModule(t *testing.T) (dir string, job func(name, sub string, extra 
 	write("fx/e/other.go", "//go:build never\n\npackage main\n")
 	write("fx/bad/main.go", "package main\n\nfunc main() { var v int = \"s\"; _ = v }\n")
 	write("fx/noimport/main.go", "package main\n\nimport \"example.com/bt/nothere\"\n\nfunc main() { nothere.F() }\n")
+	write("fx/p/main.go", main)
+	// a name by which the go command calls the package of fx/p another one, and a name of the whole module
+	if err := os.Symlink("p", filepath.Join(dir, "fx", "ln")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(".", filepath.Join(dir, "whole")); err != nil {
+		t.Fatal(err)
+	}
 	write("fx/other/go.mod", "module example.com/other\n\ngo 1.22\n")
 	write("fx/other/main.go", main)
 	rules, err := os.ReadFile(filepath.Join(dir, "c.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, m := range []struct{ name, pkg string }{{"d", "example.com/bt/fx/d"}, {"e", "example.com/bt/fx/e"}, {"other", "example.com/other"}, {"sub", "example.com/bt/fx/d/sub"}} {
+	for _, m := range []struct{ name, pkg string }{{"d", "example.com/bt/fx/d"}, {"e", "example.com/bt/fx/e"}, {"other", "example.com/other"}, {"sub", "example.com/bt/fx/d/sub"}, {"ln", "example.com/bt/fx/ln"}} {
 		text := bytes.ReplaceAll(rules, []byte("test/batch_c"), []byte("test/batch_"+m.name))
 		write(m.name+".yaml", string(bytes.ReplaceAll(text, []byte("example.com/bt/fx/c"), []byte(m.pkg))))
 	}
@@ -114,7 +123,7 @@ func unsharedModule(t *testing.T) (dir string, job func(name, sub string, extra 
 	job = func(name, sub string, extra ...string) unsharedJob {
 		n++
 		args := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-rules", filepath.Join(dir, "c.rules.yaml"), "-C", filepath.Join(dir, sub)}
-		for _, r := range []string{"d", "e", "other", "sub"} {
+		for _, r := range []string{"d", "e", "other", "sub", "ln"} {
 			if r == name {
 				args = append(args, "-rules", filepath.Join(dir, r+".yaml"))
 			}
@@ -144,6 +153,26 @@ func TestBatchSharesDotAndSaysNothing(t *testing.T) {
 	if findings[0] != 1 || findings[1] != 1 || findings[2] != 1 {
 		t.Errorf("findings per job: %v", findings)
 	}
+
+	// a pattern of the batch with an absolute DIRECTORY is shared as well
+	jobs = []unsharedJob{job("e", "fx/e", ".")}
+	if stderr := runUnsharedBatch(t, dir, []string{filepath.Join(dir, "fx") + "/..."}, jobs); stderr != "" {
+		t.Errorf("an absolute pattern: standard error says:\n%s", stderr)
+	}
+	sameAsAlone(t, jobs)
+
+	// a link above the module root, which the batch and the job both go through, changes nothing
+	above := filepath.Join(t.TempDir(), "above")
+	if err := os.Symlink(dir, above); err != nil {
+		t.Fatal(err)
+	}
+	linked := job("e", "fx/e", ".")
+	linked.Args[slices.Index(linked.Args, "-C")+1] = filepath.Join(above, "fx", "e")
+	jobs = []unsharedJob{linked}
+	if stderr := runUnsharedBatch(t, above, []string{"./fx/..."}, jobs); stderr != "" {
+		t.Errorf("a link above the module root: standard error says:\n%s", stderr)
+	}
+	sameAsAlone(t, jobs)
 }
 
 // Each reason for a load of its own is said once, with how many jobs had it and the first of them, and the reports are
@@ -163,8 +192,11 @@ func TestBatchSaysWhyJobsDidNotShareTheLoad(t *testing.T) {
 		job("e", "shared", "."),
 		job("e", "fx/bad", "."),
 		job("e", "fx/noimport", "."),
+		job("ln", "fx/ln", "."),
+		job("ln", "fx/ln"),
+		job("e", "whole/fx/e", "."),
 	}
-	want := "rivus: -batch: 10 of 11 jobs did not share the load of the packages (each loaded its own, which is slower):\n"
+	want := "rivus: -batch: 13 of 14 jobs did not share the load of the packages (each loaded its own, which is slower):\n"
 	for _, r := range []struct {
 		count, first int
 		why          string
@@ -176,13 +208,17 @@ func TestBatchSaysWhyJobsDidNotShareTheLoad(t *testing.T) {
 		{1, 6, "-no-deps was given"},
 		{1, 7, "-own-packages-only was given"},
 		{2, 9, "the pattern is . and a package has load errors, which the shared load would word differently"},
+		{3, 11, "the shared load reached the directory by another path (a symbolic link), which would name packages or files differently"},
 	} {
 		want += fmt.Sprintf("  %d: %s (first: job %d, output %s)\n", r.count, r.why, r.first, jobs[r.first].Output)
 	}
 	if got := runUnsharedBatch(t, dir, []string{"./fx/..."}, jobs); got != want {
 		t.Errorf("standard error:\n%s\nwant:\n%s", got, want)
 	}
-	sameAsAlone(t, jobs)
+	// the rules of the linked name find the flow, as in the run alone
+	if findings := sameAsAlone(t, jobs); findings[11] != 1 || findings[12] != 1 {
+		t.Errorf("findings per job: %v", findings)
+	}
 
 	// a pattern of the batch that is not DIRECTORY/... leaves nothing to share
 	jobs = []unsharedJob{job("e", "fx/e", ".")}

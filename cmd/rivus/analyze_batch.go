@@ -30,9 +30,9 @@ import (
 // root and patterns are what is loaded once. args are the arguments of one `rivus analyze` and output is the file that its
 // standard output is written to (replaced in one step, so that a run again leaves the same file). A job shares the load when
 // every one of patterns is DIRECTORY/..., its own patterns are . or ./... (or none), and its directory has packages in the
-// load. A job that cannot (also -tests, -no-deps, -own-packages-only, rules that leave out the body of a dependency, and for . a
-// package with load errors) is
-// loaded by itself: slower, the same answer. Standard error then says how many did so for each reason, and the first of them
+// load, which reached them by the same path (not through another symbolic link). A job that cannot (also -tests, -no-deps,
+// -own-packages-only, rules that leave out the body of a dependency, and for . a package with load errors) is loaded by
+// itself: slower, the same answer. Standard error then says how many did so for each reason, and the first of them
 // (analyze_batch_unshared.go).
 // What is printed is a JSON list, one entry per job, in order: {"output", "exit", "error"}; exit is the exit code that the
 // run would have had (0 or 4, an analysis that did not finish: its report is written all the same), and error says why a job
