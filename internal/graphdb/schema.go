@@ -526,6 +526,10 @@ CREATE INDEX funcs_symbol    ON funcs(symbol);
 CREATE INDEX funcs_pos       ON funcs(file_id, line);
 CREATE INDEX callsites_pos   ON callsites(file_id, line, col);
 CREATE INDEX callsites_func  ON callsites(func_id);
+-- partial, so that the queries of these two kinds of call do not read every call site. SQLite uses one only for a query
+-- whose WHERE has the terms of the index's WHERE, written the same way (TestCallQueriesUseTheirIndexes)
+CREATE INDEX callsites_iface  ON callsites(callee) WHERE kind='interface';
+CREATE INDEX callsites_nocand ON callsites(func_id) WHERE ncand=0 AND kind IN ('interface','value');
 CREATE INDEX edges_callsite  ON edges(callsite_id);
 CREATE INDEX edges_from      ON edges(from_func);
 CREATE INDEX edges_to        ON edges(to_func);
