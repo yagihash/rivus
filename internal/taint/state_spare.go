@@ -63,6 +63,25 @@ func (s *state) makeAlias(a *aliasHop) *why {
 	return a.made
 }
 
+// writeHops are the reasons that the destinations of one write of a callee take: plain, and the copies of it with the
+// alias note, for a destination of a mirror (mirrored) and for one that is only told to the reader (told).
+type writeHops struct {
+	plain          *why
+	mirrored, told aliasHop
+}
+
+func writeHopsOf(w *why, pos ir.Pos) writeHops {
+	return writeHops{plain: w, mirrored: aliasHop{plain: w, pos: pos}, told: aliasHop{plain: w, told: true, pos: pos}}
+}
+
+// elemWriteHops are writeHopsOf for the destinations reached through an element that a call returned: a copy of w with the
+// note of a container (withContainerNote). w is not changed.
+func (s *state) elemWriteHops(w *why, pos ir.Pos) writeHops {
+	c := *w
+	c.rare = w.copyRare()
+	return writeHopsOf(s.withContainerNote(&c, "/[]", "", ""), pos)
+}
+
 // keepHop is the reason that a cell which takes w keeps: w, or with a its copy with the note.
 func (s *state) keepHop(w *why, a *aliasHop) *why {
 	if a == nil {

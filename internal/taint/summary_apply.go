@@ -249,10 +249,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				made, slotted := s.ifaceTargetParts(argv[o.Index], o.Path)
 				// only what is reached through the element has its note: the value's own cells are the same whichever it was
 				if s.returnedElem(argv[o.Index]) {
-					anyElem = make(map[Loc]bool, len(slotted))
-					for _, l := range slotted {
-						anyElem[l] = true
-					}
+					anyElem = locsOf(slotted)
 				}
 				it := append(made, slotted...)
 				dsts = append(dsts, it...)
@@ -443,15 +440,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					// fixed case: testdata/rust-flow/src/container_note.rs, any_element_of_one
 					w = s.withContainerNote(w, "/[]", "", "")
 				}
-				wa := aliasHop{plain: w, pos: cc.in.Pos}
-				wb := aliasHop{plain: w, told: true, pos: cc.in.Pos}
-				var we *why // w with the note of an element, for anyElem
-				var wea, web aliasHop
+				own := writeHopsOf(w, cc.in.Pos)
+				var elem writeHops // for the destinations of anyElem
 				if len(anyElem) > 0 {
-					c := *w
-					c.rare = w.copyRare()
-					we = s.withContainerNote(&c, "/[]", "", "")
-					wea, web = aliasHop{plain: we, pos: cc.in.Pos}, aliasHop{plain: we, told: true, pos: cc.in.Pos}
+					elem = s.elemWriteHops(w, cc.in.Pos)
 				}
 				var chain chainAnswer
 				// a write that the callee cut already carries what it dropped: a cut here drops what is above it (noteCut)
@@ -462,25 +454,25 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						// cut: the whole of the cell) adds nothing to what the pointer points to: neither is held by that object
 						continue
 					}
-					hop, mirrorHop, toldHop := w, &wa, &wb
+					hops := &own
 					if anyElem[d] {
-						hop, mirrorHop, toldHop = we, &wea, &web
+						hops = &elem
 					}
 					if mirrored[d] > 0 && !plainDst(counts, mirrored, d) {
 						if s.spec != nil {
-							s.makeAlias(mirrorHop) // writeOverFuncSeed may mark w later, and the copy is of w as it is here
+							s.makeAlias(&hops.mirrored) // writeOverFuncSeed may mark w later, and the copy is of w as it is here
 						}
-						s.addShared(&chain, d, x.E, hop, mirrorHop)
+						s.addShared(&chain, d, x.E, hops.plain, &hops.mirrored)
 						continue
 					}
 					if aliased.covers(d) {
 						if s.spec != nil {
-							s.makeAlias(toldHop)
+							s.makeAlias(&hops.told)
 						}
-						s.addShared(&chain, d, x.E, hop, toldHop)
+						s.addShared(&chain, d, x.E, hops.plain, &hops.told)
 						continue
 					}
-					s.addShared(&chain, d, x.E, hop, nil)
+					s.addShared(&chain, d, x.E, hops.plain, nil)
 				}
 				s.inCutNames = nil
 				if made != nil {

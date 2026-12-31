@@ -192,6 +192,15 @@ func (s *state) ifaceTargetParts(v *sg.Value, path string) (made, slotted []Loc)
 	return made, slotted
 }
 
+// locsOf is the set of the cells ls.
+func locsOf(ls []Loc) map[Loc]bool {
+	set := make(map[Loc]bool, len(ls))
+	for _, l := range ls {
+		set[l] = true
+	}
+	return set
+}
+
 // ifaceSlots are the cells that the interface value v was loaded out of: a variable through its address, a field, an element,
 // the step of a range, or an element that a call returned (returnedSlots).
 func (s *state) ifaceSlots(v *sg.Value) []Loc {
