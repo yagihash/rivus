@@ -179,7 +179,7 @@ func (s *state) slotsOf(in *sg.Instr) []Loc {
 
 // addAlias records that the cell slot holds a pointer to target, and reports whether that is new.
 func (s *state) addAlias(slot, target Loc) bool {
-	delete(s.spareAlias, [2]Loc{slot, target}) // said by more than Spare entries
+	delete(s.spareAlias, [2]Loc{slot, target}) // said by more than spare entries
 	if slot == target {
 		return false
 	}
@@ -199,18 +199,24 @@ func (s *state) addAlias(slot, target Loc) bool {
 	return true
 }
 
-// addSpareAlias is addAlias for a Spare entry of a callee. A pair that nothing else says stays Spare in the summary of this
+// addSpareAlias is addAlias for a spare entry of a callee. A pair that nothing else says keeps the rank in the summary of this
 // function (slotAliasOuts): else the callers of its callers would take it for an alias that pushes their own out (boundAliases).
-// The order in which the pair is said does not matter: addAlias takes the mark off.
-func (s *state) addSpareAlias(slot, target Loc) bool {
-	_, known := s.ptrAlias[slot][target]
-	if known || !s.addAlias(slot, target) {
+// The order in which the pair is said does not matter: the lowest rank stays, and addAlias takes the mark off.
+func (s *state) addSpareAlias(slot, target Loc, rank spareRank) bool {
+	key := [2]Loc{slot, target}
+	if _, known := s.ptrAlias[slot][target]; known {
+		if old, spare := s.spareAlias[key]; spare {
+			s.spareAlias[key] = min(old, rank)
+		}
+		return false
+	}
+	if !s.addAlias(slot, target) {
 		return false
 	}
 	if s.spareAlias == nil {
-		s.spareAlias = map[[2]Loc]bool{}
+		s.spareAlias = map[[2]Loc]spareRank{}
 	}
-	s.spareAlias[[2]Loc{slot, target}] = true
+	s.spareAlias[key] = rank
 	return true
 }
 

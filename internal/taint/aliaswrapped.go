@@ -21,7 +21,7 @@ func (s *state) wrappedSlotAliases(g *heldGraph, rets []Loc, idx []int) []AliasO
 					if f.Kind == OutParam && f.Index == a.Param && a.Path == a.TPath {
 						continue
 					}
-					a.Kind, a.Index, a.Spare = f.Kind, f.Index, true
+					a.Kind, a.Index, a.Spare = f.Kind, f.Index, spareSome
 					out = append(out, a)
 				}
 			}
