@@ -232,28 +232,40 @@ func (s *state) madeInside(r Root) bool {
 // a function that returns an interface). Each has the indexes of the results that it is.
 func (s *state) madeResults() map[Root][]int {
 	made := map[Root][]int{}
+	s.eachMadeResult(func(i int, _ *sg.Value, o Root) {
+		if !slices.Contains(made[o], i) {
+			made[o] = append(made[o], i)
+		}
+	})
+	return made
+}
+
+// eachMadeResult calls f, in the order of the returns, with each object of madeResults that a return hands back, the index of
+// the result and the value returned. It may call f more than once with the same object and index.
+func (s *state) eachMadeResult(f func(i int, r *sg.Value, o Root)) {
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			if in.Op != sg.OpReturn {
 				continue
 			}
 			for i, r := range in.Args {
-				held := s.heldByIface(r)
-				if pointerLike(r) {
-					held = s.locs(r)
-				}
-				for _, l := range held {
-					if l.Path != "" || !s.madeInside(l.Root) {
-						continue
-					}
-					if !slices.Contains(made[l.Root], i) {
-						made[l.Root] = append(made[l.Root], i)
+				for _, l := range s.handedObjects(r) {
+					if l.Path == "" && s.madeInside(l.Root) {
+						f(i, r, l.Root)
 					}
 				}
 			}
 		}
 	}
-	return made
+}
+
+// handedObjects are the places that a returned value hands to the caller: where it points, or for an interface what the
+// pointers it was made of point to (heldByIface).
+func (s *state) handedObjects(r *sg.Value) []Loc {
+	if pointerLike(r) {
+		return s.locs(r)
+	}
+	return s.heldByIface(r)
 }
 
 // elementOfParam says whether the path below a parameter is an element of the list or the map that the parameter is, or points
