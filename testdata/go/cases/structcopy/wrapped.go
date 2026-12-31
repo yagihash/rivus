@@ -96,3 +96,40 @@ func ClonedElements() {
 	h[0].first.v = lib.Source()
 	lib.Sink(q.first.v)
 }
+
+// The same where the list or the array that holds the clone is in a field of the object that is handed back.
+
+type records struct{ items []record }
+
+func cloneIn(rs []*record) *records {
+	out := make([]record, len(rs))
+	for i, r := range rs {
+		out[i] = *r
+	}
+	return &records{items: out}
+}
+
+func ClonedElementsInAField() {
+	p, q := newRecord(), newRecord()
+	h := cloneIn([]*record{p, q})
+	h.items[0].first.v = lib.Source()
+	lib.Sink(q.first.v)
+}
+
+type pointerArray struct{ items [2]*record }
+
+func cloneInArray(rs []*record) *pointerArray {
+	h := &pointerArray{}
+	for i, r := range rs {
+		a := *r
+		h.items[i] = &a
+	}
+	return h
+}
+
+func ClonedElementsInAnArrayField() {
+	p, q := newRecord(), newRecord()
+	h := cloneInArray([]*record{p, q})
+	h.items[0].first.v = lib.Source()
+	lib.Sink(q.first.v)
+}

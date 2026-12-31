@@ -311,7 +311,9 @@ func (s *state) copiedAliases() func(from Loc, above string, indexes []int) []Al
 		walk([]Loc{from}, func(cell Loc, below string) {
 			path := above + below
 			param, ok := s.paramRoot[cell.Root]
-			if !ok || cell.Root.V.Kind != sg.KParam || elementOfParam(path) && strings.Contains(cell.Path, "[") {
+			// in an object that the result points to (above), the list may be in a field of it
+			inElement := elementOfParam(path) || above != "" && strings.Contains(path, "[")
+			if !ok || cell.Root.V.Kind != sg.KParam || inElement && strings.Contains(cell.Path, "[") {
 				return
 			}
 			spare := spareNot
