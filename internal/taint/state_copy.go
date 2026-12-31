@@ -91,6 +91,24 @@ func (s *state) copyLocsTold(src []Loc, dst []Loc, kind string, in *sg.Instr, no
 	}
 }
 
+// copyLocsKeepingShape is copyLocs whose hops are plain copies for flatCauseOf, where their step alone would not be.
+func (s *state) copyLocsKeepingShape(src []Loc, dst []Loc, kind string, in *sg.Instr) {
+	if len(s.opaque) > 0 {
+		s.carryOpaque(src, dst)
+	}
+	base := s.whyFn(in, kind)
+	hop := func(f found) *why {
+		w := base(f)
+		w.mk().keepsShape = true
+		return w
+	}
+	for _, d := range dst {
+		for _, sl := range src {
+			s.copyLoc(sl, d, hop)
+		}
+	}
+}
+
 // flatten collects everything below the locations, ignoring structure.
 func (s *state) flatten(locs []Loc) []found {
 	var out []found
