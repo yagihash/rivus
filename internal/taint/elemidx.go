@@ -155,7 +155,9 @@ func normPath(p string) (string, bool) {
 	return b.String(), wild
 }
 
-// collapseIdx makes "[]" of each "[k]" of a path.
+// collapseIdx makes "[]" of each cell of an element (a "[k]", the cell of a constant key of a map) of a path. The tag of a
+// kind (kindtag.go) names no element: it says what the value below it is, so it stays wherever the element goes. This is the
+// one place that says which segments become "[]".
 func collapseIdx(p string) string {
 	if !hasIdxSeg(p) {
 		return p
@@ -164,7 +166,7 @@ func collapseIdx(p string) string {
 	for i := 0; i < len(p); {
 		seg, end := segAt(p, i)
 		i = end
-		if isCellSeg(seg) {
+		if isCellSeg(seg) && !isKindTag(seg) {
 			seg = "[]"
 		}
 		b.WriteByte('/')

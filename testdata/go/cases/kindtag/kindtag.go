@@ -657,3 +657,664 @@ func ArgKindRuntimeF(n int) {
 	c <- newArgFrame(n, lib.Source())
 	show1and2(<-c)
 }
+
+// Below, the values are appended to a slice and each is handed to a function that looks at its kind: the tag stays with
+// the value where the constant index of the element does not.
+
+type appendedOneCFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedOneC(f appendedOneCFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended one by one: the arm of the kind 2 does not read the value of the kind 1
+func AppendedOneC() {
+	var q []appendedOneCFrame
+	q = append(q, appendedOneCFrame{Kind: 1, T: lib.Source()})
+	q = append(q, appendedOneCFrame{Kind: 2, T: "k"})
+	for _, f := range q {
+		handleAppendedOneC(f)
+	}
+}
+
+type appendedOneFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedOneF(f appendedOneFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended one by one: the arm of the kind 2 reads the value of the kind 2
+func AppendedOneF() {
+	var q []appendedOneFFrame
+	q = append(q, appendedOneFFrame{Kind: 2, T: lib.Source()})
+	q = append(q, appendedOneFFrame{Kind: 1, T: "k"})
+	for _, f := range q {
+		handleAppendedOneF(f)
+	}
+}
+
+type appendedOneOutsideFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedOneOutsideF(f appendedOneOutsideFFrame) {
+	lib.Sink(f.T)
+	switch f.Kind {
+	case 1:
+	case 2:
+	}
+}
+
+// appended one by one: a read that does not look at the kind reads every kind
+func AppendedOneOutsideF() {
+	var q []appendedOneOutsideFFrame
+	q = append(q, appendedOneOutsideFFrame{Kind: 1, T: lib.Source()})
+	q = append(q, appendedOneOutsideFFrame{Kind: 2, T: "k"})
+	for _, f := range q {
+		handleAppendedOneOutsideF(f)
+	}
+}
+
+type appendedOneUnknownKindFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedOneUnknownKindF(f appendedOneUnknownKindFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended one by one: a kind that is not a constant is read by every arm
+func AppendedOneUnknownKindF(k int) {
+	var q []appendedOneUnknownKindFFrame
+	q = append(q, appendedOneUnknownKindFFrame{Kind: k, T: lib.Source()})
+	q = append(q, appendedOneUnknownKindFFrame{Kind: 2, T: "k"})
+	for _, f := range q {
+		handleAppendedOneUnknownKindF(f)
+	}
+}
+
+type appendedTwoCFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedTwoC(f appendedTwoCFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// two values appended at once: the arm of the kind 2 does not read the value of the kind 1
+func AppendedTwoC() {
+	var q []appendedTwoCFrame
+	q = append(q, appendedTwoCFrame{Kind: 1, T: lib.Source()}, appendedTwoCFrame{Kind: 2, T: "k"})
+	for _, f := range q {
+		handleAppendedTwoC(f)
+	}
+}
+
+type appendedTwoFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedTwoF(f appendedTwoFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// two values appended at once: the arm of the kind 2 reads the value of the kind 2
+func AppendedTwoF() {
+	var q []appendedTwoFFrame
+	q = append(q, appendedTwoFFrame{Kind: 2, T: lib.Source()}, appendedTwoFFrame{Kind: 1, T: "k"})
+	for _, f := range q {
+		handleAppendedTwoF(f)
+	}
+}
+
+type appendedTwoOutsideFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedTwoOutsideF(f appendedTwoOutsideFFrame) {
+	lib.Sink(f.T)
+	switch f.Kind {
+	case 1:
+	case 2:
+	}
+}
+
+// two values appended at once: a read that does not look at the kind reads every kind
+func AppendedTwoOutsideF() {
+	var q []appendedTwoOutsideFFrame
+	q = append(q, appendedTwoOutsideFFrame{Kind: 1, T: lib.Source()}, appendedTwoOutsideFFrame{Kind: 2, T: "k"})
+	for _, f := range q {
+		handleAppendedTwoOutsideF(f)
+	}
+}
+
+type appendedTwoUnknownKindFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedTwoUnknownKindF(f appendedTwoUnknownKindFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// two values appended at once: a kind that is not a constant is read by every arm
+func AppendedTwoUnknownKindF(k int) {
+	var q []appendedTwoUnknownKindFFrame
+	q = append(q, appendedTwoUnknownKindFFrame{Kind: k, T: lib.Source()}, appendedTwoUnknownKindFFrame{Kind: 2, T: "k"})
+	for _, f := range q {
+		handleAppendedTwoUnknownKindF(f)
+	}
+}
+
+type appendedMoreCFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedMoreC(f appendedMoreCFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// the values of another slice appended: the arm of the kind 2 does not read the value of the kind 1
+func AppendedMoreC() {
+	var q []appendedMoreCFrame
+	more := []appendedMoreCFrame{{Kind: 1, T: lib.Source()}, {Kind: 2, T: "k"}}
+	q = append(q, more...)
+	for _, f := range q {
+		handleAppendedMoreC(f)
+	}
+}
+
+type appendedMoreFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedMoreF(f appendedMoreFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// the values of another slice appended: the arm of the kind 2 reads the value of the kind 2
+func AppendedMoreF() {
+	var q []appendedMoreFFrame
+	more := []appendedMoreFFrame{{Kind: 2, T: lib.Source()}, {Kind: 1, T: "k"}}
+	q = append(q, more...)
+	for _, f := range q {
+		handleAppendedMoreF(f)
+	}
+}
+
+type appendedMoreOutsideFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedMoreOutsideF(f appendedMoreOutsideFFrame) {
+	lib.Sink(f.T)
+	switch f.Kind {
+	case 1:
+	case 2:
+	}
+}
+
+// the values of another slice appended: a read that does not look at the kind reads every kind
+func AppendedMoreOutsideF() {
+	var q []appendedMoreOutsideFFrame
+	more := []appendedMoreOutsideFFrame{{Kind: 1, T: lib.Source()}, {Kind: 2, T: "k"}}
+	q = append(q, more...)
+	for _, f := range q {
+		handleAppendedMoreOutsideF(f)
+	}
+}
+
+type appendedMoreUnknownKindFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedMoreUnknownKindF(f appendedMoreUnknownKindFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// the values of another slice appended: a kind that is not a constant is read by every arm
+func AppendedMoreUnknownKindF(k int) {
+	var q []appendedMoreUnknownKindFFrame
+	more := []appendedMoreUnknownKindFFrame{{Kind: k, T: lib.Source()}, {Kind: 2, T: "k"}}
+	q = append(q, more...)
+	for _, f := range q {
+		handleAppendedMoreUnknownKindF(f)
+	}
+}
+
+type appendedLoopCFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedLoopC(f appendedLoopCFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended in a loop: the arm of the kind 2 does not read the value of the kind 1
+func AppendedLoopC() {
+	var q []appendedLoopCFrame
+	for range 2 {
+		q = append(q, appendedLoopCFrame{Kind: 1, T: lib.Source()})
+		q = append(q, appendedLoopCFrame{Kind: 2, T: "k"})
+	}
+	for _, f := range q {
+		handleAppendedLoopC(f)
+	}
+}
+
+type appendedLoopFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedLoopF(f appendedLoopFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended in a loop: the arm of the kind 2 reads the value of the kind 2
+func AppendedLoopF() {
+	var q []appendedLoopFFrame
+	for range 2 {
+		q = append(q, appendedLoopFFrame{Kind: 2, T: lib.Source()})
+		q = append(q, appendedLoopFFrame{Kind: 1, T: "k"})
+	}
+	for _, f := range q {
+		handleAppendedLoopF(f)
+	}
+}
+
+type appendedLoopOutsideFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedLoopOutsideF(f appendedLoopOutsideFFrame) {
+	lib.Sink(f.T)
+	switch f.Kind {
+	case 1:
+	case 2:
+	}
+}
+
+// appended in a loop: a read that does not look at the kind reads every kind
+func AppendedLoopOutsideF() {
+	var q []appendedLoopOutsideFFrame
+	for range 2 {
+		q = append(q, appendedLoopOutsideFFrame{Kind: 1, T: lib.Source()})
+		q = append(q, appendedLoopOutsideFFrame{Kind: 2, T: "k"})
+	}
+	for _, f := range q {
+		handleAppendedLoopOutsideF(f)
+	}
+}
+
+type appendedLoopUnknownKindFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedLoopUnknownKindF(f appendedLoopUnknownKindFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended in a loop: a kind that is not a constant is read by every arm
+func AppendedLoopUnknownKindF(k int) {
+	var q []appendedLoopUnknownKindFFrame
+	for range 2 {
+		q = append(q, appendedLoopUnknownKindFFrame{Kind: k, T: lib.Source()})
+		q = append(q, appendedLoopUnknownKindFFrame{Kind: 2, T: "k"})
+	}
+	for _, f := range q {
+		handleAppendedLoopUnknownKindF(f)
+	}
+}
+
+type appendedMadeCFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedMadeC(f appendedMadeCFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended to a slice of a length that is not known: the arm of the kind 2 does not read the value of the kind 1
+func AppendedMadeC(n int) {
+	q := make([]appendedMadeCFrame, n)
+	q = append(q, appendedMadeCFrame{Kind: 1, T: lib.Source()})
+	q = append(q, appendedMadeCFrame{Kind: 2, T: "k"})
+	for _, f := range q {
+		handleAppendedMadeC(f)
+	}
+}
+
+type appendedMadeFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedMadeF(f appendedMadeFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended to a slice of a length that is not known: the arm of the kind 2 reads the value of the kind 2
+func AppendedMadeF(n int) {
+	q := make([]appendedMadeFFrame, n)
+	q = append(q, appendedMadeFFrame{Kind: 2, T: lib.Source()})
+	q = append(q, appendedMadeFFrame{Kind: 1, T: "k"})
+	for _, f := range q {
+		handleAppendedMadeF(f)
+	}
+}
+
+type appendedMadeOutsideFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedMadeOutsideF(f appendedMadeOutsideFFrame) {
+	lib.Sink(f.T)
+	switch f.Kind {
+	case 1:
+	case 2:
+	}
+}
+
+// appended to a slice of a length that is not known: a read that does not look at the kind reads every kind
+func AppendedMadeOutsideF(n int) {
+	q := make([]appendedMadeOutsideFFrame, n)
+	q = append(q, appendedMadeOutsideFFrame{Kind: 1, T: lib.Source()})
+	q = append(q, appendedMadeOutsideFFrame{Kind: 2, T: "k"})
+	for _, f := range q {
+		handleAppendedMadeOutsideF(f)
+	}
+}
+
+type appendedMadeUnknownKindFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedMadeUnknownKindF(f appendedMadeUnknownKindFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended to a slice of a length that is not known: a kind that is not a constant is read by every arm
+func AppendedMadeUnknownKindF(n, k int) {
+	q := make([]appendedMadeUnknownKindFFrame, n)
+	q = append(q, appendedMadeUnknownKindFFrame{Kind: k, T: lib.Source()})
+	q = append(q, appendedMadeUnknownKindFFrame{Kind: 2, T: "k"})
+	for _, f := range q {
+		handleAppendedMadeUnknownKindF(f)
+	}
+}
+
+type appendedCutCFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedCutC(f appendedCutCFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended and then cut from a low bound that is not known: the arm of the kind 2 does not read the value of the kind 1
+func AppendedCutC(n int) {
+	var q []appendedCutCFrame
+	q = append(q, appendedCutCFrame{Kind: 1, T: lib.Source()}, appendedCutCFrame{Kind: 2, T: "k"})
+	q = q[n:]
+	for _, f := range q {
+		handleAppendedCutC(f)
+	}
+}
+
+type appendedCutFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedCutF(f appendedCutFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended and then cut from a low bound that is not known: the arm of the kind 2 reads the value of the kind 2
+func AppendedCutF(n int) {
+	var q []appendedCutFFrame
+	q = append(q, appendedCutFFrame{Kind: 2, T: lib.Source()}, appendedCutFFrame{Kind: 1, T: "k"})
+	q = q[n:]
+	for _, f := range q {
+		handleAppendedCutF(f)
+	}
+}
+
+type appendedCutOutsideFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedCutOutsideF(f appendedCutOutsideFFrame) {
+	lib.Sink(f.T)
+	switch f.Kind {
+	case 1:
+	case 2:
+	}
+}
+
+// appended and then cut from a low bound that is not known: a read that does not look at the kind reads every kind
+func AppendedCutOutsideF(n int) {
+	var q []appendedCutOutsideFFrame
+	q = append(q, appendedCutOutsideFFrame{Kind: 1, T: lib.Source()}, appendedCutOutsideFFrame{Kind: 2, T: "k"})
+	q = q[n:]
+	for _, f := range q {
+		handleAppendedCutOutsideF(f)
+	}
+}
+
+type appendedCutUnknownKindFFrame struct {
+	Kind int
+	T    string
+}
+
+func handleAppendedCutUnknownKindF(f appendedCutUnknownKindFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended and then cut from a low bound that is not known: a kind that is not a constant is read by every arm
+func AppendedCutUnknownKindF(n, k int) {
+	var q []appendedCutUnknownKindFFrame
+	q = append(q, appendedCutUnknownKindFFrame{Kind: k, T: lib.Source()}, appendedCutUnknownKindFFrame{Kind: 2, T: "k"})
+	q = q[n:]
+	for _, f := range q {
+		handleAppendedCutUnknownKindF(f)
+	}
+}
+
+// Below, the value lies two fields deep: its tag is no step of the depth a path is cut at, so the fields of one kind stay apart.
+
+type deepSliceCFrame struct {
+	Kind int
+	T, U string
+}
+
+type deepSliceCConn struct{ q []deepSliceCFrame }
+
+type deepSliceCServer struct{ c deepSliceCConn }
+
+func handleDeepSliceC(f deepSliceCFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.U)
+	}
+}
+
+// appended to a slice two fields deep: another field of the same kind is not read
+func DeepSliceC() {
+	var s deepSliceCServer
+	s.c.q = append(s.c.q, deepSliceCFrame{Kind: 2, T: lib.Source(), U: "ls"}, deepSliceCFrame{Kind: 1, T: "k", U: "ls"})
+	for _, f := range s.c.q {
+		handleDeepSliceC(f)
+	}
+}
+
+type deepSliceFFrame struct {
+	Kind int
+	T, U string
+}
+
+type deepSliceFConn struct{ q []deepSliceFFrame }
+
+type deepSliceFServer struct{ c deepSliceFConn }
+
+func handleDeepSliceF(f deepSliceFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended to a slice two fields deep: the field that holds the value is read
+func DeepSliceF() {
+	var s deepSliceFServer
+	s.c.q = append(s.c.q, deepSliceFFrame{Kind: 2, T: lib.Source(), U: "ls"}, deepSliceFFrame{Kind: 1, T: "k", U: "ls"})
+	for _, f := range s.c.q {
+		handleDeepSliceF(f)
+	}
+}
+
+type deepFieldCFrame struct {
+	Kind int
+	T, U string
+}
+
+type deepFieldCConn struct{ f deepFieldCFrame }
+
+type deepFieldCServer struct{ c deepFieldCConn }
+
+func handleDeepFieldC(f deepFieldCFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.U)
+	}
+}
+
+// held two fields deep, with no element on the way: another field of the same kind is not read
+func DeepFieldC() {
+	var s deepFieldCServer
+	s.c.f = deepFieldCFrame{Kind: 2, T: lib.Source(), U: "ls"}
+	handleDeepFieldC(s.c.f)
+}
+
+type deepFieldFFrame struct {
+	Kind int
+	T, U string
+}
+
+type deepFieldFConn struct{ f deepFieldFFrame }
+
+type deepFieldFServer struct{ c deepFieldFConn }
+
+func handleDeepFieldF(f deepFieldFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// held two fields deep, with no element on the way: the field that holds the value is read
+func DeepFieldF() {
+	var s deepFieldFServer
+	s.c.f = deepFieldFFrame{Kind: 2, T: lib.Source(), U: "ls"}
+	handleDeepFieldF(s.c.f)
+}

@@ -31,7 +31,7 @@ func (s *state) heldCopyPointees(slot Loc) []Loc {
 	if s.eng.prog.HasEnv || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo {
 		return nil
 	}
-	if len(s.copyOf) == 0 && wildCells(slot.Path) == slot.Path {
+	if len(s.copyOf) == 0 && collapseIdx(slot.Path) == slot.Path {
 		return nil
 	}
 	own := s.ptrAlias[slot]
@@ -51,7 +51,7 @@ func (s *state) heldStep(c Loc) (direct, next []Loc) {
 		l.Path, _ = s.trunc(l.Path, s.k()) // a path that grows round a loop of copies is cut: the walk ends
 		next = append(next, l)
 	}
-	if w := wildCells(c.Path); w != c.Path {
+	if w := collapseIdx(c.Path); w != c.Path {
 		add(Loc{c.Root, w})
 	}
 	if len(s.copyOf) == 0 {
@@ -162,24 +162,6 @@ func (s *state) heldReach(root Loc) []Loc {
 	}
 	s.eng.heldSteps.Add(int64(steps))
 	return s.heldReached[root]
-}
-
-// wildCells is the path with every element of a constant index or key taken as any element.
-func wildCells(p string) string {
-	if !hasIdxSeg(p) {
-		return p
-	}
-	var b strings.Builder
-	for i := 0; i < len(p); {
-		seg, end := segAt(p, i)
-		if isCellSeg(seg) {
-			b.WriteString("/[]")
-		} else {
-			b.WriteString(p[i:end])
-		}
-		i = end
-	}
-	return b.String()
 }
 
 // resultCellAliases are the OutResult entries of a Go function that hands back a struct or an array by value: a field or an
