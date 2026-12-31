@@ -357,3 +357,120 @@ void extensionTypeIntC() {
 Future<void> awaitedUnknownC(dynamic d) async {
   await d.put('constant');
 }
+
+// What a method of an unknown receiver returns is what its candidates return, or what `dynamic.invoke` says (the receiver may be a
+// value of the SDK): the value is either one. Every method name below is its own, so that the candidates are the ones written here.
+class Picked {
+  Picked(this.v);
+  final String v;
+}
+
+class ObjMaker {
+  ObjMaker(this.x);
+  final String x;
+  Picked pickObj() => Picked(x);
+  Picked pickFixed() => Picked('constant');
+}
+
+void takeObj(dynamic d) {
+  sink((d.pickObj() as Picked).v);
+}
+
+// a field of the object that the method makes: the receiver as a whole is not tainted
+void retObjF() {
+  takeObj(ObjMaker(source()));
+}
+
+void retObjC(dynamic d) {
+  sink((d.pickFixed() as Picked).v);
+}
+
+class BodySource {
+  String pickSrc() => source();
+  String pickConst() => 'constant';
+}
+
+// the source is in the body of the method
+void retBodyF(dynamic d) {
+  sink(d.pickSrc() as String);
+}
+
+void retBodyC(dynamic d) {
+  sink(d.pickConst() as String);
+}
+
+class TwoA {
+  String pickTwo() => source();
+}
+
+class TwoB {
+  String pickTwo() => 'constant';
+}
+
+void retTwoClassesF(dynamic d) {
+  sink(d.pickTwo() as String);
+}
+
+// the named arguments are laid out for each candidate: two groups of candidates are two calls, and either may be the one
+class NamedOne {
+  String pickFirst({String? n}) => source();
+  String pickSecond({String? n}) => 'constant';
+  String pickNeither({String? n}) => 'constant';
+}
+
+class NamedTwo {
+  String pickFirst({String? n, String? m}) => 'constant';
+  String pickSecond({String? n, String? m}) => source();
+  String pickNeither({String? n, String? m}) => 'constant';
+}
+
+void retNamedFirstF(dynamic d) {
+  sink(d.pickFirst(n: 'k') as String);
+}
+
+void retNamedSecondF(dynamic d) {
+  sink(d.pickSecond(n: 'k') as String);
+}
+
+void retNamedNeitherC(dynamic d) {
+  sink(d.pickNeither(n: 'k') as String);
+}
+
+class Later {
+  Future<String> pickLater() async => source();
+}
+
+Future<void> retAwaitF(dynamic d) async {
+  sink(await d.pickLater() as String);
+}
+
+class InTry {
+  String pickInTry() => source();
+  String raise() => throw source();
+}
+
+void retInTryF(dynamic d) {
+  try {
+    sink(d.pickInTry() as String);
+  } catch (e) {}
+}
+
+// what a candidate throws is still caught
+void thrownInTryF(dynamic d) {
+  try {
+    d.raise();
+  } catch (e) {
+    sink(e as String);
+  }
+}
+
+class Discarded {
+  void feed(String s) {
+    sink(s);
+  }
+}
+
+// the result is not used: the call of the candidate still runs
+void discardedF(dynamic d) {
+  d.feed(source());
+}

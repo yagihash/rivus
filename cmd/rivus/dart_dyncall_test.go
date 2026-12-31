@@ -35,7 +35,7 @@ func TestDartDynamicCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := regexp.MustCompile(`(?m)^void (\w+)\(`).FindAllStringSubmatch(string(src), -1)
+	names := regexp.MustCompile(`(?m)^(?:void|Future<void>) (\w+)\(`).FindAllStringSubmatch(string(src), -1)
 	if len(names) < 30 {
 		t.Fatalf("the case functions were not found: %d", len(names))
 	}
@@ -83,14 +83,17 @@ func TestDartDynamicCalls(t *testing.T) {
 		seen := map[string]bool{}
 		kinds := map[string]map[string]bool{} // the kinds of uncertainty of the finding of each case
 		for _, f := range rep.Findings {
-			// the case is the function that holds the source (the sink is in the callee, or in the case itself)
-			n := f.Source.Func[strings.LastIndex(f.Source.Func, "#")+1:]
-			seen[n] = true
-			if kinds[n] == nil {
-				kinds[n] = map[string]bool{}
-			}
-			for _, u := range f.Uncertainties {
-				kinds[n][u.Kind] = true
+			// the case is the function that holds the source (the sink is in the callee, or in the case itself), or the one that holds
+			// the sink (the source is in the callee)
+			for _, fn := range []string{f.Source.Func, f.Sink.Func} {
+				n := fn[strings.LastIndex(fn, "#")+1:]
+				seen[n] = true
+				if kinds[n] == nil {
+					kinds[n] = map[string]bool{}
+				}
+				for _, u := range f.Uncertainties {
+					kinds[n][u.Kind] = true
+				}
 			}
 		}
 		for _, m := range names {
@@ -213,7 +216,7 @@ func TestDartDynamicCalls(t *testing.T) {
 			t.Errorf("extensionTypeIntC: an edge to %s: int has no put", l.Callee.ID)
 		}
 	}
-	// `await d.m(x)` of a receiver whose class is not known is two calls (the candidates', and the model's) joined by copies: each is awaited
+	// `await d.m(x)` of a receiver whose class is not known is two calls (the candidates', and the model's) whose ways meet: each is awaited
 	var awaited, calls int
 	for _, ln := range strings.Split(strings.TrimSpace(string(stream)), "\n") {
 		var row struct {
