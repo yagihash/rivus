@@ -28,7 +28,7 @@ func unusedChecks(sets []*model.RuleSet, applied map[model.Guarantee]bool, unmat
 					if g.Bundled || applied[g] {
 						continue
 					}
-					u := report.UnmatchedRule{Role: sites.RoleSource, Kind: s.Kind, File: names.of(g.File), AlreadyChecked: g.Check, Line: g.Line,
+					u := report.UnmatchedRule{Role: sites.RoleSource, Kind: s.Kind, File: names.Of(g.File), AlreadyChecked: g.Check, Line: g.Line,
 						Symbol: cmp.Or(s.Symbol, s.Field, s.Marker), Type: cmp.Or(s.Type, s.Extends)}
 					if slices.ContainsFunc(unmatched, func(o report.UnmatchedRule) bool {
 						return o.Role == u.Role && o.File == u.File && o.Symbol == u.Symbol && o.Type == u.Type && len(o.At) == 0 && !o.BodyRead && !o.NoSource

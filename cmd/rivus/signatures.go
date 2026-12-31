@@ -120,7 +120,7 @@ func (c *common) signatureChecks(read []string) []report.SignatureCheck {
 			continue
 		}
 		check := report.SignatureCheck{Result: report.SignatureUnverified, Language: row.Language, Symbol: row.Function,
-			File: c.bundles.names.of(row.File.Name), Line: row.Line, Signature: row.Signature}
+			File: c.bundles.names.Of(row.File.Name), Line: row.Line, Signature: row.Signature}
 		switch j, judged := c.judged[row.Signed]; {
 		case !judged && row.Language == model.LangRust:
 			check.Reason = report.SignatureLanguage

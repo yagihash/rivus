@@ -245,7 +245,7 @@ func TestUserFilesAreNamedByPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(w.dir, "tele.yaml")
-	if len(rules.Declared) != 1 || rules.Declared[0].Source != path || rules.Declared[0].Reason != "bodies of "+path+" says replaced_by_rows" {
+	if len(rules.Declared) != 1 || rules.Written(rules.Declared[0].Source) != path || rules.Written(rules.Declared[0].Reason) != "bodies of "+path+" says replaced_by_rows" {
 		t.Errorf("declarations %+v, want one of %s", rules.Declared, path)
 	}
 }

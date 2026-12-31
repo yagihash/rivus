@@ -163,6 +163,9 @@ func (rs *RuleSet) sanitizers() []Sanitizer {
 
 // Rules is the merged, indexed view of several rule sets.
 type Rules struct {
+	// names are what Written gives for the files of Sets.
+	names FileNames
+
 	Sets []*RuleSet
 
 	CallSources map[string][]Source // by symbol
@@ -233,8 +236,11 @@ type Rules struct {
 
 // Merge indexes the rule sets. Order does not matter; entries for the same
 // symbol accumulate.
-func Merge(sets ...*RuleSet) *Rules {
-	r := &Rules{
+func Merge(sets ...*RuleSet) *Rules { return MergeNamed(FileNames{}, sets...) }
+
+// newRules are rules with no set in them yet.
+func newRules() *Rules {
+	return &Rules{
 		CallSources:    map[string][]Source{},
 		Fields:         map[string][]Source{},
 		ParamFuncs:     map[string][]Source{},
@@ -255,8 +261,6 @@ func Merge(sets ...*RuleSet) *Rules {
 
 		GlobalsHoldNothing: map[string]bool{},
 	}
-	r.addSets(sets...)
-	return r
 }
 
 // addSets indexes the rule sets into the empty r, for Merge. Rules are not added to later: which rows win can depend on all the
@@ -348,10 +352,10 @@ func (r *Rules) addSets(sets ...*RuleSet) {
 	for sym := range everything {
 		delete(r.GlobalsHoldNothing, sym)
 	}
-	r.Verified = mergeVerified(r.Sets)
-	r.Declared = mergeDeclarations(r.Sets)
+	r.Verified = mergeVerified(r.names, r.Sets)
+	r.Declared = mergeDeclarations(r.names, r.Sets)
 	r.declared = indexDeclared(r.Declared)
-	r.DeclaredTypes = mergeTypeDeclarations(r.Sets)
+	r.DeclaredTypes = mergeTypeDeclarations(r.names, r.Sets)
 	r.keptUnits = keptUnits(r.Propagators)
 }
 

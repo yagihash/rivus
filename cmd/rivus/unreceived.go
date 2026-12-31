@@ -19,7 +19,7 @@ func noteUnreceivedLabels(w io.Writer, rules *model.Rules) {
 		for _, u := range rs.Unreceived {
 			if !said[u.Label] {
 				said[u.Label] = true
-				places = append(places, fmt.Sprintf("%s (%s:%d)", u.Label, rs.Origin, u.Line))
+				places = append(places, fmt.Sprintf("%s (%s:%d)", u.Label, rules.Written(rs.Origin), u.Line))
 			}
 		}
 	}

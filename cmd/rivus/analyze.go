@@ -143,6 +143,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		expandSubtypes(l.withoutNone, src)
 	}
 	unmatched := unmatchedRules(src, rules.Sets, userRuleSet, left.names, l.typeFacts, l.withoutNone, slices.Concat(rules.Expansions, subtypes))
+	nameUnmatched(unmatched, rules)
 	noteUnmatchedRules(terminalStderr(), unmatched)
 	noteUnloadedExtends(terminalStderr(), rules, unmatched)
 	var bodies map[string]string
