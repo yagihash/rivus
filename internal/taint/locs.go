@@ -336,6 +336,9 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 			}
 			return s.locs(in.Args[0])
 		}
+		if pointerLike(v) {
+			return append(ownRoot, s.castLocs(v)...)
+		}
 	case ir.OpTypeAssert:
 		if pointerLike(v) {
 			return append(suffix(s.locs(in.Args[0]), "*"), s.assertedSame(v, in.Args[0])...)

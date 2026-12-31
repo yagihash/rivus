@@ -216,8 +216,8 @@ void updateThenSpreadF() {
   sink(o['a']!.v);
 }
 
-// A map whose values, or what is below them, are of no class (Object, dynamic) keeps the move of the whole map: a read
-// through such a value does not follow what the cells hold.
+// A map whose values, or what is below them, are of no class (Object, dynamic) keeps the move of the whole map, which
+// takes what is below such a value however it was put there.
 
 void addAllDynamicMapF() {
   final m = <String, dynamic>{'a': {'b': source()}};
