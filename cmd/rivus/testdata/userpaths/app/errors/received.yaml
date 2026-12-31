@@ -1,0 +1,6 @@
+model: example/received
+language: go
+entries:
+- type: net/http.Request
+  value_from:
+  - {label: http.request, as: parameter, empty_when_received: [URL.Nope]}
