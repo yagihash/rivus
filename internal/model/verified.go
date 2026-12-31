@@ -179,37 +179,37 @@ func (rs *RuleSet) validateVerified() error {
 // Verified is a record and the rule set it is in.
 type Verified struct {
 	VerifiedVersion
-	// Source is the rule set (file or "builtin:...") that has the record.
+	// Source is the rule set (file or "builtin:...") that has the record; write it with Rules.Written.
 	Source string `json:"source"`
-	// Lang is the language of the rule set ("go", "dart", "rust"; see RuleSetLanguage), "" when the file does not say. Not in the JSON
+	// Lang is the language of the rule set ("go", "dart", "rust"; see ruleSetLanguage), "" when the file does not say. Not in the JSON
 	// of `rivus models versions`.
 	Lang string `json:"-"`
 }
 
-// RuleSetLanguage is the language that a rule set is for, from the name of a built-in file (`builtin:dart-dio.yaml`) or the name of
+// ruleSetLanguage is the language that a rule set is for, from the name of a built-in file (`builtin:dart-dio.yaml`) or the name of
 // the rule set (`rivus/dart/dio@1`). "" for any other file (a rule file of a project has no marker of the language): its records are
 // compared with the dependencies of every language.
-func RuleSetLanguage(rs *RuleSet) string {
+func ruleSetLanguage(names FileNames, rs *RuleSet) string {
 	for _, lang := range []string{"go", "dart", "rust"} {
-		if (rs.builtin && strings.HasPrefix(rs.Origin, "builtin:"+lang+"-")) || strings.HasPrefix(rs.Name, "rivus/"+lang+"/") {
+		if (rs.builtin && strings.HasPrefix(rs.Origin, "builtin:"+lang+"-")) || strings.HasPrefix(names.Of(rs.Name), "rivus/"+lang+"/") {
 			return lang
 		}
 	}
 	return ""
 }
 
-func mergeVerified(sets []*RuleSet) []Verified {
+func mergeVerified(names FileNames, sets []*RuleSet) []Verified {
 	var out []Verified
 	for _, rs := range sets {
 		for _, e := range rs.VerifiedVersions {
-			out = append(out, Verified{e, rs.Origin, RuleSetLanguage(rs)})
+			out = append(out, Verified{e, rs.Origin, ruleSetLanguage(names, rs)})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Package != out[j].Package {
 			return out[i].Package < out[j].Package
 		}
-		return out[i].Source < out[j].Source
+		return names.Of(out[i].Source) < names.Of(out[j].Source)
 	})
 	return out
 }

@@ -34,8 +34,8 @@ func noteLines(w io.Writer, rules *model.Rules, head string, keep func(file stri
 	var places []string
 	for _, rs := range rules.Sets {
 		for _, x := range rs.Idle {
-			if keep(rs.Origin, x) {
-				places = append(places, fmt.Sprintf("%s (%s:%d: %s)", x.Key, rs.Origin, x.Line, x.Why))
+			if keep(rules.Written(rs.Origin), x) {
+				places = append(places, fmt.Sprintf("%s (%s:%d: %s)", x.Key, rules.Written(rs.Origin), x.Line, x.Why))
 			}
 		}
 	}

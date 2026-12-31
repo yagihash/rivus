@@ -245,6 +245,14 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 	return out
 }
 
+// nameUnmatched puts the names of the files into the rows of unmatchedRules, which have those of the sets. They stay in
+// order: the numbers of the user's files are in the order of their paths (layerer.compose).
+func nameUnmatched(un []report.UnmatchedRule, rules *model.Rules) {
+	for i := range un {
+		un[i].File = rules.Written(un[i].File)
+	}
+}
+
 // sortUnmatched sorts the rows by file, role and name.
 func sortUnmatched(un []report.UnmatchedRule) {
 	sort.SliceStable(un, func(i, j int) bool {
