@@ -606,9 +606,6 @@ class _Index extends RecursiveAstVisitor<void> {
       final fe = v.declaredFragment?.element;
       if (fe is FieldElement) {
         prog.fieldsSeen.add(fe);
-        for (final a in implicitAccessors(fe)) {
-          _noteBody(a);
-        }
       }
     }
     super.visitFieldDeclaration(node);
@@ -632,9 +629,6 @@ class _Index extends RecursiveAstVisitor<void> {
       }
       for (final fe in t.fields) {
         prog.fieldsSeen.add(fe);
-        for (final a in implicitAccessors(fe)) {
-          _noteBody(a);
-        }
       }
       if (t is ClassElement && !t.isMixinApplication) {
         final explicit = t.constructors.where((c) => c.isOriginDeclaration).toList();
@@ -707,6 +701,8 @@ class _Index extends RecursiveAstVisitor<void> {
   void _notePrimaryConstructor(PrimaryConstructorDeclaration primary) {
     final el = primary.declaredFragment?.element;
     if (el == null) return;
+    // the fields that the header declares are not in a FieldDeclaration
+    prog.fieldsSeen.addAll(el.enclosingElement.fields.where((f) => f.isOriginDeclaringFormalParameter));
     final b = primary.body;
     final own = b != null && (_hasBody(b.body) || b.initializers.isNotEmpty) ||
         primary.formalParameters.parameters.isNotEmpty ||
@@ -991,9 +987,7 @@ class _Lower extends RecursiveAstVisitor<void> {
       for (final v in node.fields.variables) {
         final fe = v.declaredFragment?.element;
         if (fe is! FieldElement) continue;
-        for (final a in {...implicitAccessors(fe), ...prog.overriddenAccessorsOf(fe)}) {
-          _guarded(funcId(a), () => _implicitAccessorLower(fe, a, v));
-        }
+        _fieldFunctions(fe, v);
       }
       return;
     }
@@ -1002,9 +996,15 @@ class _Lower extends RecursiveAstVisitor<void> {
     }
   }
 
+  void _fieldFunctions(FieldElement fe, AstNode node) {
+    for (final a in prog.fieldFunctionsOf(fe)) {
+      _guarded(funcId(a), () => _implicitAccessorLower(fe, a, node));
+    }
+  }
+
   /// The getter (and the setter) that a field makes, as a function: it reads (or writes) the field of `this`. A call
   /// through a member that the field implements (`int get n;` of an abstract class) reaches it as a candidate.
-  void _implicitAccessorLower(FieldElement fe, ExecutableElement acc, VariableDeclaration node) {
+  void _implicitAccessorLower(FieldElement fe, ExecutableElement acc, AstNode node) {
     final cls = fe.enclosingElement;
     if (cls is! InterfaceElement) return;
     final out = FuncOut(funcId(acc))
@@ -1130,7 +1130,12 @@ class _Lower extends RecursiveAstVisitor<void> {
     final el = primary.declaredFragment?.element;
     if (el == null) {
       _noElement(node, 'primary constructor');
-    } else if (prog.ctorsOut.contains(funcId(el))) {
+      return;
+    }
+    for (final fe in el.enclosingElement.fields.where((f) => f.isOriginDeclaringFormalParameter)) {
+      _fieldFunctions(fe, primary);
+    }
+    if (prog.ctorsOut.contains(funcId(el))) {
       final b = primary.body;
       _function(el, b ?? primary, primary.formalParameters, b?.body,
           thisType: null, constructorOf: el.enclosingElement, ctor: _CtorSyntax(b?.initializers ?? const [], primary.formalParameters, el, b ?? primary));
