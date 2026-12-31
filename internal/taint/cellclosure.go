@@ -46,16 +46,7 @@ func (s *state) closureKeepsCell(u *sg.Instr, x *sg.Value) bool {
 // onlyLoaded reports whether every use of the free variable fv (an address) in fn is a read through it, or through an address
 // derived from it.
 func onlyLoaded(fn *sg.Func, fv *sg.Value) bool {
-	use := map[*sg.Value][]*sg.Instr{}
-	for _, b := range fn.Blocks {
-		for _, in := range b.Instrs {
-			for _, a := range in.Args {
-				if a != nil {
-					use[a] = append(use[a], in)
-				}
-			}
-		}
-	}
+	use := usesIn(fn)
 	seen := map[*sg.Value]bool{}
 	work := []*sg.Value{fv}
 	for len(work) > 0 {

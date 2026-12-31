@@ -146,7 +146,7 @@ func checkDogfood(t *testing.T, goos, flowsFile string, wantCaptureUnbound int) 
 
 // updateDogfoodFlows (go test ./cmd/rivus -run 'TestDogfood$' -update, with RIVUS_DOGFOOD=1) rewrites testdata/dogfood-flows.txt from the findings of
 // today. Without the flag the test is read-only.
-var updateDogfoodFlows = flag.Bool("update", false, "rewrite cmd/rivus/testdata/dogfood-flows.txt from the findings of this run")
+var updateDogfoodFlows = flag.Bool("update", false, "rewrite the expected files of the tests that run (the dogfood flows, testdata/userpaths/*.golden) from what this run gives")
 
 // checkDogfoodFlows holds the findings of rivus on itself as a list of (the function of the source, the function that has the
 // sink, the sink), not as a count: a count hides a swap (a real flow that is lost while another one appears keeps the same

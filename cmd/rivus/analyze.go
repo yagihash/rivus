@@ -104,7 +104,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	guardStage(stop, "analyze: prepare")
 	stop.checkpoint()
 	src := l.source()
-	if err := checkReceivedFields(src.Header(), rules); err != nil {
+	if err := checkReceivedFields(src.Header(), rules, o.bundles.rowNames()); err != nil {
 		return nil, err
 	}
 	subtypes := expandSubtypes(rules, src)
@@ -143,6 +143,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		expandSubtypes(l.withoutNone, src)
 	}
 	unmatched := unmatchedRules(src, rules.Sets, userRuleSet, left.names, l.typeFacts, l.withoutNone, slices.Concat(rules.Expansions, subtypes))
+	nameUnmatched(unmatched, rules)
 	noteUnmatchedRules(terminalStderr(), unmatched)
 	noteUnloadedExtends(terminalStderr(), rules, unmatched)
 	var bodies map[string]string
@@ -353,7 +354,8 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	var excluded []report.CategoryExcluded
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)
 	res.CheckedFlows = o.categories.filter().ApplyChecked(res.CheckedFlows)
-	unused := unusedChecks(rules.Sets, res.AppliedChecks, unmatched)
+	o.bundles.rowNames().checks(res.CheckedFlows)
+	unused := unusedChecks(rules.Sets, res.AppliedChecks, unmatched, o.bundles.rowNames())
 	noteUnusedChecks(terminalStderr(), unused)
 	unmatched = append(unmatched, unused...)
 	sortUnmatched(unmatched)

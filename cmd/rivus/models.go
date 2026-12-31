@@ -156,9 +156,9 @@ func runModelsVersions(args []string) error {
 	if err != nil {
 		return err
 	}
-	list := rules.Verified
-	if list == nil {
-		list = []model.Verified{}
+	list := append([]model.Verified{}, rules.Verified...)
+	for i := range list {
+		list[i].Source = rules.Written(list[i].Source)
 	}
 	return writeJSON(os.Stdout, struct {
 		VerifiedVersions []model.Verified `json:"verified_versions"`

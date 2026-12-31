@@ -1,0 +1,6 @@
+model: example/exit
+language: go
+entries:
+- field: net/http/httputil.ReverseProxy.Director
+  used_as: [{label: url.request_target, at: arg3, on: return}]
+  rationale: r

@@ -21,6 +21,10 @@ type ruleBundles struct {
 	relayer func(refs []string, mismatched map[modelfile.Signed]bool) (*layeredRules, error)
 	// signatures are the entries of the files that write a `signature`, whatever the program says of them.
 	signatures []modelfile.SignatureRow
+	// names are of the files that signatures, and the sets in all and their rows, know by number.
+	names ruleNames
+	// relaid says that the rules are of what relayer made last, not of the sets in all.
+	relaid bool
 	// numbers are the names that relayer knows those files by, by the place of their sets in all.
 	numbers map[int]string
 }
@@ -50,6 +54,17 @@ func (b *ruleBundles) signaturesOf(language string) []modelfile.SignatureRow {
 	return out
 }
 
+// rowNames are the names of the files that the rows of the rules in use know by number.
+func (b *ruleBundles) rowNames() ruleNames {
+	switch {
+	case b == nil:
+		return ruleNames{}
+	case b.relaid:
+		return relaidRowNames
+	}
+	return b.names
+}
+
 // add adds rule sets that were read or loaded, and says on them where they came from.
 func (b *ruleBundles) add(from model.SetFrom, sets ...*model.RuleSet) {
 	for _, set := range sets {
@@ -67,7 +82,7 @@ func (c *common) rebuildRules(rules *model.Rules) error {
 // value of it, as the loader does) reads the new index; a map or a slice taken out of rules before is of the old one. What was
 // done to rules since the last build (Expand, Canonicalize, DropMismatched and the like, a change of the maps) is gone.
 func (c *common) buildFrom(rules *model.Rules, sets []*model.RuleSet) error {
-	built := model.Merge(sets...)
+	built := model.MergeNamed(c.bundles.names.FileNames, sets...)
 	if c.readDeclared {
 		c.declIgnored = len(built.Declared) + len(built.DeclaredTypes)
 		built = built.WithDeclarations(nil, nil)
@@ -123,7 +138,8 @@ func (b *ruleBundles) keepForLater(l layerer, users []userFile, tailLen int) {
 }
 
 // with are the sets of b, each that the layering made anew in its place: the built-in ones, which are first, the packs'
-// and those of the user's files.
+// and those of the user's files. The sets of the user's files name them by the same numbers as those of b: names that are
+// in the order of the paths are numbered in that order again.
 func (b *ruleBundles) with(y *layeredRules) []*model.RuleSet {
 	out := slices.Clone(y.standard)
 	for _, rs := range out {
@@ -139,7 +155,6 @@ func (b *ruleBundles) with(y *layeredRules) []*model.RuleSet {
 			out = append(out, rs)
 		case again:
 			rs := y.users[n]
-			restorePaths(rs, strings.NewReplacer(n, old.Origin))
 			rs.From, rs.Project = old.From, old.Project
 			out = append(out, rs)
 		default:
@@ -153,7 +168,7 @@ func (b *ruleBundles) with(y *layeredRules) []*model.RuleSet {
 func (b *ruleBundles) named(err error) error {
 	var pairs []string
 	for i, n := range b.numbers {
-		pairs = append(pairs, n, b.all[i].Origin)
+		pairs = append(pairs, n, b.names.Of(b.all[i].Origin))
 	}
 	return withPaths(err, strings.NewReplacer(pairs...))
 }

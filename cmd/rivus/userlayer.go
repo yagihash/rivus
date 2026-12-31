@@ -28,8 +28,10 @@ type layeredRules struct {
 	standard []*model.RuleSet
 	packs    map[string]*model.RuleSet // by ref: the packs in use
 	users    map[string]*model.RuleSet // by path
-	// signatures are the entries that write a `signature`, by the paths of their files.
+	// signatures are the entries that write a `signature`.
 	signatures []modelfile.SignatureRow
+	// names are of the files that signatures and the rows of the sets know by number.
+	names ruleNames
 }
 
 // layerer is what of the flags a layering reads. A type of its own, with no way back to the options: it is held by what
@@ -73,7 +75,7 @@ func (l layerer) bundle(layered *layeredRules, packSets []*model.RuleSet, users 
 	}
 	bundles.all = append(bundles.all, tail...)
 	if layered != nil {
-		bundles.signatures = layered.signatures
+		bundles.signatures, bundles.names = layered.signatures, layered.names
 	}
 	return bundles, nil
 }
@@ -248,10 +250,7 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 		return nil, err
 	}
 	y, used, number, back := c.y, c.used, c.number, c.back
-	for _, row := range y.Signatures() {
-		row.File.Name = back.Replace(row.File.Name)
-		out.signatures = append(out.signatures, row)
-	}
+	out.signatures, out.names = y.Signatures(), ruleNames{model.NewFileNames(back)}
 	if !l.noBuiltin {
 		if out.standard, err = y.Load(); err != nil {
 			return nil, withPaths(err, back)
@@ -275,7 +274,6 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 		if err != nil {
 			return nil, withPaths(err, back)
 		}
-		restorePaths(rs, back)
 		rs.Removals = y.Removals(number(f.path))
 		rs.ByExtends = y.RulesByExtends(number(f.path))
 		rs.ByNames = y.RulesByNames(number(f.path))
@@ -288,50 +286,7 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 		}
 		out.users[f.path] = rs
 	}
-	// the items of already_checked name their file too, in whichever set the row that has them is
-	for _, rs := range out.standard {
-		restoreRowFiles(rs, back)
-	}
-	for _, rs := range out.packs {
-		restoreRowFiles(rs, back)
-	}
-	for _, rs := range out.users {
-		restoreRowFiles(rs, back)
-	}
 	return out, nil
-}
-
-// restorePaths puts the paths back where a user's set names its file: its origin, the name of a rule file, and the
-// reason of a declaration that gives none of its own.
-func restorePaths(rs *model.RuleSet, back *strings.Replacer) {
-	rs.Name, rs.Origin = back.Replace(rs.Name), back.Replace(rs.Origin)
-	for i := range rs.BodyReplaced {
-		rs.BodyReplaced[i].Reason = back.Replace(rs.BodyReplaced[i].Reason)
-	}
-	for i := range rs.BodyReplacedTypes {
-		rs.BodyReplacedTypes[i].Reason = back.Replace(rs.BodyReplacedTypes[i].Reason)
-	}
-}
-
-// restoreRowFiles puts the paths back into what the sources and sinks of rs say of the file that says them: the place of
-// a sink, the items of already_checked and the place of empty_when_received.
-func restoreRowFiles(rs *model.RuleSet, back *strings.Replacer) {
-	if rs == nil {
-		return
-	}
-	for i := range rs.Sinks {
-		rs.Sinks[i].Where = back.Replace(rs.Sinks[i].Where)
-	}
-	for i, s := range rs.Sources {
-		rs.Sources[i].EmptyAt = back.Replace(s.EmptyAt)
-		for _, items := range s.Guarantees {
-			for i := range items {
-				items[i].File = back.Replace(items[i].File)
-			}
-		}
-	}
-	restoreRowFiles(rs.ByExtends, back)
-	restoreRowFiles(rs.ByNames, back)
 }
 
 // withPaths puts the paths of the user's files back into an error of the layering.

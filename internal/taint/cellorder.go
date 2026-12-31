@@ -130,18 +130,24 @@ func (s *state) initOrder() {
 // uses is the instructions that use each value of the function (made when needed).
 func (s *state) uses() map[*sg.Value][]*sg.Instr {
 	if s.useIndex == nil {
-		s.useIndex = map[*sg.Value][]*sg.Instr{}
-		for _, blk := range s.fn.Blocks {
-			for _, in := range blk.Instrs {
-				for _, a := range in.Args {
-					if a != nil {
-						s.useIndex[a] = append(s.useIndex[a], in)
-					}
+		s.useIndex = usesIn(s.fn)
+	}
+	return s.useIndex
+}
+
+// usesIn is the instructions of fn that use each value.
+func usesIn(fn *sg.Func) map[*sg.Value][]*sg.Instr {
+	use := map[*sg.Value][]*sg.Instr{}
+	for _, blk := range fn.Blocks {
+		for _, in := range blk.Instrs {
+			for _, a := range in.Args {
+				if a != nil {
+					use[a] = append(use[a], in)
 				}
 			}
 		}
 	}
-	return s.useIndex
+	return use
 }
 
 // addressStays reports whether every use of the address v is a load or a store through it, a field or an index of it, or a

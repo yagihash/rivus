@@ -119,19 +119,23 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 				models = append(models, p.Model())
 			}
 			paths := []string{filepath.Join(dir, ".rivus", "rules", "proj.yaml"), user}
-			for _, path := range paths {
+			// the run knows the user's files by numbers, in the order of the paths, and its rules hold their names
+			numbers := []string{"#file000000", "#file000001"}
+			var pairs []string
+			for i, path := range paths {
 				data, err := os.ReadFile(path)
 				if err != nil {
 					t.Fatal(err)
 				}
-				files = append(files, modelfile.File{Name: path, Data: data})
+				files = append(files, modelfile.File{Name: numbers[i], Data: data})
+				pairs = append(pairs, numbers[i], path)
 			}
 			layered, err := builtin.LayerPacks(models, files, modelfile.Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, path := range paths {
-				rs, err := layered.UserRuleSet(path)
+			for i, path := range paths {
+				rs, err := layered.UserRuleSet(numbers[i])
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -158,13 +162,13 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 					rs.From = model.FromPack
 				case rs.Project:
 					rs.From = model.FromProject
-				case rs.Origin == user:
+				case rs.Origin == numbers[1]:
 					rs.From = model.FromUser
 				default:
 					rs.From = model.FromBuiltin
 				}
 			}
-			want := model.Merge(all...)
+			want := model.MergeNamed(model.NewFileNames(strings.NewReplacer(pairs...)), all...)
 			if c.readDeclared {
 				// the four declarations: the user's, -dep-depth, -body-replaced and the replacement pack's
 				if c.declIgnored != 4 {
@@ -176,6 +180,9 @@ func TestStagedRulesAreTheRulesOfAllSets(t *testing.T) {
 			if c.readUnmodeled {
 				want.ReadUnmodeled()
 			}
+			// a strings.Replacer is built when it is first asked: both are, so that the same names compare equal
+			got.Written("")
+			want.Written("")
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("the staged rules differ from the rules of all the sets:\n%d sets, %d declarations\nwant %d sets, %d declarations",
 					len(got.Sets), len(got.Declared), len(want.Sets), len(want.Declared))

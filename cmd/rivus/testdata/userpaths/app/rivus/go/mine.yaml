@@ -1,0 +1,4 @@
+rules:
+- cancel: xss
+- extend: command_injection
+  add: {not_reported_when_checked: [example/check.hex]}

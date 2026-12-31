@@ -1,0 +1,15 @@
+exit 0
+--- stderr
+rivus: project rules: .rivus/rules/p.yaml
+rivus: warning: .rivus/rules/p.yaml: the row of (*example.com/tele.Rec).Put stands for a body (bodies.replaced_by_rows) and met no function of this program
+rivus: warning: .rivus/rules/p.yaml: the row of example.com/tele.Missing stands for a body (bodies.replaced_by_rows) and met no function of this program
+rivus: 1 row(s) of your model or rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): moves example.com/tele.Missing (.rivus/rules/p.yaml). They are in summary.unmatched_rules
+--- stdout
+.project_rules[]: {"drop_all_sanitizers":0,"file":".rivus/rules/p.yaml","propagators":3,"pure_models":1,"sanitizers":0,"sinks":0,"sources":0}
+.rules[]: "-body-replaced"
+.summary.body_replaced_packages[]: {"declared_in":"-body-replaced","functions_declared":2,"package":"github.com/go-playground/validator/v10/...","reason":"named on the command line: the model is taken to stand for the body; nothing was checked"}
+.summary.body_replaced_packages[]: {"declared_in":"builtin:go-validator.yaml","functions_declared":2,"package":"github.com/go-playground/validator/v10/...","reason":"the rows of this pack stand for validator v10.30.6; checked with snippets replaced without the rows and with them"}
+.summary.body_replaced_types[]: {"declared_in":".rivus/rules/p.yaml","functions":1,"own_code":true,"reason":"bodies of .rivus/rules/p.yaml says replaced_by_rows","type":"example.com/tele.Rec"}
+.summary.replaced_bodies.unmatched_rows[]: {"file":".rivus/rules/p.yaml","symbol":"(*example.com/tele.Rec).Put"}
+.summary.replaced_bodies.unmatched_rows[]: {"file":".rivus/rules/p.yaml","symbol":"example.com/tele.Missing"}
+.summary.unmatched_rules[]: {"file":".rivus/rules/p.yaml","role":"propagator","symbol":"example.com/tele.Missing"}

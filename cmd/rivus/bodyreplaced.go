@@ -106,21 +106,21 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) repla
 	for i, d := range decls {
 		// -dep-depth lists every package that is deep enough, some with no function: that is nothing the user wrote
 		if !matched[i] && d.User && d.From != model.FromDepDepth {
-			res.unmatched = append(res.unmatched, report.UnmatchedDeclaration{Package: d.Package, DeclaredIn: d.Source})
-			warnUnmatched(d.From, d.Source, "replaced package", d.Package)
+			res.unmatched = append(res.unmatched, report.UnmatchedDeclaration{Package: d.Package, DeclaredIn: rules.Written(d.Source)})
+			warnUnmatched(d.From, rules.Written(d.Source), "replaced package", d.Package)
 		}
 		if count[i] > 0 || declared[i] > 0 {
-			res.packages = append(res.packages, report.BodyReplacedPackage{Package: d.Package, DeclaredIn: d.Source, Pack: d.Pack, Reason: d.Reason, OwnCode: d.OwnCode, Functions: count[i], FunctionsDeclared: declared[i]})
+			res.packages = append(res.packages, report.BodyReplacedPackage{Package: d.Package, DeclaredIn: rules.Written(d.Source), Pack: d.Pack, Reason: rules.Written(d.Reason), OwnCode: d.OwnCode, Functions: count[i], FunctionsDeclared: declared[i]})
 		}
 	}
 	for i, t := range types {
 		k := len(decls) + i
 		if !matched[k] && t.User {
-			res.unmatched = append(res.unmatched, report.UnmatchedDeclaration{Type: t.Type, DeclaredIn: t.Source})
-			warnUnmatched(t.From, t.Source, "bodies.replaced_by_rows type", t.Type)
+			res.unmatched = append(res.unmatched, report.UnmatchedDeclaration{Type: t.Type, DeclaredIn: rules.Written(t.Source)})
+			warnUnmatched(t.From, rules.Written(t.Source), "bodies.replaced_by_rows type", t.Type)
 		}
 		if count[k] > 0 {
-			res.types = append(res.types, report.BodyReplacedType{Type: t.Type, DeclaredIn: t.Source, Pack: t.Pack, Reason: t.Reason, OwnCode: t.OwnCode, Functions: count[k]})
+			res.types = append(res.types, report.BodyReplacedType{Type: t.Type, DeclaredIn: rules.Written(t.Source), Pack: t.Pack, Reason: rules.Written(t.Reason), OwnCode: t.OwnCode, Functions: count[k]})
 		}
 	}
 	return res

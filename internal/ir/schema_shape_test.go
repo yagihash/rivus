@@ -33,6 +33,7 @@ var schemaShapes = map[string]string{
 	"rivus.ir/8":  "1e80a2c1493b8a623561df333c76bdd0b749bf37959543a451084ad48bee4dfc",
 	"rivus.ir/9":  "54d68ac2835859acd6db45705b88bbcab8afe50d7eed4a4452ddb22a57b9a786",
 	"rivus.ir/10": "77113bf5af74590bd31cf73e2e4a56f22edb1bdbd2c8d836f15bd3e42159f765",
+	"rivus.ir/11": "599f563a903bc77af2ffdd584fe1f126fd5ff2d7fece9896ffc335696bb397a1",
 }
 
 // shapeOf describes, for every type that the stream reaches from a record, the fields that are written to the JSON: the name of the key and the
@@ -128,7 +129,7 @@ func TestReadStopsAtAnOlderExtractor(t *testing.T) {
 // value added to one is a change of the shape, and an extractor that is older never writes it. A string type of ir.go that is in neither list
 // fails the test, so that a new enumeration cannot stay out of the hash.
 var (
-	stringEnums    = []string{"TypeClass", "EdgeKind", "TermKind", "Op", "ConstKind", "StepKind", "CalleeKind"}
+	stringEnums    = []string{"TypeClass", "EdgeKind", "TermKind", "Op", "ConstKind", "StepKind", "CalleeKind", "Elems"}
 	notEnumStrings = []string{"FuncID", "TypeID"}
 )
 

@@ -39,6 +39,12 @@ var elemKeepers = map[string]bool{
 	"dart:core#Iterable.cast":      true,
 }
 
+// keepsElems says whether the result of the call holds the very objects of the elements of its first operand: a method of
+// elemKeepers, or a call that says that its result is a new collection of them (ir.ElemsCopy: `List.of(l)`, `l.reversed`).
+func keepsElems(in *sg.Instr) bool {
+	return in.Callee != nil && (elemKeepers[in.Callee.Symbol] || in.Elems == ir.ElemsCopy)
+}
+
 // mapViewOwner is the map that v is the getter sym (Map.values or Map.entries) of, through copies of it and the methods of elemKeepers,
 // and nil otherwise.
 func mapViewOwner(v *sg.Value, sym string) *sg.Value {
@@ -52,7 +58,7 @@ func mapViewOwner(v *sg.Value, sym string) *sg.Value {
 			if in.Callee.Symbol == sym {
 				return in.Args[0]
 			}
-			if !elemKeepers[in.Callee.Symbol] {
+			if !keepsElems(in) {
 				return nil
 			}
 			v = in.Args[0]

@@ -31,8 +31,9 @@ const ExitUnresolvedPrefix = "exit_sink_unresolved:"
 // CheckExitFields refuses, with its line, a sink at a return whose path goes through a field (exitTargets meets an
 // assignment by the type that declares the field, so no other path would ever be met), whose field is not of a function
 // type, or whose parameter that function type does not have. A type that the program does not list (none, or a generic
-// or function-local one) tells nothing: a path through a field below it is in summary.unmatched_rules.
-func CheckExitFields(rules *model.Rules, prog *ir.Program) error {
+// or function-local one) tells nothing: a path through a field below it is in summary.unmatched_rules. place is how the
+// place of a sink (model.Sink.Where) is written in the error.
+func CheckExitFields(rules *model.Rules, prog *ir.Program, place func(string) string) error {
 	if len(rules.ExitSinks) == 0 {
 		return nil
 	}
@@ -53,7 +54,7 @@ func CheckExitFields(rules *model.Rules, prog *ir.Program) error {
 			name := path[i+1:]
 			if strings.Contains(name, ".") {
 				for _, s := range rules.ExitSinks[path] {
-					out = append(out, fmt.Errorf("%s: `on: return`: %s goes through a field: name the type that declares the function's field, and that field", s.Where, path))
+					out = append(out, fmt.Errorf("%s: `on: return`: %s goes through a field: name the type that declares the function's field, and that field", place(s.Where), path))
 				}
 				continue
 			}
@@ -63,12 +64,12 @@ func CheckExitFields(rules *model.Rules, prog *ir.Program) error {
 			}
 			for _, s := range rules.ExitSinks[path] {
 				if field.Func == nil {
-					out = append(out, fmt.Errorf("%s: `on: return`: %s is not a field of a function type (%s)", s.Where, path, field.Type))
+					out = append(out, fmt.Errorf("%s: `on: return`: %s is not a field of a function type (%s)", place(s.Where), path, field.Type))
 					continue
 				}
 				for _, a := range exitArgs(s) {
 					if a >= field.Func.Params {
-						out = append(out, fmt.Errorf("%s: `on: return`: the function of %s takes %d parameter(s), so there is no arg%d", s.Where, path, field.Func.Params, a))
+						out = append(out, fmt.Errorf("%s: `on: return`: the function of %s takes %d parameter(s), so there is no arg%d", place(s.Where), path, field.Func.Params, a))
 					}
 				}
 			}

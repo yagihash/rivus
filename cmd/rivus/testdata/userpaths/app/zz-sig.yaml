@@ -1,0 +1,6 @@
+model: example/last-signature
+language: go
+entries:
+- function: os.LookupEnv
+  signature: func(int) string
+  moves: none

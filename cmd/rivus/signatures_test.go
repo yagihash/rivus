@@ -123,7 +123,7 @@ func TestSignatureNotChecked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.bundles.signatures = layered.signatures
+	c.bundles.signatures, c.bundles.names = layered.signatures, layered.names
 	for _, tc := range []struct {
 		read []string
 		want []string

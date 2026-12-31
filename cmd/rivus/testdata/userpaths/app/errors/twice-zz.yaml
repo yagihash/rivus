@@ -1,0 +1,5 @@
+model: example/a
+language: go
+entries:
+- function: example.com/app/main.Run
+  moves: none

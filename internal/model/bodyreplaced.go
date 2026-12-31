@@ -152,7 +152,7 @@ func (r *Rules) WithDeclarations(ds []Declaration, types []TypeDeclaration) *Rul
 
 // mergeDeclarations lists the declarations of the rule sets, sorted by package and source (the report and the key of
 // an index do not depend on the order the files were given in).
-func mergeDeclarations(sets []*RuleSet) []Declaration {
+func mergeDeclarations(names FileNames, sets []*RuleSet) []Declaration {
 	var out []Declaration
 	for _, rs := range sets {
 		for _, b := range rs.BodyReplaced {
@@ -163,7 +163,7 @@ func mergeDeclarations(sets []*RuleSet) []Declaration {
 		if out[i].Package != out[j].Package {
 			return out[i].Package < out[j].Package
 		}
-		return out[i].Source < out[j].Source
+		return names.Of(out[i].Source) < names.Of(out[j].Source)
 	})
 	return out
 }

@@ -440,7 +440,7 @@ func (s *state) collectAliasCalls() {
 				// (Go: the value of a map range is loaded out of a cell in the same way)
 				s.funcLoads = append(s.funcLoads, in)
 			}
-			if dart && in.Op == ir.OpCall && in.Callee != nil && elemKeepers[in.Callee.Symbol] && len(in.Dsts) > 0 && pointerLike(in.Dsts[0]) && (mapValuesOwner(in.Dsts[0]) != nil || isElemView(in.Dsts[0])) {
+			if dart && in.Op == ir.OpCall && keepsElems(in) && len(in.Dsts) > 0 && pointerLike(in.Dsts[0]) && (mapValuesOwner(in.Dsts[0]) != nil || isElemView(in.Dsts[0])) {
 				s.mapLists = append(s.mapLists, in)
 			}
 			if in.Op == ir.OpCall && in.Callee != nil && (in.StaticID != "" || len(in.Candidates) == 1) {
