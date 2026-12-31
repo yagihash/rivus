@@ -18,6 +18,7 @@ func TestCaseKindTag(t *testing.T) {
 	for _, n := range []string{
 		"SwitchC", "OverwriteC", "OverwriteCopyC", "OverwriteParamC", "KeyedC",
 		"PushReadC", "ArgKindC", "PassedKindC", "ReaderC", "OwnInterfaceC", "PrintlnC",
+		"AppendedOneC", "AppendedTwoC", "AppendedMoreC", "AppendedLoopC", "AppendedMadeC", "AppendedCutC",
 	} {
 		if _, ok := found[n]; ok {
 			t.Errorf("%s: a flow that is not there is reported", n)
@@ -29,6 +30,12 @@ func TestCaseKindTag(t *testing.T) {
 		"SeveralKindsF", "OneKindF", "QueueF", "MadeF", "WholeF", "PointerF", "ReassignF", "LocalF",
 		"PushUnknownKindF", "ArgKindF", "ArgKindOutsideF", "ArgKindUncomparedF", "ArgKindRuntimeF",
 		"JSONConnF", "SliceF", "EmbeddedConnF", "GivenF", "ChanF", "BareChanF", "MapF", "FuncF", "MadeFuncF", "PutF", "MaybeF", "MethodF", "AnyFieldF", "AnyPointerF",
+		"AppendedOneF", "AppendedOneOutsideF", "AppendedOneUnknownKindF",
+		"AppendedTwoF", "AppendedTwoOutsideF", "AppendedTwoUnknownKindF",
+		"AppendedMoreF", "AppendedMoreOutsideF", "AppendedMoreUnknownKindF",
+		"AppendedLoopF", "AppendedLoopOutsideF", "AppendedLoopUnknownKindF",
+		"AppendedMadeF", "AppendedMadeOutsideF", "AppendedMadeUnknownKindF",
+		"AppendedCutF", "AppendedCutOutsideF", "AppendedCutUnknownKindF",
 	} {
 		if _, ok := found[n]; !ok {
 			t.Errorf("%s: a flow is lost", n)
