@@ -97,7 +97,7 @@ func (s *state) fieldPointerAliases() []AliasOut {
 		}
 		for l := range targets {
 			param, ok := s.paramRoot[l.Root]
-			if !ok || into == param || l.Root.V.Kind != sg.KParam || l.Path == "/*" || !strings.HasSuffix(l.Path, "/*") || strings.Contains(l.Path, "[") {
+			if !ok || into == param || l.Root.V.Kind != sg.KParam || l.Path == "" || l.Path == "/*" || strings.Contains(l.Path, "[") {
 				continue
 			}
 			out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param, TPath: l.Path, Spare: spareSome})
