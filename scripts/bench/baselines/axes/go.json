@@ -185,8 +185,8 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "control_ok": 2
+        "match_caveat": 2,
+        "control_ok": 0
       }
     },
     "alias--ret-get": {
@@ -203,8 +203,8 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "control_ok": 2
+        "match_caveat": 2,
+        "control_ok": 0
       }
     },
     "alias--ret-other": {
@@ -2561,8 +2561,8 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "control_ok": 4
+        "match_caveat": 2,
+        "control_ok": 2
       }
     },
     "origin--elem-ret": {
@@ -2570,8 +2570,8 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "control_ok": 4
+        "match_caveat": 2,
+        "control_ok": 2
       }
     },
     "origin--elem-ret-addr": {
@@ -2579,8 +2579,8 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "control_ok": 4
+        "match_caveat": 2,
+        "control_ok": 2
       }
     },
     "origin--fill-any": {
