@@ -35,17 +35,16 @@ func TestSpecKeyTellsWhatIsGivenApart(t *testing.T) {
 	}{
 		{fn: f},
 		{fn: g},
-		{fn: f, seeds: []funcSeed{{param: 0, path: "", id: "a"}}},
-		{fn: f, seeds: []funcSeed{{param: 1, path: "", id: "a"}}},
-		{fn: f, seeds: []funcSeed{{param: 0, path: "a", id: ""}}},
-		{fn: f, seeds: []funcSeed{{param: 0, path: "", id: "b"}}},
-		{fn: f, seeds: []funcSeed{{param: 0, path: "", id: "a", open: true}}},
-		{fn: f, seeds: []funcSeed{{param: 0, path: "", id: "a"}, {param: 0, path: "", id: "a"}}},
+		{fn: f, seeds: []funcSeed{{0, "", "a"}}},
+		{fn: f, seeds: []funcSeed{{1, "", "a"}}},
+		{fn: f, seeds: []funcSeed{{0, "a", ""}}},
+		{fn: f, seeds: []funcSeed{{0, "", "b"}}},
+		{fn: f, seeds: []funcSeed{{0, "", "a"}, {0, "", "a"}}},
 		{fn: f, consts: []constSeed{{0, ""}}},
 		{fn: f, consts: []constSeed{{0, "a"}}},
 		{fn: f, live: []bool{true, false, true}},
 		{fn: f, live: []bool{true, true, false}},
-		{fn: f, seeds: []funcSeed{{param: 0, path: "", id: "a"}}, consts: []constSeed{{0, "a"}}},
+		{fn: f, seeds: []funcSeed{{0, "", "a"}}, consts: []constSeed{{0, "a"}}},
 	}
 	seen := map[string]int{}
 	for i, v := range given {

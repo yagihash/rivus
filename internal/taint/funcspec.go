@@ -57,8 +57,6 @@ type funcSeed struct {
 	param int
 	path  string
 	id    string
-	// open: the value at the step may be a function that is not one of those given there (funcknown.go)
-	open bool
 }
 
 // constSeed is a constant key (the cell segment of a string or an integer literal, constKeySeg) that a call gives to a parameter
@@ -127,10 +125,10 @@ func (s *state) seedSpec() {
 	}
 }
 
-// funcSeedsOf are the function values that the arguments at the parameters hold, with the steps they are at.
-func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
-	var out []funcSeed
-	seen := map[funcSeed]int{} // the index in out of a seed, without open
+// funcSeedsOf are the function values that the arguments at the parameters hold, with the steps they are at, and whether a
+// value at one of those places may be another function too (funcknown.go).
+func (s *state) funcSeedsOf(argv []*sg.Value, params []int) (out []funcSeed, open bool) {
+	var seen map[funcSeed]bool
 	for _, i := range params {
 		if i >= len(argv) || argv[i] == nil {
 			continue
@@ -148,22 +146,22 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 				if r == relBelow {
 					rel = p[po:]
 				}
-				open, read := false, false
+				checked := false
 				for e := range cm[p] {
 					if !isFuncElem(e) {
 						continue
 					}
-					if !read {
-						open, read = !s.funcsAllKnown(s.collect(Loc{l.Root, p})), true
+					if !checked && !open {
+						checked, open = true, !s.funcsAllKnown(s.collect(Loc{l.Root, p}))
 					}
-					sd := funcSeed{param: i, path: rel, id: strings.TrimPrefix(e.Origin(), funcOrigin)}
-					if at, ok := seen[sd]; ok {
-						out[at].open = out[at].open || open
-						continue
+					sd := funcSeed{i, rel, strings.TrimPrefix(e.Origin(), funcOrigin)}
+					if seen == nil {
+						seen = map[funcSeed]bool{}
 					}
-					seen[sd] = len(out)
-					sd.open = open
-					out = append(out, sd)
+					if !seen[sd] {
+						seen[sd] = true
+						out = append(out, sd)
+					}
 				}
 			}
 		}
@@ -178,7 +176,7 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 		}
 		return x.id < y.id
 	})
-	return out
+	return out, open
 }
 
 // specKeys writes the keys of the analyses with values given (Engine.specs). A key is kept as long as its analysis, and names
@@ -220,11 +218,6 @@ func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, live [
 		num(sd.param)
 		str(sd.path)
 		str(sd.id)
-		open := 0
-		if sd.open {
-			open = 1
-		}
-		num(open)
 	}
 	num(len(consts))
 	for _, c := range consts {
@@ -258,38 +251,39 @@ func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, live [
 }
 
 // specSummary is the summary to apply for a call of fn: the one that the analysis of fn with the function values and the
-// constant keys that the arguments hold has, or sum itself when the arguments hold none or a limit is met.
-func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summary {
+// constant keys that the arguments hold has, or sum itself when the arguments hold none or a limit is met. open says that an
+// argument holds a function that may be another one too (funcknown.go).
+func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) (_ *Summary, open bool) {
 	depth := 0
 	if s.spec != nil {
 		depth = s.spec.depth
 	}
 	if depth >= maxSpecDepth {
-		return sum
+		return sum, false
 	}
 	var seeds []funcSeed
 	if len(sum.FuncCallParams) > 0 && s.funcCellsOn() && !fn.Dep && ir.LangOf(ir.FuncID(fn.ID)) == ir.LangDart {
-		seeds = s.funcSeedsOf(argv, sum.FuncCallParams)
+		seeds, open = s.funcSeedsOf(argv, sum.FuncCallParams)
 		if len(seeds) > maxSpecSeeds {
-			return sum
+			return sum, false
 		}
 	}
 	consts := s.constSeedsOf(fn, sum, argv)
 	live := s.liveArms(fn, argv)
 	origins := s.originSeeds(fn, argv, s.calledEnv)
 	if len(seeds) == 0 && len(consts) == 0 && live == nil && len(origins) == 0 {
-		return sum
+		return sum, false
 	}
 	got := s.eng.specOf(s.fn, fn, seeds, consts, live, origins, depth)
 	if got == nil {
-		return sum
+		return sum, false
 	}
 	if s.spec != nil {
 		for d, sig := range got.deps {
 			s.spec.deps[d] = sig
 		}
 	}
-	return got.sum
+	return got.sum, open
 }
 
 // specOf is the analysis of fn with the function values or constant keys given, made if it is not kept or what it read changed.
