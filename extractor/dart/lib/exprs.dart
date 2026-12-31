@@ -578,7 +578,7 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   // may run instead
   final out = isMethod || isExt ? _elemsOut[sym] : null;
   final owner = cls ?? _iterableClass(_receiverTypeOf(n));
-  final readOut = out != null && recv != null && !isSuper && owner != null && _holdsObjects(out, resultType) && ((callee_['candidates'] as List?)?.isEmpty ?? true) && !_readsOwnElements(f, owner);
+  final readOut = out != null && recv != null && !isSuper && owner != null && _holdsObjects(out, resultType) && (!sym.startsWith('dart:core#Map.') || _copiesEntries(f, _receiverTypeOf(n))) && ((callee_['candidates'] as List?)?.isEmpty ?? true) && !_readsOwnElements(f, owner);
   // `l.map(f)`: what `f` returns is an element of the result, when no body of the program may run instead
   final mapped = isMethod && !isSuper && _mappingMembers.contains(sym) && ((callee_['candidates'] as List?)?.isEmpty ?? true) && _holdsObjects(_Out.copy, resultType);
   // `o.addAll(m)`: the entries of m are put in o, each at its own key
@@ -915,7 +915,7 @@ int _constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstN
     'callee': {'kind': 'static', 'func': funcId(ctor), 'symbol': sym, if (makes != null) 'makes': makes},
     if (names != null) 'arg_names': names,
     if (readOut) 'elems': _Out.copy.name,
-    if (_entryConstructors.contains(sym) && _copiesEntries(f, from)) 'elems': 'entries',
+    if (_entryConstructors.contains(sym) && _copiesEntries(f, from) && _copiesEntries(f, t)) 'elems': 'entries',
     if (_mappingMembers.contains(sym) && _holdsObjects(_Out.copy, t)) 'elems': 'mapped',
   });
   f._lastCall = instr;
@@ -1345,7 +1345,7 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
             f.emit('call', dsts: [dst], args: [v], at: f.pos(el), more: {
               'callee': {'kind': 'dynamic', 'symbol': 'dart:core#Map.$name', 'candidates': <String>[]},
               // the values that are objects are read out field by field, as an element of a list is (elemsout.dart)
-              if (name == 'values' && _holdsObjects(_Out.element, _mapValue(el.expression.staticType)) && _copiesEntries(f, el.expression.staticType)) 'elems': _Out.element.name
+              if (name == 'values' && _holdsObjects(_Out.element, _mapValue(el.expression.staticType)) && _copiesEntries(f, el.expression.staticType) && _copiesEntries(f, e.staticType)) 'elems': _Out.element.name
             });
             return dst;
           }

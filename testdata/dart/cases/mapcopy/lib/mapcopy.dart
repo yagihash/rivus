@@ -16,6 +16,11 @@ It made() => It(source(), 'x');
 It clean() => It('y', 'x');
 M one() => {'a': made()};
 
+class Bag {
+  List<dynamic> all;
+  Bag(this.all);
+}
+
 class Box {
   final M items = {};
 }
@@ -209,4 +214,71 @@ void updateThenSpreadF() {
   m.update('a', (x) => x, ifAbsent: () => made());
   final o = {...m};
   sink(o['a']!.v);
+}
+
+// A map whose values, or what is below them, are of no class (Object, dynamic) keeps the move of the whole map: a read
+// through such a value does not follow what the cells hold.
+
+void addAllDynamicMapF() {
+  final m = <String, dynamic>{'a': {'b': source()}};
+  final o = <String, dynamic>{}..addAll(m);
+  sink(o['a']['b']);
+}
+
+void addAllDynamicObjectF() {
+  final o = <String, dynamic>{}..addAll({'a': made()});
+  sink(o['a'].v);
+}
+
+void ofDynamicMapF() {
+  final m = <String, dynamic>{'a': [source()]};
+  final o = Map<String, dynamic>.of(m);
+  sink(o['a'][0]);
+}
+
+void ofDynamicObjectF() {
+  final m = <String, dynamic>{'a': made()};
+  final o = Map<String, dynamic>.of(m);
+  sink((o['a'] as It).v);
+}
+
+void fromObjectF() {
+  final m = <String, Object>{'a': made()};
+  final o = Map<String, Object>.from(m);
+  sink((o['a'] as It).v);
+}
+
+void addAllIntoObjectF() {
+  final o = <String, Object>{}..addAll(one());
+  sink((o['a'] as It).v);
+}
+
+void unmodifiableNestedF() {
+  final m = <String, Map<String, dynamic>>{'a': {'b': {'c': source()}}};
+  final o = Map<String, Map<String, dynamic>>.unmodifiable(m);
+  sink(o['a']!['b']['c']);
+}
+
+void addAllListOfDynamicF() {
+  final m = <String, List<dynamic>>{'a': <dynamic>[made()]};
+  final o = <String, List<dynamic>>{}..addAll(m);
+  sink((o['a']![0] as It).v);
+}
+
+void ofFieldOfDynamicF() {
+  final m = <String, Bag>{'a': Bag([made()])};
+  final o = Map<String, Bag>.of(m);
+  sink((o['a']!.all[0] as It).v);
+}
+
+void spreadRecordOfObjectF() {
+  final m = <String, (Object, int)>{'a': (made(), 1)};
+  final o = {...m};
+  sink((o['a']!.$1 as It).v);
+}
+
+// no type arguments of their own: they come from where the copy goes, which is of no class
+void ofInferredObjectF() {
+  final Map<String, Object> o = Map.of(one());
+  sink((o['a'] as It).v);
 }

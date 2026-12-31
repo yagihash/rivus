@@ -20,7 +20,7 @@ func TestDartMapCopyKeepsFields(t *testing.T) {
 			t.Errorf("%s: finding = %v, want %v", m[1], seen[m[1]], want)
 		}
 	}
-	if cases < 34 {
+	if cases < 45 {
 		t.Errorf("only %d cases read from the fixture", cases)
 	}
 	// the moves that a user wrote are not left out as the bundled ones are

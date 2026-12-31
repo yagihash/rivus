@@ -64,11 +64,34 @@ const _entryConstructors = {
   'dart:core#Map.unmodifiable',
 };
 
-/// Whether the entries of a value of the static type [t] are copied by the engine: it is a map, and no body of the program
-/// may run to read them.
+/// Whether the entries of a value of the static type [t] are copied by the engine: it is a map, no body of the program
+/// may run to read them, and its keys and values are of named types all the way down. A read through a value of no class
+/// (`Object`, `dynamic`) does not follow what the cells hold, so only the move of the whole map finds what is below one.
 bool _copiesEntries(FnLower f, DartType? t) {
   final owner = _iterableClass(t);
-  return owner != null && _mapValue(t) != null && !_readsOwnElements(f, owner);
+  return owner != null && _mapValue(t) != null && !_readsOwnElements(f, owner) && _namedThroughout(f, t, {});
+}
+
+/// Whether everything that is read from a value of the static type [t] has a named type: a scalar, a function, a list, set,
+/// map, iterable or record of such, or a class of the program that has no subtype and whose getters give such. Anything
+/// else is taken to hold a value of no class. [seen] are the classes that are being looked into.
+bool _namedThroughout(FnLower f, DartType? t, Set<InterfaceElement> seen) {
+  bool all(Iterable<DartType> types) => types.every((x) => _namedThroughout(f, x, seen));
+  if (t is FunctionType) return true;
+  if (t is RecordType) return all([...t.positionalFields.map((x) => x.type), ...t.namedFields.map((x) => x.type)]);
+  if (t is! InterfaceType) return false;
+  final cls = t.element;
+  final uri = cls.library.uri;
+  if (uri.toString() == 'dart:core') {
+    return switch (cls.name) {
+      'bool' || 'String' || 'int' || 'double' || 'num' || 'Null' => true,
+      'List' || 'Set' || 'Map' || 'Iterable' => all(t.typeArguments),
+      _ => false,
+    };
+  }
+  if (uri.scheme == 'dart' || cls is! ClassElement || f.prog.hasSubtype(cls) || !all(t.typeArguments)) return false;
+  if (!seen.add(cls)) return true;
+  return [t, ...t.allSupertypes.where((s) => !s.isDartCoreObject)].every((s) => all(s.getters.where((g) => !g.isStatic).map((g) => g.returnType)));
 }
 
 /// The members whose result's elements are what the function given to them returns (`elems: mapped`): what a bundled row of
