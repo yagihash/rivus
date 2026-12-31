@@ -147,6 +147,9 @@ type Uncertainty struct {
 	Operands []Operand `json:"operands,omitempty"`
 
 	pos ir.Pos
+	// saysCallee: the note says which functions a call of a function value may be, and nothing about how what goes through
+	// the call moves: flatCauseOf does not read it (funccells.go, unmodeled_keeppath.go)
+	saysCallee bool
 	// depCandidates is set on the note of a dependency's call that was left out over the candidate limit (deplimit.go).
 	depCandidates int
 	// depCallers is set on the note of a dependency's call whose callers were not all followed because of the depth.

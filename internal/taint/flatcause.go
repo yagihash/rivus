@@ -55,6 +55,7 @@ func tellsContainerCells(lang ir.Lang) bool {
 func flatCauseOfNotes(notes []*Uncertainty, lang ir.Lang, dynamicOK, aliasTold bool) flatCause {
 	for _, n := range notes {
 		switch {
+		case n.saysCallee:
 		case n.Kind == KindContainerImprecision:
 			if !tellsContainerCells(lang) {
 				return flatGoOnly

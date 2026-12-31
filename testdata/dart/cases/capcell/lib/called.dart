@@ -1,0 +1,89 @@
+// A function held in a field and called by another function keeps the fields of the record apart, as the direct call of the
+// field does: the summary of the function that calls it moves what goes through at the same places. A function whose name
+// ends in F has a flow, one that ends in C has none, and KnownC is a false positive that is known.
+import 'lib.dart' show source, sink;
+
+class Item {
+  final String name, qty;
+  Item({required this.name, required this.qty});
+}
+
+class Step {
+  final Item Function(Item) fn;
+  Step(this.fn);
+  Item run(Item v) => fn(v);
+}
+
+class Outer {
+  final Step step;
+  Outer(this.step);
+  Item go(Item v) => step.run(v);
+}
+
+Item swap(Item x) => Item(name: x.qty, qty: x.name);
+
+void ranC() {
+  final r = Step((x) => x).run(Item(name: source(), qty: 'q'));
+  sink(r.qty);
+}
+
+void ranF() {
+  final r = Step((x) => x).run(Item(name: source(), qty: 'q'));
+  sink(r.name);
+}
+
+void ranWholeF() {
+  final r = Step((x) => x).run(Item(name: 'n', qty: source()));
+  sink(r.qty);
+}
+
+void ranSwapF() {
+  final r = Step((x) => Item(name: x.qty, qty: x.name)).run(Item(name: source(), qty: 'q'));
+  sink(r.qty);
+}
+
+void ranTearOffF() {
+  sink(Step(swap).run(Item(name: source(), qty: 'q')).qty);
+}
+
+// Besides the functions of the cell, a call of a function value takes what goes in to the same place (the value may be a
+// function that the cell does not hold): a function that swaps the fields leaves the source in both.
+void ranSwapKnownC() {
+  final r = Step((x) => Item(name: x.qty, qty: x.name)).run(Item(name: source(), qty: 'q'));
+  sink(r.name);
+}
+
+void nestedRanC() {
+  sink(Outer(Step((x) => x)).go(Item(name: source(), qty: 'q')).qty);
+}
+
+void nestedRanF() {
+  sink(Outer(Step((x) => x)).go(Item(name: source(), qty: 'q')).name);
+}
+
+void stepsC() {
+  final steps = [Step((x) => x), Step((x) => x)];
+  var v = Item(name: source(), qty: 'q');
+  for (final s in steps) {
+    v = s.run(v);
+  }
+  sink(v.qty);
+}
+
+void stepsF() {
+  final steps = [Step((x) => x), Step((x) => x)];
+  var v = Item(name: source(), qty: 'q');
+  for (final s in steps) {
+    v = s.run(v);
+  }
+  sink(v.name);
+}
+
+void stepsSwapF() {
+  final steps = [Step((x) => Item(name: x.qty, qty: x.name))];
+  var v = Item(name: source(), qty: 'q');
+  for (final s in steps) {
+    v = s.run(v);
+  }
+  sink(v.qty);
+}

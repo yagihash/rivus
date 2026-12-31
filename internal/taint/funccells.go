@@ -125,7 +125,7 @@ func (s *state) applyFuncCells(cc *callCtx) {
 	}
 	n := s.newNote(ci, KindUnresolvedCallee, "func_cells: the functions that were put in the cell this value is read from are followed ("+itoa(len(ids))+
 		"); the cell does not tell apart the instances that one allocation makes or the keys of a container, so a function that this call does not call may be among them, and the value may be a function that was not put in the cell", "")
-	n.Candidates = ids
+	n.Candidates, n.saysCallee = ids, true
 	notes := []*Uncertainty{n}
 	rules := s.eng.rules
 	for _, id := range ids {

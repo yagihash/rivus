@@ -53,9 +53,10 @@ type why struct {
 type whyRare struct {
 	notes []*Uncertainty
 	model *ModelRef
-	// keepsShape: the model of this hop moved what it read to the same places below its destination (a flow with same_shape):
-	// the hop is a plain copy for flatCauseOf, not the collection into one cell that a model is. A hop without a model has it
-	// when it is a capture by a closure that only reads fields of what it captured (capfields.go)
+	// keepsShape: the hop moved what it read to the same places below its destination, so it is a plain copy for flatCauseOf
+	// where its step alone would not be: a model flow with same_shape, not the collection into one cell that a model is; a
+	// capture by a closure that only reads fields of what it captured (capfields.go); what a call of a function value does
+	// besides the functions of its cell (unmodeled_keeppath.go)
 	keepsShape bool
 	// aliasTold: the pointer_alias note of this hop only tells the reader of a path, and flatCauseOf does not read it
 	// (withToldAliasNote)
@@ -165,7 +166,7 @@ func (w *why) setModel(m *ModelRef) {
 	}
 }
 
-// setKeepsShape marks the hop of a model flow that kept the shape of what it moved (Flow.SameShape).
+// setKeepsShape marks a hop that kept the shape of what it moved (whyRare.keepsShape).
 func (w *why) setKeepsShape() { w.mk().keepsShape = true }
 
 func (w *why) setGuards(g []Guard) {

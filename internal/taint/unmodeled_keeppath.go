@@ -12,5 +12,7 @@ func (s *state) unmodeledKeepPath(cc *callCtx, note *Uncertainty) {
 	// what comes out of a function that is not read is no value of a known type (wholesource.go)
 	s.copyAnyType = true
 	defer func() { s.copyAnyType = false }()
-	s.copyLocsNoted(src, dst, unmodeledDesc(cc), cc.in, note)
+	note.saysCallee = true
+	base := s.whyNote(cc.in, unmodeledDesc(cc), note)
+	s.copyLocsKeepingShape(src, dst, base)
 }

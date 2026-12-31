@@ -672,8 +672,9 @@ func fieldPrefix(rel string) string {
 // maxDynamicKeepCell). A write through a pointer that is followed by its alias (pointer_alias) does not: counting these as plain
 // made KeepShape true for the output of almost every function of a large program, and the analysis became slower with the same
 // findings. The note that applying a summary adds is not read (aliasTold): it says what a path went through and leaves
-// the shape as it was. None of a model, an unmodeled call or the like is plain: they carry the whole of what they read
-// into one cell.
+// the shape as it was. The note that says which functions a call of a function value may be (saysCallee) is not read either.
+// None of a model, an unmodeled call or the like is plain: they carry the whole of what they read into one cell. A hop that is
+// marked keepsShape is plain whatever its step is.
 func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 	cur := ref{l, e}
 	lang := ir.LangOf(ir.FuncID(s.fn.ID))
@@ -686,24 +687,19 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 		if w.flat != flatNone {
 			return w.flat
 		}
-		keptByModel := false
 		if w.rare != nil {
-			if w.rare.model != nil {
-				if !w.rare.keepsShape {
-					return flatModel
-				}
-				keptByModel = true
+			if w.rare.model != nil && !w.rare.keepsShape {
+				return flatModel
 			}
 			if c := flatCauseOfNotes(w.rare.notes, lang, dynamicOK, w.rare.aliasTold); c != flatNone {
 				return c
 			}
 		}
 		switch d := w.desc; {
-		case keptByModel:
+		case w.rare != nil && w.rare.keepsShape:
 		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field", d == "append", d == "put element":
 		case goFn && (d == "read element" || d == "range value"):
 			// an element read is a copy of the element: its fields keep their places (`return m["a"]`)
-		case d == "closure capture" && w.rare != nil && w.rare.keepsShape:
 		case d == "closure capture" || d == "convert":
 			if !goFn {
 				if d == "convert" {
