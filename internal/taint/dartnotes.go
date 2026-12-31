@@ -20,6 +20,7 @@ func (s *state) dartMissNotes() {
 	if ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart || s.inDep() {
 		return
 	}
+	s.sdkThrowNotes()
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			switch {
