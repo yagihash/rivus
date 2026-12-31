@@ -84,7 +84,6 @@ func (e *Engine) kindTags() *kindTags {
 type kindType struct {
 	compared map[string]map[string]bool // field -> the segments of the constants it is compared with
 	written  map[string]bool            // fields written elsewhere than where the object is made
-	given    bool                       // given up whatever its field is
 }
 
 func (e *Engine) findKindTags() *kindTags {
@@ -145,22 +144,22 @@ func (e *Engine) findKindTags() *kindTags {
 		uses := usesOf(fn)
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
-				switch {
-				case in.Op == ir.OpFieldStore && len(in.Args) == 2:
-					t := c.goStructOf(in.Args[0])
-					if keys[t] == in.IR.Field && !kindCreation(in, uses) {
-						of(t).written[in.IR.Field] = true
-					}
-				case in.Op == ir.OpAddrOf && len(in.Args) > 0 && in.IR != nil && len(in.IR.Path) > 0 && in.IR.Path[0].Kind == ir.StepField:
-					of(c.goStructOf(in.Args[0])).given = true
+				if in.Op != ir.OpFieldStore || len(in.Args) != 2 {
+					continue
+				}
+				if t := c.goStructOf(in.Args[0]); keys[t] == in.IR.Field && !kindCreation(in, uses) {
+					of(t).written[in.IR.Field] = true
 				}
 			}
 		}
 	}
 	for t, key := range keys {
-		if kt := of(t); kt.given || kt.written[key] {
+		if of(t).written[key] {
 			delete(keys, t)
 		}
+	}
+	for k := range c.goAddressed { // a read through the address would not see the tags
+		delete(keys, k.typ)
 	}
 	if len(keys) == 0 {
 		return out
@@ -223,12 +222,7 @@ func (e *Engine) findKindTags() *kindTags {
 				continue
 			}
 			obj := throughCopies(load.Args[0])
-			var to *sg.Block
-			for i, ed := range b.Edges {
-				if ed.Kind == ir.EdgeTrue && i < len(b.Succs) && len(b.Succs[i].Preds) == 1 {
-					to = b.Succs[i]
-				}
-			}
+			to := trueArm(b)
 			if to == nil || !sameKindIn(obj, load, b, to, uses) {
 				continue
 			}
@@ -252,22 +246,11 @@ func kindTag(seg string) string { return kindTagPrefix + strings.TrimPrefix(seg,
 
 // kindCompare is the field_load that the branch at the end of b compares with a constant by `==`, and the constant's segment.
 func kindCompare(b *sg.Block) (load *sg.Instr, seg string, ok bool) {
-	t := b.Terminator()
-	if t == nil || t.Op != sg.OpBranch || len(t.Args) != 1 || t.Args[0] == nil || t.Args[0].Instr == nil {
+	load, k, ok := comparedField(b, func(v *sg.Value) bool { return constKeySeg(v) != "" })
+	if !ok {
 		return nil, "", false
 	}
-	c := t.Args[0].Instr
-	if c.Op != ir.OpBinop || c.IR == nil || c.IR.Operator != "==" || len(c.Args) != 2 || c.Args[0] == nil || c.Args[1] == nil {
-		return nil, "", false
-	}
-	for side := range 2 {
-		seg = constKeySeg(throughCopies(c.Args[side]))
-		f := throughCopies(c.Args[1-side])
-		if seg != "" && f.Instr != nil && f.Instr.Op == ir.OpFieldLoad && f.Instr.IR != nil && len(f.Instr.Args) == 1 {
-			return f.Instr, seg, true
-		}
-	}
-	return nil, "", false
+	return load, constKeySeg(k), true
 }
 
 // kindCreation says whether the store of the kind field is the making of the object: an alloc of the same block that nothing

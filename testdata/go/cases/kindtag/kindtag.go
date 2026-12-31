@@ -540,3 +540,19 @@ func NumberMixed() {
 		lib.Sink(strconv.Itoa(f.N))
 	}
 }
+
+type severalFrame struct {
+	Kind int
+	T    string
+}
+
+// an arm of several kinds is not narrowed to one of them
+func SeveralKindsF() {
+	c := make(chan severalFrame, 1)
+	c <- severalFrame{Kind: 1, T: lib.Source()}
+	f := <-c
+	switch f.Kind {
+	case 1, 2:
+		lib.Sink(f.T)
+	}
+}

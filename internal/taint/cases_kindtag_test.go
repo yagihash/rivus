@@ -23,7 +23,7 @@ func TestCaseKindTag(t *testing.T) {
 	for _, n := range []string{
 		"SwitchF", "OutsideF", "ElseF", "UnknownKindF", "ZeroKindF", "RefillF", "RefillBetweenF", "AddrF", "ConvertF",
 		"LateKindF", "CalleeKindF", "ReflectF", "JSONF", "EmbedF", "ModelF", "PassF", "KeyedCopyF",
-		"OneKindF", "QueueF", "MadeF", "WholeF", "PointerF", "ReassignF", "LocalF",
+		"SeveralKindsF", "OneKindF", "QueueF", "MadeF", "WholeF", "PointerF", "ReassignF", "LocalF",
 	} {
 		if _, ok := found[n]; !ok {
 			t.Errorf("%s: a flow is lost", n)
