@@ -162,6 +162,12 @@ int _interpolation(FnLower f, StringInterpolation e) {
         if (printed != null) parts.add(printed);
     }
   }
+  // An interpolation makes a string even when the value is all there is in it ('$x'): joined to the empty text, what
+  // the value holds in its elements, entries and fields is in the string as a whole, and goes where the string goes (a
+  // function that takes the string apart sees nothing of the parts of the value). A value typed String is a string already.
+  if (parts.length == 1 && e.elements.any((el) => el is InterpolationExpression && !(el.expression.staticType?.isDartCoreString ?? false))) {
+    parts.add(f.constant('string', '', null, f.pos(e)));
+  }
   return _concat(f, parts, e);
 }
 
