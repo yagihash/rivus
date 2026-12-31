@@ -82,7 +82,7 @@ class FnLower {
   int? generated; // the collection a generator (sync*, async*) yields into
   Blk? cur;
   Instr? _lastCall;
-  // The calls of a `d.m(x)` on a `dynamic` that were joined into [result] by copies: `await` of it belongs to each of them.
+  // The calls of a `d.m(x)` on a `dynamic` that meet in [result] (_either): `await` of it belongs to each of them.
   ({int result, List<Instr> calls})? _lastDynCalls;
   int _closures = 0;
 
