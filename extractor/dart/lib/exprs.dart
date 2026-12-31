@@ -330,27 +330,44 @@ int _dynamicRead(FnLower f, int base, String name, AstNode n, DartType? t, Pos a
   final over = getters.length > maxDynamicAccessors;
   f.emit('field_load', dsts: [d], args: [base], at: at, more: {'field': name, if (over) 'uncalled': getters.length});
   if (getters.isEmpty || over) return d;
-  // Two ways that meet, so that the value is either one: two copies to one local would keep only the last. The condition is
-  // of no value of the code (no guard of a summary comes from it) and has no place (it is no check).
-  final either = f.local('', null);
-  f.out.locals[either] = Local('', 'dart:core#bool', 'bool');
-  f.emit('binop', dsts: [either], args: [f.nilConst(Pos.none), f.constant('string', name, null, Pos.none)], at: Pos.none, more: {'operator': 'is'});
-  final out = f.tmp(t);
-  final call = f.newBlock();
-  final field = f.newBlock();
-  final join = f.newBlock();
-  f.branch(either, call, field, Pos.none);
-  f.cur = call;
-  final r = f.tmp(t);
-  final instr = _callAccessors(f, name, getters, [r], [base], at);
-  f.emit('copy', dsts: [out], args: [r], at: at);
-  f.jump(join);
-  f.cur = field;
-  f.emit('copy', dsts: [out], args: [d], at: at);
-  f.jump(join);
-  f.cur = join;
+  Instr? instr;
+  final out = _either(f, name, t, at, [
+    () {
+      final r = f.tmp(t);
+      instr = _callAccessors(f, name, getters, [r], [base], at);
+      return r;
+    },
+    () => d,
+  ]);
   // `await d.x`: the call is the getter's
-  f._lastDynCalls = (result: out, calls: [instr]);
+  f._lastDynCalls = (result: out, calls: [instr!]);
+  return out;
+}
+
+/// The value of whichever of [ways] runs, for what may be any of several things. Each is lowered on a way of its own and the
+/// ways meet, so that the value is any one of them: copies to one local one after the other would keep only the last. The
+/// condition is of no value of the code (no guard of a summary comes from it) and has no place (it is no check); [name] only
+/// gives it something to compare.
+int _either(FnLower f, String name, DartType? t, Pos at, List<int Function()> ways) {
+  final out = f.tmp(t);
+  final join = f.newBlock();
+  for (var i = 0; i < ways.length; i++) {
+    Blk? rest;
+    if (i < ways.length - 1) {
+      final either = f.local('', null);
+      f.out.locals[either] = Local('', 'dart:core#bool', 'bool');
+      f.emit('binop', dsts: [either], args: [f.nilConst(Pos.none), f.constant('string', name, null, Pos.none)], at: Pos.none, more: {'operator': 'is'});
+      final way = f.newBlock();
+      rest = f.newBlock();
+      f.branch(either, way, rest, Pos.none);
+      f.cur = way;
+    }
+    final v = ways[i]();
+    f.emit('copy', dsts: [out], args: [v], at: at);
+    f.jump(join);
+    f.cur = rest;
+  }
+  f.cur = join;
   return out;
 }
 
@@ -718,9 +735,11 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
         final key = names.isEmpty ? '' : orderedParams(c.el as ExecutableElement).where((p) => p.isNamed).map((p) => p.name).join(',');
         (groups[key] ??= []).add(c);
       }
-      final results = <int>[];
       final calls = <Instr>[];
-      for (final group in groups.values) {
+      final sdk = receivers == null;
+      // One group of a receiver whose class is known is the one thing that runs: its result is the value.
+      final alone = groups.length == 1 && !sdk;
+      int callGroup(List<MethodImpl> group) {
         final args = [base, ...pos];
         final argNames = ['', for (var i = 0; i < pos.length; i++) ''];
         if (names.isEmpty) {
@@ -736,8 +755,7 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
             argNames.add(p.name ?? '');
           }
         }
-        final r = results.isEmpty && groups.length == 1 && receivers != null ? d : f.tmp(e.staticType);
-        results.add(r);
+        final r = alone ? d : f.tmp(e.staticType);
         final instr = f.emit('call', dsts: [r], args: args, at: at, more: {
           'callee': {'kind': 'dynamic', 'symbol': 'dart:core#dynamic.${e.methodName.name}', 'candidates': [for (final c in group) c.id]},
           if (names.isNotEmpty) 'arg_names': argNames
@@ -745,21 +763,26 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
         f._lastCall = instr;
         calls.add(instr);
         f.mayThrow();
+        return r;
       }
-      // A receiver whose class is not known may be a value of the SDK (`data['items'].map(f)`), which no candidate is a method
-      // of: what it returns is also taken to come from the receiver and the arguments, as for a name that no method has.
-      if (receivers == null) {
-        final dm = f.tmp(e.staticType);
-        calls.add(f.emit('call', dsts: [dm], args: modelArgs, at: at, more: model));
-        f.mayThrow();
-        results.add(dm);
-      }
-      if (!(results.length == 1 && results.first == d)) {
-        for (final r in results) {
-          f.emit('copy', dsts: [d], args: [r], at: at);
-        }
-        f._lastDynCalls = (result: d, calls: calls);
-      }
+
+      if (alone) return callGroup(groups.values.first);
+      // Each group may be the one that runs. A receiver whose class is not known may also be a value of the SDK
+      // (`data['items'].map(f)`), which no candidate is a method of: what it returns is also taken to come from the receiver and
+      // the arguments, as for a name that no method has.
+      final out = _either(f, e.methodName.name, e.staticType, at, [
+        for (final group in groups.values) () => callGroup(group),
+        if (sdk)
+          () {
+            final dm = f.tmp(e.staticType);
+            calls.add(f.emit('call', dsts: [dm], args: modelArgs, at: at, more: model));
+            f.mayThrow();
+            return dm;
+          },
+      ]);
+      // `await d.m(x)`: each of the calls is awaited
+      f._lastDynCalls = (result: out, calls: calls);
+      return out;
     }
     return d;
   }
@@ -1175,7 +1198,7 @@ int _await(FnLower f, AwaitExpression e) {
   final v = lowerExpr(f, e.expression);
   final last = f._lastCall;
   if (last != null && (last['dsts'] as List?)?.first == v) last['await'] = true;
-  // the calls of a dynamic receiver that were joined into v by copies: v is not the result of the last one
+  // the calls of a dynamic receiver that met in v: v is not the result of any one of them
   final dyn = f._lastDynCalls;
   if (dyn != null && dyn.result == v) {
     for (final c in dyn.calls) {
