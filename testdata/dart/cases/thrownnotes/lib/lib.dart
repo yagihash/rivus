@@ -175,6 +175,40 @@ void testedC() {
   }
 }
 
+void testedNotC() {
+  final v = source();
+  try {
+    int.parse(v);
+  } catch (e) {
+    if (e is! FormatException) rethrow;
+  }
+}
+
+class Mine {
+  void take(String s) {}
+}
+
+// a method of the project, by its name: its body is read
+void dynamicOwnC() {
+  final v = source();
+  final dynamic d = Mine();
+  try {
+    d.take(v);
+  } catch (e) {
+    sink(e);
+  }
+}
+
+// the receiver may be a value of the SDK
+void dynamicParamN(dynamic d) {
+  final v = source();
+  try {
+    d.take(v);
+  } catch (e) {
+    sink(e);
+  }
+}
+
 void tryParseC() {
   final v = source();
   try {

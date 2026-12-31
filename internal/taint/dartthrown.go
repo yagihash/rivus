@@ -16,6 +16,13 @@ func sdkThrowDetail(symbol string) string {
 	return "an exception thrown by " + symbol + " may carry what is passed to it, and a catch reads the exception: the body of the Dart SDK is not read, so what it puts in the exception is not followed (rivus' limit, not the code's)"
 }
 
+// callsSDK says whether the callee is a function of the SDK. The method `dart:core#dynamic.name` of a call on a `dynamic`
+// receiver is not: its candidates are methods of the code, whose bodies are read. (`dynamic.invoke`, a static callee, is what
+// stands for a receiver that may be a value of the SDK.)
+func callsSDK(c *ir.Callee) bool {
+	return strings.HasPrefix(c.Symbol, "dart:") && !(c.Kind == ir.CalleeDynamic && strings.HasPrefix(c.Symbol, "dart:core#dynamic."))
+}
+
 // throwCarriesNothing says whether no exception of the function of the SDK can hold what it is given.
 func throwCarriesNothing(symbol string, args []*sg.Value) bool {
 	switch symbol {
@@ -43,7 +50,7 @@ func (s *state) sdkThrowNotes() {
 			continue
 		}
 		in := lastCall(b)
-		if in == nil || in.Callee == nil || !strings.HasPrefix(in.Callee.Symbol, "dart:") || throwCarriesNothing(in.Callee.Symbol, in.CallArgs()) {
+		if in == nil || in.Callee == nil || !callsSDK(in.Callee) || throwCarriesNothing(in.Callee.Symbol, in.CallArgs()) {
 			continue
 		}
 		if len(s.flatten(valuesLocs(s, in.CallArgs()))) == 0 {
@@ -109,7 +116,7 @@ func readsException(h *sg.Block, uses map[*sg.Value][]*sg.Instr, seen map[*sg.Bl
 			switch {
 			case in.Op == ir.OpCopy:
 				work = append(work, in.Dsts...) // the variable of the catch clause
-			case in.Op == ir.OpBinop && in.IR != nil && in.IR.Operator == "is":
+			case in.Op == ir.OpBinop && in.IR != nil && (in.IR.Operator == "is" || in.IR.Operator == "is!"):
 			case in.Op == sg.OpThrow:
 				if next := exceptionSucc(in.Block); next != nil && readsException(next, uses, seen) {
 					return true
