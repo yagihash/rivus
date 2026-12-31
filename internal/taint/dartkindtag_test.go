@@ -60,7 +60,7 @@ func TestDartCaseKindTag(t *testing.T) {
 	}
 	slices.Sort(found)
 	found = slices.Compact(found)
-	if len(want) != 23 || !slices.Equal(found, want) {
+	if len(want) != 24 || !slices.Equal(found, want) {
 		t.Errorf("findings in %v, want %v", found, want)
 	}
 }

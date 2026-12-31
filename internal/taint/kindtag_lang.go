@@ -84,13 +84,15 @@ func (dartKindLang) made(o *sg.Value, _ map[*sg.Value][]*sg.Instr) bool {
 	return o.Instr != nil && o.Instr.Op == ir.OpAlloc
 }
 
-// A read through a type that is no class of the program may be of an object of any tagged class that writes the field.
+// A read through a type that is no class of the program may be of an object of any tagged class that writes the field. A
+// class is a type the program has a record of: that something was allocated with a type does not make it one (a record literal
+// allocates a `dynamic`).
 func (l dartKindLang) readTags(in *sg.Instr, _ map[string]string, every map[string][]string, tagged map[string]bool) []string {
 	if len(tagged) == 0 {
 		return nil
 	}
 	t := l.typeOf(in.Args[0])
-	if l.c.known(t) {
+	if _, ok := l.c.goTypes[t]; ok {
 		if !tagged[t] {
 			return nil
 		}

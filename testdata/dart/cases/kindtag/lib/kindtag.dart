@@ -335,3 +335,28 @@ void lateFinalF() {
   if (l.kind == 2) sink(l.text);
   if (l.kind == 1) {}
 }
+
+// A record literal is made into a local of type dynamic and the cell of a reassigned captured variable into one of no type:
+// neither is a class, so a read through dynamic or Object (dynamicF, nestF) still has every tag.
+(int, int) pair() => (1, 2);
+
+int cell() {
+  var n = 0;
+  final g = () {
+    n++;
+  };
+  g();
+  return n;
+}
+
+class Holder {
+  final Object f;
+  Holder(this.f);
+}
+
+void nestF() {
+  final Object h = Holder(wire().read());
+  if (h case Holder(f: Frame(kind: 1, text: var t))) {
+    sink(t);
+  }
+}
