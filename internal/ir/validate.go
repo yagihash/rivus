@@ -163,6 +163,15 @@ func validateInstr(in Instr, nparams int, w string, local func(LocalID, string) 
 	if in.HeldArg != 0 && (in.Op != OpCall || in.HeldArg < 0 || in.HeldArg >= len(in.Args)) {
 		return fmt.Errorf("%s: held_arg %d is not an argument of a call with %d operands", w, in.HeldArg, len(in.Args))
 	}
+	switch in.Elems {
+	case "":
+	case ElemsElement, ElemsCopy:
+		if in.Op != OpCall || len(in.Args) == 0 || len(in.Dsts) == 0 {
+			return fmt.Errorf("%s: elems %q needs a call with an operand and a result", w, in.Elems)
+		}
+	default:
+		return fmt.Errorf("%s: elems %q is not %q or %q", w, in.Elems, ElemsElement, ElemsCopy)
+	}
 	need := func(ok bool, what string) error {
 		if !ok {
 			return fmt.Errorf("%s: %s", w, what)

@@ -93,7 +93,7 @@ func TestUnmatchedBodyRead(t *testing.T) {
 			main := fmt.Sprintf(`{"kind":"func","func":{"id":"%smain","locals":[%s],"blocks":[{"id":0,"instrs":[%s],"term":{"kind":"return"}}],"roots":[0]}}`, prefix, strings.Join(locals, ","), strings.Join(instrs, ","))
 			dir := t.TempDir()
 			writeTree(t, dir, map[string]string{
-				"p.jsonl":  `{"schema_version":"rivus.ir/10"}` + "\n" + fmt.Sprintf(`{"kind":"type_alias","type_alias":{"name":"%[1]spublic","target":"%[1]sdefined"}}`, prefix) + "\n" + strings.Join(append(funcs, main), "\n") + "\n",
+				"p.jsonl":  `{"schema_version":"rivus.ir/11"}` + "\n" + fmt.Sprintf(`{"kind":"type_alias","type_alias":{"name":"%[1]spublic","target":"%[1]sdefined"}}`, prefix) + "\n" + strings.Join(append(funcs, main), "\n") + "\n",
 				"own.yaml": "model: test/own\n" + head + "bodies:\n  replaced_by_rows: [" + strings.Join(replaced, ", ") + "]\n" + own,
 				"ext.yaml": "model: test/ext\n" + head + ext,
 			})

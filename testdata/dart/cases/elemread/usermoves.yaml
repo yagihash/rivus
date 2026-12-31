@@ -1,0 +1,10 @@
+# A move that a user wrote is made as written, where the bundled one is left out.
+model: migrated/testdata/dart/cases/elemread/usermoves
+language: dart
+entries:
+  - function: dart:core#Iterable.first
+    moves:
+      - {from: recv, to: result}
+  - function: dart:core#List.of
+    moves:
+      - {from: arg0, to: result}

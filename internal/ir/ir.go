@@ -22,7 +22,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/10"
+const SchemaVersion = "rivus.ir/11"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -668,7 +668,8 @@ type Instr struct {
 	// object: the code that stored into it may have stored a reference where a
 	// value is read, or a value where a reference is read. On a field_store
 	// (Dart), "erased" says that the field is declared of a type parameter: a
-	// parameter stored there may be a reference in the caller.
+	// parameter stored there may be a reference in the caller. On a field_load (Dart) that is not "erased", "open" says that
+	// the value read may not be what is stored in that field: a getter or noSuchMethod that was not lowered may answer it.
 	Operator string `json:"operator,omitempty"`
 	// Index is the position of a param. Go and Dart also set it on two other instructions: an index_load or an index_store
 	// that reads or writes the element k of an array, a slice or a list, where the index is a constant below a small bound,
@@ -744,7 +745,21 @@ type Instr struct {
 	// the receiver as a whole says nothing more than that, so the argument is copied into the elements instead, field by field
 	// (internal/taint). 0: none.
 	HeldArg int `json:"held_arg,omitempty"`
+	// Elems says that a call hands out an element of its first operand, or a new collection of its elements (Dart: `l.first`,
+	// `l.toList()`, `List.of(l)`). A model of rivus's own that moves that operand, or its elements, to the result says nothing
+	// more than that and would read every field of every element, so the move is not made (nor the default of a call that has
+	// no model): the engine reads the elements into the result instead, field by field (internal/taint). Empty: neither.
+	Elems Elems `json:"elems,omitempty"`
 }
+
+// Elems is what a call hands out of its first operand (Instr.Elems).
+type Elems string
+
+// The values of Instr.Elems: one element of it, or a new collection of its elements.
+const (
+	ElemsElement Elems = "element"
+	ElemsCopy    Elems = "copy"
+)
 
 // Implementations lists the known implementations of an interface method:
 // the answer to the question "which functions can this call reach", for the

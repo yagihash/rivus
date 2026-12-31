@@ -109,6 +109,8 @@ func TestValidateRejects(t *testing.T) {
 		{"unknown op", func(f *Func) { f.Blocks[0].Instrs[1].Op = "frobnicate" }, "unknown op"},
 		{"held argument of a call that has none", func(f *Func) { f.Blocks[1].Instrs[0].HeldArg = 9 }, "held_arg 9"},
 		{"held argument of another instruction", func(f *Func) { f.Blocks[0].Instrs[1].HeldArg = 1 }, "held_arg 1"},
+		{"elems that is not a known value", func(f *Func) { f.Blocks[1].Instrs[0].Elems = "other" }, `elems "other"`},
+		{"elems of another instruction", func(f *Func) { f.Blocks[0].Instrs[1].Elems = ElemsCopy }, "needs a call"},
 		{"call without callee", func(f *Func) { f.Blocks[1].Instrs[0].Callee = nil }, "no callee"},
 		{"argument names", func(f *Func) { f.Blocks[1].Instrs[0].ArgNames = []string{"", ""} }, "argument names"},
 		{"argument positions", func(f *Func) { f.Blocks[1].Instrs[0].ArgPos = []Pos{{}, {}} }, "argument positions"},
