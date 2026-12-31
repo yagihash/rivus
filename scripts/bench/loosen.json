@@ -1,3 +1,3 @@
 [
-  {"file":"axes/dart.json","lang":"dart","program":"field--wrap-future","side":"flow","metric":"match","from":2,"to":0,"pr":2468,"reason":"the user approved it on 2027-01-01: both flows are still found, as match_caveat, with the note that a direct read of the same list element has"}
+  {"file":"axes/go.json","lang":"go","program":"origin--pair-list","side":"flow","metric":"control_ok","from":4,"to":2,"pr":2467,"reason":"the user approved it on 2027-01-01: the two flows are now found, and since list elements are not told apart, the two controls that write another element are reported with a note"}
 ]
