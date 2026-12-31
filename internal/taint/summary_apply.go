@@ -703,7 +703,8 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field", d == "append", d == "put element":
 		case goFn && (d == "read element" || d == "range value"):
 			// an element read is a copy of the element: its fields keep their places (`return m["a"]`)
-		case d == "closure capture" && w.rare != nil && w.rare.keepsShape:
+		case w.rare != nil && w.rare.keepsShape:
+			// a copy of the captured fields of a closure, or of what a call hands out of a collection (readElems)
 		case d == "closure capture" || d == "convert":
 			if !goFn {
 				if d == "convert" {

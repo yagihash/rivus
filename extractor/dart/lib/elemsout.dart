@@ -3,7 +3,8 @@ part of 'lower.dart';
 // A member of the SDK that hands out an element of a collection (`l.first`) or a new collection of its elements (`l.toList()`,
 // `List.of(l)`) is modelled as a move of the whole collection to the result, which mixes the fields of the elements. Where the
 // elements are objects, the call says so (`elems`, ir.Instr.Elems): the engine leaves that move out and reads the elements into
-// the result, field by field. Which element is read is not told apart.
+// the result, field by field. Which element is read is not told apart. A member whose elements are what a function returns
+// (`l.map(f)`) says so as well (_mappingMembers).
 
 /// What the result of a member is: one element of the receiver, or a new collection of its elements.
 enum _Out { element, copy }
@@ -47,6 +48,15 @@ const _copyingConstructors = {
   'dart:core#Set.of',
   'dart:core#Set.from',
   'dart:core#Set.unmodifiable',
+};
+
+/// The members whose result's elements are what the function given to them returns (`elems: mapped`): what a bundled row of
+/// calls returns is written to the elements of the result, so that its fields stay apart where an element is read.
+const _mappingMembers = {
+  'dart:core#Iterable.map',
+  'dart:core#List.map',
+  'dart:core#Iterable.generate',
+  'dart:core#List.generate',
 };
 
 /// Whether what is handed out is an object, whose fields are to be kept apart: the result itself, or the elements of the new
