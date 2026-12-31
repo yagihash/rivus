@@ -6,7 +6,8 @@
 //  - a call that may throw, inside a try region, ends its block, with one edge
 //    for the exception and one for the continuation;
 //  - `finally` is copied once for every way out of the try;
-//  - an `await` ends the block with an ordinary edge (suspension is not flow);
+//  - an `await` ends the block with an ordinary edge (suspension is not flow), and the block says that the function
+//    suspends there (suspend): a call that is not awaited has not run what follows;
 //  - `&&`, `||`, `?:`, `??` are control flow, joined in a local;
 //  - string interpolation is a chain of concatenations of the constant parts
 //    and the expressions;
@@ -131,6 +132,15 @@ class FnLower {
       ..add(Edge(t.id, 'true'))
       ..add(Edge(f.id, 'false'));
     cur = null;
+  }
+
+  /// Ends the block where an `async` function waits: control may go back to the caller here, and what follows runs later.
+  void suspend() {
+    final c = cur;
+    final next = newBlock();
+    jump(next);
+    c?.term!['suspends'] = true;
+    cur = next;
   }
 
   Blk? _exceptionTarget(int depth) {
@@ -762,6 +772,7 @@ class FnLower {
       if (isAwait) 'await': true,
       if (received is InterfaceType) 'type': typeId(received),
     });
+    if (isAwait) suspend();
     branch(ok, bodyB, after, Pos.none);
     cur = bodyB;
     _jumps.add(_Jump(labels, after, head, _handlers.length));

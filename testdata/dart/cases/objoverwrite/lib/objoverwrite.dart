@@ -4,6 +4,8 @@
 // object may be held or written by something else, or the overwrite is not certain: nothing may be taken away there. A shape that
 // the implementation still misses (plainSubN) is also pinned as N for now.
 // (cmd/rivus/dart_objoverwrite_test.go)
+import 'dart:async';
+
 import 'lib.dart';
 
 class Box {
@@ -379,5 +381,141 @@ class Typed<T> {
 void selfGenericC() {
   final o = Typed<int>();
   o.put(source()).put('c20');
+  sink(o.v);
+}
+
+// A call of an `async` function that is not awaited has written only what comes before the first place where the function may
+// suspend; the rest is written later, so what was there is still read.
+class Later {
+  String v = 'c30';
+
+  Future<void> late(String s) async {
+    await Future<void>.delayed(Duration.zero);
+    v = s;
+  }
+
+  Future<void> early(String s) async {
+    v = s;
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  Future<void> onFuture(Future<void> w) async {
+    await w;
+    v = 'c20';
+  }
+
+  Future<void> onBranch(Future<void> w) async {
+    if (d()) await w;
+    v = 'c20';
+  }
+
+  Future<void> onStream(Stream<int> events) async {
+    await for (final _ in events) {}
+    v = 'c20';
+  }
+
+  Future<void> onElements(Stream<int> events) async {
+    [await for (final e in events) e];
+    v = 'c20';
+  }
+
+  Future<void> earlyThenLate(String s) async {
+    v = 'c20';
+    await Future<void>.delayed(Duration.zero);
+    v = s;
+  }
+}
+
+Future<void> lateSet(Later o) async {
+  await Future<void>.delayed(Duration.zero);
+  o.v = 'c20';
+}
+
+Future<void> earlySet(Later o) async {
+  o.v = 'c20';
+  await Future<void>.delayed(Duration.zero);
+}
+
+void lateMethodN() {
+  final o = Later();
+  o.v = source();
+  o.late('c20');
+  sink(o.v);
+}
+
+void lateUnawaitedN() {
+  final o = Later();
+  o.v = source();
+  unawaited(o.late('c20'));
+  sink(o.v);
+}
+
+void lateFunctionN() {
+  final o = Later();
+  o.v = source();
+  lateSet(o);
+  sink(o.v);
+}
+
+void lateOnFutureN(Future<void> w) {
+  final o = Later();
+  o.v = source();
+  o.onFuture(w);
+  sink(o.v);
+}
+
+void lateOnBranchN(Future<void> w) {
+  final o = Later();
+  o.v = source();
+  o.onBranch(w);
+  sink(o.v);
+}
+
+void lateOnStreamN(Stream<int> events) {
+  final o = Later();
+  o.v = source();
+  o.onStream(events);
+  sink(o.v);
+}
+
+void lateOnElementsN(Stream<int> events) {
+  final o = Later();
+  o.v = source();
+  o.onElements(events);
+  sink(o.v);
+}
+
+void lateAwaitedMethodC() async {
+  final o = Later();
+  o.v = source();
+  await o.late('c20');
+  sink(o.v);
+}
+
+void lateAwaitedFunctionC() async {
+  final o = Later();
+  o.v = source();
+  await lateSet(o);
+  sink(o.v);
+}
+
+void lateEarlyMethodC() {
+  final o = Later();
+  o.v = source();
+  o.early('c20');
+  sink(o.v);
+}
+
+void lateEarlyFunctionC() {
+  final o = Later();
+  o.v = source();
+  earlySet(o);
+  sink(o.v);
+}
+
+void lateEarlyThenLateC() {
+  final o = Later();
+  o.v = source();
+  o.earlyThenLate('c20');
   sink(o.v);
 }

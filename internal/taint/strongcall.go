@@ -21,12 +21,16 @@ import (
 //
 // What a function overwrites is decided from its own instructions alone (the same in every pass, whatever the summaries say):
 // a store or a field store whose address is the parameter itself, of a value that is not a pointer, in a block that
-// dominates every return of the function. A write on one branch only, or a write that follows a call, is not one.
+// dominates every return of the function. A write on one branch only, or a write that follows a call, is not one. A call that
+// is not awaited counts only the writes whose block also dominates every block where the function suspends (strongPlacesAt).
 
 // strongPlace is a place that a function overwrites: the path below what the parameter points to.
 type strongPlace struct {
 	param int
 	path  string
+	// late says that the function may suspend before it writes the place (a Dart `async` function): a call that is not awaited
+	// gives control back before the write.
+	late bool
 }
 
 // strongPlacesOf are the places the function overwrites on every way to its return (memoized: it depends on the function alone).
@@ -37,6 +41,17 @@ func (e *Engine) strongPlacesOf(fn *sg.Func) []strongPlace {
 	ps := computeStrongPlaces(fn, e.selfReturned(fn))
 	e.strongPlaces.Store(fn, ps)
 	return ps
+}
+
+// strongPlacesAt are the places that the callee f of the call u has overwritten when the call gives control back: all of
+// strongPlacesOf where the call is awaited, and otherwise those written before f may suspend.
+func (e *Engine) strongPlacesAt(u *sg.Instr, f *sg.Func) []strongPlace {
+	all := e.strongPlacesOf(f)
+	late := func(p strongPlace) bool { return p.late }
+	if u.IR != nil && u.IR.Await || !slices.ContainsFunc(all, late) {
+		return all
+	}
+	return slices.DeleteFunc(slices.Clone(all), late)
 }
 
 // selfReturned is the index of the parameter that every return of the function returns, as its only result, or -1: for Rust, for a
@@ -99,8 +114,11 @@ func computeStrongPlaces(fn *sg.Func, self int) []strongPlace {
 	if len(fn.Params) == 0 || len(fn.FreeVars) > 0 || hasSideExit(fn) {
 		return nil
 	}
-	var rets []*sg.Block
+	var rets, suspends []*sg.Block
 	for _, b := range fn.Blocks {
+		if b.Suspends {
+			suspends = append(suspends, b)
+		}
 		if n := len(b.Instrs); n > 0 && b.Instrs[n-1].Op == sg.OpReturn {
 			rets = append(rets, b)
 		}
@@ -138,11 +156,10 @@ func computeStrongPlaces(fn *sg.Func, self int) []strongPlace {
 			if !pointerLike(fn.Params[j]) {
 				continue // a struct passed by value: the store writes the callee's copy, not the caller's cell
 			}
-			dominates := true
-			for _, r := range rets {
-				dominates = dominates && b.Dominates(r)
+			beforeAll := func(of []*sg.Block) bool {
+				return !slices.ContainsFunc(of, func(o *sg.Block) bool { return !b.Dominates(o) })
 			}
-			if !dominates {
+			if !beforeAll(rets) {
 				continue
 			}
 			if uses == nil {
@@ -154,7 +171,7 @@ func computeStrongPlaces(fn *sg.Func, self int) []strongPlace {
 				kept[j] = k
 			}
 			if k {
-				out = append(out, strongPlace{j, path})
+				out = append(out, strongPlace{j, path, !beforeAll(suspends)})
 			}
 		}
 	}
@@ -277,7 +294,7 @@ func (s *state) callKeepsAddress(u *sg.Instr, x *sg.Value) (results []*sg.Value,
 	}
 	// Outside Rust a callee that keeps the address but overwrites nothing of it (`func keep(p *T) { _ = p }`) is not where the cell is
 	// read or written, so the call would hide a read of it: only a callee that overwrites a place of this parameter stands for the cell.
-	for _, pl := range s.eng.strongPlacesOf(f) {
+	for _, pl := range s.eng.strongPlacesAt(u, f) {
 		if pl.param == at {
 			return results, true
 		}
@@ -291,7 +308,7 @@ func (s *state) initStrongCall(in *sg.Instr) {
 	if f == nil {
 		return
 	}
-	for _, pl := range s.eng.strongPlacesOf(f) {
+	for _, pl := range s.eng.strongPlacesAt(in, f) {
 		arg := in.Args[pl.param]
 		addr := s.locs(arg)
 		if len(addr) != 1 || len(s.ptrAliasLocs(arg)) > 0 {
