@@ -110,3 +110,13 @@ func SliceResult() {
 	row(m)[0] = lib.Source()
 	lib.Sink(m[0][0]) // @sink(none)
 }
+
+// The object is read through its own variable, not through the list: it is what the list holds.
+func Held() {
+	o, other := &leaf{}, &leaf{}
+	m := []*leaf{o}
+	pick(m).v = lib.Source() // @source(held)
+	lib.Sink(o.v)            // @sink(held)
+	lib.Sink(o.w)            // @sink(none)
+	lib.Sink(other.v)        // @sink(none)
+}

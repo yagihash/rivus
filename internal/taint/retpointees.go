@@ -5,11 +5,12 @@ import (
 	"strings"
 )
 
-// retPointees are the objects that a result of a Dart call that is "a part of an argument" (aliasRet) holds beside the place itself:
-// base is a location of the argument and tpath the path below it where the result points (`/o/*` for `return this.o`). Each step
-// "/*" of the path follows the pointer that a cell holds, and a load of that cell (OpFieldLoad in computeLocs) reads the pointees
-// of the cell too: the objects that were put into it (ptrAlias). A call of a getter or a method does the same load, so it
-// reaches the same objects, and no more of them than `b.o` does.
+// retPointees are the objects that a result that is "a part of an argument" (aliasRet) holds beside the place itself, for a
+// Dart call, and for a Go call whose result is an element of a list, a map or a channel: base is a location of the argument and
+// tpath the path below it where the result points (`/o/*` for `return this.o`, `/[]/*` for `return q[0]`). Each step "/*" of
+// the path follows the pointer that a cell holds, and a load of that cell (computeLocs) reads the pointees of the cell too: the
+// objects that were put into it (ptrAlias). The same load in place reaches the same objects, and no more of them than `b.o`
+// does.
 func (s *state) retPointees(base Loc, tpath string) []Loc {
 	cur := []Loc{base}
 	followed := false
