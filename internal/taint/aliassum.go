@@ -375,12 +375,24 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 }
 
 // argReferents are the places below tpath of the argument v of an alias. What an interface parameter refers to is below its
-// "/*"; where the argument is an interface value that was made of a pointer, that is what the pointer points to.
+// "/*"; where the argument is an interface value that was made of a pointer, that is what the pointer points to. A path
+// that does not start with "/*" is of a callee that takes the pointer itself (a method called through an interface), so an
+// interface argument is also what it holds (heldByIface): else what such a method hands back is the value's own cell only,
+// and the next call of a chain writes to nothing the caller knows.
 func (s *state) argReferents(v *sg.Value, tpath string) []Loc {
 	at := s.locs(v)
 	if rest, ok := strings.CutPrefix(tpath, "/*"); ok && (rest == "" || rest[0] == '/') && s.isGo && !pointerLike(v) {
 		if refs := s.ifaceReferents(v); len(refs) > 0 {
 			at, tpath = refs, rest
+		}
+	} else if s.isGo && v.Class == ir.ClassInterface {
+		for _, l := range s.heldByIface(v) {
+			// what an earlier call of the chain handed back and that holds pointers of its own is left out: what it holds
+			// is here already, and every call would otherwise hold one more place than the one before
+			if isCallResult(l.Root.V) && l.Path == "" && len(s.pointees([]Loc{l})) > 0 {
+				continue
+			}
+			at = append(at, l)
 		}
 	}
 	out := make([]Loc, len(at))

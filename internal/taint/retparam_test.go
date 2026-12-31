@@ -84,3 +84,22 @@ func TestReturnedParamSettersStayLinear(t *testing.T) {
 // A pointer parameter that a callee returns as an interface value, or keeps in one it makes, is the same object in the caller
 // (testdata/go/cases/retiface).
 func TestReturnedParamInInterface(t *testing.T) { checkCase(t, "retiface") }
+
+// A method that returns its receiver as an interface, chained: the write is to the object of the first receiver
+// (testdata/go/cases/selfchain).
+func TestChainedReceiverAsInterface(t *testing.T) { checkCase(t, "selfchain") }
+
+// Each call of such a chain holds the object of the first receiver and not what every earlier call handed back: a long chain
+// would otherwise hold one more place at each step, until a path is cut.
+func TestChainedReceiverAsInterfaceStaysShort(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("package p\n\ntype S interface{ Set(string) S }\ntype O struct{ a string }\ntype B struct{ o *O }\n\n")
+	b.WriteString("func (b *B) Set(v string) S { b.o.a = v; return b }\n\nfunc F(s string) {\n\tvar q S = &B{&O{}}\n")
+	b.WriteString(strings.Repeat("\tq = q.Set(s)\n", 100))
+	b.WriteString("}\n")
+	for _, u := range runGo(t, b.String(), emptyRules(), nil, 1).Uncertainties {
+		if u.Kind == KindDepthLimit {
+			t.Errorf("a chain of 100 setters: %s at %v: %s", u.Kind, u.Position, u.Detail)
+		}
+	}
+}
