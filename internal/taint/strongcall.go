@@ -40,7 +40,7 @@ func (e *Engine) strongPlacesOf(fn *sg.Func) []strongPlace {
 }
 
 // selfReturned is the index of the parameter that every return of the function returns, as its only result, or -1: for Rust, for a
-// function with an exception or a defer edge (what it returns is then not what its returns say), for any other result, and where
+// function that declares another result type (declaresResultAs), for a function with an exception or a defer edge (what it returns is then not what its returns say), for any other result, and where
 // a `kind: param` source names the parameter (what it says of it is held by the result and not by the argument).
 func (e *Engine) selfReturned(fn *sg.Func) int {
 	if e.prog.HasEnv || hasSideExit(fn) {
@@ -57,7 +57,7 @@ func (e *Engine) selfReturned(fn *sg.Func) int {
 			return -1
 		}
 		i := slices.Index(fn.Params, madeBy(r.Args[0]))
-		if i < 0 || self >= 0 && i != self || !pointerLike(fn.Params[i]) {
+		if i < 0 || self >= 0 && i != self || !pointerLike(fn.Params[i]) || !declaresResultAs(fn.IR, i) {
 			return -1
 		}
 		self = i
@@ -66,6 +66,14 @@ func (e *Engine) selfReturned(fn *sg.Func) int {
 		return -1
 	}
 	return self
+}
+
+// declaresResultAs reports whether the one result of the function is declared with the type of its parameter i. A Dart `async`
+// function returns a future of what its body returns, and a call that is not awaited may not have run the write yet: it has to
+// declare a supertype of Future (never the type of an object that can be written), so it is not taken for one that returns its
+// argument.
+func declaresResultAs(fn *ir.Func, i int) bool {
+	return len(fn.Results) == 1 && fn.Results[0] == fn.Params[i].Type
 }
 
 // overwritesReturned reports whether the function returns a parameter and nothing else (selfReturned) and overwrites a place

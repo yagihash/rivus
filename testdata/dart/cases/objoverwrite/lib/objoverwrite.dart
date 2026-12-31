@@ -184,6 +184,30 @@ class Chain {
     return this;
   }
 
+  Future<Chain> putLate(String s) async {
+    await Future<void>.delayed(Duration.zero);
+    v = s;
+    return this;
+  }
+
+  Future<Chain> putAfter(Future<void> w, String s) async {
+    await w;
+    v = s;
+    return this;
+  }
+
+  dynamic putDynamic(String s) async {
+    await Future<void>.delayed(Duration.zero);
+    v = s;
+    return this;
+  }
+
+  Object putObject(String s) async {
+    await Future<void>.delayed(Duration.zero);
+    v = s;
+    return this;
+  }
+
   Chain putOrNew(String s) {
     v = s;
     if (d()) return Chain();
@@ -268,5 +292,92 @@ void selfFilledN() {
 void selfFilledReceiverN() {
   final o = Chain();
   o.filled();
+  sink(o.v);
+}
+
+Future<Chain> putTop(Chain c, String s) async {
+  await Future<void>.delayed(Duration.zero);
+  c.v = s;
+  return c;
+}
+
+dynamic putDynamicArg(dynamic c, String s) async {
+  await Future<void>.delayed(Duration.zero);
+  c.v = s;
+  return c;
+}
+
+// An `async` function returns a future of what it says it returns: a call that is not awaited may not have written yet.
+void lateDroppedN() {
+  final o = Chain();
+  o.v = source();
+  o.putLate('c20');
+  sink(o.v);
+}
+
+void lateHeldN() async {
+  final o = Chain();
+  o.v = source();
+  final f = o.putLate('c20');
+  sink(o.v);
+  await f;
+}
+
+void lateAfterN(Future<void> w) {
+  final o = Chain();
+  o.v = source();
+  o.putAfter(w, 'c20');
+  sink(o.v);
+}
+
+void lateTopN() {
+  final o = Chain();
+  o.v = source();
+  putTop(o, 'c20');
+  sink(o.v);
+}
+
+void lateDynamicN() {
+  final o = Chain();
+  o.v = source();
+  o.putDynamic('c20');
+  sink(o.v);
+}
+
+void lateObjectN() {
+  final o = Chain();
+  o.v = source();
+  o.putObject('c20');
+  sink(o.v);
+}
+
+void lateDynamicArgN() {
+  final o = Chain();
+  o.v = source();
+  putDynamicArg(o, 'c20');
+  sink(o.v);
+}
+
+// The awaited call has written, but a call of an `async` function is not taken for an overwrite: the flow is still reported (an N
+// for what the implementation does, not for what the program does).
+void lateAwaitedN() async {
+  final o = Chain();
+  o.v = source();
+  await o.putLate('c20');
+  sink(o.v);
+}
+
+class Typed<T> {
+  String v = 'c30';
+
+  Typed<T> put(String s) {
+    v = s;
+    return this;
+  }
+}
+
+void selfGenericC() {
+  final o = Typed<int>();
+  o.put(source()).put('c20');
   sink(o.v);
 }
