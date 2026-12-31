@@ -579,7 +579,9 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   final out = isMethod || isExt ? _elemsOut[sym] : null;
   final owner = cls ?? _iterableClass(_receiverTypeOf(n));
   final readOut = out != null && recv != null && !isSuper && owner != null && _holdsObjects(out, resultType) && ((callee_['candidates'] as List?)?.isEmpty ?? true) && !_readsOwnElements(f, owner);
-  final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names, if (received != null) 'type': typeId(received), if (held > 0) 'held_arg': held, if (readOut) 'elems': out.name});
+  // `l.map(f)`: what `f` returns is an element of the result, when no body of the program may run instead
+  final mapped = isMethod && !isSuper && _mappingMembers.contains(sym) && ((callee_['candidates'] as List?)?.isEmpty ?? true) && _holdsObjects(_Out.copy, resultType);
+  final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names, if (received != null) 'type': typeId(received), if (held > 0) 'held_arg': held, if (readOut) 'elems': out.name, if (mapped) 'elems': 'mapped'});
   f._lastCall = instr;
   // the call ends its block inside a try: what follows it (the copies below) is in the next block
   f.mayThrow();
@@ -910,6 +912,7 @@ int _constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstN
     'callee': {'kind': 'static', 'func': funcId(ctor), 'symbol': sym, if (makes != null) 'makes': makes},
     if (names != null) 'arg_names': names,
     if (readOut) 'elems': _Out.copy.name,
+    if (_mappingMembers.contains(sym) && _holdsObjects(_Out.copy, t)) 'elems': 'mapped',
   });
   f._lastCall = instr;
   f.mayThrow();

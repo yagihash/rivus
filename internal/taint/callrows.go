@@ -221,6 +221,13 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 	with, cellWith := s.rowOperands(cc, row, s.eng.refParams(cs))
 	background := row.Mode == model.CallModeGo || row.Mode == model.CallModeDefer
 	rd := s.rowRedirect(cc, row)
+	if cc.in.Elems == ir.ElemsMapped && row.Standard && row.Ret == "result0" {
+		// what the function returns is an element of the result (`l.map(f)`), not the result itself: a read of
+		// an element then keeps the fields of what was returned apart. It is in the cell and in what the cell
+		// points to, which a step of a loop and an index read (readElems puts a copy at both too)
+		slots := suffix(rd.ret, "[]")
+		rd.ret = append(slots, suffix(slots, "*")...)
+	}
 
 	s.rowWith = with // pendUnfilled: what fills the parameters of the callback is a value of the call
 	defer func() { s.rowWith = nil }()
