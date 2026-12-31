@@ -229,13 +229,18 @@ func (s *state) readElems(cc *callCtx) {
 // a number or a bool (strconv.Atoi: the input goes to the error only): the number is where the input stops (R-03).
 // A flow to a named part of a result (`result0.value`) does not cover that result: it writes below it.
 func (s *state) noteNumericStopOfUncovered(cc *callCtx, flows []model.Flow) {
-	toResult := false
+	toResult, toOperand := false, false
 	for _, fl := range flows {
-		if to, err := model.ParseDest(fl.To); err == nil && to.Kind == model.SelResult {
+		to, err := model.ParseDest(fl.To)
+		switch {
+		case err != nil || to.Kind == model.SelThrow: // what is thrown says nothing of what the call returns
+		case to.Kind == model.SelResult:
 			toResult = true
+		default:
+			toOperand = true
 		}
 	}
-	if !toResult {
+	if toOperand && !toResult {
 		return // a model that writes to an argument (Buffer.Write) is not one that turns its input into a number
 	}
 	var numeric *sg.Value

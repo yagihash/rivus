@@ -13,3 +13,12 @@ entries:
   - function: example.com/cases/cases/thrownmoves.check
     moves:
       - {from: arg0, to: throw}
+  # a number comes out and nothing is said of it: the row says only what the panic carries
+  - function: strings.Index
+    moves:
+      - {from: arg0, to: throw}
+  # a writer: its row moves to the receiver, and the panic does not make the count it returns a place where the input stops
+  - extend: (*strings.Builder).WriteString
+    add:
+      moves:
+        - {from: arg0, to: throw}

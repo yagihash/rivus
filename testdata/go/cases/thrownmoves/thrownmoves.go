@@ -3,6 +3,7 @@ package thrownmoves
 import (
 	"regexp"
 	"regexp/syntax"
+	"strings"
 
 	"example.com/cases/lib"
 )
@@ -102,6 +103,18 @@ func otherGoroutine(a string) {
 
 func OtherGoroutine() {
 	otherGoroutine(lib.Source())
+}
+
+// the input stops at the number that strings.Index returns: noted
+func Number() {
+	lib.SinkAny(strings.Index(lib.Source(), "a"))
+}
+
+// the input is written to the builder: the count it returns is not where it stops
+func Written() {
+	var b strings.Builder
+	n, _ := b.WriteString(lib.Source())
+	lib.SinkAny(n)
 }
 
 // no recover: nothing reads the value
