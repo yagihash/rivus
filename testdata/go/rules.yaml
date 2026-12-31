@@ -250,6 +250,10 @@ entries:
     used_as:
       - {at: arg0.Q, label: migrated/sink.test}
 
+  - function: example.com/cases/cases/kindtag.sinkT
+    used_as:
+      - {at: arg0.T, label: migrated/sink.test}
+
   # match: implementations: the implementations of the interface method are
   # sinks as well (testdata/go/cases/impl).
   - function: (example.com/cases/cases/impl.Store).Save

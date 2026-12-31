@@ -219,6 +219,8 @@ type Engine struct {
 	keyIdx     *keyIndexes
 	keyedOnce  sync.Once
 	keyedEl    *keyedElems
+	kindOnce   sync.Once
+	kinds      *kindTags // kindtag.go
 
 	// consts is what the program says of the constants its fields hold (fieldconsts.go)
 	constsOnce sync.Once

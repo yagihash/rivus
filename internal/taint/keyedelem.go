@@ -133,66 +133,49 @@ func findKeyedCands(fn *sg.Func) []keyedCand {
 	var out []keyedCand
 	var uses map[*sg.Value][]*sg.Instr
 	for _, b := range fn.Blocks {
-		t := b.Terminator()
-		if t == nil || t.Op != sg.OpBranch || len(t.Args) != 1 || t.Args[0] == nil || t.Args[0].Instr == nil {
+		load, k, ok := comparedField(b, func(v *sg.Value) bool {
+			return constKeySeg(v) != "" || v.Kind == sg.KParam && v.Func == fn
+		})
+		if !ok {
 			continue
 		}
-		c := t.Args[0].Instr
-		if c.Op != ir.OpBinop || c.IR == nil || c.IR.Operator != "==" || len(c.Args) != 2 || c.Args[0] == nil || c.Args[1] == nil {
+		seg := constKeySeg(k)
+		if seg != "" {
+			k = nil
+		}
+		e := throughCopies(load.Args[0])
+		var (
+			x   *sg.Value
+			typ ir.TypeID
+			ptr bool
+		)
+		if dx, isDart := dartIterElem(e); isDart {
+			// Dart: the element is the record that the loop reads; the key is a positional field, which is never written.
+			if ir.LangOf(ir.FuncID(fn.ID)) != ir.LangDart || !isRecordField(load.IR.Field) {
+				continue
+			}
+			x, typ, ptr = dx, dartRecordType, pointerLike(e)
+		} else {
+			// Dart has the cells for what a loop reads only. No store is in a cell of a key under the type of an element that
+			// an index reads (`t[i]`): elemTypeOf keys an instance of a class not at all, and a record under dartRecordType.
+			if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangDart || e.Instr == nil || (e.Instr.Op != ir.OpAlloc && e.Instr.Op != ir.OpIndexLoad) {
+				continue
+			}
+			if uses == nil {
+				uses = usesOf(fn)
+			}
+			var ok bool
+			x, _, typ, ok = elemAt(e, uses)
+			// the element is a value: an element that is a pointer is read through "[]/*"
+			if !ok || typ == "" || strings.HasPrefix(string(typ), "*") || (e.Instr.Op == ir.OpIndexLoad && pointerLike(e)) {
+				continue
+			}
+		}
+		to := trueArm(b)
+		if to == nil {
 			continue
 		}
-		for side := 0; side < 2; side++ {
-			k := throughCopies(c.Args[side])
-			seg := constKeySeg(k)
-			f := throughCopies(c.Args[1-side])
-			if seg == "" && (k.Kind != sg.KParam || k.Func != fn) {
-				continue
-			}
-			if seg != "" {
-				k = nil
-			}
-			if f.Instr == nil || f.Instr.Op != ir.OpFieldLoad || f.Instr.IR == nil || len(f.Instr.Args) != 1 {
-				continue
-			}
-			e := throughCopies(f.Instr.Args[0])
-			var (
-				x   *sg.Value
-				typ ir.TypeID
-				ptr bool
-			)
-			if dx, isDart := dartIterElem(e); isDart {
-				// Dart: the element is the record that the loop reads; the key is a positional field, which is never written.
-				if ir.LangOf(ir.FuncID(fn.ID)) != ir.LangDart || !isRecordField(f.Instr.IR.Field) {
-					continue
-				}
-				x, typ, ptr = dx, dartRecordType, pointerLike(e)
-			} else {
-				// Dart has the cells for what a loop reads only. No store is in a cell of a key under the type of an element that
-				// an index reads (`t[i]`): elemTypeOf keys an instance of a class not at all, and a record under dartRecordType.
-				if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangDart || e.Instr == nil || (e.Instr.Op != ir.OpAlloc && e.Instr.Op != ir.OpIndexLoad) {
-					continue
-				}
-				if uses == nil {
-					uses = usesOf(fn)
-				}
-				var ok bool
-				x, _, typ, ok = elemAt(e, uses)
-				// the element is a value: an element that is a pointer is read through "[]/*"
-				if !ok || typ == "" || strings.HasPrefix(string(typ), "*") || (e.Instr.Op == ir.OpIndexLoad && pointerLike(e)) {
-					continue
-				}
-			}
-			var to *sg.Block
-			for k, ed := range b.Edges {
-				if ed.Kind == ir.EdgeTrue && k < len(b.Succs) {
-					to = b.Succs[k]
-				}
-			}
-			if to == nil || len(to.Preds) != 1 {
-				continue
-			}
-			out = append(out, keyedCand{typ, f.Instr.IR.Field, seg, k, e, x, to, fn, ptr})
-		}
+		out = append(out, keyedCand{typ, load.IR.Field, seg, k, e, x, to, fn, ptr})
 	}
 	return out
 }

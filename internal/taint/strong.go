@@ -102,7 +102,7 @@ func (s *state) initStrong() {
 func (s *state) overwritten(c *cellWrites, path string, w, r *sg.Instr) bool {
 	var ks []*sg.Instr
 	for _, k := range c.strong {
-		if k.in != w && pathHasPrefix(path, k.path) {
+		if k.in != w && pathHasPrefix(untagged(path), k.path) { // a store of a field writes over it in every tag (kindtag.go)
 			ks = append(ks, k.in)
 		}
 	}
