@@ -425,7 +425,7 @@
     },
     "bystander--dyn-recv": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -434,7 +434,7 @@
     },
     "bystander--dyn-recv-alone": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -2009,7 +2009,7 @@
     },
     "late--task": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
