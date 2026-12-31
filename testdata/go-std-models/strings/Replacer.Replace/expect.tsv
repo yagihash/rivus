@@ -1,0 +1,7 @@
+# target	(*strings.Replacer).Replace
+# model	stdlib-more
+# variant	nomodel	model	(expected number of findings)
+new	1	1
+flow	1	1
+old	1	1
+ctrl	0	0
