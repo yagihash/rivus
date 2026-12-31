@@ -676,3 +676,164 @@ void captureWrittenCleanC() {
   g();
   sink((y as It).v);
 }
+
+// a wide field read with no cast on the read itself
+class Loose {
+  dynamic x;
+  Loose(this.x);
+}
+
+void looseReadF() {
+  final d = Loose(0);
+  d.x = It(source(), 'x');
+  sink(d.x.v);
+}
+
+void looseReadFieldC() {
+  final d = Loose(0);
+  d.x = It(source(), 'x');
+  sink(d.x.note);
+}
+
+void looseReadCleanC() {
+  final d = Loose(0);
+  d.x = It('y', 'x');
+  sink(d.x.v);
+}
+
+void looseLocalF() {
+  final d = Loose(0);
+  d.x = It(source(), 'x');
+  final dynamic q = d.x;
+  sink((q as It).v);
+}
+
+void looseLocalFieldC() {
+  final d = Loose(0);
+  d.x = It(source(), 'x');
+  final dynamic q = d.x;
+  sink((q as It).note);
+}
+
+void looseLocalCleanC() {
+  final d = Loose(0);
+  d.x = It('y', 'x');
+  final dynamic q = d.x;
+  sink((q as It).v);
+}
+
+void promotedF() {
+  final h = Held(0);
+  h.x = It(source(), 'x');
+  final q = h.x;
+  if (q is It) sink(q.v);
+}
+
+void promotedFieldC() {
+  final h = Held(0);
+  h.x = It(source(), 'x');
+  final q = h.x;
+  if (q is It) sink(q.note);
+}
+
+void promotedCleanC() {
+  final h = Held(0);
+  h.x = It('y', 'x');
+  final q = h.x;
+  if (q is It) sink(q.v);
+}
+
+void looseListF() {
+  final d = Loose(0);
+  d.x = [source()];
+  sink(d.x[0]);
+}
+
+void looseListCleanC() {
+  final d = Loose(0);
+  d.x = ['y'];
+  sink(d.x[0]);
+}
+
+void looseMapF() {
+  final d = Loose(0);
+  d.x = {'a': source()};
+  final dynamic q = d.x;
+  sink(q['a']);
+}
+
+void looseMapCleanC() {
+  final d = Loose(0);
+  d.x = {'a': 'y'};
+  final dynamic q = d.x;
+  sink(q['a']);
+}
+
+void recordReadF() {
+  final r = (It(source(), 'x'), 1);
+  final (dynamic, int) w = r;
+  sink(w.$1.v);
+}
+
+void recordReadFieldC() {
+  final r = (It(source(), 'x'), 1);
+  final (dynamic, int) w = r;
+  sink(w.$1.note);
+}
+
+void recordReadCleanC() {
+  final r = (It('y', 'x'), 1);
+  final (dynamic, int) w = r;
+  sink(w.$1.v);
+}
+
+void recordPromotedF() {
+  final r = (It(source(), 'x'), 1);
+  final (Object, int) w = r;
+  final q = w.$1;
+  if (q is It) sink(q.v);
+}
+
+void recordPromotedFieldC() {
+  final r = (It(source(), 'x'), 1);
+  final (Object, int) w = r;
+  final q = w.$1;
+  if (q is It) sink(q.note);
+}
+
+void recordPromotedCleanC() {
+  final r = (It('y', 'x'), 1);
+  final (Object, int) w = r;
+  final q = w.$1;
+  if (q is It) sink(q.v);
+}
+
+void heldHit(Loose r) {
+  sink(r.x.v);
+}
+
+void heldField(Loose r) {
+  sink(r.x.note);
+}
+
+void heldClean(Loose r) {
+  sink(r.x.v);
+}
+
+void looseParamF() {
+  final r = Loose(0);
+  r.x = It(source(), 'x');
+  heldHit(r);
+}
+
+void looseParamFieldC() {
+  final r = Loose(0);
+  r.x = It(source(), 'x');
+  heldField(r);
+}
+
+void looseParamCleanC() {
+  final r = Loose(0);
+  r.x = It('y', 'x');
+  heldClean(r);
+}

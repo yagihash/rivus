@@ -243,6 +243,7 @@ func (s *state) transfer(in *sg.Instr) {
 		if in.IR.Operator == "erased" {
 			src = append(src, suffix(src, "*")...) // stored as a reference by code that knew the type argument
 		}
+		src = s.cellSrc(dst, src)
 		defer s.dropIncoming(in, src, al)() // as for a load (strongparam.go)
 		if s.order != nil {
 			s.order.readAt = in // as for a load (cellorder.go)
