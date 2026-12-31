@@ -101,3 +101,12 @@ func OtherElement() {
 	pick(m).v = lib.Source() // @source(otherelem)
 	lib.Sink(m[1].v)         // @sink(otherelem)
 }
+
+func row(q [][]string) []string { return q[0] }
+
+// Missed: an element is said only of a result of a pointer type, not of a slice or a map.
+func SliceResult() {
+	m := [][]string{{""}}
+	row(m)[0] = lib.Source()
+	lib.Sink(m[0][0]) // @sink(none)
+}

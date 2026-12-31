@@ -199,8 +199,8 @@ func (s *state) retGlobalAliases() []AliasOut {
 // gets the parameters that the function itself stores, or appends, into a field of another (paramStoreAliases), the fields of a
 // parameter that hold the pointer of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
 // interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
-// hands back by value (resultCellAliases), the results that are held in a field of a parameter (fieldGetterAliases) or are a
-// parameter itself (paramResultAliases), the steps of the closure values that stand for the object of a parameter
+// hands back by value (resultCellAliases), the results that are held in a field, or are an element, of a parameter (getterAliases)
+// or are a parameter itself (paramResultAliases), the steps of the closure values that stand for the object of a parameter
 // (capSummaryAliases), what the result of a constructor that it calls holds, where its own result holds it too (handedOnAliases),
 // an object of the function that it puts into a field of a parameter and also hands back or puts into a field of another
 // parameter (sharedObjectAliases), an object that two results are two ways to (resultObjectAliases) and one that two cells of a
