@@ -24,6 +24,9 @@ import (
 //     other store at a constant index goes to "[]" (any key), which every read of a key sees;
 //   - a read of a field of that variable where the branch holds reads the cell of the key (keyedRead).
 //
+// Where the key field is fixed when the element is made, the cell is written "[=e:s:a]", which goes with the element through
+// append (keyedelem_cell.go).
+//
 // A read may be moved to the cell of a key only where every write of the element lands in the cells: a write that stays
 // elsewhere would be lost without a note. Where that is not known, the read is left as it is (findKeyedCands), the type is given
 // up (findKeyedElems, dropKeyWrites, dropRustKeyWrites) or the read is widened (rustMutRefTypes).
@@ -57,6 +60,8 @@ type keyedElems struct {
 	fields map[ir.TypeID][]string // for dropKeyWrites
 	reads  map[*sg.Instr]keyedRead
 	stores map[*sg.Instr]keyedStore
+	// fixed are the types whose key field is written only where the element is made (keyedelem_cell.go)
+	fixed map[ir.TypeID]bool
 }
 
 type keyedCand struct {
@@ -359,7 +364,10 @@ func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) s
 }
 
 func (e *Engine) keyedElemsOf() *keyedElems {
-	e.keyedOnce.Do(func() { e.keyedEl = findKeyedElems(e.prog.Funcs, e.keyIndexes()) })
+	e.keyedOnce.Do(func() {
+		e.keyedEl = findKeyedElems(e.prog.Funcs, e.keyIndexes())
+		e.fixElemKeys(e.keyedEl)
+	})
 	return e.keyedEl
 }
 
@@ -376,7 +384,7 @@ func (s *state) keyedStoreLocs(in *sg.Instr, base []Loc) []Loc {
 	if !ok {
 		return nil
 	}
-	return suffix(base, st.seg)
+	return suffix(base, ke.cellSeg(st.typ, st.seg))
 }
 
 // keyedReadLocs are the cells that a read of a field of an element reads where a branch decided its key (nil for the other reads).
@@ -400,7 +408,7 @@ func (s *state) keyedReadLocs(in *sg.Instr) []Loc {
 			return nil
 		}
 	}
-	cells := suffix(s.locs(r.slice), seg)
+	cells := suffix(s.locs(r.slice), ke.cellSeg(r.typ, seg))
 	if r.ptr {
 		cells = suffix(cells, "*")
 	}
