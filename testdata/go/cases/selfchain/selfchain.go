@@ -113,3 +113,21 @@ func Either(c bool) {
 	lib.Sink(p.a)                         // @sink(either)
 	lib.Sink(other.a)                     // @sink(none)
 }
+
+type holder struct{ s setter }
+
+func Field() {
+	o, other := &obj{}, &obj{}
+	h := &holder{&box{o}}
+	h.s.Set("c").Set("c").Set(lib.Source()) // @source(field)
+	lib.Sink(o.a)                           // @sink(field)
+	lib.Sink(other.a)                       // @sink(none)
+}
+
+func Element() {
+	o, other := &obj{}, &obj{}
+	all := []setter{&box{o}}
+	all[0].Set("c").Set("c").Set(lib.Source()) // @source(element)
+	lib.Sink(o.a)                              // @sink(element)
+	lib.Sink(other.a)                          // @sink(none)
+}
