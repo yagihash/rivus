@@ -26,9 +26,10 @@ import (
 //
 // A type has tags only where a tag can never be wrong (a wrong tag is a flow lost without a note):
 //   - it is a Go struct whose fields no code that is not seen writes one by one (ir.TypeInfo.Writes is not WritesUnseen:
-//     unsafe, conversions, to another struct type too, bodies not read and reflection that can set a field give the type
-//     up; an interface that only holds it where reflection cannot set does not, as a copy of a whole value keeps the kind
-//     with the rest);
+//     unsafe, conversions, to another struct type too, bodies not read and reflection that can change a field give the
+//     type up; an interface that only holds it where reflection cannot does not, as a copy of a whole value keeps the kind
+//     with the rest), or a Dart class that no other type of the program extends or implements, whose kind field is `final`
+//     and not `late` (kindtag_lang.go). A value of an enum is not a constant, so a field compared with them has no tags;
 //   - one field is compared by `==` with two constants or more, and that field is written only where the object is made
 //     (kindCreation);
 //   - no address of a field of it is taken (a read through the address would not see the tags);
@@ -108,16 +109,23 @@ type kindType struct {
 
 func (e *Engine) findKindTags() *kindTags {
 	out := &kindTags{stores: map[*sg.Instr]kindStore{}, reads: map[*sg.Instr][]string{}}
-	var fns []*sg.Func
+	byLang := map[ir.Lang][]*sg.Func{}
 	for _, fn := range e.prog.Funcs {
-		if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangGo && len(fn.Blocks) > 0 {
-			fns = append(fns, fn)
+		if l := ir.LangOf(ir.FuncID(fn.ID)); (l == ir.LangGo || l == ir.LangDart) && len(fn.Blocks) > 0 {
+			byLang[l] = append(byLang[l], fn)
 		}
 	}
-	if len(fns) == 0 {
-		return out
+	if fns := byLang[ir.LangGo]; len(fns) > 0 {
+		e.tagKinds(out, fns, goKinds(e.fieldConsts()))
 	}
-	c := e.fieldConsts()
+	if fns := byLang[ir.LangDart]; len(fns) > 0 {
+		e.tagKinds(out, fns, dartKinds(e.fieldConsts()))
+	}
+	return out
+}
+
+// tagKinds adds to out the tags of the types of the functions of one language.
+func (e *Engine) tagKinds(out *kindTags, fns []*sg.Func, l kindLang) {
 	types := map[string]*kindType{}
 	of := func(t string) *kindType {
 		if types[t] == nil {
@@ -128,7 +136,7 @@ func (e *Engine) findKindTags() *kindTags {
 	for _, fn := range fns {
 		for _, b := range fn.Blocks {
 			if load, seg, ok := kindCompare(b); ok {
-				kt := of(c.goStructOf(load.Args[0]))
+				kt := of(l.typeOf(load.Args[0]))
 				if kt.compared[load.IR.Field] == nil {
 					kt.compared[load.IR.Field] = map[string]bool{}
 				}
@@ -138,13 +146,9 @@ func (e *Engine) findKindTags() *kindTags {
 	}
 	keys := map[string]string{} // the type -> its kind field
 	for t, kt := range types {
-		ti := c.goTypes[t]
-		if ti == nil || ti.Writes == ir.WritesUnseen {
-			continue
-		}
 		var fields []string
 		for f, segs := range kt.compared {
-			if len(segs) > 1 && !c.writtenOutside(ir.LangGo, f) {
+			if len(segs) > 1 && l.mayTag(t, f) {
 				fields = append(fields, f)
 			}
 		}
@@ -153,7 +157,7 @@ func (e *Engine) findKindTags() *kindTags {
 		}
 	}
 	if len(keys) == 0 {
-		return out
+		return
 	}
 	if ke := e.keyedElemsOf(); ke != nil {
 		for t := range ke.fields {
@@ -167,7 +171,7 @@ func (e *Engine) findKindTags() *kindTags {
 				if in.Op != ir.OpFieldStore || len(in.Args) != 2 {
 					continue
 				}
-				if t := c.goStructOf(in.Args[0]); keys[t] == in.IR.Field && !kindCreation(in, uses) {
+				if t := l.typeOf(in.Args[0]); keys[t] == in.IR.Field && !kindCreation(in, uses) {
 					of(t).written[in.IR.Field] = true
 				}
 			}
@@ -178,23 +182,24 @@ func (e *Engine) findKindTags() *kindTags {
 			delete(keys, t)
 		}
 	}
-	for k := range c.goAddressed { // a read through the address would not see the tags
+	for _, k := range l.addressed() { // a read through the address would not see the tags
 		delete(keys, k.typ)
 	}
 	if len(keys) == 0 {
-		return out
+		return
 	}
-	tags := map[string]map[string]bool{} // the type -> the tags that may be written
+	tags := map[string]map[string]bool{}   // the type -> the tags that may be written
+	fields := map[string]map[string]bool{} // a field that is written with a tag -> the types it is of
+	var stored []*sg.Instr
 	for _, fn := range fns {
 		uses := usesOf(fn)
 		made := map[*sg.Value]*sg.Value{} // the object -> the kind it is made with
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
-				if in.Op != ir.OpFieldStore || len(in.Args) != 2 || keys[c.goStructOf(in.Args[0])] != in.IR.Field {
+				if in.Op != ir.OpFieldStore || len(in.Args) != 2 || keys[l.typeOf(in.Args[0])] != in.IR.Field {
 					continue
 				}
-				// a value stored as a whole may be of another kind than the one the variable was made with
-				if o := throughCopies(in.Args[0]); privateVar(o, uses) && !slices.ContainsFunc(uses[o], func(u *sg.Instr) bool { return u.Op == ir.OpStore }) {
+				if o := throughCopies(in.Args[0]); l.made(o, uses) {
 					made[o] = throughCopies(in.Args[1])
 				}
 			}
@@ -204,7 +209,7 @@ func (e *Engine) findKindTags() *kindTags {
 				if in.Op != ir.OpFieldStore || len(in.Args) != 2 || !scalar(in.Args[1]) {
 					continue
 				}
-				t := c.goStructOf(in.Args[0])
+				t := l.typeOf(in.Args[0])
 				kind := made[throughCopies(in.Args[0])]
 				if kind == nil || keys[t] == in.IR.Field {
 					continue
@@ -217,6 +222,10 @@ func (e *Engine) findKindTags() *kindTags {
 				if tags[t] == nil {
 					tags[t] = map[string]bool{}
 				}
+				if fields[in.IR.Field] == nil {
+					fields[in.IR.Field] = map[string]bool{}
+				}
+				fields[in.IR.Field][t] = true
 				if param {
 					// the constants that callers give are not known here: only those that the field is compared with
 					for seg := range of(t).compared[keys[t]] {
@@ -226,11 +235,13 @@ func (e *Engine) findKindTags() *kindTags {
 					tags[t][kindTag(seg)] = true
 				}
 				out.stores[in] = kindStore{kind: kind}
+				stored = append(stored, in)
 			}
 		}
 	}
-	for in, st := range out.stores {
-		st.tags = tags[c.goStructOf(in.Args[0])]
+	for _, in := range stored {
+		st := out.stores[in]
+		st.tags = tags[l.typeOf(in.Args[0])]
 		out.stores[in] = st
 	}
 	every := map[string][]string{}
@@ -241,25 +252,22 @@ func (e *Engine) findKindTags() *kindTags {
 		uses := usesOf(fn)
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
-				if in.Op != ir.OpFieldLoad || len(in.Args) != 1 || len(in.Dsts) != 1 || !scalar(in.Dsts[0]) {
+				if in.Op != ir.OpFieldLoad || len(in.Args) != 1 || len(in.Dsts) != 1 {
 					continue
 				}
-				t := c.goStructOf(in.Args[0])
-				if key, ok := keys[t]; ok && key != in.IR.Field {
-					for _, tag := range every[t] {
-						out.reads[in] = append(out.reads[in], tag+"/"+in.IR.Field)
-					}
+				for _, tag := range l.readTags(in, keys, every, fields[in.IR.Field]) {
+					out.reads[in] = append(out.reads[in], tag+"/"+in.IR.Field)
 				}
 			}
 		}
 		for _, b := range fn.Blocks {
 			load, seg, ok := kindCompare(b)
-			if !ok || keys[c.goStructOf(load.Args[0])] != load.IR.Field {
+			if !ok || keys[l.typeOf(load.Args[0])] != load.IR.Field {
 				continue
 			}
 			obj := throughCopies(load.Args[0])
 			to := trueArm(b)
-			if to == nil || !sameKindIn(obj, load, b, to, uses) {
+			if to == nil || !l.sameKind(obj, load, b, to, uses) {
 				continue
 			}
 			for _, rb := range fn.Blocks {
@@ -274,7 +282,6 @@ func (e *Engine) findKindTags() *kindTags {
 			}
 		}
 	}
-	return out
 }
 
 // kindTag is the tag of the kind whose constant has the segment seg.

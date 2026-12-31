@@ -22,7 +22,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/14"
+const SchemaVersion = "rivus.ir/15"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -833,6 +833,9 @@ type FieldInfo struct {
 	Name string `json:"name"`
 	// Type is the declared type of the field, when the extractor knows it.
 	Type TypeID `json:"type,omitempty"`
+	// Final says that only the making of an object writes the field (Dart: `final` and not `late`): no other code can, whether
+	// it is read or not. Only the Dart extractor tells it.
+	Final bool `json:"final,omitempty"`
 	// Func is the signature of the type, when it is a function type (Go, whatever name it has). The Go extractor runs in
 	// the process: it is not part of the stream.
 	Func *FuncShape `json:"-"`
