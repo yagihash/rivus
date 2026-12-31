@@ -250,7 +250,7 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 		return nil, err
 	}
 	y, used, number, back := c.y, c.used, c.number, c.back
-	out.signatures, out.names = y.Signatures(), ruleNames{back}
+	out.signatures, out.names = y.Signatures(), ruleNames{model.NewFileNames(back)}
 	if !l.noBuiltin {
 		if out.standard, err = y.Load(); err != nil {
 			return nil, withPaths(err, back)
@@ -274,7 +274,6 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 		if err != nil {
 			return nil, withPaths(err, back)
 		}
-		restorePaths(rs, back)
 		rs.Removals = y.Removals(number(f.path))
 		rs.ByExtends = y.RulesByExtends(number(f.path))
 		rs.ByNames = y.RulesByNames(number(f.path))
@@ -288,18 +287,6 @@ func (l layerer) layer(files []userFile, all []*packs.Pack, inUse []string) (*la
 		out.users[f.path] = rs
 	}
 	return out, nil
-}
-
-// restorePaths puts the paths back where a user's set names its file: its origin, the name of a rule file, and the
-// reason of a declaration that gives none of its own.
-func restorePaths(rs *model.RuleSet, back *strings.Replacer) {
-	rs.Name, rs.Origin = back.Replace(rs.Name), back.Replace(rs.Origin)
-	for i := range rs.BodyReplaced {
-		rs.BodyReplaced[i].Reason = back.Replace(rs.BodyReplaced[i].Reason)
-	}
-	for i := range rs.BodyReplacedTypes {
-		rs.BodyReplacedTypes[i].Reason = back.Replace(rs.BodyReplacedTypes[i].Reason)
-	}
 }
 
 // withPaths puts the paths of the user's files back into an error of the layering.

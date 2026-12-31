@@ -26,7 +26,7 @@ func (r *Rules) CallWarnings() []string {
 				for _, w := range c.With {
 					gap = gap || w == ""
 				}
-				where := fmt.Sprintf("%s: %s calls[%d]", rs.Origin, p.Symbol, i)
+				where := fmt.Sprintf("%s: %s calls[%d]", r.Written(rs.Origin), p.Symbol, i)
 				switch {
 				case len(c.With) > n:
 					out = append(out, fmt.Sprintf("%s: with has %d entries but the callback has %d parameters: the entries after the last parameter are not read", where, len(c.With), n))

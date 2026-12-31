@@ -169,6 +169,16 @@ Future<void> main() async {
     final res = <String>['RECV'].fold<String>('INIT', (a, b) { r.see([a, b]); return 'Ж'; });
     add('dart:core#Iterable.fold', {'arg0': 'INIT', 'recv[]': 'RECV'}, r, res);
   }
+  {
+    final r = Rec();
+    final res = List<String>.generate(1, (i) { r.see([i]); return 'Ж'; });
+    add('dart:core#List.generate', {}, r, res);
+  }
+  {
+    final r = Rec();
+    final res = Iterable<String>.generate(1, (i) { r.see([i]); return 'Ж'; }).toList();
+    add('dart:core#Iterable.generate', {}, r, res);
+  }
   // a forEach on a List or a Set is written by the extractor as Iterable.forEach (they inherit it), so it is the one row
   {
     final r = Rec();

@@ -37,7 +37,7 @@ func noteRemovals(w io.Writer, rules *model.Rules) {
 				continue
 			}
 			fmt.Fprintf(w, "rivus: warning: %s: %s takes from what rivus ships (rows cancelled: %d, rules cancelled: %d, rows replaced without all their facts: %d, rows extended with checks or moves: %d, checks added to rules: %d, places set to no source: %d); %s\n",
-				sanitizeForTerminal([]byte(rs.Origin)), note.file, len(r.CancelledRows), len(r.CancelledRules), lost, len(r.ExtendedRows), len(r.ExtendedRules), len(r.RemovedSources), note.field)
+				sanitizeForTerminal([]byte(rules.Written(rs.Origin))), note.file, len(r.CancelledRows), len(r.CancelledRules), lost, len(r.ExtendedRows), len(r.ExtendedRules), len(r.RemovedSources), note.field)
 		}
 	}
 }
@@ -51,7 +51,7 @@ func noteOutranked(w io.Writer, rules *model.Rules) {
 		for _, rs := range rules.FileSets(note.from) {
 			for _, row := range rules.Outranked(rs) {
 				if row.LostEverywhere() {
-					rows = append(rows, fmt.Sprintf("%s (%s)", row.Name, rs.Origin))
+					rows = append(rows, fmt.Sprintf("%s (%s)", row.Name, rules.Written(rs.Origin)))
 				}
 			}
 		}
