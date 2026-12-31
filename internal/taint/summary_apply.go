@@ -650,6 +650,10 @@ func (s *state) fieldPrefix(rel string) string {
 			j += i + 1
 		}
 		seg := rel[i+1 : j]
+		if strings.HasPrefix(seg, kindTagPrefix) {
+			i = j // as in fieldPrefix
+			continue
+		}
 		if seg == "" || seg[0] == '[' || strings.ContainsAny(seg, ":.") {
 			break
 		}
