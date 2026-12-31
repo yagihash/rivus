@@ -42,4 +42,6 @@ var wantOverwrite = []string{
 	"CallReadF", "CallGoF", "CallDeferF", "CallBranchF", "CallTwiceF", "CallOtherFieldF",
 	"GivenF", "GivenCallAfterF", "GivenBranchF", "GivenGoroutineF",
 	"LoopPrevF",
+	"RetSelfLastF", "RetSelfWrittenAfterF", "RetSelfOrOtherF", "RetSelfMaybeF", "RetSelfPartF", "RetSelfGoF", "RetSelfKeptF", "RetSelfBranchF",
+	"RetSelfTwoImplF", "RetSelfModeledF", "RetSelfEitherF",
 }

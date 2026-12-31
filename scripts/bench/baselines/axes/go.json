@@ -228,19 +228,19 @@
     "alias--ret-self-assign": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "alias--ret-self-drop": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "alias--ret-self-once": {
@@ -858,10 +858,10 @@
     "defer--before": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "defer--direct": {
@@ -912,10 +912,10 @@
     "defer--loop": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "defer--map-rebind": {
@@ -966,19 +966,19 @@
     "defer--overwrite": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "defer--panic": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "defer--ptr-rebind": {
@@ -2720,10 +2720,10 @@
     },
     "origin--get-chan": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 4
       }
     },
@@ -2891,19 +2891,19 @@
     },
     "origin--put-chan": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 4
       }
     },
     "origin--put-slice": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 4
       }
     },
@@ -2966,7 +2966,7 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 4
       }
     },
@@ -2975,7 +2975,7 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 4
       }
     },
@@ -2993,7 +2993,7 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 4
       }
     },
@@ -3002,16 +3002,16 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 4
       }
     },
     "origin--ret-both-wrap": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 4
       }
     },

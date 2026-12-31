@@ -1,5 +1,5 @@
 // Package resultalias: a function makes an object and hands back two ways to it: the object twice, the object and a result
-// that holds it, or two results that hold it. An object handed on by a caller of such a function is not followed here.
+// that holds it, or two results that hold it. A function that only hands the results on hands the relation on too (wrap.go).
 package resultalias
 
 import "example.com/cases/lib"

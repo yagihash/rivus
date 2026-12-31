@@ -9,7 +9,8 @@ import (
 )
 
 // paramStoreAliases are the OutParam entries of a Go function: a store in its own body that puts a parameter as it is into a field
-// of another parameter (`b.o = o`, `l.list[0] = o`), or appends it to a slice of one (appendedParamAliases, and in a struct:
+// of another parameter (`b.o = o`, `l.list[0] = o`), into a slice or a channel that another parameter is, points to or holds
+// (`l[0] = o`, `c <- o`; the elements are not told apart), or appends it to a slice of one (appendedParamAliases, and in a struct:
 // appendedElemAliases); fieldPointerAliases; and constructorAliases. Go says of the parameters no
 // more than that of what slotAliasOuts says: not the other aliases that the function has from its callees (a setter that calls a
 // setter) and not a struct handed back by value (resultCellAliases'). Every one of those in every summary makes the summaries of
@@ -17,7 +18,7 @@ import (
 func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 	var out []AliasOut
 	for _, in := range s.ptrStores {
-		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
+		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore && !isChanSend(in) {
 			continue
 		}
 		// a pointer that is put into an interface value is left out: a write through it is applied with no pointer_alias note
@@ -41,7 +42,7 @@ func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 				}
 				for _, slot := range s.slotsOf(in) {
 					into, ok := s.paramRoot[slot.Root]
-					if !ok || into == param || slot.Root.V.Kind != sg.KParam || slot.Path == "" || elementOfParam(slot.Path) {
+					if !ok || into == param || slot.Root.V.Kind != sg.KParam || slot.Path == "" || elementOfParam(slot.Path) && !ownElement(in, slot.Path) {
 						continue
 					}
 					out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param, TPath: tpath})
@@ -51,6 +52,14 @@ func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 	}
 	out = append(out, s.fieldPointerAliases()...)
 	return append(out, s.constructorAliases(g)...)
+}
+
+// ownElement says whether the store puts its value into an element of the slice or the channel that the parameter is, or
+// points to, itself: the path is that of its elements. Not of a map, whose keys name different objects, nor of what an element
+// holds (`l[0].f = o`).
+func ownElement(in *sg.Instr, path string) bool {
+	slice := in.Op == ir.OpIndexStore && !in.IR.Keyed && in.Args[0].Class == ir.ClassContainer
+	return (slice || isChanSend(in)) && (path == "/[]" || path == "/*/[]")
 }
 
 // appendedParamAliases are the OutParam entries for a parameter that a setter appends to a slice of a field of another
@@ -273,28 +282,40 @@ func (s *state) madeInside(r Root) bool {
 // a function that returns an interface). Each has the indexes of the results that it is.
 func (s *state) madeResults() map[Root][]int {
 	made := map[Root][]int{}
+	s.eachMadeResult(func(i int, _ *sg.Value, o Root) {
+		if !slices.Contains(made[o], i) {
+			made[o] = append(made[o], i)
+		}
+	})
+	return made
+}
+
+// eachMadeResult calls f, in the order of the returns, with each object of madeResults that a return hands back, the index of
+// the result and the value returned. It may call f more than once with the same object and index.
+func (s *state) eachMadeResult(f func(i int, r *sg.Value, o Root)) {
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			if in.Op != sg.OpReturn {
 				continue
 			}
 			for i, r := range in.Args {
-				held := s.heldByIface(r)
-				if pointerLike(r) {
-					held = s.locs(r)
-				}
-				for _, l := range held {
-					if l.Path != "" || !s.madeInside(l.Root) {
-						continue
-					}
-					if !slices.Contains(made[l.Root], i) {
-						made[l.Root] = append(made[l.Root], i)
+				for _, l := range s.handedObjects(r) {
+					if l.Path == "" && s.madeInside(l.Root) {
+						f(i, r, l.Root)
 					}
 				}
 			}
 		}
 	}
-	return made
+}
+
+// handedObjects are the places that a returned value hands to the caller: where it points, or for an interface what the
+// pointers it was made of point to (heldByIface).
+func (s *state) handedObjects(r *sg.Value) []Loc {
+	if pointerLike(r) {
+		return s.locs(r)
+	}
+	return s.heldByIface(r)
 }
 
 // elementOfParam says whether the path below a parameter is an element of the list or the map that the parameter is, or points

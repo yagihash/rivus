@@ -17,7 +17,9 @@ func TestCaseKindTag(t *testing.T) {
 	}
 	for _, n := range []string{
 		"SwitchC", "OverwriteC", "OverwriteCopyC", "OverwriteParamC", "KeyedC",
-		"PushReadC", "ArgKindC", "PassedKindC",
+		"PushReadC", "ArgKindC", "PassedKindC", "ReaderC", "OwnInterfaceC", "PrintlnC",
+		"DeepSliceC", "DeepFieldC",
+		"AppendedOneC", "AppendedTwoC", "AppendedMoreC", "AppendedLoopC", "AppendedMadeC", "AppendedCutC",
 	} {
 		if _, ok := found[n]; ok {
 			t.Errorf("%s: a flow that is not there is reported", n)
@@ -28,10 +30,25 @@ func TestCaseKindTag(t *testing.T) {
 		"LateKindF", "CalleeKindF", "ReflectF", "JSONF", "EmbedF", "ModelF", "PassF", "KeyedCopyF",
 		"SeveralKindsF", "OneKindF", "QueueF", "MadeF", "WholeF", "PointerF", "ReassignF", "LocalF",
 		"PushUnknownKindF", "ArgKindF", "ArgKindOutsideF", "ArgKindUncomparedF", "ArgKindRuntimeF",
+		"JSONConnF", "SliceF", "EmbeddedConnF", "GivenF", "ChanF", "BareChanF", "MapF", "FuncF", "MadeFuncF", "PutF", "MaybeF", "MethodF", "AnyFieldF", "AnyPointerF",
+		"DeepSliceF", "DeepFieldF",
+		"AppendedOneF", "AppendedOneOutsideF", "AppendedOneUnknownKindF",
+		"AppendedTwoF", "AppendedTwoOutsideF", "AppendedTwoUnknownKindF",
+		"AppendedMoreF", "AppendedMoreOutsideF", "AppendedMoreUnknownKindF",
+		"AppendedLoopF", "AppendedLoopOutsideF", "AppendedLoopUnknownKindF",
+		"AppendedMadeF", "AppendedMadeOutsideF", "AppendedMadeUnknownKindF",
+		"AppendedCutF", "AppendedCutOutsideF", "AppendedCutUnknownKindF",
 	} {
 		if _, ok := found[n]; !ok {
 			t.Errorf("%s: a flow is lost", n)
 		}
+	}
+}
+
+// Reflection that writes through an unexported field (testdata/go/cases/kindtagunsafe) gives the tags up.
+func TestCaseKindTagUnsafeReflect(t *testing.T) {
+	if _, ok := kindTagFound(t, "./cases/kindtagunsafe")["UnsafeAddrF"]; !ok {
+		t.Error("UnsafeAddrF: a flow is lost")
 	}
 }
 

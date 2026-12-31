@@ -25,7 +25,8 @@ import (
 //     len(X)-1 after `X = append(X, T{field: p})` (made).
 //
 // The element is then the one for the key p, and an access `X[f(..p..)]` is an access of the cell of the key at the argument p
-// (indexKeySeg): a constant there is a "[=s:..]" cell, as for a map; a key that is a parameter of the function says so
+// (indexKeySeg): a constant there is a "[=s:..]" cell, as for a map
+// ("[=e:s:..]" where the key is fixed: keyedelem_cell.go); a key that is a parameter of the function says so
 // (Summary.KeyParams) and a caller with a constant has the function analysed again with it (funcspec_const.go). An append of one
 // element that has the key field of such a search puts it in the cell of its key as well (appendKeySeg). The reading and the
 // writing of a key that is not known stay "[]", which is every cell of the keys (segCompat).
@@ -426,7 +427,7 @@ func (s *state) indexKeySeg(in *sg.Instr) string {
 	if seg == "" {
 		s.noteMapKeyParam(key)
 	}
-	return seg
+	return s.eng.keyedElemsOf().cellSeg(info.key.typ, seg)
 }
 
 // appendKeySeg is the cell of the key of the element that an append adds (see appendKey), "" for any element.
@@ -462,7 +463,7 @@ func (s *state) appendKeySeg(in *sg.Instr) string {
 	if seg == "" {
 		s.noteMapKeyParam(key)
 	}
-	return seg
+	return ke.cellSeg(typ, seg)
 }
 
 // keyIndexes are the searches of the program, found once.

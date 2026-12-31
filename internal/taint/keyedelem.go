@@ -24,6 +24,9 @@ import (
 //     other store at a constant index goes to "[]" (any key), which every read of a key sees;
 //   - a read of a field of that variable where the branch holds reads the cell of the key (keyedRead).
 //
+// Where the key field is fixed when the element is made, the cell is written "[=e:s:a]", which goes with the element through
+// append (keyedelem_cell.go).
+//
 // A read may be moved to the cell of a key only where every write of the element lands in the cells: a write that stays
 // elsewhere would be lost without a note. Where that is not known, the read is left as it is (findKeyedCands), the type is given
 // up (findKeyedElems, dropKeyWrites, dropRustKeyWrites) or the read is widened (rustMutRefTypes).
@@ -57,6 +60,8 @@ type keyedElems struct {
 	fields map[ir.TypeID][]string // for dropKeyWrites
 	reads  map[*sg.Instr]keyedRead
 	stores map[*sg.Instr]keyedStore
+	// fixed are the types whose key field is written only where the element is made (keyedelem_cell.go)
+	fixed map[ir.TypeID]bool
 }
 
 type keyedCand struct {
@@ -286,16 +291,9 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 						continue
 					}
 					out.stores[in] = keyedStore{typ, literalKeySeg(in, out.fields[typ][0], uses)}
-				case ir.OpIndexLoad:
-					if in.IR.Elem > 0 && len(in.Dsts) == 1 {
-						delete(out.fields, elemTypeOf(fn, in.Dsts[0]))
-					}
-				case ir.OpAddrOf:
-					if len(in.Dsts) == 1 && len(in.IR.Path) > 0 {
-						if _, ok := in.IR.Path[0].ElemNumber(); ok {
-							// the type of the element from the address (`*E`): the name of a named slice or array does not say it
-							delete(out.fields, elemType(in.Dsts[0].Type))
-						}
+				case ir.OpIndexLoad, ir.OpAddrOf:
+					if typ, ok := constIndexElem(fn, in); ok {
+						delete(out.fields, typ)
 					}
 				}
 			}
@@ -320,6 +318,28 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 		return nil
 	}
 	return out
+}
+
+// constIndexElem is the type of the element that the instruction reads or addresses at a constant index, which does not see the
+// cells of the keys (segCompat).
+func constIndexElem(fn *sg.Func, in *sg.Instr) (ir.TypeID, bool) {
+	if in.IR == nil || len(in.Dsts) != 1 {
+		return "", false
+	}
+	switch in.Op {
+	case ir.OpIndexLoad:
+		if in.IR.Elem > 0 && !in.IR.Keyed {
+			return elemTypeOf(fn, in.Dsts[0]), true
+		}
+	case ir.OpAddrOf:
+		if len(in.IR.Path) > 0 {
+			if _, ok := in.IR.Path[0].ElemNumber(); ok {
+				// the type of the element from the address (`*E`): the name of a named slice or array does not say it
+				return elemType(in.Dsts[0].Type), true
+			}
+		}
+	}
+	return "", false
 }
 
 // literalKeySeg is the cell of the key of the element that the store puts at a constant index, when the element is a literal
@@ -359,7 +379,10 @@ func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) s
 }
 
 func (e *Engine) keyedElemsOf() *keyedElems {
-	e.keyedOnce.Do(func() { e.keyedEl = findKeyedElems(e.prog.Funcs, e.keyIndexes()) })
+	e.keyedOnce.Do(func() {
+		e.keyedEl = findKeyedElems(e.prog.Funcs, e.keyIndexes())
+		e.fixElemKeys(e.keyedEl)
+	})
 	return e.keyedEl
 }
 
@@ -376,7 +399,7 @@ func (s *state) keyedStoreLocs(in *sg.Instr, base []Loc) []Loc {
 	if !ok {
 		return nil
 	}
-	return suffix(base, st.seg)
+	return suffix(base, ke.cellSeg(st.typ, st.seg))
 }
 
 // keyedReadLocs are the cells that a read of a field of an element reads where a branch decided its key (nil for the other reads).
@@ -400,7 +423,7 @@ func (s *state) keyedReadLocs(in *sg.Instr) []Loc {
 			return nil
 		}
 	}
-	cells := suffix(s.locs(r.slice), seg)
+	cells := suffix(s.locs(r.slice), ke.cellSeg(r.typ, seg))
 	if r.ptr {
 		cells = suffix(cells, "*")
 	}

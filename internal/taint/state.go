@@ -150,7 +150,7 @@ type state struct {
 	valStores            []*sg.Instr
 	ptrAlias             map[Loc]map[Loc]struct{}
 	// toldSame is the part of ptrAlias that a callee said of its results: a cell of one that holds what another cell of one holds
-	// (aliasResult with a TPath). sharedFieldAliases hands these on to the callers of this function.
+	// (aliasResult with a TPath). sharedFieldAliases and resultObjectAliases hand these on to the callers of this function.
 	toldSame map[Loc]map[Loc]struct{}
 	// spareAlias: the pairs (cell, target) of ptrAlias that only spare entries of callees say (addSpareAlias)
 	spareAlias map[[2]Loc]spareRank

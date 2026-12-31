@@ -1,8 +1,9 @@
 // Package setteralias: a setter puts a pointer it was given into a field of another object it was given, and the caller writes through
 // that field: the write is to the object that was given. The same for a function (not a method) that puts it into an object that it
 // makes and hands back by pointer, also inside another such object. A setter that only calls a setter, a setter given what a
-// global pointer variable points to, a store into an element of a list or a map that is itself the parameter, and a pointer put
-// into an interface field are not followed.
+// global pointer variable points to, a store into an element of a map that is itself the parameter, and a pointer put
+// into an interface field are not followed. A store into an element of a slice that is the parameter is followed (the elements
+// are not told apart).
 package setteralias
 
 import "example.com/cases/lib"
@@ -241,17 +242,17 @@ func Sentinel() {
 
 func putList(l []*O, o *O) { l[0] = o }
 
-// Missed: an element of a parameter that is itself the list is not followed.
+// An element of a parameter that is itself the list is followed.
 func ListParameter() {
 	o, l := &O{}, make([]*O, 1)
 	putList(l, o)
-	l[0].val = lib.Source()
-	lib.Sink(o.val) // @sink(none)
+	l[0].val = lib.Source() // @source(listparam)
+	lib.Sink(o.val)         // @sink(listparam)
 }
 
 func putMap(m map[string]*O, o *O) { m["k"] = o }
 
-// Missed: nor is one of a map.
+// Missed: an element of a map is not.
 func MapParameter() {
 	o, m := &O{}, map[string]*O{}
 	putMap(m, o)
@@ -263,12 +264,12 @@ type List []*O
 
 func (l *List) put(o *O) { (*l)[0] = o }
 
-// Missed: nor one of a list that the parameter points to.
+// So is one of a list that the parameter points to.
 func ListPointer() {
 	o, l := &O{}, make(List, 1)
 	l.put(o)
-	l[0].val = lib.Source()
-	lib.Sink(o.val) // @sink(none)
+	l[0].val = lib.Source() // @source(listpointer)
+	lib.Sink(o.val)         // @sink(listpointer)
 }
 
 type W interface{ Put(string) }
