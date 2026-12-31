@@ -1,0 +1,41 @@
+model: example/first
+language: go
+library: {module: github.com/go-playground/validator/v10}
+bodies:
+  default: replaced_by_rows
+labels:
+  checks: [{name: example/check.hex, means: "hexadecimal of a fixed length"}]
+entries:
+- field: example.com/app/main.Commit.SHA
+  value_from:
+  - label: vcs.file_content
+    already_checked: [{label: example/check.hex, guaranteed_by: "first: the platform computes it"}]
+- field: example.com/app/main.Commit.Absent
+  value_from:
+  - label: vcs.file_content
+    already_checked: [{label: example/check.hex, guaranteed_by: "first: never met"}]
+- function: example.com/nothing.Here
+  moves: none
+- function: (example.com/app/main.Writer).Write
+  match: implementations
+  moves: none
+- extend: path/filepath.Clean
+  add: {moves: [{from: arg0, to: result}]}
+- function: example.com/app/main.Send
+  moves: none
+  calls: [{function_at: arg0, with: [arg1, arg1], params: 1}]
+- extend: (*github.com/gin-gonic/gin.Context).Query
+  add: {used_as: [{label: sql.statement, at: arg0}]}
+# what is added to a shipped row is in the set of the file that has the row: here the standard one, and a pack's
+- extend: os.ReadFile
+  add:
+    value_from:
+    - label: file.content
+      at: result0
+      already_checked: [{label: example/check.hex, guaranteed_by: "first: a file that the build writes"}]
+- extend: (*github.com/go-playground/validator/v10.Validate).Var
+  add:
+    value_from:
+    - label: file.content
+      at: result
+      already_checked: [{label: example/check.hex, guaranteed_by: "first: a fixed message"}]

@@ -1,0 +1,14 @@
+exit 0
+--- stderr
+rivus: project rules: .rivus/rules/p.yaml
+rivus: warning: +first.yaml: example.com/app/main.Send calls[0]: with has 2 entries but the callback has 1 parameters: the entries after the last parameter are not read
+rivus: warning: rivus/go/mine.yaml: this model or rule file of -rules takes from what rivus ships (rows cancelled: 0, rules cancelled: 1, rows replaced without all their facts: 0, rows extended with checks or moves: 0, checks added to rules: 1, places set to no source: 0); rule_files[]
+rivus: warning: 1 row(s) of your model or rule files with `match: implementations` lost a fact at every implementation that the program has to the rows of those functions themselves: (example.com/app/main.Writer).Write (+first.yaml). They are in outranked_rows of rule_files[] and project_rules[]
+rivus: warning: no loaded rule takes 1 label(s) of used_as in your model files, so they make no sink (give the rule file with -rules, or add the label to the pairs of a rule): acme/last.unreceived (zz-last.yaml:23)
+rivus: warning: 1 line(s) of your model or rule files change nothing, wholly or in the part named: extend path/filepath.Clean (+first.yaml:22: already there without it: moves arg0 -> result)
+rivus: warning: .rivus/rules/p.yaml: the row of (*example.com/tele.Rec).Put stands for a body (bodies.replaced_by_rows) and met no function of this program
+rivus: warning: .rivus/rules/p.yaml: the row of example.com/tele.Missing stands for a body (bodies.replaced_by_rows) and met no function of this program
+rivus: 4 row(s) of your model or rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): moves example.com/nothing.Here (+first.yaml); moves path/filepath.Clean (+first.yaml); sink (*github.com/gin-gonic/gin.Context).Query (+first.yaml); moves example.com/tele.Missing (.rivus/rules/p.yaml). They are in summary.unmatched_rules
+rivus: 2 field row(s) of your model or rule files met no field of the program (the type or its field is not in it: no declaration, read or write of that field of that type that the extractor lists): source example.com/app/main.Commit.Absent (+first.yaml); source example.com/app/main.Commit.Gone (zz-last.yaml). They are in summary.unmatched_rules
+rivus: 2 already_checked item(s) of your model or rule files were put on no value (no value of the source was met, or another row makes the same place a source and does not say the same check): example/check.hex of example.com/app/main.Commit.Absent (#user000000:16); example/check.hex of example.com/app/main.Commit.Gone (#user000003:22). They are in summary.unmatched_rules (already_checked)
+--- stdout

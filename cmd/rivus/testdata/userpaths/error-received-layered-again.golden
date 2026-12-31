@@ -1,0 +1,5 @@
+exit 1
+--- stderr
+rivus: project rules: .rivus/rules/p.yaml
+rivus: #user000001:6: E-value: empty_when_received "URL.Nope": net/url.URL declares no field Nope
+--- stdout

@@ -1,0 +1,5 @@
+exit 1
+--- stderr
+rivus: project rules: .rivus/rules/p.yaml
+rivus: errors/unknown-label.yaml:5: E-unknown-label: there is no label "acme/no.such"; declare it under `labels:` of a model file, or use a label that rivus has
+--- stdout
