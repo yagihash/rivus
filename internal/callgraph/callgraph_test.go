@@ -143,7 +143,7 @@ func compareWithCHAGraph(t *testing.T, prog *ssa.Program) {
 					continue
 				}
 				g, w := ids(got.Callees(ci)), ids(want.Callees(ci))
-				if !slices.Equal(g, w) {
+				if !asUpstream(ci, g, w) {
 					t.Errorf("%s: %s: callees %v, from the graph of CHA %v", gossa.FuncID(fn), ci, g, w)
 				}
 				if ci.Common().StaticCallee() == nil && len(w) > 0 {

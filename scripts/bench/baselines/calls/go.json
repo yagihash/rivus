@@ -2,7 +2,7 @@
   "go": {
     "silent_miss": 0,
     "implicit_no_edge": 0,
-    "edge": 172,
+    "edge": 174,
     "implicit_edge": 89,
     "static_edge": 0,
     "static_silent_miss": 0,

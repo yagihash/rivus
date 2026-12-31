@@ -434,6 +434,7 @@ func (b *builder) buildInstrs() {
 			add(in)
 		}
 		t := blk.Term
+		sb.Suspends = t.Suspends
 		term := &Instr{IRBlock: bi, IRIndex: len(blk.Instrs), Pos: t.Pos}
 		switch t.Kind {
 		case ir.TermJump:
