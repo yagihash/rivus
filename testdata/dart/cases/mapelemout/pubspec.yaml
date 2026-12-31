@@ -1,0 +1,5 @@
+# The package of lib/. testdata/ir/dart_mapelemout.jsonl is what the Dart extractor writes for it.
+name: mapelemout
+publish_to: none
+environment:
+  sdk: ^3.10.0
