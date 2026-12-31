@@ -478,7 +478,8 @@ InterfaceElement? _enclosingMixin(AstNode n) {
 /// type that is a List reads them from the list that it wraps, which is another object than the type's own.
 bool _readsOwnElements(FnLower f, InterfaceElement cls) {
   if (cls is ExtensionTypeElement || f.prog.hasExtensionSubtype(cls)) return true;
-  final index = lookUpMethod(cls.thisType, '[]');
+  // a class with no `[]` of its own (Iterable) may be a list of the program, whose `first` or `toList` run its `[]`
+  final index = lookUpMethod(cls.thisType, '[]') ?? cls.library.typeProvider.listElement.getMethod('[]');
   return index != null && f.prog.candidates(index, cls).isNotEmpty || _spreadGetter(f, cls.thisType, 'iterator') != null;
 }
 

@@ -35,10 +35,16 @@ func TestDartElementReadKeepsFields(t *testing.T) {
 // Where a class of the program may be the collection, the model's move stays.
 func TestDartElementReadOfOwnIterable(t *testing.T) {
 	t.Parallel()
-	seen := sinkFuncs(dartFixture(t, "elemreadown").analyze(t, nil))
-	for _, fn := range []string{"ownFirstF", "ownToListF", "ownOfF"} {
-		if !seen[fn] {
-			t.Errorf("%s: no finding", fn)
+	for fixture, funcs := range map[string][]string{
+		"elemreadown": {"ownFirstF", "ownToListF", "ownOfF"},
+		// read through Iterable, which has no `[]`
+		"elemreadlist": {"listFirstF", "listToListF", "listOfF", "listOrNullF", "mixedLastF"},
+	} {
+		seen := sinkFuncs(dartFixture(t, fixture).analyze(t, nil))
+		for _, fn := range funcs {
+			if !seen[fn] {
+				t.Errorf("%s: no finding", fn)
+			}
 		}
 	}
 }
