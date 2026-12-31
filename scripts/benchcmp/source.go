@@ -19,6 +19,7 @@ type Source struct {
 	files   map[string]bool     // base names of the .go files of the fixture
 	startOf map[Pos]Pos         // the opening parenthesis of a call -> the start of the call expression
 	forOf   map[Pos]Pos         // the `range` keyword of a range statement -> the start of the statement (`for`)
+	stmtOf  map[Pos]Pos         // the keyword of a go or defer statement -> the start of the call that the statement makes
 	callees map[string][]string // function -> the functions of the fixture that its body names, sorted
 	direct  map[string][]string // callees without the guess of x.m (every method m of the fixture): the functions named as identifiers only, sorted
 	funcs   map[string]bool     // the functions and methods that the fixture declares
@@ -68,7 +69,7 @@ func loadSourceFiles(dir string, names []string, tree bool, pkgs string) (*Sourc
 	if err != nil {
 		return nil, err
 	}
-	s := &Source{dir: abs, files: map[string]bool{}, startOf: map[Pos]Pos{}, forOf: map[Pos]Pos{}, callees: map[string][]string{}, direct: map[string][]string{}, funcs: map[string]bool{}}
+	s := &Source{dir: abs, files: map[string]bool{}, startOf: map[Pos]Pos{}, forOf: map[Pos]Pos{}, stmtOf: map[Pos]Pos{}, callees: map[string][]string{}, direct: map[string][]string{}, funcs: map[string]bool{}}
 	fset := token.NewFileSet()
 	var decls []*ast.FuncDecl
 	for _, n := range names {
@@ -110,6 +111,12 @@ func loadSourceFiles(dir string, names []string, tree bool, pkgs string) (*Sourc
 		ast.Inspect(f, func(n ast.Node) bool {
 			if c, ok := n.(*ast.CallExpr); ok {
 				s.startOf[pos(c.Lparen)] = pos(c.Pos())
+			}
+			switch g := n.(type) {
+			case *ast.GoStmt:
+				s.stmtOf[pos(g.Go)] = pos(g.Call.Pos())
+			case *ast.DeferStmt:
+				s.stmtOf[pos(g.Defer)] = pos(g.Call.Pos())
 			}
 			if r, ok := n.(*ast.RangeStmt); ok && r.Range.IsValid() {
 				s.forOf[pos(r.Range)] = pos(r.For)
@@ -247,6 +254,18 @@ func (s *Source) normalize(p Pos) Pos {
 		}
 	}
 	return p
+}
+
+// normalizeSink is normalize for the sink of a flow. rivus reports the sink that a go or defer statement calls directly at the keyword of the statement,
+// which is where the ground truth of the calls puts such a call; the ground truth of the flows puts the sink at the start of the call. Only the keyword
+// stands for that one call: another call of the line, or a call in the body of a function literal that the statement calls, keeps its own place.
+func (s *Source) normalizeSink(p Pos) Pos {
+	if s != nil {
+		if q, ok := s.stmtOf[p]; ok {
+			return q
+		}
+	}
+	return s.normalize(p)
 }
 
 // normalizeDecl turns the declaration place that rivus reports for a function into the one of the ground truth. The body of a range-over-func loop is a
