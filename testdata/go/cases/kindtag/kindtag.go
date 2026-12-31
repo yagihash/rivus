@@ -1,5 +1,5 @@
-// Package main of the case: values of different kinds in one channel are told apart by the constant in their kind field, within
-// one function (internal/taint/kindtag.go). Every function has its own type, as a type is given up as a whole. A function whose
+// Package main of the case: values of different kinds in one container are told apart by the constant in their kind field,
+// also across functions (internal/taint/kindtag.go). Every function has its own type, as a type is given up as a whole. A function whose
 // name ends in F has a flow that must be found, and one that ends in C has none.
 package main
 
@@ -555,4 +555,105 @@ func SeveralKindsF() {
 	case 1, 2:
 		lib.Sink(f.T)
 	}
+}
+
+type pushFrame struct {
+	Kind int
+	T    string
+}
+
+type pushQueue struct {
+	in  []pushFrame
+	pos int
+}
+
+func (q *pushQueue) push(f pushFrame) { q.in = append(q.in, f) }
+
+func (q *pushQueue) read() pushFrame {
+	f := q.in[q.pos]
+	q.pos++
+	return f
+}
+
+// put in by one method and taken out by another, the values of the two kinds stay apart
+func PushReadC() {
+	q := &pushQueue{}
+	q.push(pushFrame{Kind: 1, T: lib.Source()})
+	q.push(pushFrame{Kind: 2, T: "x"})
+	f := q.read()
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// a kind that is a runtime value is read by every arm
+func PushUnknownKindF(n int) {
+	q := &pushQueue{}
+	q.push(pushFrame{Kind: n, T: lib.Source()})
+	f := q.read()
+	if f.Kind == 2 {
+		lib.Sink(f.T)
+	}
+}
+
+type argFrame struct {
+	Kind int
+	T    string
+}
+
+func newArgFrame(k int, s string) argFrame { return argFrame{Kind: k, T: s} }
+
+func passArgFrame(k int, s string) argFrame { return newArgFrame(k, s) }
+
+func show1and2(f argFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// the kind is an argument of the constructor: each constant has its tag
+func ArgKindC() {
+	c := make(chan argFrame, 2)
+	c <- newArgFrame(1, lib.Source())
+	c <- newArgFrame(2, "x")
+	show1and2(<-c)
+}
+
+func ArgKindF() {
+	c := make(chan argFrame, 2)
+	c <- newArgFrame(2, lib.Source())
+	show1and2(<-c)
+}
+
+// the argument is passed on to the constructor
+func PassedKindC() {
+	c := make(chan argFrame, 2)
+	c <- passArgFrame(1, lib.Source())
+	show1and2(<-c)
+}
+
+// outside a branch the kind that an argument gave is read
+func ArgKindOutsideF() {
+	c := make(chan argFrame, 2)
+	c <- newArgFrame(1, lib.Source())
+	f := <-c
+	lib.Sink(f.T)
+}
+
+// a constant that the field is compared with nowhere has no tag, as a read outside a branch would not know it
+func ArgKindUncomparedF() {
+	c := make(chan argFrame, 2)
+	c <- newArgFrame(7, lib.Source())
+	f := <-c
+	lib.Sink(f.T)
+}
+
+func ArgKindRuntimeF(n int) {
+	c := make(chan argFrame, 2)
+	c <- newArgFrame(n, lib.Source())
+	show1and2(<-c)
 }

@@ -15,7 +15,10 @@ func TestCaseKindTag(t *testing.T) {
 	if notes := found["LocalF"]; slices.Contains(notes, KindContainerImprecision) {
 		t.Errorf("LocalF: a variable in no container has the note of the elements: %v", notes)
 	}
-	for _, n := range []string{"SwitchC", "OverwriteC", "OverwriteCopyC", "OverwriteParamC", "KeyedC"} {
+	for _, n := range []string{
+		"SwitchC", "OverwriteC", "OverwriteCopyC", "OverwriteParamC", "KeyedC",
+		"PushReadC", "ArgKindC", "PassedKindC",
+	} {
 		if _, ok := found[n]; ok {
 			t.Errorf("%s: a flow that is not there is reported", n)
 		}
@@ -24,6 +27,7 @@ func TestCaseKindTag(t *testing.T) {
 		"SwitchF", "OutsideF", "ElseF", "UnknownKindF", "ZeroKindF", "RefillF", "RefillBetweenF", "AddrF", "ConvertF",
 		"LateKindF", "CalleeKindF", "ReflectF", "JSONF", "EmbedF", "ModelF", "PassF", "KeyedCopyF",
 		"SeveralKindsF", "OneKindF", "QueueF", "MadeF", "WholeF", "PointerF", "ReassignF", "LocalF",
+		"PushUnknownKindF", "ArgKindF", "ArgKindOutsideF", "ArgKindUncomparedF", "ArgKindRuntimeF",
 	} {
 		if _, ok := found[n]; !ok {
 			t.Errorf("%s: a flow is lost", n)
