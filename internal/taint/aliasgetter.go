@@ -98,14 +98,11 @@ func (s *state) returnedSlots(v *sg.Value) []Loc {
 	return out
 }
 
-// returnedElem says whether v may be an interface value that a call returned out of an element (returnedSlots).
+// returnedElem says whether v is an interface value that a call returned out of an element (returnedSlots): the cells that
+// ifaceSlots gives for it are those of an element.
 func (s *state) returnedElem(v *sg.Value) bool {
-	if !s.isGo || v == nil || v.Class != ir.ClassInterface {
-		return false
-	}
-	return slices.ContainsFunc(collectIfacePointers(v, map[*sg.Value]bool{}, nil), func(x *sg.Value) bool {
-		return x.Kind == sg.KResult && x.Instr != nil && x.Instr.Op == ir.OpCall && !isRangeValue(x) && len(s.returnedSlots(x)) > 0
-	})
+	return s.isGo && v != nil && v.Class == ir.ClassInterface && v.Kind == sg.KResult && v.Instr != nil &&
+		v.Instr.Op == ir.OpCall && !isRangeValue(v) && len(s.returnedSlots(v)) > 0
 }
 
 // rowStandsForBody says whether a model row is what a call of fn says of the result, so that what the body of fn says of it is not read

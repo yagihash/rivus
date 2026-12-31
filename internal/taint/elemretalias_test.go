@@ -39,3 +39,16 @@ func TestElemRetAliasCutFirst(t *testing.T) {
 
 // The same where the returned element is an interface value, written through a method of it (testdata/go/cases/elemiface).
 func TestElemRetAliasIface(t *testing.T) { checkCase(t, "elemiface") }
+
+// Which element was returned matters only for what is reached through the element (testdata/go/cases/elemifaceexact).
+func TestElemRetAliasIfaceNoteOnElementOnly(t *testing.T) {
+	checkCase(t, "elemifaceexact")
+	res, _ := runCaseRules(t, "elemifaceexact", testutil.Rules(t))
+	sinks := readExpectations(t, "cases/elemifaceexact").sinks
+	for _, f := range res.Findings {
+		noted := slices.ContainsFunc(f.Uncertainties, func(u *Uncertainty) bool { return u.Kind == KindContainerImprecision })
+		if want := f.Sink.Position.Line == sinks["element"][0].n; noted != want {
+			t.Errorf("%v -> %v: container note %v, want %v", f.Source.Position, f.Sink.Position, noted, want)
+		}
+	}
+}
