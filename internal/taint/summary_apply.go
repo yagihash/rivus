@@ -235,8 +235,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				dsts = []Loc{{cc.roots[o.Index], o.Path}}
 			}
 		case OutThrow:
-			if (cc.rd == nil || !cc.rd.noThrow) && (!cc.made || cc.throwsUp) && (cc.in.IR == nil || !cc.in.IR.Go) {
-				// (a panic of a go statement's call is of another goroutine: not this function's)
+			if cc.throwsHere() {
 				dsts = []Loc{{excRoot(), o.Path}}
 			}
 		case OutParam:

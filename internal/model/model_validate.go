@@ -201,6 +201,10 @@ func validateFlows(flows []Flow, what string) error {
 		if f.Alias && src.Kind == SelRecv && src.KeyArg != 0 {
 			return refuse(Refusal{Kind: RefusedAliasFromReceiverPart})
 		}
+		if to.Kind == SelThrow && (f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel || f.ThroughPointer ||
+			f.IntoHeld || f.ErrorOperands != "") {
+			return refuse(Refusal{Kind: RefusedThrowKeys})
+		}
 		if (f.KeepShape || f.Alias || f.Channel) && to.Field != "" {
 			return refuse(Refusal{Kind: RefusedShapeToField})
 		}

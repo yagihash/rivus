@@ -4,12 +4,13 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
 // The value of a Go panic, to the recover() that receives it.
 //
-// panic(v) is a throw: v goes to the slot of what the function throws (excRoot), and what a call throws goes to the
+// panic(v) is a throw (and so is what a model says a function panics with, thrownDests): v goes to the slot of what the function throws (excRoot), and what a call throws goes to the
 // caller's slot (OutThrow), as for an exception. A Go program has no handler that reads the slot (no exception_value):
 // recover() does, and only in a function that a defer statement calls (the Go spec: recover returns nil when it is not
 // called directly by a deferred function). So recover() gives a symbolic element of its own, panicParam, as a parameter
@@ -111,6 +112,16 @@ func (e *Engine) recoverIdx() *recoverIndex {
 // program that recovers.
 func (s *state) followsPanics() bool {
 	return s.eng.prog.HasExceptions || s.eng.recoverIdx().follow
+}
+
+// thrownDests are the places of what the call throws that a model writes (`to: throw`, `to: throw.name`): the slot that a
+// throw of the function itself writes, below "/*" as for a thrown object, which a handler and recover() read with and
+// without the box. None where the throws are not followed, or where the call's do not leave it.
+func (s *state) thrownDests(cc *callCtx, to model.Selector) []Loc {
+	if !s.followsPanics() || !cc.throwsHere() {
+		return nil
+	}
+	return suffixField([]Loc{{excRoot(), "/*"}}, to.Field)
 }
 
 // recoverCall is the builtin recover(): its result is the element of panicParam, made a value where the summary is

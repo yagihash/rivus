@@ -748,6 +748,10 @@ func (r *reader) position(n *yaml.Node, what string, at slot) *Position {
 		r.errorf(code, n, fix, "%s %q: %s", what, s, why)
 		return nil
 	}
+	if p.Base == BaseThrow && r.language == "rust" {
+		r.errorf(CodePosition, n, "take the flow out", "%s %q: Rust has no exception that a flow can write", what, s)
+		return nil
+	}
 	// the other sections read a variadic argument in every language, as they always did
 	if at == slotTypeOf && p.Base == BaseVarargs && r.language != "go" {
 		r.errorf(CodePosition, n, "name an argument (argN)", "%s %q: only Go has variadic arguments", what, s)
