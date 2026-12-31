@@ -164,3 +164,15 @@ func Value() {
 	x.v = lib.Source() // @source(value)
 	lib.Sink(o.v)      // @sink(none)
 }
+
+// Which of the values sent was received is not told: a write through the result is one to each of them.
+func TwoSent() {
+	o, o2, other := &leaf{}, &leaf{}, &leaf{}
+	c := make(chan *leaf, 2)
+	c <- o
+	c <- o2
+	get(c).v = lib.Source() // @source(twosent)
+	lib.Sink(o.v)           // @sink(twosent)
+	lib.Sink(o2.v)          // @sink(twosent)
+	lib.Sink(other.v)       // @sink(none)
+}
