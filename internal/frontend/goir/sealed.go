@@ -14,7 +14,9 @@ import (
 // the program's types). Or a value converted to an interface can reach them (reflection writes through these, and also makes
 // what a function or an exported method it is given takes); of those, settable tells apart the types whose fields reflection
 // can set. A body that is not scanned is taken to write what an interface gives it only as reflect does: one that uses unsafe
-// on it is not seen. It reads go/types, which tells what a named type is made of.
+// on it is not seen. A program that goes past reflect itself, in its own code or in a dependency that is read (one that takes
+// an interface apart with unsafe), gives up every type that an interface holds. It reads go/types, which tells what a named
+// type is made of.
 type unseenWriters struct {
 	converted reachSet // by a conversion, or a body that is not scanned
 	boxed     reachSet // by a conversion to an interface
