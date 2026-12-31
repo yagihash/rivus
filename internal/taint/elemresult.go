@@ -22,6 +22,10 @@ func (s *state) elementResultSlots(in *sg.Instr) []Loc {
 	for _, v := range s.elementOwners(in) {
 		whole := append([]Loc(nil), s.locs(v)...)
 		slots = append(slots, suffix(append(whole, s.pointeeOfInterface(v)...), "[]")...)
+		// an element of `m.values` (or of a list made of it) is the object that the map holds, not one of the view
+		if m := mapValuesOwner(v); m != nil {
+			slots = append(slots, suffix(s.locs(m), "[]")...)
+		}
 	}
 	return slots
 }
