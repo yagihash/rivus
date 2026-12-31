@@ -15,7 +15,8 @@ import (
 const aliasResult = "tworesults"
 
 // resultObjectAliases are the aliasResult entries of a Go function: an object that it hands back twice, hands back and puts into
-// a field of another result, or puts into fields of two results. As for sharedObjectAliases, only pointer stores of the function
+// a field of another result, or puts into fields of two results (a result of an interface type has the fields of what its pointers
+// point to). As for sharedObjectAliases, only pointer stores of the function
 // itself count, not elements of a list or a map, and the stores are not ordered (the pointer_alias note says so). The same
 // object handed back twice is told only where one return hands back the one value twice.
 func (s *state) resultObjectAliases() []AliasOut {
@@ -32,14 +33,19 @@ func (s *state) resultObjectAliases() []AliasOut {
 	}
 	var cells []cell // the cells that are a result, or a part of one, and those that were copied into them
 	// the results that each object is. Unlike madeResults, not the objects in an interface: the interface value that the
-	// caller gets is not the object, and an alias to it would be of the wrong place.
+	// caller gets is not the object, and an alias to it would be of the wrong place. The cells of such an object are cells of
+	// that result all the same (the caller's interface value is read as the pointer in it).
 	itself := map[Root][]int{}
+	walked := map[Root][]int{}
 	walk := s.copyWalk()
-	s.resultLocs(func(i int, r *sg.Value, l Loc) {
-		if pointerLike(r) && l.Path == "" && s.madeInside(l.Root) && !slices.Contains(itself[l.Root], i) {
-			itself[l.Root] = append(itself[l.Root], i)
+	s.eachMadeResult(func(i int, r *sg.Value, o Root) {
+		if pointerLike(r) && !slices.Contains(itself[o], i) {
+			itself[o] = append(itself[o], i)
+		}
+		if !slices.Contains(walked[o], i) {
+			walked[o] = append(walked[o], i)
 			// a struct that the object holds by value is a copy where a literal wrote it (`&S{Base{o}}`)
-			walk([]Loc{l}, func(at Loc, path string) { cells = append(cells, cell{at, holder{i, path}}) })
+			walk([]Loc{{o, ""}}, func(at Loc, path string) { cells = append(cells, cell{at, holder{i, path}}) })
 		}
 	})
 	s.resultParts(func(i int, at Loc, path string) { cells = append(cells, cell{at, holder{i, path}}) })
@@ -107,7 +113,7 @@ func (s *state) handsBackTwo() bool {
 			}
 			n := 0
 			for _, r := range in.Args {
-				if pointerLike(r) || r.Class == ir.ClassStruct && s.mayHoldPointer(r) {
+				if len(s.handedObjects(r)) > 0 || len(s.ifaceBoxes(r)) > 0 || r.Class == ir.ClassStruct && s.mayHoldPointer(r) {
 					n++
 				}
 			}
