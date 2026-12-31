@@ -39,7 +39,8 @@ func (r *resolver) narrowLocal(fn *ir.Func, form *irssa.Form, root irssa.Ref, cs
 	switch {
 	case in.Op == ir.OpIndexLoad && !in.Keyed && len(in.Args) == 2:
 		puts, ok = w.held(form.Operand(root.Block, root.Index, 0), false)
-	case isStaticCall(in, "chan.recv") && len(in.Args) == 1 && len(in.Dsts) == 1:
+	// the value is the first result of a receive, with ok (a range over the channel, a case of a select) or without
+	case isStaticCall(in, "chan.recv") && len(in.Args) == 1 && root.Dst == 0:
 		puts, ok = w.held(form.Operand(root.Block, root.Index, 0), true)
 	}
 	if !ok {

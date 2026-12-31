@@ -25,7 +25,8 @@ import (
 //     len(X)-1 after `X = append(X, T{field: p})` (made).
 //
 // The element is then the one for the key p, and an access `X[f(..p..)]` is an access of the cell of the key at the argument p
-// (indexKeySeg): a constant there is a "[=s:..]" cell, as for a map; a key that is a parameter of the function says so
+// (indexKeySeg): a constant there is a "[=s:..]" cell, as for a map
+// ("[=e:s:..]" where the key is fixed: keyedelem_cell.go); a key that is a parameter of the function says so
 // (Summary.KeyParams) and a caller with a constant has the function analysed again with it (funcspec_const.go). An append of one
 // element that has the key field of such a search puts it in the cell of its key as well (appendKeySeg). The reading and the
 // writing of a key that is not known stay "[]", which is every cell of the keys (segCompat).
@@ -43,7 +44,7 @@ import (
 
 // keyField is a field of the element type of a slice that a search compares with its key.
 type keyField struct {
-	typ   ir.TypeID // the element type, without the "*" of a pointer to it
+	typ   elemName
 	field string
 }
 
@@ -63,25 +64,29 @@ type sliceRef struct {
 // keyIndexes are the searches of a program and the key fields of their elements.
 type keyIndexes struct {
 	funcs  map[*sg.Func]*keyIndex
-	fields map[ir.TypeID][]string // sorted
+	fields map[elemName][]string // sorted
+	canon  ir.TypeCanon          // the aliases of the program (elem)
 
 	mayWrite      map[mayWriteKeyOf]bool // keyindex_methodwrite.go
 	mayWriteWalks int
 }
 
+// elem is the name of the element type t in the tables.
+func (k *keyIndexes) elem(t ir.TypeID) elemName { return elemNameOf(k.canon, t) }
+
 // elemType is the type of an element without the "*" of a pointer to it.
 func elemType(t ir.TypeID) ir.TypeID { return ir.TypeID(strings.TrimPrefix(string(t), "*")) }
 
 // findKeyIndexes finds the searches among the functions (nil for none: most programs have none).
-func findKeyIndexes(fns []*sg.Func) *keyIndexes {
+func findKeyIndexes(fns []*sg.Func, canon ir.TypeCanon) *keyIndexes {
 	var out *keyIndexes
 	for _, fn := range fns {
-		ki := keyIndexOf(fn)
+		ki := keyIndexOf(fn, canon)
 		if ki == nil {
 			continue
 		}
 		if out == nil {
-			out = &keyIndexes{funcs: map[*sg.Func]*keyIndex{}, fields: map[ir.TypeID][]string{}}
+			out = &keyIndexes{funcs: map[*sg.Func]*keyIndex{}, fields: map[elemName][]string{}, canon: canon}
 		}
 		out.funcs[fn] = ki
 		have := false
@@ -117,15 +122,23 @@ func findKeyIndexes(fns []*sg.Func) *keyIndexes {
 // dropKeyWrites gives up the cells of the keys of an element type whose key field is written after the element is made
 // (`X[i].k = ..`: the element moves to another key, which the cell of its old key does not know). A literal `T{k: ..}` is the
 // making of an element and is no such write; only a store through the address of an element of a slice is, or a call that hands that address to a callee that may write the
-// key field (keyindex_methodwrite.go).
+// key field (keyindex_methodwrite.go), or a store through an address that was held (keyindex_heldaddr.go).
 func dropKeyWrites(out *keyIndexes, fns []*sg.Func) {
+	held := &heldElems{held: map[elemName]bool{}, written: map[elemName]bool{}}
 	for _, fn := range fns {
 		if len(out.fields) == 0 {
 			return
 		}
+		goFn := ir.LangOf(ir.FuncID(fn.ID)) == ir.LangGo
 		var uses map[*sg.Value][]*sg.Instr
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
+				if goFn && (in.Op == ir.OpAddrOf || in.Op == ir.OpFieldStore) {
+					if uses == nil {
+						uses = usesOf(fn)
+					}
+					held.see(out, in, uses)
+				}
 				if in.Op == ir.OpCall && len(out.fields) > 0 {
 					if uses == nil {
 						uses = usesOf(fn)
@@ -144,10 +157,11 @@ func dropKeyWrites(out *keyIndexes, fns []*sg.Func) {
 				if uses == nil {
 					uses = usesOf(fn)
 				}
-				_, _, typ, ok := elemAt(in.Args[0], uses)
+				_, _, at, ok := elemAt(in.Args[0], uses)
 				if !ok {
 					continue
 				}
+				typ := out.elem(at)
 				for _, f := range out.fields[typ] {
 					if f != in.IR.Field {
 						continue
@@ -158,10 +172,11 @@ func dropKeyWrites(out *keyIndexes, fns []*sg.Func) {
 			}
 		}
 	}
+	held.drop(out)
 }
 
 // dropKeyType gives up the cells of the keys of an element type.
-func dropKeyType(out *keyIndexes, typ ir.TypeID) {
+func dropKeyType(out *keyIndexes, typ elemName) {
 	for sfn, ki := range out.funcs {
 		if ki.key.typ == typ {
 			delete(out.funcs, sfn)
@@ -190,7 +205,8 @@ func isParamOf(v *sg.Value, fn *sg.Func) bool {
 }
 
 // elemAt is the slice and the index of the element a value is: the address of X[i], the copy that an index_load of X[i] gives, or a
-// local variable that is made of that copy and nothing else (`for i, f := range X`: f).
+// local variable that is made of that copy and nothing else (`for i, f := range X`: f). typ is the type of the value as it is
+// (the element, or a pointer to it): elemNameOf makes the name of the element from it.
 func elemAt(v *sg.Value, uses map[*sg.Value][]*sg.Instr) (x, idx *sg.Value, typ ir.TypeID, ok bool) {
 	v = throughCopies(v)
 	in := v.Instr
@@ -202,12 +218,12 @@ func elemAt(v *sg.Value, uses map[*sg.Value][]*sg.Instr) (x, idx *sg.Value, typ 
 		if in.IR == nil || in.IR.Global != "" || len(in.Args) != 2 || len(in.IR.Path) != 1 || in.IR.Path[0].Kind != ir.StepIndex {
 			return nil, nil, "", false
 		}
-		return in.Args[0], in.Args[1], elemType(v.Type), true
+		return in.Args[0], in.Args[1], v.Type, true
 	case ir.OpIndexLoad:
 		if in.IR == nil || in.IR.Keyed || in.IR.CharRead || len(in.Args) != 2 || len(in.Dsts) != 1 || in.Args[1] == nil || in.Args[1].Kind == sg.KConst {
 			return nil, nil, "", false
 		}
-		return in.Args[0], in.Args[1], elemType(v.Type), true
+		return in.Args[0], in.Args[1], v.Type, true
 	case ir.OpAlloc:
 		var from *sg.Value
 		for _, u := range uses[v] {
@@ -226,13 +242,13 @@ func elemAt(v *sg.Value, uses map[*sg.Value][]*sg.Instr) (x, idx *sg.Value, typ 
 			return nil, nil, "", false
 		}
 		x, idx, _, ok = elemAt(from, uses)
-		return x, idx, elemType(v.Type), ok
+		return x, idx, v.Type, ok
 	}
 	return nil, nil, "", false
 }
 
 // keyIndexOf is the search that fn is, or nil.
-func keyIndexOf(fn *sg.Func) *keyIndex {
+func keyIndexOf(fn *sg.Func, canon ir.TypeCanon) *keyIndex {
 	if fn.IR == nil || len(fn.IR.Results) != 1 || fn.IR.Results[0] != "int" || len(fn.Blocks) == 0 || ir.LangOf(ir.FuncID(fn.ID)) != "go" {
 		return nil
 	}
@@ -271,7 +287,7 @@ func keyIndexOf(fn *sg.Func) *keyIndex {
 				continue
 			}
 			compared++
-			found = &keyIndex{param: p.Param, key: keyField{typ, f.Instr.IR.Field}}
+			found = &keyIndex{param: p.Param, key: keyField{elemNameOf(canon, typ), f.Instr.IR.Field}}
 			xv, idx, yes = x, i, to
 		}
 	}
@@ -303,7 +319,7 @@ func keyIndexOf(fn *sg.Func) *keyIndex {
 		case r == throughCopies(idx) && yes.Dominates(b):
 			nFound++
 		case r.Kind == sg.KConst && r.Const != nil && r.Const.Kind == ir.ConstInt && strings.HasPrefix(r.Const.Value, "-"):
-		case madeIndex(fn, r, xv, found, uses):
+		case madeIndex(fn, r, xv, found, canon, uses):
 		default:
 			return nil
 		}
@@ -316,7 +332,7 @@ func keyIndexOf(fn *sg.Func) *keyIndex {
 
 // madeIndex says that r is len(X)-1 of the slice X (a field of a parameter) that this function appends an element that has the
 // key to.
-func madeIndex(fn *sg.Func, r, x *sg.Value, ki *keyIndex, uses map[*sg.Value][]*sg.Instr) bool {
+func madeIndex(fn *sg.Func, r, x *sg.Value, ki *keyIndex, canon ir.TypeCanon, uses map[*sg.Value][]*sg.Instr) bool {
 	x = throughCopies(x)
 	if x.Instr == nil || x.Instr.Op != ir.OpFieldLoad || x.Instr.IR == nil || !isParamOf(throughCopies(x.Instr.Args[0]), fn) {
 		return false
@@ -342,7 +358,7 @@ func madeIndex(fn *sg.Func, r, x *sg.Value, ki *keyIndex, uses map[*sg.Value][]*
 			if ap == nil || ap.Instr == nil || !isCall(ap.Instr, "builtin.append") {
 				continue
 			}
-			if k := appendKey(ap.Instr, ki.key.typ, []string{ki.key.field}, uses); k != nil && throughCopies(k) == fn.Params[ki.param] {
+			if k := appendKey(ap.Instr, canon, ki.key.typ, []string{ki.key.field}, uses); k != nil && throughCopies(k) == fn.Params[ki.param] {
 				return true
 			}
 		}
@@ -352,7 +368,7 @@ func madeIndex(fn *sg.Func, r, x *sg.Value, ki *keyIndex, uses map[*sg.Value][]*
 
 // appendKey is the key of the one element that the call `append(X, T{field: key, ...})` adds, for a field of T that fields names (and
 // nil where it is another call, more than one element or no such literal).
-func appendKey(call *sg.Instr, typ ir.TypeID, fields []string, uses map[*sg.Value][]*sg.Instr) *sg.Value {
+func appendKey(call *sg.Instr, canon ir.TypeCanon, typ elemName, fields []string, uses map[*sg.Value][]*sg.Instr) *sg.Value {
 	if len(call.Args) != 2 || call.Args[1] == nil {
 		return nil
 	}
@@ -374,7 +390,7 @@ func appendKey(call *sg.Instr, typ ir.TypeID, fields []string, uses map[*sg.Valu
 		return nil
 	}
 	lit := elem.Instr.Args[0]
-	if lit == nil || lit.Instr == nil || lit.Instr.Op != ir.OpAlloc || elemType(lit.Type) != typ {
+	if lit == nil || lit.Instr == nil || lit.Instr.Op != ir.OpAlloc || elemNameOf(canon, lit.Type) != typ {
 		return nil
 	}
 	var key *sg.Value
@@ -405,7 +421,7 @@ func (s *state) indexKeySeg(in *sg.Instr) string {
 	}
 	call := idx.Instr
 	info := ki.funcs[call.Static]
-	if info == nil || info.param >= len(call.Args) || call.Args[info.param] == nil || elemType(in.Dsts[0].Type) != info.key.typ {
+	if info == nil || info.param >= len(call.Args) || call.Args[info.param] == nil || ki.elem(in.Dsts[0].Type) != info.key.typ {
 		return ""
 	}
 	// the slice that is indexed is the one the search read: the same field of the same argument
@@ -426,7 +442,7 @@ func (s *state) indexKeySeg(in *sg.Instr) string {
 	if seg == "" {
 		s.noteMapKeyParam(key)
 	}
-	return seg
+	return s.eng.keyedElemsOf().cellSeg(info.key.typ, seg)
 }
 
 // appendKeySeg is the cell of the key of the element that an append adds (see appendKey), "" for any element.
@@ -440,7 +456,8 @@ func (s *state) appendKeySeg(in *sg.Instr) string {
 		return ""
 	}
 	// the element type is the one of the literal: only the types that have a key field cost the scan of the function
-	typ := elemType(ir.TypeID(strings.TrimPrefix(string(elemType(va.Type)), "[1]")))
+	canon := s.eng.prog.IR.CanonType()
+	typ := elemNameOf(canon, ir.TypeID(strings.TrimPrefix(string(elemNameOf(canon, va.Type)), "[1]")))
 	var fields []string
 	if ki != nil {
 		fields = ki.fields[typ]
@@ -454,7 +471,7 @@ func (s *state) appendKeySeg(in *sg.Instr) string {
 	if s.fnUses == nil {
 		s.fnUses = usesOf(s.fn)
 	}
-	key := appendKey(in, typ, fields, s.fnUses)
+	key := appendKey(in, canon, typ, fields, s.fnUses)
 	if key == nil {
 		return ""
 	}
@@ -462,12 +479,12 @@ func (s *state) appendKeySeg(in *sg.Instr) string {
 	if seg == "" {
 		s.noteMapKeyParam(key)
 	}
-	return seg
+	return ke.cellSeg(typ, seg)
 }
 
 // keyIndexes are the searches of the program, found once.
 func (e *Engine) keyIndexes() *keyIndexes {
-	e.keyIdxOnce.Do(func() { e.keyIdx = findKeyIndexes(e.prog.Funcs) })
+	e.keyIdxOnce.Do(func() { e.keyIdx = findKeyIndexes(e.prog.Funcs, e.prog.IR.CanonType()) })
 	return e.keyIdx
 }
 
