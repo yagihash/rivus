@@ -14,13 +14,13 @@ import (
 // up as for a store `X[i].k = ..`. A callee that cannot be seen (no body, a function value that is not known) may write it. A
 // value receiver gets a copy and cannot write, so it is not looked at.
 //
-// Forms that are not seen (pinned as misses in testdata/go/cases/keyindexmiss): the address of the key field itself
-// (`set(&d.ts[i].tag, to)`, whose argument is not an element), a method value or a closure bound to an element (`f := d.ts[i].retag; f(to)`,
-// whose call has no element among its arguments), and a callee that keeps the address in a global that another function writes through.
+// A method value or a closure bound to an element (`f := d.ts[i].retag; f(to)`) and a callee that keeps the address are not seen
+// here: the address is held (keyindex_heldaddr.go). The form that is not seen (pinned as a miss in testdata/go/cases/keyindexmiss)
+// is the address of the key field itself (`set(&d.ts[i].tag, to)`, whose argument is not an element).
 
 // callWritesKey says that the call hands out the address of an element of a type that has cells of keys, and the callee may
 // write the key field of it. It gives that type.
-func callWritesKey(out *keyIndexes, in *sg.Instr, uses map[*sg.Value][]*sg.Instr) (ir.TypeID, bool) {
+func callWritesKey(out *keyIndexes, in *sg.Instr, uses map[*sg.Value][]*sg.Instr) (elemName, bool) {
 	if in.Op != ir.OpCall || in.Callee == nil {
 		return "", false
 	}
@@ -28,7 +28,8 @@ func callWritesKey(out *keyIndexes, in *sg.Instr, uses map[*sg.Value][]*sg.Instr
 		if a == nil || !strings.HasPrefix(string(a.Type), "*") {
 			continue
 		}
-		if _, _, typ, ok := elemAt(a, uses); ok && len(out.fields[typ]) > 0 {
+		_, _, at, ok := elemAt(a, uses)
+		if typ := out.elem(at); ok && len(out.fields[typ]) > 0 {
 			if out.calleesMayWrite(in, typ, out.fields[typ]) {
 				return typ, true
 			}
@@ -45,20 +46,21 @@ func callWritesKey(out *keyIndexes, in *sg.Instr, uses map[*sg.Value][]*sg.Instr
 // their own are not kept, because a cycle may have made their false depend on where the walk began.
 type mayWriteKeyOf struct {
 	fn  *sg.Func
-	typ ir.TypeID
+	typ elemName
 }
 
 type mayWriteWalk struct {
+	canon ir.TypeCanon
 	memo  map[mayWriteKeyOf]bool
 	seen  map[*sg.Func]bool // functions met in this walk (being walked or walked to a false so far)
 	walks int               // how many functions were walked (not found in the memo)
 }
 
-func (k *keyIndexes) calleesMayWrite(in *sg.Instr, typ ir.TypeID, fields []string) bool {
+func (k *keyIndexes) calleesMayWrite(in *sg.Instr, typ elemName, fields []string) bool {
 	if k.mayWrite == nil {
 		k.mayWrite = map[mayWriteKeyOf]bool{}
 	}
-	w := &mayWriteWalk{memo: k.mayWrite, seen: map[*sg.Func]bool{}}
+	w := &mayWriteWalk{canon: k.canon, memo: k.mayWrite, seen: map[*sg.Func]bool{}}
 	res := w.callMayWrite(in, typ, fields)
 	if !res {
 		for fn := range w.seen {
@@ -69,7 +71,7 @@ func (k *keyIndexes) calleesMayWrite(in *sg.Instr, typ ir.TypeID, fields []strin
 	return res
 }
 
-func (w *mayWriteWalk) callMayWrite(in *sg.Instr, typ ir.TypeID, fields []string) bool {
+func (w *mayWriteWalk) callMayWrite(in *sg.Instr, typ elemName, fields []string) bool {
 	switch {
 	case in.Callee.Kind == ir.CalleeStatic && (strings.HasPrefix(in.Callee.Symbol, "builtin.") || strings.HasPrefix(in.Callee.Symbol, "rt.")):
 		return false // the builtins and the runtime (len, append, the defer stack) do not write a field of an element
@@ -91,7 +93,7 @@ func (w *mayWriteWalk) callMayWrite(in *sg.Instr, typ ir.TypeID, fields []string
 // mayWriteKey is true when fn, or a function it calls, stores one of the fields (of any value: the address is not followed
 // through the callee) or overwrites a whole value of the element type. A function met again in the walk is false: if a write
 // lay below it, the walk that met it first reports it.
-func (w *mayWriteWalk) mayWriteKey(fn *sg.Func, typ ir.TypeID, fields []string) bool {
+func (w *mayWriteWalk) mayWriteKey(fn *sg.Func, typ elemName, fields []string) bool {
 	key := mayWriteKeyOf{fn, typ}
 	if r, ok := w.memo[key]; ok {
 		return r
@@ -118,7 +120,7 @@ func (w *mayWriteWalk) mayWriteKey(fn *sg.Func, typ ir.TypeID, fields []string) 
 					}
 				}
 			case ir.OpStore:
-				found = len(in.Args) == 2 && in.Args[1] != nil && elemType(in.Args[1].Type) == typ
+				found = len(in.Args) == 2 && in.Args[1] != nil && elemNameOf(w.canon, in.Args[1].Type) == typ
 			case ir.OpCall:
 				if in.Callee != nil {
 					found = w.callMayWrite(in, typ, fields)

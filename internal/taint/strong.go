@@ -26,8 +26,9 @@ import (
 // What the store writes itself is another element, with the store as its writer: it stays for the read.
 // A call or a goroutine that writes a cell is not seen from here. The cells they could write are not these cells (their
 // address leaves, or the cell is seeded: any) but the escaped cells of strongescaped.go, where storedSinceOtherCode covers
-// the calls: a store counts only while no other code runs after it. The exception is a call of a function of the project that keeps the address to itself
-// and overwrites its place of it (strongcall.go): that call is a strong write itself, and a write of the cell as well.
+// the calls: a store counts only while no other code runs after it. The exception is a call of a function of the project that
+// keeps the address to itself (or returns it as its result, which is then looked at as the address is) and overwrites its
+// place of it (strongcall.go): that call is a strong write itself, and a write of the cell as well.
 
 type strongWrite struct {
 	in   *sg.Instr
@@ -100,21 +101,16 @@ func (s *state) initStrong() {
 // w to r goes through a strong store of the place (or above it). Where it does, the last run of w before a run of r is
 // followed by such a store, which writes over what w wrote. Where no way from w to r exists, w is not seen at all (canRunBefore).
 func (s *state) overwritten(c *cellWrites, path string, w, r *sg.Instr) bool {
-	var ks []*sg.Instr
-	for _, k := range c.strong {
-		if k.in != w && pathHasPrefix(untagged(path), k.path) { // a store of a field writes over it in every tag (kindtag.go)
-			ks = append(ks, k.in)
-		}
-	}
+	ks := c.strongStores(path, w)
 	if len(ks) == 0 {
 		return false
 	}
 	o := s.order
-	key := killKey{w, r, path}
+	key := killKey{w, r, path, c}
 	if v, ok := o.kills[key]; ok {
 		return v
 	}
-	v := !s.reachAvoiding(w, ks, r)
+	v := !flowReaches(w.Block, w.Index+1, ks, func(in *sg.Instr) bool { return in == r })
 	if o.kills == nil {
 		o.kills = map[killKey]bool{}
 	}
@@ -122,8 +118,20 @@ func (s *state) overwritten(c *cellWrites, path string, w, r *sg.Instr) bool {
 	return v
 }
 
-// reachAvoiding reports whether control can go from just after w to r without running any of ks.
-func (s *state) reachAvoiding(w *sg.Instr, ks []*sg.Instr, r *sg.Instr) bool {
+// strongStores is the strong writes of the cell that overwrite the element at path, but not `not`.
+func (c *cellWrites) strongStores(path string, not *sg.Instr) []*sg.Instr {
+	var ks []*sg.Instr
+	for _, k := range c.strong {
+		if k.in != not && pathHasPrefix(untagged(path), k.path) { // a store of a field writes over it in every tag (kindtag.go)
+			ks = append(ks, k.in)
+		}
+	}
+	return ks
+}
+
+// flowReaches reports whether control can go from the instruction at index i of block b to one that found reports, without
+// running any of ks on the way (found is asked first: a call of ks may panic before it writes).
+func flowReaches(b *sg.Block, i int, ks []*sg.Instr, found func(*sg.Instr) bool) bool {
 	isK := make(map[*sg.Instr]bool, len(ks))
 	for _, k := range ks {
 		isK[k] = true
@@ -133,14 +141,14 @@ func (s *state) reachAvoiding(w *sg.Instr, ks []*sg.Instr, r *sg.Instr) bool {
 		b    *sg.Block
 		from int
 	}
-	work := []start{{w.Block, w.Index + 1}}
+	work := []start{{b, i}}
 	for len(work) > 0 {
 		st := work[len(work)-1]
 		work = work[:len(work)-1]
 		blocked := false
 		for i := st.from; i < len(st.b.Instrs) && !blocked; i++ {
 			in := st.b.Instrs[i]
-			if in == r {
+			if found(in) {
 				return true
 			}
 			blocked = isK[in]

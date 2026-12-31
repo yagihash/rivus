@@ -81,7 +81,7 @@ func onceStoredCall(v *sg.Value, uses map[*sg.Value][]*sg.Instr) *sg.Instr {
 }
 
 // findRustKeyedCands finds the branches of fn that compare a field of the element of a loop with a key.
-func findRustKeyedCands(fn *sg.Func) []keyedCand {
+func findRustKeyedCands(canon ir.TypeCanon, fn *sg.Func) []keyedCand {
 	var out []keyedCand
 	var uses map[*sg.Value][]*sg.Instr
 	for _, b := range fn.Blocks {
@@ -133,7 +133,7 @@ func findRustKeyedCands(fn *sg.Func) []keyedCand {
 			if seg != "" {
 				key = nil
 			}
-			out = append(out, keyedCand{typ, a.Instr.IR.Path[0].Field, seg, key, elem, slice, to, fn, false})
+			out = append(out, keyedCand{elemNameOf(canon, typ), a.Instr.IR.Path[0].Field, seg, key, elem, slice, to, fn, false})
 		}
 	}
 	return out
@@ -285,12 +285,12 @@ func mutRefTo(v *sg.Value) ir.TypeID {
 // rustMutRefTypes are the types that the program makes a `&mut` of. A write through one (`first_mut`, `iter_mut`, a function that
 // is given it) may not land in the cells of the keys, and a write through a `&mut [T]` lands in them only. So the type is not given
 // up: its reads see both (keyedAddrLocs).
-func rustMutRefTypes(fns []*sg.Func) map[ir.TypeID]bool {
-	out := map[ir.TypeID]bool{}
+func rustMutRefTypes(canon ir.TypeCanon, fns []*sg.Func) map[elemName]bool {
+	out := map[elemName]bool{}
 	add := func(vs []*sg.Value) {
 		for _, v := range vs {
 			if t := mutRefTo(v); t != "" {
-				out[t] = true
+				out[elemNameOf(canon, t)] = true
 			}
 		}
 	}
@@ -341,7 +341,7 @@ func dropRustKeyWrites(out *keyIndexes, fns []*sg.Func) {
 					if len(in.Args) != 1 || in.IR == nil || len(in.IR.Path) == 0 || in.IR.Path[0].Kind != ir.StepField || len(in.Dsts) != 1 {
 						continue
 					}
-					typ := mutRefTo(in.Args[0])
+					typ := out.elem(mutRefTo(in.Args[0]))
 					if len(out.fields[typ]) == 0 || out.fields[typ][0] != in.IR.Path[0].Field {
 						continue
 					}
@@ -354,14 +354,14 @@ func dropRustKeyWrites(out *keyIndexes, fns []*sg.Func) {
 				case ir.OpFieldStore:
 					// `e.0 = ..` through the `&mut` that a loop over iter_mut gave
 					if len(in.Args) == 2 && in.Args[0] != nil && in.IR != nil {
-						typ := mutRefTo(throughCopies(in.Args[0]))
+						typ := out.elem(mutRefTo(throughCopies(in.Args[0])))
 						if len(out.fields[typ]) > 0 && out.fields[typ][0] == in.IR.Field {
 							dropKeyType(out, typ)
 						}
 					}
 				case ir.OpStore:
 					if len(in.Args) == 2 && in.Args[0] != nil {
-						dropKeyType(out, mutRefTo(throughCopies(in.Args[0])))
+						dropKeyType(out, out.elem(mutRefTo(throughCopies(in.Args[0]))))
 					}
 				case ir.OpCall:
 					if in.Callee == nil {
@@ -371,7 +371,7 @@ func dropRustKeyWrites(out *keyIndexes, fns []*sg.Func) {
 					case "std::mem::swap", "std::mem::replace", "std::mem::take":
 						for _, a := range in.Args {
 							if a != nil {
-								dropKeyType(out, mutRefTo(throughCopies(a)))
+								dropKeyType(out, out.elem(mutRefTo(throughCopies(a))))
 							}
 						}
 					}

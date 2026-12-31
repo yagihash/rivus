@@ -7,9 +7,9 @@ import (
 
 // A Dart object made by a constructor of the project is a cell of the function that made it (cellorder.go) when nothing
 // else can hold it: the constructor lets `this` go nowhere but its result (ctorKeepsThis), and the function only loads and
-// stores its fields or hands it to a function that overwrites a field of it (addressStays). The call of the constructor is
-// then the instruction that writes the fields the constructor sets (its summary is applied at the call), so a later
-// overwrite (strong.go) takes away what it wrote.
+// stores its fields or hands it to a function that overwrites a field of it, which may return it (addressStays). The call
+// of the constructor is then the instruction that writes the fields the constructor sets (its summary is applied at the
+// call), so a later overwrite (strong.go) takes away what it wrote.
 
 // dartObjectCall reports whether the instruction is a static call of a constructor of the project, in a Dart function,
 // whose result is an object that no other code holds.

@@ -262,6 +262,9 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	out = append(out, s.capSummaryAliases(sum)...)
 	out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
 	sum.AliasesDeep, sum.AliasesCut = sum.AliasesDeep || held.deep, sum.AliasesCut || held.many
+	// `a = s; return this`: the result is the argument and has no object of its own, which would keep what a later overwrite of the
+	// argument takes away. Only where the function overwrites it: elsewhere the result stays an approximation that says so
+	sum.ResultIsParam = s.eng.overwritesReturned(s.fn) && !sum.AliasesDeep && !sum.AliasesCut
 	return out
 }
 
@@ -647,7 +650,8 @@ type retAliased struct {
 }
 
 // retAliasLocs are the places that the pointer a call hands back points to, from the summary of the function it calls: the places
-// of the argument that the result is (aliasRet), and for Dart the objects held in them (retPointees). Nothing when the callees are not followed
+// of the argument that the result is (aliasRet), and the objects held in them (retPointees: Dart, and Go where the result is
+// a pointer that an element holds). Nothing when the callees are not followed
 // (followsReturn), or no summary says one. Of several implementations, the places that any of them says.
 func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 	fns, bindings := s.returnCallees(in)
@@ -705,7 +709,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 					continue
 				}
 				out = append(out, Loc{l.Root, l.Path + a.TPath})
-				if dart {
+				if dart || s.isGo && heldInElem(a.TPath) {
 					out = append(out, s.retPointees(l, a.TPath)...)
 				}
 			}

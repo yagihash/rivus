@@ -11,10 +11,13 @@ import (
 // A pointer that a callee returns out of an element of its parameter is an alias in the caller (testdata/go/cases/elemret).
 func TestElemRetAlias(t *testing.T) { checkCase(t, "elemret") }
 
+// The same for what a callee received from a channel (testdata/go/cases/chanret).
+func TestChanRetAlias(t *testing.T) { checkCase(t, "chanret") }
+
 // Which element a callee returned is not told, so every finding through such a result says so: none of them, the one
 // at another element included, is without a note.
 func TestElemRetAliasNoted(t *testing.T) {
-	for _, name := range []string{"elemret", "elemiface"} {
+	for _, name := range []string{"elemret", "elemiface", "chanret"} {
 		res, _ := runCaseRules(t, name, testutil.Rules(t))
 		if len(res.Findings) == 0 {
 			t.Fatalf("%s: no findings", name)

@@ -83,7 +83,9 @@ Field entries use the same form (`field: package:app/a.dart#Request.url`).
   is what the closure captures.
 - A call that may throw, inside a `try`, ends its block, with an edge for the
   exception and one for the continuation. `finally` is copied once for every way out.
-- `await` ends the block with an ordinary edge, and sets the `await` flag of the call.
+- `await` (and each step of an `await for`) ends the block with an ordinary edge and marks it `suspends`, and `await` sets the
+  `await` flag of the call it waits for. A call that is not awaited has not run what its `async` function writes after it may
+  suspend, so those writes take nothing away from the caller.
 - `&&`, `||`, `?:`, `??` are control flow, joined in a local.
 - String interpolation is a chain of `+` of the constant parts and the expressions.
 - A named parameter is placed after the positional ones, **by name** (so that a method

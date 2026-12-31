@@ -162,6 +162,9 @@ func (f *Func) formatTerm(b Block) string {
 	}
 	t := b.Term
 	out := string(t.Kind)
+	if t.Suspends {
+		out = "suspend " + out
+	}
 	switch t.Kind {
 	case TermBranch:
 		out += " " + f.name(t.Cond)

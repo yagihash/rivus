@@ -20,7 +20,8 @@ import (
 //     addsNothing: an element that is in the cell already is a write too, for a read may be reached by this one only);
 //   - a load (OpLoad) does not see the elements of such a cell where no instruction that wrote it can run before the load:
 //     a write that is in a block that the load's block cannot be reached from, or that comes after the load in the same
-//     block, with no way back (a loop) to it. A deferred call reads later than where it is (isDeferred).
+//     block, with no way back (a loop) to it. A deferred call reads
+//     when the function is left (deferexit.go).
 //
 // Where the function has exception edges (Dart), too many blocks, or a write that is not made by an instruction (a
 // seed), nothing is left out (a cell whose address leaves through anything but a load, a store, a field, an index or a
@@ -71,6 +72,7 @@ type elemWriters struct {
 type killKey struct {
 	w, r *sg.Instr
 	path string
+	cell *cellWrites // one instruction writes, or reads, the same path of several cells
 }
 
 // initOrder finds the cells whose reads look at the order. Called once the locations are final.
@@ -164,8 +166,13 @@ func (s *state) addressStays(v *sg.Value) bool {
 		}
 		seen[x] = true
 		for _, u := range use[x] {
-			if u.Op == ir.OpCall && s.callKeepsAddress(u, x) {
-				continue // a function of the project that overwrites its place of it keeps the address to itself (strongcall.go)
+			if u.Op == ir.OpCall {
+				if results, keeps := s.callKeepsAddress(u, x); keeps {
+					// a function of the project that overwrites its place of it keeps the address to itself, or hands it back
+					// (strongcall.go)
+					work = append(work, results...)
+					continue
+				}
 			}
 			if s.coroutineField(u, x) {
 				continue // an `async` block that captures it by reference (cellcoroutine.go)
@@ -277,8 +284,11 @@ func (s *state) unseenAtRead(f found) bool {
 		if in == o.readAt {
 			return false // the read is the write too (a field that is a source: fieldSources)
 		}
-		if isDeferred(o.readAt) && s.canRunBefore(o.readAt, in) {
-			return false // the call reads when the function returns: whatever is written after the statement may be there
+		if isDeferred(o.readAt) {
+			if s.seenWhenLeft(c, f.Cell.Path, in, o.readAt) {
+				return false
+			}
+			continue
 		}
 		if !s.canRunBefore(in, o.readAt) {
 			continue
@@ -292,10 +302,8 @@ func (s *state) unseenAtRead(f found) bool {
 }
 
 // isDeferred reports whether the instruction is the call of a `defer` statement (Go). Its summary is applied where the
-// statement is, but it runs when the function returns (or panics), so what it reads from a cell its closure captured is
-// what the statement sees and whatever any instruction that can run after the statement writes. A write after the statement
-// is never taken as overwritten before the call runs: a panic may come between the two. The arguments of the call are
-// evaluated at the statement and are not read this way.
+// statement is, but it runs when the function is left, so what it reads from a cell its closure captured is read then
+// (deferexit.go). The arguments of the call are evaluated at the statement and are not read this way.
 func isDeferred(in *sg.Instr) bool {
 	return in.Op == ir.OpCall && in.IR != nil && in.IR.Defer
 }
