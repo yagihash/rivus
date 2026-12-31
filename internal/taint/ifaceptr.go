@@ -137,6 +137,13 @@ func (s *state) holdsBox(l Loc) bool {
 // value v) is also a write at: the cells that the pointers inside v point to. The path is the one of the
 // pointer's target: the "/*" that the interface value keeps it below is left out.
 func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
+	made, slotted := s.ifaceTargetParts(v, path)
+	return append(made, slotted...)
+}
+
+// ifaceTargetParts are the cells of ifaceTargets in two parts: what the pointers that v was made of point to (and the
+// boxes it was made of), and what is reached through the cells that it was loaded out of (ifaceSlots).
+func (s *state) ifaceTargetParts(v *sg.Value, path string) (made, slotted []Loc) {
 	ptrs := ifacePointers(v)
 	slots := s.ifaceSlots(v)
 	// a value loaded through an address: only an any, as for the writes of a model (loadedPointees). A callee's write to a
@@ -147,16 +154,15 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 	}
 	boxes := s.ifaceBoxes(v)
 	if len(ptrs) == 0 && len(slots) == 0 && len(boxes) == 0 {
-		return nil
+		return nil, nil
 	}
 	held := s.pointees(slots)
 	if len(path) >= 2 && path[0] == '/' && path[1] == '*' && (len(path) == 2 || path[2] == '/') {
 		path = path[2:]
 	}
-	var out []Loc
 	for _, p := range ptrs {
 		for _, l := range s.writeLocs(p) {
-			out = append(out, Loc{l.Root, l.Path + path})
+			made = append(made, Loc{l.Root, l.Path + path})
 		}
 	}
 	if throughPointer(path) {
@@ -164,30 +170,39 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 			// v itself is written by the caller of this (writeLocs); a box behind a φ or a conversion is not
 			for _, l := range s.writeLocs(b) {
 				if b != v {
-					out = append(out, Loc{l.Root, l.Path + path})
+					made = append(made, Loc{l.Root, l.Path + path})
 				}
 			}
 		}
 	}
 	for _, l := range held {
-		out = append(out, Loc{l.Root, l.Path + path})
+		slotted = append(slotted, Loc{l.Root, l.Path + path})
 	}
 	// the pointer is held in the cell: a function that is given the cell (a parameter) says the write below its "/*", and its caller
 	// knows where the pointer in it points to (ptrAlias, mirror)
 	for _, l := range slots {
 		if throughPointer(path) && s.holdsBox(l) {
-			out = append(out, Loc{l.Root, l.Path + path}) // the cell holds a copy of the struct (copyOf)
+			slotted = append(slotted, Loc{l.Root, l.Path + path}) // the cell holds a copy of the struct (copyOf)
 		}
 		if !strings.HasSuffix(l.Path, "/[]") && !loaded && !s.fromFilledField(v) {
 			continue // a field: the cells below it are the object it holds, and every candidate of the call writes to its own (a field of a parameter: noteParamFieldWrite)
 		}
-		out = append(out, Loc{l.Root, l.Path + "/*" + path})
+		slotted = append(slotted, Loc{l.Root, l.Path + "/*" + path})
 	}
-	return out
+	return made, slotted
+}
+
+// locsOf is the set of the cells ls.
+func locsOf(ls []Loc) map[Loc]bool {
+	set := make(map[Loc]bool, len(ls))
+	for _, l := range ls {
+		set[l] = true
+	}
+	return set
 }
 
 // ifaceSlots are the cells that the interface value v was loaded out of: a variable through its address, a field, an element,
-// or the step of a range.
+// the step of a range, or an element that a call returned (returnedSlots).
 func (s *state) ifaceSlots(v *sg.Value) []Loc {
 	if v == nil || v.Class != ir.ClassInterface || v.Kind != sg.KResult || v.Instr == nil || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || s.eng.prog.HasEnv {
 		return nil
@@ -204,6 +219,7 @@ func (s *state) ifaceSlots(v *sg.Value) []Loc {
 		if isRangeValue(v) {
 			return suffix(s.locs(in.Args[0]), "[]")
 		}
+		return s.returnedSlots(v)
 	}
 	return nil
 }
