@@ -138,7 +138,7 @@ void condStepF(Step st, bool b) {
 
 void condStepCaller() => condStepF(Step(swap), false);
 
-void condKnownC(bool b) {
+void condStepC(bool b) {
   final s = b ? Step(same) : Step((x) => x);
   sink(s.run(Item(name: source(), qty: 'q')).qty);
 }
@@ -150,3 +150,17 @@ void mapPickF(Item Function(Item) g, String k) {
 }
 
 void mapPickCaller() => mapPickF(swap, 'b');
+
+// A static field holds what any function put in it, also where the function that hands it on has not read it.
+class Glob {
+  static Step? cur;
+}
+
+void staticStepF() {
+  sink((Glob.cur ?? Step(same)).run(Item(name: source(), qty: 'q')).qty);
+}
+
+void staticStepSetter() {
+  Glob.cur = Step(swap);
+  staticStepF();
+}

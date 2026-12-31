@@ -135,6 +135,10 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 		}
 		for _, l := range s.locs(argv[i]) {
 			cm := s.touchedCells(l.Root)
+			if l.Root.V.Kind == sg.KGlobal {
+				// a static field holds what the whole program puts in it, also where this function has not read it yet
+				cm = s.cellsOf(l.Root)
+			}
 			for _, p := range s.pathsOf(l.Root, cm) {
 				// "[]" (any element, what a callback of forEach and map is given) is each "[k]" too (elemidx.go)
 				// and a function that the cell holds above the place (the list, not its element) may be any of its elements
