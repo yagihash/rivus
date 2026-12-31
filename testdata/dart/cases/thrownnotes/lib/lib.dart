@@ -12,16 +12,16 @@ void sink(Object? x) {}
 void sourceN() {
   final v = source();
   try {
-    int.parse(v);
-  } on FormatException catch (e) {
-    sink(e.source);
+    Uri.decodeComponent(v);
+  } on ArgumentError catch (e) {
+    sink(e.invalidValue);
   }
 }
 
 void printedN() {
   final v = source();
   try {
-    Uri.parse(v);
+    Uri.decodeFull(v);
   } catch (e) {
     sink('$e');
   }
@@ -30,8 +30,8 @@ void printedN() {
 void messageN() {
   final v = source();
   try {
-    jsonDecode(v);
-  } on FormatException catch (e) {
+    Uri.decodeQueryComponent(v);
+  } on ArgumentError catch (e) {
     sink(e.message);
   }
 }
@@ -39,7 +39,7 @@ void messageN() {
 void toStringN() {
   final v = source();
   try {
-    DateTime.parse(v);
+    RegExp(v);
   } catch (e) {
     sink(e.toString());
   }
@@ -57,7 +57,7 @@ Future<void> futureN() async {
 void wrappedN() {
   final v = source();
   try {
-    int.parse(v);
+    Uri.decodeComponent(v);
   } catch (e) {
     throw StateError('bad: $e');
   }
@@ -66,7 +66,7 @@ void wrappedN() {
 void returnedN() => sink(returnsException(source()));
 Object? returnsException(String s) {
   try {
-    int.parse(s);
+    Uri.decodeComponent(s);
   } catch (e) {
     return e;
   }
@@ -77,7 +77,7 @@ void rethrownToReaderN() {
   final v = source();
   try {
     try {
-      int.parse(v);
+      Uri.decodeComponent(v);
     } catch (e) {
       rethrow;
     }
@@ -90,7 +90,7 @@ void typeNotTakenN() {
   final v = source();
   try {
     try {
-      int.parse(v);
+      Uri.decodeComponent(v);
     } on StateError catch (_) {}
   } catch (e) {
     sink(e);
@@ -101,7 +101,7 @@ void throughFinallyN() {
   final v = source();
   try {
     try {
-      int.parse(v);
+      Uri.decodeComponent(v);
     } finally {
       sink('done');
     }
@@ -113,7 +113,7 @@ void throughFinallyN() {
 void capturedN() {
   final v = source();
   try {
-    int.parse(v);
+    Uri.decodeComponent(v);
   } catch (e) {
     final show = () => sink(e);
     show();
@@ -130,10 +130,10 @@ void encodesN() {
 }
 
 // does not read the exception, or gives nothing that it could carry
-int? unreadC() {
+String? unreadC() {
   final v = source();
   try {
-    return int.parse(v);
+    return Uri.decodeComponent(v);
   } catch (e) {
     return null;
   }
@@ -142,8 +142,8 @@ int? unreadC() {
 void noNameC() {
   final v = source();
   try {
-    int.parse(v);
-  } on FormatException {
+    Uri.decodeComponent(v);
+  } on ArgumentError {
     sink('bad');
   }
 }
@@ -151,7 +151,7 @@ void noNameC() {
 void rethrowC() {
   final v = source();
   try {
-    int.parse(v);
+    Uri.decodeComponent(v);
   } catch (e) {
     rethrow;
   }
@@ -160,7 +160,7 @@ void rethrowC() {
 void throwAgainC() {
   final v = source();
   try {
-    int.parse(v);
+    Uri.decodeComponent(v);
   } catch (e) {
     throw e;
   }
@@ -169,18 +169,18 @@ void throwAgainC() {
 void testedC() {
   final v = source();
   try {
-    int.parse(v);
+    Uri.decodeComponent(v);
   } catch (e) {
-    if (e is FormatException) sink('format');
+    if (e is ArgumentError) sink('argument');
   }
 }
 
 void testedNotC() {
   final v = source();
   try {
-    int.parse(v);
+    Uri.decodeComponent(v);
   } catch (e) {
-    if (e is! FormatException) rethrow;
+    if (e is! ArgumentError) rethrow;
   }
 }
 
@@ -251,7 +251,7 @@ void keptC() {
 void constantC() {
   source();
   try {
-    int.parse('12');
+    Uri.decodeComponent('12');
   } catch (e) {
     sink(e);
   }
@@ -259,7 +259,7 @@ void constantC() {
 
 void outsideTryC() {
   final v = source();
-  int.parse(v);
+  Uri.decodeComponent(v);
 }
 
 void ownFunctionC() {
@@ -273,4 +273,65 @@ void ownFunctionC() {
 
 void mine(String s) {
   if (s.isEmpty) throw s;
+}
+
+// The row of a decoder of JSON speaks for what the SDK throws, not for what a reviver throws.
+Object? revive(Object? key, Object? value) => throw FormatException('bad value $value');
+
+void reviverN() {
+  try {
+    jsonDecode(source(), reviver: revive);
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+void codecReviverN() {
+  try {
+    json.decode(source(), reviver: revive);
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+void unknownReviverN(dynamic reviver) {
+  try {
+    jsonDecode(source(), reviver: reviver);
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+// the codec may hold a reviver
+void heldCodecN(JsonCodec codec) {
+  try {
+    codec.decode(source());
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+// a row of the user (rules.rules.yaml) for a function that is given a function
+void callbackRowN() {
+  try {
+    'a'.replaceAllMapped(source(), (m) => throw FormatException('bad'));
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+void nullReviverC() {
+  try {
+    jsonDecode(source(), reviver: null);
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+void jsonConstantC() {
+  try {
+    json.decode(source());
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
 }

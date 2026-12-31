@@ -16,7 +16,9 @@ dart:convert#JsonCodec.decode | debt | the standard library: no cell of the zoo 
 dart:convert#JsonCodec.encode | debt | the standard library: no cell of the zoo calls it yet
 dart:convert#Utf8Codec.decode | debt | the standard library: no cell of the zoo calls it yet
 dart:convert#Utf8Codec.encode | debt | the standard library: no cell of the zoo calls it yet
+dart:convert#base64Decode | debt | the standard library: no cell of the zoo calls it yet
 dart:convert#jsonDecode | debt | the standard library: no cell of the zoo calls it yet
+dart:core#BigInt.parse | debt | the standard library: no cell of the zoo calls it yet
 dart:core#Exception.new | debt | the standard library: no cell of the zoo calls it yet
 dart:core#Iterable.cast | debt | the standard library: no cell of the zoo calls it yet
 dart:core#Iterable.elementAt | debt | the standard library: no cell of the zoo calls it yet

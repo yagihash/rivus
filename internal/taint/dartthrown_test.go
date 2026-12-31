@@ -39,7 +39,11 @@ func TestDartSDKExceptionThatIsReadIsNoted(t *testing.T) {
 		}
 	}
 	slices.Sort(got)
-	want := []string{"capturedN", "dynamicParamN", "encodesN", "futureN", "messageN", "printedN", "rethrownToReaderN", "returnsException", "sourceN", "throughFinallyN", "toStringN", "typeNotTakenN", "wrappedN"}
+	want := []string{
+		"callbackRowN", "capturedN", "codecReviverN", "dynamicParamN", "encodesN", "futureN", "heldCodecN", "messageN", "printedN",
+		"rethrownToReaderN", "returnsException", "reviverN", "sourceN", "throughFinallyN", "toStringN", "typeNotTakenN",
+		"unknownReviverN", "wrappedN",
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("notes in %v, want %v", got, want)
 	}

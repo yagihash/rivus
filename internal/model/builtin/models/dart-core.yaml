@@ -235,6 +235,8 @@ entries:
           to: result
         - from: args
           to: result
+        - from: arg0
+          to: throw.source
     - function: dart:core#Uri.tryParse
       moves:
         - from: recv
@@ -301,10 +303,14 @@ entries:
           to: result
         - from: args
           to: result
+    # What these throw holds the text or the bytes they were given: a FormatException keeps it in `source`, except that of num.parse,
+    # which has it as its `message`. int.tryParse and the like throw nothing.
     - function: dart:core#int.parse
       moves:
         - from: args
           to: result
+        - from: arg0
+          to: throw.source
     # Not made exact on purpose. A text that is not a number gives null, so the number carries the text only when the text is one, and
     # there is no way to tell that statically. rivus-bench's int.tryParse@s (`int.tryParse(s) ?? 0` with a source that is not digits) says "no
     # flow" only for that input: with digits the value flows (its @digits row). `approximate` (as strconv.Atoi in Go) would not make it exact
@@ -317,10 +323,20 @@ entries:
       moves:
         - from: args
           to: result
+        - from: arg0
+          to: throw.source
     - function: dart:core#num.parse
       moves:
         - from: args
           to: result
+        - from: arg0
+          to: throw.message
+    - function: dart:core#BigInt.parse
+      moves:
+        - from: args
+          to: result
+        - from: arg0
+          to: throw.source
     # collections: what is put in is in the collection
     # For an object or a function given to add, insert, Set.add and Queue.add*, the extractor has already put it in an element of the
     # collection (held_arg of the call): the move to the collection as a whole is then replaced by a copy into its elements, so that the
@@ -666,6 +682,8 @@ entries:
           to: result
         - from: args
           to: result
+        - from: arg0
+          to: throw.source
     - function: dart:convert#jsonEncode
       moves:
         - from: recv
@@ -678,6 +696,8 @@ entries:
           to: result
         - from: args
           to: result
+        - from: arg0
+          to: throw.source
     - function: dart:convert#JsonCodec.encode
       moves:
         - from: recv
@@ -690,6 +710,8 @@ entries:
           to: result
         - from: args
           to: result
+        - from: arg0
+          to: throw.source
     - function: dart:convert#Utf8Codec.encode
       moves:
         - from: recv
@@ -702,6 +724,14 @@ entries:
           to: result
         - from: args
           to: result
+        - from: arg0
+          to: throw.source
+    - function: dart:convert#base64Decode
+      moves:
+        - from: args
+          to: result
+        - from: arg0
+          to: throw.source
     - function: dart:convert#Converter.convert
       moves:
         - from: recv
