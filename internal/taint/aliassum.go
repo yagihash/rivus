@@ -199,7 +199,7 @@ func (s *state) retGlobalAliases() []AliasOut {
 // (wrappedSlotAliases), the results that are a parameter too (aliasRet), the steps of the closure values (capSummaryAliases) and an
 // object that two cells of a result hold (sharedFieldAliases); Go
 // gets the parameters that the function itself stores, or appends, into a field of another (paramStoreAliases), the fields of a
-// parameter that hold the pointer of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
+// parameter that hold the pointer, or the address, of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
 // interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
 // hands back by value (resultCellAliases), the results that are held in a field, or are an element, of a parameter (getterAliases)
 // or are a parameter itself (paramResultAliases), the steps of the closure values that stand for the object of a parameter
