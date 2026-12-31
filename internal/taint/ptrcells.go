@@ -294,17 +294,22 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 			}
 		}
 	}
-	// append(xs, ys...): the pointers held in the elements of both are held in the elements of the result
+	// append(xs, ys...): the pointers held in the elements of both, and in what is inside them (a field of a struct
+	// element), are held in the elements of the result, which are copies of those of both: the walk of the copies
+	// (heldReach) finds what an element that is a copy of a variable holds (`append(xs, T{p})`)
 	for _, in := range s.appendCalls {
 		args := in.CallArgs()
-		for _, dst := range suffix(s.locs(in.Dsts[0]), "[]") {
-			for _, a := range args[:2] {
-				for _, src := range suffix(s.locs(a), "[]") {
-					for t := range s.ptrAlias[src] {
-						if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
-							return changed, false
-						}
-						if s.addAlias(dst, t) {
+		dsts := suffix(s.locs(in.Dsts[0]), "[]")
+		for _, a := range args[:2] {
+			for _, src := range suffix(s.locs(a), "[]") {
+				grew, ok := s.copySlotAliases(src, func() []Loc { return dsts }, &steps, limit)
+				changed = changed || grew
+				if !ok {
+					return changed, false
+				}
+				if s.elemsCarryPointer(a.Type) {
+					for _, d := range dsts {
+						if s.addCopy(d, src) {
 							changed = true
 						}
 					}
@@ -337,28 +342,17 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 				continue
 			}
 			var dsts []Loc
+			slots := func() []Loc {
+				if dsts == nil {
+					dsts = s.slotsOf(in)
+				}
+				return dsts
+			}
 			for _, src := range srcs {
-				for slot, ts := range s.ptrAlias {
-					if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
-						return changed, false
-					}
-					if slot.Root != src.Root || !pathHasPrefix(slot.Path, src.Path) {
-						continue
-					}
-					if dsts == nil {
-						dsts = s.slotsOf(in)
-					}
-					for _, d := range dsts {
-						nk := Loc{d.Root, d.Path + slot.Path[len(src.Path):]}
-						for t := range ts {
-							if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
-								return changed, false
-							}
-							if s.addAlias(nk, t) {
-								grew = true
-							}
-						}
-					}
+				g, ok := s.copySlotAliases(src, slots, &steps, limit)
+				grew = grew || g
+				if !ok {
+					return changed || grew, false
 				}
 				if s.copySiblings(src, &dsts, in) {
 					grew = true
@@ -757,4 +751,30 @@ func (s *state) pairValueAliases(slot Loc) []Loc {
 		}
 	}
 	return out
+}
+
+// copySlotAliases says of a copy of the cell src to the cells that dsts gives (asked only when there is something to say)
+// that the slots inside the copy hold the pointers that those inside src hold. It counts its steps in steps for the look at
+// the clock (aliasCheckEvery), and reports whether something was added and whether it was done before limit.
+func (s *state) copySlotAliases(src Loc, dsts func() []Loc, steps *int, limit time.Time) (grew, inTime bool) {
+	for slot, ts := range s.ptrAlias {
+		if *steps++; *steps%aliasCheckEvery == 0 && s.after(limit) {
+			return grew, false
+		}
+		if slot.Root != src.Root || !pathHasPrefix(slot.Path, src.Path) {
+			continue
+		}
+		for _, d := range dsts() {
+			nk := Loc{d.Root, d.Path + slot.Path[len(src.Path):]}
+			for t := range ts {
+				if *steps++; *steps%aliasCheckEvery == 0 && s.after(limit) {
+					return grew, false
+				}
+				if s.addAlias(nk, t) {
+					grew = true
+				}
+			}
+		}
+	}
+	return grew, true
 }
