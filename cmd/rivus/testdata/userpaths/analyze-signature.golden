@@ -1,0 +1,42 @@
+exit 0
+--- stderr
+rivus: project rules: .rivus/rules/p.yaml
+rivus: warning: +first.yaml: example.com/app/main.Send calls[0]: with has 2 entries but the callback has 1 parameters: the entries after the last parameter are not read
+rivus: 1-sig.yaml:4: the entry of os.Getenv is not used: it says signature func(int) string, the function has func(key string) string; summary.signature_checks
+rivus: zz-sig.yaml:4: the entry of os.LookupEnv is not used: it says signature func(int) string, the function has func(key string) (string, bool); summary.signature_checks
+rivus: warning: rivus/go/mine.yaml: this model or rule file of -rules takes from what rivus ships (rows cancelled: 0, rules cancelled: 1, rows replaced without all their facts: 0, rows extended with checks or moves: 0, checks added to rules: 1, places set to no source: 0); rule_files[]
+rivus: warning: 1 row(s) of your model or rule files with `match: implementations` lost a fact at every implementation that the program has to the rows of those functions themselves: (example.com/app/main.Writer).Write (+first.yaml). They are in outranked_rows of rule_files[] and project_rules[]
+rivus: warning: no loaded rule takes 1 label(s) of used_as in your model files, so they make no sink (give the rule file with -rules, or add the label to the pairs of a rule): acme/last.unreceived (zz-last.yaml:23)
+rivus: warning: 1 line(s) of your model or rule files change nothing, wholly or in the part named: extend path/filepath.Clean (+first.yaml:22: already there without it: moves arg0 -> result)
+rivus: warning: .rivus/rules/p.yaml: the row of (*example.com/tele.Rec).Put stands for a body (bodies.replaced_by_rows) and met no function of this program
+rivus: warning: .rivus/rules/p.yaml: the row of example.com/tele.Missing stands for a body (bodies.replaced_by_rows) and met no function of this program
+rivus: 4 row(s) of your model or rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): moves example.com/nothing.Here (+first.yaml); moves path/filepath.Clean (+first.yaml); sink (*github.com/gin-gonic/gin.Context).Query (+first.yaml); moves example.com/tele.Missing (.rivus/rules/p.yaml). They are in summary.unmatched_rules
+rivus: 2 field row(s) of your model or rule files met no field of the program (the type or its field is not in it: no declaration, read or write of that field of that type that the extractor lists): source example.com/app/main.Commit.Absent (+first.yaml); source example.com/app/main.Commit.Gone (zz-last.yaml). They are in summary.unmatched_rules
+rivus: 2 already_checked item(s) of your model or rule files were put on no value (no value of the source was met, or another row makes the same place a source and does not say the same check): example/check.hex of example.com/app/main.Commit.Absent (#user000000:16); example/check.hex of example.com/app/main.Commit.Gone (#user000004:22). They are in summary.unmatched_rules (already_checked)
+--- stdout
+.already_checked[].checks[]: {"file":"#user000000","guaranteed_by":"first: the platform computes it","label":"example/check.hex","line":12}
+.already_checked[].checks[]: {"file":"#user000004","guaranteed_by":"last: the platform computes it","label":"example/check.hex","line":14}
+.already_checked[].checks[]: {"file":"#user000000","guaranteed_by":"first: a fixed message","label":"example/check.hex","line":41}
+.already_checked[].checks[]: {"file":"#user000000","guaranteed_by":"first: a file that the build writes","label":"example/check.hex","line":35}
+.project_rules[]: {"drop_all_sanitizers":0,"file":".rivus/rules/p.yaml","propagators":3,"pure_models":1,"sanitizers":0,"sinks":0,"sources":0}
+.rule_files[]: {"drop_all_sanitizers":0,"file":"zz-last.yaml","propagators":0,"pure_models":0,"sanitizers":0,"sinks":0,"sources":2}
+.rule_files[]: {"drop_all_sanitizers":0,"file":"+first.yaml","outranked_rows":[{"functions":[{"lost":[{"fact":"moves","to":"bundled"}],"name":"(*os.File).Write"}],"language":"go","name":"(example.com/app/main.Writer).Write"}],"propagators":3,"pure_models":3,"sanitizers":0,"sinks":0,"sources":2}
+.rule_files[]: {"cancelled_rules":["xss"],"drop_all_sanitizers":0,"extended_rules":[{"check":"example/check.hex","rule":"command_injection"}],"file":"rivus/go/mine.yaml","propagators":0,"pure_models":0,"sanitizers":0,"sinks":0,"sources":0}
+.rule_files[]: {"drop_all_sanitizers":0,"file":"zz-sig.yaml","propagators":0,"pure_models":0,"sanitizers":0,"sinks":0,"sources":0}
+.rule_files[]: {"drop_all_sanitizers":0,"file":"1-sig.yaml","propagators":0,"pure_models":0,"sanitizers":0,"sinks":0,"sources":0}
+.rules[]: "rivus/go/mine.yaml"
+.summary.body_replaced_packages[]: {"declared_in":"+first.yaml","functions_declared":2,"own_code":true,"package":"github.com/go-playground/validator/v10/...","reason":"bodies of +first.yaml says replaced_by_rows"}
+.summary.body_replaced_packages[]: {"declared_in":"zz-last.yaml","functions_declared":2,"own_code":true,"package":"github.com/go-playground/validator/v10/...","reason":"last: the rows stand for it"}
+.summary.body_replaced_types[]: {"declared_in":".rivus/rules/p.yaml","functions":1,"own_code":true,"reason":"bodies of .rivus/rules/p.yaml says replaced_by_rows","type":"example.com/tele.Rec"}
+.summary.replaced_bodies.unmatched_rows[]: {"file":".rivus/rules/p.yaml","symbol":"(*example.com/tele.Rec).Put"}
+.summary.replaced_bodies.unmatched_rows[]: {"file":".rivus/rules/p.yaml","symbol":"example.com/tele.Missing"}
+.summary.signature_checks[]: {"actual":["func(key string) string"],"file":"1-sig.yaml","language":"go","line":4,"result":"mismatch","signature":"func(int) string","symbol":"os.Getenv"}
+.summary.signature_checks[]: {"actual":["func(key string) (string, bool)"],"file":"zz-sig.yaml","language":"go","line":4,"result":"mismatch","signature":"func(int) string","symbol":"os.LookupEnv"}
+.summary.unmatched_rules[]: {"already_checked":"example/check.hex","file":"#user000000","kind":"field","line":16,"role":"source","symbol":"example.com/app/main.Commit.Absent"}
+.summary.unmatched_rules[]: {"already_checked":"example/check.hex","file":"#user000004","kind":"field","line":22,"role":"source","symbol":"example.com/app/main.Commit.Gone"}
+.summary.unmatched_rules[]: {"file":"+first.yaml","role":"propagator","symbol":"example.com/nothing.Here"}
+.summary.unmatched_rules[]: {"file":"+first.yaml","role":"propagator","symbol":"path/filepath.Clean"}
+.summary.unmatched_rules[]: {"file":"+first.yaml","role":"sink","symbol":"(*github.com/gin-gonic/gin.Context).Query"}
+.summary.unmatched_rules[]: {"file":"+first.yaml","kind":"field","role":"source","symbol":"example.com/app/main.Commit.Absent"}
+.summary.unmatched_rules[]: {"file":".rivus/rules/p.yaml","role":"propagator","symbol":"example.com/tele.Missing"}
+.summary.unmatched_rules[]: {"file":"zz-last.yaml","kind":"field","role":"source","symbol":"example.com/app/main.Commit.Gone"}

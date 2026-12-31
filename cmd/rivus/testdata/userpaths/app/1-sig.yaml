@@ -1,0 +1,6 @@
+model: example/first-signature
+language: go
+entries:
+- function: os.Getenv
+  signature: func(int) string
+  moves: none
