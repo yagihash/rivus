@@ -58,7 +58,7 @@ The values of the cause (in the order of the table `internal/taint/flatcause.go`
 | `model` | it went through a step that a model decided |
 | `unmodeled_call` | it went through a call with no model |
 | `dynamic_call` | it went through a dynamic call |
-| `pointer_alias` | it went through the approximation of a pointer alias |
+| `pointer_alias` | it went through a pointer that rivus cannot pin to one object (an alias, or a walk of a linked structure) |
 | `closure` | it went through a closure |
 | `go_only_condition` | a condition that does not hold in every language (a type conversion: Go alone; a note on a container element: Go and Dart) did not hold in this language |
 | `other_note` | a note other than the above made the step not a plain copy |
@@ -108,7 +108,7 @@ The list of kinds (in the order of the table `internal/taint/kinds.go` in the co
 | `missing_source` | target | Part of the target code is missing (generated code that was not generated, a package that cannot be loaded, and so on). |
 | `dynamic_dispatch` | mixed | The callee is decided at run time (with no candidate it is a limit of rivus, so rivus is the attribution; a call with one candidate that decides it is not shown in a finding or a path). Also where the type of an operand is decided at run time and decides whether the call is a sink (Go: a write to an `io.Writer` that is not made in the function, may be an `http.ResponseWriter`, and is not decided by the callers; and Go: a row of a model writes to the content of a value that is or may be an `http.ResponseWriter`, as through a `bufio.Writer` that wraps it, and no row makes that write a sink; the detail ends with `was not taken as a sink`). On a finding of a sink whose condition is on the type of a variadic argument: the arguments are passed on as a slice and neither the call nor the callers say what that one is, so the call is taken as a sink (the detail ends with `is taken as a sink`). On a finding: the writer may be a value made elsewhere, so the `Content-Type` set on the responses that are seen does not say what it is. |
 | `assumed_call` | mixed | A closure whose caller is not visible was treated as called where it was made. |
-| `pointer_alias` | rivus | A path goes through a write or a read through a pointer that was approximated by an alias. |
+| `pointer_alias` | rivus | A path goes through a write or a read through a pointer that rivus cannot pin to one object: approximated by an alias, or walking a linked structure. |
 | `func_value_into_dependency` | rivus | A function value of the code under analysis is passed to a function of a dependency that has no row that calls it (no model; or a body that is not read), and a flow in which the dependency calls it may not be followed. |
 | `unresolved_callee` | mixed | The callee of a function value is decided at run time and the candidates could not be narrowed down. |
 | `concurrency` | mixed | A place that depends on the order of execution (goroutine, channel, callback): the order is not modelled (it is shown as reference information that does not affect the verdict, in `reference_notes` of the step of a path; a read whose sink the summary cannot carry to a later caller, because the cell that the sink reads is still empty and the caller fills it, is also in the top-level `uncertainties`). |

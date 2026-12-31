@@ -79,7 +79,8 @@ const (
 	// the program has (a misspelling, or a parameter that was renamed): the sink was taken whole.
 	KindNamedUnresolved = "named_unresolved"
 	// KindPointerAlias marks a hop that goes through a write (or a read) via a pointer that is held in a cell, which
-	// rivus approximates by aliasing (ptrAlias, ptrcells.go): the flow may not exist.
+	// rivus approximates by aliasing (ptrAlias, ptrcells.go), or a write through a pointer that walks a linked structure
+	// (unfixed.go): the flow may not exist.
 	KindPointerAlias = "pointer_alias"
 	// KindGlobalHoldsNothing marks a package variable that a rule says holds nothing: what the
 	// functions listed wrote to it is not followed. Attributable to rivus: it is a decision of the model, and a
