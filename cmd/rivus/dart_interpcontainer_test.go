@@ -20,7 +20,7 @@ func TestDartInterpolationOfContainer(t *testing.T) {
 			t.Errorf("%s: finding = %v, want %v", m[1], seen[m[1]], want)
 		}
 	}
-	if cases != 12 {
-		t.Errorf("%d cases read from the fixture, want 12", cases)
+	if cases != 14 {
+		t.Errorf("%d cases read from the fixture, want 14", cases)
 	}
 }

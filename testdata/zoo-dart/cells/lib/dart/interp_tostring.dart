@@ -43,6 +43,6 @@ class WrapperDecoy {
 
 void decoy() { // @decoy
   final w = WrapperDecoy(src('dart-interp-tostring-decoy'), 'constant'); // @source(dart-interp-tostring-decoy)
-  sinkCmd('run $w'); // @sink(none) @fp @nosink(dart-interp-tostring-decoy) @fp @ref(R-16)
+  sinkCmd('run $w'); // @sink(none) @nosink(dart-interp-tostring-decoy)
   sinkSql(w.secret); // @sink(dart-interp-tostring-decoy)
 }

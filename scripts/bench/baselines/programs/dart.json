@@ -107,8 +107,8 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 4,
-        "control_ok": 1,
-        "uncertain_false_positive": 2,
+        "control_ok": 2,
+        "uncertain_false_positive": 1,
         "uncertain_miss": 0
       }
     },

@@ -128,6 +128,7 @@ Future<void> extract(String root, StringSink sink,
       out.loadError(p.relative(path, from: root), 'could not be resolved');
       continue;
     }
+    if (_hasErrors(r)) prog.codeHasErrors = true;
     String? firstSyntax;
     var syntax = 0;
     for (final d in r.diagnostics) {
@@ -276,6 +277,9 @@ Future<void> extract(String root, StringSink sink,
       // project code when its directory is under -allow-deps-under: its sites are listed.
       final project = !p.isWithin(root, path) && _isAllowedProjectPath(path, allowDepsUnder);
       if (project == false) prog.depFiles.add(path);
+      // what is under the project but read as a dependency (a hidden directory, --dep-dir) is its code too: it can
+      // make a value of its classes
+      if ((project || p.isWithin(root, path)) && _hasErrors(r)) prog.codeHasErrors = true;
       units.add(UnitInfo(prog, p.isWithin(root, path) ? p.relative(path, from: root) : path, r.unit, r.content, r.lineInfo, dep: !project));
     }
   }
@@ -385,6 +389,10 @@ Set<String> _packageNames(List<String> declared) {
   }
   return out;
 }
+
+/// Whether the file has a compile or a syntax error (Program.codeHasErrors).
+bool _hasErrors(ResolvedUnitResult r) =>
+    r.diagnostics.any((d) => const {'COMPILE_TIME_ERROR', 'SYNTACTIC_ERROR'}.contains(d.diagnosticCode.type.name));
 
 /// How many functions the library declares: the top-level ones and the accessors, and the methods, constructors and
 /// accessors of its types and extensions. What the report says was left without a body.

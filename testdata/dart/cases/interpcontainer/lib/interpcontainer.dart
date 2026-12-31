@@ -67,6 +67,27 @@ void constListC() {
   sink(_part('${['a!b']}'));
 }
 
+class Two {
+  Two(this.v, this.w);
+  final String v;
+  final String w;
+  @override
+  String toString() => v;
+}
+
+class Plain {
+  Plain(this.f);
+  final String f;
+}
+
+void unprintedFieldC() {
+  sink(_part('${Two('a!b', source())}'));
+}
+
+void noToStringC() {
+  sink(_part('${Plain(source())}'));
+}
+
 void numberC() {
   final n = source().length;
   sink(_part('$n'));

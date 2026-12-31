@@ -155,10 +155,11 @@ int _interpolation(FnLower f, StringInterpolation e) {
         if (el.value.isNotEmpty) parts.add(f.constant('string', el.value, null, f.pos(el)));
       case InterpolationExpression():
         final v = lowerExpr(f, el.expression);
-        parts.add(v);
-        // what `toString` returns is part of the string, beside the value (a value that holds a source makes the string
-        // tainted whatever the method does; a method that returns one does too)
-        final printed = _implicitToString(f, v, el.expression.staticType, e);
+        // what `toString` returns is part of the string. The value is in it beside that (a value that holds a source makes
+        // the string tainted whatever the method does) unless the method's result is surely all that is printed
+        final t = el.expression.staticType;
+        if (t is! InterfaceType || !f.prog.printsOnlyToString(t.element)) parts.add(v);
+        final printed = _implicitToString(f, v, t, e);
         if (printed != null) parts.add(printed);
     }
   }

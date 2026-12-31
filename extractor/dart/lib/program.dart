@@ -101,6 +101,9 @@ class Program {
   /// are made direct on the assumption then say so (closed_world_doubt). Not set for the tests that were left out, or a
   /// package that was not asked for: nothing that was read says they subclass a class of the project.
   bool closedWorldDoubt = false;
+  /// True when a file of the project has a compile or syntax error: a static type then does not say what the value is
+  /// (a constructor or a function that does not resolve gives back what it was given, as the type it was written as).
+  bool codeHasErrors = false;
   /// The instance fields that the code read declares, for [resolveOverriddenFields].
   final fieldsSeen = <FieldElement>[];
 
@@ -343,6 +346,29 @@ class Program {
     if (c.length != 1 || !bodies.contains(c.single)) return null;
     if (_hasBodilessNoSuchMethod(m, cls)) return null;
     return c.single;
+  }
+
+  /// Reports whether what `toString` returns is all that a value of the static type [cls] puts into a string. Every
+  /// class that the value may be has to be the project's (the closed world of [singleRootCandidate]), and every
+  /// `toString` in its chain of inheritance has to be `Object`'s (which prints no field) or a body of the project that
+  /// is read (the whole chain: `super.toString()` runs the next one). Not for an enum (it prints its name, which no
+  /// body here says), an extension type (the value is the one it wraps), or a class that nothing read makes a value of.
+  /// `noSuchMethod` never answers `toString`: every class has `Object`'s. Nothing is sure in code with errors.
+  bool printsOnlyToString(InterfaceElement cls) {
+    if (closedWorldDoubt || codeHasErrors || !rootClasses.contains(classKey(cls))) return false;
+    _candValidate();
+    var concrete = false;
+    for (final c in _subtypes()[classKey(cls)] ?? const <InterfaceElement>[]) {
+      if (c is EnumElement) return false;
+      if (c is! ClassElement || c.isAbstract) continue;
+      concrete = true;
+      for (final k in _inheritanceChain(c)) {
+        final m = k.getMethod('toString');
+        if (m == null || m.isAbstract || (k is ClassElement && k.isDartCoreObject)) continue;
+        if (!rootClasses.contains(classKey(k)) || !bodies.contains(funcId(m.baseElement))) return false;
+      }
+    }
+    return concrete;
   }
 
   /// A class that is a subtype of [cls], has a `noSuchMethod` of its own (it, or a class or mixin in its chain of
