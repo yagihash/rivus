@@ -203,7 +203,7 @@ func (s *state) retGlobalAliases() []AliasOut {
 // Dart, where every object is held by pointer, gets them all (slotAliasOuts), also through the objects that the function made
 // (wrappedSlotAliases), the results that are a parameter too (aliasRet), the steps of the closure values (capSummaryAliases) and an
 // object that two cells of a result hold (sharedFieldAliases); Go
-// gets the parameters that the function itself stores, or appends, into a field of another (paramStoreAliases), the copies of a struct of a parameter that it
+// gets the parameters that the function itself stores, or appends, into a field of another, or puts into a slice or a channel that another is or holds (paramStoreAliases), the copies of a struct of a parameter that it
 // puts into a field of another (paramCopyAliases), the fields of a
 // parameter that hold the pointer, or the address, of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
 // interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
