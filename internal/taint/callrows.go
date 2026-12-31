@@ -227,6 +227,10 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 		// points to, which a step of a loop and an index read (readElems puts a copy at both too)
 		slots := suffix(rd.ret, "[]")
 		rd.ret = append(slots, suffix(slots, "*")...)
+	} else if row.Standard && row.Ret == "recv[]" && strings.HasPrefix(cc.sym, "dart:") {
+		// the same for what the function puts in the receiver (`m.putIfAbsent(k, f)`): without it `m[k].f` does not see
+		// it, and nor does a copy of the map that keeps the places
+		rd.ret = append(rd.ret, suffix(rd.ret, "*")...)
 	}
 
 	s.rowWith = with // pendUnfilled: what fills the parameters of the callback is a value of the call
