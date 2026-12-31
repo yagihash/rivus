@@ -120,7 +120,7 @@ Stage 2 has 33 cells: **25 common forms** (the first 14 below, and `dyn/sink-beh
 the difference between the languages is read from one table; and **8 Dart forms** (`dart/patterns-record` (also the variables of a for-in),
 `dart/tearoff-instance`, `dart/interp-tostring`, `dart/super-mixin-impl`, `state/provider-store`, `dart/flutter-field-read`,
 `dart/flutter-override-arg`, `dart/flutter-route-args`), each with `// @na(go: <why>)` in its first lines: the form does not exist in the other language. (A Dart cell that models a `package:` dependency whose Go side is measured in another place has `// @elsewhere(go: F/pkg/<package>/<cell>)` or `// @elsewhere(go: bench/gcp/<package>/<case>)`, not `@na`: the form is there.)
-Some cells have more than one vulnerable case (`vuln2` ...): the forms that one review item (R-14, R-15, R-16) names are separate cases, because a `@miss` is a mark of one flow.
+Some cells have more than one vulnerable case (`vuln2` ...): the forms that one review item (R-14, R-15) names are separate cases, because a `@miss` is a mark of one flow.
 
 Flutter is not in the zoo: `packages/zoo_flutter` has a skeleton of what the cells need (`TextEditingController`, `RouteSettings`, `Navigator`,
 `MethodChannel`, `State.setState`), real code of a few lines. What the user gives to the framework in a case is `typed(tag)` (the marker, which is **not**
@@ -135,7 +135,6 @@ and the position of such a source is the line of the `@override` of the method).
 | --- | --- | --- |
 | `R-14` | the tear-off of an instance method swaps the receiver and the arguments: the flow is not found (`f = Printer('x').run; f(src())`, `stream.listen(c.onData)`, `Button(onPressed: form.submit)`), and the receiver's value is reported at the sink of the argument | `dart/tearoff-instance` (`vuln`, `vuln2`, `vuln3`, `decoy`) |
 | `R-15` | a variable that a pattern (`var (a, _) = ...`) or a for-in (`for (var x in ...)`) declares is not a cell: a closure that assigns it is not seen | `dart/patterns-record` `vuln4`, `vuln7` (a pattern, an if-case, a switch case and a for-in whose variable is only read are found) |
-| `R-16` | the interpolation `'$w'` does not call the `toString` (the result carries the whole object). (The other half, the implementation that a class takes from a mixin or a superclass and a call through the interface, is fixed: `dart/super-mixin-impl`) | `dart/interp-tostring` `decoy` |
 | `KEYED-MAP` | the keys of a list or a map are not told apart (also a `Map<Object, _>` that a store keeps by provider) | `cont/slice`, `state/provider-store` (the decoys) |
 
 ## Rust (`testdata/zoo-rust`)

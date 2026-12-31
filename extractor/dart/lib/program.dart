@@ -358,6 +358,29 @@ class Program {
     return c.single;
   }
 
+  /// Reports whether what `toString` returns is all that a value of the static type [cls] puts into a string. Every
+  /// class that the value may be has to be the project's (the closed world of [singleRootCandidate]), and every
+  /// `toString` in its chain of inheritance has to be `Object`'s (which prints no field) or a body of the project that
+  /// is read (the whole chain: `super.toString()` runs the next one). Not for an enum (it prints its name, which no
+  /// body here says), an extension type (the value is the one it wraps), or a class that nothing read makes a value of.
+  /// `noSuchMethod` never answers `toString`: every class has `Object`'s.
+  bool printsOnlyToString(InterfaceElement cls) {
+    if (closedWorldDoubt || !rootClasses.contains(classKey(cls))) return false;
+    _candValidate();
+    var concrete = false;
+    for (final c in _subtypes()[classKey(cls)] ?? const <InterfaceElement>[]) {
+      if (c is EnumElement) return false;
+      if (c is! ClassElement || c.isAbstract) continue;
+      concrete = true;
+      for (final k in _inheritanceChain(c)) {
+        final m = k.getMethod('toString');
+        if (m == null || m.isAbstract || (k is ClassElement && k.isDartCoreObject)) continue;
+        if (!rootClasses.contains(classKey(k)) || !bodies.contains(funcId(m.baseElement))) return false;
+      }
+    }
+    return concrete;
+  }
+
   /// A class that is a subtype of [cls], has a `noSuchMethod` of its own (it, or a class or mixin in its chain of
   /// inheritance (superclasses and mixins; not an interface it only implements) declares one: not Object's) and no
   /// body for the member: its instances answer the call by `noSuchMethod`, so the call may reach something that is
