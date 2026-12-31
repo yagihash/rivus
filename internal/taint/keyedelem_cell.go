@@ -21,7 +21,7 @@ func isElemKeySeg(seg string) bool { return strings.HasPrefix(seg, elemKeySegPre
 
 // cellSeg is the segment of the cell of the elements of the type that have the key whose segment is seg ("" and "[]", a key that
 // is not known, are as given).
-func (ke *keyedElems) cellSeg(typ ir.TypeID, seg string) string {
+func (ke *keyedElems) cellSeg(typ elemName, seg string) string {
 	if ke == nil || !ke.fixed[typ] || !isKeySeg(seg) {
 		return seg
 	}
@@ -29,8 +29,8 @@ func (ke *keyedElems) cellSeg(typ ir.TypeID, seg string) string {
 }
 
 // fixElemKeys finds the Go types whose cells of keys may go with the elements: nothing can write the key field after the
-// element is made (the conditions of the tags of kinds, kindtag.go, for the one field), and no element is read at a constant
-// index under any name of the struct (append would have made it "[]", which such a read sees).
+// element is made (the conditions of the tags of kinds, kindtag.go, for the one field). findKeyedElems has given up the types
+// that are read at a constant index (append would have made the element "[]", which such a read sees).
 func (e *Engine) fixElemKeys(ke *keyedElems) {
 	if ke == nil {
 		return
@@ -46,37 +46,17 @@ func (e *Engine) fixElemKeys(ke *keyedElems) {
 	}
 	c := e.fieldConsts()
 	l := goKinds(c)
-	keys := map[string]string{}       // the struct -> its key field
-	elems := map[string][]ir.TypeID{} // the struct -> the element types that name it
-	open := map[string]bool{}         // the structs whose key may be written, or that have two
+	keys := map[string]string{} // the struct -> its key field
 	for typ, fields := range ke.fields {
-		t := baseType(e.prog.IR.CanonType().Canon(string(typ))) // the name that fieldConsts gives the struct (goStructOf)
-		f := fields[0]
-		prev, named := keys[t] // another name of the struct (an alias)
-		if named && prev != f || !l.mayTag(t, f) || c.goAddressed[fieldKey{t, f}] || c.poisoned[f] {
-			open[t] = true
+		// an elemName is the name that fieldConsts gives the struct (goStructOf)
+		t, f := string(typ), fields[0]
+		if l.mayTag(t, f) && !c.goAddressed[fieldKey{t, f}] && !c.poisoned[f] {
+			keys[t] = f
 		}
-		keys[t] = f
-		elems[t] = append(elems[t], typ)
-	}
-	// findKeyedElems gives up the name that is read at a constant index; the other names of the struct (aliases) are here
-	for _, fn := range fns {
-		for _, b := range fn.Blocks {
-			for _, in := range b.Instrs {
-				if typ, ok := constIndexElem(fn, in); ok {
-					open[baseType(e.prog.IR.CanonType().Canon(string(typ)))] = true
-				}
-			}
-		}
-	}
-	for t := range open {
-		delete(keys, t)
 	}
 	dropWrittenKinds(keys, fns, l)
-	ke.fixed = map[ir.TypeID]bool{}
+	ke.fixed = map[elemName]bool{}
 	for t := range keys {
-		for _, typ := range elems[t] {
-			ke.fixed[typ] = true
-		}
+		ke.fixed[elemName(t)] = true
 	}
 }
