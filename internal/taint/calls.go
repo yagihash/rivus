@@ -39,6 +39,8 @@ type callCtx struct {
 	checkedElems checkedElems
 	// cellCands: the cell of the called value gave candidates (applyFuncCells), so the call is told apart from one that nothing is known of
 	cellCands bool
+	// cellAll: the functions of the cell are all that the called value may be (funcknown.go)
+	cellAll bool
 	// goEnv: the alloc of the environment of the closure (Rust) that a callback of mode go runs, nil for the others
 	goEnv *sg.Value
 	// only: the call is seen as a call of this one function, not of all that the instruction may run (calledFns).

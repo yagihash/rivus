@@ -57,6 +57,8 @@ type funcSeed struct {
 	param int
 	path  string
 	id    string
+	// open: the value at the step may be a function that is not one of those given there (funcknown.go)
+	open bool
 }
 
 // constSeed is a constant key (the cell segment of a string or an integer literal, constKeySeg) that a call gives to a parameter
@@ -128,7 +130,7 @@ func (s *state) seedSpec() {
 // funcSeedsOf are the function values that the arguments at the parameters hold, with the steps they are at.
 func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 	var out []funcSeed
-	var seen map[funcSeed]bool
+	seen := map[funcSeed]int{} // the index in out of a seed, without open
 	for _, i := range params {
 		if i >= len(argv) || argv[i] == nil {
 			continue
@@ -146,18 +148,22 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 				if r == relBelow {
 					rel = p[po:]
 				}
+				open, read := false, false
 				for e := range cm[p] {
 					if !isFuncElem(e) {
 						continue
 					}
-					sd := funcSeed{i, rel, strings.TrimPrefix(e.Origin(), funcOrigin)}
-					if seen == nil {
-						seen = map[funcSeed]bool{}
+					if !read {
+						open, read = !s.funcsAllKnown(s.collect(Loc{l.Root, p})), true
 					}
-					if !seen[sd] {
-						seen[sd] = true
-						out = append(out, sd)
+					sd := funcSeed{param: i, path: rel, id: strings.TrimPrefix(e.Origin(), funcOrigin)}
+					if at, ok := seen[sd]; ok {
+						out[at].open = out[at].open || open
+						continue
 					}
+					seen[sd] = len(out)
+					sd.open = open
+					out = append(out, sd)
 				}
 			}
 		}
@@ -214,6 +220,11 @@ func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, live [
 		num(sd.param)
 		str(sd.path)
 		str(sd.id)
+		open := 0
+		if sd.open {
+			open = 1
+		}
+		num(open)
 	}
 	num(len(consts))
 	for _, c := range consts {

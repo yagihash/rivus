@@ -87,3 +87,38 @@ void stepsSwapF() {
   }
   sink(v.qty);
 }
+
+// Where the value may be another function than those that are known (a parameter's, here), the function that calls it
+// puts what goes through in one place: that other one may move a field to another (internal/taint/funcknown.go). Each
+// case is given `swap` by its caller.
+Item same(Item x) => x;
+
+void defaultedF([Item Function(Item)? g]) {
+  sink(Step(g ?? same).run(Item(name: source(), qty: 'q')).qty);
+}
+
+void defaultedCaller() => defaultedF(swap);
+
+class Settable {
+  Item Function(Item) fn = same;
+  void use(Item Function(Item) f) {
+    fn = f;
+  }
+
+  Item run(Item v) => fn(v);
+}
+
+void setterF(Item Function(Item) g) {
+  final s = Settable();
+  s.use(g);
+  sink(s.run(Item(name: source(), qty: 'q')).qty);
+}
+
+void setterCaller() => setterF(swap);
+
+// The function values are given to two functions on the way.
+void nestedDefaultedF(Item Function(Item) g) {
+  sink(Outer(Step(g ?? same)).go(Item(name: source(), qty: 'q')).qty);
+}
+
+void nestedDefaultedCaller() => nestedDefaultedF(swap);

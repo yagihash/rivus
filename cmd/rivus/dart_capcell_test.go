@@ -71,7 +71,7 @@ func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 				t.Errorf("%v: %s: a finding where nothing flows", flags, name)
 			}
 		}
-		for _, n := range []string{"returnedF", "returnedTwiceF", "argApplyF", "argTwiceF", "localFnArgF", "writeByRefF", "flowThenF", "holderF", "holderFnF", "listParamF", "listFnsF", "fnListF", "directTagF", "twiceTagF", "loopTagF", "listTagF", "mapKeyFnsF", "flowF", "flowSingleF", "keptRightF", "keptTwoF", "keptByRefF", "wholeF", "methodF", "argF", "writingF", "nestedF", "dynamicF", "heldF", "heldItselfF", "abstractF", "storedF", "innerAbstractF", "mixinF", "noSuchMethodF", "ranF", "ranWholeF", "ranSwapF", "ranTearOffF", "nestedRanF", "stepsF", "stepsSwapF"} {
+		for _, n := range []string{"returnedF", "returnedTwiceF", "argApplyF", "argTwiceF", "localFnArgF", "writeByRefF", "flowThenF", "holderF", "holderFnF", "listParamF", "listFnsF", "fnListF", "directTagF", "twiceTagF", "loopTagF", "listTagF", "mapKeyFnsF", "flowF", "flowSingleF", "keptRightF", "keptTwoF", "keptByRefF", "wholeF", "methodF", "argF", "writingF", "nestedF", "dynamicF", "heldF", "heldItselfF", "abstractF", "storedF", "innerAbstractF", "mixinF", "noSuchMethodF", "ranF", "ranWholeF", "ranSwapF", "ranTearOffF", "nestedRanF", "stepsF", "stepsSwapF", "defaultedF", "setterF", "nestedDefaultedF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}

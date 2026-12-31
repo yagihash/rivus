@@ -58,23 +58,24 @@ func (s *state) funcCellCall(ci *sg.Instr) bool {
 		(c.ValueLimit == "" || c.ValueLimit == ir.ValueCallerDepthLimit)
 }
 
-// funcCellCands are the functions that the cell of the called value holds (sorted).
-func (s *state) funcCellCands(ci *sg.Instr) []string {
+// funcCellCands are the functions that the cell of the called value holds (sorted), and whether they are all it may be.
+func (s *state) funcCellCands(ci *sg.Instr) ([]string, bool) {
 	set := map[string]bool{}
-	for _, f := range s.flatten(s.locs(ci.Args[0])) {
+	read := s.flatten(s.locs(ci.Args[0]))
+	for _, f := range read {
 		if f.E.Kind == Real && f.E.label == funcLabelID {
 			set[strings.TrimPrefix(f.E.Origin(), funcOrigin)] = true
 		}
 	}
 	if len(set) == 0 {
-		return nil
+		return nil, false
 	}
 	out := make([]string, 0, len(set))
 	for id := range set {
 		out = append(out, id)
 	}
 	sort.Strings(out)
-	return out
+	return out, s.funcsAllKnown(read)
 }
 
 // closureBindings are the values that the closure of fn captured, when it is made in this function.
@@ -104,11 +105,11 @@ func (s *state) applyFuncCells(cc *callCtx) {
 		return
 	}
 	s.noteFuncParams(ci.Args[0])
-	ids := s.funcCellCands(ci)
+	ids, all := s.funcCellCands(ci)
 	if len(ids) == 0 {
 		return
 	}
-	cc.cellCands = true
+	cc.cellCands, cc.cellAll = true, all
 	if len(ids) > ir.ValueEnumerateMost {
 		// A flow that was added while the cell held fewer cannot be taken back, so the result would depend on the order of
 		// the iteration if the cell were folded: every function of the cell is followed (the same whatever the order), and
@@ -125,7 +126,7 @@ func (s *state) applyFuncCells(cc *callCtx) {
 	}
 	n := s.newNote(ci, KindUnresolvedCallee, "func_cells: the functions that were put in the cell this value is read from are followed ("+itoa(len(ids))+
 		"); the cell does not tell apart the instances that one allocation makes or the keys of a container, so a function that this call does not call may be among them, and the value may be a function that was not put in the cell", "")
-	n.Candidates, n.saysCallee = ids, true
+	n.Candidates, n.saysCallee = ids, all
 	notes := []*Uncertainty{n}
 	rules := s.eng.rules
 	for _, id := range ids {

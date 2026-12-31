@@ -672,7 +672,8 @@ func fieldPrefix(rel string) string {
 // maxDynamicKeepCell). A write through a pointer that is followed by its alias (pointer_alias) does not: counting these as plain
 // made KeepShape true for the output of almost every function of a large program, and the analysis became slower with the same
 // findings. The note that applying a summary adds is not read (aliasTold): it says what a path went through and leaves
-// the shape as it was. The note that says which functions a call of a function value may be (saysCallee) is not read either.
+// the shape as it was. The note that says which functions a call of a function value may be is not read either where they are all
+// that the value may be (saysCallee, funcknown.go).
 // None of a model, an unmodeled call or the like is plain: they carry the whole of what they read into one cell. A hop that is
 // marked keepsShape is plain whatever its step is.
 func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
