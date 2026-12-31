@@ -70,33 +70,32 @@ func (s *state) ifaceElemAliases() []AliasOut {
 	return out
 }
 
-// returnedSlots are the cells that the interface value v, a result of a call of one function, is held in, as the summary of that
-// function says (aliasIfaceElem). The path goes through the pointers that are known on the way (`d.ents` is one to its array).
+// returnedSlots are the cells that the interface value v, a result of a call, is held in, as the summaries of its callees
+// say (aliasIfaceElem): those of followsReturn, any of them. The path goes through the pointers that are known on the way
+// (`d.ents` is one to its array).
 func (s *state) returnedSlots(v *sg.Value) []Loc {
 	in := v.Instr
-	if in.Callee == nil || !(in.StaticID != "" || len(in.Candidates) == 1) {
-		return nil
-	}
-	fns, bindings := s.callees(in)
-	if len(fns) != 1 || fns[0].fn == nil || s.rowStandsForBody(in, fns[0].fn) {
-		return nil
-	}
-	sum := s.sumOf(fns[0].fn)
-	if sum == nil {
-		return nil
-	}
+	fns, bindings := s.returnCallees(in)
 	var out []Loc
-	var argv []*sg.Value
-	for _, a := range sum.Aliases {
-		if a.Kind != aliasIfaceElem || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+	for _, c := range fns {
+		if s.rowStandsForBody(in, c.fn) {
 			continue
 		}
-		if argv == nil {
-			argv = append(s.callOf(in).paramOperands(fns[0].fn), bindings...)
+		var argv []*sg.Value
+		for _, a := range c.sum.Aliases {
+			if a.Kind != aliasIfaceElem || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+				continue
+			}
+			if argv == nil {
+				argv = append(s.callOf(in).paramOperands(c.fn), bindings...)
+			}
+			if a.Param < len(argv) && argv[a.Param] != nil {
+				out = append(out, s.throughPointers(s.argReferents(argv[a.Param], a.TPath))...)
+			}
 		}
-		if a.Param < len(argv) && argv[a.Param] != nil {
-			out = append(out, s.throughPointers(s.argReferents(argv[a.Param], a.TPath))...)
-		}
+	}
+	if len(fns) > 1 {
+		out = distinctLocs(out)
 	}
 	return out
 }

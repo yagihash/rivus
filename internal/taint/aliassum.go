@@ -451,7 +451,7 @@ func (s *state) collectAliasCalls() {
 			if dart && in.Op == ir.OpCall && keepsElems(in) && len(in.Dsts) > 0 && pointerLike(in.Dsts[0]) && (mapValuesOwner(in.Dsts[0]) != nil || isElemView(in.Dsts[0])) {
 				s.mapLists = append(s.mapLists, in)
 			}
-			if in.Op == ir.OpCall && in.Callee != nil && (in.StaticID != "" || len(in.Candidates) == 1) {
+			if in.Op == ir.OpCall && s.followsReturn(in) {
 				s.aliasCalls = append(s.aliasCalls, in)
 			}
 		}
@@ -627,74 +627,74 @@ type retAliased struct {
 }
 
 // retAliasLocs are the places that the pointer a call hands back points to, from the summary of the function it calls: the places
-// of the argument that the result is (aliasRet), and for Dart the objects held in them (retPointees). Nothing when the call is not of one function, or its summary says none.
+// of the argument that the result is (aliasRet), and for Dart the objects held in them (retPointees). Nothing when the callees are not followed
+// (followsReturn), or no summary says one. Of several implementations, the places that any of them says.
 func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
-	if in.Callee == nil || !(in.StaticID != "" || len(in.Candidates) == 1) {
+	fns, bindings := s.returnCallees(in)
+	if len(fns) == 0 {
 		return retAliased{}
 	}
 	dart := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart
-	fns, bindings := s.callees(in)
-	if len(fns) != 1 || fns[0].fn == nil {
-		return retAliased{}
-	}
-	sum := s.sumOf(fns[0].fn)
-	if sum == nil {
-		return retAliased{}
-	}
 	var out []Loc
-	var argv, args []*sg.Value
+	var args []*sg.Value
 	// a model's row or a rule's site at this call puts what it says on the result's own object. So may a function that a function
-	// value holds besides the one that is known, unless this function says which it is (Static).
-	only := sum.ResultIsParam && len(in.Dsts) > 0 && in.Dsts[0] == v && !s.eng.rules.HasModel(s.callOf(in).sym) &&
+	// value holds besides the one that is known, unless this function says which it is (Static), and another implementation.
+	only := len(in.Candidates) <= 1 && fns[0].sum.ResultIsParam && len(in.Dsts) > 0 && in.Dsts[0] == v && !s.eng.rules.HasModel(s.callOf(in).sym) &&
 		(in.Callee.Kind != ir.CalleeValue || in.Static != nil) &&
 		len(s.eng.sites.ByIRInstr[sites.IRInstr{Func: s.fn.IR.ID, Block: in.IRBlock, Instr: in.IRIndex}]) == 0
-	for _, a := range sum.Aliases {
-		if a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
-			continue
-		}
-		if a.Kind == aliasRetGlobal {
-			out = append(out, Loc{Root{V: a.Global}, a.TPath})
-			continue
-		}
-		if a.Kind != aliasRet || (!dart && !s.eng.prog.HasEnv && s.rowStandsForBody(in, fns[0].fn)) {
-			only = false
-			continue
-		}
-		if argv == nil {
-			argv = append(s.callOf(in).paramOperands(fns[0].fn), bindings...)
-		}
-		// (Go: the argument itself, not a field of it)
-		self := a.TPath == "" && !dart && !s.eng.prog.HasEnv
-		// In a call cycle the argument is often a part of a parameter, and the result would add each round's part to it: the
-		// parts are then merged into the whole, which loses its shape. The callers outside the cycle are told.
-		if a.Param >= len(argv) || argv[a.Param] == nil || self && s.inSameCycle(fns[0].fn) {
-			only = false
-			continue
-		}
-		args = append(args, argv[a.Param])
-		places := s.locs(argv[a.Param])
-		if self && !pointerLike(argv[a.Param]) {
-			// an interface value that is called through: the object is what it points to, and the result keeps its own
-			places = s.boxedPlaces(argv[a.Param])
-			only = false
-		} else if !dart && !s.eng.prog.HasEnv && argv[a.Param].Class == ir.ClassInterface {
-			// what a method of an interface value hands back is a part of what the value holds, wherever it was loaded from
-			places = s.argReferents(argv[a.Param], "")
-			only = false
-		}
-		for _, l := range places {
-			if self && inGlobalPointer(l) {
+	for _, c := range fns {
+		var argv []*sg.Value
+		for _, a := range c.sum.Aliases {
+			if a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+				continue
+			}
+			if a.Kind == aliasRetGlobal {
+				out = append(out, Loc{Root{V: a.Global}, a.TPath})
+				continue
+			}
+			if a.Kind != aliasRet || (!dart && !s.eng.prog.HasEnv && s.rowStandsForBody(in, c.fn)) {
 				only = false
 				continue
 			}
-			out = append(out, Loc{l.Root, l.Path + a.TPath})
-			if dart {
-				out = append(out, s.retPointees(l, a.TPath)...)
+			if argv == nil {
+				argv = append(s.callOf(in).paramOperands(c.fn), bindings...)
+			}
+			// (Go: the argument itself, not a field of it)
+			self := a.TPath == "" && !dart && !s.eng.prog.HasEnv
+			// In a call cycle the argument is often a part of a parameter, and the result would add each round's part to it: the
+			// parts are then merged into the whole, which loses its shape. The callers outside the cycle are told.
+			if a.Param >= len(argv) || argv[a.Param] == nil || self && s.inSameCycle(c.fn) {
+				only = false
+				continue
+			}
+			args = append(args, argv[a.Param])
+			places := s.locs(argv[a.Param])
+			if self && !pointerLike(argv[a.Param]) {
+				// an interface value that is called through: the object is what it points to, and the result keeps its own
+				places = s.boxedPlaces(argv[a.Param])
+				only = false
+			} else if !dart && !s.eng.prog.HasEnv && argv[a.Param].Class == ir.ClassInterface {
+				// what a method of an interface value hands back is a part of what the value holds, wherever it was loaded from
+				places = s.argReferents(argv[a.Param], "")
+				only = false
+			}
+			for _, l := range places {
+				if self && inGlobalPointer(l) {
+					only = false
+					continue
+				}
+				out = append(out, Loc{l.Root, l.Path + a.TPath})
+				if dart {
+					out = append(out, s.retPointees(l, a.TPath)...)
+				}
 			}
 		}
 	}
 	if !only {
 		args = nil
+	}
+	if len(fns) > 1 {
+		out = distinctLocs(out) // the implementations often say the same places
 	}
 	return retAliased{out, args}
 }
