@@ -87,7 +87,7 @@ type RuleFileSummary struct {
 func ruleFileSummaries(rules *model.Rules, from model.SetFrom) []RuleFileSummary {
 	var out []RuleFileSummary
 	for _, rs := range rules.FileSets(from) {
-		p := RuleFileSummary{File: rs.Origin, Sources: len(rs.Sources), Sinks: len(rs.Sinks), Sanitizers: len(rs.Sanitizers), Propagators: len(rs.Propagators), Removals: rs.Removals, OutrankedRows: rules.Outranked(rs)}
+		p := RuleFileSummary{File: rules.Written(rs.Origin), Sources: len(rs.Sources), Sinks: len(rs.Sinks), Sanitizers: len(rs.Sanitizers), Propagators: len(rs.Propagators), Removals: rs.Removals, OutrankedRows: rules.Outranked(rs)}
 		for _, pr := range rs.Propagators {
 			if pr.Pure {
 				p.PureModels++
@@ -481,6 +481,7 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 		if name == "" {
 			name = rs.Origin
 		}
+		name = rules.Written(name)
 		if rs.SourcesSinksLeftOut {
 			name += " (sources and sinks left out)"
 		}

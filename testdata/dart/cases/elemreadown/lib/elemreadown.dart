@@ -27,3 +27,23 @@ void ownToListF() {
 void ownOfF() {
   sink(List<R>.of(Own(R(source(), 'x')))[0].a);
 }
+
+// an Iterable of the program: its `map` is the library's, and what the closure returns is an element of the result
+void ownMapF() {
+  for (final e in Own(R('x', 'x')).map((k) => R(source(), 'x'))) {
+    sink(e.a);
+  }
+}
+
+// a `map` of the program's own runs its body: what it returns is what it says
+class Mapping extends Own {
+  Mapping() : super(R('x', 'x'));
+  @override
+  Iterable<T> map<T>(T Function(R) f) => [f(R(source(), 'x'))];
+}
+
+void overriddenMapF() {
+  for (final e in Mapping().map((k) => k)) {
+    sink(e.a);
+  }
+}

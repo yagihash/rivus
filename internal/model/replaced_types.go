@@ -208,7 +208,7 @@ func (rs *RuleSet) validateBodyReplacedTypes() error {
 // userWritten reports whether the set is one the user gave: not shipped with rivus.
 func (rs *RuleSet) userWritten() bool { return !rs.builtin && rs.Pack == nil }
 
-func mergeTypeDeclarations(sets []*RuleSet) []TypeDeclaration {
+func mergeTypeDeclarations(names FileNames, sets []*RuleSet) []TypeDeclaration {
 	var out []TypeDeclaration
 	for _, rs := range sets {
 		for _, t := range rs.BodyReplacedTypes {
@@ -219,7 +219,7 @@ func mergeTypeDeclarations(sets []*RuleSet) []TypeDeclaration {
 		if out[i].Type != out[j].Type {
 			return out[i].Type < out[j].Type
 		}
-		return out[i].Source < out[j].Source
+		return names.Of(out[i].Source) < names.Of(out[j].Source)
 	})
 	return out
 }

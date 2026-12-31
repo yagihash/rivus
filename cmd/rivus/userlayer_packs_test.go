@@ -224,6 +224,7 @@ func TestSecondLayeringKeepsOrderAndFlags(t *testing.T) {
 		"-no-builtin-sources-sinks":              {noBuiltinSS: true},
 		"-rules-exclude another pack":            {rulesExclude: multiFlag{"builtin:validator"}},
 		"-body-replaced, a set after the user's": {bodyReplaced: multiFlag{"example.com/tmp/lib"}},
+		"a file given twice":                     {},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -233,6 +234,9 @@ func TestSecondLayeringKeepsOrderAndFlags(t *testing.T) {
 			w.write("a.yaml", userHidesXSS)
 			w.write(".rivus/rules/p.yaml", userRunIsSQL)
 			paths := multiFlag{w.dir + "/z.yaml", w.dir + "/a.yaml"}
+			if name == "a file given twice" {
+				paths = append(paths, w.dir+"/a.yaml")
+			}
 			load := func(refs multiFlag, packsFirst bool) (*common, *model.Rules) {
 				c := *withRead(flags)
 				c.dir, c.rules = w.dir, append(slices.Clone(refs), paths...)
@@ -261,7 +265,7 @@ func TestSecondLayeringKeepsOrderAndFlags(t *testing.T) {
 			names := func(r *model.Rules) []string {
 				var out []string
 				for _, s := range r.Sets {
-					out = append(out, fmt.Sprintf("%s %s %v", s.Name, s.Origin, s.From))
+					out = append(out, fmt.Sprintf("%s %s %v", r.Written(s.Name), r.Written(s.Origin), s.From))
 				}
 				return out
 			}
@@ -273,6 +277,9 @@ func TestSecondLayeringKeepsOrderAndFlags(t *testing.T) {
 			for _, r := range []*model.Rules{got, want} {
 				slices.SortStableFunc(r.Sets, func(a, b *model.RuleSet) int { return strings.Compare(a.Name, b.Name) })
 			}
+			// a strings.Replacer is built when it is first asked: both are, so that the same names compare equal
+			got.Written("")
+			want.Written("")
 			if !reflect.DeepEqual(got, want) {
 				t.Error("the rules differ from those of a run that has the pack from the start")
 			}

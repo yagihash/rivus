@@ -15,7 +15,7 @@ func checkReceivedFields(prog *ir.Program, rules *model.Rules, names ruleNames) 
 	for _, src := range rules.ParamTypes {
 		for _, field := range src.EmptyWhenReceived {
 			if typ, name, ok := decls.Undeclared(canon, ir.TypeID(src.Type), model.FieldNames(field)); ok {
-				return fmt.Errorf("%s: E-value: empty_when_received %q: %s declares no field %s", names.of(src.EmptyAt), field, typ, name)
+				return fmt.Errorf("%s: E-value: empty_when_received %q: %s declares no field %s", names.Of(src.EmptyAt), field, typ, name)
 			}
 		}
 	}

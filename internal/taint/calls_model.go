@@ -191,7 +191,7 @@ func (s *state) holdInElems(cc *callCtx, flows []model.Flow) []model.Flow {
 // field of every element to it, so what the operand holds is moved field by field instead. A move that a user or a pack wrote is made
 // as written.
 func (s *state) handOutElems(cc *callCtx, flows []model.Flow) []model.Flow {
-	if cc.in.Elems == "" {
+	if !cc.in.Elems.HandsOut() {
 		return flows
 	}
 	// the first operand as a model names it: the receiver, or the argument of a constructor (whose rows may say `args`: the
@@ -210,19 +210,19 @@ func (s *state) handOutElems(cc *callCtx, flows []model.Flow) []model.Flow {
 }
 
 // readElems puts what a call hands out in its result. The operand is moved field by field, its root too: a value tainted as
-// a whole is there, and so are the objects that the closure of a `map` made, which its row puts at the root of the result and
-// not in the cells. (Where the operand is a parameter or a field, the summary takes the root as a whole, and the fields of the
-// elements are mixed.) An element is also what a cell of the operand holds.
+// a whole is there, and so is what a model put into the result itself and not in the cells (`List.filled`). The copies keep
+// the shape, so that the fields of the elements stay apart where the operand is a parameter or a field too. An element is
+// also what a cell of the operand holds.
 func (s *state) readElems(cc *callCtx) {
 	base, dst := s.locs(cc.in.Args[0]), []Loc{{cc.roots[0], ""}}
-	s.copyLocs(base, dst, "copy elements", cc.in)
+	s.copyLocsKeepingShape(base, dst, s.whyFn(cc.in, "copy elements"))
 	if cc.in.Elems == ir.ElemsElement {
-		s.copyLocs(suffix(base, "[]"), dst, "read element", cc.in)
+		s.copyLocsKeepingShape(suffix(base, "[]"), dst, s.whyFn(cc.in, "read element"))
 		return
 	}
 	// a step of a loop and an index read what the cells of the new collection point to: what is at the root of the operand
 	// goes there too
-	s.copyLocs(base, suffix(suffix(dst, "[]"), "*"), "copy elements", cc.in)
+	s.copyLocsKeepingShape(base, suffix(suffix(dst, "[]"), "*"), s.whyFn(cc.in, "copy elements"))
 }
 
 // noteNumericStopOfUncovered is noteNumericStopOfPure for a model that has flows, none of them to a result that is
@@ -779,7 +779,7 @@ func (s *state) contentOnly(to model.Selector, v *sg.Value, selfFirst bool) bool
 func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
 	dsts := s.unmodeledPrepare(cc, note)
 	argv := cc.argv()
-	if cc.in.Elems != "" {
+	if cc.in.Elems.HandsOut() {
 		// only the elements of the first operand are handed out (ir.Instr.Elems)
 		argv = slices.DeleteFunc(slices.Clone(argv), func(v *sg.Value) bool { return v == cc.in.Args[0] })
 		s.readElems(cc)

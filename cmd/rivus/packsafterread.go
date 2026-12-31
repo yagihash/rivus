@@ -61,7 +61,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	if err != nil {
 		return err
 	}
-	if err := sites.CheckExitFields(rules, l.source().Header(), o.bundles.rowNames().of); err != nil {
+	if err := sites.CheckExitFields(rules, l.source().Header(), o.bundles.rowNames().Of); err != nil {
 		return err
 	}
 	if o.listsUnmatched {
