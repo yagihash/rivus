@@ -642,9 +642,13 @@ entries:
       moves:
         - from: recv[k]
           to: result
+    # the cells are read one by one: moved as a whole, a summary keeps the kind of each cell, and a key of the map stays in the
+    # key cell of an entry, which `e.key` does not read
     - function: dart:core#Map.entries
       moves:
-        - from: recv
+        - from: recv[k]
+          to: result
+        - from: recv[]
           to: result
     - function: dart:core#Map.remove
       moves:
