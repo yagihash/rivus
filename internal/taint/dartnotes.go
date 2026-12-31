@@ -80,9 +80,11 @@ func (s *state) lateCaptureNotes(mk *sg.Instr, fn *sg.Func) {
 	if len(cells) == 0 {
 		return
 	}
-	for _, in := range runsAfter(mk) {
-		if in.Op == ir.OpStore && len(in.Args) > 0 && slices.Contains(cells, in.Args[0]) {
-			s.newNote(in, KindUnsupported, lateCaptureDetail, "")
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op == ir.OpStore && len(in.Args) > 0 && slices.Contains(cells, in.Args[0]) && reaches(mk, in) {
+				s.newNote(in, KindUnsupported, lateCaptureDetail, "")
+			}
 		}
 	}
 }
@@ -90,38 +92,18 @@ func (s *state) lateCaptureNotes(mk *sg.Instr, fn *sg.Func) {
 // loadedAfterAwait says whether fn loads the cell after a call that it awaits. (An await of a value that is not the call just
 // made, `await f`, has no mark in the IR and is not seen.)
 func loadedAfterAwait(fn *sg.Func, cell *sg.Value) bool {
+	var awaits, loads []*sg.Instr
 	for _, b := range fn.Blocks {
-		for _, await := range b.Instrs {
-			if await.Op != ir.OpCall || await.IR == nil || !await.IR.Await {
-				continue
-			}
-			if slices.ContainsFunc(runsAfter(await), func(in *sg.Instr) bool {
-				return in.Op == ir.OpLoad && len(in.Args) > 0 && in.Args[0] == cell
-			}) {
-				return true
+		for _, in := range b.Instrs {
+			switch {
+			case in.Op == ir.OpCall && in.IR != nil && in.IR.Await:
+				awaits = append(awaits, in)
+			case in.Op == ir.OpLoad && len(in.Args) > 0 && in.Args[0] == cell:
+				loads = append(loads, in)
 			}
 		}
 	}
-	return false
-}
-
-// runsAfter are the instructions that can run after from: the rest of its block, and every instruction of the blocks that
-// can follow it, its own among them when it is in a loop.
-func runsAfter(from *sg.Instr) []*sg.Instr {
-	seen := map[*sg.Block]bool{}
-	queue := slices.Clone(from.Block.Succs)
-	var later []*sg.Instr
-	for len(queue) > 0 {
-		b := queue[0]
-		queue = queue[1:]
-		if !seen[b] {
-			seen[b] = true
-			later = append(later, b.Instrs...)
-			queue = append(queue, b.Succs...)
-		}
-	}
-	if seen[from.Block] {
-		return later
-	}
-	return append(slices.Clone(from.Block.Instrs[from.Index+1:]), later...)
+	return slices.ContainsFunc(loads, func(load *sg.Instr) bool {
+		return slices.ContainsFunc(awaits, func(await *sg.Instr) bool { return reaches(await, load) })
+	})
 }

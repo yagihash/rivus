@@ -19,7 +19,7 @@ const capturedPutDetail = "a closure puts a pointer that it captured into what i
 // capturedPutNotes notes each store of a closure that puts what may hold a pointer, taken from a captured variable, into a
 // parameter: a field, an element, or what the parameter points to. Whether something is written later is not known here.
 func (s *state) capturedPutNotes() {
-	if s.eng.prog.HasEnv || s.inDep() || len(s.fn.FreeVars) == 0 {
+	if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangRust || s.inDep() || len(s.fn.FreeVars) == 0 {
 		return
 	}
 	for _, b := range s.fn.Blocks {
