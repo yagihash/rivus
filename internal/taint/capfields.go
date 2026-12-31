@@ -34,8 +34,9 @@ type capturedArg struct {
 
 // onlyFieldsRead reports whether every use, in fn, of the free variable fv is a read of a field of it. A variable captured by
 // reference is loaded first, and what is loaded is held to the same. What a field read gave may be used in any way but being
-// written into. When in doubt, it is not: a member read of a dynamic value may be a getter that is not followed, which reads
-// another field than the one it names, so a closure that meets such a value does not only read fields.
+// written into. When in doubt, it is not: a member read of a dynamic value, or a field_load with an operator ("open": the
+// field is abstract, say; "erased": it is of a type parameter), may be a getter that is not followed, which reads another
+// field than the one it names, so a closure that meets such a read does not only read fields.
 func onlyFieldsRead(fn *sg.Func, fv *sg.Value) bool {
 	use := usesIn(fn)
 	type held struct {
@@ -60,7 +61,7 @@ func onlyFieldsRead(fn *sg.Func, fv *sg.Value) bool {
 			case x.part && written:
 				return false
 			case x.part && u.Op != ir.OpFieldLoad:
-			case u.Op == ir.OpFieldLoad && u.Args[0] == x.v:
+			case u.Op == ir.OpFieldLoad && u.Args[0] == x.v && u.IR.Operator == "":
 				for _, d := range u.Dsts {
 					work = append(work, held{d, true})
 				}

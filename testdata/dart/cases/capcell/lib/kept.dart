@@ -72,6 +72,75 @@ void heldItselfF() {
   sink((heldItselfOf(Holder(Named(source())))() as dynamic).x as String);
 }
 
+// The field is abstract: what reads it may run a getter of an implementer, which reads another field.
+abstract class Source {
+  abstract final String data;
+}
+
+class Computed implements Source {
+  final String y;
+  Computed(this.y);
+  String get data => y;
+}
+
+class Stored implements Source {
+  final String data;
+  Stored(this.data);
+}
+
+class Wrapped {
+  final Source inner;
+  Wrapped(this.inner);
+}
+
+mixin Mixed {
+  abstract final String data;
+  String Function() reader() => () => data;
+}
+
+class UsesMixed with Mixed {
+  final String y;
+  UsesMixed(this.y);
+  String get data => y;
+}
+
+class Plain {
+  final String data;
+  Plain(this.data);
+}
+
+// Fake has no field and no getter of Plain.data: noSuchMethod answers the read.
+class Fake implements Plain {
+  final String y;
+  Fake(this.y);
+  @override
+  dynamic noSuchMethod(Invocation i) => y;
+}
+
+String Function() dataOf(Source s) => () => s.data;
+String Function() innerDataOf(Wrapped w) => () => w.inner.data;
+String Function() plainDataOf(Plain p) => () => p.data;
+
+void abstractF() {
+  sink(dataOf(Computed(source()))());
+}
+
+void storedF() {
+  sink(dataOf(Stored(source()))());
+}
+
+void innerAbstractF() {
+  sink(innerDataOf(Wrapped(Computed(source())))());
+}
+
+void mixinF() {
+  sink(UsesMixed(source()).reader()());
+}
+
+void noSuchMethodF() {
+  sink(plainDataOf(Fake(source()))());
+}
+
 void keptRightF() {
   sink(rightOf(Pair('l', source()))());
 }
