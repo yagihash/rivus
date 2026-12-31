@@ -16,9 +16,11 @@ func TestReleaseTakesBackOnlyWhatNoCellKeeps(t *testing.T) {
 		keep  func(s *state, w *why) *why // what a cell keeps (nil: none does)
 		reuse bool
 	}{
-		"not kept":       {keep: func(*state, *why) *why { return nil }, reuse: true},
-		"kept":           {keep: func(s *state, w *why) *why { return s.keepHop(w, nil) }},
-		"a copy is kept": {keep: func(s *state, w *why) *why { return s.keepHop(w, &aliasHop{plain: w, pos: ir.Pos{}}) }},
+		"not kept": {keep: func(*state, *why) *why { return nil }, reuse: true},
+		"kept":     {keep: func(s *state, w *why) *why { return s.keepHop(w, nil) }},
+		// it has its own origin, so the memory of the reason it was copied from is free
+		"a copy for an element is kept": {keep: func(s *state, w *why) *why { return s.keepHop(s.elemWriteHops(w, ir.Pos{}).plain, nil) }, reuse: true},
+		"a copy is kept":                {keep: func(s *state, w *why) *why { return s.keepHop(w, &aliasHop{plain: w, pos: ir.Pos{}}) }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := &state{eng: &Engine{opts: DefaultOptions()}, fn: &sg.Func{ID: "p.f"}}

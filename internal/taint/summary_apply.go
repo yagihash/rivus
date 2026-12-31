@@ -213,7 +213,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	resultUnread := s.resultIsArgument(cc, sum)
 	for _, o := range sum.Outputs {
 		var dsts []Loc
-		var anyElem map[Loc]bool // the cells reached through an element that a call returned: which one it is, is not told
+		var elemSeeds []Loc      // the cells of an element that a call returned, which the write is to (dstList.elems)
 		var mirrored map[Loc]int // destinations that are there only because of ptrAlias / copyOf
 		var seeds []Loc          // the places that mirror says the rest of
 		var aliased aliasedDsts  // destinations of a write of the body that are reached only through an alias
@@ -249,7 +249,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				made, slotted := s.ifaceTargetParts(argv[o.Index], o.Path)
 				// only what is reached through the element has its note: the value's own cells are the same whichever it was
 				if s.returnedElem(argv[o.Index]) {
-					anyElem = locsOf(slotted)
+					elemSeeds = slotted
 				}
 				it := append(made, slotted...)
 				dsts = append(dsts, it...)
@@ -311,6 +311,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				if !ok {
 					ds = s.mirroredDsts(baseDsts, seeds, oe.CutNames)
 					ds.list = cc.listOf(&o, ds.dsts)
+					if len(elemSeeds) > 0 {
+						// what the pointers held in an element point to is of the element too
+						ds.list.elems = locsOf(s.mirroredDsts(elemSeeds, elemSeeds, oe.CutNames).dsts)
+					}
 					if byNames == nil {
 						byNames = map[string]dstSet{}
 					}
@@ -441,8 +445,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					w = s.withContainerNote(w, "/[]", "", "")
 				}
 				own := writeHopsOf(w, cc.in.Pos)
-				var elem writeHops // for the destinations of anyElem
-				if len(anyElem) > 0 {
+				var elem writeHops // for the destinations of an element
+				if len(list.elems) > 0 {
 					elem = s.elemWriteHops(w, cc.in.Pos)
 				}
 				var chain chainAnswer
@@ -455,7 +459,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						continue
 					}
 					hops := &own
-					if anyElem[d] {
+					if list.element(d) {
 						hops = &elem
 					}
 					if mirrored[d] > 0 && !plainDst(counts, mirrored, d) {

@@ -134,3 +134,23 @@ func Held() {
 	lib.Sink(h.node.meta().m["k"])       // @sink(held)
 	lib.Sink(other.node.meta().m["k"])   // @sink(none)
 }
+
+type rec struct{ f string }
+
+type recSetter interface{ set(v rec) }
+
+type recBox struct{ v rec }
+
+func (b *recBox) set(v rec) { b.v = v }
+
+type recs struct{ all []recSetter }
+
+func (r *recs) get(i int) recSetter { return r.all[i] }
+
+// Tainted below its top: the write is below each element, and the read of the other one has the note too.
+func Struct() {
+	b, c := &recBox{}, &recBox{}
+	r := &recs{all: []recSetter{b, c}}
+	r.get(0).set(rec{f: lib.Source()}) // @source(struct)
+	lib.Sink(c.v.f)                    // @sink(struct)
+}

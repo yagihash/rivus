@@ -48,3 +48,16 @@ func Element() {
 	r.at(0).set(lib.Source()) // @source(element)
 	lib.Sink(b.v)             // @sink(element)
 }
+
+type ptrBox struct{ p *string }
+
+func (b *ptrBox) set(v string) { *b.p = v }
+func (b *ptrBox) get() string  { return *b.p }
+
+// The write is through a pointer that the element holds: what it points to is of the element, and has the note.
+func Pointer() {
+	a, c := "", ""
+	r := &reg{all: []setter{&ptrBox{&a}, &ptrBox{&c}}}
+	r.at(0).set(lib.Source()) // @source(pointer)
+	lib.Sink(c)               // @sink(pointer)
+}

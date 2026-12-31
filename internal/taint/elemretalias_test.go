@@ -47,7 +47,7 @@ func TestElemRetAliasIfaceNoteOnElementOnly(t *testing.T) {
 	sinks := readExpectations(t, "cases/elemifaceexact").sinks
 	for _, f := range res.Findings {
 		noted := slices.ContainsFunc(f.Uncertainties, func(u *Uncertainty) bool { return u.Kind == KindContainerImprecision })
-		if want := f.Sink.Position.Line == sinks["element"][0].n; noted != want {
+		if want := f.Sink.Position.Line == sinks["element"][0].n || f.Sink.Position.Line == sinks["pointer"][0].n; noted != want {
 			t.Errorf("%v -> %v: container note %v, want %v", f.Source.Position, f.Sink.Position, noted, want)
 		}
 	}

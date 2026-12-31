@@ -75,10 +75,15 @@ func writeHopsOf(w *why, pos ir.Pos) writeHops {
 }
 
 // elemWriteHops are writeHopsOf for the destinations reached through an element that a call returned: a copy of w with the
-// note of a container (withContainerNote). w is not changed.
+// note of a container (withContainerNote). w is not changed, and the copy has its own origin: a cell that keeps it does
+// not mark w, whose memory release may then give to the next hop.
 func (s *state) elemWriteHops(w *why, pos ir.Pos) writeHops {
 	c := *w
 	c.rare = w.copyRare()
+	if w.from != nil {
+		from := *w.from
+		c.from = &from
+	}
 	return writeHopsOf(s.withContainerNote(&c, "/[]", "", ""), pos)
 }
 
