@@ -42,9 +42,9 @@ func TestPathDartExtractorIsUsedOnlyWhenBuiltFromThisTree(t *testing.T) {
 		body   string
 		reason string // "": the fake is used
 	}{
-		"this tree":      {`echo "rivus_dart rivus.ir/12 source=` + want + `"`, ""},
+		"this tree":      {`echo "rivus_dart rivus.ir/13 source=` + want + `"`, ""},
 		"another source": {`echo "rivus_dart rivus.ir/3 source=` + strings.Repeat("0", 64) + `"`, "another source"},
-		"no hash":        {`echo "rivus_dart rivus.ir/12 source=unknown"`, "without the hash"},
+		"no hash":        {`echo "rivus_dart rivus.ir/13 source=unknown"`, "without the hash"},
 		"no --version":   {`echo "rivus_dart: unknown option $1" >&2; exit 2`, "unknown option --version"},
 	} {
 		t.Run(name, func(t *testing.T) {

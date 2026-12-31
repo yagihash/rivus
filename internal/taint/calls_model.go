@@ -186,22 +186,25 @@ func (s *state) holdInElems(cc *callCtx, flows []model.Flow) []model.Flow {
 	return slices.DeleteFunc(slices.Clone(flows), func(fl model.Flow) bool { return fl == whole })
 }
 
-// handOutElems returns the flows of a propagator that are still to be applied at a call that hands out the elements of its
-// first operand (ir.Instr.Elems): a model of rivus's own that moves the operand or its elements to the result would add every
-// field of every element to it, so what the operand holds is moved field by field instead. A move that a user or a pack wrote is made
-// as written.
+// handOutElems returns the flows of a propagator that are still to be applied at a call that hands out what its operand
+// holds (ir.Instr.Elems): a model of rivus's own that moves the operand or its elements as a whole would add every field of
+// every element to where they go, so what the operand holds is moved field by field instead. A move that a user or a pack
+// wrote is made as written.
 func (s *state) handOutElems(cc *callCtx, flows []model.Flow) []model.Flow {
 	if !cc.in.Elems.HandsOut() {
 		return flows
 	}
-	// the first operand as a model names it: the receiver, or the argument of a constructor (whose rows may say `args`: the
-	// other arguments are flags)
-	names := []string{"recv", "recv[]"}
-	if cc.recv == nil {
+	// the operand as a model names it, and where the model moves it
+	names, to := []string{"recv", "recv[]"}, "result"
+	switch {
+	case cc.in.Elems == ir.ElemsEntries && cc.recv != nil:
+		names, to = []string{"arg0"}, "recv"
+	case cc.recv == nil:
+		// the argument of a constructor (whose rows may say `args`: the other arguments are flags)
 		names = []string{"arg0", "arg0[]", "args"}
 	}
 	rest := slices.DeleteFunc(slices.Clone(flows), func(fl model.Flow) bool {
-		return fl.Standard && fl.To == "result" && slices.Contains(names, fl.From)
+		return fl.Standard && fl.To == to && slices.Contains(names, fl.From)
 	})
 	if len(rest) < len(flows) {
 		s.readElems(cc)
@@ -209,20 +212,33 @@ func (s *state) handOutElems(cc *callCtx, flows []model.Flow) []model.Flow {
 	return rest
 }
 
-// readElems puts what a call hands out in its result. The operand is moved field by field, its root too: a value tainted as
+// elemsOperand is the operand whose holdings a call hands out: the first one, but for a call that puts the entries of
+// its argument in the receiver (`o.addAll(m)`).
+func elemsOperand(cc *callCtx) *sg.Value {
+	if cc.in.Elems == ir.ElemsEntries && cc.recv != nil && len(cc.in.Args) > 1 {
+		return cc.in.Args[1]
+	}
+	return cc.in.Args[0]
+}
+
+// readElems puts what a call hands out where it goes. The operand is moved field by field, its root too: a value tainted as
 // a whole is there, and so is what a model put into the result itself and not in the cells (`List.filled`). The copies keep
 // the shape, so that the fields of the elements stay apart where the operand is a parameter or a field too. An element is
-// also what a cell of the operand holds.
+// also what a cell of the operand holds. The entries of a map keep their places.
 func (s *state) readElems(cc *callCtx) {
-	base, dst := s.locs(cc.in.Args[0]), []Loc{{cc.roots[0], ""}}
-	s.copyLocsKeepingShape(base, dst, "copy elements", cc.in)
-	if cc.in.Elems == ir.ElemsElement {
-		s.copyLocsKeepingShape(suffix(base, "[]"), dst, "read element", cc.in)
-		return
+	base, dst := s.locs(elemsOperand(cc)), []Loc{{cc.roots[0], ""}}
+	if cc.in.Elems == ir.ElemsEntries && cc.recv != nil {
+		dst = s.writeLocs(cc.in.Args[0])
 	}
-	// a step of a loop and an index read what the cells of the new collection point to: what is at the root of the operand
-	// goes there too
-	s.copyLocsKeepingShape(base, suffix(suffix(dst, "[]"), "*"), "copy elements", cc.in)
+	s.copyLocsKeepingShape(base, dst, "copy elements", cc.in)
+	switch cc.in.Elems {
+	case ir.ElemsElement:
+		s.copyLocsKeepingShape(suffix(base, "[]"), dst, "read element", cc.in)
+	case ir.ElemsCopy:
+		// a step of a loop and an index read what the cells of the new collection point to: what is at the root of the operand
+		// goes there too
+		s.copyLocsKeepingShape(base, suffix(suffix(dst, "[]"), "*"), "copy elements", cc.in)
+	}
 }
 
 // noteNumericStopOfUncovered is noteNumericStopOfPure for a model that has flows, none of them to a result that is
@@ -780,8 +796,9 @@ func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
 	dsts := s.unmodeledPrepare(cc, note)
 	argv := cc.argv()
 	if cc.in.Elems.HandsOut() {
-		// only the elements of the first operand are handed out (ir.Instr.Elems)
-		argv = slices.DeleteFunc(slices.Clone(argv), func(v *sg.Value) bool { return v == cc.in.Args[0] })
+		// only what the operand holds is handed out (ir.Instr.Elems)
+		operand := elemsOperand(cc)
+		argv = slices.DeleteFunc(slices.Clone(argv), func(v *sg.Value) bool { return v == operand })
 		s.readElems(cc)
 	}
 	src := s.flatten(valuesLocs(s, argv))

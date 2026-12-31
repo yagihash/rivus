@@ -5,6 +5,10 @@ part of 'lower.dart';
 // elements are objects, the call says so (`elems`, ir.Instr.Elems): the engine leaves that move out and reads the elements into
 // the result, field by field. Which element is read is not told apart. A member whose elements are what a function returns
 // (`l.map(f)`) says so as well (_mappingMembers).
+//
+// A copy of a map (`Map.of(m)`, `o.addAll(m)`) is such a move too: the call says that the entries are put in a map
+// (`elems: entries`), and the engine copies each to its own place. A spread of a map (`{...m}`) reads its values with a
+// call of `Map.values`, which says `element`: the fields of a value stay apart, and the keys are not told apart.
 
 /// What the result of a member is: one element of the receiver, or a new collection of its elements.
 enum _Out { element, copy }
@@ -27,6 +31,8 @@ const _elemsOut = {
   'dart:collection#IterableExtensions.elementAtOrNull': _Out.element,
   'dart:collection#Queue.removeFirst': _Out.element,
   'dart:collection#Queue.removeLast': _Out.element,
+  'dart:core#Map.putIfAbsent': _Out.element,
+  'dart:core#Map.update': _Out.element,
   'dart:core#Iterable.toList': _Out.copy,
   'dart:core#Iterable.toSet': _Out.copy,
   'dart:core#Iterable.where': _Out.copy,
@@ -50,6 +56,21 @@ const _copyingConstructors = {
   'dart:core#Set.unmodifiable',
 };
 
+/// The constructors that make a map of the entries of their one argument, each at its own key (`elems: entries`). `addAll`
+/// puts the entries of its argument in the receiver the same way.
+const _entryConstructors = {
+  'dart:core#Map.of',
+  'dart:core#Map.from',
+  'dart:core#Map.unmodifiable',
+};
+
+/// Whether the entries of a value of the static type [t] are copied by the engine: it is a map, and no body of the program
+/// may run to read them.
+bool _copiesEntries(FnLower f, DartType? t) {
+  final owner = _iterableClass(t);
+  return owner != null && _mapValue(t) != null && !_readsOwnElements(f, owner);
+}
+
 /// The members whose result's elements are what the function given to them returns (`elems: mapped`): what a bundled row of
 /// calls returns is written to the elements of the result, so that its fields stay apart where an element is read.
 const _mappingMembers = {
@@ -70,3 +91,9 @@ bool _holdsObjects(_Out out, DartType? result) {
 /// The class whose members say how the elements of a value of the static type [t] are read; null when the type names no class
 /// (`dynamic`, a type parameter), and then it cannot be told whether a body of the program reads them.
 InterfaceElement? _iterableClass(DartType? t) => t is InterfaceType ? t.element : null;
+
+/// The type of the values of a map of the static type [t]; null when [t] names no map.
+DartType? _mapValue(DartType? t) {
+  final args = t is InterfaceType ? (t.element.name == 'Map' ? t : t.allSupertypes.where((s) => s.element.name == 'Map').firstOrNull)?.typeArguments : null;
+  return args != null && args.length == 2 ? args[1] : null;
+}

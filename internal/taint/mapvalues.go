@@ -40,9 +40,9 @@ var elemKeepers = map[string]bool{
 }
 
 // keepsElems says whether the result of the call holds the very objects of the elements of its first operand: a method of
-// elemKeepers, or a call that says that its result is a new collection of them (ir.ElemsCopy: `List.of(l)`, `l.reversed`).
+// elemKeepers, or a call that says that its result is a new collection of them (ir.ElemsCopy: `List.of(l)`, `l.reversed`; ir.ElemsEntries: `Map.of(m)`).
 func keepsElems(in *sg.Instr) bool {
-	return in.Callee != nil && (elemKeepers[in.Callee.Symbol] || in.Elems == ir.ElemsCopy)
+	return in.Callee != nil && (elemKeepers[in.Callee.Symbol] || in.Elems == ir.ElemsCopy || in.Elems == ir.ElemsEntries)
 }
 
 // mapViewOwner is the map that v is the getter sym (Map.values or Map.entries) of, through copies of it and the methods of elemKeepers,
