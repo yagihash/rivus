@@ -290,9 +290,11 @@ class Base {
 }
 
 class Sub extends Base {
-  Sub(String t) : super(1, t);
   @override
-  int get kind => 2;
+  final int kind;
+  Sub(String t)
+    : kind = 2,
+      super(1, t);
 }
 
 void subclassF() {

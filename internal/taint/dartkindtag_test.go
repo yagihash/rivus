@@ -26,6 +26,19 @@ func TestDartCaseKindTag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A `late final` field can be written after the constructor, so it is not one the IR calls final.
+	final := map[string]bool{}
+	for _, ty := range prog.Types {
+		for _, fd := range ty.Fields {
+			if fd.Name == "kind" {
+				final[string(ty.ID)[strings.LastIndex(string(ty.ID), "#")+1:]] = fd.Final
+			}
+		}
+	}
+	if !final["Frame"] || final["LateFinal"] || final["Changed"] {
+		t.Errorf("kind fields that are final: Frame %v, LateFinal %v, Changed %v, want true, false, false",
+			final["Frame"], final["LateFinal"], final["Changed"])
+	}
 	g, err := sg.Build(ir.MemSource(prog))
 	if err != nil {
 		t.Fatal(err)
