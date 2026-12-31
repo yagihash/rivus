@@ -478,7 +478,8 @@ InterfaceElement? _enclosingMixin(AstNode n) {
 /// type that is a List reads them from the list that it wraps, which is another object than the type's own.
 bool _readsOwnElements(FnLower f, InterfaceElement cls) {
   if (cls is ExtensionTypeElement || f.prog.hasExtensionSubtype(cls)) return true;
-  final index = lookUpMethod(cls.thisType, '[]');
+  // a class with no `[]` of its own (Iterable) may be a list of the program, whose `first` or `toList` run its `[]`
+  final index = lookUpMethod(cls.thisType, '[]') ?? cls.library.typeProvider.listElement.getMethod('[]');
   return index != null && f.prog.candidates(index, cls).isNotEmpty || _spreadGetter(f, cls.thisType, 'iterator') != null;
 }
 
@@ -570,7 +571,12 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   // a request taken out of a server (`await web.first`) is one that the handler of `listen` is given
   // (not inside a tear-off: that function is shared by the receivers of every type, so the type of one must not be written on it)
   final received = inTearOff ? null : FnLower.receivedByMember(el, _receiverTypeOf(n));
-  final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names, if (received != null) 'type': typeId(received), if (held > 0) 'held_arg': held});
+  // `l.first`, `l.toList()`: the engine reads the elements out (elemsout.dart), when no body of the program
+  // may run instead
+  final out = isMethod || isExt ? _elemsOut[sym] : null;
+  final owner = cls ?? _iterableClass(_receiverTypeOf(n));
+  final readOut = out != null && recv != null && !isSuper && owner != null && _holdsObjects(out, resultType) && ((callee_['candidates'] as List?)?.isEmpty ?? true) && !_readsOwnElements(f, owner);
+  final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names, if (received != null) 'type': typeId(received), if (held > 0) 'held_arg': held, if (readOut) 'elems': out.name});
   f._lastCall = instr;
   // the call ends its block inside a try: what follows it (the copies below) is in the next block
   f.mayThrow();
@@ -892,9 +898,15 @@ int _constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstN
   final sym = symbolOf(ctor);
   final names = _argNames(ctor, args.length);
   final makes = creates ? madeClass(ctor) : null;
+  // `List.of(l)`: the engine reads the elements out (elemsout.dart)
+  final node = _copyingConstructors.contains(sym) && nodes.isNotEmpty ? nodes[0] : null;
+  final from = node is Expression ? node.staticType : null;
+  final owner = _iterableClass(from);
+  final readOut = owner != null && _holdsObjects(_Out.copy, t) && !_readsOwnElements(f, owner);
   final instr = f.emit('call', dsts: [d], args: args, at: pos, more: {
     'callee': {'kind': 'static', 'func': funcId(ctor), 'symbol': sym, if (makes != null) 'makes': makes},
     if (names != null) 'arg_names': names,
+    if (readOut) 'elems': _Out.copy.name,
   });
   f._lastCall = instr;
   f.mayThrow();

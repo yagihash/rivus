@@ -21,7 +21,7 @@ func elemViewOwner(v *sg.Value) (owner *sg.Value, ok bool) {
 		switch {
 		case in.Op == ir.OpCopy && len(in.Args) == 1:
 			v = in.Args[0]
-		case in.Op == ir.OpCall && in.Callee != nil && len(in.Dsts) >= 1 && in.Dsts[0] == v && len(in.Args) >= 1 && elemKeepers[in.Callee.Symbol]:
+		case in.Op == ir.OpCall && in.Callee != nil && len(in.Dsts) >= 1 && in.Dsts[0] == v && len(in.Args) >= 1 && keepsElems(in):
 			v = in.Args[0]
 		default:
 			if in.Op == ir.OpCall && in.Callee != nil && (in.Callee.Symbol == symDartMapValues || in.Callee.Symbol == symDartMapEntries) {

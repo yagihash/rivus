@@ -22,7 +22,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/10"
+const SchemaVersion = "rivus.ir/11"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -744,7 +744,21 @@ type Instr struct {
 	// the receiver as a whole says nothing more than that, so the argument is copied into the elements instead, field by field
 	// (internal/taint). 0: none.
 	HeldArg int `json:"held_arg,omitempty"`
+	// Elems says that a call hands out an element of its first operand, or a new collection of its elements (Dart: `l.first`,
+	// `l.toList()`, `List.of(l)`). A model of rivus's own that moves that operand, or its elements, to the result says nothing
+	// more than that and would read every field of every element, so the move is not made (nor the default of a call that has
+	// no model): the engine reads the elements into the result instead, field by field (internal/taint). Empty: neither.
+	Elems Elems `json:"elems,omitempty"`
 }
+
+// Elems is what a call hands out of its first operand (Instr.Elems).
+type Elems string
+
+// The values of Instr.Elems: one element of it, or a new collection of its elements.
+const (
+	ElemsElement Elems = "element"
+	ElemsCopy    Elems = "copy"
+)
 
 // Implementations lists the known implementations of an interface method:
 // the answer to the question "which functions can this call reach", for the

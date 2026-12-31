@@ -484,6 +484,9 @@ entries:
               param: 6
             - from: arg2[]
               param: 7
+    # Where the elements are objects, many calls of the members below say so (`elems`, extractor/dart/lib/elemsout.dart): the engine
+    # leaves out the moves of these rows to the result at those calls and moves the elements field by field instead. The rows are
+    # made for every other call, and where a body of the program may run.
     # The rows below that read the receiver as a whole (last, take, where, firstWhere, reversed) are not made exact on purpose, and
     # neither is List.add above (what is put into another list). Which element is returned or kept depends on its position or on a test of its value, and the container of
     # rivus holds the elements as one value: it cannot tell the element asked about from the others. rivus-bench's last_other, take_other,
