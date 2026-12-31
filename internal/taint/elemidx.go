@@ -215,7 +215,8 @@ func shiftIdx(rel string, n int) string {
 			} else {
 				seg = "[]"
 			}
-		} else if !done && (seg == "[]" || isElemKeySeg(seg)) {
+		} else if !done && (seg == "[]" || isCellSeg(seg)) {
+			// the cell of a key names the element too: an index below it is a place in the element
 			done = true
 		}
 		b.WriteByte('/')

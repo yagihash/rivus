@@ -29,7 +29,8 @@ import (
 //
 // A read may be moved to the cell of a key only where every write of the element lands in the cells: a write that stays
 // elsewhere would be lost without a note. Where that is not known, the read is left as it is (findKeyedCands), the type is given
-// up (findKeyedElems, dropKeyWrites, dropRustKeyWrites) or the read is widened (rustMutRefTypes).
+// up (findKeyedElems, dropKeyWrites, dropRustKeyWrites) or the read is widened (rustMutRefTypes). The types are told apart by
+// their names behind the aliases (elemName).
 //
 // What it relies on, as keyindex.go does: the key field is not written after the element is made (dropKeyWrites), and a key that is
 // not known is "[]". And that nothing reads a constant index of such an element, whose "[k]" cell the cells of the keys do not
@@ -40,7 +41,7 @@ import (
 
 // keyedRead is a read of a field of an element where a branch has decided its key: the slice is the one the element came from.
 type keyedRead struct {
-	typ   ir.TypeID
+	typ   elemName
 	slice *sg.Value
 	seg   string
 	// key is the parameter that the key is compared with, where seg is "" (a caller's constant gives the cell: funcspec_const.go)
@@ -52,20 +53,20 @@ type keyedRead struct {
 }
 
 type keyedStore struct {
-	typ ir.TypeID
+	typ elemName
 	seg string // "[]" where the key is not a constant
 }
 
 type keyedElems struct {
-	fields map[ir.TypeID][]string // for dropKeyWrites
+	fields map[elemName][]string // for dropKeyWrites
 	reads  map[*sg.Instr]keyedRead
 	stores map[*sg.Instr]keyedStore
 	// fixed are the types whose key field is written only where the element is made (keyedelem_cell.go)
-	fixed map[ir.TypeID]bool
+	fixed map[elemName]bool
 }
 
 type keyedCand struct {
-	typ   ir.TypeID
+	typ   elemName
 	field string
 	seg   string
 	key   *sg.Value // the parameter that the field is compared with, where seg is ""
@@ -99,19 +100,22 @@ func isRecordField(f string) bool {
 // from another (an alloc is "dynamic", what a loop reads has none). That is sound: a read narrows only where its branch holds the
 // same field equal to the constant, and a write that is not a literal with a constant key goes to "[]", which every read sees. What
 // is not sound for one record type is given up for all of them (a read of an element at a constant index, a second key field).
-const dartRecordType ir.TypeID = "dart:record"
+const dartRecordType elemName = "dart:record"
 
 // elemTypeOf is the type of an element that is stored, or read at a constant index, in the function fn, and "" for an element that
 // has none of the keyed types: a Dart value that is an instance of a class (its type is the ID of the class, which has a '#'; a
 // record's alloc is "dynamic" and the elements of a loop have none).
-func elemTypeOf(fn *sg.Func, v *sg.Value) ir.TypeID {
+func elemTypeOf(canon ir.TypeCanon, fn *sg.Func, v *sg.Value) elemName {
 	if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangDart {
 		if strings.Contains(string(v.Type), "#") && !mayHoldRecord(v.Type) {
 			return ""
 		}
 		return dartRecordType
 	}
-	return v.Type
+	if strings.HasPrefix(canon.Canon(string(v.Type)), "*") {
+		return "" // the element is a pointer: it is read through "[]/*" and has no cells of keys
+	}
+	return elemNameOf(canon, v.Type)
 }
 
 // mayHoldRecord says whether a Dart static type that is a class can still be a record at run time: Object, Record (and their nullable
@@ -134,7 +138,7 @@ func dartIterElem(v *sg.Value) (*sg.Value, bool) {
 }
 
 // findKeyedCands finds the branches of fn that compare a field of the element of a slice with a constant.
-func findKeyedCands(fn *sg.Func) []keyedCand {
+func findKeyedCands(canon ir.TypeCanon, fn *sg.Func) []keyedCand {
 	var out []keyedCand
 	var uses map[*sg.Value][]*sg.Instr
 	for _, b := range fn.Blocks {
@@ -151,7 +155,7 @@ func findKeyedCands(fn *sg.Func) []keyedCand {
 		e := throughCopies(load.Args[0])
 		var (
 			x   *sg.Value
-			typ ir.TypeID
+			typ elemName
 			ptr bool
 		)
 		if dx, isDart := dartIterElem(e); isDart {
@@ -170,7 +174,9 @@ func findKeyedCands(fn *sg.Func) []keyedCand {
 				uses = usesOf(fn)
 			}
 			var ok bool
-			x, _, typ, ok = elemAt(e, uses)
+			var at ir.TypeID
+			x, _, at, ok = elemAt(e, uses)
+			typ = elemNameOf(canon, at)
 			// the element is a value: an element that is a pointer is read through "[]/*"
 			if !ok || typ == "" || strings.HasPrefix(string(typ), "*") || (e.Instr.Op == ir.OpIndexLoad && pointerLike(e)) {
 				continue
@@ -200,16 +206,16 @@ func containerElem(t ir.TypeID) ir.TypeID {
 }
 
 // findKeyedElems finds the types whose elements have cells of keys (nil for none: most programs have none).
-func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
-	byType := map[ir.TypeID][]string{}
+func findKeyedElems(fns []*sg.Func, ki *keyIndexes, canon ir.TypeCanon) *keyedElems {
+	byType := map[elemName][]string{}
 	reads := map[*sg.Instr]keyedRead{}
 	for _, fn := range fns {
 		if !hasKeyedElems(fn) || len(fn.Blocks) == 0 {
 			continue
 		}
-		cands := findKeyedCands
+		cands := func(fn *sg.Func) []keyedCand { return findKeyedCands(canon, fn) }
 		if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangRust {
-			cands = findRustKeyedCands
+			cands = func(fn *sg.Func) []keyedCand { return findRustKeyedCands(canon, fn) }
 		}
 		for _, c := range cands(fn) {
 			n := 0
@@ -247,7 +253,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 	if len(byType) == 0 {
 		return nil
 	}
-	out := &keyedElems{fields: map[ir.TypeID][]string{}, reads: reads, stores: map[*sg.Instr]keyedStore{}}
+	out := &keyedElems{fields: map[elemName][]string{}, reads: reads, stores: map[*sg.Instr]keyedStore{}}
 	for t, fs := range byType {
 		if len(fs) > 1 || ki != nil && len(ki.fields[t]) > 0 && ki.fields[t][0] != fs[0] {
 			continue // two fields (or a search by another one) tell the type apart: two names for one cell
@@ -256,7 +262,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 		out.fields[t] = fs
 	}
 	// the writes of the key field are found by the keyindex's check (a keyIndexes holds only the fields here)
-	chk := &keyIndexes{funcs: map[*sg.Func]*keyIndex{}, fields: out.fields}
+	chk := &keyIndexes{funcs: map[*sg.Func]*keyIndex{}, fields: out.fields, canon: canon}
 	dropKeyWrites(chk, fns)
 	dropRustKeyWrites(chk, fns)
 	for _, fn := range fns {
@@ -277,7 +283,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 					if in.IR.Elem == 0 || len(in.Args) != 3 || in.Args[2] == nil {
 						continue
 					}
-					typ := elemTypeOf(fn, in.Args[2])
+					typ := elemTypeOf(canon, fn, in.Args[2])
 					if typ == "" || len(out.fields[typ]) == 0 {
 						continue
 					}
@@ -292,14 +298,14 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 					}
 					out.stores[in] = keyedStore{typ, literalKeySeg(in, out.fields[typ][0], uses)}
 				case ir.OpIndexLoad, ir.OpAddrOf:
-					if typ, ok := constIndexElem(fn, in); ok {
+					if typ, ok := constIndexElem(canon, fn, in); ok {
 						delete(out.fields, typ)
 					}
 				}
 			}
 		}
 	}
-	mutable := rustMutRefTypes(fns)
+	mutable := rustMutRefTypes(canon, fns)
 	for in, r := range out.reads {
 		switch {
 		case len(out.fields[r.typ]) == 0:
@@ -322,20 +328,20 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 
 // constIndexElem is the type of the element that the instruction reads or addresses at a constant index, which does not see the
 // cells of the keys (segCompat).
-func constIndexElem(fn *sg.Func, in *sg.Instr) (ir.TypeID, bool) {
+func constIndexElem(canon ir.TypeCanon, fn *sg.Func, in *sg.Instr) (elemName, bool) {
 	if in.IR == nil || len(in.Dsts) != 1 {
 		return "", false
 	}
 	switch in.Op {
 	case ir.OpIndexLoad:
 		if in.IR.Elem > 0 && !in.IR.Keyed {
-			return elemTypeOf(fn, in.Dsts[0]), true
+			return elemTypeOf(canon, fn, in.Dsts[0]), true
 		}
 	case ir.OpAddrOf:
 		if len(in.IR.Path) > 0 {
 			if _, ok := in.IR.Path[0].ElemNumber(); ok {
 				// the type of the element from the address (`*E`): the name of a named slice or array does not say it
-				return elemType(in.Dsts[0].Type), true
+				return elemNameOf(canon, in.Dsts[0].Type), true
 			}
 		}
 	}
@@ -380,7 +386,7 @@ func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) s
 
 func (e *Engine) keyedElemsOf() *keyedElems {
 	e.keyedOnce.Do(func() {
-		e.keyedEl = findKeyedElems(e.prog.Funcs, e.keyIndexes())
+		e.keyedEl = findKeyedElems(e.prog.Funcs, e.keyIndexes(), e.prog.IR.CanonType())
 		e.fixElemKeys(e.keyedEl)
 	})
 	return e.keyedEl

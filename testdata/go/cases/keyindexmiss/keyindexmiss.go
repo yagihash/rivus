@@ -1,6 +1,7 @@
-// Package keyindexmiss pins the forms of a write of a key field that the index of keys (dropKeyWrites) does not see: the cells of the
-// keys stay, and a read of the new key does not find what was written under the old one. Each sink is marked none: the test says that
+// Package keyindexmiss pins the form of a write of a key field that the index of keys (dropKeyWrites) does not see: the cells of the
+// keys stay, and a read of the new key does not find what was written under the old one. Its sink is marked none: the test says that
 // the flow is missed today, and fails when one is found, so that the case is moved to a found one then (see keyindex_methodwrite.go).
+// Beside it are forms that look like it and are found, because an address of an element is held (keyindex_heldaddr.go).
 package keyindexmiss
 
 import "example.com/cases/lib"
@@ -85,7 +86,7 @@ func ViaBoundMethod() {
 	d := &Bound{ts: []BoundElem{{tag: "a"}}}
 	d.put("a", lib.Source()) // @source(bound)
 	d.rename("a", "b")
-	lib.Sink(d.get("b")) // @sink(none): missed, the call is of a function value that holds the address
+	lib.Sink(d.get("b")) // @sink(bound): the function value holds the address
 }
 
 type StashedElem struct{ tag, v string }
@@ -131,7 +132,7 @@ func ViaGlobal() {
 	d := &Stashed{ts: []StashedElem{{tag: "a"}}}
 	d.put("a", lib.Source()) // @source(global)
 	d.rename("a", "b")
-	lib.Sink(d.get("b")) // @sink(none): missed, the callee keeps the address and another function writes through it
+	lib.Sink(d.get("b")) // @sink(global): the callee keeps the address and another function writes through it
 }
 
 // Control: with no write of the key the flow under the same key is found (the case has a flow to hold on to).
