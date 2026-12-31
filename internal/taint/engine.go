@@ -459,6 +459,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	s = e.withResultSeeds(fn, s)
 	s.unfollowedNotes()
 	s.capturedPutNotes()
+	s.dartMissNotes()
 	s.keptRowNotes()
 	took := time.Since(began)
 	// the summary is joined with the one of the earlier visits

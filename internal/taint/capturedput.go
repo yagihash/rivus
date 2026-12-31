@@ -7,7 +7,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// A Go closure that puts a captured pointer into an object that it is passed (`func(m *M) { m.o = o }`, a functional
+// A closure of Go or Dart that puts a captured pointer into an object that it is passed (`func(m *M) { m.o = o }`, a functional
 // option). The summary says an alias only for a parameter that is stored as it is (paramStoreAliases), so whoever calls the
 // closure does not know that the object holds what was captured, and a write through the field is lost.
 //
@@ -19,7 +19,7 @@ const capturedPutDetail = "a closure puts a pointer that it captured into what i
 // capturedPutNotes notes each store of a closure that puts what may hold a pointer, taken from a captured variable, into a
 // parameter: a field, an element, or what the parameter points to. Whether something is written later is not known here.
 func (s *state) capturedPutNotes() {
-	if !s.isGo || s.inDep() || len(s.fn.FreeVars) == 0 {
+	if s.eng.prog.HasEnv || s.inDep() || len(s.fn.FreeVars) == 0 {
 		return
 	}
 	for _, b := range s.fn.Blocks {

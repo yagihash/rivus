@@ -226,6 +226,8 @@ type InstrInfo struct {
 	Go   bool
 	// Defer is the flag of the call of the same name (ir.Instr.Defer): the call is made when the function returns.
 	Defer bool
+	// Await is the flag of the call of the same name (ir.Instr.Await): what follows it runs once what it waits for is done.
+	Await bool
 	// Env is the type of an alloc of a closure's environment (Rust: "{closure@file:l:c: l:c}"),
 	// empty for every other instruction. A closure that captured values is made as this alloc, not
 	// as a make_closure; Program.EnvClosures says which function it runs.
