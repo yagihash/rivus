@@ -18,6 +18,7 @@ func TestCaseKindTag(t *testing.T) {
 	for _, n := range []string{
 		"SwitchC", "OverwriteC", "OverwriteCopyC", "OverwriteParamC", "KeyedC",
 		"PushReadC", "ArgKindC", "PassedKindC", "ReaderC", "OwnInterfaceC", "PrintlnC",
+		"DeepSliceC", "DeepFieldC",
 		"AppendedOneC", "AppendedTwoC", "AppendedMoreC", "AppendedLoopC", "AppendedMadeC", "AppendedCutC",
 	} {
 		if _, ok := found[n]; ok {
@@ -30,6 +31,7 @@ func TestCaseKindTag(t *testing.T) {
 		"SeveralKindsF", "OneKindF", "QueueF", "MadeF", "WholeF", "PointerF", "ReassignF", "LocalF",
 		"PushUnknownKindF", "ArgKindF", "ArgKindOutsideF", "ArgKindUncomparedF", "ArgKindRuntimeF",
 		"JSONConnF", "SliceF", "EmbeddedConnF", "GivenF", "ChanF", "BareChanF", "MapF", "FuncF", "MadeFuncF", "PutF", "MaybeF", "MethodF", "AnyFieldF", "AnyPointerF",
+		"DeepSliceF", "DeepFieldF",
 		"AppendedOneF", "AppendedOneOutsideF", "AppendedOneUnknownKindF",
 		"AppendedTwoF", "AppendedTwoOutsideF", "AppendedTwoUnknownKindF",
 		"AppendedMoreF", "AppendedMoreOutsideF", "AppendedMoreUnknownKindF",

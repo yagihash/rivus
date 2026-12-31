@@ -288,6 +288,9 @@ func (e *Engine) tagKinds(out *kindTags, fns []*sg.Func, l kindLang) {
 // no kind, which reads any element, sees every one.
 func isKindTag(seg string) bool { return strings.HasPrefix(seg, kindTagPrefix) }
 
+// hasKindTag reports whether a step of the path is the tag of a kind.
+func hasKindTag(p string) bool { return strings.Contains(p, "/"+kindTagPrefix) }
+
 // kindTag is the tag of the kind whose constant has the segment seg.
 func kindTag(seg string) string { return kindTagPrefix + strings.TrimPrefix(seg, keySegPrefix) }
 

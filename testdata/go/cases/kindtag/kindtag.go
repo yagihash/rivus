@@ -1216,3 +1216,105 @@ func AppendedCutUnknownKindF(n, k int) {
 		handleAppendedCutUnknownKindF(f)
 	}
 }
+
+// Below, the value lies two fields deep: its tag is no step of the depth a path is cut at, so the fields of one kind stay apart.
+
+type deepSliceCFrame struct {
+	Kind int
+	T, U string
+}
+
+type deepSliceCConn struct{ q []deepSliceCFrame }
+
+type deepSliceCServer struct{ c deepSliceCConn }
+
+func handleDeepSliceC(f deepSliceCFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.U)
+	}
+}
+
+// appended to a slice two fields deep: another field of the same kind is not read
+func DeepSliceC() {
+	var s deepSliceCServer
+	s.c.q = append(s.c.q, deepSliceCFrame{Kind: 2, T: lib.Source(), U: "ls"}, deepSliceCFrame{Kind: 1, T: "k", U: "ls"})
+	for _, f := range s.c.q {
+		handleDeepSliceC(f)
+	}
+}
+
+type deepSliceFFrame struct {
+	Kind int
+	T, U string
+}
+
+type deepSliceFConn struct{ q []deepSliceFFrame }
+
+type deepSliceFServer struct{ c deepSliceFConn }
+
+func handleDeepSliceF(f deepSliceFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// appended to a slice two fields deep: the field that holds the value is read
+func DeepSliceF() {
+	var s deepSliceFServer
+	s.c.q = append(s.c.q, deepSliceFFrame{Kind: 2, T: lib.Source(), U: "ls"}, deepSliceFFrame{Kind: 1, T: "k", U: "ls"})
+	for _, f := range s.c.q {
+		handleDeepSliceF(f)
+	}
+}
+
+type deepFieldCFrame struct {
+	Kind int
+	T, U string
+}
+
+type deepFieldCConn struct{ f deepFieldCFrame }
+
+type deepFieldCServer struct{ c deepFieldCConn }
+
+func handleDeepFieldC(f deepFieldCFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.U)
+	}
+}
+
+// held two fields deep, with no element on the way: another field of the same kind is not read
+func DeepFieldC() {
+	var s deepFieldCServer
+	s.c.f = deepFieldCFrame{Kind: 2, T: lib.Source(), U: "ls"}
+	handleDeepFieldC(s.c.f)
+}
+
+type deepFieldFFrame struct {
+	Kind int
+	T, U string
+}
+
+type deepFieldFConn struct{ f deepFieldFFrame }
+
+type deepFieldFServer struct{ c deepFieldFConn }
+
+func handleDeepFieldF(f deepFieldFFrame) {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// held two fields deep, with no element on the way: the field that holds the value is read
+func DeepFieldF() {
+	var s deepFieldFServer
+	s.c.f = deepFieldFFrame{Kind: 2, T: lib.Source(), U: "ls"}
+	handleDeepFieldF(s.c.f)
+}
