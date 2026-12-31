@@ -2100,10 +2100,10 @@
     "interp--class": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 4
       }
     },
     "interp--list": {
