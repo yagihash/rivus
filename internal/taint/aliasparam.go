@@ -9,14 +9,15 @@ import (
 )
 
 // paramStoreAliases are the OutParam entries of a Go function: a store in its own body that puts a parameter as it is into a field
-// of another parameter (`b.o = o`, `l.list[0] = o`), or appends it to a slice of one (appendedParamAliases); fieldPointerAliases; and constructorAliases. Go says of the parameters no
+// of another parameter (`b.o = o`, `l.list[0] = o`), into a slice or a channel that another parameter is, points to or holds
+// (`l[0] = o`, `c <- o`; the elements are not told apart), or appends it to a slice of one (appendedParamAliases); fieldPointerAliases; and constructorAliases. Go says of the parameters no
 // more than that of what slotAliasOuts says: not the other aliases that the function has from its callees (a setter that calls a
 // setter) and not a struct handed back by value (resultCellAliases'). Every one of those in every summary makes the summaries of
 // a program full of pointers several times as large.
 func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 	var out []AliasOut
 	for _, in := range s.ptrStores {
-		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
+		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore && !isChanSend(in) {
 			continue
 		}
 		// a pointer that is put into an interface value is left out: a write through it is applied with no pointer_alias note
@@ -39,7 +40,7 @@ func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 				}
 				for _, slot := range s.slotsOf(in) {
 					into, ok := s.paramRoot[slot.Root]
-					if !ok || into == param || slot.Root.V.Kind != sg.KParam || slot.Path == "" || elementOfParam(slot.Path) {
+					if !ok || into == param || slot.Root.V.Kind != sg.KParam || slot.Path == "" || elementOfParam(slot.Path) && !ownElement(in, slot.Path) {
 						continue
 					}
 					out = append(out, AliasOut{Kind: OutParam, Index: into, Path: slot.Path, Param: param, TPath: tpath})
@@ -49,6 +50,14 @@ func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 	}
 	out = append(out, s.fieldPointerAliases()...)
 	return append(out, s.constructorAliases(g)...)
+}
+
+// ownElement says whether the store puts its value into an element of the slice or the channel that the parameter is, or
+// points to, itself: the path is that of its elements. Not of a map, whose keys name different objects, nor of what an element
+// holds (`l[0].f = o`).
+func ownElement(in *sg.Instr, path string) bool {
+	slice := in.Op == ir.OpIndexStore && !in.IR.Keyed && in.Args[0].Class == ir.ClassContainer
+	return (slice || isChanSend(in)) && (path == "/[]" || path == "/*/[]")
 }
 
 // appendedParamAliases are the OutParam entries for a parameter that a setter appends to a slice of a field of another
