@@ -326,7 +326,7 @@ int _readMember(FnLower f, Element? el, int? base, AstNode n, DartType? t, Pos a
       }
       final g = target.getter;
       if (g != null && f.prog.overriddenAccessors.contains(funcId(g))) {
-        // a subclass overrides the field with a getter: a call that may reach either
+        // overridden by a subclass, or without storage of its own: a call (Program.resolveOverriddenFields)
         return _call(f, g, base, const [], t, n, at, isGetter: true);
       }
       final b = base ?? f.readVar(thisKey, null, at);

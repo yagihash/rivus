@@ -20,34 +20,6 @@ String memberKey(Element base) {
   return name;
 }
 
-/// The accessors that an instance field makes (the getter, and the setter of a field that is not final), when a
-/// supertype declares the same member as something that is not a field (`int get n;`, a getter with a body): the field
-/// is then an implementation of it, and a call through the supertype may reach the field. A field that only
-/// shadows another field is read by its name already, and needs none.
-List<ExecutableElement> implicitAccessors(FieldElement fe) {
-  final cls = fe.enclosingElement;
-  final name = fe.name;
-  if (cls is! InterfaceElement || name == null || fe.isStatic || !fe.isOriginDeclaration || fe.isAbstract || fe.isExternal) return const [];
-  final out = <ExecutableElement>[];
-  final g = fe.getter;
-  final s = fe.setter;
-  var getter = false;
-  var setter = false;
-  for (final t in cls.allSupertypes) {
-    final e = t.element;
-    if (e.library.uri.scheme == 'dart') continue;
-    final sg = e.getGetter(name);
-    if (sg != null && !sg.isOriginVariable) getter = true;
-    final ss = e.getSetter(name);
-    if (ss != null && !ss.isOriginVariable) setter = true;
-  }
-  // `fe.setter` is the explicit `set name` when a final field and a setter share a name: that one has a body of its own
-  // and is lowered as a method, so only an accessor that the field itself makes (isOriginVariable) is made here.
-  if (g != null && getter && g.isOriginVariable) out.add(g);
-  if (s != null && setter && s.isOriginVariable) out.add(s);
-  return out;
-}
-
 /// The identity of a class across analysis contexts: `-C` at the parent of several packages makes one context for each,
 /// and the element of the same class in two of them is two objects (`==` is false), so a class is compared by its
 /// library URI and its name (the same as the type IDs of the stream).
@@ -125,9 +97,12 @@ class Program {
 
   /// The getters of the fields that a read of the field gets the value of (see [resolveOverriddenFields]).
   final storedGetters = <String>{};
-  /// The ids of the getters and setters of a field that a subclass overrides with a getter or a setter of its own: the
-  /// field is then read and written by a call (its accessor is one candidate, the subclass's another), not by `field_load`.
+  /// The ids of the getters and setters of a field that a read (a write) of the field calls, not `field_load`
+  /// (`field_store`): see [resolveOverriddenFields].
   final overriddenAccessors = <String>{};
+
+  /// The ids of the getters and setters of the fields with storage that are written as functions of their own.
+  final fieldFunctions = <String>{};
   final boundDone = <String>{}; // the bound-method functions (a tear-off of an instance method) already written
   final overriddenEq = <String, bool>{}; // whether an SDK `==` is overridden by the program, by (operator, class): exprs.dart `_overriddenHere`
   final unitsByPath = <String, UnitInfo>{}; // the units read, by the full path of their file
@@ -375,30 +350,46 @@ class Program {
 }
 
 extension FieldOverrides on Program {
-  /// After every class is read: the getter (setter) of a field that a subclass overrides with an explicit getter (setter)
-  /// becomes a function of its own (reading or writing the field of `this`) and a candidate of the calls of that member.
-  /// A field that nothing overrides is left as it is: `field_load` and `field_store`. The same closed world as
-  /// [singleRootCandidate]: a subclass that is not read (a test left out) is not seen.
+  /// After every class is read: decides which getters (setters) of fields are functions, and which reads (writes) of a
+  /// field are calls.
+  ///
+  /// The getter (setter) that a field with storage makes is a function of its own (reading or writing the field of
+  /// `this`) and a candidate of the calls of that member when a subclass overrides it with an explicit getter (setter),
+  /// or when it implements a member that is not storage ([_declaresCall]) for its class or for a class that takes the
+  /// field from it (`extends`, `with`). Only an overridden one is also read (written) by a call through the class of the
+  /// field; a field that nothing overrides is left as it is: `field_load` and `field_store`.
+  ///
+  /// An `abstract` field has no storage: a read (a write) of it is a call of what implements it. When nothing read
+  /// implements it, it stays `field_load` (`field_store`), so that a value stored in it is still read back.
+  ///
+  /// The same closed world as [singleRootCandidate]: a subclass that is not read (a test left out) is not seen.
   ///
   /// It also lists the fields that a `field_load` surely reads ([storedGetters]): declared in a class that was read, not
   /// `abstract` or `external` (what implements one may be a getter), and in a class none of whose subtypes answers the
   /// member by `noSuchMethod`.
   void resolveOverriddenFields() {
+    _candValidate();
+    final abstractFields = <FieldElement>[];
     for (final fe in fieldsSeen) {
-      final owner = fe.enclosingElement;
-      final g = fe.getter;
-      if (owner is InterfaceElement && g != null && !fe.isAbstract && !fe.isExternal && !_hasBodilessNoSuchMethod(g, owner)) {
-        storedGetters.add(funcId(g));
-      }
       final cls = fe.enclosingElement;
       final name = fe.name;
-      if (cls is! InterfaceElement || name == null || fe.isStatic || !fe.isOriginDeclaration || fe.isAbstract || fe.isExternal) continue;
+      if (cls is! InterfaceElement || name == null || fe.isStatic || !(fe.isOriginDeclaration || fe.isOriginDeclaringFormalParameter) || fe.isExternal) continue;
+      if (fe.isAbstract) {
+        abstractFields.add(fe);
+        continue;
+      }
       final key = classKey(cls);
       var getter = false;
       var setter = false;
+      var implementsGetter = false;
+      var implementsSetter = false;
       final private = name.startsWith('_');
-      for (final c in classes) {
-        if (classKey(c) == key || !c.allSupertypes.any((s) => classKey(s.element) == key)) continue;
+      for (final c in _subtypes()[key] ?? const <InterfaceElement>[]) {
+        if (_inheritanceChain(c).any((e) => classKey(e) == key)) {
+          implementsGetter |= _declaresCall(c, cls, name, (t) => t.getGetter(name));
+          implementsSetter |= _declaresCall(c, cls, name, (t) => t.getSetter(name));
+        }
+        if (classKey(c) == key) continue;
         // what the class declares, and what the mixins it applies declare (a mixin need not be `on` the class)
         for (final d in [c, for (final m in c.mixins) m.element]) {
           // a private name is another one in another library
@@ -409,19 +400,51 @@ extension FieldOverrides on Program {
           if (s != null && s.isOriginDeclaration && !s.isOriginVariable && !s.isAbstract) setter = true;
         }
       }
-      for (final (a, over) in [(fe.getter, getter), (fe.setter, setter)]) {
-        if (a == null || !over || !a.isOriginVariable) continue;
+      for (final (a, over, impl) in [(fe.getter, getter, implementsGetter), (fe.setter, setter, implementsSetter)]) {
+        // `fe.setter` is the explicit `set name` when a final field and a setter share a name: that one has a body of
+        // its own and is lowered as a method, so only an accessor that the field itself makes (isOriginVariable) is made.
+        if (a == null || !(over || impl) || !a.isOriginVariable) continue;
         final id = funcId(a);
-        overriddenAccessors.add(id);
+        fieldFunctions.add(id);
+        if (over) overriddenAccessors.add(id);
         if (bodies.add(id)) (methods[memberKey(a)] ??= []).add(MethodImpl(cls, id, a));
+      }
+    }
+    // after every accessor of a field with storage is noted: a class with `noSuchMethod` may have no other body for a member
+    for (final fe in fieldsSeen) {
+      final cls = fe.enclosingElement;
+      final g = fe.getter;
+      if (cls is InterfaceElement && g != null && !fe.isAbstract && !fe.isExternal && !_hasBodilessNoSuchMethod(g, cls)) {
+        storedGetters.add(funcId(g));
+      }
+    }
+    // after the fields with storage, which are among what implements an abstract one
+    for (final fe in abstractFields) {
+      for (final a in [fe.getter, fe.setter]) {
+        if (a != null && candidates(a, fe.enclosingElement as InterfaceElement).isNotEmpty) overriddenAccessors.add(funcId(a));
       }
     }
   }
 
-  /// The accessors of [fe] that a subclass overrides (see [resolveOverriddenFields]).
-  List<ExecutableElement> overriddenAccessorsOf(FieldElement fe) => [
+  /// Whether [c] or a supertype of it declares the accessor that [member] gets as something that is not storage (`int get n;`,
+  /// a getter with a body, an `abstract` field): a field of [owner] that [c] takes is then an implementation of it, and a
+  /// call through the supertype may reach the field. A field that only shadows another field is read by its name already.
+  bool _declaresCall(InterfaceElement c, InterfaceElement owner, String name, PropertyAccessorElement? Function(InterfaceElement) member) {
+    // [c] itself too: it may declare again, as `abstract`, a field with storage that it inherits
+    for (final e in [c, for (final t in c.allSupertypes) t.element]) {
+      if (e.library.uri.scheme == 'dart') continue;
+      // a private name is another one in another library
+      if (name.startsWith('_') && e.library != owner.library) continue;
+      final a = member(e);
+      if (a != null && (!a.isOriginVariable || a.isAbstract)) return true;
+    }
+    return false;
+  }
+
+  /// The accessors of [fe] that are written as functions (see [resolveOverriddenFields]).
+  List<ExecutableElement> fieldFunctionsOf(FieldElement fe) => [
         for (final a in [fe.getter, fe.setter])
-          if (a != null && overriddenAccessors.contains(funcId(a))) a,
+          if (a != null && fieldFunctions.contains(funcId(a))) a,
       ];
 }
 
