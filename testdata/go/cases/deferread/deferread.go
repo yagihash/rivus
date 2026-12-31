@@ -1,5 +1,6 @@
 // Package deferread: a deferred call runs when the function returns, so what it reads from a variable that its closure
-// captured is what the defer statement sees and whatever is written after the statement.
+// captured is what the defer statement sees and whatever is written after the statement, unless it is overwritten before
+// the function can be left.
 package deferread
 
 import (
@@ -107,19 +108,17 @@ func NotDeferred() {
 	_ = s
 }
 
-// The next two are known false findings: the value is always overwritten with a clean one before the call runs, with no
-// return and no panic in between. A later write is never taken to run before the call, for where a panic may come between
-// the two it does not. Here the value that the statement sees is kept.
+// The value is overwritten after the statement, with no return and nothing that may panic in between.
 func OverwrittenAfter() {
-	s := lib.Source()              // @source(after)
-	defer func() { lib.Sink(s) }() // @sink(after)
+	s := lib.Source()
+	defer func() { lib.Sink(s) }() // @sink(none)
 	s = "a"
 }
 
 // And here the value that is written after the statement.
 func OverwrittenTwiceAfter() {
 	s := "a"
-	defer func() { lib.Sink(s) }() // @sink(twice)
-	s = lib.Source()               // @source(twice)
+	defer func() { lib.Sink(s) }() // @sink(none)
+	s = lib.Source()
 	s = "b"
 }

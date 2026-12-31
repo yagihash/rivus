@@ -9,7 +9,8 @@ import (
 )
 
 // getterAliases are the aliasRet entries of a Go function whose result points into a parameter: a pointer held in (or the address of) a
-// field of it (`return g.l`, `return &g.in`), or an element of a list or a map in it (`return q[0]`, `return &s[i]`). Without them the
+// field of it (`return g.l`, `return &g.in`), or an element of a list, a map or a channel in it (`return q[0]`, `return &s[i]`,
+// `return <-c`). Without them the
 // caller reads the result as an object of its own, and what it writes through it is not seen by the next reader of the field or of the
 // container. A parameter handed back as it is (`return g`) is paramResultAliases'. An element is said only of a result of a pointer type,
 // and not which one it is, so a write through the result reaches every element. An element that is an interface value is said as
@@ -36,8 +37,8 @@ func (s *state) getterAliases() []AliasOut {
 	return append(out, s.ifaceElemAliases()...)
 }
 
-// aliasIfaceElem is the Kind of an AliasOut that says that the result is the interface value held in an element of a list or a map
-// of a parameter (`return q[0]`, `return d.ents[i].node`, or `e.node` of a copy e of an element), in the cell TPath of it. It is not a pointer to the cell (aliasRet): the
+// aliasIfaceElem is the Kind of an AliasOut that says that the result is the interface value held in an element of a list, a map
+// or a channel of a parameter (`return q[0]`, `return <-c`, `return d.ents[i].node`, or `e.node` of a copy e of an element), in the cell TPath of it. It is not a pointer to the cell (aliasRet): the
 // caller takes the cell for one that the value was loaded out of (ifaceSlots), so a write through a method of the value reaches
 // what is held there.
 const aliasIfaceElem = "ifaceelem"
@@ -55,7 +56,13 @@ func (s *state) ifaceElemAliases() []AliasOut {
 					continue
 				}
 				for _, v := range collectIfacePointers(r, map[*sg.Value]bool{}, nil) {
-					for _, slot := range s.ifaceSlots(v) {
+					slots := s.ifaceSlots(v)
+					if v.Kind == sg.KResult && v.Instr != nil && isChanRecv(v.Instr) && v.Instr.Dsts[0] == v {
+						// what a channel holds are its elements (chanelem.go). Only a returned one is said: ifaceSlots would
+						// also tie a receive that is used in place to the values sent, with no note of which.
+						slots = suffix(s.locs(v.Instr.Args[0]), "[]")
+					}
+					for _, slot := range slots {
 						// the cell may be one of the function's own copy of the element (`for _, e := range`)
 						for l := range s.copiedBack(slot) {
 							if p, ok := s.paramRoot[l.Root]; ok && strings.Contains(l.Path, "[") {

@@ -104,7 +104,6 @@ func (e *Engine) kindTags() *kindTags {
 // kindType is what the program does with one struct type.
 type kindType struct {
 	compared map[string]map[string]bool // field -> the segments of the constants it is compared with
-	written  map[string]bool            // fields written elsewhere than where the object is made
 }
 
 func (e *Engine) findKindTags() *kindTags {
@@ -129,7 +128,7 @@ func (e *Engine) tagKinds(out *kindTags, fns []*sg.Func, l kindLang) {
 	types := map[string]*kindType{}
 	of := func(t string) *kindType {
 		if types[t] == nil {
-			types[t] = &kindType{compared: map[string]map[string]bool{}, written: map[string]bool{}}
+			types[t] = &kindType{compared: map[string]map[string]bool{}}
 		}
 		return types[t]
 	}
@@ -164,24 +163,7 @@ func (e *Engine) tagKinds(out *kindTags, fns []*sg.Func, l kindLang) {
 			delete(keys, strings.TrimPrefix(e.prog.IR.CanonType().Canon(string(t)), "*"))
 		}
 	}
-	for _, fn := range fns {
-		uses := usesOf(fn)
-		for _, b := range fn.Blocks {
-			for _, in := range b.Instrs {
-				if in.Op != ir.OpFieldStore || len(in.Args) != 2 {
-					continue
-				}
-				if t := l.typeOf(in.Args[0]); keys[t] == in.IR.Field && !kindCreation(in, uses) {
-					of(t).written[in.IR.Field] = true
-				}
-			}
-		}
-	}
-	for t, key := range keys {
-		if of(t).written[key] {
-			delete(keys, t)
-		}
-	}
+	dropWrittenKinds(keys, fns, l)
 	for _, k := range l.addressed() { // a read through the address would not see the tags
 		delete(keys, k.typ)
 	}
@@ -281,6 +263,28 @@ func (e *Engine) tagKinds(out *kindTags, fns []*sg.Func, l kindLang) {
 				}
 			}
 		}
+	}
+}
+
+// dropWrittenKinds deletes from keys (a type -> its kind field) the types whose field a store writes elsewhere than where the
+// object is made.
+func dropWrittenKinds(keys map[string]string, fns []*sg.Func, l kindLang) {
+	written := map[string]bool{}
+	for _, fn := range fns {
+		uses := usesOf(fn)
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op != ir.OpFieldStore || len(in.Args) != 2 {
+					continue
+				}
+				if t := l.typeOf(in.Args[0]); keys[t] == in.IR.Field && !kindCreation(in, uses) {
+					written[t] = true
+				}
+			}
+		}
+	}
+	for t := range written {
+		delete(keys, t)
 	}
 }
 
