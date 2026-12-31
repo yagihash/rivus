@@ -7,6 +7,9 @@ labels:
   used_as:
     - {name: migrated/sink.test, means: a sink of test}
 entries:
+  # Says nothing of the receiver or the result (testdata/go/cases/overwrite).
+  - function: (*example.com/cases/cases/overwrite.obj).modeled
+    moves: none
   - function: example.com/cases/lib.Source
     value_from:
       - {at: result, label: http.request}

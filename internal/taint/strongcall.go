@@ -1,10 +1,12 @@
 package taint
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/sites"
 )
 
 // A function that overwrites a place of what a parameter points to on every way to its return (`fn set(&mut self, v) { self.0 = v }`)
@@ -12,6 +14,10 @@ import (
 // elements of the place that were written before the call. A call of such a function is a strong store of that place for the
 // caller (strong.go), when the caller's cell of the pointee keeps its address: the function does not let the address out
 // (paramKept), so the call is where the cell is written and read, as a load or a store is.
+//
+// A function that returns that parameter and nothing else (`func (o *T) w(s string) *T { o.a = s; return o }`) keeps the address
+// as well: the result is the argument, so the caller looks at what it does with the result as with the address itself (outside
+// Rust). A result that may be anything else (nil, another object, one of two parameters) is not.
 //
 // What a function overwrites is decided from its own instructions alone (the same in every pass, whatever the summaries say):
 // a store or a field store whose address is the parameter itself, of a value that is not a pointer, in a block that
@@ -28,22 +34,65 @@ func (e *Engine) strongPlacesOf(fn *sg.Func) []strongPlace {
 	if v, ok := e.strongPlaces.Load(fn); ok {
 		return v.([]strongPlace)
 	}
-	ps := computeStrongPlaces(fn)
+	ps := computeStrongPlaces(fn, e.selfReturned(fn))
 	e.strongPlaces.Store(fn, ps)
 	return ps
 }
 
-func computeStrongPlaces(fn *sg.Func) []strongPlace {
-	if len(fn.Params) == 0 || len(fn.FreeVars) > 0 {
+// selfReturned is the index of the parameter that every return of the function returns, as its only result, or -1: for Rust, for a
+// function with an exception or a defer edge (what it returns is then not what its returns say), for any other result, and where
+// a `kind: param` source names the parameter (what it says of it is held by the result and not by the argument).
+func (e *Engine) selfReturned(fn *sg.Func) int {
+	if e.prog.HasEnv || hasSideExit(fn) {
+		return -1
+	}
+	self := -1
+	for _, b := range fn.Blocks {
+		n := len(b.Instrs)
+		if n == 0 || b.Instrs[n-1].Op != sg.OpReturn {
+			continue
+		}
+		r := b.Instrs[n-1]
+		if len(r.Args) != 1 {
+			return -1
+		}
+		i := slices.Index(fn.Params, madeBy(r.Args[0]))
+		if i < 0 || self >= 0 && i != self || !pointerLike(fn.Params[i]) {
+			return -1
+		}
+		self = i
+	}
+	if self >= 0 && len(e.sites.ByIRParam[sites.IRParam{Func: fn.IR.ID, Index: self}]) > 0 {
+		return -1
+	}
+	return self
+}
+
+// overwritesReturned reports whether the function returns a parameter and nothing else (selfReturned) and overwrites a place
+// of it (strongPlacesOf).
+func (e *Engine) overwritesReturned(fn *sg.Func) bool {
+	self := e.selfReturned(fn)
+	return slices.ContainsFunc(e.strongPlacesOf(fn), func(p strongPlace) bool { return p.param == self })
+}
+
+// hasSideExit reports whether control can leave a block of the function by an exception or a defer edge.
+func hasSideExit(fn *sg.Func) bool {
+	for _, b := range fn.Blocks {
+		for _, ed := range b.Edges {
+			if ed.Kind == ir.EdgeException || ed.Kind == ir.EdgeDefer {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func computeStrongPlaces(fn *sg.Func, self int) []strongPlace {
+	if len(fn.Params) == 0 || len(fn.FreeVars) > 0 || hasSideExit(fn) {
 		return nil
 	}
 	var rets []*sg.Block
 	for _, b := range fn.Blocks {
-		for _, ed := range b.Edges {
-			if ed.Kind == ir.EdgeException || ed.Kind == ir.EdgeDefer {
-				return nil
-			}
-		}
 		if n := len(b.Instrs); n > 0 && b.Instrs[n-1].Op == sg.OpReturn {
 			rets = append(rets, b)
 		}
@@ -93,7 +142,7 @@ func computeStrongPlaces(fn *sg.Func) []strongPlace {
 			}
 			k, done := kept[j]
 			if !done {
-				k = addressStaysIn(uses, fn.Params[j])
+				k = addressStaysIn(uses, fn.Params[j], j == self)
 				kept[j] = k
 			}
 			if k {
@@ -119,8 +168,9 @@ func useIndexOf(fn *sg.Func) map[*sg.Value][]*sg.Instr {
 }
 
 // addressStaysIn reports whether the function only loads from and stores through the address v, takes a field or an element of it,
-// or derives another address from it: it does not hand it to a call, store it, return it or capture it.
-func addressStaysIn(uses map[*sg.Value][]*sg.Instr, v *sg.Value) bool {
+// or derives another address from it: it does not hand it to a call, store it or capture it. With returned (selfReturned), it may
+// also return v itself; an address derived from v is never let out.
+func addressStaysIn(uses map[*sg.Value][]*sg.Instr, v *sg.Value, returned bool) bool {
 	seen := map[*sg.Value]bool{}
 	work := []*sg.Value{v}
 	for len(work) > 0 {
@@ -136,6 +186,10 @@ func addressStaysIn(uses map[*sg.Value][]*sg.Instr, v *sg.Value) bool {
 			}
 			switch u.Op {
 			case ir.OpLoad, ir.OpStore, ir.OpFieldLoad, ir.OpFieldStore, ir.OpIndexLoad, ir.OpIndexStore:
+			case sg.OpReturn:
+				if !returned || madeBy(x) != v {
+					return false
+				}
 			case ir.OpAddrOf:
 				if u.IR == nil || u.IR.Global != "" {
 					return false
@@ -168,39 +222,59 @@ func (s *state) strongCallee(u *sg.Instr) *sg.Func {
 	return f
 }
 
+// selfArg is the argument that the result of the call is, whatever the call does: the callee returns that parameter and nothing
+// else (selfReturned), and no model or rule says anything else of the call. Nil where it may be something else.
+func (s *state) selfArg(u *sg.Instr) *sg.Value {
+	f := s.strongCallee(u)
+	if f == nil || len(u.Dsts) != 1 {
+		return nil
+	}
+	j := s.eng.selfReturned(f)
+	if j < 0 || s.eng.rules.HasModel(s.callOf(u).sym) ||
+		len(s.eng.sites.ByIRInstr[sites.IRInstr{Func: s.fn.IR.ID, Block: u.IRBlock, Instr: u.IRIndex}]) > 0 {
+		return nil
+	}
+	return u.Args[j]
+}
+
 // callKeepsAddress reports whether the static call of a function with a body lets the address x go no further than the call: x is
-// given once, and the function keeps the address of that parameter to itself.
-func (s *state) callKeepsAddress(u *sg.Instr, x *sg.Value) bool {
+// given once, and the function keeps the address of that parameter to itself, or hands it back as its result: results are then
+// the values of the call that are the address too.
+func (s *state) callKeepsAddress(u *sg.Instr, x *sg.Value) (results []*sg.Value, keeps bool) {
 	f := s.strongCallee(u)
 	if f == nil {
-		return false
+		return nil, false
 	}
 	at := -1
 	for i, a := range u.Args {
 		if a == x {
 			if at >= 0 {
-				return false
+				return nil, false
 			}
 			at = i
 		}
 	}
 	if at < 0 || !pointerLike(f.Params[at]) {
-		return false
+		return nil, false
 	}
-	if !addressStaysIn(useIndexOf(f), f.Params[at]) {
-		return false
+	self := s.selfArg(u) == x
+	if self {
+		results = u.Dsts
+	}
+	if !addressStaysIn(useIndexOf(f), f.Params[at], self) {
+		return nil, false
 	}
 	if s.eng.prog.HasEnv {
-		return true
+		return nil, true
 	}
 	// Outside Rust a callee that keeps the address but overwrites nothing of it (`func keep(p *T) { _ = p }`) is not where the cell is
 	// read or written, so the call would hide a read of it: only a callee that overwrites a place of this parameter stands for the cell.
 	for _, pl := range s.eng.strongPlacesOf(f) {
 		if pl.param == at {
-			return true
+			return results, true
 		}
 	}
-	return false
+	return nil, false
 }
 
 // initStrongCall adds the call as a strong write of each place of a cell that its callee overwrites.

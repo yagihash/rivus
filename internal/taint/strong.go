@@ -26,8 +26,9 @@ import (
 // What the store writes itself is another element, with the store as its writer: it stays for the read.
 // A call or a goroutine that writes a cell is not seen from here. The cells they could write are not these cells (their
 // address leaves, or the cell is seeded: any) but the escaped cells of strongescaped.go, where storedSinceOtherCode covers
-// the calls: a store counts only while no other code runs after it. The exception is a call of a function of the project that keeps the address to itself
-// and overwrites its place of it (strongcall.go): that call is a strong write itself, and a write of the cell as well.
+// the calls: a store counts only while no other code runs after it. The exception is a call of a function of the project that
+// keeps the address to itself (or returns it as its result, which is then looked at as the address is) and overwrites its
+// place of it (strongcall.go): that call is a strong write itself, and a write of the cell as well.
 
 type strongWrite struct {
 	in   *sg.Instr

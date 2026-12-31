@@ -161,3 +161,94 @@ void loopPrevN(int n) {
     }
   }
 }
+
+// A method that returns `this` and nothing else: what it returns is the object it was called on, so a call on the result
+// overwrites what a call on the object does.
+class Chain {
+  String v = 'c30';
+
+  Chain put(String s) {
+    v = s;
+    return this;
+  }
+
+  // rules.yaml: `this` is a source here
+  Chain tagged() {
+    v = 'c20';
+    return this;
+  }
+
+  Chain putOrNew(String s) {
+    v = s;
+    if (d()) return Chain();
+    return this;
+  }
+
+  Chain putEither(Chain other) {
+    v = 'c20';
+    other.v = 'c20';
+    if (d()) return this;
+    return other;
+  }
+}
+
+void selfSplitC() {
+  final o = Chain();
+  o.put(source());
+  o.put('c20');
+  sink(o.v);
+}
+
+void selfChainC() {
+  final o = Chain();
+  o.put(source()).put('c20');
+  sink(o.v);
+}
+
+void selfAssignC() {
+  var o = Chain();
+  o = o.put(source()).put('c20').put('c10');
+  sink(o.v);
+}
+
+void selfResultC() {
+  final o = Chain();
+  final p = o.put(source());
+  p.put('c20');
+  sink(o.v);
+}
+
+void selfLastN() {
+  final o = Chain();
+  o.put('c20').put(source());
+  sink(o.v);
+}
+
+void selfOrNewN() {
+  final o = Chain();
+  o.v = source();
+  o.putOrNew(o.v).put('c20');
+  sink(o.v);
+}
+
+void selfEitherN() {
+  final o = Chain();
+  final other = Chain();
+  final r = o.putEither(other);
+  o.v = source();
+  r.put('c20');
+  sink(o.v);
+}
+
+void selfWrittenAfterN() {
+  final o = Chain();
+  final p = o.put('c20');
+  p.v = source();
+  sink(o.v);
+}
+
+// what the source says of `this` is held by the result, not by the object the caller passed
+void selfParamSourceN() {
+  final o = Chain();
+  sink(o.tagged());
+}
