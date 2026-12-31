@@ -75,6 +75,7 @@
 (*regexp.Regexp).ReplaceAll | debt | the standard library: no cell of the zoo calls it yet
 (*regexp.Regexp).ReplaceAllString | debt | the standard library: no cell of the zoo calls it yet
 (*strings.Replacer).Replace | debt | the standard library: no cell of the zoo calls it yet
+(*strings.Replacer).WriteString | debt | the standard library: no cell of the zoo calls it yet
 (*sync/atomic.Bool).Load | debt | the standard library: no cell of the zoo calls it yet
 (*sync/atomic.Bool).Store | debt | the standard library: no cell of the zoo calls it yet
 (*sync/atomic.Int64).Add | debt | the standard library: no cell of the zoo calls it yet

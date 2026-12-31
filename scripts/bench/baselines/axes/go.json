@@ -2385,6 +2385,15 @@
         "control_ok": 2
       }
     },
+    "origin--copy-addr": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
     "origin--copy-direct": {
       "flow": {
         "silent_miss": 0,
@@ -2403,6 +2412,15 @@
         "control_ok": 4
       }
     },
+    "origin--copy-inner": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
     "origin--copy-local": {
       "flow": {
         "silent_miss": 0,
@@ -2418,6 +2436,33 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--copy-wrap": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--copy-wrap-ptrs": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--copy-wrap-vals": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
         "control_ok": 4
       }
     },
@@ -2499,6 +2544,42 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--elem-iface": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--elem-method-addr": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--elem-ret": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--elem-ret-addr": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
         "control_ok": 4
       }
     },
@@ -2633,6 +2714,33 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 2,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--pair-outer": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--pair-plain": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--pair-wrap": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
         "match_caveat": 0,
         "control_ok": 4
       }
@@ -2778,6 +2886,15 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--type-narrow-2": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
         "control_ok": 4
       }
     },
