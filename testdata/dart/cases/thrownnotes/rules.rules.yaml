@@ -8,6 +8,10 @@ entries:
   - function: package:thrownnotes/lib.dart#sink
     used_as:
       - {at: args, label: migrated/sink.test}
+  - extend: dart:core#String.replaceAllMapped
+    add:
+      moves:
+        - {from: arg0, to: throw}
 labels:
   used_as:
     - means: a sink of test

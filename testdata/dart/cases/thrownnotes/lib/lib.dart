@@ -274,3 +274,64 @@ void ownFunctionC() {
 void mine(String s) {
   if (s.isEmpty) throw s;
 }
+
+// The row of a decoder of JSON speaks for what the SDK throws, not for what a reviver throws.
+Object? revive(Object? key, Object? value) => throw FormatException('bad value $value');
+
+void reviverN() {
+  try {
+    jsonDecode(source(), reviver: revive);
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+void codecReviverN() {
+  try {
+    json.decode(source(), reviver: revive);
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+void unknownReviverN(dynamic reviver) {
+  try {
+    jsonDecode(source(), reviver: reviver);
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+// the codec may hold a reviver
+void heldCodecN(JsonCodec codec) {
+  try {
+    codec.decode(source());
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+// a row of the user (rules.rules.yaml) for a function that is given a function
+void callbackRowN() {
+  try {
+    'a'.replaceAllMapped(source(), (m) => throw FormatException('bad'));
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+void nullReviverC() {
+  try {
+    jsonDecode(source(), reviver: null);
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
+
+void jsonConstantC() {
+  try {
+    json.decode(source());
+  } on FormatException catch (e) {
+    sink(e.message);
+  }
+}
