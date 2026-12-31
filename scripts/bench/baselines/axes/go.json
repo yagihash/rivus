@@ -858,10 +858,10 @@
     "defer--before": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "defer--direct": {
@@ -912,10 +912,10 @@
     "defer--loop": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "defer--map-rebind": {
@@ -966,19 +966,19 @@
     "defer--overwrite": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "defer--panic": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "defer--ptr-rebind": {
