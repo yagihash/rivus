@@ -7,13 +7,13 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// maxReturnImpls is how many implementations of a method of a Go interface are asked what they return: each use of the
-// result reads the summary of every one of them, and an interface such as error or io.Reader may have any number. A call
-// with more is followed for the result of none, and says so (noteReturnImpls).
+// maxReturnImpls is how many implementations of a method of a Go or Dart interface (or class) are asked what they return:
+// each use of the result reads the summary of every one of them, and an interface such as Go's error or io.Reader may have
+// any number. A call with more is followed for the result of none, and says so (noteReturnImpls).
 const maxReturnImpls = 8
 
 // followsReturn says whether what the summaries of the call's callees say about what it returns is read: a call of one
-// function, and in Go a call through an interface that has up to maxReturnImpls implementations.
+// function, and in Go and Dart a call through an interface that has up to maxReturnImpls implementations.
 func (s *state) followsReturn(in *sg.Instr) bool {
 	switch {
 	case in.Callee == nil:
@@ -21,7 +21,12 @@ func (s *state) followsReturn(in *sg.Instr) bool {
 	case in.StaticID != "" || len(in.Candidates) == 1:
 		return true
 	}
-	return s.isGo && in.Callee.Kind == ir.CalleeDynamic && len(in.Candidates) > 1 && len(in.Candidates) <= maxReturnImpls
+	return s.asksImpls() && in.Callee.Kind == ir.CalleeDynamic && len(in.Candidates) > 1 && len(in.Candidates) <= maxReturnImpls
+}
+
+// asksImpls says whether the function is of a language where what several implementations return is followed.
+func (s *state) asksImpls() bool {
+	return s.isGo || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart
 }
 
 // returnCallees are the callees of followsReturn that have a body and a summary, with the values bound to a closure. What
@@ -63,7 +68,7 @@ const returnImplsDetail = "alias_impls: the method has more implementations than
 // when one of them says that a result is a reference into an operand or to a package variable: the kinds that retAliasLocs
 // (aliasRet, aliasRetGlobal) and returnedSlots (aliasIfaceElem) read.
 func (s *state) noteReturnImpls(in *sg.Instr, fns []*sg.Func) {
-	if !s.isGo || s.inDep() || in.Callee.Kind != ir.CalleeDynamic || len(in.Candidates) <= maxReturnImpls {
+	if !s.asksImpls() || s.inDep() || in.Callee.Kind != ir.CalleeDynamic || len(in.Candidates) <= maxReturnImpls {
 		return
 	}
 	if slices.ContainsFunc(fns, func(fn *sg.Func) bool {

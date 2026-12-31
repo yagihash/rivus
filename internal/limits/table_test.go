@@ -57,7 +57,7 @@ var constants = []limit{
 		note:  "unresolved_callee: \"the methods that it may call on it are not followed\"",
 		tests: []string{"cmd/rivus/limitnotes_test.go:TestLimitNoteImplementationMethods"}},
 	{file: "internal/taint/retimpls.go", name: "maxReturnImpls", value: "8", class: 'b',
-		past:  "a method of a Go interface with more implementations is followed for the result of none: no write through it reaches what one of them returns a reference into",
+		past:  "a method of a Go or Dart interface with more implementations is followed for the result of none: no write through it reaches what one of them returns a reference into",
 		note:  "depth_limit: \"alias_impls:\"",
 		tests: []string{"internal/taint/retimpls_test.go:TestReturnImplsLimit"}},
 	{file: "internal/taint/callrows.go", name: "maxCallbacks", value: "4", class: 'b',
