@@ -146,6 +146,9 @@ type state struct {
 	heldCalls   []*sg.Instr // the calls of Rust's std that carry the pointers a container holds (heldelem.go)
 	valStores   []*sg.Instr
 	ptrAlias    map[Loc]map[Loc]struct{}
+	// toldSame is the part of ptrAlias that a callee said of its results: a cell of one that holds what another cell of one holds
+	// (aliasResult with a TPath). sharedFieldAliases hands these on to the callers of this function.
+	toldSame map[Loc]map[Loc]struct{}
 	// spareAlias: the pairs (cell, target) of ptrAlias that only spare entries of callees say (addSpareAlias)
 	spareAlias map[[2]Loc]spareRank
 	// sibCells: the cells of a returned struct that hold clones of one Rc (aliasSibling), each with the cells that hold the same storage

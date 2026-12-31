@@ -182,3 +182,85 @@ void manyF() {
   w.h!.u.log = source();
   sink(q.log);
 }
+
+// The relation of the two fields is kept by each function that hands the result on.
+
+Both wrap() => pair();
+
+Both wrapTwice() => wrap();
+
+Both wrapApart() => apart();
+
+class Outer {
+  final Both p;
+  Outer(this.p);
+}
+
+Outer outer() => Outer(pair());
+
+Outer outerKept() {
+  final x = wrap();
+  return Outer(x);
+}
+
+Outer outerTwice() => outerKept();
+
+Outer outerApart() => Outer(apart());
+
+Both again(int n) => n > 0 ? again(n - 1) : pair();
+
+void wrapF() {
+  final w = wrap();
+  w.a.log = source();
+  sink(w.b.log);
+}
+
+void wrapTwiceF() {
+  final w = wrapTwice();
+  w.b.log = source();
+  sink(w.a.log);
+}
+
+void outerF() {
+  final w = outer();
+  w.p.a.log = source();
+  sink(w.p.b.log);
+}
+
+void outerTwiceF() {
+  final w = outerTwice();
+  w.p.a.log = source();
+  sink(w.p.b.log);
+}
+
+void againF() {
+  final w = again(2);
+  w.a.log = source();
+  sink(w.b.log);
+}
+
+void wrapApartC() {
+  final w = wrapApart();
+  w.a.log = source();
+  sink(w.b.log);
+}
+
+void outerApartC() {
+  final w = outerApart();
+  w.p.a.log = source();
+  sink(w.p.b.log);
+}
+
+void wrapCallsC() {
+  final w = wrap();
+  final v = wrap();
+  w.a.log = source();
+  sink(v.b.log);
+}
+
+void outerCallsC() {
+  final w = outer();
+  final v = outer();
+  w.p.a.log = source();
+  sink(v.p.b.log);
+}

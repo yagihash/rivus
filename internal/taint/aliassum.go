@@ -295,8 +295,14 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 			}
 			if a.Kind == aliasResult {
 				// (the one with an empty Path is of the result itself: sameResultLocs)
-				if a.Path != "" && a.Index < len(in.Dsts) && a.Result < len(in.Dsts) && s.addAlias(Loc{own(in.Dsts[a.Index]), a.Path}, Loc{own(in.Dsts[a.Result]), a.TPath}) {
-					changed = true
+				if a.Path != "" && a.Index < len(in.Dsts) && a.Result < len(in.Dsts) {
+					cell, held := Loc{own(in.Dsts[a.Index]), a.Path}, Loc{own(in.Dsts[a.Result]), a.TPath}
+					if s.addAlias(cell, held) {
+						changed = true
+					}
+					if a.TPath != "" {
+						s.keepToldSame(cell, held)
+					}
 				}
 				continue
 			}
