@@ -61,7 +61,7 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	if err != nil {
 		return err
 	}
-	if err := sites.CheckExitFields(rules, l.source().Header()); err != nil {
+	if err := sites.CheckExitFields(rules, l.source().Header(), o.bundles.rowNames().of); err != nil {
 		return err
 	}
 	if o.listsUnmatched {
@@ -162,5 +162,6 @@ func (c *common) relayRules(rules *model.Rules) (err error) {
 	if err != nil {
 		return c.bundles.named(err)
 	}
+	c.bundles.relaid = true
 	return c.buildFrom(rules, c.bundles.with(y))
 }

@@ -95,7 +95,7 @@ func (o *analyzeOpts) judgeDartSignatures(rules *model.Rules) error {
 		a := o.dartAnswers[row.Signed]
 		if a.Result == dartUnreadable {
 			msg := fmt.Sprintf("%s:%d: %s: signature %q does not read as a type of Dart: %s",
-				row.File.Name, row.Line, modelfile.CodeSignatureSyntax, row.Signature, modelfile.SignatureFix(model.LangDart))
+				o.bundles.names.of(row.File.Name), row.Line, modelfile.CodeSignatureSyntax, row.Signature, modelfile.SignatureFix(model.LangDart))
 			return fmt.Errorf("%s", sanitizeForTerminal([]byte(msg)))
 		}
 		j := dartJudgements[a.Result]
