@@ -3008,7 +3008,7 @@
     },
     "request--literal": {
       "flow": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -3026,7 +3026,7 @@
     },
     "request--rewrite": {
       "flow": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,

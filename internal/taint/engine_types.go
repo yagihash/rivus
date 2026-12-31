@@ -410,4 +410,8 @@ type Engine struct {
 	// heldNothing: for each package variable that holds nothing, the functions that wrote to it.
 	heldMu      sync.Mutex
 	heldNothing map[string]map[*sg.Func]bool
+
+	// roundTripDetail is the detail of the note on a call of http.Client, "" without a RoundTripper of the project (roundtripper.go).
+	roundTripOnce   sync.Once
+	roundTripDetail string
 }
