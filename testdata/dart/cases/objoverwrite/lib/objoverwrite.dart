@@ -178,6 +178,12 @@ class Chain {
     return this;
   }
 
+  Chain filled() {
+    v = 'c20';
+    if (d()) v = source();
+    return this;
+  }
+
   Chain putOrNew(String s) {
     v = s;
     if (d()) return Chain();
@@ -251,4 +257,16 @@ void selfWrittenAfterN() {
 void selfParamSourceN() {
   final o = Chain();
   sink(o.tagged());
+}
+
+// what the method itself writes is on the object, and so on the result
+void selfFilledN() {
+  final o = Chain();
+  sink(o.filled().v);
+}
+
+void selfFilledReceiverN() {
+  final o = Chain();
+  o.filled();
+  sink(o.v);
 }
