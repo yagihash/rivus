@@ -38,6 +38,16 @@ func TestOwnRoundTripperIsNoted(t *testing.T) {
 	}
 }
 
+// A signature written with type aliases is the same one (testdata/go/cases/roundtripperalias).
+func TestRoundTripperDeclaredWithAliasesIsNoted(t *testing.T) {
+	res, _ := runCase(t, "roundtripperalias")
+	if !slices.ContainsFunc(res.Uncertainties, func(u *Uncertainty) bool {
+		return u.Kind == KindUnsupported && strings.Contains(u.Detail, "roundtripperalias.aliased).RoundTrip")
+	}) {
+		t.Errorf("not noted: %d uncertainties", len(res.Uncertainties))
+	}
+}
+
 func TestNoOwnRoundTripperIsNotNoted(t *testing.T) {
 	res, _ := runCase(t, "roundtripperstd")
 	for _, u := range res.Uncertainties {

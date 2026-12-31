@@ -48,8 +48,9 @@ func (s *state) noteOwnRoundTripper(cc *callCtx) {
 func (e *Engine) ownRoundTrippers() string {
 	e.roundTripOnce.Do(func() {
 		var names []string
+		canon := e.prog.IR.CanonType() // a signature may be written with aliases
 		for _, fn := range e.prog.Funcs {
-			if isOwnRoundTrip(fn) {
+			if isOwnRoundTrip(canon, fn) {
 				names = append(names, fn.Symbol)
 			}
 		}
@@ -72,8 +73,10 @@ func (e *Engine) ownRoundTrippers() string {
 // wrapper that the compiler makes (for a method that a type has by embedding, or a pointer's of a value method) is not
 // Dep and has the symbol of the method it wraps, which may be a dependency's: it has no source (ir.Func.End), and the
 // method that was written is counted where it is.
-func isOwnRoundTrip(fn *sg.Func) bool {
+func isOwnRoundTrip(canon ir.TypeCanon, fn *sg.Func) bool {
 	return !fn.Dep && fn.IR.End.Line > 0 && fn.Recv && strings.HasSuffix(fn.Symbol, ").RoundTrip") &&
-		len(fn.Params) == 2 && fn.Params[1].Type == "*net/http.Request" &&
-		slices.Equal(fn.IR.Results, []ir.TypeID{"*net/http.Response", "error"})
+		len(fn.Params) == 2 && canon.Canon(string(fn.Params[1].Type)) == "*net/http.Request" &&
+		slices.EqualFunc(fn.IR.Results, []string{"*net/http.Response", "error"}, func(t ir.TypeID, want string) bool {
+			return canon.Canon(string(t)) == want
+		})
 }
