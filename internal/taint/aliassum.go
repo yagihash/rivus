@@ -68,6 +68,10 @@ const aliasRet = "ret"
 // A caller records it as a copy (copyOf), not as a pointer.
 const aliasCopy = "copy"
 
+// aliasParamCopy is aliasCopy for a cell of a parameter: the cell Path of the parameter Index holds, after the call, a copy of the
+// struct that is at TPath of the parameter Param (`a.in = r.in`; paramCopyAliases).
+const aliasParamCopy = "paramcopy"
+
 // maxAliasOuts bounds the aliases a summary says, for every language (boundAliases is the one place that cuts): a function that makes
 // more is not told apart from one that says the shortest of them (aliasSteps), those of the same length in the order of
 // lessAliasOut. A function over the bound loses the writes through the others in its callers (a missed flow, not an extra one).
@@ -198,7 +202,8 @@ func (s *state) retGlobalAliases() []AliasOut {
 // Dart, where every object is held by pointer, gets them all (slotAliasOuts), also through the objects that the function made
 // (wrappedSlotAliases), the results that are a parameter too (aliasRet), the steps of the closure values (capSummaryAliases) and an
 // object that two cells of a result hold (sharedFieldAliases); Go
-// gets the parameters that the function itself stores, or appends, into a field of another (paramStoreAliases), the fields of a
+// gets the parameters that the function itself stores, or appends, into a field of another (paramStoreAliases), the copies of a struct of a parameter that it
+// puts into a field of another (paramCopyAliases), the fields of a
 // parameter that hold the pointer, or the address, of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
 // interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
 // hands back by value (resultCellAliases), the results that are held in a field, or are an element, of a parameter (getterAliases)
@@ -219,6 +224,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
 		} else {
 			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.getterAliases()...)
+			out = append(out, s.paramCopyAliases()...)
 			out = append(out, s.resultCellAliases(&held)...)
 			out = append(out, s.handedOnAliases(&held)...)
 			out = append(out, s.sharedObjectAliases()...)
@@ -331,11 +337,23 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 				}
 				continue
 			}
-			if a.Kind == aliasCopy {
-				if a.Index < len(in.Dsts) {
+			if a.Kind == aliasCopy || a.Kind == aliasParamCopy {
+				var dsts []Loc
+				if a.Kind == aliasCopy {
+					if a.Index < len(in.Dsts) {
+						dsts = []Loc{{own(in.Dsts[a.Index]), a.Path}}
+					}
+				} else if a.Index < len(argv) && argv[a.Index] != nil {
+					for _, l := range s.locs(argv[a.Index]) {
+						dsts = append(dsts, Loc{l.Root, l.Path + a.Path})
+					}
+				}
+				if len(dsts) > 0 {
 					for _, t := range s.throughPointers(s.argReferents(argv[a.Param], a.TPath)) {
-						if s.addCopy(Loc{own(in.Dsts[a.Index]), a.Path}, t) {
-							changed = true
+						for _, dst := range dsts {
+							if s.addCopy(dst, t) {
+								changed = true
+							}
 						}
 					}
 				}

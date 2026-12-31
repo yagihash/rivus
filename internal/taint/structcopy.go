@@ -17,7 +17,7 @@ import (
 // points to. The load of the value, and the step of a map range that gives it, registers its own cell as a copy of the cell it
 // was loaded from (loadCopies, copyOf), and so does a store of it into a cell, whether the cell is a variable or is written through a pointer (`*a = *q`); what follows
 // gives a load of a pointer out of the copy what the original holds. A function that hands back such a copy by pointer says so
-// in its summary (copiedAliases).
+// in its summary (copiedAliases), as does one that puts such a copy into a field of a parameter (paramCopyAliases).
 
 // heldCopyPointees are the places that the pointer in slot points to beyond what ptrAlias says of the slot itself:
 //   - what is said of any element, when the slot is in an element of a constant index or key (`[]S{{p}}` is stored as "[]"
@@ -326,6 +326,35 @@ func (s *state) copiedAliases() func(from Loc, above string, indexes []int) []Al
 		})
 		return out
 	}
+}
+
+// paramCopyAliases are the aliasParamCopy entries of a Go function for a field of a parameter that a copy of a struct of
+// another parameter was put into (`a.in = r.in`, `a.in = h` with h passed by value), by the function itself or by a function
+// that it calls: they are read from copyOf. A parameter's own struct copied within it is left out, and an element of a
+// parameter, as for a pointer that is stored (paramStoreAliases).
+func (s *state) paramCopyAliases() []AliasOut {
+	var dsts []Loc
+	for dst := range s.copyOf {
+		if _, ok := s.paramRoot[dst.Root]; ok && dst.Root.V.Kind == sg.KParam && dst.Path != "" && !elementOfParam(dst.Path) {
+			dsts = append(dsts, dst)
+		}
+	}
+	if len(dsts) == 0 {
+		return nil
+	}
+	slices.SortFunc(dsts, cmpLoc)
+	copied := s.copiedAliases()
+	var out []AliasOut
+	for _, dst := range dsts {
+		into := s.paramRoot[dst.Root]
+		for _, a := range copied(dst, dst.Path, []int{into}) {
+			if a.Param != into {
+				a.Kind, a.Spare = aliasParamCopy, spareCopied // cut first at maxAliasOuts
+				out = append(out, a)
+			}
+		}
+	}
+	return out // (boundAliases sorts them)
 }
 
 // copiedPartAliases are the OutResult entries of the objects that a Go function hands back by pointer (madeResults) for what was
