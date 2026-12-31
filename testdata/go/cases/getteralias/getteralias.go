@@ -1,6 +1,6 @@
 // Package getteralias: a function that returns a pointer held in a field of its parameter hands back that object, not a copy: what is
-// written through the result is read by the next call. An element of a list and a call of more than
-// one implementation are not followed (a parameter returned as it is: the case retparam).
+// written through the result is read by the next call. A call of more than one implementation is
+// not followed (a parameter returned as it is: the case retparam; more shapes of an element: the case elemret).
 package getteralias
 
 import "example.com/cases/lib"
@@ -100,8 +100,8 @@ func FuncValue() {
 	lib.Sink(x.l.v)          // @sink(none)
 }
 
-// Missed: an element of a list is not said.
 func Element() {
-	six.first().v = lib.Source()
-	lib.Sink(six.list[0].v) // @sink(none)
+	six.first().v = lib.Source() // @source(element)
+	lib.Sink(six.list[0].v)      // @sink(element)
+	lib.Sink(six.l.v)            // @sink(none)
 }

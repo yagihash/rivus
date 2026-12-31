@@ -45,9 +45,10 @@ type AliasOut struct {
 type spareRank uint8
 
 const (
-	spareNot  spareRank = iota // not spare: cut only after all the spare ones
-	spareSome                  // an emitter that was added to what a summary says (fieldPointerAliases)
-	spareLast                  // one added later still, which must not push out the spareSome ones either (sharedFieldAliases)
+	spareNot    spareRank = iota // not spare: cut only after all the spare ones
+	spareSome                    // an emitter that was added to what a summary says (fieldPointerAliases)
+	spareShared                  // one added later still, which must not push out the spareSome ones either (sharedFieldAliases)
+	spareElem                    // the newest one, which must not push out any of those (the elements of getterAliases)
 )
 
 // aliasRetGlobal is the Kind of an AliasOut that says that the result itself is the address of a package variable (`return &G`, or a
@@ -215,7 +216,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		if s.eng.prog.HasEnv {
 			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
 		} else {
-			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.fieldGetterAliases()...)
+			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.getterAliases()...)
 			out = append(out, s.resultCellAliases(&held)...)
 			out = append(out, s.handedOnAliases(&held)...)
 			out = append(out, s.sharedObjectAliases()...)
