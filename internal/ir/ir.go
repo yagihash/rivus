@@ -22,7 +22,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/12"
+const SchemaVersion = "rivus.ir/13"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -748,7 +748,8 @@ type Instr struct {
 	// Elems says that a call hands out an element of its first operand, or a new collection of its elements (Dart: `l.first`,
 	// `l.toList()`, `List.of(l)`). A model of rivus's own that moves that operand, or its elements, to the result says nothing
 	// more than that and would read every field of every element, so the move is not made (nor the default of a call that has
-	// no model): the engine reads the elements into the result instead, field by field (internal/taint). It also says that
+	// no model): the engine reads the elements into the result instead, field by field (internal/taint). The same for the
+	// entries of a map that a call puts in a map (ElemsEntries: `Map.of(m)`, `o.addAll(m)`). It also says that
 	// the elements of the result are what the function given to the call returns (ElemsMapped). Empty: none of these.
 	Elems Elems `json:"elems,omitempty"`
 }
@@ -763,10 +764,14 @@ const (
 	// ElemsMapped says that the elements of the result are what the function given to the call returns (`l.map(f)`): the
 	// engine writes what a bundled row of calls returns into the elements of the result, not to the result as a whole.
 	ElemsMapped Elems = "mapped"
+	// ElemsEntries says that the entries of a map operand are put in a map, each at its own place: the new map that is the
+	// result of a constructor (`Map.of(m)`), or the receiver (`o.addAll(m)`, the operand being the argument).
+	ElemsEntries Elems = "entries"
 )
 
-// HandsOut says whether the call hands out the elements of its first operand (ElemsElement, ElemsCopy).
-func (e Elems) HandsOut() bool { return e == ElemsElement || e == ElemsCopy }
+// HandsOut says whether the call hands out what its operand holds (ElemsElement, ElemsCopy, ElemsEntries), so that a
+// bundled move of the operand as a whole is not made.
+func (e Elems) HandsOut() bool { return e == ElemsElement || e == ElemsCopy || e == ElemsEntries }
 
 // Implementations lists the known implementations of an interface method:
 // the answer to the question "which functions can this call reach", for the

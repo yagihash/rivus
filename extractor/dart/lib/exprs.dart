@@ -578,10 +578,13 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   // may run instead
   final out = isMethod || isExt ? _elemsOut[sym] : null;
   final owner = cls ?? _iterableClass(_receiverTypeOf(n));
-  final readOut = out != null && recv != null && !isSuper && owner != null && _holdsObjects(out, resultType) && ((callee_['candidates'] as List?)?.isEmpty ?? true) && !_readsOwnElements(f, owner);
+  final readOut = out != null && recv != null && !isSuper && owner != null && _holdsObjects(out, resultType) && (!sym.startsWith('dart:core#Map.') || _copiesEntries(f, _receiverTypeOf(n))) && ((callee_['candidates'] as List?)?.isEmpty ?? true) && !_readsOwnElements(f, owner);
   // `l.map(f)`: what `f` returns is an element of the result, when no body of the program may run instead
   final mapped = isMethod && !isSuper && _mappingMembers.contains(sym) && ((callee_['candidates'] as List?)?.isEmpty ?? true) && _holdsObjects(_Out.copy, resultType);
-  final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names, if (received != null) 'type': typeId(received), if (held > 0) 'held_arg': held, if (readOut) 'elems': out.name, if (mapped) 'elems': 'mapped'});
+  // `o.addAll(m)`: the entries of m are put in o, each at its own key
+  final list = argList?.arguments;
+  final entries = sym == 'dart:core#Map.addAll' && !isSuper && recv != null && ((callee_['candidates'] as List?)?.isEmpty ?? true) && list != null && list.length == 1 && _copiesEntries(f, list.first.argumentExpression.staticType) && _copiesEntries(f, _receiverTypeOf(n));
+  final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names, if (received != null) 'type': typeId(received), if (held > 0) 'held_arg': held, if (readOut) 'elems': out.name, if (mapped) 'elems': 'mapped', if (entries) 'elems': 'entries'});
   f._lastCall = instr;
   // the call ends its block inside a try: what follows it (the copies below) is in the next block
   f.mayThrow();
@@ -904,14 +907,15 @@ int _constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstN
   final names = _argNames(ctor, args.length);
   final makes = creates ? madeClass(ctor) : null;
   // `List.of(l)`: the engine reads the elements out (elemsout.dart)
-  final node = _copyingConstructors.contains(sym) && nodes.isNotEmpty ? nodes[0] : null;
+  final node = (_copyingConstructors.contains(sym) || _entryConstructors.contains(sym)) && nodes.isNotEmpty ? nodes[0] : null;
   final from = node is Expression ? node.staticType : null;
   final owner = _iterableClass(from);
-  final readOut = owner != null && _holdsObjects(_Out.copy, t) && !_readsOwnElements(f, owner);
+  final readOut = _copyingConstructors.contains(sym) && owner != null && _holdsObjects(_Out.copy, t) && !_readsOwnElements(f, owner);
   final instr = f.emit('call', dsts: [d], args: args, at: pos, more: {
     'callee': {'kind': 'static', 'func': funcId(ctor), 'symbol': sym, if (makes != null) 'makes': makes},
     if (names != null) 'arg_names': names,
     if (readOut) 'elems': _Out.copy.name,
+    if (_entryConstructors.contains(sym) && _copiesEntries(f, from) && _copiesEntries(f, t)) 'elems': 'entries',
     if (_mappingMembers.contains(sym) && _holdsObjects(_Out.copy, t)) 'elems': 'mapped',
   });
   f._lastCall = instr;
@@ -1339,7 +1343,9 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
             if (g != null) return _call(f, g.$1, v, const [], g.$1.returnType, el, f.pos(el), isGetter: true, recvClass: g.$2);
             final dst = f.tmp(null);
             f.emit('call', dsts: [dst], args: [v], at: f.pos(el), more: {
-              'callee': {'kind': 'dynamic', 'symbol': 'dart:core#Map.$name', 'candidates': <String>[]}
+              'callee': {'kind': 'dynamic', 'symbol': 'dart:core#Map.$name', 'candidates': <String>[]},
+              // the values that are objects are read out field by field, as an element of a list is (elemsout.dart)
+              if (name == 'values' && _holdsObjects(_Out.element, _mapValue(el.expression.staticType)) && _copiesEntries(f, el.expression.staticType) && _copiesEntries(f, e.staticType)) 'elems': _Out.element.name
             });
             return dst;
           }

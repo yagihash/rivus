@@ -165,12 +165,12 @@ func validateInstr(in Instr, nparams int, w string, local func(LocalID, string) 
 	}
 	switch in.Elems {
 	case "":
-	case ElemsElement, ElemsCopy, ElemsMapped:
+	case ElemsElement, ElemsCopy, ElemsMapped, ElemsEntries:
 		if in.Op != OpCall || len(in.Args) == 0 || len(in.Dsts) == 0 {
 			return fmt.Errorf("%s: elems %q needs a call with an operand and a result", w, in.Elems)
 		}
 	default:
-		return fmt.Errorf("%s: elems %q is not %q, %q or %q", w, in.Elems, ElemsElement, ElemsCopy, ElemsMapped)
+		return fmt.Errorf("%s: elems %q is not %q, %q, %q or %q", w, in.Elems, ElemsElement, ElemsCopy, ElemsMapped, ElemsEntries)
 	}
 	need := func(ok bool, what string) error {
 		if !ok {

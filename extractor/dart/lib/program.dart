@@ -206,6 +206,9 @@ class Program {
   bool hasExtensionSubtype(InterfaceElement cls) =>
       (_subtypes()[classKey(cls)] ?? const <InterfaceElement>[]).any((c) => c is ExtensionTypeElement);
 
+  /// Reports whether a class that is read is a subtype of [cls].
+  bool hasSubtype(InterfaceElement cls) => (_subtypes()[classKey(cls)] ?? const <InterfaceElement>[]).any((c) => c != cls);
+
   Set<String> _keysOf(InterfaceElement c) =>
       _selfAndSupers[c] ??= {classKey(c), for (final s in c.allSupertypes) classKey(s.element)};
 

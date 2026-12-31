@@ -1,0 +1,10 @@
+# A move that a user wrote is made as written, where the bundled one is left out.
+model: migrated/testdata/dart/cases/mapcopy/usermoves
+language: dart
+entries:
+  - function: dart:core#Map.addAll
+    moves:
+      - {from: arg0, to: recv}
+  - function: dart:core#Map.of
+    moves:
+      - {from: arg0, to: result}
