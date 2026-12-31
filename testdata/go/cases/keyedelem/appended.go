@@ -482,3 +482,67 @@ func AppendedAliasWritten() {
 	}
 	lib.Sink(out) // @sink(alias)
 }
+
+// A read at a constant index does not see the cells of the keys, under any name of the struct: the elements are not told
+// apart then, so the read under the other kind reports too.
+type d5 struct {
+	k int
+	v string
+}
+
+type d5a = d5
+
+func AppendedAliasIndexRead() {
+	var q []d5
+	q = append(q, d5{k: 1, v: lib.Source()}, d5{k: 2, v: "x"}) // @source(aidx)
+	for _, f := range q {
+		if f.k == 2 {
+			lib.Sink(f.v) // @sink(aidx)
+		}
+	}
+	var p []d5a = q
+	lib.Sink(p[0].v) // @sink(aidx)
+}
+
+type d6 struct {
+	k int
+	v string
+}
+
+type d6a = d6
+
+func AppendedAliasIndexAddr() {
+	var q []d6
+	q = append(q, d6{k: 1, v: lib.Source()}, d6{k: 2, v: "x"}) // @source(aaddr)
+	for _, f := range q {
+		if f.k == 2 {
+			lib.Sink(f.v) // @sink(aaddr)
+		}
+	}
+	var p []d6a = q
+	e := &p[0]
+	lib.Sink(e.v) // @sink(aaddr)
+}
+
+type d7 struct {
+	k int
+	v string
+}
+
+type d7a = d7
+
+func firstD7(q []d7a) string {
+	x := q[0]
+	return x.v
+}
+
+func AppendedAliasIndexCallee() {
+	var q []d7
+	q = append(q, d7{k: 1, v: lib.Source()}, d7{k: 2, v: "x"}) // @source(acallee)
+	for _, f := range q {
+		if f.k == 2 {
+			lib.Sink(f.v) // @sink(acallee)
+		}
+	}
+	lib.Sink(firstD7(q)) // @sink(acallee)
+}

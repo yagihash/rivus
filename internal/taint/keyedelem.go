@@ -291,16 +291,9 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 						continue
 					}
 					out.stores[in] = keyedStore{typ, literalKeySeg(in, out.fields[typ][0], uses)}
-				case ir.OpIndexLoad:
-					if in.IR.Elem > 0 && len(in.Dsts) == 1 {
-						delete(out.fields, elemTypeOf(fn, in.Dsts[0]))
-					}
-				case ir.OpAddrOf:
-					if len(in.Dsts) == 1 && len(in.IR.Path) > 0 {
-						if _, ok := in.IR.Path[0].ElemNumber(); ok {
-							// the type of the element from the address (`*E`): the name of a named slice or array does not say it
-							delete(out.fields, elemType(in.Dsts[0].Type))
-						}
+				case ir.OpIndexLoad, ir.OpAddrOf:
+					if typ, ok := constIndexElem(fn, in); ok {
+						delete(out.fields, typ)
 					}
 				}
 			}
@@ -325,6 +318,28 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 		return nil
 	}
 	return out
+}
+
+// constIndexElem is the type of the element that the instruction reads or addresses at a constant index, which does not see the
+// cells of the keys (segCompat).
+func constIndexElem(fn *sg.Func, in *sg.Instr) (ir.TypeID, bool) {
+	if in.IR == nil || len(in.Dsts) != 1 {
+		return "", false
+	}
+	switch in.Op {
+	case ir.OpIndexLoad:
+		if in.IR.Elem > 0 && !in.IR.Keyed {
+			return elemTypeOf(fn, in.Dsts[0]), true
+		}
+	case ir.OpAddrOf:
+		if len(in.IR.Path) > 0 {
+			if _, ok := in.IR.Path[0].ElemNumber(); ok {
+				// the type of the element from the address (`*E`): the name of a named slice or array does not say it
+				return elemType(in.Dsts[0].Type), true
+			}
+		}
+	}
+	return "", false
 }
 
 // literalKeySeg is the cell of the key of the element that the store puts at a constant index, when the element is a literal

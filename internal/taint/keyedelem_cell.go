@@ -28,8 +28,9 @@ func (ke *keyedElems) cellSeg(typ ir.TypeID, seg string) string {
 	return elemKeySegPrefix + strings.TrimPrefix(seg, keySegPrefix)
 }
 
-// fixElemKeys finds the Go types whose key field nothing can write after the element is made: the conditions of the tags of
-// kinds (kindtag.go) for the one field.
+// fixElemKeys finds the Go types whose cells of keys may go with the elements: nothing can write the key field after the
+// element is made (the conditions of the tags of kinds, kindtag.go, for the one field), and no element is read at a constant
+// index under any name of the struct (append would have made it "[]", which such a read sees).
 func (e *Engine) fixElemKeys(ke *keyedElems) {
 	if ke == nil {
 		return
@@ -57,6 +58,16 @@ func (e *Engine) fixElemKeys(ke *keyedElems) {
 		}
 		keys[t] = f
 		elems[t] = append(elems[t], typ)
+	}
+	// findKeyedElems gives up the name that is read at a constant index; the other names of the struct (aliases) are here
+	for _, fn := range fns {
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				if typ, ok := constIndexElem(fn, in); ok {
+					open[baseType(e.prog.IR.CanonType().Canon(string(typ)))] = true
+				}
+			}
+		}
 	}
 	for t := range open {
 		delete(keys, t)
