@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"maps"
 	"sync/atomic"
 	"time"
 
@@ -235,8 +236,16 @@ func (s *state) transfer(in *sg.Instr) {
 		if pointerLike(dst) {
 			return
 		}
-		src := suffix(base, field)
-		al := s.aliasSuffix(in.Args[0], field)
+		var src []Loc
+		var al map[Loc]bool
+		for i, f := range s.eng.kindTags().loadedFields(in) { // the field, and the tagged cells of it (kindtag.go)
+			src = append(src, suffix(base, f)...)
+			if more := s.aliasSuffix(in.Args[0], f); i == 0 {
+				al = more
+			} else {
+				maps.Copy(al, more)
+			}
+		}
 		if cells := s.keyedReadLocs(in); cells != nil {
 			src, al = cells, nil // the element of the key that a branch decided (keyedelem.go)
 		}
@@ -263,7 +272,8 @@ func (s *state) transfer(in *sg.Instr) {
 		s.noteUnresolvedExit(in)
 		s.noteElemPtrStore(in)
 		s.noteUnknownStore(in)
-		s.storeAlias(in, suffix(s.writeLocs(in.Args[0]), field), in.Args[1], s.reachSuffix(in.Args[0], field))
+		stored := s.eng.kindTags().storedField(in)
+		s.storeAlias(in, suffix(s.writeLocs(in.Args[0]), stored), in.Args[1], s.reachSuffix(in.Args[0], stored))
 
 	case ir.OpAddrOf:
 		if in.IR.Global != "" || len(in.IR.Path) == 0 || in.IR.Path[0].Kind != ir.StepField {

@@ -160,7 +160,7 @@ func (s *state) readField(in *sg.Instr, r fieldReader, v *sg.Value, field string
 // container's element, the path was cut at K steps, or the value was tainted as a whole.
 func (s *state) whyUnsure(cellPath string) string {
 	switch {
-	case hasElementSegment(cellPath) || hasIdxSeg(cellPath):
+	case hasElementSegment(cellPath) || hasIdxSeg(untagged(cellPath)):
 		return "element"
 	case strings.Count(cellPath, "/") >= s.k():
 		return "path_limit"

@@ -98,7 +98,7 @@ func (s *state) dropIncoming(in *sg.Instr, src []Loc, alias map[Loc]bool) func()
 	var marked []Loc
 	for _, l := range src {
 		for _, k := range ks {
-			if k.root == l.Root && pathHasPrefix(l.Path, k.path) && quietBetween(k.in, in) {
+			if k.root == l.Root && pathHasPrefix(untagged(l.Path), k.path) && quietBetween(k.in, in) {
 				if s.dropSeed == nil {
 					s.dropSeed = map[Loc]bool{}
 				}

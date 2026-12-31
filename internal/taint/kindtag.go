@@ -1,0 +1,353 @@
+package taint
+
+import (
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// Values of different kinds that go into one container (frames, messages) are told apart by the constant in their kind field:
+//
+//	in = append(in, F{K: 1, T: src()})  // T is written below "[=t:i:1]", the tag of the kind
+//	in = append(in, F{K: 2, T: "x"})
+//	f := in[pos]
+//	switch f.K {
+//	case 2: snk(f.T)                    // reads "T" and "[=t:i:2]/T": not the value of the kind 1
+//	}
+//	snk(f.T)                            // outside a branch: reads "T" and the tag of every kind
+//
+// The tag is part of the path, so it goes with the value wherever the value is copied. What has no constant kind is written
+// with no tag, which every read sees.
+//
+// A type has tags only where a tag can never be wrong (a wrong tag is a flow lost without a note):
+//   - it is a Go struct whose fields are written by no code that is not seen (ir.TypeInfo.Sealed: reflection, unsafe and
+//     conversions, to another struct type too, are not sealed);
+//   - one field is compared by `==` with two constants or more, and that field is written only where the object is made
+//     (kindCreation);
+//   - no address of a field of it is taken (a read through the address would not see the tags);
+//   - the cells of keyed elements (keyedelem.go) are not for it: the two would name one element by two cells.
+//
+// Only fields of a string, a number or a bool are tagged: what a reference holds is followed by the aliases, which know
+// nothing of tags. Only the value that a literal or a variable of the function holds is tagged and narrowed: an object
+// whose address is handed on is written with no tag.
+//
+// A branch narrows the read of a string or a bool, never of a number: the ways a number takes on its own (through sums,
+// counts and conversions) are not all followed yet, so a number that is found only by way of the mixing would be lost. A
+// read of a number takes every kind in the arm too.
+
+const kindTagPrefix = keySegPrefix + "t:"
+
+// kindTags is what the tags change: the path that a field_store writes to and the one a field_load reads besides the field
+// itself, below the object. An instruction that is not here is as without tags.
+type kindTags struct {
+	stores map[*sg.Instr]string   // "[=t:i:1]/T"
+	reads  map[*sg.Instr][]string // "[=t:i:1]/T" where a branch decided the kind, one for each kind of the type elsewhere
+}
+
+// storedField is the path below the object that the field_store writes to.
+func (t *kindTags) storedField(in *sg.Instr) string {
+	if p, ok := t.stores[in]; ok {
+		return p
+	}
+	return in.IR.Field
+}
+
+// loadedFields are the paths below the object that the field_load reads.
+func (t *kindTags) loadedFields(in *sg.Instr) []string {
+	return append([]string{in.IR.Field}, t.reads[in]...)
+}
+
+// untagged is the path without its tags: a tag is no step that makes a place one of several.
+func untagged(path string) string {
+	for {
+		i := strings.Index(path, "/"+kindTagPrefix)
+		if i < 0 {
+			return path
+		}
+		j := strings.IndexByte(path[i+1:], '/')
+		if j < 0 {
+			return path[:i]
+		}
+		path = path[:i] + path[i+1+j:]
+	}
+}
+
+func (e *Engine) kindTags() *kindTags {
+	e.kindOnce.Do(func() { e.kinds = e.findKindTags() })
+	return e.kinds
+}
+
+// kindType is what the program does with one struct type.
+type kindType struct {
+	compared map[string]map[string]bool // field -> the segments of the constants it is compared with
+	written  map[string]bool            // fields written elsewhere than where the object is made
+	given    bool                       // given up whatever its field is
+}
+
+func (e *Engine) findKindTags() *kindTags {
+	out := &kindTags{stores: map[*sg.Instr]string{}, reads: map[*sg.Instr][]string{}}
+	var fns []*sg.Func
+	for _, fn := range e.prog.Funcs {
+		if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangGo && len(fn.Blocks) > 0 {
+			fns = append(fns, fn)
+		}
+	}
+	if len(fns) == 0 {
+		return out
+	}
+	c := e.fieldConsts()
+	types := map[string]*kindType{}
+	of := func(t string) *kindType {
+		if types[t] == nil {
+			types[t] = &kindType{compared: map[string]map[string]bool{}, written: map[string]bool{}}
+		}
+		return types[t]
+	}
+	for _, fn := range fns {
+		for _, b := range fn.Blocks {
+			if load, seg, ok := kindCompare(b); ok {
+				kt := of(c.goStructOf(load.Args[0]))
+				if kt.compared[load.IR.Field] == nil {
+					kt.compared[load.IR.Field] = map[string]bool{}
+				}
+				kt.compared[load.IR.Field][seg] = true
+			}
+		}
+	}
+	keys := map[string]string{} // the type -> its kind field
+	for t, kt := range types {
+		ti := c.goTypes[t]
+		if ti == nil || !ti.Sealed {
+			continue
+		}
+		var fields []string
+		for f, segs := range kt.compared {
+			if len(segs) > 1 && !c.writtenOutside(ir.LangGo, f) {
+				fields = append(fields, f)
+			}
+		}
+		if len(fields) == 1 {
+			keys[t] = fields[0]
+		}
+	}
+	if len(keys) == 0 {
+		return out
+	}
+	if ke := e.keyedElemsOf(); ke != nil {
+		for t := range ke.fields {
+			delete(keys, strings.TrimPrefix(e.prog.IR.CanonType().Canon(string(t)), "*"))
+		}
+	}
+	for _, fn := range fns {
+		uses := usesOf(fn)
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				switch {
+				case in.Op == ir.OpFieldStore && len(in.Args) == 2:
+					t := c.goStructOf(in.Args[0])
+					if keys[t] == in.IR.Field && !kindCreation(in, uses) {
+						of(t).written[in.IR.Field] = true
+					}
+				case in.Op == ir.OpAddrOf && len(in.Args) > 0 && in.IR != nil && len(in.IR.Path) > 0 && in.IR.Path[0].Kind == ir.StepField:
+					of(c.goStructOf(in.Args[0])).given = true
+				}
+			}
+		}
+	}
+	for t, key := range keys {
+		if kt := of(t); kt.given || kt.written[key] {
+			delete(keys, t)
+		}
+	}
+	if len(keys) == 0 {
+		return out
+	}
+	tags := map[string]map[string]bool{} // the type -> the tags that are written
+	for _, fn := range fns {
+		uses := usesOf(fn)
+		made := map[*sg.Value]string{} // the object -> the tag of the kind it is made with
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op != ir.OpFieldStore || len(in.Args) != 2 || keys[c.goStructOf(in.Args[0])] != in.IR.Field {
+					continue
+				}
+				// a value stored as a whole may be of another kind than the one the variable was made with
+				if o := throughCopies(in.Args[0]); privateVar(o, uses) && !slices.ContainsFunc(uses[o], func(u *sg.Instr) bool { return u.Op == ir.OpStore }) {
+					if seg := constKeySeg(throughCopies(in.Args[1])); seg != "" {
+						made[o] = kindTag(seg)
+					}
+				}
+			}
+		}
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op != ir.OpFieldStore || len(in.Args) != 2 {
+					continue
+				}
+				t := c.goStructOf(in.Args[0])
+				if tag, ok := made[throughCopies(in.Args[0])]; ok && keys[t] != in.IR.Field && scalar(in.Args[1]) {
+					out.stores[in] = tag + "/" + in.IR.Field
+					if tags[t] == nil {
+						tags[t] = map[string]bool{}
+					}
+					tags[t][tag] = true
+				}
+			}
+		}
+	}
+	every := map[string][]string{}
+	for t, set := range tags {
+		every[t] = slices.Sorted(maps.Keys(set))
+	}
+	for _, fn := range fns {
+		uses := usesOf(fn)
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op != ir.OpFieldLoad || len(in.Args) != 1 || len(in.Dsts) != 1 || !scalar(in.Dsts[0]) {
+					continue
+				}
+				t := c.goStructOf(in.Args[0])
+				if key, ok := keys[t]; ok && key != in.IR.Field {
+					for _, tag := range every[t] {
+						out.reads[in] = append(out.reads[in], tag+"/"+in.IR.Field)
+					}
+				}
+			}
+		}
+		for _, b := range fn.Blocks {
+			load, seg, ok := kindCompare(b)
+			if !ok || keys[c.goStructOf(load.Args[0])] != load.IR.Field {
+				continue
+			}
+			obj := throughCopies(load.Args[0])
+			var to *sg.Block
+			for i, ed := range b.Edges {
+				if ed.Kind == ir.EdgeTrue && i < len(b.Succs) && len(b.Succs[i].Preds) == 1 {
+					to = b.Succs[i]
+				}
+			}
+			if to == nil || !sameKindIn(obj, load, b, to, uses) {
+				continue
+			}
+			for _, rb := range fn.Blocks {
+				if !to.Dominates(rb) {
+					continue
+				}
+				for _, in := range rb.Instrs {
+					if _, ok := out.reads[in]; ok && throughCopies(in.Args[0]) == obj && in.Dsts[0].Class != ir.ClassNumber {
+						out.reads[in] = []string{kindTag(seg) + "/" + in.IR.Field}
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// kindTag is the tag of the kind whose constant has the segment seg.
+func kindTag(seg string) string { return kindTagPrefix + strings.TrimPrefix(seg, keySegPrefix) }
+
+// kindCompare is the field_load that the branch at the end of b compares with a constant by `==`, and the constant's segment.
+func kindCompare(b *sg.Block) (load *sg.Instr, seg string, ok bool) {
+	t := b.Terminator()
+	if t == nil || t.Op != sg.OpBranch || len(t.Args) != 1 || t.Args[0] == nil || t.Args[0].Instr == nil {
+		return nil, "", false
+	}
+	c := t.Args[0].Instr
+	if c.Op != ir.OpBinop || c.IR == nil || c.IR.Operator != "==" || len(c.Args) != 2 || c.Args[0] == nil || c.Args[1] == nil {
+		return nil, "", false
+	}
+	for side := range 2 {
+		seg = constKeySeg(throughCopies(c.Args[side]))
+		f := throughCopies(c.Args[1-side])
+		if seg != "" && f.Instr != nil && f.Instr.Op == ir.OpFieldLoad && f.Instr.IR != nil && len(f.Instr.Args) == 1 {
+			return f.Instr, seg, true
+		}
+	}
+	return nil, "", false
+}
+
+// kindCreation says whether the store of the kind field is the making of the object: an alloc of the same block that nothing
+// but field stores has used yet, and the only store of that field to it.
+func kindCreation(st *sg.Instr, uses map[*sg.Value][]*sg.Instr) bool {
+	o := throughCopies(st.Args[0])
+	if o.Instr == nil || o.Instr.Op != ir.OpAlloc || o.Instr.Block != st.Block {
+		return false
+	}
+	for _, u := range uses[o] {
+		if u.Op == ir.OpFieldStore && len(u.Args) == 2 && u.Args[0] == o && u.Args[1] != o {
+			if u != st && u.IR.Field == st.IR.Field {
+				return false
+			}
+			continue
+		}
+		if u.Block == st.Block && u.Index < st.Index {
+			return false
+		}
+	}
+	return true
+}
+
+// privateVar says whether the value is a variable of the function whose address goes nowhere: only its fields and its whole
+// value are read and written.
+func privateVar(o *sg.Value, uses map[*sg.Value][]*sg.Instr) bool {
+	if o.Instr == nil || o.Instr.Op != ir.OpAlloc {
+		return false
+	}
+	for _, u := range uses[o] {
+		switch u.Op {
+		case ir.OpFieldStore, ir.OpStore:
+			if len(u.Args) == 2 && u.Args[0] == o && u.Args[1] != o {
+				continue
+			}
+		case ir.OpFieldLoad, ir.OpLoad:
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// sameKindIn says whether obj is still the value whose kind was read by load wherever the arm `to` of the branch of `at`
+// reads it: a value that cannot change, or a private variable that nothing writes as a whole between the load and the
+// branch, or in the arm.
+func sameKindIn(obj *sg.Value, load *sg.Instr, at, to *sg.Block, uses map[*sg.Value][]*sg.Instr) bool {
+	if !pointerLike(obj) {
+		return true
+	}
+	if !privateVar(obj, uses) {
+		return false
+	}
+	// the blocks on the ways from the load to the branch
+	between := map[*sg.Block]bool{at: true}
+	for work := []*sg.Block{at}; len(work) > 0; {
+		b := work[len(work)-1]
+		work = work[:len(work)-1]
+		if b == load.Block {
+			continue
+		}
+		for _, p := range b.Preds {
+			if !between[p] {
+				between[p] = true
+				work = append(work, p)
+			}
+		}
+	}
+	for _, u := range uses[obj] {
+		if u.Op != ir.OpStore {
+			continue
+		}
+		if to.Dominates(u.Block) || between[u.Block] && (u.Block != load.Block || u.Index > load.Index) {
+			return false
+		}
+	}
+	return true
+}
+
+// scalar says whether the value is a string, a number or a bool.
+func scalar(v *sg.Value) bool {
+	return v != nil && (v.Class == ir.ClassString || v.Class == ir.ClassNumber || v.Class == ir.ClassBool)
+}
