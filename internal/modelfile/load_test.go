@@ -55,7 +55,7 @@ func TestPositions(t *testing.T) {
 	}{
 		{"from", "recv", ""}, {"from", "arg1.content", ""}, {"to", "result0[].value", ""}, {"at", "arg0.query", ""},
 		{"at", "result0", CodePosition}, {"at", "arg", CodePosition}, {"from", "", CodeValue},
-		{"to", "throw", CodePositionUnimplemented},
+		{"to", "throw", ""}, {"from", "throw", CodePositionUnimplemented},
 	} {
 		got := loadText(t, row(c.key, c.value))
 		if (c.want == "") != (got == "") || !strings.Contains(got, string(c.want)) {

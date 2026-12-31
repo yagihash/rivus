@@ -15,6 +15,7 @@ const (
 	RefusedVarargKeys
 	RefusedAliasFromReceiverPart
 	RefusedShapeToField
+	RefusedThrowKeys
 	RefusedShapeOfPart
 	RefusedSourceFieldKeys
 	RefusedBareKeys

@@ -634,6 +634,8 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 			if pairsToMap {
 				dsts = append(suffix(dsts, "[]"), suffix(dsts, "[k]")...)
 			}
+		} else if to.Kind == model.SelThrow {
+			dsts = s.thrownDests(cc, to)
 		} else if to.Kind == model.SelVararg {
 			dsts, onlyAlias = s.varargDests(cc, to)
 			if len(src) > 0 {

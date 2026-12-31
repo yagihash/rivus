@@ -1,0 +1,15 @@
+# What the functions of this case are said to put in the value they panic with.
+model: example/thrownmoves
+language: go
+entries:
+  - extend: regexp.MustCompile
+    add:
+      moves:
+        - {from: arg0, to: throw}
+  - function: regexp.MustCompilePOSIX
+    moves:
+      - {from: arg0, to: throw.Expr}
+  # a function of the project: what the row says is added to what its body does
+  - function: example.com/cases/cases/thrownmoves.check
+    moves:
+      - {from: arg0, to: throw}

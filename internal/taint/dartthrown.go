@@ -10,7 +10,7 @@ import (
 
 // The body of the Dart SDK is not read, so what a function of it puts in the exception it throws is not known: the value that
 // `int.parse(v)` was given is in the `source` of its FormatException. No flow is made for it. A call in a try whose exception a
-// handler reads has a note.
+// handler reads has a note, unless a model says what the function puts in the exception (`to: throw`).
 
 func sdkThrowDetail(symbol string) string {
 	return "an exception thrown by " + symbol + " may carry what is passed to it, and a catch reads the exception: the body of the Dart SDK is not read, so what it puts in the exception is not followed (rivus' limit, not the code's)"
@@ -50,7 +50,8 @@ func (s *state) sdkThrowNotes() {
 			continue
 		}
 		in := lastCall(b)
-		if in == nil || in.Callee == nil || !callsSDK(in.Callee) || throwCarriesNothing(in.Callee.Symbol, in.CallArgs()) {
+		if in == nil || in.Callee == nil || !callsSDK(in.Callee) || throwCarriesNothing(in.Callee.Symbol, in.CallArgs()) ||
+			s.eng.rules.SaysThrown(in.Callee.Symbol, s.eng.opts.NumericTaint) {
 			continue
 		}
 		if len(s.flatten(valuesLocs(s, in.CallArgs()))) == 0 {
