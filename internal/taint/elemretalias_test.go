@@ -14,13 +14,15 @@ func TestElemRetAlias(t *testing.T) { checkCase(t, "elemret") }
 // Which element a callee returned is not told, so every finding through such a result says so: none of them, the one
 // at another element included, is without a note.
 func TestElemRetAliasNoted(t *testing.T) {
-	res, _ := runCaseRules(t, "elemret", testutil.Rules(t))
-	if len(res.Findings) == 0 {
-		t.Fatal("no findings")
-	}
-	for _, f := range res.Findings {
-		if len(f.Uncertainties) == 0 {
-			t.Errorf("finding without a note: %v -> %v", f.Source.Position, f.Sink.Position)
+	for _, name := range []string{"elemret", "elemiface"} {
+		res, _ := runCaseRules(t, name, testutil.Rules(t))
+		if len(res.Findings) == 0 {
+			t.Fatalf("%s: no findings", name)
+		}
+		for _, f := range res.Findings {
+			if len(f.Uncertainties) == 0 {
+				t.Errorf("finding without a note: %v -> %v", f.Source.Position, f.Sink.Position)
+			}
 		}
 	}
 }
@@ -32,5 +34,21 @@ func TestElemRetAliasCutFirst(t *testing.T) {
 	res, _ := runCaseRules(t, "elemretlimit", testutil.Rules(t))
 	if !slices.ContainsFunc(res.Uncertainties, func(u *Uncertainty) bool { return strings.Contains(u.Detail, "alias_limit") }) {
 		t.Error("no alias_limit record")
+	}
+}
+
+// The same where the returned element is an interface value, written through a method of it (testdata/go/cases/elemiface).
+func TestElemRetAliasIface(t *testing.T) { checkCase(t, "elemiface") }
+
+// Which element was returned matters only for what is reached through the element (testdata/go/cases/elemifaceexact).
+func TestElemRetAliasIfaceNoteOnElementOnly(t *testing.T) {
+	checkCase(t, "elemifaceexact")
+	res, _ := runCaseRules(t, "elemifaceexact", testutil.Rules(t))
+	sinks := readExpectations(t, "cases/elemifaceexact").sinks
+	for _, f := range res.Findings {
+		noted := slices.ContainsFunc(f.Uncertainties, func(u *Uncertainty) bool { return u.Kind == KindContainerImprecision })
+		if want := f.Sink.Position.Line == sinks["element"][0].n || f.Sink.Position.Line == sinks["pointer"][0].n; noted != want {
+			t.Errorf("%v -> %v: container note %v, want %v", f.Source.Position, f.Sink.Position, noted, want)
+		}
 	}
 }

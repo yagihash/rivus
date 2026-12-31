@@ -213,6 +213,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	resultUnread := s.resultIsArgument(cc, sum)
 	for _, o := range sum.Outputs {
 		var dsts []Loc
+		var elemSeeds []Loc      // the cells of an element that a call returned, which the write is to (dstList.elems)
 		var mirrored map[Loc]int // destinations that are there only because of ptrAlias / copyOf
 		var seeds []Loc          // the places that mirror says the rest of
 		var aliased aliasedDsts  // destinations of a write of the body that are reached only through an alias
@@ -245,7 +246,12 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			if o.Index < len(argv) {
 				aliased = s.addWriteAlias(nil, argv[o.Index]) // as for a write of a model row (modelWriteAlias)
 				// an interface value made of a pointer: the write is to what the pointer points to as well
-				it := s.ifaceTargets(argv[o.Index], o.Path)
+				made, slotted := s.ifaceTargetParts(argv[o.Index], o.Path)
+				// only what is reached through the element has its note: the value's own cells are the same whichever it was
+				if s.returnedElem(argv[o.Index]) {
+					elemSeeds = slotted
+				}
+				it := append(made, slotted...)
 				dsts = append(dsts, it...)
 				seeds = append(seeds, it...) // what these hold by pointer is written to as well
 				for _, l := range s.writeLocs(argv[o.Index]) {
@@ -305,6 +311,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				if !ok {
 					ds = s.mirroredDsts(baseDsts, seeds, oe.CutNames)
 					ds.list = cc.listOf(&o, ds.dsts)
+					if len(elemSeeds) > 0 {
+						// what the pointers held in an element point to is of the element too
+						ds.list.elems = locsOf(s.mirroredDsts(elemSeeds, elemSeeds, oe.CutNames).dsts)
+					}
 					if byNames == nil {
 						byNames = map[string]dstSet{}
 					}
@@ -434,8 +444,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					// fixed case: testdata/rust-flow/src/container_note.rs, any_element_of_one
 					w = s.withContainerNote(w, "/[]", "", "")
 				}
-				wa := aliasHop{plain: w, pos: cc.in.Pos}
-				wb := aliasHop{plain: w, told: true, pos: cc.in.Pos}
+				own := writeHopsOf(w, cc.in.Pos)
+				var elem writeHops // for the destinations of an element
+				if len(list.elems) > 0 {
+					elem = s.elemWriteHops(w, cc.in.Pos)
+				}
 				var chain chainAnswer
 				// a write that the callee cut already carries what it dropped: a cut here drops what is above it (noteCut)
 				s.inCutNames = oe.CutNames
@@ -445,21 +458,25 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						// cut: the whole of the cell) adds nothing to what the pointer points to: neither is held by that object
 						continue
 					}
+					hops := &own
+					if list.element(d) {
+						hops = &elem
+					}
 					if mirrored[d] > 0 && !plainDst(counts, mirrored, d) {
 						if s.spec != nil {
-							s.makeAlias(&wa) // writeOverFuncSeed may mark w later, and the copy is of w as it is here
+							s.makeAlias(&hops.mirrored) // writeOverFuncSeed may mark w later, and the copy is of w as it is here
 						}
-						s.addShared(&chain, d, x.E, w, &wa)
+						s.addShared(&chain, d, x.E, hops.plain, &hops.mirrored)
 						continue
 					}
 					if aliased.covers(d) {
 						if s.spec != nil {
-							s.makeAlias(&wb)
+							s.makeAlias(&hops.told)
 						}
-						s.addShared(&chain, d, x.E, w, &wb)
+						s.addShared(&chain, d, x.E, hops.plain, &hops.told)
 						continue
 					}
-					s.addShared(&chain, d, x.E, w, nil)
+					s.addShared(&chain, d, x.E, hops.plain, nil)
 				}
 				s.inCutNames = nil
 				if made != nil {
