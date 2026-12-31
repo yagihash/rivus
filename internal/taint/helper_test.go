@@ -25,7 +25,12 @@ type loaded struct {
 
 func loadIR(t testing.TB, dir string, patterns ...string) *loaded {
 	t.Helper()
-	p, err := goir.Load(dir, patterns, gossa.Options{})
+	return loadIRWith(t, gossa.Options{}, dir, patterns...)
+}
+
+func loadIRWith(t testing.TB, opts gossa.Options, dir string, patterns ...string) *loaded {
+	t.Helper()
+	p, err := goir.Load(dir, patterns, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -376,6 +376,8 @@ func (s *state) callBody(cc *callCtx) {
 	s.replacedHeldFuncs(cc)
 	// the methods that the standard library calls on what it is given (fmt, errors, sort)
 	s.applyImplicit(cc)
+	// a client that may send through a RoundTripper of the program (roundtripper.go)
+	s.noteOwnRoundTripper(cc)
 	modelled := cc.sym != "" && rules.HasModel(cc.sym) && !ownImplStandsForModel(ci)
 	if modelled {
 		s.applyModel(cc)

@@ -22,7 +22,7 @@ func client() *http.Client { return &http.Client{Transport: mark.Transport{}} }
 
 func vuln() { // @vuln
 	c := client()
-	v := mark.Src("net-http-request-literal-vuln") // @source(net-http-request-literal-vuln) @miss(silent) @ref(#232)
+	v := mark.Src("net-http-request-literal-vuln") // @source(net-http-request-literal-vuln) @miss(unsupported_construct) @ref(#232)
 	u, _ := url.Parse("http://example.invalid/?q=" + v)
 	c.Do(&http.Request{Method: "GET", URL: u}) // @sink(net-http-request-literal-vuln)
 }

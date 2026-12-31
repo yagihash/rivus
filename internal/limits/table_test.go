@@ -420,6 +420,8 @@ var notLimits = map[string]string{
 	"extractor/rust/src/main.rs:SKIPPED_SAID":             "how many skipped functions are said one by one",
 	"internal/valuecalls/valuecalls.go:FormBytesPerInstr": "the estimate of the size of a form",
 	"internal/ir/texts.go:SourceLines":                    "how many lines of a source file are kept at a time",
+
+	"internal/taint/roundtripper.go:maxNamedRoundTrippers": "how many RoundTrip methods a note names: the others are counted",
 }
 
 // notLimitOptions are the fields of taint.Options that bound nothing that a flow goes through.
