@@ -240,6 +240,9 @@ func pathDepth(p string) int { return strings.Count(p, "/") }
 // to maxElemSegs of them (elemTrunc; only in Go, see freeElemSegs), so that a path of the fields that is within k is not cut for the steps it takes
 // to get to them. The allowance is bounded, so a recursive structure (a list, a tree) is still cut.
 //
+// The tag of a kind (kindtag.go) never counts where there is this allowance: it says what the value below it is, not how deep
+// it lies, and counted it would cut a path before the field below it, mixing the fields of one kind.
+//
 // elems is how many "*" and "[]" steps do not count (0: they count, as the other steps do). At depth 0 (a coarsened
 // function, -dep-k 0) none does: everything below the object is cut.
 func pathTruncFree(p string, k, elems int) (string, bool) {
@@ -254,7 +257,7 @@ func pathTruncFree(p string, k, elems int) (string, bool) {
 	if k == 0 {
 		elems = 0
 	}
-	if elems > 0 && hasElemStep(p) {
+	if elems > 0 && (hasElemStep(p) || hasKindTag(p)) {
 		return elemTrunc(p, k, elems)
 	}
 	if d <= k+maxCapSegs && capAllowance(p) > 0 {
@@ -317,13 +320,13 @@ func hasElemStep(p string) bool {
 	return strings.Contains(p, "/*") || strings.Contains(p, "/[]")
 }
 
-// elemTrunc is pathTruncFree of a path that has "*" or "[]" steps: it keeps the steps up to the (k+1)-th one that counts, the
-// first maxElemSegs of those steps and the first maxCapSegs /cap: steps not counting.
+// elemTrunc is pathTruncFree of a path that has "*", "[]" or kind tag steps: it keeps the steps up to the (k+1)-th one that counts, the
+// first maxElemSegs of the "*" and "[]" steps, the first maxCapSegs /cap: steps and the kind tags not counting.
 //
 // The /cap: steps do not count under the condition they have without "*" and "[]" (pathTruncFree): the path without the
 // steps that do not count is not longer than k+maxCapSegs. Else they count as the other steps do.
 func elemTrunc(p string, k, maxElems int) (string, bool) {
-	rest, free := pathDepth(p), maxElems
+	rest, free := pathDepth(p)-strings.Count(p, "/"+kindTagPrefix), maxElems
 	// No strings.Split: it allocated a slice per call, and this runs for every path that applySummary truncates.
 	for i := 0; i < len(p) && free > 0; {
 		end := len(p)
@@ -345,6 +348,7 @@ func elemTrunc(p string, k, maxElems int) (string, bool) {
 		}
 		seg := p[i+1 : end]
 		switch {
+		case isKindTag(seg): // not a step of the depth
 		case capsFree && strings.HasPrefix(seg, "cap:") && caps < maxCapSegs:
 			caps++
 		case (seg == "*" || seg == "[]") && elems < maxElems:
