@@ -205,7 +205,8 @@ func isParamOf(v *sg.Value, fn *sg.Func) bool {
 }
 
 // elemAt is the slice and the index of the element a value is: the address of X[i], the copy that an index_load of X[i] gives, or a
-// local variable that is made of that copy and nothing else (`for i, f := range X`: f).
+// local variable that is made of that copy and nothing else (`for i, f := range X`: f). typ is the type of the value as it is
+// (the element, or a pointer to it): elemNameOf makes the name of the element from it.
 func elemAt(v *sg.Value, uses map[*sg.Value][]*sg.Instr) (x, idx *sg.Value, typ ir.TypeID, ok bool) {
 	v = throughCopies(v)
 	in := v.Instr
@@ -217,12 +218,12 @@ func elemAt(v *sg.Value, uses map[*sg.Value][]*sg.Instr) (x, idx *sg.Value, typ 
 		if in.IR == nil || in.IR.Global != "" || len(in.Args) != 2 || len(in.IR.Path) != 1 || in.IR.Path[0].Kind != ir.StepIndex {
 			return nil, nil, "", false
 		}
-		return in.Args[0], in.Args[1], elemType(v.Type), true
+		return in.Args[0], in.Args[1], v.Type, true
 	case ir.OpIndexLoad:
 		if in.IR == nil || in.IR.Keyed || in.IR.CharRead || len(in.Args) != 2 || len(in.Dsts) != 1 || in.Args[1] == nil || in.Args[1].Kind == sg.KConst {
 			return nil, nil, "", false
 		}
-		return in.Args[0], in.Args[1], elemType(v.Type), true
+		return in.Args[0], in.Args[1], v.Type, true
 	case ir.OpAlloc:
 		var from *sg.Value
 		for _, u := range uses[v] {
@@ -241,7 +242,7 @@ func elemAt(v *sg.Value, uses map[*sg.Value][]*sg.Instr) (x, idx *sg.Value, typ 
 			return nil, nil, "", false
 		}
 		x, idx, _, ok = elemAt(from, uses)
-		return x, idx, elemType(v.Type), ok
+		return x, idx, v.Type, ok
 	}
 	return nil, nil, "", false
 }

@@ -219,3 +219,53 @@ func AppendedIndexBelowKey() {
 		}
 	}
 }
+
+type p1 struct {
+	k int
+	v string
+}
+type p1Ptr = *p1
+
+func first1(q []p1Ptr) string { return q[0].v }
+
+// a read at a constant index of a slice of pointers gives nothing up for the slice of values
+func PointersReadAtConstant() {
+	lib.Sink(first1([]*p1{{k: 1}}))
+	q := []p1{{k: 1, v: lib.Source()}, {k: 2, v: "x"}} // @source(pointers)
+	out := "none"
+	for _, e := range q {
+		if e.k == 2 {
+			out = e.v
+		}
+	}
+	lib.Sink(out) // @sink(none)
+	// one constant only is compared with (as below)
+	for _, e := range q {
+		lib.Sink(e.v) // @sink(pointers)
+	}
+}
+
+type p2 struct {
+	k int
+	v string
+}
+type hold5 struct{ p **p2 }
+
+// the address of an element of a slice of pointers is no address of an element of the slice of values
+func PointerElementHeld(i int) {
+	ps := []*p2{{k: 1}}
+	h := hold5{&ps[i]}
+	(*h.p).k = 2
+	q := []p2{{k: 1, v: lib.Source()}, {k: 2, v: "x"}} // @source(pointerheld)
+	out := "none"
+	for _, e := range q {
+		if e.k == 2 {
+			out = e.v
+		}
+	}
+	lib.Sink(out) // @sink(none)
+	// one constant only is compared with, so that the tags of kinds (kindtag.go) do not tell the elements apart for this
+	for _, e := range q {
+		lib.Sink(e.v) // @sink(pointerheld)
+	}
+}

@@ -112,6 +112,9 @@ func elemTypeOf(canon ir.TypeCanon, fn *sg.Func, v *sg.Value) elemName {
 		}
 		return dartRecordType
 	}
+	if strings.HasPrefix(canon.Canon(string(v.Type)), "*") {
+		return "" // the element is a pointer: it is read through "[]/*" and has no cells of keys
+	}
 	return elemNameOf(canon, v.Type)
 }
 
