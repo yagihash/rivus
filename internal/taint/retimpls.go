@@ -57,10 +57,11 @@ func distinctLocs(ls []Loc) []Loc {
 	})
 }
 
-const returnImplsDetail = "alias_impls: the method has more implementations than are asked what they return, and one of them returns a reference into what it was passed: a write made through the result is not followed there (rivus' limit, not the code's)"
+const returnImplsDetail = "alias_impls: the method has more implementations than are asked what they return, and one of them returns a reference into what it was passed or to a package variable: a write made through the result is not followed there (rivus' limit, not the code's)"
 
 // noteReturnImpls says returnImplsDetail at a call through an interface that has too many implementations for followsReturn,
-// when one of them says that a result is a reference into an operand.
+// when one of them says that a result is a reference into an operand or to a package variable: the kinds that retAliasLocs
+// (aliasRet, aliasRetGlobal) and returnedSlots (aliasIfaceElem) read.
 func (s *state) noteReturnImpls(in *sg.Instr, fns []*sg.Func) {
 	if !s.isGo || s.inDep() || in.Callee.Kind != ir.CalleeDynamic || len(in.Candidates) <= maxReturnImpls {
 		return
@@ -68,7 +69,7 @@ func (s *state) noteReturnImpls(in *sg.Instr, fns []*sg.Func) {
 	if slices.ContainsFunc(fns, func(fn *sg.Func) bool {
 		sum := s.sumOf(fn)
 		return sum != nil && slices.ContainsFunc(sum.Aliases, func(a AliasOut) bool {
-			return (a.Kind == aliasRet || a.Kind == aliasIfaceElem) && a.Index < len(in.Dsts) && in.Dsts[a.Index] != nil
+			return (a.Kind == aliasRet || a.Kind == aliasRetGlobal || a.Kind == aliasIfaceElem) && a.Index < len(in.Dsts) && in.Dsts[a.Index] != nil
 		})
 	}) {
 		s.newNote(in, KindDepthLimit, returnImplsDetail, s.callOf(in).sym)

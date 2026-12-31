@@ -15,13 +15,21 @@ func TestReturnOfSeveralImpls(t *testing.T) { checkCase(t, "elemifaceimpls") }
 func TestReturnImplsLimit(t *testing.T) {
 	checkCase(t, "elemifaceimplslimit")
 	res, _ := runCaseRules(t, "elemifaceimplslimit", testutil.Rules(t))
-	notes := map[bool]int{}
+	notes := map[string]int{}
 	for _, u := range res.Uncertainties {
 		if strings.Contains(u.Detail, "alias_impls") {
-			notes[strings.HasSuffix(u.Func, ".Over")]++
+			notes[u.Func[strings.LastIndex(u.Func, ".")+1:]]++
 		}
 	}
-	if notes[true] == 0 || notes[false] != 0 {
-		t.Errorf("alias_impls records in Over %d, elsewhere %d; want some and none", notes[true], notes[false])
+	// one function past the limit for each way of returning a reference: into an operand, to a package variable, out of an element
+	past := []string{"Over", "OverGlobal", "OverElem"}
+	for _, fn := range past {
+		if notes[fn] == 0 {
+			t.Errorf("no alias_impls record in %s", fn)
+		}
+		delete(notes, fn)
+	}
+	if len(notes) != 0 {
+		t.Errorf("alias_impls records in other functions: %v", notes)
 	}
 }

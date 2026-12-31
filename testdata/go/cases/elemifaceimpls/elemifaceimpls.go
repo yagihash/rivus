@@ -26,8 +26,6 @@ type dir struct{ ents []ent }
 
 func (d *dir) open(i int) node { return d.ents[i].node }
 
-func newDir() *dir { return &dir{[]ent{{&file{fresh()}}, {&mem{fresh()}}}} }
-
 func Two() {
 	d := &dir{[]ent{{&file{fresh()}}, {&mem{fresh()}}}}
 	e := &dir{[]ent{{&file{fresh()}}, {&mem{fresh()}}}}

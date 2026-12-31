@@ -94,3 +94,101 @@ func Over() {
 	all[0].metaB().set("k", lib.Source()) // @source(over)
 	lib.Sink(all[0].metaB().m["k"])       // @sink(none)
 }
+
+// Past the limit, every implementation returns the address of a package variable.
+var held = meta{map[string]string{}}
+
+type nodeC interface{ metaC() *meta }
+
+type tC0 struct{}
+
+func (tC0) metaC() *meta { return &held }
+
+type tC1 struct{}
+
+func (tC1) metaC() *meta { return &held }
+
+type tC2 struct{}
+
+func (tC2) metaC() *meta { return &held }
+
+type tC3 struct{}
+
+func (tC3) metaC() *meta { return &held }
+
+type tC4 struct{}
+
+func (tC4) metaC() *meta { return &held }
+
+type tC5 struct{}
+
+func (tC5) metaC() *meta { return &held }
+
+type tC6 struct{}
+
+func (tC6) metaC() *meta { return &held }
+
+type tC7 struct{}
+
+func (tC7) metaC() *meta { return &held }
+
+type tC8 struct{}
+
+func (tC8) metaC() *meta { return &held }
+
+func OverGlobal() {
+	all := []nodeC{tC0{}, tC1{}, tC2{}, tC3{}, tC4{}, tC5{}, tC6{}, tC7{}, tC8{}}
+	all[0].metaC().set("k", lib.Source()) // @source(global)
+	lib.Sink(held.m["k"])                 // @sink(none)
+}
+
+// Past the limit, every implementation returns an interface value held in an element.
+type setter interface{ put(v string) }
+
+type box struct{ v string }
+
+func (b *box) put(v string) { b.v = v }
+
+type nodeD interface{ kid() setter }
+
+type tD0 struct{ kids []setter }
+
+func (x *tD0) kid() setter { return x.kids[0] }
+
+type tD1 struct{ kids []setter }
+
+func (x *tD1) kid() setter { return x.kids[0] }
+
+type tD2 struct{ kids []setter }
+
+func (x *tD2) kid() setter { return x.kids[0] }
+
+type tD3 struct{ kids []setter }
+
+func (x *tD3) kid() setter { return x.kids[0] }
+
+type tD4 struct{ kids []setter }
+
+func (x *tD4) kid() setter { return x.kids[0] }
+
+type tD5 struct{ kids []setter }
+
+func (x *tD5) kid() setter { return x.kids[0] }
+
+type tD6 struct{ kids []setter }
+
+func (x *tD6) kid() setter { return x.kids[0] }
+
+type tD7 struct{ kids []setter }
+
+func (x *tD7) kid() setter { return x.kids[0] }
+
+type tD8 struct{ kids []setter }
+
+func (x *tD8) kid() setter { return x.kids[0] }
+
+func OverElem() {
+	all := []nodeD{&tD0{[]setter{&box{}}}, &tD1{[]setter{&box{}}}, &tD2{[]setter{&box{}}}, &tD3{[]setter{&box{}}}, &tD4{[]setter{&box{}}}, &tD5{[]setter{&box{}}}, &tD6{[]setter{&box{}}}, &tD7{[]setter{&box{}}}, &tD8{[]setter{&box{}}}}
+	all[0].kid().put(lib.Source())  // @source(elem)
+	lib.Sink(all[0].kid().(*box).v) // @sink(none)
+}
