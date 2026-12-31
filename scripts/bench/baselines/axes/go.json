@@ -2547,6 +2547,42 @@
         "control_ok": 4
       }
     },
+    "origin--elem-add-iface": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--elem-add-ptr": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "origin--elem-addr-find": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--elem-addr-index": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
     "origin--elem-iface": {
       "flow": {
         "silent_miss": 0,
@@ -2590,6 +2626,33 @@
         "match": 0,
         "match_caveat": 2,
         "control_ok": 2
+      }
+    },
+    "origin--elem-put-append": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--elem-put-index": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "origin--elem-put-spread": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
       }
     },
     "origin--elem-ret": {
@@ -2892,6 +2955,60 @@
     "origin--ret-array-struct": {
       "flow": {
         "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-both-iface": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-both-list": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-both-ptr": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-both-struct": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-both-structs": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-both-wrap": {
+      "flow": {
+        "silent_miss": 2,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
