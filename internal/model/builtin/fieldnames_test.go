@@ -37,12 +37,15 @@ func TestGoRowsNameRealFields(t *testing.T) {
 			rows = append(rows, of...)
 			continue
 		}
-		// the types of another language cannot be looked up here
+		// The types of another language cannot be looked up here. What the Dart rows throw is a FormatException, whose fields
+		// are written out (sdk/lib/core/exceptions.dart).
 		for _, p := range of {
 			for _, f := range p.Flows {
 				from, errFrom := model.ParseSource(f.From)
 				to, errTo := model.ParseDest(f.To)
-				if errFrom != nil || errTo != nil || from.FieldPath() != nil || to.FieldPath() != nil {
+				known := to.FieldPath() == nil || strings.HasPrefix(rs.Name, "rivus/dart/") && to.Kind == model.SelThrow &&
+					slices.Contains([]string{"message", "source", "offset"}, to.Field)
+				if errFrom != nil || errTo != nil || from.FieldPath() != nil || !known {
 					t.Errorf("%s: %s: %s -> %s names a field that this test cannot check", rs.Name, p.Symbol, f.From, f.To)
 				}
 			}

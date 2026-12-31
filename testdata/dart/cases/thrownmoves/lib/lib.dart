@@ -92,7 +92,7 @@ void wholeN() {
 // a function with no model keeps the note
 void unmodelledC() {
   try {
-    DateTime.parse(source());
+    Uri.decodeComponent(source());
   } catch (e) {
     sink(e);
   }

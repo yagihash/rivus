@@ -8,9 +8,10 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// The body of the Dart SDK is not read, so what a function of it puts in the exception it throws is not known: the value that
-// `int.parse(v)` was given is in the `source` of its FormatException. No flow is made for it. A call in a try whose exception a
-// handler reads has a note, unless a model says what the function puts in the exception (`to: throw`).
+// The body of the Dart SDK is not read, so what a function of it puts in the exception it throws is known only where a model
+// says it (`to: throw`), as for the parsers and decoders (`int.parse` keeps its text in the `source` of a FormatException). For
+// any other function no flow is made, and a call in a try whose exception a handler reads has a note. So has a call with such a
+// row that can run code of the caller: the row does not say what that code throws.
 
 func sdkThrowDetail(symbol string) string {
 	return "an exception thrown by " + symbol + " may carry what is passed to it, and a catch reads the exception: the body of the Dart SDK is not read, so what it puts in the exception is not followed (rivus' limit, not the code's)"
@@ -40,6 +41,32 @@ func throwCarriesNothing(symbol string, args []*sg.Value) bool {
 	return strings.HasSuffix(symbol, ".tryParse")
 }
 
+// runsCallerCode says whether the call of the SDK can run code that is not of the SDK, whose exception goes through it to the
+// same handler: it is given a function, or it is a decoder of JSON, which calls a reviver that it is given or that its codec
+// holds (only the codec `json` is known to hold none).
+func (s *state) runsCallerCode(in *sg.Instr) bool {
+	args := in.CallArgs()
+	switch in.Callee.Symbol {
+	case "dart:convert#jsonDecode":
+		// (source, reviver)
+		if len(args) > 1 && !sg.IsNull(args[1]) {
+			return true
+		}
+	case "dart:convert#JsonCodec.decode":
+		// (source, reviver), on a codec
+		if len(args) > 1 && !sg.IsNull(args[1]) || len(in.Args) == 0 || !isDartGlobal(in.Args[0], "dart:convert#json") {
+			return true
+		}
+	}
+	return slices.ContainsFunc(args, func(a *sg.Value) bool { return isFuncOperand(s.eng, a) })
+}
+
+// isDartGlobal says whether v is what was read from the top level variable or constant of that name.
+func isDartGlobal(v *sg.Value, name string) bool {
+	v = sg.Unboxed(v)
+	return v != nil && v.Instr != nil && v.Instr.Op == ir.OpGlobalLoad && v.Instr.IR != nil && v.Instr.IR.Global == name
+}
+
 // sdkThrowNotes notes the calls of the SDK, in a try, that are given what has taint and whose exception a handler reads.
 func (s *state) sdkThrowNotes() {
 	var uses map[*sg.Value][]*sg.Instr // made when the first handler is looked at
@@ -51,7 +78,7 @@ func (s *state) sdkThrowNotes() {
 		}
 		in := lastCall(b)
 		if in == nil || in.Callee == nil || !callsSDK(in.Callee) || throwCarriesNothing(in.Callee.Symbol, in.CallArgs()) ||
-			s.eng.rules.SaysThrown(in.Callee.Symbol, s.eng.opts.NumericTaint) {
+			s.eng.rules.SaysThrown(in.Callee.Symbol, s.eng.opts.NumericTaint) && !s.runsCallerCode(in) {
 			continue
 		}
 		if len(s.flatten(valuesLocs(s, in.CallArgs()))) == 0 {
