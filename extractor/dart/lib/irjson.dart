@@ -1,8 +1,8 @@
 // The neutral IR as the Go side reads it (internal/ir: JSON Lines,
-// "rivus.ir/14"). Only what the extractor writes is here.
+// "rivus.ir/15"). Only what the extractor writes is here.
 import 'dart:convert';
 
-const schemaVersion = 'rivus.ir/14';
+const schemaVersion = 'rivus.ir/15';
 
 /// A position: a range in a file. The offset counts UTF-16 code units, the
 /// way Dart counts; the core only compares offsets of the same file.
@@ -129,12 +129,12 @@ class StreamOut {
   }
   void global(String name, String type, Pos pos) =>
       _line({'kind': 'global', 'global': {'name': name, if (type.isNotEmpty) 'type': type, if (!pos.isNone) 'pos': pos.toJson()}});
-  void type(String id, List<String> supers, [List<(String, String)> fields = const []]) => _line({
+  void type(String id, List<String> supers, [List<(String, String, bool)> fields = const []]) => _line({
         'kind': 'type',
         'type': {
           'id': id,
           if (supers.isNotEmpty) 'supers': supers,
-          if (fields.isNotEmpty) 'fields': [for (final f in fields) {'name': f.$1, if (f.$2.isNotEmpty) 'type': f.$2}],
+          if (fields.isNotEmpty) 'fields': [for (final f in fields) {'name': f.$1, if (f.$2.isNotEmpty) 'type': f.$2, if (f.$3) 'final': true}],
         },
       });
   /// [name] is another name of [target] (the record of the Rust and Go extractors): a library that exports what another declares.

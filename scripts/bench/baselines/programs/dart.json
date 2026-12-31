@@ -34,8 +34,8 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 46,
-        "control_ok": 29,
-        "uncertain_false_positive": 21,
+        "control_ok": 35,
+        "uncertain_false_positive": 15,
         "uncertain_miss": 0
       },
       "calls": {
@@ -51,8 +51,8 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 40,
-        "control_ok": 22,
-        "uncertain_false_positive": 20,
+        "control_ok": 28,
+        "uncertain_false_positive": 14,
         "uncertain_miss": 0
       }
     },
@@ -146,8 +146,8 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 50,
-        "control_ok": 0,
-        "uncertain_false_positive": 42,
+        "control_ok": 15,
+        "uncertain_false_positive": 27,
         "uncertain_miss": 0
       },
       "calls": {
@@ -163,8 +163,8 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 49,
-        "control_ok": 0,
-        "uncertain_false_positive": 42,
+        "control_ok": 15,
+        "uncertain_false_positive": 27,
         "uncertain_miss": 0
       }
     },
@@ -314,8 +314,8 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 48,
-        "control_ok": 13,
-        "uncertain_false_positive": 42,
+        "control_ok": 33,
+        "uncertain_false_positive": 22,
         "uncertain_miss": 7
       },
       "calls": {
@@ -331,8 +331,8 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 22,
-        "control_ok": 3,
-        "uncertain_false_positive": 27,
+        "control_ok": 23,
+        "uncertain_false_positive": 7,
         "uncertain_miss": 2
       }
     }
