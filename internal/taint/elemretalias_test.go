@@ -52,3 +52,6 @@ func TestElemRetAliasIfaceNoteOnElementOnly(t *testing.T) {
 		}
 	}
 }
+
+// The same where the callee returns a field of its copy of the element it looked for (testdata/go/cases/elemifacefind).
+func TestElemRetAliasIfaceCopy(t *testing.T) { checkCase(t, "elemifacefind") }

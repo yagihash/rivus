@@ -3,6 +3,7 @@ package taint
 import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
+	"iter"
 	"slices"
 	"strings"
 )
@@ -109,28 +110,40 @@ func (s *state) ifaceBoxes(v *sg.Value) []*sg.Value {
 // holdsBox says whether the cell holds an interface value made of a struct (boxedStruct): it was stored there, or the
 // cell is a copy of one that it was stored into.
 func (s *state) holdsBox(l Loc) bool {
-	seen := map[Loc]bool{l: true}
-	for work := []Loc{l}; len(work) > 0; {
-		c := work[len(work)-1]
-		work = work[:len(work)-1]
+	for c := range s.copiedBack(l) {
 		if v := c.Root.V; c.Path == "" && madeOfStruct(v) && s.mayHoldPointer(v.Instr.Args[0]) {
 			return true
 		}
-		for i := 0; i <= len(c.Path); i++ {
-			if i < len(c.Path) && c.Path[i] != '/' {
-				continue
+	}
+	return false
+}
+
+// copiedBack are l and the cells that it is a copy of, through any number of copies (copyOf): of the whole of it, or of a
+// part above it. A write to such a cell of the copy is not one to the original; only where a value in it came from is.
+func (s *state) copiedBack(l Loc) iter.Seq[Loc] {
+	return func(yield func(Loc) bool) {
+		seen := map[Loc]bool{l: true}
+		for work := []Loc{l}; len(work) > 0; {
+			c := work[len(work)-1]
+			work = work[:len(work)-1]
+			if !yield(c) {
+				return
 			}
-			for _, src := range s.copyOf[Loc{c.Root, c.Path[:i]}] {
-				next := Loc{src.Root, src.Path + c.Path[i:]}
-				next.Path, _ = s.trunc(next.Path, s.k()) // a path that grows round a loop of copies is cut: the walk ends
-				if !seen[next] {
-					seen[next] = true
-					work = append(work, next)
+			for i := 0; i <= len(c.Path); i++ {
+				if i < len(c.Path) && c.Path[i] != '/' {
+					continue
+				}
+				for _, src := range s.copyOf[Loc{c.Root, c.Path[:i]}] {
+					next := Loc{src.Root, src.Path + c.Path[i:]}
+					next.Path, _ = s.trunc(next.Path, s.k()) // a path that grows round a loop of copies is cut: the walk ends
+					if !seen[next] {
+						seen[next] = true
+						work = append(work, next)
+					}
 				}
 			}
 		}
 	}
-	return false
 }
 
 // ifaceTargets are the cells that a write at path (of the callee's parameter that holds the interface
