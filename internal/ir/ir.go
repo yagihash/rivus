@@ -668,7 +668,8 @@ type Instr struct {
 	// object: the code that stored into it may have stored a reference where a
 	// value is read, or a value where a reference is read. On a field_store
 	// (Dart), "erased" says that the field is declared of a type parameter: a
-	// parameter stored there may be a reference in the caller.
+	// parameter stored there may be a reference in the caller. On a field_load (Dart) that is not "erased", "open" says that
+	// the value read may not be what is stored in that field: a getter or noSuchMethod that was not lowered may answer it.
 	Operator string `json:"operator,omitempty"`
 	// Index is the position of a param. Go and Dart also set it on two other instructions: an index_load or an index_store
 	// that reads or writes the element k of an array, a slice or a list, where the index is a constant below a small bound,

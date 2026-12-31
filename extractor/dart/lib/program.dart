@@ -122,6 +122,9 @@ class Program {
   bool closedWorldDoubt = false;
   /// The instance fields that the code read declares, for [resolveOverriddenFields].
   final fieldsSeen = <FieldElement>[];
+
+  /// The getters of the fields that a read of the field gets the value of (see [resolveOverriddenFields]).
+  final storedGetters = <String>{};
   /// The ids of the getters and setters of a field that a subclass overrides with a getter or a setter of its own: the
   /// field is then read and written by a call (its accessor is one candidate, the subclass's another), not by `field_load`.
   final overriddenAccessors = <String>{};
@@ -373,8 +376,17 @@ extension FieldOverrides on Program {
   /// becomes a function of its own (reading or writing the field of `this`) and a candidate of the calls of that member.
   /// A field that nothing overrides is left as it is: `field_load` and `field_store`. The same closed world as
   /// [singleRootCandidate]: a subclass that is not read (a test left out) is not seen.
+  ///
+  /// It also lists the fields that a `field_load` surely reads ([storedGetters]): declared in a class that was read, not
+  /// `abstract` or `external` (what implements one may be a getter), and in a class none of whose subtypes answers the
+  /// member by `noSuchMethod`.
   void resolveOverriddenFields() {
     for (final fe in fieldsSeen) {
+      final owner = fe.enclosingElement;
+      final g = fe.getter;
+      if (owner is InterfaceElement && g != null && !fe.isAbstract && !fe.isExternal && !_hasBodilessNoSuchMethod(g, owner)) {
+        storedGetters.add(funcId(g));
+      }
       final cls = fe.enclosingElement;
       final name = fe.name;
       if (cls is! InterfaceElement || name == null || fe.isStatic || !fe.isOriginDeclaration || fe.isAbstract || fe.isExternal) continue;
