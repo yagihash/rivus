@@ -484,6 +484,7 @@ func (s *state) callBody(cc *callCtx) {
 	}
 	s.droppedNote(cc, withBody)
 	s.writtenNote(cc, withBody)
+	s.noteReturnImpls(ci, withBody)
 	for i, fn := range withBody {
 		b := bindings
 		if cb, ok := ci.CandidateBindings[fn]; ok {
