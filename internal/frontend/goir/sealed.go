@@ -13,7 +13,8 @@ import (
 // of a function whose body is not scanned (one written in assembly, or a dependency's that is not converted: a generic one gets
 // the program's types). Or a value converted to an interface can reach them (reflection writes through these, and also makes
 // what a function or an exported method it is given takes); of those, settable tells apart the types whose fields reflection
-// can set. It reads go/types, which tells what a named type is made of.
+// can set. A body that is not scanned is taken to write what an interface gives it only as reflect does: one that uses unsafe
+// on it is not seen. It reads go/types, which tells what a named type is made of.
 type unseenWriters struct {
 	converted reachSet // by a conversion, or a body that is not scanned
 	boxed     reachSet // by a conversion to an interface
@@ -92,21 +93,41 @@ func (w *unseenWriters) signature(fn *ssa.Function) {
 	}
 }
 
-// takesInterfaceApart says whether the conversion makes an unsafe.Pointer of a pointer to an interface: through it the data
-// that the interface holds is written without naming its type.
+// takesInterfaceApart says whether the conversion makes an unsafe.Pointer of a pointer to what holds an interface: through
+// it the data that the interface holds is written without naming its type.
 func takesInterfaceApart(in *ssa.Convert) bool {
 	p, ok := in.X.Type().Underlying().(*types.Pointer)
-	if !ok || !types.Identical(in.Type().Underlying(), types.Typ[types.UnsafePointer]) {
-		return false
-	}
-	_, ok = p.Elem().Underlying().(*types.Interface)
-	return ok
+	return ok && types.Identical(in.Type().Underlying(), types.Typ[types.UnsafePointer]) && holdsInterface(p.Elem())
 }
 
-// writesUnexported says whether the function of reflect gives a way to write what reflect itself does not set.
+// holdsInterface says whether a value of the type has an interface in its own memory (not behind a reference).
+func holdsInterface(t types.Type) bool {
+	switch t := t.Underlying().(type) {
+	case *types.Interface:
+		return true
+	case *types.Array:
+		return holdsInterface(t.Elem())
+	case *types.Struct:
+		for i := range t.NumFields() {
+			if holdsInterface(t.Field(i).Type()) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// writesUnexported says whether the function of reflect gives the address of what reflect itself may not set.
 func writesUnexported(fn *ssa.Function) bool {
 	o := fn.Object()
-	return o != nil && o.Pkg() != nil && o.Pkg().Path() == "reflect" && (o.Name() == "NewAt" || o.Name() == "UnsafeAddr")
+	if o == nil || o.Pkg() == nil || o.Pkg().Path() != "reflect" {
+		return false
+	}
+	switch o.Name() {
+	case "NewAt", "UnsafeAddr", "UnsafePointer", "Pointer", "InterfaceData":
+		return true
+	}
+	return false
 }
 
 func (w *reachSet) reach(t types.Type) {

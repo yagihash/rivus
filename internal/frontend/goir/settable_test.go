@@ -101,25 +101,40 @@ func main() {
 	}
 }
 
-// So does one that takes an interface apart with unsafe.
-func TestWritesWithAnInterfaceTakenApart(t *testing.T) {
-	got := fieldWritesOf(t, `package main
+// So does one that asks reflect for an address, or takes apart with unsafe what holds an interface.
+func TestWritesPastReflect(t *testing.T) {
+	for name, escape := range map[string]string{
+		"an interface":               `_ = (*[2]uintptr)(unsafe.Pointer(&held))`,
+		"a struct with an interface": `_ = unsafe.Pointer(&struct{ n int; in [1]any }{in: [1]any{held}})`,
+		"the pointer of a reflected": `_ = reflect.ValueOf(&held).Pointer()`,
+		"the unsafe pointer of one":  `_ = reflect.ValueOf(&held).UnsafePointer()`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := fieldWritesOf(t, `package main
 
-import "unsafe"
+import (
+	"reflect"
+	"unsafe"
+)
 
 type Copied struct{ Kind int }
 type Never struct{ Kind int }
 
+var _ = reflect.TypeOf
+var _ unsafe.Pointer
+
 func main() {
 	var held any = Copied{}
-	_ = (*[2]uintptr)(unsafe.Pointer(&held))
+	`+escape+`
 	_ = Never{}
 }
 `)
-	for name, want := range map[string]ir.FieldWrites{"Copied": ir.WritesUnseen, "Never": ir.WritesSealed} {
-		if w, ok := got["zz."+name]; !ok || w != want {
-			t.Errorf("%s: writes = %v (listed: %v), want %v", name, w, ok, want)
-		}
+			for name, want := range map[string]ir.FieldWrites{"Copied": ir.WritesUnseen, "Never": ir.WritesSealed} {
+				if w, ok := got["zz."+name]; !ok || w != want {
+					t.Errorf("%s: writes = %v (listed: %v), want %v", name, w, ok, want)
+				}
+			}
+		})
 	}
 }
 
