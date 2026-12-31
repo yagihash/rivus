@@ -443,7 +443,15 @@ func (b *builder) unop(u *ssa.UnOp) {
 		b.addInFlowAliasEdges(b.nodeFromVal(u), b.nodeFromVal(u.X))
 	case token.ARROW:
 		t := typeparams.CoreType(u.X.Type()).(*types.Chan).Elem()
-		b.addInFlowAliasEdges(b.nodeFromVal(u), channelElem{typ: t})
+		if !u.CommaOk {
+			b.addInFlowAliasEdges(b.nodeFromVal(u), channelElem{typ: t})
+		} else {
+			// As in lookup, u is a <t, bool> tuple register and what is
+			// received is its entry at index 0. A range over a channel is
+			// such a receive.
+			i := indexedLocal{val: u, typ: t, index: 0}
+			b.addInFlowAliasEdges(i, channelElem{typ: t})
+		}
 	default:
 		// There is no interesting type flow otherwise.
 	}
