@@ -1,0 +1,6 @@
+exit 0
+--- stderr
+--- stdout
+.warnings[]: "the results differ in rule sets; only OLD: \"example/first-signature\"; only NEW: \"example/first\", \"example/last\", \"rivus/go/mine.yaml\""
+.warnings[]: "the results differ in rule files of -rules; only OLD: \"1-sig.yaml\"; only NEW: \"+first.yaml\", \"rivus/go/mine.yaml adds check example/check.hex to rule command_injection\", \"rivus/go/mine.yaml cancels rule xss\", \"rivus/go/mine.yaml\", \"zz-last.yaml\""
+.warnings[]: "the results differ in body_replaced_packages; only OLD: \"github.com/go-playground/validator/v10/... from builtin:go-validator.yaml\"; only NEW: \"github.com/go-playground/validator/v10/... from +first.yaml\", \"github.com/go-playground/validator/v10/... from zz-last.yaml\""

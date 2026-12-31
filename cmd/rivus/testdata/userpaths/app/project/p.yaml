@@ -1,0 +1,13 @@
+model: example/project
+language: go
+library: {module: example.com/tele}
+bodies:
+  default: read
+  replaced_by_rows: [{function: example.com/tele.Tag}, {function: example.com/tele.Missing}, {type: example.com/tele.Rec}]
+entries:
+- function: example.com/tele.Tag
+  moves: [{from: arg0, to: result}]
+- function: example.com/tele.Missing
+  moves: none
+- function: (*example.com/tele.Rec).Put
+  moves: [{from: arg0, to: recv}]

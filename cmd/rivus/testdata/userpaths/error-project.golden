@@ -1,0 +1,6 @@
+exit 1
+--- stderr
+rivus: project rules: .rivus/rules/p.yaml
+rivus: project rules: .rivus/rules/project.yaml
+rivus: .rivus/rules/project.yaml: the project model or rule file is not valid (line 3; run it with -rules to see why)
+--- stdout

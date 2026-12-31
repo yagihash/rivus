@@ -1,0 +1,5 @@
+exit 1
+--- stderr
+rivus: project rules: .rivus/rules/p.yaml
+rivus: errors/exit-arg.yaml:4: `on: return`: the function of net/http/httputil.ReverseProxy.Director takes 1 parameter(s), so there is no arg3
+--- stdout

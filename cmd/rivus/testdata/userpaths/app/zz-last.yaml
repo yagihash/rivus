@@ -1,0 +1,24 @@
+model: example/last
+language: go
+library: {module: github.com/go-playground/validator/v10}
+bodies:
+  default: replaced_by_rows
+  reason: "last: the rows stand for it"
+labels:
+  used_as: [{name: acme/last.unreceived, means: "a use that no rule takes"}]
+entries:
+- extend: example.com/app/main.Commit.SHA
+  add:
+    value_from:
+    - label: vcs.file_content
+      already_checked: [{label: example/check.hex, guaranteed_by: "last: the platform computes it"}]
+- field: example.com/app/main.Commit.Author
+  value_from:
+  - label: vcs.file_content
+    already_checked: [{label: example/check.hex, guaranteed_by: "last: checked at signup"}]
+- field: example.com/app/main.Commit.Gone
+  value_from:
+  - label: vcs.file_content
+    already_checked: [{label: example/check.hex, guaranteed_by: "last: never met"}]
+- function: example.com/app/main.Gone
+  used_as: [{label: acme/last.unreceived, at: arg0}]
