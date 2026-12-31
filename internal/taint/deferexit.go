@@ -26,7 +26,7 @@ func (s *state) seenWhenLeft(c *cellWrites, path string, w, d *sg.Instr) bool {
 // leave the function, without a strong store of the place in between.
 func (s *state) leftBeforeOverwritten(c *cellWrites, path string, at *sg.Instr, i int) bool {
 	o := s.order
-	key := killKey{w: at, path: path} // no read: the keys of overwritten all have one
+	key := killKey{w: at, path: path, cell: c} // no read: the keys of overwritten all have one
 	if v, ok := o.kills[key]; ok {
 		return v
 	}

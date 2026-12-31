@@ -105,7 +105,7 @@ func (s *state) overwritten(c *cellWrites, path string, w, r *sg.Instr) bool {
 		return false
 	}
 	o := s.order
-	key := killKey{w, r, path}
+	key := killKey{w, r, path, c}
 	if v, ok := o.kills[key]; ok {
 		return v
 	}

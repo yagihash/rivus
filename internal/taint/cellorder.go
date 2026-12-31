@@ -72,6 +72,7 @@ type elemWriters struct {
 type killKey struct {
 	w, r *sg.Instr
 	path string
+	cell *cellWrites // one instruction writes, or reads, the same path of several cells
 }
 
 // initOrder finds the cells whose reads look at the order. Called once the locations are final.

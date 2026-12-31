@@ -239,3 +239,59 @@ func LaterDeferF(q, r *box) {
 	defer func() { p.v = lib.Source() }() // @source(exitLaterDefer)
 	p = r
 }
+
+// two variables that one closure reads are asked apart: what is known of one says nothing of the other
+func TwoHeldF() {
+	a := lib.Source()
+	b := lib.Source() // @source(exitTwoHeld)
+	defer func() {
+		lib.Sink(b) // @sink(exitTwoHeld)
+		lib.Sink(a) // @sink(none)
+	}()
+	a = "k"
+}
+
+func TwoHeldMirrorF() {
+	a := lib.Source() // @source(exitTwoHeldMirror)
+	b := lib.Source()
+	defer func() {
+		lib.Sink(b) // @sink(none)
+		lib.Sink(a) // @sink(exitTwoHeldMirror)
+	}()
+	b = "k"
+}
+
+// one call writes both
+func TwoWrittenF() {
+	var a, b string
+	defer func() {
+		lib.Sink(b) // @sink(exitTwoWritten)
+		lib.Sink(a) // @sink(none)
+	}()
+	a, b = two()
+	a = "k"
+}
+
+func two() (string, string) {
+	s := lib.Source() // @source(exitTwoWritten)
+	return s, s
+}
+
+// one call writes both before the statement: one is overwritten on every way to it, the other on one
+func OneCallBothF(c bool) {
+	var a, b string
+	fill(&a, &b)
+	a = "k"
+	if c {
+		b = "k"
+	}
+	defer func() {
+		lib.Sink(a) // @sink(none)
+		lib.Sink(b) // @sink(exitOneCallBoth)
+	}()
+}
+
+func fill(p, q *string) {
+	*p = lib.Source()
+	*q = lib.Source() // @source(exitOneCallBoth)
+}
