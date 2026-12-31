@@ -106,13 +106,29 @@ func ClosureAppends() int {
 	return fs[0]() // @calls(first,second,third,ForLoop$1,RangeLoop$1,Given$1)
 }
 
-// A receive in a select is not followed to the send: the candidates stay those of the call graph.
+// A receive in a select is a receive with ok: what is sent on the channel, by a send statement or by a send case of a
+// select, is what is called.
 func SelectRecv() int {
 	ch := make(chan func() int, 1)
 	ch <- first
 	select {
 	case g := <-ch:
-		return g() // @calls(Chan$1,first,second,third)
+		return g() // @calls(first)
+	default:
+		return 0
+	}
+}
+
+func SelectSend() int {
+	ch := make(chan func() int, 2)
+	ch <- first
+	select {
+	case ch <- third:
+	default:
+	}
+	select {
+	case g := <-ch:
+		return g() // @calls(first,third)
 	default:
 		return 0
 	}
