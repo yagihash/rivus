@@ -372,10 +372,6 @@ extension FieldOverrides on Program {
     final abstractFields = <FieldElement>[];
     for (final fe in fieldsSeen) {
       final cls = fe.enclosingElement;
-      final g = fe.getter;
-      if (cls is InterfaceElement && g != null && !fe.isAbstract && !fe.isExternal && !_hasBodilessNoSuchMethod(g, cls)) {
-        storedGetters.add(funcId(g));
-      }
       final name = fe.name;
       if (cls is! InterfaceElement || name == null || fe.isStatic || !(fe.isOriginDeclaration || fe.isOriginDeclaringFormalParameter) || fe.isExternal) continue;
       if (fe.isAbstract) {
@@ -414,6 +410,14 @@ extension FieldOverrides on Program {
         if (bodies.add(id)) (methods[memberKey(a)] ??= []).add(MethodImpl(cls, id, a));
       }
     }
+    // after every accessor of a field with storage is noted: a class with `noSuchMethod` may have no other body for a member
+    for (final fe in fieldsSeen) {
+      final cls = fe.enclosingElement;
+      final g = fe.getter;
+      if (cls is InterfaceElement && g != null && !fe.isAbstract && !fe.isExternal && !_hasBodilessNoSuchMethod(g, cls)) {
+        storedGetters.add(funcId(g));
+      }
+    }
     // after the fields with storage, which are among what implements an abstract one
     for (final fe in abstractFields) {
       for (final a in [fe.getter, fe.setter]) {
@@ -422,12 +426,12 @@ extension FieldOverrides on Program {
     }
   }
 
-  /// Whether a supertype of [c] declares the accessor that [member] gets as something that is not storage (`int get n;`,
+  /// Whether [c] or a supertype of it declares the accessor that [member] gets as something that is not storage (`int get n;`,
   /// a getter with a body, an `abstract` field): a field of [owner] that [c] takes is then an implementation of it, and a
   /// call through the supertype may reach the field. A field that only shadows another field is read by its name already.
   bool _declaresCall(InterfaceElement c, InterfaceElement owner, String name, PropertyAccessorElement? Function(InterfaceElement) member) {
-    for (final t in c.allSupertypes) {
-      final e = t.element;
+    // [c] itself too: it may declare again, as `abstract`, a field with storage that it inherits
+    for (final e in [c, for (final t in c.allSupertypes) t.element]) {
       if (e.library.uri.scheme == 'dart') continue;
       // a private name is another one in another library
       if (name.startsWith('_') && e.library != owner.library) continue;

@@ -28,7 +28,9 @@ func TestDartAbstractField(t *testing.T) {
 		"viaField -> viaField",
 		"viaGetter -> viaGetter",
 		"viaNoImpl -> viaNoImpl",
+		"viaNsm -> viaNsm",
 		"viaPrimary -> viaPrimary",
+		"viaRedeclared -> viaRedeclared",
 		"viaSetter -> CSet.data=",
 		"viaStore -> viaStore",
 	}

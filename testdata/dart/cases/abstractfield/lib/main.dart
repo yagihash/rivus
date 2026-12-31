@@ -194,6 +194,55 @@ void viaAbstractBase() {
   sink(x.data);
 }
 
+// a field that a class inherits and declares again as `abstract`: the inherited field is what implements it, also beside a
+// getter of an unrelated class
+class RedeclBase {
+  final String data;
+  RedeclBase(this.data);
+}
+
+class Redecl extends RedeclBase {
+  Redecl(super.data);
+  abstract final String data;
+}
+
+class RedeclOther {
+  String get data => 'k';
+}
+
+class RedeclGetter extends RedeclOther implements Redecl {}
+
+void viaRedeclared() {
+  final Redecl x = Redecl(source());
+  sink(x.data);
+}
+
+// a class with a `noSuchMethod` whose fields implement getters has a body for each: a read of one is still of the field
+// alone, so a captured object keeps its fields apart
+abstract class INsm {
+  String get data;
+  String get other;
+  void m();
+}
+
+class CNsm implements INsm {
+  final String data;
+  final String other;
+  CNsm(this.data, this.other);
+  noSuchMethod(Invocation i) => null;
+}
+
+String Function() keptData(CNsm r) => () => r.data;
+String Function() keptOther(CNsm r) => () => r.other;
+
+void viaNsm() {
+  sink(keptData(CNsm(source(), 'k'))());
+}
+
+void ctrlNsm() {
+  sink(keptOther(CNsm(source(), 'k'))());
+}
+
 // a write, implemented by a setter
 abstract class ISet {
   abstract String data;
@@ -257,6 +306,9 @@ void main() {
   viaMixinGetter();
   viaDeclaredExtends();
   viaAbstractBase();
+  viaRedeclared();
+  viaNsm();
+  ctrlNsm();
   viaSetter();
   viaStore();
   ctrlStore();
