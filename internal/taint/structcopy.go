@@ -349,7 +349,7 @@ func (s *state) paramCopyAliases() []AliasOut {
 		into := s.paramRoot[dst.Root]
 		for _, a := range copied(dst, dst.Path, []int{into}) {
 			if a.Param != into {
-				a.Kind, a.Spare = aliasParamCopy, spareCopied // cut first at maxAliasOuts
+				a.Kind, a.Spare = aliasParamCopy, spareParamCopied // cut first at maxAliasOuts
 				out = append(out, a)
 			}
 		}

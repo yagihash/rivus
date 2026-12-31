@@ -30,3 +30,17 @@ func TestMethodThatCopiesAStructIsNoted(t *testing.T) {
 		t.Errorf("%s notes at the lines %v, want %v", unfollowedDetail[:len("alias_unfollowed")], noted, want)
 	}
 }
+
+// The result of a setter that takes a struct and returns its receiver is the receiver: what the summary says of the fields of
+// an argument is not read as a result of the call.
+func TestSetterOfAStructReturnsItsReceiver(t *testing.T) {
+	checkCase(t, "structbuilder")
+	res, _ := runCase(t, "structbuilder")
+	for _, f := range res.Findings {
+		for _, u := range f.Uncertainties {
+			if u.Kind == KindPointerAlias {
+				t.Errorf("a %s note on the finding into line %d, want none", u.Kind, f.Sink.Position.Line)
+			}
+		}
+	}
+}

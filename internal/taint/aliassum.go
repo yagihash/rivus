@@ -45,12 +45,13 @@ type AliasOut struct {
 type spareRank uint8
 
 const (
-	spareNot       spareRank = iota // not spare: cut only after all the spare ones
-	spareSome                       // an emitter that was added to what a summary says (fieldPointerAliases)
-	spareShared                     // one added later still, which must not push out the spareSome ones either (sharedFieldAliases)
-	spareElem                       // one added later, which must not push out any of those (the elements of getterAliases)
-	spareIfaceElem                  // one added later, which must not push out any of those (ifaceElemAliases)
-	spareCopied                     // the newest one, which must not push out any of those (a copy in an object or a list)
+	spareNot         spareRank = iota // not spare: cut only after all the spare ones
+	spareSome                         // an emitter that was added to what a summary says (fieldPointerAliases)
+	spareShared                       // one added later still, which must not push out the spareSome ones either (sharedFieldAliases)
+	spareElem                         // one added later, which must not push out any of those (the elements of getterAliases)
+	spareIfaceElem                    // one added later, which must not push out any of those (ifaceElemAliases)
+	spareCopied                       // one added later, which must not push out any of those (a copy in an object or a list)
+	spareParamCopied                  // the newest one, which must not push out any of those (paramCopyAliases)
 )
 
 // aliasRetGlobal is the Kind of an AliasOut that says that the result itself is the address of a package variable (`return &G`, or a
@@ -664,7 +665,8 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 	for _, c := range fns {
 		var argv []*sg.Value
 		for _, a := range c.sum.Aliases {
-			if a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+			// (the Index of an aliasParamCopy is a parameter, not a result)
+			if a.Kind == aliasParamCopy || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
 				continue
 			}
 			if a.Kind == aliasRetGlobal {
