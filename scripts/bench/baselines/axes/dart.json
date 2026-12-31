@@ -1629,6 +1629,33 @@
         "control_ok": 2
       }
     },
+    "index--mapkey-entries": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
+    "index--mapkey-invert": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
+    "index--mapkey-list": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
     "index--mapval-key-call": {
       "flow": {
         "silent_miss": 0,
@@ -2097,6 +2124,24 @@
         "control_ok": 2
       }
     },
+    "origin--elem-method": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "origin--elem-ret": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
     "origin--hold-both": {
       "flow": {
         "silent_miss": 0,
@@ -2166,6 +2211,69 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--pair-outer": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--pair-plain": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--pair-wrap": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--reg-plain": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--reg-wrap": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--reg-wrap-2": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--reg-wrap-set": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
         "control_ok": 4
       }
     },
