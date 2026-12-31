@@ -37,7 +37,7 @@ func (s *state) getterAliases() []AliasOut {
 }
 
 // aliasIfaceElem is the Kind of an AliasOut that says that the result is the interface value held in an element of a list or a map
-// of a parameter (`return q[0]`, `return d.ents[i].node`), in the cell TPath of it. It is not a pointer to the cell (aliasRet): the
+// of a parameter (`return q[0]`, `return d.ents[i].node`, or `e.node` of a copy e of an element), in the cell TPath of it. It is not a pointer to the cell (aliasRet): the
 // caller takes the cell for one that the value was loaded out of (ifaceSlots), so a write through a method of the value reaches
 // what is held there.
 const aliasIfaceElem = "ifaceelem"
@@ -55,9 +55,12 @@ func (s *state) ifaceElemAliases() []AliasOut {
 					continue
 				}
 				for _, v := range collectIfacePointers(r, map[*sg.Value]bool{}, nil) {
-					for _, l := range s.ifaceSlots(v) {
-						if p, ok := s.paramRoot[l.Root]; ok && strings.Contains(l.Path, "[") {
-							out = append(out, AliasOut{Kind: aliasIfaceElem, Index: i, Param: p, TPath: l.Path, Spare: spareIfaceElem})
+					for _, slot := range s.ifaceSlots(v) {
+						// the cell may be one of the function's own copy of the element (`for _, e := range`)
+						for l := range s.copiedBack(slot) {
+							if p, ok := s.paramRoot[l.Root]; ok && strings.Contains(l.Path, "[") {
+								out = append(out, AliasOut{Kind: aliasIfaceElem, Index: i, Param: p, TPath: l.Path, Spare: spareIfaceElem})
+							}
 						}
 					}
 				}
