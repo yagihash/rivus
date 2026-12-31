@@ -110,3 +110,39 @@ func SliceResult() {
 	row(m)[0] = lib.Source()
 	lib.Sink(m[0][0]) // @sink(none)
 }
+
+// The object is read through its own variable, not through the list: it is what the list holds.
+func Held() {
+	o, other := &leaf{}, &leaf{}
+	m := []*leaf{o}
+	pick(m).v = lib.Source() // @source(held)
+	lib.Sink(o.v)            // @sink(held)
+	lib.Sink(o.w)            // @sink(none)
+	lib.Sink(other.v)        // @sink(none)
+}
+
+type mount struct{ n *leaf }
+
+type table struct{ ms []mount }
+
+func (t *table) node(i int) *leaf { return t.ms[i].n }
+
+func (t *table) mount(i int) *mount { return &t.ms[i] }
+
+// A pointer that a field of an element holds is what the element holds too.
+func HeldField() {
+	o, other := &leaf{}, &leaf{}
+	t := &table{[]mount{{o}}}
+	t.node(0).v = lib.Source() // @source(heldfield)
+	lib.Sink(o.v)              // @sink(heldfield)
+	lib.Sink(other.v)          // @sink(none)
+}
+
+// The address of an element is not an object that was put into the list: the objects of the other elements are not
+// taken for what is written through it.
+func AddressNotHeld() {
+	n, n2 := &leaf{}, &leaf{}
+	t := &table{[]mount{{n}, {n2}}}
+	t.mount(1).n.v = lib.Source() // @source(addrheld)
+	lib.Sink(n.v)                 // @sink(none)
+}
