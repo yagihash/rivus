@@ -73,6 +73,12 @@ func (s *state) collectPtrStores() {
 				if hasEnv && (ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || !isMutRef(val) && !isHeldStruct(val) && !isBox(val) && !fromAliasCall(s, val)) || !hasEnv && !s.keepsPointer(val) {
 					continue
 				}
+			case ir.OpCall:
+				// (Go) a send puts the value into an element of the channel (chanelem.go)
+				if hasEnv || !isChanSend(in) || !s.keepsPointer(in.Args[1]) {
+					continue
+				}
+				val = in.Args[1]
 			default:
 				continue
 			}
@@ -173,6 +179,10 @@ func (s *state) slotsOf(in *sg.Instr) []Loc {
 		return suffix(s.locs(in.Args[0]), in.IR.Field)
 	case ir.OpIndexStore:
 		return s.elemLocs(in, s.locs(in.Args[0]), true)
+	case ir.OpCall:
+		if isChanSend(in) {
+			return suffix(s.locs(in.Args[0]), "[]")
+		}
 	}
 	return s.locs(in.Args[0])
 }
@@ -605,7 +615,7 @@ func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg
 	}
 	seen[v] = true
 	switch {
-	case in.Op == ir.OpIndexLoad && pointerLike(v):
+	case (in.Op == ir.OpIndexLoad || isChanRecv(in)) && pointerLike(v):
 		via, base := s.splitBase(in.Args[0], seen, deep)
 		s.splitRead(base, via, "[]", s.elemPointees, alias, direct)
 	case in.Op == ir.OpCall && pointerLike(v) && len(s.elementResultSlots(in)) > 0:
