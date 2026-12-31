@@ -88,3 +88,67 @@ void plain() {
 		t.Error("no finding: a class that is not read may print the field")
 	}
 }
+
+// A project file with an error that is read the way a dependency is (a package outside -C that --allow-deps-under makes
+// project code, a file in a hidden directory of the project) keeps the value too: `new Box.nope2(a)` gives back `a`, typed Box.
+func TestDartInterpolationKeepsValueWhenImportedCodeHasErrors(t *testing.T) {
+	t.Parallel()
+	dart := os.Getenv("RIVUS_DART")
+	if dart == "" {
+		skipOrFail(t, "RIVUS_DART")
+	}
+	const box = "class Box { Box(this.f); final String f; }\n"
+	const show = "String show(String a) => '${new Box.nope2(a)}';\n"
+	for _, c := range []struct{ name, file, text, uri, deps string }{
+		{"allow-deps-under", "shared/lib/s.dart", box + show, "package:shared/s.dart", "dependencies:\n  shared:\n    path: ../shared\n"},
+		// the class is one of lib/, so that only the error of the file that makes it can keep the value
+		{"hidden directory", "app/lib/.gen/s.dart", "import '../box.dart';\n" + show, ".gen/s.dart", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			for name, text := range map[string]string{
+				c.file:             c.text,
+				"app/lib/box.dart": box,
+				"app/pubspec.yaml": "name: interpshared\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n" + c.deps,
+				"app/rules.yaml": `model: migrated/testdata/dart/cases/interpshared/rules
+language: dart
+entries:
+  - function: package:interpshared/a.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:interpshared/a.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test
+`,
+				"app/rules.rules.yaml": `rules:
+  - rule: test
+    pairs:
+      - pair: input
+        value_from:
+          - {label: '*'}
+        used_as:
+          - {label: migrated/sink.test}
+`,
+				"app/lib/a.dart":      "import '" + c.uri + "';\n\nString source() => '';\nvoid sink(Object? s) {}\n\nvoid sharedY() {\n  sink(show(source()));\n}\n",
+				"shared/pubspec.yaml": "name: shared\npublish_to: none\nenvironment:\n  sdk: ^3.10.0\n",
+			} {
+				path := filepath.Join(root, name)
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			fx := dartPackage(t, dart, filepath.Join(root, "app"), "--allow-deps-under", filepath.Join(root, "shared"))
+			if !sinkFuncs(fx.analyze(t, nil))["sharedY"] {
+				t.Error("no finding: the value is the source, whatever its type says")
+			}
+		})
+	}
+}
