@@ -26,7 +26,7 @@ func TestViewWalksEndOnACycle(t *testing.T) {
 			if _, ok := elemViewOwner(vals[0]); ok {
 				t.Errorf("tail %d, cycle %d: elemViewOwner gave an owner", tail, n)
 			}
-			if mapViewOwner(vals[0], symDartMapValues) != nil || mapEntryOwner(vals[0]) != nil {
+			if mapViewOwner(vals[0], symDartMapValues) != nil || (&state{}).mapEntryOwner(vals[0]) != nil {
 				t.Errorf("tail %d, cycle %d: an owner of a map was given", tail, n)
 			}
 		}

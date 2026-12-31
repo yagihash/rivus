@@ -77,10 +77,10 @@ const (
 // symDartMapEntries is the getter whose result is the entries of a map.
 const symDartMapEntries = "dart:core#Map.entries"
 
-// mapEntryOwner is the map that v is an entry of when v is the variable of a for-in over `m.entries` (through the copies of the
-// variable), and nil otherwise. `e.value` of such an entry is the object that `m[k]` gives, as an element of `m.values` is
+// mapEntryOwner is the map that v is an entry of when v is the variable of a for-in over `m.entries`, or an element that a member
+// hands out of it (`m.entries.first`), through the copies of the variable, and nil otherwise. `e.value` of such an entry is the object that `m[k]` gives, as an element of `m.values` is
 // (the `OpFieldLoad` of computeLocs).
-func mapEntryOwner(v *sg.Value) *sg.Value {
+func (s *state) mapEntryOwner(v *sg.Value) *sg.Value {
 	var mark chainMark
 	for v != nil && v.Instr != nil && !mark.seen(v) {
 		in := v.Instr
@@ -94,6 +94,13 @@ func mapEntryOwner(v *sg.Value) *sg.Value {
 				return nil
 			}
 			return mapViewOwner(start.Args[0], symDartMapEntries)
+		case in.Op == ir.OpCall && len(in.Dsts) >= 1 && in.Dsts[0] == v:
+			for _, owner := range s.elementOwners(in) {
+				if m := mapViewOwner(owner, symDartMapEntries); m != nil {
+					return m
+				}
+			}
+			return nil
 		default:
 			return nil
 		}
@@ -104,7 +111,7 @@ func mapEntryOwner(v *sg.Value) *sg.Value {
 // mapEntryValueLocs are the locations of `e.value` for an entry of a map: the cells of the values of the map and the objects that were
 // put into them.
 func (s *state) mapEntryValueLocs(base *sg.Value) []Loc {
-	m := mapEntryOwner(base)
+	m := s.mapEntryOwner(base)
 	if m == nil || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return nil
 	}
