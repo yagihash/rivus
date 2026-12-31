@@ -238,6 +238,8 @@ type InstrInfo struct {
 	Generated bool
 	// Reason is what an unsupported instruction says an extractor could not express.
 	Reason string
+	// Uncalled is the number of accessors that a read or a write of a field does not call (ir.Instr.Uncalled).
+	Uncalled int
 }
 
 // Func is a function of the program.

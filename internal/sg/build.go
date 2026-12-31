@@ -692,7 +692,7 @@ type infoKey struct {
 	fn                                         ir.FuncID
 	view, folded, keyed, charRead, goStmt      bool
 	deferStmt, generated, await                bool
-	elem                                       int
+	elem, uncalled                             int
 }
 
 // infoOf is the InstrInfo of an instruction. Most instructions say the same (a call says nothing, a field
@@ -701,7 +701,7 @@ type infoKey struct {
 // The table is the one of a build; it is dropped when the build ends.
 func (p *Program) infoOf(in *ir.Instr) *InstrInfo {
 	k := infoKey{operator: in.Operator, field: in.Field, global: in.Global, reason: in.Reason, fn: in.Func,
-		view: in.View, folded: in.Folded, keyed: in.Keyed, charRead: in.CharRead, goStmt: in.Go, deferStmt: in.Defer, await: in.Await}
+		view: in.View, folded: in.Folded, keyed: in.Keyed, charRead: in.CharRead, goStmt: in.Go, deferStmt: in.Defer, await: in.Await, uncalled: in.Uncalled}
 	if in.Op == ir.OpIndexLoad || in.Op == ir.OpIndexStore || in.Op == ir.OpAlloc || (in.Op == ir.OpCopy && in.View) || in.Op == ir.OpCall {
 		k.elem = in.Index
 	}
@@ -723,7 +723,7 @@ func (p *Program) infoOf(in *ir.Instr) *InstrInfo {
 		return info
 	}
 	info := &InstrInfo{Operator: in.Operator, Field: in.Field, Global: in.Global, Path: in.Path, Func: in.Func,
-		View: in.View, Folded: in.Folded, Keyed: in.Keyed, CharRead: in.CharRead, Elem: k.elem, Go: in.Go, Defer: in.Defer, Await: in.Await, Reason: in.Reason, Env: k.env, Generated: k.generated}
+		View: in.View, Folded: in.Folded, Keyed: in.Keyed, CharRead: in.CharRead, Elem: k.elem, Go: in.Go, Defer: in.Defer, Await: in.Await, Reason: in.Reason, Env: k.env, Generated: k.generated, Uncalled: in.Uncalled}
 	if p.infos == nil {
 		p.infos = map[infoKey]*InstrInfo{}
 	}

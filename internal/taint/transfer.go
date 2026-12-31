@@ -229,6 +229,7 @@ func (s *state) transfer(in *sg.Instr) {
 		s.copyLocs(s.locs(x), []Loc{{own(dst), ""}}, "copy", in)
 
 	case ir.OpFieldLoad:
+		s.noteUncalled(in)
 		dst := in.Dsts[0]
 		base := s.locs(in.Args[0])
 		field := in.IR.Field
@@ -265,6 +266,7 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 
 	case ir.OpFieldStore:
+		s.noteUncalled(in)
 		base := s.locs(in.Args[0])
 		field := in.IR.Field
 		s.fieldSources(in, base, field)

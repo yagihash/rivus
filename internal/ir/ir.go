@@ -22,7 +22,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/13"
+const SchemaVersion = "rivus.ir/14"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -689,6 +689,10 @@ type Instr struct {
 	Class TypeClass `json:"class,omitempty"`
 	// Field is the field of a field_load or a field_store.
 	Field string `json:"field,omitempty"`
+	// Uncalled is set on a field_load (field_store) of a member of a dynamic value (Dart) when more getters (setters) of
+	// that name than ValueEnumerateMost may be what it reads (writes): it is how many there are. None of them is called (the
+	// instruction reads the field only), and the analysis says so where it is (candidate_limit). Zero otherwise.
+	Uncalled int `json:"uncalled,omitempty"`
 	// Path is the path of an addr_of.
 	Path []Step `json:"path,omitempty"`
 	// Global is the variable of a global_load, a global_store, or an addr_of

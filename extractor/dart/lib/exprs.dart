@@ -305,13 +305,76 @@ int _recordField(FnLower f, int base, String name, DartType? t, Pos at) {
   return d;
 }
 
+/// The receiver of a read or a write of a member: the object that is written before the name (of a cascade section, the target of the cascade).
+Expression? _memberTarget(AstNode n) => switch (n) {
+      PrefixedIdentifier() => n.prefix,
+      PropertyAccess() => n.realTarget,
+      _ => null,
+    };
+
+/// The getters or setters that `d.x` (or `d.x = v`) of a value whose type says nothing of it may run: what a call of a method
+/// would reach (Program.dynamicCandidates), of the accessors of the name.
+List<MethodImpl> _dynamicAccessors(FnLower f, String name, AstNode n, {required bool write}) {
+  final target = _memberTarget(n);
+  return f.prog.dynamicCandidates(write ? '$name=' : name, write ? 1 : 0, const [], f.unit.unit.declaredFragment?.element,
+      target == null ? null : dynamicReceiverClasses(target), accessor);
+}
+
+Instr _callAccessors(FnLower f, String name, List<MethodImpl> cands, List<int> dsts, List<int> args, Pos at) {
+  final instr = f.emit('call', dsts: dsts, args: args, at: at, more: {
+    'callee': {'kind': 'dynamic', 'symbol': 'dart:core#dynamic.$name', 'candidates': [for (final c in cands) c.id]}
+  });
+  f.mayThrow();
+  return instr;
+}
+
+/// A read of a member of a `dynamic` value: the field of the name, or what a getter of the name returns. More getters than
+/// [maxDynamicAccessors] are not called, and the read of the field says how many there are.
+int _dynamicRead(FnLower f, int base, String name, AstNode n, DartType? t, Pos at) {
+  final d = f.tmp(t);
+  final getters = _dynamicAccessors(f, name, n, write: false);
+  final over = getters.length > maxDynamicAccessors;
+  f.emit('field_load', dsts: [d], args: [base], at: at, more: {'field': name, if (over) 'uncalled': getters.length});
+  if (getters.isEmpty || over) return d;
+  // Two ways that meet, so that the value is either one: two copies to one local would keep only the last. The condition is
+  // of no value of the code (no guard of a summary comes from it) and has no place (it is no check).
+  final either = f.local('', null);
+  f.out.locals[either] = Local('', 'dart:core#bool', 'bool');
+  f.emit('binop', dsts: [either], args: [f.nilConst(Pos.none), f.constant('string', name, null, Pos.none)], at: Pos.none, more: {'operator': 'is'});
+  final out = f.tmp(t);
+  final call = f.newBlock();
+  final field = f.newBlock();
+  final join = f.newBlock();
+  f.branch(either, call, field, Pos.none);
+  f.cur = call;
+  final r = f.tmp(t);
+  final instr = _callAccessors(f, name, getters, [r], [base], at);
+  f.emit('copy', dsts: [out], args: [r], at: at);
+  f.jump(join);
+  f.cur = field;
+  f.emit('copy', dsts: [out], args: [d], at: at);
+  f.jump(join);
+  f.cur = join;
+  // `await d.x`: the call is the getter's
+  f._lastDynCalls = (result: out, calls: [instr]);
+  return out;
+}
+
+/// A write of a member of a `dynamic` value: the field of the name, and the setters of the name ([maxDynamicAccessors] as for a read).
+void _dynamicWrite(FnLower f, int base, String name, AstNode n, int value, Pos at) {
+  final setters = _dynamicAccessors(f, name, n, write: true);
+  final over = setters.length > maxDynamicAccessors;
+  f.emit('field_store', args: [base, value], at: at, more: {'field': name, if (over) 'uncalled': setters.length});
+  if (setters.isNotEmpty && !over) _callAccessors(f, name, setters, const [], [base, value], at);
+}
+
 /// Reads a member (a field, a getter, a tear-off) of [base], or of `this`
 /// when there is none and the member is not static.
 int _readMember(FnLower f, Element? el, int? base, AstNode n, DartType? t, Pos at, {String? dynamicName}) {
   if (el == null) {
     // a member of a dynamic value: a field of it by name (what it holds is what the
-    // member is, more than the truth and never less)
-    if (base != null && dynamicName != null) return _recordField(f, base, dynamicName, t, at);
+    // member is, more than the truth and never less), or a getter of the name
+    if (base != null && dynamicName != null) return _dynamicRead(f, base, dynamicName, n, t, at);
     f.emit('unsupported', at: at, more: {'reason': 'a name that does not resolve: ${dynamicName ?? n.toSource()}'});
     return f.nilConst(at);
   }
@@ -1255,7 +1318,7 @@ void _writeMember(FnLower f, Element? el, int? base, AstNode n, int value, Pos a
   if (el == null) {
     // a member of a dynamic value
     if (base != null && dynamicName != null) {
-      f.emit('field_store', args: [base, value], at: at, more: {'field': dynamicName});
+      _dynamicWrite(f, base, dynamicName, n, value, at);
     } else {
       f.emit('unsupported', at: at, more: {'reason': 'assignment to a name that does not resolve: ${dynamicName ?? n.toSource()}'});
     }
