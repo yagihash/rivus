@@ -137,7 +137,7 @@ type state struct {
 	aliasCalls   []*sg.Instr       // the calls whose summary may say an alias (aliassum.go)
 	mapLists     []*sg.Instr       // the calls that make a list of the objects of `m.values` (mapvalues.go)
 	funcLoads    []*sg.Instr       // the loads of a function value out of a field or an element (loadCopies)
-	// ptrStores are the stores (store, field_store) of a pointer into a cell, and valStores the stores of
+	// ptrStores are the stores (store, field_store, index_store, a send on a channel) of a pointer into a cell, and valStores the stores of
 	// a value that is not a pointer (a closure's environment copied into the variable that holds it):
 	// the two make ptrAlias (ptrcells.go). Only in a program of a language that has closure environments.
 	ptrStores []*sg.Instr
@@ -146,8 +146,8 @@ type state struct {
 	heldCalls   []*sg.Instr // the calls of Rust's std that carry the pointers a container holds (heldelem.go)
 	valStores   []*sg.Instr
 	ptrAlias    map[Loc]map[Loc]struct{}
-	// spareAlias: the pairs (cell, target) of ptrAlias that only Spare entries of callees say (addSpareAlias)
-	spareAlias map[[2]Loc]bool
+	// spareAlias: the pairs (cell, target) of ptrAlias that only spare entries of callees say (addSpareAlias)
+	spareAlias map[[2]Loc]spareRank
 	// sibCells: the cells of a returned struct that hold clones of one Rc (aliasSibling), each with the cells that hold the same storage
 	sibCells map[Loc]map[Loc]struct{}
 	copyOf   map[Loc][]Loc // a cell that holds a copy of a struct -> the cells it was copied from
