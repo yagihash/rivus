@@ -2556,6 +2556,33 @@
         "control_ok": 2
       }
     },
+    "origin--elem-iface-append": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--elem-iface-find": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--elem-iface-impls": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
     "origin--elem-method-addr": {
       "flow": {
         "silent_miss": 0,
@@ -2626,6 +2653,15 @@
         "match": 2,
         "match_caveat": 0,
         "control_ok": 2
+      }
+    },
+    "origin--get-chan": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
       }
     },
     "origin--hold-both": {
@@ -2718,6 +2754,15 @@
         "control_ok": 4
       }
     },
+    "origin--pair-list": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
     "origin--pair-outer": {
       "flow": {
         "silent_miss": 2,
@@ -2778,6 +2823,24 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--put-chan": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--put-slice": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
         "control_ok": 4
       }
     },
