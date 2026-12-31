@@ -112,6 +112,8 @@ type Instr struct {
 	ArgNames []string
 	// HeldArg is the argument of a model (k+1 for argk) that is already an element of the receiver (ir.Instr.HeldArg), for Dart.
 	HeldArg int
+	// Elems is ir.Instr.Elems.
+	Elems ir.Elems
 	// ListenerIDs are the functions that a call of StreamController.add calls, as the listeners of a controller that is read to
 	// be sync (SetAddListeners, after the analysis). The listen has no call edge: it registers the callback.
 	ListenerIDs []ir.FuncID
