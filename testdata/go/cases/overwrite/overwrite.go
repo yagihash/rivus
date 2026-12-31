@@ -352,3 +352,196 @@ func GivenGoroutineF() {
 	x = "k"
 	lib.SinkAny(x)
 }
+
+// A method that returns its receiver and nothing else (`return o`) is the receiver wherever its result is used, so a call on the
+// result overwrites what a call on the receiver does.
+type obj struct {
+	a    string
+	next *obj
+}
+
+func (o *obj) w(s string) *obj { o.a = s; return o }
+
+func RetSelfC() {
+	o := &obj{a: "k"}
+	o.w(lib.Source())
+	o.w("k")
+	lib.SinkAny(o.a)
+}
+
+func RetSelfChainC() {
+	o := &obj{a: "k"}
+	(o.w(lib.Source())).w("k")
+	lib.SinkAny(o.a)
+}
+
+func RetSelfAssignC() {
+	o := &obj{a: "k"}
+	o = o.w(lib.Source()).w("k").w("k")
+	lib.SinkAny(o.a)
+}
+
+func RetSelfResultC() {
+	o := &obj{a: "k"}
+	p := o.w(lib.Source())
+	p.w("k")
+	lib.SinkAny(o.a)
+}
+
+// the last write is the source
+func RetSelfLastF() {
+	o := &obj{a: "k"}
+	o.w("k").w(lib.Source())
+	lib.SinkAny(o.a)
+}
+
+// a write through the result, after the overwrite
+func RetSelfWrittenAfterF() {
+	o := &obj{a: "k"}
+	p := o.w("k")
+	p.a = lib.Source()
+	lib.SinkAny(o.a)
+}
+
+func (o *obj) wOrNew(s string, c bool) *obj {
+	o.a = s
+	if c {
+		return &obj{}
+	}
+	return o
+}
+
+// the result may be another object
+func RetSelfOrOtherF(c bool) {
+	o := &obj{a: "k"}
+	o.w(lib.Source()).wOrNew("k", c).w("k")
+	o2 := &obj{a: "k"}
+	o2.w(lib.Source())
+	o2.wOrNew("k", c)
+	p := &obj{a: "k"}
+	p.a = lib.Source()
+	p.wOrNew(p.a, c).w("k")
+	q := &obj{a: "k"}
+	q.a = lib.Source()
+	r := q.wOrNil(c)
+	r.w("k")
+	lib.SinkAny(o.a)
+}
+
+func (o *obj) wOrNil(c bool) *obj {
+	if c {
+		return nil
+	}
+	return o
+}
+
+// the call that would overwrite is on a result that may not be the receiver
+func RetSelfMaybeF(c bool) {
+	o := &obj{a: "k"}
+	o.a = lib.Source()
+	o.wOrNew(o.a, c).w("k")
+	lib.SinkAny(o.a)
+}
+
+func (o *obj) wPart(s string) *obj { o.a = s; return o.next }
+
+// the result is a part of the receiver
+func RetSelfPartF() {
+	o := &obj{a: "k", next: &obj{}}
+	o.a = lib.Source()
+	o.wPart(o.a).w("k")
+	lib.SinkAny(o.a)
+}
+
+func fill(o *obj) { o.a = lib.Source() }
+
+// the result is handed to a goroutine, which may write after the overwrite
+func RetSelfGoF() {
+	o := &obj{a: "k"}
+	p := o.w("k")
+	go fill(p)
+	o.w("k")
+	lib.SinkAny(o.a)
+}
+
+var later []func()
+
+func (o *obj) wLater() *obj {
+	later = append(later, func() { o.a = lib.Source() })
+	return o
+}
+
+// the method also keeps the receiver, in a closure
+func RetSelfKeptF() {
+	o := &obj{a: "k"}
+	o.wLater().w("k")
+	for _, f := range later {
+		f()
+	}
+	lib.SinkAny(o.a)
+}
+
+func (o *obj) wIf(s string, c bool) *obj {
+	if c {
+		o.a = s
+	}
+	return o
+}
+
+// the second write is on one branch only
+func RetSelfBranchF(c bool) {
+	o := &obj{a: "k"}
+	o.w(lib.Source()).wIf("k", c)
+	lib.SinkAny(o.a)
+}
+
+type writer interface{ put(string) writer }
+
+type one struct{ a string }
+
+func (o *one) put(s string) writer { o.a = s; return o }
+
+type two struct{ a string }
+
+func (o *two) put(s string) writer { return o }
+
+// two implementations: which one is called is not known
+func RetSelfTwoImplF(c bool) {
+	o := &one{a: "k"}
+	var w writer = o
+	if c {
+		w = &two{}
+	}
+	o.a = lib.Source()
+	w.put("k")
+	lib.SinkAny(o.a)
+}
+
+// a model (testdata/go/rules.yaml) says what the call does: the result is then not known to be the receiver
+func (o *obj) modeled(s string) *obj { o.a = s; return o }
+
+func RetSelfModeledF() {
+	o := &obj{a: "k"}
+	o.a = lib.Source()
+	o.modeled(o.a).w("k")
+	lib.SinkAny(o.a)
+}
+
+func either(a, b *obj, c bool) *obj {
+	a.a = "k"
+	b.a = "k"
+	if c {
+		return a
+	}
+	return b
+}
+
+// the result is one of two arguments
+func RetSelfEitherF(c bool) {
+	o := &obj{a: "k"}
+	p := &obj{a: "k"}
+	r := either(o, p, c)
+	o.a = lib.Source()
+	r.w("k")
+	lib.SinkAny(o.a)
+}

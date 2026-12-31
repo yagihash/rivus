@@ -262,6 +262,9 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	out = append(out, s.capSummaryAliases(sum)...)
 	out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
 	sum.AliasesDeep, sum.AliasesCut = sum.AliasesDeep || held.deep, sum.AliasesCut || held.many
+	// `a = s; return this`: the result is the argument and has no object of its own, which would keep what a later overwrite of the
+	// argument takes away. Only where the function overwrites it: elsewhere the result stays an approximation that says so
+	sum.ResultIsParam = s.eng.overwritesReturned(s.fn) && !sum.AliasesDeep && !sum.AliasesCut
 	return out
 }
 

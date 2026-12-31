@@ -166,8 +166,13 @@ func (s *state) addressStays(v *sg.Value) bool {
 		}
 		seen[x] = true
 		for _, u := range use[x] {
-			if u.Op == ir.OpCall && s.callKeepsAddress(u, x) {
-				continue // a function of the project that overwrites its place of it keeps the address to itself (strongcall.go)
+			if u.Op == ir.OpCall {
+				if results, keeps := s.callKeepsAddress(u, x); keeps {
+					// a function of the project that overwrites its place of it keeps the address to itself, or hands it back
+					// (strongcall.go)
+					work = append(work, results...)
+					continue
+				}
 			}
 			if s.coroutineField(u, x) {
 				continue // an `async` block that captures it by reference (cellcoroutine.go)
