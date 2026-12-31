@@ -69,8 +69,8 @@ func (s *state) sharedFieldAliases(g *heldGraph) []AliasOut {
 		}
 		for _, a := range shared {
 			for _, result := range made[o] {
-				// spareLast: these must not push any other alias of the function out of its summary, the spare ones included
-				out = append(out, AliasOut{Kind: aliasResult, Index: result, Path: a.Path, Result: result, TPath: a.TPath, Spare: spareLast})
+				// spareShared: these must not push any other alias of the function out of its summary, the spare ones included
+				out = append(out, AliasOut{Kind: aliasResult, Index: result, Path: a.Path, Result: result, TPath: a.TPath, Spare: spareShared})
 			}
 		}
 	}

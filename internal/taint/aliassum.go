@@ -45,9 +45,10 @@ type AliasOut struct {
 type spareRank uint8
 
 const (
-	spareNot  spareRank = iota // not spare: cut only after all the spare ones
-	spareSome                  // an emitter that was added to what a summary says (fieldPointerAliases)
-	spareLast                  // one added later still, which must not push out the spareSome ones either (sharedFieldAliases)
+	spareNot    spareRank = iota // not spare: cut only after all the spare ones
+	spareSome                    // an emitter that was added to what a summary says (fieldPointerAliases)
+	spareShared                  // one added later still, which must not push out the spareSome ones either (sharedFieldAliases)
+	spareElem                    // the newest one, which must not push out any of those (the elements of getterAliases)
 )
 
 // aliasRetGlobal is the Kind of an AliasOut that says that the result itself is the address of a package variable (`return &G`, or a
@@ -198,8 +199,8 @@ func (s *state) retGlobalAliases() []AliasOut {
 // gets the parameters that the function itself stores, or appends, into a field of another (paramStoreAliases), the fields of a
 // parameter that hold the pointer of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
 // interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
-// hands back by value (resultCellAliases), the results that are held in a field of a parameter (fieldGetterAliases) or are a
-// parameter itself (paramResultAliases), the steps of the closure values that stand for the object of a parameter
+// hands back by value (resultCellAliases), the results that are held in a field, or are an element, of a parameter (getterAliases)
+// or are a parameter itself (paramResultAliases), the steps of the closure values that stand for the object of a parameter
 // (capSummaryAliases), what the result of a constructor that it calls holds, where its own result holds it too (handedOnAliases),
 // an object of the function that it puts into a field of a parameter and also hands back or puts into a field of another
 // parameter (sharedObjectAliases), an object that two results are two ways to (resultObjectAliases) and one that two cells of a
@@ -215,7 +216,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		if s.eng.prog.HasEnv {
 			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
 		} else {
-			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.fieldGetterAliases()...)
+			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.getterAliases()...)
 			out = append(out, s.resultCellAliases(&held)...)
 			out = append(out, s.handedOnAliases(&held)...)
 			out = append(out, s.sharedObjectAliases()...)

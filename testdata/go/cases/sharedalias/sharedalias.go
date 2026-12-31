@@ -147,12 +147,13 @@ func (t *T) ensure(k string) *O {
 	return o
 }
 
-// The object is an element of a map: what is written into the one of a key is not read from that of another.
+// The object is an element of a map that the callee returns: which element it is is not told in the caller, so what is written into
+// the one of a key is read from that of another too (with a note).
 func OtherKey() {
 	t := &T{m: map[string]*O{"b": {}}}
-	t.ensure("b").val = lib.Source()
+	t.ensure("b").val = lib.Source() // @source(otherkey)
 	t.ensure("a")
-	lib.Sink(t.m["a"].val) // @sink(none)
+	lib.Sink(t.m["a"].val) // @sink(otherkey)
 }
 
 type L struct{ list []*O }

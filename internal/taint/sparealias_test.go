@@ -14,9 +14,9 @@ func TestSpareAliasOrder(t *testing.T) {
 		"spare only":      {func(s *state) { spare(s, spareSome); spare(s, spareSome) }, spareSome},
 		"spare, then not": {func(s *state) { spare(s, spareSome); s.addAlias(slot, target) }, spareNot},
 		"not, then spare": {func(s *state) { s.addAlias(slot, target); spare(s, spareSome) }, spareNot},
-		"last":            {func(s *state) { spare(s, spareLast) }, spareLast},
-		"last, then some": {func(s *state) { spare(s, spareLast); spare(s, spareSome) }, spareSome},
-		"some, then last": {func(s *state) { spare(s, spareSome); spare(s, spareLast) }, spareSome},
+		"last":            {func(s *state) { spare(s, spareShared) }, spareShared},
+		"last, then some": {func(s *state) { spare(s, spareShared); spare(s, spareSome) }, spareSome},
+		"some, then last": {func(s *state) { spare(s, spareSome); spare(s, spareShared) }, spareSome},
 	} {
 		s := &state{}
 		tc.say(s)
