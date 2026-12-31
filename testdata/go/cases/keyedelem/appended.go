@@ -447,3 +447,38 @@ func AppendedExported() {
 	}
 	lib.Sink(out) // @sink(exported)
 }
+
+// Two names of one struct, told apart by a field each: a write of either field says nothing is fixed.
+type d4 struct {
+	k1, k2 int
+	v      string
+}
+
+type d4a = d4
+
+type holdD4 struct{ p *d4 }
+
+func AppendedAliasOther() {
+	var q []d4a
+	for _, f := range q {
+		if f.k2 == 1 {
+			lib.Sink(f.v)
+		}
+	}
+}
+
+func AppendedAliasWritten() {
+	var q []d4
+	out := "none"
+	q = append(q, d4{k1: 1, v: lib.Source()}, d4{k1: 3, v: "x"}) // @source(alias)
+	for i := range q {
+		h := holdD4{&q[i]}
+		h.p.k1 = 2
+	}
+	for _, f := range q {
+		if f.k1 == 2 {
+			out = f.v
+		}
+	}
+	lib.Sink(out) // @sink(alias)
+}

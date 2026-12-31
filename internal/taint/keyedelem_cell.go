@@ -47,14 +47,19 @@ func (e *Engine) fixElemKeys(ke *keyedElems) {
 	l := goKinds(c)
 	keys := map[string]string{}       // the struct -> its key field
 	elems := map[string][]ir.TypeID{} // the struct -> the element types that name it
+	open := map[string]bool{}         // the structs whose key may be written, or that have two
 	for typ, fields := range ke.fields {
-		t := strings.TrimPrefix(e.prog.IR.CanonType().Canon(string(typ)), "*")
+		t := baseType(e.prog.IR.CanonType().Canon(string(typ))) // the name that fieldConsts gives the struct (goStructOf)
 		f := fields[0]
-		if !l.mayTag(t, f) || c.goAddressed[fieldKey{t, f}] || c.poisoned[f] {
-			continue
+		prev, named := keys[t] // another name of the struct (an alias)
+		if named && prev != f || !l.mayTag(t, f) || c.goAddressed[fieldKey{t, f}] || c.poisoned[f] {
+			open[t] = true
 		}
 		keys[t] = f
 		elems[t] = append(elems[t], typ)
+	}
+	for t := range open {
+		delete(keys, t)
 	}
 	dropWrittenKinds(keys, fns, l)
 	ke.fixed = map[ir.TypeID]bool{}
