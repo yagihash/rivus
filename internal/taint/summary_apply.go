@@ -285,6 +285,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		if o.Kind == OutResult && o.Path == "" && o.Index < len(cc.in.Dsts) {
 			retAlias = s.retAliasOuts(cc.in, sum, cc.in.Dsts[o.Index], o.Index)
 		}
+		// a write through an element that a call returned reaches every element: which one it is, is not told
+		anyElem := o.Kind == OutParam && o.Index < len(argv) && s.returnedElem(argv[o.Index])
 		for _, oe := range o.Elems {
 			if s.outOfTime() {
 				return
@@ -429,9 +431,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					}
 					w.setNotes(widenedNotes)
 				}
-				if x.From != nil && hasElementSegment(oe.E.Path()) && foundIsElement(*x.From) {
-					// the callee reads any element ("[]") of what it was given, and the caller has the cell of one element ("[k]"): the
-					// element is any of them, a union (withContainerNote).
+				if anyElem || x.From != nil && hasElementSegment(oe.E.Path()) && foundIsElement(*x.From) {
+					// anyElem, or: the callee reads any element ("[]") of what it was given, and the caller has the cell of one element
+					// ("[k]"): the element is any of them, a union (withContainerNote).
 					// fixed case: testdata/rust-flow/src/container_note.rs, any_element_of_one
 					w = s.withContainerNote(w, "/[]", "", "")
 				}

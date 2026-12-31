@@ -187,7 +187,7 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 }
 
 // ifaceSlots are the cells that the interface value v was loaded out of: a variable through its address, a field, an element,
-// or the step of a range.
+// the step of a range, or an element that a call returned (returnedSlots).
 func (s *state) ifaceSlots(v *sg.Value) []Loc {
 	if v == nil || v.Class != ir.ClassInterface || v.Kind != sg.KResult || v.Instr == nil || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || s.eng.prog.HasEnv {
 		return nil
@@ -204,6 +204,7 @@ func (s *state) ifaceSlots(v *sg.Value) []Loc {
 		if isRangeValue(v) {
 			return suffix(s.locs(in.Args[0]), "[]")
 		}
+		return s.returnedSlots(v)
 	}
 	return nil
 }

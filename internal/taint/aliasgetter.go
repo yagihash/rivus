@@ -12,7 +12,8 @@ import (
 // field of it (`return g.l`, `return &g.in`), or an element of a list or a map in it (`return q[0]`, `return &s[i]`). Without them the
 // caller reads the result as an object of its own, and what it writes through it is not seen by the next reader of the field or of the
 // container. A parameter handed back as it is (`return g`) is paramResultAliases'. An element is said only of a result of a pointer type,
-// and not which one it is, so a write through the result reaches every element.
+// and not which one it is, so a write through the result reaches every element. An element that is an interface value is said as
+// aliasIfaceElem (ifaceElemAliases).
 func (s *state) getterAliases() []AliasOut {
 	var out []AliasOut
 	s.resultLocs(func(i int, r *sg.Value, l Loc) {
@@ -32,7 +33,79 @@ func (s *state) getterAliases() []AliasOut {
 		}
 		out = append(out, a)
 	})
+	return append(out, s.ifaceElemAliases()...)
+}
+
+// aliasIfaceElem is the Kind of an AliasOut that says that the result is the interface value held in an element of a list or a map
+// of a parameter (`return q[0]`, `return d.ents[i].node`), in the cell TPath of it. It is not a pointer to the cell (aliasRet): the
+// caller takes the cell for one that the value was loaded out of (ifaceSlots), so a write through a method of the value reaches
+// what is held there.
+const aliasIfaceElem = "ifaceelem"
+
+// ifaceElemAliases are the aliasIfaceElem entries of a Go function.
+func (s *state) ifaceElemAliases() []AliasOut {
+	var out []AliasOut
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != sg.OpReturn {
+				continue
+			}
+			for i, r := range in.Args {
+				if r == nil || r.Class != ir.ClassInterface {
+					continue
+				}
+				for _, v := range collectIfacePointers(r, map[*sg.Value]bool{}, nil) {
+					for _, l := range s.ifaceSlots(v) {
+						if p, ok := s.paramRoot[l.Root]; ok && strings.Contains(l.Path, "[") {
+							out = append(out, AliasOut{Kind: aliasIfaceElem, Index: i, Param: p, TPath: l.Path, Spare: spareIfaceElem})
+						}
+					}
+				}
+			}
+		}
+	}
 	return out
+}
+
+// returnedSlots are the cells that the interface value v, a result of a call of one function, is held in, as the summary of that
+// function says (aliasIfaceElem). The path goes through the pointers that are known on the way (`d.ents` is one to its array).
+func (s *state) returnedSlots(v *sg.Value) []Loc {
+	in := v.Instr
+	if in.Callee == nil || !(in.StaticID != "" || len(in.Candidates) == 1) {
+		return nil
+	}
+	fns, bindings := s.callees(in)
+	if len(fns) != 1 || fns[0].fn == nil || s.rowStandsForBody(in, fns[0].fn) {
+		return nil
+	}
+	sum := s.sumOf(fns[0].fn)
+	if sum == nil {
+		return nil
+	}
+	var out []Loc
+	var argv []*sg.Value
+	for _, a := range sum.Aliases {
+		if a.Kind != aliasIfaceElem || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+			continue
+		}
+		if argv == nil {
+			argv = append(s.callOf(in).paramOperands(fns[0].fn), bindings...)
+		}
+		if a.Param < len(argv) && argv[a.Param] != nil {
+			out = append(out, s.throughPointers(s.argReferents(argv[a.Param], a.TPath))...)
+		}
+	}
+	return out
+}
+
+// returnedElem says whether v may be an interface value that a call returned out of an element (returnedSlots).
+func (s *state) returnedElem(v *sg.Value) bool {
+	if !s.isGo || v == nil || v.Class != ir.ClassInterface {
+		return false
+	}
+	return slices.ContainsFunc(collectIfacePointers(v, map[*sg.Value]bool{}, nil), func(x *sg.Value) bool {
+		return x.Kind == sg.KResult && x.Instr != nil && x.Instr.Op == ir.OpCall && !isRangeValue(x) && len(s.returnedSlots(x)) > 0
+	})
 }
 
 // rowStandsForBody says whether a model row is what a call of fn says of the result, so that what the body of fn says of it is not read
