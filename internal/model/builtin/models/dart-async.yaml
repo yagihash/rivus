@@ -103,10 +103,13 @@ entries:
       moves:
         - from: args
           to: result
+    # `await` is the value itself, so what goes into a Future or a Completer comes out with its fields apart (same_shape):
+    # moved whole, a read of one field of it would find what another field holds.
     - function: dart:async#Future.value
       moves:
-        - from: args
+        - from: arg0
           to: result
+          same_shape: true
     - function: dart:async#Future.error
       moves:
         - from: args
@@ -161,6 +164,7 @@ entries:
       moves:
         - from: recv
           to: result
+          same_shape: true
     - function: dart:async#StreamIterator.current
       moves:
         - from: recv
@@ -320,6 +324,7 @@ entries:
       moves:
         - from: arg0
           to: recv
+          same_shape: true
     - function: dart:async#Completer.completeError
       moves:
         - from: arg0
