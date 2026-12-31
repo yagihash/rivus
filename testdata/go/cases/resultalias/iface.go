@@ -77,3 +77,22 @@ func OtherObservedHere() {
 	c.Write(lib.Source())
 	lib.Sink(p.last) // @sink(none)
 }
+
+func use(c Core) { c.Write(lib.Source()) } // @source(ifaceparam)
+
+func WrittenByCallee() {
+	c, o := observed()
+	use(c)
+	lib.Sink(o.last) // @sink(ifaceparam)
+}
+
+func ptrAndIface() (*obs, Core) {
+	c := &obs{logs: &Logs{}}
+	return c, c
+}
+
+func SameObject() {
+	a, b := ptrAndIface()
+	b.Write(lib.Source()) // @source(same)
+	lib.Sink(a.logs.last) // @sink(same)
+}
