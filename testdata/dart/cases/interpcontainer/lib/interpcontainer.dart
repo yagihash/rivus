@@ -5,6 +5,8 @@ import 'lib.dart';
 class Box {
   Box(this.f);
   final String f;
+  @override
+  String toString() => 'Box($f)';
 }
 
 String _part(String s) => s.split('!')[1];
@@ -26,7 +28,9 @@ void recordF() {
 }
 
 void objectF() {
-  sink(_part('${Box(source())}'));
+  // typed Object: what its toString prints is not said at the interpolation
+  final Object o = Box(source());
+  sink(_part('$o'));
 }
 
 void nestedF() {
