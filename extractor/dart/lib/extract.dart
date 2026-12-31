@@ -132,6 +132,7 @@ Future<void> extract(String root, StringSink sink,
     var syntax = 0;
     for (final d in r.diagnostics) {
       if (d.diagnosticCode.type.name == 'COMPILE_TIME_ERROR') {
+        prog.codeHasErrors = true;
         final notRead = _fileUriNotRead(r, d, path);
         if (notRead != null) {
           out.loadError(p.relative(path, from: root), notRead, unread: true, func: _enclosingFunction(r.unit, d.offset));
@@ -145,6 +146,7 @@ Future<void> extract(String root, StringSink sink,
         }
         out.loadError(p.relative(path, from: root), d.message, func: _enclosingFunction(r.unit, d.offset));
       } else if (d.diagnosticCode.type.name == 'SYNTACTIC_ERROR') {
+        prog.codeHasErrors = true;
         firstSyntax ??= d.message;
         syntax++;
       }
