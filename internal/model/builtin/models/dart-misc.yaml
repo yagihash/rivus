@@ -311,7 +311,9 @@ entries:
     - function: dart:core#DateTime.millisecond
       moves: none
     - function: dart:core#DateTime.parse
-      moves: none
+      moves:
+        - from: arg0
+          to: throw.source
     - function: dart:core#DateTime.fromMillisecondsSinceEpoch
       moves: none
     - function: dart:core#Stopwatch.new

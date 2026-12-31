@@ -8,9 +8,9 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// The body of the Dart SDK is not read, so what a function of it puts in the exception it throws is not known: the value that
-// `int.parse(v)` was given is in the `source` of its FormatException. No flow is made for it. A call in a try whose exception a
-// handler reads has a note, unless a model says what the function puts in the exception (`to: throw`).
+// The body of the Dart SDK is not read, so what a function of it puts in the exception it throws is known only where a model
+// says it (`to: throw`), as for the parsers and decoders (`int.parse` keeps its text in the `source` of a FormatException). For
+// any other function no flow is made, and a call in a try whose exception a handler reads has a note.
 
 func sdkThrowDetail(symbol string) string {
 	return "an exception thrown by " + symbol + " may carry what is passed to it, and a catch reads the exception: the body of the Dart SDK is not read, so what it puts in the exception is not followed (rivus' limit, not the code's)"
