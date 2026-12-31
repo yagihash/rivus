@@ -6,7 +6,8 @@ import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
 // A `type` record lists the instance fields that the class declares itself, in the order of the source: not the static
-// ones, not the accessors that no field stands behind, not the fields of a supertype.
+// ones, not the accessors that no field stands behind, not the fields of a supertype. `final` is on the `final` fields that are
+// not `late`.
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('rivus-dart-typefields'));
@@ -22,6 +23,7 @@ class User extends Base {
   static int count = 0;
   final String name;
   List<int> tags = [];
+  late final int age = 1;
   int get derived => 1;
   User(super.id, this.name);
 }
@@ -37,11 +39,12 @@ void main() { print(User(1, 'a').name); }
         if (m['kind'] == 'type') (m['type']['id'] as String): m['type'] as Map<String, dynamic>
     };
     expect(types['package:app/main.dart#User']!['fields'], [
-      {'name': 'name', 'type': 'dart:core#String'},
+      {'name': 'name', 'type': 'dart:core#String', 'final': true},
       {'name': 'tags', 'type': 'dart:core#List'},
+      {'name': 'age', 'type': 'dart:core#int'},
     ]);
     expect(types['package:app/main.dart#Base']!['fields'], [
-      {'name': 'id', 'type': 'dart:core#int'},
+      {'name': 'id', 'type': 'dart:core#int', 'final': true},
     ]);
     expect(types['package:app/main.dart#Empty']!.containsKey('fields'), false);
   }, timeout: const Timeout(Duration(minutes: 2)));
