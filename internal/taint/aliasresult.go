@@ -16,9 +16,10 @@ const aliasResult = "tworesults"
 
 // resultObjectAliases are the aliasResult entries of a Go function: an object that it hands back twice, hands back and puts into
 // a field of another result, or puts into fields of two results (a result of an interface type has the fields of what its pointers
-// point to). As for sharedObjectAliases, only pointer stores of the function
-// itself count, not elements of a list or a map, and the stores are not ordered (the pointer_alias note says so). The same
-// object handed back twice is told only where one return hands back the one value twice.
+// point to). As sharedFieldAliases does within one result, it reads ptrAlias, so it also sees what a called function stored, and
+// toldSame, so a function that hands on what another made hands the relation on (`return both()`). Not the elements of a list or
+// a map, and the stores are not ordered (the pointer_alias note says so). The same object handed back twice is told only where one
+// return hands back the one value twice, or two results of one call that the callee said are one object.
 func (s *state) resultObjectAliases() []AliasOut {
 	if !s.handsBackTwo() {
 		return nil
@@ -31,7 +32,8 @@ func (s *state) resultObjectAliases() []AliasOut {
 		at Loc
 		holder
 	}
-	var cells []cell // the cells that are a result, or a part of one, and those that were copied into them
+	cells := map[Root][]cell{} // the cells that are a result, or a part of one, and those that were copied into them
+	addCell := func(i int, at Loc, path string) { cells[at.Root] = append(cells[at.Root], cell{at, holder{i, path}}) }
 	// the results that each object is. Unlike madeResults, not the objects in an interface: the interface value that the
 	// caller gets is not the object, and an alias to it would be of the wrong place. The cells of such an object are cells of
 	// that result all the same (the caller's interface value is read as the pointer in it).
@@ -45,34 +47,70 @@ func (s *state) resultObjectAliases() []AliasOut {
 		if !slices.Contains(walked[o], i) {
 			walked[o] = append(walked[o], i)
 			// a struct that the object holds by value is a copy where a literal wrote it (`&S{Base{o}}`)
-			walk([]Loc{{o, ""}}, func(at Loc, path string) { cells = append(cells, cell{at, holder{i, path}}) })
+			walk([]Loc{{o, ""}}, func(at Loc, path string) { addCell(i, at, path) })
 		}
 	})
-	s.resultParts(func(i int, at Loc, path string) { cells = append(cells, cell{at, holder{i, path}}) })
-	fields := map[Root][]holder{} // the fields of results that hold each object
-	var objects []Root            // (in the order of the stores)
-	s.objectStores(func(o Root, slot Loc) {
-		if !s.madeInside(o) {
-			return
-		}
-		for _, c := range cells {
-			if c.at.Root != slot.Root || !pathHasPrefix(slot.Path, c.at.Path) {
+	s.resultParts(addCell)
+	// holders are the places in results that the cell at is
+	holders := func(at Loc) []holder {
+		var out []holder
+		for _, c := range cells[at.Root] {
+			if !pathHasPrefix(at.Path, c.at.Path) {
 				continue
 			}
-			h := holder{c.result, c.path + slot.Path[len(c.at.Path):]}
-			if h.path == "" || strings.Contains(h.path, "[") || slices.Contains(fields[o], h) {
-				continue
+			h := holder{c.result, c.path + at.Path[len(c.at.Path):]}
+			if h.path != "" && !strings.Contains(h.path, "[") && !slices.Contains(out, h) {
+				out = append(out, h)
 			}
-			if fields[o] == nil {
-				objects = append(objects, o)
-			}
-			fields[o] = append(fields[o], h)
 		}
-	})
+		return out
+	}
+	var slots []Loc // the cells of ptrAlias that are in a result
+	for slot := range s.ptrAlias {
+		if len(cells[slot.Root]) > 0 {
+			slots = append(slots, slot)
+		}
+	}
+	slices.SortFunc(slots, cmpLoc)
 	// Spare: these must not push the other aliases of the function out of its summary (boundAliases)
 	var out []AliasOut
 	add := func(index int, path string, result int, tpath string) {
-		out = append(out, AliasOut{Kind: aliasResult, Index: index, Path: path, Result: result, TPath: tpath, Spare: spareSome})
+		a := AliasOut{Kind: aliasResult, Index: index, Path: path, Result: result, TPath: tpath, Spare: spareSome}
+		if !slices.Contains(out, a) {
+			out = append(out, a)
+		}
+	}
+	fields := map[Root][]holder{} // the fields of results that hold each object
+	var objects []Root            // (in the order of the cells)
+	for _, slot := range slots {
+		in := holders(slot)
+		if len(in) == 0 {
+			continue
+		}
+		for _, t := range sortedLocs(s.ptrAlias[slot]) {
+			if t.Path != "" || !s.madeInside(t.Root) || t.Root.V.Kind == sg.KFunc {
+				continue
+			}
+			for _, h := range in {
+				if slices.Contains(fields[t.Root], h) {
+					continue
+				}
+				if fields[t.Root] == nil {
+					objects = append(objects, t.Root)
+				}
+				fields[t.Root] = append(fields[t.Root], h)
+			}
+		}
+		// what a callee said holds what another cell holds (its path ends with "/*")
+		for _, held := range sortedLocs(s.toldSame[slot]) {
+			for _, b := range holders(Loc{held.Root, strings.TrimSuffix(held.Path, "/*")}) {
+				for _, a := range in {
+					if a.result != b.result {
+						add(a.result, a.path, b.result, b.path+"/*")
+					}
+				}
+			}
+		}
 	}
 	for _, o := range objects {
 		for i, a := range fields[o] {
@@ -94,9 +132,15 @@ func (s *state) resultObjectAliases() []AliasOut {
 				continue
 			}
 			for j, r := range in.Args {
-				i := slices.Index(in.Args, r)
-				if i < j && pointerLike(r) && slices.ContainsFunc(s.locs(r), func(l Loc) bool { return l.Path == "" && s.madeInside(l.Root) }) {
-					add(j, "", i, "")
+				if !pointerLike(r) {
+					continue
+				}
+				for i, first := range in.Args[:j] {
+					if first == r && slices.ContainsFunc(s.locs(r), func(l Loc) bool { return l.Path == "" && s.madeInside(l.Root) }) ||
+						r.Instr != nil && slices.Contains(s.sameResultLocs(r.Instr, r), Loc{own(first), ""}) {
+						add(j, "", i, "")
+						break
+					}
 				}
 			}
 		}
