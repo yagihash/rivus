@@ -138,3 +138,44 @@ func OtherMade() {
 	c.Write(lib.Source())
 	lib.Sink(o.last) // @sink(none)
 }
+
+// The two results of one call in the other order, and two later results of one call.
+
+func swapTwice() (*O, *O) {
+	a, b := twice()
+	return b, a
+}
+
+func lastTwo() (*O, *O) {
+	_, b, c := thrice()
+	return b, c
+}
+
+func SwappedTwice() {
+	a, b := swapTwice()
+	a.val = lib.Source() // @source(swaptwice)
+	lib.Sink(b.val)      // @sink(swaptwice)
+}
+
+func LastTwo() {
+	a, b := lastTwo()
+	a.val = lib.Source() // @source(lasttwo)
+	lib.Sink(b.val)      // @sink(lasttwo)
+}
+
+// The third result is another object than the second.
+func twoAndOther() (*O, *O, *O) {
+	o := &O{}
+	return o, o, &O{}
+}
+
+func lastOfOther() (*O, *O) {
+	_, b, c := twoAndOther()
+	return c, b
+}
+
+func LastOfOther() {
+	a, b := lastOfOther()
+	a.val = lib.Source()
+	lib.Sink(b.val) // @sink(none)
+}

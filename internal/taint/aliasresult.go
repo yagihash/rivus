@@ -137,7 +137,7 @@ func (s *state) resultObjectAliases() []AliasOut {
 				}
 				for i, first := range in.Args[:j] {
 					if first == r && slices.ContainsFunc(s.locs(r), func(l Loc) bool { return l.Path == "" && s.madeInside(l.Root) }) ||
-						r.Instr != nil && slices.Contains(s.sameResultLocs(r.Instr, r), Loc{own(first), ""}) {
+						s.toldOne(first, r) {
 						add(j, "", i, "")
 						break
 					}
@@ -146,6 +146,17 @@ func (s *state) resultObjectAliases() []AliasOut {
 		}
 	}
 	return out
+}
+
+// toldOne says whether a and b are results of one call that are one object by what the callee said: one of them is the other's,
+// or both are the object of a third result.
+func (s *state) toldOne(a, b *sg.Value) bool {
+	if a.Instr == nil || a.Instr != b.Instr {
+		return false
+	}
+	objects := func(v *sg.Value) []Loc { return append(s.sameResultLocs(v.Instr, v), Loc{own(v), ""}) }
+	of := objects(a)
+	return slices.ContainsFunc(objects(b), func(l Loc) bool { return slices.Contains(of, l) })
 }
 
 // handsBackTwo says whether a return of the function hands back two values that are, or may hold, a pointer.
