@@ -1,0 +1,10 @@
+# A row of calls that a user wrote is applied as written: what the closure returns stays the result itself.
+model: migrated/testdata/dart/cases/elemmapped/usermoves
+language: dart
+entries:
+  - function: dart:core#Iterable.map
+    calls:
+      - function_at: arg0
+        return_to: result0
+        with:
+          - recv[]

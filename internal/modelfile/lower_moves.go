@@ -242,6 +242,9 @@ func (lw *lowering) moves(row *Row, none *RowPart) {
 	}
 	// the calls of a function are on its one propagator, which there is for them alone too
 	calls, callParts := lw.calls(row)
+	for i := range calls {
+		calls[i].Standard = lw.standard(callParts[i])
+	}
 	p := model.Propagator{Symbol: row.Name, Flows: plain, Calls: calls}
 	switch {
 	case len(plain) > 0:

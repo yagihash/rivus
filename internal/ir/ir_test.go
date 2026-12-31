@@ -111,6 +111,7 @@ func TestValidateRejects(t *testing.T) {
 		{"held argument of another instruction", func(f *Func) { f.Blocks[0].Instrs[1].HeldArg = 1 }, "held_arg 1"},
 		{"elems that is not a known value", func(f *Func) { f.Blocks[1].Instrs[0].Elems = "other" }, `elems "other"`},
 		{"elems of another instruction", func(f *Func) { f.Blocks[0].Instrs[1].Elems = ElemsCopy }, "needs a call"},
+		{"mapped elems of another instruction", func(f *Func) { f.Blocks[0].Instrs[1].Elems = ElemsMapped }, "needs a call"},
 		{"call without callee", func(f *Func) { f.Blocks[1].Instrs[0].Callee = nil }, "no callee"},
 		{"argument names", func(f *Func) { f.Blocks[1].Instrs[0].ArgNames = []string{"", ""} }, "argument names"},
 		{"argument positions", func(f *Func) { f.Blocks[1].Instrs[0].ArgPos = []Pos{{}, {}} }, "argument positions"},

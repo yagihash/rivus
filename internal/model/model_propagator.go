@@ -305,6 +305,8 @@ type CallRow struct {
 	// Assumed, when set, is the text of the assumed_call note that the use of the row carries: the rows that the
 	// engine makes for the function values given to a function of a declared package (not read from a file).
 	Assumed string
+	// Standard is Flow.Standard for a row of calls. Not a key of a file.
+	Standard bool `json:"-"`
 }
 
 // WithList is the `with` of a row of calls (see CallRow.With).
