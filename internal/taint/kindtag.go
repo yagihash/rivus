@@ -160,7 +160,7 @@ func (e *Engine) tagKinds(out *kindTags, fns []*sg.Func, l kindLang) {
 	}
 	if ke := e.keyedElemsOf(); ke != nil {
 		for t := range ke.fields {
-			delete(keys, strings.TrimPrefix(e.prog.IR.CanonType().Canon(string(t)), "*"))
+			delete(keys, string(t))
 		}
 	}
 	dropWrittenKinds(keys, fns, l)
