@@ -49,7 +49,8 @@ const (
 	spareSome                       // an emitter that was added to what a summary says (fieldPointerAliases)
 	spareShared                     // one added later still, which must not push out the spareSome ones either (sharedFieldAliases)
 	spareElem                       // one added later, which must not push out any of those (the elements of getterAliases)
-	spareIfaceElem                  // the newest one, which must not push out any of those (ifaceElemAliases)
+	spareIfaceElem                  // one added later, which must not push out any of those (ifaceElemAliases)
+	spareCopied                     // the newest one, which must not push out any of those (a copy in an object or a list)
 )
 
 // aliasRetGlobal is the Kind of an AliasOut that says that the result itself is the address of a package variable (`return &G`, or a

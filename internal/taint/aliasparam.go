@@ -124,13 +124,17 @@ func (s *state) constructorAliases(g *heldGraph) []AliasOut {
 // object are what the function itself stores and what the summary of the call says), or that a call handed back and that is
 // returned as it is (`return NewService(repo)`: what the summary of the call says, as callAliases applied it), or that holds it by a
 // copy of a struct that the function built (copiedPartAliases). And the aliasCopy entries of the objects that hold a copy of a
-// struct of a parameter (copiedAliases).
+// struct of a parameter (copiedAliases), themselves or in an object that they point to (`a := *p; return &H{&a}`).
 func (s *state) madeAliases(g *heldGraph) []AliasOut {
 	made := s.madeResults()
 	if len(made) == 0 {
 		return nil
 	}
-	out := s.copiedAliases(made)
+	copied := s.copiedAliases()
+	var out []AliasOut
+	for root, indexes := range made {
+		out = append(out, copied(Loc{root, ""}, "", indexes)...)
+	}
 	out = append(out, s.copiedPartAliases(g, made)...)
 	for _, in := range s.ptrStores {
 		if in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore {
@@ -145,7 +149,17 @@ func (s *state) madeAliases(g *heldGraph) []AliasOut {
 			}
 			for _, slot := range s.slotsOf(in) {
 				indexes := made[slot.Root]
-				if len(indexes) == 0 || slot.Path == "" || elementOfParam(slot.Path) {
+				if len(indexes) == 0 || slot.Path == "" {
+					continue
+				}
+				// (also in an element of a list: copiedAliases says which elements)
+				if pointerLike(v) && v.Kind != sg.KParam && s.madeInside(Loc{own(v), ""}.Root) {
+					for _, a := range copied(Loc{own(v), ""}, slot.Path+"/*", indexes) {
+						a.Spare = spareCopied // cut first at maxAliasOuts: the other aliases of the function stay as they are
+						out = append(out, a)
+					}
+				}
+				if elementOfParam(slot.Path) {
 					continue
 				}
 				add := func(path string, param int, tpath string) {
