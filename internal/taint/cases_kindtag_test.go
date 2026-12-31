@@ -28,7 +28,7 @@ func TestCaseKindTag(t *testing.T) {
 		"LateKindF", "CalleeKindF", "ReflectF", "JSONF", "EmbedF", "ModelF", "PassF", "KeyedCopyF",
 		"SeveralKindsF", "OneKindF", "QueueF", "MadeF", "WholeF", "PointerF", "ReassignF", "LocalF",
 		"PushUnknownKindF", "ArgKindF", "ArgKindOutsideF", "ArgKindUncomparedF", "ArgKindRuntimeF",
-		"JSONConnF", "SliceF", "EmbeddedConnF", "GivenF", "ChanF", "BareChanF", "MapF", "FuncF", "MadeFuncF", "PutF",
+		"JSONConnF", "SliceF", "EmbeddedConnF", "GivenF", "ChanF", "BareChanF", "MapF", "FuncF", "MadeFuncF", "PutF", "MaybeF", "MethodF", "AnyFieldF", "AnyPointerF",
 	} {
 		if _, ok := found[n]; !ok {
 			t.Errorf("%s: a flow is lost", n)
@@ -40,16 +40,6 @@ func TestCaseKindTag(t *testing.T) {
 func TestCaseKindTagUnsafeReflect(t *testing.T) {
 	if _, ok := kindTagFound(t, "./cases/kindtagunsafe")["UnsafeAddrF"]; !ok {
 		t.Error("UnsafeAddrF: a flow is lost")
-	}
-}
-
-// Reflection that replaces what an interface holds (testdata/go/cases/kindtagslot) gives the tags of it up.
-func TestCaseKindTagSlot(t *testing.T) {
-	found := kindTagFound(t, "./cases/kindtagslot")
-	for _, n := range []string{"AnyFieldF", "AnyPointerF"} {
-		if _, ok := found[n]; !ok {
-			t.Errorf("%s: a flow is lost", n)
-		}
 	}
 }
 

@@ -12,15 +12,18 @@ import (
 // Two things make them so. A value converted to another type or to unsafe.Pointer can reach them, or they are in the signature
 // of a function whose body is not scanned (one written in assembly, or a dependency's that is not converted: a generic one gets
 // the program's types). Or a value converted to an interface can reach them (reflection writes through these, and also makes
-// what a function or an exported method it is given takes); of those, settable tells apart the types whose fields reflection
-// can set. A body that is not scanned is taken to write what an interface gives it only as reflect does: one that uses unsafe
+// what a function or an exported method it is given takes); of those, reflected tells apart the types that reflection can
+// change. A body that is not scanned is taken to write what an interface gives it only as reflect does: one that uses unsafe
 // on it is not seen. A program that goes past reflect itself, in its own code or in a dependency that is read (one that takes
 // an interface apart with unsafe), gives up every type that an interface holds. It reads go/types, which tells what a named
 // type is made of.
 type unseenWriters struct {
 	converted reachSet // by a conversion, or a body that is not scanned
 	boxed     reachSet // by a conversion to an interface
-	settable  settableSet
+	// reflected is the part of boxed that reflection reaches without passing an unexported field. It can change a copy of all
+	// that it can read there, and put it back, return it or call a method on it (it refuses all of that with what it read
+	// through an unexported field; an embedded field gives its exported ones).
+	reflected reachSet
 	// pastReflect says that the program can write what an interface holds where reflect itself does not set: it asks reflect
 	// for what writes through an unexported field, or takes an interface apart with unsafe. What the standard library does
 	// inside itself (inStdlib) is not the program doing so: sync.Map reads the interfaces it holds with unsafe.
@@ -37,6 +40,8 @@ type reachSet struct {
 	types map[types.Type]bool // walked
 	// structs are the names of the struct types reached
 	structs map[string]bool
+	// exportedOnly leaves out what is behind an unexported field that is not embedded
+	exportedOnly bool
 }
 
 func newReachSet() reachSet {
@@ -44,8 +49,10 @@ func newReachSet() reachSet {
 }
 
 func newUnseenWriters(inStdlib func(*ssa.Function) bool) *unseenWriters {
-	return &unseenWriters{inStdlib: inStdlib, converted: newReachSet(), boxed: newReachSet(), settable: newSettableSet(),
+	w := &unseenWriters{inStdlib: inStdlib, converted: newReachSet(), boxed: newReachSet(), reflected: newReachSet(),
 		bodies: map[*ssa.Function]bool{}, used: map[*ssa.Function]bool{}}
+	w.reflected.exportedOnly = true
+	return w
 }
 
 // scan reads the instructions of a function before its body is released.
@@ -66,7 +73,7 @@ func (w *unseenWriters) scan(fn *ssa.Function) {
 			switch in := in.(type) {
 			case *ssa.MakeInterface:
 				w.boxed.reach(in.X.Type())
-				w.settable.hold(in.X.Type())
+				w.reflected.reach(in.X.Type())
 			case *ssa.ChangeType:
 				w.converted.reach(in.X.Type())
 				w.converted.reach(in.Type())
@@ -171,7 +178,9 @@ func (w *reachSet) reach(t types.Type) {
 		w.reach(t.Elem())
 	case *types.Struct:
 		for i := 0; i < t.NumFields(); i++ {
-			w.reach(t.Field(i).Type())
+			if f := t.Field(i); !w.exportedOnly || f.Exported() || f.Embedded() {
+				w.reach(f.Type())
+			}
 		}
 	}
 }
@@ -196,7 +205,6 @@ func (w *unseenWriters) seal(infos []ir.TypeInfo) {
 			w.signature(fn)
 		}
 	}
-	w.settable.replace()
 	for i := range infos {
 		id := string(infos[i].ID)
 		switch {
@@ -204,7 +212,7 @@ func (w *unseenWriters) seal(infos []ir.TypeInfo) {
 			infos[i].Writes = ir.WritesUnseen
 		case !w.boxed.structs[id]:
 			infos[i].Writes = ir.WritesSealed
-		case w.settable.structs[id] || w.pastReflect:
+		case w.reflected.structs[id] || w.pastReflect:
 			infos[i].Writes = ir.WritesUnseen
 		default:
 			infos[i].Writes = ir.WritesReadOnly

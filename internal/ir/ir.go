@@ -817,11 +817,11 @@ type FieldWrites uint8
 const (
 	// WritesUnseen: a field may be written where no field_store is seen: a value that can reach the type is converted to
 	// another type or to unsafe.Pointer, is given to a function whose body is not read, or is converted to an interface and
-	// reflection can set a field of the type through it.
+	// reflection reaches the type from it without passing an unexported field.
 	WritesUnseen FieldWrites = iota
-	// WritesReadOnly: a value that can reach the type is converted to an interface, but reflection holds the type only
-	// where it cannot change a field (a copy that it cannot put back, or behind an unexported field). Reflection may still
-	// copy a whole value of the type, the fields together, where it can set the place it is copied to.
+	// WritesReadOnly: a value that can reach the type is converted to an interface, but reflection reaches the type only
+	// behind an unexported field, where it can read and change nothing. It may still copy a whole value of a type that holds
+	// it, the fields together.
 	WritesReadOnly
 	// WritesSealed: every write of a field is an instruction of the program: no value that can reach the type is converted
 	// to an interface, to another type or to unsafe.Pointer, or given to a function whose body is not read.

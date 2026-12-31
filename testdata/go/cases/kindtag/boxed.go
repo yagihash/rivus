@@ -336,9 +336,90 @@ func PutF() {
 	}
 }
 
-func GivenKinds(f readFrame, g ownFrame, h printFrame, i jsonConnFrame, j sliceFrame, k embeddedFrame, l givenFrame, m chanFrame, n bareFrame, o mapFrame, p funcFrame, q madeFrame, r putFrame) int {
+type maybeFrame struct {
+	Kind int
+	T    string
+}
+
+var flip = true
+
+// a changed copy is returned: nothing is set
+func maybe(v any) any {
+	if flip {
+		return changed(reflect.ValueOf(v)).Interface()
+	}
+	return v
+}
+
+func MaybeF() {
+	f := maybe(maybeFrame{Kind: 1, T: lib.Source()}).(maybeFrame)
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+type methodFrame struct {
+	Kind int
+	T    string
+}
+
+func (f methodFrame) Emit() {
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+// a method is called on a changed copy
+func MethodF() {
+	f := methodFrame{Kind: 1, T: lib.Source()}
+	f.Emit()
+	changed(reflect.ValueOf(f)).Method(0).Call(nil)
+}
+
+// a changed copy of what an interface holds is put into it
+func replace(slot reflect.Value) { slot.Set(changed(slot.Elem())) }
+
+type fieldFrame struct {
+	Kind int
+	T    string
+}
+
+type fieldConn struct{ A any }
+
+func AnyFieldF() {
+	c := &fieldConn{A: fieldFrame{Kind: 1, T: lib.Source()}}
+	replace(reflect.ValueOf(c).Elem().Field(0))
+	f := c.A.(fieldFrame)
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+type pointerFrame struct {
+	Kind int
+	T    string
+}
+
+func AnyPointerF() {
+	c := any(pointerFrame{Kind: 1, T: lib.Source()})
+	replace(reflect.ValueOf(&c).Elem())
+	f := c.(pointerFrame)
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+func GivenKinds(f readFrame, g ownFrame, h printFrame, i jsonConnFrame, j sliceFrame, k embeddedFrame, l givenFrame, m chanFrame, n bareFrame, o mapFrame, p funcFrame, q madeFrame, r putFrame, t maybeFrame, u methodFrame, v fieldFrame, w pointerFrame) int {
 	switch {
-	case f.Kind == 1, g.Kind == 1, h.Kind == 1, i.Kind == 1, j.Kind == 1, k.Kind == 1, l.Kind == 1, m.Kind == 1, n.Kind == 1, o.Kind == 1, p.Kind == 1, q.Kind == 1, r.Kind == 1:
+	case f.Kind == 1, g.Kind == 1, h.Kind == 1, i.Kind == 1, j.Kind == 1, k.Kind == 1, l.Kind == 1, m.Kind == 1, n.Kind == 1, o.Kind == 1, p.Kind == 1, q.Kind == 1, r.Kind == 1, t.Kind == 1, u.Kind == 1, v.Kind == 1, w.Kind == 1:
 		return 1
 	}
 	return 0

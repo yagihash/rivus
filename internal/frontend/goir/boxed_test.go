@@ -9,7 +9,7 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 )
 
-// What an interface holds is given up only where reflection can set a field of it.
+// What an interface holds is given up where reflection reaches it without passing an unexported field.
 func TestWritesOfAStructHeldByAnInterface(t *testing.T) {
 	got := fieldWritesOf(t, `package main
 
@@ -78,57 +78,16 @@ func main() {
 }
 `)
 	for name, want := range map[string]ir.FieldWrites{
-		"Copied": ir.WritesReadOnly, "ByPointer": ir.WritesUnseen, "Behind": ir.WritesReadOnly, "InSlice": ir.WritesUnseen,
-		"InArray": ir.WritesReadOnly, "InMap": ir.WritesUnseen, "KeyInMap": ir.WritesUnseen, "BehindMap": ir.WritesReadOnly,
+		"Copied": ir.WritesUnseen, "ByPointer": ir.WritesUnseen, "Behind": ir.WritesReadOnly, "InSlice": ir.WritesUnseen,
+		"InArray": ir.WritesUnseen, "InMap": ir.WritesUnseen, "KeyInMap": ir.WritesUnseen, "BehindMap": ir.WritesReadOnly,
 		"InChan": ir.WritesUnseen, "BehindChan": ir.WritesReadOnly,
-		"Embedded": ir.WritesUnseen, "Given": ir.WritesUnseen, "Copy": ir.WritesReadOnly, "Unexported": ir.WritesReadOnly,
-		"Taken": ir.WritesUnseen, "TakenByFunc": ir.WritesUnseen, "FromField": ir.WritesUnseen, "FromCopy": ir.WritesReadOnly,
+		"Embedded": ir.WritesUnseen, "Given": ir.WritesUnseen, "Copy": ir.WritesUnseen, "Unexported": ir.WritesReadOnly,
+		"Taken": ir.WritesUnseen, "TakenByFunc": ir.WritesUnseen, "FromField": ir.WritesUnseen, "FromCopy": ir.WritesUnseen,
 		"Converted": ir.WritesUnseen, "Never": ir.WritesSealed,
 	} {
 		if w, ok := got["zz."+name]; !ok || w != want {
 			t.Errorf("%s: writes = %v (listed: %v), want %v", name, w, ok, want)
 		}
-	}
-}
-
-// Where reflection can put a value into an interface, a changed copy of what the program converts to it can go there.
-func TestWritesWithAnInterfaceThatReflectionSets(t *testing.T) {
-	for name, slot := range map[string]struct {
-		holder       string
-		plain, named ir.FieldWrites
-	}{
-		"a field":                    {"&struct{ A any }{}", ir.WritesUnseen, ir.WritesUnseen},
-		"a pointer":                  {"new(any)", ir.WritesUnseen, ir.WritesUnseen},
-		"a slice":                    {"[]any{}", ir.WritesUnseen, ir.WritesUnseen},
-		"a map":                      {"map[int]any{}", ir.WritesUnseen, ir.WritesUnseen},
-		"a channel":                  {"make(chan any)", ir.WritesUnseen, ir.WritesUnseen},
-		"an interface with a method": {"&struct{ N Namer }{}", ir.WritesReadOnly, ir.WritesUnseen},
-		"an unexported field":        {"&struct{ a any }{}", ir.WritesReadOnly, ir.WritesReadOnly},
-		"a copy":                     {"struct{ A any }{}", ir.WritesReadOnly, ir.WritesReadOnly},
-	} {
-		t.Run(name, func(t *testing.T) {
-			got := fieldWritesOf(t, `package main
-
-type Namer interface{ Name() }
-
-type Plain struct{ Kind int }
-
-type Named struct{ Kind int }
-
-func (Named) Name() {}
-
-func main() {
-	var held []any
-	held = append(held, Plain{}, Named{}, `+slot.holder+`)
-	_ = held
-}
-`)
-			for name, want := range map[string]ir.FieldWrites{"Plain": slot.plain, "Named": slot.named} {
-				if w, ok := got["zz."+name]; !ok || w != want {
-					t.Errorf("%s: writes = %v (listed: %v), want %v", name, w, ok, want)
-				}
-			}
-		})
 	}
 }
 
@@ -142,10 +101,11 @@ import (
 )
 
 type Copied struct{ Kind int }
+type holder struct{ c Copied }
 type Never struct{ Kind int }
 
 func main() {
-	var held any = Copied{}
+	var held any = holder{}
 	_ = held
 	_ = Never{}
 	var n int
@@ -176,13 +136,14 @@ import (
 )
 
 type Copied struct{ Kind int }
+type holder struct{ c Copied }
 type Never struct{ Kind int }
 
 var _ = reflect.TypeOf
 var _ unsafe.Pointer
 
 func main() {
-	var held any = Copied{}
+	var held any = holder{}
 	`+escape+`
 	_ = Never{}
 }
@@ -203,9 +164,10 @@ func TestWritesWithUnsafeInTheStandardLibrary(t *testing.T) {
 import "sync/atomic"
 
 type Copied struct{ Kind int }
+type holder struct{ c Copied }
 
 func main() {
-	var held any = Copied{}
+	var held any = holder{}
 	new(atomic.Pointer[any]).Store(&held)
 }
 `)
