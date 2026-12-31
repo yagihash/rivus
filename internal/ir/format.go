@@ -119,6 +119,9 @@ func (f *Func) formatInstr(in Instr) string {
 		body = "addr_of " + args + strings.Join(ps, "")
 	case OpFieldLoad, OpFieldStore:
 		body = fmt.Sprintf("%s .%s %s", in.Op, in.Field, args)
+		if in.Uncalled > 0 {
+			body += fmt.Sprintf(" uncalled=%d", in.Uncalled)
+		}
 	case OpGlobalLoad, OpGlobalStore:
 		body = fmt.Sprintf("%s %s %s", in.Op, in.Global, args)
 	case OpMakeClosure:

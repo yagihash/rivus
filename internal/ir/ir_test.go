@@ -128,6 +128,11 @@ func TestValidateRejects(t *testing.T) {
 			in.Index = 1
 			f.Blocks[0].Instrs = append([]Instr{in}, f.Blocks[0].Instrs...)
 		}, "after a captured one"},
+		{"uncalled of another instruction", func(f *Func) { f.Blocks[0].Instrs[1].Uncalled = ValueEnumerateMost + 1 }, "not a field access"},
+		{"uncalled that would have been called", func(f *Func) {
+			in := &f.Blocks[0].Instrs[2]
+			*in = Instr{Op: OpFieldLoad, Dsts: in.Dsts, Args: in.Args[:1], Field: "x", Uncalled: ValueEnumerateMost}
+		}, "at most ValueEnumerateMost"},
 		{"unknown type class", func(f *Func) { f.Locals[0].Class = "huge" }, "unknown type class"},
 	}
 	for _, c := range cases {

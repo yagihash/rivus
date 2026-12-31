@@ -1,9 +1,10 @@
 part of 'lower.dart';
 
 // What a `dynamic` receiver held before it became `dynamic`. `d.m(x)` of a `dynamic` is a call of every method named `m`
-// (Program.dynamicCandidates); when the classes of the values that were put in `d` are known, only the methods of those
-// classes, of their supertypes and of their subtypes can be reached, and the rest is left out. Whatever is not known
-// (a parameter, a field, a value that is `dynamic` itself, a write that the scan does not read) gives null, and the
+// (Program.dynamicCandidates), and `d.x` or `d.x = v` of every getter or setter named `x`; when the classes of the values
+// that were put in `d` are known, only the members of those classes, of their supertypes and of their subtypes can be
+// reached, and the rest is left out. Whatever is not known (a parameter, a field, a value that is `dynamic` itself, a
+// write that the scan does not read) gives null, and the
 // candidates stay what the name gives.
 
 /// The classes that the receiver [target] of a call may be an instance of, or null when they are not known.

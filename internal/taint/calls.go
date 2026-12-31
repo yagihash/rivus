@@ -510,7 +510,7 @@ func (s *state) callBody(cc *callCtx) {
 		s.unmodeled(cc, note)
 		s.keepDepCallers(note, ci.Callee)
 		if ci.Callee.ValueLimit == ir.ValueCandidateLimit {
-			s.keepDepLimit(note, ci.Callee.ValueFound)
+			s.keepDepLimit(note, limitValues, ci.Callee.ValueFound)
 			// the callers of this function that pass a function there are told (applySummary)
 			for _, p := range ci.Callee.ValueLimitParams {
 				if s.limited == nil {

@@ -147,10 +147,10 @@ type Uncertainty struct {
 	Operands []Operand `json:"operands,omitempty"`
 
 	pos ir.Pos
-	// depCandidates is set on the note of a dependency's call that was left out over the candidate limit (deplimit.go).
+	// depLimit is the limit a note of a dependency is kept for, and depCandidates the number that was over it
+	// (deplimit.go).
+	depLimit      limitKind
 	depCandidates int
-	// depCallers is set on the note of a dependency's call whose callers were not all followed because of the depth.
-	depCallers bool
 	// global and globalPath say which package variable (and which path inside it) a global_var
 	// note is about: the evidence of a finding (Finding.SharedState) is made from them.
 	global     *sg.Value

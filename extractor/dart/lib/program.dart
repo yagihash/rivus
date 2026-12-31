@@ -33,6 +33,15 @@ class MethodImpl {
   final ExecutableElement? el;
 }
 
+bool isMethodMember(Element el) => el is MethodElement;
+
+/// A getter or a setter that is code of its own: not the one that a field makes, which a `field_load` (`field_store`) of the name reads.
+bool accessor(Element el) => el is PropertyAccessorElement && !el.isOriginVariable;
+
+/// The most accessors that a read or a write of a member of a `dynamic` value calls: the same as ir.ValueEnumerateMost,
+/// the limit of the calls of a function value (the core refuses a smaller `uncalled`).
+const maxDynamicAccessors = 32;
+
 /// The texts, grouped as the stream has them: the same text for every
 /// position it belongs to.
 class Texts {
@@ -234,13 +243,16 @@ class Program {
   /// a candidate that could not take them is left out: one that has more positional parameters than the
   /// call has arguments when it passes a named one, and one that has no named parameter of a name that is passed (the ones it has
   /// and the call does not pass are nil: the caller lays each candidate's named parameters out by name).
+  ///
+  /// [member] says which kind of member is asked for: a method (the default), or for a read or a write of `d.x` a getter or a
+  /// setter that is written ([accessor]); a setter's name ends in "=" ([memberKey]).
   List<MethodImpl> dynamicCandidates(String name, int positional, List<String> named, LibraryElement? from,
-      [Set<InterfaceElement>? receivers]) {
+      [Set<InterfaceElement>? receivers, bool Function(Element) member = isMethodMember]) {
     final sorted = [...named]..sort();
     final out = <MethodImpl>[];
     for (final impl in methods[name] ?? const <MethodImpl>[]) {
       final el = impl.el;
-      if (el is! MethodElement || el.isStatic || !bodies.contains(impl.id)) continue;
+      if (el == null || !member(el) || el.isStatic || !bodies.contains(impl.id)) continue;
       if (name.startsWith('_') && el.library != from) continue;
       if (receivers != null && !receivers.any((r) => _reaches(r, impl, name))) continue;
       final params = orderedParams(el);

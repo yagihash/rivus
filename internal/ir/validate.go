@@ -178,6 +178,9 @@ func validateInstr(in Instr, nparams int, w string, local func(LocalID, string) 
 		}
 		return nil
 	}
+	if err := need(in.Uncalled == 0 || in.Op == OpFieldLoad || in.Op == OpFieldStore, "uncalled on an instruction that is not a field access"); err != nil {
+		return err
+	}
 	switch in.Op {
 	case OpConst:
 		if in.Const == nil {
@@ -221,6 +224,9 @@ func validateInstr(in Instr, nparams int, w string, local func(LocalID, string) 
 	case OpIndexLoad:
 		return need(len(in.Dsts) == 1 || len(in.Dsts) == 2, "writes the value, and the flag of the comma-ok form")
 	case OpFieldLoad, OpFieldStore:
+		if err := need(in.Uncalled == 0 || in.Uncalled > ValueEnumerateMost, "uncalled is at most ValueEnumerateMost: those are called"); err != nil {
+			return err
+		}
 		return need(in.Field != "", "no field")
 	case OpGlobalLoad, OpGlobalStore:
 		return need(in.Global != "", "no global")

@@ -67,6 +67,7 @@ const (
 	mArgNames
 	mHeldArg
 	mElems
+	mUncalled
 	mMax // the mask is below this
 )
 
@@ -323,6 +324,7 @@ func (e *encoder) instr(in *ir.Instr) {
 	set(mArgNames, len(in.ArgNames) > 0)
 	set(mHeldArg, in.HeldArg != 0)
 	set(mElems, in.Elems != "")
+	set(mUncalled, in.Uncalled != 0)
 	encEnum(e, ops, in.Op)
 	e.u(uint64(m))
 	if m&mDsts != 0 {
@@ -397,6 +399,9 @@ func (e *encoder) instr(in *ir.Instr) {
 	}
 	if m&mElems != 0 {
 		e.s(string(in.Elems))
+	}
+	if m&mUncalled != 0 {
+		e.u(uint64(in.Uncalled))
 	}
 }
 
@@ -798,6 +803,9 @@ func (d *decoder) instr(in *ir.Instr) {
 	}
 	if m&mElems != 0 {
 		in.Elems = ir.Elems(d.str())
+	}
+	if m&mUncalled != 0 {
+		in.Uncalled = int(d.u())
 	}
 }
 

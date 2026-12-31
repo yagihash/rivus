@@ -14,6 +14,9 @@ import (
 
 type limitReport struct {
 	Findings []struct {
+		Source struct {
+			Func string `json:"func"`
+		} `json:"source"`
 		Sink struct {
 			Func string `json:"func"`
 		} `json:"sink"`
