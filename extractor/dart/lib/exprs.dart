@@ -306,17 +306,10 @@ int _recordField(FnLower f, int base, String name, DartType? t, Pos at) {
   return d;
 }
 
-/// The receiver of a read or a write of a member: the object that is written before the name (of a cascade section, the target of the cascade).
-Expression? _memberTarget(AstNode n) => switch (n) {
-      PrefixedIdentifier() => n.prefix,
-      PropertyAccess() => n.realTarget,
-      _ => null,
-    };
-
 /// The getters or setters that `d.x` (or `d.x = v`) of a value whose type says nothing of it may run: what a call of a method
 /// would reach (Program.dynamicCandidates), of the accessors of the name.
 List<MethodImpl> _dynamicAccessors(FnLower f, String name, AstNode n, {required bool write}) {
-  final target = _memberTarget(n);
+  final target = _receiverOf(n);
   return f.prog.dynamicCandidates(write ? '$name=' : name, write ? 1 : 0, const [], f.unit.unit.declaredFragment?.element,
       target == null ? null : dynamicReceiverClasses(target), accessor);
 }

@@ -11,10 +11,11 @@ func (s *state) noteUncalled(in *sg.Instr) {
 	if in.IR == nil || in.IR.Uncalled == 0 {
 		return
 	}
-	kind := "getter"
+	kind, limit := "getter", limitGetters
 	if in.Op == ir.OpFieldStore {
-		kind = "setter"
+		kind, limit = "setter", limitSetters
 	}
-	s.newNote(in, KindDepthLimit, "candidate_limit: the member "+in.IR.Field+" of this dynamic value may be any of "+itoa(in.IR.Uncalled)+
+	n := s.newNote(in, KindDepthLimit, "candidate_limit: the member "+in.IR.Field+" of this dynamic value may be any of "+itoa(in.IR.Uncalled)+
 		" "+kind+"s, more than the "+itoa(ir.ValueEnumerateMost)+" that rivus keeps; none of them is called, and only the field of that name is followed (rivus' limit, not the code's)", "")
+	s.keepDepLimit(n, limit, in.IR.Uncalled)
 }
