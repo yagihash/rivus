@@ -125,9 +125,9 @@ func (s *state) seedSpec() {
 	}
 }
 
-// funcSeedsOf are the function values that the arguments at the parameters hold, with the steps they are at, and whether a
-// value at one of those places may be another function too (funcknown.go).
-func (s *state) funcSeedsOf(argv []*sg.Value, params []int) (out []funcSeed, open bool) {
+// funcSeedsOf are the function values that the arguments at the parameters hold, with the steps they are at.
+func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
+	var out []funcSeed
 	var seen map[funcSeed]bool
 	for _, i := range params {
 		if i >= len(argv) || argv[i] == nil {
@@ -146,13 +146,9 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) (out []funcSeed, ope
 				if r == relBelow {
 					rel = p[po:]
 				}
-				checked := false
 				for e := range cm[p] {
 					if !isFuncElem(e) {
 						continue
-					}
-					if !checked && !open {
-						checked, open = true, !s.funcsAllKnown(s.collect(Loc{l.Root, p}))
 					}
 					sd := funcSeed{i, rel, strings.TrimPrefix(e.Origin(), funcOrigin)}
 					if seen == nil {
@@ -176,7 +172,21 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) (out []funcSeed, ope
 		}
 		return x.id < y.id
 	})
-	return out, open
+	return out
+}
+
+// openSeeds says whether an argument may hold, where a seed is, another function too (funcknown.go). The analysed function
+// reads all the places of an argument as one, so each of them is looked at, those where no given function is as well
+// (`st ?? Step(f)` is two places), and any index or key is each of them.
+func (s *state) openSeeds(argv []*sg.Value, seeds []funcSeed) bool {
+	for _, sd := range seeds {
+		for _, l := range s.locs(argv[sd.param]) {
+			if !s.funcsAllKnown(s.collect(Loc{l.Root, l.Path + collapseIdx(sd.path)})) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // specKeys writes the keys of the analyses with values given (Engine.specs). A key is kept as long as its analysis, and names
@@ -263,10 +273,11 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) (_ *Sum
 	}
 	var seeds []funcSeed
 	if len(sum.FuncCallParams) > 0 && s.funcCellsOn() && !fn.Dep && ir.LangOf(ir.FuncID(fn.ID)) == ir.LangDart {
-		seeds, open = s.funcSeedsOf(argv, sum.FuncCallParams)
+		seeds = s.funcSeedsOf(argv, sum.FuncCallParams)
 		if len(seeds) > maxSpecSeeds {
 			return sum, false
 		}
+		open = s.openSeeds(argv, seeds)
 	}
 	consts := s.constSeedsOf(fn, sum, argv)
 	live := s.liveArms(fn, argv)

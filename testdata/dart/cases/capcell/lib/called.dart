@@ -122,3 +122,31 @@ void nestedDefaultedF(Item Function(Item) g) {
 }
 
 void nestedDefaultedCaller() => nestedDefaultedF(swap);
+
+// The other function need not be where the known one is: the callee reads all the places of an argument as one.
+void defaultStepF(Step? st) {
+  final s = st ?? Step(same);
+  sink(s.run(Item(name: source(), qty: 'q')).qty);
+}
+
+void defaultStepCaller() => defaultStepF(Step(swap));
+
+void condStepF(Step st, bool b) {
+  final s = b ? Step(same) : st;
+  sink(s.run(Item(name: source(), qty: 'q')).qty);
+}
+
+void condStepCaller() => condStepF(Step(swap), false);
+
+void condKnownC(bool b) {
+  final s = b ? Step(same) : Step((x) => x);
+  sink(s.run(Item(name: source(), qty: 'q')).qty);
+}
+
+Item pick(Map<String, Item Function(Item)> m, String k, Item v) => m[k]!(v);
+
+void mapPickF(Item Function(Item) g, String k) {
+  sink(pick({'a': same, 'b': g}, k, Item(name: source(), qty: 'q')).qty);
+}
+
+void mapPickCaller() => mapPickF(swap, 'b');
