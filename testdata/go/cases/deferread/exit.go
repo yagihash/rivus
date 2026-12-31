@@ -231,3 +231,11 @@ func set(p *string, n int) {
 	*p = lib.Source() // @source(exitCalleeWrites)
 	_ = 10 / n
 }
+
+// a later defer runs first, when the function is left: no store of the function overwrites what it writes
+func LaterDeferF(q, r *box) {
+	p := q
+	defer func() { lib.Sink(p.v) }()      // @sink(exitLaterDefer)
+	defer func() { p.v = lib.Source() }() // @source(exitLaterDefer)
+	p = r
+}
