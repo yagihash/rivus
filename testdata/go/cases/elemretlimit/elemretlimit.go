@@ -119,3 +119,87 @@ func Fields(n int) {
 	lib.Sink(g.in.f31.v)           // @sink(limit)
 	lib.Sink(q[0].v)               // @sink(none)
 }
+
+type box struct{ v string }
+
+func (b *box) set(v string) { b.v = v }
+
+type setter interface{ set(string) }
+
+// Full too, with an element that is a pointer and one that is an interface value: the latter is left out first.
+func both(g *reg, q []*leaf, r []setter, n int) (*leaf, setter) {
+	switch n {
+	case 0:
+		return g.in.f00, nil
+	case 1:
+		return g.in.f01, nil
+	case 2:
+		return g.in.f02, nil
+	case 3:
+		return g.in.f03, nil
+	case 4:
+		return g.in.f04, nil
+	case 5:
+		return g.in.f05, nil
+	case 6:
+		return g.in.f06, nil
+	case 7:
+		return g.in.f07, nil
+	case 8:
+		return g.in.f08, nil
+	case 9:
+		return g.in.f09, nil
+	case 10:
+		return g.in.f10, nil
+	case 11:
+		return g.in.f11, nil
+	case 12:
+		return g.in.f12, nil
+	case 13:
+		return g.in.f13, nil
+	case 14:
+		return g.in.f14, nil
+	case 15:
+		return g.in.f15, nil
+	case 16:
+		return g.in.f16, nil
+	case 17:
+		return g.in.f17, nil
+	case 18:
+		return g.in.f18, nil
+	case 19:
+		return g.in.f19, nil
+	case 20:
+		return g.in.f20, nil
+	case 21:
+		return g.in.f21, nil
+	case 22:
+		return g.in.f22, nil
+	case 23:
+		return g.in.f23, nil
+	case 24:
+		return g.in.f24, nil
+	case 25:
+		return g.in.f25, nil
+	case 26:
+		return g.in.f26, nil
+	case 27:
+		return g.in.f27, nil
+	case 28:
+		return g.in.f28, nil
+	case 29:
+		return g.in.f29, nil
+	case 30:
+		return g.in.f30, nil
+	}
+	return q[0], r[0]
+}
+
+func Both(n int) {
+	g, q, b := &reg{&fields{}}, []*leaf{{}}, &box{}
+	p, i := both(g, q, []setter{b}, n)
+	p.v = lib.Source()  // @source(ptrelem)
+	lib.Sink(q[0].v)    // @sink(ptrelem)
+	i.set(lib.Source()) // @source(ifaceelem)
+	lib.Sink(b.v)       // @sink(none)
+}

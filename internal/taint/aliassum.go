@@ -45,10 +45,11 @@ type AliasOut struct {
 type spareRank uint8
 
 const (
-	spareNot    spareRank = iota // not spare: cut only after all the spare ones
-	spareSome                    // an emitter that was added to what a summary says (fieldPointerAliases)
-	spareShared                  // one added later still, which must not push out the spareSome ones either (sharedFieldAliases)
-	spareElem                    // the newest one, which must not push out any of those (the elements of getterAliases)
+	spareNot       spareRank = iota // not spare: cut only after all the spare ones
+	spareSome                       // an emitter that was added to what a summary says (fieldPointerAliases)
+	spareShared                     // one added later still, which must not push out the spareSome ones either (sharedFieldAliases)
+	spareElem                       // one added later, which must not push out any of those (the elements of getterAliases)
+	spareIfaceElem                  // the newest one, which must not push out any of those (ifaceElemAliases)
 )
 
 // aliasRetGlobal is the Kind of an AliasOut that says that the result itself is the address of a package variable (`return &G`, or a
@@ -299,7 +300,7 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 				}
 				continue
 			}
-			if a.Param >= len(argv) || argv[a.Param] == nil || a.Kind == aliasRet || a.Kind == aliasRetGlobal {
+			if a.Param >= len(argv) || argv[a.Param] == nil || a.Kind == aliasRet || a.Kind == aliasRetGlobal || a.Kind == aliasIfaceElem {
 				continue
 			}
 			if a.Kind == aliasCap {
@@ -669,6 +670,10 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 		if self && !pointerLike(argv[a.Param]) {
 			// an interface value that is called through: the object is what it points to, and the result keeps its own
 			places = s.boxedPlaces(argv[a.Param])
+			only = false
+		} else if !dart && !s.eng.prog.HasEnv && argv[a.Param].Class == ir.ClassInterface {
+			// what a method of an interface value hands back is a part of what the value holds, wherever it was loaded from
+			places = s.argReferents(argv[a.Param], "")
 			only = false
 		}
 		for _, l := range places {

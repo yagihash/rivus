@@ -6,6 +6,15 @@ type dstList struct {
 	locs     []Loc
 	distinct []Loc               // targets; nil until asked for
 	below    map[string]*dstList // under
+	// the destinations reached through an element that a call returned (which element it is, is not told), as they are
+	// before rel; nil where there is none
+	elems map[Loc]bool
+	rel   string // what under put after each destination
+}
+
+// element says whether l, one of locs, is reached through an element that a call returned.
+func (d *dstList) element(l Loc) bool {
+	return d.elems[Loc{l.Root, l.Path[:len(l.Path)-len(d.rel)]}]
 }
 
 // under is the list of the places at rel below the destinations.
@@ -15,7 +24,7 @@ func (d *dstList) under(rel string) *dstList {
 		if d.below == nil {
 			d.below = map[string]*dstList{}
 		}
-		u = &dstList{locs: capDsts(d.locs, rel)}
+		u = &dstList{locs: capDsts(d.locs, rel), elems: d.elems, rel: d.rel + rel}
 		d.below[rel] = u
 	}
 	return u
