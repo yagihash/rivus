@@ -101,6 +101,46 @@ func main() {
 	}
 }
 
+// So does one that takes an interface apart with unsafe.
+func TestWritesWithAnInterfaceTakenApart(t *testing.T) {
+	got := fieldWritesOf(t, `package main
+
+import "unsafe"
+
+type Copied struct{ Kind int }
+type Never struct{ Kind int }
+
+func main() {
+	var held any = Copied{}
+	_ = (*[2]uintptr)(unsafe.Pointer(&held))
+	_ = Never{}
+}
+`)
+	for name, want := range map[string]ir.FieldWrites{"Copied": ir.WritesUnseen, "Never": ir.WritesSealed} {
+		if w, ok := got["zz."+name]; !ok || w != want {
+			t.Errorf("%s: writes = %v (listed: %v), want %v", name, w, ok, want)
+		}
+	}
+}
+
+// What the standard library does with unsafe inside itself does not: the program that uses unique takes nothing apart.
+func TestWritesWithUnsafeInTheStandardLibrary(t *testing.T) {
+	got := fieldWritesOf(t, `package main
+
+import "unique"
+
+type Copied struct{ Kind int }
+
+func main() {
+	var held any = Copied{}
+	_ = unique.Make(held)
+}
+`)
+	if w, ok := got["zz.Copied"]; !ok || w != ir.WritesReadOnly {
+		t.Errorf("Copied: writes = %v (listed: %v), want %v", w, ok, ir.WritesReadOnly)
+	}
+}
+
 func fieldWritesOf(t *testing.T, src string) map[string]ir.FieldWrites {
 	t.Helper()
 	dir := t.TempDir()
@@ -109,11 +149,12 @@ func fieldWritesOf(t *testing.T, src string) map[string]ir.FieldWrites {
 			t.Fatal(err)
 		}
 	}
-	p, err := Load(dir, []string{"."}, gossa.Options{})
+	// as the CLI loads: with the bodies of the dependencies, and so the instances of generic functions of the standard library
+	p, err := Load(dir, []string{"."}, gossa.Options{Deps: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	prog, err := Extract(p, Options{})
+	prog, err := Extract(p, Options{All: true})
 	if err != nil {
 		t.Fatal(err)
 	}

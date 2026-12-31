@@ -18,8 +18,11 @@ type unseenWriters struct {
 	converted reachSet // by a conversion, or a body that is not scanned
 	boxed     reachSet // by a conversion to an interface
 	settable  settableSet
-	// unsafeReflect says that the program asks reflect for what writes through an unexported field.
-	unsafeReflect bool
+	// pastReflect says that the program can write what an interface holds where reflect itself does not set: it asks reflect
+	// for what writes through an unexported field, or takes an interface apart with unsafe. What the standard library does
+	// inside itself (inStdlib) is not the program doing so: sync.Map reads the interfaces it holds with unsafe.
+	pastReflect bool
+	inStdlib    func(*ssa.Function) bool
 	// bodies are the functions scanned that have a body (which releaseBody takes away afterwards), and used the functions that
 	// the instructions name, told apart at the end.
 	bodies map[*ssa.Function]bool
@@ -37,8 +40,8 @@ func newReachSet() reachSet {
 	return reachSet{types: map[types.Type]bool{}, structs: map[string]bool{}}
 }
 
-func newUnseenWriters() *unseenWriters {
-	return &unseenWriters{converted: newReachSet(), boxed: newReachSet(), settable: newSettableSet(),
+func newUnseenWriters(inStdlib func(*ssa.Function) bool) *unseenWriters {
+	return &unseenWriters{inStdlib: inStdlib, converted: newReachSet(), boxed: newReachSet(), settable: newSettableSet(),
 		bodies: map[*ssa.Function]bool{}, used: map[*ssa.Function]bool{}}
 }
 
@@ -54,7 +57,7 @@ func (w *unseenWriters) scan(fn *ssa.Function) {
 			for _, op := range operands {
 				if f, ok := (*op).(*ssa.Function); ok {
 					w.used[f] = true
-					w.unsafeReflect = w.unsafeReflect || writesUnexported(f) && !inReflect(fn)
+					w.pastReflect = w.pastReflect || writesUnexported(f) && !w.inStdlib(fn)
 				}
 			}
 			switch in := in.(type) {
@@ -65,6 +68,7 @@ func (w *unseenWriters) scan(fn *ssa.Function) {
 				w.converted.reach(in.X.Type())
 				w.converted.reach(in.Type())
 			case *ssa.Convert:
+				w.pastReflect = w.pastReflect || takesInterfaceApart(in) && !w.inStdlib(fn)
 				w.converted.reach(in.X.Type())
 				w.converted.reach(in.Type())
 			case *ssa.MultiConvert:
@@ -88,13 +92,22 @@ func (w *unseenWriters) signature(fn *ssa.Function) {
 	}
 }
 
+// takesInterfaceApart says whether the conversion makes an unsafe.Pointer of a pointer to an interface: through it the data
+// that the interface holds is written without naming its type.
+func takesInterfaceApart(in *ssa.Convert) bool {
+	p, ok := in.X.Type().Underlying().(*types.Pointer)
+	if !ok || !types.Identical(in.Type().Underlying(), types.Typ[types.UnsafePointer]) {
+		return false
+	}
+	_, ok = p.Elem().Underlying().(*types.Interface)
+	return ok
+}
+
 // writesUnexported says whether the function of reflect gives a way to write what reflect itself does not set.
 func writesUnexported(fn *ssa.Function) bool {
 	o := fn.Object()
 	return o != nil && o.Pkg() != nil && o.Pkg().Path() == "reflect" && (o.Name() == "NewAt" || o.Name() == "UnsafeAddr")
 }
-
-func inReflect(fn *ssa.Function) bool { return fn.Pkg != nil && fn.Pkg.Pkg.Path() == "reflect" }
 
 func (w *reachSet) reach(t types.Type) {
 	if t == nil || w.types[t] {
@@ -162,7 +175,7 @@ func (w *unseenWriters) seal(infos []ir.TypeInfo) {
 			infos[i].Writes = ir.WritesUnseen
 		case !w.boxed.structs[id]:
 			infos[i].Writes = ir.WritesSealed
-		case w.settable.structs[id] || w.unsafeReflect:
+		case w.settable.structs[id] || w.pastReflect:
 			infos[i].Writes = ir.WritesUnseen
 		default:
 			infos[i].Writes = ir.WritesReadOnly
