@@ -189,6 +189,8 @@ type Block struct {
 	// Edges are the edges out of the block with their kinds (in step with
 	// Succs).
 	Edges []ir.Edge
+	// Suspends is ir.Term.Suspends of the block.
+	Suspends bool
 }
 
 // Dominates reports whether every path from a root to o passes through b

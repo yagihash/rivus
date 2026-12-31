@@ -1205,9 +1205,7 @@ int _await(FnLower f, AwaitExpression e) {
       c['await'] = true;
     }
   }
-  final next = f.newBlock();
-  f.jump(next);
-  f.cur = next;
+  f.suspend();
   return v;
 }
 

@@ -22,7 +22,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/15"
+const SchemaVersion = "rivus.ir/16"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -411,6 +411,9 @@ type Term struct {
 	// Values are the returned values (return) or the thrown value (throw).
 	Values []LocalID `json:"values,omitempty"`
 	Pos    Pos       `json:"pos,omitempty"`
+	// Suspends says that an `async` function may give control back to its caller at the end of the block (Dart `await`): what
+	// follows then runs later, maybe after the caller went on. Set on a jump.
+	Suspends bool `json:"suspends,omitempty"`
 }
 
 // Op is an instruction.
