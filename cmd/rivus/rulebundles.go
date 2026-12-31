@@ -21,6 +21,10 @@ type ruleBundles struct {
 	relayer func(refs []string, mismatched map[modelfile.Signed]bool) (*layeredRules, error)
 	// signatures are the entries of the files that write a `signature`, whatever the program says of them.
 	signatures []modelfile.SignatureRow
+	// names are of the files that signatures, and the rows of the sets in all, know by number.
+	names ruleNames
+	// relaid says that the rules are of what relayer made last, not of the sets in all.
+	relaid bool
 	// numbers are the names that relayer knows those files by, by the place of their sets in all.
 	numbers map[int]string
 }
@@ -48,6 +52,17 @@ func (b *ruleBundles) signaturesOf(language string) []modelfile.SignatureRow {
 		}
 	}
 	return out
+}
+
+// rowNames are the names of the files that the rows of the rules in use know by number.
+func (b *ruleBundles) rowNames() ruleNames {
+	switch {
+	case b == nil:
+		return ruleNames{}
+	case b.relaid:
+		return relaidRowNames
+	}
+	return b.names
 }
 
 // add adds rule sets that were read or loaded, and says on them where they came from.
