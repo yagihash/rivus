@@ -8,7 +8,7 @@ import (
 )
 
 // Position is a place of a call or of a callback, as a file writes it: `recv`, `argN`, `args`, `result`, `resultN`,
-// `results`, `named.x`, `varargs`, `varargN`, followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`), or
+// `results`, `named.x`, `varargs`, `varargN`, `throw` (the `to` of a flow only, followed by one field at most), followed by steps (`.Field`, `.content`, `[k]`, `[]`, `[argN]`), or
 // `argN...` (the argument N and every one after it), which takes no steps. A field whose
 // name is one that the grammar reads otherwise (QuotedOnly) is written quoted: `arg0."value"`. There is one
 // grammar for every section; which shapes a section takes is what slot says.
@@ -38,6 +38,7 @@ const (
 	BaseVarargs
 	BaseArgsFrom // argN...
 	BaseValue    // what is assigned to a field (field_use.go); only a use of a `field:` row has it
+	BaseThrow    // what the call throws; only the `to` of a flow has it
 )
 
 // slot is where a position is written.
@@ -71,10 +72,16 @@ func ReceiverAsArg0(s string) string {
 func parsePosition(s string, at slot) (Position, Code, string) {
 	p, ok := splitPosition(s)
 	if !ok {
-		if s == "throw" || strings.HasPrefix(s, "throw.") {
-			return p, CodePositionUnimplemented, "a value that an exception carries (`throw`) is not followed yet"
-		}
 		return p, CodePosition, "not a position: a position is recv, argN, args, result, resultN, results, named.x or varargs, then .Field, .content, [k], [] or [argN]"
+	}
+	if p.Base == BaseThrow {
+		if at != slotTo {
+			return p, CodePositionUnimplemented, "a value that an exception carries (`throw`) is followed only from the `to` of moves and numeric_moves"
+		}
+		if _, err := model.ParseDest(s); err != nil {
+			return p, CodePosition, "what is thrown is written throw, or throw.name for one field of it"
+		}
+		return p, "", ""
 	}
 	for _, st := range p.Steps {
 		switch {
@@ -225,6 +232,8 @@ func splitPosition(s string) (Position, bool) {
 		p.Base = BaseResult
 	case "results":
 		p.Base = BaseResults
+	case "throw":
+		p.Base = BaseThrow
 	case "varargs":
 		p.Base = BaseVarargs
 	case "named":

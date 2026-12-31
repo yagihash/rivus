@@ -1,0 +1,24 @@
+# What the functions of this case are said to put in the value they panic with.
+model: example/thrownmoves
+language: go
+entries:
+  - extend: regexp.MustCompile
+    add:
+      moves:
+        - {from: arg0, to: throw}
+  - function: regexp.MustCompilePOSIX
+    moves:
+      - {from: arg0, to: throw.Expr}
+  # a function of the project: what the row says is added to what its body does
+  - function: example.com/cases/cases/thrownmoves.check
+    moves:
+      - {from: arg0, to: throw}
+  # a number comes out and nothing is said of it: the row says only what the panic carries
+  - function: strings.Index
+    moves:
+      - {from: arg0, to: throw}
+  # a writer: its row moves to the receiver, and the panic does not make the count it returns a place where the input stops
+  - extend: (*strings.Builder).WriteString
+    add:
+      moves:
+        - {from: arg0, to: throw}

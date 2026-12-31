@@ -403,11 +403,13 @@ const (
 	SelRecv   = "recv"
 	SelArg    = "arg"
 	SelResult = "result"
+	// SelThrow is what the call throws (`throw`, `throw.field`: model_throw.go). Only the `to` of a flow can say it.
+	SelThrow = "throw"
 )
 
 // Selector addresses a position of a call.
 type Selector struct {
-	Kind  string // SelRecv, SelArg, SelResult, or SelVararg (the `from` and `to` of a flow only: model_vararg.go)
+	Kind  string // SelRecv, SelArg, SelResult, SelThrow (the `to` of a flow only), or SelVararg (`from` and `to`: model_vararg.go)
 	Index int
 	All   bool // "args" or "results": every argument/result
 	// Content is the written content of the position (`recv.content`, `arg0.content`): what a writer
@@ -430,7 +432,7 @@ type Selector struct {
 	// Field is, in a destination, a field of the result, recv or argN that is written (`result.0`, `result.Some.0.1`,
 	// `result0.URL`, `arg1.a.b`), and in the source of a flow, a field of recv or argN that is read (`arg0.URL`, `recv.a.b`):
 	// model_field.go. Both are the steps below the position
-	// joined with "/". Empty: the whole position.
+	// joined with "/". Empty: the whole position. Of SelThrow, the one field of what is thrown.
 	Field string
 	// Part is a named part of the position (`recv.value`, `result.value`, `result[].value`): a step `#<name>` of its own below
 	// the value, as the content step is, so what is written to it is held apart from the value as a whole (a validator's
@@ -475,6 +477,9 @@ const (
 // (`resultN` too), a cell of a collection that the flow writes to (Selector.Cell). A result's cell is what a function that
 // copies a map gives back: the values of its argument as the values of the result, the keys as the keys.
 func ParseDest(s string) (Selector, error) {
+	if sel, ok, err := parseThrow(s); ok {
+		return sel, err
+	}
 	if sel, ok := parseVararg(s); ok {
 		return sel, nil
 	}

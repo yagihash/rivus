@@ -72,21 +72,27 @@ func parseNamedField(s string, results bool) (Selector, bool) {
 		return Selector{}, false
 	}
 	for i, st := range steps[1:] {
-		if name, quoted := strings.CutPrefix(st, `"`); quoted {
-			if name, quoted = strings.CutSuffix(name, `"`); !quoted {
-				return Selector{}, false
-			}
-			st = name
-		} else if st == "content" || st == "value" || st == "wrapped" {
+		name, ok := fieldStep(st)
+		if !ok {
 			return Selector{}, false
 		}
-		if !isFieldName(st) {
-			return Selector{}, false
-		}
-		steps[i+1] = st
+		steps[i+1] = name
 	}
 	base.Field = strings.Join(steps[1:], "/")
 	return base, true
+}
+
+// fieldStep reads one step of a path that selects a field by its name: a name of a part (`value`, `wrapped`) or `content`
+// is one only when it is quoted.
+func fieldStep(st string) (name string, ok bool) {
+	if quoted, is := strings.CutPrefix(st, `"`); is {
+		if st, is = strings.CutSuffix(quoted, `"`); !is {
+			return "", false
+		}
+	} else if st == "content" || st == "value" || st == "wrapped" {
+		return "", false
+	}
+	return st, isFieldName(st)
 }
 
 func isFieldName(s string) bool {

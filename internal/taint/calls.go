@@ -47,6 +47,12 @@ type callCtx struct {
 	standard bool
 }
 
+// throwsHere says whether what the call throws is thrown by the function that has the call: not where a callback row says
+// that it does not leave, and not from a go statement (a panic of another goroutine).
+func (c *callCtx) throwsHere() bool {
+	return (c.rd == nil || !c.rd.noThrow) && (!c.made || c.throwsUp) && (c.in.IR == nil || !c.in.IR.Go)
+}
+
 // ofMove is c while a move of a row is applied (model.Flow.Standard).
 func (c *callCtx) ofMove(fl model.Flow) *callCtx {
 	c2 := *c

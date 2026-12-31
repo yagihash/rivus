@@ -1,0 +1,22 @@
+# Rules of the thrownmoves fixture: the source and the sink are plain functions of lib/lib.dart, and two functions of the
+# SDK are said to put what they are given in the exception they throw.
+model: migrated/testdata/dart/cases/thrownmoves/rules
+language: dart
+entries:
+  - function: package:thrownmoves/lib.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:thrownmoves/lib.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+  - extend: dart:core#int.parse
+    add:
+      moves:
+        - {from: arg0, to: throw.source}
+  - function: dart:core#Uri.parse
+    moves:
+      - {from: arg0, to: throw}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

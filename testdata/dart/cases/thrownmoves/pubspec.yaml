@@ -1,0 +1,5 @@
+# The package of lib/lib.dart. testdata/ir/dart_thrownmoves.jsonl is what the Dart extractor writes for it.
+name: thrownmoves
+publish_to: none
+environment:
+  sdk: ^3.10.0

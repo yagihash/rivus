@@ -56,6 +56,7 @@ var refusalTexts = [model.NumRefusalKinds]func(r *model.Refusal) string{
 	model.RefusedVarargKeys:            fixed("varargs and varargN go with a plain flow, not with keep_shape, same_shape, same_shape_if_target, alias or channel"),
 	model.RefusedAliasFromReceiverPart: fixed("alias needs the whole argument, not a part of the receiver"),
 	model.RefusedShapeToField:          fixed("keep_shape, alias and channel go with the whole position, not a field of it"),
+	model.RefusedThrowKeys:             fixed("a flow to throw is a plain one (bare and approximate go with it): no keep_shape, same_shape, same_shape_if_target, alias, channel, through_pointer, into_held or error_operands"),
 	model.RefusedShapeOfPart:           fixed("a named part goes with a plain flow, not with keep_shape, same_shape, alias or channel"),
 	model.RefusedSourceFieldKeys:       fixed("a field of the source goes with a plain flow, not with keep_shape, same_shape, same_shape_if_target, alias, channel, bare or through_pointer"),
 	model.RefusedBareKeys:              fixed("bare goes with a plain flow, not with keep_shape, same_shape, same_shape_if_target, alias, channel or a named part of the source"),
