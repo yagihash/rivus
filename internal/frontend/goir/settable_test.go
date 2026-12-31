@@ -48,6 +48,17 @@ type given struct{ in []Given; one Copy }
 func (g *given) All() []Given { return g.in }
 func (g *given) One() Copy    { return g.one }
 
+type Taken struct{ Kind int }
+type taker struct{}
+
+func (taker) Put(Taken) {}
+
+type TakenByFunc struct{ Kind int }
+type FromField struct{ Kind int }
+type FromCopy struct{ Kind int }
+type fields struct{ Put func(TakenByFunc); Get func() FromField }
+type copied struct{ Get func() FromCopy }
+
 type Unexported struct{ Kind int }
 type unexported struct{ in []Unexported }
 
@@ -60,7 +71,7 @@ type Never struct{ Kind int }
 
 func main() {
 	var held []any
-	held = append(held, Copied{}, &ByPointer{}, &behind{}, inSlice{}, inArray{}, maps{}, behindMap{}, chans{}, behindChan{}, &whole{}, &given{}, &unexported{}, &behind{})
+	held = append(held, Copied{}, &ByPointer{}, &behind{}, inSlice{}, inArray{}, maps{}, behindMap{}, chans{}, behindChan{}, &whole{}, &given{}, &unexported{}, &behind{}, taker{}, &fields{}, copied{})
 	_ = converted(Converted{})
 	_ = Never{}
 	_ = held
@@ -71,6 +82,7 @@ func main() {
 		"InArray": ir.WritesReadOnly, "InMap": ir.WritesUnseen, "KeyInMap": ir.WritesUnseen, "BehindMap": ir.WritesReadOnly,
 		"InChan": ir.WritesUnseen, "BehindChan": ir.WritesReadOnly,
 		"Embedded": ir.WritesUnseen, "Given": ir.WritesUnseen, "Copy": ir.WritesReadOnly, "Unexported": ir.WritesReadOnly,
+		"Taken": ir.WritesUnseen, "TakenByFunc": ir.WritesUnseen, "FromField": ir.WritesUnseen, "FromCopy": ir.WritesReadOnly,
 		"Converted": ir.WritesUnseen, "Never": ir.WritesSealed,
 	} {
 		if w, ok := got["zz."+name]; !ok || w != want {

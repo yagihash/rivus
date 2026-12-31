@@ -253,9 +253,92 @@ func MapF() {
 	}
 }
 
-func GivenKinds(f readFrame, g ownFrame, h printFrame, i jsonConnFrame, j sliceFrame, k embeddedFrame, l givenFrame, m chanFrame, n bareFrame, o mapFrame) int {
+type funcFrame struct {
+	Kind int
+	T    string
+}
+
+type funcConn struct {
+	Get func() funcFrame
+	Put func(funcFrame)
+}
+
+// a changed copy of what one function returns is given to the other
+func bumpFunc(v any) {
+	r := reflect.ValueOf(v).Elem()
+	r.Field(1).Call([]reflect.Value{changed(r.Field(0).Call(nil)[0])})
+}
+
+func FuncF() {
+	ch := make(chan funcFrame, 1)
+	ch <- funcFrame{Kind: 1, T: lib.Source()}
+	c := &funcConn{Get: func() funcFrame { return <-ch }, Put: func(f funcFrame) { ch <- f }}
+	bumpFunc(c)
+	f := <-ch
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+type madeFrame struct {
+	Kind int
+	T    string
+}
+
+type madeConn struct{ Get func() madeFrame }
+
+// the function is replaced by one that returns a changed copy
+func replaceFunc(v any) {
+	get := reflect.ValueOf(v).Elem().Field(0)
+	old := reflect.ValueOf(get.Interface())
+	get.Set(reflect.MakeFunc(get.Type(), func([]reflect.Value) []reflect.Value {
+		return []reflect.Value{changed(old.Call(nil)[0])}
+	}))
+}
+
+func MadeFuncF() {
+	v := madeFrame{Kind: 1, T: lib.Source()}
+	c := &madeConn{Get: func() madeFrame { return v }}
+	replaceFunc(c)
+	f := c.Get()
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+type putFrame struct {
+	Kind int
+	T    string
+}
+
+var puts = make(chan putFrame, 1)
+
+func put(f putFrame) { puts <- f }
+
+// a function that reflection holds is given a changed copy
+func bumpPut(fn any) {
+	x, _ := reflect.ValueOf(puts).Recv()
+	reflect.ValueOf(fn).Call([]reflect.Value{changed(x)})
+}
+
+func PutF() {
+	puts <- putFrame{Kind: 1, T: lib.Source()}
+	bumpPut(put)
+	f := <-puts
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+func GivenKinds(f readFrame, g ownFrame, h printFrame, i jsonConnFrame, j sliceFrame, k embeddedFrame, l givenFrame, m chanFrame, n bareFrame, o mapFrame, p funcFrame, q madeFrame, r putFrame) int {
 	switch {
-	case f.Kind == 1, g.Kind == 1, h.Kind == 1, i.Kind == 1, j.Kind == 1, k.Kind == 1, l.Kind == 1, m.Kind == 1, n.Kind == 1, o.Kind == 1:
+	case f.Kind == 1, g.Kind == 1, h.Kind == 1, i.Kind == 1, j.Kind == 1, k.Kind == 1, l.Kind == 1, m.Kind == 1, n.Kind == 1, o.Kind == 1, p.Kind == 1, q.Kind == 1, r.Kind == 1:
 		return 1
 	}
 	return 0

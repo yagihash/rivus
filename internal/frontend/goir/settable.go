@@ -6,12 +6,13 @@ import (
 	"slices"
 )
 
-// settableSet is the struct types whose fields reflection can change, from the values that interfaces hold. A value in an
-// interface is a copy that cannot be set; what a pointer or a slice of it refers to can, and what a channel or a map holds
-// can be taken out, changed in a copy and put back. Nothing behind an unexported field can (reflect passes that on to all
-// that is read through it), but an embedded field gives its exported fields. Where reflection can put a value into an
-// interface, it can put there a changed copy of what that interface holds, so every type that the program converts to an
-// interface and that fits there can be changed too (replace).
+// settableSet is the struct types whose fields reflection can change, from the values that interfaces hold. A value in
+// an interface is a copy that cannot be set; what a pointer or a slice of it refers to can, and what a channel or a map
+// holds can be taken out, changed in a copy and put back. A function can be given a changed copy, and one that can be
+// set can be replaced by a function that returns one (reflect.MakeFunc). Nothing behind an unexported field can
+// (reflect passes that on to all that is read through it), but an embedded field gives its exported fields. Where
+// reflection can put a value into an interface, it can put there a changed copy of what that interface holds, so every
+// type that the program converts to an interface and that fits there can be changed too (replace).
 type settableSet struct {
 	walked  map[settableType]bool
 	structs map[string]bool
@@ -55,10 +56,11 @@ func (s *settableSet) reach(t types.Type, settable bool) {
 			s.method(t.Method(i))
 		}
 	case *types.Signature:
-		for _, tuple := range []*types.Tuple{t.Params(), t.Results()} {
-			for i := range tuple.Len() {
-				s.reach(tuple.At(i).Type(), false)
-			}
+		for i := range t.Params().Len() {
+			s.reach(t.Params().At(i).Type(), true)
+		}
+		for i := range t.Results().Len() {
+			s.reach(t.Results().At(i).Type(), settable)
 		}
 	case *types.Pointer:
 		s.reach(t.Elem(), true)
