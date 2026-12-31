@@ -83,7 +83,7 @@ void rethrow_flow() {
 // the error of a future is given to the handler
 Future<void> future_error() async {
   try {
-    await Future<void>.error(AppError(source())); // @source(future-error) @miss(silent)
+    await Future<void>.error(AppError(source())); // @source(future-error) @miss(unsupported_construct)
   } on AppError catch (e) {
     sink(e.detail); // @sink(future-error)
   }
