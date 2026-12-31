@@ -310,10 +310,10 @@
     },
     "sheet": {
       "flow": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 47,
+        "match_caveat": 48,
         "control_ok": 13,
         "uncertain_false_positive": 42,
         "uncertain_miss": 7
@@ -327,10 +327,10 @@
         "extra_context": 0
       },
       "flow_default": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 21,
+        "match_caveat": 22,
         "control_ok": 3,
         "uncertain_false_positive": 27,
         "uncertain_miss": 2
