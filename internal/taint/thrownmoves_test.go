@@ -25,9 +25,13 @@ func TestModelPutsAValueInAGoPanic(t *testing.T) {
 	var stopped []string
 	for _, u := range res.Uncertainties {
 		if u.Kind == KindNumericStop {
-			stopped = append(stopped, u.Func[strings.LastIndex(u.Func, ".")+1:])
+			// one note for each kind of source: Func is the first of its functions only, Candidates has every one
+			for _, fn := range u.Candidates {
+				stopped = append(stopped, fn[strings.LastIndex(fn, ".")+1:])
+			}
 		}
 	}
+	slices.Sort(stopped)
 	if want := []string{"Number"}; !slices.Equal(stopped, want) {
 		t.Errorf("numeric_stop in %v, want %v", stopped, want)
 	}
