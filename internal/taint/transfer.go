@@ -274,7 +274,7 @@ func (s *state) transfer(in *sg.Instr) {
 		s.noteUnresolvedExit(in)
 		s.noteElemPtrStore(in)
 		s.noteUnknownStore(in)
-		stored := s.eng.kindTags().storedField(in)
+		stored := s.storedField(in)
 		s.storeAlias(in, suffix(s.writeLocs(in.Args[0]), stored), in.Args[1], s.reachSuffix(in.Args[0], stored))
 
 	case ir.OpAddrOf:

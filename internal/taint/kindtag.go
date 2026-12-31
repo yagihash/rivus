@@ -9,7 +9,8 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// Values of different kinds that go into one container (frames, messages) are told apart by the constant in their kind field:
+// Values of different kinds that go into one container (frames, messages) are told apart by the constant in their kind field,
+// also through the functions that put them in and take them out (summary_apply.go: fieldPrefix keeps the tags):
 //
 //	in = append(in, F{K: 1, T: src()})  // T is written below "[=t:i:1]", the tag of the kind
 //	in = append(in, F{K: 2, T: "x"})
@@ -20,7 +21,8 @@ import (
 //	snk(f.T)                            // outside a branch: reads "T" and the tag of every kind
 //
 // The tag is part of the path, so it goes with the value wherever the value is copied. What has no constant kind is written
-// with no tag, which every read sees.
+// with no tag, which every read sees. A kind that a parameter gives (a constructor, `newFrame(1, s)`) is tagged where a
+// caller passes a constant that the field is compared with.
 //
 // A type has tags only where a tag can never be wrong (a wrong tag is a flow lost without a note):
 //   - it is a Go struct whose fields are written by no code that is not seen (ir.TypeInfo.Sealed: reflection, unsafe and
@@ -43,14 +45,30 @@ const kindTagPrefix = keySegPrefix + "t:"
 // kindTags is what the tags change: the path that a field_store writes to and the one a field_load reads besides the field
 // itself, below the object. An instruction that is not here is as without tags.
 type kindTags struct {
-	stores map[*sg.Instr]string   // "[=t:i:1]/T"
+	stores map[*sg.Instr]kindStore
 	reads  map[*sg.Instr][]string // "[=t:i:1]/T" where a branch decided the kind, one for each kind of the type elsewhere
 }
 
-// storedField is the path below the object that the field_store writes to.
-func (t *kindTags) storedField(in *sg.Instr) string {
-	if p, ok := t.stores[in]; ok {
-		return p
+// kindStore is a field_store to an object whose kind is a constant or a parameter of the function.
+type kindStore struct {
+	kind *sg.Value
+	tags map[string]bool // the tags that the reads of the type take: no other one may be written
+}
+
+// storedField is the path below the object that the field_store writes to. A kind that a parameter gives is known where
+// the function is analysed again with the constant of a caller (Summary.KeyParams, funcspec_const.go).
+func (s *state) storedField(in *sg.Instr) string {
+	st, ok := s.eng.kindTags().stores[in]
+	if !ok {
+		return in.IR.Field
+	}
+	seg := s.keySegOf(st.kind)
+	if seg == "" {
+		s.noteKeyParam(st.kind)
+		return in.IR.Field
+	}
+	if tag := kindTag(seg); st.tags[tag] {
+		return tag + "/" + in.IR.Field
 	}
 	return in.IR.Field
 }
@@ -87,7 +105,7 @@ type kindType struct {
 }
 
 func (e *Engine) findKindTags() *kindTags {
-	out := &kindTags{stores: map[*sg.Instr]string{}, reads: map[*sg.Instr][]string{}}
+	out := &kindTags{stores: map[*sg.Instr]kindStore{}, reads: map[*sg.Instr][]string{}}
 	var fns []*sg.Func
 	for _, fn := range e.prog.Funcs {
 		if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangGo && len(fn.Blocks) > 0 {
@@ -164,10 +182,10 @@ func (e *Engine) findKindTags() *kindTags {
 	if len(keys) == 0 {
 		return out
 	}
-	tags := map[string]map[string]bool{} // the type -> the tags that are written
+	tags := map[string]map[string]bool{} // the type -> the tags that may be written
 	for _, fn := range fns {
 		uses := usesOf(fn)
-		made := map[*sg.Value]string{} // the object -> the tag of the kind it is made with
+		made := map[*sg.Value]*sg.Value{} // the object -> the kind it is made with
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
 				if in.Op != ir.OpFieldStore || len(in.Args) != 2 || keys[c.goStructOf(in.Args[0])] != in.IR.Field {
@@ -175,27 +193,43 @@ func (e *Engine) findKindTags() *kindTags {
 				}
 				// a value stored as a whole may be of another kind than the one the variable was made with
 				if o := throughCopies(in.Args[0]); privateVar(o, uses) && !slices.ContainsFunc(uses[o], func(u *sg.Instr) bool { return u.Op == ir.OpStore }) {
-					if seg := constKeySeg(throughCopies(in.Args[1])); seg != "" {
-						made[o] = kindTag(seg)
-					}
+					made[o] = throughCopies(in.Args[1])
 				}
 			}
 		}
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
-				if in.Op != ir.OpFieldStore || len(in.Args) != 2 {
+				if in.Op != ir.OpFieldStore || len(in.Args) != 2 || !scalar(in.Args[1]) {
 					continue
 				}
 				t := c.goStructOf(in.Args[0])
-				if tag, ok := made[throughCopies(in.Args[0])]; ok && keys[t] != in.IR.Field && scalar(in.Args[1]) {
-					out.stores[in] = tag + "/" + in.IR.Field
-					if tags[t] == nil {
-						tags[t] = map[string]bool{}
-					}
-					tags[t][tag] = true
+				kind := made[throughCopies(in.Args[0])]
+				if kind == nil || keys[t] == in.IR.Field {
+					continue
 				}
+				seg := constKeySeg(kind)
+				param := kind.Kind == sg.KParam && kind.Func == fn
+				if seg == "" && !param {
+					continue
+				}
+				if tags[t] == nil {
+					tags[t] = map[string]bool{}
+				}
+				if param {
+					// the constants that callers give are not known here: only those that the field is compared with
+					for seg := range of(t).compared[keys[t]] {
+						tags[t][kindTag(seg)] = true
+					}
+				} else {
+					tags[t][kindTag(seg)] = true
+				}
+				out.stores[in] = kindStore{kind: kind}
 			}
 		}
+	}
+	for in, st := range out.stores {
+		st.tags = tags[c.goStructOf(in.Args[0])]
+		out.stores[in] = st
 	}
 	every := map[string][]string{}
 	for t, set := range tags {
