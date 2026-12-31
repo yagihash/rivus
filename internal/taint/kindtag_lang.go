@@ -33,7 +33,7 @@ func (l goKindLang) typeOf(v *sg.Value) string { return l.c.goStructOf(v) }
 
 func (l goKindLang) mayTag(typ, field string) bool {
 	ti := l.c.goTypes[typ]
-	return ti != nil && ti.Sealed && !l.c.writtenOutside(ir.LangGo, field)
+	return ti != nil && ti.Writes != ir.WritesUnseen && !l.c.writtenOutside(ir.LangGo, field)
 }
 
 func (l goKindLang) addressed() []fieldKey {

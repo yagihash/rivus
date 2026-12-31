@@ -8,22 +8,51 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 )
 
-// unseenWriters collects the struct types whose fields may be written where no field_store is seen (ir.TypeInfo.Sealed): those
-// that a value converted to an interface, to another type or to unsafe.Pointer can reach (reflection and unsafe write through
-// these; reflection also makes what a function or an exported method it is given takes), and those in the signature of a function whose body is not scanned (one written in assembly, or a dependency's that
-// is not converted: a generic one gets the program's types). It reads go/types, which tells what a named type is made of.
+// unseenWriters collects the struct types whose fields may be written where no field_store is seen (ir.TypeInfo.Writes).
+// Two things make them so. A value converted to another type or to unsafe.Pointer can reach them, or they are in the signature
+// of a function whose body is not scanned (one written in assembly, or a dependency's that is not converted: a generic one gets
+// the program's types). Or a value converted to an interface can reach them (reflection writes through these, and also makes
+// what a function or an exported method it is given takes); of those, reflected tells apart the types that reflection can
+// change. A body that is not scanned is taken to write what an interface gives it only as reflect does: one that uses unsafe
+// on it is not seen. A program that goes past reflect itself, in its own code or in a dependency that is read (one that takes
+// an interface apart with unsafe), gives up every type that an interface holds. It reads go/types, which tells what a named
+// type is made of.
 type unseenWriters struct {
-	types map[types.Type]bool // walked
-	// open are the names of the struct types reached
-	open map[string]bool
+	converted reachSet // by a conversion, or a body that is not scanned
+	boxed     reachSet // by a conversion to an interface
+	// reflected is the part of boxed that reflection reaches without passing an unexported field. It can change a copy of all
+	// that it can read there, and put it back, return it or call a method on it (it refuses all of that with what it read
+	// through an unexported field; an embedded field gives its exported ones).
+	reflected reachSet
+	// pastReflect says that the program can write what an interface holds where reflect itself does not set: it asks reflect
+	// for what writes through an unexported field, or takes an interface apart with unsafe. What the standard library does
+	// inside itself (inStdlib) is not the program doing so: sync.Map reads the interfaces it holds with unsafe.
+	pastReflect bool
+	inStdlib    func(*ssa.Function) bool
 	// bodies are the functions scanned that have a body (which releaseBody takes away afterwards), and used the functions that
 	// the instructions name, told apart at the end.
 	bodies map[*ssa.Function]bool
 	used   map[*ssa.Function]bool
 }
 
-func newUnseenWriters() *unseenWriters {
-	return &unseenWriters{types: map[types.Type]bool{}, open: map[string]bool{}, bodies: map[*ssa.Function]bool{}, used: map[*ssa.Function]bool{}}
+// reachSet is the types that the values of some types can reach.
+type reachSet struct {
+	types map[types.Type]bool // walked
+	// structs are the names of the struct types reached
+	structs map[string]bool
+	// exportedOnly leaves out what is behind an unexported field that is not embedded
+	exportedOnly bool
+}
+
+func newReachSet() reachSet {
+	return reachSet{types: map[types.Type]bool{}, structs: map[string]bool{}}
+}
+
+func newUnseenWriters(inStdlib func(*ssa.Function) bool) *unseenWriters {
+	w := &unseenWriters{inStdlib: inStdlib, converted: newReachSet(), boxed: newReachSet(), reflected: newReachSet(),
+		bodies: map[*ssa.Function]bool{}, used: map[*ssa.Function]bool{}}
+	w.reflected.exportedOnly = true
+	return w
 }
 
 // scan reads the instructions of a function before its body is released.
@@ -38,22 +67,25 @@ func (w *unseenWriters) scan(fn *ssa.Function) {
 			for _, op := range operands {
 				if f, ok := (*op).(*ssa.Function); ok {
 					w.used[f] = true
+					w.pastReflect = w.pastReflect || writesUnexported(f) && !w.inStdlib(fn)
 				}
 			}
 			switch in := in.(type) {
 			case *ssa.MakeInterface:
-				w.reach(in.X.Type())
+				w.boxed.reach(in.X.Type())
+				w.reflected.reach(in.X.Type())
 			case *ssa.ChangeType:
-				w.reach(in.X.Type())
-				w.reach(in.Type())
+				w.converted.reach(in.X.Type())
+				w.converted.reach(in.Type())
 			case *ssa.Convert:
-				w.reach(in.X.Type())
-				w.reach(in.Type())
+				w.pastReflect = w.pastReflect || takesInterfaceApart(in) && !w.inStdlib(fn)
+				w.converted.reach(in.X.Type())
+				w.converted.reach(in.Type())
 			case *ssa.MultiConvert:
-				w.reach(in.X.Type())
-				w.reach(in.Type())
+				w.converted.reach(in.X.Type())
+				w.converted.reach(in.Type())
 			case *ssa.SliceToArrayPointer:
-				w.reach(in.X.Type())
+				w.converted.reach(in.X.Type())
 			}
 		}
 	}
@@ -62,15 +94,52 @@ func (w *unseenWriters) scan(fn *ssa.Function) {
 // signature reaches what a function takes, gives back and is instantiated with.
 func (w *unseenWriters) signature(fn *ssa.Function) {
 	if r := fn.Signature.Recv(); r != nil {
-		w.reach(r.Type())
+		w.converted.reach(r.Type())
 	}
-	w.reach(fn.Signature)
+	w.converted.reach(fn.Signature)
 	for _, t := range fn.TypeArgs() {
-		w.reach(t)
+		w.converted.reach(t)
 	}
 }
 
-func (w *unseenWriters) reach(t types.Type) {
+// takesInterfaceApart says whether the conversion makes an unsafe.Pointer of a pointer to what holds an interface: through
+// it the data that the interface holds is written without naming its type.
+func takesInterfaceApart(in *ssa.Convert) bool {
+	p, ok := in.X.Type().Underlying().(*types.Pointer)
+	return ok && types.Identical(in.Type().Underlying(), types.Typ[types.UnsafePointer]) && holdsInterface(p.Elem())
+}
+
+// holdsInterface says whether a value of the type has an interface in its own memory (not behind a reference).
+func holdsInterface(t types.Type) bool {
+	switch t := t.Underlying().(type) {
+	case *types.Interface:
+		return true
+	case *types.Array:
+		return holdsInterface(t.Elem())
+	case *types.Struct:
+		for i := range t.NumFields() {
+			if holdsInterface(t.Field(i).Type()) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// writesUnexported says whether the function of reflect gives the address of what reflect itself may not set.
+func writesUnexported(fn *ssa.Function) bool {
+	o := fn.Object()
+	if o == nil || o.Pkg() == nil || o.Pkg().Path() != "reflect" {
+		return false
+	}
+	switch o.Name() {
+	case "NewAt", "UnsafeAddr", "UnsafePointer", "Pointer", "InterfaceData":
+		return true
+	}
+	return false
+}
+
+func (w *reachSet) reach(t types.Type) {
 	if t == nil || w.types[t] {
 		return
 	}
@@ -80,7 +149,7 @@ func (w *unseenWriters) reach(t types.Type) {
 		w.reach(types.Unalias(t))
 	case *types.Named:
 		if _, ok := t.Underlying().(*types.Struct); ok {
-			w.open[typeString(t)] = true
+			w.structs[typeString(t)] = true
 		}
 		w.reach(t.Underlying())
 		for i := range t.NumMethods() {
@@ -109,20 +178,27 @@ func (w *unseenWriters) reach(t types.Type) {
 		w.reach(t.Elem())
 	case *types.Struct:
 		for i := 0; i < t.NumFields(); i++ {
-			w.reach(t.Field(i).Type())
+			if f := t.Field(i); !w.exportedOnly || f.Exported() || f.Embedded() {
+				w.reach(f.Type())
+			}
 		}
 	}
 }
 
-// method reaches what a method takes and gives back, when reflection can call it: an exported one without a type parameter
-// of its own (reflection does not offer those, and each of their results is a new type, so the walk would not end).
-func (w *unseenWriters) method(m *types.Func) {
-	if m.Exported() && m.Signature().TypeParams().Len() == 0 {
+// reflectCalls says whether reflection can call the method: an exported one without a type parameter of its own (reflection
+// does not offer those, and each of their results is a new type, so a walk would not end).
+func reflectCalls(m *types.Func) bool {
+	return m.Exported() && m.Signature().TypeParams().Len() == 0
+}
+
+// method reaches what a method that reflection can call takes and gives back.
+func (w *reachSet) method(m *types.Func) {
+	if reflectCalls(m) {
 		w.reach(m.Type())
 	}
 }
 
-// seal marks the types that nothing reached.
+// seal says of each type where its fields may be written.
 func (w *unseenWriters) seal(infos []ir.TypeInfo) {
 	for fn := range w.used {
 		if !w.bodies[fn] {
@@ -130,6 +206,16 @@ func (w *unseenWriters) seal(infos []ir.TypeInfo) {
 		}
 	}
 	for i := range infos {
-		infos[i].Sealed = !w.open[string(infos[i].ID)]
+		id := string(infos[i].ID)
+		switch {
+		case w.converted.structs[id]:
+			infos[i].Writes = ir.WritesUnseen
+		case !w.boxed.structs[id]:
+			infos[i].Writes = ir.WritesSealed
+		case w.reflected.structs[id] || w.pastReflect:
+			infos[i].Writes = ir.WritesUnseen
+		default:
+			infos[i].Writes = ir.WritesReadOnly
+		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/frontend/gossa"
+	"github.com/yagihash/rivus/internal/ir"
 )
 
 // A struct given to a function whose body is not converted (a dependency under own-packages-only) is not sealed: what that
@@ -86,7 +87,7 @@ func Make[T any]() *T {
 	}
 	sealed := map[string]bool{}
 	for _, ti := range prog.Types {
-		sealed[string(ti.ID)] = ti.Sealed
+		sealed[string(ti.ID)] = ti.Writes == ir.WritesSealed
 	}
 	for name, want := range map[string]bool{"zz/app.Given": false, "zz/app.Made": false, "zz/app.Kept": true, "zz/app.Called": false,
 		"zz/app.Declared": false, "zz/app.Exposed": false, "zz/app.Hidden": true,

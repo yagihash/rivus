@@ -25,10 +25,11 @@ import (
 // caller passes a constant that the field is compared with.
 //
 // A type has tags only where a tag can never be wrong (a wrong tag is a flow lost without a note):
-//   - it is a Go struct whose fields are written by no code that is not seen (ir.TypeInfo.Sealed: reflection, unsafe and
-//     conversions, to another struct type too, are not sealed), or a Dart class that no other type of the program extends or
-//     implements, whose kind field is `final` and not `late` (kindtag_lang.go). A value of an enum is not a constant, so a
-//     field compared with them has no tags;
+//   - it is a Go struct whose fields no code that is not seen writes one by one (ir.TypeInfo.Writes is not WritesUnseen:
+//     unsafe, conversions, to another struct type too, bodies not read and an interface from which reflection reaches the
+//     type without passing an unexported field give the type up; an interface that reaches it only behind one does not, as
+//     a copy of a whole value keeps the kind with the rest), or a Dart class that no other type of the program extends or implements, whose kind field is `final`
+//     and not `late` (kindtag_lang.go). A value of an enum is not a constant, so a field compared with them has no tags;
 //   - one field is compared by `==` with two constants or more, and that field is written only where the object is made
 //     (kindCreation);
 //   - no address of a field of it is taken (a read through the address would not see the tags);
