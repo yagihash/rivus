@@ -122,6 +122,8 @@ type Program struct {
 	// Own reports whether a function belongs to one of the loaded packages
 	// (as opposed to a dependency or a synthetic wrapper).
 	Own map[*ssa.Function]bool
+	// std are the paths of the packages of the standard library, whose bodies are not read (InStdlib).
+	std map[string]bool
 
 	LoadErrors []LoadError
 
@@ -446,6 +448,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 				skip[pkg.PkgPath] = true
 			}
 		})
+		p.std = skip
 	}
 	var mode ssa.BuilderMode = ssa.InstantiateGenerics
 	if opts.NaiveForm {
@@ -751,6 +754,16 @@ func (o Options) ended() error {
 		return nil
 	}
 	return o.Context.Err()
+}
+
+// InStdlib says whether the function is code of the standard library. It is not read, but the instances of its generic
+// functions and some of its methods have bodies (allFunctions).
+func (p *Program) InStdlib(fn *ssa.Function) bool {
+	for fn.Parent() != nil {
+		fn = fn.Parent()
+	}
+	pkg := ownerPkg(fn)
+	return pkg != nil && p.std[pkg.Pkg.Path()]
 }
 
 // ownerPkg is the package whose code a function is. go/ssa makes the instance of a generic function or
