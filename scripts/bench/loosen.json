@@ -1,3 +1,4 @@
 [
-  {"file":"axes/dart.json","lang":"dart","program":"field--wrap-future","side":"flow","metric":"match","from":2,"to":0,"pr":2468,"reason":"the user approved it on 2027-01-01: both flows are still found, as match_caveat, with the note that a direct read of the same list element has"}
+  {"file":"axes/go.json","lang":"go","program":"index--move-insert","side":"flow","metric":"match","from":2,"to":0,"pr":2469,"reason":"the user approved it on 2027-01-01: both flows are still found, as match_caveat, since they go through the same write of a moved array as their controls"},
+  {"file":"axes/go.json","lang":"go","program":"index--move-swap","side":"flow","metric":"match","from":2,"to":0,"pr":2469,"reason":"the user approved it on 2027-01-01: both flows are still found, as match_caveat, since they go through the same write of a moved array as their controls"}
 ]
