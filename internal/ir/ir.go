@@ -806,12 +806,27 @@ type TypeInfo struct {
 	// supertypes), in the order of the source, under the names a field_load and a
 	// field_store of this type use (Instr.Field).
 	Fields []FieldInfo `json:"fields,omitempty"`
-	// Sealed says that every write of a field of the type is an instruction of the program: no value that can reach it is
-	// converted to an interface, to another type or to unsafe.Pointer (reflection writes through those), or given to a
-	// function whose body is not read. Only the Go extractor tells it; unset, the fields may be written anywhere. It runs in
-	// the process: it is not part of the stream.
-	Sealed bool `json:"-"`
+	// Writes says where the fields of the type may be written. Only the Go extractor tells it. It runs in the process: it is
+	// not part of the stream.
+	Writes FieldWrites `json:"-"`
 }
+
+// FieldWrites says which code may write the fields of a struct type, from the least to the most that is known.
+type FieldWrites uint8
+
+const (
+	// WritesUnseen: a field may be written where no field_store is seen: a value that can reach the type is converted to
+	// another type or to unsafe.Pointer, is given to a function whose body is not read, or is converted to an interface and
+	// reflection can set a field of the type through it.
+	WritesUnseen FieldWrites = iota
+	// WritesReadOnly: a value that can reach the type is converted to an interface, but reflection holds the type only
+	// where it cannot set a field (a copy, or behind an unexported field). Reflection may still copy a whole value of the
+	// type, the fields together, where it can set the place it is copied to.
+	WritesReadOnly
+	// WritesSealed: every write of a field is an instruction of the program: no value that can reach the type is converted
+	// to an interface, to another type or to unsafe.Pointer, or given to a function whose body is not read.
+	WritesSealed
+)
 
 // FieldInfo is one field of a TypeInfo.
 type FieldInfo struct {

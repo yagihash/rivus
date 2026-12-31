@@ -11,7 +11,7 @@ import (
 
 // A field holds only the constants of its stores when nothing else writes it. What else may write it:
 //   - a store through its address (poisoned);
-//   - reflection, unsafe and code whose body is not read (Go: TypeInfo.Sealed, told by the extractor, which knows the underlying
+//   - reflection, unsafe and code whose body is not read (Go: TypeInfo.Writes, told by the extractor, which knows the underlying
 //     types; Dart: an object given to a call that is neither read nor of the SDK, or to dart:mirrors);
 //   - the code that uses a library, which may set a public field of any value it is handed, whatever the type is named.
 // A file read into an object by the program's own code (fromJson) stores what it read, and that is a store that is not a constant.
@@ -20,7 +20,7 @@ import (
 // without naming the field holds.
 func (c *fieldConsts) goFieldSet(typ, field string, depth int) constSet {
 	ti := c.goTypes[typ]
-	if ti == nil || !ti.Sealed || c.poisoned[field] || c.goAddressed[fieldKey{typ, field}] || c.writtenOutside(ir.LangGo, field) {
+	if ti == nil || ti.Writes != ir.WritesSealed || c.poisoned[field] || c.goAddressed[fieldKey{typ, field}] || c.writtenOutside(ir.LangGo, field) {
 		return constTop
 	}
 	var declared *ir.FieldInfo

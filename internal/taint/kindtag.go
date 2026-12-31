@@ -25,8 +25,10 @@ import (
 // caller passes a constant that the field is compared with.
 //
 // A type has tags only where a tag can never be wrong (a wrong tag is a flow lost without a note):
-//   - it is a Go struct whose fields are written by no code that is not seen (ir.TypeInfo.Sealed: reflection, unsafe and
-//     conversions, to another struct type too, are not sealed);
+//   - it is a Go struct whose fields no code that is not seen writes one by one (ir.TypeInfo.Writes is not WritesUnseen:
+//     unsafe, conversions, to another struct type too, bodies not read and reflection that can set a field give the type
+//     up; an interface that only holds it where reflection cannot set does not, as a copy of a whole value keeps the kind
+//     with the rest);
 //   - one field is compared by `==` with two constants or more, and that field is written only where the object is made
 //     (kindCreation);
 //   - no address of a field of it is taken (a read through the address would not see the tags);
@@ -137,7 +139,7 @@ func (e *Engine) findKindTags() *kindTags {
 	keys := map[string]string{} // the type -> its kind field
 	for t, kt := range types {
 		ti := c.goTypes[t]
-		if ti == nil || !ti.Sealed {
+		if ti == nil || ti.Writes == ir.WritesUnseen {
 			continue
 		}
 		var fields []string
