@@ -14,7 +14,7 @@ import (
 
 const dynamicElemDetail = "a getter of a dynamic value that may be a list or another Iterable (first, last, single) is read as a field of that name: the element it hands back is not followed (rivus' limit, not the code's)"
 
-const lateCaptureDetail = "a variable is assigned after a closure that reads it after an await was made: what is assigned here may not reach that read (rivus' limit, not the code's)"
+const lateCaptureDetail = "a variable is assigned after a closure that reads it after an awaited call was made: what is assigned here may not reach that read (rivus' limit, not the code's)"
 
 func (s *state) dartMissNotes() {
 	if ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart || s.inDep() {
@@ -80,46 +80,48 @@ func (s *state) lateCaptureNotes(mk *sg.Instr, fn *sg.Func) {
 	if len(cells) == 0 {
 		return
 	}
-	for b := range blocksFrom(mk.Block) {
-		for _, in := range b.Instrs {
-			if in.Op == ir.OpStore && len(in.Args) > 0 && (b != mk.Block || in.Index > mk.Index) && slices.Contains(cells, in.Args[0]) {
-				s.newNote(in, KindUnsupported, lateCaptureDetail, "")
-			}
+	for _, in := range runsAfter(mk) {
+		if in.Op == ir.OpStore && len(in.Args) > 0 && slices.Contains(cells, in.Args[0]) {
+			s.newNote(in, KindUnsupported, lateCaptureDetail, "")
 		}
 	}
 }
 
-// loadedAfterAwait says whether fn loads the cell after a call that it awaits.
+// loadedAfterAwait says whether fn loads the cell after a call that it awaits. (An await of a value that is not the call just
+// made, `await f`, has no mark in the IR and is not seen.)
 func loadedAfterAwait(fn *sg.Func, cell *sg.Value) bool {
 	for _, b := range fn.Blocks {
 		for _, await := range b.Instrs {
 			if await.Op != ir.OpCall || await.IR == nil || !await.IR.Await {
 				continue
 			}
-			for after := range blocksFrom(b) {
-				for _, in := range after.Instrs {
-					if in.Op == ir.OpLoad && (after != b || in.Index > await.Index) && len(in.Args) > 0 && in.Args[0] == cell {
-						return true
-					}
-				}
+			if slices.ContainsFunc(runsAfter(await), func(in *sg.Instr) bool {
+				return in.Op == ir.OpLoad && len(in.Args) > 0 && in.Args[0] == cell
+			}) {
+				return true
 			}
 		}
 	}
 	return false
 }
 
-// blocksFrom are b and the blocks that can run after it.
-func blocksFrom(b *sg.Block) map[*sg.Block]bool {
-	seen := map[*sg.Block]bool{b: true}
-	for queue := []*sg.Block{b}; len(queue) > 0; {
-		next := queue[0]
+// runsAfter are the instructions that can run after from: the rest of its block, and every instruction of the blocks that
+// can follow it, its own among them when it is in a loop.
+func runsAfter(from *sg.Instr) []*sg.Instr {
+	seen := map[*sg.Block]bool{}
+	queue := slices.Clone(from.Block.Succs)
+	var later []*sg.Instr
+	for len(queue) > 0 {
+		b := queue[0]
 		queue = queue[1:]
-		for _, s := range next.Succs {
-			if !seen[s] {
-				seen[s] = true
-				queue = append(queue, s)
-			}
+		if !seen[b] {
+			seen[b] = true
+			later = append(later, b.Instrs...)
+			queue = append(queue, b.Succs...)
 		}
 	}
-	return seen
+	if seen[from.Block] {
+		return later
+	}
+	return append(slices.Clone(from.Block.Instrs[from.Index+1:]), later...)
 }

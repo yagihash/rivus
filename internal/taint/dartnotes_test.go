@@ -41,7 +41,7 @@ func TestDartShapesThatAreNotFollowedAreNoted(t *testing.T) {
 	}
 	for detail, want := range map[string][]string{
 		dynamicElemDetail: {"firstN", "handsListN", "lastN", "singleN"},
-		lateCaptureDetail: {"lateN"},
+		lateCaptureDetail: {"assignedInLoopN", "lateN", "readInLoopN"},
 		capturedPutDetail: {"withObjectN$1"},
 	} {
 		got := noted[detail]

@@ -76,6 +76,31 @@ void notAwaitedC() {
   s = source();
 }
 
+// in a loop, what is written before the closure in the source runs again after it
+Future<void> assignedInLoopN() async {
+  var s = 'a';
+  for (var i = 0; i < 2; i++) {
+    s = source();
+    final done = () async {
+      await Future.value(i);
+      sink(s);
+    }();
+    await done;
+  }
+}
+
+Future<void> readInLoopN() async {
+  var s = 'a';
+  final done = () async {
+    for (var i = 0; i < 2; i++) {
+      sink(s);
+      await Future.value(i);
+    }
+  }();
+  s = source();
+  await done;
+}
+
 class Obj {
   String a;
   Obj(this.a);
