@@ -669,6 +669,10 @@ func fieldPrefix(rel string) string {
 			j += i + 1
 		}
 		seg := rel[i+1 : j]
+		if strings.HasPrefix(seg, kindTagPrefix) {
+			i = j // the field after it ends the prefix, with the tag
+			continue
+		}
 		if seg == "" || seg[0] == '[' || seg[0] == '*' || strings.ContainsAny(seg, ":.") {
 			break
 		}
