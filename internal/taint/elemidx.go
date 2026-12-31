@@ -157,7 +157,7 @@ func normPath(p string) (string, bool) {
 
 // collapseIdx makes "[]" of each cell of an element (a "[k]", the cell of a constant key of a map) of a path. The tag of a
 // kind (kindtag.go) names no element: it says what the value below it is, so it stays wherever the element goes. This is the
-// one place that says which segments become "[]".
+// one place that says which segments become "[]" (movedIdx keeps the cell of an element's fixed key besides).
 func collapseIdx(p string) string {
 	if !hasIdxSeg(p) {
 		return p
@@ -175,12 +175,32 @@ func collapseIdx(p string) string {
 	return b.String()
 }
 
+// movedIdx is collapseIdx for the elements that are copied to other places of a slice (append): the cell of the key of an element
+// (keyedelem_cell.go) names no place either, so it goes with the element, as a tag of a kind does.
+func movedIdx(p string) string {
+	if !strings.Contains(p, "/"+elemKeySegPrefix) {
+		return collapseIdx(p)
+	}
+	var b strings.Builder
+	for i := 0; i < len(p); {
+		seg, end := segAt(p, i)
+		i = end
+		if !isElemKeySeg(seg) {
+			b.WriteString(collapseIdx("/" + seg))
+			continue
+		}
+		b.WriteByte('/')
+		b.WriteString(seg)
+	}
+	return b.String()
+}
+
 // shiftIdx is the path rel of the elements of a slice that were put after n-1 others (n is the number of the element that
-// the first comes to, 0: it is not known): the first "[j]" of it is "[n-1+j]", where that is below the bound, and any "[k]" is "[]"
-// otherwise. What is below the element keeps its places (they are the places in the element, not in the slice).
+// the first comes to, 0: it is not known): the first "[j]" of it is "[n-1+j]", where that is below the bound, and otherwise each cell is as
+// movedIdx makes it. What is below the element keeps its places (they are the places in the element, not in the slice).
 func shiftIdx(rel string, n int) string {
 	if n <= 0 || !hasIdxSeg(rel) {
-		return collapseIdx(rel)
+		return movedIdx(rel)
 	}
 	var b strings.Builder
 	done := false
@@ -195,7 +215,7 @@ func shiftIdx(rel string, n int) string {
 			} else {
 				seg = "[]"
 			}
-		} else if !done && seg == "[]" {
+		} else if !done && (seg == "[]" || isElemKeySeg(seg)) {
 			done = true
 		}
 		b.WriteByte('/')
