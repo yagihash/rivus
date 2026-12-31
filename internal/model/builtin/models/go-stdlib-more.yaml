@@ -822,10 +822,23 @@ entries:
       moves:
         - from: arg0
           to: result
+    # go1.27.5 src/strings/replace.go: the result is arg0 with old strings replaced by new ones. The receiver holds both (the
+    # arguments of NewReplacer, old and new in turn), and no row can name every other one of them.
     - function: (*strings.Replacer).Replace
       moves:
         - from: arg0
           to: result
+        - from: recv
+          to: result
+          approximate: 'only the new strings of the replacer are in the result, which the analysis cannot tell from the old ones'
+    # As Replace, written into arg0.
+    - function: (*strings.Replacer).WriteString
+      moves:
+        - from: arg1
+          to: arg0.content
+        - from: recv
+          to: arg0.content
+          approximate: 'only the new strings of the replacer are written, which the analysis cannot tell from the old ones'
     - function: bytes.Fields
       moves:
         - from: arg0
