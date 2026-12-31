@@ -155,7 +155,7 @@ func extremeFunc() *ir.Func {
 				ArgPos: []ir.Pos{pos(), pos()}, Const: &ir.Const{Kind: ir.ConstInt, Value: "18446744073709551615"},
 			})
 		}
-		b.Term = ir.Term{Kind: ir.TermBranch, Cond: ir.LocalID(pl.next()), CondPos: pos(), Values: ids(2), Pos: pos()}
+		b.Term = ir.Term{Kind: ir.TermBranch, Cond: ir.LocalID(pl.next()), CondPos: pos(), Values: ids(2), Pos: pos(), Suspends: bi%2 == 0}
 		b.Succs = []ir.Edge{{To: ir.BlockID(pl.next()), Kind: ir.EdgeTrue}, {To: ir.BlockID(pl.next()), Kind: ir.EdgeFalse}}
 		f.Blocks = append(f.Blocks, b)
 	}

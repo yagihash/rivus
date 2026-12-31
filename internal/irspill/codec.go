@@ -270,7 +270,7 @@ func (e *encoder) fn(f *ir.Func) {
 
 func (e *encoder) term(t *ir.Term) {
 	var m uint64
-	for i, set := range []bool{t.Cond != 0, !t.CondPos.IsZero(), len(t.Values) > 0, !t.Pos.IsZero()} {
+	for i, set := range []bool{t.Cond != 0, !t.CondPos.IsZero(), len(t.Values) > 0, !t.Pos.IsZero(), t.Suspends} {
 		if set {
 			m |= 1 << i
 		}
@@ -709,6 +709,7 @@ func (d *decoder) fn() *ir.Func {
 func (d *decoder) term(t *ir.Term) {
 	t.Kind = decEnum[ir.TermKind](d, termKinds)
 	m := d.u()
+	t.Suspends = m&16 != 0
 	if m&1 != 0 {
 		t.Cond = ir.LocalID(d.idx())
 	}
