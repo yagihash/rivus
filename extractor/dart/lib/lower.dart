@@ -749,7 +749,9 @@ class FnLower {
     // element of the list (a value of a type that the engine has no class for stands for itself, a copy)
     final et = isAwait || over == null ? null : _iterableElement(over.staticType);
     final ec = typeClass(et);
-    final v = local('', ec == 'pointer' || ec == 'container' ? et : null);
+    // a `dynamic` or `Object` element says so: the engine looks for an object behind the slot it is read from
+    final typed = ec == 'pointer' || ec == 'container' || et is DynamicType || (et?.isDartCoreObject ?? false);
+    final v = local('', typed ? et : null);
     out.locals[ok] = Local('', 'dart:core#bool', 'bool');
     // the type of what an `await for` receives, for the rules that name a type of value (`param_type`): the loop variable is a local,
     // not a parameter. The declared type of the variable where the stream does not say (a `Stream<dynamic>`)
@@ -767,7 +769,7 @@ class FnLower {
       // the loop is also what the class's own iterator says it is: `moveNext` runs and `current` is the element (the value that the
       // models of `iter.next` give stays, for a value that is a list at run time though the static type is `Iterable`)
       final cv = _customStep(this, custom, over!, at, et);
-      final w = local('', ec == 'pointer' || ec == 'container' ? et : null);
+      final w = local('', typed ? et : null);
       emit('copy', dsts: [w], args: [v], at: at);
       if (cv != null) emit('copy', dsts: [w], args: [cv], at: at);
       bind(w);

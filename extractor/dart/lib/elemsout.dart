@@ -65,8 +65,8 @@ const _entryConstructors = {
 };
 
 /// Whether the entries of a value of the static type [t] are copied by the engine: it is a map, no body of the program
-/// may run to read them, and its keys and values are of named types all the way down. A read through a value of no class
-/// (`Object`, `dynamic`) does not follow what the cells hold, so only the move of the whole map finds what is below one.
+/// may run to read them, and its keys and values are of named types all the way down. A map that holds a value of no class
+/// (`Object`, `dynamic`) keeps the move of the whole map, which takes what is below one however it was put there.
 bool _copiesEntries(FnLower f, DartType? t) {
   final owner = _iterableClass(t);
   return owner != null && _mapValue(t) != null && !_readsOwnElements(f, owner) && _namedThroughout(f, t, {});

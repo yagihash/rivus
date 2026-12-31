@@ -18,6 +18,7 @@ import (
 func (s *state) writeLocs(v *sg.Value) []Loc {
 	out := s.locs(v)
 	direct, alias := s.assertedPointees(v)
+	alias = append(alias, s.widenedPointees(v)...)
 	if len(direct) == 0 && len(alias) == 0 {
 		return out
 	}
@@ -28,6 +29,7 @@ func (s *state) writeLocs(v *sg.Value) []Loc {
 func (s *state) writeAlias(v *sg.Value) map[Loc]bool {
 	out := s.ptrAliasLocs(v)
 	_, alias := s.assertedPointees(v)
+	alias = append(alias, s.widenedPointees(v)...)
 	for _, l := range alias {
 		if out == nil {
 			out = map[Loc]bool{}

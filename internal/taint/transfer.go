@@ -188,7 +188,7 @@ func (s *state) transfer(in *sg.Instr) {
 		if note == nil && in.Op == ir.OpLoad {
 			note = s.indexModelReadNote(in, src)
 		}
-		s.copyLocsAlias(src, []Loc{{own(dst), ""}}, al, nil, "load", in, note)
+		s.copyLocsAlias(s.cellSrc(dst, src), []Loc{{own(dst), ""}}, al, nil, "load", in, note)
 
 	case ir.OpBinop:
 		// A comparison makes a bool. Without -numeric-taint a bool is not followed (add stops at it), so nothing is put here; with
@@ -243,6 +243,7 @@ func (s *state) transfer(in *sg.Instr) {
 		if in.IR.Operator == "erased" {
 			src = append(src, suffix(src, "*")...) // stored as a reference by code that knew the type argument
 		}
+		src = s.cellSrc(dst, src)
 		defer s.dropIncoming(in, src, al)() // as for a load (strongparam.go)
 		if s.order != nil {
 			s.order.readAt = in // as for a load (cellorder.go)
@@ -290,6 +291,7 @@ func (s *state) transfer(in *sg.Instr) {
 			s.markChar = true // what the extractor says (ir.Instr.CharRead): the value is one character of the text
 			defer func() { s.markChar = false }()
 		}
+		src = s.elemSrc(dst, src)
 		switch {
 		case in.IR.Keyed:
 			s.loadInto(in, Loc{own(dst), ""}, src, pointerLike(dst), "read element", s.globalNote(src, in.Pos))
@@ -425,7 +427,7 @@ func (s *state) callInstr(in *sg.Instr) {
 			s.markChar = false
 		} else {
 			defer s.seqFor(in, false)()
-			s.loadInto(in, Loc{own(in.Dsts[2]), ""}, suffix(iter, "[]"), pointerLike(in.Dsts[2]), "range value", nil)
+			s.loadInto(in, Loc{own(in.Dsts[2]), ""}, s.elemSrc(in.Dsts[2], suffix(iter, "[]")), pointerLike(in.Dsts[2]), "range value", nil)
 		}
 	case symRunDefers:
 	default:
@@ -547,6 +549,8 @@ func (s *state) storeNoted(in *sg.Instr, addr []Loc, val *sg.Value, seg string, 
 		}
 		if pointerLike(val) {
 			p = pathJoin(p, "*")
+		} else if s.noClass(val) && holdsObject(val) {
+			dst = append(dst, Loc{l.Root, pathJoin(p, "*")})
 		}
 		dst = append(dst, Loc{l.Root, p})
 		// a cell that holds the clone of an `Rc` is the same storage as the original: the write is a write to it as well
