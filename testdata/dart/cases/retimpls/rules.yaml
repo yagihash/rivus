@@ -1,0 +1,14 @@
+# Rules of the retimpls fixture: one source and one sink.
+model: migrated/testdata/dart/cases/retimpls/rules
+language: dart
+entries:
+  - function: package:retimpls/lib.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:retimpls/lib.dart#sink
+    used_as:
+      - {at: args, label: migrated/sink.test}
+labels:
+  used_as:
+    - means: a sink of test
+      name: migrated/sink.test

@@ -295,27 +295,37 @@ func (s *state) copyWalk() func(whole []Loc, f func(cell Loc, path string)) {
 	}
 }
 
-// copiedAliases are the aliasCopy entries of the objects that a Go function hands back by pointer (madeResults): the object, or
-// the part Path of it, is a copy of the struct that is at TPath of a parameter (`a := new(T); *a = *p; return a`), so the
-// pointers inside it are those of the original.
-func (s *state) copiedAliases(made map[Root][]int) []AliasOut {
+// copiedAliases gives the aliasCopy entries of an object of a Go function that hands it back, or a pointer to it, at the path
+// above of the results of these indexes: the object, or the part Path of it, is a copy of the struct that is at TPath of a
+// parameter (`a := new(T); *a = *p; return a`), so the pointers inside it are those of the original. A copy in an element of a
+// list (`[]T{*p}`) is said only of an original that is not itself an element of a list or a map: of the elements of a clone or
+// of a loop over them, each would be given the pointers of every original. The elements of a list literal are one place, so
+// each of them is given the pointers of every original that the literal holds, as inside the function itself.
+func (s *state) copiedAliases() func(from Loc, above string, indexes []int) []AliasOut {
 	if len(s.copyOf) == 0 {
-		return nil
+		return func(Loc, string, []int) []AliasOut { return nil }
 	}
 	walk := s.copyWalk()
-	var out []AliasOut
-	for root, indexes := range made {
-		walk([]Loc{{root, ""}}, func(cell Loc, path string) {
+	return func(from Loc, above string, indexes []int) []AliasOut {
+		var out []AliasOut
+		walk([]Loc{from}, func(cell Loc, below string) {
+			path := above + below
 			param, ok := s.paramRoot[cell.Root]
-			if !ok || cell.Root.V.Kind != sg.KParam || elementOfParam(path) {
+			// in an object that the result points to (above), the list may be in a field of it
+			inElement := elementOfParam(path) || above != "" && strings.Contains(path, "[")
+			if !ok || cell.Root.V.Kind != sg.KParam || inElement && strings.Contains(cell.Path, "[") {
 				return
 			}
+			spare := spareNot
+			if elementOfParam(path) {
+				spare = spareCopied // cut first at maxAliasOuts, as a copy in an object that the result points to is
+			}
 			for _, i := range indexes {
-				out = append(out, AliasOut{Kind: aliasCopy, Index: i, Path: path, Param: param, TPath: cell.Path})
+				out = append(out, AliasOut{Kind: aliasCopy, Index: i, Path: path, Param: param, TPath: cell.Path, Spare: spare})
 			}
 		})
+		return out
 	}
-	return out
 }
 
 // copiedPartAliases are the OutResult entries of the objects that a Go function hands back by pointer (madeResults) for what was
