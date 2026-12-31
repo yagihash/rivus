@@ -27,11 +27,15 @@ type InArray struct{ Kind int }
 type inArray struct{ In [1]InArray }
 
 type InMap struct{ Kind int }
-type PointedInMap struct{ Kind int }
-type maps struct{ A map[int]InMap; B map[int]*PointedInMap }
+type KeyInMap struct{ Kind int }
+type behindMap struct{ m map[int]BehindMap }
+type BehindMap struct{ Kind int }
+type maps struct{ A map[int]InMap; B map[KeyInMap]int }
 
 type InChan struct{ Kind int }
 type chans struct{ In chan InChan }
+type BehindChan struct{ Kind int }
+type behindChan struct{ in chan BehindChan }
 
 type Embedded struct{ Kind int }
 type part struct{ Last Embedded }
@@ -56,7 +60,7 @@ type Never struct{ Kind int }
 
 func main() {
 	var held []any
-	held = append(held, Copied{}, &ByPointer{}, &behind{}, inSlice{}, inArray{}, maps{}, chans{}, &whole{}, &given{}, &unexported{}, &behind{})
+	held = append(held, Copied{}, &ByPointer{}, &behind{}, inSlice{}, inArray{}, maps{}, behindMap{}, chans{}, behindChan{}, &whole{}, &given{}, &unexported{}, &behind{})
 	_ = converted(Converted{})
 	_ = Never{}
 	_ = held
@@ -64,13 +68,55 @@ func main() {
 `)
 	for name, want := range map[string]ir.FieldWrites{
 		"Copied": ir.WritesReadOnly, "ByPointer": ir.WritesUnseen, "Behind": ir.WritesReadOnly, "InSlice": ir.WritesUnseen,
-		"InArray": ir.WritesReadOnly, "InMap": ir.WritesReadOnly, "PointedInMap": ir.WritesUnseen, "InChan": ir.WritesReadOnly,
+		"InArray": ir.WritesReadOnly, "InMap": ir.WritesUnseen, "KeyInMap": ir.WritesUnseen, "BehindMap": ir.WritesReadOnly,
+		"InChan": ir.WritesUnseen, "BehindChan": ir.WritesReadOnly,
 		"Embedded": ir.WritesUnseen, "Given": ir.WritesUnseen, "Copy": ir.WritesReadOnly, "Unexported": ir.WritesReadOnly,
 		"Converted": ir.WritesUnseen, "Never": ir.WritesSealed,
 	} {
 		if w, ok := got["zz."+name]; !ok || w != want {
 			t.Errorf("%s: writes = %v (listed: %v), want %v", name, w, ok, want)
 		}
+	}
+}
+
+// Where reflection can put a value into an interface, a changed copy of what the program converts to it can go there.
+func TestWritesWithAnInterfaceThatReflectionSets(t *testing.T) {
+	for name, slot := range map[string]struct {
+		holder       string
+		plain, named ir.FieldWrites
+	}{
+		"a field":                    {"&struct{ A any }{}", ir.WritesUnseen, ir.WritesUnseen},
+		"a pointer":                  {"new(any)", ir.WritesUnseen, ir.WritesUnseen},
+		"a slice":                    {"[]any{}", ir.WritesUnseen, ir.WritesUnseen},
+		"a map":                      {"map[int]any{}", ir.WritesUnseen, ir.WritesUnseen},
+		"a channel":                  {"make(chan any)", ir.WritesUnseen, ir.WritesUnseen},
+		"an interface with a method": {"&struct{ N Namer }{}", ir.WritesReadOnly, ir.WritesUnseen},
+		"an unexported field":        {"&struct{ a any }{}", ir.WritesReadOnly, ir.WritesReadOnly},
+		"a copy":                     {"struct{ A any }{}", ir.WritesReadOnly, ir.WritesReadOnly},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := fieldWritesOf(t, `package main
+
+type Namer interface{ Name() }
+
+type Plain struct{ Kind int }
+
+type Named struct{ Kind int }
+
+func (Named) Name() {}
+
+func main() {
+	var held []any
+	held = append(held, Plain{}, Named{}, `+slot.holder+`)
+	_ = held
+}
+`)
+			for name, want := range map[string]ir.FieldWrites{"Plain": slot.plain, "Named": slot.named} {
+				if w, ok := got["zz."+name]; !ok || w != want {
+					t.Errorf("%s: writes = %v (listed: %v), want %v", name, w, ok, want)
+				}
+			}
+		})
 	}
 }
 
@@ -138,17 +184,17 @@ func main() {
 	}
 }
 
-// What the standard library does with unsafe inside itself does not: the program that uses unique takes nothing apart.
+// What the standard library does with unsafe inside itself does not: a program that uses atomic.Pointer takes nothing apart.
 func TestWritesWithUnsafeInTheStandardLibrary(t *testing.T) {
 	got := fieldWritesOf(t, `package main
 
-import "unique"
+import "sync/atomic"
 
 type Copied struct{ Kind int }
 
 func main() {
 	var held any = Copied{}
-	_ = unique.Make(held)
+	new(atomic.Pointer[any]).Store(&held)
 }
 `)
 	if w, ok := got["zz.Copied"]; !ok || w != ir.WritesReadOnly {

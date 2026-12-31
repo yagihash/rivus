@@ -175,9 +175,87 @@ func GivenF() {
 	}
 }
 
-func GivenKinds(f readFrame, g ownFrame, h printFrame, i jsonConnFrame, j sliceFrame, k embeddedFrame, l givenFrame) int {
+// changed is a copy of x with another kind.
+func changed(x reflect.Value) reflect.Value {
+	n := reflect.New(x.Type()).Elem()
+	n.Set(x)
+	n.Field(0).SetInt(2)
+	return n
+}
+
+// resend takes the element out of the channel and sends a changed copy of it.
+func resend(ch reflect.Value) {
+	x, _ := ch.Recv()
+	ch.Send(changed(x))
+}
+
+type chanFrame struct {
+	Kind int
+	T    string
+}
+
+type chanConn struct{ C chan chanFrame }
+
+func bumpChan(v any) { resend(reflect.ValueOf(v).Elem().Field(0)) }
+
+func ChanF() {
+	c := &chanConn{C: make(chan chanFrame, 1)}
+	c.C <- chanFrame{Kind: 1, T: lib.Source()}
+	bumpChan(c)
+	f := <-c.C
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+type bareFrame struct {
+	Kind int
+	T    string
+}
+
+func bumpBare(v any) { resend(reflect.ValueOf(v)) }
+
+func BareChanF() {
+	c := make(chan bareFrame, 1)
+	c <- bareFrame{Kind: 1, T: lib.Source()}
+	bumpBare(c)
+	f := <-c
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+type mapFrame struct {
+	Kind int
+	T    string
+}
+
+type mapConn struct{ M map[int]mapFrame }
+
+func bumpMap(v any) {
+	m := reflect.ValueOf(v).Elem().Field(0)
+	k := reflect.ValueOf(0)
+	m.SetMapIndex(k, changed(m.MapIndex(k)))
+}
+
+func MapF() {
+	c := &mapConn{M: map[int]mapFrame{0: {Kind: 1, T: lib.Source()}}}
+	bumpMap(c)
+	f := c.M[0]
+	switch f.Kind {
+	case 1:
+	case 2:
+		lib.Sink(f.T)
+	}
+}
+
+func GivenKinds(f readFrame, g ownFrame, h printFrame, i jsonConnFrame, j sliceFrame, k embeddedFrame, l givenFrame, m chanFrame, n bareFrame, o mapFrame) int {
 	switch {
-	case f.Kind == 1, g.Kind == 1, h.Kind == 1, i.Kind == 1, j.Kind == 1, k.Kind == 1, l.Kind == 1:
+	case f.Kind == 1, g.Kind == 1, h.Kind == 1, i.Kind == 1, j.Kind == 1, k.Kind == 1, l.Kind == 1, m.Kind == 1, n.Kind == 1, o.Kind == 1:
 		return 1
 	}
 	return 0

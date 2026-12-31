@@ -66,7 +66,7 @@ func (w *unseenWriters) scan(fn *ssa.Function) {
 			switch in := in.(type) {
 			case *ssa.MakeInterface:
 				w.boxed.reach(in.X.Type())
-				w.settable.reach(in.X.Type(), false)
+				w.settable.hold(in.X.Type())
 			case *ssa.ChangeType:
 				w.converted.reach(in.X.Type())
 				w.converted.reach(in.Type())
@@ -176,10 +176,15 @@ func (w *reachSet) reach(t types.Type) {
 	}
 }
 
-// method reaches what a method takes and gives back, when reflection can call it: an exported one without a type parameter
-// of its own (reflection does not offer those, and each of their results is a new type, so the walk would not end).
+// reflectCalls says whether reflection can call the method: an exported one without a type parameter of its own (reflection
+// does not offer those, and each of their results is a new type, so a walk would not end).
+func reflectCalls(m *types.Func) bool {
+	return m.Exported() && m.Signature().TypeParams().Len() == 0
+}
+
+// method reaches what a method that reflection can call takes and gives back.
 func (w *reachSet) method(m *types.Func) {
-	if m.Exported() && m.Signature().TypeParams().Len() == 0 {
+	if reflectCalls(m) {
 		w.reach(m.Type())
 	}
 }
@@ -191,6 +196,7 @@ func (w *unseenWriters) seal(infos []ir.TypeInfo) {
 			w.signature(fn)
 		}
 	}
+	w.settable.replace()
 	for i := range infos {
 		id := string(infos[i].ID)
 		switch {

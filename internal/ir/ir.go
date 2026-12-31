@@ -820,8 +820,8 @@ const (
 	// reflection can set a field of the type through it.
 	WritesUnseen FieldWrites = iota
 	// WritesReadOnly: a value that can reach the type is converted to an interface, but reflection holds the type only
-	// where it cannot set a field (a copy, or behind an unexported field). Reflection may still copy a whole value of the
-	// type, the fields together, where it can set the place it is copied to.
+	// where it cannot change a field (a copy that it cannot put back, or behind an unexported field). Reflection may still
+	// copy a whole value of the type, the fields together, where it can set the place it is copied to.
 	WritesReadOnly
 	// WritesSealed: every write of a field is an instruction of the program: no value that can reach the type is converted
 	// to an interface, to another type or to unsafe.Pointer, or given to a function whose body is not read.
