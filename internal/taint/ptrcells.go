@@ -762,6 +762,10 @@ func (s *state) pairValueAliases(slot Loc) []Loc {
 // copySlotAliases says of a copy of the cell src to the cells that dsts gives (asked only when there is something to say)
 // that the slots inside the copy hold the pointers that those inside src hold. It counts its steps in steps for the look at
 // the clock (aliasCheckEvery), and reports whether something was added and whether it was done before limit.
+//
+// A copy may be inside what it is a copy of (`h := m; h = h[k].(map[string]any); h[k2] = v`, where v may be the map that h
+// was read from), and then every turn copies the slots of the last one a step deeper. So the path of a copied slot is cut
+// like any other, one step below the depth limit: as deep as the slot that a store makes (a location and one step).
 func (s *state) copySlotAliases(src Loc, dsts func() []Loc, steps *int, limit time.Time) (grew, inTime bool) {
 	for slot, ts := range s.ptrAlias {
 		if *steps++; *steps%aliasCheckEvery == 0 && s.after(limit) {
@@ -771,7 +775,8 @@ func (s *state) copySlotAliases(src Loc, dsts func() []Loc, steps *int, limit ti
 			continue
 		}
 		for _, d := range dsts() {
-			nk := Loc{d.Root, d.Path + slot.Path[len(src.Path):]}
+			nk := Loc{Root: d.Root}
+			nk.Path, _ = s.trunc(d.Path+slot.Path[len(src.Path):], s.k()+1)
 			for t := range ts {
 				if *steps++; *steps%aliasCheckEvery == 0 && s.after(limit) {
 					return grew, false
