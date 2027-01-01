@@ -182,3 +182,19 @@ func Deep() {
 	lib.Sink(w.w.x.y.p.v)                       // @sink(deep)
 	lib.Sink(w.w.x.y.p.other)                   // @sink(deep)
 }
+
+// The element is a struct value that a setter appended, and what is written through is a pointer field of it: the cell
+// holds no interface value, and what was put there is still known only by what the setter said.
+type slot struct{ f *file }
+type shelf struct{ slots []slot }
+
+func (s *shelf) add(e slot)   { s.slots = append(s.slots, e) }
+func (s *shelf) set(v string) { s.slots[0].f.mt.set("k", v) }
+
+func PointerInAValue() {
+	f := newFile()
+	s := &shelf{}
+	s.add(slot{f})
+	s.set(lib.Source())   // @source(slot)
+	lib.Sink(f.mt.m["k"]) // @sink(slot)
+}

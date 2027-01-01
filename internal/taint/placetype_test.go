@@ -59,19 +59,33 @@ func TestMayHoldInterface(t *testing.T) {
 	}
 }
 
-// The same cells at the place that asks: what an element holds is written through an interface cell, and not through a
-// pointer cell, which is followed as any pointer is.
+// The same cells at the place that asks: what an interface cell points to is looked up, what a pointer cell points to is
+// left to the ways of any pointer, and what a setter appended is found in either.
 func TestHeldBehindElemAsksTheCellsType(t *testing.T) {
 	prog := &ir.Program{Types: []ir.TypeInfo{
 		{ID: "p.dir", Fields: []ir.FieldInfo{{Name: "ents", Type: "[]p.ent"}}},
 		{ID: "p.ent", Fields: []ir.FieldInfo{{Name: "node", Type: "p.Node"}, {Name: "ptr", Type: "*p.ent"}}},
 	}}
-	root, held := own(&sg.Value{Type: "*p.dir"}), own(&sg.Value{Type: "*p.file"})
-	for cell, want := range map[string]int{"/ents/*/[0]/node": 1, "/ents/*/[0]/ptr": 0} {
+	root, held := own(&sg.Value{Type: "*p.dir"}), Loc{own(&sg.Value{Type: "*p.file"}), ""}
+	for _, c := range []struct {
+		cell     string
+		appended bool
+		want     int
+	}{
+		{"/ents/*/[0]/node", false, 1},
+		{"/ents/*/[0]/node", true, 1},
+		{"/ents/*/[0]/ptr", false, 0},
+		{"/ents/*/[0]/ptr", true, 1},
+	} {
 		s := &state{eng: &Engine{prog: &sg.Program{IR: prog}, opts: DefaultOptions()}, fn: &sg.Func{}, isGo: true}
-		s.elemHeld = map[Loc][]Loc{{root, cell}: {{held, ""}}}
-		if got := s.heldBehindElem(Loc{root, cell + "/*/x"}); len(got) != want {
-			t.Errorf("heldBehindElem below %s = %v, want %d places", cell, got, want)
+		cell := Loc{root, c.cell}
+		if c.appended {
+			s.elemHeld = map[Loc][]Loc{cell: {held}}
+		} else {
+			s.ptrAlias = map[Loc]map[Loc]struct{}{cell: {held: {}}}
+		}
+		if got := s.heldBehindElem(Loc{root, c.cell + "/*/x"}); len(got) != c.want {
+			t.Errorf("heldBehindElem below %s (appended %v) = %v, want %d places", c.cell, c.appended, got, c.want)
 		}
 	}
 }

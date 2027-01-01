@@ -535,7 +535,7 @@ func ofParamElement(l Loc) bool {
 
 // heldBehindElem are the places that a write at l is also at because l goes through the pointer in a cell of an element
 // (`/ents/[0]/node/*/…`, what a callee says of a write through what it read out of the element): the objects that the function
-// knows were put there (ifaceHeld). Only a cell that may hold an interface value (mayHoldInterface). Go only.
+// knows were put there (ifaceHeld; of a cell that cannot hold an interface value, appendedHeld only). Go only.
 func (s *state) heldBehindElem(l Loc) []Loc {
 	if !s.isGo {
 		return nil
@@ -545,11 +545,17 @@ func (s *state) heldBehindElem(l Loc) []Loc {
 		if l.Path[i:i+2] != "/*" || i+2 < len(l.Path) && l.Path[i+2] != '/' || !strings.Contains(l.Path[:i], "[") {
 			continue
 		}
-		// a pointer, a slice or a map in the cell is followed as any other (targetOf): only an interface value needs this
-		if !s.mayHoldInterface(Loc{l.Root, l.Path[:i]}) {
-			continue
+		cell := Loc{l.Root, l.Path[:i]}
+		slots := s.throughPointers([]Loc{cell})
+		// what a pointer in the cell points to is followed as any other (targetOf), so only an interface value needs it
+		// here; what setters appended is known here only, whatever the cell holds
+		var held []Loc
+		if s.mayHoldInterface(cell) {
+			held = s.ifaceHeld(slots)
+		} else {
+			held = s.appendedHeld(nil, slots)
 		}
-		for _, t := range s.ifaceHeld(s.throughPointers([]Loc{{l.Root, l.Path[:i]}})) {
+		for _, t := range held {
 			// not cut here: targetOf cuts it, and says that it did (access_path_truncated)
 			out = append(out, Loc{t.Root, t.Path + l.Path[i+2:]})
 		}
@@ -572,7 +578,11 @@ func addElemHeld(m *map[Loc][]Loc, cell, target Loc) bool {
 // ifaceHeld are the places that the values in these cells, which an interface value was loaded out of (ifaceSlots), refer to: what
 // the pointers in them point to, and what setters appended to them (aliasElemHeld, aliasElemCopy).
 func (s *state) ifaceHeld(slots []Loc) []Loc {
-	out := s.pointees(slots)
+	return s.appendedHeld(s.pointees(slots), slots)
+}
+
+// appendedHeld is out with what setters appended to the cells (ifaceHeld).
+func (s *state) appendedHeld(out, slots []Loc) []Loc {
 	if len(s.elemHeld) == 0 && len(s.elemCopies) == 0 {
 		return out
 	}
