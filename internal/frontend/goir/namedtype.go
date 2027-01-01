@@ -9,8 +9,8 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 )
 
-// namedTypes are the named pointer, slice and array types that the functions reach a field through or convert a value of, by
-// name, each with the type it is declared as. A generic one is left out: its name holds its type arguments, which the table
+// namedTypes are the named pointer, slice and array types that the functions reach a field through or convert a value of, or
+// that a field of a listed struct is declared as, by name, each with the type it is declared as. A generic one is left out: its name holds its type arguments, which the table
 // of names does not read.
 type namedTypes map[string]string
 

@@ -191,9 +191,9 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	out.Impls = impls
 	out.Instances = instances.sorted()
 	out.TypeAliases = typeAliases(p)
-	out.NamedTypes = named.sorted()
 	out.BoxedWrites = writers.boxedWrites()
-	out.Types = structTypes(pkgs)
+	out.Types = structTypes(pkgs, named)
+	out.NamedTypes = named.sorted()
 	writers.seal(out.Types)
 	if opts.All && p.SSA != nil {
 		rest := map[*types.Package]bool{}
@@ -202,7 +202,8 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 				rest[pkg.Pkg] = true
 			}
 		}
-		out.LibraryTypes = structTypes(rest)
+		out.LibraryTypes = structTypes(rest, named)
+		out.NamedTypes = named.sorted()
 	}
 	return out, nil
 }
@@ -877,7 +878,7 @@ func typeAliases(p *gossa.Program) []ir.TypeAlias {
 // structTypes lists the struct types that the packages declare at the top level (a type declared in a function, and a
 // generic one, is left out), with their fields in the order of the source. The name of a field is the one a field_load
 // and a field_store use (fieldName).
-func structTypes(pkgs map[*types.Package]bool) []ir.TypeInfo {
+func structTypes(pkgs map[*types.Package]bool, refs namedTypes) []ir.TypeInfo {
 	var out []ir.TypeInfo
 	for pkg := range pkgs {
 		sc := pkg.Scope()
@@ -894,12 +895,13 @@ func structTypes(pkgs map[*types.Package]bool) []ir.TypeInfo {
 			if !ok || st.NumFields() == 0 {
 				continue
 			}
-			info := ir.TypeInfo{ID: ir.TypeID(typeString(named))}
+			info := ir.TypeInfo{ID: ir.TypeID(typeString(named)), NoInterface: noInterface(named, map[types.Type]bool{})}
 			for i := 0; i < st.NumFields(); i++ {
 				field := ir.FieldInfo{Name: fieldName(named, i), Type: ir.TypeID(typeString(st.Field(i).Type()))}
 				if sig, ok := st.Field(i).Type().Underlying().(*types.Signature); ok {
 					field.Func = &ir.FuncShape{Params: sig.Params().Len()}
 				}
+				refs.add(st.Field(i).Type())
 				info.Fields = append(info.Fields, field)
 			}
 			out = append(out, info)

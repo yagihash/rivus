@@ -535,7 +535,7 @@ func ofParamElement(l Loc) bool {
 
 // heldBehindElem are the places that a write at l is also at because l goes through the pointer in a cell of an element
 // (`/ents/[0]/node/*/…`, what a callee says of a write through what it read out of the element): the objects that the function
-// knows were put there (ifaceHeld). Go only.
+// knows were put there (ifaceHeld). Only a cell that may hold an interface value (mayHoldInterface). Go only.
 func (s *state) heldBehindElem(l Loc) []Loc {
 	if !s.isGo {
 		return nil
@@ -543,6 +543,10 @@ func (s *state) heldBehindElem(l Loc) []Loc {
 	var out []Loc
 	for i := 0; i+2 <= len(l.Path); i++ {
 		if l.Path[i:i+2] != "/*" || i+2 < len(l.Path) && l.Path[i+2] != '/' || !strings.Contains(l.Path[:i], "[") {
+			continue
+		}
+		// a pointer, a slice or a map in the cell is followed as any other (targetOf): only an interface value needs this
+		if !s.mayHoldInterface(Loc{l.Root, l.Path[:i]}) {
 			continue
 		}
 		for _, t := range s.ifaceHeld(s.throughPointers([]Loc{{l.Root, l.Path[:i]}})) {

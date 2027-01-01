@@ -823,6 +823,9 @@ type TypeInfo struct {
 	// supertypes), in the order of the source, under the names a field_load and a
 	// field_store of this type use (Instr.Field).
 	Fields []FieldInfo `json:"fields,omitempty"`
+	// NoInterface says that no interface value can be in a value of the type, or below it. Only the Go extractor tells it. It
+	// runs in the process: it is not part of the stream.
+	NoInterface bool `json:"-"`
 	// Writes says where the fields of the type may be written. Only the Go extractor tells it. It runs in the process: it is
 	// not part of the stream.
 	Writes FieldWrites `json:"-"`
@@ -880,8 +883,9 @@ type Program struct {
 	// alias and one that names the type behind it both match.
 	TypeAliases []TypeAlias `json:"type_aliases,omitempty"`
 	// NamedTypes are the named pointer, slice and array types (Go's `type P *T`, `type S []T`) through which a field is
-	// reached or a value is converted, each with the type it is declared as, for what is told by the struct of a value. The
-	// Go extractor runs in the process: they are not part of the stream.
+	// reached, that a value is converted from or that a field of a listed struct is declared as, each with the type it is
+	// declared as, for what is told by the struct of a value. The Go extractor runs in the process: they are not part of the
+	// stream.
 	NamedTypes []TypeAlias `json:"-"`
 	// BoxedWrites are the types that a write can reach inside the data of what a pointer points to, where a Go function
 	// converts it to an interface or to unsafe.Pointer. The Go extractor runs in the process: they are not part of the
