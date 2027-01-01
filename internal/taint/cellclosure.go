@@ -87,7 +87,7 @@ func (s *state) unseenAtCall(fs []found, r *sg.Instr) []found {
 	defer func() { o.readAt = saved }()
 	var out []found
 	for i, f := range fs {
-		if s.unseenAtRead(f) {
+		if s.unseenAtRead(f, f.Cell.Path) {
 			if out == nil {
 				out = append(make([]found, 0, len(fs)), fs[:i]...)
 			}

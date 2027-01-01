@@ -1,0 +1,13 @@
+# The source and the sink of dart_inherit.jsonl.
+model: migrated/testdata/ir/dart_inherit
+language: dart
+entries:
+  - function: package:h/m.dart#source
+    value_from:
+      - {at: result, label: http.request}
+  - function: package:h/m.dart#sink
+    used_as:
+      - {at: arg0, label: migrated/sink.test}
+labels:
+  used_as:
+    - {name: migrated/sink.test, means: a sink of test}

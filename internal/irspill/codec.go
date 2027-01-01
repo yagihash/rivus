@@ -21,7 +21,9 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"maps"
 	"math"
+	"slices"
 
 	"github.com/yagihash/rivus/internal/ir"
 )
@@ -407,7 +409,7 @@ func (e *encoder) instr(in *ir.Instr) {
 
 func (e *encoder) callee(c *ir.Callee) {
 	var m uint64
-	for i, set := range []bool{c.Func != "", c.Symbol != "", c.Recv, len(c.Candidates) > 0, c.FFI, c.ClosedWorld, c.ClosedWorldDoubt, len(c.Implicit) > 0, c.ImplicitUnknown, c.ImplicitOperand != 0, c.FuncType != "", c.Exact, c.Makes != "", c.Super} {
+	for i, set := range []bool{c.Func != "", c.Symbol != "", c.Recv, len(c.Candidates) > 0, c.FFI, c.ClosedWorld, c.ClosedWorldDoubt, len(c.Implicit) > 0, c.ImplicitUnknown, c.ImplicitOperand != 0, c.FuncType != "", c.Exact, c.Makes != "", c.Super, len(c.Inherit) > 0} {
 		if set {
 			m |= 1 << i
 		}
@@ -440,6 +442,13 @@ func (e *encoder) callee(c *ir.Callee) {
 	}
 	if m&4096 != 0 {
 		e.s(string(c.Makes))
+	}
+	if m&16384 != 0 {
+		e.u(uint64(len(c.Inherit)))
+		for _, class := range slices.Sorted(maps.Keys(c.Inherit)) {
+			e.s(string(class))
+			e.s(string(c.Inherit[class]))
+		}
 	}
 }
 
@@ -847,6 +856,14 @@ func (d *decoder) callee() *ir.Callee {
 	c.Super = m&8192 != 0
 	if m&4096 != 0 {
 		c.Makes = ir.TypeID(d.str())
+	}
+	if m&16384 != 0 {
+		n := d.count()
+		c.Inherit = make(map[ir.TypeID]ir.FuncID, n)
+		for range n {
+			class := ir.TypeID(d.str())
+			c.Inherit[class] = ir.FuncID(d.str())
+		}
 	}
 	return c
 }
