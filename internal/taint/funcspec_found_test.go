@@ -39,7 +39,9 @@ func TestDartSourceInFunctionGivenFunctionValues(t *testing.T) {
 			funcs = append(funcs, name)
 			fmt.Fprintf(&b, "%s %s %d %d", f.ID, name, f.Source.Position.Offset, f.Sink.Position.Offset)
 			for _, p := range f.Paths {
-				fmt.Fprintf(&b, " %d", p.Len())
+				for _, st := range p.StepList() {
+					fmt.Fprintf(&b, " %s@%d", st.Func, st.Position.Offset)
+				}
 			}
 			b.WriteString("\n")
 		}
@@ -47,11 +49,14 @@ func TestDartSourceInFunctionGivenFunctionValues(t *testing.T) {
 		return funcs, b.String()
 	}
 	funcs, shown := run(1)
-	want := []string{"inside$1", "otherFile$1", "outside", "reaches$1", "twice$1"}
+	want := []string{"equalPaths$1", "inside$1", "otherFile$1", "outside", "reaches$1", "twice$1"}
 	if !slices.Equal(funcs, want) {
 		t.Errorf("findings from %v, want %v\n%s", funcs, want, shown)
 	}
-	if _, again := run(4); again != shown {
-		t.Errorf("with 4 workers:\n%s\nwith 1:\n%s", again, shown)
+	// more than one run: a run can agree by chance
+	for range 10 {
+		if _, again := run(4); again != shown {
+			t.Fatalf("with 4 workers:\n%s\nwith 1:\n%s", again, shown)
+		}
 	}
 }

@@ -85,3 +85,28 @@ void twice() {
   inTx(body);
   inTx(body);
 }
+
+void hit(String k) {
+  sink(k);
+}
+
+String? first(String k) {
+  hit(k);
+  return null;
+}
+
+String? second(String k) {
+  hit(k);
+  return null;
+}
+
+// Two callers give other function values that reach one sink by paths of the same length.
+void equalPaths() {
+  void body(Cached c) {
+    final k = source();
+    c.get(k);
+  }
+
+  inTxWith(first, body);
+  inTxWith(second, body);
+}
