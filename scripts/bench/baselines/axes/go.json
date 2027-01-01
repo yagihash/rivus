@@ -2448,6 +2448,15 @@
         "control_ok": 4
       }
     },
+    "origin--copy-wrap-list": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
     "origin--copy-wrap-ptrs": {
       "flow": {
         "silent_miss": 0,
@@ -2673,6 +2682,15 @@
         "control_ok": 2
       }
     },
+    "origin--elem-whole": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
     "origin--fill-any": {
       "flow": {
         "silent_miss": 0,
@@ -2817,6 +2835,42 @@
         "control_ok": 4
       }
     },
+    "origin--new-iface-elem": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--new-iface-field": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--new-iface-getter": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--new-ptr-field": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
     "origin--pair-list": {
       "flow": {
         "silent_miss": 0,
@@ -2889,6 +2943,24 @@
         "control_ok": 4
       }
     },
+    "origin--pick-recv": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--put-addr": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
     "origin--put-chan": {
       "flow": {
         "silent_miss": 0,
@@ -2899,6 +2971,15 @@
       }
     },
     "origin--put-slice": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--put-sub": {
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
