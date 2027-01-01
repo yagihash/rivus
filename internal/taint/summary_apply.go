@@ -453,6 +453,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				if x.IfPanics {
 					w.setNotes(appendNote(w.notes(), s.possiblePanic(cc, fn)))
 				}
+				if x.CutRead {
+					w.setNotes(appendNote(w.notes(), s.cutReadNote(x.From, cc.in.Pos)))
+				}
 				if x.From != nil && hasElementSegment(oe.E.Path()) && foundIsElement(*x.From) {
 					// the callee reads any element ("[]") of what it was given, and the caller has the cell of one element ("[k]"): the
 					// element is any of them, a union (withContainerNote).
@@ -608,6 +611,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 			if x.IfPanics {
 				hopNotes = appendNote(hopNotes, s.possiblePanic(cc, fn))
+			}
+			if x.CutRead {
+				hopNotes = appendNote(hopNotes, s.cutReadNote(x.From, cc.in.Pos))
 			}
 			var guess *Uncertainty
 			if decision == writerGuessed && sr.Writer.decision != writerGuessed {
