@@ -517,6 +517,9 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 			if fl.Channel {
 				l = s.throughHandle(l)
 			}
+			if from.Cell != "" && o == nil && to.Kind == model.SelResult && !to.All && to.Cell+to.Field+to.Part == "" && to.Index < len(cc.roots) && s.noClass(cc.roots[to.Index].V) {
+				s.readBehind(cc, l, Loc{cc.roots[to.Index], ""}, mref, skip)
+			}
 			fs := s.flatten(l)
 			if skip != nil {
 				kept := fs[:0:0]
