@@ -95,6 +95,11 @@ type state struct {
 	// limited are the parameters whose value this function calls through a call that is over the candidate limit
 	// (Summary.LimitedParams)
 	limited map[int]bool
+	// movedArrays are the arrays whose elements the function moves within them, walkers the pointers that walk, and
+	// walkedWrite says that the instruction at hand writes through one of them (unfixed.go)
+	movedArrays map[Root][]string
+	walkers     map[*sg.Value]bool
+	walkedWrite bool
 	// reordered are the parameters whose elements this function moved (mixElems; Summary.ReorderedParams)
 	reordered map[int]bool
 	// unresolved are the parameters that this function holds a function in that it calls with no candidate
@@ -578,6 +583,9 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why, alias *aliasHop
 	// came from).
 	if w != nil {
 		w = s.keepHop(w, alias)
+	}
+	if s.walkedWrite || s.movedArrays != nil {
+		w = s.withUnfixedNote(w, at)
 	}
 	if t.charNote {
 		w = s.withCharNote(w)
