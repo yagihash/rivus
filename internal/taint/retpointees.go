@@ -6,7 +6,7 @@ import (
 )
 
 // retPointees are the objects that a result that is "a part of an argument" (aliasRet) holds beside the place itself, for a
-// Dart call, and for a Go call whose result is a pointer that an element of a list, a map or a channel holds (heldInElem): base is a location of the argument and
+// Dart call, and for a Go call whose result is reached through an element of a list, a map or a channel (throughElem): base is a location of the argument and
 // tpath the path below it where the result points (`/o/*` for `return this.o`, `/[]/*` for `return q[0]`). Each step "/*" of
 // the path follows the pointer that a cell holds, and a load of that cell (computeLocs) reads the pointees of the cell too: the
 // objects that were put into it (ptrAlias). The same load in place reaches the same objects, and no more of them than `b.o`
@@ -53,9 +53,10 @@ func derefStep(p string) int {
 	}
 }
 
-// heldInElem says whether a result at tpath below a parameter is a pointer that an element holds (`return q[0]`, `return
-// <-c`, `return s[i].f`), not the address of an element or of a part of one (`return &s[i]`): only the former is an object
-// that was put there.
-func heldInElem(tpath string) bool {
-	return strings.Contains(tpath, "[") && strings.HasSuffix(tpath, "/*")
+// throughElem says whether a result at tpath below a parameter is reached through an element of a list, a map or a channel: a
+// pointer that an element holds (`return q[0]`) or the address of one (`return &s[i]`). A load in place of either reads the
+// objects that the caller put there, and so does the caller of the function. Which element it is, is not said: what is
+// written through the result of `return &s[i]` reaches the objects of every element, with a note.
+func throughElem(tpath string) bool {
+	return strings.Contains(tpath, "[")
 }
