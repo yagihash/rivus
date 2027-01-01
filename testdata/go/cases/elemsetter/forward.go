@@ -105,3 +105,15 @@ func MountedOther() {
 	t.ms[0].f.mt.set("k", lib.Source()) // @source(mountedother)
 	lib.Sink(g.mt.m["k"])               // @sink(none)
 }
+
+type outer struct{ h *holder }
+
+// create forwards the forwarding create.
+func (o *outer) create(name string) { o.h.create(name) }
+
+func CreatedTwice() {
+	o := &outer{newHolder()}
+	o.create("a")
+	o.h.d.open(0).meta().set("k", lib.Source()) // @source(createdtwice)
+	lib.Sink(o.h.d.open(0).meta().m["k"])       // @sink(createdtwice)
+}

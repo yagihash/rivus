@@ -23,7 +23,8 @@ func (s *state) forwardedElemAliases() []AliasOut {
 				switch {
 				case given && t.Root.V.Kind == sg.KParam && param != into:
 					out = append(out, AliasOut{Kind: kind, Index: into, Path: cell.Path, Param: param, TPath: t.Path, Spare: spareAppended})
-				case kind == aliasElemHeld && s.madeInside(t.Root):
+				// a value made here, or by a callee that only said so (the cell's own "/*": aliasElemMade)
+				case kind == aliasElemHeld && (s.madeInside(t.Root) || t == Loc{cell.Root, cell.Path + "/*"}):
 					out = append(out, elemMadeAlias(into, cell.Path))
 				}
 			}
