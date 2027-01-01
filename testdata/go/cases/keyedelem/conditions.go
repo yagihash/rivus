@@ -531,3 +531,49 @@ func SliceBoxed() {
 		}
 	}
 }
+
+type n16 struct {
+	K int
+	V string
+}
+
+type n16Slice []n16
+
+// the slice that the library is given has a declared type
+func KeyWrittenByUnmarshalOfNamedSlice() {
+	var a n16
+	a.K = 1
+	a.V = lib.Source() // @source(KeyWrittenByUnmarshalOfNamedSlice)
+	var es n16Slice
+	es = append(es, a)
+	_ = json.Unmarshal([]byte(`[{"K":2}]`), &es)
+	for _, e := range es {
+		if e.K == 2 {
+			lib.Sink(e.V) // @sink(KeyWrittenByUnmarshalOfNamedSlice)
+		}
+	}
+}
+
+type n17 struct {
+	K int
+	V string
+}
+
+type n17Ptr *n17
+
+// the element is converted to a named pointer type that no field is reached through
+func KeyWrittenByUnmarshalOfNamedPointer() {
+	var a n17
+	a.K = 1
+	a.V = lib.Source() // @source(KeyWrittenByUnmarshalOfNamedPointer)
+	var es []n17
+	es = append(es, a)
+	for i := range es {
+		_ = json.Unmarshal([]byte(`{"K":2}`), n17Ptr(&es[i]))
+	}
+	for _, e := range es {
+		if e.K == 2 {
+			lib.Sink(e.V) // @sink(KeyWrittenByUnmarshalOfNamedPointer)
+		}
+	}
+}

@@ -139,7 +139,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	}
 	instances := instanceNames{}
 	writers := newUnseenWriters(p.InStdlib)
-	pointers := namedPointers{}
+	named := namedTypes{}
 	for len(work) > 0 {
 		if err := p.Ended(); err != nil {
 			return nil, err
@@ -154,7 +154,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 		}
 		f := convertFunc(p, fn, lifted[gossa.FuncID(fn)], globals, std)
 		writers.scan(fn)
-		pointers.scan(fn)
+		named.scan(fn)
 		releaseBody(fn)
 		instances.addFunc(f)
 		if opts.Emit != nil {
@@ -191,7 +191,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	out.Impls = impls
 	out.Instances = instances.sorted()
 	out.TypeAliases = typeAliases(p)
-	out.NamedPointers = pointers.sorted()
+	out.NamedTypes = named.sorted()
 	out.Types = structTypes(pkgs)
 	writers.seal(out.Types)
 	if opts.All && p.SSA != nil {

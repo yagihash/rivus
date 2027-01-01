@@ -15,19 +15,23 @@ func elemNameOf(canon ir.TypeCanon, t ir.TypeID) elemName {
 	return elemName(elemType(ir.TypeID(canon.Canon(string(t)))))
 }
 
-// elemCanon is the canon that the cells of keys read the types with: the aliases of the program, and its named pointer types
-// as the pointers they stand for, so that a field written through a `type P *T` is a field of a T.
+// elemCanon is the canon that the cells of keys read the types with: the aliases of the program, and its named pointer, slice
+// and array types as what they are declared as, so that a field written through a `type P *T` is a field of a T. It is made
+// once: the analysis asks for it at appends.
 func (e *Engine) elemCanon() ir.TypeCanon {
-	canon := e.prog.IR.CanonType()
-	if len(e.prog.IR.NamedPointers) == 0 {
-		return canon
-	}
-	out := maps.Clone(canon)
-	if out == nil {
-		out = ir.TypeCanon{}
-	}
-	for _, p := range e.prog.IR.NamedPointers {
-		out[string(p.Name)] = string(p.Target)
-	}
-	return out
+	e.elemCanonOnce.Do(func() {
+		e.elemCanonTable = e.prog.IR.CanonType()
+		if len(e.prog.IR.NamedTypes) == 0 {
+			return
+		}
+		out := maps.Clone(e.elemCanonTable)
+		if out == nil {
+			out = ir.TypeCanon{}
+		}
+		for _, n := range e.prog.IR.NamedTypes {
+			out[string(n.Name)] = string(n.Target)
+		}
+		e.elemCanonTable = out
+	})
+	return e.elemCanonTable
 }
