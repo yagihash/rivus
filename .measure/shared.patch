@@ -1,0 +1,26 @@
+diff --git a/internal/taint/retimpls.go b/internal/taint/retimpls.go
+index 8cfef4e8..4bdeebb0 100644
+--- a/internal/taint/retimpls.go
++++ b/internal/taint/retimpls.go
+@@ -54,12 +54,15 @@ type returnCallee struct {
+ 
+ // distinctLocs drops the repeats of ls, in the order that they are in.
+ func distinctLocs(ls []Loc) []Loc {
+-	seen := make(map[Loc]bool, len(ls))
+-	return slices.DeleteFunc(ls, func(l Loc) bool {
+-		repeat := seen[l]
+-		seen[l] = true
+-		return repeat
+-	})
++	seen := map[Loc]bool{}
++	var out []Loc
++	for _, l := range ls {
++		if !seen[l] {
++			seen[l] = true
++			out = append(out, l)
++		}
++	}
++	return out
+ }
+ 
+ const returnImplsDetail = "alias_impls: the method has more implementations than are asked what they return, and one of them returns a reference into what it was passed or to a package variable: a write made through the result is not followed there (rivus' limit, not the code's)"

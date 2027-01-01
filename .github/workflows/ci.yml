@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [base, head, no-dedup, no-reach]
+        variant: [no-dedup, shared, inline, keys]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,11 +35,8 @@ jobs:
           BASE: 86d4986ad09ba9c151356e045cb3254d1e3dc88b
         run: |
           case "$VARIANT" in
-          base) git rm -rq internal && git checkout "$BASE" -- internal ;;
-          head) ;;
           no-dedup) sed -i '/^\tout = distinctLocs(out)$/d' internal/taint/ptrcells.go && ! grep -q 'out = distinctLocs(out)' internal/taint/ptrcells.go ;;
-          no-reach) git checkout "$BASE" -- internal/taint/aliasdst.go ;;
-          *) exit 1 ;;
+          *) git apply ".measure/$VARIANT.patch" ;;
           esac
           git diff --stat "$BASE" -- internal
       - name: Analyse rivus

@@ -1,0 +1,20 @@
+diff --git a/internal/taint/ptrcells.go b/internal/taint/ptrcells.go
+index 081ae134..45530a1e 100644
+--- a/internal/taint/ptrcells.go
++++ b/internal/taint/ptrcells.go
+@@ -395,7 +395,14 @@ func (s *state) pointees(slots []Loc) []Loc {
+ 		}
+ 	}
+ 	// many slots point to the same places: a place is taken once before the sort, which is the costly part
+-	out = distinctLocs(out)
++	set := map[Loc]bool{}
++	for _, l := range out {
++		set[l] = true
++	}
++	out = out[:0]
++	for l := range set {
++		out = append(out, l)
++	}
+ 	sort.Slice(out, func(i, j int) bool { return s.lessLoc(out[i], out[j]) })
+ 	return out
+ }
