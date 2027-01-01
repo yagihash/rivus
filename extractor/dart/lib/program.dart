@@ -276,18 +276,20 @@ class Program {
   /// each with the one it runs (ir.Callee.Inherit). What a class runs is read from the elements, not from the bodies that
   /// were read: a class whose member is one that is not among [candidates] (the SDK's, a dependency's), or that has none,
   /// is left out, so that nothing is said of it.
-  Map<String, String> inheritedCandidates(List<String> candidates, String name) {
+  Map<String, String> inheritedCandidates(List<String> candidates, String name, LibraryElement? library) {
     _candValidate();
     // one candidate: there is nothing to tell apart
     if (candidates.length < 2) return const {};
-    return _inheritMemo['$name\u0000${candidates.join('\u0000')}'] ??= _inherited(candidates.toSet(), name);
+    // only a private name depends on the library it is called in
+    final key = [name, if (name.startsWith('_')) '${library?.uri}', ...candidates].join('\u0000');
+    return _inheritMemo[key] ??= _inherited(candidates.toSet(), name, library);
   }
 
-  Map<String, String> _inherited(Set<String> candidates, String name) {
+  Map<String, String> _inherited(Set<String> candidates, String name, LibraryElement? library) {
     final out = <String, String>{};
     for (final c in classes) {
       if (c is! EnumElement && (c is! ClassElement || c.isAbstract)) continue;
-      final m = _runs(c, name);
+      final m = _runs(c, name, library);
       if (m == null || m.enclosingElement == c) continue;
       final id = funcId(m.baseElement);
       if (candidates.contains(id)) out[classKey(c)] = id;
@@ -295,21 +297,16 @@ class Program {
     return out;
   }
 
-  /// The method that an object of the class [cls] runs for [name]: the class's own, else the mixins' (the last one
-  /// first), else the superclass's. A private name is one of the library of [cls]'s member that declares it, so a class
-  /// with private names of two libraries in its chain is not told.
-  MethodElement? _runs(InterfaceElement cls, String name) {
-    final seen = <InterfaceElement>{};
-    final found = <MethodElement>[];
-    for (InterfaceElement? c = cls; c != null && seen.add(c); c = c.supertype?.element) {
-      for (final d in [c, for (final m in c.mixins.reversed) m.element]) {
-        final m = d.getMethod(name);
-        if (m != null && !m.isAbstract && !m.isStatic) found.add(m);
-      }
-      if (found.isNotEmpty && !name.startsWith('_')) break;
+  /// The method that an object of the class [cls] runs for [name] as it is called in [library]: the first one declared
+  /// in [_lookupOrder]. Not [inherited], which sees only the bodies that were read and goes past a member that has none
+  /// (an SDK mixin's over a class of the project): here the walk ends at that member, which is the one that runs. A
+  /// private name of another library is another member, which overrides nothing.
+  MethodElement? _runs(InterfaceElement cls, String name, LibraryElement? library) {
+    for (final c in _lookupOrder(cls)) {
+      final m = c.getMethod(name);
+      if (m != null && !m.isAbstract && !m.isStatic && (!name.startsWith('_') || m.library == library)) return m;
     }
-    if (found.isEmpty || found.any((m) => m.library != found.first.library && name.startsWith('_'))) return null;
-    return found.first;
+    return null;
   }
 
   // Whether a value of class [r] (or of a subtype of it) may run [impl]: it is declared in r, in a supertype of r (inherited), in a
@@ -542,19 +539,26 @@ extension on Program {
     return out;
   }
 
-  /// The body that an instance of [cls] runs for the member [name]: the class's own, else the mixins' (the last one
-  /// first), else the superclass's. An interface that the class only implements gives none.
-  String? inherited(InterfaceElement cls, String name, [Set<InterfaceElement>? seen]) {
-    seen ??= {};
-    if (!seen.add(cls)) return null;
-    final own = _ownImpl(cls, name);
-    if (own != null) return own;
-    for (final m in cls.mixins.reversed) {
-      final id = _ownImpl(m.element, name);
+  /// The body that an instance of [cls] runs for the member [name], among the bodies that were read: the first one in
+  /// [_lookupOrder].
+  String? inherited(InterfaceElement cls, String name) {
+    for (final c in _lookupOrder(cls)) {
+      final id = _ownImpl(c, name);
       if (id != null) return id;
     }
-    final sup = cls.supertype?.element;
-    return sup == null ? null : inherited(sup, name, seen);
+    return null;
+  }
+}
+
+/// Where an instance of [cls] takes a member from, in the order it is looked up: the class's own, else the mixins' (the
+/// last one first), else the superclass's. An interface that the class only implements gives none.
+Iterable<InterfaceElement> _lookupOrder(InterfaceElement cls) sync* {
+  final seen = <InterfaceElement>{};
+  for (InterfaceElement? c = cls; c != null && seen.add(c); c = c.supertype?.element) {
+    yield c;
+    for (final m in c.mixins.reversed) {
+      yield m.element;
+    }
   }
 }
 

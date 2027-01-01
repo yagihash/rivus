@@ -77,6 +77,9 @@ entries:
 		"boundHeirReaches -> Leak.w",
 		"heirReaches -> Leak.w",
 		"lastMixinReaches -> Loud.w",
+		"privateAcross -> PrivateBase._w",
+		// the Bag runs a member that is not read: every candidate stays
+		"unreadMember -> Noisy.add",
 	}
 	// the class is not known, or nothing says what it runs: the implementations of every class stay
 	for _, from := range []string{"either", "unknown", "answeredByNoSuchMethod"} {

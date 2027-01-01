@@ -639,7 +639,7 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
       ..['kind'] = 'dynamic'
       ..['symbol'] = sym
       ..['candidates'] = f.prog.candidates(el, cls);
-    _noteInherit(f, callee_, memberKey(el.baseElement));
+    _noteInherit(f, callee_, memberKey(el.baseElement), el.library);
   } else {
     callee_
       ..['kind'] = 'static'
@@ -769,7 +769,7 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
         }
         final r = alone ? d : f.tmp(e.staticType);
         final instr = f.emit('call', dsts: [r], args: args, at: at, more: {
-          'callee': _noteInherit(f, {'kind': 'dynamic', 'symbol': 'dart:core#dynamic.${e.methodName.name}', 'candidates': [for (final c in group) c.id]}, e.methodName.name),
+          'callee': _noteInherit(f, {'kind': 'dynamic', 'symbol': 'dart:core#dynamic.${e.methodName.name}', 'candidates': [for (final c in group) c.id]}, e.methodName.name, f.unit.unit.declaredFragment?.element),
           if (names.isNotEmpty) 'arg_names': argNames
         });
         f._lastCall = instr;
@@ -893,8 +893,9 @@ InterfaceElement? _staticReceiverClass(ExecutableElement el, DartType? type) {
 }
 
 /// Puts in [callee] of a dynamic call which of its candidates the classes run that declare no method [name].
-Map<String, Object?> _noteInherit(FnLower f, Map<String, Object?> callee, String name) {
-  final inherit = f.prog.inheritedCandidates((callee['candidates'] as List).cast<String>(), name);
+/// [library] is the one the name is of, which tells one private name from another.
+Map<String, Object?> _noteInherit(FnLower f, Map<String, Object?> callee, String name, LibraryElement? library) {
+  final inherit = f.prog.inheritedCandidates((callee['candidates'] as List).cast<String>(), name, library);
   if (inherit.isNotEmpty) callee['inherit'] = inherit;
   return callee;
 }

@@ -1,5 +1,7 @@
 // A class that only takes a method from a superclass or a mixin runs that one body: a call on an object made as it reaches no
 // other override. Each function that makes a value from `source` is named after the case.
+import 'dart:collection';
+
 String source() => '';
 void sink(String s) {}
 
@@ -120,4 +122,36 @@ void boundHeir() => Holder(Silent().w).get(source());
 void boundHeirReaches() {
   final f = Heir().w;
   f(source());
+}
+
+// the member a Bag runs is the SDK's, whose body is not read: not Shelf's, and nothing is said of it
+class Shelf {
+  void add(String s) {}
+}
+
+class Noisy extends Shelf {
+  @override
+  void add(String s) => sink(s);
+}
+
+class Bag extends Shelf with ListMixin<String> {
+  final List<String> items = [];
+  @override
+  int get length => items.length;
+  @override
+  set length(int n) => items.length = n;
+  @override
+  String operator [](int i) => items[i];
+  @override
+  void operator []=(int i, String v) => items[i] = v;
+}
+
+void addTo(Shelf s, String v) => s.add(v);
+
+void unreadMember() => addTo(Bag(), source());
+
+// a private name of another library overrides nothing (other.dart)
+class PrivateBase {
+  void _w(String s) => sink(s);
+  void go(String s) => _w(s);
 }
