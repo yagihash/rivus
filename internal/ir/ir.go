@@ -411,8 +411,8 @@ type Term struct {
 	// Values are the returned values (return) or the thrown value (throw).
 	Values []LocalID `json:"values,omitempty"`
 	Pos    Pos       `json:"pos,omitempty"`
-	// Suspends says that an `async` function may give control back to its caller at the end of the block (Dart `await`): what
-	// follows then runs later, maybe after the caller went on. Set on a jump.
+	// Suspends says that an `async` function may give control back to its caller at the end of the block (Dart `await`, and
+	// `yield` in `async*`): what follows then runs later, maybe after the caller went on. Set on a jump.
 	Suspends bool `json:"suspends,omitempty"`
 }
 
