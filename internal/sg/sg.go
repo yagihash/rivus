@@ -393,18 +393,11 @@ func (p *Program) ReachableWithCallbacks() map[*Func]bool {
 }
 
 func (p *Program) reach(extra []*Func) map[*Func]bool {
-	var work []*Func
-	reach := map[*Func]bool{}
-	add := func(f *Func) {
-		if f != nil && !reach[f] {
-			reach[f] = true
-			work = append(work, f)
-		}
-	}
+	var from []*Func
 	starts := false
 	for _, f := range p.Funcs {
 		if f.Entry {
-			add(f)
+			from = append(from, f)
 			// the initializer of a variable runs when the variable is read: it does not say
 			// that the program is one that starts somewhere (a library has them too)
 			if !f.Init {
@@ -415,46 +408,14 @@ func (p *Program) reach(extra []*Func) map[*Func]bool {
 	if !starts {
 		for _, f := range p.Funcs {
 			if f.Exported && !f.Dep {
-				add(f)
+				from = append(from, f)
 			}
 		}
 	}
-	if len(work) == 0 {
+	if len(from) == 0 {
 		return nil
 	}
-	for _, f := range extra {
-		add(f)
-	}
-	for len(work) > 0 {
-		f := work[len(work)-1]
-		work = work[:len(work)-1]
-		for _, b := range f.Blocks {
-			for _, in := range b.Instrs {
-				add(in.Static)
-				for _, c := range in.CandidateFns {
-					add(c)
-				}
-				// the methods that the standard library calls on what the call gives it (fmt calls String)
-				if in.Callee != nil {
-					for _, id := range in.Callee.Implicit {
-						add(p.ByID[string(id)])
-					}
-				}
-				// a closure that captured values, made as the alloc of its environment (Rust)
-				add(p.EnvClosures[in])
-				// A closure that captured a value is made here, and the function it runs is
-				// reached (the same rule as a reference of kind closure in the graph). One that
-				// captured nothing is a function value (KFunc), and is an argument below.
-				if in.Op == ir.OpMakeClosure && in.IR != nil && in.IR.Func != "" {
-					add(p.ByID[string(in.IR.Func)])
-				}
-				for _, a := range in.Args {
-					add(a.FuncValue())
-				}
-			}
-		}
-	}
-	return reach
+	return p.Reach(append(from, extra...)...)
 }
 
 // FuncValue is the function that a value is when it is a function named as a value: a KFunc, or

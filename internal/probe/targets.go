@@ -131,15 +131,23 @@ func withBody(prog *gossa.Program, symbols []string) (found, not []string) {
 	return found, not
 }
 
-// rootsOf picks what the conversion starts from: the targets, and the initializers of their packages, which are what
-// a package does when it is loaded. Without them a package variable that holds a function (a table of checks) would
-// hold nothing, and a target that calls through it would have another summary than in an analysis of everything.
+// rootsOfTarget are the symbols that the analysis of a target starts from: the target, and the initializer of its
+// package, which is what the package does when it is loaded. Without it a package variable that holds a function (a table
+// of checks) would hold nothing, and a target that calls through it would have another summary than in an analysis of
+// everything.
+func rootsOfTarget(t target) []string {
+	if t.pkg == "" {
+		return []string{t.symbol}
+	}
+	return []string{t.symbol, t.pkg + ".init"}
+}
+
+// rootsOf picks what the conversion starts from: the roots of the targets.
 func rootsOf(targets []target) func(*ssa.Function) bool {
 	symbols := map[string]bool{}
 	for _, t := range targets {
-		symbols[t.symbol] = true
-		if t.pkg != "" {
-			symbols[t.pkg+".init"] = true
+		for _, s := range rootsOfTarget(t) {
+			symbols[s] = true
 		}
 	}
 	return func(fn *ssa.Function) bool { return symbols[gossa.FuncID(fn)] }

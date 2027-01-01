@@ -1,12 +1,15 @@
 package probe
 
+import "cmp"
+
 // Tally counts what Each found. Flows are the entries of the functions that were compared; the other numbers count
 // functions, as nothing tells the flows of one that was not.
 type Tally struct {
 	// Flows are the entries by verdict, of the functions that a row names and that were not cut short.
 	Flows map[Verdict]int
-	// Cut are the functions that were not compared because the analysis was cut: by the outcome of their package, and
-	// under Done those that the limit of one function, or another cut of the engine, reached.
+	// Cut are the functions that were not compared because the analysis was cut: by the limit of the package that cut
+	// them (of its process, or of the run of their batch), and under Done those that the limit of one function, or another
+	// cut of the engine, reached.
 	Cut map[Outcome]int
 	// NoBody are the functions that a row names and that have no body to read.
 	NoBody int
@@ -32,7 +35,7 @@ func TallyOf(reports []PackageReport) Tally {
 				switch {
 				case f.NoRow:
 				case f.Cut:
-					t.Cut[Done]++
+					t.Cut[cmp.Or(f.CutBy, Done)]++
 				default:
 					for _, e := range f.Entries {
 						t.Flows[e.Verdict]++
