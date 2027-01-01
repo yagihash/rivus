@@ -565,7 +565,7 @@ func (s *state) splitBase(v *sg.Value, seen map[*sg.Value]bool, deep bool) (via,
 
 func (s *state) addSplit(m map[Loc]bool, ls []Loc) {
 	for _, l := range ls {
-		l.Path, _ = s.trunc(l.Path, s.eng.opts.K)
+		l.Path, _ = s.trunc(l.Path, s.eng.projectDepth(s.fn))
 		m[l] = true
 	}
 }

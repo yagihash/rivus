@@ -32,7 +32,7 @@ func (s *state) withCutNote(w *why, root Root, kept string, fullDepth int, verb 
 		kept = kept[:80] + "..."
 	}
 	c.setNotes(appendNote(c.notes(), s.pathNote(KindAccessPathTruncated,
-		"an access path was cut at depth "+itoa(s.k())+s.dartDepthNote()+" ("+scope+" function "+s.eng.funcID(s.fn)+"): the value was "+verb+" at "+rn+kept+
+		"an access path was cut at depth "+itoa(s.k())+s.dartDepthNote()+" ("+scope+" function "+s.eng.funcID(s.fn)+s.shallowNote()+"): the value was "+verb+" at "+rn+kept+
 			" from "+deepText(fullDepth)+"; what is below the cut is taken to be tainted as well, so the flow from here "+
 			"may exist only because of the cut (more flows than there are, never fewer)", w.pos.pos())))
 	return &c

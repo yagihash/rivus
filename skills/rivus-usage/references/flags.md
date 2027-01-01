@@ -28,7 +28,7 @@
 
 ## Depth of the analysis
 
-- `-k`: in a Dart function of the project, the paths without closure-captured steps are cut at 4 and the pointer steps are not counted, unless `-k` is given.
+- `-k`: unless `-k` is given, the paths are cut at 5 in a function of a Go project, except in a function that is, or calls into (directly or not), a cycle of two functions or more of the call graph (3 there; a function that only calls itself is not one); in a Dart function of the project, the paths without closure-captured steps are cut at 4 and the pointer steps are not counted. The functions of the dependencies are cut at `-dep-k`. A `depth_limit` record (`path_limit:`) and the note `access_path_truncated` say the depth that was used. `-k 3` is the depth before the deeper default.
 - `-dep-k`: the default is 2, but not deeper than `-k` when `-dep-k` is not given; 0 is the same as `-k`, and `-dep-k 3` is the depth before the default was 2. A smaller depth makes the analysis of heavy dependencies cheaper and adds flows (a path that is cut stands for everything below it: `access_path_truncated`).
 - `-scc-coarsen`: the group is a strongly connected component of the call graph, of functions of the dependencies; it is solved with access paths cut at depth 0 from the start. It keeps a very large group from not finishing, and adds flows in it (`scc_coarsened`, `depth_limit`). Only the call graph decides it, so it is the same on any machine.
 

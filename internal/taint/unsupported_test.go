@@ -63,7 +63,7 @@ func TestCutAccessPathsAreRecorded(t *testing.T) {
 	rules.Expand(prog.gossa, 0)
 	st := prog.sites(rules)
 	opts := DefaultOptions()
-	opts.K = 1
+	opts.K, opts.KGiven = 1, true
 	res := prog.engine(st, rules, opts).Run()
 	for _, u := range res.Uncertainties {
 		if u.Kind == KindDepthLimit && strings.HasPrefix(u.Detail, "path_limit:") {
@@ -85,7 +85,7 @@ func TestFindingThroughCutPathCarriesNote(t *testing.T) {
 		rules.Expand(prog.gossa, 0)
 		st := prog.sites(rules)
 		opts := DefaultOptions()
-		opts.K = k
+		opts.K, opts.KGiven = k, true
 		res := prog.engine(st, rules, opts).Run()
 		for _, f := range res.Findings {
 			all++

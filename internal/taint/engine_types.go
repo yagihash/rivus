@@ -22,7 +22,8 @@ type Options struct {
 	// K is the maximum access path depth.
 	K int
 	// KGiven: K was chosen by the user (-k). Without it a Dart function of the project cuts its paths one step deeper than
-	// K where they have no /cap: step, and its "*" steps do not count (dartTrunc).
+	// K where they have no /cap: step, and its "*" steps do not count (dartTrunc), and a function of a Go project that
+	// reaches no recursive component cuts them at goDeepK (projectDepth).
 	KGiven bool
 	// DepK is the access path depth of the functions of the dependencies (-dep-k): the paths are cut at DepK steps there,
 	// and at K in the functions of the project. Zero is the same as K (-dep-k 3 with the default K is the depth before
@@ -383,7 +384,9 @@ type Engine struct {
 	aliasDeep                   map[*sg.Func]bool
 	// coarse are the dependency functions that are solved at depth 0 (coarse.go), coarseList the components they are in.
 	// Both are made before the run and not changed during it.
-	coarse     map[*sg.Func]*coarseSCC
+	coarse map[*sg.Func]*coarseSCC
+	// shallow are the functions that keep Options.K where the others of a Go project get goDeepK (cycleCallers)
+	shallow    map[*sg.Func]bool
 	coarseList []*coarseSCC
 	// recursive are the functions in a call cycle, with the number of the cycle (recursiveFuncs). Made before the run and
 	// not changed during it.

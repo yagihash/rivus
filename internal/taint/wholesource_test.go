@@ -251,16 +251,18 @@ func keptWrappedOpaque(r *Req) { Out(wrapOpaque(r).Host) }
 type D0 struct{ A *D1 }
 type D1 struct{ B *D2 }
 type D2 struct{ C *D3 }
-type D3 struct {
+type D3 struct{ D *D4 }
+type D4 struct{ E *D5 }
+type D5 struct {
 	R    *Req
 	Host string
 }
 
 // the value is stored below the depth that rivus keeps: the cell that stands for it is not its place
 func keptCut(r *Req) {
-	d := &D0{A: &D1{B: &D2{C: &D3{}}}}
-	d.A.B.C.R = r
-	Out(d.A.B.C.Host)
+	d := &D0{A: &D1{B: &D2{C: &D3{D: &D4{E: &D5{}}}}}}
+	d.A.B.C.D.E.R = r
+	Out(d.A.B.C.D.E.Host)
 }
 
 // a callee that is no type row's: what it makes of a value is not the value
