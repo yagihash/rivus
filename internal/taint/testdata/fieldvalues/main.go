@@ -528,4 +528,32 @@ func zeroOfParameter[T Out]() {
 
 func zeroInstances() { zeroOfParameter[B]() }
 
+// A nil of a type with a name is a value of it: a method is called with it as its receiver.
+type NM map[string]int
+
+func (NM) E(string) {}
+
+type NF func()
+
+func (NF) E(string) {}
+
+func typedNils() {
+	a := &Y[*P]{out: nil}
+	a.out.E("a")
+	b := &Y[NM]{out: nil}
+	b.out.E("b")
+	c := &Y[NF]{out: nil}
+	c.out.E("c")
+}
+
+// The zero value of a type written by an alias is of the type behind it.
+type AL = B
+
+type Z struct{ out AL }
+
+func zeroOfAlias() {
+	a := &Z{out: AL{}}
+	a.out.E("a")
+}
+
 func main() {}
