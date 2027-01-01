@@ -614,23 +614,15 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 					s.copyLocSkipping(sl, d, hopTo(d), sameShape, viewSkip(sl, copied, keepSkip), keepSkip != nil)
 				}
 			}
-			// What is moved whole is not a move that kept the shape, where an object that a parameter stands for may hold it in a way of its
-			// own: the callers of this function then take what they passed as a whole too.
-			wholeTo := func(d Loc) func(found) *why {
-				h := hopTo(d)
-				return func(f found) *why {
-					w := h(f)
-					if s.eng.sdkClasses.of(s.eng.prog.IR).any {
-						w.mk().keepsShape = false
-					}
-					return w
-				}
+			outside, future := sameShape && to.Cell != "", sameShape && passesOnFuture(cc.sym, from)
+			// hop reads sameShape: what is moved whole below is not a move that kept the shape, where an object that a parameter stands
+			// for may hold it in a way of its own, so that the callers of this function take what they passed as a whole too
+			sameShape = sameShape && !s.eng.sdkClasses.of(s.eng.prog.IR).any
+			if outside {
+				s.moveOutsideElements(cc, from, rs, hopTo)
 			}
-			if sameShape && to.Cell != "" {
-				s.moveOutsideElements(cc, from, rs, wholeTo)
-			}
-			if sameShape && passesOnFuture(cc.sym, from) {
-				s.moveWrappedFutures(keep, rs, wholeTo)
+			if future {
+				s.moveWrappedFutures(keep, rs, hopTo)
 			}
 		}
 		// what the closures of the elements captured is written even where the elements themselves carry nothing
