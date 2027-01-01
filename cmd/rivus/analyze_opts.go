@@ -278,7 +278,7 @@ func (o *analyzeOpts) register(fs *flag.FlagSet) {
 	// The usage text states the defaults itself. flag adds "(default N)" unless the value at registration prints as the zero
 	// value, so the defaults are set after fs.Var (DefValue "0"); nothing reads DefValue for these two (the graph key
 	// and record use o.k and o.depK).
-	fs.Var((*kValue)(o), "k", "`int` maximum access path depth (default 3; Dart project functions go to 4 on paths without closure captures, unless -k is given)")
+	fs.Var((*kValue)(o), "k", "`int` maximum access path depth (default 3; without -k, Go goes to 5 outside recursion, Dart to 4 on paths without captures)")
 	fs.Var((*depKValue)(o), "dep-k", "`n` maximum access path depth in dependency functions (default 2, not deeper than -k; 0: same as -k); smaller is cheaper and adds flows")
 	o.k, o.depK = taint.DefaultOptions().K, taint.DefaultOptions().DepK
 	fs.IntVar(&o.sccCoarsen, "scc-coarsen", taint.DefaultSCCCoarsen, "`n`: a call cycle of this many dependency functions or more is solved at depth 0, adding flows (0: never)")

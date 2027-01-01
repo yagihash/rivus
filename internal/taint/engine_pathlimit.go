@@ -17,7 +17,6 @@ func (e *Engine) pathLimitRecords() []*Uncertainty {
 	for fn := range e.capMerged {
 		lossy = append(lossy, e.funcID(fn))
 	}
-	depth := "at depth " + itoa(e.opts.K) + " (in the functions of the dependencies: " + itoa(e.depK()) + ")"
 	var out []*Uncertainty
 	add := func(ids []string, detail string) {
 		if len(ids) == 0 {
@@ -28,10 +27,10 @@ func (e *Engine) pathLimitRecords() []*Uncertainty {
 		u.Candidates = ids
 		out = append(out, u)
 	}
-	add(coarser, " functions the access paths were cut "+depth+
+	add(coarser, " functions the access paths were cut "+e.depthText(coarser)+
 		", or the cells of a parameter were merged into the whole of it: what is told apart in the code is not told apart here. This mostly adds flows, but it can also lose some (a value written below a cut through several pointers is not followed): it does not say that no flow is missing")
 	add(lossy, " functions the cells of a parameter were merged into the whole of it, the parts of captured values with them, "+
 		"and the whole does not carry what a function value captured: flows of captured values can be lost here (not only added). "+
-		"Access paths may have been cut in these functions too, "+depth)
+		"Access paths may have been cut in these functions too, "+e.depthText(lossy))
 	return out
 }

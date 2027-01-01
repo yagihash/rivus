@@ -147,6 +147,7 @@ func (e *Engine) Run() *Result {
 		e.cycles = largeCycles(sccs)
 	}
 	e.recursive = recursiveFuncs(sccs, callees)
+	e.shallow = cycleCallers(sccs, callers)
 	e.usingResults = usingResults(e.recursive, callees)
 	levels := levelsOf(sccs, callees)
 	st0 := Stats{Levels: len(levels), LargestSCCDeps: e.coarsenBySize(sccs)}

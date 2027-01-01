@@ -340,7 +340,7 @@ type state struct {
 	dropSeed    map[Loc]bool
 }
 
-// k is the access path depth of this function: Options.DepK in a function of a dependency (when it is set), Options.K in
+// k is the access path depth of this function: Options.DepK in a function of a dependency (when it is set), projectDepth in
 // the others.
 func (s *state) k() int {
 	if s.coarse {
@@ -349,7 +349,7 @@ func (s *state) k() int {
 	if s.fn != nil && s.fn.Dep && s.eng.opts.DepK > 0 {
 		return s.eng.opts.DepK
 	}
-	return s.eng.opts.K
+	return s.eng.projectDepth(s.fn)
 }
 
 // maxCellElems is the number of symbolic elements a cell may hold before more
