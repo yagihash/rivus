@@ -63,7 +63,7 @@ func (s *state) analyze() {
 		s.changed, s.lowered = false, false
 		chars, numbers := s.charCount, s.numericCount
 		for _, b := range s.fn.Blocks {
-			if s.spec != nil && s.spec.live != nil && !s.spec.live[b.Index] {
+			if s.ruledOut(b) {
 				continue // an arm that the constants given to the parameters cannot reach (funcspec_branch.go)
 			}
 			for _, in := range b.Instrs {
@@ -168,6 +168,9 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 		preds := in.Block.Preds
 		for i, e := range in.Args {
+			if s.deadOperand(in, i) {
+				continue
+			}
 			var gs []Guard
 			if i < len(preds) {
 				gs = s.edgeGuards(preds[i], in.Block)

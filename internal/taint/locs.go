@@ -238,7 +238,10 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 	if in.Op == sg.OpPhi {
 		if pointerLike(v) {
 			var out []Loc
-			for _, e := range in.Args {
+			for i, e := range in.Args {
+				if s.deadOperand(in, i) {
+					continue
+				}
 				out = append(out, s.locs(e)...)
 			}
 			return out
