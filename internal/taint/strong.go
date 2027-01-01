@@ -108,6 +108,18 @@ func (s *state) uncutAddr(v *sg.Value, path string) bool {
 	return a.Instr != nil && a.Instr.Op == ir.OpAlloc && path == "" || pathDepth(path) < s.k()
 }
 
+// placeRead is the path of the cell that a read takes of an element held at path: what is read of the location src may be an
+// element held above it (a struct stored whole, read by a field), and then a store of the place that is read writes over what
+// is taken of the element, though not over the rest of it. A read through a pointer held in the cell (a `*` step) is of
+// what the pointer pointed to when it was loaded, which a later store into the pointer does not change: the element is then
+// looked at where it is held. Only Go: elsewhere a field may hold a reference with no such step.
+func placeRead(src, path string, isGo bool) string {
+	if isGo && !strings.Contains(src, "*") && pathHasPrefix(untagged(src), untagged(path)) {
+		return src
+	}
+	return path
+}
+
 // overwritten reports whether the element at path of the cell, written by w, is overwritten before the read r: every way from
 // w to r goes through a strong store of the place (or above it). Where it does, the last run of w before a run of r is
 // followed by such a store, which writes over what w wrote. Where no way from w to r exists, w is not seen at all (canRunBefore).
