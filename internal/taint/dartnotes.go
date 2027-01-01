@@ -7,12 +7,13 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// Two shapes of Dart whose flow is not followed, each with a note where it happens: a getter of a `dynamic` value that may be
-// a collection (the extractor reads it as a field of that name, which the elements are not), and a variable that is assigned
-// after a closure which reads it after an `await` was made (the closure is applied where it is called, with what the variable
-// held then).
+// Two shapes of Dart whose flow is not followed in full, each with a note where it happens: a getter of a `dynamic` value that
+// may be a collection (it is read as a field of that name and as an element of the value, but what an Iterable of the
+// program's own computes is not run, and a class with fields of these names is not told apart from a collection), and a
+// variable that is assigned after a closure which reads it after an `await` was made (the closure is applied where it is
+// called, with what the variable held then).
 
-const dynamicElemDetail = "a getter of a dynamic value that may be a list or another Iterable (first, last, single) is read as a field of that name: the element it hands back is not followed (rivus' limit, not the code's)"
+const dynamicElemDetail = "a getter of a dynamic value that may be a list or another Iterable (first, last, single) is read both as a field of that name and as an element of the value: what an Iterable of the program's own computes is not followed, and a class with fields of these names is not told apart from a collection (rivus' limit, not the code's)"
 
 const lateCaptureDetail = "a variable is assigned after a closure that reads it after an awaited call was made: what is assigned here may not reach that read (rivus' limit, not the code's)"
 
@@ -26,15 +27,6 @@ func (s *state) dartMissNotes() {
 			switch {
 			case readsDynamicElem(in):
 				s.newNote(in, KindUnsupported, dynamicElemDetail, "")
-			case in.Op == ir.OpCall && in.Static != nil:
-				// the call that hands a collection to a parameter that is read so: the flow is lost between the two
-				args := in.CallArgs()
-				for i, a := range args {
-					if a != nil && a.Class == ir.ClassContainer && i < len(in.Static.Params) && readsElemOf(in.Static, in.Static.Params[i]) {
-						s.newNote(in, KindUnsupported, dynamicElemDetail, "")
-						break
-					}
-				}
 			case in.Op == ir.OpMakeClosure && in.IR != nil:
 				s.lateCaptureNotes(in, s.eng.prog.ByID[string(in.IR.Func)])
 			}
@@ -50,18 +42,6 @@ func readsDynamicElem(in *sg.Instr) bool {
 	switch in.IR.Field {
 	case "first", "last", "single":
 		return true
-	}
-	return false
-}
-
-// readsElemOf says whether fn reads such a getter of its parameter p.
-func readsElemOf(fn *sg.Func, p *sg.Value) bool {
-	for _, b := range fn.Blocks {
-		for _, in := range b.Instrs {
-			if readsDynamicElem(in) && in.Args[0] == p {
-				return true
-			}
-		}
 	}
 	return false
 }
