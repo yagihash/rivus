@@ -46,6 +46,7 @@ func (s *state) analyze() {
 		s.exceeded, s.exceededBy = true, s.timeLimit
 		return
 	}
+	s.findUnfixed()
 	s.initOrder()
 	s.seed()
 	s.seedSpec()
@@ -155,6 +156,10 @@ func isComparison(op string) bool {
 
 func (s *state) transfer(in *sg.Instr) {
 	defer s.followInstr(in)()
+	if s.walkers != nil && s.walkedStore(in) {
+		s.walkedWrite = true
+		defer func() { s.walkedWrite = false }()
+	}
 	switch in.Op {
 	case sg.OpPhi:
 		dst := in.Dsts[0]
