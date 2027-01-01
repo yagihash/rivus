@@ -113,6 +113,10 @@ func TestFlowsRefused(t *testing.T) {
 		{"named field of the result, alias", f("arg0", "result.URL", alias), why(RefusedShapeToField)},
 		{"field of an argument, channel", f("arg0", "arg1.URL", func(f *Flow) { f.Channel = true }), why(RefusedShapeToField)},
 		{"field of an argument, same_shape", f("arg0", "arg1.URL", same), why(RefusedSameShape)},
+		{"elements to a whole result, same_shape", f("arg0", "result[]", same), why(RefusedSameShape)},
+		{"elements to the elements of an argument, same_shape", f("arg0[]", "arg1[]", same), why(RefusedSameShape)},
+		{"elements to the keys of a result, same_shape", f("arg0[]", "result[k]", same), why(RefusedSameShape)},
+		{"keys to elements, same_shape", f("arg0[k]", "result[]", same), why(RefusedSameShape)},
 		{"through_pointer without keep_shape", f("arg0", "result", func(f *Flow) { f.ThroughPointer = true }), why(RefusedThroughPointerAlone)},
 		{"through_pointer to an argument", f("arg0", "arg1", through), why(RefusedThroughPointerDest)},
 		{"through_pointer to the receiver", f("arg0", "recv", through), why(RefusedThroughPointerDest)},
@@ -130,6 +134,7 @@ func TestFlowsRefused(t *testing.T) {
 	})
 	checkNoError(t, map[string]error{
 		"bare":                  f("recv", "result", bare(func(*Flow) {})),
+		"elements, same_shape":  f("arg0[]", "result[]", same),
 		"varargs to":            f("arg0", "varargs", nil),
 		"vararg from":           f("vararg1", "result", nil),
 		"varargs to vararg":     f("varargs", "vararg0", nil),
