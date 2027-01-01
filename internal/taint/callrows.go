@@ -218,7 +218,7 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 		}
 		return
 	}
-	with, cellWith := s.rowOperands(cc, row, s.eng.refParams(cs))
+	with, cellWith := s.rowOperands(cc, row, s.refParams(cs))
 	background := row.Mode == model.CallModeGo || row.Mode == model.CallModeDefer
 	rd := s.rowRedirect(cc, row)
 	if cc.in.Elems == ir.ElemsMapped && row.Standard && row.Ret == "result0" {
@@ -291,12 +291,13 @@ func firstParam(c sg.Closure) int {
 	return 0
 }
 
-// refParams says, for the k-th operand of a row of calls, whether a function that the row calls takes it as a reference.
-func (e *Engine) refParams(cs []sg.Closure) func(k int) bool {
+// refParams says, for the k-th operand of a row of calls, whether a function that the row calls reads the object behind it:
+// it takes it as a reference, or (Dart) as a value of no class (dartslot.go).
+func (s *state) refParams(cs []sg.Closure) func(k int) bool {
 	return func(k int) bool {
 		for _, c := range cs {
 			i := firstParam(c) + k
-			if params := e.prog.ByID[c.ID].Params; i < len(params) && pointerLike(params[i]) {
+			if params := s.eng.prog.ByID[c.ID].Params; i < len(params) && (pointerLike(params[i]) || s.noClass(params[i])) {
 				return true
 			}
 		}
