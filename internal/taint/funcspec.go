@@ -15,7 +15,7 @@ package taint
 //
 // A constant that a caller gives for a parameter used as a map key (funcspec_const.go) goes the same way: the key of the analysis holds it.
 // A constant that decides a branch of a function (funcspec_branch.go) leaves the arms that cannot run out of the analysis: the
-// key of the analysis holds those arms.
+// key of the analysis holds those arms. One that is only passed on to such a function is in the key itself (Summary.BranchParams).
 //
 // The analysis is made once for a function, the function values given and the depth it is made at (specKeys: the depth is in the
 // key, as an analysis made deeper stops passing the function values on sooner) and is kept while the summaries it
@@ -37,6 +37,7 @@ package taint
 
 import (
 	"encoding/binary"
+	"go/constant"
 	"sort"
 	"strings"
 	"sync"
@@ -75,6 +76,9 @@ type specCtx struct {
 	// live is which blocks can run with the constants given to the parameters that decide a branch of the function (liveArms);
 	// the others are not analysed. nil: all of them
 	live []bool
+	// passed are the string constants given to the parameters that the function passes on to a branch of a callee
+	// (branchSeeds)
+	passed map[int]constant.Value
 	// origins are the functions that the parameters and captured variables may be (funcorigin.go)
 	origins map[int]*originSet
 	depth   int
@@ -192,7 +196,7 @@ type specKeys struct {
 	nums map[string]uint64
 }
 
-func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, live []bool, origins map[int]*originSet, depth int) string {
+func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, passed []branchSeed, live []bool, origins map[int]*originSet, depth int) string {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	var buf [128]byte
@@ -225,6 +229,11 @@ func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, live [
 		num(c.param)
 		str(c.seg)
 	}
+	num(len(passed))
+	for _, c := range passed {
+		num(c.param)
+		str(c.val.ExactString())
+	}
 	// the blocks that cannot run, by number
 	dead := 0
 	for _, ok := range live {
@@ -254,6 +263,7 @@ func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, live [
 // specSummary is the summary to apply for a call of fn: the one that the analysis of fn with the function values and the
 // constant keys that the arguments hold has, or sum itself when the arguments hold none or a limit is met.
 func (s *state) specSummary(in *sg.Instr, fn *sg.Func, sum *Summary, argv []*sg.Value) *Summary {
+	s.noteBranchParams(fn, sum, argv)
 	depth := 0
 	if s.spec != nil {
 		depth = s.spec.depth
@@ -271,11 +281,12 @@ func (s *state) specSummary(in *sg.Instr, fn *sg.Func, sum *Summary, argv []*sg.
 	}
 	consts := s.constSeedsOf(fn, sum, argv)
 	live := s.liveArms(fn, argv)
+	passed := s.branchSeedsOf(sum, argv)
 	origins := s.originSeeds(fn, argv, s.calledEnv)
-	if len(seeds) == 0 && len(consts) == 0 && live == nil && len(origins) == 0 {
+	if len(seeds) == 0 && len(consts) == 0 && len(passed) == 0 && live == nil && len(origins) == 0 {
 		return sum
 	}
-	got := s.eng.specOf(s.fn, fn, seeds, consts, live, origins, depth)
+	got := s.eng.specOf(s.fn, fn, seeds, consts, passed, live, origins, depth)
 	if got == nil {
 		return sum
 	}
@@ -298,8 +309,8 @@ func (s *state) specSummary(in *sg.Instr, fn *sg.Func, sum *Summary, argv []*sg.
 // were one to have read an older summary, its entry names that signature in deps, specFresh fails for it, and the next user makes
 // the analysis again and joins it with the entry (joinSummaries). A chain of analyses has the depth in its keys, which grows
 // along it, so no two of them wait for each other.
-func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed, live []bool, origins map[int]*originSet, depth int) *specEntry {
-	key := e.specKeys.key(fn, seeds, consts, live, origins, depth)
+func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed, passed []branchSeed, live []bool, origins map[int]*originSet, depth int) *specEntry {
+	key := e.specKeys.key(fn, seeds, consts, passed, live, origins, depth)
 	km, _ := e.specKeyMu.LoadOrStore(key, &sync.Mutex{})
 	km.(*sync.Mutex).Lock()
 	defer km.(*sync.Mutex).Unlock()
@@ -316,6 +327,12 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 		sp.consts = make(map[int]string, len(consts))
 		for _, c := range consts {
 			sp.consts[c.param] = c.seg
+		}
+	}
+	if len(passed) > 0 {
+		sp.passed = make(map[int]constant.Value, len(passed))
+		for _, c := range passed {
+			sp.passed[c.param] = c.val
 		}
 	}
 	s := e.newState(fn)
@@ -350,7 +367,7 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 	fresh := &specEntry{sum: sum, deps: sp.deps, cuts: seedCuts(s.uncertain)}
 	if len(seeds) > 0 {
 		fresh.found = specFound(s, ent)
-		fresh.order = specOrder(fn.ID, seeds, consts, live, origins, depth)
+		fresh.order = specOrder(fn.ID, seeds, consts, passed, live, origins, depth)
 	}
 	e.specMu.Lock()
 	if e.specs == nil {

@@ -115,6 +115,10 @@ type Summary struct {
 	// KeyParams are the parameters that this function (or a function it passes the parameter to) uses as the key of a map, with
 	// no constant given for it (funcspec_const.go): a caller whose argument there is a constant has the function analysed again with it.
 	KeyParams []int
+	// BranchParams are the parameters that this function passes, as they are, to a parameter that decides a branch of the function
+	// it calls, or to one that is passed on so (funcspec_branch.go): a caller whose argument there is a string constant has this
+	// function analysed again with it. The parameters that decide a branch of this function are not here (sg.Func.BranchParams).
+	BranchParams []int
 	// CharStopped are the parameters whose data stopped at a character read (s[i], range s: the IR attribute char_read) in
 	// this function or in one it passes the parameter to, with a function where it stopped (the smallest id of those the
 	// analysis heard of, so that the order of the work does not matter; in a recursion it need not be the smallest of
@@ -296,6 +300,10 @@ func (s *state) summarize() *Summary {
 		sum.KeyParams = append(sum.KeyParams, p)
 	}
 	sort.Ints(sum.KeyParams)
+	for p := range s.branchParams {
+		sum.BranchParams = append(sum.BranchParams, p)
+	}
+	sort.Ints(sum.BranchParams)
 	for p, f := range s.charStopped {
 		sum.CharStopped = append(sum.CharStopped, CharStop{p, f})
 	}
@@ -527,6 +535,10 @@ func (sum *Summary) signature() string {
 	}
 	for _, i := range sum.KeyParams {
 		x.Add("keyparam")
+		x.AddInt(i)
+	}
+	for _, i := range sum.BranchParams {
+		x.Add("branchparam")
 		x.AddInt(i)
 	}
 	// Of a stop, the parameter only: the function only names the place in a note, and the smallest id reaches the others
