@@ -151,12 +151,32 @@ func isCharType(v *sg.Value) bool {
 	return false
 }
 
-// throughCopies follows copies back to the value that was made (a few steps: a copy chain is short).
+// throughCopies follows copies back to the value that was made (a few steps: a copy chain is short), as far as it stays the
+// same (copiedFrom).
 func throughCopies(v *sg.Value) *sg.Value {
-	for i := 0; i < 8 && v.Instr != nil && v.Instr.Op == ir.OpCopy && len(v.Instr.Args) == 1 && v.Instr.Args[0] != nil; i++ {
-		v = v.Instr.Args[0]
+	for i := 0; i < 8; i++ {
+		from := copiedFrom(v)
+		if from == nil {
+			break
+		}
+		v = from
 	}
 	return v
+}
+
+// copiedFrom is what v is a copy of, when the two are the same value or the same container, and nil else. A slice expression
+// (View) of a slice or of an array is taken as the container it is a part of. A part of anything else, a text (`k[1:]`) or a
+// type parameter that may be one, is another value: read as `k`, it would be compared and used as a key as `k`'s constant,
+// and the branch or the cell that holds the flow would be left out.
+func copiedFrom(v *sg.Value) *sg.Value {
+	in := v.Instr
+	if in == nil || in.Op != ir.OpCopy || len(in.Args) != 1 || in.Args[0] == nil {
+		return nil
+	}
+	if from := in.Args[0]; in.IR == nil || !in.IR.View || from.Class == ir.ClassContainer || from.Class == ir.ClassPointer {
+		return from
+	}
+	return nil
 }
 
 func calleeSymbol(in *sg.Instr) string {

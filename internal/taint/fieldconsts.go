@@ -423,8 +423,8 @@ func (c *fieldConsts) valueSet(v *sg.Value, depth int, env *callEnv) constSet {
 		}
 		switch in.Op {
 		case ir.OpCopy:
-			if len(in.Args) == 1 {
-				return c.valueSet(in.Args[0], depth+1, env)
+			if from := copiedFrom(v); from != nil {
+				return c.valueSet(from, depth+1, env)
 			}
 		case ir.OpFieldLoad:
 			if in.IR != nil && len(in.Args) == 1 && v.Func != nil && ir.LangOf(ir.FuncID(v.Func.ID)) == ir.LangGo {
