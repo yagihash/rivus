@@ -367,13 +367,17 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 	return changed, true
 }
 
-// pointees are the locations that the pointers held in these cells point to.
+// pointees are the locations that the pointers held in these cells point to. Past a limit (pastLimit) it
+// gives what it has so far.
 func (s *state) pointees(slots []Loc) []Loc {
 	if len(s.ptrAlias) == 0 && len(s.copyOf) == 0 {
 		return nil
 	}
 	var out []Loc
 	for _, sl := range slots {
+		if s.pastLimit() {
+			break
+		}
 		out = append(out, s.pairValueAliases(sl)...)
 		for t := range s.ptrAlias[sl] {
 			out = append(out, t)
@@ -390,6 +394,8 @@ func (s *state) pointees(slots []Loc) []Loc {
 			}
 		}
 	}
+	// many slots point to the same places: a place is taken once before the sort, which is the costly part
+	out = distinctLocs(out)
 	sort.Slice(out, func(i, j int) bool { return s.lessLoc(out[i], out[j]) })
 	return out
 }

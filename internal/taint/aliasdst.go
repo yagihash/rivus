@@ -36,9 +36,19 @@ func (a aliasedDsts) add(l Loc, r aliasReach) aliasedDsts {
 
 func (a aliasedDsts) reach(d Loc) aliasReach {
 	out := aliasNone
-	for l, r := range a {
-		if r > out && l.Root == d.Root && pathCovers(l.Path, d.Path) {
-			out = r
+	if hasIdxSeg(d.Path) {
+		// a place with "[]" covers a cell of it, so the places that cover d are not all prefixes of its path
+		for l, r := range a {
+			if r > out && l.Root == d.Root && pathCovers(l.Path, d.Path) {
+				out = r
+			}
+		}
+		return out
+	}
+	// only a prefix of d's path covers it: each is looked up, and the places are not walked
+	for i := 0; i <= len(d.Path); i++ {
+		if i == len(d.Path) || d.Path[i] == '/' {
+			out = max(out, a[Loc{d.Root, d.Path[:i]}])
 		}
 	}
 	return out

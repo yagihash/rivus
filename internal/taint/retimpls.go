@@ -54,12 +54,17 @@ type returnCallee struct {
 
 // distinctLocs drops the repeats of ls, in the order that they are in.
 func distinctLocs(ls []Loc) []Loc {
-	seen := make(map[Loc]bool, len(ls))
-	return slices.DeleteFunc(ls, func(l Loc) bool {
-		repeat := seen[l]
-		seen[l] = true
-		return repeat
-	})
+	// A plain loop, not slices.DeleteFunc with a closure: pointees is called from much of the analysis, and rivus' analysis
+	// of itself carried what the closure does into the summaries of all its callers.
+	seen := map[Loc]bool{}
+	var out []Loc
+	for _, l := range ls {
+		if !seen[l] {
+			seen[l] = true
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 const returnImplsDetail = "alias_impls: the method has more implementations than are asked what they return, and one of them returns a reference into what it was passed or to a package variable: a write made through the result is not followed there (rivus' limit, not the code's)"
