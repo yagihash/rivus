@@ -25,7 +25,7 @@ func TestAFullCellSaysThatItLostACapturedValue(t *testing.T) {
 	loc := Loc{Root{&sg.Value{Class: ir.ClassString}, -1}, ""}
 	for path, want := range map[string]bool{"/a/cap:x:0/b": true, "/a/b": false} {
 		s := newChainState()
-		s.paramElems = map[Loc]int{loc: maxCellElems + 1}
+		s.paramElems = map[Loc]*int32{loc: new(int32(maxCellElems + 1))}
 		got := s.targetOf(loc, Elem{Kind: Param}.WithPath(path), false)
 		if !got.widened || got.capLost != want {
 			t.Errorf("path %q: widened %v, capLost %v, want true and %v", path, got.widened, got.capLost, want)

@@ -6,7 +6,7 @@ import "github.com/yagihash/rivus/internal/ir"
 // of its elements: an output may have hundreds of destinations and thousands of elements.
 type dstList struct {
 	locs     []Loc
-	distinct []Loc               // targets; nil until asked for
+	distinct []place             // targets; nil until asked for
 	written  []Loc               // writes; nil until asked for
 	below    map[string]*dstList // under
 	// the destinations that only ptrCutMirror adds (dstSet.ptrCut): some elements are not written there
@@ -37,9 +37,10 @@ func (d *dstList) under(rel string) *dstList {
 
 // targets is the destinations without those that add treats as one before them. The first of each stays, in the order
 // of the list. Many paths that differ below K are one cell, so addsNothing, which asks the same of each, is given these.
-func (d *dstList) targets(s *state) []Loc {
+func (d *dstList) targets(s *state) []place {
 	if d.distinct == nil {
-		d.distinct = d.firstOfEach(s, 1)
+		d.distinct = s.placeAll(d.firstOfEach(s, 1))
+		s.dstsPlaced += len(d.distinct)
 	}
 	return d.distinct
 }
