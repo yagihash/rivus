@@ -688,7 +688,8 @@ func fieldPrefix(rel string) string {
 
 // flatCauseOf says whether the element got into the cell by copies only (flatNone), and if not, why. Copies only: every reason on
 // the way back to the parameter is a plain step (a return, a param, a copy, a phi, a load, a read field, a store, an `append`, a
-// call that was read from a summary), a capture by a closure that only reads fields of what it captured (capfields.go), and, in Go only, a read of an element of a container (by index or key, or by a range), a
+// call that was read from a summary), a capture by a closure that only reads fields of what it captured or hands it to calls
+// that do no more (capfields.go), and, in Go only, a read of an element of a container (by index or key, or by a range), a
 // closure capture and any conversion (`convert`: the conversions are not told apart by their step, so a conversion to an interface or
 // between a string and a byte slice counts too). In the languages of tellsContainerCells, a hop whose notes are all
 // container_element_imprecision is still plain: the note says the elements are not told apart, not that the
@@ -697,7 +698,7 @@ func fieldPrefix(rel string) string {
 // made KeepShape true for the output of almost every function of a large program, and the analysis became slower with the same
 // findings. The note that applying a summary adds is not read (aliasTold): it says what a path went through and leaves
 // the shape as it was. None of a model, an unmodeled call or the like is plain: they carry the whole of what they read
-// into one cell.
+// into one cell (but for the hop of unmodeledKeepPath, which keeps the places).
 func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 	cur := ref{l, e}
 	lang := ir.LangOf(ir.FuncID(s.fn.ID))

@@ -202,7 +202,7 @@ func (s *state) seedCaptures(in *sg.Instr) {
 		}
 		to := []Loc{capSlot(dst, s.nameOfClosure(fn), i)}
 		if ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo && s.capturesOnlyFields(in, fn, i) {
-			s.copyLocsKeepingShape(s.locs(a), to, "closure capture", in)
+			s.copyLocsKeepingShape(s.locs(a), to, "closure capture", in, nil)
 		} else {
 			s.copyLocs(s.locs(a), to, "closure capture", in)
 		}

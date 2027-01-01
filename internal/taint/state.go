@@ -175,7 +175,7 @@ type state struct {
 	capMakes []*sg.Instr
 	// argOnly: whether a closure made here is only an argument of calls (onlyArgument)
 	argOnly map[*sg.Instr]bool
-	// fieldsOnly: whether the closure made here only reads fields of one of the values it captured (capturesOnlyFields)
+	// fieldsOnly: whether the closure made here does no more with one of the values it captured than read its fields (capturesOnlyFields)
 	fieldsOnly map[capturedArg]bool
 	// cutNames: for each cell that a write was cut to, the names of the last field that the cut dropped (capcut.go)
 	cutNames   map[cutKey]map[string]bool
