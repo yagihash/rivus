@@ -492,7 +492,8 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 // "/*"; where the argument is an interface value that was made of a pointer, that is what the pointer points to. A path
 // that does not start with "/*" is of a callee that takes the pointer itself (a method called through an interface), so an
 // interface argument is also what it holds (heldByIface) and what the cell it was read from holds (ifaceSlots): else what such a method hands back is the value's own cell only,
-// and the next call of a chain writes to nothing the caller knows.
+// and the next call of a chain writes to nothing the caller knows. What was read out of an element of a parameter
+// (ofParamElement) is also what is below the cell's "/*", which the callers know (heldBehindElem).
 func (s *state) argReferents(v *sg.Value, tpath string) []Loc {
 	at := s.locs(v)
 	if rest, ok := strings.CutPrefix(tpath, "/*"); ok && (rest == "" || rest[0] == '/') && s.isGo && !pointerLike(v) {
@@ -500,7 +501,13 @@ func (s *state) argReferents(v *sg.Value, tpath string) []Loc {
 			at, tpath = refs, rest
 		}
 	} else if s.isGo && v.Class == ir.ClassInterface {
-		held := append(s.heldByIface(v), s.ifaceHeld(s.ifaceSlots(v))...)
+		slots := s.ifaceSlots(v)
+		held := append(s.heldByIface(v), s.ifaceHeld(slots)...)
+		for _, l := range slots {
+			if ofParamElement(l) {
+				at = append(at, Loc{l.Root, l.Path + "/*"})
+			}
+		}
 		for _, l := range held {
 			// what an earlier call of the chain handed back and that holds pointers of its own is left out: what it holds
 			// is here already, and every call would otherwise hold one more place than the one before
@@ -513,6 +520,33 @@ func (s *state) argReferents(v *sg.Value, tpath string) []Loc {
 	out := make([]Loc, len(at))
 	for i, l := range at {
 		out[i] = Loc{l.Root, l.Path + tpath}
+	}
+	return out
+}
+
+// ofParamElement says whether the cell is a part of an element of a list or a map that is in a parameter (`d.ents[i].node`), at
+// any depth (elementOfParam is only an element of the list that the parameter itself is).
+// What the callers put in it is known to them only, so a write through what was read out of it is said below its "/*".
+func ofParamElement(l Loc) bool {
+	return l.Root.V != nil && l.Root.V.Kind == sg.KParam && strings.Contains(l.Path, "[")
+}
+
+// heldBehindElem are the places that a write at l is also at because l goes through the pointer in a cell of an element
+// (`/ents/[0]/node/*/…`, what a callee says of a write through what it read out of the element): the objects that the function
+// knows were put there (ifaceHeld). Go only.
+func (s *state) heldBehindElem(l Loc) []Loc {
+	if !s.isGo {
+		return nil
+	}
+	var out []Loc
+	for i := 0; i+2 <= len(l.Path); i++ {
+		if l.Path[i:i+2] != "/*" || i+2 < len(l.Path) && l.Path[i+2] != '/' || !strings.Contains(l.Path[:i], "[") {
+			continue
+		}
+		for _, t := range s.ifaceHeld(s.throughPointers([]Loc{{l.Root, l.Path[:i]}})) {
+			// not cut here: targetOf cuts it, and says that it did (access_path_truncated)
+			out = append(out, Loc{t.Root, t.Path + l.Path[i+2:]})
+		}
 	}
 	return out
 }
