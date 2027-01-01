@@ -203,9 +203,9 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		}
 		part := graph.Subset(one.reach)
 		b, cut := analyse(part, cfg.Numeric)
-		count(b, elems)
+		count(b, elems, cut != "")
 		if !cfg.noSummaries {
-			if err := rep.dump(b.eng, b.partial); err != nil {
+			if err := rep.dump(b.eng, cut != ""); err != nil {
 				return nil, err
 			}
 		}
@@ -263,29 +263,28 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 }
 
 // dump adds the summaries of a run to the report.
-func (r *Report) dump(eng *taint.Engine, partial func(id string) bool) error {
+func (r *Report) dump(eng *taint.Engine, stopped bool) error {
 	var buf bytes.Buffer
 	if err := eng.WriteSummaryDump(&buf); err != nil {
 		return err
 	}
-	return r.merge(buf.String(), partial)
+	return r.merge(buf.String(), stopped)
 }
 
-// merge adds the lines of a summary dump. What a run left partial of a function that more than one batch reaches does not
-// replace what another run said.
-func (r *Report) merge(dump string, partial func(id string) bool) error {
+// merge adds the lines of the summary dump of a run. A function that more than one batch reaches is analysed in each.
+func (r *Report) merge(dump string, stopped bool) error {
 	for line := range strings.Lines(dump) {
 		id, rest, ok := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
 		if !ok {
 			return fmt.Errorf("probe: unreadable summary line %q", line)
 		}
-		keep(r.Summaries, id, rest, partial)
+		keep(r.Summaries, id, rest, stopped)
 	}
 	return nil
 }
 
 // count puts the elements of the summaries of a run into elems, each function once.
-func count(b *bodies, elems map[string]int) {
+func count(b *bodies, elems map[string]int, stopped bool) {
 	for _, fn := range b.graph.Funcs {
 		sum := b.eng.SummaryOf(fn)
 		if sum == nil {
@@ -295,13 +294,14 @@ func count(b *bodies, elems map[string]int) {
 		for _, o := range sum.Outputs {
 			n += len(o.Elems)
 		}
-		keep(elems, fn.ID, n, b.partial)
+		keep(elems, fn.ID, n, stopped)
 	}
 }
 
-// keep puts v of the function id into m, but what a run left partial only where there is nothing yet.
-func keep[V any](m map[string]V, id string, v V, partial func(id string) bool) {
-	if _, ok := m[id]; !ok || !partial(id) {
+// keep puts v of the function id into m, but what a run that was stopped says only where there is nothing yet: it may
+// have left the function, or what it calls, short.
+func keep[V any](m map[string]V, id string, v V, stopped bool) {
+	if _, ok := m[id]; !ok || !stopped {
 		m[id] = v
 	}
 }

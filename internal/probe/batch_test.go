@@ -190,18 +190,22 @@ func TestMemoryStopFreesWhatTheRunBeforeLeft(t *testing.T) {
 	}
 }
 
-// A run that was stopped does not put what it left partial over what another run found of the function.
-func TestAPartialSummaryDoesNotReplaceAWholeOne(t *testing.T) {
+// A run that was stopped does not put what it left short over what another run found of a function.
+func TestAStoppedRunOnlyFillsWhatIsNotThere(t *testing.T) {
 	r := &Report{Summaries: map[string]string{}}
-	partial := func(id string) bool { return id != "done" }
-	for _, dump := range []string{"cut\telems=3\nlater\telems=1\ndone\telems=1\n", "cut\telems=1\ndone\telems=2\n"} {
-		if err := r.merge(dump, partial); err != nil {
+	for _, run := range []struct {
+		dump    string
+		stopped bool
+	}{
+		{"a\telems=3\nb\telems=1\n", false},
+		{"a\telems=1\nc\telems=1\n", true},
+		{"b\telems=2\n", false},
+	} {
+		if err := r.merge(run.dump, run.stopped); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// a partial one fills a gap
-	want := map[string]string{"cut": "elems=3", "later": "elems=1", "done": "elems=2"}
-	if !maps.Equal(r.Summaries, want) {
+	if want := map[string]string{"a": "elems=3", "b": "elems=2", "c": "elems=1"}; !maps.Equal(r.Summaries, want) {
 		t.Errorf("%v, want %v", r.Summaries, want)
 	}
 }

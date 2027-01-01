@@ -164,12 +164,6 @@ func (b *bodies) of(t target) body {
 	return out
 }
 
-// partial says that the run may have left the summary of the function short of what another run says of it.
-func (b *bodies) partial(id string) bool {
-	fn := b.graph.ByID[id]
-	return b.unfinished[id] || fn != nil && b.eng.Incomplete(fn)
-}
-
 // incomplete is a function among fn and what it reaches whose summary may miss flows, "" when there is none.
 func (b *bodies) incomplete(fn *sg.Func) string {
 	seen := map[*sg.Func]bool{fn: true}
