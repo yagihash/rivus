@@ -138,11 +138,32 @@ func HeldField() {
 	lib.Sink(other.v)          // @sink(none)
 }
 
-// The address of an element is not an object that was put into the list: the objects of the other elements are not
-// taken for what is written through it.
-func AddressNotHeld() {
+// What is written through the address of an element reaches the objects that the elements hold. Which element was
+// returned is not said, so the object of another element is reached too.
+func AddressOfElement() {
 	n, n2 := &leaf{}, &leaf{}
 	t := &table{[]mount{{n}, {n2}}}
 	t.mount(1).n.v = lib.Source() // @source(addrheld)
-	lib.Sink(n.v)                 // @sink(none)
+	lib.Sink(n2.v)                // @sink(addrheld)
+	lib.Sink(n.v)                 // @sink(addrheld)
+}
+
+// An object that no element holds is not reached.
+func AddressOfElementOther() {
+	n, other := &leaf{}, &leaf{}
+	t := &table{[]mount{{n}}}
+	t.mount(0).n.v = lib.Source() // @source(addrother)
+	lib.Sink(n.v)                 // @sink(addrother)
+	lib.Sink(other.v)             // @sink(none)
+}
+
+func fill(t *table, v string) { t.mount(0).n.v = v }
+
+// The write is in another function than the object is made and read in.
+func AddressOfElementFar() {
+	n, other := &leaf{}, &leaf{}
+	t := &table{[]mount{{n}}}
+	fill(t, lib.Source()) // @source(addrfar)
+	lib.Sink(n.v)         // @sink(addrfar)
+	lib.Sink(other.v)     // @sink(none)
 }
