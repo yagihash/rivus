@@ -22,7 +22,9 @@ import (
 //
 // A pointer to an element, or to a slice or an array of elements, that is converted to an interface or to unsafe.Pointer can be
 // written with no store in sight at all (json.Unmarshal(b, &q[i]), a row of a model that says nothing of the key): the type
-// is given up. A pointer to one variable of the function is left out, as above.
+// is given up. A pointer to one variable of the function is left out, as above. What the data of the pointed value reaches (the
+// elements of a slice in a struct or in a slice) is given up with it: the Go extractor tells that, with the types
+// (ir.BoxedWrite).
 //
 // Go only: the other languages with cells of keys have no such address (Dart), or are looked at by dropRustKeyWrites.
 
@@ -38,7 +40,7 @@ func (h *heldElems) see(out *keyIndexes, in *sg.Instr, uses map[*sg.Value][]*sg.
 			return
 		}
 		h.seeKeyAddr(out, in, uses)
-		if _, _, at, ok := elemAt(in.Dsts[0], uses); ok && len(out.fields[out.elem(at)]) > 0 && isHeld(in.Dsts[0], uses) {
+		if at, ok := elemPlace(in.Dsts[0], uses); ok && len(out.fields[out.elem(at)]) > 0 && isHeld(in.Dsts[0], uses) {
 			h.held[out.elem(at)] = true
 		}
 	case ir.OpConvert:
@@ -79,6 +81,18 @@ func (h *heldElems) seeBoxed(out *keyIndexes, in *sg.Instr) {
 	}
 }
 
+// seeBoxedData takes what the data of the converted pointers reaches (ir.BoxedWrite).
+func (h *heldElems) seeBoxedData(out *keyIndexes) {
+	for _, w := range out.boxed {
+		if typ := out.elem(w.Type); len(out.fields[typ]) > 0 {
+			h.written[typ] = true
+			if w.Held {
+				h.held[typ] = true
+			}
+		}
+	}
+}
+
 // seeKeyAddr looks at the address of a field: that of the key field of a type, taken of what is no variable of the function, is
 // a write of it unless it is only read through.
 func (h *heldElems) seeKeyAddr(out *keyIndexes, in *sg.Instr, uses map[*sg.Value][]*sg.Instr) {
@@ -93,7 +107,7 @@ func (h *heldElems) seeKeyAddr(out *keyIndexes, in *sg.Instr, uses map[*sg.Value
 	if !slices.Contains(out.fields[typ], in.IR.Path[0].Field) || keyAddrOnlyRead(in.Dsts[0], uses) {
 		return
 	}
-	if _, _, _, ok := elemAt(base, uses); ok {
+	if _, ok := elemPlace(base, uses); ok {
 		h.held[typ] = true
 	}
 	h.written[typ] = true
