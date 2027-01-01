@@ -2,6 +2,7 @@ package probe
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -112,7 +113,7 @@ func TestRowsOfAFieldAreToldFromRowsOfTheWhole(t *testing.T) {
 		"EmptyPair":   {From: "arg0", To: "result0", Verdict: NotInBody, FieldsOnly: true},
 		"Upper":       {From: "arg0", To: "result0", Verdict: Match},
 	} {
-		if !slices.Contains(got[name], want) {
+		if !slices.ContainsFunc(got[name], func(e Entry) bool { return reflect.DeepEqual(e, want) }) {
 			t.Errorf("%s: %+v does not have %+v", name, got[name], want)
 		}
 	}

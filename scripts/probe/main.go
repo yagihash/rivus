@@ -163,6 +163,12 @@ func printFuncs(out io.Writer, funcs []probe.FuncReport, matches bool, counts ma
 				if f.NoRow {
 					mark += " (no row)"
 				}
+				if e.Reason != "" {
+					mark += " (" + e.Reason + ")"
+				}
+				if len(e.Notes) > 0 {
+					mark += " [" + strings.Join(e.Notes, ",") + "]"
+				}
 				fmt.Fprintf(out, "%s: %s -> %s: %s%s%s\n", f.Symbol, e.From, orNothing(e.To), e.Verdict, mark, why)
 			}
 		}

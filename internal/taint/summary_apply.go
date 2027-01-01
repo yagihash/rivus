@@ -74,6 +74,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		defer func() { o.callAt = saved }()
 	}
 	s.collectMemo = map[Loc][]found{}
+	s.hadKeysMemo = nil
 	s.expandMemo = map[Elem][]expanded{}
 	s.keepMemo, s.onceMemo = map[Elem][]expanded{}, map[Elem][]expanded{}
 	s.noteFlowPass(fn, argv)
@@ -86,6 +87,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	s.panicBind = s.panicBindOf(cc) // what recover() in the callee returns (recover.go)
 	defer func() {
 		s.collectMemo, s.expandMemo, s.keepMemo, s.onceMemo, s.boxedRecv, s.panicBind, s.resBind = nil, nil, nil, nil, false, panicNil, nil
+		s.hadKeysMemo = nil
 		clear(s.expBuf)
 		s.expBuf = s.expBuf[:0]
 		s.payloadEmptyNote(cc, fn)
