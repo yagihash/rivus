@@ -21,6 +21,13 @@ class Doc {
   }
 
   Doc other(String? author) => Doc(author: author != null ? author : this.author);
+  // the own author stands unless one is given: the side of null does nothing but join
+  Doc kept(String? author) {
+    var out = this.author;
+    if (author != null) out = author;
+    return Doc(author: out);
+  }
+
   // what is given decides whether the function's own author is taken
   String of(Doc? d) => d != null ? 'given' : author;
   String listed(List<int>? l) => l != null ? 'given' : author;
@@ -71,6 +78,14 @@ void checkC() {
 
 void otherC() {
   sink(Doc(author: source()).other(editor).author);
+}
+
+void keptC() {
+  sink(Doc(author: source()).kept(editor).author);
+}
+
+void keptRuntimeF() {
+  sink(Doc(author: source()).kept(maybe()).author);
 }
 
 void relayedC() {

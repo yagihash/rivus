@@ -6,5 +6,5 @@ import "testing"
 // (testdata/dart/cases/nilpass): also through functions that only pass the argument on.
 func TestDartAnArgumentThatIsNotNull(t *testing.T) {
 	t.Parallel()
-	runDartFieldBranch(t, "nilpass", 23)
+	runDartFieldBranch(t, "nilpass", 25)
 }

@@ -45,7 +45,8 @@ func (s *state) deadOperand(phi *sg.Instr, i int) bool {
 }
 
 // liveArms is which blocks of fn can run with what is known of the arguments at the parameters of fn that decide a branch,
-// or nil when every block can (the condition is of another kind, or the side that does not run holds no block of its own):
+// or nil when leaving out the others changes nothing (sg.Func.LeavesOut; the condition is of another kind, or the side that
+// does not run does nothing):
 // the analysis with them would be the general one again, so no spec is made for them. The blocks, and not the facts, are what
 // the analysis is given and kept by (specKeys): the arguments that rule out the same arms share one.
 func (s *state) liveArms(fn *sg.Func, argv []*sg.Value) []bool {
@@ -65,7 +66,7 @@ func (s *state) liveArms(fn *sg.Func, argv []*sg.Value) []bool {
 		return nil
 	}
 	live := fn.LiveBlocks(facts)
-	if !slices.Contains(live, false) {
+	if !fn.LeavesOut(live) {
 		return nil
 	}
 	return live
@@ -85,8 +86,9 @@ func (s *state) argFact(arg *sg.Value) (ir.ArgFact, bool) {
 	case sg.KFunc:
 		return ir.ArgFact{}, true
 	case sg.KResult:
-		// a read of a Dart variable with a constant value says it
-		if in := v.Instr; in.Op == ir.OpGlobalLoad && in.IR != nil && in.IR.NotNil || in.Op == ir.OpAlloc || in.Op == ir.OpMakeClosure || in.Op == ir.OpCall && in.Callee != nil && in.Callee.Makes != "" {
+		// a value that a call row stands for (the cell a callback is given) has no instruction. A read of a Dart variable
+		// with a constant value says it.
+		if in := v.Instr; in != nil && (in.Op == ir.OpGlobalLoad && in.IR != nil && in.IR.NotNil || in.Op == ir.OpAlloc || in.Op == ir.OpMakeClosure || in.Op == ir.OpCall && in.Callee != nil && in.Callee.Makes != "") {
 			return ir.ArgFact{}, true
 		}
 	case sg.KParam:

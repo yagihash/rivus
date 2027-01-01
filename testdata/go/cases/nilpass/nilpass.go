@@ -3,7 +3,11 @@
 // one that ends in C has none.
 package nilpass
 
-import "example.com/cases/lib"
+import (
+	"slices"
+
+	"example.com/cases/lib"
+)
 
 type doc struct {
 	name *string
@@ -148,4 +152,17 @@ func BothF() {
 	d := doc{name: &s}
 	d.with(&editor)
 	lib.SinkAny(*d.with(nil).name)
+}
+
+// a callback is given an element of the slice, which no instruction here wrote: nothing is known of it
+func ElementF() {
+	s := lib.Source()
+	names := []*string{&s}
+	slices.SortFunc(names, func(a, b *string) int {
+		if a == nil {
+			a = b
+		}
+		lib.SinkAny(*a)
+		return 0
+	})
 }

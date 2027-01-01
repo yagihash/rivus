@@ -67,3 +67,25 @@ func (fn *Func) LiveBlocks(facts map[int]ir.ArgFact) []bool {
 	}
 	return live
 }
+
+// LeavesOut says whether an analysis of the blocks of live alone differs from one of all the blocks: a block that is left out
+// does something (more than jump), or a live block that it leads to joins values (a φ, which then does not take the one from
+// it). The empty side of an `if` with no else is neither.
+func (fn *Func) LeavesOut(live []bool) bool {
+	for _, b := range fn.Blocks {
+		if live[b.Index] {
+			continue
+		}
+		for _, in := range b.Instrs {
+			if in.Op != OpJump {
+				return true
+			}
+		}
+		for _, s := range b.Succs {
+			if live[s.Index] && len(s.Instrs) > 0 && s.Instrs[0].Op == OpPhi {
+				return true
+			}
+		}
+	}
+	return false
+}
