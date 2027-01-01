@@ -140,5 +140,5 @@ func sameDispatch(a, b *dispatchSpec) bool {
 		return true
 	}
 	return a != nil && b != nil && a.recv == b.recv && a.fnID == b.fnID && a.env == b.env &&
-		slices.Equal(a.all, b.all) && slices.Equal(a.ids, b.ids)
+		slices.Equal(a.all, b.all) && slices.Equal(a.heirs, b.heirs) && slices.Equal(a.ids, b.ids)
 }

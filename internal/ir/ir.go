@@ -22,7 +22,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/16"
+const SchemaVersion = "rivus.ir/17"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -625,6 +625,10 @@ type Callee struct {
 	// exactly this class, not of a subclass. A factory, a `super(...)` and `this.named(...)` of a constructor
 	// do not have it.
 	Makes TypeID `json:"makes,omitempty"`
+	// Inherit says, of a dynamic call through an instance method (Dart), which candidate the classes run that declare no
+	// such method and take it from a superclass or a mixin. An object made as one of them runs that candidate and no
+	// other. A class that is not here runs what it declares, or it is not known what it runs.
+	Inherit map[TypeID]FuncID `json:"inherit,omitempty"`
 	// Super marks a dynamic call written on `super` (Dart, in a mixin): which of the candidates runs is not decided by
 	// the class of the receiver.
 	Super bool `json:"super,omitempty"`

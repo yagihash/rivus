@@ -128,6 +128,13 @@ func (fn *Func) intern(in interner) {
 				for k := range c.Candidates {
 					c.Candidates[k] = FuncID(in.of(string(c.Candidates[k])))
 				}
+				if c.Inherit != nil {
+					inherit := make(map[TypeID]FuncID, len(c.Inherit))
+					for class, id := range c.Inherit {
+						inherit[TypeID(in.of(string(class)))] = FuncID(in.of(string(id)))
+					}
+					c.Inherit = inherit
+				}
 				for k := range c.Implicit {
 					c.Implicit[k] = FuncID(in.of(string(c.Implicit[k])))
 				}

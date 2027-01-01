@@ -167,6 +167,7 @@ class Program {
   // a call site asks it several times, and each ask used to walk every class and compare keys of strings.
   int _candSig = -1;
   final _candMemo = <String, List<String>>{};
+  final _inheritMemo = <String, Map<String, String>>{};
   final _selfAndSupers = <InterfaceElement, Set<String>>{}; // a class -> its own [classKey] and those of its supertypes
   Map<String, List<InterfaceElement>>? _subtypesByKey; // a [classKey] -> the classes read that are it or a subtype of it
 
@@ -175,6 +176,7 @@ class Program {
     if (sig == _candSig) return;
     _candSig = sig;
     _candMemo.clear();
+    _inheritMemo.clear();
     _selfAndSupers.clear();
     _subtypesByKey = null;
   }
@@ -268,6 +270,46 @@ class Program {
       out.add(impl);
     }
     return out..sort((a, b) => a.id.compareTo(b.id));
+  }
+
+  /// The classes that an object can be made of that run one of [candidates] for the member [name] without declaring it:
+  /// each with the one it runs (ir.Callee.Inherit). What a class runs is read from the elements, not from the bodies that
+  /// were read: a class whose member is one that is not among [candidates] (the SDK's, a dependency's), or that has none,
+  /// is left out, so that nothing is said of it.
+  Map<String, String> inheritedCandidates(List<String> candidates, String name) {
+    _candValidate();
+    // one candidate: there is nothing to tell apart
+    if (candidates.length < 2) return const {};
+    return _inheritMemo['$name\u0000${candidates.join('\u0000')}'] ??= _inherited(candidates.toSet(), name);
+  }
+
+  Map<String, String> _inherited(Set<String> candidates, String name) {
+    final out = <String, String>{};
+    for (final c in classes) {
+      if (c is! EnumElement && (c is! ClassElement || c.isAbstract)) continue;
+      final m = _runs(c, name);
+      if (m == null || m.enclosingElement == c) continue;
+      final id = funcId(m.baseElement);
+      if (candidates.contains(id)) out[classKey(c)] = id;
+    }
+    return out;
+  }
+
+  /// The method that an object of the class [cls] runs for [name]: the class's own, else the mixins' (the last one
+  /// first), else the superclass's. A private name is one of the library of [cls]'s member that declares it, so a class
+  /// with private names of two libraries in its chain is not told.
+  MethodElement? _runs(InterfaceElement cls, String name) {
+    final seen = <InterfaceElement>{};
+    final found = <MethodElement>[];
+    for (InterfaceElement? c = cls; c != null && seen.add(c); c = c.supertype?.element) {
+      for (final d in [c, for (final m in c.mixins.reversed) m.element]) {
+        final m = d.getMethod(name);
+        if (m != null && !m.isAbstract && !m.isStatic) found.add(m);
+      }
+      if (found.isNotEmpty && !name.startsWith('_')) break;
+    }
+    if (found.isEmpty || found.any((m) => m.library != found.first.library && name.startsWith('_'))) return null;
+    return found.first;
   }
 
   // Whether a value of class [r] (or of a subtype of it) may run [impl]: it is declared in r, in a supertype of r (inherited), in a

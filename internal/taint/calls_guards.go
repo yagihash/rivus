@@ -1,6 +1,9 @@
 package taint
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -68,8 +71,8 @@ func (s *state) dispatchGuards(cc *callCtx, fns []*sg.Func) map[*sg.Func][]Guard
 // makeDispatchGuards makes the guards of the candidates fns of a call whose receiver recv is a parameter. A method of a
 // trait of Rust is not marked as one that has a receiver (needRecv is false for it: its first parameter is the receiver).
 func (s *state) makeDispatchGuards(cc *callCtx, recv *sg.Value, fns []*sg.Func, needRecv bool) map[*sg.Func][]Guard {
-	all := receiverTypes(fns, needRecv)
-	if all == nil {
+	specs := receiverSpecs(fns, needRecv, cc.in.Callee.Inherit)
+	if specs == nil {
 		return nil // a candidate that does not say what it is a method of: no guard
 	}
 	out := make(map[*sg.Func][]Guard, len(fns))
@@ -77,9 +80,9 @@ func (s *state) makeDispatchGuards(cc *callCtx, recv *sg.Value, fns []*sg.Func, 
 		out[fn] = []Guard{{
 			Func:     s.eng.funcID(s.fn),
 			Params:   []int{recv.Param},
-			Cond:     "the value of " + recv.Name + " has the type " + all[i],
+			Cond:     "the value of " + recv.Name + " has the type " + specs[i].recv,
 			Polarity: true,
-			disp:     &dispatchSpec{recv: all[i], all: all},
+			disp:     specs[i],
 			fn:       s.fn,
 			pos:      cc.in.Pos,
 		}}
@@ -88,8 +91,9 @@ func (s *state) makeDispatchGuards(cc *callCtx, recv *sg.Value, fns []*sg.Func, 
 	return out
 }
 
-// receiverTypes are the types of the receivers of the candidates, or nil when one of them has none.
-func receiverTypes(fns []*sg.Func, needRecv bool) []string {
+// receiverSpecs says, for each of the candidates fns of a call, which classes a value can be of to run it: the type of
+// its receiver and the classes that inherit it (inherit: ir.Callee.Inherit). Nil when a candidate has no receiver.
+func receiverSpecs(fns []*sg.Func, needRecv bool, inherit map[ir.TypeID]ir.FuncID) []*dispatchSpec {
 	var all []string
 	for _, fn := range fns {
 		if (needRecv && !fn.Recv) || len(fn.Params) == 0 {
@@ -97,7 +101,19 @@ func receiverTypes(fns []*sg.Func, needRecv bool) []string {
 		}
 		all = append(all, string(fn.Params[0].Type))
 	}
-	return all
+	heirs := map[ir.FuncID][]string{}
+	for _, class := range slices.Sorted(maps.Keys(inherit)) {
+		heirs[inherit[class]] = append(heirs[inherit[class]], string(class))
+	}
+	// only the heirs of a candidate that is here: an object of another would be left out of every one
+	for _, fn := range fns {
+		all = append(all, heirs[ir.FuncID(fn.ID)]...)
+	}
+	out := make([]*dispatchSpec, len(fns))
+	for i, fn := range fns {
+		out[i] = &dispatchSpec{recv: all[i], all: all, heirs: heirs[ir.FuncID(fn.ID)]}
+	}
+	return out
 }
 
 // paramGuards is dispatchGuards for a call of a closure (Rust, Fn::call) whose candidates were narrowed to the
