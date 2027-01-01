@@ -259,6 +259,9 @@ func (s *state) transfer(in *sg.Instr) {
 			src = append(src, suffix(src, "*")...) // stored as a reference by code that knew the type argument
 		}
 		src = s.cellSrc(dst, src)
+		if readsDynamicElem(in) { // the value may be a collection: the getter hands out an element of it, too
+			src = append(src, s.elemSrc(dst, s.takenSlots(in, dst))...)
+		}
 		defer s.dropIncoming(in, src, al)() // as for a load (strongparam.go)
 		if s.order != nil {
 			s.order.readAt = in // as for a load (cellorder.go)
