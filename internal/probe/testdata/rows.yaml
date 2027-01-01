@@ -96,3 +96,19 @@ entries:
   - function: example.com/lib.Dropped
     moves: none
     numeric_moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Scratch
+    moves: none
+  - function: example.com/lib.Classed
+    moves: none
+  - function: example.com/lib.Share
+    moves: none
+  - function: (*example.com/lib.Pooled).Work
+    moves: none
+  - function: (*example.com/lib.Pooled).Behind
+    moves: none
+  - function: (*example.com/lib.Pooled).Keep
+    moves: none
+  - function: (*example.com/lib.Pooled).Lend
+    moves: none
+  - function: (*example.com/lib.Pooled).Said
+    moves: [{from: arg0, to: recv}]
