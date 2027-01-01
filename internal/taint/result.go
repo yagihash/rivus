@@ -61,6 +61,9 @@ const (
 	// to another function, stored, returned): what it captured is applied at the place it was made,
 	// as if it were called (C-7).
 	KindAssumedCall = "assumed_call"
+	// KindPossiblePanic marks a value that a deferred function reads only where something panics before it is overwritten
+	// (deferexit.go).
+	KindPossiblePanic = "possible_panic"
 	// KindFuncValueIntoDependency marks a call of a function of a dependency (a body that is read, no `calls:` model) that is
 	// given a function value of the project: the function values are not carried out of the summaries of dependencies, so
 	// what the dependency calls back is not followed (funccells.go). A `calls:` model removes it, like an unmodeled call.

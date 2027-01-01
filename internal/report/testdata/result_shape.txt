@@ -65,6 +65,7 @@ kind model_approximation
 kind named_unresolved
 kind numeric_stop
 kind pointer_alias
+kind possible_panic
 kind project_body_unread
 kind received_value_sent
 kind recursion_approximation

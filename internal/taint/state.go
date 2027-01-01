@@ -55,6 +55,9 @@ type found struct {
 	Cut bool
 	// then is what the hop that takes it does to its mark (flowmark.go). Not part of what the element is.
 	then flowMark
+	// IfPanics: the deferred call that reads it sees it only where something panics before it is overwritten
+	// (readIfPanics). Not part of what the element is.
+	IfPanics bool
 }
 
 // isBoxed says whether the parameter is the receiver of state.boxedRecv.

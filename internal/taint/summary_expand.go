@@ -17,6 +17,17 @@ type expanded struct {
 	// mark is that of what was found in the caller (flowmark.go), of all the cells the element was found in; the
 	// mark of the callee's element comes after it.
 	mark flowMark
+	// IfPanics: every cell the element was found in holds it only for a deferred call that a panic leaves to read it
+	// (found.IfPanics): the hop that takes it says possible_panic.
+	IfPanics bool
+}
+
+// alsoFound is for the same element found once more, with the mark and the IfPanics of that find, where one entry stands
+// for all of them: the mark is what holds for every find, and one find that needs no panic is enough for the element to need
+// none.
+func (x *expanded) alsoFound(mark flowMark, ifPanics bool) {
+	x.mark = x.mark.meet(mark)
+	x.IfPanics = x.IfPanics && ifPanics
 }
 
 // expandElem translates an element of a callee summary using the actual
@@ -203,9 +214,9 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 					x = s.markedBy(x, e)
 					if k := seen.at(x); k < 0 || keepAll {
 						seen.add(x, len(out))
-						out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel, mark: s.markOf(*f)})
+						out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel, mark: s.markOf(*f), IfPanics: f.IfPanics})
 					} else {
-						out[k].mark = out[k].mark.meet(s.markOf(*f))
+						out[k].alsoFound(s.markOf(*f), f.IfPanics)
 						s.dropOtherGuards(&out[k], f)
 					}
 				}
@@ -214,9 +225,9 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 			x := s.markedBy(f.E.withChecks(thenCheck(f.E.checks(), e.checks(), s.eng.rules)), e)
 			if k := seen.at(x); k < 0 || keepAll {
 				seen.add(x, len(out))
-				out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel, mark: s.markOf(*f)})
+				out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel, mark: s.markOf(*f), IfPanics: f.IfPanics})
 			} else {
-				out[k].mark = out[k].mark.meet(s.markOf(*f))
+				out[k].alsoFound(s.markOf(*f), f.IfPanics)
 				s.dropOtherGuards(&out[k], f)
 			}
 		}

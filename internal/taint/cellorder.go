@@ -42,6 +42,7 @@ type cellOrder struct {
 	cells     map[Root]*cellWrites
 	reach     map[*sg.Block][]uint64 // the blocks that can run after the block (one or more edges away)
 	kills     map[killKey]bool       // memo of overwritten
+	left      map[killKey]cellRead   // memo of leftBeforeOverwritten
 	cur       *sg.Instr              // the instruction being transferred (nil: not in one)
 	readAt    *sg.Instr              // the load whose read is being made
 	coroutine bool                   // the function makes a coroutine that holds a variable by reference (cellcoroutine.go)
@@ -261,33 +262,40 @@ func (s *state) noteWrite(r Root, path string, e Elem) {
 	w.by[o.cur] = struct{}{}
 }
 
-// unseenAtRead reports whether the load being transferred cannot see the element f of a cell: the cell is one that keeps its
+// unseenAtRead reports whether the load being transferred cannot see the element f of a cell (readOf).
+func (s *state) unseenAtRead(f found, src string) bool { return s.readOf(f, src) == readNever }
+
+// readOf is what the load being transferred sees of the element f of a cell. It sees nothing where the cell is one that keeps its
 // address, and each write of the element either cannot run before the load or is overwritten, on every way to the load, by a
 // strong store (strong.go). src is the path of the cell that is read: f may be held above it (placeRead).
-func (s *state) unseenAtRead(f found, src string) bool {
+func (s *state) readOf(f found, src string) cellRead {
 	o := s.order
 	if o == nil || o.readAt == nil {
-		return false
+		return readSeen
 	}
 	c := o.cells[f.Cell.Root]
 	if c == nil || c.any {
-		return false
+		return readSeen
 	}
 	w := c.elems[elemKey{f.Cell.Path, f.Orig}]
 	if w == nil || w.any {
-		return false
+		return readSeen
 	}
 	path := placeRead(src, f.Cell.Path, s.isGo)
 	if c.escaped != nil {
-		return s.escapedOverwritten(c, path, w)
+		if s.escapedOverwritten(c, path, w) {
+			return readNever
+		}
+		return readSeen
 	}
+	read := readNever
 	for in := range w.by {
 		if in == o.readAt {
-			return false // the read is the write too (a field that is a source: fieldSources)
+			return readSeen // the read is the write too (a field that is a source: fieldSources)
 		}
 		if isDeferred(o.readAt) {
-			if s.seenWhenLeft(c, path, in, o.readAt) {
-				return false
+			if read = max(read, s.seenWhenLeft(c, path, in, o.readAt)); read == readSeen {
+				return readSeen
 			}
 			continue
 		}
@@ -297,9 +305,9 @@ func (s *state) unseenAtRead(f found, src string) bool {
 		if s.overwritten(c, path, in, o.readAt) {
 			continue
 		}
-		return false
+		return readSeen
 	}
-	return true
+	return read
 }
 
 // isDeferred reports whether the instruction is the call of a `defer` statement (Go). Its summary is applied where the
