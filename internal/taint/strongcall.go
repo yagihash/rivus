@@ -318,6 +318,9 @@ func (s *state) initStrongCall(in *sg.Instr) {
 		if c == nil || c.escaped != nil {
 			continue
 		}
+		if pl.path == "" && !s.uncutAddr(arg, addr[0].Path) {
+			continue
+		}
 		p := addr[0].Path + pl.path
 		if cut, trunc := s.trunc(p, s.k()); trunc || cut != p {
 			continue

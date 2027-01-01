@@ -78,6 +78,9 @@ func (s *state) initStrong() {
 				continue
 			}
 			p := addr[0].Path
+			if in.Op == ir.OpStore && !s.uncutAddr(in.Args[0], p) {
+				continue
+			}
 			if pointerLike(val) {
 				p = pathJoin(p, "*")
 			}
@@ -95,6 +98,14 @@ func (s *state) initStrong() {
 			c.strong = append(c.strong, strongWrite{in, p})
 		}
 	}
+}
+
+// uncutAddr reports whether path is certainly the whole path of the address v, for a write that appends no step to it. The
+// path of an address is cut at the depth limit with no mark (`&x.a.b.c.d` is then the place of `x.a.b.c`), so one that is as
+// long as the limit may stand for a place above the one written, with its siblings; the variable itself is never cut.
+func (s *state) uncutAddr(v *sg.Value, path string) bool {
+	a := madeBy(v)
+	return a.Instr != nil && a.Instr.Op == ir.OpAlloc && path == "" || pathDepth(path) < s.k()
 }
 
 // overwritten reports whether the element at path of the cell, written by w, is overwritten before the read r: every way from

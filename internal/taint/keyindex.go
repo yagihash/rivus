@@ -122,7 +122,7 @@ func findKeyIndexes(fns []*sg.Func, canon ir.TypeCanon) *keyIndexes {
 // dropKeyWrites gives up the cells of the keys of an element type whose key field is written after the element is made
 // (`X[i].k = ..`: the element moves to another key, which the cell of its old key does not know). A literal `T{k: ..}` is the
 // making of an element and is no such write; only a store through the address of an element of a slice is, or a call that hands that address to a callee that may write the
-// key field (keyindex_methodwrite.go), or a store through an address that was held (keyindex_heldaddr.go).
+// key field (keyindex_methodwrite.go), or what a held or converted address lets be written unseen (keyindex_heldaddr.go).
 func dropKeyWrites(out *keyIndexes, fns []*sg.Func) {
 	held := &heldElems{held: map[elemName]bool{}, written: map[elemName]bool{}}
 	for _, fn := range fns {
@@ -133,7 +133,7 @@ func dropKeyWrites(out *keyIndexes, fns []*sg.Func) {
 		var uses map[*sg.Value][]*sg.Instr
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
-				if goFn && (in.Op == ir.OpAddrOf || in.Op == ir.OpFieldStore) {
+				if goFn && (in.Op == ir.OpAddrOf || in.Op == ir.OpFieldStore || in.Op == ir.OpConvert) {
 					if uses == nil {
 						uses = usesOf(fn)
 					}
@@ -456,7 +456,7 @@ func (s *state) appendKeySeg(in *sg.Instr) string {
 		return ""
 	}
 	// the element type is the one of the literal: only the types that have a key field cost the scan of the function
-	canon := s.eng.prog.IR.CanonType()
+	canon := s.eng.elemCanon()
 	typ := elemNameOf(canon, ir.TypeID(strings.TrimPrefix(string(elemNameOf(canon, va.Type)), "[1]")))
 	var fields []string
 	if ki != nil {
@@ -484,7 +484,7 @@ func (s *state) appendKeySeg(in *sg.Instr) string {
 
 // keyIndexes are the searches of the program, found once.
 func (e *Engine) keyIndexes() *keyIndexes {
-	e.keyIdxOnce.Do(func() { e.keyIdx = findKeyIndexes(e.prog.Funcs, e.prog.IR.CanonType()) })
+	e.keyIdxOnce.Do(func() { e.keyIdx = findKeyIndexes(e.prog.Funcs, e.elemCanon()) })
 	return e.keyIdx
 }
 

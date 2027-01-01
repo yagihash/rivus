@@ -38,6 +38,7 @@ func TestCaseKindTag(t *testing.T) {
 		"AppendedLoopF", "AppendedLoopOutsideF", "AppendedLoopUnknownKindF",
 		"AppendedMadeF", "AppendedMadeOutsideF", "AppendedMadeUnknownKindF",
 		"AppendedCutF", "AppendedCutOutsideF", "AppendedCutUnknownKindF",
+		"BranchKindF", "NotEqualF", "OtherFieldF", "OtherObjectF", "HeldVarF", "GivenVarF", "PointedF", "HeldObjectF", "MapFieldF",
 	} {
 		if _, ok := found[n]; !ok {
 			t.Errorf("%s: a flow is lost", n)
