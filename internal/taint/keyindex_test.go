@@ -17,8 +17,9 @@ func TestKeyIndexCells(t *testing.T) { checkCase(t, "keyindex") }
 // (or a function given the address), gives the cells up as `X[i].k = ..` does (testdata/go/cases/keyindexaddr).
 func TestKeyIndexKeyWriteForms(t *testing.T) { checkCase(t, "keyindexaddr") }
 
-// The form of a write of a key field that dropKeyWrites does not see is pinned as a miss (testdata/go/cases/keyindexmiss).
-func TestKeyIndexKnownMisses(t *testing.T) { checkCase(t, "keyindexmiss") }
+// A key field written through its own address, or through an address of an element that is held, gives the cells up too
+// (testdata/go/cases/keyindexheld).
+func TestKeyIndexKeyWriteThroughHeldAddress(t *testing.T) { checkCase(t, "keyindexheld") }
 
 // Many calls that hand the address of an element to callees with the same long chain of calls below them walk that chain once
 // (the memo of keyindex_methodwrite.go), and the answer is the same as when it is walked for each call: the type keeps its cells.

@@ -15,8 +15,8 @@ import (
 // value receiver gets a copy and cannot write, so it is not looked at.
 //
 // A method value or a closure bound to an element (`f := d.ts[i].retag; f(to)`) and a callee that keeps the address are not seen
-// here: the address is held (keyindex_heldaddr.go). The form that is not seen (pinned as a miss in testdata/go/cases/keyindexmiss)
-// is the address of the key field itself (`set(&d.ts[i].tag, to)`, whose argument is not an element).
+// here: the address is held (keyindex_heldaddr.go), as the address of the key field itself is (`set(&d.ts[i].tag, to)`, whose
+// argument is not an element).
 
 // callWritesKey says that the call hands out the address of an element of a type that has cells of keys, and the callee may
 // write the key field of it. It gives that type.

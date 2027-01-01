@@ -869,6 +869,10 @@ type Program struct {
 	// A type in the IR keeps the name the code used; a rule that names the
 	// alias and one that names the type behind it both match.
 	TypeAliases []TypeAlias `json:"type_aliases,omitempty"`
+	// NamedTypes are the named pointer, slice and array types (Go's `type P *T`, `type S []T`) through which a field is
+	// reached or a value is converted, each with the type it is declared as, for what is told by the struct of a value. The
+	// Go extractor runs in the process: they are not part of the stream.
+	NamedTypes []TypeAlias `json:"-"`
 	// Instances are the names with type arguments that the functions of a Go program use (methods of generic types and
 	// interfaces, types of parameters), for the rows that name them without (model.Rules.ExpandInstances). The Go
 	// extractor runs in the process: they are not part of the stream.
