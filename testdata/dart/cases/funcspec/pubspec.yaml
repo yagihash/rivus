@@ -1,0 +1,5 @@
+# The package of lib/lib.dart. testdata/ir/dart_funcspec.jsonl is what the Dart extractor writes for it.
+name: funcspec
+publish_to: none
+environment:
+  sdk: ^3.10.0
