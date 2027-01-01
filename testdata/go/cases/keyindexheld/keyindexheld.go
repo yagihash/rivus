@@ -1,8 +1,7 @@
-// Package keyindexmiss pins the form of a write of a key field that the index of keys (dropKeyWrites) does not see: the cells of the
-// keys stay, and a read of the new key does not find what was written under the old one. Its sink is marked none: the test says that
-// the flow is missed today, and fails when one is found, so that the case is moved to a found one then (see keyindex_methodwrite.go).
-// Beside it are forms that look like it and are found, because an address of an element is held (keyindex_heldaddr.go).
-package keyindexmiss
+// Package keyindexheld: a key field written where no store of a field of an element shows it gives up the cells of the keys
+// (keyindex_heldaddr.go): through the address of the key field itself, or through an address of an element that is held. A read of
+// the new key then finds what was written under the old one.
+package keyindexheld
 
 import "example.com/cases/lib"
 
@@ -44,7 +43,7 @@ func ViaFieldAddr() {
 	d := &FieldAddr{ts: []FieldAddrElem{{tag: "a"}}}
 	d.put("a", lib.Source()) // @source(fieldaddr)
 	d.rename("a", "b")
-	lib.Sink(d.get("b")) // @sink(none): missed, the address of the key field is given, not of the element
+	lib.Sink(d.get("b")) // @sink(fieldaddr): the address of the key field is given, not of the element
 }
 
 type BoundElem struct{ tag, v string }
