@@ -173,7 +173,7 @@ func copiedFrom(v *sg.Value) *sg.Value {
 	if in == nil || in.Op != ir.OpCopy || len(in.Args) != 1 || in.Args[0] == nil {
 		return nil
 	}
-	if from := in.Args[0]; in.IR == nil || !in.IR.View || from.Class == ir.ClassContainer || from.Class == ir.ClassPointer {
+	if from := in.Args[0]; in.IR == nil || !in.IR.View || pointerLike(from) {
 		return from
 	}
 	return nil
