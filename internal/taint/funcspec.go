@@ -21,8 +21,8 @@ package taint
 // key, as an analysis made deeper stops passing the function values on sooner) and is kept while the summaries it
 // read are the same (specEntry); the functions that used it are analysed again when one of them changes
 // (Engine.specUsers). It reads the summaries of the other functions as the engine has them, and writes nothing else:
-// the findings, the notes and the cells of this analysis are dropped (the findings are made where the summary is
-// applied). The depth (maxSpecDepth: a function that is given functions and passes them on) and the number of
+// the notes (but that of maxSpecSeeds, funcspec_cut.go) and the cells of this analysis are dropped. Its findings, some of which only it can make, are kept
+// (funcspec_found.go). The depth (maxSpecDepth: a function that is given functions and passes them on) and the number of
 // function values one analysis is given (maxSpecSeeds) are limited, each by what the call has alone (a limit on the number of
 // analyses of one function would depend on which caller came first, and the result on -workers); beyond them the general summary is applied, as before (the
 // functions that the call may reach are not followed there: a limit of rivus').
@@ -86,6 +86,11 @@ type specCtx struct {
 type specEntry struct {
 	sum  *Summary
 	deps map[*sg.Func]string
+	// cuts are the notes of the calls in the analysis that gave too many function values (funcspec_cut.go)
+	cuts []*Uncertainty
+	// found are the findings of an analysis with function values given, and order where it comes among them (funcspec_found.go)
+	found map[findingKey]*rawFinding
+	order string
 }
 
 // sumOf is the summary of a function as the engine has it, and what an analysis with function values given read.
@@ -248,7 +253,7 @@ func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, live [
 
 // specSummary is the summary to apply for a call of fn: the one that the analysis of fn with the function values and the
 // constant keys that the arguments hold has, or sum itself when the arguments hold none or a limit is met.
-func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summary {
+func (s *state) specSummary(in *sg.Instr, fn *sg.Func, sum *Summary, argv []*sg.Value) *Summary {
 	depth := 0
 	if s.spec != nil {
 		depth = s.spec.depth
@@ -260,6 +265,7 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 	if len(sum.FuncCallParams) > 0 && s.funcCellsOn() && !fn.Dep && ir.LangOf(ir.FuncID(fn.ID)) == ir.LangDart {
 		seeds = s.funcSeedsOf(argv, sum.FuncCallParams)
 		if len(seeds) > maxSpecSeeds {
+			s.noteSeedCut(in, fn)
 			return sum
 		}
 	}
@@ -272,6 +278,9 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 	got := s.eng.specOf(s.fn, fn, seeds, consts, live, origins, depth)
 	if got == nil {
 		return sum
+	}
+	for _, u := range got.cuts {
+		s.sayCut(u)
 	}
 	if s.spec != nil {
 		for d, sig := range got.deps {
@@ -331,13 +340,18 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 	if sum.AliasesDeep {
 		e.noteAliasDeep(fn)
 	}
+	e.noteGuardLimit(s, sum)
 	sum.clip()
 	e.ropes.share(sum)
 	e.columns.share(sum)
 	if g := e.summaryOf(fn); g != nil {
 		sp.deps[fn] = g.Sig
 	}
-	fresh := &specEntry{sum: sum, deps: sp.deps}
+	fresh := &specEntry{sum: sum, deps: sp.deps, cuts: seedCuts(s.uncertain)}
+	if len(seeds) > 0 {
+		fresh.found = specFound(s, ent)
+		fresh.order = specOrder(fn.ID, seeds, consts, live, origins, depth)
+	}
 	e.specMu.Lock()
 	if e.specs == nil {
 		e.specs = map[string]*specEntry{}

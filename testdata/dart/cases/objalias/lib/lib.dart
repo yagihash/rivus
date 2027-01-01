@@ -133,9 +133,20 @@ void elemLoadC() {
 
 Stats same(Stats s) => s;
 
+class Passer {
+  Stats pass(Stats s) => s;
+}
+
 void retAliasF() {
   final a = Stats();
   same(a).last = source();
+  sink(a.last);
+}
+
+// a method that hands back an argument, not `this`
+void retPassF() {
+  final a = Stats();
+  Passer().pass(a).last = source();
   sink(a.last);
 }
 

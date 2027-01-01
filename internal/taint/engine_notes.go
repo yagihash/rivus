@@ -149,7 +149,14 @@ func (e *Engine) noteCapMerged(fn *sg.Func) {
 	e.mu.Unlock()
 }
 
-func (e *Engine) noteGuardLimit(fn *sg.Func) {
+// noteGuardLimit records the function of the analysis s, whose summary is sum, when guards were left out of a flow of it
+// (capGuards) and they matter: taint is told apart by them only where something is sanitized, or a source's own label is
+// returned. Every analysis asks: the one of the function and those with what a call gives it (specOf).
+func (e *Engine) noteGuardLimit(s *state, sum *Summary) {
+	if !s.guardOverflow || !sanitizes(sum) {
+		return
+	}
+	fn := s.fn
 	e.mu.Lock()
 	e.guardLimit[fn] = true
 	e.mu.Unlock()

@@ -63,7 +63,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		s.unmodeled(cc, s.newNote(cc.in, KindUnresolvedCallee, "the arguments do not match the parameters of "+s.eng.funcID(fn), cc.sym))
 		return
 	}
-	sum = s.specSummary(fn, sum, argv)
+	sum = s.specSummary(cc.in, fn, sum, argv)
 	desc := "call " + s.eng.funcID(fn)
 	info := s.callInfoOf(cc, fn, argv)
 	// Within one application the same symbolic element is expanded many
@@ -453,6 +453,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				if x.IfPanics {
 					w.setNotes(appendNote(w.notes(), s.possiblePanic(cc, fn)))
 				}
+				if x.CutRead {
+					w.setNotes(appendNote(w.notes(), s.cutReadNote(x.From, cc.in.Pos)))
+				}
 				if x.From != nil && hasElementSegment(oe.E.Path()) && foundIsElement(*x.From) {
 					// the callee reads any element ("[]") of what it was given, and the caller has the cell of one element ("[k]"): the
 					// element is any of them, a union (withContainerNote).
@@ -609,6 +612,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			if x.IfPanics {
 				hopNotes = appendNote(hopNotes, s.possiblePanic(cc, fn))
 			}
+			if x.CutRead {
+				hopNotes = appendNote(hopNotes, s.cutReadNote(x.From, cc.in.Pos))
+			}
 			var guess *Uncertainty
 			if decision == writerGuessed && sr.Writer.decision != writerGuessed {
 				guess = s.guessNote(s.eng.siteOf(sr.Site), cc.in)
@@ -621,17 +627,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			if x.From != nil && !x.Unguarded {
 				chain, over = s.guardsOfChain(x.From.Cell, x.From.Orig)
 			}
-			var gs []Guard
-			// Far more guards than are kept: do not merge them just to drop
-			// them (the flow is kept without guards: under any condition).
-			if !over && len(srGuards)+len(chain)+len(callGuards) <= 4*maxGuards {
-				gs = unionGuards(srGuards, chain, callGuards)
-			} else {
-				over = true
-			}
-			if over || len(gs) > maxGuards {
+			// Far more guards than are kept: do not merge the ones of the branches just to drop them.
+			gs, over := capGuards(over || len(srGuards)+len(chain)+len(callGuards) > 4*maxGuards, srGuards, chain, callGuards)
+			if over {
 				s.guardOverflow = true
-				gs = nil
 			}
 			switch x.E.Kind {
 			case Real:

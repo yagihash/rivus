@@ -16,8 +16,8 @@ import (
 // (paramKept), so the call is where the cell is written and read, as a load or a store is.
 //
 // A function that returns that parameter and nothing else (`func (o *T) w(s string) *T { o.a = s; return o }`) keeps the address
-// as well: the result is the argument, so the caller looks at what it does with the result as with the address itself (outside
-// Rust). A result that may be anything else (nil, another object, one of two parameters) is not.
+// as well, whether it overwrites anything or not: the result is the argument, so the caller looks at what it does with the result
+// as with the address itself (outside Rust). A result that may be anything else (nil, another object, one of two parameters) is not.
 //
 // What a function overwrites is decided from its own instructions alone (the same in every pass, whatever the summaries say):
 // a store or a field store whose address is the parameter itself, of a value that is not a pointer, in a block that
@@ -94,11 +94,13 @@ func declaresResultAs(fn *ir.Func, i int) bool {
 	return len(fn.Results) == 1 && fn.Results[0] == fn.Params[i].Type
 }
 
-// overwritesReturned reports whether the function returns a parameter and nothing else (selfReturned) and overwrites a place
-// of it (strongPlacesOf).
-func (e *Engine) overwritesReturned(fn *sg.Func) bool {
+// resultIsExactly reports whether the result of the function is to be taken as the argument itself, with no object of its own
+// that would keep what a later overwrite of the argument takes away (Dart): a method that returns `this` and nothing else, or
+// a function that returns a parameter it overwrites a place of. Another function that hands its argument back stays an
+// approximation that says so (pointer_alias).
+func (e *Engine) resultIsExactly(fn *sg.Func) bool {
 	self := e.selfReturned(fn)
-	return slices.ContainsFunc(e.strongPlacesOf(fn), func(p strongPlace) bool { return p.param == self })
+	return self == 0 && fn.Recv || slices.ContainsFunc(e.strongPlacesOf(fn), func(p strongPlace) bool { return p.param == self })
 }
 
 // hasSideExit reports whether control can leave a block of the function by an exception or a defer edge.
@@ -356,14 +358,16 @@ func (s *state) callKeepsAddress(u *sg.Instr, x *sg.Value) (results []*sg.Value,
 	if !addressStaysIn(useIndexOf(f), f.Params[at], self) {
 		return nil, false
 	}
-	if s.eng.prog.HasEnv {
-		return nil, true
+	// A callee that hands the argument back and keeps it to itself needs no overwrite of its own: what is done with the result is
+	// looked at as with the address (`q := o.add(n); q.v = "k"` writes over o.v).
+	if s.eng.prog.HasEnv || self {
+		return results, true
 	}
-	// Outside Rust a callee that keeps the address but overwrites nothing of it (`func keep(p *T) { _ = p }`) is not where the cell is
+	// Outside Rust any other callee that keeps the address but overwrites nothing of it (`func keep(p *T) { _ = p }`) is not where the cell is
 	// read or written, so the call would hide a read of it: only a callee that overwrites a place of this parameter stands for the cell.
 	for _, pl := range s.eng.strongPlacesAt(u, f) {
 		if pl.param == at {
-			return results, true
+			return nil, true
 		}
 	}
 	return nil, false

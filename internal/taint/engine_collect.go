@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -39,24 +40,7 @@ func (e *Engine) collect(st Stats) *Result {
 		for _, k := range keys {
 			rf := s.findings[k]
 			mark := rf.markIn(s.staleMarks)
-			cur := merged[k]
-			if cur == nil {
-				cp := *rf
-				cp.labels = map[string]bool{}
-				for l := range rf.labels {
-					cp.labels[l] = true
-				}
-				cp.mark = mark
-				merged[k] = &cp
-				continue
-			}
-			for l := range rf.labels {
-				cur.labels[l] = true
-			}
-			cur.mark = cur.mark.meet(mark)
-			if rf.decision > cur.decision || rf.decision == cur.decision && rf.steps.len() < cur.steps.len() {
-				cur.steps, cur.guards, cur.decision = rf.steps, rf.guards, rf.decision
-			}
+			mergeFinding(merged, k, rf, mark)
 		}
 		if fn.Dep {
 			overDep.add(s)
@@ -84,6 +68,10 @@ func (e *Engine) collect(st Stats) *Result {
 				continue
 			}
 			key := u.Kind + "|" + u.Symbol + "|" + u.Func + "|" + posKey(u.pos)
+			if strings.HasPrefix(u.Detail, seedCutPrefix) {
+				// apart from the other depth_limit of the call (candidate_limit)
+				key += "|" + seedCutPrefix
+			}
 			if u.Kind == KindFuncValueIntoDependency || u.Detail == capDroppedDetail || u.Detail == capWrittenDetail || u.Detail == dartDroppedDetail {
 				// one for each function of the dependency (the places are many: a generated message registers its fields with
 				// the same few functions): the first place is the note, and the detail says how many there are. The note
@@ -122,6 +110,7 @@ func (e *Engine) collect(st Stats) *Result {
 			res.Uncertainties = append(res.Uncertainties, u)
 		}
 	}
+	e.addSpecFindings(merged)
 	res.Uncertainties = append(res.Uncertainties, e.undecidedSinkNotes(merged)...)
 	fvKeys := make([]string, 0, len(fvNotes))
 	for k := range fvNotes {
@@ -156,7 +145,7 @@ func (e *Engine) collect(st Stats) *Result {
 	sort.Slice(limited, func(i, j int) bool { return limited[i].ID < limited[j].ID })
 	for _, fn := range limited {
 		u := newUncertainty(KindDepthLimit, "guard_limit: a flow in this function depends on more than "+itoa(maxGuards)+
-			" conditions on parameters; it is kept without them, as possible under any condition", "")
+			" conditions on parameters; those of its branches are left out, as possible under any of them", "")
 		u.Func = e.funcID(fn)
 		u.pos = fn.Pos
 		e.fill(u)

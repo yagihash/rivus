@@ -169,8 +169,7 @@ func (s *state) addressStays(v *sg.Value) bool {
 		for _, u := range use[x] {
 			if u.Op == ir.OpCall {
 				if results, keeps := s.callKeepsAddress(u, x); keeps {
-					// a function of the project that overwrites its place of it keeps the address to itself, or hands it back
-					// (strongcall.go)
+					// a function of the project that keeps the address to itself, or hands it back (strongcall.go)
 					work = append(work, results...)
 					continue
 				}

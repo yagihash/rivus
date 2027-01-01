@@ -100,6 +100,28 @@ func (s *state) readBehind(cc *callCtx, slots []Loc, dst Loc, desc string, mref 
 	}
 }
 
+// takenSlots are the element slots that in may take v out of: by an index, by a loop, by a getter of a dynamic value
+// (readsDynamicElem) or by a call that hands out an element (elementResultSlots). A write through v reaches all of them; of
+// the reads, the getter's (transfer.go) asks here.
+func (s *state) takenSlots(in *sg.Instr, v *sg.Value) []Loc {
+	switch in.Op {
+	case ir.OpIndexLoad:
+		return suffix(s.locs(in.Args[0]), "[]")
+	case ir.OpFieldLoad:
+		if readsDynamicElem(in) {
+			return suffix(s.locs(in.Args[0]), "[]")
+		}
+	case ir.OpCall:
+		if len(in.Dsts) == 3 && in.Dsts[2] == v && in.Callee != nil && in.Callee.Symbol == symRangeNext && len(in.Args) == 1 {
+			return suffix(s.locs(in.Args[0]), "[]")
+		}
+		if len(in.Dsts) > 0 && in.Dsts[0] == v {
+			return s.elementResultSlots(in)
+		}
+	}
+	return nil
+}
+
 // cellSrc is elemSrc for the slots of a field or of a variable.
 func (s *state) cellSrc(dst *sg.Value, slots []Loc) []Loc {
 	if !s.noClass(dst) {
@@ -152,19 +174,14 @@ func (s *state) widenedPointees(v *sg.Value) []Loc {
 			for _, a := range in.Args {
 				walk(a, widened)
 			}
-		case ir.OpIndexLoad:
-			if s.noClass(v) {
-				out = append(out, s.elemRefLocs(suffix(s.locs(in.Args[0]), "[]"))...)
-			}
 		case ir.OpFieldLoad:
 			if s.noClass(v) {
 				slots := suffix(s.locs(in.Args[0]), in.IR.Field)
 				out = append(append(out, suffix(slots, "*")...), s.pointees(slots)...)
 			}
-		case ir.OpCall:
-			if len(in.Dsts) == 3 && in.Dsts[2] == v && in.Callee != nil && in.Callee.Symbol == symRangeNext && len(in.Args) == 1 && s.noClass(v) {
-				out = append(out, s.elemRefLocs(suffix(s.locs(in.Args[0]), "[]"))...)
-			}
+		}
+		if s.noClass(v) {
+			out = append(out, s.elemRefLocs(s.takenSlots(in, v))...)
 		}
 	}
 	walk(v, false)

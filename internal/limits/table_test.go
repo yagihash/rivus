@@ -122,7 +122,7 @@ var constants = []limit{
 			"internal/taint/funcspec_key_test.go:TestSpecKeyTellsTheDepthApart"}},
 	{file: "internal/taint/funcspec.go", name: "maxSpecSeeds", value: "64", class: 'b',
 		past:  "a call that gives more function values than that (Dart) is analysed with the general summary",
-		note:  "unresolved_callee: \"which function it is is not known: none is followed\"",
+		note:  "depth_limit: \"func_value_limit:\"",
 		tests: []string{"cmd/rivus/dart_limitnotes_test.go:TestDartLimitNoteSpecSeeds"}},
 	{file: "internal/taint/guards.go", name: "maxGuards", value: "4", class: 'a',
 		past: "a further guard of a path is not kept",

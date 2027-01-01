@@ -476,11 +476,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	if c := e.coarse[fn]; c != nil {
 		sum.Coarse = c
 	}
-	// Too many guards matter only where taint is told apart by them: where
-	// something is sanitized, or a source's own label is returned.
-	if s.guardOverflow && sanitizes(sum) {
-		e.noteGuardLimit(fn)
-	}
+	e.noteGuardLimit(s, sum)
 	if s.truncated || s.widened {
 		e.noteCoarsened(fn, s.truncated, s.widened)
 	}

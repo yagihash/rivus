@@ -8,7 +8,7 @@ package taint
 // it does not know (Summary.KeyParams: the key of a keyed access that is such a parameter, or one that is passed on to a
 // function that does), and a caller whose argument at one is a constant has the callee analysed again with the constant: the
 // key read from the parameter has the cell of that constant. Everything else of the analysis is as for a function value
-// (funcspec.go): the same key, the same depth limit, the findings dropped, and the summary applied at the call in place of the
+// (funcspec.go): the same key, the same depth limit, the findings not kept (funcspec_found.go), and the summary applied at the call in place of the
 // general one. The functions of Go and Dart only (a key of Rust is named by its own models).
 
 import (
