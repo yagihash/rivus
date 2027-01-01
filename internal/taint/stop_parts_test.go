@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -198,5 +200,92 @@ func TestAStoppedSummaryOfASpecializationIsNotKept(t *testing.T) {
 	}
 	if !noted {
 		t.Errorf("get has no note of the memory stop: %v", e.clockSkips)
+	}
+}
+
+// A limit that passes in a walk of the aliases, after the last unit of the summary stage asked, stops a specialization too:
+// its summary is not kept, the function has the note, and the next user of the same key makes it again.
+func TestAWalkStoppedInASpecializationIsNotKept(t *testing.T) {
+	l := stopModule(t, `type T struct{ N int }
+
+type P interface{ M() }
+
+func (*T) M() {}
+
+func box(t *T) P { return t }
+
+func wrap(t *T, mode string) P {
+	if mode == "x" {
+		return box(t)
+	}
+	return nil
+}
+
+func one(b *T) P { return wrap(b, "x") }
+
+func two(b *T) P { return wrap(b, "x") }
+`)
+	rules := &model.Rules{Sinks: map[string][]model.Sink{}}
+	passed := false // whether the limit of the first specialization was made to pass
+	run := func(stop bool) *Engine {
+		o := DefaultOptions()
+		o.Workers = 1
+		over := false
+		clock := func() time.Time {
+			in := callersNamed()
+			switch {
+			case !stop || over:
+			case !in["specOf"]:
+				over = passed // the specialization is left: the time is the real one again
+			case passed || in["summarize"] && in["pastLimit"]:
+				passed = true
+				return time.Now().Add(2 * time.Hour)
+			}
+			return time.Now()
+		}
+		testClock.Store(&clock)
+		e := l.engine(l.sites(rules), rules, o)
+		e.Run()
+		return e
+	}
+	t.Cleanup(func() { testClock.Store(nil) })
+	kept := func(e *Engine) (aliases []int) {
+		for _, ent := range e.specs {
+			aliases = append(aliases, len(ent.sum.Aliases))
+		}
+		return aliases
+	}
+
+	whole := kept(run(false))
+	if len(whole) != 1 || whole[0] == 0 {
+		t.Fatalf("the whole run keeps specializations with %v aliases, want one with some", whole)
+	}
+	e := run(true)
+	if !passed {
+		t.Fatal("no walk of the aliases asked in the summary stage of a specialization")
+	}
+	if got := kept(e); !slices.Equal(got, whole) {
+		t.Errorf("specializations with %v aliases are kept, want %v: the second user makes it again", got, whole)
+	}
+	noted := false
+	for fn, by := range e.clockSkips {
+		noted = noted || (strings.HasSuffix(fn.ID, "wrap") && by&degFuncTimeout != 0)
+	}
+	if !noted {
+		t.Errorf("wrap has no note of the limit: %v", e.clockSkips)
+	}
+}
+
+// callersNamed are the names, without package and receiver, of the functions on the stack.
+func callersNamed() map[string]bool {
+	var pcs [64]uintptr
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(2, pcs[:])])
+	names := map[string]bool{}
+	for {
+		f, more := frames.Next()
+		names[f.Function[strings.LastIndexByte(f.Function, '.')+1:]] = true
+		if !more {
+			return names
+		}
 	}
 }
