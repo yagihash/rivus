@@ -1,0 +1,147 @@
+// Package elemwrite: a method writes through what it read out of an element of its receiver (an interface value that a
+// slice of structs holds), and the caller sees the write, by reading it the same way or through the value that was put in.
+// Which element it is is not told.
+package elemwrite
+
+import "example.com/cases/lib"
+
+type meta struct{ m map[string]string }
+
+func (x *meta) set(k, v string) { x.m[k] = v }
+
+// node has two implementations, sole (below) one.
+type node interface{ meta() *meta }
+
+type file struct{ mt *meta }
+
+func (f *file) meta() *meta { return f.mt }
+
+type link struct{ mt *meta }
+
+func (l *link) meta() *meta { return l.mt }
+
+func newFile() *file { return &file{&meta{map[string]string{}}} }
+func newLink() *link { return &link{&meta{map[string]string{}}} }
+
+type sole interface{ own() *meta }
+
+type only struct{ mt *meta }
+
+func (o *only) own() *meta { return o.mt }
+
+type ent struct {
+	name string
+	node node
+}
+
+type dir struct{ ents []ent }
+
+func (d *dir) add(n node)   { d.ents = append(d.ents, ent{"a", n}) }
+func (d *dir) open() node   { return d.ents[0].node }
+func (d *dir) set(v string) { d.open().meta().set("k", v) }
+
+// setHere reads the element itself, with no method in between.
+func (d *dir) setHere(v string) { d.ents[0].node.meta().set("k", v) }
+
+func Literal() {
+	f := newFile()
+	d := &dir{ents: []ent{{"a", f}}}
+	other := &dir{ents: []ent{{"a", newFile()}}}
+	d.set(lib.Source())                  // @source(literal)
+	lib.Sink(d.open().meta().m["k"])     // @sink(literal)
+	lib.Sink(f.mt.m["k"])                // @sink(literal)
+	lib.Sink(other.open().meta().m["k"]) // @sink(none)
+}
+
+func LiteralHere() {
+	d := &dir{ents: []ent{{"a", newLink()}}}
+	d.setHere(lib.Source())          // @source(here)
+	lib.Sink(d.open().meta().m["k"]) // @sink(here)
+}
+
+func Appended() {
+	d, other := &dir{}, &dir{}
+	f := newFile()
+	d.add(f)
+	other.add(newFile())
+	d.set(lib.Source())                  // @source(appended)
+	lib.Sink(d.open().meta().m["k"])     // @sink(appended)
+	lib.Sink(f.mt.m["k"])                // @sink(appended)
+	lib.Sink(other.open().meta().m["k"]) // @sink(none)
+}
+
+type holder struct{ d *dir }
+
+// set only calls the method that writes.
+func (h *holder) set(v string) { h.d.set(v) }
+
+func Forwarded() {
+	h := &holder{&dir{ents: []ent{{"a", newFile()}}}}
+	h.set(lib.Source())                // @source(forwarded)
+	lib.Sink(h.d.open().meta().m["k"]) // @sink(forwarded)
+}
+
+// The same with an interface of one implementation.
+
+type oent struct{ node sole }
+
+type odir struct{ ents []oent }
+
+func (d *odir) open() sole   { return d.ents[0].node }
+func (d *odir) set(v string) { d.open().own().set("k", v) }
+
+func Sole() {
+	d := &odir{ents: []oent{{&only{&meta{map[string]string{}}}}}}
+	d.set(lib.Source())             // @source(sole)
+	lib.Sink(d.open().own().m["k"]) // @sink(sole)
+}
+
+// A pointer field of an element, and an element that is found by its address.
+
+type fsys struct{ root *dir }
+
+type mount struct {
+	prefix string
+	fs     *fsys
+}
+
+type table struct{ ms []mount }
+
+func (t *table) mount(p string, f *fsys) { t.ms = append(t.ms, mount{p, f}) }
+
+func (t *table) find(p string) *mount {
+	for i := range t.ms {
+		if t.ms[i].prefix == p {
+			return &t.ms[i]
+		}
+	}
+	return nil
+}
+
+func (t *table) set(p, v string) {
+	m := t.find(p)
+	m.fs.root.open().meta().set("k", v)
+}
+
+func (t *table) read(p string) string {
+	m := t.find(p)
+	return m.fs.root.open().meta().m["k"]
+}
+
+func Mounted() {
+	a := &fsys{&dir{}}
+	a.root.add(newFile())
+	t := &table{}
+	t.mount("/", a)
+	t.set("/", lib.Source()) // @source(mounted)
+	lib.Sink(t.read("/"))    // @sink(mounted)
+}
+
+func MountedLiteral() {
+	a := &fsys{&dir{ents: []ent{{"a", newFile()}}}}
+	t := &table{[]mount{{"/", a}}}
+	other := &table{[]mount{{"/", &fsys{&dir{ents: []ent{{"a", newFile()}}}}}}}
+	t.set("/", lib.Source())  // @source(mountedliteral)
+	lib.Sink(t.read("/"))     // @sink(mountedliteral)
+	lib.Sink(other.read("/")) // @sink(none)
+}

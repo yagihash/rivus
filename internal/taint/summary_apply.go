@@ -265,6 +265,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						seeds = append(seeds, boxed) // the value may hold a pointer by ptrAlias (boxedParamAliases)
 					}
 					dsts = append(dsts, s.aliasHeld(Loc{l.Root, l.Path + o.Path})...)
+					dsts = append(dsts, s.heldBehindElem(Loc{l.Root, l.Path + o.Path})...)
 				}
 			}
 			dsts = append(dsts, s.mapCallbackDsts(cc, o)...)
