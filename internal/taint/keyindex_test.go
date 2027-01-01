@@ -21,6 +21,9 @@ func TestKeyIndexKeyWriteForms(t *testing.T) { checkCase(t, "keyindexaddr") }
 // (testdata/go/cases/keyindexheld).
 func TestKeyIndexKeyWriteThroughHeldAddress(t *testing.T) { checkCase(t, "keyindexheld") }
 
+// TestKeyIndexKeyWriteConstIndexAndBoxed covers the writes of a key at a constant index and through a converted value.
+func TestKeyIndexKeyWriteConstIndexAndBoxed(t *testing.T) { checkCase(t, "keyindexboxed") }
+
 // Many calls that hand the address of an element to callees with the same long chain of calls below them walk that chain once
 // (the memo of keyindex_methodwrite.go), and the answer is the same as when it is walked for each call: the type keeps its cells.
 func TestKeyIndexMayWriteIsMemoized(t *testing.T) {

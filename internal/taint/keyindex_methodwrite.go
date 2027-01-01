@@ -28,7 +28,7 @@ func callWritesKey(out *keyIndexes, in *sg.Instr, uses map[*sg.Value][]*sg.Instr
 		if a == nil || !strings.HasPrefix(string(a.Type), "*") {
 			continue
 		}
-		_, _, at, ok := elemAt(a, uses)
+		at, ok := elemPlace(a, uses)
 		if typ := out.elem(at); ok && len(out.fields[typ]) > 0 {
 			if out.calleesMayWrite(in, typ, out.fields[typ]) {
 				return typ, true

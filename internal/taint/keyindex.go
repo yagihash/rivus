@@ -66,6 +66,7 @@ type keyIndexes struct {
 	funcs  map[*sg.Func]*keyIndex
 	fields map[elemName][]string // sorted
 	canon  ir.TypeCanon          // the aliases of the program (elem)
+	boxed  []ir.BoxedWrite       // keyindex_heldaddr.go
 
 	mayWrite      map[mayWriteKeyOf]bool // keyindex_methodwrite.go
 	mayWriteWalks int
@@ -78,7 +79,7 @@ func (k *keyIndexes) elem(t ir.TypeID) elemName { return elemNameOf(k.canon, t) 
 func elemType(t ir.TypeID) ir.TypeID { return ir.TypeID(strings.TrimPrefix(string(t), "*")) }
 
 // findKeyIndexes finds the searches among the functions (nil for none: most programs have none).
-func findKeyIndexes(fns []*sg.Func, canon ir.TypeCanon) *keyIndexes {
+func findKeyIndexes(fns []*sg.Func, canon ir.TypeCanon, boxed []ir.BoxedWrite) *keyIndexes {
 	var out *keyIndexes
 	for _, fn := range fns {
 		ki := keyIndexOf(fn, canon)
@@ -86,7 +87,7 @@ func findKeyIndexes(fns []*sg.Func, canon ir.TypeCanon) *keyIndexes {
 			continue
 		}
 		if out == nil {
-			out = &keyIndexes{funcs: map[*sg.Func]*keyIndex{}, fields: map[elemName][]string{}, canon: canon}
+			out = &keyIndexes{funcs: map[*sg.Func]*keyIndex{}, fields: map[elemName][]string{}, canon: canon, boxed: boxed}
 		}
 		out.funcs[fn] = ki
 		have := false
@@ -157,7 +158,7 @@ func dropKeyWrites(out *keyIndexes, fns []*sg.Func) {
 				if uses == nil {
 					uses = usesOf(fn)
 				}
-				_, _, at, ok := elemAt(in.Args[0], uses)
+				at, ok := elemPlace(in.Args[0], uses)
 				if !ok {
 					continue
 				}
@@ -172,6 +173,7 @@ func dropKeyWrites(out *keyIndexes, fns []*sg.Func) {
 			}
 		}
 	}
+	held.seeBoxedData(out)
 	held.drop(out)
 }
 
@@ -245,6 +247,20 @@ func elemAt(v *sg.Value, uses map[*sg.Value][]*sg.Instr) (x, idx *sg.Value, typ 
 		return x, idx, v.Type, ok
 	}
 	return nil, nil, "", false
+}
+
+// elemPlace is the type of the element that a write through v goes to, as the type of v says it: what elemAt knows, and the
+// address of an element at a constant index (`X[0]`), which has no index value to be the one of a search.
+func elemPlace(v *sg.Value, uses map[*sg.Value][]*sg.Instr) (ir.TypeID, bool) {
+	if _, _, at, ok := elemAt(v, uses); ok {
+		return at, true
+	}
+	v = throughCopies(v)
+	in := v.Instr
+	if in == nil || v.Index != 0 || in.Op != ir.OpAddrOf || in.IR == nil || in.IR.Global != "" || len(in.Args) != 1 || len(in.IR.Path) != 1 || in.IR.Path[0].Kind != ir.StepIndex {
+		return "", false
+	}
+	return v.Type, true
 }
 
 // keyIndexOf is the search that fn is, or nil.
@@ -476,7 +492,7 @@ func (s *state) appendKeySeg(in *sg.Instr) string {
 
 // keyIndexes are the searches of the program, found once.
 func (e *Engine) keyIndexes() *keyIndexes {
-	e.keyIdxOnce.Do(func() { e.keyIdx = findKeyIndexes(e.prog.Funcs, e.elemCanon()) })
+	e.keyIdxOnce.Do(func() { e.keyIdx = findKeyIndexes(e.prog.Funcs, e.elemCanon(), e.prog.IR.BoxedWrites) })
 	return e.keyIdx
 }
 
