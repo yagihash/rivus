@@ -537,7 +537,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 			}
 			if o == nil && to.Kind == model.SelResult && !to.All && to.Cell+to.Field+to.Part == "" && to.Index < len(cc.roots) {
 				if at, ok := s.behindAt(cc.sym, fl.From, from.Cell != "", cc.roots[to.Index].V); ok {
-					s.readBehind(cc, l, Loc{cc.roots[to.Index], at}, mref, s.flowNotes(cc, fl), skip)
+					s.readBehind(cc, l, Loc{cc.roots[to.Index], at}, "propagated by "+cc.sym, mref, s.flowNotes(cc, fl), skip)
 				}
 			}
 			fs := s.flatten(l)
@@ -818,6 +818,7 @@ func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
 	for _, d := range dsts {
 		s.put(d, src, s.whyNote(cc.in, unmodeledDesc(cc), note))
 	}
+	s.behindUnmodeled(cc, note)
 }
 
 // unmodeledDesc is the description of the hop of an unmodeled call. diagstats.go's unmodeledTop finds the calls on a path by

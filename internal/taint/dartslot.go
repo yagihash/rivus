@@ -65,12 +65,27 @@ func (s *state) behindAt(sym, from string, cell bool, v *sg.Value) (string, bool
 	return "/[]", s.dartSlots() && v.Class == ir.ClassContainer
 }
 
+// handsOutElem are the members with no model row that hand out an element of their receiver. A row for one would stand for
+// every implementation of the member, the project's own too (an Iterator of its own), and would read any element where the
+// call alone keeps them apart, so only the object behind the element is added to what the unmodeled call gives.
+var handsOutElem = map[string]bool{"dart:core#Iterator.current": true}
+
+// behindUnmodeled adds the object behind the element that an unmodeled member of handsOutElem hands out.
+func (s *state) behindUnmodeled(cc *callCtx, note *Uncertainty) {
+	if !handsOutElem[cc.sym] || cc.recv == nil || len(cc.roots) != 1 {
+		return
+	}
+	if at, ok := s.behindAt(cc.sym, "recv", true, cc.roots[0].V); ok {
+		s.readBehind(cc, suffix(s.locs(cc.recv), "[]"), Loc{cc.roots[0], at}, unmodeledDesc(cc), nil, []*Uncertainty{note}, nil)
+	}
+}
+
 // readBehind is the other half of elemSrc for a model that hands out what slots hold (`l.first`, a call of `removeLast`):
 // the move of the row takes what is in the slot itself, mixed into the result, and this copies the object behind the slot
 // to dst, field by field (see behindAt). notes are what the row says of the move; skip is what the read of the slots by a
 // key leaves out.
-func (s *state) readBehind(cc *callCtx, slots []Loc, dst Loc, mref *ModelRef, notes []*Uncertainty, skip func(f found) bool) {
-	base := s.whyFn(cc.in, "propagated by "+cc.sym)
+func (s *state) readBehind(cc *callCtx, slots []Loc, dst Loc, desc string, mref *ModelRef, notes []*Uncertainty, skip func(f found) bool) {
+	base := s.whyFn(cc.in, desc)
 	hop := func(f found) *why {
 		w := base(f)
 		w.setModel(mref)
