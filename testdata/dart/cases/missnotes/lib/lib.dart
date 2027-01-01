@@ -11,7 +11,7 @@ String singleN(dynamic l) => l.single;
 int lengthC(dynamic l) => l.length;
 String typedC(List<String> l) => l.first;
 
-void handsListN() => sink(firstN([source(), 'a']));
+void handsListC() => sink(firstN([source(), 'a']));
 void handsTypedC() => sink(typedC([source(), 'a']));
 void handsLengthC() => sink(lengthC([source(), 'a']));
 

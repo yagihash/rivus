@@ -2,6 +2,7 @@ package taint
 
 import (
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -100,6 +101,49 @@ func (s *state) readBehind(cc *callCtx, slots []Loc, dst Loc, desc string, mref 
 	}
 }
 
+// takesElem says whether a move of a model row hands out, as the result, what a cell of an operand holds: the result may
+// be the object behind the slot (readBehind), and a write through it is a write to that object (takenSlots).
+func takesElem(from, to model.Selector) bool {
+	return from.Cell != "" && to.Kind == model.SelResult && !to.All && to.Cell+to.Field+to.Part == ""
+}
+
+// takenSlots are the element slots that in may take v out of: by an index, by a loop, by a getter of a dynamic value
+// (readsDynamicElem) or by a move of a model row (takesElem). It is what a read and a write through v share.
+func (s *state) takenSlots(in *sg.Instr, v *sg.Value) []Loc {
+	switch in.Op {
+	case ir.OpIndexLoad:
+		return suffix(s.locs(in.Args[0]), "[]")
+	case ir.OpFieldLoad:
+		if readsDynamicElem(in) {
+			return suffix(s.locs(in.Args[0]), "[]")
+		}
+	case ir.OpCall:
+		if len(in.Dsts) == 3 && in.Dsts[2] == v && in.Callee != nil && in.Callee.Symbol == symRangeNext && len(in.Args) == 1 {
+			return suffix(s.locs(in.Args[0]), "[]")
+		}
+		return s.rowSlots(s.callOf(in), v)
+	}
+	return nil
+}
+
+// rowSlots are the cells that the rows of the callee of cc move into its result v as it is (takesElem).
+func (s *state) rowSlots(cc *callCtx, v *sg.Value) []Loc {
+	var out []Loc
+	for _, p := range s.eng.rules.Propagators[cc.sym] {
+		for _, fl := range p.Flows {
+			from, err1 := model.ParseSource(fl.From)
+			to, err2 := model.ParseDest(fl.To)
+			if err1 != nil || err2 != nil || !takesElem(from, to) || to.Index >= len(cc.in.Dsts) || cc.in.Dsts[to.Index] != v {
+				continue
+			}
+			for _, x := range s.selectVals(cc.ofMove(fl), from) {
+				out = append(out, s.mapCellLocs(x, s.locs(x), from.Cell)...) // of any key, as a write by an index
+			}
+		}
+	}
+	return out
+}
+
 // cellSrc is elemSrc for the slots of a field or of a variable.
 func (s *state) cellSrc(dst *sg.Value, slots []Loc) []Loc {
 	if !s.noClass(dst) {
@@ -152,19 +196,14 @@ func (s *state) widenedPointees(v *sg.Value) []Loc {
 			for _, a := range in.Args {
 				walk(a, widened)
 			}
-		case ir.OpIndexLoad:
-			if s.noClass(v) {
-				out = append(out, s.elemRefLocs(suffix(s.locs(in.Args[0]), "[]"))...)
-			}
 		case ir.OpFieldLoad:
 			if s.noClass(v) {
 				slots := suffix(s.locs(in.Args[0]), in.IR.Field)
 				out = append(append(out, suffix(slots, "*")...), s.pointees(slots)...)
 			}
-		case ir.OpCall:
-			if len(in.Dsts) == 3 && in.Dsts[2] == v && in.Callee != nil && in.Callee.Symbol == symRangeNext && len(in.Args) == 1 && s.noClass(v) {
-				out = append(out, s.elemRefLocs(suffix(s.locs(in.Args[0]), "[]"))...)
-			}
+		}
+		if s.noClass(v) {
+			out = append(out, s.elemRefLocs(s.takenSlots(in, v))...)
 		}
 	}
 	walk(v, false)
