@@ -21,8 +21,8 @@ package taint
 // key, as an analysis made deeper stops passing the function values on sooner) and is kept while the summaries it
 // read are the same (specEntry); the functions that used it are analysed again when one of them changes
 // (Engine.specUsers). It reads the summaries of the other functions as the engine has them, and writes nothing else:
-// the findings, the notes and the cells of this analysis are dropped (the findings are made where the summary is
-// applied). The depth (maxSpecDepth: a function that is given functions and passes them on) and the number of
+// the notes and the cells of this analysis are dropped. Its findings, some of which only it can make, are kept
+// (funcspec_found.go). The depth (maxSpecDepth: a function that is given functions and passes them on) and the number of
 // function values one analysis is given (maxSpecSeeds) are limited, each by what the call has alone (a limit on the number of
 // analyses of one function would depend on which caller came first, and the result on -workers); beyond them the general summary is applied, as before (the
 // functions that the call may reach are not followed there: a limit of rivus').
@@ -86,6 +86,9 @@ type specCtx struct {
 type specEntry struct {
 	sum  *Summary
 	deps map[*sg.Func]string
+	// found are the findings of an analysis with function values given, and order where it comes among them (funcspec_found.go)
+	found map[findingKey]*rawFinding
+	order string
 }
 
 // sumOf is the summary of a function as the engine has it, and what an analysis with function values given read.
@@ -338,6 +341,10 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 		sp.deps[fn] = g.Sig
 	}
 	fresh := &specEntry{sum: sum, deps: sp.deps}
+	if len(seeds) > 0 {
+		fresh.found = specFound(s, ent)
+		fresh.order = specOrder(fn.ID, seeds, consts, live, origins, depth)
+	}
 	e.specMu.Lock()
 	if e.specs == nil {
 		e.specs = map[string]*specEntry{}
