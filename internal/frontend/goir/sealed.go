@@ -24,6 +24,10 @@ type unseenWriters struct {
 	// that it can read there, and put it back, return it or call a method on it (it refuses all of that with what it read
 	// through an unexported field; an embedded field gives its exported ones).
 	reflected reachSet
+	// The data of the converted pointers, for the elements of slices that a write can reach through them (boxed.go):
+	// boxedData of those converted to an interface, reflectedData the part of it that reflected would take (the one that
+	// counts unless pastReflect), and unsafeData of those converted to unsafe.Pointer.
+	boxedData, reflectedData, unsafeData reachSet
 	// pastReflect says that the program can write what an interface holds where reflect itself does not set: it asks reflect
 	// for what writes through an unexported field, or takes an interface apart with unsafe. What the standard library does
 	// inside itself (inStdlib) is not the program doing so: sync.Map reads the interfaces it holds with unsafe.
@@ -42,6 +46,10 @@ type reachSet struct {
 	structs map[string]bool
 	// exportedOnly leaves out what is behind an unexported field that is not embedded
 	exportedOnly bool
+	// dataOnly leaves out the methods; elems and pointees are then the names of the elements of the slices and arrays and of
+	// what the pointers reached point to
+	dataOnly        bool
+	elems, pointees map[string]bool
 }
 
 func newReachSet() reachSet {
@@ -50,8 +58,9 @@ func newReachSet() reachSet {
 
 func newUnseenWriters(inStdlib func(*ssa.Function) bool) *unseenWriters {
 	w := &unseenWriters{inStdlib: inStdlib, converted: newReachSet(), boxed: newReachSet(), reflected: newReachSet(),
-		bodies: map[*ssa.Function]bool{}, used: map[*ssa.Function]bool{}}
+		boxedData: newDataSet(), reflectedData: newDataSet(), unsafeData: newDataSet(), bodies: map[*ssa.Function]bool{}, used: map[*ssa.Function]bool{}}
 	w.reflected.exportedOnly = true
+	w.reflectedData.exportedOnly = true
 	return w
 }
 
@@ -74,6 +83,7 @@ func (w *unseenWriters) scan(fn *ssa.Function) {
 			case *ssa.MakeInterface:
 				w.boxed.reach(in.X.Type())
 				w.reflected.reach(in.X.Type())
+				w.box(in.X, &w.boxedData, &w.reflectedData)
 			case *ssa.ChangeType:
 				w.converted.reach(in.X.Type())
 				w.converted.reach(in.Type())
@@ -81,6 +91,9 @@ func (w *unseenWriters) scan(fn *ssa.Function) {
 				w.pastReflect = w.pastReflect || takesInterfaceApart(in) && !w.inStdlib(fn)
 				w.converted.reach(in.X.Type())
 				w.converted.reach(in.Type())
+				if types.Identical(in.Type().Underlying(), types.Typ[types.UnsafePointer]) {
+					w.box(in.X, &w.unsafeData)
+				}
 			case *ssa.MultiConvert:
 				w.converted.reach(in.X.Type())
 				w.converted.reach(in.Type())
@@ -152,11 +165,11 @@ func (w *reachSet) reach(t types.Type) {
 			w.structs[typeString(t)] = true
 		}
 		w.reach(t.Underlying())
-		for i := range t.NumMethods() {
+		for i := 0; !w.dataOnly && i < t.NumMethods(); i++ {
 			w.method(t.Method(i))
 		}
 	case *types.Interface:
-		for i := range t.NumMethods() {
+		for i := 0; !w.dataOnly && i < t.NumMethods(); i++ {
 			w.method(t.Method(i))
 		}
 	case *types.Signature:
@@ -166,10 +179,13 @@ func (w *reachSet) reach(t types.Type) {
 			}
 		}
 	case *types.Pointer:
+		w.note(w.pointees, t.Elem())
 		w.reach(t.Elem())
 	case *types.Slice:
+		w.note(w.elems, t.Elem())
 		w.reach(t.Elem())
 	case *types.Array:
+		w.note(w.elems, t.Elem())
 		w.reach(t.Elem())
 	case *types.Chan:
 		w.reach(t.Elem())
@@ -182,6 +198,13 @@ func (w *reachSet) reach(t types.Type) {
 				w.reach(f.Type())
 			}
 		}
+	}
+}
+
+// note keeps the name of t in the set, where the set is kept.
+func (w *reachSet) note(set map[string]bool, t types.Type) {
+	if set != nil {
+		set[typeString(t)] = true
 	}
 }
 

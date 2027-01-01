@@ -192,6 +192,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	out.Instances = instances.sorted()
 	out.TypeAliases = typeAliases(p)
 	out.NamedTypes = named.sorted()
+	out.BoxedWrites = writers.boxedWrites()
 	out.Types = structTypes(pkgs)
 	writers.seal(out.Types)
 	if opts.All && p.SSA != nil {

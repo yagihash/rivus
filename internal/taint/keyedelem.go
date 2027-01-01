@@ -206,7 +206,7 @@ func containerElem(t ir.TypeID) ir.TypeID {
 }
 
 // findKeyedElems finds the types whose elements have cells of keys (nil for none: most programs have none).
-func findKeyedElems(fns []*sg.Func, ki *keyIndexes, canon ir.TypeCanon) *keyedElems {
+func findKeyedElems(fns []*sg.Func, ki *keyIndexes, canon ir.TypeCanon, boxed []ir.BoxedWrite) *keyedElems {
 	byType := map[elemName][]string{}
 	reads := map[*sg.Instr]keyedRead{}
 	for _, fn := range fns {
@@ -262,7 +262,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes, canon ir.TypeCanon) *keyedEl
 		out.fields[t] = fs
 	}
 	// the writes of the key field are found by the keyindex's check (a keyIndexes holds only the fields here)
-	chk := &keyIndexes{funcs: map[*sg.Func]*keyIndex{}, fields: out.fields, canon: canon}
+	chk := &keyIndexes{funcs: map[*sg.Func]*keyIndex{}, fields: out.fields, canon: canon, boxed: boxed}
 	dropKeyWrites(chk, fns)
 	dropRustKeyWrites(chk, fns)
 	for _, fn := range fns {
@@ -392,7 +392,7 @@ func literalKey(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) *sg.
 
 func (e *Engine) keyedElemsOf() *keyedElems {
 	e.keyedOnce.Do(func() {
-		e.keyedEl = findKeyedElems(e.prog.Funcs, e.keyIndexes(), e.elemCanon())
+		e.keyedEl = findKeyedElems(e.prog.Funcs, e.keyIndexes(), e.elemCanon(), e.prog.IR.BoxedWrites)
 		e.fixElemKeys(e.keyedEl)
 	})
 	return e.keyedEl

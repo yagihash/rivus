@@ -747,28 +747,7 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 		} else {
 			merged.Funcs = append(merged.Funcs, p.Funcs...)
 		}
-		merged.Impls = append(merged.Impls, p.Impls...)
-		merged.Types = append(merged.Types, p.Types...)
-		merged.LibraryTypes = append(merged.LibraryTypes, p.LibraryTypes...)
-		// the other names an extractor gives an item besides where it is defined: the rules are read through them (model.Rules.Fit)
-		merged.TypeAliases = append(merged.TypeAliases, p.TypeAliases...)
-		merged.Instances = append(merged.Instances, p.Instances...)
-		merged.NamedTypes = append(merged.NamedTypes, p.NamedTypes...)
-		merged.Globals = append(merged.Globals, p.Globals...)
-		merged.Texts = append(merged.Texts, p.Texts...)
-		merged.CallTexts = append(merged.CallTexts, p.CallTexts...)
-		merged.FuncTexts = append(merged.FuncTexts, p.FuncTexts...)
-		merged.LoadErrors = append(merged.LoadErrors, p.LoadErrors...)
-		merged.TestsSkipped = merged.TestsSkipped.Add(p.TestsSkipped)
-		merged.BodiesNotRead = append(merged.BodiesNotRead, p.BodiesNotRead...)
-		merged.DepsNotRead = append(merged.DepsNotRead, p.DepsNotRead...)
-		merged.FnSkipped = append(merged.FnSkipped, p.FnSkipped...)
-		merged.FuncTypes = append(merged.FuncTypes, p.FuncTypes...)
-		merged.ClosedWorldCalls += p.ClosedWorldCalls
-		merged.ClosedWorldDoubted += p.ClosedWorldDoubted
-		// (a program of several languages is not read as a closed world: what the other language calls is not said)
-		merged.CallerMarks = len(langs) == 1 && p.CallerMarks
-		merged.Files = append(merged.Files, p.Files...)
+		mergeProgram(merged, p, len(langs) == 1)
 	}
 	// after the read, which the answers come with, and before anything reads the rows
 	if err := o.judgeDartSignatures(rules); err != nil {

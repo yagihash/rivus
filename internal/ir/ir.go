@@ -803,6 +803,14 @@ type FuncType struct {
 	NotSubtypeOf []string `json:"not_subtype_of,omitempty"`
 }
 
+// BoxedWrite is a type whose values can be written with no instruction showing it, by what was given a pointer that reaches them.
+type BoxedWrite struct {
+	Type TypeID
+	// Held says that they are elements of a slice or an array, whose address the callee so has; without it they are behind a
+	// pointer inside the data, which need not be the address of an element.
+	Held bool
+}
+
 // TypeInfo says what a class is a subtype of: the types it extends,
 // implements and mixes in, directly, and which fields it declares itself.
 // The type IDs are those of the parameters (Param.Type).
@@ -873,6 +881,10 @@ type Program struct {
 	// reached or a value is converted, each with the type it is declared as, for what is told by the struct of a value. The
 	// Go extractor runs in the process: they are not part of the stream.
 	NamedTypes []TypeAlias `json:"-"`
+	// BoxedWrites are the types that a write can reach inside the data of what a pointer points to, where a Go function
+	// converts it to an interface or to unsafe.Pointer. The Go extractor runs in the process: they are not part of the
+	// stream.
+	BoxedWrites []BoxedWrite `json:"-"`
 	// Instances are the names with type arguments that the functions of a Go program use (methods of generic types and
 	// interfaces, types of parameters), for the rows that name them without (model.Rules.ExpandInstances). The Go
 	// extractor runs in the process: they are not part of the stream.
