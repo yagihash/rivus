@@ -116,3 +116,44 @@ func TwoCellsN(c bool, f func()) {
 	}
 	p.w = "k"
 }
+
+type inn struct{ v, w string }
+type outer struct {
+	in inn
+	z  string
+}
+
+// the same value in two cells of an output that keeps its shape: one is read on a normal return, so no panic is needed
+func twoCellsShape(f func()) (res string) {
+	var w outer
+	lib.FillAny(&w) // @source(noteShapeTwoCells)
+	v := w
+	var o outer
+	defer func() { res = o.in.v }()
+	o = v
+	f()
+	o = outer{}
+	o.in = v.in
+	return
+}
+
+func ShapeTwoCellsN(f func()) {
+	lib.Sink(twoCellsShape(f)) // @sink(noteShapeTwoCells)
+}
+
+// the same without the last store: every return comes after the overwrite
+func oneCellShape(f func()) (res string) {
+	var w outer
+	lib.FillAny(&w) // @source(noteShapeOneCell)
+	v := w
+	var o outer
+	defer func() { res = o.in.v }()
+	o = v
+	f()
+	o = outer{}
+	return
+}
+
+func ShapeOneCellN(f func()) {
+	lib.Sink(oneCellShape(f)) // @sink(noteShapeOneCell)
+}

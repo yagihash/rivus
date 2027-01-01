@@ -8,8 +8,8 @@ import "github.com/yagihash/rivus/internal/sg"
 // objects too: the work grew with the cube of the fields that hold a value, for every call.
 //
 // The caller may use it only while no hop has guards (s.guarded is false, and neither the call nor the output has any):
-// the copies then differ only in the cell they were read from, which decides nothing but the reason, and a cell keeps
-// the first reason. A symbolic element of a part of a parameter is kept in all its copies, because a cell that has grown
+// the copies then differ only in the cell they were read from, which decides nothing but the reason (a cell keeps the
+// first one), and in what dropRepeated merges (alsoFound). A symbolic element of a part of a parameter is kept in all its copies, because a cell that has grown
 // past maxCellElems in the meantime takes the next copy as the whole parameter (targetOf).
 func (s *state) expandOnce(e Elem, argv []*sg.Value) []expanded {
 	if r, ok := s.onceMemo[e]; ok {
@@ -45,7 +45,7 @@ func dropRepeated(xs []expanded) []expanded {
 				k.read, k.isElement = true, foundIsElement(*x.From)
 			}
 			if at, ok := seen[k]; ok {
-				out[at].mark = out[at].mark.meet(x.mark)
+				out[at].alsoFound(x.mark, x.IfPanics)
 				continue
 			}
 			seen[k] = len(out)

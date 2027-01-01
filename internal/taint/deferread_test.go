@@ -18,11 +18,11 @@ func TestDeferredCallNotesPossiblePanic(t *testing.T) {
 		"CallF": true, "IndexF": true, "NilPointerF": true, "DivideF": true, "AssertF": true, "ReceiveF": true, "CompareF": true,
 		"SliceF": true,
 		// panicnote.go
-		"CallBetweenN": true, "heldParam": true, "sinkIt": true, "ReadGlobalN": true,
+		"CallBetweenN": true, "heldParam": true, "sinkIt": true, "ReadGlobalN": true, "ShapeOneCellN": true,
 	}
 	// left by a return or a panic statement, or never overwritten
 	unnoted := []string{"NoOverwriteF", "ReturnF", "OneBranchF", "CallAndReturnN", "PanicStatementN", "NeverOverwrittenN",
-		"returnedParam", "TwoCellsN"}
+		"returnedParam", "TwoCellsN", "ShapeTwoCellsN"}
 	res, _ := runCase(t, "deferread")
 	seen := map[string]bool{}
 	for _, f := range res.Findings {

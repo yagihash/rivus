@@ -22,6 +22,14 @@ type expanded struct {
 	IfPanics bool
 }
 
+// alsoFound is for the same element found once more, with the mark and the IfPanics of that find, where one entry stands
+// for all of them: the mark is what holds for every find, and one find that needs no panic is enough for the element to need
+// none.
+func (x *expanded) alsoFound(mark flowMark, ifPanics bool) {
+	x.mark = x.mark.meet(mark)
+	x.IfPanics = x.IfPanics && ifPanics
+}
+
 // expandElem translates an element of a callee summary using the actual
 // arguments of the call.
 func (s *state) expandElem(e Elem, argv []*sg.Value) []expanded {
@@ -208,8 +216,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 						seen.add(x, len(out))
 						out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel, mark: s.markOf(*f), IfPanics: f.IfPanics})
 					} else {
-						out[k].IfPanics = out[k].IfPanics && f.IfPanics
-						out[k].mark = out[k].mark.meet(s.markOf(*f))
+						out[k].alsoFound(s.markOf(*f), f.IfPanics)
 						s.dropOtherGuards(&out[k], f)
 					}
 				}
@@ -220,8 +227,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 				seen.add(x, len(out))
 				out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel, mark: s.markOf(*f), IfPanics: f.IfPanics})
 			} else {
-				out[k].IfPanics = out[k].IfPanics && f.IfPanics
-				out[k].mark = out[k].mark.meet(s.markOf(*f))
+				out[k].alsoFound(s.markOf(*f), f.IfPanics)
 				s.dropOtherGuards(&out[k], f)
 			}
 		}
