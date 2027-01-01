@@ -13,10 +13,41 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// maxGuards bounds the guards of one flow. Beyond it the flow is
-// kept without guards, which says "under any condition": more than the
-// truth, never less.
+// maxGuards bounds the guards of one flow. Beyond it the flow loses the conditions of its branches (capGuards),
+// which says "under any of them": more than the truth, never less.
 const maxGuards = 4
+
+// capGuards is the guards of one flow, made of the lists: all of them, or, when there are more than maxGuards (or over
+// says that what one of the lists was cut from had more), the ones of calls through an interface or a function value
+// only. Those are what a caller leaves candidates out by (feasible): without them every candidate of the call is
+// connected to the flow. A branch guard left out only widens the flow, so the second result says that guards were left out.
+//
+// There are at most maxGuards of those too: first the ones that a caller of the function can still decide (no Call), in
+// the order of the keys.
+func capGuards(over bool, lists ...[]Guard) ([]Guard, bool) {
+	if !over {
+		all := unionGuards(lists...)
+		if len(all) <= maxGuards {
+			return all, false
+		}
+		lists = [][]Guard{all}
+	}
+	var open, given []Guard
+	for _, l := range lists {
+		for _, g := range l {
+			switch {
+			case g.disp == nil:
+			case g.Call == nil:
+				open = append(open, g)
+			default:
+				given = append(given, g)
+			}
+		}
+	}
+	open, given = unionGuards(open), unionGuards(given)
+	kept := append(slices.Clip(open), given...)
+	return unionGuards(kept[:min(len(kept), maxGuards)]), true
+}
 
 // Guard is a branch condition that decides whether a flow happens, and that
 // depends on a parameter of the function: the caller controls it. rivus does
@@ -486,7 +517,7 @@ func (s *state) computeEdgeGuards(pred, b *sg.Block) []Guard {
 
 // guardsOfChain collects the guards recorded along the reasons that led to
 // the element in the cell. More than maxGuards of them is too many to be
-// told apart: the flow then has none, and the caller is told.
+// told apart: some are left out (capGuards), and the caller is told.
 func (s *state) guardsOfChain(l Loc, e Elem) ([]Guard, bool) {
 	if !s.guarded {
 		return nil, false // no chain has a guard (guardsOfChainFrom): the memo need not be looked in
@@ -561,11 +592,7 @@ func (s *state) walkChain(w *why, start *ref, visited *[]ref) (gs []Guard, overf
 		seen = append(seen, cur)
 		w = s.whyOf(cur)
 	}
-	all := unionGuards(lists...)
-	if len(all) > maxGuards {
-		return nil, true
-	}
-	return all, false
+	return capGuards(false, lists...)
 }
 
 // chainAnswer is the walk of the chain of one reason, kept for the next question about the same reason: a summary that
