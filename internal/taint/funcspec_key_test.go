@@ -4,6 +4,7 @@ import (
 	"go/constant"
 	"testing"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -44,10 +45,11 @@ func TestSpecKeyTellsWhatIsGivenApart(t *testing.T) {
 		{fn: f, seeds: []funcSeed{{0, "", "a"}, {0, "", "a"}}},
 		{fn: f, consts: []constSeed{{0, ""}}},
 		{fn: f, consts: []constSeed{{0, "a"}}},
-		{fn: f, passed: []branchSeed{{0, constant.MakeString("a")}}},
-		{fn: f, passed: []branchSeed{{0, constant.MakeString("b")}}},
-		{fn: f, passed: []branchSeed{{1, constant.MakeString("a")}}},
-		{fn: f, passed: []branchSeed{{0, constant.MakeString("a")}, {1, constant.MakeString("a")}}},
+		{fn: f, passed: []branchSeed{{0, ir.ArgFact{Const: constant.MakeString("a")}}}},
+		{fn: f, passed: []branchSeed{{0, ir.ArgFact{Const: constant.MakeString("b")}}}},
+		{fn: f, passed: []branchSeed{{1, ir.ArgFact{Const: constant.MakeString("a")}}}},
+		{fn: f, passed: []branchSeed{{0, ir.ArgFact{Const: constant.MakeString("a")}}, {1, ir.ArgFact{Const: constant.MakeString("a")}}}},
+		{fn: f, passed: []branchSeed{{0, ir.ArgFact{}}}},
 		{fn: f, live: []bool{true, false, true}},
 		{fn: f, live: []bool{true, true, false}},
 		{fn: f, seeds: []funcSeed{{0, "", "a"}}, consts: []constSeed{{0, "a"}}},

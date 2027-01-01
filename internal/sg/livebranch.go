@@ -1,18 +1,25 @@
 package sg
 
 import (
-	"go/constant"
 	"sort"
 
 	"github.com/yagihash/rivus/internal/ir"
 )
 
-// BranchParams are the parameters whose constants decide a branch of the function (ir.ParamBranches), sorted.
-func (fn *Func) BranchParams() []int {
+// BranchParams are the parameters that decide a branch of the function (ir.ParamBranches), sorted.
+func (fn *Func) BranchParams() []int { return fn.paramsOf((*ir.CondExpr).Params) }
+
+// ComparedParams are the BranchParams whose constant decides, sorted.
+func (fn *Func) ComparedParams() []int { return fn.paramsOf((*ir.CondExpr).ComparedParams) }
+
+// NilTestedParams are the BranchParams that are compared with nil, sorted.
+func (fn *Func) NilTestedParams() []int { return fn.paramsOf((*ir.CondExpr).NilTestedParams) }
+
+func (fn *Func) paramsOf(of func(*ir.CondExpr) []int) []int {
 	var out []int
 	seen := map[int]bool{}
 	for _, pb := range fn.ParamBranches {
-		for _, p := range pb.Cond.Params() {
+		for _, p := range of(pb.Cond) {
 			if !seen[p] {
 				seen[p] = true
 				out = append(out, p)
@@ -23,12 +30,12 @@ func (fn *Func) BranchParams() []int {
 	return out
 }
 
-// LiveBlocks says which blocks can run when the parameters have the constants given: a branch that they decide has only the side
+// LiveBlocks says which blocks can run when the parameters are as the facts say: a branch that they decide has only the side
 // that runs, and what only the other side reaches is not live. Every other edge (a branch that is not decided, an exception) is kept.
-func (fn *Func) LiveBlocks(consts map[int]constant.Value) []bool {
+func (fn *Func) LiveBlocks(facts map[int]ir.ArgFact) []bool {
 	run := map[int]ir.EdgeKind{}
 	for _, pb := range fn.ParamBranches {
-		if taken, ok := pb.Cond.Eval(consts); ok {
+		if taken, ok := pb.Cond.Eval(facts); ok {
 			if taken {
 				run[pb.Block] = ir.EdgeTrue
 			} else {

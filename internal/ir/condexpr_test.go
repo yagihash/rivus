@@ -23,13 +23,13 @@ func TestParamBranchesDecideWithTheConstantGiven(t *testing.T) {
 	if _, ok := pbs[0].Cond.Eval(nil); ok {
 		t.Fatal("decided without a constant")
 	}
-	if taken, ok := pbs[0].Cond.Eval(map[int]constant.Value{1: constant.MakeString("alpha")}); !ok || !taken {
+	if taken, ok := pbs[0].Cond.Eval(map[int]ArgFact{1: {Const: constant.MakeString("alpha")}}); !ok || !taken {
 		t.Fatalf("alpha = alpha: %v %v", taken, ok)
 	}
-	if taken, ok := pbs[0].Cond.Eval(map[int]constant.Value{1: constant.MakeString("beta")}); !ok || taken {
+	if taken, ok := pbs[0].Cond.Eval(map[int]ArgFact{1: {Const: constant.MakeString("beta")}}); !ok || taken {
 		t.Fatalf("beta = alpha: %v %v", taken, ok)
 	}
-	if _, ok := pbs[0].Cond.Eval(map[int]constant.Value{1: constant.MakeInt64(3)}); ok {
+	if _, ok := pbs[0].Cond.Eval(map[int]ArgFact{1: {Const: constant.MakeInt64(3)}}); ok {
 		t.Fatal("a string against an int was decided")
 	}
 }

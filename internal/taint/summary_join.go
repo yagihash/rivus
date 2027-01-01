@@ -208,6 +208,9 @@ func joinSummaries(old, cur *Summary) *Summary {
 	out.BranchParams = slices.Concat(old.BranchParams, cur.BranchParams)
 	slices.Sort(out.BranchParams)
 	out.BranchParams = slices.Compact(out.BranchParams)
+	out.NilParams = slices.Concat(old.NilParams, cur.NilParams)
+	slices.Sort(out.NilParams)
+	out.NilParams = slices.Compact(out.NilParams)
 	aliases := map[AliasOut]bool{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, a := range sum.Aliases {
