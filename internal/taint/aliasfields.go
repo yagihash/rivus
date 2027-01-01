@@ -32,9 +32,9 @@ func (s *state) keepToldSame(cell, held Loc) {
 // cell holds a pointer to what the first one does, so what is written through one is read through the others. One entry for each
 // further cell, not one for each pair. It reads ptrAlias, so it also sees what a called function stored, and toldSame, so a
 // function that returns what another made hands the relation on (`return pair()`). A field that the function itself copies into
-// another is not one of them. Not the elements of a list
-// or a map (which element it is is not told here), and the stores are not ordered (the pointer_alias note says so). Unlike
-// resultObjectAliases, which relates two results.
+// another is not one of them. In Go an element of a list or a map is one of the cells too: which element it is is not told,
+// so what is written through another element is read through the field as well. The stores are not ordered (the
+// pointer_alias note says so). Unlike resultObjectAliases, which relates two results.
 func (s *state) sharedFieldAliases(g *heldGraph) []AliasOut {
 	made := map[Root][]int{} // the results that each object is
 	var objects []Root
@@ -65,7 +65,7 @@ func (s *state) sharedFieldAliases(g *heldGraph) []AliasOut {
 		for i := 0; i < len(work); i++ {
 			r := work[i]
 			for _, c := range g.cells[r] {
-				if c.Path == "" || strings.Contains(c.Path, "[") {
+				if c.Path == "" || !s.isGo && strings.Contains(c.Path, "[") {
 					continue
 				}
 				path := first[r] + c.Path
