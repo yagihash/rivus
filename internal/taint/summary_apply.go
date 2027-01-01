@@ -377,6 +377,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					if hasCapSeg(x.Rel) {
 						list = list.under(x.Rel) // what a closure captured stays below its step (capcells.go)
 					} else if rel := s.fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
+						if lang := ir.LangOf(ir.FuncID(s.fn.ID)); lang == ir.LangDart {
+							if below, ok := elemKindBelow(x.Rel[len(rel):], lang); ok {
+								rel += below // the callee only kept the object, so a list below a field is the same list: the fields of its elements stay apart
+							}
+						}
 						list = list.under(rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
 					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && tellsContainerCells(ir.LangOf(ir.FuncID(s.fn.ID))) {
 						if below, ok := elemKindBelow(x.Rel, ir.LangOf(ir.FuncID(s.fn.ID))); ok {
