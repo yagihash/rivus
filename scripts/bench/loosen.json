@@ -1,4 +1,3 @@
 [
-  {"file":"axes/go.json","lang":"go","program":"index--move-insert","side":"flow","metric":"match","from":2,"to":0,"pr":2469,"reason":"the user approved it on 2027-01-01: both flows are still found, as match_caveat, since they go through the same write of a moved array as their controls"},
-  {"file":"axes/go.json","lang":"go","program":"index--move-swap","side":"flow","metric":"match","from":2,"to":0,"pr":2469,"reason":"the user approved it on 2027-01-01: both flows are still found, as match_caveat, since they go through the same write of a moved array as their controls"}
+  {"file":"axes/go.json","lang":"go","program":"origin--elem-addr-find","side":"flow","metric":"control_ok","from":4,"to":2,"pr":2477,"reason":"the user approved it on 2027-01-01: a write through the address of an element that a function returns is followed now, so its two flows are found; which element it is is not told apart, so the two controls that read an element of another name are reported with a note"}
 ]
