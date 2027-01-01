@@ -117,3 +117,121 @@ func CreatedTwice() {
 	o.h.d.open(0).meta().set("k", lib.Source()) // @source(createdtwice)
 	lib.Sink(o.h.d.open(0).meta().m["k"])       // @sink(createdtwice)
 }
+
+// mountV appends a pointer field and returns its receiver, and keep and addOne store or append a pointer and do: the result
+// is still the receiver, so an overwrite through either name counts.
+type mtab struct {
+	v  string
+	ms []mnt
+	f  *file
+	fs []*file
+}
+
+func (t *mtab) mountV(f *file, v string) *mtab {
+	t.v = v
+	t.ms = append(t.ms, mnt{"a", f})
+	return t
+}
+
+func (t *mtab) keep(f *file, v string) *mtab {
+	t.v = v
+	t.f = f
+	return t
+}
+
+func (t *mtab) addOne(f *file, v string) *mtab {
+	t.v = v
+	t.fs = append(t.fs, f)
+	return t
+}
+
+func MountedReturned() {
+	t := &mtab{}
+	r := t.mountV(newFile(), lib.Source()) // @source(mountret)
+	lib.Sink(r.v)                          // @sink(mountret)
+}
+
+func MountedChained() {
+	t := &mtab{}
+	t.mountV(newFile(), lib.Source()).mountV(newFile(), "x") // @source(mountchain)
+	lib.Sink(t.v)                                            // @sink(none)
+}
+
+func MountedByResult() {
+	t := &mtab{}
+	r := t.mountV(newFile(), lib.Source()) // @source(mountbyresult)
+	r.v = "x"
+	lib.Sink(t.v) // @sink(none)
+}
+
+func MountedByReceiver() {
+	t := &mtab{}
+	r := t.mountV(newFile(), lib.Source()) // @source(mountbyreceiver)
+	t.v = "x"
+	lib.Sink(r.v) // @sink(none)
+}
+
+func KeptByResult() {
+	t := &mtab{}
+	r := t.keep(newFile(), lib.Source()) // @source(keptbyresult)
+	r.v = "x"
+	lib.Sink(t.v) // @sink(none)
+}
+
+func AddedOneByResult() {
+	t := &mtab{}
+	r := t.addOne(newFile(), lib.Source()) // @source(addonebyresult)
+	r.v = "x"
+	lib.Sink(t.v) // @sink(none)
+}
+
+// chain appends at the end of a list of itself, and returns the one it was called on.
+type chain struct {
+	v    string
+	next *chain
+	ents []ent
+}
+
+func (t *chain) add(n node, v string) *chain {
+	t.v = v
+	if v == "l" {
+		t.next.add(n, v)
+	} else {
+		t.ents = append(t.ents, ent{"a", n})
+	}
+	return t
+}
+
+func RecursiveReturned() {
+	t := &chain{}
+	r := t.add(newFile(), lib.Source()) // @source(recret)
+	lib.Sink(r.v)                       // @sink(recret)
+}
+
+func RecursiveByReceiver() {
+	t := &chain{}
+	r := t.add(newFile(), lib.Source()) // @source(recbyreceiver)
+	t.v = "x"
+	lib.Sink(r.v) // @sink(none)
+}
+
+func RecursiveByResult() {
+	t := &chain{}
+	r := t.add(newFile(), lib.Source()) // @source(recbyresult)
+	r.v = "x"
+	lib.Sink(t.v) // @sink(none)
+}
+
+// The elements of a list that is the receiver are not told apart, whether the method appends or forwards.
+type list []*dir
+
+func (l list) addAt(i int, n node) { l[i].add("a", n) }
+
+func ForwardedElement() {
+	l := list{&dir{}, &dir{}}
+	a, b := newFile(), newFile()
+	l.addAt(0, a)
+	l.addAt(1, b)
+	l[0].open(0).meta().set("k", lib.Source()) // @source(forwardedelem)
+	lib.Sink(b.mt.m["k"])                      // @sink(none)
+}

@@ -13,7 +13,7 @@ import (
 // (`l[0] = o`, `c <- o`; the elements are not told apart), or appends it to a slice of one (appendedParamAliases, and in a struct:
 // appendedElemAliases); fieldPointerAliases; and constructorAliases. Go says of the parameters no
 // more than that of what slotAliasOuts says: not the other aliases that the function has from its callees (a setter that calls a
-// setter) and not a struct handed back by value (resultCellAliases'). Every one of those in every summary makes the summaries of
+// setter; but for what a callee appended: forwardedElemAliases) and not a struct handed back by value (resultCellAliases'). Every one of those in every summary makes the summaries of
 // a program full of pointers several times as large.
 func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 	var out []AliasOut

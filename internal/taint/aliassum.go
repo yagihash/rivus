@@ -55,6 +55,27 @@ const (
 	spareAppended                     // the newest one, which must not push out any of those (appendedElemAliases)
 )
 
+// paramIndexed says whether the Index of the entry is a parameter, whose cell it is about, and not a result: such an entry says
+// nothing of what a result is.
+func (a AliasOut) paramIndexed() bool {
+	switch a.Kind {
+	case OutParam, aliasParamCopy, aliasElemCopy, aliasElemHeld, aliasElemMade:
+		return true
+	}
+	return false
+}
+
+// resultLost says whether an entry of all that is about a result is not in kept, what boundAliases left of it: a result that
+// was said to be nothing but parameters may then be something else.
+func resultLost(all, kept []AliasOut) bool {
+	return slices.ContainsFunc(all, func(a AliasOut) bool {
+		return !a.paramIndexed() && !slices.ContainsFunc(kept, func(k AliasOut) bool {
+			a.Spare = k.Spare // (a repeat that differs in nothing else is the same entry: dedupAliases)
+			return a == k
+		})
+	})
+}
+
 // aliasRetGlobal is the Kind of an AliasOut that says that the result itself is the address of a package variable (`return &G`, or a
 // field of it: TPath): a write through what the caller got is a write to the variable, so it reaches the functions that read the
 // variable, as a write in the function that owns it does. The entry has no parameter: Global is the variable.
@@ -258,13 +279,15 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 			sum.ResultIsParam = only
 		}
 		out = append(out, s.retGlobalAliases()...)
+		all := slices.Clone(out) // (boundAliases reorders and cuts out in place)
 		out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
 		if !s.eng.prog.HasEnv && s.fn.Recv {
 			sum.Unfollowed = slices.DeleteFunc(distinctAliases(s.madeAliases(&held)), func(a AliasOut) bool { return slices.Contains(out, a) })
 		}
 		sum.AliasesDeep, sum.AliasesCut = sum.AliasesDeep || held.deep, sum.AliasesCut || held.many
-		// (an entry that was left out would leave the result without what it is)
-		sum.ResultIsParam = sum.ResultIsParam && !sum.AliasesDeep && !sum.AliasesCut
+		// (an entry of the result that was left out would leave the result without what it is; the cells of a parameter that a
+		// recursive setter says one step longer in each turn do not)
+		sum.ResultIsParam = sum.ResultIsParam && !held.deep && !held.many && !resultLost(all, out)
 		return out
 	}
 	var out []AliasOut
@@ -765,8 +788,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 	for _, c := range fns {
 		var argv []*sg.Value
 		for _, a := range c.sum.Aliases {
-			// (the Index of these kinds is a parameter, not a result)
-			if a.Kind == aliasParamCopy || a.Kind == aliasElemCopy || a.Kind == aliasElemHeld || a.Kind == aliasElemMade || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+			if a.paramIndexed() || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
 				continue
 			}
 			if a.Kind == aliasRetGlobal {

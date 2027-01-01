@@ -15,7 +15,8 @@ func (s *state) forwardedElemAliases() []AliasOut {
 	say := func(kind string, held map[Loc][]Loc) {
 		for cell, targets := range held {
 			into, ok := s.paramRoot[cell.Root]
-			if !ok || cell.Root.V.Kind != sg.KParam {
+			// not an element of the parameter itself, as for the appending function (appendedElemAliases)
+			if !ok || cell.Root.V.Kind != sg.KParam || elementOfParam(cell.Path) {
 				continue
 			}
 			for _, t := range targets {
