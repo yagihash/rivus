@@ -413,3 +413,31 @@ Future<void> awaitForC() async {
     sink((await f).b);
   }
 }
+
+Future<void> each<T>(List<T> l, void Function(T) cb) async {
+  for (final x in l) {
+    cb(x);
+  }
+}
+
+Future<void> eachCallbackF() async {
+  await each([make(source())], (x) async {
+    sink((await x).a);
+  });
+}
+
+Future<void> eachCallbackC() async {
+  await each([make(source())], (x) async {
+    sink((await x).b);
+  });
+}
+
+Future<void> eachBounded<F extends Future<dynamic>>(List<F> l) async {
+  for (final x in l) {
+    sink(((await x) as P).a);
+  }
+}
+
+Future<void> loopBoundedF() async {
+  await eachBounded([make(source())]);
+}

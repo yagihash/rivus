@@ -600,6 +600,11 @@ entries:
       moves:
         - from: recv
           to: result
+    # what `moveNext` came to: an element of the list that the iterator was made of
+    - function: dart:core#Iterator.current
+      moves:
+        - from: recv[]
+          to: result
     - function: dart:core#Iterable.followedBy
       moves:
         - from: recv
@@ -807,7 +812,9 @@ entries:
           to: result
     - function: dart:core#MapEntry.new
       moves:
-        - from: args
+        - from: arg0
+          to: result
+        - from: arg1
           to: result
     - function: dart:core#List.generate
       moves:

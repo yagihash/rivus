@@ -535,8 +535,10 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 			if fl.Channel {
 				l = s.throughHandle(l)
 			}
-			if from.Cell != "" && o == nil && to.Kind == model.SelResult && !to.All && to.Cell+to.Field+to.Part == "" && to.Index < len(cc.roots) && s.noClass(cc.roots[to.Index].V) {
-				s.readBehind(cc, l, Loc{cc.roots[to.Index], ""}, mref, s.flowNotes(cc, fl), skip)
+			if o == nil && to.Kind == model.SelResult && !to.All && to.Cell+to.Field+to.Part == "" && to.Index < len(cc.roots) {
+				if at, ok := s.behindAt(cc.sym, fl.From, from.Cell != "", cc.roots[to.Index].V); ok {
+					s.readBehind(cc, l, Loc{cc.roots[to.Index], at}, mref, s.flowNotes(cc, fl), skip)
+				}
 			}
 			fs := s.flatten(l)
 			if skip != nil {

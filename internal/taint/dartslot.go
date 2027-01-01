@@ -41,10 +41,34 @@ func (s *state) elemSrc(dst *sg.Value, slots []Loc) []Loc {
 	return append(slots, s.elemRefLocs(slots)...)
 }
 
+// entryFields say, for a member of the library that makes a MapEntry (or a collection of them), where the object behind
+// each operand of a move of its row (`from`) lands: behind the field of the entry that holds it. An entry is a reference,
+// so its fields are behind "*".
+var entryFields = map[string]map[string]string{
+	"dart:core#Map.entries":  {"recv[k]": "/[]/*/key", "recv[]": "/[]/*/value"},
+	"dart:core#MapEntry.new": {"arg0": "/key", "arg1": "/value"},
+}
+
+// behindAt says where in the result v of the member sym the object behind what its row moves from `from` lands, when the
+// result may hand it out: the field of an entry (entryFields); else, for a move of the cells of a collection, the result
+// itself when it names no class, and the elements of the collection that it is.
+func (s *state) behindAt(sym, from string, cell bool, v *sg.Value) (string, bool) {
+	if at, ok := entryFields[sym][from]; ok {
+		return at, s.dartSlots()
+	}
+	switch {
+	case !cell:
+		return "", false
+	case s.noClass(v):
+		return "", true
+	}
+	return "/[]", s.dartSlots() && v.Class == ir.ClassContainer
+}
+
 // readBehind is the other half of elemSrc for a model that hands out what slots hold (`l.first`, a call of `removeLast`):
 // the move of the row takes what is in the slot itself, mixed into the result, and this copies the object behind the slot
-// to the result, which has no class, field by field. notes are what the row says of the move; skip is what the read of the
-// slots by a key leaves out.
+// to dst, field by field (see behindAt). notes are what the row says of the move; skip is what the read of the slots by a
+// key leaves out.
 func (s *state) readBehind(cc *callCtx, slots []Loc, dst Loc, mref *ModelRef, notes []*Uncertainty, skip func(f found) bool) {
 	base := s.whyFn(cc.in, "propagated by "+cc.sym)
 	hop := func(f found) *why {
