@@ -1,0 +1,20 @@
+# Stands for the rows that rivus ships: the analysis of the bodies is given them.
+model: internal/probe/trust-shipped
+language: go
+entries:
+  - function: (example.com/trust/keys.Header).Set
+    moves: [{from: arg1, to: recv}]
+  - function: (example.com/trust/keys.Keeper).Keep
+    moves: [{from: arg0, to: result}]
+  - function: (*example.com/trust/keys.Given).Give
+    moves: none
+  - function: example.com/trust/keys.First
+    moves: none
+  - function: example.com/trust/keys.Second
+    moves: none
+  - function: (example.com/trust/keys.Box).Get
+    moves: [{from: recv, to: result}]
+  - function: (*example.com/trust/keys.Box).Put
+    moves: [{from: arg0, to: recv}]
+  - function: (example.com/trust/keys.Name).String
+    moves: [{from: recv, to: result}]

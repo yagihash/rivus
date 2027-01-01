@@ -14,7 +14,7 @@ const childEnv = "PROBE_TEST_CHILD"
 
 func TestMain(m *testing.M) {
 	if os.Getenv(childEnv) != "" {
-		if err := Child(context.Background(), os.Args[len(os.Args)-1]); err != nil {
+		if err := testChild(context.Background(), os.Args[len(os.Args)-1]); err != nil {
 			os.Stderr.WriteString(err.Error())
 			os.Exit(1)
 		}

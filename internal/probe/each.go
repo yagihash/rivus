@@ -35,12 +35,24 @@ const (
 	Failed      Outcome = "failed"
 )
 
+// Unfinished is how a process that did not end with a report ended.
+type Unfinished struct {
+	Outcome Outcome
+	// Err says what went wrong when the outcome is Failed.
+	Err string
+}
+
 // PackageReport is what was found of the rows of one package. Report is nil unless Outcome is Done.
 type PackageReport struct {
 	Package string
 	// Symbols are the functions that the rows name in it.
 	Symbols []string
 	Outcome Outcome
+	// CutFirst is the limit that stopped the process that read the bodies, when what Report has was compared trusting the
+	// rows of callees alone.
+	CutFirst Outcome `json:",omitempty"`
+	// TrustFailed is set when the comparison trusting rows was tried and did not end: what was cut stays cut.
+	TrustFailed *Unfinished `json:",omitempty"`
 	// Err says what went wrong when the outcome is Failed.
 	Err    string
 	Report *Report
@@ -51,6 +63,10 @@ type job struct {
 	Config Config
 	Memory uint64
 	Time   time.Duration
+	// TrustRows compares trusting the rows of the callees (trust.go).
+	TrustRows bool
+	// Shipped is Config.shipped.
+	Shipped []string
 }
 
 // bounded is the config of a child that starts at start, with where its analysis stops: short of the limits of its
@@ -58,6 +74,7 @@ type job struct {
 func (j job) bounded(start time.Time) Config {
 	c := j.Config
 	c.noSummaries = true
+	c.trustRows, c.shipped = j.TrustRows, j.Shipped
 	c.stopAt.memory = j.Memory / 4 * 3
 	if j.Time > 0 {
 		c.stopAt.deadline = start.Add(j.Time / 8 * 7)
@@ -90,6 +107,8 @@ func Each(ctx context.Context, cfg Config, lim Limits, command []string, done fu
 	// a package that is given twice is probed once, and the slice of the caller is left as it is
 	pkgs = slices.Compact(slices.Sorted(slices.Values(pkgs)))
 	var out []PackageReport
+	rows := &trusted{of: Config{Dir: cfg.Dir, FuncTimeout: cfg.FuncTimeout, Numeric: cfg.Numeric, RuleFiles: cfg.shipped, shipped: cfg.shipped},
+		lim: lim, command: command, found: map[string]TrustedRow{}}
 	for _, p := range pkgs {
 		if len(symbols[p]) == 0 {
 			return nil, fmt.Errorf("probe: no row names a function of %q", p)
@@ -101,7 +120,12 @@ func Each(ctx context.Context, cfg Config, lim Limits, command []string, done fu
 			// a built-in of the language (`(error).Error`) is of no package and has no body
 			r.Outcome, r.Report = Done, &Report{NoBody: symbols[p]}
 		} else {
-			r.Outcome, r.Report, r.Err = child(ctx, job{one, lim.Memory, lim.Package}, command)
+			r = probePackage(ctx, one, lim, command)
+			if r.Report != nil && ctx.Err() == nil {
+				if err := rows.fill(ctx, r.Report); err != nil {
+					return nil, err
+				}
+			}
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -160,11 +184,15 @@ func (t *tail) Write(p []byte) (int, error) {
 // Child is the process of one package of Each: it probes what arg says and writes the report to standard output. It ends
 // the process when the memory limit is reached.
 func Child(ctx context.Context, arg string) error {
-	start := time.Now()
 	var j job
 	if err := json.Unmarshal([]byte(arg), &j); err != nil {
 		return fmt.Errorf("probe: unreadable job: %w", err)
 	}
+	return j.run(ctx)
+}
+
+func (j job) run(ctx context.Context) error {
+	start := time.Now()
 	if j.Memory > 0 {
 		// the collector works harder near the limit instead of letting the garbage of a heap twice the live data reach it
 		debug.SetMemoryLimit(int64(j.Memory / 10 * 9))

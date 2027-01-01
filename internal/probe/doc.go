@@ -32,7 +32,8 @@
 // part of the graph of the batch.
 //
 // Each compares all that rows name, package by package, each in a process of its own with limits of time and memory, and
-// says which were cut. What it reads of the standard library is the package and the packages that the named functions
+// says which were cut. The functions that were cut are compared once more trusting the rows of what they call, and that is
+// said apart (trust.go). What it reads of the standard library is the package and the packages that the named functions
 // call, without the machinery (stdCallees).
 //
 // With Config.Numeric the bodies are analysed as analyze does with -numeric-taint, and the NumericFlows of the rows are

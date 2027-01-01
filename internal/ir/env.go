@@ -125,3 +125,9 @@ func (ix *ClosureIndex) FuncOf(env string, fn FuncID) FuncID {
 	}
 	return ""
 }
+
+// IsMethodWrapper reports whether the function of the ID is one that go/ssa makes for a method value or a method
+// expression. It has the symbol and blocks of a function, and is not the body of the method: it calls the method.
+func IsMethodWrapper(id FuncID) bool {
+	return strings.HasSuffix(string(id), "$bound") || strings.HasSuffix(string(id), "$thunk")
+}

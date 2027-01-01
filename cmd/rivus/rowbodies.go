@@ -58,7 +58,7 @@ func rowReplacedFunctions(src ir.Source, rules *model.Rules) (met map[*model.Rep
 	for i := range n {
 		h := src.Head(i)
 		// a bound method value and a thunk are wrappers go/ssa makes: they call the method, and that call is the row's
-		if h.Gone || methodWrapper(h.ID) {
+		if h.Gone || ir.IsMethodWrapper(h.ID) {
 			continue
 		}
 		for _, r := range rules.Replacing(ruleName(h)) {
@@ -81,21 +81,8 @@ func rowReplacedFunctions(src ir.Source, rules *model.Rules) (met map[*model.Rep
 	return met, drop
 }
 
-// methodWrapper reports whether the function of the ID is one that go/ssa makes for a method value or a method
-// expression. It has the symbol and blocks of a function, and is not the body of the method.
-func methodWrapper(id ir.FuncID) bool {
-	return strings.HasSuffix(string(id), "$bound") || strings.HasSuffix(string(id), "$thunk")
-}
-
-// ruleName is the name a row is matched to the function by: its symbol, or for a closure its ID. It can differ from the
-// name the function is listed by (declaredName): the symbol of a Rust method of a generic impl has no type parameters, that
-// of a Dart setter no `=`, and the closure of a method of a generic Go type keeps the type arguments of its receiver.
-func ruleName(h ir.Head) string {
-	if h.Symbol != "" {
-		return h.Symbol
-	}
-	return model.ClosureName(string(h.ID))
-}
+// ruleName is the name a row is matched to the function of the head by (model.FuncRowName).
+func ruleName(h ir.Head) string { return model.FuncRowName(string(h.ID), h.Symbol) }
 
 // madeIn reports whether the function of the ID is a closure made, however deep, in one of the functions of ids: Go and
 // Dart name a closure `f$1`, Rust `f::{closure#0}`. The names are without type arguments.

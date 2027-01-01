@@ -63,6 +63,8 @@ type Config struct {
 	// tune, when set, changes the options of the run of one batch: tests stop a run with it, not by the clock or the memory
 	// of the machine.
 	tune func(*taint.Options, *sg.Program)
+	// trustRows compares trusting the rows of the callees (trust.go).
+	trustRows bool
 	// shipped are rule files that stand for built-in ones in the analysis, for tests.
 	shipped []string
 }
@@ -172,6 +174,10 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	if len(kept) > 0 {
 		rep.NoBody = slices.Compact(slices.Sorted(slices.Values(slices.Concat(rep.NoBody, kept))))
 	}
+	var stripped map[ir.FuncID]string
+	if cfg.trustRows {
+		stripped = stripRowed(src, analysis, targets)
+	}
 	st := sites.Enumerate(src, texts, analysis)
 	graph, err := sg.BuildConsumingContext(ctx, src)
 	if err != nil {
@@ -254,6 +260,11 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 			f := compare(t, rowOf(rows, t, cfg.Numeric), of)
 			if f.Cut {
 				f.CutBy = cut
+			} else if cfg.trustRows {
+				f.Trusted = &Trust{}
+				if fn := graph.ByID[t.symbol]; fn != nil {
+					f.Trusted.Rows = trustedBy(graph, fn, stripped)
+				}
 			}
 			reports[t.symbol] = f
 		}

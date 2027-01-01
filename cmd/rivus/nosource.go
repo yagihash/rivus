@@ -120,7 +120,7 @@ func receivesSource(src ir.Source, rules *model.Rules, named func(string) bool) 
 	canon := src.Header().CanonType()
 	for i, n := 0, src.Len(); i < n; i++ {
 		h := src.Head(i)
-		if h.Gone || h.Dep || h.Symbol == "" || methodWrapper(h.ID) || !named(h.Symbol) {
+		if h.Gone || h.Dep || h.Symbol == "" || ir.IsMethodWrapper(h.ID) || !named(h.Symbol) {
 			continue
 		}
 		fn := ir.Must(src, ir.Ref{ID: h.ID, Seq: i})
