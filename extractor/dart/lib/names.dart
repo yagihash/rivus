@@ -76,6 +76,16 @@ String typeId(DartType? t) {
   return 'dynamic';
 }
 
+/// Whether [t] is a `Future` or a `FutureOr`: what `await` takes, which is the value that is waited for.
+bool isFuture(DartType? t) =>
+    t is InterfaceType && libraryUri(t.element) == 'dart:async' && (_name(t.element) == 'Future' || _name(t.element) == 'FutureOr');
+
+/// Whether a value of [t] may be an object that [t] names no class of: `dynamic`, `Object`, a `Future` or a `FutureOr`,
+/// and a type variable bounded by one of them or not bounded ([typeId] is its bound's). An element that is read into a
+/// local has to keep such a type, which is what the engine's `noClass` reads to look for an object behind the slot.
+bool mayHideObject(DartType? t) =>
+    const {'dynamic', 'dart:core#Object', 'dart:async#Future', 'dart:async#FutureOr'}.contains(typeId(t));
+
 /// How the engine sees a type: a value that stands for itself, or one that
 /// refers to storage (an object, a collection).
 String typeClass(DartType? t) {
@@ -107,7 +117,9 @@ String typeClass(DartType? t) {
           return 'other';
       }
     }
-    if (uri == 'dart:async') return 'other'; // a Future or a Stream holds a value that await takes out
+    // await is transparent: a Future is the value that is waited for, so it refers to storage when that value does
+    if (isFuture(t)) return typeClass(t.typeArguments.first);
+    if (uri == 'dart:async') return 'other'; // a Stream holds the values that `await for` takes out
     if (uri == 'dart:collection') return 'container';
     if (t.element is EnumElement) return 'other';
     return 'pointer';

@@ -86,6 +86,10 @@ Field entries use the same form (`field: package:app/a.dart#Request.url`).
 - `await` (and each step of an `await for`) ends the block with an ordinary edge and marks it `suspends`, and `await` sets the
   `await` flag of the call it waits for. A call that is not awaited has not run what its `async` function writes after it may
   suspend, so those writes take nothing away from the caller.
+- `await` adds no instruction: the value that is waited for is the result. A `Future<T>` (and a `FutureOr<T>`) therefore has the
+  class of `T`, so that an object keeps its fields wherever it is put, and a write through what was waited for is seen through
+  the `Future`. Where `T` names no class (`dynamic`, `Object`, a type parameter without a bound), the `Future` is `other` and the
+  engine reads and writes it as a value of no class (in both places a value is kept), as it does a `dynamic`.
 - `&&`, `||`, `?:`, `??` are control flow, joined in a local.
 - String interpolation is a chain of `+` of the constant parts and the expressions.
 - A named parameter is placed after the positional ones, **by name** (so that a method

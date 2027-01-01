@@ -29,3 +29,30 @@ func TestDartElementOfNoClassKeepsFields(t *testing.T) {
 		t.Errorf("only %d cases read from the fixture", cases)
 	}
 }
+
+// `Iterator.current` and the `value` and `key` of a `MapEntry` keep the fields of an element too (elemmap.dart). The
+// helpers are shared by the element types, so a finding counts for a case only when its source is in the case itself.
+func TestDartElementOfAMapOrIteratorKeepsFields(t *testing.T) {
+	t.Parallel()
+	fx := dartFixture(t, "elemgeneric")
+	name := func(fn string) string {
+		fn, _, _ = strings.Cut(fn[strings.LastIndex(fn, "#")+1:], "$")
+		return fn
+	}
+	seen := map[string]bool{}
+	for _, f := range fx.analyze(t, nil).Findings {
+		if name(f.Source.Func) == name(f.Sink.Func) {
+			seen[name(f.Sink.Func)] = true
+		}
+	}
+	cases := 0
+	for _, m := range regexp.MustCompile(`(?m)^void (\w+[FC])\(\)`).FindAllStringSubmatch(fx.read(t, "elemmap.dart"), -1) {
+		cases++
+		if want := strings.HasSuffix(m[1], "F"); seen[m[1]] != want {
+			t.Errorf("%s: finding = %v, want %v", m[1], seen[m[1]], want)
+		}
+	}
+	if cases < 48 {
+		t.Errorf("only %d cases read from the fixture", cases)
+	}
+}

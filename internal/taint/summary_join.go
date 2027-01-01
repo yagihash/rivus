@@ -216,10 +216,11 @@ func joinSummaries(old, cur *Summary) *Summary {
 	}
 	// (both lists are within aliasDepth already: only the count is left to bound)
 	var many bool
+	all := slices.Clone(out.Aliases)
 	out.Aliases, _, many = boundAliases(out.Aliases, math.MaxInt)
 	out.AliasesCut = many || old.AliasesCut || cur.AliasesCut
 	// once it may be something else, it stays so
-	out.ResultIsParam = old.ResultIsParam && cur.ResultIsParam && !many
+	out.ResultIsParam = old.ResultIsParam && cur.ResultIsParam && !resultLost(all, out.Aliases)
 	out.AliasesDeep = old.AliasesDeep || cur.AliasesDeep
 	out.Unfollowed = distinctAliases(append(slices.Clone(old.Unfollowed), cur.Unfollowed...))
 	stopped := map[int]string{}
