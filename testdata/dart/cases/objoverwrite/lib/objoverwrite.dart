@@ -519,3 +519,157 @@ void lateEarlyThenLateC() {
   o.earlyThenLate('c20');
   sink(o.v);
 }
+
+// When what a call writes runs: a write after the suspension of an `async` function that is not awaited, and every write
+// of a generator, which runs only when it is iterated, overwrite nothing at the call.
+class Timed {
+  String v = 'c30';
+
+  Future<void> twice(String s) async {
+    v = 'c20';
+    await Future<void>.delayed(Duration.zero);
+    v = s;
+  }
+
+  Future<void> later(String s) async {
+    await Future<void>.delayed(Duration.zero);
+    v = s;
+  }
+
+  Future<void> writeThenRead() async {
+    v = 'c20';
+    await Future<void>.delayed(Duration.zero);
+    sink(v);
+  }
+
+  Iterable<int> gen(String s) sync* {
+    v = s;
+    yield 1;
+  }
+
+  Stream<int> asyncGen(String s) async* {
+    v = s;
+    yield 1;
+  }
+}
+
+Iterable<int> genOn(Timed o) sync* {
+  o.v = 'c20';
+  yield 1;
+}
+
+Future<void> twiceOn(Timed o, String s) async {
+  o.v = 'c20';
+  await Future<void>.delayed(Duration.zero);
+  o.v = s;
+}
+
+void twiceN() async {
+  final o = Timed();
+  o.twice(source());
+  o.v = 'c10';
+  await Future<void>.delayed(Duration.zero);
+  sink(o.v);
+}
+
+void twiceFunctionN() async {
+  final o = Timed();
+  twiceOn(o, source());
+  o.v = 'c10';
+  await Future<void>.delayed(Duration.zero);
+  sink(o.v);
+}
+
+void twiceAwaitedC() async {
+  final o = Timed();
+  o.v = source();
+  await o.twice('c10');
+  sink(o.v);
+}
+
+void twiceAtOnceC() {
+  final o = Timed();
+  o.twice(source());
+  o.v = 'c10';
+  sink(o.v);
+}
+
+// the read is in the function that suspends, and runs after the caller wrote
+void writeThenRead() {
+  final o = Timed();
+  o.writeThenRead();
+  o.v = source();
+}
+
+// `await f` runs other code with no call of its own
+void heldThenAwaitedN() async {
+  final o = Timed();
+  final f = o.later(source());
+  o.v = 'c10';
+  await f;
+  sink(o.v);
+}
+
+void notCalledYetN() {
+  final o = Timed();
+  o.v = source();
+  final it = o.gen('c20');
+  sink(o.v);
+  it.toList();
+}
+
+void notCalledYetAsyncN() async {
+  final o = Timed();
+  o.v = source();
+  final st = o.asyncGen('c20');
+  sink(o.v);
+  await st.toList();
+}
+
+void notCalledYetFunctionN() {
+  final o = Timed();
+  o.v = source();
+  final it = genOn(o);
+  sink(o.v);
+  it.toList();
+}
+
+void iteratedLaterN() {
+  final o = Timed();
+  final it = o.gen(source());
+  o.v = 'c10';
+  it.toList();
+  sink(o.v);
+}
+
+void iteratedByLoopN() {
+  final o = Timed();
+  final it = o.gen(source());
+  o.v = 'c10';
+  for (final _ in it) {}
+  sink(o.v);
+}
+
+void overwrittenAfterIterationC() {
+  final o = Timed();
+  o.gen(source()).toList();
+  o.v = 'c10';
+  sink(o.v);
+}
+
+// The next two have no flow: what is awaited has written before the read. A future that is held, or given to a function, is
+// not followed to its `await`, so the call is taken as not awaited and the flow is reported (an N for what the
+// implementation does, not for what the program does).
+void waitedN() async {
+  final o = Timed();
+  o.v = source();
+  await Future.wait([o.later('c20')]);
+  sink(o.v);
+}
+
+void thenN() async {
+  final o = Timed();
+  o.v = source();
+  await o.later('c20').then((_) {});
+  sink(o.v);
+}

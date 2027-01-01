@@ -23,6 +23,9 @@ import (
 // a store or a field store whose address is the parameter itself, of a value that is not a pointer, in a block that
 // dominates every return of the function. A write on one branch only, or a write that follows a call, is not one. A call that
 // is not awaited counts only the writes whose block also dominates every block where the function suspends (strongPlacesAt).
+// What such a call writes may be written after the caller went on (goesOnAfter), so a later store of the caller overwrites it only
+// until the caller suspends (strong.go). The body of a Dart generator (`sync*`, `async*`) does not run at the call, awaited or
+// not, so a generator overwrites nothing (isGenerator).
 
 // strongPlace is a place that a function overwrites: the path below what the parameter points to.
 type strongPlace struct {
@@ -111,7 +114,7 @@ func hasSideExit(fn *sg.Func) bool {
 }
 
 func computeStrongPlaces(fn *sg.Func, self int) []strongPlace {
-	if len(fn.Params) == 0 || len(fn.FreeVars) > 0 || hasSideExit(fn) {
+	if len(fn.Params) == 0 || len(fn.FreeVars) > 0 || hasSideExit(fn) || isGenerator(fn) {
 		return nil
 	}
 	var rets, suspends []*sg.Block
@@ -190,6 +193,55 @@ func useIndexOf(fn *sg.Func) map[*sg.Value][]*sg.Instr {
 		}
 	}
 	return uses
+}
+
+// isGenerator reports whether fn is a Dart generator: a call of it makes the Iterable or the Stream and runs none of the body.
+func isGenerator(fn *sg.Func) bool {
+	for _, b := range fn.Blocks {
+		for _, in := range b.Instrs {
+			if len(in.Dsts) == 1 && in.Dsts[0] != nil && isGeneratedResult(in.Dsts[0]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// goesOnAfter reports whether the instruction is a call that is not awaited of a function that may load or store after it has
+// suspended: the call gives control back while the function is still at work.
+func (s *state) goesOnAfter(u *sg.Instr) bool {
+	if u.Op != ir.OpCall || u.IR != nil && u.IR.Await {
+		return false
+	}
+	f := s.strongCallee(u)
+	return f != nil && accessesAfterSuspend(f)
+}
+
+// accessesAfterSuspend reports whether a load or a store of fn can run after fn has suspended.
+func accessesAfterSuspend(fn *sg.Func) bool {
+	var work []*sg.Block
+	for _, b := range fn.Blocks {
+		if b.Suspends {
+			work = append(work, b.Succs...)
+		}
+	}
+	seen := map[*sg.Block]bool{}
+	for len(work) > 0 {
+		b := work[len(work)-1]
+		work = work[:len(work)-1]
+		if seen[b] {
+			continue
+		}
+		seen[b] = true
+		for _, in := range b.Instrs {
+			switch in.Op {
+			case ir.OpLoad, ir.OpStore, ir.OpFieldLoad, ir.OpFieldStore, ir.OpIndexLoad, ir.OpIndexStore:
+				return true
+			}
+		}
+		work = append(work, b.Succs...)
+	}
+	return false
 }
 
 // addressStaysIn reports whether the function only loads from and stores through the address v, takes a field or an element of it,

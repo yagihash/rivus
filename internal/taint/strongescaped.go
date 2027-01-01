@@ -11,7 +11,8 @@ import (
 // anything. So such a variable is a cell of a narrower kind: an element is left out only of a load of the variable
 // by name (not through a pointer, which may hold the variable of an earlier iteration of a loop),
 // where every way from the write to the read goes through a store by name, and no way back from the read to that store
-// meets an instruction that runs other code. A variable that a closure captures, and every variable of a function that
+// meets an instruction that runs other code, or a place where an `async` function suspends (`await f` runs other code with no
+// call of its own). A variable that a closure captures, and every variable of a function that
 // starts a goroutine, is left as it is: the other code runs beside the function.
 
 // madeBy is the value that v is a copy of (itself for one that is no copy): the variable or the object that a store by name
@@ -87,8 +88,14 @@ func (s *state) escapedOverwritten(c *cellWrites, path string, w *elemWriters) b
 }
 
 // storedSinceOtherCode reports whether every way back from r meets a store by name of the element (or the entry of the
-// function) before it meets an instruction that runs other code.
+// function) before it meets an instruction that runs other code or a block that suspends.
 func (s *state) storedSinceOtherCode(c *cellWrites, path string, r *sg.Instr) bool {
+	return storedBack(c, path, r, func(in *sg.Instr) bool { return !runsNoOtherCode(in) })
+}
+
+// storedBack reports whether every way back from r meets a strong store of the element (or the entry of the function) before
+// it meets an instruction that stops reports or a block that suspends.
+func storedBack(c *cellWrites, path string, r *sg.Instr, stops func(*sg.Instr) bool) bool {
 	stores := map[*sg.Instr]bool{}
 	for _, k := range c.strong {
 		if pathHasPrefix(path, k.path) {
@@ -110,7 +117,7 @@ func (s *state) storedSinceOtherCode(c *cellWrites, path string, r *sg.Instr) bo
 		stored := false
 		for i := st.to - 1; i >= 0 && !stored; i-- {
 			in := st.b.Instrs[i]
-			if stored = stores[in]; !stored && !runsNoOtherCode(in) {
+			if stored = stores[in]; !stored && stops(in) {
 				return false
 			}
 		}
@@ -118,6 +125,9 @@ func (s *state) storedSinceOtherCode(c *cellWrites, path string, r *sg.Instr) bo
 			continue
 		}
 		for _, p := range st.b.Preds {
+			if p.Suspends {
+				return false
+			}
 			if !seen[p] {
 				seen[p] = true
 				work = append(work, start{p, len(p.Instrs)})
