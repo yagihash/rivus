@@ -76,6 +76,7 @@ func (s *state) heldStep(c Loc) (direct, next []Loc) {
 // changes (heldReached), and a cell that adds nothing to the one cell it goes on to shares that cell's list: a chain of
 // copies, each of which is read or written, is walked once and not once from each of its cells. The cells of a loop of
 // copies reach each other and have one list (the strongly connected components, Tarjan's algorithm without recursion).
+// Past a limit (pastLimit) it says nothing; only the lists that are whole are kept.
 func (s *state) heldReach(root Loc) []Loc {
 	if r, ok := s.heldReached[root]; ok {
 		return r
@@ -102,6 +103,9 @@ func (s *state) heldReach(root Loc) []Loc {
 	}
 	enter(root)
 	for len(path) > 0 {
+		if s.pastLimit() {
+			break
+		}
 		n := path[len(path)-1]
 		if n.at < len(n.next) {
 			c := n.next[n.at]
@@ -149,6 +153,11 @@ func (s *state) heldReach(root Loc) []Loc {
 			res = lists[0]
 		default:
 			for _, l := range lists {
+				if s.pastLimit() {
+					// a list with a part missing is not kept: the cells of this component, and those above, have none
+					s.eng.heldSteps.Add(int64(steps))
+					return nil
+				}
 				res = append(res, l...)
 			}
 			steps += len(res)
