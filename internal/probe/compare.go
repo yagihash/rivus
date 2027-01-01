@@ -35,6 +35,10 @@ type Entry struct {
 	// FieldsOnly says of a Match or a NotInBody that the rows say the flow of a field only (`arg0.F`, `result0.F`): no row
 	// says it of the whole of From and To. The body is compared whole, so it does not tell which field.
 	FieldsOnly bool
+	// Reason says of a CannotConfirm why a flow that the body has by a way without a guess is not confirmed.
+	Reason string `json:",omitempty"`
+	// Notes are the kinds of uncertainty on the ways of a flow that the body has, by which they were found.
+	Notes []string `json:",omitempty"`
 }
 
 // FuncReport is the verdicts of one target.
@@ -64,6 +68,9 @@ func compare(t target, r row, b body) FuncReport {
 			all[f] = true
 		}
 	}
+	for f := range b.unconfirmed {
+		all[f] = true
+	}
 	// without -numeric-taint, what numeric_moves say of a number is held against the body too
 	for f := range r.numberSays {
 		if b.numbers[f.from] {
@@ -80,15 +87,18 @@ func compare(t target, r row, b body) FuncReport {
 			said = max(said, r.numberSays[f])
 		}
 		var v Verdict
+		var reason string
 		switch {
 		case b.why != "":
 			v = CannotConfirm
 		case skipped(f.from):
 			v = NumberArg
-		case b.flows[f] && said != 0:
+		case (b.flows[f] || b.unconfirmed[f] != "") && said != 0:
 			v = Match
 		case b.flows[f]:
 			v = NotInRow
+		case b.unconfirmed[f] != "":
+			v, reason = CannotConfirm, b.unconfirmed[f]
 		case b.doubted[f] || b.unread[f.from]:
 			v = CannotConfirm
 		default:
@@ -97,7 +107,11 @@ func compare(t target, r row, b body) FuncReport {
 		named[f.from] = true
 		numeric := v == NotInRow && b.numeric[f] || v == NotInBody && r.numeric[f]
 		fields := (v == Match || v == NotInBody) && said == ofAField
-		rep.Entries = append(rep.Entries, Entry{From: f.from, To: f.to, Verdict: v, Numeric: numeric, FieldsOnly: fields})
+		e := Entry{From: f.from, To: f.to, Verdict: v, Numeric: numeric, FieldsOnly: fields, Reason: reason}
+		if v == NotInRow || reason != "" {
+			e.Notes = b.notes[f]
+		}
+		rep.Entries = append(rep.Entries, e)
 	}
 	for _, from := range t.froms() {
 		switch {

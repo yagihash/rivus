@@ -1,6 +1,8 @@
 package probe
 
 import (
+	"slices"
+
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
 	"github.com/yagihash/rivus/internal/taint"
@@ -15,6 +17,11 @@ type body struct {
 	// flows are those found by a way that rests on no guess: they are facts of the body whatever else of the
 	// position cannot be told.
 	flows map[flow]bool
+	// unconfirmed are the flows that were found by ways that rest on no guess, but none of which says that the flow is
+	// there for the caller, with why.
+	unconfirmed map[flow]string
+	// notes are the kinds of uncertainty on the ways of flows and unconfirmed.
+	notes map[flow][]string
 	// doubted are the flows that were found by a way that does not tell them for certain.
 	doubted map[flow]bool
 	// unread are the positions whose flows cannot all be told.
@@ -26,12 +33,28 @@ type body struct {
 	numeric map[flow]bool
 }
 
-// found records a flow, by a way that is certain or one that doubt is on.
-func (b body) found(f flow, doubt bool) {
-	if doubt {
+// Why a flow that has a way without a guess cannot be confirmed.
+const (
+	onlyScratch = "goes only into a sync.Pool that the package keeps to itself"
+	onlyUnread  = "goes only into a package variable that nothing reads"
+)
+
+// found records a flow, by a way that is certain or one that doubt is on. why, when set, says that the way does not tell
+// the flow for the caller; notes are the kinds of uncertainty on the way.
+func (b body) found(f flow, doubt bool, why string, notes []string) {
+	switch {
+	case doubt:
 		b.doubted[f] = true
-	} else {
+		return
+	case why != "":
+		b.unconfirmed[f] = why
+	default:
 		b.flows[f] = true
+	}
+	for _, n := range notes {
+		if i, ok := slices.BinarySearch(b.notes[f], n); !ok {
+			b.notes[f] = slices.Insert(b.notes[f], i, n)
+		}
 	}
 }
 
@@ -52,10 +75,11 @@ type bodies struct {
 	eng   *taint.Engine
 	graph *sg.Program
 	sites *sites.Result
+	vars  map[string]packageVar
 }
 
 func (b *bodies) of(t target) body {
-	out := body{flows: map[flow]bool{}, doubted: map[flow]bool{}, unread: map[string]bool{}, numbers: map[string]bool{}}
+	out := body{flows: map[flow]bool{}, unconfirmed: map[flow]string{}, notes: map[flow][]string{}, doubted: map[flow]bool{}, unread: map[string]bool{}, numbers: map[string]bool{}}
 	fn := b.graph.ByID[t.symbol]
 	if fn == nil || len(fn.Blocks) == 0 {
 		out.why = "no body is read"
@@ -98,7 +122,20 @@ func (b *bodies) of(t target) body {
 				unread = append(unread, int(e.E.Param))
 			}
 			if from := t.position(int(e.E.Param)); from != "" && to != "" && from != to {
-				out.found(flow{from, to}, e.Assumed())
+				var why string
+				switch {
+				case o.Kind == "param" && inScratchPool(t.positionType(o.Index), false, o.Path):
+					why = onlyScratch
+				case o.Kind == "global" && o.Global != nil:
+					switch v, ok := b.vars[o.Global.Name]; {
+					case !ok:
+					case !v.exported && !v.read:
+						why = onlyUnread
+					case inScratchPool(v.typ, !v.exported, o.Path):
+						why = onlyScratch
+					}
+				}
+				out.found(flow{from, to}, e.Assumed(), why, e.NoteKinds())
 			}
 		}
 	}
@@ -112,7 +149,7 @@ func (b *bodies) of(t target) body {
 			continue
 		}
 		for _, c := range site.AllCategories() {
-			out.found(flow{from, sinkPrefix + c}, r.Unsure || r.Assumed())
+			out.found(flow{from, sinkPrefix + c}, r.Unsure || r.Assumed(), "", r.NoteKinds())
 		}
 	}
 	for _, i := range unread {

@@ -132,6 +132,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		narrow := opts.Roots
 		opts.Roots = func(fn *ssa.Function) bool { return prog.Own[fn] || narrow(fn) }
 	}
+	vars := packageVars(prog)
 	converted, err := goir.Extract(prog, opts)
 	if err != nil {
 		return nil, err
@@ -161,7 +162,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		eng := taint.New(graph, texts, st, analysis, topts)
 		eng.SetLoadErrors(prog.LoadErrors)
 		eng.Run()
-		return &bodies{eng: eng, graph: graph, sites: st}
+		return &bodies{eng: eng, graph: graph, sites: st, vars: vars}
 	}
 	b := analyse(cfg.Numeric)
 	// to tell what -numeric-taint adds to a body (body.beyond)

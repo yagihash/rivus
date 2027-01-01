@@ -20,6 +20,7 @@ type target struct {
 	variadic bool
 	results  int
 	pkg      string // the import path, "" when the function is of no package (a wrapper)
+	sig      *types.Signature
 }
 
 func targetOf(fn *ssa.Function) target {
@@ -30,6 +31,7 @@ func targetOf(fn *ssa.Function) target {
 		params:   sig.Params().Len(),
 		variadic: sig.Variadic(),
 		results:  sig.Results().Len(),
+		sig:      sig,
 	}
 	if fn.Pkg != nil {
 		t.pkg = fn.Pkg.Pkg.Path()
