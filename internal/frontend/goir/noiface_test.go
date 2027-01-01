@@ -29,7 +29,13 @@ type Deep struct{ t *Tree; m map[string][]chan *Direct }
 type Key struct{ m map[any]int }
 type Raw struct{ p unsafe.Pointer }
 
-func F(t *Tree, d Deep, k Key, r Raw) {}
+// generic types that hold themselves, in every way the compiler takes: the walk over them ends
+type List[T any] struct{ next *List[T]; v T }
+type Swap[A, B any] struct{ n *Swap[B, A]; a A }
+type Node[T any] struct{ kids map[string]*Node[T]; c chan Node[*int] }
+type Generic struct{ l List[int]; s Swap[int, string]; k Node[string] }
+
+func F(t *Tree, d Deep, k Key, r Raw, g Generic) {}
 `,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
@@ -48,7 +54,7 @@ func F(t *Tree, d Deep, k Key, r Raw) {}
 	for _, ti := range prog.Types {
 		got[string(ti.ID)] = ti.NoInterface
 	}
-	for name, want := range map[string]bool{"zz.Tree": true, "zz.Direct": false, "zz.Deep": false, "zz.Key": false, "zz.Raw": false} {
+	for name, want := range map[string]bool{"zz.Tree": true, "zz.Direct": false, "zz.Deep": false, "zz.Key": false, "zz.Raw": false, "zz.Generic": true} {
 		if v, ok := got[name]; !ok || v != want {
 			t.Errorf("NoInterface of %s = %v (listed %v), want %v", name, v, ok, want)
 		}
