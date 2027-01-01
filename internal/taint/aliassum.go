@@ -498,13 +498,17 @@ func (s *state) ifaceHeld(slots []Loc) []Loc {
 	n := len(out)
 	for _, sl := range slots {
 		for l := range s.copiedBack(sl) {
-			out = append(out, s.elemHeld[l]...)
-			for i := 0; i <= len(l.Path); i++ {
-				if i < len(l.Path) && l.Path[i] != '/' {
-					continue
-				}
-				for _, src := range s.elemCopies[Loc{l.Root, l.Path[:i]}] {
-					out = append(out, s.pointees([]Loc{{src.Root, src.Path + l.Path[i:]}})...)
+			// A setter says what it appended for every element ("[]"), so a read at a constant index is looked up there too;
+			// the path as it is stays, for a constant index in the path of the container itself.
+			for _, at := range slices.Compact([]Loc{l, {l.Root, collapseIdx(l.Path)}}) {
+				out = append(out, s.elemHeld[at]...)
+				for i := 0; i <= len(at.Path); i++ {
+					if i < len(at.Path) && at.Path[i] != '/' {
+						continue
+					}
+					for _, src := range s.elemCopies[Loc{at.Root, at.Path[:i]}] {
+						out = append(out, s.pointees([]Loc{{src.Root, src.Path + at.Path[i:]}})...)
+					}
 				}
 			}
 		}
@@ -743,8 +747,8 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 	for _, c := range fns {
 		var argv []*sg.Value
 		for _, a := range c.sum.Aliases {
-			// (the Index of an aliasParamCopy is a parameter, not a result)
-			if a.Kind == aliasParamCopy || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+			// (the Index of these kinds is a parameter, not a result)
+			if a.Kind == aliasParamCopy || a.Kind == aliasElemCopy || a.Kind == aliasElemHeld || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
 				continue
 			}
 			if a.Kind == aliasRetGlobal {

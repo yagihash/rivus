@@ -24,12 +24,20 @@ type ent struct {
 type dir struct {
 	ents  []ent
 	other []ent
+	v     string
 }
 
 func (d *dir) add(name string, n node) { d.ents = append(d.ents, ent{name, n}) }
 func (d *dir) put(e ent)               { d.ents = append(d.ents, e) }
 func (d *dir) putAll(es []ent)         { d.ents = append(d.ents, es...) }
 func (d *dir) open(i int) node         { return d.ents[i].node }
+
+// addV appends and returns its receiver: the result is still the receiver, so an overwrite through either counts.
+func (d *dir) addV(n node, v string) *dir {
+	d.v = v
+	d.ents = append(d.ents, ent{"a", n})
+	return d
+}
 
 func Add() {
 	d := &dir{}
@@ -99,4 +107,47 @@ func OtherField() {
 	d.other = append(d.other, ent{"a", n2})
 	d.open(0).meta().set("k", lib.Source()) // @source(otherfield)
 	lib.Sink(n2.mt.m["k"])                  // @sink(none)
+}
+
+func AtConstant() {
+	d := &dir{}
+	n := newFile()
+	d.put(ent{"a", n})
+	d.ents[0].node.meta().set("k", lib.Source()) // @source(atconstant)
+	lib.Sink(n.mt.m["k"])                        // @sink(atconstant)
+}
+
+func AtConstantCopy() {
+	d := &dir{}
+	n := newFile()
+	d.add("a", n)
+	e := d.ents[0]
+	e.node.meta().set("k", lib.Source()) // @source(atconstantcopy)
+	lib.Sink(n.mt.m["k"])                // @sink(atconstantcopy)
+}
+
+func Returned() {
+	d := &dir{}
+	r := d.addV(newFile(), lib.Source()) // @source(returned)
+	lib.Sink(r.v)                        // @sink(returned)
+}
+
+func Chained() {
+	d := &dir{}
+	d.addV(newFile(), lib.Source()).addV(newFile(), "x") // @source(chained)
+	lib.Sink(d.v)                                        // @sink(none)
+}
+
+func OverwrittenByResult() {
+	d := &dir{}
+	r := d.addV(newFile(), lib.Source()) // @source(byresult)
+	r.v = "x"
+	lib.Sink(r.v) // @sink(none)
+}
+
+func OverwrittenByReceiver() {
+	d := &dir{}
+	r := d.addV(newFile(), lib.Source()) // @source(byreceiver)
+	d.v = "x"
+	lib.Sink(r.v) // @sink(none)
 }
