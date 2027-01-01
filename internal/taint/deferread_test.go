@@ -45,3 +45,6 @@ func TestDeferredCallNotesPossiblePanic(t *testing.T) {
 		}
 	}
 }
+
+// A deferred closure does not see what a call deferred before it writes: that call runs after it.
+func TestDeferredCallsRunInReverseOrder(t *testing.T) { checkCase(t, "deferorder") }
