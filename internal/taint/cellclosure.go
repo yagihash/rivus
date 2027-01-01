@@ -76,7 +76,8 @@ func onlyLoaded(fn *sg.Func, fv *sg.Value) bool {
 }
 
 // unseenAtCall filters out of the elements found for a captured cell (read by a closure that is called by the call
-// instruction r) those that the call cannot see: the same rule as for a load (unseenAtRead).
+// instruction r) those that the call cannot see: the same rule as for a load (readOf). One that is seen only where
+// something panics is marked (found.IfPanics).
 func (s *state) unseenAtCall(fs []found, r *sg.Instr) []found {
 	o := s.order
 	if o == nil || r == nil {
@@ -87,13 +88,12 @@ func (s *state) unseenAtCall(fs []found, r *sg.Instr) []found {
 	defer func() { o.readAt = saved }()
 	var out []found
 	for i, f := range fs {
-		if s.unseenAtRead(f, f.Cell.Path) {
-			if out == nil {
-				out = append(make([]found, 0, len(fs)), fs[:i]...)
-			}
-			continue
+		read := s.readOf(f, f.Cell.Path)
+		if read != readSeen && out == nil {
+			out = append(make([]found, 0, len(fs)), fs[:i]...)
 		}
-		if out != nil {
+		if out != nil && read != readNever {
+			f.IfPanics = read == readIfPanics
 			out = append(out, f)
 		}
 	}

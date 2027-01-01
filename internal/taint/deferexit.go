@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"slices"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -10,33 +12,64 @@ import (
 // time. So a write is seen by the call unless every way from it to an instruction that may leave the function goes through
 // a strong store of the place (strong.go). What may leave is everything that staysInFunction does not name.
 
-// seenWhenLeft reports whether the deferred call d can see what w wrote at path of the cell.
-func (s *state) seenWhenLeft(c *cellWrites, path string, w, d *sg.Instr) bool {
+// cellRead is what a read sees of an element of a cell. The order is from what is the most certain: of several writers,
+// the read is what the most certain of them gives (max).
+type cellRead uint8
+
+const (
+	// readNever: the read does not see the element
+	readNever cellRead = iota
+	// readIfPanics: a deferred call sees it only where an instruction before the overwrite panics or ends the goroutine
+	// (possible_panic)
+	readIfPanics
+	// readSeen: the read sees it on a way that needs no such thing
+	readSeen
+)
+
+// possiblePanicDetail is the detail of the note of readIfPanics.
+const possiblePanicDetail = "the variable is overwritten before every return, but a call or an instruction before that may panic or end the goroutine, " +
+	"and the deferred function then reads the old value; where none of them can, this flow does not happen"
+
+// seenWhenLeft is what the deferred call d sees of what w wrote at path of the cell.
+func (s *state) seenWhenLeft(c *cellWrites, path string, w, d *sg.Instr) cellRead {
 	switch {
 	case s.canRunBefore(d, w):
 		// written while the call is waiting: w itself may leave the function after it wrote (a call that panics)
 		return s.leftBeforeOverwritten(c, path, w, w.Index)
 	case !s.canRunBefore(w, d) || s.overwritten(c, path, w, d):
-		return false
+		return readNever
 	}
 	return s.leftBeforeOverwritten(c, path, d, d.Index+1)
 }
 
-// leftBeforeOverwritten reports whether control can go from the instruction at index i of the block of `at` to one that may
-// leave the function, without a strong store of the place in between.
-func (s *state) leftBeforeOverwritten(c *cellWrites, path string, at *sg.Instr, i int) bool {
+// leftBeforeOverwritten is whether, and how, control can go from the instruction at index i of the block of `at` out of the
+// function without a strong store of the place in between.
+func (s *state) leftBeforeOverwritten(c *cellWrites, path string, at *sg.Instr, i int) cellRead {
 	o := s.order
 	key := killKey{w: at, path: path, cell: c} // no read: the keys of overwritten all have one
-	if v, ok := o.kills[key]; ok {
+	if v, ok := o.left[key]; ok {
 		return v
 	}
-	v := flowReaches(at.Block, i, c.strongStores(path, at), func(in *sg.Instr) bool { return !staysInFunction(in) })
-	if o.kills == nil {
-		o.kills = map[killKey]bool{}
+	stores := c.strongStores(path, at)
+	v := readNever
+	switch {
+	case !flowReaches(at.Block, i, stores, func(in *sg.Instr) bool { return !staysInFunction(in) }):
+	case flowReaches(at.Block, i, stores, leavesForCertain) ||
+		!flowReaches(at.Block, i, nil, func(in *sg.Instr) bool { return slices.Contains(stores, in) }):
+		v = readSeen // where no overwrite comes after, there is nothing that a panic would come before
+	default:
+		v = readIfPanics
 	}
-	o.kills[key] = v
+	if o.left == nil {
+		o.left = map[killKey]cellRead{}
+	}
+	o.left[key] = v
 	return v
 }
+
+// leavesForCertain reports whether the instruction is a way out of the function that the code says: a return or a panic
+// statement.
+func leavesForCertain(in *sg.Instr) bool { return in.Op == sg.OpReturn || in.Op == sg.OpThrow }
 
 // staysInFunction reports whether control certainly goes on to the next instruction of the function: the instruction
 // cannot panic, end the goroutine or return. Only what is named here is certain (no call but a `defer` statement, no
@@ -77,4 +110,10 @@ func staysInFunction(in *sg.Instr) bool {
 func isVariable(v *sg.Value) bool {
 	v = madeBy(v)
 	return v.Instr != nil && v.Instr.Op == ir.OpAlloc
+}
+
+// possiblePanic is the note of a value that the deferred call cc gets only where something panics (readIfPanics), at the
+// `defer` statement.
+func (s *state) possiblePanic(cc *callCtx, fn *sg.Func) *Uncertainty {
+	return s.newNote(cc.in, KindPossiblePanic, possiblePanicDetail, s.eng.funcID(fn))
 }

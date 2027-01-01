@@ -58,6 +58,7 @@ The values of the cause (in the order of the table `internal/taint/flatcause.go`
 | `model` | it went through a step that a model decided |
 | `unmodeled_call` | it went through a call with no model |
 | `dynamic_call` | it went through a dynamic call |
+| `possible_panic` | mixed | A deferred function may read an old value (Go): the variable is overwritten before every return, but a call or an instruction before that may panic or end the goroutine, and the deferred function then reads what the variable held. If you know that none of them can, this finding does not happen. |
 | `pointer_alias` | it went through a pointer that rivus cannot pin to one object (an alias, or a walk of a linked structure) |
 | `closure` | it went through a closure |
 | `go_only_condition` | a condition that does not hold in every language (a type conversion: Go alone; a note on a container element: Go and Dart) did not hold in this language |
