@@ -187,13 +187,28 @@ func (s *state) besideMark(e Elem, m flowMark, own Elem, had []int, argv []*sg.V
 		if i == int(own.Param) {
 			continue
 		}
-		for _, given := range s.hadData(i, argv) {
-			if hadKeyOf(given) == hadKeyOf(e) {
-				return m.then(markCut)
-			}
+		if s.hadKeys(i, argv)[hadKeyOf(e)] {
+			return m.then(markCut)
 		}
 	}
 	return m
+}
+
+// hadKeys is whose data hadData(i, argv) holds, worked out once for one application of a summary: besideMark asks it for
+// every element at every sink that the callee reaches, and the arguments do not change meanwhile (collectMemo).
+func (s *state) hadKeys(i int, argv []*sg.Value) map[hadKey]bool {
+	if keys, ok := s.hadKeysMemo[i]; ok {
+		return keys
+	}
+	keys := map[hadKey]bool{}
+	for _, given := range s.hadData(i, argv) {
+		keys[hadKeyOf(given)] = true
+	}
+	if s.hadKeysMemo == nil {
+		s.hadKeysMemo = map[int]map[hadKey]bool{}
+	}
+	s.hadKeysMemo[i] = keys
+	return keys
 }
 
 // followInstr is follow for an instruction that is not a call: what it reads out of an object or writes into one has left
