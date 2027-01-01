@@ -18,14 +18,14 @@ func TestDartWideSlotKeepsObjects(t *testing.T) {
 		want := strings.HasSuffix(m[1], "F")
 		got := seen[m[1]]
 		if sinkIn, ok := map[string]string{"paramF": "takenHit", "paramFieldC": "takenField", "paramCleanC": "takenClean",
-			"looseParamF": "heldHit", "looseParamFieldC": "heldField", "looseParamCleanC": "heldClean"}[m[1]]; ok {
+			"looseParamF": "heldHit", "looseParamFieldC": "heldField", "looseParamCleanC": "heldClean", "widePutReadArgF": "readTyped"}[m[1]]; ok {
 			got = seen[sinkIn]
 		}
 		if got != want {
 			t.Errorf("%s: finding = %v, want %v", m[1], got, want)
 		}
 	}
-	if cases < 119 {
+	if cases < 138 {
 		t.Errorf("only %d cases read from the fixture", cases)
 	}
 }
