@@ -2,6 +2,7 @@ package probe
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"reflect"
 	"slices"
@@ -81,7 +82,7 @@ func TestBatchesAreAsOneRun(t *testing.T) {
 				}
 				elems++
 			}
-			if elems == 0 || many.Stats.SummaryElems == 0 || many.Stats.SummaryElems > one.Stats.SummaryElems {
+			if elems == 0 || many.Stats.SummaryElems != elemsOf(t, many) || many.Stats.SummaryElems > one.Stats.SummaryElems {
 				t.Errorf("%s: %d summaries, %d elements, in one run %d", cfg.Dir, elems, many.Stats.SummaryElems, one.Stats.SummaryElems)
 			}
 		}
@@ -155,6 +156,9 @@ func TestAChildStopsShortOfItsLimits(t *testing.T) {
 	if want := (bounds{deadline: start.Add(105 * time.Second), memory: 3 << 30}); got != want {
 		t.Errorf("%+v, want %+v", got, want)
 	}
+	if c := (job{}).bounded(start); !c.noSummaries {
+		t.Error("the process of a package makes the summaries that it does not send")
+	}
 	if got := (job{}).bounded(start).stopAt; got != (bounds{}) {
 		t.Errorf("no limit: %+v", got)
 	}
@@ -195,12 +199,22 @@ func TestAPartialSummaryDoesNotReplaceAWholeOne(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := r.countElems(); err != nil {
-		t.Fatal(err)
-	}
 	// a partial one fills a gap
 	want := map[string]string{"cut": "elems=3", "later": "elems=1", "done": "elems=2"}
-	if !maps.Equal(r.Summaries, want) || r.Stats.SummaryElems != 6 {
-		t.Errorf("%v, %d elements", r.Summaries, r.Stats.SummaryElems)
+	if !maps.Equal(r.Summaries, want) {
+		t.Errorf("%v, want %v", r.Summaries, want)
 	}
+}
+
+// elemsOf adds up the elements that the lines of the summaries say.
+func elemsOf(t *testing.T, r *Report) (sum int) {
+	t.Helper()
+	for id, line := range r.Summaries {
+		var n int
+		if _, err := fmt.Sscanf(line, "elems=%d", &n); err != nil {
+			t.Fatalf("%s: %q: %v", id, line, err)
+		}
+		sum += n
+	}
+	return sum
 }

@@ -12,7 +12,7 @@ import (
 
 // The targets of a package are not analysed in one run: a run that a limit stops leaves out what it had not reached, so
 // one target that reaches a heavy function would take with it those that need a few functions. They are analysed in
-// batches, those that reach the fewest functions first, each on the part of the graph that its targets reach.
+// batches, those that reach the least code first, each on the part of the graph that its targets reach.
 
 // batch is one run of the engine.
 type batch struct {
@@ -20,12 +20,15 @@ type batch struct {
 	reach   map[*sg.Func]bool
 }
 
-// batchGrowth bounds a batch: it grows to at most 1/batchGrowth more than what its first target reaches. The width is a
-// share and not a number, as what the initializers alone reach differs a hundredfold between packages.
-const batchGrowth = 4
+// The width of a batch is counted in instructions beyond the base, which is what the initializers of the packages of the
+// targets reach: every batch solves the base again, so what a target adds to it is what tells it from another. Sizes are
+// of instructions and not of functions, as one initializer can hold tables of tens of thousands of them. A batch grows to
+// twice what its first target adds, or to 1/baseShare of the base: less than that beside the base is not worth solving
+// the base once more. Both are shares, as what the bases hold differs a hundredfold between packages.
+const baseShare = 16
 
-// batchesOf orders the targets by the number of functions that each reaches and groups the neighbours in that order that
-// reach about the same part. With whole, there is one batch of the whole graph.
+// batchesOf orders the targets by what each adds to the base and groups the neighbours in that order that add about the
+// same. With whole, there is one batch of the whole graph.
 func batchesOf(graph *sg.Program, targets []target, whole bool) []batch {
 	if whole {
 		all := map[*sg.Func]bool{}
@@ -34,26 +37,47 @@ func batchesOf(graph *sg.Program, targets []target, whole bool) []batch {
 		}
 		return []batch{{targets, all}}
 	}
-	each := make([]batch, len(targets))
+	var inits []*sg.Func
+	for _, t := range targets {
+		for _, s := range rootsOfTarget(t)[1:] {
+			inits = append(inits, graph.ByID[s])
+		}
+	}
+	base := graph.Reach(inits...)
+	// beyond is the size of the functions of reach that are neither of the base nor in have.
+	beyond := func(reach, have map[*sg.Func]bool) (n int) {
+		for fn := range reach {
+			if !base[fn] && !have[fn] {
+				n += instructions(fn)
+			}
+		}
+		return n
+	}
+	type sized struct {
+		batch
+		adds int
+	}
+	each := make([]sized, len(targets))
 	for i, t := range targets {
 		var roots []*sg.Func
 		for _, s := range rootsOfTarget(t) {
 			roots = append(roots, graph.ByID[s])
 		}
-		each[i] = batch{[]target{t}, graph.Reach(roots...)}
+		reach := graph.Reach(roots...)
+		each[i] = sized{batch{[]target{t}, reach}, beyond(reach, nil)}
 	}
-	slices.SortStableFunc(each, func(a, b batch) int { return len(a.reach) - len(b.reach) })
+	slices.SortStableFunc(each, func(a, b sized) int { return a.adds - b.adds })
+	floor := 0
+	for fn := range base {
+		floor += instructions(fn)
+	}
+	floor /= baseShare
 	var out []batch
-	var most int
+	var most, held int
 	for _, one := range each {
 		if n := len(out) - 1; n >= 0 {
-			more := 0
-			for fn := range one.reach {
-				if !out[n].reach[fn] {
-					more++
-				}
-			}
-			if len(out[n].reach)+more <= most {
+			if more := beyond(one.reach, out[n].reach); held+more <= most {
+				held += more
 				out[n].targets = append(out[n].targets, one.targets...)
 				for fn := range one.reach {
 					out[n].reach[fn] = true
@@ -61,10 +85,17 @@ func batchesOf(graph *sg.Program, targets []target, whole bool) []batch {
 				continue
 			}
 		}
-		most = len(one.reach) + len(one.reach)/batchGrowth
-		out = append(out, one)
+		most, held = max(2*one.adds, floor), one.adds
+		out = append(out, one.batch)
 	}
 	return out
+}
+
+func instructions(fn *sg.Func) (n int) {
+	for _, b := range fn.Blocks {
+		n += len(b.Instrs)
+	}
+	return n
 }
 
 // bounds are where the analysis of the batches stops: the zero value is nowhere.

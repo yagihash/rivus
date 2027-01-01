@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -57,6 +56,9 @@ type Config struct {
 	Numeric bool
 	// stopAt is where the analysis stops, which Child sets from the limits of its package.
 	stopAt bounds
+	// noSummaries leaves Report.Summaries empty: the process of a package does not send them, and their text takes memory
+	// that a run stopped at the memory limit does not have.
+	noSummaries bool
 	// tune, when set, changes the options of the run of one batch: tests stop a run with it, not by the clock or the memory
 	// of the machine.
 	tune func(*taint.Options, *sg.Program)
@@ -194,14 +196,18 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	}
 	reports := map[string]FuncReport{}
 	rep.Summaries = map[string]string{}
+	elems := map[string]int{} // the elements of the summary of each function
 	for _, one := range batchesOf(graph, targets, cfg.Whole) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		part := graph.Subset(one.reach)
 		b, cut := analyse(part, cfg.Numeric)
-		if err := rep.dump(b.eng, b.partial); err != nil {
-			return nil, err
+		count(b, elems)
+		if !cfg.noSummaries {
+			if err := rep.dump(b.eng, b.partial); err != nil {
+				return nil, err
+			}
 		}
 		// to tell what -numeric-taint adds to a body (body.beyond)
 		var plain *bodies
@@ -232,8 +238,8 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		return nil, err
 	}
 	rep.Stats.Functions = len(graph.Funcs)
-	if err := rep.countElems(); err != nil {
-		return nil, err
+	for _, n := range elems {
+		rep.Stats.SummaryElems += n
 	}
 
 	if cfg.Unrowed != "" {
@@ -265,32 +271,39 @@ func (r *Report) dump(eng *taint.Engine, partial func(id string) bool) error {
 	return r.merge(buf.String(), partial)
 }
 
-// merge adds the lines of a summary dump. A function that more than one batch reaches is analysed in each and is counted
-// once; what a run left partial of it does not replace what another run said.
+// merge adds the lines of a summary dump. What a run left partial of a function that more than one batch reaches does not
+// replace what another run said.
 func (r *Report) merge(dump string, partial func(id string) bool) error {
 	for line := range strings.Lines(dump) {
 		id, rest, ok := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
 		if !ok {
 			return fmt.Errorf("probe: unreadable summary line %q", line)
 		}
-		if _, ok := r.Summaries[id]; !ok || !partial(id) {
-			r.Summaries[id] = rest
-		}
+		keep(r.Summaries, id, rest, partial)
 	}
 	return nil
 }
 
-// countElems sets Stats.SummaryElems from the summaries.
-func (r *Report) countElems() error {
-	for id, rest := range r.Summaries {
-		elems, _, _ := strings.Cut(strings.TrimPrefix(rest, "elems="), "\t")
-		n, err := strconv.Atoi(elems)
-		if err != nil {
-			return fmt.Errorf("probe: unreadable summary of %s %q: %w", id, rest, err)
+// count puts the elements of the summaries of a run into elems, each function once.
+func count(b *bodies, elems map[string]int) {
+	for _, fn := range b.graph.Funcs {
+		sum := b.eng.SummaryOf(fn)
+		if sum == nil {
+			continue
 		}
-		r.Stats.SummaryElems += n
+		n := 0
+		for _, o := range sum.Outputs {
+			n += len(o.Elems)
+		}
+		keep(elems, fn.ID, n, b.partial)
 	}
-	return nil
+}
+
+// keep puts v of the function id into m, but what a run left partial only where there is nothing yet.
+func keep[V any](m map[string]V, id string, v V, partial func(id string) bool) {
+	if _, ok := m[id]; !ok || !partial(id) {
+		m[id] = v
+	}
 }
 
 // userSets are the rule sets of the model and rule files, layered on the built-in ones.

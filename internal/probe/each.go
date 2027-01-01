@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime/debug"
 	"slices"
 	"time"
 )
@@ -56,6 +57,7 @@ type job struct {
 // process, which end it with nothing of what it found, so that it has room to write the report.
 func (j job) bounded(start time.Time) Config {
 	c := j.Config
+	c.noSummaries = true
 	c.stopAt.memory = j.Memory / 4 * 3
 	if j.Time > 0 {
 		c.stopAt.deadline = start.Add(j.Time / 8 * 7)
@@ -164,6 +166,8 @@ func Child(ctx context.Context, arg string) error {
 		return fmt.Errorf("probe: unreadable job: %w", err)
 	}
 	if j.Memory > 0 {
+		// the collector works harder near the limit instead of letting the garbage of a heap twice the live data reach it
+		debug.SetMemoryLimit(int64(j.Memory / 10 * 9))
 		go func() {
 			for {
 				if heldMemory() > j.Memory {
@@ -177,6 +181,5 @@ func Child(ctx context.Context, arg string) error {
 	if err != nil {
 		return err
 	}
-	r.Summaries = nil
 	return json.NewEncoder(os.Stdout).Encode(r)
 }

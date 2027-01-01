@@ -21,8 +21,8 @@
 // A flow from a number or a bool (not a character) is not compared without Config.Numeric ("number argument"), unless the
 // row of the function has NumericFlows: then they are compared with the flows.
 //
-// The targets are analysed in batches, those that reach the fewest functions first, so that a limit cuts those that
-// reach what is heavy and not the others (batch.go). What the engine gathers from the whole program is gathered from the
+// The targets are analysed in batches, those that add the least to what the initializers reach first, so that a limit cuts
+// those that reach what is heavy and not the others (batch.go). What the engine gathers from the whole program is gathered from the
 // part of the graph of the batch.
 //
 // Each compares all that rows name, package by package, each in a process of its own with limits of time and memory, and
