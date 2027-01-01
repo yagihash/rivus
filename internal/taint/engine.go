@@ -531,6 +531,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 			}
 		}
 	}
+	s.noteStop()
 	r.s = s.kept()
 	return r
 }

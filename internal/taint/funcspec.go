@@ -342,6 +342,7 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 		return nil
 	}
 	sum := s.summarize()
+	s.noteStop() // a walk of the aliases leaves off without a word
 	if s.exceeded {
 		e.noteClockSkip(fn, s.exceededBy) // the summary is not whole: not kept, as when analyze is stopped
 		return nil
