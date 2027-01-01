@@ -176,7 +176,61 @@ func main() {
 	}
 }
 
+// What seal calls read only for reflection is not in the boxed writes of the elements, unless the program goes past it.
+func TestBoxedWritesAgreeWithFieldWrites(t *testing.T) {
+	const src = `package main
+
+import "unsafe"
+
+var _ unsafe.Pointer
+
+type Hidden struct{ Kind int }
+type Shown struct{ Kind int }
+type holder struct {
+	in  []Hidden
+	Out []Shown
+}
+
+func main() {
+	var held any = &holder{}
+	_ = held
+`
+	for name, c := range map[string]struct {
+		escape string
+		hidden bool
+	}{
+		"reflection alone":  {"", false},
+		"past reflection":   {`_ = (*[2]uintptr)(unsafe.Pointer(&held))`, true},
+		"an unsafe.Pointer": {`_ = unsafe.Pointer(&holder{})`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			prog := extractProgram(t, src+"\t"+c.escape+"\n}\n")
+			boxed := map[ir.TypeID]bool{}
+			for _, w := range prog.BoxedWrites {
+				boxed[w.Type] = true
+			}
+			if !boxed["zz.Shown"] || boxed["zz.Hidden"] != c.hidden {
+				t.Errorf("boxed writes: Shown %v (want true), Hidden %v (want %v)", boxed["zz.Shown"], boxed["zz.Hidden"], c.hidden)
+			}
+			for _, ti := range prog.Types {
+				if ti.Writes == ir.WritesReadOnly && boxed[ti.ID] {
+					t.Errorf("%s is read only for seal and in the boxed writes", ti.ID)
+				}
+			}
+		})
+	}
+}
+
 func fieldWritesOf(t *testing.T, src string) map[string]ir.FieldWrites {
+	t.Helper()
+	out := map[string]ir.FieldWrites{}
+	for _, ti := range extractProgram(t, src).Types {
+		out[string(ti.ID)] = ti.Writes
+	}
+	return out
+}
+
+func extractProgram(t *testing.T, src string) *ir.Program {
 	t.Helper()
 	dir := t.TempDir()
 	for name, text := range map[string]string{"go.mod": "module zz\n\ngo 1.27\n", "main.go": src} {
@@ -193,9 +247,5 @@ func fieldWritesOf(t *testing.T, src string) map[string]ir.FieldWrites {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := map[string]ir.FieldWrites{}
-	for _, ti := range prog.Types {
-		out[string(ti.ID)] = ti.Writes
-	}
-	return out
+	return prog
 }

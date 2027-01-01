@@ -4,6 +4,8 @@ package keyindexboxed
 
 import (
 	"encoding/json"
+	"fmt"
+	"unsafe"
 
 	"example.com/cases/lib"
 )
@@ -189,10 +191,10 @@ type ArrayElem struct {
 // a struct that has an array
 func ViaArrayF() {
 	es := []ArrayElem{{K: 1, V: lib.Source()}} // @source(Array)
-	a := &struct{ R [1]ArrayElem }{[1]ArrayElem{es[0]}}
+	a := &struct{ R [1]ArrayElem }{}
+	copy(a.R[:], es)
 	any2(a)
-	es = a.R[:]
-	for _, e := range es {
+	for _, e := range a.R[:] {
 		if e.K == 2 {
 			lib.Sink(e.V) // @sink(Array)
 		}
@@ -266,7 +268,7 @@ type HeldFieldElem struct {
 // a pointer to an element behind a pointer field
 func ViaHeldFieldF() {
 	es := []HeldFieldElem{{K: 1, V: lib.Source()}} // @source(HeldField)
-	b := struct{ p *HeldFieldElem }{&es[0]}
+	b := struct{ P *HeldFieldElem }{&es[len(es)-1]}
 	any2(&b)
 	for _, e := range es {
 		if e.K == 2 {
@@ -283,7 +285,7 @@ type OwnPointerFieldElem struct {
 // a pointer field where no address of an element is held
 func ViaOwnPointerFieldC() {
 	es := []OwnPointerFieldElem{{K: 1, V: lib.Source()}} // @source(OwnPointerField)
-	b := struct{ p *OwnPointerFieldElem }{&OwnPointerFieldElem{}}
+	b := struct{ P *OwnPointerFieldElem }{&OwnPointerFieldElem{}}
 	any2(&b)
 	for _, e := range es {
 		if e.K == 2 {
@@ -362,6 +364,78 @@ func ViaOtherSliceC() {
 	for _, e := range es {
 		if e.K == 2 {
 			lib.Sink(e.V)
+		}
+	}
+}
+
+type UnexportedElem struct {
+	K int
+	V string
+}
+
+type store interface{ get() string }
+
+type Unexported struct{ es []UnexportedElem }
+
+func (u *Unexported) get() string {
+	for _, e := range u.es {
+		if e.K == 2 {
+			lib.Sink(e.V)
+		}
+	}
+	return ""
+}
+
+// a struct with the slice in an unexported field, used through an interface: reflection cannot write it
+func ViaUnexportedC() {
+	x := &Unexported{}
+	var a UnexportedElem
+	a.K = 1
+	a.V = lib.Source() // @source(Unexported)
+	x.es = append(x.es, a)
+	var s store = x
+	_ = s.get()
+}
+
+type PrintedElem struct {
+	K int
+	V string
+}
+
+type Printed struct{ es []PrintedElem }
+
+// the same, printed
+func ViaPrintedC() {
+	x := &Printed{}
+	var a PrintedElem
+	a.K = 1
+	a.V = lib.Source() // @source(Printed)
+	x.es = append(x.es, a)
+	fmt.Println(x)
+	for _, e := range x.es {
+		if e.K == 2 {
+			lib.Sink(e.V)
+		}
+	}
+}
+
+type UnsafeElem struct {
+	K int
+	V string
+}
+
+// unsafe.Pointer reaches an unexported field
+func ViaUnsafeF() {
+	var es []UnsafeElem
+	var a UnsafeElem
+	a.K = 1
+	a.V = lib.Source() // @source(Unsafe)
+	es = append(es, a)
+	b := struct{ es []UnsafeElem }{es}
+	_ = unsafe.Pointer(&b)
+	for _, e := range b.es {
+		if e.K == 2 {
+			lib.Sink(e.V) // @sink(Unsafe)
 		}
 	}
 }

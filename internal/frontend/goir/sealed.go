@@ -24,9 +24,10 @@ type unseenWriters struct {
 	// that it can read there, and put it back, return it or call a method on it (it refuses all of that with what it read
 	// through an unexported field; an embedded field gives its exported ones).
 	reflected reachSet
-	// data is what the data of the pointers converted to an interface or to unsafe.Pointer reaches, for the elements of slices that a write
-	// can reach through them (boxed.go).
-	data reachSet
+	// The data of the converted pointers, for the elements of slices that a write can reach through them (boxed.go):
+	// boxedData of those converted to an interface, reflectedData the part of it that reflected would take (the one that
+	// counts unless pastReflect), and unsafeData of those converted to unsafe.Pointer.
+	boxedData, reflectedData, unsafeData reachSet
 	// pastReflect says that the program can write what an interface holds where reflect itself does not set: it asks reflect
 	// for what writes through an unexported field, or takes an interface apart with unsafe. What the standard library does
 	// inside itself (inStdlib) is not the program doing so: sync.Map reads the interfaces it holds with unsafe.
@@ -57,9 +58,9 @@ func newReachSet() reachSet {
 
 func newUnseenWriters(inStdlib func(*ssa.Function) bool) *unseenWriters {
 	w := &unseenWriters{inStdlib: inStdlib, converted: newReachSet(), boxed: newReachSet(), reflected: newReachSet(),
-		data: newReachSet(), bodies: map[*ssa.Function]bool{}, used: map[*ssa.Function]bool{}}
+		boxedData: newDataSet(), reflectedData: newDataSet(), unsafeData: newDataSet(), bodies: map[*ssa.Function]bool{}, used: map[*ssa.Function]bool{}}
 	w.reflected.exportedOnly = true
-	w.data.dataOnly, w.data.elems, w.data.pointees = true, map[string]bool{}, map[string]bool{}
+	w.reflectedData.exportedOnly = true
 	return w
 }
 
@@ -82,7 +83,7 @@ func (w *unseenWriters) scan(fn *ssa.Function) {
 			case *ssa.MakeInterface:
 				w.boxed.reach(in.X.Type())
 				w.reflected.reach(in.X.Type())
-				w.box(in.X)
+				w.box(in.X, &w.boxedData, &w.reflectedData)
 			case *ssa.ChangeType:
 				w.converted.reach(in.X.Type())
 				w.converted.reach(in.Type())
@@ -91,7 +92,7 @@ func (w *unseenWriters) scan(fn *ssa.Function) {
 				w.converted.reach(in.X.Type())
 				w.converted.reach(in.Type())
 				if types.Identical(in.Type().Underlying(), types.Typ[types.UnsafePointer]) {
-					w.box(in.X)
+					w.box(in.X, &w.unsafeData)
 				}
 			case *ssa.MultiConvert:
 				w.converted.reach(in.X.Type())
