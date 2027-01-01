@@ -570,7 +570,7 @@ func (s *state) storeNoted(in *sg.Instr, addr []Loc, val *sg.Value, seg string, 
 		}
 		if pointerLike(val) {
 			p = pathJoin(p, "*")
-		} else if s.noClass(val) && holdsObject(val) {
+		} else if s.noClass(val) {
 			dst = append(dst, Loc{l.Root, pathJoin(p, "*")})
 		}
 		dst = append(dst, Loc{l.Root, p})
