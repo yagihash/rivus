@@ -185,3 +185,22 @@ func TestMemoryStopFreesWhatTheRunBeforeLeft(t *testing.T) {
 		t.Error("not stopped while over the limit")
 	}
 }
+
+// A run that was stopped does not put what it left partial over what another run found of the function.
+func TestAPartialSummaryDoesNotReplaceAWholeOne(t *testing.T) {
+	r := &Report{Summaries: map[string]string{}}
+	partial := func(id string) bool { return id != "done" }
+	for _, dump := range []string{"cut\telems=3\nlater\telems=1\ndone\telems=1\n", "cut\telems=1\ndone\telems=2\n"} {
+		if err := r.merge(dump, partial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.countElems(); err != nil {
+		t.Fatal(err)
+	}
+	// a partial one fills a gap
+	want := map[string]string{"cut": "elems=3", "later": "elems=1", "done": "elems=2"}
+	if !maps.Equal(r.Summaries, want) || r.Stats.SummaryElems != 6 {
+		t.Errorf("%v, %d elements", r.Summaries, r.Stats.SummaryElems)
+	}
+}

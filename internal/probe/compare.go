@@ -48,7 +48,8 @@ type FuncReport struct {
 	Why string
 	// Cut says that Why is that the analysis was cut short (time, size), so that a longer one might tell.
 	Cut bool
-	// CutBy says which limit of the package stopped the run, when Cut is set and one did.
+	// CutBy says which limit of the package stopped the run of the batch of the function, when Cut is set and one did.
+	// Another cut in the same run (the time of one function) is not told apart.
 	CutBy Outcome `json:",omitempty"`
 	// NoRow says that no row names the function: its flows are counted apart from those that a row leaves out.
 	NoRow   bool

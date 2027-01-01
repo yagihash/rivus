@@ -200,7 +200,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		}
 		part := graph.Subset(one.reach)
 		b, cut := analyse(part, cfg.Numeric)
-		if err := rep.dump(b.eng); err != nil {
+		if err := rep.dump(b.eng, b.partial); err != nil {
 			return nil, err
 		}
 		// to tell what -numeric-taint adds to a body (body.beyond)
@@ -256,19 +256,26 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	return rep, nil
 }
 
-// dump adds the summaries of a run to the report. A function that more than one batch reaches is analysed in each, and
-// is counted once.
-func (r *Report) dump(eng *taint.Engine) error {
+// dump adds the summaries of a run to the report.
+func (r *Report) dump(eng *taint.Engine, partial func(id string) bool) error {
 	var buf bytes.Buffer
 	if err := eng.WriteSummaryDump(&buf); err != nil {
 		return err
 	}
-	for line := range strings.Lines(buf.String()) {
+	return r.merge(buf.String(), partial)
+}
+
+// merge adds the lines of a summary dump. A function that more than one batch reaches is analysed in each and is counted
+// once; what a run left partial of it does not replace what another run said.
+func (r *Report) merge(dump string, partial func(id string) bool) error {
+	for line := range strings.Lines(dump) {
 		id, rest, ok := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
 		if !ok {
 			return fmt.Errorf("probe: unreadable summary line %q", line)
 		}
-		r.Summaries[id] = rest
+		if _, ok := r.Summaries[id]; !ok || !partial(id) {
+			r.Summaries[id] = rest
+		}
 	}
 	return nil
 }
