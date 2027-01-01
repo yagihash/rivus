@@ -376,17 +376,21 @@ func appendKey(call *sg.Instr, canon ir.TypeCanon, typ elemName, fields []string
 	if va.Instr == nil || va.Instr.Op != ir.OpAlloc || !strings.HasPrefix(string(elemType(va.Type)), "[1]") {
 		return nil
 	}
-	var elem *sg.Value
+	var store *sg.Instr
 	for _, u := range uses[va] {
 		if u.Op != ir.OpIndexStore {
 			continue
 		}
-		if elem != nil || len(u.Args) != 3 || u.IR == nil || u.IR.Elem != 1 || u.Args[2] == nil {
+		if store != nil || len(u.Args) != 3 || u.IR == nil || u.IR.Elem != 1 || u.Args[2] == nil {
 			return nil
 		}
-		elem = u.Args[2]
+		store = u
 	}
-	if elem == nil || elem.Instr == nil || elem.Instr.Op != ir.OpLoad || len(elem.Instr.Args) != 1 {
+	if store == nil {
+		return nil
+	}
+	elem := store.Args[2]
+	if elem.Instr == nil || elem.Instr.Op != ir.OpLoad || len(elem.Instr.Args) != 1 {
 		return nil
 	}
 	lit := elem.Instr.Args[0]
@@ -395,14 +399,11 @@ func appendKey(call *sg.Instr, canon ir.TypeCanon, typ elemName, fields []string
 	}
 	var key *sg.Value
 	for _, f := range fields {
-		for _, u := range uses[lit] {
-			if u.Op != ir.OpFieldStore || u.IR == nil || u.IR.Field != f || len(u.Args) != 2 || u.Args[0] != lit {
-				continue
-			}
+		if k := literalKey(store, f, uses); k != nil {
 			if key != nil {
 				return nil
 			}
-			key = u.Args[1]
+			key = k
 		}
 	}
 	return key

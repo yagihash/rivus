@@ -349,8 +349,20 @@ func constIndexElem(canon ir.TypeCanon, fn *sg.Func, in *sg.Instr) (elemName, bo
 }
 
 // literalKeySeg is the cell of the key of the element that the store puts at a constant index, when the element is a literal
-// (a variable that only had its key field stored, once, and was copied here), and "[]" (any key) for any other element.
+// with a constant key (literalKey), and "[]" (any key) for any other element.
 func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) string {
+	if key := literalKey(st, field, uses); key != nil {
+		if seg := constKeySeg(throughCopies(key)); seg != "" {
+			return seg
+		}
+	}
+	return "[]"
+}
+
+// literalKey is the value of the key field of the element that the store puts in an array, when the element is a literal (a
+// variable that only had its key field stored, once, and was copied here), and nil where another write may have given the
+// element its key.
+func literalKey(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) *sg.Value {
 	v := st.Args[2]
 	// the element made where it is stored: Go copies it from a variable (a load of the alloc), Dart's record is the alloc itself
 	lit, at := v, st
@@ -358,7 +370,7 @@ func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) s
 		lit, at = v.Instr.Args[0], v.Instr
 	}
 	if lit.Instr == nil || lit.Instr.Op != ir.OpAlloc {
-		return "[]"
+		return nil
 	}
 	var key *sg.Value
 	for _, u := range uses[lit] {
@@ -367,21 +379,15 @@ func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) s
 		case u.Op == ir.OpFieldStore && len(u.Args) == 2 && u.Args[0] == lit && u.IR != nil:
 			if u.IR.Field == field {
 				if key != nil || !keyStoreBefore(u, at) {
-					return "[]"
+					return nil
 				}
 				key = u.Args[1]
 			}
 		default:
-			return "[]"
+			return nil
 		}
 	}
-	if key == nil {
-		return "[]"
-	}
-	if seg := constKeySeg(throughCopies(key)); seg != "" {
-		return seg
-	}
-	return "[]"
+	return key
 }
 
 func (e *Engine) keyedElemsOf() *keyedElems {
