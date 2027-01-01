@@ -788,7 +788,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: yagihash/actions/check-actions-security@7af1ae39acf668cef89d822e34d72fa184db3344 # v0.4.0
+      - uses: yagihash/actions/check-actions-security@a4bd571d6de0056994acc9650996325601b047a7 # v0.4.2
 
   # The measurements of rivus-bench (flow: scripts/ci/bench-flow.sh, small: scripts/ci/bench-small.sh, std: scripts/ci/bench-std-measure.sh, combos: scripts/ci/bench-combos-measure.sh; each checks
   # its ratchet against its baseline under scripts/bench/baselines). One job per group of bench_groups of scripts/ci/combo-dirs.sh (the only place where the groups are defined), with the measurements packed by
@@ -1370,7 +1370,7 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - uses: yagihash/actions/ci-ok@7af1ae39acf668cef89d822e34d72fa184db3344 # v0.4.0
+      - uses: yagihash/actions/ci-ok@a4bd571d6de0056994acc9650996325601b047a7 # v0.4.2
         with:
           needs: ${{ toJSON(needs) }}
           filter-job: changes
