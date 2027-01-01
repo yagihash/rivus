@@ -140,7 +140,7 @@ func (e *Engine) collect(st Stats) *Result {
 	sort.Slice(limited, func(i, j int) bool { return limited[i].ID < limited[j].ID })
 	for _, fn := range limited {
 		u := newUncertainty(KindDepthLimit, "guard_limit: a flow in this function depends on more than "+itoa(maxGuards)+
-			" conditions on parameters; it is kept without them, as possible under any condition", "")
+			" conditions on parameters; those of its branches are left out, as possible under any of them", "")
 		u.Func = e.funcID(fn)
 		u.pos = fn.Pos
 		e.fill(u)

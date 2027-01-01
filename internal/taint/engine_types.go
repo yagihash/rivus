@@ -369,7 +369,7 @@ type Engine struct {
 	addsTotal  map[*sg.Func]int64
 	addsMaxRun int64
 	// guardLimit lists the functions with a flow that had more guards than
-	// maxGuards: the flow is kept without guards.
+	// maxGuards: the flow is kept without the guards of its branches (capGuards).
 	guardLimit map[*sg.Func]bool
 	// coarsened lists the functions in which an access path was cut at the depth
 	// k, or the cell of a parameter was merged into the whole of it: the cells are

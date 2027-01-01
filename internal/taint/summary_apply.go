@@ -627,17 +627,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			if x.From != nil && !x.Unguarded {
 				chain, over = s.guardsOfChain(x.From.Cell, x.From.Orig)
 			}
-			var gs []Guard
-			// Far more guards than are kept: do not merge them just to drop
-			// them (the flow is kept without guards: under any condition).
-			if !over && len(srGuards)+len(chain)+len(callGuards) <= 4*maxGuards {
-				gs = unionGuards(srGuards, chain, callGuards)
-			} else {
-				over = true
-			}
-			if over || len(gs) > maxGuards {
+			// Far more guards than are kept: do not merge the ones of the branches just to drop them.
+			gs, over := capGuards(over || len(srGuards)+len(chain)+len(callGuards) > 4*maxGuards, srGuards, chain, callGuards)
+			if over {
 				s.guardOverflow = true
-				gs = nil
 			}
 			switch x.E.Kind {
 			case Real:

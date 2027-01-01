@@ -143,15 +143,11 @@ func (s *state) reachWith(site *sites.Site, f found, in *sg.Instr, note *Uncerta
 		guess = s.guessNote(site, in)
 	}
 	steps := cat(s.trace(f.Cell, f.Orig), leaf(s.sinkStep(site, in, note, guess)))
-	gs := s.guardsAtSink(in, f)
+	var vg []Guard
 	if site.Callee != "" && f.E.Kind == Param {
-		if vg := s.valueGuards(in)[site.Callee]; len(vg) > 0 {
-			if gs = unionGuards(gs, vg); len(gs) > maxGuards {
-				s.guardOverflow = true
-				gs = nil
-			}
-		}
+		vg = s.valueGuards(in)[site.Callee]
 	}
+	gs := s.guardsAtSink(in, f, vg)
 	switch f.E.Kind {
 	case Real:
 		if !s.eng.table.finds(site.ID, f.E.Label()) {
@@ -218,14 +214,14 @@ func (s *state) sinkStep(site *sites.Site, in *sg.Instr, note, guess *Uncertaint
 }
 
 // guardsAtSink are the conditions under which the flow reaches the sink: those
-// of the block with the call, and those along the way. More than maxGuards
-// of them are dropped, and the function is marked.
-func (s *state) guardsAtSink(in *sg.Instr, f found) []Guard {
+// of the block with the call, those along the way, and those of the call of a
+// function value that is the sink (value). When some are left out (capGuards),
+// the function is marked.
+func (s *state) guardsAtSink(in *sg.Instr, f found, value []Guard) []Guard {
 	chain, over := s.guardsOfChain(f.Cell, f.Orig)
-	all := unionGuards(s.blockGuards(in.Block), chain)
-	if over || len(all) > maxGuards {
+	all, over := capGuards(over, s.blockGuards(in.Block), chain, value)
+	if over {
 		s.guardOverflow = true
-		return nil
 	}
 	return all
 }
