@@ -633,11 +633,16 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 // may move the elements (a sub-slice, a copy with another index) and the place of "[1]" in the argument is not the
 // place of "[1]" in the result.
 //
+// Go goes on through them to the fields below, without the index (goFieldPrefix).
+//
 // In Dart the "*" after a field is the object that the field holds (every object is a pointer), and the callee does not move it
 // the way it may move the elements of a container: the steps go on through it (`/message/*/httpRequest/*`), where the rest was
 // dropped after the first field, and the whole of an object that was handed through two constructors (`CreateTask(task:
 // Task(message: ...))`) was lifted to its first field.
 func (s *state) fieldPrefix(rel string) string {
+	if s.fn != nil && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo {
+		return goFieldPrefix(rel)
+	}
 	if s.fn == nil || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return fieldPrefix(rel)
 	}
@@ -661,6 +666,36 @@ func (s *state) fieldPrefix(rel string) string {
 		i = j
 	}
 	return rel[:end]
+}
+
+// goFieldPrefix is fieldPrefix that goes on, in Go, through pointers and elements down to the last field below them: the
+// elements of a list that a field holds keep their fields apart (`rows/*/[]/Name` is not `rows`, which `rows/*/[]/Qty`
+// reads too). The index or the key of an element is left out ("[]"), because the callee may move the elements. With no field
+// before the first such step, or none below it, it is fieldPrefix (a map or a slice that was given on whole: elemKindBelow),
+// but for a pointer to a list ("/*/[..."). Not for any other leading "*": a method that hands back its receiver as an
+// interface would add one step to the path at each call of a chain.
+func goFieldPrefix(rel string) string {
+	prefix := fieldPrefix(rel)
+	if prefix == "" && !strings.HasPrefix(rel, "/*/[") {
+		return ""
+	}
+	out, kept := prefix, prefix
+	for i := len(prefix); i < len(rel); {
+		seg, end := segAt(rel, i)
+		i = end
+		switch {
+		case isIdxSeg(seg) || seg == "[]":
+			out += "/[]"
+		case seg == "*" || strings.HasPrefix(seg, kindTagPrefix):
+			out += "/" + seg
+		case isFieldSeg(seg) && !strings.ContainsAny(seg, ":."):
+			out += "/" + seg
+			kept = out
+		default:
+			return kept
+		}
+	}
+	return kept
 }
 
 func fieldPrefix(rel string) string {

@@ -33,3 +33,6 @@ func TestElementResultsOfTwoOperands(t *testing.T) {
 	checkCaseRules(t, "elempick", testutil.Layered(t, nil, filepath.Join(testutil.Testdata(), "rules.yaml"),
 		filepath.Join(testutil.Testdata(), "rules.rules.yaml"), filepath.Join(testutil.Testdata(), "cases", "elempick", "pick.yaml")))
 }
+
+// The elements of a list that a returned struct holds keep their fields apart.
+func TestElementFieldsThroughAReturnedStruct(t *testing.T) { checkCase(t, "heldlist") }
