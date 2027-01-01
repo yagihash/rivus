@@ -245,7 +245,8 @@ type state struct {
 	hadOnly      bool
 	sortedElems  map[Loc]cachedElems
 	sortedPaths  map[Root]cachedPaths
-	collectMemo  map[Loc][]found // active during one summary application
+	collectMemo  map[Loc][]found         // active during one summary application
+	hadKeysMemo  map[int]map[hadKey]bool // whose data each index of the callee's Summary.Had stands for, during one summary application (hadKeys)
 	collectCache map[Loc]cachedCollect
 	traceMemo    map[ref]traced
 	guardMemo    map[ref]guardAnswer
