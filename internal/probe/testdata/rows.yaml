@@ -89,6 +89,10 @@ entries:
     moves: none
   - function: example.com/lib.GuessedSink
     moves: none
+  - function: example.com/lib.Coded
+    moves: none
+  - function: example.com/lib.Reflected
+    moves: none
   - function: example.com/lib.Dropped
     moves: none
     numeric_moves: [{from: arg0, to: result}]

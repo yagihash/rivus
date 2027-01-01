@@ -1,21 +1,28 @@
 package taint
 
-// The kinds of note that say a step of a path rests on a guess about code that was not read or not lowered.
-func isAssumption(kind string) bool {
-	switch kind {
-	case KindUnmodeledLibraryCall, KindUnresolvedCallee, KindUnsupported:
+import "strings"
+
+// isAssumption says whether a step rests on a guess about code that was not read or not lowered. A call that is not read
+// is an unmodeled hop, whatever the kind of its note says why (an interface method with no implementation, reflection, a
+// body that is left unread, a limit); the notes of the other kinds do not tell, as they are on calls that were read too.
+// The two kinds tell the guesses that are not such a hop.
+func isAssumption(rec *stepRec) bool {
+	if strings.HasSuffix(rec.Desc, unmodeledSuffix) {
 		return true
+	}
+	for _, n := range rec.notes() {
+		if n.Kind == KindUnresolvedCallee || n.Kind == KindUnsupported {
+			return true
+		}
 	}
 	return false
 }
 
-// assumes says whether a step of the path carries a note of a guess.
+// assumes says whether a step of the path rests on a guess.
 func (r *rope) assumes() bool {
 	found := false
 	r.eachRec(func(rec *stepRec) bool {
-		for _, n := range rec.notes() {
-			found = found || isAssumption(n.Kind)
-		}
+		found = isAssumption(rec)
 		return !found
 	})
 	return found

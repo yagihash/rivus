@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -216,3 +217,12 @@ func GuessedSink(s string) error { return exec.Command(external(s)).Run() }
 
 // Dropped takes a number and gives a constant; its row says in numeric_moves that the number goes to the result.
 func Dropped(n int) string { return "x" }
+
+// Codec has no implementation in this package.
+type Codec interface{ Code(string) string }
+
+// Coded calls a method whose body is not known.
+func Coded(c Codec, s string) string { return c.Code(s) }
+
+// Reflected reads its argument by reflection.
+func Reflected(s string) string { return reflect.ValueOf(s).String() }

@@ -39,7 +39,7 @@ func (o *OwnOnly) leftOut(absDir string, pkgs []*packages.Package, depDirs []str
 	out := map[string]bool{}
 	named := map[string]bool{}
 	packages.Visit(pkgs, nil, func(pkg *packages.Package) {
-		if pkg.Module == nil && !initial[pkg] && isStdlib(pkg, goroot) {
+		if !initial[pkg] && isStdlib(pkg, goroot) {
 			return
 		}
 		read := initialPath[pkg.PkgPath]

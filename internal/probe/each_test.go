@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -63,6 +64,19 @@ func TestEachComparesTheFunctionsThatTheRowsName(t *testing.T) {
 	}
 	if tally.NoBody != len(lib.NoBody) || tally.NoRow != len(lib.Missing)+len(reports[1].Report.Missing) {
 		t.Errorf("tally %+v", tally)
+	}
+}
+
+func TestEachProbesAPackageThatIsGivenTwiceOnce(t *testing.T) {
+	const base, lib = "example.com/lib/internal/base", "example.com/lib"
+	given := []string{base, lib, base}
+	reports := probeEach(t, Config{Dir: "testdata/lib", RuleFiles: []string{"testdata/rows.yaml"}, Packages: given}, Limits{})
+	var pkgs []string
+	for _, r := range reports {
+		pkgs = append(pkgs, r.Package)
+	}
+	if !slices.Equal(pkgs, []string{lib, base}) || !slices.Equal(given, []string{base, lib, base}) {
+		t.Errorf("packages %q of %q", pkgs, given)
 	}
 }
 
@@ -150,6 +164,12 @@ func TestBundledPacksAreRead(t *testing.T) {
 	symbols := rowSymbols(sets)
 	if len(symbols["github.com/gin-gonic/gin"]) == 0 {
 		t.Errorf("no rows of gin: %d packages", len(symbols))
+	}
+	// a file of another language is refused, not read as Go or dropped by a group that comes after it
+	for _, names := range [][]string{{"dart-path.yaml"}, {"dart-path.yaml", "std"}, {"std", "dart-path.yaml"}} {
+		if _, err := bundledSets(names); err == nil || !strings.Contains(err.Error(), "dart-path.yaml") {
+			t.Errorf("%q: %v", names, err)
+		}
 	}
 	std, err := bundledSets([]string{"std"})
 	if err != nil {

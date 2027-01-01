@@ -74,6 +74,22 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	// a flag that does nothing is refused: what it asks for would be lost without a word
+	if *rows && len(cfg.RuleFiles) == 0 {
+		return fmt.Errorf("-rows compares the rows of -rules: give -rules")
+	}
+	if len(cfg.Bundled) == 0 && !*rows {
+		var idle []string
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "json", "package-timeout", "max-memory":
+				idle = append(idle, "-"+f.Name)
+			}
+		})
+		if len(idle) > 0 {
+			return fmt.Errorf("%s go with -bundled or -rows only", strings.Join(idle, ", "))
+		}
+	}
 	if len(cfg.Bundled) > 0 || *rows {
 		// a package is loaded with what it imports, and its rows say the targets
 		if len(cfg.Load) > 0 || len(cfg.Funcs) > 0 || cfg.Whole || *summaries != "" {

@@ -73,7 +73,8 @@ func Each(ctx context.Context, cfg Config, lim Limits, command []string, done fu
 			pkgs = append(pkgs, p)
 		}
 	}
-	slices.Sort(pkgs)
+	// a package that is given twice is probed once, and the slice of the caller is left as it is
+	pkgs = slices.Compact(slices.Sorted(slices.Values(pkgs)))
 	var out []PackageReport
 	for _, p := range pkgs {
 		if len(symbols[p]) == 0 {

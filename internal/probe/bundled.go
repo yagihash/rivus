@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"fmt"
 	"go/ast"
 	"go/types"
 	"maps"
@@ -10,6 +11,8 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
+	"github.com/yagihash/rivus/internal/frontend/gossa"
+	"github.com/yagihash/rivus/internal/goenv"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/packs/models"
@@ -25,6 +28,7 @@ const (
 func bundledSets(names []string) ([]*model.RuleSet, error) {
 	var files []string
 	for _, name := range names {
+		var group []string
 		switch name {
 		case bundledStd:
 			std, err := builtin.StandardModels()
@@ -32,7 +36,7 @@ func bundledSets(names []string) ([]*model.RuleSet, error) {
 				return nil, err
 			}
 			for _, f := range std {
-				files = append(files, f.Name)
+				group = append(group, f.Name)
 			}
 		case bundledPacks:
 			packs, err := models.Files.ReadDir(".")
@@ -41,14 +45,17 @@ func bundledSets(names []string) ([]*model.RuleSet, error) {
 			}
 			for _, f := range packs {
 				if path.Ext(f.Name()) == ".yaml" {
-					files = append(files, f.Name())
+					group = append(group, f.Name())
 				}
 			}
 		default:
+			if builtin.LanguageOf(name) != "go" {
+				return nil, fmt.Errorf("probe: %q is no model file of Go: only the rows of Go are compared", name)
+			}
 			files = append(files, name)
-			continue
 		}
-		files = slices.DeleteFunc(files, func(f string) bool { return builtin.LanguageOf(f) != "go" })
+		// a group has the files of every language
+		files = append(files, slices.DeleteFunc(group, func(f string) bool { return builtin.LanguageOf(f) != "go" })...)
 	}
 	slices.Sort(files)
 	var out []*model.RuleSet
@@ -98,12 +105,13 @@ func machinery(path string) bool {
 // only hands on to one of them. The other imports are not: every body that is read makes the analysis heavier, and
 // their rows say what a call of them does.
 func stdCallees(dir, pkgPath string, symbols []string) ([]string, error) {
-	mode := packages.NeedName | packages.NeedImports | packages.NeedDeps | packages.NeedModule | packages.NeedSyntax |
-		packages.NeedTypes | packages.NeedTypesInfo
+	mode := packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedImports | packages.NeedDeps |
+		packages.NeedModule | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo
 	pkgs, err := packages.Load(&packages.Config{Dir: dir, Mode: mode}, pkgPath)
 	if err != nil {
 		return nil, err
 	}
+	std := gossa.StdlibOf(dir, goenv.Env{})
 	seen := map[string]bool{}
 	for _, p := range pkgs {
 		decls := map[*types.Func]*ast.FuncDecl{}
@@ -140,8 +148,7 @@ func stdCallees(dir, pkgPath string, symbols []string) ([]string, error) {
 				}
 				if used.Pkg() == p.Types {
 					work = append(work, used.Origin())
-				} else if path := used.Pkg().Path(); p.Imports[path] != nil && p.Imports[path].Module == nil && !machinery(path) {
-					// a package of the standard library is of no module
+				} else if path := used.Pkg().Path(); p.Imports[path] != nil && std(p.Imports[path]) && !machinery(path) {
 					seen[path] = true
 				}
 				return true

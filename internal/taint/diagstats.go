@@ -231,8 +231,8 @@ func (e *Engine) unmodeledTop(findings []*Finding) []UnmodeledSymbol {
 		for _, p := range f.Paths {
 			for _, st := range p.StepList() {
 				d := st.Desc
-				if strings.HasPrefix(d, "call ") && strings.HasSuffix(d, " (unmodeled)") {
-					seen[strings.TrimSuffix(strings.TrimPrefix(d, "call "), " (unmodeled)")] = true
+				if strings.HasPrefix(d, "call ") && strings.HasSuffix(d, unmodeledSuffix) {
+					seen[strings.TrimSuffix(strings.TrimPrefix(d, "call "), unmodeledSuffix)] = true
 				}
 			}
 		}
