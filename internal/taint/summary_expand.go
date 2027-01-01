@@ -20,6 +20,9 @@ type expanded struct {
 	// IfPanics: every cell the element was found in holds it only for a deferred call that a panic leaves to read it
 	// (found.IfPanics): the hop that takes it says possible_panic.
 	IfPanics bool
+	// CutRead: it was found only by a read whose path was cut at the depth limit (cutReads): the hop that takes it says
+	// access_path_truncated.
+	CutRead bool
 }
 
 // alsoFound is for the same element found once more, with the mark and the IfPanics of that find, where one entry stands
@@ -180,19 +183,26 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 	for _, l := range locs {
 		reads = append(reads, s.aliasHeld(Loc{l.Root, l.Path + ep})...)
 	}
-	founds := make([][]found, len(reads))
-	read := make([]int, len(reads)) // the depth of the path that was read
+	founds := make([][]found, len(reads), len(reads)+1)
+	read := make([]int, len(reads), len(reads)+1) // the depth of the path that was read
 	total := 0
 	for i, l := range reads {
 		founds[i] = s.collect(l)
+		rp, _ := normPath(l.Path)
+		read[i] = pathDepth(rp)
+	}
+	// what only a cut read finds comes last: where the same element is found by a whole path too, that one stays
+	if cut := s.cutReads(reads, founds); len(cut) > 0 {
+		founds = append(founds, cut)
+		read = append(read, 0) // none of them holds the place that is read
+	}
+	for i := range founds {
 		if e.bare {
 			founds[i] = bareFounds(founds[i])
 		}
 		if s.order != nil && s.order.callAt != nil {
 			founds[i] = s.unseenAtCall(founds[i], s.order.callAt) // a cell the closure captured (cellclosure.go)
 		}
-		rp, _ := normPath(l.Path)
-		read[i] = pathDepth(rp)
 		total += len(founds[i])
 	}
 	if total == 0 {
@@ -214,7 +224,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 					x = s.markedBy(x, e)
 					if k := seen.at(x); k < 0 || keepAll {
 						seen.add(x, len(out))
-						out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel, mark: s.markOf(*f), IfPanics: f.IfPanics})
+						out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel, mark: s.markOf(*f), IfPanics: f.IfPanics, CutRead: fi >= len(reads)})
 					} else {
 						out[k].alsoFound(s.markOf(*f), f.IfPanics)
 						s.dropOtherGuards(&out[k], f)
@@ -225,7 +235,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 			x := s.markedBy(f.E.withChecks(thenCheck(f.E.checks(), e.checks(), s.eng.rules)), e)
 			if k := seen.at(x); k < 0 || keepAll {
 				seen.add(x, len(out))
-				out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel, mark: s.markOf(*f), IfPanics: f.IfPanics})
+				out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel, mark: s.markOf(*f), IfPanics: f.IfPanics, CutRead: fi >= len(reads)})
 			} else {
 				out[k].alsoFound(s.markOf(*f), f.IfPanics)
 				s.dropOtherGuards(&out[k], f)
