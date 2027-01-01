@@ -242,3 +242,123 @@ Future<void> listOfFuturesF() async {
   h.o = await fs[0];
   sink(h.o!.a);
 }
+
+// a Future whose type argument names no class (a type parameter, dynamic, Object) is read and written where a Future of a
+// class is
+class Cell<T> {
+  Future<T>? f;
+  Map<String, Future<T>> m = {};
+  List<Future<T>> l = [];
+  void set(Future<T> x) {
+    f = x;
+  }
+
+  Future<T> get() => f!;
+  void put(String k, Future<T> x) {
+    m[k] = x;
+  }
+
+  void setFirst(Future<T> x) {
+    l.add(x);
+  }
+}
+
+class Sub extends Cell<P> {}
+
+class Untyped {
+  Future<dynamic>? f;
+  Future<Object>? o;
+  Map<String, Future<dynamic>> m = {};
+}
+
+Future<void> genericStoredInsideF() async {
+  final c = Cell<P>();
+  c.set(make(source()));
+  sink((await c.f!).a);
+}
+
+Future<void> genericStoredInsideC() async {
+  final c = Cell<P>();
+  c.set(make(source()));
+  sink((await c.f!).b);
+}
+
+Future<void> genericReadInsideF() async {
+  final c = Cell<P>();
+  c.f = make(source());
+  sink((await c.get()).a);
+}
+
+Future<void> genericReadInsideC() async {
+  final c = Cell<P>();
+  c.f = make(source());
+  sink((await c.get()).b);
+}
+
+Future<void> genericListValueF() async {
+  final c = Cell<List<String>>();
+  c.set(strings(source()));
+  sink((await c.f!)[0]);
+}
+
+Future<void> genericSubclassF() async {
+  final c = Sub();
+  c.set(make(source()));
+  sink((await c.f!).a);
+}
+
+Future<void> genericMapF() async {
+  final c = Cell<P>();
+  c.put('k', make(source()));
+  sink((await c.m['k']!).a);
+}
+
+Future<void> genericElementF() async {
+  final c = Cell<P>();
+  c.setFirst(make(source()));
+  sink((await c.l[0]).a);
+}
+
+Future<void> dynamicFieldF() async {
+  final d = Untyped();
+  d.f = make(source());
+  final P p = await d.f!;
+  sink(p.a);
+}
+
+Future<void> dynamicFieldC() async {
+  final d = Untyped();
+  d.f = make(source());
+  final P p = await d.f!;
+  sink(p.b);
+}
+
+Future<void> objectFieldF() async {
+  final d = Untyped();
+  d.o = make(source());
+  sink(((await d.o!) as P).a);
+}
+
+Future<void> dynamicMapF() async {
+  final d = Untyped();
+  d.m['k'] = make(source());
+  final P p = await d.m['k']!;
+  sink(p.a);
+}
+
+Future<void> dynamicElementF() async {
+  final fs = <Future<dynamic>>[make(source())];
+  final P p = await fs[0];
+  sink(p.a);
+}
+
+Future<void> dynamicParameterF() async {
+  final d = Untyped();
+  keep(d, make(source()));
+  final P p = await d.f!;
+  sink(p.a);
+}
+
+void keep(Untyped d, Future<dynamic> x) {
+  d.f = x;
+}

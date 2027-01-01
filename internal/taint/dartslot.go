@@ -17,10 +17,20 @@ import (
 func (s *state) dartSlots() bool { return ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart }
 
 // noClass reports whether v may hold an object though its type names no class of it: its type is dynamic or Object (a
-// type variable has its bound's). The other values that the engine has no class for (a Future, a StreamController, an
-// enum) say what they are.
+// type variable has its bound's), or it is a Future or a FutureOr whose class is "other" (await is transparent, so a
+// Future is what it is of, and this one is of nothing that names a class). The other values that the engine has no class
+// for (a StreamController, an enum) say what they are.
 func (s *state) noClass(v *sg.Value) bool {
-	return (v.Type == "dynamic" || v.Type == "dart:core#Object") && s.dartSlots()
+	switch v.Type {
+	case "dynamic", "dart:core#Object":
+	case "dart:async#Future", "dart:async#FutureOr":
+		if v.Class != ir.ClassOther {
+			return false
+		}
+	default:
+		return false
+	}
+	return s.dartSlots()
 }
 
 // elemSrc is what a read of the element slots into dst takes.
