@@ -1,0 +1,19 @@
+model: internal/probe/own-rows
+language: go
+entries:
+  - function: example.com/own.Inner
+    moves: [{from: args, to: result}]
+  - function: example.com/own.Outer
+    moves: [{from: arg0, to: result}]
+  - function: example.com/own.Across
+    moves: [{from: arg0, to: result}]
+  - function: example.com/own.ThroughAsm
+    moves: [{from: arg0, to: result}]
+  - function: (*example.com/own.Reg).Var
+    moves: [{from: recv, to: result}]
+  - function: example.com/own.OuterGen
+    moves: [{from: arg0, to: result}]
+  - function: example.com/own.OuterBox
+    moves: [{from: arg0, to: result}]
+  - function: example.com/own.ThroughBound
+    moves: [{from: arg1, to: result}]

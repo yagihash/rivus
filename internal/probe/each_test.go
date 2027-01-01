@@ -125,13 +125,15 @@ func TestEachReportsAPackageThatCannotBeProbed(t *testing.T) {
 }
 
 // Flows that the bodies of the standard library have and that the bundled rows did not say when this comparison was
-// made. A change to one of these rows, or to the library, changes what is expected here.
+// made. A change to one of these rows, or to the library, changes what is expected here. What io/fs.Glob takes from its
+// file system comes through io/fs.ReadDir, of its own package, whose row is not used for the body: the bodies alone call
+// an interface there, and cannot tell.
 func TestKnownMissesOfTheBundledRows(t *testing.T) {
 	for pkg, want := range map[string]map[string][]string{
-		"io/ioutil":     {"io/ioutil.TempFile": {"arg0>result0", "arg1>result0"}},
-		"io/fs":         {"io/fs.Glob": {"arg0>result0"}},
-		"net/http":      {"(net/http.Header).Set": {"arg0>recv"}, "(net/http.Header).Add": {"arg0>recv"}},
-		"net/textproto": {"(net/textproto.MIMEHeader).Set": {"arg0>recv"}, "(net/textproto.MIMEHeader).Add": {"arg0>recv"}},
+		"io/ioutil":     {"io/ioutil.TempFile": {"arg0>result0: not in the row", "arg1>result0: not in the row"}},
+		"io/fs":         {"io/fs.Glob": {"arg0>result0: cannot confirm"}},
+		"net/http":      {"(net/http.Header).Set": {"arg0>recv: not in the row"}, "(net/http.Header).Add": {"arg0>recv: not in the row"}},
+		"net/textproto": {"(net/textproto.MIMEHeader).Set": {"arg0>recv: not in the row"}, "(net/textproto.MIMEHeader).Add": {"arg0>recv: not in the row"}},
 	} {
 		var symbols []string
 		for s := range want {
@@ -147,8 +149,8 @@ func TestKnownMissesOfTheBundledRows(t *testing.T) {
 		}
 		for symbol, flows := range want {
 			for _, f := range flows {
-				if w := f + ": " + string(NotInRow); !slices.Contains(got[symbol], w) {
-					t.Errorf("%s: %q does not have %q", symbol, got[symbol], w)
+				if !slices.Contains(got[symbol], f) {
+					t.Errorf("%s: %q does not have %q", symbol, got[symbol], f)
 				}
 			}
 		}

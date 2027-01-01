@@ -180,7 +180,7 @@ func printPackage(out io.Writer, r probe.PackageReport, matches bool) {
 	case probe.Done:
 		printFuncs(out, r.Report.Funcs, matches, map[probe.Verdict]int{})
 		for _, s := range r.Report.NoBody {
-			fmt.Fprintf(out, "%s: no body\n", s)
+			fmt.Fprintf(out, "%s: no body (any built-in row of it stays in the analysis)\n", s)
 		}
 	case probe.Failed:
 		fmt.Fprintf(out, "%s: failed, %d functions: %s\n", r.Package, len(r.Symbols), r.Err)

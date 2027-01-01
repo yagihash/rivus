@@ -35,7 +35,8 @@ type Config struct {
 	// Funcs are symbols of single functions that are targets too ("(*example.com/p.T).M").
 	Funcs []string
 	// RuleFiles are rule files whose rows are compared, added to the built-in ones. The bodies are analysed with the
-	// built-in rules only, so that a row under check does not stand for a body in the analysis of another target.
+	// built-in rules only, and without those of the probed packages that a body can stand for (dropOwnRows), so that a
+	// row under check does not stand for a body in the analysis of another target.
 	RuleFiles []string
 	// Bundled are shipped model files whose rows are compared: names of files, "std" or "packs" (bundled.go).
 	Bundled []string
@@ -62,6 +63,8 @@ type Config struct {
 	// tune, when set, changes the options of the run of one batch: tests stop a run with it, not by the clock or the memory
 	// of the machine.
 	tune func(*taint.Options, *sg.Program)
+	// shipped are rule files that stand for built-in ones in the analysis, for tests.
+	shipped []string
 }
 
 // Report is what was found.
@@ -69,7 +72,8 @@ type Report struct {
 	Funcs []FuncReport
 	// Missing are the targets that no row names.
 	Missing []string
-	// NoBody are the symbols of Config.Rows that no function with a body was loaded for.
+	// NoBody are the symbols of Config.Rows that no function with a body was loaded for, and the functions of the probed
+	// packages without a body whose built-in rows therefore stay in the analysis.
 	NoBody []string
 	Stats  Stats
 	// Summaries is one line per analysed function that says what its summary is (taint.Engine.WriteSummaryDump): two
@@ -88,7 +92,16 @@ type Stats struct {
 
 // Run probes the targets.
 func Run(ctx context.Context, cfg Config) (*Report, error) {
-	analysis, err := rules(nil)
+	shipped, err := userSets(cfg.shipped)
+	if err != nil {
+		return nil, err
+	}
+	// full has every built-in row; analysis loses those of the probed packages once their bodies are known
+	full, err := rules(nil, shipped...)
+	if err != nil {
+		return nil, err
+	}
+	analysis, err := rules(nil, shipped...)
 	if err != nil {
 		return nil, err
 	}
@@ -141,18 +154,24 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		opts.Roots = func(fn *ssa.Function) bool { return prog.Own[fn] || narrow(fn) }
 	}
 	vars := packageVars(prog)
+	// before the conversion, which lets go of the bodies of go/ssa
+	bodied, bodiless := declared(prog, targets)
 	converted, err := goir.Extract(prog, opts)
 	if err != nil {
 		return nil, err
 	}
 	// after the conversion, which names the instances and the aliases
-	for _, r := range []*model.Rules{analysis, rows} {
+	for _, r := range []*model.Rules{full, analysis, rows} {
 		if _, err := r.Fit(converted, goir.Converted{Program: prog, Code: ir.MemSource(converted)}, model.DefaultMaxImplementations); err != nil {
 			return nil, err
 		}
 	}
 	texts := goir.NewTexts(prog)
 	src := ir.MemSource(converted)
+	dropped, kept := dropOwnRows(analysis, bodied, bodiless)
+	if len(kept) > 0 {
+		rep.NoBody = slices.Compact(slices.Sorted(slices.Values(slices.Concat(rep.NoBody, kept))))
+	}
 	st := sites.Enumerate(src, texts, analysis)
 	graph, err := sg.BuildConsumingContext(ctx, src)
 	if err != nil {
@@ -163,7 +182,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	start = time.Now()
 	stop := newMemoryStop(cfg.stopAt.memory)
 	// analyse is one run on the part of the graph of a batch; cut is the limit that stopped it, "" when none did.
-	analyse := func(part *sg.Program, numeric bool) (b *bodies, cut Outcome) {
+	analyse := func(rules *model.Rules, part *sg.Program, numeric bool) (b *bodies, cut Outcome) {
 		topts := taint.DefaultOptions()
 		topts.TrackUnread = true
 		topts.FuncTimeout = cfg.FuncTimeout
@@ -179,7 +198,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		if cfg.tune != nil {
 			cfg.tune(&topts, part)
 		}
-		eng := taint.New(part, texts, st, analysis, topts)
+		eng := taint.New(part, texts, st, rules, topts)
 		eng.SetLoadErrors(prog.LoadErrors)
 		res := eng.Run()
 		switch {
@@ -197,12 +216,18 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	reports := map[string]FuncReport{}
 	rep.Summaries = map[string]string{}
 	elems := map[string]int{} // the elements of the summary of each function
+	// the batches with a flow that a row says and the bodies alone do not show
+	type again struct {
+		part    *sg.Program
+		targets []target
+	}
+	var recheck []again
 	for _, one := range batchesOf(graph, targets, cfg.Whole) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		part := graph.Subset(one.reach)
-		b, cut := analyse(part, cfg.Numeric)
+		b, cut := analyse(analysis, part, cfg.Numeric)
 		count(b, elems, cut != "")
 		if !cfg.noSummaries {
 			if err := rep.dump(b.eng, cut != ""); err != nil {
@@ -213,7 +238,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		var plain *bodies
 		if cfg.Numeric {
 			var plainCut Outcome
-			plain, plainCut = analyse(part, false)
+			plain, plainCut = analyse(analysis, part, false)
 			cut = cmp.Or(cut, plainCut)
 		}
 		for _, t := range one.targets {
@@ -230,6 +255,23 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 			if f.Cut {
 				f.CutBy = cut
 			}
+			reports[t.symbol] = f
+		}
+		if dropped && slices.ContainsFunc(one.targets, func(t target) bool {
+			return slices.ContainsFunc(reports[t.symbol].Entries, func(e Entry) bool { return e.Verdict == NotInBody })
+		}) {
+			recheck = append(recheck, again{part, one.targets})
+		}
+	}
+	// after every batch, so that the time these runs take is not taken from the comparison itself
+	for _, one := range recheck {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		b, _ := analyse(full, one.part, cfg.Numeric)
+		for _, t := range one.targets {
+			f := reports[t.symbol]
+			checkWithOwnRows(&f, b.of(t))
 			reports[t.symbol] = f
 		}
 	}
