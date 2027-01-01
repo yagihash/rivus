@@ -23,6 +23,8 @@ import (
 //
 // A write w of an element at a path is overwritten at the read r when every way from w to r goes through a strong store of
 // the place of the element or above it (not w itself). Then the last run of w before a run of r is followed by such a store.
+// Where w is a call that goes on after it returns (goesOnAfter), its writes may come after that store once the function
+// suspends: every way back from r must also meet such a store before a block that suspends.
 // What the store writes itself is another element, with the store as its writer: it stays for the read.
 // A call or a goroutine that writes a cell is not seen from here. The cells they could write are not these cells (their
 // address leaves, or the cell is seeded: any) but the escaped cells of strongescaped.go, where storedSinceOtherCode covers
@@ -133,7 +135,8 @@ func (s *state) overwritten(c *cellWrites, path string, w, r *sg.Instr) bool {
 	if v, ok := o.kills[key]; ok {
 		return v
 	}
-	v := !flowReaches(w.Block, w.Index+1, ks, func(in *sg.Instr) bool { return in == r })
+	v := !flowReaches(w.Block, w.Index+1, ks, func(in *sg.Instr) bool { return in == r }) &&
+		(!s.goesOnAfter(w) || storedBack(c, path, r, func(*sg.Instr) bool { return false }))
 	if o.kills == nil {
 		o.kills = map[killKey]bool{}
 	}
