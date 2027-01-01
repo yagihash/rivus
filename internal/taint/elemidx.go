@@ -14,6 +14,8 @@ import (
 //
 //   - "[]" is any element, so it is each "[k]": a write to "[]" is seen by a read of "[k]", and a read of "[]" sees every "[k]"
 //     (segCompat). Nothing a write put in an element is lost by reading it another way.
+//   - A "[k]" and the cell of a key that a search finds (keyindex.go) may be the same element: nothing says which key the element
+//     at an index has, so a write of one is seen by a read of the other.
 //   - A slice that does not start at the first element of its array (t := s[1:]) shares the cells of s, but its element k is the element
 //     k+low of s. Its locations carry the segment viewSeg after the path of s, and the segment never reaches a cell (normPath
 //     takes it out). When the low bound is a constant (ir.Instr.Index of the copy is low+1) the segment is "[~low]" and the "[j]"
@@ -107,9 +109,10 @@ func segAt(p string, i int) (seg string, end int) {
 // idxSeg is the segment of the element k.
 func idxSeg(k int) string { return "[" + strconv.Itoa(k) + "]" }
 
-// segCompat reports whether two segments may be the same place: the same, or "[]" and a "[k]".
+// segCompat reports whether two segments may be the same place: the same, "[]" and a cell, or a "[k]" and the cell of a key:
+// the element that a search finds by a key (keyindex.go) is at an index too, and no index says which key it has.
 func segCompat(a, b string) bool {
-	return a == b || (a == "[]" && isCellSeg(b)) || (b == "[]" && isCellSeg(a))
+	return a == b || (a == "[]" && isCellSeg(b)) || (b == "[]" && isCellSeg(a)) || (isIdxSeg(a) && isKeySeg(b)) || (isIdxSeg(b) && isKeySeg(a))
 }
 
 // normPath takes viewSeg out of a path, and makes "[]" of each "[k]" after it. wild says there was one: what is read

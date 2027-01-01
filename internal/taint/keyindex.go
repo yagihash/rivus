@@ -358,7 +358,7 @@ func madeIndex(fn *sg.Func, r, x *sg.Value, ki *keyIndex, canon ir.TypeCanon, us
 			if ap == nil || ap.Instr == nil || !isCall(ap.Instr, "builtin.append") {
 				continue
 			}
-			if k := appendKey(ap.Instr, canon, ki.key.typ, []string{ki.key.field}, uses); k != nil && throughCopies(k) == fn.Params[ki.param] {
+			if k := appendKey(ap.Instr, canon, ki.key.typ, ki.key.field, uses); k != nil && throughCopies(k) == fn.Params[ki.param] {
 				return true
 			}
 		}
@@ -366,9 +366,9 @@ func madeIndex(fn *sg.Func, r, x *sg.Value, ki *keyIndex, canon ir.TypeCanon, us
 	return false
 }
 
-// appendKey is the key of the one element that the call `append(X, T{field: key, ...})` adds, for a field of T that fields names (and
-// nil where it is another call, more than one element or no such literal).
-func appendKey(call *sg.Instr, canon ir.TypeCanon, typ elemName, fields []string, uses map[*sg.Value][]*sg.Instr) *sg.Value {
+// appendKey is the key of the one element that the call `append(X, T{field: key, ...})` adds, for the key field of T (a type with cells
+// of keys has one), and nil where it is another call, more than one element or no such literal.
+func appendKey(call *sg.Instr, canon ir.TypeCanon, typ elemName, field string, uses map[*sg.Value][]*sg.Instr) *sg.Value {
 	if len(call.Args) != 2 || call.Args[1] == nil {
 		return nil
 	}
@@ -376,36 +376,28 @@ func appendKey(call *sg.Instr, canon ir.TypeCanon, typ elemName, fields []string
 	if va.Instr == nil || va.Instr.Op != ir.OpAlloc || !strings.HasPrefix(string(elemType(va.Type)), "[1]") {
 		return nil
 	}
-	var elem *sg.Value
+	var store *sg.Instr
 	for _, u := range uses[va] {
 		if u.Op != ir.OpIndexStore {
 			continue
 		}
-		if elem != nil || len(u.Args) != 3 || u.IR == nil || u.IR.Elem != 1 || u.Args[2] == nil {
+		if store != nil || len(u.Args) != 3 || u.IR == nil || u.IR.Elem != 1 || u.Args[2] == nil {
 			return nil
 		}
-		elem = u.Args[2]
+		store = u
 	}
-	if elem == nil || elem.Instr == nil || elem.Instr.Op != ir.OpLoad || len(elem.Instr.Args) != 1 {
+	if store == nil {
+		return nil
+	}
+	elem := store.Args[2]
+	if elem.Instr == nil || elem.Instr.Op != ir.OpLoad || len(elem.Instr.Args) != 1 {
 		return nil
 	}
 	lit := elem.Instr.Args[0]
 	if lit == nil || lit.Instr == nil || lit.Instr.Op != ir.OpAlloc || elemNameOf(canon, lit.Type) != typ {
 		return nil
 	}
-	var key *sg.Value
-	for _, f := range fields {
-		for _, u := range uses[lit] {
-			if u.Op != ir.OpFieldStore || u.IR == nil || u.IR.Field != f || len(u.Args) != 2 || u.Args[0] != lit {
-				continue
-			}
-			if key != nil {
-				return nil
-			}
-			key = u.Args[1]
-		}
-	}
-	return key
+	return literalKey(store, field, uses)
 }
 
 // indexKeySeg is the cell of the key that the address of an element names, when its index is what a search gives for a key: the
@@ -471,7 +463,7 @@ func (s *state) appendKeySeg(in *sg.Instr) string {
 	if s.fnUses == nil {
 		s.fnUses = usesOf(s.fn)
 	}
-	key := appendKey(in, canon, typ, fields, s.fnUses)
+	key := appendKey(in, canon, typ, fields[0], s.fnUses)
 	if key == nil {
 		return ""
 	}

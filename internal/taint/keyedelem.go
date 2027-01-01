@@ -349,8 +349,20 @@ func constIndexElem(canon ir.TypeCanon, fn *sg.Func, in *sg.Instr) (elemName, bo
 }
 
 // literalKeySeg is the cell of the key of the element that the store puts at a constant index, when the element is a literal
-// (a variable that only had its key field stored, once, and was copied here), and "[]" (any key) for any other element.
+// with a constant key (literalKey), and "[]" (any key) for any other element.
 func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) string {
+	if key := literalKey(st, field, uses); key != nil {
+		if seg := constKeySeg(throughCopies(key)); seg != "" {
+			return seg
+		}
+	}
+	return "[]"
+}
+
+// literalKey is the value of the key field of the element that the store puts in an array, when the element is a literal (a
+// variable that only had its key field stored, once, and was copied here), and nil where another write may have given the
+// element its key.
+func literalKey(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) *sg.Value {
 	v := st.Args[2]
 	// the element made where it is stored: Go copies it from a variable (a load of the alloc), Dart's record is the alloc itself
 	lit, at := v, st
@@ -358,7 +370,7 @@ func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) s
 		lit, at = v.Instr.Args[0], v.Instr
 	}
 	if lit.Instr == nil || lit.Instr.Op != ir.OpAlloc {
-		return "[]"
+		return nil
 	}
 	var key *sg.Value
 	for _, u := range uses[lit] {
@@ -367,21 +379,15 @@ func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) s
 		case u.Op == ir.OpFieldStore && len(u.Args) == 2 && u.Args[0] == lit && u.IR != nil:
 			if u.IR.Field == field {
 				if key != nil || !keyStoreBefore(u, at) {
-					return "[]"
+					return nil
 				}
 				key = u.Args[1]
 			}
 		default:
-			return "[]"
+			return nil
 		}
 	}
-	if key == nil {
-		return "[]"
-	}
-	if seg := constKeySeg(throughCopies(key)); seg != "" {
-		return seg
-	}
-	return "[]"
+	return key
 }
 
 func (e *Engine) keyedElemsOf() *keyedElems {
@@ -441,12 +447,12 @@ func (s *state) hasKeyedElems() bool {
 	return s.isGo || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangRust
 }
 
-// keyStoreBefore says whether the store u of the key field is made before the element is stored at `at`: in the same block, before it (Go,
-// Dart), or, in Rust, in a block that dominates it (the key of a `vec![("a", x), ..]` is stored where the element is made, and the
-// element is stored after the allocation of the box in another block).
+// keyStoreBefore says whether the store u of the key field is made before the element is stored at `at`: before it in the same block, or
+// in a block that dominates it (a later field of the literal that branches, as `ok: a && b`; Rust stores the element of `vec![..]` after
+// the allocation of the box in another block). A store on one branch only does not dominate.
 func keyStoreBefore(u, at *sg.Instr) bool {
 	if u.Block == at.Block {
 		return u.Index < at.Index
 	}
-	return ir.LangOf(ir.FuncID(at.Block.Func.ID)) == ir.LangRust && u.Block.Dominates(at.Block)
+	return u.Block.Dominates(at.Block)
 }
