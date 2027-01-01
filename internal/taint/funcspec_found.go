@@ -54,13 +54,18 @@ func specFound(s *state, prev *specEntry) map[findingKey]*rawFinding {
 
 // specOrder is the text of what an analysis was made for, which its key numbers (specKeys) in the order that the strings came:
 // the analyses are gone over in the order of this, so that which of two equal paths is shown does not depend on -workers.
-func specOrder(fn string, seeds []funcSeed, consts []constSeed, live []bool, origins map[int]*originSet, depth int) string {
+func specOrder(fn string, seeds []funcSeed, consts []constSeed, passed []branchSeed, live []bool, origins map[int]*originSet, depth int) string {
 	keys := map[int]string{}
 	for i, o := range origins {
 		keys[i] = o.key
 	}
+	// a constant.Value is a pointer to fmt: its text is written
+	vals := make([]string, len(passed))
+	for i, c := range passed {
+		vals[i] = fmt.Sprintf("%d=%s", c.param, c.val.ExactString())
+	}
 	// fmt writes the keys of a map in order
-	return fmt.Sprintf("%q %d %#v %#v %v %#v", fn, depth, seeds, consts, live, keys)
+	return fmt.Sprintf("%q %d %#v %#v %q %v %#v", fn, depth, seeds, consts, vals, live, keys)
 }
 
 // addSpecFindings joins the findings of the analyses with function values into merged, as those of two functions are joined.
