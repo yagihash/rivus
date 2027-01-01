@@ -228,7 +228,7 @@ func validateFlows(flows []Flow, what string) error {
 				return refuse(Refusal{Kind: RefusedErrorOperandsWithoutPart})
 			}
 		}
-		if f.SameShape && (f.KeepShape || f.Alias || f.Channel || to.Field != "" || to.Cell != "" || to.Content || (to.Kind != SelResult && to.Kind != SelArg && to.Kind != SelRecv)) {
+		if f.SameShape && (f.KeepShape || f.Alias || f.Channel || to.Field != "" || to.Cell != "" && !elementsToElements(src, to) || to.Content || (to.Kind != SelResult && to.Kind != SelArg && to.Kind != SelRecv)) {
 			return refuse(Refusal{Kind: RefusedSameShape})
 		}
 		if f.SameShapeIfTarget && (f.SameShape || f.KeepShape || f.Alias || f.Channel || to.Kind != SelArg || to.Field != "" || to.Cell != "" || to.Content) {
@@ -358,4 +358,10 @@ func ValidateSharedFields(fields []int) error {
 		seen[f] = true
 	}
 	return nil
+}
+
+// elementsToElements says whether a flow moves the elements of what it reads to the elements of a result (`arg0[] -> result[]`):
+// the one cell that a flow with same_shape may write.
+func elementsToElements(from, to Selector) bool {
+	return to.Kind == SelResult && to.Cell == "[]" && from.Cell == "[]"
 }

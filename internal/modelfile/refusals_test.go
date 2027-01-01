@@ -30,7 +30,7 @@ func TestRefusedRowSentences(t *testing.T) {
 		{"unknown error_operands", flows(model.Flow{From: "args", To: "result", ErrorOperands: "text"}), "error_operands is \"bare\" or \"parts\", not \"text\""},
 		{"error_operands from one argument", flows(model.Flow{From: "arg0", To: "result", ErrorOperands: "bare"}), "error_operands goes with a plain flow from args"},
 		{"error_operands parts without a part", flows(model.Flow{From: "args", To: "result", ErrorOperands: "parts"}), "error_operands \"parts\" goes with a named part of the destination"},
-		{"same_shape with channel", flows(model.Flow{From: "arg0", To: "arg1", SameShape: true, Channel: true}), "same_shape goes with the whole result or the whole of an argument, and not with keep_shape, alias or channel"},
+		{"same_shape with channel", flows(model.Flow{From: "arg0", To: "arg1", SameShape: true, Channel: true}), "same_shape goes with the whole result or the whole of an argument, or with `[]` of both the source and a result (`arg0[] -> result[]`), and not with keep_shape, alias or channel"},
 		{"same_shape_if_target to a result", flows(model.Flow{From: "arg0", To: "result", SameShapeIfTarget: true}), "same_shape_if_target goes with the whole of an argument, and not with same_shape, keep_shape, alias or channel"},
 		{"into_held to a result", flows(model.Flow{From: "arg0", To: "result", IntoHeld: true}), "into_held goes with the whole of one argument (to: argN, not a cell, content, part or field of it), and not with keep_shape, same_shape, same_shape_if_target, alias or channel"},
 		{"through_pointer alone", flows(model.Flow{From: "arg0", To: "result", ThroughPointer: true}), "through_pointer goes with keep_shape"},

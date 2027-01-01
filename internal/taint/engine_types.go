@@ -245,7 +245,9 @@ type Engine struct {
 	// fieldDeclsOnce makes fieldDecls (Engine.allDeclarations).
 	fieldDeclsOnce sync.Once
 	fieldDecls     ir.Declarations
-	subtypes       map[string][]string
+	// sdkClasses is what the classes of the program that are types of the SDK too may hold (futurefield.go).
+	sdkClasses sdkClasses
+	subtypes   map[string][]string
 	// typeClasses: the class of each type that a value of the program has (gocopied.go)
 	typeClassOnce sync.Once
 	typeClasses   map[ir.TypeID]ir.TypeClass
