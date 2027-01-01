@@ -1,0 +1,244 @@
+// What `await` gives, put straight into a field or an element, without a variable of its own. A function whose name ends in F
+// has a flow that is found; C reads the field that the value was not put in. (cmd/rivus/dart_await_test.go)
+import 'dart:async';
+
+import 'lib.dart';
+
+class P {
+  String a;
+  String b;
+  P(this.a, this.b);
+}
+
+class H {
+  P? o;
+  List<String> qs = [];
+  Future<P>? pending;
+  Future<List<String>>? pendingList;
+}
+
+class Box {
+  P p;
+  Box(this.p);
+}
+
+Future<List<String>> strings(String s) async => [s];
+Future<P> make(String s) async => P(s, 'k');
+FutureOr<P> makeNow(String s) => P(s, 'k');
+Future<P> returnsAwait(String s) async {
+  return await make(s);
+}
+
+Future<P> returnsFuture(String s) => make(s);
+Future<T> same<T>(T x) async => x;
+Future<void> put(H h, String s) async {
+  h.o = await make(s);
+}
+
+void readA(H h) {
+  sink(h.o!.a);
+}
+
+void readB(H h) {
+  sink(h.o!.b);
+}
+
+Future<void> listF() async {
+  final h = H();
+  h.qs = await strings(source());
+  sink(h.qs[0]);
+}
+
+Future<void> fieldF() async {
+  final h = H();
+  h.o = await make(source());
+  sink(h.o!.a);
+}
+
+Future<void> fieldC() async {
+  final h = H();
+  h.o = await make(source());
+  sink(h.o!.b);
+}
+
+Future<void> literalF() async {
+  final l = [await make(source())];
+  sink(l[0].a);
+}
+
+Future<void> literalC() async {
+  final l = [await make(source())];
+  sink(l[0].b);
+}
+
+Future<void> mapLiteralF() async {
+  final m = {'k': await make(source())};
+  sink(m['k']!.a);
+}
+
+Future<void> recordF() async {
+  final r = (await make(source()), 1);
+  sink(r.$1.a);
+}
+
+Future<void> valueF() async {
+  final h = H();
+  h.o = await Future.value(P(source(), 'k'));
+  sink(h.o!.a);
+}
+
+Future<void> valueC() async {
+  final h = H();
+  h.o = await Future.value(P(source(), 'k'));
+  sink(h.o!.b);
+}
+
+Future<void> variableF() async {
+  final h = H();
+  final f = make(source());
+  h.o = await f;
+  sink(h.o!.a);
+}
+
+Future<void> variableC() async {
+  final h = H();
+  final f = make(source());
+  h.o = await f;
+  sink(h.o!.b);
+}
+
+Future<void> fieldOfFutureF() async {
+  final h = H();
+  h.pending = make(source());
+  h.o = await h.pending!;
+  sink(h.o!.a);
+}
+
+Future<void> conditionalF() async {
+  final h = H();
+  h.o = await (h.qs.isEmpty ? make(source()) : make('z'));
+  sink(h.o!.a);
+}
+
+Future<void> futureOrF() async {
+  final h = H();
+  h.o = await makeNow(source());
+  sink(h.o!.a);
+}
+
+Future<void> genericF() async {
+  final h = H();
+  h.o = await same(P(source(), 'k'));
+  sink(h.o!.a);
+}
+
+Future<void> cascadeF() async {
+  final h = H()..o = await make(source());
+  sink(h.o!.a);
+}
+
+Future<void> constructorF() async {
+  sink(Box(await make(source())).p.a);
+}
+
+Future<void> returnsAwaitF() async {
+  final h = H();
+  h.o = await returnsAwait(source());
+  sink(h.o!.a);
+}
+
+Future<void> returnsAwaitC() async {
+  final h = H();
+  h.o = await returnsAwait(source());
+  sink(h.o!.b);
+}
+
+Future<void> returnsFutureF() async {
+  final h = H();
+  h.o = await returnsFuture(source());
+  sink(h.o!.a);
+}
+
+Future<void> acrossF() async {
+  final h = H();
+  await put(h, source());
+  readA(h);
+}
+
+Future<void> acrossC() async {
+  final h = H();
+  await put(h, source());
+  readB(h);
+}
+
+// what the type does not say stays as it was
+Future<void> dynamicF() async {
+  final h = H();
+  dynamic d = make(source());
+  h.o = await d;
+  sink(h.o!.a);
+}
+
+Future<void> notAFutureF() async {
+  final h = H();
+  h.o = await P(source(), 'k');
+  sink(h.o!.a);
+}
+
+// the value of an assignment that is waited for is also what the assignment has stored
+Future<void> assignedF() async {
+  final h = H();
+  await (h.pending = make(source()));
+  sink((await h.pending!).a);
+}
+
+Future<void> assignedC() async {
+  final h = H();
+  await (h.pending = make(source()));
+  sink((await h.pending!).b);
+}
+
+Future<void> assignedListF() async {
+  final h = H();
+  await (h.pendingList = strings(source()));
+  sink((await h.pendingList!)[0]);
+}
+
+Future<void> assignedElementF() async {
+  final m = <String, Future<P>>{};
+  await (m['k'] = make(source()));
+  sink((await m['k']!).a);
+}
+
+// a write through what was waited for is seen through the Future
+Future<void> writtenThroughF() async {
+  final f = make('z');
+  (await f).a = source();
+  sink((await f).a);
+}
+
+Future<void> writtenThroughC() async {
+  final f = make('z');
+  (await f).a = source();
+  sink((await f).b);
+}
+
+Future<void> writtenThroughVariableF() async {
+  final f = make('z');
+  final x = await f;
+  x.a = source();
+  sink((await f).a);
+}
+
+Future<void> writtenThroughListF() async {
+  final f = strings('z');
+  (await f).add(source());
+  sink((await f)[0]);
+}
+
+Future<void> listOfFuturesF() async {
+  final h = H();
+  final fs = [make(source())];
+  h.o = await fs[0];
+  sink(h.o!.a);
+}

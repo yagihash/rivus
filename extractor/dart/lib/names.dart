@@ -107,7 +107,9 @@ String typeClass(DartType? t) {
           return 'other';
       }
     }
-    if (uri == 'dart:async') return 'other'; // a Future or a Stream holds a value that await takes out
+    // await is transparent: a Future is the value that is waited for, so it refers to storage when that value does
+    if (uri == 'dart:async' && (name == 'Future' || name == 'FutureOr')) return typeClass(t.typeArguments.first);
+    if (uri == 'dart:async') return 'other'; // a Stream holds the values that `await for` takes out
     if (uri == 'dart:collection') return 'container';
     if (t.element is EnumElement) return 'other';
     return 'pointer';
