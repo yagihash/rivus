@@ -20,6 +20,12 @@ func (s *state) withCutNote(w *why, root Root, kept string, fullDepth int, verb 
 	}
 	c := *w
 	c.rare = w.copyRare()
+	c.setNotes(appendNote(c.notes(), s.cutNote(root, kept, fullDepth, verb, w.pos.pos())))
+	return &c
+}
+
+// cutNote is the access_path_truncated note of the hop at pos (withCutNote says what it tells).
+func (s *state) cutNote(root Root, kept string, fullDepth int, verb string, pos ir.Pos) *Uncertainty {
 	scope := "project"
 	if s.fn.Dep {
 		scope = "dependency"
@@ -31,11 +37,10 @@ func (s *state) withCutNote(w *why, root Root, kept string, fullDepth int, verb 
 	if len(kept) > 80 {
 		kept = kept[:80] + "..."
 	}
-	c.setNotes(appendNote(c.notes(), s.pathNote(KindAccessPathTruncated,
+	return s.pathNote(KindAccessPathTruncated,
 		"an access path was cut at depth "+itoa(s.k())+s.dartDepthNote()+" ("+scope+" function "+s.eng.funcID(s.fn)+"): the value was "+verb+" at "+rn+kept+
 			" from "+deepText(fullDepth)+"; what is below the cut is taken to be tainted as well, so the flow from here "+
-			"may exist only because of the cut (more flows than there are, never fewer)", w.pos.pos())))
-	return &c
+			"may exist only because of the cut (more flows than there are, never fewer)", pos)
 }
 
 // cellWidenedDetail is the note on a hop that put an element into a cell that already held more than maxCellElems
