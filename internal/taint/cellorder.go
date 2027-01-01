@@ -56,6 +56,8 @@ type cellWrites struct {
 	strong []strongWrite // the stores that overwrite a place of the cell whole (found before the analysis runs: strong.go)
 	// escaped is the address of a variable that other code is handed (strongescaped.go), nil for a cell that keeps it
 	escaped *sg.Value
+	// deferOrdered is a variable that closures write: only the order of the deferred calls is looked at (deferorder.go)
+	deferOrdered bool
 }
 
 // elemKey is an element of a cell, as the cell holds it.
@@ -124,6 +126,7 @@ func (s *state) initOrder() {
 		}
 	}
 	cells = s.addEscapedCells(cells)
+	cells = s.addDeferOrderedCells(cells)
 	if cells != nil {
 		s.order = &cellOrder{cells: cells, coroutine: holders != nil}
 		s.initStrong()
@@ -155,7 +158,11 @@ func usesIn(fn *sg.Func) map[*sg.Value][]*sg.Instr {
 
 // addressStays reports whether every use of the address v is a load or a store through it, a field or an index of it, or a
 // derived address (addr_of), which is looked at the same way.
-func (s *state) addressStays(v *sg.Value) bool {
+func (s *state) addressStays(v *sg.Value) bool { return s.addressStaysIn(v, false) }
+
+// addressStaysIn is addressStays; with closuresStore, a closure that captures the address may store through it as well
+// (deferorder.go).
+func (s *state) addressStaysIn(v *sg.Value, closuresStore bool) bool {
 	use := s.uses()
 	seen := map[*sg.Value]bool{}
 	work := []*sg.Value{v}
@@ -179,7 +186,7 @@ func (s *state) addressStays(v *sg.Value) bool {
 			}
 			if u.Op == ir.OpMakeClosure {
 				// a closure that only reads it and is only called here: the call is the read (cellclosure.go)
-				if !s.closureKeepsCell(u, x) {
+				if !s.closureKeepsCell(u, x, closuresStore) {
 					return false
 				}
 				continue
@@ -251,6 +258,9 @@ func (s *state) noteWrite(r Root, path string, e Elem) {
 		return
 	}
 	s.changed = true
+	if c.deferOrdered {
+		clear(s.callSigs) // a call that reads the cell is not skipped for want of a new element: a writer is new
+	}
 	if len(w.by) >= maxCellWriters {
 		w.any, w.by = true, nil
 		return
@@ -279,6 +289,9 @@ func (s *state) readOf(f found, src string) cellRead {
 	w := c.elems[elemKey{f.Cell.Path, f.Orig}]
 	if w == nil || w.any {
 		return readSeen
+	}
+	if c.deferOrdered {
+		return s.readInDeferOrder(f, w)
 	}
 	path := placeRead(src, f.Cell.Path, s.isGo)
 	if c.escaped != nil {

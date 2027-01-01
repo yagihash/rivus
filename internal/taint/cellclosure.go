@@ -14,13 +14,15 @@ import (
 //   - every use of the closure value is a call of it, right here and not in a goroutine: the closure reads the cell where
 //     that call is, and nowhere else. A deferred call reads when the function is left (deferexit.go).
 //
+// A closure that writes the variable as well leaves only the order of deferred calls to look at (deferorder.go).
+//
 // The call is then the read of the cell: `x := source(); f := func() int { return x }; x = 20; r := f()` does not see the
 // source, for the store of 20 runs before the call on every way to it (strong.go). The decision is made from the
 // instructions alone, so it is the same in every pass and every run.
 
 // closureKeepsCell reports whether the make_closure instruction u, which binds the address x of a variable, leaves the cell
-// of x in order: see above.
-func (s *state) closureKeepsCell(u *sg.Instr, x *sg.Value) bool {
+// of x in order: see above. With stores, the closure may store through the address too (deferorder.go).
+func (s *state) closureKeepsCell(u *sg.Instr, x *sg.Value, stores bool) bool {
 	if u.IR == nil || u.IR.Func == "" || len(u.Dsts) != 1 {
 		return false
 	}
@@ -29,7 +31,7 @@ func (s *state) closureKeepsCell(u *sg.Instr, x *sg.Value) bool {
 		return false
 	}
 	for i, a := range u.Args {
-		if a == x && !onlyLoaded(fn, fn.FreeVars[i]) {
+		if a == x && !usedThrough(fn, fn.FreeVars[i], stores) {
 			return false
 		}
 	}
@@ -45,7 +47,10 @@ func (s *state) closureKeepsCell(u *sg.Instr, x *sg.Value) bool {
 
 // onlyLoaded reports whether every use of the free variable fv (an address) in fn is a read through it, or through an address
 // derived from it.
-func onlyLoaded(fn *sg.Func, fv *sg.Value) bool {
+func onlyLoaded(fn *sg.Func, fv *sg.Value) bool { return usedThrough(fn, fv, false) }
+
+// usedThrough is onlyLoaded; with stores, a write through fv or an address derived from it is let through as well.
+func usedThrough(fn *sg.Func, fv *sg.Value, stores bool) bool {
 	use := usesIn(fn)
 	seen := map[*sg.Value]bool{}
 	work := []*sg.Value{fv}
@@ -62,6 +67,10 @@ func onlyLoaded(fn *sg.Func, fv *sg.Value) bool {
 			}
 			switch u.Op {
 			case ir.OpLoad, ir.OpFieldLoad, ir.OpIndexLoad:
+			case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore:
+				if !stores {
+					return false
+				}
 			case ir.OpAddrOf:
 				if u.IR == nil || u.IR.Global != "" {
 					return false
