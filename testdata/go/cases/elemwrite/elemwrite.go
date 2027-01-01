@@ -3,7 +3,12 @@
 // Which element it is is not told.
 package elemwrite
 
-import "example.com/cases/lib"
+import (
+	"bytes"
+	"io"
+
+	"example.com/cases/lib"
+)
 
 type meta struct{ m map[string]string }
 
@@ -144,4 +149,13 @@ func MountedLiteral() {
 	t.set("/", lib.Source())  // @source(mountedliteral)
 	lib.Sink(t.read("/"))     // @sink(mountedliteral)
 	lib.Sink(other.read("/")) // @sink(none)
+}
+
+func emit(v string, ws ...io.Writer) { io.WriteString(ws[0], v) }
+
+// Only b is written. c is reported too, as the elements are not told apart: the finding says so by its note.
+func OtherWriter() {
+	var b, c bytes.Buffer
+	emit(lib.Source(), &b, &c) // @source(variadic)
+	lib.Sink(c.String())       // @sink(variadic)
 }

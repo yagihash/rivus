@@ -265,7 +265,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						seeds = append(seeds, boxed) // the value may hold a pointer by ptrAlias (boxedParamAliases)
 					}
 					dsts = append(dsts, s.aliasHeld(Loc{l.Root, l.Path + o.Path})...)
-					dsts = append(dsts, s.heldBehindElem(Loc{l.Root, l.Path + o.Path})...)
+					for _, h := range s.heldBehindElem(Loc{l.Root, l.Path + o.Path}) {
+						// which element was written through is not told: the note says so
+						dsts = append(dsts, h)
+						aliased = aliased.add(h, aliasTold)
+					}
 				}
 			}
 			dsts = append(dsts, s.mapCallbackDsts(cc, o)...)
