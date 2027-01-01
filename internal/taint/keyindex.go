@@ -358,7 +358,7 @@ func madeIndex(fn *sg.Func, r, x *sg.Value, ki *keyIndex, canon ir.TypeCanon, us
 			if ap == nil || ap.Instr == nil || !isCall(ap.Instr, "builtin.append") {
 				continue
 			}
-			if k := appendKey(ap.Instr, canon, ki.key.typ, []string{ki.key.field}, uses); k != nil && throughCopies(k) == fn.Params[ki.param] {
+			if k := appendKey(ap.Instr, canon, ki.key.typ, ki.key.field, uses); k != nil && throughCopies(k) == fn.Params[ki.param] {
 				return true
 			}
 		}
@@ -366,9 +366,9 @@ func madeIndex(fn *sg.Func, r, x *sg.Value, ki *keyIndex, canon ir.TypeCanon, us
 	return false
 }
 
-// appendKey is the key of the one element that the call `append(X, T{field: key, ...})` adds, for a field of T that fields names (and
-// nil where it is another call, more than one element or no such literal).
-func appendKey(call *sg.Instr, canon ir.TypeCanon, typ elemName, fields []string, uses map[*sg.Value][]*sg.Instr) *sg.Value {
+// appendKey is the key of the one element that the call `append(X, T{field: key, ...})` adds, for the key field of T (a type with cells
+// of keys has one), and nil where it is another call, more than one element or no such literal.
+func appendKey(call *sg.Instr, canon ir.TypeCanon, typ elemName, field string, uses map[*sg.Value][]*sg.Instr) *sg.Value {
 	if len(call.Args) != 2 || call.Args[1] == nil {
 		return nil
 	}
@@ -397,16 +397,7 @@ func appendKey(call *sg.Instr, canon ir.TypeCanon, typ elemName, fields []string
 	if lit == nil || lit.Instr == nil || lit.Instr.Op != ir.OpAlloc || elemNameOf(canon, lit.Type) != typ {
 		return nil
 	}
-	var key *sg.Value
-	for _, f := range fields {
-		if k := literalKey(store, f, uses); k != nil {
-			if key != nil {
-				return nil
-			}
-			key = k
-		}
-	}
-	return key
+	return literalKey(store, field, uses)
 }
 
 // indexKeySeg is the cell of the key that the address of an element names, when its index is what a search gives for a key: the
@@ -472,7 +463,7 @@ func (s *state) appendKeySeg(in *sg.Instr) string {
 	if s.fnUses == nil {
 		s.fnUses = usesOf(s.fn)
 	}
-	key := appendKey(in, canon, typ, fields, s.fnUses)
+	key := appendKey(in, canon, typ, fields[0], s.fnUses)
 	if key == nil {
 		return ""
 	}
