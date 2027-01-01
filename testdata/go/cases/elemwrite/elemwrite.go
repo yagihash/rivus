@@ -159,3 +159,26 @@ func OtherWriter() {
 	emit(lib.Source(), &b, &c) // @source(variadic)
 	lib.Sink(c.String())       // @sink(variadic)
 }
+
+// The place written is deeper than an access path holds: the cut mixes the two fields, and the findings say that it did.
+
+type pair struct{ v, other string }
+type pairNode interface{ pair() *pair }
+type pairFile struct{ p *pair }
+type pairLink struct{ p *pair }
+
+func (f *pairFile) pair() *pair { return f.p }
+func (l *pairLink) pair() *pair { return l.p }
+
+type deep1 struct{ y pairFile }
+type deep2 struct{ x deep1 }
+type deep3 struct{ w deep2 }
+
+func setPair(ns []pairNode, v string) { ns[0].pair().v = v }
+
+func Deep() {
+	w := &deep3{deep2{deep1{pairFile{&pair{}}}}}
+	setPair([]pairNode{&w.w.x.y}, lib.Source()) // @source(deep)
+	lib.Sink(w.w.x.y.p.v)                       // @sink(deep)
+	lib.Sink(w.w.x.y.p.other)                   // @sink(deep)
+}

@@ -544,8 +544,8 @@ func (s *state) heldBehindElem(l Loc) []Loc {
 			continue
 		}
 		for _, t := range s.ifaceHeld(s.throughPointers([]Loc{{l.Root, l.Path[:i]}})) {
-			path, _ := s.trunc(t.Path+l.Path[i+2:], s.k())
-			out = append(out, Loc{t.Root, path})
+			// not cut here: targetOf cuts it, and says that it did (access_path_truncated)
+			out = append(out, Loc{t.Root, t.Path + l.Path[i+2:]})
 		}
 	}
 	return out
