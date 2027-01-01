@@ -1,0 +1,9 @@
+model: internal/probe/heavy
+language: go
+entries:
+  - function: example.com/heavy.Light
+    moves: [{from: arg0, to: result}]
+  - function: (*example.com/heavy.Holder).Keep
+    moves: [{from: arg0, to: recv}]
+  - function: example.com/heavy.Heavy
+    moves: [{from: arg0, to: result}]
