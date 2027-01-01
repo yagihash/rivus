@@ -3128,7 +3128,7 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 4
       }
     },
@@ -3137,7 +3137,7 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
+        "match_caveat": 2,
         "control_ok": 4
       }
     },

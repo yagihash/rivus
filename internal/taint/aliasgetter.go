@@ -56,13 +56,7 @@ func (s *state) ifaceElemAliases() []AliasOut {
 					continue
 				}
 				for _, v := range collectIfacePointers(r, map[*sg.Value]bool{}, nil) {
-					slots := s.ifaceSlots(v)
-					if v.Kind == sg.KResult && v.Instr != nil && isChanRecv(v.Instr) && v.Instr.Dsts[0] == v {
-						// what a channel holds are its elements (chanelem.go). Only a returned one is said: ifaceSlots would
-						// also tie a receive that is used in place to the values sent, with no note of which.
-						slots = suffix(s.locs(v.Instr.Args[0]), "[]")
-					}
-					for _, slot := range slots {
+					for _, slot := range s.ifaceSlots(v) {
 						// the cell may be one of the function's own copy of the element (`for _, e := range`)
 						for l := range s.copiedBack(slot) {
 							if p, ok := s.paramRoot[l.Root]; ok && strings.Contains(l.Path, "[") {

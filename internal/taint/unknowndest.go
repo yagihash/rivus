@@ -120,9 +120,10 @@ func (s *state) unknownOrigin(v *sg.Value, through bool, asked askedOrigins) str
 		}
 		// out of a slot of a container or a struct, which assertedPointees follows
 		if direct, alias := s.assertedPointees(v); len(direct)+len(alias) > 0 {
-			// out of a variable read through its address: one pointer that is followed does not say that all are
-			if load := loadedValue(in.Args[0]).Instr; load == nil || load.Op != ir.OpLoad ||
-				s.heldFollowed(load.Args[0], nil, asked) {
+			// out of a variable read through its address: one pointer that is followed does not say that all are. A channel
+			// also takes what a goroutine or a callee sends, so what is followed out of it never says so
+			if load := loadedValue(in.Args[0]).Instr; load == nil || !isChanRecv(load) && (load.Op != ir.OpLoad ||
+				s.heldFollowed(load.Args[0], nil, asked)) {
 				return ""
 			}
 		}
