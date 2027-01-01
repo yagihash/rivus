@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"example.com/lib/internal/base"
@@ -226,3 +227,106 @@ func Coded(c Codec, s string) string { return c.Code(s) }
 
 // Reflected reads its argument by reflection.
 func Reflected(s string) string { return reflect.ValueOf(s).String() }
+
+type scratchBuf struct{ b []byte }
+
+var scratch = sync.Pool{New: func() any { return new(scratchBuf) }}
+
+// Shared is a pool that whoever imports the package can take from.
+var Shared = sync.Pool{New: func() any { return new(scratchBuf) }}
+
+var pools [2]sync.Pool
+
+// Scratch only works in a buffer of a pool of its own.
+func Scratch(s string) {
+	b := scratch.Get().(*scratchBuf)
+	b.b = append(b.b[:0], s...)
+	scratch.Put(b)
+}
+
+// Classed takes the pool of a size.
+func Classed(s string) {
+	b := pools[len(s)&1].Get().(*scratchBuf)
+	b.b = append(b.b[:0], s...)
+	pools[len(s)&1].Put(b)
+}
+
+// Share puts its argument where another package can take it.
+func Share(s string) {
+	b := Shared.Get().(*scratchBuf)
+	b.b = append(b.b[:0], s...)
+	Shared.Put(b)
+}
+
+// Pooled has a pool of its own beside a field that keeps data, and a pool that is exported.
+type Pooled struct {
+	Open    sync.Pool
+	pool    sync.Pool
+	scratch *sync.Pool
+	kept    []byte
+}
+
+// Work only works in the pool of the receiver.
+func (p *Pooled) Work(s string) {
+	b := p.pool.Get().(*scratchBuf)
+	b.b = append(b.b[:0], s...)
+	p.pool.Put(b)
+}
+
+// Behind only works in a pool behind a pointer.
+func (p *Pooled) Behind(s string) {
+	b := p.scratch.Get().(*scratchBuf)
+	b.b = append(b.b[:0], s...)
+	p.scratch.Put(b)
+}
+
+// Keep works in the pool and keeps its argument too.
+func (p *Pooled) Keep(s string) {
+	b := p.pool.Get().(*scratchBuf)
+	b.b = append(b.b[:0], s...)
+	p.pool.Put(b)
+	p.kept = []byte(s)
+}
+
+// Lend puts its argument into the exported pool of the receiver.
+func (p *Pooled) Lend(s string) {
+	b := p.Open.Get().(*scratchBuf)
+	b.b = append(b.b[:0], s...)
+	p.Open.Put(b)
+}
+
+// Said works in the pool of the receiver, and its row says that it writes to the receiver.
+func (p *Pooled) Said(s string) {
+	b := p.pool.Get().(*scratchBuf)
+	b.b = append(b.b[:0], s...)
+	p.pool.Put(b)
+}
+
+type innerPools struct{ Open2 sync.Pool }
+
+// Embeds promotes an exported pool.
+type Embeds struct{ innerPools }
+
+// Promoted puts its argument into the promoted pool, which another package can take from.
+func (p *Embeds) Promoted(s string) {
+	b := p.Open2.Get().(*scratchBuf)
+	b.b = append(b.b[:0], s...)
+	p.Open2.Put(b)
+}
+
+var sink, looked string
+
+// Sink is written and nothing reads it.
+var Sink string
+
+// Discard writes its argument where nothing reads it.
+func Discard(s string) { sink = s }
+
+// Publish writes its argument where another package can read it.
+func Publish(s string) { Sink = s }
+
+// Stash writes its argument where Looked reads it.
+func Stash(s string) { looked = s }
+
+// Looked reads what Stash wrote.
+func Looked() string { return looked }
