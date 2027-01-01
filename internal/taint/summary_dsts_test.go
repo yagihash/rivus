@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -100,5 +101,81 @@ func TestDstListUnder(t *testing.T) {
 	}
 	if d.under("/x") != u || d.under("/y") == u {
 		t.Error("each step has one list of its own")
+	}
+}
+
+// Adding to writes leaves what adding to every destination leaves.
+func TestWritesLeaveWhatAllDestinationsLeave(t *testing.T) {
+	str := &sg.Value{Class: ir.ClassString}
+	num := &sg.Value{Class: ir.ClassNumber}
+	atK := strings.Repeat("/f", DefaultOptions().K)
+	at := func(v *sg.Value, p string) Loc { return Loc{Root{v, -1}, p} }
+	below := []Loc{at(str, atK+"/g"), at(str, atK+"/h"), at(str, atK+"/i")}
+	scenes := []struct {
+		name   string
+		held   int // parts of parameters that the cell at atK holds before
+		dsts   []Loc
+		ptrCut map[Loc]bool
+		writes int
+	}{
+		{name: "paths cut to one cell", dsts: below, writes: 2},
+		{name: "a cell that the first addition fills", held: maxCellElems, dsts: below, writes: 2},
+		{name: "another cell", dsts: []Loc{at(str, "/x"), at(str, "/y"), at(str, "/x"), at(str, "/x")}, writes: 3},
+		{name: "a place that some elements skip", dsts: below, ptrCut: map[Loc]bool{below[2]: true}, writes: 3},
+		{name: "a number counts each time", dsts: []Loc{at(num, ""), at(num, ""), at(num, "")}, writes: 3},
+	}
+	for _, sc := range scenes {
+		t.Run(sc.name, func(t *testing.T) {
+			build := func() *state {
+				s := &state{eng: &Engine{opts: DefaultOptions()}, cells: map[Root]map[string]Set{}}
+				for i := 0; i < sc.held; i++ {
+					s.add(at(str, atK), ParamElem(i+2, "/p"), &why{})
+				}
+				return s
+			}
+			some, all := build(), build()
+			e := ParamElem(1, "/a")
+			if sc.dsts[0].Root.V == num {
+				e = RealElem("user_input", "site-1")
+			}
+			writes := (&dstList{locs: sc.dsts, ptrCut: sc.ptrCut}).writes(some)
+			if len(writes) != sc.writes {
+				t.Errorf("writes = %d places, want %d", len(writes), sc.writes)
+			}
+			for _, l := range writes {
+				some.add(l, e, &why{})
+			}
+			for _, l := range sc.dsts {
+				all.add(l, e, &why{})
+			}
+			cells := func(s *state) string {
+				var out []string
+				for r, cm := range s.cells {
+					for p, set := range cm {
+						for e := range set {
+							out = append(out, fmt.Sprint(r, p, e))
+						}
+					}
+				}
+				slices.Sort(out)
+				return strings.Join(out, "\n")
+			}
+			if got, want := cells(some), cells(all); got != want {
+				t.Errorf("cells after writes:\n%s\nafter all:\n%s", got, want)
+			}
+			if some.adds != all.adds || some.numericCount != all.numericCount || some.truncated != all.truncated || some.widened != all.widened {
+				t.Errorf("after writes: adds %d, numbers %d, truncated %v, widened %v; after all: %d, %d, %v, %v",
+					some.adds, some.numericCount, some.truncated, some.widened, all.adds, all.numericCount, all.truncated, all.widened)
+			}
+		})
+	}
+}
+
+// In Dart the name that a cut dropped stays on the cell (noteCut), so every destination is written.
+func TestWritesKeepEveryDartDestination(t *testing.T) {
+	s := &state{eng: &Engine{opts: DefaultOptions()}, fn: &sg.Func{ID: "dart:package:p/p.dart.f"}}
+	l := Loc{Root{&sg.Value{Class: ir.ClassString}, -1}, "/x"}
+	if got := (&dstList{locs: []Loc{l, l, l}}).writes(s); len(got) != 3 {
+		t.Errorf("writes = %v, want the three", got)
 	}
 }
