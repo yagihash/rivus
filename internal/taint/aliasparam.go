@@ -97,7 +97,8 @@ func (s *state) appendedParamAliases(in *sg.Instr, v *sg.Value) []AliasOut {
 // appendedElemAliases are the entries for the structs that a setter appends to a slice of a field of another parameter
 // (`d.ents = append(d.ents, ent{name, n})`, `append(d.ents, e)`, `append(d.ents, es...)`): an interface field of an element holds
 // what the interface parameter that was put there refers to (aliasElemHeld), and an element that is a copy of a struct of a
-// parameter is a copy of it (aliasElemCopy). A pointer field is not said here.
+// parameter is a copy of it (aliasElemCopy). A pointer field that was given a parameter holds it (OutParam, as the elements of a
+// slice of pointers do: appendedParamAliases).
 func (s *state) appendedElemAliases(in *sg.Instr, v *sg.Value) []AliasOut {
 	if v.Kind != sg.KResult || v.Instr == nil || v.Instr.Op != ir.OpCall || v.Instr.Callee == nil || builtinName(v.Instr) != "append" {
 		return nil
@@ -123,8 +124,21 @@ func (s *state) appendedElemAliases(in *sg.Instr, v *sg.Value) []AliasOut {
 			}
 		}
 	}
+	pointers, made := s.paramPointerCells(), s.madeIfaceCells()
 	walk := s.copyWalk()
 	walk(suffix(s.locs(v), "[]"), func(cell Loc, below string) {
+		for _, c := range pointers {
+			if c.slot.Root == cell.Root && c.slot.Path != cell.Path && pathHasPrefix(c.slot.Path, cell.Path) {
+				add(OutParam, below+c.slot.Path[len(cell.Path):], c.param, "")
+			}
+		}
+		for _, slot := range made {
+			if slot.Root == cell.Root && slot.Path != cell.Path && pathHasPrefix(slot.Path, cell.Path) {
+				for _, to := range into {
+					out = append(out, elemMadeAlias(s.paramRoot[to.Root], pathJoin(to.Path, "*/[]")+below+slot.Path[len(cell.Path):]))
+				}
+			}
+		}
 		if cell.Root.V.Class != ir.ClassInterface {
 			add(aliasElemCopy, below, cell.Root, cell.Path)
 		}
@@ -140,6 +154,30 @@ func (s *state) appendedElemAliases(in *sg.Instr, v *sg.Value) []AliasOut {
 		}
 	})
 	return out // (boundAliases sorts them)
+}
+
+// paramPointerCells are the cells that a store of this function puts a pointer parameter into, as it is (an interface value is
+// not a pointer: paramStoreAliases).
+func (s *state) paramPointerCells() []paramPointerCell {
+	var out []paramPointerCell
+	for _, in := range s.ptrStores {
+		if in.Op != ir.OpFieldStore {
+			continue
+		}
+		v := storedValue(in)
+		if v.Kind != sg.KParam || !pointerLike(v) {
+			continue
+		}
+		for _, slot := range s.slotsOf(in) {
+			out = append(out, paramPointerCell{slot, own(v)})
+		}
+	}
+	return out
+}
+
+type paramPointerCell struct {
+	slot  Loc
+	param Root
 }
 
 // fieldPointerAliases are the OutParam entries of a Go function for a field of a parameter that holds the pointer that a field
