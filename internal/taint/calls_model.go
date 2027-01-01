@@ -572,6 +572,9 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 				if !to.All && to.Index < len(rs) {
 					rs = rs[to.Index : to.Index+1]
 				}
+				if to.Cell != "" {
+					rs = suffix(rs, to.Cell) // `result[]` with same_shape: the elements
+				}
 			} else {
 				// moved into an argument (Vec::push): the places of the argument itself, which a read of it reads
 				for _, v := range s.selectVals(cc, to) {
@@ -603,11 +606,23 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 				s.carryOpaque(keep, rs)
 			}
 			alias := s.modelWriteAlias(cc, to)
+			hopTo := func(d Loc) func(found) *why {
+				return func(f found) *why { return s.aliasHop(alias, d, hop(f), cc.in.Pos) }
+			}
 			for _, d := range rs {
 				for _, sl := range keep {
-					s.copyLocSkipping(sl, d, func(f found) *why { return s.aliasHop(alias, d, hop(f), cc.in.Pos) },
-						sameShape, viewSkip(sl, copied, keepSkip), keepSkip != nil)
+					s.copyLocSkipping(sl, d, hopTo(d), sameShape, viewSkip(sl, copied, keepSkip), keepSkip != nil)
 				}
+			}
+			outside, future := sameShape && to.Cell != "", sameShape && passesOnFuture(cc.sym, from)
+			// hop reads sameShape: what is moved whole below is not a move that kept the shape, where an object that a parameter stands
+			// for may hold it in a way of its own, so that the callers of this function take what they passed as a whole too
+			sameShape = sameShape && !s.eng.sdkClasses.of(s.eng.prog.IR).any
+			if outside {
+				s.moveOutsideElements(cc, from, rs, hopTo)
+			}
+			if future {
+				s.moveWrappedFutures(keep, rs, hopTo)
 			}
 		}
 		// what the closures of the elements captured is written even where the elements themselves carry nothing

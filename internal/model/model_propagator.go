@@ -210,6 +210,7 @@ type Flow struct {
 	// copied, field by field, and so are the parts of a parameter that the function reads, so that a summary says which part of
 	// the argument goes to which part of the destination. A call that wraps or opens what it moves (Option::unwrap, Vec::get) is
 	// not the same shape: it says keep_shape, where what the argument holds is looked for at the places a wrapper has.
+	// From `x[]` to `result[]` it says so of each element: what an element holds is at the same place of an element of the result.
 	SameShape bool
 	// SameShapeIfTarget is SameShape for a call that stores into an argument a value of the type that argument points to
 	// (errors.As): the flow keeps the shape only when the static type of the source is that type. Any other source (an interface,
