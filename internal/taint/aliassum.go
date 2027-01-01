@@ -52,7 +52,8 @@ const (
 	spareIfaceElem                    // one added later, which must not push out any of those (ifaceElemAliases)
 	spareCopied                       // one added later, which must not push out any of those (a copy in an object or a list)
 	spareParamCopied                  // one added later, which must not push out any of those (paramCopyAliases)
-	spareAppended                     // the newest one, which must not push out any of those (appendedElemAliases)
+	spareAppended                     // one added later, which must not push out any of those (appendedElemAliases)
+	spareKept                         // the newest one, which must not push out any of those (keptResultAliases)
 )
 
 // paramIndexed says whether the Index of the entry is a parameter, whose cell it is about, and not a result: such an entry says
@@ -240,8 +241,9 @@ func (s *state) retGlobalAliases() []AliasOut {
 // summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
 // pointer to (a part of) a parameter. Every language gets the results that are (a part of) a package variable (retGlobalAliases).
 // Dart, where every object is held by pointer, gets them all (slotAliasOuts), also through the objects that the function made
-// (wrappedSlotAliases), the results that are a parameter too (aliasRet), the steps of the closure values (capSummaryAliases) and an
-// object that two cells of a result hold (sharedFieldAliases); Go
+// (wrappedSlotAliases), the results that are a parameter too (aliasRet), the steps of the closure values (capSummaryAliases), an
+// object that two cells of a result hold (sharedFieldAliases) and a result that a cell of a parameter holds as well
+// (keptResultAliases); Go
 // gets the parameters that the function itself stores, or appends, into a field of another, or puts into a slice or a channel that
 // another is or holds (paramStoreAliases), what the structs that it appends to a field hold in their interface fields
 // (appendedElemAliases), the same of what a function that it calls appended to a parameter (forwardedElemAliases), the copies of a
@@ -302,6 +304,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	var held heldGraph
 	out = append(out, s.wrappedSlotAliases(&held, rets, idx)...)
 	out = append(out, s.sharedFieldAliases(&held)...)
+	out = append(out, s.keptResultAliases(rets, idx)...)
 	// a singleton that a getter, a factory or a function hands out is the object of the static or top-level variable that holds it
 	out = append(out, s.retGlobalAliases()...)
 	out = append(out, s.capSummaryAliases(sum)...)

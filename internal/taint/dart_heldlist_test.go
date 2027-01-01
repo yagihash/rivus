@@ -18,7 +18,16 @@ import (
 // name ends in F has a finding (the field that was written is read), and those that end in C have none. The IR is that
 // of the sources (testdata/ir/dart_heldlist.jsonl), so that this runs without the Dart SDK.
 func TestDartCaseHeldList(t *testing.T) {
-	f, err := os.Open("../../testdata/ir/dart_heldlist.jsonl")
+	testDartCaseFC(t, "heldlist", 19)
+}
+
+// testDartCaseFC runs the case testdata/dart/cases/<name> from its IR (testdata/ir/dart_<name>.jsonl): the functions of
+// lib/<name>.dart whose name ends in F have a finding, those that end in C none; total is the number of them. It returns
+// the engine that ran.
+func testDartCaseFC(t *testing.T, name string, total int) *Engine {
+	t.Helper()
+	dir := "../../testdata/dart/cases/" + name
+	f, err := os.Open("../../testdata/ir/dart_" + name + ".jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +40,7 @@ func TestDartCaseHeldList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src, err := os.ReadFile("../../testdata/dart/cases/heldlist/lib/heldlist.dart")
+	src, err := os.ReadFile(dir + "/lib/" + name + ".dart")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,18 +52,20 @@ func TestDartCaseHeldList(t *testing.T) {
 		}
 	}
 	slices.Sort(want)
-	rules := testutil.Layered(t, nil, "../../testdata/dart/cases/heldlist/rules.yaml", "../../testdata/dart/cases/heldlist/rules.rules.yaml")
-	res := New(g, ir.NewStreamTexts(prog), sites.Enumerate(ir.MemSource(prog), ir.NewStreamTexts(prog), rules), rules, DefaultOptions()).Run()
+	rules := testutil.Layered(t, nil, dir+"/rules.yaml", dir+"/rules.rules.yaml")
+	e := New(g, ir.NewStreamTexts(prog), sites.Enumerate(ir.MemSource(prog), ir.NewStreamTexts(prog), rules), rules, DefaultOptions())
+	res := e.Run()
 	var found []string
 	for _, f := range res.Findings {
-		name := f.Sink.Func[strings.LastIndex(f.Sink.Func, "#")+1:]
-		found = append(found, name[strings.LastIndex(name, ".")+1:])
+		fn := f.Sink.Func[strings.LastIndex(f.Sink.Func, "#")+1:]
+		found = append(found, fn[strings.LastIndex(fn, ".")+1:])
 	}
 	slices.Sort(found)
 	found = slices.Compact(found)
 	// run* only calls the method of the same name without "run": the sink is in the method
 	want = slices.DeleteFunc(want, func(n string) bool { return strings.HasPrefix(n, "run") })
-	if len(cases) != 19 || !slices.Equal(found, want) {
+	if len(cases) != total || !slices.Equal(found, want) {
 		t.Errorf("%d cases; findings in %v, want %v", len(cases), found, want)
 	}
+	return e
 }
