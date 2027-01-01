@@ -648,7 +648,8 @@ func (d *brs) by(tag string) int {
 // the one store of the key field of the element appended is on a branch: the key may be the zero value
 func KeySetInBranchF(b bool) {
 	d := &brs{}
-	e := br{v: lib.Source()} // @source(keyinbranch)
+	var e br
+	e.v = lib.Source() // @source(keyinbranch)
 	if b {
 		e.tag = "b"
 	}
@@ -748,4 +749,47 @@ func WholeAfterKeyF() {
 	e = o
 	d = append(d, e)
 	lib.Sink(d[whBy(d, "a")].v) // @sink(wholeafter)
+}
+
+type aa struct {
+	tag, v string
+	ok     bool
+}
+
+func aaBy(d []aa, tag string) int {
+	for i := 0; i < len(d); i++ {
+		if d[i].tag == tag {
+			return i
+		}
+	}
+	return -1
+}
+
+// KeyBeforeBranchF has a later field of the literal that branches: the key is stored in an earlier block, and is still the key.
+func KeyBeforeBranchF(x, y bool) {
+	var d []aa
+	d = append(d, aa{tag: "a", v: lib.Source(), ok: x && y}) // @source(keybeforebranch)
+	d = append(d, aa{tag: "b"})
+	lib.Sink(d[aaBy(d, "a")].v) // @sink(keybeforebranch)
+	lib.Sink(d[aaBy(d, "b")].v) // @sink(none)
+}
+
+type ck struct{ tag, v string }
+
+func ckBy(d []ck, tag string) int {
+	for i := 0; i < len(d); i++ {
+		if d[i].tag == tag {
+			return i
+		}
+	}
+	return -1
+}
+
+// ConstKeepsKeysApart uses a constant index beside the search, which does not mix the keys.
+func ConstKeepsKeysApart() {
+	d := []ck{{tag: "a"}, {tag: "b"}}
+	d[0].v = "x"
+	d[ckBy(d, "a")].v = lib.Source() // @source(constapart)
+	lib.Sink(d[ckBy(d, "a")].v)      // @sink(constapart)
+	lib.Sink(d[ckBy(d, "b")].v)      // @sink(none)
 }

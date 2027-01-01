@@ -447,12 +447,12 @@ func (s *state) hasKeyedElems() bool {
 	return s.isGo || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangRust
 }
 
-// keyStoreBefore says whether the store u of the key field is made before the element is stored at `at`: in the same block, before it (Go,
-// Dart), or, in Rust, in a block that dominates it (the key of a `vec![("a", x), ..]` is stored where the element is made, and the
-// element is stored after the allocation of the box in another block).
+// keyStoreBefore says whether the store u of the key field is made before the element is stored at `at`: before it in the same block, or
+// in a block that dominates it (a later field of the literal that branches, as `ok: a && b`; Rust stores the element of `vec![..]` after
+// the allocation of the box in another block). A store on one branch only does not dominate.
 func keyStoreBefore(u, at *sg.Instr) bool {
 	if u.Block == at.Block {
 		return u.Index < at.Index
 	}
-	return ir.LangOf(ir.FuncID(at.Block.Func.ID)) == ir.LangRust && u.Block.Dominates(at.Block)
+	return u.Block.Dominates(at.Block)
 }
