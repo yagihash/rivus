@@ -213,3 +213,6 @@ func Guessed(s string) string { return external(s) + "" }
 
 // GuessedSink starts the program that a function with no body names.
 func GuessedSink(s string) error { return exec.Command(external(s)).Run() }
+
+// Dropped takes a number and gives a constant; its row says in numeric_moves that the number goes to the result.
+func Dropped(n int) string { return "x" }

@@ -64,6 +64,12 @@ func compare(t target, r row, b body) FuncReport {
 			all[f] = true
 		}
 	}
+	// without -numeric-taint, what numeric_moves say of a number is held against the body too
+	for f := range r.numberSays {
+		if b.numbers[f.from] {
+			all[f] = true
+		}
+	}
 	named := map[string]bool{}
 	for f := range all {
 		if !compareFlows && !f.isSink() && r.says[f] == 0 {
