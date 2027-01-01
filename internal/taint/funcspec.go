@@ -14,8 +14,8 @@ package taint
 // capcells.go) stays symbolic, and the caller's cells fill it in, as for any summary: only the function values are given.
 //
 // A constant that a caller gives for a parameter used as a map key (funcspec_const.go) goes the same way: the key of the analysis holds it.
-// A constant that decides a branch of a function (funcspec_branch.go) leaves the arms that cannot run out of the analysis: the
-// key of the analysis holds those arms. One that is only passed on to such a function is in the key itself (Summary.BranchParams).
+// A constant, or an argument that is not nil, that decides a branch of a function (funcspec_branch.go) leaves the arms that cannot run out of the analysis: the
+// key of the analysis holds those arms. One that is only passed on to such a function is in the key itself (Summary.BranchParams, Summary.NilParams).
 //
 // The analysis is made once for a function, the function values given and the depth it is made at (specKeys: the depth is in the
 // key, as an analysis made deeper stops passing the function values on sooner) and is kept while the summaries it
@@ -37,7 +37,6 @@ package taint
 
 import (
 	"encoding/binary"
-	"go/constant"
 	"sort"
 	"strings"
 	"sync"
@@ -73,12 +72,11 @@ type specCtx struct {
 	// consts are the constant keys given to the parameters (constSeeds): the key of a map that is read from such a parameter
 	// has the cell of that key (keySegOf), as a literal there would
 	consts map[int]string
-	// live is which blocks can run with the constants given to the parameters that decide a branch of the function (liveArms);
+	// live is which blocks can run with what is known of the parameters that decide a branch of the function (liveArms);
 	// the others are not analysed. nil: all of them
 	live []bool
-	// passed are the string constants given to the parameters that the function passes on to a branch of a callee
-	// (branchSeeds)
-	passed map[int]constant.Value
+	// passed is what is known of the parameters that the function passes on to a branch of a callee (branchSeed)
+	passed map[int]ir.ArgFact
 	// origins are the functions that the parameters and captured variables may be (funcorigin.go)
 	origins map[int]*originSet
 	depth   int
@@ -232,7 +230,7 @@ func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, passed
 	num(len(passed))
 	for _, c := range passed {
 		num(c.param)
-		str(c.val.ExactString())
+		str(c.text())
 	}
 	// the blocks that cannot run, by number
 	dead := 0
@@ -330,9 +328,9 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 		}
 	}
 	if len(passed) > 0 {
-		sp.passed = make(map[int]constant.Value, len(passed))
+		sp.passed = make(map[int]ir.ArgFact, len(passed))
 		for _, c := range passed {
-			sp.passed[c.param] = c.val
+			sp.passed[c.param] = c.fact
 		}
 	}
 	s := e.newState(fn)

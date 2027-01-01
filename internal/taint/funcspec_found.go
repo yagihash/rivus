@@ -62,7 +62,7 @@ func specOrder(fn string, seeds []funcSeed, consts []constSeed, passed []branchS
 	// a constant.Value is a pointer to fmt: its text is written
 	vals := make([]string, len(passed))
 	for i, c := range passed {
-		vals[i] = fmt.Sprintf("%d=%s", c.param, c.val.ExactString())
+		vals[i] = fmt.Sprintf("%d=%s", c.param, c.text())
 	}
 	// fmt writes the keys of a map in order
 	return fmt.Sprintf("%q %d %#v %#v %q %v %#v", fn, depth, seeds, consts, vals, live, keys)

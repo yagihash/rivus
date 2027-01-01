@@ -666,6 +666,8 @@ type Instr struct {
 
 	// Const is the literal of a const. On a param (Dart) it is the constant the parameter holds when a call leaves it out
 	// (the argument of an omitted parameter is nil in the call); unset: it has none, or the extractor could not tell it.
+	// On a global_load (Dart) it is the constant value of the variable that is read (a `const`), which is not nil; unset: the
+	// analyzer knows none, or it is not a bool, an int or a string.
 	Const *Const `json:"const,omitempty"`
 	// Operator is the operator of a unop or a binop, as the language writes
 	// it. For a convert it names the kind of conversion: "convert" (a value

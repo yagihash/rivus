@@ -504,7 +504,10 @@ int _globalLoad(FnLower f, Element variable, DartType? t, Pos at) {
   f.prog.noteGlobal(name, typeId(t), Pos.none);
   _lazyInitCall(f, variable, at);
   final d = f.tmp(t);
-  f.emit('global_load', dsts: [d], at: at, more: {'global': name});
+  // a variable whose value the analyzer knows (a `const`, never one that can be assigned) says it: the engine knows that
+  // an argument read from it is not null
+  final value = variable is VariableElement ? FnLower._literalOf(variable.computeConstantValue()) : null;
+  f.emit('global_load', dsts: [d], at: at, more: {'global': name, if (value != null) 'const': value});
   return d;
 }
 

@@ -119,6 +119,10 @@ type Summary struct {
 	// it calls, or to one that is passed on so (funcspec_branch.go): a caller whose argument there is a string constant has this
 	// function analysed again with it. The parameters that decide a branch of this function are not here (sg.Func.BranchParams).
 	BranchParams []int
+	// NilParams are the parameters that this function passes on, as BranchParams, to a parameter that a function compares
+	// with nil: a caller whose argument is not nil has this function analysed again with that. The parameters that this
+	// function itself compares with nil are not here (sg.Func.NilTestedParams).
+	NilParams []int
 	// CharStopped are the parameters whose data stopped at a character read (s[i], range s: the IR attribute char_read) in
 	// this function or in one it passes the parameter to, with a function where it stopped (the smallest id of those the
 	// analysis heard of, so that the order of the work does not matter; in a recursion it need not be the smallest of
@@ -304,6 +308,10 @@ func (s *state) summarize() *Summary {
 		sum.BranchParams = append(sum.BranchParams, p)
 	}
 	sort.Ints(sum.BranchParams)
+	for p := range s.nilParams {
+		sum.NilParams = append(sum.NilParams, p)
+	}
+	sort.Ints(sum.NilParams)
 	for p, f := range s.charStopped {
 		sum.CharStopped = append(sum.CharStopped, CharStop{p, f})
 	}
@@ -539,6 +547,10 @@ func (sum *Summary) signature() string {
 	}
 	for _, i := range sum.BranchParams {
 		x.Add("branchparam")
+		x.AddInt(i)
+	}
+	for _, i := range sum.NilParams {
+		x.Add("nilparam")
 		x.AddInt(i)
 	}
 	// Of a stop, the parameter only: the function only names the place in a note, and the smallest id reaches the others

@@ -242,6 +242,8 @@ type InstrInfo struct {
 	Reason string
 	// Uncalled is the number of accessors that a read or a write of a field does not call (ir.Instr.Uncalled).
 	Uncalled int
+	// NotNil is true for the global_load of a Dart variable whose constant value is known (ir.Instr.Const).
+	NotNil bool
 }
 
 // Func is a function of the program.

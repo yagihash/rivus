@@ -115,7 +115,9 @@ type state struct {
 	keyParams map[int]bool
 	// branchParams are the parameters that this function passes on to a branch of a callee (Summary.BranchParams)
 	branchParams map[int]bool
-	spec         *specCtx
+	// nilParams are those that it passes on to a comparison with nil (Summary.NilParams)
+	nilParams map[int]bool
+	spec      *specCtx
 	// calledEnv is what the closure that is applied now captured (funcorigin.go)
 	calledEnv []*originSet
 	// unsure are the parameters whose data is passed to a call that is not read (Options.TrackUnread; Summary.Unsure)

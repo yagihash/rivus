@@ -1,5 +1,7 @@
 package ir
 
+import "slices"
+
 // condDefs is what buildCond reads a condition of one function from.
 type condDefs struct {
 	f      *Func
@@ -84,4 +86,63 @@ func onceStored(f *Func) map[LocalID]LocalID {
 		}
 	}
 	return stored
+}
+
+// storedBefore is what the load reads when the function alone says so although the variable is written again later: the
+// load is in the block of the variable's alloc, after a store there (the last one before it is what it reads), and the
+// address is only loaded from and stored through.
+func storedBefore(f *Func, load *Instr) (LocalID, bool) {
+	addr := load.Args[0]
+	var out LocalID
+	found := false
+	var stored LocalID
+	for bi := range f.Blocks {
+		b := &f.Blocks[bi]
+		allocated, written := false, false
+		for i := range b.Instrs {
+			in := &b.Instrs[i]
+			if in.Op == OpAlloc && len(in.Dsts) == 1 && in.Dsts[0] == addr {
+				allocated = true
+				continue
+			}
+			for n, a := range in.Args {
+				switch {
+				case a != addr:
+				case in.Op == OpLoad && len(in.Args) == 1:
+					if in == load && written {
+						out, found = stored, true
+					}
+				case in.Op == OpStore && n == 0 && len(in.Args) == 2:
+					if allocated {
+						written, stored = true, in.Args[1]
+					}
+				default:
+					return 0, false
+				}
+			}
+		}
+		if b.Term.Kind == TermBranch && b.Term.Cond == addr || slices.Contains(b.Term.Values, addr) {
+			return 0, false
+		}
+	}
+	return out, found
+}
+
+// onEntry is the parameter that the local still is at the instruction of the entry block: nothing there has written it
+// since its param.
+func onEntry(f *Func, l LocalID, at *Instr) (int, bool) {
+	if len(f.Blocks) == 0 {
+		return 0, false
+	}
+	param, is := 0, false
+	for i := range f.Blocks[0].Instrs {
+		in := &f.Blocks[0].Instrs[i]
+		if in == at {
+			return param, is
+		}
+		if slices.Contains(in.Dsts, l) {
+			param, is = in.Index, in.Op == OpParam
+		}
+	}
+	return 0, false
 }
