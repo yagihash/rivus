@@ -303,5 +303,17 @@ Future<void> main() async {
     await Stream<String>.value('RECV').forEach((x) { r.see([x]); });
     add('dart:async#Stream.forEach', recv, r, '');
   }
+  // the reviver is called with the key and the value of each entry, and last with the whole, whose result is the result.
+  // Rec keeps the first call: the key and the value of the one entry, both of which are made of the text.
+  {
+    final r = Rec();
+    final res = jsonDecode('{"RECV":"RECV"}', reviver: (k, v) { r.see([k, v]); return 'Ж'; });
+    add('dart:convert#jsonDecode', {'arg0': 'RECV'}, r, res);
+  }
+  {
+    final r = Rec();
+    final res = json.decode('{"RECV":"RECV"}', reviver: (k, v) { r.see([k, v]); return 'Ж'; });
+    add('dart:convert#JsonCodec.decode', {'arg0': 'RECV'}, r, res);
+  }
   print(jsonEncode(out));
 }

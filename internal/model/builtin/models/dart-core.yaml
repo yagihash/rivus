@@ -684,6 +684,14 @@ entries:
           to: result
         - from: arg0
           to: throw.source
+      # the reviver (arg1) is called with each key and value of the text, which are not told apart, and what it returns is
+      # in the result. `JsonCodec(reviver: f)` and `JsonDecoder(f)` take it when they are made, which a row cannot say.
+      calls:
+        - function_at: arg1
+          return_to: result
+          with:
+            - arg0
+            - arg0
     - function: dart:convert#jsonEncode
       moves:
         - from: recv
@@ -698,6 +706,12 @@ entries:
           to: result
         - from: arg0
           to: throw.source
+      calls:
+        - function_at: arg1
+          return_to: result
+          with:
+            - arg0
+            - arg0
     - function: dart:convert#JsonCodec.encode
       moves:
         - from: recv
