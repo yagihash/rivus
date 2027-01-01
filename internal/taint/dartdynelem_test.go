@@ -61,7 +61,7 @@ func TestDartElementOfAValueOfNoClassByAGetter(t *testing.T) {
 	want = slices.Compact(want)
 	slices.Sort(found)
 	found = slices.Compact(found)
-	if len(want) != 31 || !slices.Equal(found, want) {
+	if len(want) != 32 || !slices.Equal(found, want) {
 		t.Errorf("findings in %v,\nwant %v (%d)", found, want, len(want))
 	}
 }

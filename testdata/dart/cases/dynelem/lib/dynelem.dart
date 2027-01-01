@@ -406,3 +406,15 @@ void writeNestedF() {
   (l.first.first as P).a = source();
   sink((l[0][0] as P).a);
 }
+
+void writeMapValuesFirstF() {
+  final Map<String, Object> m = {'k': P()};
+  (m.values.first as P).a = source();
+  sink((m['k'] as P).a);
+}
+
+void writeMapValuesFirstFieldC() {
+  final Map<String, Object> m = {'k': P()};
+  (m.values.first as P).a = source();
+  sink((m['k'] as P).b);
+}

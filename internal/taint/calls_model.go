@@ -536,7 +536,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 				l = s.throughHandle(l)
 			}
 			if o == nil && to.Kind == model.SelResult && !to.All && to.Cell+to.Field+to.Part == "" && to.Index < len(cc.roots) {
-				if at, ok := s.behindAt(cc.sym, fl.From, takesElem(from, to), cc.roots[to.Index].V); ok {
+				if at, ok := s.behindAt(cc.sym, fl.From, from.Cell != "", cc.roots[to.Index].V); ok {
 					s.readBehind(cc, l, Loc{cc.roots[to.Index], at}, "propagated by "+cc.sym, mref, s.flowNotes(cc, fl), skip)
 				}
 			}
