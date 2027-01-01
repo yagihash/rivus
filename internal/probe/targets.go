@@ -131,6 +131,39 @@ func withBody(prog *gossa.Program, symbols []string) (found, not []string) {
 	return found, not
 }
 
+// withoutBody are the symbols of the functions and methods declared in the packages of the targets that have no body
+// (assembly, a function of the runtime). It is asked before the conversion.
+func withoutBody(prog *gossa.Program, targets []target) []string {
+	probed := map[string]bool{}
+	for _, t := range targets {
+		probed[t.pkg] = true
+	}
+	var out []string
+	add := func(obj *types.Func) {
+		if fn := prog.SSA.FuncValue(obj); fn != nil && len(fn.Blocks) == 0 {
+			out = append(out, gossa.FuncID(fn))
+		}
+	}
+	for _, p := range prog.SSA.AllPackages() {
+		if !probed[p.Pkg.Path()] {
+			continue
+		}
+		for _, name := range p.Pkg.Scope().Names() {
+			switch obj := p.Pkg.Scope().Lookup(name).(type) {
+			case *types.Func:
+				add(obj)
+			case *types.TypeName:
+				if named, ok := obj.Type().(*types.Named); ok && !obj.IsAlias() && !types.IsInterface(named) {
+					for m := range named.Methods() {
+						add(m)
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
 // rootsOfTarget are the symbols that the analysis of a target starts from: the target, and the initializer of its
 // package, which is what the package does when it is loaded. Without it a package variable that holds a function (a table
 // of checks) would hold nothing, and a target that calls through it would have another summary than in an analysis of

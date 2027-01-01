@@ -11,6 +11,12 @@
 // that was cut short and the like are "cannot confirm", which is neither agreement nor disagreement. One path is kept for
 // an element, the shortest, so a flow that also has a longer way without a guess can be "cannot confirm".
 //
+// The bodies are analysed with the built-in rows, but not with those that say where data goes through a function with a
+// body in a probed package: such a row would answer for itself, or for the row of a caller. Rows of other packages stand
+// as in analyze, and so do rows of sinks and sources, and the rows of a function without a body (Report.NoBody). A flow
+// that a row says and the bodies alone do not show, but do with those rows (a pointer that is kept and written through by
+// a later call), is "cannot confirm" with that reason, not "not in the body".
+//
 // A flow that no row says and that only goes into a sync.Pool that the package keeps to itself (an unexported variable or
 // field) is "cannot confirm" with that reason (Entry.Reason): the pool is a work area, and what another function of the
 // package takes out of it is not a flow of this one. Data that is also kept elsewhere, or put into a pool that another

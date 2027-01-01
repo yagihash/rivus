@@ -11,7 +11,7 @@ type Tally struct {
 	// them (of its process, or of the run of their batch), and under Done those that the limit of one function, or another
 	// cut of the engine, reached.
 	Cut map[Outcome]int
-	// NoBody are the functions that a row names and that have no body to read.
+	// NoBody are the functions that a row names and that have no body to read (Report.NoBody).
 	NoBody int
 	// NoRow are the exported functions of the packages that no row names.
 	NoRow int
