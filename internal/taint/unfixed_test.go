@@ -21,7 +21,8 @@ func TestPlacesThatAreNotFixedAreNoted(t *testing.T) {
 		noted[name] = noted[name] || k[KindContainerImprecision] || k[KindPointerAlias]
 	}
 	for _, name := range []string{"SwapU", "SwapThroughTempU", "ReverseU", "CopyOntoItselfU", "AppendOntoItselfU",
-		"WalkedWriteU", "WalkedThroughChoiceU", "OtherArrayN", "AppendValueN", "ChosenWriteN", "LoopNewN"} {
+		"SwapThroughChoiceU",
+		"WalkedWriteU", "WalkedThroughChoiceU", "WalkedIndexWriteU", "OtherArrayN", "AppendValueN", "ChosenWriteN", "LoopNewN"} {
 		got, ok := noted[name]
 		switch {
 		case !ok:

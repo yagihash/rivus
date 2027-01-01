@@ -114,3 +114,36 @@ func WalkedThroughChoiceU() {
 	x.v = lib.Source()
 	lib.SinkAny(head.v)
 }
+
+var other = "x"
+
+// The value that is moved is one of two elements, and the one of the other array comes first.
+func SwapThroughChoiceU() {
+	o := []string{"q", "r"}
+	s := []string{lib.Source(), "b"}
+	var t string
+	if n > 1 {
+		t = o[1]
+	} else {
+		t = s[0]
+	}
+	s[0] = other
+	s[1] = t
+	lib.SinkAny(s[0])
+}
+
+type box struct {
+	arr  [2]string
+	next *box
+}
+
+// An element of an array in the node that the walking pointer is at is written.
+func WalkedIndexWriteU() {
+	head := &box{next: &box{}}
+	x := head
+	for i := 0; i < n; i++ {
+		x = x.next
+	}
+	x.arr[0] = lib.Source()
+	lib.SinkAny(head.arr[0])
+}

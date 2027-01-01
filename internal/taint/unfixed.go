@@ -9,7 +9,7 @@ import (
 )
 
 // A write is not told apart from the others where the place it names is not fixed, although the cells are: a constant index
-// of an array or a slice whose elements the function moves within it (a swap, a copy or an append onto itself), and a field
+// of an array or a slice whose elements the function moves within it (a swap, a copy or an append onto itself), and what is
 // written through a pointer that walks a linked structure (x = x.next). The cells are weak (nothing is taken out of them),
 // so what was in "[0]" before a swap is still found there, and which node the walking pointer is at is not told. The flows
 // are kept, and these writes have a note. Both are found from the instructions of the function before the fixed point, so
@@ -32,7 +32,7 @@ func (s *state) findUnfixed() {
 		for _, in := range b.Instrs {
 			switch {
 			case in.Op == ir.OpIndexStore && len(in.Args) == 3:
-				if from := elementSource(in.Args[2], map[*sg.Value]bool{}); from != nil {
+				for _, from := range elementSources(in.Args[2], map[*sg.Value]bool{}) {
 					s.markMoved(in.Args[0], from)
 				}
 			case in.Op == ir.OpCall && in.Callee != nil && len(in.Args) == 2 &&
@@ -49,8 +49,8 @@ func (s *state) findUnfixed() {
 	}
 }
 
-// elementSource is the array that the value v was read out of as an element (nil: v is not an element of one).
-func elementSource(v *sg.Value, seen map[*sg.Value]bool) *sg.Value {
+// elementSources is the arrays that the value v may have been read out of as an element.
+func elementSources(v *sg.Value, seen map[*sg.Value]bool) []*sg.Value {
 	if v == nil || v.Instr == nil || seen[v] {
 		return nil
 	}
@@ -58,13 +58,13 @@ func elementSource(v *sg.Value, seen map[*sg.Value]bool) *sg.Value {
 	in := v.Instr
 	switch in.Op {
 	case ir.OpIndexLoad:
-		return in.Args[0]
+		return []*sg.Value{in.Args[0]}
 	case ir.OpCopy, sg.OpPhi:
+		var out []*sg.Value
 		for _, a := range in.Args {
-			if from := elementSource(a, seen); from != nil {
-				return from
-			}
+			out = append(out, elementSources(a, seen)...)
 		}
+		return out
 	}
 	return nil
 }
@@ -133,6 +133,16 @@ func walks(v *sg.Value) bool {
 		return len(in.Args) > 0 && back(in.Args[0], loaded)
 	}
 	return v.IsPointerLike() && slices.ContainsFunc(v.Instr.Args, func(a *sg.Value) bool { return back(a, false) })
+}
+
+// walkedStore reports whether in writes through a pointer that walks: to what it points to, or to a field or an element
+// of that.
+func (s *state) walkedStore(in *sg.Instr) bool {
+	switch in.Op {
+	case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore:
+		return len(in.Args) > 0 && s.walksTo(in.Args[0])
+	}
+	return false
 }
 
 // walksTo reports whether the address v is, or is a field of, what a walking pointer points to.

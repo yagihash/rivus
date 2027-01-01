@@ -156,6 +156,10 @@ func isComparison(op string) bool {
 
 func (s *state) transfer(in *sg.Instr) {
 	defer s.followInstr(in)()
+	if s.walkers != nil && s.walkedStore(in) {
+		s.walkedWrite = true
+		defer func() { s.walkedWrite = false }()
+	}
 	switch in.Op {
 	case sg.OpPhi:
 		dst := in.Dsts[0]
@@ -267,10 +271,6 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 
 	case ir.OpFieldStore:
-		if s.walkers != nil && s.walksTo(in.Args[0]) {
-			s.walkedWrite = true
-			defer func() { s.walkedWrite = false }()
-		}
 		s.noteUncalled(in)
 		base := s.locs(in.Args[0])
 		field := in.IR.Field
@@ -345,10 +345,6 @@ func (s *state) transfer(in *sg.Instr) {
 		s.storeAlias(in, dst, in.Args[2], alias.among(dst))
 
 	case ir.OpStore:
-		if s.walkers != nil && s.walksTo(in.Args[0]) {
-			s.walkedWrite = true
-			defer func() { s.walkedWrite = false }()
-		}
 		s.noteUnknownStore(in)
 		s.storeAlias(in, s.writeLocs(in.Args[0]), in.Args[1], s.writeReach(in.Args[0]))
 	case ir.OpGlobalStore:
