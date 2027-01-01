@@ -8,8 +8,8 @@ import (
 
 // In a Dart function the lifting of a cell through a callee goes on past the "*" steps (the object a field holds), with
 // and without an explicit -k: the rule does not read dartDeep(). It stops at an element ("[") and at a step with ":" or ".".
-// A Go function goes on through "*" and elements to a field below them (an index becomes any element), and stops at ":"
-// and "." too.
+// A Go function goes on through "*" and elements to a field of a list element (an index becomes any element), not to a
+// field behind a pointer alone, and stops at ":" and "." too.
 func TestDartFieldPrefix(t *testing.T) {
 	dartFn := &sg.Func{ID: "package:app/a.dart#f"}
 	goFn := &sg.Func{ID: "example.com/app.f"}
@@ -24,8 +24,8 @@ func TestDartFieldPrefix(t *testing.T) {
 		{"dart: stops at an element", dartFn, "/task/*/items/[]/x", "/task/*/items"},
 		{"dart: stops at a : step", dartFn, "/task/*/cap:x/y", "/task/*"},
 		{"dart: stops at a . step", dartFn, "/task/*/a.b/y", "/task/*"},
-		{"go: through pointers to a field", goFn, "/task/*/message/*/body", "/task/*/message/*/body"},
-		{"go: ends on a *", goFn, "/task/*/message/*", "/task/*/message"},
+		{"go: a field behind pointers alone", goFn, "/task/*/message/*/body", "/task"},
+		{"go: a field of an element behind a pointer", goFn, "/task/*/items/[]/x", "/task/*/items/[]/x"},
 		{"go: plain fields go on", goFn, "/task/message/body", "/task/message/body"},
 		{"go: a field of an element", goFn, "/task/items/[]/x", "/task/items/[]/x"},
 		{"go: an index is any element", goFn, "/task/items/[1]/x", "/task/items/[]/x"},

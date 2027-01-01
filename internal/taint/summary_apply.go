@@ -633,7 +633,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 // may move the elements (a sub-slice, a copy with another index) and the place of "[1]" in the argument is not the
 // place of "[1]" in the result.
 //
-// Go goes on through them to the fields below, without the index (goFieldPrefix).
+// Go goes on to the fields of the elements of a list, without the index (goFieldPrefix).
 //
 // In Dart the "*" after a field is the object that the field holds (every object is a pointer), and the callee does not move it
 // the way it may move the elements of a container: the steps go on through it (`/message/*/httpRequest/*`), where the rest was
@@ -668,12 +668,12 @@ func (s *state) fieldPrefix(rel string) string {
 	return rel[:end]
 }
 
-// goFieldPrefix is fieldPrefix that goes on, in Go, through pointers and elements down to the last field below them: the
-// elements of a list that a field holds keep their fields apart (`rows/*/[]/Name` is not `rows`, which `rows/*/[]/Qty`
-// reads too). The index or the key of an element is left out ("[]"), because the callee may move the elements. With no field
-// before the first such step, or none below it, it is fieldPrefix (a map or a slice that was given on whole: elemKindBelow),
-// but for a pointer to a list ("/*/[..."). Not for any other leading "*": a method that hands back its receiver as an
-// interface would add one step to the path at each call of a chain.
+// goFieldPrefix is fieldPrefix that goes on, in Go, through pointers and elements down to the last field of a list element:
+// the elements of a list that a field holds keep their fields apart (`rows/*/[]/Name` is not `rows`, which `rows/*/[]/Qty`
+// reads too). The index of an element is left out ("[]"), because the callee may move the elements. With no field of an
+// element, it is fieldPrefix: a field behind a pointer alone does not go on (it makes many more cells, and the analysis of
+// a large program reaches its work limit). A leading "*" goes on only for a pointer to a list ("/*/[..."): a method that
+// hands back its receiver as an interface would add one step to the path at each call of a chain.
 func goFieldPrefix(rel string) string {
 	prefix := fieldPrefix(rel)
 	if prefix == "" && !strings.HasPrefix(rel, "/*/[") {
@@ -690,7 +690,9 @@ func goFieldPrefix(rel string) string {
 			out += "/" + seg
 		case isFieldSeg(seg) && !strings.ContainsAny(seg, ":."):
 			out += "/" + seg
-			kept = out
+			if strings.Contains(out, "/[]/") {
+				kept = out
+			}
 		default:
 			return kept
 		}
