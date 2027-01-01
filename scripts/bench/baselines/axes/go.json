@@ -1893,16 +1893,16 @@
     "index--move-insert": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
-        "match": 2,
-        "match_caveat": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
         "control_ok": 0
       }
     },
     "index--move-remove": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
         "control_ok": 0
@@ -1911,7 +1911,7 @@
     "index--move-reverse": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
         "control_ok": 0
@@ -1920,9 +1920,9 @@
     "index--move-swap": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
-        "match": 2,
-        "match_caveat": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
         "control_ok": 0
       }
     },
@@ -2874,7 +2874,7 @@
     "origin--pick-loop": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
         "control_ok": 2
