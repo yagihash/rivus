@@ -318,6 +318,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				if !ok {
 					ds = s.mirroredDsts(baseDsts, seeds, oe.CutNames)
 					ds.list = cc.listOf(&o, ds.dsts)
+					ds.list.ptrCut = ds.ptrCut
 					if len(elemSeeds) > 0 {
 						// what the pointers held in an element point to is of the element too
 						ds.list.elems = locsOf(s.mirroredDsts(elemSeeds, elemSeeds, oe.CutNames).dsts)
@@ -470,7 +471,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				var chain chainAnswer
 				// a write that the callee cut already carries what it dropped: a cut here drops what is above it (noteCut)
 				s.inCutNames = oe.CutNames
-				for _, d := range list.locs {
+				for _, d := range list.writes(s) {
 					if ptrCut[d] && (isFuncElem(x.E) || selfCopy) {
 						// a function value in a cut cell is a closure stored there, and a cell copied into itself (`st.count = st.count`,
 						// cut: the whole of the cell) adds nothing to what the pointer points to: neither is held by that object
