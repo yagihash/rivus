@@ -36,7 +36,7 @@ import (
 func (s *state) collectPtrStores() {
 	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf, s.capAlias, s.sibCells = s.ptrStores[:0], s.valStores[:0], nil, nil, nil, nil
 	s.capMade, s.capOfCall = nil, nil
-	s.spareAlias = nil
+	s.spareAlias, s.elemHeld, s.elemCopies = nil, nil, nil
 	s.heldReached = nil
 	hasEnv := s.eng.prog.HasEnv
 	s.appendCalls = s.appendCalls[:0]

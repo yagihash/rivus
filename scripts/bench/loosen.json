@@ -1,3 +1,5 @@
 [
-  {"file":"axes/go.json","lang":"go","program":"origin--pair-list","side":"flow","metric":"control_ok","from":4,"to":2,"pr":2467,"reason":"the user approved it on 2027-01-01: the two flows are now found, and since list elements are not told apart, the two controls that write another element are reported with a note"}
+  {"file":"axes/go.json","lang":"go","program":"origin--elem-add-iface","side":"flow","metric":"control_ok","from":4,"to":2,"pr":2461,"reason":"the user approved it on 2027-01-01: the elements of a slice are not told apart, so a write through another element than the one read is now reported too, with a note"},
+  {"file":"axes/go.json","lang":"go","program":"origin--elem-put-append","side":"flow","metric":"control_ok","from":4,"to":2,"pr":2461,"reason":"the user approved it on 2027-01-01: the elements of a slice are not told apart, so a write through another element than the one read is now reported too, with a note"},
+  {"file":"axes/go.json","lang":"go","program":"origin--elem-put-spread","side":"flow","metric":"control_ok","from":4,"to":2,"pr":2461,"reason":"the user approved it on 2027-01-01: the elements of a slice are not told apart, so a write through another element than the one read is now reported too, with a note"}
 ]
