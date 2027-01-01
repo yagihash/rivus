@@ -263,8 +263,8 @@ func (s *state) noteWrite(r Root, path string, e Elem) {
 
 // unseenAtRead reports whether the load being transferred cannot see the element f of a cell: the cell is one that keeps its
 // address, and each write of the element either cannot run before the load or is overwritten, on every way to the load, by a
-// strong store (strong.go).
-func (s *state) unseenAtRead(f found) bool {
+// strong store (strong.go). src is the path of the cell that is read: f may be held above it (placeRead).
+func (s *state) unseenAtRead(f found, src string) bool {
 	o := s.order
 	if o == nil || o.readAt == nil {
 		return false
@@ -277,15 +277,16 @@ func (s *state) unseenAtRead(f found) bool {
 	if w == nil || w.any {
 		return false
 	}
+	path := placeRead(src, f.Cell.Path, s.isGo)
 	if c.escaped != nil {
-		return s.escapedOverwritten(c, f.Cell.Path, w)
+		return s.escapedOverwritten(c, path, w)
 	}
 	for in := range w.by {
 		if in == o.readAt {
 			return false // the read is the write too (a field that is a source: fieldSources)
 		}
 		if isDeferred(o.readAt) {
-			if s.seenWhenLeft(c, f.Cell.Path, in, o.readAt) {
+			if s.seenWhenLeft(c, path, in, o.readAt) {
 				return false
 			}
 			continue
@@ -293,7 +294,7 @@ func (s *state) unseenAtRead(f found) bool {
 		if !s.canRunBefore(in, o.readAt) {
 			continue
 		}
-		if s.overwritten(c, f.Cell.Path, in, o.readAt) {
+		if s.overwritten(c, path, in, o.readAt) {
 			continue
 		}
 		return false

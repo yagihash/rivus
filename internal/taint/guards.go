@@ -52,6 +52,8 @@ type Guard struct {
 type dispatchSpec struct {
 	recv string
 	all  []string
+	// heirs are the classes that declare no such method and run the one of recv (ir.Callee.Inherit); all has them too.
+	heirs []string
 	// fnID is set instead of recv for a call of a function value: the flow went
 	// through the function with this ID.
 	fnID string
@@ -82,7 +84,7 @@ func baseType(t string) string {
 // call has: a type that is none of them (a method promoted from an embedded
 // field, say) leaves the question open.
 func (d *dispatchSpec) excludes(c string) bool {
-	if c == "" || sameBase(d.recv, c) {
+	if c == "" || sameBase(d.recv, c) || slices.ContainsFunc(d.heirs, func(h string) bool { return sameBase(h, c) }) {
 		return false
 	}
 	for _, r := range d.all {
@@ -146,7 +148,7 @@ func (g Guard) key() string {
 func (g Guard) computeKey() string {
 	k := g.condKey() + "|" + strconv.FormatBool(g.Polarity)
 	if g.disp != nil {
-		k += "|dispatch|" + g.disp.recv + g.disp.fnID + g.disp.env + strings.Join(g.disp.ids, ",")
+		k += "|dispatch|" + g.disp.recv + strings.Join(g.disp.heirs, ",") + g.disp.fnID + g.disp.env + strings.Join(g.disp.ids, ",")
 		for _, p := range g.Params { // the guards that liftDispatch makes differ only in the parameter
 			k += "|" + strconv.Itoa(p)
 		}
