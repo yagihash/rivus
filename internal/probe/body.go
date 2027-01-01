@@ -33,8 +33,11 @@ type body struct {
 	numeric map[flow]bool
 }
 
-// onlyScratch is why a flow that has a way without a guess cannot be confirmed.
-const onlyScratch = "goes only into a sync.Pool that the package keeps to itself"
+// Why a flow that has a way without a guess cannot be confirmed.
+const (
+	onlyScratch = "goes only into a sync.Pool that the package keeps to itself"
+	onlyUnread  = "goes only into a package variable that nothing reads"
+)
 
 // found records a flow, by a way that is certain or one that doubt is on. why, when set, says that the way does not tell
 // the flow for the caller; notes are the kinds of uncertainty on the way.
@@ -124,7 +127,11 @@ func (b *bodies) of(t target) body {
 				case o.Kind == "param" && inScratchPool(t.positionType(o.Index), false, o.Path):
 					why = onlyScratch
 				case o.Kind == "global" && o.Global != nil:
-					if v, ok := b.vars[o.Global.Name]; ok && inScratchPool(v.typ, !v.exported, o.Path) {
+					switch v, ok := b.vars[o.Global.Name]; {
+					case !ok:
+					case !v.exported && !v.read:
+						why = onlyUnread
+					case inScratchPool(v.typ, !v.exported, o.Path):
 						why = onlyScratch
 					}
 				}

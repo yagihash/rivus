@@ -16,10 +16,26 @@ import (
 type packageVar struct {
 	typ      types.Type
 	exported bool
+	// read says that a loaded function does more with the variable than write it as a whole.
+	read bool
 }
 
-// packageVars are the package variables of the program, by the name that the analysis gives them.
+// packageVars are the package variables of the program, by the name that the analysis gives them. It reads the bodies,
+// so it comes before they are converted.
 func packageVars(prog *gossa.Program) map[string]packageVar {
+	read := map[*ssa.Global]bool{}
+	for _, fn := range prog.Funcs {
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				store, _ := in.(*ssa.Store)
+				for _, op := range in.Operands(nil) {
+					if g, ok := (*op).(*ssa.Global); ok && (store == nil || op != &store.Addr) {
+						read[g] = true
+					}
+				}
+			}
+		}
+	}
 	out := map[string]packageVar{}
 	for _, p := range prog.SSA.AllPackages() {
 		for name, m := range p.Members {
@@ -31,7 +47,7 @@ func packageVars(prog *gossa.Program) map[string]packageVar {
 			if !ok {
 				continue
 			}
-			out[p.Pkg.Path()+"."+name] = packageVar{ptr.Elem(), g.Object() != nil && g.Object().Exported()}
+			out[p.Pkg.Path()+"."+name] = packageVar{ptr.Elem(), g.Object() != nil && g.Object().Exported(), read[g]}
 		}
 	}
 	return out

@@ -112,3 +112,9 @@ entries:
     moves: none
   - function: (*example.com/lib.Pooled).Said
     moves: [{from: arg0, to: recv}]
+  - function: example.com/lib.Discard
+    moves: none
+  - function: example.com/lib.Publish
+    moves: none
+  - function: example.com/lib.Stash
+    moves: none

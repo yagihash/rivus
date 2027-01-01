@@ -14,7 +14,8 @@
 // A flow that no row says and that only goes into a sync.Pool that the package keeps to itself (an unexported variable or
 // field) is "cannot confirm" with that reason (Entry.Reason): the pool is a work area, and what another function of the
 // package takes out of it is not a flow of this one. Data that is also kept elsewhere, or put into a pool that another
-// package can reach, stays "not in the row". Entry.Notes are the kinds of uncertainty on the ways of a flow that the rows
+// package can reach, stays "not in the row". So is a flow that only writes an unexported package variable that no loaded
+// function reads. Entry.Notes are the kinds of uncertainty on the ways of a flow that the rows
 // do not say.
 //
 // A flow from a number or a bool (not a character) is not compared without Config.Numeric ("number argument"), unless the

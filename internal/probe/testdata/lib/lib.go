@@ -301,3 +301,20 @@ func (p *Pooled) Said(s string) {
 	b.b = append(b.b[:0], s...)
 	p.pool.Put(b)
 }
+
+var sink, looked string
+
+// Sink is written and nothing reads it.
+var Sink string
+
+// Discard writes its argument where nothing reads it.
+func Discard(s string) { sink = s }
+
+// Publish writes its argument where another package can read it.
+func Publish(s string) { Sink = s }
+
+// Stash writes its argument where Looked reads it.
+func Stash(s string) { looked = s }
+
+// Looked reads what Stash wrote.
+func Looked() string { return looked }

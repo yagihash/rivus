@@ -132,6 +132,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		narrow := opts.Roots
 		opts.Roots = func(fn *ssa.Function) bool { return prog.Own[fn] || narrow(fn) }
 	}
+	vars := packageVars(prog)
 	converted, err := goir.Extract(prog, opts)
 	if err != nil {
 		return nil, err
@@ -152,7 +153,6 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	rep.Stats.Build = time.Since(start)
 
 	start = time.Now()
-	vars := packageVars(prog)
 	analyse := func(numeric bool) *bodies {
 		topts := taint.DefaultOptions()
 		topts.TrackUnread = true
