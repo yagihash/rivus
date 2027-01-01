@@ -55,6 +55,27 @@ const (
 	spareAppended                     // the newest one, which must not push out any of those (appendedElemAliases)
 )
 
+// paramIndexed says whether the Index of the entry is a parameter, whose cell it is about, and not a result: such an entry says
+// nothing of what a result is.
+func (a AliasOut) paramIndexed() bool {
+	switch a.Kind {
+	case OutParam, aliasParamCopy, aliasElemCopy, aliasElemHeld, aliasElemMade:
+		return true
+	}
+	return false
+}
+
+// resultLost says whether an entry of all that is about a result is not in kept, what boundAliases left of it: a result that
+// was said to be nothing but parameters may then be something else.
+func resultLost(all, kept []AliasOut) bool {
+	return slices.ContainsFunc(all, func(a AliasOut) bool {
+		return !a.paramIndexed() && !slices.ContainsFunc(kept, func(k AliasOut) bool {
+			a.Spare = k.Spare // (a repeat that differs in nothing else is the same entry: dedupAliases)
+			return a == k
+		})
+	})
+}
+
 // aliasRetGlobal is the Kind of an AliasOut that says that the result itself is the address of a package variable (`return &G`, or a
 // field of it: TPath): a write through what the caller got is a write to the variable, so it reaches the functions that read the
 // variable, as a write in the function that owns it does. The entry has no parameter: Global is the variable.
@@ -85,6 +106,11 @@ const aliasElemCopy = "elemcopy"
 // appended, which multiplies the work of a program that subscribes many objects. So a caller reads it only for a value that it takes
 // out of the cell itself (ifaceHeld).
 const aliasElemHeld = "elemheld"
+
+// aliasElemMade is aliasElemHeld for a value that the function made itself (`NewFile(m)`): the cell Path of the parameter Index
+// holds an object that no name of the caller has, so the cell's own "/*" stands for it. A write through the value and a read of
+// it meet there; what the object holds of the parameters is not followed.
+const aliasElemMade = "elemmade"
 
 // maxAliasOuts bounds the aliases a summary says, for every language (boundAliases is the one place that cuts): a function that makes
 // more is not told apart from one that says the shortest of them (aliasSteps), those of the same length in the order of
@@ -218,7 +244,8 @@ func (s *state) retGlobalAliases() []AliasOut {
 // object that two cells of a result hold (sharedFieldAliases); Go
 // gets the parameters that the function itself stores, or appends, into a field of another, or puts into a slice or a channel that
 // another is or holds (paramStoreAliases), what the structs that it appends to a field hold in their interface fields
-// (appendedElemAliases), the copies of a struct of a parameter that it
+// (appendedElemAliases), the same of what a function that it calls appended to a parameter (forwardedElemAliases), the copies of a
+// struct of a parameter that it
 // puts into a field of another (paramCopyAliases), the fields of a
 // parameter that hold the pointer, or the address, of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
 // interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
@@ -241,6 +268,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		} else {
 			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.getterAliases()...)
 			out = append(out, s.paramCopyAliases()...)
+			out = append(out, s.forwardedElemAliases()...)
 			out = append(out, s.resultCellAliases(&held)...)
 			out = append(out, s.handedOnAliases(&held)...)
 			out = append(out, s.sharedObjectAliases()...)
@@ -251,13 +279,15 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 			sum.ResultIsParam = only
 		}
 		out = append(out, s.retGlobalAliases()...)
+		all := slices.Clone(out) // (boundAliases reorders and cuts out in place)
 		out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
 		if !s.eng.prog.HasEnv && s.fn.Recv {
 			sum.Unfollowed = slices.DeleteFunc(distinctAliases(s.madeAliases(&held)), func(a AliasOut) bool { return slices.Contains(out, a) })
 		}
 		sum.AliasesDeep, sum.AliasesCut = sum.AliasesDeep || held.deep, sum.AliasesCut || held.many
-		// (an entry that was left out would leave the result without what it is)
-		sum.ResultIsParam = sum.ResultIsParam && !sum.AliasesDeep && !sum.AliasesCut
+		// (an entry of the result that was left out would leave the result without what it is; the cells of a parameter that a
+		// recursive setter says one step longer in each turn do not)
+		sum.ResultIsParam = sum.ResultIsParam && !held.deep && !held.many && !resultLost(all, out)
 		return out
 	}
 	var out []AliasOut
@@ -350,6 +380,17 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 					}
 					for _, t := range s.locs(argv[a.Param]) {
 						if s.addAlias(c, Loc{t.Root, t.Path + a.TPath}) {
+							changed = true
+						}
+					}
+				}
+				continue
+			}
+			if a.Kind == aliasElemMade {
+				if a.Index < len(argv) && argv[a.Index] != nil {
+					for _, l := range s.locs(argv[a.Index]) {
+						cell := Loc{l.Root, l.Path + a.Path}
+						if addElemHeld(&s.elemHeld, cell, Loc{cell.Root, cell.Path + "/*"}) {
 							changed = true
 						}
 					}
@@ -747,8 +788,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 	for _, c := range fns {
 		var argv []*sg.Value
 		for _, a := range c.sum.Aliases {
-			// (the Index of these kinds is a parameter, not a result)
-			if a.Kind == aliasParamCopy || a.Kind == aliasElemCopy || a.Kind == aliasElemHeld || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+			if a.paramIndexed() || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
 				continue
 			}
 			if a.Kind == aliasRetGlobal {
